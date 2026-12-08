@@ -97,6 +97,7 @@ from .literal_constant_probe import record_literal_values
 from .locations import materialize_locations
 from .module_import_targets import record_import_targets
 from .module_reexports import collect_module_reexports
+from .noexcept_observations import record_noexcept_values
 
 # The orchestrator's logger name, kept from before the move so callers and
 # tests capturing "abicheck.dumper" logging see no change.
@@ -397,10 +398,13 @@ def clang_header_dump(
         sysinc: tuple[str, ...],
         manifest: cache_dep_manifest.DepManifest | None,
     ) -> None:
-        if fcpp and resolved_kind is None and manifest is not None:
+        if fcpp:
             command = partial(_command, fcpp=fcpp, fcpp20=fcpp20, sysinc=sysinc)
-            record_literal_values(root, active, command, run_ast, manifest)
-            record_import_targets(root, active, command, run_ast, manifest)
+            ordinary_manifest = manifest if resolved_kind is None else None
+            record_noexcept_values(root, active, command, run_ast, ordinary_manifest)
+            if ordinary_manifest is not None:
+                record_literal_values(root, active, command, run_ast, ordinary_manifest)
+                record_import_targets(root, active, command, run_ast, ordinary_manifest)
 
     _memoize = resolve_request_memoization(memoize)
     cache_dep_manifest.take_verified()  # a hit names only what it verified

@@ -11,7 +11,9 @@ HEADER_QUALIFIER_BUG_CLASSES = (
         invariant=(
             "Parentheses preserve a literal noexcept condition, and tokens inside "
             "an exception expression belong to that expression. The extracted "
-            "exception and member qualifiers agree with the compiled declaration."
+            "exception and member qualifiers agree with the compiled declaration. "
+            "An evaluated condition belongs to the referenced declaration and "
+            "an unevaluated condition remains unobserved."
         ),
         fixed_by=(2273,),
         seed_tests=(
@@ -27,6 +29,8 @@ HEADER_QUALIFIER_BUG_CLASSES = (
                 "integer",
                 "member expression",
                 "throw expression",
+                "compiler-evaluated expression",
+                "ambiguous overload",
             ),
         },
     ),

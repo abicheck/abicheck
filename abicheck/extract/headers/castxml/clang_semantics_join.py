@@ -80,7 +80,7 @@ from ..clang.lambda_aliases import (
 )
 from ..clang.literal_constant_probe import VALUES_KEY, LiteralValue
 from ..clang.pack_index_values import pack_index_constant_values
-from ..clang.qualifiers import is_noexcept_qualifier
+from ..clang.qualifiers import clang_noexcept_value, function_cv_ref_qualifiers
 from ..clang.template_default_entries import (
     TemplateDefaultEntry,
     template_default_entries,
@@ -112,7 +112,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v95"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v96"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -261,7 +261,10 @@ def clang_noexcept_map(
     ambiguous_constexpr: set[str] = set()
     conflicting: set[str] = set()
 
-    def record(key: str, value: bool) -> None:
+    def record(key: str, value: bool | None) -> None:
+        if value is None:
+            conflicting.add(key)
+            return
         if out.get(key, value) != value:
             conflicting.add(key)
         out[key] = value
@@ -278,7 +281,7 @@ def clang_noexcept_map(
             quals = _function_qualifiers(
                 str((node.get("type") or {}).get("qualType", ""))
             )
-            value = is_noexcept_qualifier(quals)
+            value = clang_noexcept_value(node, quals)
             mangled = node.get("mangledName")
             if isinstance(mangled, str) and mangled:
                 record(mangled, value)
@@ -301,7 +304,7 @@ def clang_noexcept_map(
                     "::".join(scope),
                     str(node.get("name") or ""),
                     arity,
-                    re.search(r"\bconst\b", quals) is not None,
+                    function_cv_ref_qualifiers(quals)[0],
                 )
                 if key:
                     record(key, value)

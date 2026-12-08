@@ -87,6 +87,18 @@ def test_event_move_exception_contract(tmp_path, toolchain, edit):
     assert judge_header(edit, tmp_path, toolchain) == []
 
 
+@pytest.mark.parametrize("toolchain", selected(), ids=lambda t: t.name)
+@pytest.mark.parametrize("equivalent", [False, True], ids=["relaxed", "equivalent"])
+def test_evaluated_event_move_contract(tmp_path, toolchain, equivalent):
+    edit = sycl_reference_semantics.evaluated_event_edit(
+        toolchain.family, equivalent=equivalent
+    )
+    if reason := toolchain.available():
+        record(toolchain, edit.name, expected=edit.expected, unavailable=reason)
+        pytest.skip(reason)
+    assert judge_header(edit, tmp_path, toolchain) == []
+
+
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
 def test_opencl_usm_copies_across_subdevices(tmp_path, toolchain):
     edit = sycl_opencl_usm.COPY_QUEUE_DEFAULT

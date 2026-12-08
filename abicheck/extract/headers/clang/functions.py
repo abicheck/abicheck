@@ -70,10 +70,10 @@ from .qualifiers import (
     clang_exception_spec as _clang_exception_spec,
     clang_method_is_final as _clang_method_is_final,
     clang_method_is_override as _clang_method_is_override,
+    clang_noexcept_value,
     clang_param_is_restrict as _clang_param_is_restrict,
     clang_param_is_va_list as _clang_param_is_va_list,
     function_cv_ref_qualifiers,
-    is_noexcept_qualifier as _is_noexcept_qualifier,
 )
 from .redeclarations import RedeclarationIdentity
 from .restrict_spelling import without_top_level_restrict
@@ -562,6 +562,7 @@ def parse_functions(
             is_explicit = None
             explicit_fact = Fact.not_applicable()
         is_const, is_volatile, ref_qualifier = function_cv_ref_qualifiers(quals)
+        noexcept = clang_noexcept_value(node, quals)
         is_variadic = bool(node.get("variadic"))
         lookup = export_lookup(str(node.get("mangledName", "")), name)
         bound = bind_export(lookup, exports)
@@ -625,7 +626,8 @@ def parse_functions(
                 # narrowing any real member-override case.
                 is_virtual=bool(node.get("virtual"))
                 or (kind != "FunctionDecl" and mangled in virtual_mangled_names),
-                is_noexcept=_is_noexcept_qualifier(quals),
+                is_noexcept=bool(noexcept),
+                is_noexcept_fact=Fact.not_collected() if noexcept is None else None,
                 is_extern_c=is_extern_c,
                 vtable_index=None,
                 source_location=_source_location(entry),

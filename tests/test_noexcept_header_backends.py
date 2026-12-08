@@ -33,8 +33,10 @@ from abicheck.checker import compare
 from abicheck.cli import main
 from abicheck.dumper import dump
 from abicheck.errors import SnapshotError
+from abicheck.model import FactStatus
 from abicheck.policy.analysis_assurance._concepts import CONCEPT_GAP_DIMENSION
 from abicheck.policy.analysis_assurance._noexcept import NOEXCEPT_GAP_DIMENSION
+from abicheck.serialization import load_snapshot, save_snapshot
 
 pytestmark = [
     pytest.mark.integration,
@@ -285,6 +287,124 @@ def test_exception_expression_boundaries(
     assert read.ref_qualifier == "&"
     assert not read.is_const and not read.is_volatile
     assert not read.exception_spec
+
+
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_clang_evaluates_conditional_exception_specifications(
+    tmp_path: Path, backend: str
+) -> None:
+    header = """
+namespace left {
+constexpr bool safe = true;
+inline void release() noexcept(safe) {}
+using observed = decltype(&release);
+}
+namespace right {
+constexpr bool safe = false;
+inline void release() noexcept(safe) {}
+using observed = decltype(&release);
+}
+inline void pointer_size() noexcept(sizeof(void*) == 0) {}
+class Box { void unpublished() noexcept(sizeof(void*) == 0); };
+int anchor();
+"""
+    so, api = _write(tmp_path, "header", header, "int anchor() { return 1; }")
+    client = """
+static_assert(noexcept(left::release()));
+static_assert(!noexcept(right::release()));
+static_assert(!noexcept(pointer_size()));
+"""
+    assert _consumer_compiles(api, client, tmp_path)
+    snapshot = dump(
+        so, [api], version="1", lang="c++", header_backend=backend, gcc_options=_STD
+    )
+    observed = {
+        function.mangled: function.is_noexcept_fact
+        for function in snapshot.declarations.functions
+    }
+    for symbol, expected in (
+        ("_ZN4left7releaseEv", True),
+        ("_ZN5right7releaseEv", False),
+        ("_Z12pointer_sizev", False),
+    ):
+        fact = observed[symbol]
+        assert fact is not None and fact.is_present and fact.value is expected
+
+
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_unresolved_noexcept_conditions_survive_snapshot_reload(
+    tmp_path: Path, backend: str
+) -> None:
+    header = """
+inline void overloaded(int) noexcept(sizeof(void*) > 0) {}
+inline void overloaded(double) noexcept(sizeof(void*) == 0) {}
+template<class T> inline void overloaded(T) noexcept(sizeof(T*) == 0) {}
+inline void independent() noexcept(sizeof(void*) == 0) {}
+int anchor();
+"""
+    so, api = _write(tmp_path, "header", header, "int anchor() { return 1; }")
+    snapshot = dump(
+        so,
+        [api],
+        version="1",
+        lang="c++",
+        header_backend=backend,
+        gcc_options=_STD,
+        public_headers=[api],
+    )
+    saved = tmp_path / "snapshot.json"
+    save_snapshot(snapshot, saved)
+    loaded = load_snapshot(saved)
+    functions = loaded.declarations.functions
+    overloaded = [f for f in functions if f.name == "overloaded"]
+    assert {f.params[0].type for f in overloaded} >= {"int", "double"}
+    assert all(
+        f.is_noexcept_fact is not None
+        and f.is_noexcept_fact.status is FactStatus.NOT_COLLECTED
+        for f in overloaded
+    )
+    (independent,) = [f for f in functions if f.name == "independent"]
+    assert independent.is_noexcept_fact is not None
+    assert independent.is_noexcept_fact.is_present and independent.is_noexcept is False
+    notes = compare(snapshot, loaded).analysis_assurance.notes
+    assert any(note.startswith(NOEXCEPT_GAP_DIMENSION) for note in notes)
+
+
+def test_compare_evaluated_noexcept_condition_cli(tmp_path: Path) -> None:
+    header = (
+        "int anchor();\ninline int take() noexcept(sizeof(void*) OP 0) { return 1; }"
+    )
+    so, old = _write(
+        tmp_path / "old",
+        "old",
+        header.replace("OP", ">"),
+        "int anchor() { return 1; }",
+    )
+    new = tmp_path / "new.hpp"
+    new.write_text(header.replace("OP", "=="))
+    report = tmp_path / "comparison.json"
+    result = CliRunner().invoke(
+        main,
+        [
+            "compare",
+            str(so),
+            str(so),
+            "-H",
+            f"old={old}",
+            "-H",
+            f"new={new}",
+            "--set",
+            "compile.frontend=clang",
+            "--output",
+            f"json={report}",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    payload = json.loads(report.read_text())
+    assert payload["verdict"] == "COMPATIBLE_WITH_RISK"
+    assert [change["kind"] for change in payload["changes"]] == [
+        "func_noexcept_removed"
+    ]
 
 
 @pytest.mark.parametrize(

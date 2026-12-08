@@ -663,6 +663,7 @@ _clang_record_type_traits = clang_record_type_traits
 
 
 _EXCEPTION_SPECIFIER = re.compile(r"\b(?:noexcept|throw)\b")
+EVALUATED_NOEXCEPT = "_abicheck_evaluated_noexcept"
 
 
 def function_cv_ref_qualifiers(quals: str) -> tuple[bool, bool, str]:
@@ -679,11 +680,10 @@ def function_cv_ref_qualifiers(quals: str) -> tuple[bool, bool, str]:
     return is_const, is_volatile, ref
 
 
-def is_noexcept_qualifier(quals: str) -> bool:
+def is_noexcept_qualifier(quals: str) -> bool | None:
     """Read a literal noexcept condition through its enclosing parentheses.
 
-    Expression-valued conditions retain the existing reading of the Clang
-    declaration spelling.
+    Clang's declaration spelling alone leaves other expressions unobserved.
     """
     spec = _EXCEPTION_SPECIFIER.search(quals)
     if spec is None or spec.group() != "noexcept":
@@ -694,7 +694,16 @@ def is_noexcept_qualifier(quals: str) -> bool:
     expr = tail[1 : _find_matching_paren(tail, 0)].strip()
     while expr.startswith("(") and expr.endswith(")"):
         expr = expr[1:-1].strip()
-    return expr not in ("false", "0")
+    if expr in ("false", "0"):
+        return False
+    if expr in ("true", "1"):
+        return True
+    return None
+
+
+def clang_noexcept_value(node: dict[str, Any], quals: str) -> bool | None:
+    observed = node.get(EVALUATED_NOEXCEPT)
+    return observed if isinstance(observed, bool) else is_noexcept_qualifier(quals)
 
 
 def clang_exception_spec(quals: str) -> str:

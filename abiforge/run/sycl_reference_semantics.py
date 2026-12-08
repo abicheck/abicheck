@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from abiforge.run.sycl_headers import SyclHeaderEdit
 
 _HEADER = """
@@ -50,3 +52,39 @@ EDITS = (
         nonthrowing=True,
     ),
 )
+
+_EVENT_DECLARATIONS = {
+    "dpcpp": "namespace sycl { inline namespace _V1 { class event; } }\n",
+    "acpp": (
+        "namespace hipsycl::sycl { class event; }\n"
+        "namespace sycl { using hipsycl::sycl::event; }\n"
+    ),
+}
+_EVENT_MOVE_SPECIALIZATIONS = {
+    "dpcpp": "_Z10move_eventIN4sycl3_V15eventEEOT_RS3_",
+    "acpp": "_Z10move_eventIN7hipsycl4sycl5eventEEOT_RS3_",
+}
+_CONDITIONAL_HEADER = """
+template<class Event>
+inline Event&& move_event(Event& event) noexcept(sizeof(Event*) CONDITION 0) {
+    return static_cast<Event&&>(event);
+}
+extern template sycl::event&& move_event<sycl::event>(sycl::event&);
+namespace { using observed_move = decltype(&::move_event<sycl::event>); }
+"""
+
+
+def evaluated_event_edit(family: str, *, equivalent: bool) -> SyclHeaderEdit:
+    header = _EVENT_DECLARATIONS[family] + _CONDITIONAL_HEADER
+    spec = "!=" if equivalent else "=="
+    name = (
+        "equivalent_evaluated_condition"
+        if equivalent
+        else "evaluated_condition_removed"
+    )
+    return replace(
+        _edit(name, "noexcept", nonthrowing=equivalent),
+        old=header.replace("CONDITION", ">"),
+        new=header.replace("CONDITION", spec),
+        finding_symbol=_EVENT_MOVE_SPECIALIZATIONS[family],
+    )

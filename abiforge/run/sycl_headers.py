@@ -245,6 +245,7 @@ class SyclHeaderEdit:
     device_only: bool = False
     expected_verdict: str | None = None
     persist: bool = False
+    finding_symbol: str | None = None
 
 
 def _atomic_capability_edit(owner: str) -> SyclHeaderEdit:
@@ -1362,11 +1363,11 @@ def judge_header(
     chosen = snapshots["device" if edit.device_only else "host"]
     result = CHECKER.judge(chosen["old"], chosen["new"])
     kinds = {kind.lower() for kind in result.kinds}
+    symbol = edit.finding_symbol or edit.subject
     actual = {
         finding.kind.lower()
         for finding in result.findings
-        if finding.symbol == edit.subject
-        or finding.symbol.startswith(f"{edit.subject}(")
+        if finding.symbol == symbol or finding.symbol.startswith(f"{symbol}(")
     }
     verdict = edit.expected_verdict or ("API_BREAK" if expected else "NO_CHANGE")
     if actual != expected or result.verdict != verdict:

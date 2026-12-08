@@ -160,8 +160,13 @@ as a parenthesized `false` or `0`. The checker reports
 a condition that tests a same-type reference cast preserve the guarantee.
 Clang and CastXML header tests also check the extracted member qualifiers
 against the function type accepted by GCC.
-Evaluation of general constant expressions and dependent conditions in public
-function declarations remains open.
+The compiler also resolves a `sizeof(Event*)` condition in the explicit
+`move_event<sycl::event>` instantiation on both SDKs. A `decltype` witness
+ties the evaluated Boolean to that exact specialization. With stable
+dependency evidence, the Clang backend can probe unique, directly
+addressable declarations in entry headers. The checker records an
+assurance gap for public functions whose condition it cannot evaluate,
+including dependent template patterns and ambiguous overloads.
 
 Khronos CTS revision `9cdbac28` passed both event reference-semantics cases
 on DPC++ with OpenCL CPU. The same CTS source requires `handler::host_task`,
