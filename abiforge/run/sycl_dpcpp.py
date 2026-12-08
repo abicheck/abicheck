@@ -1433,13 +1433,21 @@ namespace {{ constexpr sycl::specialization_id<Sample> local_default{{Sample{{{}
 """
 
 
+_SYCL_VECTOR_SPECIALIZATION = _VECTOR_SPECIALIZATION.replace(
+    "int __attribute__((ext_vector_type(2)))", "sycl::vec<int, 2>"
+)
+
+
 def _vector_specialization_fields(
-    first: int, second: int, *, runtime_index: bool = False
+    first: int, second: int, *, runtime_index: bool = False, sycl_vec: bool = False
 ) -> dict[str, str]:
-    index = "static_cast<int>(p[2]) & 1" if runtime_index else "1"
+    declaration = _SYCL_VECTOR_SPECIALIZATION if sycl_vec else _VECTOR_SPECIALIZATION
+    index = "0" if sycl_vec else "1"
+    if runtime_index:
+        index = "static_cast<int>(p[2]) & 1"
     return {
         "api": "void sibling_default(sycl::queue &, float *);",
-        "globals": _VECTOR_SPECIALIZATION.format(first, second),
+        "globals": declaration.format(first, second),
         "reduce": """class sy_reduce;
 void reduce(queue &q, float *p) {
   q.single_task<sy_reduce>([=](kernel_handler h) {
@@ -1450,18 +1458,22 @@ void reduce(queue &q, float *p) {
     }
 
 
-def _vector_specialization_edits() -> tuple[SyclEdit, SyclEdit, SyclEdit]:
-    sibling = (
+def _vector_specialization_sibling(declaration: str, lane: str) -> str:
+    return (
         '#include <sycl/sycl.hpp>\n#include "api.h"\n'
-        + _VECTOR_SPECIALIZATION.format(4, 7)
+        + declaration.format(4, 7)
         + """class sibling_default_kernel;
 void sibling_default(sycl::queue &q, float *p) {
   q.single_task<sibling_default_kernel>([=](sycl::kernel_handler h) {
-    p[1] = h.get_specialization_constant<local_default>()[0];
+    p[1] = h.get_specialization_constant<local_default>()[LANE];
   }).wait_and_throw();
 }
-"""
+""".replace("LANE", lane)
     )
+
+
+def _vector_specialization_edits() -> tuple[SyclEdit, ...]:
+    sibling = _vector_specialization_sibling(_VECTOR_SPECIALIZATION, "0")
     selected = SyclEdit(
         "same_image_selected_spec_constant_member_default_changed",
         _vector_specialization_fields(1, 3),
@@ -1542,7 +1554,53 @@ void sibling_default(sycl::queue &q, float *p) {
             )
         },
     )
-    return selected, unused, dynamic
+    stored = replace(
+        selected,
+        name="same_image_stored_spec_constant_member_default_changed",
+        old=_vector_specialization_fields(1, 3, sycl_vec=True),
+        new=_vector_specialization_fields(5, 3, sycl_vec=True),
+        why="the kernel reads the changed sycl::vec lane through private storage",
+        consumer_error="stored specialization lane changed result",
+        consumer_check="""
+    sibling_default(q, p);
+    if (p[1] != 7.0f) return 2;
+    if (p[0] == 5.0f) {
+      std::puts("stored specialization lane changed result");
+      return 3;
+    }
+    if (p[0] != 1.0f) return 4;
+""",
+        image_changes={
+            _SPEC_DEFAULT_KIND: frozenset(
+                {
+                    (
+                        "_ZN12_GLOBAL__N_113local_defaultE",
+                        "_ZTS9sy_reduce on spir64 at byte offset 0",
+                        "0x01000000",
+                        "0x05000000",
+                    ),
+                }
+            )
+        },
+        extra_sources={
+            "sibling.cpp": _vector_specialization_sibling(
+                _SYCL_VECTOR_SPECIALIZATION, "1"
+            )
+        },
+    )
+    unused_stored = replace(
+        stored,
+        name="same_image_unused_stored_spec_constant_member_default_changed",
+        new=_vector_specialization_fields(1, 5, sycl_vec=True),
+        why="changing a stored but unread lane preserves both kernels' results",
+        expected=frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        consumer="runs",
+        consumer_error="",
+        image_changes={_SPEC_DEFAULT_KIND: frozenset()},
+    )
+    return selected, unused, dynamic, stored, unused_stored
 
 
 def _same_image_local_specialization_edits() -> tuple[SyclEdit, SyclEdit]:

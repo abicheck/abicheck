@@ -352,6 +352,121 @@ def test_vector_extract_distinguishes_fixed_and_runtime_indices(
     assert read_specialization_uses(data, spec_ids) == {"K": leaves}
 
 
+def _locally_stored_specialization_module(case, order):
+    def inst(op, *operands):
+        return (((len(operands) + 1) << 16) | op, *operands)
+
+    before_store = {
+        "load_before_store": inst(61, 8, 39, 29),
+    }
+    after_store = {
+        "branch": inst(249, 38) + inst(248, 38),
+        "escape": inst(57, 1, 39, 40, 29),
+        "overwrite": inst(62, 29, 13),
+        "restart": inst(257, 31, 8) + inst(256, 31, 8),
+        "ended": inst(257, 31, 8),
+    }
+    if case == "first_member":
+        pointer = inst(124, 18, 32, 29)
+    elif case == "whole_load":
+        pointer = inst(83, 14, 32, 29)
+    elif case == "ordinary_access_chain":
+        pointer = inst(66, 18, 32, 29, 4, 4, 5)
+    else:
+        # Skip the outer struct's first member via a typed pointer bitcast.
+        # The last index selects a lane inside that struct's array member.
+        element = 5 if case == "nonzero_pointer_arithmetic" else 4
+        index = 24 if case == "dynamic" else (6 if case == "out_of_bounds" else 5)
+        pointer = inst(124, 17, 33, 29) + inst(70, 18, 32, 33, element, 4, index)
+    load_type = 8 if case == "whole_load" else 2
+    access = (1,) if case == "volatile" else (2, 4)
+    words = (
+        0x07230203,
+        0x00010000,
+        0,
+        45,
+        0,
+        *inst(14, 2, 2),
+        *inst(15, 6, 26, ord("K")),
+        *inst(71, 9, 1, 0),
+        *inst(71, 10, 1, 1),
+        *(inst(72, 8, 0, 35, 4) if case == "explicit_layout" else ()),
+        *(inst(71, 7, 6, 8) if case == "explicit_stride" else ()),
+        *inst(19, 1),
+        *inst(21, 2, 32, 0),
+        *inst(21, 3, 8, 0),
+        *inst(43, 2, 4, 0),
+        *inst(43, 2, 5, 1),
+        *inst(43, 2, 6, 2),
+        *inst(28, 7, 2, 6),
+        *inst(30, 20, 7),
+        *inst(30, 8, 20),
+        *inst(32, 14, 7, 8),
+        *inst(32, 15, 8, 8),
+        *inst(32, 16, 5, load_type),
+        *inst(32, 17, 7, 20),
+        *inst(32, 18, 7, 2),
+        *inst(32, 19, 7, 3),
+        *inst(33, 25, 1, 16, 2),
+        *inst(33, 21, 1, 14),
+        *inst(50, 2, 9, 1),
+        *inst(50, 2, 10, 7),
+        *inst(51, 7, 11, 9, 10),
+        *inst(51, 20, 12, 11),
+        *inst(51, 8, 13, 12),
+        *inst(54, 1, 26, 0, 25),
+        *inst(55, 16, 23),
+        *inst(55, 2, 24),
+        *inst(248, 27),
+        *inst(59, 14, 29, 7),
+        *inst(121, 15, 30, 29),
+        *inst(124, 19, 31, 29),
+        *inst(256, 31, 8),
+        *before_store.get(case, ()),
+        *inst(62, 30, 13, 2, 4),
+        *after_store.get(case, ()),
+        *pointer,
+        *inst(61, load_type, 35, 32, *access),
+        *inst(62, 23, 35),
+        *inst(257, 31, 8),
+        *inst(253),
+        *inst(56),
+        *inst(54, 1, 40, 0, 21),
+        *inst(55, 14, 42),
+        *inst(248, 43),
+        *inst(253),
+        *inst(56),
+    )
+    return struct.pack(f"{order}{len(words)}I", *words)
+
+
+@pytest.mark.parametrize("order", ["<", ">"])
+@pytest.mark.parametrize(
+    ("case", "leaves"),
+    [
+        ("first_member", {0}),
+        ("access_chain", {1}),
+        ("ordinary_access_chain", {1}),
+        ("whole_load", {0, 1}),
+        ("branch", {0, 1}),
+        ("dynamic", {0, 1}),
+        ("escape", {0, 1}),
+        ("explicit_layout", {0, 1}),
+        ("explicit_stride", {0, 1}),
+        ("ended", {0, 1}),
+        ("load_before_store", {0, 1}),
+        ("nonzero_pointer_arithmetic", {0, 1}),
+        ("out_of_bounds", {0, 1}),
+        ("overwrite", {0, 1}),
+        ("restart", {0, 1}),
+        ("volatile", {0, 1}),
+    ],
+)
+def test_specialization_loads_narrow_only_proven_local_accesses(case, leaves, order):
+    data = _locally_stored_specialization_module(case, order)
+    assert read_specialization_uses(data, {0, 1}) == {"K": leaves}
+
+
 def test_stored_kernel_defaults_require_matching_unambiguous_evidence(tmp_path):
     def saved(side, value=None, *, duplicate=False):
         binary = AbiSnapshot(library="lib.so", version=side)

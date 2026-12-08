@@ -143,7 +143,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Data access and storage | L2 `multi_ptr` address spaces, buffer accessor mode, and local accessor rank. L0 direct launch checks for local-accessor captures | Address-space conversions and decoration, host allocation, buffer requirements, additional accessor modes and targets, image and sampler types, shared host memory and synchronization |
 | Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query the allocation kind and owning device after a default-argument change | Allocation capabilities, device-only allocation contracts, and memory lifetime across queue and context boundaries |
 | Parallelism, command groups, and handler | L2 compile witnesses for reduction identity, an `nd_range` default rank change, and a second command-group dependency. L0 launch witnesses for work-group size and rank and named kernel lookup | Further range and item type changes, reducer types and initialization, multi-queue dependencies, hierarchical kernels, and additional handler overloads |
-| Specialization constants | L0 DPC++ snapshots for size changes of same-named constants scoped to the affected kernel, scalar, aggregate, and selected-member default changes, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates, select vector components with static and runtime indices, and set a constant through the bundle | Indirect and memory-mediated SPIR-V uses, other specialization operations, runtime index range analysis, and alternate images with the same registered kernels |
+| Specialization constants | L0 DPC++ snapshots for size changes of same-named constants scoped to the affected kernel, scalar, aggregate, and selected-member default changes, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates, select vector components directly or through function-local storage, and set a constant through the bundle | Escaping pointers, control-flow-dependent stores, other specialization operations, runtime index range analysis, and alternate images with the same registered kernels |
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
 | Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments. Frozen clients query input and executable states, join, compile, and link an input bundle, select device images, and observe when a named kernel becomes incompatible with their device | Other state and compatibility combinations, fixed-function kernels, and executable launch from a selected device-image bundle |
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, including an implicitly named function object, and scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata. DPC++ and AdaptiveCpp compile witnesses for withdrawal of a public `is_device_copyable` opt-in | Additional function-object captures, device-copyability rules for standard library types, and argument categories with incomplete metadata |
@@ -226,6 +226,15 @@ constants. The DPC++ arithmetic case adds a runtime input of 10 to the
 default and observes 11 with the old library and 15 with the replacement.
 Both the live and saved-snapshot findings identify the first kernel and
 its changed default. A same-named constant in the sibling stays at 7.
+
+For public `sycl::vec<int, 2>`, DPC++ stores the aggregate in a
+function-local variable and loads a scalar through a typed pointer or a
+constant-index access chain. The OpenCL CPU client observes 1 changing
+to 5 when its lane changes and still observes 1 when the other lane
+changes. Live and stored comparisons report the changed lane at offset
+zero in the first edit. The checker keeps whole-value evidence when a
+pointer escapes, an index is dynamic, or a store and its reads span
+multiple blocks.
 
 The packaging cases compare real linked libraries from DPC++. Compression
 changes the packaging of `spir64` and preserves the client result. Removing

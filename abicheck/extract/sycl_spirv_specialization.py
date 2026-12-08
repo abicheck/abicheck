@@ -20,6 +20,11 @@ from .sycl_spirv_arguments import (
     _spirv_order,
     _spirv_string,
 )
+from .sycl_spirv_local_memory import (
+    LOCAL_MEMORY_TYPE_OPS,
+    LocalMemoryTypes,
+    LocalSpecializationMemory,
+)
 
 _SCALAR_SPEC_CONSTANTS = {48: 2, 49: 2, 50: 3}  # True, False, literal
 _SPEC_CONSTANT_COMPOSITE, _SPEC_CONSTANT_OP = 51, 52
@@ -78,6 +83,8 @@ class _SpecializationValues:
     leaves: dict[int, set[int]]
     composites: dict[int, tuple[int, ...]]
     integer_literals: dict[int, int]
+    composite_types: dict[int, int]
+    memory_types: LocalMemoryTypes
 
     def element(self, value: int, indices: tuple[int, ...]) -> int | None:
         for index in indices:
@@ -105,10 +112,13 @@ def _specialization_results(
     projections: dict[int, tuple[int, tuple[int, ...]]] = {}
     integer_types: dict[int, int] = {}
     integer_literals: dict[int, int] = {}
+    composite_types: dict[int, int] = {}
+    memory_types = LocalMemoryTypes()
     for op, start, end in _instructions(data, order):
         count = (end - start) // 4
         if op == _DECORATE and count == 3:
             result, decoration, spec_id = struct.unpack_from(order + "III", data, start)
+            memory_types.observe(op, (result, decoration, spec_id))
             if decoration == _SPEC_ID and spec_id in spec_ids:
                 if result in results:
                     return None
@@ -118,10 +128,13 @@ def _specialization_results(
         elif op in (_CONSTANT_COMPOSITE, _SPEC_CONSTANT_COMPOSITE):
             if count < 3:
                 return None
-            _, result, *parts = struct.unpack_from(f"{order}{count}I", data, start)
+            type_id, result, *parts = struct.unpack_from(
+                f"{order}{count}I", data, start
+            )
             if result in composites:
                 return None
             composites[result] = tuple(parts)
+            composite_types[result] = type_id
         elif op == _SPEC_CONSTANT_OP:
             args = struct.unpack_from(f"{order}{count}I", data, start)
             if projection := _constant_projection(args):
@@ -142,6 +155,10 @@ def _specialization_results(
                     words = struct.unpack_from(f"{order}{count - 2}I", data, start + 8)
                     number = sum(word << (32 * i) for i, word in enumerate(words))
                     integer_literals[result] = number & ((1 << width) - 1)
+        elif op in LOCAL_MEMORY_TYPE_OPS:
+            memory_types.observe(
+                op, struct.unpack_from(f"{order}{count}I", data, start)
+            )
         elif op in (_GROUP_DECORATE, _GROUP_MEMBER_DECORATE):
             return None
     if (
@@ -157,7 +174,9 @@ def _specialization_results(
     ):
         return None
     leaves = {result: {spec_id} for result, spec_id in results.items()}
-    values = _SpecializationValues(leaves, composites, integer_literals)
+    values = _SpecializationValues(
+        leaves, composites, integer_literals, composite_types, memory_types
+    )
     derived = composites.keys() | projections.keys()
     graph = TopologicalSorter(
         {
@@ -180,6 +199,7 @@ def _specialization_results(
                 leaves[result] = leaves[member]
             if member in composites:
                 composites[result] = composites[member]
+                composite_types[result] = composite_types[member]
             if member in integer_literals:
                 integer_literals[result] = integer_literals[member]
             continue
@@ -206,6 +226,26 @@ def _value_operands(op: int, args: tuple[int, ...]) -> tuple[int, ...]:
     return ()
 
 
+def _local_storage_values(
+    values: _SpecializationValues, memory: LocalSpecializationMemory
+) -> set[int]:
+    used = set()
+    for stored, paths in memory.selected():
+        if paths is None:
+            used.add(stored)
+            continue
+        members = {values.element(stored, path) for path in paths}
+        if None in members:
+            used.add(stored)
+        else:
+            used.update(
+                member
+                for member in members
+                if member is not None and member in values.leaves
+            )
+    return used
+
+
 def _module_uses(
     data: bytes, order: str, values: _SpecializationValues
 ) -> tuple[dict[str, int], dict[int, _FunctionUses], set[int]] | None:
@@ -214,6 +254,13 @@ def _module_uses(
     unknown: set[int] = set()
     imports: dict[int, str] = {}
     ids = set(values.leaves)
+    local_composites = {
+        value: type_id
+        for value, type_id in values.composite_types.items()
+        if value in ids
+    }
+    memory: LocalSpecializationMemory | None = None
+    memory_budget = len(data) // 4
     active: _FunctionUses | None = None
     opencl = False
     for op, start, end in _instructions(data, order):
@@ -240,9 +287,20 @@ def _module_uses(
             if function in functions:
                 return None
             active = functions[function] = _FunctionUses()
+            if local_composites:
+                memory = LocalSpecializationMemory(
+                    values.memory_types,
+                    values.integer_literals,
+                    local_composites,
+                    memory_budget,
+                )
         elif op == _FUNCTION_END:
             if active is None or start != end:
                 return None
+            if memory is not None:
+                active.values.update(_local_storage_values(values, memory))
+                memory_budget = memory.budget
+                memory = None
             active = None
         elif op not in _METADATA and op not in _SCALAR_SPEC_CONSTANTS:
             args = struct.unpack_from(f"{order}{(end - start) // 4}I", data, start)
@@ -278,6 +336,7 @@ def _module_uses(
                 if len(args) < 3:
                     return None
                 active.calls.add(args[2])
+            deferred = memory.observe(op, args) if memory is not None else None
             if op == _COMPOSITE_EXTRACT:
                 if len(args) < 4:
                     return None
@@ -304,6 +363,9 @@ def _module_uses(
                         active.values.add(member)
                 continue
             uses = ids.intersection(_value_operands(op, args))
+            if deferred is not None:
+                mentions.discard(deferred)
+                uses.discard(deferred)
             active.values.update(uses)
             # Unknown operand roles are possible references, never positive uses.
             active.unknown.update(mentions - uses)
