@@ -30,7 +30,7 @@ import os
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from abiforge.checkers.protocol import Checker, Judgement
 from abiforge.model.finding import Finding
@@ -119,7 +119,9 @@ def snapshot_input_digest(snap: AbiSnapshot) -> str:
     return snapshot_content_digest(snap)
 
 
-def try_profile_snapshot(*args, **kwargs):
+def try_profile_snapshot(
+    *args: Any, **kwargs: Any
+) -> tuple[AbiSnapshot | None, str | None]:
     """Retain a producer observation when the selected frontend rejects its flags."""
     from abicheck.errors import AbicheckError
 

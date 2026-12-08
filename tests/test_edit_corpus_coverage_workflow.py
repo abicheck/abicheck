@@ -35,6 +35,9 @@ _NEEDS_POSIX_PROCESS_TOOLS = pytest.mark.skipif(
 )
 
 _WF = "integration.yml"
+_CONFIG = yaml.safe_load(read_repo_text(WORKFLOW_DIR / _WF))
+_SHARD_COUNT = _CONFIG["env"]["LINUX_INTEGRATION_SHARDS"]
+_ALL_SHARDS = tuple(str(n) for n in range(1, int(_SHARD_COUNT) + 1))
 _FLOOR = find_run_step(_WF, "edit-corpus-coverage", "Check the PR-tier floor")
 _SHARD_REPORT = find_run_step(_WF, "integration", "Edit corpus coverage (Linux)")
 _TEST_STEP = find_run_step(
@@ -51,7 +54,7 @@ def _stub_python(tmp_path: Path, rc: int) -> Path:
     return bindir
 
 
-@pytest.mark.parametrize("shard", ["1", "2", "3", "4"])
+@pytest.mark.parametrize("shard", _ALL_SHARDS)
 @pytest.mark.parametrize("test_rc", [0, 1, 3], ids=["pass", "fail", "error"])
 @_NEEDS_POSIX_PROCESS_TOOLS
 def test_a_returned_test_command_leaves_its_marker(
@@ -159,6 +162,7 @@ def test_the_shard_report_runs_only_on_records(
         workspace=ws,
         env={
             "SHARD": "1",
+            "LINUX_INTEGRATION_SHARDS": _SHARD_COUNT,
             "GITHUB_STEP_SUMMARY": str(ws / "_summary"),
             "PATH": f"{bindir}:/usr/bin:/bin",
         },
@@ -171,25 +175,30 @@ def test_the_shard_report_runs_only_on_records(
     ("markers", "records", "rc", "message"),
     [
         # A cancelled shard: not judged, whatever was uploaded.
-        ((), False, 0, "only 0 of 4 Linux shards finished"),
-        (("1",), False, 0, "only 1 of 4 Linux shards finished"),
-        (("2",), True, 0, "only 1 of 4 Linux shards finished"),
-        (("1", "4"), True, 0, "only 2 of 4 Linux shards finished"),
+        ((), False, 0, f"only 0 of {_SHARD_COUNT} Linux shards finished"),
+        (("1",), False, 0, f"only 1 of {_SHARD_COUNT} Linux shards finished"),
+        (("2",), True, 0, f"only 1 of {_SHARD_COUNT} Linux shards finished"),
+        (
+            _ALL_SHARDS[:-1],
+            True,
+            0,
+            f"only {len(_ALL_SHARDS) - 1} of {_SHARD_COUNT} Linux shards finished",
+        ),
         # All finished and none recorded the PR tier: a real failure.
         (
-            ("1", "2", "3", "4"),
+            _ALL_SHARDS,
             False,
             1,
             "no Linux shard uploaded edit corpus coverage records",
         ),
         # All finished with records: the report decides (a stub that fails).
-        (("1", "2", "3", "4"), True, 1, ""),
+        (_ALL_SHARDS, True, 1, ""),
     ],
     ids=[
         "none-finished",
         "shard1-only",
         "shard2-only-with-records",
-        "two-of-three",
+        "one-shard-missing",
         "all-no-records",
         "all-report-fails",
     ],
@@ -213,7 +222,11 @@ def test_the_floor_is_judged_only_when_every_shard_finished(
     result = run_step(
         _FLOOR,
         workspace=ws,
-        env={"GITHUB_STEP_SUMMARY": str(ws / "_s"), "PATH": f"{bindir}:/usr/bin:/bin"},
+        env={
+            "LINUX_INTEGRATION_SHARDS": _SHARD_COUNT,
+            "GITHUB_STEP_SUMMARY": str(ws / "_s"),
+            "PATH": f"{bindir}:/usr/bin:/bin",
+        },
     )
     assert result.returncode == rc, result.stdout + result.stderr
     assert message in result.stdout + result.stderr
@@ -223,7 +236,7 @@ def test_the_floor_is_judged_only_when_every_shard_finished(
 def test_the_floor_requires_one_marker_from_each_shard(tmp_path: Path) -> None:
     files = {
         f"edit-corpus-coverage/edit-corpus-coverage-shard{n}/shard-1.done": ""
-        for n in range(1, 5)
+        for n in _ALL_SHARDS
     }
     files["edit-corpus-coverage/edit-corpus-coverage-shard1/pr-abc.json"] = "{}"
     ws = make_workspace(tmp_path, files=files)
@@ -231,19 +244,24 @@ def test_the_floor_requires_one_marker_from_each_shard(tmp_path: Path) -> None:
     result = run_step(
         _FLOOR,
         workspace=ws,
-        env={"GITHUB_STEP_SUMMARY": str(ws / "_s"), "PATH": f"{bindir}:/usr/bin:/bin"},
+        env={
+            "LINUX_INTEGRATION_SHARDS": _SHARD_COUNT,
+            "GITHUB_STEP_SUMMARY": str(ws / "_s"),
+            "PATH": f"{bindir}:/usr/bin:/bin",
+        },
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "only 1 of 4 Linux shards finished" in result.stdout
+    assert f"only 1 of {_SHARD_COUNT} Linux shards finished" in result.stdout
 
 
 def test_the_floor_only_waits_for_linux_shards() -> None:
-    jobs = yaml.safe_load(read_repo_text(WORKFLOW_DIR / _WF))["jobs"]
+    jobs = _CONFIG["jobs"]
     dependency = jobs["edit-corpus-coverage"]["needs"]
     assert isinstance(dependency, str)
     matrix = jobs[dependency]["strategy"]["matrix"]["include"]
     assert all(entry["os"].startswith("ubuntu") for entry in matrix)
-    assert {entry["shard"] for entry in matrix} == {1, 2, 3, 4}
+    assert len(matrix) == len(_ALL_SHARDS)
+    assert {str(entry["shard"]) for entry in matrix} == set(_ALL_SHARDS)
     native = jobs["integration-native"]
     assert set(native["strategy"]["matrix"]["os"]) == {
         "macos-latest",

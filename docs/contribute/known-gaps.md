@@ -416,6 +416,41 @@ An unsupported target or incomplete device replay reports unavailable source evi
 `false-clean` — The directory form resolves PDB/DWP/dSYM artifacts, but no dump path consumes them, so the debug evidence is dropped. [Full write-up](known-gaps/a-resolved-pdbdwpdsym-artifact-reaches-no-dump-path.md)
 <!-- no-canary: needs PDB (MSVC) or dSYM (Apple) artifacts; the DWP half needs split-DWARF packaging not in CI -->
 
+#### GCC split DWARF sidecars leave offset changes undetected
+
+**Status (2026-12-07): OPEN.** On Linux x86-64, the DWARF-only comparison returns `NO_CHANGE` for a field-offset change with matching GCC `.dwo` sidecars available. GNU readelf follows both sidecar links and the frozen client reads the reordered fields. Inline DWARF reports both offsets.
+
+`false-clean` — The linked skeletons omit layout DIEs. [Full write-up](known-gaps/gcc-split-dwarf-sidecars-leave-offset-changes-undetected.md)
+<!-- canary: tests/test_compiler_split_dwarf.py::test_rebuild_split_dwarf_schedules_against_all_ordered_profiles -->
+
+#### GCC Zstandard-compressed DWARF fails acquisition
+
+**Status (2026-12-07): OPEN.** GCC and GNU binutils produce valid ELF sections with `ELFCOMPRESS_ZSTD`. The DWARF-only comparison fails acquisition with `Unknown compression type: 0x2`. GNU objcopy decompresses the sections and the inline layouts become comparable.
+
+`coverage` — The binary workflow cannot read the compressed layout evidence in place. [Full write-up](known-gaps/gcc-zstandard-compressed-dwarf-fails-acquisition.md)
+<!-- canary: tests/test_compiler_split_dwarf.py::test_rebuild_split_dwarf_schedules_against_all_ordered_profiles -->
+
+#### Reduced GCC debug level reports signature breaks on an unchanged library
+
+**Status (2026-12-07): OPEN.** A live Linux ELF comparison using DWARF 5 for the same GCC C++ source built with `-g` and `-g1` reports type removal and function return and parameter changes. The frozen client and exported symbol remain the same.
+
+`false-positive` — A replacement with limited DWARF lacks the declarations available in the baseline. [Full write-up](known-gaps/reduced-gcc-debug-level-reports-signature-breaks.md)
+<!-- canary: tests/test_compiler_debug_levels.py::test_rebuild_debug_level_schedules_against_all_ordered_flags -->
+
+#### GCC aggregate debug filtering hides field-offset changes
+
+**Status (2026-12-07): OPEN.** On Linux ELF with DWARF 5, GCC's detailed aggregate filter can leave only declaration DIEs for exposed records. The binary-only CLI reports `NO_CHANGE` after fields are reordered, while the frozen client observes the changed offsets.
+
+`false-clean` — A declaration DIE supplies the record name without member layout. [Full write-up](known-gaps/gcc-aggregate-debug-filtering-hides-field-offset-changes.md)
+<!-- canary: tests/test_compiler_struct_debug.py::test_rebuild_struct_debug_schedule_against_complete_domain -->
+
+#### A client-owned key function can hide a polymorphic layout change
+
+**Status (2026-12-07): OPEN.** With ordinary GCC debug emission, a provider whose polymorphic class key function is defined in the client can contain only a class declaration. The binary-only CLI returns `NO_CHANGE` on reordered members that the frozen client observes.
+
+`false-clean` — Forcing the provider to emit the class definition exposes the changed offsets. [Full write-up](known-gaps/client-owned-key-function-hides-polymorphic-layout-change.md)
+<!-- canary: tests/test_compiler_debug_retention.py::test_rebuild_debug_retention_schedules_and_class_diagnostics -->
+
 #### A failed header parse on PE or Mach-O falls back to export-table mode and can exit 0 (2026-11-01)
 
 **Status (recorded 2026-11-01): OPEN.** `workflows/dump/header_scoped.py` catches any header-parse failure of a PE or Mach-O binary, warns `Falling back to export-table mode -- --header/--include were ignored`, and returns an export-table snapshot. The run then reads `requested_depth: binary` (implicit) and `header_context_status: not_evaluated`, and can exit 0, where the same failure on ELF fails the run. Found by the macOS lane of `tests/test_sided_include_labelled_composition.py`, whose negative control pins the current behaviour on darwin.
