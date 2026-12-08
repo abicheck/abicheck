@@ -140,7 +140,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Programming interface, backends, headers, and namespaces | Host, generic device, CPU AOT, and Intel GPU AOT macro/body edits with real frontend replay at L4 | Standard and backend feature-macro withdrawal, deprecated header and namespace spellings, additional targets and portable extension macros |
 | Common interfaces, properties, and information queries | DPC++ OpenCL handle type change at L2. DPC++ and AdaptiveCpp compile clients of a `max_work_item_sizes` descriptor whose default rank changes | Reference and by-value contracts, additional property combinations, and other information descriptors |
 | Runtime classes | L2 queue overload withdrawal, queue profiling default change, and removal of a USM copy event parameter. DPC++ clients query event status and profiling timestamps at runtime | Platform enumeration, device selectors and aspects, context compatibility, additional queue properties, and other event queries |
-| Data access and storage | L2 `multi_ptr` address spaces, buffer accessor mode, and local accessor rank. L0 direct launch checks for local-accessor captures | Address-space conversions and decoration, host allocation, buffer requirements, additional accessor modes and targets, image and sampler types, shared host memory and synchronization |
+| Data access and storage | L2 `multi_ptr` address spaces, buffer accessor mode, local accessor rank, sampled-image rank, host image-accessor mode, and image-sampler filtering parameter. L0 direct launch checks for local-accessor captures and SPIR-V argument checks for legacy image handles and samplers | Address-space conversions and decoration, buffer requirements, additional accessor modes and targets, device support for SYCL 2020 images, extended image types, shared host memory and synchronization |
 | Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query the allocation kind and owning device after a default-argument change | Allocation capabilities, device-only allocation contracts, and memory lifetime across queue and context boundaries |
 | Parallelism, command groups, and handler | L2 compile witnesses for reduction identity, an `nd_range` default rank change, and a second command-group dependency. L0 launch witnesses for work-group size and rank and named kernel lookup | Further range and item type changes, reducer types and initialization, multi-queue dependencies, hierarchical kernels, and additional handler overloads |
 | Specialization constants | L0 DPC++ snapshots for size changes of same-named constants scoped to the affected kernel, scalar, aggregate, and selected-member default changes, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates, select vector components directly or through function-local storage, and set a constant through the bundle | Escaping pointers, control-flow-dependent stores, other specialization operations, runtime index range analysis, and alternate images with the same registered kernels |
@@ -150,7 +150,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Error handling | L2 and frozen-client witnesses for changing an asynchronous handler from an `exception_list` callback to a single-exception callback. The old handler observes `errc::runtime` at event synchronization | Additional error codes and categories, synchronous exceptions, and delivery at other synchronization points |
 | Data types and stream | L2 compile witnesses for `marray` return extent, `vec` parameter width, a `half` return type, and explicit vector swizzle selection on DPC++ and AdaptiveCpp, and for withdrawal of a stream work-item buffer parameter on DPC++ | Additional `half` arithmetic and swizzle operations, more aggregate types, stream behavior and capabilities, and host/device availability |
 | Synchronization and atomics | L2 compile witnesses for `atomic_ref` default order and scope changes, and for withdrawing the explicit memory scope of a work-group barrier on DPC++ and AdaptiveCpp | Additional barrier and fence scopes, explicit atomic orders and scopes, `atomic_ref` value types and address spaces, device events, and deprecated atomics |
-| Built-ins | L2 compile witnesses for group reduction withdrawal in public and device-only headers, and for withdrawing the requested peer lane of `select_from_group` on DPC++ and AdaptiveCpp | Other group and subgroup constraints, function objects, and math, integer, common, geometric, and relational built-ins |
+| Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
 | Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. L4 parses host and device contexts across DPC++ drivers | Unverified kernel attributes, language restrictions and diagnostics, address-space deduction, frontend arguments, targets, and separate-compilation configurations |
 | Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, and an executable bundle round trip through an OpenCL program | Reduced feature sets, ownership of other OpenCL object types, other bundle states, and offline linking with OpenCL C |
 
@@ -173,6 +173,16 @@ the integer subgroup broadcast and selection case passed on DPC++ with
 OpenCL CPU and AdaptiveCpp with OpenMP. With AdaptiveCpp targeting the
 Intel OpenCL CPU device, both focused binaries passed their assertions
 and then exited with SIGSEGV during shutdown.
+
+On DPC++ 2026.2 with OpenCL CPU, the six Khronos CTS host image and
+host image-accessor cases at `9cdbac28` passed. The device reports
+`aspect::image` as false and supports the Intel legacy-image aspect.
+The legacy campaign changes a sampled image from 2D to 3D and replaces
+a sampled read with an unsampled read. Both live and stored comparisons
+identify the changed named kernel and target. Changing only the result
+calculation preserves the argument ABI. A frozen OpenCL CPU client
+returns 11 before and after both signature edits and 13 after the
+body-only edit.
 
 The specialization-constant campaign builds DPC++ images with one kernel
 per image. The old client sets a value through an input bundle and observes

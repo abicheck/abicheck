@@ -15,13 +15,34 @@ MAX_SPIRV_IMAGE_BYTES = 64 << 20
 _MAGIC = {b"\x03\x02\x23\x07": "<", b"\x07\x23\x02\x03": ">"}
 _MEMORY_MODEL, _ENTRY_POINT = 14, 15
 _VOID, _INT, _FLOAT, _VECTOR = 19, 21, 22, 23
+_IMAGE, _SAMPLER = 25, 26
 _ARRAY, _STRUCT, _POINTER, _FUNCTION_TYPE = 28, 30, 32, 33
 _CONSTANT, _FUNCTION, _PARAMETER, _FUNCTION_END = 43, 54, 55, 56
 _DECORATE, _MEMBER_DECORATE = 71, 72
 _GROUP_DECORATE, _GROUP_MEMBER_DECORATE = 74, 75
 _ARRAY_STRIDE, _PACKED, _OFFSET, _PARAM_ATTR, _ALIGNMENT = 6, 10, 35, 38, 44
 _BY_VALUE = 2
-_TYPES = {_VOID, _INT, _FLOAT, _VECTOR, _ARRAY, _STRUCT, _POINTER, _FUNCTION_TYPE}
+_TYPES = {
+    _VOID,
+    _INT,
+    _FLOAT,
+    _VECTOR,
+    _IMAGE,
+    _SAMPLER,
+    _ARRAY,
+    _STRUCT,
+    _POINTER,
+    _FUNCTION_TYPE,
+}
+_IMAGE_TYPES = {
+    (0, 0): "image1d_t",
+    (0, 1): "image1d_array_t",
+    (1, 0): "image2d_t",
+    (1, 1): "image2d_array_t",
+    (2, 0): "image3d_t",
+    (5, 0): "image1d_buffer_t",
+}
+_IMAGE_ACCESS = {0: "read_only", 1: "write_only", 2: "read_write"}
 
 
 class _Module:
@@ -94,11 +115,32 @@ class _Module:
                     align = self.decorations.get((param_id, _ALIGNMENT))
                     shape = f"byval({shape})" + (f" align={align}" if align else "")
             else:
-                shape = self.shape(type_id)
+                shape = self._parameter_shape(type_id)
             if shape is None:
                 return None
             signature.append(shape)
         return signature
+
+    def _parameter_shape(self, type_id: int) -> str | None:
+        kind, args = self.types.get(type_id, (0, ()))
+        if kind == _SAMPLER:
+            return "sampler_t" if not args else None
+        if kind != _IMAGE:
+            return self.shape(type_id)
+        if len(args) != 8:
+            return None
+        sampled_type, dimension, depth, arrayed, multisampled, sampled, fmt, access = (
+            args
+        )
+        # OpenCL's core image handles use a void sampled type and an unknown
+        # format. Leave depth, multisampling and other image types unreadable.
+        if self.types.get(sampled_type) != (_VOID, ()) or any(
+            (depth, multisampled, sampled, fmt)
+        ):
+            return None
+        image = _IMAGE_TYPES.get((dimension, arrayed))
+        qualifier = _IMAGE_ACCESS.get(access)
+        return f"{image}[{qualifier}]" if image and qualifier else None
 
     def shape(self, type_id: int, depth: int = 24) -> str | None:
         if not depth:

@@ -84,6 +84,71 @@ def test_unknown_argument_is_preserved_in_the_inventory():
     assert read_kernel_arguments(_module()[:-4]) == {KERNEL: None}
 
 
+def _resource_argument_module(order, image_operands, sampler_operands=()):
+    def instruction(opcode, *args):
+        return (((len(args) + 1) << 16) | opcode, *args)
+
+    name = struct.unpack("<2I", KERNEL.encode() + b"\0\0")
+    words = (
+        0x07230203,
+        0x00010000,
+        0,
+        10,
+        0,
+        *instruction(14, 2, 2),
+        *instruction(15, 6, 5, *name),
+        *instruction(19, 1),
+        *instruction(25, 2, 1, *image_operands),
+        *instruction(26, 3, *sampler_operands),
+        *instruction(33, 4, 1, 2, 3),
+        *instruction(54, 1, 5, 0, 4),
+        *instruction(55, 2, 6),
+        *instruction(55, 3, 7),
+        *instruction(248, 8),
+        *instruction(253),
+        *instruction(56),
+    )
+    return struct.pack(f"{order}{len(words)}I", *words)
+
+
+@pytest.mark.parametrize("order", ["<", ">"])
+@pytest.mark.parametrize(
+    ("dimension", "arrayed", "access", "expected"),
+    [
+        (0, 0, 0, "image1d_t[read_only]"),
+        (0, 1, 1, "image1d_array_t[write_only]"),
+        (1, 0, 0, "image2d_t[read_only]"),
+        (1, 1, 2, "image2d_array_t[read_write]"),
+        (2, 0, 0, "image3d_t[read_only]"),
+        (5, 0, 1, "image1d_buffer_t[write_only]"),
+    ],
+)
+def test_opencl_image_dimensions_access_and_sampler(
+    order, dimension, arrayed, access, expected
+):
+    data = _resource_argument_module(order, (dimension, 0, arrayed, 0, 0, 0, access))
+    assert read_kernel_arguments(data) == {KERNEL: [expected, "sampler_t"]}
+
+
+@pytest.mark.parametrize(
+    ("image_operands", "sampler_operands"),
+    [
+        ((1, 0, 0, 0, 0, 0), ()),  # Missing access qualifier.
+        ((1, 0, 0, 0, 0, 0, 3), ()),  # Unknown qualifier.
+        ((1, 1, 0, 0, 0, 0, 0), ()),  # Depth image.
+        ((1, 0, 0, 1, 0, 0, 0), ()),  # Multisampled image.
+        ((2, 0, 1, 0, 0, 0, 0), ()),  # 3D array.
+        ((1, 0, 0, 0, 0, 1, 0), ()),  # Explicit format.
+        ((1, 0, 0, 0, 0, 0, 0), (1,)),  # Malformed sampler.
+    ],
+)
+def test_other_image_and_sampler_arguments_remain_unknown(
+    image_operands, sampler_operands
+):
+    data = _resource_argument_module("<", image_operands, sampler_operands)
+    assert read_kernel_arguments(data) == {KERNEL: None}
+
+
 def _row(arguments, *, target="spir64"):
     return {
         "kernels": [KERNEL],

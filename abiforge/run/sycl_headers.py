@@ -124,6 +124,28 @@ inline sycl::nd_range<Rank> make_tiles(Extent global, Extent local) {
 }
 """
 
+
+_SAMPLED_IMAGE = """namespace sycl { inline namespace _V1 {
+template <int Dimensions, class Allocator> class sampled_image;
+}}
+template <class Allocator>
+inline unsigned sampled_pixel_count(const sycl::sampled_image<RANK, Allocator> &image) {
+    return static_cast<unsigned>(image.size());
+}
+"""
+
+_HOST_IMAGE = """namespace sycl { inline namespace _V1 {
+namespace access { enum class mode : int; }
+template <class T, int Dimensions, access::mode Mode> class host_unsampled_image_accessor;
+}}
+template <class T>
+inline T read_host_pixel(const sycl::host_unsampled_image_accessor<
+        T, 1, static_cast<sycl::access::mode>(ACCESS_MODE)> &image) {
+    return image.read(0);
+}
+"""
+
+
 # Use the DPC++ enum values with forward declarations so this fixture's
 # public AST stays small. The client instantiates it with the SDK's types.
 _MULTI_PTR_DECL = """namespace sycl { inline namespace _V1 {
@@ -208,7 +230,59 @@ class SyclHeaderEdit:
     expected_verdict: str | None = None
 
 
+def _vector_builtin_edit(
+    builtin: str, vector: str, operands: tuple[str, ...], *, scalar_result: bool = False
+) -> SyclHeaderEdit:
+    subject = f"apply_{builtin}"
+    parameters = ", ".join(f"Vector {part}" for part in operands)
+    retained_parameters = ", ".join(f"Vector {part}" for part in operands[:-1])
+    arguments = ", ".join(operands)
+    default_arguments = ", ".join((*operands[:-1], "Vector(4)"))
+    values = [f"sycl::{vector}({index})" for index, _ in enumerate(operands, 1)]
+    old_call = f"{subject}({', '.join(values)})"
+    new_call = f"{subject}({', '.join(values[:-1])})"
+    result = "result" if scalar_result else "result[0]"
+    return SyclHeaderEdit(
+        f"{builtin}_vector_operand_withdrawn",
+        subject,
+        f"""template <class Vector>
+inline auto {subject}({parameters}) {{
+    return {builtin}({arguments});
+}}
+""",
+        f"""template <class Vector>
+inline auto {subject}({retained_parameters}) {{
+    return {builtin}({default_arguments});
+}}
+""",
+        f"""
+void run_builtin(sycl::queue &q, float *out) {{
+    q.single_task([=] {{
+        auto result = {old_call};
+        *out = static_cast<float>({result});
+    }});
+}}
+""",
+        (_PARAMS,),
+        (old_call, new_call),
+    )
+
+
+_PORTABLE_VECTOR_BUILTIN_EDITS = (
+    _vector_builtin_edit("fma", "float4", ("x", "y", "z")),
+    _vector_builtin_edit("clamp", "float4", ("x", "lo", "hi")),
+    _vector_builtin_edit("dot", "float4", ("x", "y"), scalar_result=True),
+)
+_VECTOR_BUILTIN_EDITS = (
+    *_PORTABLE_VECTOR_BUILTIN_EDITS,
+    # The pinned AdaptiveCpp SDK has no matching overloads for these vectors.
+    _vector_builtin_edit("add_sat", "int4", ("x", "y")),
+    _vector_builtin_edit("isgreater", "float4", ("x", "y")),
+)
+
+
 HEADER_EDITS = (
+    *_VECTOR_BUILTIN_EDITS,
     SyclHeaderEdit(
         "reduction_identity_required",
         "make_reduction",
@@ -518,6 +592,59 @@ void use_capture(sycl::queue &q, int *out) {
         expected_verdict="BREAKING",
     ),
     SyclHeaderEdit(
+        "sampled_image_parameter_rank_changed",
+        "sampled_pixel_count",
+        _SAMPLED_IMAGE.replace("RANK", "2"),
+        _SAMPLED_IMAGE.replace("RANK", "3"),
+        """
+unsigned count_pixels(const sycl::sampled_image<2> &image) {
+    return sampled_pixel_count(image);
+}
+""",
+        (_PARAMS, _TEMPLATE_PARAM),
+        ("sycl::sampled_image<2>", "sycl::sampled_image<3>"),
+    ),
+    SyclHeaderEdit(
+        "host_unsampled_image_accessor_mode_changed",
+        "read_host_pixel",
+        _HOST_IMAGE.replace("ACCESS_MODE", "1024"),  # read
+        _HOST_IMAGE.replace("ACCESS_MODE", "1026"),  # read_write
+        """
+sycl::int4 read_pixel(
+    const sycl::host_unsampled_image_accessor<sycl::int4, 1, sycl::access_mode::read> &image) {
+    return read_host_pixel(image);
+}
+""",
+        (_PARAMS, _TEMPLATE_PARAM),
+        ("sycl::access_mode::read>", "sycl::access_mode::read_write>"),
+    ),
+    SyclHeaderEdit(
+        "image_sampler_filter_parameter_withdrawn",
+        "choose_image_sampler",
+        """template <class Sampler, class Filter, class Addressing, class Coordinates>
+inline Sampler choose_image_sampler(Addressing addressing, Coordinates coordinates, Filter filter) {
+    return Sampler{addressing, coordinates, filter};
+}
+""",
+        """template <class Sampler, class Filter, class Addressing, class Coordinates>
+inline Sampler choose_image_sampler(Addressing addressing, Coordinates coordinates) {
+    return Sampler{addressing, coordinates, Filter::nearest};
+}
+""",
+        """
+sycl::image_sampler choose_sampler() {
+    return choose_image_sampler<sycl::image_sampler, sycl::filtering_mode>(
+        sycl::addressing_mode::clamp_to_edge, sycl::coordinate_normalization_mode::unnormalized,
+        sycl::filtering_mode::linear);
+}
+""",
+        (_PARAMS,),
+        (
+            "sycl::coordinate_normalization_mode::unnormalized,\n        sycl::filtering_mode::linear)",
+            "sycl::coordinate_normalization_mode::unnormalized)",
+        ),
+    ),
+    SyclHeaderEdit(
         "stream_work_item_buffer_parameter_withdrawn",
         "make_kernel_stream",
         _STREAM,
@@ -768,6 +895,7 @@ ACPP_HEADER_EDITS = (
         for edit in HEADER_EDITS
         if edit.name in _ACPP_DEVICE_INTERFACES
     )
+    + _PORTABLE_VECTOR_BUILTIN_EDITS
 )
 
 

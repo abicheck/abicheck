@@ -1603,6 +1603,85 @@ def _vector_specialization_edits() -> tuple[SyclEdit, ...]:
     return selected, unused, dynamic, stored, unused_stored
 
 
+def _legacy_image_fields(
+    dimension: int, *, increment: int = 0, sampled: bool = True
+) -> dict[str, str]:
+    extent = "1, 1" if dimension == 2 else "1, 1, 1"
+    coordinates = "2(0, 0)" if dimension == 2 else "4(0, 0, 0, 0)"
+    sample = (
+        """  sampler sample(coordinate_normalization_mode::unnormalized,
+                 addressing_mode::clamp_to_edge, filtering_mode::nearest);
+"""
+        if sampled
+        else ""
+    )
+    capture = ", sample" if sampled else ""
+    read = f"float{coordinates}, sample" if sampled else f"int{coordinates}"
+    return {
+        "reduce": f"""class sy_reduce;
+void reduce(queue &q, float *p) {{
+  const int4 pixel(11, 22, 33, 44);
+  image<{dimension}> input(&pixel, image_channel_order::rgba,
+                           image_channel_type::signed_int32, range<{dimension}>({extent}));
+{sample}  q.submit([&](handler &h) {{
+    auto access = input.get_access<int4, access::mode::read>(h);
+    h.single_task<sy_reduce>([p, access{capture}] {{
+      p[0] = access.read({read})[0] + {increment};
+    }});
+  }}).wait_and_throw();
+}}
+""",
+    }
+
+
+def _legacy_image_argument_edits() -> tuple[SyclEdit, ...]:
+    shape = "(ptr64[5], image{}d_t[read_only], sampler_t)"
+    resized = SyclEdit(
+        "legacy_sampled_kernel_image_rank_changed",
+        _legacy_image_fields(2),
+        _legacy_image_fields(3),
+        "a named kernel's sampled image argument changes rank and retains its sampler",
+        frozenset({_ARGUMENT_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        flags=("-fsycl-targets=spir64", "-Wno-deprecated-declarations"),
+        image_changes={
+            _ARGUMENT_KIND: frozenset(
+                {("_ZTS9sy_reduce", "spir64", shape.format(2), shape.format(3))}
+            ),
+        },
+    )
+    unchanged = replace(
+        resized,
+        name="legacy_sampled_kernel_body_changed_argument_abi_stable",
+        new=_legacy_image_fields(2, increment=2),
+        why="the image rank, access qualifier and sampler stay stable when the kernel body changes",
+        expected=frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        image_changes={_ARGUMENT_KIND: frozenset()},
+    )
+    sampler_removed = replace(
+        resized,
+        name="legacy_kernel_sampler_argument_removed",
+        new=_legacy_image_fields(2, sampled=False),
+        why="a legacy kernel switches to an unsampled read of the same image argument",
+        image_changes={
+            _ARGUMENT_KIND: frozenset(
+                {
+                    (
+                        "_ZTS9sy_reduce",
+                        "spir64",
+                        shape.format(2),
+                        "(ptr64[5], image2d_t[read_only])",
+                    )
+                }
+            ),
+        },
+    )
+    return resized, unchanged, sampler_removed
+
+
 def _same_image_local_specialization_edits() -> tuple[SyclEdit, SyclEdit]:
     separate = next(
         edit
@@ -1645,6 +1724,7 @@ EDITS = (
     _composite_specialization_edit(padded=False, debug=True),
     _resized_composite_specialization_edit(),
     *_vector_specialization_edits(),
+    *_legacy_image_argument_edits(),
     *(
         _cpu_aot_edit(edit, _CPU_AOT_WIDTHS[edit.name])
         for edit in _BASE_EDITS
