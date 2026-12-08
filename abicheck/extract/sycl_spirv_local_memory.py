@@ -107,26 +107,32 @@ class LocalSpecializationMemory:
                 self._alias(op, args, source)
                 return None
         elif op == _STORE and len(args) >= 2:
-            target, value = args[:2]
-            if escaped := self.aliases.get(value):
-                escaped.slot.uncertain = True
-            if destination := self.aliases.get(target):
-                return self._store(destination, value, args[2:])
-            return None
+            return self._observe_store(args)
         elif op == _LOAD and len(args) >= 3:
             if source := self.aliases.get(args[2]):
                 self._load(source, args[0], args[3:])
             return None
         elif op in (_LIFETIME_START, _LIFETIME_STOP) and len(args) == 2:
-            if pointer := self.aliases.get(args[0]):
-                if op == _LIFETIME_STOP:
-                    pointer.slot.ended = True
-                elif pointer.slot.stores:
-                    pointer.slot.uncertain = True
+            self._observe_lifetime(op, args[0])
             return None
         for pointer_id in self.aliases.keys() & args:
             self.aliases[pointer_id].slot.uncertain = True
         return None
+
+    def _observe_store(self, args: tuple[int, ...]) -> int | None:
+        target, value = args[:2]
+        if escaped := self.aliases.get(value):
+            escaped.slot.uncertain = True
+        if destination := self.aliases.get(target):
+            return self._store(destination, value, args[2:])
+        return None
+
+    def _observe_lifetime(self, op: int, pointer_id: int) -> None:
+        if pointer := self.aliases.get(pointer_id):
+            if op == _LIFETIME_STOP:
+                pointer.slot.ended = True
+            elif pointer.slot.stores:
+                pointer.slot.uncertain = True
 
     def selected(self) -> Iterable[tuple[int, set[tuple[int, ...]] | None]]:
         for slot in self.stores:

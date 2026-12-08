@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (455 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (456 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -335,6 +335,7 @@ One row per `ChangeKind` (455 total). Columns fuse the verdict partition (`check
 | `suppression_would_hide_public_break` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `suppression_would_hide_public_break` | — |
 | `sycl_backend_driver_req_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `sycl_backend_driver_req_changed` | — |
 | `sycl_device_export_removed` | breaking | `BREAKING` | `error` | L0 | `sycl_device_export_removed` | — |
+| `sycl_device_function_abi_changed` | breaking | `BREAKING` | `error` | L0 | `sycl_device_function_abi_changed` | — |
 | `sycl_device_global_size_changed` | breaking | `BREAKING` | `error` | L0 | `sycl_device_global_size_changed` | — |
 | `sycl_image_coverage_unknown` | informational | `COMPATIBLE` | `warning` | L0 | `sycl_image_coverage_unknown` | — |
 | `sycl_image_packaging_changed` | informational | `COMPATIBLE` | `warning` | L0 | `sycl_image_packaging_changed` | — |

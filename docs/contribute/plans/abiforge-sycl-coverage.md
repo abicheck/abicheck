@@ -8,9 +8,9 @@ generated: false
 # abiforge: SYCL coverage
 
 Status (2026-12-08): **step 1 done, step 3 in progress** — the `sycl` scope
-bucket (`abiforge/coverage_scope.py`) is in scope, so the 22 SYCL
-`ChangeKind`s are counted in `abiforge/coverage_ledger.json`. The synthetic
-operators cover 21 and the DPC++ campaign declares the kernel argument kind.
+bucket (`abiforge/coverage_scope.py`) counts 23 SYCL
+`ChangeKind`s in `abiforge/coverage_ledger.json`. The synthetic operators
+and the real DPC++ campaigns provide their coverage.
 Step 4 is done
 by `run/sycl_dpcpp.py` (real icpx builds, OpenCL CPU execution); step 2 is
 done: `run/sycl_toolchains.py` is the toolchain axis (icpx for the DPC++
@@ -19,7 +19,7 @@ edits, acpp for the AdaptiveCpp edits of `run/sycl_acpp.py`;
 marker, and every judged edit is a `sycl`-tier coverage cell, so
 `verified_floor["sycl"]` holds the kinds real builds verified and
 `scripts/run_sycl_lane.py` fails CI when one drops. The floor covers all
-22 SYCL-specific kinds, plus generic C++ and source findings exercised
+23 SYCL-specific kinds, plus generic C++ and source findings exercised
 by SYCL clients.
 
 ## Where coverage stands
@@ -31,6 +31,7 @@ by SYCL clients.
 | `SYCL_RUNTIME_VERSION_CHANGED`, `SYCL_BACKEND_DRIVER_REQ_CHANGED` | `operators/sycl.py` on `c_sycl_rt`: the runtime's versioned file (`libsycl.so.9.0.0`) and the driver SONAME the plugin `dlopen`s (`libOpenCL.so.1`), read by `abicheck/extract/sycl_runtime_versions.py` | covered |
 | `SYCL_KERNEL_ASPECT_REQUIRED`, `SYCL_KERNEL_LAUNCH_SIZE_REQUIRED`, `SYCL_KERNEL_REMOVED`, `SYCL_DEVICE_GLOBAL_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_REMOVED`, `SYCL_SPEC_CONSTANT_DEFAULT_CHANGED`, `SYCL_DEVICE_EXPORT_REMOVED` | `operators/sycl.py` on `c_elf` (`elf.sycl_props`: DPC++ property sets) | covered |
 | `SYCL_KERNEL_ARGUMENT_ABI_CHANGED` | `run/sycl_dpcpp.py` verifies OpenCL CPU launches and native PVC and BMG widths. `run/sycl_cuda.py` checks CUBIN parameter layouts with NVIDIA's `cuobjdump` | covered |
+| `SYCL_DEVICE_FUNCTION_ABI_CHANGED` | `run/sycl_device_functions.py` verifies registered SPIR-V function replacements against a frozen OpenCL CPU client. `run/sycl_mixed_opencl.py` detects loss of a compatible provider when a kernel changes from a local definition to an import | covered |
 | `SYCL_OVERLOAD_SET_REMOVED` | `operators/sycl.py` on the gated `cxx_sycl` seed (each entry point has a host and a `sycl::queue&` overload; the queue type is only declared, so g++ and clang build it); `run/onedal_sycl.py` checks the same on oneDAL with icpx | covered |
 
 The siblings are plain C shared objects: they model the runtime inventory a
@@ -170,7 +171,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Data types and stream | L2 compile witnesses for `marray` return extent, `vec` parameter width, a `half` return type, and explicit vector swizzle selection on DPC++ and AdaptiveCpp, and for withdrawal of a stream work-item buffer parameter on DPC++ | Additional `half` arithmetic and swizzle operations, more aggregate types, stream behavior and capabilities, and host/device availability |
 | Synchronization and atomics | DPC++ and AdaptiveCpp L2 compile witnesses for `atomic_ref` default order, default scope, and address space changes, and for withdrawal of explicit work-group barrier and fence scopes and the separate compare-exchange failure order. A DPC++ OpenCL CPU client exercises successful and failed compare-exchange. Widening the atomic operand reports `atomic64` for the same kernel in live and saved comparisons. Changing signedness at the same width preserves compatibility | Other barrier and fence scopes, other explicit atomic order and scope combinations, other `atomic_ref` value types and address spaces, devices without `atomic64`, device events, and deprecated atomics |
 | Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
-| Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers and AdaptiveCpp generic, OpenMP, and combined generic and OpenMP compiler actions | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, AdaptiveCpp GPU and mixed CPU/GPU targets, and separate-compilation configurations |
+| Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. Separately linked SPIR-V providers have frozen-caller checks for scalar arguments and returns, pointer element and address space, and by-value calling conventions. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers and AdaptiveCpp generic, OpenMP, and combined generic and OpenMP compiler actions | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, AdaptiveCpp GPU and mixed CPU/GPU targets, and separate-compilation configurations |
 | Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, native kernel ownership, and native context, queue, single-event, and buffer round trips. AbiForge reloads and links two compiled OpenCL C objects through the OpenCL runtime. The separate offline case links a SYCL kernel with an OpenCL C helper and checks the argument ABI of the packaged image it launches | Reduced feature sets, early release of imported contexts and queues, importing multiple events, other OpenCL object types and bundle states, other toolchains for offline linking, and mixed-language online linking |
 
 Track implementation contracts alongside the core matrix. DPC++ image
@@ -410,9 +411,16 @@ the entry, the export declaration, the function definition, or the caller's
 import declaration. The checker attributes each loss to the calling kernel
 in live and stored comparisons. A kernel-name property can coexist with an
 empty registration table, which DPC++ 2026.2 rejects in the control.
-Changing a separately linked function's signature while keeping its
-export name remains open. DPC++ rejects the tested `int`-to-`long` and
-`int`-to-`float` changes at link time.
+The checker detects ABI changes when a registered SPIR-V export keeps
+its name and changes its signature. A frozen caller on OpenCL CPU fails to
+link after changes to a scalar parameter or pointer address space. Changes
+to a return type, a pointee type, or the by-value calling convention produce
+an incorrect result in the tested cases. Edits that preserve the signature
+keep the frozen caller working and produce `NO_CHANGE`. A kernel that moves
+from a local definition to an incompatible registered export gets a finding
+scoped to that kernel and target. The oracle verifies the finding in live
+and stored comparisons. Recursive pointee types, indirect calls, and
+device-function signatures in native backends remain open.
 
 The function-object case uses its C++ type as the implicit kernel name.
 Checker identifies the wider scalar member under that name, and OpenCL

@@ -341,6 +341,15 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
+        "sycl_device_function_abi_changed",
+        _B,
+        impact="Device callers can fail to link or misinterpret arguments or results when the device function signature changes.",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF_X86_64,),
+    ),
+    _E(
         "sycl_device_export_removed",
         _B,
         impact="A consumer whose device code calls the SYCL_EXTERNAL function fails when the runtime links its device image.",

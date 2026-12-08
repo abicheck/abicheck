@@ -5,18 +5,24 @@ from __future__ import annotations
 
 import struct
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .sycl_spirv_arguments import (
+    _CONSTANT,
     _DECORATE,
     _ENTRY_POINT,
     _FUNCTION,
     _FUNCTION_END,
+    _FUNCTION_TYPE,
     _GROUP_DECORATE,
     _GROUP_MEMBER_DECORATE,
+    _MEMBER_DECORATE,
     _MEMORY_MODEL,
+    _PARAMETER,
+    _TYPES,
     _instructions,
     _kernel_entry,
+    _Module,
     _spirv_order,
     _spirv_string,
 )
@@ -24,6 +30,7 @@ from .sycl_spirv_arguments import (
 _LINKAGE_ATTRIBUTES = 41
 _CALL, _LABEL = 57, 248
 _EXPORT, _IMPORT, _LINK_ONCE_ODR = 0, 1, 2
+_SIGNATURE_TYPES = _TYPES | {_CONSTANT, _MEMBER_DECORATE}
 
 
 @dataclass
@@ -31,6 +38,50 @@ class KernelLinkage:
     exports: list[str]
     entries: set[str]
     calls: dict[str, dict[str, list[str]]]
+    export_signatures: dict[str, str]
+    import_signatures: dict[str, str]
+
+
+def _function_signature(
+    result: int,
+    function_type: int,
+    parameters: list[tuple[int, int]],
+    module: _Module,
+) -> str | None:
+    if len(parameters) > 256 or module.types.get(function_type) != (
+        _FUNCTION_TYPE,
+        (result, *(type_id for type_id, _ in parameters)),
+    ):
+        return None
+    result_shape = module.shape(result)
+    if result_shape is None:
+        return None
+    budget = 8192 - len(result_shape)
+    arguments = []
+    for type_id, param_id in parameters:
+        shape = module.parameter_signature(type_id, param_id)
+        if shape is None:
+            return None
+        budget -= len(shape) + 2
+        if budget < 0:
+            return None
+        arguments.append(shape)
+    return f"{result_shape} ({', '.join(arguments)})"
+
+
+def _function_signatures(
+    names: dict[int, str],
+    functions: dict[int, tuple[int, int, list[tuple[int, int]]]],
+    module: _Module,
+) -> dict[str, str]:
+    shapes: dict[str, str | None] = {}
+    for function, name in names.items():
+        result, function_type, parameters = functions[function]
+        signature = _function_signature(result, function_type, parameters, module)
+        shapes[name] = signature if shapes.get(name, signature) == signature else None
+    return {
+        name: signature for name, signature in shapes.items() if signature is not None
+    }
 
 
 def _reachable_linkage(
@@ -61,91 +112,153 @@ def _reachable_linkage(
     return result
 
 
+@dataclass
+class _LinkageModule:
+    bound: int
+    entries: dict[str, int] = field(default_factory=dict)
+    linkage: dict[int, tuple[str, int]] = field(default_factory=dict)
+    functions: dict[int, tuple[int, int, list[tuple[int, int]]]] = field(
+        default_factory=dict
+    )
+    types: _Module = field(default_factory=lambda: _Module(typed_pointers=True))
+    bodies: set[int] = field(default_factory=set)
+    edges: dict[int, set[int]] = field(default_factory=lambda: defaultdict(set))
+    current: int | None = None
+    opencl: bool = False
+
+    def observe(self, op: int, data: bytes, order: str, start: int, end: int) -> None:
+        if op in _SIGNATURE_TYPES:
+            self.types.instruction(op, self._operands(data, order, start, end))
+        elif op == _ENTRY_POINT:
+            if entry := _kernel_entry(data, order, start, end):
+                name, function = entry
+                if name in self.entries or not 0 < function < self.bound:
+                    raise ValueError("invalid kernel entry")
+                self.entries[name] = function
+        elif op == _MEMORY_MODEL:
+            operands = self._operands(data, order, start, end)
+            if self.opencl or operands not in ((1, 2), (2, 2)):
+                raise ValueError("invalid OpenCL memory model")
+            self.opencl = True
+            self.types.instruction(op, operands)
+        elif op == _DECORATE:
+            self._decorate(data, order, start, end)
+        elif op in (_GROUP_DECORATE, _GROUP_MEMBER_DECORATE):
+            raise ValueError("unsupported grouped linkage decorations")
+        elif op in (_FUNCTION, _PARAMETER, _LABEL, _CALL, _FUNCTION_END):
+            function_end = min(start + 12, end) if op == _CALL else end
+            self._observe_function(op, self._operands(data, order, start, function_end))
+
+    @staticmethod
+    def _operands(data: bytes, order: str, start: int, end: int) -> tuple[int, ...]:
+        return struct.unpack_from(f"{order}{(end - start) // 4}I", data, start)
+
+    def _decorate(self, data: bytes, order: str, start: int, end: int) -> None:
+        if end - start < 8:
+            return
+        target, decoration = struct.unpack_from(order + "II", data, start)
+        if decoration != _LINKAGE_ATTRIBUTES:
+            self.types.instruction(_DECORATE, self._operands(data, order, start, end))
+            return
+        if not 0 < target < self.bound or target in self.linkage or end - start < 16:
+            raise ValueError("invalid linkage decoration")
+        name = _spirv_string(data[start + 8 : end - 4], order)
+        kind = struct.unpack_from(order + "I", data, end - 4)[0]
+        self.linkage[target] = (name, kind)
+
+    def _observe_function(self, op: int, args: tuple[int, ...]) -> None:
+        if op == _FUNCTION:
+            self._begin_function(args)
+        elif op == _PARAMETER:
+            if self.current is not None:
+                self._parameter(args)
+        elif op == _LABEL:
+            if self.current is None or len(args) != 1:
+                raise ValueError("invalid block label")
+            self.bodies.add(self.current)
+        elif op == _CALL:
+            self._call(args)
+        else:
+            if self.current is None or args:
+                raise ValueError("invalid function end")
+            self.current = None
+
+    def _begin_function(self, args: tuple[int, ...]) -> None:
+        if self.current is not None or len(args) != 4:
+            raise ValueError("invalid function header")
+        result, function, _, function_type = args
+        if not 0 < function < self.bound or function in self.functions:
+            raise ValueError("invalid function ID")
+        self.current = function
+        self.functions[function] = (result, function_type, [])
+
+    def _parameter(self, args: tuple[int, ...]) -> None:
+        assert self.current is not None
+        parameters = self.functions[self.current][2]
+        if len(parameters) > 256:
+            return
+        # Unreadable parameters invalidate the optional shape.
+        if len(args) != 2 or not all(0 < arg < self.bound for arg in args):
+            parameters.append((0, 0))
+        else:
+            parameters.append((args[0], args[1]))
+
+    def _call(self, args: tuple[int, ...]) -> None:
+        if self.current is None or self.current not in self.bodies or len(args) < 3:
+            raise ValueError("invalid function call")
+        callee = args[2]
+        if not 0 < callee < self.bound:
+            raise ValueError("invalid call target")
+        self.edges[self.current].add(callee)
+
+    def symbols(self) -> tuple[dict[int, str], dict[int, str]]:
+        exports: dict[int, str] = {}
+        imports: dict[int, str] = {}
+        for function in self.linkage.keys() & self.functions:
+            name, kind = self.linkage[function]
+            if kind == _IMPORT and function not in self.bodies:
+                imports[function] = name
+            elif kind in (_EXPORT, _LINK_ONCE_ODR) and function in self.bodies:
+                exports[function] = name
+            else:
+                raise ValueError("linkage attributes disagree with the function body")
+        return exports, imports
+
+
 def read_kernel_linkage(data: bytes) -> KernelLinkage | None:
     """Return image exports and the named functions reached by direct calls."""
     order = _spirv_order(data)
     if order is None:
         return None
-    bound = struct.unpack_from(order + "I", data, 12)[0]
-    entries: dict[str, int] = {}
-    linkage: dict[int, tuple[str, int]] = {}
-    functions: set[int] = set()
-    bodies: set[int] = set()
-    edges: dict[int, set[int]] = defaultdict(set)
-    current = None
-    opencl = False
+    module = _LinkageModule(struct.unpack_from(order + "I", data, 12)[0])
     try:
         for op, start, end in _instructions(data, order):
-            if op == _ENTRY_POINT:
-                if entry := _kernel_entry(data, order, start, end):
-                    kernel, function = entry
-                    if kernel in entries or not 0 < function < bound:
-                        return None
-                    entries[kernel] = function
-            elif op == _MEMORY_MODEL:
-                if (
-                    opencl
-                    or end - start != 8
-                    or struct.unpack_from(order + "II", data, start)
-                    not in ((1, 2), (2, 2))
-                ):
-                    return None
-                opencl = True
-            elif op == _DECORATE and end - start >= 8:
-                target, decoration = struct.unpack_from(order + "II", data, start)
-                if decoration != _LINKAGE_ATTRIBUTES:
-                    continue
-                if not 0 < target < bound or target in linkage or end - start < 16:
-                    return None
-                name = _spirv_string(data[start + 8 : end - 4], order)
-                kind = struct.unpack_from(order + "I", data, end - 4)[0]
-                linkage[target] = (name, kind)
-            elif op in (_GROUP_DECORATE, _GROUP_MEMBER_DECORATE):
-                return None
-            elif op == _FUNCTION:
-                if current is not None or end - start != 16:
-                    return None
-                current = struct.unpack_from(order + "I", data, start + 4)[0]
-                if not 0 < current < bound or current in functions:
-                    return None
-                functions.add(current)
-            elif op == _LABEL:
-                if current is None or end - start != 4:
-                    return None
-                bodies.add(current)
-            elif op == _CALL:
-                if current is None or current not in bodies or end - start < 12:
-                    return None
-                callee = struct.unpack_from(order + "I", data, start + 8)[0]
-                if not 0 < callee < bound:
-                    return None
-                edges[current].add(callee)
-            elif op == _FUNCTION_END:
-                if current is None or start != end:
-                    return None
-                current = None
+            module.observe(op, data, order, start, end)
+        exports, imports = module.symbols()
     except ValueError:
         return None
-    if not opencl or current is not None or not set(entries.values()) <= bodies:
+    if (
+        not module.opencl
+        or module.current is not None
+        or not set(module.entries.values()) <= module.bodies
+    ):
         return None
-    if any(not targets <= functions for targets in edges.values()):
+    if any(not targets <= module.functions.keys() for targets in module.edges.values()):
         return None
 
-    exports = {}
-    imports = {}
-    for fid in linkage.keys() & functions:
-        name, kind = linkage[fid]
-        if kind == _IMPORT and fid not in bodies:
-            imports[fid] = name
-        elif kind in (_EXPORT, _LINK_ONCE_ODR) and fid in bodies:
-            exports[fid] = name
-        else:
-            return None
     calls = (
-        _reachable_linkage(entries, edges, exports, imports, len(data) // 2)
+        _reachable_linkage(
+            module.entries, module.edges, exports, imports, len(data) // 2
+        )
         if exports or imports
         else {}
     )
     if calls is None:
         return None
-    return KernelLinkage(sorted(set(exports.values())), set(entries), calls)
+    return KernelLinkage(
+        sorted(set(exports.values())),
+        set(module.entries),
+        calls,
+        _function_signatures(exports, module.functions, module.types),
+        _function_signatures(imports, module.functions, module.types),
+    )

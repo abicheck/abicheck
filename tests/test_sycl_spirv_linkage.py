@@ -211,3 +211,76 @@ def test_registered_provider_requires_an_import_declaration(imports, reported):
     assert [(c.symbol, c.field_name) for c in changes] == (
         [("twice", "kernel on spir64")] if reported else []
     )
+
+
+def _provider(signature, *, target="spir64", registered=True):
+    row = _row(
+        target, [], exports=("twice",), declared=("twice",), registered=registered
+    )
+    if signature:
+        row["kernel_linkage"]["export_signatures"] = {"twice": signature}
+    return row
+
+
+def test_registered_export_signature_change_is_reported_once_for_callers():
+    caller = _row(
+        "spir64",
+        ["kernel"],
+        imports=("twice",),
+        calls={"kernel": {"defined": [], "required": ["twice"]}},
+    )
+    caller["kernel_linkage"]["import_signatures"] = {"twice": "i32 (i32)"}
+    changes = compare_sycl_linkage(
+        [caller, _provider("i32 (i32)")],
+        [caller, _provider("f32 (i32)")],
+        set(),
+    )
+    assert [
+        (c.kind, c.symbol, c.field_name, c.old_value, c.new_value) for c in changes
+    ] == [
+        (
+            ChangeKind.SYCL_DEVICE_FUNCTION_ABI_CHANGED,
+            "twice",
+            "spir64",
+            "i32 (i32)",
+            "f32 (i32)",
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("alternates", "reported"),
+    [
+        ([], True),
+        ([_provider("i32 (i32)")], False),
+        ([_provider(None)], False),
+        ([_provider(None, registered=None)], False),
+        ([_provider("i32 (i32)", registered=False)], True),
+        ([_provider("i32 (i32)", target="spir64_gen")], True),
+    ],
+)
+def test_kernel_replacement_requires_a_matching_provider_signature(
+    alternates, reported
+):
+    old = _row(
+        "spir64",
+        ["kernel", "unrelated"],
+        exports=("twice",),
+        calls={"kernel": {"defined": ["twice"], "required": []}},
+    )
+    old["kernel_linkage"]["export_signatures"] = {"twice": "i32 (i32)"}
+    new = _row(
+        "spir64",
+        ["kernel", "unrelated"],
+        imports=("twice",),
+        calls={"kernel": {"defined": [], "required": ["twice"]}},
+    )
+    new["kernel_linkage"]["import_signatures"] = {"twice": "i32 (i32)"}
+    changes = compare_sycl_linkage(
+        [old], [new, _provider("i32 (f32)"), *alternates], set()
+    )
+    assert [(c.kind, c.symbol, c.field_name) for c in changes] == (
+        [(ChangeKind.SYCL_DEVICE_FUNCTION_ABI_CHANGED, "twice", "kernel on spir64")]
+        if reported
+        else []
+    )

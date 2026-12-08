@@ -116,6 +116,12 @@ def _kernel_shape(data: bytes) -> list[str] | None:
             offset += value
     if offset != len(data) or bank_size is None:
         return None
+    return _parameter_bank_shape(sizes, bank_size)
+
+
+def _parameter_bank_shape(
+    sizes: dict[int, tuple[int, int]], bank_size: int
+) -> list[str] | None:
     end = 0
     shape = []
     for ordinal in range(len(sizes)):

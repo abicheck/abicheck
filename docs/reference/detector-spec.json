@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 455,
+  "count": 456,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -2961,6 +2961,15 @@
       "severity": "error",
       "min_evidence": "L0",
       "doc_slug": "sycl_device_export_removed",
+      "examples": ""
+    },
+    {
+      "kind": "sycl_device_function_abi_changed",
+      "category": "breaking",
+      "default_verdict": "BREAKING",
+      "severity": "error",
+      "min_evidence": "L0",
+      "doc_slug": "sycl_device_function_abi_changed",
       "examples": ""
     },
     {

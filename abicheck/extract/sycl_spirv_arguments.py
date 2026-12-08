@@ -46,7 +46,8 @@ _IMAGE_ACCESS = {0: "read_only", 1: "write_only", 2: "read_write"}
 
 
 class _Module:
-    def __init__(self) -> None:
+    def __init__(self, *, typed_pointers: bool = False) -> None:
+        self.typed_pointers = typed_pointers
         self.address_bits = 0
         self.entries: dict[str, int | None] = {}
         self.entry_ids: set[int] = set()
@@ -55,6 +56,7 @@ class _Module:
         self.functions: dict[int, tuple[int, int, list[tuple[int, int]]]] = {}
         self._completed: set[int] = set()
         self.decorations: dict[tuple[int, int], int] = {}
+        self.by_value_parameters: set[int] = set()
         self.member_offsets: dict[tuple[int, int], int] = {}
         self._shapes: dict[tuple[int, int], str | None] = {}
         self._parameters: list[tuple[int, int]] | None = None
@@ -67,7 +69,15 @@ class _Module:
             self.types[args[0]] = op, args[1:]
         elif op == _CONSTANT and len(args) in (3, 4):
             self.constants[args[1]] = (args[0], *args[2:])
-        elif op == _FUNCTION:
+        elif op in (_FUNCTION, _PARAMETER, _FUNCTION_END):
+            self._observe_function(op, args)
+        elif op == _DECORATE:
+            self._decorate(args)
+        elif op == _MEMBER_DECORATE and len(args) == 4 and args[2] == _OFFSET:
+            self.member_offsets[args[0], args[1]] = args[3]
+
+    def _observe_function(self, op: int, args: tuple[int, ...]) -> None:
+        if op == _FUNCTION:
             self._parameters = None
             self._active = None
             if len(args) == 4 and args[1] in self.entry_ids:
@@ -75,19 +85,25 @@ class _Module:
                 self._completed.discard(args[1])
                 self._parameters = []
                 self.functions[args[1]] = args[0], args[3], self._parameters
-        elif op == _PARAMETER and len(args) == 2 and self._parameters is not None:
-            self._parameters.append((args[0], args[1]))
-        elif op == _FUNCTION_END:
+        elif op == _PARAMETER:
+            if len(args) == 2 and self._parameters is not None:
+                self._parameters.append((args[0], args[1]))
+        else:
             if not args and self._active is not None:
                 self._completed.add(self._active)
             self._active = None
             self._parameters = None
-        elif op == _DECORATE and len(args) == 3:
-            self.decorations[args[0], args[1]] = args[2]
-        elif op == _DECORATE and len(args) == 2 and args[1] == _PACKED:
+
+    def _decorate(self, args: tuple[int, ...]) -> None:
+        if len(args) == 3:
+            target, kind, value = args
+            if kind == _PARAM_ATTR:
+                if value == _BY_VALUE:
+                    self.by_value_parameters.add(target)
+            else:
+                self.decorations[target, kind] = value
+        elif len(args) == 2 and args[1] == _PACKED:
             self.decorations[args[0], _PACKED] = 1
-        elif op == _MEMBER_DECORATE and len(args) == 4 and args[2] == _OFFSET:
-            self.member_offsets[args[0], args[1]] = args[3]
 
     def entry(self, name: str, function: int) -> None:
         self.entries[name] = None if name in self.entries else function
@@ -106,20 +122,23 @@ class _Module:
             return None
         signature = []
         for type_id, param_id in params:
-            if self.decorations.get((param_id, _PARAM_ATTR)) == _BY_VALUE:
-                kind, pointee = self.types.get(type_id, (0, ()))
-                if kind != _POINTER or len(pointee) != 2:
-                    return None
-                shape = self.shape(pointee[1])
-                if shape is not None:
-                    align = self.decorations.get((param_id, _ALIGNMENT))
-                    shape = f"byval({shape})" + (f" align={align}" if align else "")
-            else:
-                shape = self._parameter_shape(type_id)
+            shape = self.parameter_signature(type_id, param_id)
             if shape is None:
                 return None
             signature.append(shape)
         return signature
+
+    def parameter_signature(self, type_id: int, param_id: int) -> str | None:
+        if param_id not in self.by_value_parameters:
+            return self._parameter_shape(type_id)
+        kind, pointee = self.types.get(type_id, (0, ()))
+        if kind != _POINTER or len(pointee) != 2:
+            return None
+        shape = self.shape(pointee[1])
+        if shape is None:
+            return None
+        align = self.decorations.get((param_id, _ALIGNMENT))
+        return f"byval({shape})" + (f" align={align}" if align else "")
 
     def _parameter_shape(self, type_id: int) -> str | None:
         kind, args = self.types.get(type_id, (0, ()))
@@ -152,13 +171,21 @@ class _Module:
 
     def _shape(self, type_id: int, depth: int) -> str | None:
         kind, args = self.types.get(type_id, (0, ()))
+        if kind == _VOID and not args and self.typed_pointers:
+            return "void"
         if kind == _INT and len(args) == 2 and 0 < args[0] <= 128:
             return f"i{args[0]}"
         if kind == _FLOAT and len(args) == 1 and args[0] in (16, 32, 64):
             return f"f{args[0]}"
         if kind == _POINTER and len(args) == 2:
-            # A USM pointer is an address. Its pointee is not passed by value.
-            return f"ptr{self.address_bits}[{args[0]}]"
+            # Kernel argument packing only needs the pointer representation.
+            address = f"ptr{self.address_bits}[{args[0]}]"
+            if not self.typed_pointers:
+                return address
+            pointee = self.shape(args[1], depth)
+            if pointee is not None and self.address_bits:
+                return f"{address}<{pointee}>"
+            return None
         if kind in (_ARRAY, _VECTOR) and len(args) == 2:
             base = self.shape(args[0], depth)
             length = self._array_length(args[1]) if kind == _ARRAY else args[1]
@@ -169,20 +196,25 @@ class _Module:
                 return f"{base}[{length}]" + (f" stride={stride}" if stride else "")
             return f"vec{length}<{base}>"
         if kind == _STRUCT and len(args) <= 128:
-            fields = []
-            size = 0
-            for index, member in enumerate(args):
-                field = self.shape(member, depth)
-                if field is None:
-                    return None
-                offset = self.member_offsets.get((type_id, index))
-                fields.append(f"{field}@{offset}" if offset is not None else field)
-                size += len(fields[-1]) + 2
-                if size > 4096:
-                    return None
-            prefix = "packed" if (type_id, _PACKED) in self.decorations else ""
-            return prefix + "{" + ", ".join(fields) + "}"
+            return self._record_shape(type_id, args, depth)
         return None
+
+    def _record_shape(
+        self, type_id: int, members: tuple[int, ...], depth: int
+    ) -> str | None:
+        fields = []
+        size = 0
+        for index, member in enumerate(members):
+            field = self.shape(member, depth)
+            if field is None:
+                return None
+            offset = self.member_offsets.get((type_id, index))
+            fields.append(f"{field}@{offset}" if offset is not None else field)
+            size += len(fields[-1]) + 2
+            if size > 4096:
+                return None
+        prefix = "packed" if (type_id, _PACKED) in self.decorations else ""
+        return prefix + "{" + ", ".join(fields) + "}"
 
     def _array_length(self, result_id: int) -> int | None:
         value = self.constants.get(result_id)

@@ -670,13 +670,20 @@ mapping from registered kernel names to reachable `defined` and `required`
 functions. The optional `registered` flag records whether the image's
 registration table has an entry. A null flag means that the table was
 unreadable. The `declared_imports` list records the wrapper's declared device
-dependencies. A null element marks unavailable linkage evidence.
+dependencies. Optional `export_signatures` and `import_signatures` maps
+key readable function signatures by linkage name. Signatures include result
+and parameter types, pointer width, storage class and pointee, and the
+by-value convention when present. A null element marks unavailable
+linkage evidence.
 The checker uses these facts when a kernel's previous definition or
 registered provider for a required function disappears. With complete
 wrapper and SPIR-V evidence, a replacement provider needs a registration
 entry, a declared export, and a definition in its payload. The calling
 image must declare the import. Older snapshots that lack registration or
-import metadata leave that part of the comparison undecided.
+import metadata leave that part of the comparison undecided. With readable
+signatures, the checker also detects changes to a registered export and
+replacements that no longer satisfy a kernel's existing call. Unreadable or
+conflicting provider signatures can leave the comparison undecided.
 
 The checker uses the registered target identity on these rows to compare
 launch requirements for kernels present in multiple images. Conflicting

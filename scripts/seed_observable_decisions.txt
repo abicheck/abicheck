@@ -24,6 +24,7 @@ sycl_device_global_size_changed  B:ELF_X86_64  # extract/sycl_properties.py: DPC
 sycl_spec_constant_size_changed  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
 sycl_spec_constant_removed  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
 sycl_spec_constant_default_changed  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
+sycl_device_function_abi_changed  B:ELF_X86_64
 sycl_device_export_removed  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
 symbol_size_changed              B:ELF  # st_size in .dynsym; no PE/Mach-O analogue
 symbol_size_changed_const_object B:ELF

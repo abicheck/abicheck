@@ -18,7 +18,12 @@ from pathlib import Path
 import pytest
 from elftools.elf.elffile import ELFFile
 
-from abiforge.run import sycl_cuda, sycl_mixed_opencl, sycl_opencl_usm
+from abiforge.run import (
+    sycl_cuda,
+    sycl_device_functions,
+    sycl_mixed_opencl,
+    sycl_opencl_usm,
+)
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
 from abiforge.run.sycl_headers import HEADER_EDITS, judge_header
 from abiforge.run.sycl_plugins import (
@@ -111,6 +116,7 @@ def test_offline_linked_opencl_c_device_definition_removed(tmp_path, toolchain):
     "case",
     [
         sycl_mixed_opencl.REGISTERED,
+        sycl_mixed_opencl.INCOMPATIBLE_PROVIDER,
         sycl_mixed_opencl.UNREGISTERED,
         sycl_mixed_opencl.PROPERTY_ONLY,
         sycl_mixed_opencl.REGISTRATION_REMOVED,
@@ -121,6 +127,7 @@ def test_offline_linked_opencl_c_device_definition_removed(tmp_path, toolchain):
     ],
     ids=[
         "registered",
+        "incompatible_provider",
         "unregistered",
         "property_only",
         "registration_removed",
@@ -135,6 +142,17 @@ def test_offline_linked_opencl_c_provider_registration(tmp_path, toolchain, case
         record(toolchain, case.name, expected=case.kinds, unavailable=reason)
         pytest.skip(reason)
     assert sycl_mixed_opencl.judge(tmp_path, toolchain, case=case) == []
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize(
+    "case", sycl_device_functions.CASES, ids=lambda case: case.name
+)
+def test_separately_linked_opencl_c_function_signature(tmp_path, toolchain, case):
+    if reason := sycl_mixed_opencl.unavailable(toolchain):
+        sycl_device_functions.record_unavailable(toolchain, case, reason)
+        pytest.skip(reason)
+    assert sycl_device_functions.judge(tmp_path, toolchain, case) == []
 
 
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)

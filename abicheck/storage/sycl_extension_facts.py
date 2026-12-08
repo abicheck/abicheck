@@ -177,6 +177,15 @@ def _kernel_linkage_codec(value: Any) -> list[dict[str, Any] | None]:
             row["declared_imports"]
         ):
             return False
+        for field in ("export_signatures", "import_signatures"):
+            if field in row and (
+                not isinstance(signatures := row[field], dict)
+                or not all(
+                    isinstance(name, str) and isinstance(signature, str)
+                    for name, signature in signatures.items()
+                )
+            ):
+                return False
         kernels = row.get("kernels")
         return (
             names(row.get("exports"))

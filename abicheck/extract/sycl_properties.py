@@ -362,38 +362,53 @@ def _read_image_evidence(
             ),
         }
     else:
-        row["kernel_arguments"] = {
+        _read_spirv_evidence(
+            target, payload, kernels, registered_entries, row, local_constants
+        )
+
+
+def _read_spirv_evidence(
+    target: str,
+    payload: bytes | None,
+    kernels: set[str] | None,
+    registered_entries: set[str] | None,
+    row: dict[str, Any],
+    local_constants: dict[int, _LocalSpecialization],
+) -> None:
+    row["kernel_arguments"] = {
+        "target": target,
+        "arguments": _registered_arguments(payload, kernels, read_kernel_arguments),
+    }
+    if not payload or kernels is None:
+        return
+    linkage = read_kernel_linkage(payload)
+    # The entry table can include a device export omitted by its properties.
+    if linkage is not None and kernels <= linkage.entries.union(linkage.exports):
+        facts: dict[str, Any] = {
             "target": target,
-            "arguments": _registered_arguments(payload, kernels, read_kernel_arguments),
+            "registered": None
+            if registered_entries is None
+            else bool(registered_entries),
+            "exports": linkage.exports,
+            "kernels": {
+                name: calls for name, calls in linkage.calls.items() if name in kernels
+            },
         }
-        if payload and kernels is not None:
-            linkage = read_kernel_linkage(payload)
-            # The entry table can include a device export omitted by its properties.
-            if linkage is not None and kernels <= linkage.entries.union(
-                linkage.exports
-            ):
-                row["kernel_linkage"] = {
-                    "target": target,
-                    "registered": (
-                        None if registered_entries is None else bool(registered_entries)
-                    ),
-                    "exports": linkage.exports,
-                    "kernels": {
-                        name: calls
-                        for name, calls in linkage.calls.items()
-                        if name in kernels
-                    },
-                }
-        if payload and kernels and local_constants:
-            sizes, defaults, members = _kernel_specializations(
-                payload, kernels, local_constants
-            )
-            if sizes:
-                row["kernel_spec_sizes"] = sizes
-            if defaults:
-                row["kernel_spec_defaults"] = defaults
-            if members:
-                row["kernel_spec_default_members"] = members
+        if linkage.export_signatures:
+            facts["export_signatures"] = linkage.export_signatures
+        if linkage.import_signatures:
+            facts["import_signatures"] = linkage.import_signatures
+        row["kernel_linkage"] = facts
+    if kernels and local_constants:
+        sizes, defaults, members = _kernel_specializations(
+            payload, kernels, local_constants
+        )
+        if sizes:
+            row["kernel_spec_sizes"] = sizes
+        if defaults:
+            row["kernel_spec_defaults"] = defaults
+        if members:
+            row["kernel_spec_default_members"] = members
 
 
 _MemberDefaults = dict[str, dict[str, list[SyclSpecMemberDefault]]]

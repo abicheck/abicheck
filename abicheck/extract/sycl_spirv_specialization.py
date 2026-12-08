@@ -109,100 +109,146 @@ def _constant_projection(
     return None
 
 
-def _specialization_results(
-    data: bytes, order: str, spec_ids: set[int]
-) -> _SpecializationValues | None:
-    results: dict[int, int] = {}
-    scalars: set[int] = set()
-    composites: dict[int, tuple[int, ...]] = {}
-    projections: dict[int, tuple[int, tuple[int, ...]]] = {}
-    integer_types: dict[int, int] = {}
-    integer_literals: dict[int, int] = {}
-    composite_types: dict[int, int] = {}
-    memory_types = LocalMemoryTypes()
-    merges: dict[int, tuple[int, ...]] = {}
-    bitwise_operands: dict[int, tuple[int, int]] = {}
-    for op, start, end in _instructions(data, order):
+@dataclass
+class _Declarations:
+    spec_ids: set[int]
+    results: dict[int, int] = field(default_factory=dict)
+    scalars: set[int] = field(default_factory=set)
+    composites: dict[int, tuple[int, ...]] = field(default_factory=dict)
+    projections: dict[int, tuple[int, tuple[int, ...]]] = field(default_factory=dict)
+    integer_types: dict[int, int] = field(default_factory=dict)
+    integer_literals: dict[int, int] = field(default_factory=dict)
+    composite_types: dict[int, int] = field(default_factory=dict)
+    memory_types: LocalMemoryTypes = field(default_factory=LocalMemoryTypes)
+    merges: dict[int, tuple[int, ...]] = field(default_factory=dict)
+    bitwise_operands: dict[int, tuple[int, int]] = field(default_factory=dict)
+
+    def observe(self, op: int, data: bytes, order: str, start: int, end: int) -> None:
         count = (end - start) // 4
-        if op == _DECORATE and count == 3:
+        if op in _SCALAR_SPEC_CONSTANTS and count >= _SCALAR_SPEC_CONSTANTS[op]:
+            self.scalars.add(struct.unpack_from(order + "I", data, start + 4)[0])
+        elif op in (
+            _CONSTANT_COMPOSITE,
+            _SPEC_CONSTANT_COMPOSITE,
+            _SPEC_CONSTANT_OP,
+            _PHI,
+        ):
+            self._composite(op, struct.unpack_from(f"{order}{count}I", data, start))
+        elif op in (_TYPE_INT, _CONSTANT, _CONSTANT_NULL, _BITWISE_AND):
+            self._integer(op, struct.unpack_from(f"{order}{count}I", data, start))
+        elif op == _DECORATE and count == 3:
             result, decoration, spec_id = struct.unpack_from(order + "III", data, start)
-            memory_types.observe(op, (result, decoration, spec_id))
-            if decoration == _SPEC_ID and spec_id in spec_ids:
-                if result in results:
-                    return None
-                results[result] = spec_id
-        elif op in _SCALAR_SPEC_CONSTANTS and count >= _SCALAR_SPEC_CONSTANTS[op]:
-            scalars.add(struct.unpack_from(order + "I", data, start + 4)[0])
-        elif op in (_CONSTANT_COMPOSITE, _SPEC_CONSTANT_COMPOSITE):
-            if count < 3:
-                return None
-            type_id, result, *parts = struct.unpack_from(
-                f"{order}{count}I", data, start
-            )
-            if result in composites:
-                return None
-            composites[result] = tuple(parts)
-            composite_types[result] = type_id
-        elif op == _SPEC_CONSTANT_OP:
-            args = struct.unpack_from(f"{order}{count}I", data, start)
-            if projection := _constant_projection(args):
-                result = args[1]
-                if result in projections:
-                    return None
-                projections[result] = projection
-        elif op == _PHI and 4 <= count <= 2 + 2 * _MAX_PHI_ORIGINS and count % 2 == 0:
-            result_type, result, *incoming = struct.unpack_from(
-                f"{order}{count}I", data, start
-            )
-            origins = tuple(dict.fromkeys(incoming[::2]))
-            if all(composite_types.get(origin) == result_type for origin in origins):
-                if result in merges:
-                    return None
-                merges[result] = origins
-        elif op == _TYPE_INT and count == 3:
-            result, width, _ = struct.unpack_from(order + "III", data, start)
-            if 0 < width <= 64:
-                integer_types[result] = width
-        elif op in (_CONSTANT, _CONSTANT_NULL) and count >= 2:
-            type_id, result = struct.unpack_from(order + "II", data, start)
-            if width := integer_types.get(type_id):
-                if op == _CONSTANT_NULL and count == 2:
-                    integer_literals[result] = 0
-                elif op == _CONSTANT and count == 2 + (width + 31) // 32:
-                    words = struct.unpack_from(f"{order}{count - 2}I", data, start + 8)
-                    number = sum(word << (32 * i) for i, word in enumerate(words))
-                    integer_literals[result] = number & ((1 << width) - 1)
-        elif op == _BITWISE_AND and count == 4:
-            _, result, lhs, rhs = struct.unpack_from(order + "IIII", data, start)
-            if result in bitwise_operands:
-                return None
-            bitwise_operands[result] = (lhs, rhs)
+            self.memory_types.observe(op, (result, decoration, spec_id))
+            if decoration == _SPEC_ID and spec_id in self.spec_ids:
+                if result in self.results:
+                    raise ValueError("duplicate specialization ID decoration")
+                self.results[result] = spec_id
         elif op in LOCAL_MEMORY_TYPE_OPS:
-            memory_types.observe(
+            self.memory_types.observe(
                 op, struct.unpack_from(f"{order}{count}I", data, start)
             )
         elif op in (_GROUP_DECORATE, _GROUP_MEMBER_DECORATE):
-            return None
-    if (
-        not results.keys() <= scalars
-        or len(results) != len(spec_ids)
-        or set(results.values()) != spec_ids
-        or not scalars.isdisjoint(composites)
-        or not projections.keys().isdisjoint(composites)
-        or not projections.keys().isdisjoint(scalars)
-        or not merges.keys().isdisjoint(
-            scalars | composites.keys() | projections.keys()
-        )
-        or not integer_literals.keys().isdisjoint(bitwise_operands)
-        or not (integer_literals.keys() | bitwise_operands.keys()).isdisjoint(
-            scalars | composites.keys() | projections.keys() | merges.keys()
-        )
-    ):
+            raise ValueError("unsupported grouped specialization decorations")
+
+    def _composite(self, op: int, args: tuple[int, ...]) -> None:
+        if op in (_CONSTANT_COMPOSITE, _SPEC_CONSTANT_COMPOSITE):
+            if len(args) < 3 or args[1] in self.composites:
+                raise ValueError("invalid specialization composite")
+            type_id, result, *parts = args
+            self.composites[result] = tuple(parts)
+            self.composite_types[result] = type_id
+        elif op == _SPEC_CONSTANT_OP:
+            if projection := _constant_projection(args):
+                result = args[1]
+                if result in self.projections:
+                    raise ValueError("duplicate specialization projection")
+                self.projections[result] = projection
+        elif 4 <= len(args) <= 2 + 2 * _MAX_PHI_ORIGINS and len(args) % 2 == 0:
+            self._merge(args)
+
+    def _merge(self, args: tuple[int, ...]) -> None:
+        result_type, result, *incoming = args
+        origins = tuple(dict.fromkeys(incoming[::2]))
+        if all(self.composite_types.get(origin) == result_type for origin in origins):
+            if result in self.merges:
+                raise ValueError("duplicate specialization merge")
+            self.merges[result] = origins
+
+    def _integer(self, op: int, args: tuple[int, ...]) -> None:
+        if op == _TYPE_INT and len(args) == 3:
+            result, width, _ = args
+            if 0 < width <= 64:
+                self.integer_types[result] = width
+        elif op in (_CONSTANT, _CONSTANT_NULL) and len(args) >= 2:
+            self._integer_literal(op, args)
+        elif op == _BITWISE_AND and len(args) == 4:
+            _, result, lhs, rhs = args
+            if result in self.bitwise_operands:
+                raise ValueError("duplicate specialization mask")
+            self.bitwise_operands[result] = (lhs, rhs)
+
+    def _integer_literal(self, op: int, args: tuple[int, ...]) -> None:
+        type_id, result, *words = args
+        if width := self.integer_types.get(type_id):
+            if op == _CONSTANT_NULL and not words:
+                self.integer_literals[result] = 0
+            elif op == _CONSTANT and len(words) == (width + 31) // 32:
+                number = sum(word << (32 * i) for i, word in enumerate(words))
+                self.integer_literals[result] = number & ((1 << width) - 1)
+
+    def valid(self) -> bool:
+        if not self.results.keys() <= self.scalars or len(self.results) != len(
+            self.spec_ids
+        ):
+            return False
+        if set(self.results.values()) != self.spec_ids:
+            return False
+        ids = set(self.scalars)
+        for group in (
+            self.composites,
+            self.projections,
+            self.merges,
+            self.integer_literals,
+            self.bitwise_operands,
+        ):
+            if not ids.isdisjoint(group):
+                return False
+            ids.update(group)
+        return True
+
+
+def _specialization_results(
+    data: bytes, order: str, spec_ids: set[int]
+) -> _SpecializationValues | None:
+    declarations = _Declarations(spec_ids)
+    for op, start, end in _instructions(data, order):
+        declarations.observe(op, data, order, start, end)
+    if not declarations.valid():
         return None
-    leaves = {result: {spec_id} for result, spec_id in results.items()}
+    leaves = {result: {spec_id} for result, spec_id in declarations.results.items()}
     values = _SpecializationValues(
-        leaves, composites, integer_literals, composite_types, memory_types, {}, {}
+        leaves,
+        declarations.composites,
+        declarations.integer_literals,
+        declarations.composite_types,
+        declarations.memory_types,
+        {},
+        {},
     )
+    if not _resolve_composites(values, declarations.projections, len(data) // 4):
+        return None
+    _resolve_merges_and_masks(
+        values, declarations.merges, declarations.bitwise_operands
+    )
+    return values
+
+
+def _resolve_composites(
+    values: _SpecializationValues,
+    projections: dict[int, tuple[int, tuple[int, ...]]],
+    budget: int,
+) -> bool:
+    leaves, composites = values.leaves, values.composites
     derived = composites.keys() | projections.keys()
     graph = TopologicalSorter(
         {
@@ -212,7 +258,6 @@ def _specialization_results(
     )
     for result, (source, _) in projections.items():
         graph.add(result, source)
-    budget = len(data) // 4
     for result in graph.static_order():
         if result in projections:
             source, indices = projections[result]
@@ -220,33 +265,40 @@ def _specialization_results(
                 continue
             member = values.element(source, indices)
             if member is None:
-                return None
+                return False
             if member in leaves:
                 leaves[result] = leaves[member]
             if member in composites:
                 composites[result] = composites[member]
-                composite_types[result] = composite_types[member]
-            if member in integer_literals:
-                integer_literals[result] = integer_literals[member]
+                values.composite_types[result] = values.composite_types[member]
+            if member in values.integer_literals:
+                values.integer_literals[result] = values.integer_literals[member]
             continue
         for part in composites.get(result, ()):
             if used := leaves.get(part):
                 budget -= len(used)
                 if budget < 0:
-                    return None
+                    return False
                 leaves.setdefault(result, set()).update(used)
+    return True
+
+
+def _resolve_merges_and_masks(
+    values: _SpecializationValues,
+    merges: dict[int, tuple[int, ...]],
+    bitwise_operands: dict[int, tuple[int, int]],
+) -> None:
     values.merges.update(
         (result, tracked)
         for result, origins in merges.items()
-        if (tracked := tuple(origin for origin in origins if origin in leaves))
+        if (tracked := tuple(origin for origin in origins if origin in values.leaves))
     )
     for result, operands in bitwise_operands.items():
         for operand in operands:
-            mask = integer_literals.get(operand)
+            mask = values.integer_literals.get(operand)
             if mask is not None and mask < _MAX_VECTOR_LANES:
                 values.integer_masks[result] = mask
                 break
-    return values
 
 
 def _value_operands(op: int, args: tuple[int, ...]) -> tuple[int, ...]:
@@ -325,135 +377,189 @@ def _local_storage_values(
     return used
 
 
-def _module_uses(
-    data: bytes, order: str, values: _SpecializationValues
-) -> tuple[dict[str, int], dict[int, _FunctionUses], set[int]] | None:
-    entries: dict[str, int] = {}
-    functions: dict[int, _FunctionUses] = {}
-    unknown: set[int] = set()
-    imports: dict[int, str] = {}
-    ids = set(values.leaves)
-    local_composites = {
-        value: type_id
-        for value, type_id in values.composite_types.items()
-        if value in ids
-    }
+def _observe_function_use(
+    active: _FunctionUses,
+    values: _SpecializationValues,
+    op: int,
+    args: tuple[int, ...],
+    import_name: str,
+    extended: bool,
+    mentions: set[int],
+    memory: LocalSpecializationMemory | None,
+) -> None:
+    # We only resolve direct calls and the OpenCL standard intrinsics.
+    if (
+        op == _ENQUEUE_KERNEL
+        or op >= 4096
+        or (extended and import_name != "OpenCL.std")
+    ):
+        active.opaque = True
+    if op == _LABEL:
+        active.has_body = True
+    if op == _CALL:
+        if len(args) < 3:
+            raise ValueError("invalid specialization call")
+        active.calls.add(args[2])
+    deferred = memory.observe(op, args) if memory is not None else None
+    _record_instruction_uses(active, values, op, args, mentions, deferred)
+
+
+def _record_instruction_uses(
+    active: _FunctionUses,
+    values: _SpecializationValues,
+    op: int,
+    args: tuple[int, ...],
+    mentions: set[int],
+    deferred: int | None,
+) -> None:
+    if values.merges:
+        merged_mentions = values.merges.keys() & args
+        if op in (_COMPOSITE_EXTRACT, _VECTOR_EXTRACT_DYNAMIC) and len(args) >= 3:
+            merged_mentions.discard(args[2])  # Projected below.
+        for merged in merged_mentions:
+            active.values.update(values.merges[merged])
+    if op == _COMPOSITE_EXTRACT:
+        if len(args) < 4:
+            raise ValueError("invalid specialization composite projection")
+        _record_projection(active, values, args[2], args[3:])
+        return  # The remaining operands are literals, types, and result IDs.
+    if op == _VECTOR_EXTRACT_DYNAMIC:
+        if len(args) != 4:
+            raise ValueError("invalid specialization vector projection")
+        _record_dynamic_projection(active, values, args[2], args[3])
+        return
+    uses = values.leaves.keys() & _value_operands(op, args)
+    if deferred is not None:
+        mentions.discard(deferred)
+        uses.discard(deferred)
+    active.values.update(uses)
+    # Unknown operand roles are possible references, never positive uses.
+    active.unknown.update(mentions - uses)
+
+
+@dataclass
+class _ModuleUses:
+    values: _SpecializationValues
+    memory_budget: int
+    local_composites: dict[int, int]
+    entries: dict[str, int] = field(default_factory=dict)
+    functions: dict[int, _FunctionUses] = field(default_factory=dict)
+    unknown: set[int] = field(default_factory=set)
+    imports: dict[int, str] = field(default_factory=dict)
     memory: LocalSpecializationMemory | None = None
-    memory_budget = len(data) // 4
     active: _FunctionUses | None = None
-    opencl = False
-    for op, start, end in _instructions(data, order):
+    opencl: bool = False
+
+    def observe(self, op: int, data: bytes, order: str, start: int, end: int) -> None:
         if op == _ENTRY_POINT:
             if entry := _kernel_entry(data, order, start, end):
                 name, function = entry
-                if name in entries:
-                    return None
-                entries[name] = function
+                if name in self.entries:
+                    raise ValueError("duplicate specialization kernel entry")
+                self.entries[name] = function
         elif op == _EXT_INST_IMPORT:
             name = _spirv_string(data[start + 4 : end], order)
             result = struct.unpack_from(order + "I", data, start)[0]
-            if result in imports:
-                return None
-            imports[result] = name
+            if result in self.imports:
+                raise ValueError("duplicate specialization import")
+            self.imports[result] = name
         elif op == _MEMORY_MODEL:
-            opencl = end - start == 8 and struct.unpack_from(
+            self.opencl = end - start == 8 and struct.unpack_from(
                 order + "II", data, start
             ) in ((1, 2), (2, 2))
         elif op == _FUNCTION:
-            if active is not None or end - start != 16:
-                return None
-            function = struct.unpack_from(order + "I", data, start + 4)[0]
-            if function in functions:
-                return None
-            active = functions[function] = _FunctionUses()
-            if local_composites:
-                memory = LocalSpecializationMemory(
-                    values.memory_types,
-                    values.integer_literals,
-                    local_composites,
-                    memory_budget,
-                )
+            self._begin_function(data, order, start, end)
         elif op == _FUNCTION_END:
-            if active is None or start != end:
-                return None
-            if memory is not None:
-                active.values.update(_local_storage_values(values, memory))
-                memory_budget = memory.budget
-                memory = None
-            active = None
+            self._end_function(start, end)
         elif op not in _METADATA and op not in _SCALAR_SPEC_CONSTANTS:
-            args = struct.unpack_from(f"{order}{(end - start) // 4}I", data, start)
-            extended = op in (_EXT_INST, _EXT_INST_WITH_FORWARD_REFS)
-            import_name = (
-                imports.get(args[2], "") if extended and len(args) >= 4 else ""
+            self._observe_use(
+                op, struct.unpack_from(f"{order}{(end - start) // 4}I", data, start)
             )
-            # Non-semantic sets can refer to constants for debug information.
-            if import_name.startswith("NonSemantic."):
-                continue
-            if op == _PHI and len(args) >= 2 and args[1] in values.merges:
-                continue  # The merge's inputs are recorded at its uses.
-            mentions = ids.intersection(args)
-            if active is None:
-                # Composite declarations are already tracked by their result.
-                # Other initializers or lengths can hide uses from the kernel.
-                if op == _SPEC_CONSTANT_OP and _constant_projection(args) is not None:
-                    continue  # The source and literal path were resolved above.
-                if (
-                    op not in (_CONSTANT_COMPOSITE, _SPEC_CONSTANT_COMPOSITE)
-                    and op not in _NON_VALUE_GLOBALS
-                ):
-                    unknown.update(mentions)
-                    if values.merges:
-                        unknown.update(values.merges.keys() & args)
-                continue
-            # We only resolve direct calls and the OpenCL standard intrinsics.
-            if (
-                op == _ENQUEUE_KERNEL
-                or op >= 4096
-                or (extended and import_name != "OpenCL.std")
-            ):
-                active.opaque = True
-            if op == _LABEL:
-                active.has_body = True
-            if op == _CALL:
-                if len(args) < 3:
-                    return None
-                active.calls.add(args[2])
-            deferred = memory.observe(op, args) if memory is not None else None
-            if values.merges:
-                merged_mentions = values.merges.keys() & args
-                if (
-                    op in (_COMPOSITE_EXTRACT, _VECTOR_EXTRACT_DYNAMIC)
-                    and len(args) >= 3
-                ):
-                    merged_mentions.discard(args[2])  # Projected below.
-                for merged in merged_mentions:
-                    active.values.update(values.merges[merged])
-            if op == _COMPOSITE_EXTRACT:
-                if len(args) < 4:
-                    return None
-                _record_projection(active, values, args[2], args[3:])
-                continue  # The remaining operands are literals, types, and result IDs.
-            if op == _VECTOR_EXTRACT_DYNAMIC:
-                if len(args) != 4:
-                    return None
-                _record_dynamic_projection(active, values, args[2], args[3])
-                continue
-            uses = ids.intersection(_value_operands(op, args))
-            if deferred is not None:
-                mentions.discard(deferred)
-                uses.discard(deferred)
-            active.values.update(uses)
-            # Unknown operand roles are possible references, never positive uses.
-            active.unknown.update(mentions - uses)
+
+    def _begin_function(self, data: bytes, order: str, start: int, end: int) -> None:
+        if self.active is not None or end - start != 16:
+            raise ValueError("invalid specialization function")
+        function = struct.unpack_from(order + "I", data, start + 4)[0]
+        if function in self.functions:
+            raise ValueError("duplicate specialization function")
+        self.active = self.functions[function] = _FunctionUses()
+        if self.local_composites:
+            self.memory = LocalSpecializationMemory(
+                self.values.memory_types,
+                self.values.integer_literals,
+                self.local_composites,
+                self.memory_budget,
+            )
+
+    def _end_function(self, start: int, end: int) -> None:
+        if self.active is None or start != end:
+            raise ValueError("invalid specialization function end")
+        if self.memory is not None:
+            self.active.values.update(_local_storage_values(self.values, self.memory))
+            self.memory_budget = self.memory.budget
+            self.memory = None
+        self.active = None
+
+    def _observe_use(self, op: int, args: tuple[int, ...]) -> None:
+        extended = op in (_EXT_INST, _EXT_INST_WITH_FORWARD_REFS)
+        import_name = (
+            self.imports.get(args[2], "") if extended and len(args) >= 4 else ""
+        )
+        # Non-semantic sets can refer to constants for debug information.
+        if import_name.startswith("NonSemantic."):
+            return
+        if op == _PHI and len(args) >= 2 and args[1] in self.values.merges:
+            return  # The merge's inputs are recorded at its uses.
+        mentions = self.values.leaves.keys() & args
+        if self.active is None:
+            self._observe_global_use(op, args, mentions)
+        else:
+            _observe_function_use(
+                self.active,
+                self.values,
+                op,
+                args,
+                import_name,
+                extended,
+                mentions,
+                self.memory,
+            )
+
+    def _observe_global_use(
+        self, op: int, args: tuple[int, ...], mentions: set[int]
+    ) -> None:
+        # Composite declarations are tracked by their result and projections by
+        # their source and path. Other initializers or lengths can hide uses.
+        if op == _SPEC_CONSTANT_OP and _constant_projection(args) is not None:
+            return
+        if (
+            op not in (_CONSTANT_COMPOSITE, _SPEC_CONSTANT_COMPOSITE)
+            and op not in _NON_VALUE_GLOBALS
+        ):
+            self.unknown.update(mentions)
+            if self.values.merges:
+                self.unknown.update(self.values.merges.keys() & args)
+
+
+def _module_uses(
+    data: bytes, order: str, values: _SpecializationValues
+) -> tuple[dict[str, int], dict[int, _FunctionUses], set[int]] | None:
+    local_composites = {
+        value: type_id
+        for value, type_id in values.composite_types.items()
+        if value in values.leaves
+    }
+    uses = _ModuleUses(values, len(data) // 4, local_composites)
+    for op, start, end in _instructions(data, order):
+        uses.observe(op, data, order, start, end)
     if (
-        active is not None
-        or not opencl
-        or not entries
-        or not set(entries.values()) <= functions.keys()
+        uses.active is not None
+        or not uses.opencl
+        or not uses.entries
+        or not set(uses.entries.values()) <= uses.functions.keys()
     ):
         return None
-    return entries, functions, unknown
+    return uses.entries, uses.functions, uses.unknown
 
 
 def read_specialization_uses(

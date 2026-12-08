@@ -37,8 +37,14 @@ import subprocess
 import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from abiforge.run.sycl_toolchains import ICPX, SyclToolchain, record, selected
+
+if TYPE_CHECKING:
+    from abicheck.model.snapshot import AbiSnapshot
+    from abiforge.checkers.protocol import Judgement
+
 
 DEPS = "-fsycl-allow-device-image-dependencies"
 
@@ -2935,6 +2941,39 @@ class Outcome:
         return not self.problems
 
 
+def _image_finding_problems(
+    edit: SyclEdit,
+    root: Path,
+    sides: dict[str, AbiSnapshot],
+    live: Judgement,
+) -> list[str]:
+    from abiforge.checkers.abicheck import CHECKER, round_trip_snapshot
+
+    problems = []
+    stored = {}
+    for side, snap in sides.items():
+        path = root / side / "library.abi.json"
+        stored[side] = round_trip_snapshot(snap, path)
+    persisted = CHECKER.judge(stored["old"], stored["new"])
+    for input_type, judged in (("live", live), ("stored", persisted)):
+        for kind, expected in edit.image_changes.items():
+            changes = {
+                (
+                    finding.symbol,
+                    finding.field_name or "",
+                    finding.old_value or "",
+                    finding.new_value or "",
+                )
+                for finding in judged.findings
+                if finding.kind.lower() == kind
+            }
+            if changes != expected:
+                problems.append(
+                    f"{input_type} {kind} findings {sorted(changes)} != {sorted(expected)}"
+                )
+    return problems
+
+
 def judge(
     edit: SyclEdit,
     root: Path,
@@ -2944,7 +2983,7 @@ def judge(
 ) -> Outcome:
     """Build *edit*, ask the checker, and run the consumer when declared."""
     root = root.resolve()
-    from abiforge.checkers.abicheck import CHECKER, round_trip_snapshot, snapshot
+    from abiforge.checkers.abicheck import CHECKER, snapshot
 
     sides = {}
     new_flags = edit.flags if edit.new_flags is None else edit.new_flags
@@ -2973,27 +3012,7 @@ def judge(
     if missing := edit.also - set(kinds):
         problems.append(f"missing {sorted(missing)}")
     if edit.image_changes:
-        stored = {}
-        for side, snap in sides.items():
-            path = root / side / "library.abi.json"
-            stored[side] = round_trip_snapshot(snap, path)
-        persisted = CHECKER.judge(stored["old"], stored["new"])
-        for input_type, judged in (("live", result), ("stored", persisted)):
-            for kind, expected in edit.image_changes.items():
-                changes = {
-                    (
-                        finding.symbol,
-                        finding.field_name or "",
-                        finding.old_value or "",
-                        finding.new_value or "",
-                    )
-                    for finding in judged.findings
-                    if finding.kind.lower() == kind
-                }
-                if changes != expected:
-                    problems.append(
-                        f"{input_type} {kind} findings {sorted(changes)} != {sorted(expected)}"
-                    )
+        problems.extend(_image_finding_problems(edit, root, sides, result))
     if "exported_object_alignment_reduced" in kinds:
         problems.append("runtime-header placement noise")
     rank = _ORDER.index(result.verdict) if result.verdict in _ORDER else -1

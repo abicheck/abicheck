@@ -208,7 +208,9 @@ def derived_owed_kinds() -> frozenset[str]:
 def declared_kinds() -> dict[str, frozenset[str]]:
     """ChangeKind name -> the corpus operators and DPC++ edits that declare it."""
     from abiforge.operators import OPERATORS
+    from abiforge.run.sycl_device_functions import declared_edits
     from abiforge.run.sycl_dpcpp import EDITS
+    from abiforge.run.sycl_mixed_opencl import FUNCTION_KIND, INCOMPATIBLE_PROVIDER
 
     out: dict[str, set[str]] = {}
     for op in OPERATORS:
@@ -217,6 +219,9 @@ def declared_kinds() -> dict[str, frozenset[str]]:
     for edit in EDITS:
         for kind in {k.upper() for k in edit.expected | edit.also} - _derived_kinds():
             out.setdefault(kind, set()).add(f"dpcpp:{edit.name}")
+    out.setdefault(FUNCTION_KIND.upper(), set()).update(
+        f"dpcpp:{name}" for name in (*declared_edits(), INCOMPATIBLE_PROVIDER.name)
+    )
     return {k: frozenset(v) for k, v in sorted(out.items())}
 
 

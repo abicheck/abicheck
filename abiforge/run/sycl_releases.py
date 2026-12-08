@@ -13,7 +13,9 @@ import sys
 import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, build_opener
 from zipfile import ZipFile
 
 import zstandard
@@ -75,15 +77,25 @@ def _extract_artifacts(package: Path, filenames: tuple[str, ...], output: Path) 
     raise ValueError(f"{package.name} does not contain {sorted(remaining)}")
 
 
+class _HttpsRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urlsplit(newurl).scheme != "https":
+            raise HTTPError(
+                req.full_url, code, "Expected an HTTPS redirect", headers, fp
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def install(destination: Path) -> None:
     """Download and verify the published packages before staging their ELFs."""
     destination.mkdir(parents=True, exist_ok=True)
+    download = build_opener(_HttpsRedirects()).open
     with TemporaryDirectory(dir=destination) as temporary:
         work = Path(temporary)
         for package, expected_digest, filenames in RELEASE_ARTIFACTS:
             archive = work / f"{package}.conda"
             url = f"https://conda.anaconda.org/conda-forge/linux-64/{archive.name}"
-            with urlopen(url, timeout=60) as response, archive.open("wb") as target:  # noqa: S310 - fixed HTTPS origin
+            with download(url, timeout=60) as response, archive.open("wb") as target:
                 shutil.copyfileobj(response, target)
             with archive.open("rb") as source:
                 digest = hashlib.file_digest(source, "sha256").hexdigest()

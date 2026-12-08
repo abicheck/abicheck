@@ -113,6 +113,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "static_tls_introduced",
                 "static_tls_removed",
                 "sycl_device_export_removed",
+                "sycl_device_function_abi_changed",
                 "sycl_device_global_size_changed",
                 "sycl_image_coverage_unknown",
                 "sycl_image_packaging_changed",
