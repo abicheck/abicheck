@@ -431,6 +431,7 @@ def clang_header_dump(
     module_input = clang_module_input(headers)
 
     def _write_agg(hdrs: list[Path]) -> None:
+        active_headers[:] = hdrs
         agg_path.write_text(clang_aggregate_text(hdrs), encoding="utf-8")
 
     _write_agg(active_headers)
@@ -533,8 +534,10 @@ def clang_header_dump(
             if result.returncode == 0
             else None
         )
-        cache_dep_manifest.note(manifest)
-        if manifest is not None:
+        # The retry depfile omits inputs of the excluded headers.
+        complete = active_headers == headers
+        cache_dep_manifest.note(manifest if complete else None)
+        if complete and manifest is not None:
             # Under the lookup path too: the memo handoff is keyed there.
             cache_dep_manifest.remember(str(cached), manifest)
             cache_dep_manifest.remember(str(write_cached), manifest)
@@ -542,6 +545,7 @@ def clang_header_dump(
         # stored, since no digest taken now describes what clang read.
         identities_stable = (
             identities_stable
+            and complete
             and manifest is not None
             and cache_dep_manifest.write_sidecar(write_cached, manifest)
         )
@@ -567,14 +571,8 @@ def clang_header_dump(
                 root,
                 still_valid=cache_dep_manifest.VerifiedGate(manifest),
             )
-        if (
-            _surface_key_out is not None
-            and identities_stable
-            and active_headers == headers
-        ):
+        if _surface_key_out is not None and identities_stable:
             _surface_key_out.append(write_key)
-        elif active_headers != headers:
-            cache_dep_manifest.note_uncacheable()
         return root, resolved_kind, cur_fcpp
     finally:
         parse_deps.close()
