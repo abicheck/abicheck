@@ -9,9 +9,11 @@ on PATH; CI's ``sycl-dpcpp`` job installs it.
 
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from elftools.elf.elffile import ELFFile
@@ -24,6 +26,7 @@ from abiforge.run.sycl_plugins import (
     compare_runtime_adapter_inventory,
     compare_runtime_switch,
 )
+from abiforge.run.sycl_releases import FIXTURE_ENV, compare_runtime_releases
 from abiforge.run.sycl_source import (
     SOURCE_REPLAY_EDITS,
     judge_source_replay,
@@ -116,6 +119,26 @@ def test_real_ur_adapter_inventory_changes(tmp_path):
             passed=outcome["matches"],
         )
     assert all(outcome["matches"] for outcome in outcomes.values()), outcomes
+
+
+@_icpx
+def test_released_ur_exports_and_runtime_version(tmp_path):
+    historical = os.environ.get(FIXTURE_ENV)
+    if not historical or shutil.which("cc") is None:
+        pytest.skip(
+            f"requires a C compiler and release binaries staged in {FIXTURE_ENV}"
+        )
+    outcome = compare_runtime_releases(
+        tmp_path, Path(historical), ICPX.runtime_libdir()
+    )
+    record(
+        ICPX,
+        "released_ur_exports_and_runtime_version",
+        expected=set(outcome["expected"]),
+        kinds=set(outcome["actual"]),
+        passed=outcome["matches"],
+    )
+    assert outcome["matches"], outcome
 
 
 @_icpx

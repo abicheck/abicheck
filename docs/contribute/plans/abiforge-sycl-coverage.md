@@ -18,7 +18,7 @@ edits, acpp for the AdaptiveCpp edits of `run/sycl_acpp.py`;
 `ABICHECK_SYCL_TOOLCHAIN` selects), the tests carry the registered `sycl`
 marker, and every judged edit is a `sycl`-tier coverage cell, so
 `verified_floor["sycl"]` holds the kinds real builds verified and
-`scripts/run_sycl_lane.py` fails CI when one drops. The floor covers 17 of
+`scripts/run_sycl_lane.py` fails CI when one drops. The floor covers 20 of
 the 22 SYCL-specific kinds, plus generic C++ and source findings exercised
 by SYCL clients.
 
@@ -175,6 +175,13 @@ adding or removing an adapter and moving both into the `sycl/` search
 directory. A second copy of the original layout yields no SYCL findings.
 The oracle verifies loader-facing ABI on CPU. Device execution still needs
 Level Zero hardware.
+
+The release-upgrade case compares the Level Zero UR adapter from DPC++
+2025.0.0 with the one from the pinned DPC++ 2026.2.0 SDK. Saved snapshots
+report seven added exports, two removed exports, and the runtime version
+change from `8.0.0` to `9.0.0`. A separate copy of the original release is
+the unchanged control. CI stages the older ELF files from two SHA-256-pinned
+Conda packages. The test reads their metadata and exports statically.
 
 At Khronos CTS revision `9cdbac28`, the three group barrier cases and
 the integer subgroup broadcast and selection case passed on DPC++ with
@@ -487,6 +494,14 @@ built against the old library runs with the new one on the OpenCL CPU device
 (the execution oracle; a removed `SYCL_EXTERNAL` export really fails the
 consumer's program build). `tests/test_sycl_icpx.py` runs every edit; CI's
 `sycl-dpcpp` job installs the compiler (`scripts/install_dpcpp.sh`).
+With the pinned toolchains on `PATH`, run the same coverage lane locally
+after staging the historical release binaries.
+
+```bash
+fixture_root="$(mktemp -d)"
+python -m abiforge.run.sycl_releases "$fixture_root"
+ABIFORGE_SYCL_RELEASE_FIXTURES="$fixture_root" python scripts/run_sycl_lane.py
+```
 
 ## Configuration space (from the DPC++ and SYCL 2020 documents)
 

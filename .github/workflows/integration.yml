@@ -429,8 +429,11 @@ jobs:
         run: scripts/install_dpcpp.sh "$RUNNER_TEMP/dpcpp" >> "$GITHUB_PATH"
       - name: Install pinned AdaptiveCpp
         run: scripts/install_adaptivecpp.sh "$RUNNER_TEMP/acpp" >> "$GITHUB_PATH"
+      - name: Stage historical DPC++ release binaries
+        run: python -m abiforge.run.sycl_releases "$RUNNER_TEMP/sycl-release-fixtures"
       - name: Real-compiler SYCL tests
         env:
+          ABIFORGE_SYCL_RELEASE_FIXTURES: ${{ runner.temp }}/sycl-release-fixtures
           PYTEST_ADDOPTS: --cov=abicheck --cov-report=xml:coverage-sycl.xml
         run: python scripts/verify.py --profile full --only sycl --require-complete
       - name: Upload SYCL coverage to Codecov
