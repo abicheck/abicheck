@@ -42,6 +42,7 @@ class Case:
 
 
 _CASE_PREFIX = "separately_linked_opencl_c_function"
+_PAIR = "typedef struct { int x; int y; } Pair;\n"
 _SCALAR = Case(
     "scalar",
     "int twice(int);",
@@ -106,9 +107,31 @@ _RECORD = Case(
         ),
     ),
     result=35,
-    preamble="typedef struct { int x; int y; } Pair;\n",
+    preamble=_PAIR,
 )
-CASES = (_SCALAR, _POINTER, _RECORD)
+_RECORD_RETURN = Case(
+    "record_return",
+    "Pair twice(int);",
+    "Pair p = twice(seed); *out = p.x + p.y;",
+    "Pair twice(int x) { return (Pair){2 * x, x}; }",
+    "void (ptr64[7]<{i32, i32}>, i32)",
+    (
+        Replacement(
+            "element",
+            "typedef struct { float x; int y; } ReturnedPair; "
+            "ReturnedPair twice(int x) { return (ReturnedPair){2.0f * x, x}; }",
+            "void (ptr64[7]<{f32, i32}>, i32)",
+            "device value:",
+        ),
+        Replacement(
+            "output_pointer",
+            "void twice(__private Pair *p, int x) { p->x = 2 * x; p->y = x; }",
+        ),
+    ),
+    result=21,
+    preamble=_PAIR,
+)
+CASES = (_SCALAR, _POINTER, _RECORD, _RECORD_RETURN)
 
 
 def _cell_name(case: Case, replacement: Replacement) -> str:

@@ -1031,7 +1031,7 @@ class SyclEdit:
         return None
 
 
-_ORDER = ("COMPATIBLE", "COMPATIBLE_WITH_RISK", "API_BREAK", "BREAKING")
+_ORDER = ("NO_CHANGE", "COMPATIBLE", "COMPATIBLE_WITH_RISK", "API_BREAK", "BREAKING")
 
 
 def _overloads(queue: bool) -> dict[str, str]:

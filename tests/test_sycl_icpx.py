@@ -23,6 +23,7 @@ from abiforge.run import (
     sycl_device_functions,
     sycl_mixed_opencl,
     sycl_opencl_usm,
+    sycl_usm_alignment,
 )
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
 from abiforge.run.sycl_headers import HEADER_EDITS, judge_header
@@ -69,6 +70,15 @@ def test_edit_is_judged_and_executed_as_declared(tmp_path, toolchain, name):
 def test_opencl_usm_copies_across_subdevices(tmp_path, toolchain):
     edit = sycl_opencl_usm.COPY_QUEUE_DEFAULT
     if reason := sycl_opencl_usm.unavailable(tmp_path, toolchain):
+        record(toolchain, edit.name, expected=edit.also, unavailable=reason)
+        pytest.skip(reason)
+    assert judge(edit, tmp_path, toolchain=toolchain).problems == []
+
+
+@pytest.mark.parametrize("toolchain", selected(), ids=lambda t: t.name)
+@pytest.mark.parametrize("edit", sycl_usm_alignment.EDITS, ids=lambda edit: edit.name)
+def test_aligned_usm_edits_run_frozen_and_rebuilt_clients(tmp_path, toolchain, edit):
+    if reason := sycl_usm_alignment.unavailable(edit, toolchain):
         record(toolchain, edit.name, expected=edit.also, unavailable=reason)
         pytest.skip(reason)
     assert judge(edit, tmp_path, toolchain=toolchain).problems == []
