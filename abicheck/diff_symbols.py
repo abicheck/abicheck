@@ -1229,12 +1229,11 @@ def _diff_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """
     if not both_header_aware(old, new):
         return []
-    old_decls, new_decls = old.declarations, new.declarations
     old_index, new_index = constant_index_pair(
         old,
         new,
-        old_constants=old_decls.constants,
-        new_constants=new_decls.constants,
+        old_constants=old.declarations.constants,
+        new_constants=new.declarations.constants,
     )
     changes = diff_constants(
         old_index,
@@ -1250,11 +1249,11 @@ def _diff_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 )
             )
         ),
-        old_constants=old_decls.constants,
-        new_constants=new_decls.constants,
+        old_constants=old.declarations.constants,
+        new_constants=new.declarations.constants,
     )
     return classify_associative_initializers(
-        changes, old_decls.variables, new_decls.variables
+        changes, old.declarations.variables, new.declarations.variables
     ) + enum_import_changes(old, new)
 
 
