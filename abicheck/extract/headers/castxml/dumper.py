@@ -80,6 +80,7 @@ from ....model import (
 from ....model.abi_fundamental import AbiFundamental
 from ....model.arithmetic_type_spellings import is_arithmetic_spelling
 from ....model.declaration_headers import attributed
+from ....model.header_spelling import SpellingChoice, VariableSpelling
 from ....model.header_surface_inputs import (
     CxxFileEvidence,
     ExportLookup,
@@ -126,7 +127,6 @@ from .names import (
     is_synthetic_ctor_key as is_synthetic_ctor_key,
     is_synthetic_dtor_key as is_synthetic_dtor_key,
 )
-from .spelling_choice import SpellingChoice, VariableSpelling
 from .typedef_parsing import (
     _deprecation_marker as _deprecation_marker,
     _extract_contract_attributes as _extract_contract_attributes,

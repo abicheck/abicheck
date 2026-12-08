@@ -45,7 +45,7 @@ from xml.etree.ElementTree import Element, tostring
 
 from ....dumper_ast_config_cpp20 import _detect_cpp20_headers
 from ....errors import SnapshotError, UnsupportedCastxmlVersionError
-from ....model.header_surface_inputs import ExportTable
+from ....model.header_surface_inputs import CxxAbiTarget, ExportTable
 from ....storage.ast_cache_location import AST_DISK_CACHE, ast_cache_store
 from ....storage.castxml_xml import parse_castxml_text
 from ....storage.header_ast_cache import (
@@ -57,7 +57,7 @@ from ... import cache_dep_manifest
 from ...cache_input_digest import compiler_search_dirs, search_dirs_material
 from ...castxml_header_compat import is_aggregate_file, write_castxml_aggregate
 from ...extraction_limitations import join_gaps, note_parser_limitation
-from ...header_surface import HeaderRebinding, attach_rebinding
+from ...header_surface import HeaderRebinding, attach_rebinding, observation_input_key
 from ...path_aliases import absolutize_include_roots
 from ..ast_config import (
     _build_castxml_command,
@@ -65,7 +65,7 @@ from ..ast_config import (
     _resolve_compiler_binary,
 )
 from ..backend_protocol import HeaderParseRequest
-from ..clang.abi_target import compile_binary_abi_tokens
+from ..clang.abi_target import compile_binary_abi_tokens, exported_cxx_abi
 from ..preprocessor_branches import hidden_declarations_for_headers
 from ..toolchain import (
     _allow_unsupported_castxml_enabled,
@@ -229,6 +229,7 @@ def castxml_dump(
     castxml_bin: str | None = None,
     _selected_tool_out: list[str] | None = None,
     _selected_meta_out: list[tuple[str, bool]] | None = None,
+    _surface_key_out: list[tuple[str, CxxAbiTarget]] | None = None,
     exported_symbols: frozenset[str] = frozenset(),
     _coordinated: bool = False,
     _template_capability: bool | None = None,
@@ -305,8 +306,7 @@ def castxml_dump(
             castxml_templates=bool(_template_capability),
         )
 
-    # A probe reads and writes no cache entry, so it builds no key: the key
-    # hashes every include root, once per probe.
+    # A probe needs no cache key or supplementary Clang parse.
     key = "" if _probe_only else _make_key()
 
     # CastXML's own driver is unchanged. The joined AST and the Clang
@@ -323,6 +323,12 @@ def castxml_dump(
             exported=exported_symbols,
         )
     )
+    abi = (
+        exported_cxx_abi(exported_symbols)
+        if clang_tokens != gcc_option_tokens
+        else None
+    )
+    target = CxxAbiTarget(abi) if abi else CxxAbiTarget.NONE
     joined_key = _joined_ast_key(key, force_cpp, clang_tokens)
 
     def _with_clang_facts(root: Element, parsed_cpp: bool) -> Element:
@@ -355,8 +361,9 @@ def castxml_dump(
         # Same ordering rule (and reason) as the clang backend above; waiters
         # also get the producer's `(resolved_compiler, force_cpp)` selection.
 
-        def _produce() -> tuple[Element, tuple[str, bool]]:
+        def _produce() -> tuple[Element, tuple[str, bool], tuple[str, CxxAbiTarget]]:
             produced_meta: list[tuple[str, bool]] = []
+            produced_key: list[tuple[str, CxxAbiTarget]] = []
             produced = castxml_dump(
                 headers,
                 extra_includes,
@@ -371,6 +378,7 @@ def castxml_dump(
                 extra_hash_dirs=extra_hash_dirs,
                 castxml_bin=castxml_bin,
                 _selected_meta_out=produced_meta,
+                _surface_key_out=produced_key,
                 exported_symbols=exported_symbols,
                 _coordinated=True,
                 _template_capability=_template_capability,
@@ -378,9 +386,9 @@ def castxml_dump(
                 run=run,
                 check_deadline=check_deadline,
             )
-            return produced, produced_meta[-1]
+            return produced, produced_meta[-1], produced_key[-1]
 
-        root, selected_meta = run_ast_acquisition(
+        root, selected_meta, surface_key = run_ast_acquisition(
             "castxml",
             joined_key,
             _produce,
@@ -388,6 +396,8 @@ def castxml_dump(
         )
         if _selected_meta_out is not None:
             _selected_meta_out.append(selected_meta)
+        if _surface_key_out is not None:
+            _surface_key_out.append(surface_key)
         # The coordinated producer already joined the vector spellings.
         return root
 
@@ -407,6 +417,8 @@ def castxml_dump(
         check_deadline()
         if _selected_meta_out is not None:
             _selected_meta_out.append((resolved_compiler, force_cpp))
+        if _surface_key_out is not None:
+            _surface_key_out.append((joined_key, target))
         return _with_clang_facts(_cached_root, force_cpp)
 
     with tempfile.NamedTemporaryFile(suffix=".xml", delete=False) as tmp:
@@ -515,6 +527,10 @@ def castxml_dump(
         check_deadline()
         if _selected_meta_out is not None:
             _selected_meta_out.append((resolved_compiler, final_force_cpp))
+        if _surface_key_out is not None:
+            _surface_key_out.append(
+                (_joined_ast_key(key, final_force_cpp, clang_tokens), target)
+            )
         return _with_clang_facts(root, final_force_cpp)
     finally:
         parse_deps.close()
@@ -688,29 +704,32 @@ class CastxmlBackend:
         r = request
         selected_castxml: list[str] = []
         selected_meta: list[tuple[str, bool]] = []
+        surface_keys: list[tuple[str, CxxAbiTarget]] = []
 
         _dump = functools.partial(
             castxml_dump, run=self.runner, check_deadline=self.check_deadline
         )
 
         try:
-            xml_root, unparseable = castxml_dump_excluding_unparseable(
-                _dump,
-                r.headers,
-                r.extra_includes,
-                compiler=r.compiler,
-                gcc_path=r.gcc_path,
-                gcc_prefix=r.gcc_prefix,
-                gcc_options=r.gcc_options,
-                gcc_option_tokens=r.gcc_option_tokens,
-                sysroot=r.sysroot,
-                nostdinc=r.nostdinc,
-                lang=r.lang,
-                extra_hash_dirs=r.extra_hash_dirs,
-                _selected_tool_out=selected_castxml,
-                _selected_meta_out=selected_meta,
-                exported_symbols=frozenset(r.exported_dynamic | r.exported_static),
-            )
+            with cache_dep_manifest.recording() as dependencies:
+                xml_root, unparseable = castxml_dump_excluding_unparseable(
+                    _dump,
+                    r.headers,
+                    r.extra_includes,
+                    compiler=r.compiler,
+                    gcc_path=r.gcc_path,
+                    gcc_prefix=r.gcc_prefix,
+                    gcc_options=r.gcc_options,
+                    gcc_option_tokens=r.gcc_option_tokens,
+                    sysroot=r.sysroot,
+                    nostdinc=r.nostdinc,
+                    lang=r.lang,
+                    extra_hash_dirs=r.extra_hash_dirs,
+                    _selected_tool_out=selected_castxml,
+                    _selected_meta_out=selected_meta,
+                    _surface_key_out=surface_keys,
+                    exported_symbols=frozenset(r.exported_dynamic | r.exported_static),
+                )
         except SnapshotError as exc:
             raise CastxmlRunError(exc) from exc
         plain_char = probe_plain_char_unsigned(
@@ -731,6 +750,8 @@ class CastxmlBackend:
         )
         for gap in join_gaps(xml_root):
             note_parser_limitation(parser, gap)
+        manifest = dependencies.manifest() if surface_keys and not unparseable else None
+        raw_key, target = surface_keys[0] if surface_keys else ("", CxxAbiTarget.NONE)
         attach_rebinding(
             parser,
             HeaderRebinding(
@@ -750,6 +771,11 @@ class CastxmlBackend:
                     target_triple=triple,
                 ),
                 parser,
+                binds_surface=True,
+                observation_key=observation_input_key(
+                    raw_key, manifest, repr(plain_char), repr(triple)
+                ),
+                effective_abi=target,
             ),
         )
         meta = selected_meta[0] if selected_meta else (None, None)

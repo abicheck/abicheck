@@ -84,8 +84,8 @@ from .extract.header_ast_backend import (
     lang_to_profile,
     validate_native_gcc_format,
 )
-from .extract.header_ast_fields import parse_header_ast_fields
 from .extract.header_order_witness import header_order_proof
+from .extract.header_surface import parse_header_ast_fields
 from .extract.headers.ast_config import (
     _CPP_ONLY_PATTERNS as _CPP_ONLY_PATTERNS,
     _build_castxml_command as _build_castxml_command,

@@ -26,13 +26,14 @@ keyed on it) need the AST, so the parser records them for both outcomes and
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from ....model import Fact, Function, Variable
-from ....model.header_surface_inputs import SpellingLookup
+from .declarations import Function, Variable
+from .fact import Fact
+from .header_surface_inputs import SpellingLookup
 
 if TYPE_CHECKING:
-    from ....model.identity import EntityId
+    from .identity import EntityId
 
 
 @dataclass(frozen=True)
@@ -41,9 +42,9 @@ class FunctionSpelling:
     is_extern_c: bool
     is_noexcept: bool | None
     ref_qualifier: str
-    resolved_pack_index_return: Any
+    resolved_pack_index_return: str | None
     #: Per-parameter pack-index types; ``None`` leaves the parameters as built.
-    param_pack_index_types: tuple[Any, ...] | None
+    param_pack_index_types: tuple[str | None, ...] | None
     entity_id: EntityId
 
     def apply(self, fn: Function) -> Function:

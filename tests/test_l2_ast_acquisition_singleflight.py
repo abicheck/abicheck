@@ -23,8 +23,7 @@ from abicheck import dumper_clang_errors
 from abicheck.deadline import DeadlineExceeded, deadline_scope
 from abicheck.errors import SnapshotError
 from abicheck.extract import cache_dep_manifest
-from abicheck.extract.header_ast_fields import parse_header_ast_fields
-from abicheck.extract.header_surface import HeaderRebinding
+from abicheck.extract.header_surface import HeaderRebinding, parse_header_ast_fields
 from abicheck.extract.headers.castxml import backend as castxml_backend
 from abicheck.extract.headers.clang import backend as clang_backend
 from abicheck.model import Function, Visibility
@@ -708,7 +707,7 @@ def _is_raw_ast_acquisition(backend: str) -> bool:
     """Whether an acquisition-table entry is a real raw-AST acquisition.
 
     The partition here used to be implicit -- "anything whose backend does not
-    end in ``-normalized`` is a raw AST key" -- which held only while the
+    end in ``-surface`` is a raw AST key" -- which held only while the
     shared table carried exactly two kinds of entry. It is a catch-all, so the
     moment a third kind joined it was silently counted as an AST acquisition:
     ``dumper_clang``'s template-parameter index bundle (one per raw AST, its
@@ -725,7 +724,7 @@ def _is_raw_ast_acquisition(backend: str) -> bool:
 
     from abicheck.dumper_clang import _TEMPLATE_PARAM_INDEX_NAMESPACE
 
-    if backend.endswith("-normalized"):
+    if backend.endswith("-surface"):
         return False
     return backend != _TEMPLATE_PARAM_INDEX_NAMESPACE
 
@@ -754,7 +753,7 @@ class _AcquisitionCounters:
 
 @pytest.fixture
 def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounters:
-    from abicheck.extract import header_ast_fields
+    from abicheck.extract import header_surface
     from abicheck.storage import header_ast_cache as dumper_cache
 
     counters = _AcquisitionCounters()
@@ -830,7 +829,7 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
             in_sidecar.depth -= 1
 
     monkeypatch.setattr(_proj, "load_cached_projection", _load_sidecar)
-    _count(header_ast_fields, "_normalize_header_ast_fields", _bump_normalize)
+    _count(header_surface, "_normalize_header_ast_fields", _bump_normalize)
     return counters
 
 
@@ -936,7 +935,7 @@ def test_directory_l2_compare_acquires_one_ast_per_key(
     # path that quietly did not run.
     assert len(cold_keys) >= 12
     raw_keys = {(b, k) for b, k in cold_keys if _is_raw_ast_acquisition(b)}
-    normalized_keys = {(b, k) for b, k in cold_keys if b.endswith("-normalized")}
+    normalized_keys = {(b, k) for b, k in cold_keys if b.endswith("-surface")}
     assert cold_compiler >= 1
     # One decode/compile per distinct raw key, one neutral normalization per
     # distinct normalization scope -- not one per member.
@@ -956,7 +955,7 @@ def test_directory_l2_compare_acquires_one_ast_per_key(
     warm_normalized_keys = {
         (b, k)
         for b, k in acquisition_counters.requested_keys
-        if b.endswith("-normalized")
+        if b in {"castxml-surface", "clang-surface"}
     }
     assert acquisition_counters.compiler == 0
     # At most one decode per key: a key whose final consumer takes a stored

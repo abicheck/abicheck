@@ -1,6 +1,5 @@
 # Copyright 2026 Nikolay Petrov
 # SPDX-License-Identifier: Apache-2.0
-#
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -33,7 +32,8 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "-- offsets changed, no stored type spelling changed"
     ),
     5: GenerationSpellingChange(
-        "362976812 (#1684): new castxml specialization_declared_fact on records -- a new fact, no stored type spelling changed"
+        "362976812 (#1684): new castxml specialization_declared_fact on "
+        "records -- a new fact, no stored type spelling changed"
     ),
     6: GenerationSpellingChange(
         "49529426d (#1698): castxml's undeduced AutoType placeholder is "
@@ -796,5 +796,6 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     136: GenerationSpellingChange("Re-dump for DPC++ selection and header layouts."),
     137: GenerationSpellingChange("Re-dump clang inline.", migrates_facts=True),
     138: GenerationSpellingChange("Re-dump for CastXML header call traits."),
-    139: GenerationSpellingChange("SYCL kernel facts and AdaptiveCpp header ASTs."),
+    139: GenerationSpellingChange("Re-dump for consistent bound header identities."),
+    140: GenerationSpellingChange("SYCL kernel facts and AdaptiveCpp header ASTs."),
 }

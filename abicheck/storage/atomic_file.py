@@ -24,9 +24,10 @@ import os
 import sys
 import tempfile
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
-__all__ = ["atomic_write", "replace_file"]
+__all__ = ["atomic_write", "atomic_write_chunks", "replace_file"]
 
 #: Back-off before each retry of a rename Windows refused (seconds, ~1.9 s total).
 _WINDOWS_REPLACE_BACKOFF_S = (0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0)
@@ -66,14 +67,20 @@ def atomic_write(path: Path, data: bytes) -> None:
     so a concurrent reader always sees either the old (absent) or the new
     (complete) file, never something in between.
     """
+    atomic_write_chunks(path, (data,))
+
+
+def atomic_write_chunks(path: Path, chunks: Iterable[bytes]) -> None:
+    """Publish a byte stream atomically, discarding it if encoding fails."""
     fd, tmp_name = tempfile.mkstemp(
         dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp"
     )
     try:
         with os.fdopen(fd, "wb") as f:
-            f.write(data)
+            for chunk in chunks:
+                f.write(chunk)
         replace_file(tmp_name, path)
-    except OSError:
+    except BaseException:
         try:
             os.unlink(tmp_name)
         except OSError:
