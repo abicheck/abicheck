@@ -171,7 +171,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Synchronization and atomics | DPC++ and AdaptiveCpp L2 compile witnesses for `atomic_ref` default order, default scope, and address space changes, and for withdrawal of explicit work-group barrier and fence scopes and the separate compare-exchange failure order. A DPC++ OpenCL CPU client exercises successful and failed compare-exchange. Widening the atomic operand reports `atomic64` for the same kernel in live and saved comparisons. Changing signedness at the same width preserves compatibility | Other barrier and fence scopes, other explicit atomic order and scope combinations, other `atomic_ref` value types and address spaces, devices without `atomic64`, device events, and deprecated atomics |
 | Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
 | Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers and AdaptiveCpp generic, OpenMP, and combined generic and OpenMP compiler actions | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, AdaptiveCpp GPU and mixed CPU/GPU targets, and separate-compilation configurations |
-| Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, and native kernel ownership through `make_kernel` and `get_native` | Reduced feature sets, ownership of other OpenCL object types, other bundle states, and offline linking with OpenCL C |
+| Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, native kernel ownership, and native context, queue, and single-event round trips. A SYCL submission depends on the imported OpenCL event while comparing a public parameter default change | Reduced feature sets, early release of imported contexts and queues, importing multiple events, other OpenCL object types and bundle states, and offline linking with OpenCL C |
 
 Track implementation contracts alongside the core matrix. DPC++ image
 containers, Intel native AOT payloads, AdaptiveCpp HCF, PI/UR adapters, and
@@ -355,8 +355,21 @@ and launches it after releasing the original native reference. It then
 queries the handle retrieved from SYCL after the wrapper has been destroyed.
 The replacement library removes the named kernel. The checker reports the
 removal and the frozen client loses access to its native program and
-kernel. Khronos CTS `opencl_interop` at `9cdbac28` passes all four cases
-on DPC++ 2026.2 with OpenCL CPU.
+kernel. Khronos CTS `opencl_interop` at `9cdbac28` passes 32 assertions in
+four cases on DPC++ 2026.2 with OpenCL CPU.
+
+The OpenCL event dependency case imports a native context and queue and
+wraps a user event from that context. The client releases its original event
+reference, submits a dependent kernel through the library, and completes the
+event from OpenCL. The frozen client observes the original parameter default
+of 13 and the rebuilt client observes 17. Live and saved comparisons report
+the changed default and preserve ABI compatibility. The client also checks
+that the native handles from `get_native` remain queryable after the SYCL
+wrappers are destroyed and the original queue and context references are
+released. On the pinned DPC++ 2026.2 SDK, separate probes crashed when the
+original context or queue reference was released while its imported wrapper
+was still live. Importing a vector of two OpenCL events triggered the SDK's
+single-event assertion.
 
 The function-object case uses its C++ type as the implicit kernel name.
 Checker identifies the wider scalar member under that name, and OpenCL

@@ -250,7 +250,7 @@ _KERNEL_COMPATIBILITY_CHECK = """
     }).wait_and_throw();
     if (p[0] != 4) return 11;
 """
-_NATIVE_BUNDLE_HEADER = "#define CL_TARGET_OPENCL_VERSION 120\n#include <CL/cl.h>"
+_OPENCL_NATIVE_HEADER = "#define CL_TARGET_OPENCL_VERSION 120\n#include <CL/cl.h>"
 _NATIVE_BUNDLE_KERNEL_ABSENT = "named kernel unavailable for OpenCL bundle interop"
 _NATIVE_BUNDLE_CHECK = """
     if (p[0] != 3.0f) return 2;
@@ -302,6 +302,82 @@ _NATIVE_BUNDLE_CHECK = """
                              sizeof(arguments), &arguments, nullptr);
     if (clReleaseKernel(retained_kernel) != CL_SUCCESS || status != CL_SUCCESS ||
         arguments != 1 || p[0] != 4) return 13;
+"""
+
+
+def _native_event_default(value: int) -> dict[str, str]:
+    return {
+        "api": f"""#ifdef SYCL_LANGUAGE_VERSION
+{_OPENCL_NATIVE_HEADER}
+#endif
+namespace sycl {{ inline namespace _V1 {{ class event; }} }}
+sycl::event fill_after_native_event(sycl::queue &, const sycl::event &, float *,
+                                    int value = {value});
+""",
+        "extra": _EXPORT
+        + """
+event fill_after_native_event(queue &q, const event &dependency, float *p, int value) {
+  return q.submit([&](handler &h) {
+    h.depends_on(dependency);
+    h.single_task<class opencl_native_event_fill>([=] { *p = value; });
+  });
+}
+""",
+    }
+
+
+_NATIVE_EVENT_CHECK = """
+    constexpr auto backend = sycl::backend::opencl;
+    auto device = sycl::get_native<backend>(q.get_device());
+    cl_int status = CL_SUCCESS;
+    auto original_context = clCreateContext(nullptr, 1, &device, nullptr, nullptr, &status);
+    if (status != CL_SUCCESS) return 2;
+    auto original_queue = clCreateCommandQueue(original_context, device, 0, &status);
+    if (clReleaseDevice(device) != CL_SUCCESS || status != CL_SUCCESS) return 3;
+    cl_context retained_context = nullptr;
+    cl_command_queue retained_queue = nullptr;
+    cl_event retained_gate = nullptr;
+    {
+      auto context = sycl::make_context<backend>(original_context);
+      auto imported_queue = sycl::make_queue<backend>(original_queue, context);
+      retained_context = sycl::get_native<backend>(context);
+      retained_queue = sycl::get_native<backend>(imported_queue);
+      if (retained_context != original_context || retained_queue != original_queue) return 4;
+      auto gate = clCreateUserEvent(retained_context, &status);
+      if (status != CL_SUCCESS) return 5;
+      auto dependency = sycl::make_event<backend>({gate}, context);
+      if (clReleaseEvent(gate) != CL_SUCCESS) return 6;
+      auto exported = sycl::get_native<backend>(dependency);
+      if (exported.size() != 1 || exported.front() != gate) return 7;
+      retained_gate = exported.front();
+      auto *result = sycl::malloc_shared<float>(1, imported_queue);
+      if (!result) return 8;
+      *result = -1;
+      auto done = fill_after_native_event(imported_queue, dependency, result);
+      auto before = done.get_info<sycl::info::event::command_execution_status>();
+      if (clSetUserEventStatus(retained_gate, CL_COMPLETE) != CL_SUCCESS) return 9;
+      done.wait_and_throw();
+      const float value = *result;
+      sycl::free(result, context);
+      if (before == sycl::info::event_command_status::complete || value != EXPECTED) return 10;
+    }
+    if (clReleaseCommandQueue(original_queue) != CL_SUCCESS ||
+        clReleaseContext(original_context) != CL_SUCCESS) return 11;
+    cl_int execution = 0;
+    status = clGetEventInfo(retained_gate, CL_EVENT_COMMAND_EXECUTION_STATUS,
+                            sizeof(execution), &execution, nullptr);
+    if (clReleaseEvent(retained_gate) != CL_SUCCESS || status != CL_SUCCESS ||
+        execution != CL_COMPLETE) return 12;
+    cl_context from_queue = nullptr;
+    status = clGetCommandQueueInfo(retained_queue, CL_QUEUE_CONTEXT,
+                                   sizeof(from_queue), &from_queue, nullptr);
+    if (clReleaseCommandQueue(retained_queue) != CL_SUCCESS || status != CL_SUCCESS ||
+        from_queue != retained_context) return 13;
+    cl_uint devices = 0;
+    status = clGetContextInfo(retained_context, CL_CONTEXT_NUM_DEVICES,
+                              sizeof(devices), &devices, nullptr);
+    if (clReleaseContext(retained_context) != CL_SUCCESS || status != CL_SUCCESS ||
+        devices != 1) return 14;
 """
 _LOCAL_DEFAULT = (
     "namespace {{ constexpr sycl::specialization_id<int> local_default{{{}}}; }}"
@@ -755,7 +831,7 @@ class SyclEdit:
     consumer_error: str = ""
     requires_ocloc: bool = False
     requires_opencl_aot: bool = False
-    #: Per kind, exact symbol, image or kernel scope, and old/new values.
+    #: Per kind, exact symbol, field or scope, and old/new values.
     image_changes: dict[str, frozenset[tuple[str, str, str, str]]] = field(
         default_factory=dict
     )
@@ -1287,9 +1363,9 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
     ),
     SyclEdit(
         "native_opencl_program_for_removed_kernel",
-        {"api": _NATIVE_BUNDLE_HEADER},
+        {"api": _OPENCL_NATIVE_HEADER},
         {
-            "api": _NATIVE_BUNDLE_HEADER,
+            "api": _OPENCL_NATIVE_HEADER,
             "reduce": "void reduce(queue &q, float *p) { p[0] += 1; }",
         },
         "removing the named kernel prevents the client from recovering and launching "
@@ -1302,6 +1378,34 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         consumer_error=_NATIVE_BUNDLE_KERNEL_ABSENT,
         image_changes={
             "sycl_kernel_removed": frozenset({("_ZTS9sy_reduce", "", "", "")})
+        },
+    ),
+    SyclEdit(
+        "opencl_native_event_fill_default_changed",
+        _native_event_default(13),
+        _native_event_default(17),
+        "both clients wait for the imported OpenCL event and observe the default "
+        "compiled into their own call",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        flags=(*_PER_KERNEL_SPIR64_FLAGS, "-lOpenCL"),
+        headers=True,
+        also=frozenset({"param_default_value_changed"}),
+        consumer="runs",
+        consumer_check=_NATIVE_EVENT_CHECK.replace("EXPECTED", "13.0f"),
+        rebuilt_consumer_check=_NATIVE_EVENT_CHECK.replace("EXPECTED", "17.0f"),
+        image_changes={
+            "param_default_value_changed": frozenset(
+                {
+                    (
+                        "_Z23fill_after_native_eventRN4sycl3_V15queueERKNS0_5eventEPfi",
+                        "",
+                        "13",
+                        "17",
+                    )
+                }
+            ),
         },
     ),
     SyclEdit(
