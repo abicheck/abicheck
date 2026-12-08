@@ -374,6 +374,10 @@ _MULTI_PTR_CONVERSION_CHECK = """
       if (p[1] != expected) return 3;
     }
 """
+_PLACEHOLDER_WINDOW_CHECK = """
+    update_buffer_window(q, p);
+    if (p[0] != FIRST || p[1] != SECOND || p[2] != 30) return 2;
+"""
 _QUEUE_PROFILING_CHECK = """
     auto queue = make_profile_queue(q);
     if (queue.has_property<sycl::property::queue::enable_profiling>() != EXPECTED_PROFILING)
@@ -834,6 +838,32 @@ void copy_from_address_space(queue &q, float *p, address_origin origin) {
       }
     });
   }).wait_and_throw();
+}
+""",
+    }
+
+
+def _placeholder_window_default(offset: int) -> dict[str, str]:
+    return {
+        "api": f"void update_buffer_window(sycl::queue &q, float *out, std::size_t offset = {offset});",
+        "extra": _EXPORT
+        + """
+void update_buffer_window(queue &q, float *out, std::size_t offset) {
+  float values[] = {10, 20, 30};
+  buffer<float, 1> data(values, range<1>(3));
+  using Window = accessor<float, 1, access_mode::read_write,
+                          target::device, access::placeholder::true_t>;
+  Window window(data, range<1>(1), id<1>(offset));
+  q.submit([&](handler &h) {
+    h.require(window);
+    h.single_task([=] { window[0] += 5; });
+  });
+  q.submit([&](handler &h) {
+    h.require(window);
+    h.single_task([=] { window[0] *= 2; });
+  });
+  host_accessor result(data, read_only);
+  for (std::size_t i = 0; i < 3; ++i) out[i] = result[i];
 }
 """,
     }
@@ -1495,6 +1525,25 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         consumer_check=_MULTI_PTR_CONVERSION_CHECK.replace("EXPECTED_SAMPLE", "p[0]"),
         rebuilt_consumer_check=_MULTI_PTR_CONVERSION_CHECK.replace(
             "EXPECTED_SAMPLE", "41"
+        ),
+    ),
+    SyclEdit(
+        "placeholder_buffer_window_default_offset_changed",
+        _placeholder_window_default(0),
+        _placeholder_window_default(1),
+        "frozen and rebuilt callers update different buffer windows; each window "
+        "orders the two commands through its explicitly bound accessor",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        headers=True,
+        also=frozenset({"param_default_value_changed"}),
+        consumer="runs",
+        consumer_check=_PLACEHOLDER_WINDOW_CHECK.replace("FIRST", "30").replace(
+            "SECOND", "20"
+        ),
+        rebuilt_consumer_check=_PLACEHOLDER_WINDOW_CHECK.replace("FIRST", "10").replace(
+            "SECOND", "50"
         ),
     ),
     SyclEdit(

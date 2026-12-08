@@ -380,6 +380,39 @@ _VECTOR_BUILTIN_EDITS = (
 
 _RUNTIME_INTERFACE_EDITS = (
     SyclHeaderEdit(
+        "buffer_factory_requires_command_group",
+        "open_buffer_window",
+        """template <class Accessor, class Buffer>
+inline Accessor open_buffer_window(Buffer &buffer) {
+    return Accessor(buffer);
+}
+""",
+        """template <class Accessor, class Buffer, class Handler>
+inline Accessor open_buffer_window(Buffer &buffer, Handler &handler) {
+    return Accessor(buffer, handler);
+}
+""",
+        """
+void load(sycl::queue &q, sycl::buffer<int, 1> &buffer, int *out) {
+    q.submit([&](sycl::handler &h) {
+        using Window = sycl::accessor<int, 1, sycl::access_mode::read,
+                                      sycl::target::device, sycl::access::placeholder::true_t>;
+        auto window = open_buffer_window<Window>(buffer);
+        h.require(window);
+        h.single_task([=] { *out = window[0]; });
+    });
+}
+""",
+        (_PARAMS,),
+        (
+            """sycl::access::placeholder::true_t>;
+        auto window = open_buffer_window<Window>(buffer);
+        h.require(window);""",
+            """sycl::access::placeholder::false_t>;
+        auto window = open_buffer_window<Window>(buffer, h);""",
+        ),
+    ),
+    SyclHeaderEdit(
         "platform_device_type_filter_withdrawn",
         "devices_on",
         """template <class Platform, class Type>
