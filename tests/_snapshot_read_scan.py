@@ -24,9 +24,9 @@ positional parameters, or ``self._old``/``self._new``-style attributes of a
 rule class. It follows calls it can resolve through the calling module's
 globals into any ``abicheck`` function or class (a class: all its methods).
 
-An over-approximation by design (any same-named parameter counts), and
-blind to a snapshot passed through a container or a renamed local -- the
-two known ways a read can escape it.
+An over-approximation by design (any same-named parameter counts). An
+inline assignment of the declaration store can still be a direct read.
+Reads through a separate local alias or a container can escape it.
 """
 
 from __future__ import annotations
@@ -85,12 +85,17 @@ def _own_reads(fn: ast.FunctionDef | ast.AsyncFunctionDef, entry: bool):
     calls: list[ast.expr] = []
     for node in ast.walk(fn):
         if isinstance(node, ast.Attribute):
-            if is_snap(node.value):
+            receiver = (
+                node.value.value
+                if isinstance(node.value, ast.NamedExpr)
+                else node.value
+            )
+            if is_snap(receiver):
                 reads.add(node.attr)
             elif (
-                isinstance(node.value, ast.Attribute)
-                and node.value.attr == "declarations"
-                and is_snap(node.value.value)
+                isinstance(receiver, ast.Attribute)
+                and receiver.attr == "declarations"
+                and is_snap(receiver.value)
             ):
                 reads.add(f"declarations.{node.attr}")
         elif isinstance(node, ast.Call):
