@@ -74,9 +74,7 @@ from abicheck.serialization import snapshot_to_json
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import example_catalog  # noqa: E402
 
-from abicheck.workflows.dump.cache import (
-    api as dump_cache_api,
-)
+from abicheck.workflows.dump.cache import api as dump_cache_api
 from tests._abicheck_subprocess import abicheck_command
 
 # ── coverage table: every inventoried site -> the cell that bypasses it ─────
