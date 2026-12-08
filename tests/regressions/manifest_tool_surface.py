@@ -377,9 +377,12 @@ TOOL_SURFACE_BUG_CLASSES: tuple[BugClass, ...] = (
             "runner images -- so its exit status must never gate a step; "
             "`apt-get install` is the gate, and a post-install check "
             "confirms the packages are actually present so relaxing the "
-            "first gate cannot turn into a silent false success."
+            "first gate cannot turn into a silent false success. On a "
+            "failed install, retries use the primary Ubuntu archive in "
+            "place of Azure and regional EC2 archive URLs. The source "
+            "layout, suite, security and vendor URLs are preserved."
         ),
-        fixed_by=(1182,),
+        fixed_by=(1182, 2273),
         seed_tests=("tests/test_apt_install_hardening.py",),
         known_gaps=(
             KnownGap(

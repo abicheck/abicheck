@@ -70,19 +70,19 @@ verify_installed() {
   [ "${#missing[@]}" -eq 0 ]
 }
 
-# GitHub's Ubuntu runners fetch from the Azure-hosted archive mirror. When
-# that mirror stalls on one package (observed: cmake, 11 MB, every attempt
-# timing out at the same file), retrying the same mirror cannot help. After
-# the first failed attempt, point apt at the primary Ubuntu archive instead.
+# GitHub's Ubuntu runners use Azure and regional EC2 archive mirrors. Both
+# have timed out while downloading cmake. Retry against the primary Ubuntu
+# archive and keep the same source paths and suites.
 switch_to_primary_mirror() {
+  local cloud_archive='://(azure|[a-z0-9-]+\.ec2)\.archive\.ubuntu\.com/'
   local files=() f
   for f in "$apt_dir/sources.list" "$apt_dir/apt-mirrors.txt" \
            "$apt_dir"/sources.list.d/*.list "$apt_dir"/sources.list.d/*.sources; do
-    [ -f "$f" ] && grep -q 'azure\.archive\.ubuntu\.com' "$f" && files+=("$f")
+    [ -f "$f" ] && grep -Eq "$cloud_archive" "$f" && files+=("$f")
   done
   [ "${#files[@]}" -eq 0 ] && return 0
-  echo "::warning::switching apt from azure.archive.ubuntu.com to archive.ubuntu.com for the retry"
-  sudo sed -i -e 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g' "${files[@]}" || true
+  echo "::warning::switching apt from the runner archive mirror to archive.ubuntu.com for the retry"
+  sudo sed -E -i -e "s#${cloud_archive}#://archive.ubuntu.com/#g" "${files[@]}" || true
 }
 
 for attempt in $(seq 1 "$attempts"); do

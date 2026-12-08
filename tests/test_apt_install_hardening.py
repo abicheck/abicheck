@@ -1114,57 +1114,67 @@ class TestLogicalLines:
 
 @requires_apt_harness
 class TestStalledMirrorFallback:
-    """A stalled Azure archive mirror (cmake timing out on every attempt in
-    CI) is not retried against itself: from the second attempt apt is
-    pointed at the primary Ubuntu archive. Executed against a fake apt dir."""
+    """The second attempt points apt at the primary Ubuntu archive after a
+    hosted runner's regional mirror stalls. Executed against a fake apt dir."""
 
     _AZURE = "http://azure.archive.ubuntu.com/ubuntu"
+    _EC2 = "http://us-east-1.ec2.archive.ubuntu.com/ubuntu"
+    _VENDOR = (
+        "deb https://packages.microsoft.com/ubuntu/24.04/prod noble main\n"
+        "deb https://us-east-1.ec2.archive.ubuntu.com.example.test/ubuntu noble main\n"
+        "deb http://security.ubuntu.com/ubuntu noble-security main\n"
+    )
 
-    def _apt_dir(self, tmp_path: Path) -> Path:
+    def _apt_dir(self, tmp_path: Path, mirror: str) -> Path:
         apt_dir = tmp_path / "etc-apt"
         (apt_dir / "sources.list.d").mkdir(parents=True)
         (apt_dir / "apt-mirrors.txt").write_text(
-            f"{self._AZURE}/\tpriority:1\n", encoding="utf-8"
+            f"{mirror}/\tpriority:1\n", encoding="utf-8"
         )
         (apt_dir / "sources.list.d" / "ubuntu.sources").write_text(
-            f"Types: deb\nURIs: {self._AZURE}/\nSuites: noble\n", encoding="utf-8"
+            f"Types: deb\nURIs: {mirror}/\nSuites: noble\n", encoding="utf-8"
         )
         (apt_dir / "sources.list.d" / "vendor.list").write_text(
-            "deb https://packages.microsoft.com/ubuntu/24.04/prod noble main\n",
-            encoding="utf-8",
+            self._VENDOR, encoding="utf-8"
         )
         return apt_dir
 
     @pytest.mark.parametrize("failures", [1, 2])
+    @pytest.mark.parametrize("mirror", [_AZURE, _EC2], ids=["azure", "ec2"])
     def test_retry_switches_to_the_primary_archive(
-        self, tmp_path: Path, failures: int
+        self, tmp_path: Path, failures: int, mirror: str
     ) -> None:
         env, log = _fake_apt_env(tmp_path, install_fail_first=failures)
-        apt_dir = self._apt_dir(tmp_path)
+        apt_dir = self._apt_dir(tmp_path, mirror)
         env["APT_INSTALL_APT_DIR"] = str(apt_dir)
+        source_files = [
+            apt_dir / "apt-mirrors.txt",
+            apt_dir / "sources.list.d/ubuntu.sources",
+        ]
+        originals = [path.read_text(encoding="utf-8") for path in source_files]
         result = _run(env, "gcc cmake")
         assert result.returncode == 0, result.stdout + result.stderr
-        for name in ("apt-mirrors.txt", "sources.list.d/ubuntu.sources"):
-            text = (apt_dir / name).read_text(encoding="utf-8")
-            assert "azure.archive" not in text
-            assert "http://archive.ubuntu.com/ubuntu" in text
+        assert len(_installs(log)) == failures + 1
+        for path, original in zip(source_files, originals, strict=True):
+            assert path.read_text(encoding="utf-8") == original.replace(
+                mirror, "http://archive.ubuntu.com/ubuntu"
+            )
         vendor = (apt_dir / "sources.list.d" / "vendor.list").read_text(
             encoding="utf-8"
         )
-        assert "packages.microsoft.com" in vendor
+        assert vendor == self._VENDOR
         assert "switching apt" in result.stdout
 
+    @pytest.mark.parametrize("mirror", [_AZURE, _EC2], ids=["azure", "ec2"])
     def test_first_attempt_success_leaves_the_mirror_alone(
-        self, tmp_path: Path
+        self, tmp_path: Path, mirror: str
     ) -> None:
         env, _ = _fake_apt_env(tmp_path)
-        apt_dir = self._apt_dir(tmp_path)
+        apt_dir = self._apt_dir(tmp_path, mirror)
         env["APT_INSTALL_APT_DIR"] = str(apt_dir)
         result = _run(env, "gcc")
         assert result.returncode == 0, result.stdout + result.stderr
-        assert "azure.archive" in (apt_dir / "apt-mirrors.txt").read_text(
-            encoding="utf-8"
-        )
+        assert mirror in (apt_dir / "apt-mirrors.txt").read_text(encoding="utf-8")
 
     def test_install_bounds_each_download(self, tmp_path: Path) -> None:
         env, log = _fake_apt_env(tmp_path)
