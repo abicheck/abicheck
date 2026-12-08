@@ -23,6 +23,7 @@ from abiforge.run import (
     sycl_bundle_states,
     sycl_cuda,
     sycl_device_functions,
+    sycl_hierarchical,
     sycl_kernel_naming,
     sycl_mixed_opencl,
     sycl_opencl_handles,
@@ -265,6 +266,13 @@ def test_dpcpp_device_static_constant_values(tmp_path, change_values):
     assert (
         sycl_static_constants.judge(tmp_path, ICPX, change_values=change_values) == []
     )
+
+
+@pytest.mark.parametrize("toolchain", selected(), ids=lambda t: t.name)
+def test_hierarchical_private_memory_element_type(tmp_path, toolchain):
+    if reason := toolchain.available():
+        pytest.skip(reason)
+    assert sycl_hierarchical.judge_private_memory_type(tmp_path, toolchain) == []
 
 
 @pytest.mark.parametrize("toolchain", selected(), ids=lambda t: t.name)
