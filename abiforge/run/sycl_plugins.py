@@ -3,7 +3,8 @@
 """Generate Linux PI/UR plugin inventory edits and check the exact SYCL rows.
 
 python -m abiforge.run.sycl_plugins OUT
-Uses a C compiler; these ELF fixtures model export lookup, not device execution.
+The CLI builds synthetic plugin exports with a C compiler. The SYCL lane
+also uses the runtime switch oracle with real DPC++ and AdaptiveCpp libraries.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from abiforge.checkers import abicheck_cli
+from abiforge.run.sycl_toolchains import ACPP, ICPX
 
 _PI = ("piPluginInit", "piextDeviceSelect")
 _UR = ("urGetAdapterProcAddrTable", "urGetDeviceProcAddrTable")
@@ -68,6 +70,113 @@ def compare(
         "actual": actual,
         "matches": actual == sorted(expected),
     }
+
+
+RUNTIME_SWITCH_KINDS = frozenset(
+    {"sycl_implementation_changed", "sycl_image_target_removed"}
+)
+_RUNTIME_SWITCH_PRODUCER = """#include <sycl/sycl.hpp>
+
+extern "C" int runtime_sample(int input) {
+    sycl::queue q;
+    int *result = sycl::malloc_shared<int>(1, q);
+    q.single_task([=] { *result = input + 7; }).wait_and_throw();
+    int value = *result;
+    sycl::free(result, q);
+    return value;
+}
+"""
+_RUNTIME_SWITCH_CONSUMER = r"""#include <stdio.h>
+
+extern int runtime_sample(int);
+int main(void) {
+    int result = runtime_sample(4);
+    printf("%d\n", result);
+    return result != 11;
+}
+"""
+
+
+def compare_runtime_switch(out: Path) -> dict:
+    """Run one frozen C client with DPC++ and AdaptiveCpp provider libraries."""
+    out = out.resolve()
+    producer = out / "provider.cpp"
+    producer.write_text(_RUNTIME_SWITCH_PRODUCER)
+    client = out / "client.c"
+    client.write_text(_RUNTIME_SWITCH_CONSUMER)
+    executable = out / "client"
+    before, after = out / "before.abi.json", out / "after.abi.json"
+    variants = (
+        (ICPX, "old", "libsycl.so", ("-fsycl-targets=spir64",), before),
+        (ACPP, "new", "libacpp-rt.so", (), after),
+    )
+    for toolchain, side, marker, flags, saved in variants:
+        directory = out / side
+        directory.mkdir()
+        runtime = toolchain.runtime_libdir()
+        library = directory / "libprobe.so"
+        subprocess.run(
+            toolchain.command(
+                *flags, "-fPIC", "-shared", str(producer), "-o", str(library)
+            ),
+            check=True,
+            timeout=120,
+        )
+        (directory / marker).symlink_to((runtime / marker).resolve(strict=True))
+        if side == "old":
+            subprocess.run(
+                [
+                    "cc",
+                    str(client),
+                    "-L",
+                    str(directory),
+                    "-lprobe",
+                    "-Wl,--allow-shlib-undefined",
+                    "-o",
+                    str(executable),
+                ],
+                check=True,
+                timeout=120,
+            )
+        env = {
+            **os.environ,
+            "ONEAPI_DEVICE_SELECTOR": "opencl:cpu",
+            "ACPP_VISIBILITY_MASK": "omp",
+        }
+        env["LD_LIBRARY_PATH"] = os.pathsep.join(
+            path
+            for path in (str(directory), str(runtime), env.get("LD_LIBRARY_PATH", ""))
+            if path
+        )
+        result = subprocess.run(
+            [str(executable)],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        if result.returncode or result.stdout.strip() != "11":
+            raise RuntimeError(
+                f"{toolchain.name} frozen client returned {result.returncode} "
+                f"with stdout {result.stdout!r} and stderr {result.stderr!r}"
+            )
+        dump(library, saved)
+    control = compare(out, "runtime-control", before, before, [])
+    if not control["matches"]:
+        raise RuntimeError(f"Unchanged runtime comparison produced {control['actual']}")
+    outcome = compare(
+        out, "runtime-switch", before, after, sorted(RUNTIME_SWITCH_KINDS)
+    )
+    report = abicheck_cli.parse((out / "runtime-switch.json").read_text())
+    implementations = [
+        (change["old_value"], change["new_value"])
+        for change in report["changes"]
+        if change["kind"] == "sycl_implementation_changed"
+    ]
+    if implementations != [("dpcpp", "adaptivecpp")]:
+        raise RuntimeError(f"Unexpected runtime migration evidence: {implementations}")
+    return outcome
 
 
 def main() -> int:

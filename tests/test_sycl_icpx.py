@@ -10,6 +10,7 @@ on PATH; CI's ``sycl-dpcpp`` job installs it.
 from __future__ import annotations
 
 import shutil
+import sys
 from dataclasses import replace
 
 import pytest
@@ -17,11 +18,12 @@ from elftools.elf.elffile import ELFFile
 
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
 from abiforge.run.sycl_headers import HEADER_EDITS, judge_header
+from abiforge.run.sycl_plugins import RUNTIME_SWITCH_KINDS, compare_runtime_switch
 from abiforge.run.sycl_source import (
     SOURCE_REPLAY_EDITS,
     judge_source_replay,
 )
-from abiforge.run.sycl_toolchains import ICPX, record, selected
+from abiforge.run.sycl_toolchains import ACPP, ICPX, record, selected
 
 # The icpx-only tests follow ABICHECK_SYCL_TOOLCHAIN like the parametrized one.
 _icpx = pytest.mark.skipif(
@@ -68,6 +70,28 @@ def test_dpcpp_replays_contextual_source_facts(tmp_path, toolchain, edit):
         )
         pytest.skip(reason)
     assert judge_source_replay(edit, tmp_path, toolchain) == []
+
+
+@_icpx
+def test_runtime_implementation_switch_preserves_a_frozen_c_client(tmp_path):
+    name = "runtime_implementation_switch"
+    reason = ACPP.available()
+    if sys.platform != "linux" or shutil.which("cc") is None:
+        reason = "requires Linux and a host C compiler"
+    elif ACPP not in selected("acpp"):
+        reason = "requires AdaptiveCpp selected by ABICHECK_SYCL_TOOLCHAIN"
+    if reason:
+        record(ICPX, name, expected=RUNTIME_SWITCH_KINDS, unavailable=reason)
+        pytest.skip(reason)
+    outcome = compare_runtime_switch(tmp_path)
+    record(
+        ICPX,
+        name,
+        expected=RUNTIME_SWITCH_KINDS,
+        kinds=outcome["actual"],
+        passed=outcome["matches"],
+    )
+    assert outcome["matches"], outcome
 
 
 @_icpx

@@ -18,7 +18,7 @@ edits, acpp for the AdaptiveCpp edits of `run/sycl_acpp.py`;
 `ABICHECK_SYCL_TOOLCHAIN` selects), the tests carry the registered `sycl`
 marker, and every judged edit is a `sycl`-tier coverage cell, so
 `verified_floor["sycl"]` holds the kinds real builds verified and
-`scripts/run_sycl_lane.py` fails CI when one drops. The floor covers 12 of
+`scripts/run_sycl_lane.py` fails CI when one drops. The floor covers 13 of
 the 22 SYCL-specific kinds, plus generic C++ and source findings exercised
 by SYCL clients.
 
@@ -160,6 +160,13 @@ containers, Intel native AOT payloads, AdaptiveCpp HCF, PI/UR adapters, and
 The ledger and the real-compiler lane cover the specific edits above.
 Additional accelerator backends, non-x86 hosts, and unverified feature
 and compiler combinations remain open.
+
+The runtime switch builds the same C ABI provider with DPC++ and
+AdaptiveCpp. A frozen C client launches the kernel through OpenCL CPU
+and OpenMP respectively and returns 11 on both sides. The stored
+snapshots report the runtime implementation change from DPC++ to
+AdaptiveCpp and the removal of the SPIR-V target. Comparing the
+original snapshot with itself yields no SYCL findings.
 
 At Khronos CTS revision `9cdbac28`, the three group barrier cases and
 the integer subgroup broadcast and selection case passed on DPC++ with
