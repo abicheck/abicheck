@@ -27,10 +27,8 @@ The invariants below are written against the *mechanism* rather than one
 fixture's output, so a later change that quietly reintroduces per-member
 work fails here rather than only showing up as wall time:
 
-* acquisition and neutral-normalization work is counted per
-  ``(backend, acquisition key)`` and per normalization scope -- never by
-  intercepting every ``json.loads`` in the process, which would also count
-  unrelated snapshot/policy reads as AST decodes;
+* acquisition and surface observation work is counted per
+  ``(backend, acquisition key)``, with cold normalization counted separately;
 * genuinely differing per-member compile/header context must produce
   *separate* keys, so reuse can never merge two contexts;
 * a member with no resolved evidence still takes the documented live-parse
@@ -54,7 +52,8 @@ from abicheck import bundle
 from abicheck.bundle_side_input import compare_release_against_bundle_facts
 from abicheck.checker_policy import Verdict
 from abicheck.compile_context import CompileContext
-from abicheck.extract import header_ast_fields
+from abicheck.extract import header_surface
+from abicheck.extract.headers.castxml import backend as castxml_backend
 from abicheck.serialization import save_bundle_facts
 from abicheck.storage import header_ast_cache as dumper_cache
 from abicheck.storage.header_ast_cache import (
@@ -159,30 +158,29 @@ def _capture_old_facts(tmp_path: Path, lib_dir: Path, header: Path) -> Path:
 class _AcquisitionCounters:
     """Count acquisition requests, real producer runs and ELF topology reads.
 
-    Wraps the two real ``run_ast_acquisition`` call sites (``dumper`` reaches
-    it as a module attribute, ``extract.header_ast_fields`` by a from-import,
-    so both bindings are wrapped) and ``bundle.parse_elf_metadata``. The
-    compiler, the AST parser, the normalizer and the comparison underneath
-    stay entirely real -- only the call counts are observed.
+    Wraps acquisition in the Clang storage helper, the CastXML frontend,
+    and header surface observation. The compiler, parser, normalizer, and
+    comparison all run as usual.
     """
 
     def __init__(self) -> None:
         """Start every counter at zero."""
         self.requests: Counter[tuple[str, str]] = Counter()
         self.producer_runs: Counter[tuple[str, str]] = Counter()
+        self.normalizations: Counter[str] = Counter()
         self.topology_elf_reads: Counter[str] = Counter()
 
     @property
     def ast_keys(self) -> set[tuple[str, str]]:
         """Keys whose producer ran a real header-AST frontend/decode."""
-        return {k for k in self.producer_runs if not k[0].endswith("-normalized")}
+        return self.producer_runs.keys() - self.observation_keys
 
     @property
-    def normalization_keys(self) -> set[tuple[str, str]]:
-        """Keys belonging to the separate neutral-normalization scope."""
-        return {k for k in self.producer_runs if k[0].endswith("-normalized")}
+    def observation_keys(self) -> set[tuple[str, str]]:
+        """Keys for observing a surface or loading an existing observation."""
+        return {key for key in self.producer_runs if key[0].endswith("-surface")}
 
-    def keys_per_backend(self, *, normalized: bool) -> dict[str, int]:
+    def keys_per_backend(self, *, observed: bool) -> dict[str, int]:
         """Distinct acquisition keys per backend.
 
         Counted per backend because ``header_backend="auto"`` legitimately
@@ -190,15 +188,16 @@ class _AcquisitionCounters:
         under test is "one acquisition per distinct context", never "one
         acquisition overall".
         """
-        source = self.normalization_keys if normalized else self.ast_keys
+        source = self.observation_keys if observed else self.ast_keys
         counts: Counter[str] = Counter()
         for backend, _key in source:
             counts[backend] += 1
         return dict(counts)
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Wrap both real `run_ast_acquisition` bindings and the ELF parser."""
+        """Wrap the production bindings used by the release comparison."""
         real_run = dumper_cache.run_ast_acquisition
+        real_normalize = header_surface._normalized
         real_elf = bundle.parse_elf_metadata
 
         def wrapped(backend, key, producer, group=None, witness=None):
@@ -218,13 +217,19 @@ class _AcquisitionCounters:
 
             return real_run(backend, key, counted_producer, group, witness)
 
+        def wrapped_normalize(parser, producer):
+            self.normalizations[producer] += 1
+            return real_normalize(parser, producer)
+
         def wrapped_elf(path, *args, **kwargs):
             """Count an ELF parse made by bundle-topology assembly."""
             self.topology_elf_reads[Path(path).name] += 1
             return real_elf(path, *args, **kwargs)
 
         monkeypatch.setattr(dumper_cache, "run_ast_acquisition", wrapped)
-        monkeypatch.setattr(header_ast_fields, "run_ast_acquisition", wrapped)
+        monkeypatch.setattr(castxml_backend, "run_ast_acquisition", wrapped)
+        monkeypatch.setattr(header_surface, "run_ast_acquisition", wrapped)
+        monkeypatch.setattr(header_surface, "_normalized", wrapped_normalize)
         monkeypatch.setattr(bundle, "parse_elf_metadata", wrapped_elf)
 
 
@@ -389,9 +394,10 @@ class TestBundleFactsLiveRouteReuse:
         )
 
     def test_one_shared_context_acquires_and_normalizes_once(
-        self, release: dict, monkeypatch: pytest.MonkeyPatch
+        self, release: dict, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         """Six members sharing one header/compile context do one acquisition."""
+        monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
         counters = _AcquisitionCounters()
         counters.install(monkeypatch)
         result = self._run(release, counters)
@@ -406,16 +412,17 @@ class TestBundleFactsLiveRouteReuse:
             assert counters.requests[(backend, key)] >= 1
         # One key per backend, independent of how many members ran: this is
         # the number that read len(MEMBERS) before request-local reuse.
-        per_backend = counters.keys_per_backend(normalized=False)
+        per_backend = counters.keys_per_backend(observed=False)
         assert per_backend, "no header-AST acquisition observed"
         assert all(n == 1 for n in per_backend.values()), per_backend
-        # Neutral normalization is counted in its own scope, separately --
-        # never folded into the AST-decode number above.
-        for scope_key in counters.normalization_keys:
+        for scope_key in counters.observation_keys:
             assert counters.producer_runs[scope_key] == 1
-        normalized_per_backend = counters.keys_per_backend(normalized=True)
-        assert all(n == 1 for n in normalized_per_backend.values()), (
-            normalized_per_backend
+        observed_per_backend = counters.keys_per_backend(observed=True)
+        assert observed_per_backend, "no surface observation coordinated"
+        assert all(n == 1 for n in observed_per_backend.values()), observed_per_backend
+        assert counters.normalizations, "no cold surface normalization observed"
+        assert all(n == 1 for n in counters.normalizations.values()), (
+            counters.normalizations
         )
 
     def test_no_topology_elf_reparse_for_resolved_members(
@@ -451,12 +458,17 @@ class TestBundleFactsLiveRouteReuse:
         # folded onto the other three members' AST.
         assert len(result.per_library) == len(MEMBERS) - len(split)
         assert set(result.not_comparable_members) == set(split)
-        per_backend = counters.keys_per_backend(normalized=False)
+        per_backend = counters.keys_per_backend(observed=False)
         assert per_backend, "no header-AST acquisition observed"
         # Two genuinely different contexts -> two keys per backend, and each
         # still acquired exactly once: reuse never merges two contexts.
         assert all(n == 2 for n in per_backend.values()), per_backend
         for key in counters.ast_keys:
+            assert counters.producer_runs[key] == 1
+        observed_per_backend = counters.keys_per_backend(observed=True)
+        assert observed_per_backend, "no surface observation coordinated"
+        assert all(n == 2 for n in observed_per_backend.values()), observed_per_backend
+        for key in counters.observation_keys:
             assert counters.producer_runs[key] == 1
 
     def test_real_break_and_header_only_evidence_survive(
@@ -532,7 +544,7 @@ class TestBundleFactsLiveRouteReuse:
         # The same one-acquisition-per-context invariant holds here, so the
         # workflow-owned scope really does serve the CLI and not just the
         # typed API.
-        per_backend = counters.keys_per_backend(normalized=False)
+        per_backend = counters.keys_per_backend(observed=False)
         assert per_backend, "no header-AST acquisition observed through the CLI"
         assert all(n == 1 for n in per_backend.values()), per_backend
 

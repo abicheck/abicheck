@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import warnings
-from xml.etree.ElementTree import Element
 
 import pytest
+from defusedxml.ElementTree import fromstring
 
 from abicheck.dumper import dump
 from abicheck.elf_metadata import ElfMetadata
-from abicheck.model import Function, Visibility
+from abicheck.model import Visibility
 
 
 def test_dump_without_headers_logs_info_and_returns_exported_symbols(
@@ -38,69 +38,31 @@ def test_dump_without_headers_logs_info_and_returns_exported_symbols(
     assert all(f.visibility == Visibility.ELF_ONLY for f in snap.declarations.functions)
 
 
-class _FakeParser:
-    def __init__(
-        self,
-        root,
-        exported_dynamic,
-        exported_static,
-        public_header_paths=None,
-        public_dir_paths=None,
-        no_binary_evidence=False,
-        plain_char_unsigned=False,
-        target_triple=None,
-    ):
-        assert root.tag == "GCC_XML"
-        assert exported_dynamic == {"pub"}
-        assert exported_static == {"pub", "local"}
-
-    def parse_functions(self):
-        return [Function(name="foo", mangled="_Z3foov", return_type="void")]
-
-    def parse_variables(self):
-        return []
-
-    def parse_types(self):
-        return []
-
-    def parse_enums(self):
-        return []
-
-    def parse_typedefs(self):
-        return {"SizeT": "unsigned long"}
-
-    def parse_typedefs_qualified(self):
-        return {"SizeT": "unsigned long"}
-
-    def parse_typedef_entity_ids(self):
-        return {}
-
-    def parse_typedef_abi_facts(self):
-        return {}
-
-    def parse_constants(self):
-        return {}
-
-    def parse_constant_entity_ids(self):
-        return {}
-
-
 def test_dump_with_headers_uses_castxml_parser_results(tmp_path, monkeypatch):
     so_path = tmp_path / "libfoo.so"
     so_path.write_bytes(b"\x7fELF")
     header = tmp_path / "foo.h"
-    header.write_text("void foo();\n", encoding="utf-8")
+    header.write_text("void foo();\nvoid local();\n", encoding="utf-8")
+    ast = fromstring("""\
+<GCC_XML>
+  <File id="f1"/>
+  <Namespace id="_1" name="::"/>
+  <FundamentalType id="_2" name="void"/>
+  <FundamentalType id="_3" name="unsigned long" size="64" align="64"/>
+  <Function id="_4" name="foo" mangled="_Z3foov" returns="_2" context="_1" file="f1"/>
+  <Function id="_5" name="local" mangled="_Z5localv" returns="_2" context="_1" file="f1"/>
+  <Typedef id="_6" name="SizeT" type="_3" context="_1" file="f1"/>
+</GCC_XML>
+""")
+    ast[0].set("name", str(header))
 
     monkeypatch.setattr(
         "abicheck.dumper._pyelftools_exported_symbols",
-        lambda _p: ({"pub"}, {"pub", "local"}),
+        lambda _p: ({"_Z3foov"}, {"_Z3foov", "_Z5localv"}),
     )
     monkeypatch.setattr(
         "abicheck.extract.headers.castxml.backend.castxml_dump",
-        lambda *_args, **_kwargs: Element("GCC_XML"),
-    )
-    monkeypatch.setattr(
-        "abicheck.extract.headers.castxml.backend._CastxmlParser", _FakeParser
+        lambda *_args, **_kwargs: ast,
     )
     monkeypatch.setattr(
         "abicheck.elf_metadata.parse_elf_metadata", lambda _p: ElfMetadata()
@@ -118,8 +80,12 @@ def test_dump_with_headers_uses_castxml_parser_results(tmp_path, monkeypatch):
     )
 
     assert snap.version == "2.0"
-    assert len(snap.declarations.functions) == 1
-    assert snap.declarations.functions[0].mangled == "_Z3foov"
+    assert {
+        f.mangled: (f.visibility, f.return_type) for f in snap.declarations.functions
+    } == {
+        "_Z3foov": (Visibility.PUBLIC, "void"),
+        "_Z5localv": (Visibility.ELF_ONLY, "void"),
+    }
     assert snap.declarations.typedefs == {"SizeT": "unsigned long"}
 
 
