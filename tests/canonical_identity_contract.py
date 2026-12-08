@@ -84,6 +84,7 @@ TYPE_BEARING = frozenset(_TYPE_BEARING_DISCRIMINATOR_KINDS)
 #: Identity is independent of value spelling (equivalent-category kinds).
 VALUE_INSENSITIVE = frozenset(
     {
+        "deduction_guide_set_changed",
         "enum_last_member_value_changed",
         "enum_member_removed",
         "enum_member_value_changed",

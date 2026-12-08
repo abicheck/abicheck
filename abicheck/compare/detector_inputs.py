@@ -463,6 +463,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "concept_constraints": DetectorInputs(
         requires=frozenset({"cxx_concept_constraints"})
     ),
+    "deduction_guides": DetectorInputs(requires=frozenset({"cxx_deduction_guides"})),
     "module_reexports": DetectorInputs(
         tolerates={
             "module_reexports": "only compare interfaces with observations on both sides"

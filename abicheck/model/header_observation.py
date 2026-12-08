@@ -41,6 +41,7 @@ class ClangAstTables:
     #: The clang parse's C++20 concept/template-constraint table; ``None`` for
     #: castxml, a C parse, or no declared public set (not modelled).
     cxx_concept_constraints: dict[str, str] | None = None
+    cxx_deduction_guides: dict[str, str] | None = None
     #: The public headers' template-parameter defaults (ADR-085 D1), read from
     #: the clang AST by both backends; ``None`` when not modelled.
     class_template_min_args: dict[str, int] | None = None
@@ -64,6 +65,7 @@ class ClangAstTables:
                 else {}
             ),
             "cxx_concept_constraints": self.cxx_concept_constraints,
+            "cxx_deduction_guides": self.cxx_deduction_guides,
             "cxx_template_defaults": self.cxx_template_defaults,
             "class_template_min_args": self.class_template_min_args,
             "class_template_defined": self.class_template_defined,

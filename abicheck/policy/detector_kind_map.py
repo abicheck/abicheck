@@ -55,6 +55,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "ctor_overload_ambiguity": frozenset({"ctor_overload_ambiguity_risk"}),
+        "deduction_guides": frozenset({"deduction_guide_set_changed"}),
         "dwarf": frozenset(
             {
                 "dwarf_info_missing",

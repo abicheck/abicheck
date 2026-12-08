@@ -103,6 +103,12 @@ def test_ctad_returns_survive_castxml_comparison(tmp_path: Path) -> None:
         4,
         "BREAKING",
         [
+            (
+                "deduction_guide_set_changed",
+                "Box",
+                "Box: auto (char) -> Box<int>; Box: auto (int) -> Box<long>",
+                "Box: auto (char) -> Box<int>; Box: auto (int) -> Box<int>",
+            ),
             ("func_return_changed", "_Z5firstv", "Box<long>", "Box<int>"),
             ("template_return_type_changed", "_Z5firstv", "Box<long>", "Box<int>"),
         ],

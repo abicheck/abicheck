@@ -58,6 +58,7 @@ _BELOW_HEADERS = _BELOW_BUILD | {
     "class_template_min_args",
     "class_template_defined",
     "std_reexports",
+    "cxx_deduction_guides",
     "module_reexports",
     "from_headers",
     "declarations.types",

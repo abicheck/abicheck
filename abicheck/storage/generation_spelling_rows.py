@@ -796,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     139: GenerationSpellingChange("Re-dump for consistent bound header identities."),
     140: GenerationSpellingChange("SYCL kernel facts and AdaptiveCpp header ASTs."),
     141: GenerationSpellingChange("Capture DPC++ image aspect numbering."),
+    142: GenerationSpellingChange("Re-dump for C++ deduction guides."),
 }

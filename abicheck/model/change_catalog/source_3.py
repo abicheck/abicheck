@@ -135,6 +135,17 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
+        "deduction_guide_set_changed",
+        _R,
+        impact="The public explicit deduction guide set changed. Consumers may "
+        "deduce a different specialization or fail to compile.",
+        description_template="Public deduction guides changed for {name}",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "concept_constraint_changed",
         _R,
         impact="A public C++20 concept's constraint changed, but the comparison could not prove it became stricter: it was relaxed, rewritten into a form that is not a superset of the old conjunctive requirements, or is not decomposable. A relaxed concept can still change overload resolution (subsumption), so consumers may select a different overload; no compile failure is proven.",

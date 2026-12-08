@@ -69,6 +69,7 @@ from ..clang.ast_inner import ast_inner
 from ..clang.backend import clang_header_dump, parse_option_tokens
 from ..clang.concept_constraints import concept_constraint_entries
 from ..clang.context import has_explicit_asm_label
+from ..clang.deduction_guides import deduction_guide_entries
 from ..clang.deleted_comparisons import (
     DeletedComparisonRows,
     deleted_comparison_rows,
@@ -112,7 +113,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v96"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v97"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -370,6 +371,7 @@ def _with_semantics(
     deduced_returns: dict[str, str] | None = None,
     alias_evidence: CallableAliasEvidence | None = None,
     callback_noexcept: dict[str, CallableQualifier] | None = None,
+    deduction_guides: list[tuple[str, str, str]] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -379,6 +381,7 @@ def _with_semantics(
                 "noexcept": noexcept,
                 "mention_files": sorted(mention_files),
                 "concepts": None if concepts is None else [list(e) for e in concepts],
+                "deduction_guides": deduction_guides,
                 "template_defaults": _encode_template_defaults(template_defaults),
                 "class_template_arities": arities,
                 "variable_alignment": variable_alignment,
@@ -563,6 +566,7 @@ def join_clang_semantics(
             deduced_returns,
             alias_evidence,
             callback_noexcept,
+            guides,
         ) = cached
         return _with_semantics(
             root,
@@ -583,6 +587,7 @@ def join_clang_semantics(
             deduced_returns,
             alias_evidence,
             callback_noexcept,
+            guides,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -612,6 +617,7 @@ def join_clang_semantics(
     constexpr: dict[str, bool] = {}
     noexcept = clang_noexcept_map(clang_root, constexpr=constexpr)
     concepts = concept_constraint_entries(clang_root)
+    guides = deduction_guide_entries(clang_root) if cxx else None
     arities: list[tuple[str, int, str, bool]] = []
     template_defaults = template_default_entries(clang_root, arities=arities)
     alignment = clang_variable_alignment_map(clang_root)
@@ -649,6 +655,7 @@ def join_clang_semantics(
             {
                 "noexcept": noexcept,
                 "concepts": [list(e) for e in concepts],
+                "deduction_guides": guides,
                 "template_defaults": _encode_template_defaults(template_defaults),
                 "class_template_arities": arities,
                 "variable_alignment": alignment,
@@ -685,4 +692,5 @@ def join_clang_semantics(
         deduced_returns,
         alias_evidence,
         callback_noexcept,
+        guides,
     )

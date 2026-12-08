@@ -62,6 +62,7 @@ class CastxmlClangSemantics:
         "callable_alias_suffixes",
         "nested_callable_alias_signatures",
         "concepts",
+        "deduction_guides",
         "constexpr",
         "mention_files",
         "noexcept",
@@ -93,6 +94,7 @@ class CastxmlClangSemantics:
         callable_alias_suffixes: dict[str, str] | None = None,
         nested_callable_alias_signatures: dict[str, str] | None = None,
         callback_noexcept: dict[str, CallableQualifier] | None = None,
+        deduction_guides: list[tuple[str, str, str]] | None = None,
     ) -> None:
         self.callable_alias_suffixes = callable_alias_suffixes or {}
         self.nested_callable_alias_signatures = nested_callable_alias_signatures or {}
@@ -109,6 +111,7 @@ class CastxmlClangSemantics:
         self.noexcept = noexcept
         self.mention_files = mention_files
         self.concepts = concepts
+        self.deduction_guides = deduction_guides
         self.template_defaults = template_defaults
         self.variable_alignment = variable_alignment
         self.pack_index_values = pack_index_values or {}
@@ -195,6 +198,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
     alignment = loaded.get("variable_alignment")
     return CastxmlClangSemantics(
         callback_noexcept=loaded.get("callback_noexcept"),
+        deduction_guides=_signature_entries(loaded.get("deduction_guides")),
         constexpr=loaded.get("constexpr"),
         designator_orders=loaded.get("designator_orders"),
         deleted_comparisons=decode_deleted_comparison_rows(
@@ -299,7 +303,17 @@ _Sidecar = tuple[
     dict[str, str],
     CallableAliasEvidence,
     dict[str, CallableQualifier],
+    list[tuple[str, str, str]] | None,
 ]
+
+
+def _signature_entries(value: Any) -> list[tuple[str, str, str]] | None:
+    if not isinstance(value, list) or not all(
+        isinstance(row, list) and len(row) == 3 and all(isinstance(v, str) for v in row)
+        for row in value
+    ):
+        return None
+    return [(row[0], row[1], row[2]) for row in value]
 
 
 def valid_semantics_sidecar(payload: Any) -> _Sidecar | None:
@@ -412,4 +426,5 @@ def valid_semantics_sidecar(payload: Any) -> _Sidecar | None:
         deduced_returns,
         alias_evidence,
         callback_noexcept,
+        _signature_entries(payload.get("deduction_guides")),
     )

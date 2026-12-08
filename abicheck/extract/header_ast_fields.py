@@ -38,9 +38,14 @@ from .extraction_limitations import (
 from .headers.castxml.clang_semantics import (
     castxml_concept_constraints,
     castxml_template_defaults,
+    load_clang_semantics,
 )
 from .headers.clang.callable_alias_types import resolved_callable_alias_targets
 from .headers.clang.concept_constraints import collect_cxx_concept_constraints
+from .headers.clang.deduction_guides import (
+    deduction_guide_entries,
+    public_deduction_guides,
+)
 from .headers.clang.module_exports import stamp_module_exports
 from .headers.clang.nested_callable_aliases import (
     clang_nested_callable_alias_signatures,
@@ -260,6 +265,24 @@ def _concept_constraints(parser: object, producer: str) -> dict[str, str] | None
     return collect_cxx_concept_constraints(root, segs, dirs, have_public_set)
 
 
+def _deduction_guides(parser: object, producer: str) -> dict[str, str] | None:
+    from xml.etree.ElementTree import Element
+
+    root = getattr(parser, "_root", None)
+    if producer == "castxml" and isinstance(root, Element):
+        entries = load_clang_semantics(root).deduction_guides
+    elif producer == "clang" and isinstance(root, dict):
+        entries = deduction_guide_entries(root)
+    else:
+        return None
+    return public_deduction_guides(
+        entries,
+        getattr(parser, "_pub_header_segs", []),
+        getattr(parser, "_pub_dir_segs", []),
+        bool(getattr(parser, "_have_public_set", False)),
+    )
+
+
 class PrenormalizedHeaderAst:
     """Base of a header parser whose backend produced :class:`HeaderAstFields`
     directly (``extract/headers/gcc``), so :func:`parse_header_ast_fields`
@@ -343,6 +366,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         # Replaced before this private intermediate leaves this module.
         semantic_ir=SemanticIR(),
         cxx_concept_constraints=_concept_constraints(parser, producer),
+        cxx_deduction_guides=_deduction_guides(parser, producer),
         cxx_template_defaults=defaults,
         class_template_min_args=arities,
         class_template_defined=defined,

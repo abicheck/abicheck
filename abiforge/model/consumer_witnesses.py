@@ -18,6 +18,7 @@ PROJECT_CONTROLS = {
     "preprocessor-control-line": '#ifdef API\nstatic_assert(API==1,"value");\n#endif',
     "remove-header-guard": "S item;",
     "deduction-guide": "S<long> use(){return S<long>(1);}",
+    "remove-deduction-guide": "S<long> use(){return S<long>(1);}",
     "constraint": "void use(){f(1);}",
     "concept": "static_assert(C<int>);",
     "designated-init": "S s{.x=1};",
