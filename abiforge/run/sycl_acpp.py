@@ -17,7 +17,7 @@ import argparse
 import json
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from abiforge.run.sycl_toolchains import ACPP, SyclToolchain, record, selected
@@ -123,7 +123,11 @@ def judge(edit: AcppEdit, root: Path, toolchain: SyclToolchain = ACPP) -> list[s
     return problems
 
 
-SOURCE_EDIT = "generic_source_replay"
+SOURCE_REPLAY_TARGET_MACROS = {
+    "generic": "__ACPP_ENABLE_LLVM_SSCP_TARGET__",
+    "omp": "__ACPP_ENABLE_OMPHOST_TARGET__",
+    "omp.accelerated": "__ACPP_ENABLE_OMPHOST_TARGET__",
+}
 _SOURCE_SYMBOLS = {
     "inline_body_changed": "default_width",
     "public_macro_value_changed": "ACPP_PUBLIC_WIDTH",
@@ -131,19 +135,35 @@ _SOURCE_SYMBOLS = {
 SOURCE_FINDINGS = frozenset(_SOURCE_SYMBOLS)
 
 
-def judge_source_replay(root: Path, toolchain: SyclToolchain) -> list[str]:
-    """Check a macro and inline body under the compile database's generic target."""
+def judge_source_replay(
+    root: Path, toolchain: SyclToolchain, *, target: str = "generic"
+) -> list[str]:
+    """Check a macro and inline body under the compile database's target."""
     from abiforge.checkers.abicheck import CHECKER, round_trip_snapshot, snapshot
 
-    sides = []
+    target_flag = f"--acpp-targets={target}"
+    target_macro = SOURCE_REPLAY_TARGET_MACROS[target]
+    toolchain = replace(
+        toolchain,
+        flags=(
+            target_flag,
+            *(
+                flag
+                for flag in toolchain.flags
+                if not flag.startswith("--acpp-targets=")
+            ),
+        ),
+    )
+    live_sides = []
+    saved_sides = []
     problems = []
     for side, value in (("old", 3), ("new", 7)):
         directory = root.resolve() / side
         directory.mkdir()
         header = directory / "api.hpp"
         header.write_text(
-            "#ifndef __ACPP_ENABLE_LLVM_SSCP_TARGET__\n"
-            "#error AdaptiveCpp generic frontend context is required\n"
+            f"#ifndef {target_macro}\n"
+            f"#error AdaptiveCpp {target} frontend context is required\n"
             "#endif\n"
             f"#define ACPP_PUBLIC_WIDTH {value}\n"
             f"inline int default_width() {{ return {value}; }}\n"
@@ -193,31 +213,35 @@ def judge_source_replay(root: Path, toolchain: SyclToolchain) -> list[str]:
             sources=directory,
         )
         saved = round_trip_snapshot(live, directory / "snapshot.json")
-        sides.append(saved)
+        live_sides.append(live)
+        saved_sides.append(saved)
         context = saved.build_source
         build = context.build_evidence if context else None
         source_abi = context.source_abi if context else None
         if build is None or not any(
-            "--acpp-targets=generic" in unit.abi_relevant_flags
-            for unit in build.compile_units
+            target_flag in unit.abi_relevant_flags for unit in build.compile_units
         ):
             problems.append(f"{side} snapshot omitted the AdaptiveCpp target")
         if source_abi is None or source_abi.coverage.get("compile_units_parsed") != 1:
             problems.append(f"{side} snapshot did not replay the provider source")
 
-    result = CHECKER.judge(*sides)
-    observed = {(finding.kind.lower(), finding.symbol) for finding in result.findings}
+    live_result = CHECKER.judge(*live_sides)
+    saved_result = CHECKER.judge(*saved_sides)
     expected = set(_SOURCE_SYMBOLS.items())
-    if result.verdict != "API_BREAK" or observed != expected:
-        problems.append(
-            f"stored comparison: {result.verdict} {observed} != API_BREAK {expected}"
-        )
+    for comparison, result in (("live", live_result), ("stored", saved_result)):
+        observed = {
+            (finding.kind.lower(), finding.symbol) for finding in result.findings
+        }
+        if result.verdict != "API_BREAK" or observed != expected:
+            problems.append(
+                f"{comparison} comparison: {result.verdict} {observed} != API_BREAK {expected}"
+            )
     record(
         toolchain,
-        SOURCE_EDIT,
+        f"{target}_source_replay",
         expected=SOURCE_FINDINGS,
-        kinds=result.kinds,
-        verdict=result.verdict,
+        kinds=saved_result.kinds,
+        verdict=saved_result.verdict,
         passed=not problems,
     )
     return problems

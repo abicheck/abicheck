@@ -1470,8 +1470,8 @@ def _derived_gcc_path(cu: CompileUnit) -> str | None:
     otherwise-working header parse into a hard failure for evidence that
     was, until this point, resolved and applied correctly.
 
-    MSVC/clang-cl units carry their recorded driver token. For AdaptiveCpp
-    generic units, the recorded driver selects a matching installed compiler.
+    MSVC/clang-cl units carry their recorded driver token.
+    AdaptiveCpp units with supported targets select a matching installed driver.
     Other units leave the compiler unset.
 
     **Not unconditionally ``cu.argv[0]`` (P2 review,

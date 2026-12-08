@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 
 def installed_adaptivecpp_driver(unit: CompileUnit) -> str | None:
-    """Match a generic AdaptiveCpp action to a driver on the scanner's PATH.
+    """Match a supported AdaptiveCpp action to a driver on the scanner's PATH.
 
     A compile database is evidence. A path from that database can identify
     an installed driver, while the scanner's PATH supplies the executable.
@@ -39,7 +39,7 @@ def installed_adaptivecpp_driver(unit: CompileUnit) -> str | None:
         for flag in unit.abi_relevant_flags
         if flag.startswith(ADAPTIVECPP_TARGET_FLAG_PREFIXES)
     }
-    if targets != {"generic"}:
+    if len(targets) != 1 or not targets <= {"generic", "omp", "omp.accelerated"}:
         return None
     recorded = pick_compiler_binary(unit, None)
     if not is_adaptivecpp_driver(recorded):

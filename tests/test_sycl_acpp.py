@@ -26,8 +26,8 @@ from abicheck.extract.sycl_hcf import parse_hcf, read_hcf
 from abiforge.run.sycl_acpp import (
     EDIT_BY_NAME as ACPP_EDIT_BY_NAME,
     EDITS as ACPP_EDITS,
-    SOURCE_EDIT,
     SOURCE_FINDINGS,
+    SOURCE_REPLAY_TARGET_MACROS,
     judge,
     judge_source_replay,
 )
@@ -71,8 +71,18 @@ def test_adaptivecpp_driver_uses_single_document_clang_parser(driver):
 
 
 @pytest.mark.parametrize("driver", ["bare", "installed", "workspace", "missing"])
+@pytest.mark.parametrize(
+    ("targets", "supported"),
+    [
+        (("generic",), True),
+        (("omp",), True),
+        (("omp.accelerated",), True),
+        (("cuda:sm_80",), False),
+        (("generic", "omp"), False),
+    ],
+)
 def test_adaptivecpp_driver_is_selected_from_scanner_path(
-    tmp_path, monkeypatch, driver
+    tmp_path, monkeypatch, driver, targets, supported
 ):
     installed = tmp_path / "tools" / "acpp"
     workspace = tmp_path / "checkout" / "acpp"
@@ -89,13 +99,14 @@ def test_adaptivecpp_driver_is_selected_from_scanner_path(
         "workspace": str(workspace),
         "missing": "acpp",
     }
+    flags = [f"--acpp-targets={target}" for target in targets]
     unit = CompileUnit(
         id="cu://provider.cpp",
         directory=str(workspace.parent),
-        argv=["ccache", recorded[driver], "--acpp-targets=generic", "provider.cpp"],
-        abi_relevant_flags=["--acpp-targets=generic"],
+        argv=["ccache", recorded[driver], *flags, "provider.cpp"],
+        abi_relevant_flags=flags,
     )
-    expected = None if driver in {"workspace", "missing"} else str(installed)
+    expected = str(installed) if supported and driver in {"bare", "installed"} else None
     assert installed_adaptivecpp_driver(unit) == expected
 
 
@@ -194,13 +205,19 @@ def test_acpp_header_edits(tmp_path, toolchain, edit):
 @pytest.mark.integration
 @pytest.mark.sycl
 @pytest.mark.parametrize("toolchain", selected("acpp"), ids=lambda t: t.name)
-def test_acpp_replays_generic_compile_database(tmp_path, monkeypatch, toolchain):
+@pytest.mark.parametrize("target", SOURCE_REPLAY_TARGET_MACROS)
+def test_acpp_replays_compile_database_target(tmp_path, monkeypatch, toolchain, target):
     if reason := toolchain.available():
-        record(toolchain, SOURCE_EDIT, expected=SOURCE_FINDINGS, unavailable=reason)
+        record(
+            toolchain,
+            f"{target}_source_replay",
+            expected=SOURCE_FINDINGS,
+            unavailable=reason,
+        )
         pytest.skip(reason)
     # Select a different default so omitted command-line targets cannot pass.
-    monkeypatch.setenv("ACPP_TARGETS", "omp.library-only")
-    assert judge_source_replay(tmp_path, toolchain) == []
+    monkeypatch.setenv("ACPP_TARGETS", "omp" if target == "generic" else "generic")
+    assert judge_source_replay(tmp_path, toolchain, target=target) == []
 
 
 @pytest.mark.integration
