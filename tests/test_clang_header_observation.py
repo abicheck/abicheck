@@ -22,17 +22,84 @@ import sys
 from pathlib import Path
 
 import pytest
+from _clang_ast_cache_isolation import _isolate_ast_cache, _reset_ast_memo
 
+from abicheck.extract import header_surface
+from abicheck.extract.builtin_abi import BuiltinAbi
 from abicheck.extract.dependency_exclusion import dependency_exclusion_scope
 from abicheck.extract.header_surface import parse_header_ast_fields
 from abicheck.extract.headers.backend_protocol import HeaderParseRequest
+from abicheck.extract.headers.clang import backend as clang_backend
 from abicheck.extract.headers.clang.backend import ClangBackend
+from abicheck.storage.ast_cache_location import backend_cache_dir
 from abicheck.storage.header_ast_cache import ast_acquisition_scope
 
 pytestmark = pytest.mark.skipif(
     sys.platform != "linux" or shutil.which("clang") is None,
     reason="requires clang on Linux",
 )
+
+
+@pytest.mark.integration
+def test_clang_observation_does_not_store_missing_builtin_layout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _isolate_ast_cache(monkeypatch, tmp_path)
+    _reset_ast_memo()
+    header = tmp_path / "api.h"
+    header.write_text("int public_api(int value);\n", encoding="utf-8")
+    request = HeaderParseRequest(headers=[header], extra_includes=[], lang="c")
+    backend = ClangBackend()
+    layout = BuiltinAbi(plain_char_unsigned=False, layout={"int": (32, 32)})
+    evidence: BuiltinAbi | None = None
+    monkeypatch.setattr(clang_backend, "probe_builtin_abi", lambda *_args: evidence)
+
+    def builtin_fact():
+        surface = header_surface.observe(backend.parse(request), producer=backend.name)
+        (decl,) = surface.fields.functions
+        return decl.return_type_abi_fact
+
+    assert builtin_fact() is None
+    assert not list(backend_cache_dir("header-observation-v1").glob("*.json"))
+    evidence = layout
+    recovered = builtin_fact()
+    assert recovered is not None and recovered.is_present
+    assert builtin_fact() == recovered
+
+
+@pytest.mark.integration
+def test_clang_observation_reuses_template_facts_after_an_ast_reload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _isolate_ast_cache(monkeypatch, tmp_path)
+    _reset_ast_memo()
+    header = tmp_path / "api.hpp"
+    header.write_text(
+        "template <class T> T api(T value);\nextern template int api<int>(int);\n",
+        encoding="utf-8",
+    )
+    request = HeaderParseRequest(headers=[header], extra_includes=[], lang="c++")
+    backend = ClangBackend()
+    layout = BuiltinAbi(plain_char_unsigned=False, layout={"int": (32, 32)})
+    monkeypatch.setattr(clang_backend, "probe_builtin_abi", lambda *_args: layout)
+    reads = 0
+    normalize = header_surface._normalized
+
+    def count_reads(parser, producer):
+        nonlocal reads
+        reads += 1
+        return normalize(parser, producer)
+
+    monkeypatch.setattr(header_surface, "_normalized", count_reads)
+    first_parser = backend.parse(request)
+    cold = header_surface.observe(first_parser, producer=backend.name)
+    assert first_parser.explicit_instantiations
+    _reset_ast_memo()
+    second_parser = backend.parse(request)
+    assert second_parser._root is not first_parser._root
+    warm = header_surface.observe(second_parser, producer=backend.name)
+    assert warm.fields == cold.fields
+    assert reads == 1
 
 
 def test_header_observation_keeps_the_dependency_scope_in_its_cache_key(

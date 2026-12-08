@@ -694,6 +694,8 @@ class ClangBackend:
         parser.builtin_abi = probe_builtin_abi(
             str(clang_bin), probe_option_tokens(r.gcc_options, r.gcc_option_tokens)
         )
+        if parser.builtin_abi is None:
+            cache_dep_manifest.note_uncacheable()
         if resolved_kind is None:
             parser.enum_underlying_types = probe_enum_types(
                 r,
@@ -723,8 +725,14 @@ class ClangBackend:
                 surface_keys[0],
                 dependencies.manifest(),
                 repr(r.pruning_header_roots),
+                repr(
+                    tuple(
+                        parser.enum_underlying_types.get(str(enum.node.get("id")))
+                        for enum in parser._enums
+                    )
+                ),
             )
-            if surface_keys and not explicit_failed
+            if surface_keys and not explicit_failed and parser.builtin_abi is not None
             else None
         )
         attach_rebinding(

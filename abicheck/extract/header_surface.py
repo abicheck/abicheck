@@ -157,20 +157,17 @@ def _observe(parser: object, *, producer: str, publish: bool) -> HeaderSurface:
     def read_fields() -> HeaderAstFields:
         return _normalized(rebinding.neutral(), producer)
 
-    scope = repr(
-        (
-            parse_class,
-            *(tuple(getattr(parser, a, ())) for a in AST_SCOPE_ATTRIBUTES[1:]),
-            getattr(parser, "_target_triple", None),
-            tuple(getattr(parser, name) for name in rebinding.carried),
-            active_dependency_roots()
-            if rebinding.observation_exports.no_binary_evidence
-            else None,
-        )
+    scope = (
+        parse_class,
+        *(tuple(getattr(parser, a, ())) for a in AST_SCOPE_ATTRIBUTES[1:]),
+        getattr(parser, "_target_triple", None),
+        active_dependency_roots()
+        if rebinding.observation_exports.no_binary_evidence
+        else None,
     )
     if rebinding.observation_key is not None:
         key = content_key(
-            (rebinding.observation_key, scope, abicheck_code_fingerprint())
+            (rebinding.observation_key, repr(scope), abicheck_code_fingerprint())
         )
         fields = run_ast_acquisition(
             f"{producer}-persistent-surface",
@@ -178,7 +175,15 @@ def _observe(parser: object, *, producer: str, publish: bool) -> HeaderSurface:
             lambda: load_or_observe(key, read_fields, publish=publish),
         )
     elif root is not None:
-        key = repr((id(root), scope))
+        # Carried probe tables can contain Python object IDs. They distinguish
+        # local results but are meaningless in a persistent key.
+        key = repr(
+            (
+                id(root),
+                scope,
+                tuple(getattr(parser, name) for name in rebinding.carried),
+            )
+        )
         fields = run_ast_acquisition(
             f"{producer}-surface", key, read_fields, group=root
         )

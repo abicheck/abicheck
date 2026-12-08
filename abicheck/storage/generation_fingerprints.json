@@ -94,7 +94,7 @@
       "abicheck/extract/header_order_witness.py": "40a29ffe7ed3751f9bb8e3bbce7f49011569b9d1d0d99947641d9ba178982966",
       "abicheck/extract/header_parse_class.py": "da3f50e0b1348f6027ec1bc555d1cfd5135193adc1a83df3c62e63ec974c6825",
       "abicheck/extract/header_scan_memo.py": "56f79b5316354b938b08a5f29779c3aaf40481892d947784ec2adb48ab5e83fb",
-      "abicheck/extract/header_surface.py": "25c5149afc72c6638151023e66441953fe1cbd252ff4712806b87e3ba1f8741a",
+      "abicheck/extract/header_surface.py": "09f221792c12c99fd596be91cbec0c8129159dfba6699bd814aac395e44194f8",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
       "abicheck/extract/headers/ast_config.py": "b395ba02ac0231081022293493b9979f4436c42cca284535f7148b2580dbcd7c",
@@ -149,7 +149,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
-      "abicheck/extract/headers/clang/backend.py": "f4858fa28868ca0ffbdb06239dd19d68bbd1f7724c79ec188e0f1f30fdc50eff",
+      "abicheck/extract/headers/clang/backend.py": "f7d3d8e4f9b270844de0414a7f2c3f8dbd74d11de79233dbcf9d22d304520931",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "3703b6b253695de7e8fccfd6ea2c0b5090459b4b5ac8f835c785adc8b60943c2",
@@ -296,9 +296,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "f6b005d4adb64456232c586c4d6fa17dedfc3510749c594360e47f32914e605b",
+    "fingerprint": "894d3aae134a478e03f7367ee30c0d86db2c050b629162a5afc6c5b6003e53c3",
     "generation": 139,
-    "reason": "ADR-097 step 6: share Clang observation while retaining bound declaration identities and retrying guarded headers"
+    "reason": "ADR-097 step 6: use stable Clang observation keys and retry unavailable builtin layout evidence"
   },
   "resolver": {
     "files": {
