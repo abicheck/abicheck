@@ -114,6 +114,7 @@
   "tests/test_clang_layout_lang_mode.py": 5.63,
   "tests/test_clang_layout_options.py": 998.59,
   "tests/test_clang_linkage_identity_matrix.py": 0.38,
+  "tests/test_clang_ms_bitfields.py": 162.68,
   "tests/test_clang_record_layout_dump.py": 61.71,
   "tests/test_clang_relative_base_vtable.py": 0.03,
   "tests/test_clang_source_witnesses.py": 1.33,
