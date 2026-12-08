@@ -26,15 +26,9 @@ that a real ``clang``/``castxml`` parse of real ``g++``-compiled libraries
 produces the identical findings, snapshots and rendered report with the
 reuse off and on.
 
-One rule governs every test here, and getting it wrong is what made the
-first version of this suite fail CI while passing locally: **both arms run
-inside an acquisition scope and vary only the reuse.** A scoped-versus-
-unscoped comparison also flips which parse ``semantic_ir`` is derived from
-(``header_ast_fields._parse_header_ast_fields`` uses the neutral parse
-inside a scope and the legacy export-bound one outside it, PR #1306), which
-this change does not touch and which different clang builds disagree about.
-Each test also proves, within itself, that its two arms really ran
-differently rather than one being served the other's answer.
+Both arms run inside an acquisition scope and vary only index reuse. The
+template comparison and graph tests count index builds across repeated real
+dumps so the assertions also verify that reuse took place.
 """
 
 from __future__ import annotations
@@ -148,8 +142,9 @@ def _compare_sides(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setenv("ABICHECK_AST_FRONTEND", "clang")
     old_so, old_h = _build_side(tmp_path / "old", broken=False)
     new_so, new_h = _build_side(tmp_path / "new", broken=True)
-    old_snap = dump(old_so, [old_h], [old_h.parent])
-    new_snap = dump(new_so, [new_h], [new_h.parent])
+    for version in ("first", "repeated"):
+        old_snap = dump(old_so, [old_h], [old_h.parent], version=version)
+        new_snap = dump(new_so, [new_h], [new_h.parent], version=version)
     return compare(old_snap, new_snap), old_snap, new_snap
 
 
@@ -159,8 +154,8 @@ def test_a_real_comparison_keeps_its_full_finding_set_under_reuse(
 ) -> None:
     """A whole real comparison under reuse off vs. on, not a verdict or a count.
 
-    Both arms hold the acquisition scope constant. Each side builds one
-    parser and one index before binding its exports.
+    Both arms hold the acquisition scope constant. Each side of the
+    comparison dumps the same binary twice using its shared AST.
 
     `AGENTS.md` asks a change to be proven through the public workflow and
     the rendered report, so this compares the *entire* serialized snapshot
@@ -200,7 +195,7 @@ def test_a_real_comparison_keeps_its_full_finding_set_under_reuse(
     reuse_result, reuse_old, reuse_new = _run(True)
     plain_result, plain_old, plain_new = _run(False)
 
-    assert builds == {True: 2, False: 2}
+    assert builds == {True: 2, False: 4}
 
     def _scrub_paths(value: Any) -> Any:
         """*value* with the two build roots' absolute paths normalized away.
@@ -341,10 +336,7 @@ int Base::kind() const { return 1; }
     from abicheck import dumper_clang
 
     results = []
-    # Both arms inside a scope, varying only the reuse -- same reasoning as
-    # the template test above: a scoped-vs-unscoped comparison would also
-    # flip which parse `semantic_ir` is derived from, which this PR does not
-    # touch.
+    # Both arms run inside an acquisition scope and vary only index reuse.
     for reuse in (True, False):
         root = tmp_path / ("arm_one" if reuse else "arm_two")
         root.mkdir(parents=True, exist_ok=True)
@@ -487,20 +479,11 @@ def test_the_castxml_backend_is_an_unchanged_control(
 def test_the_header_graph_pass_is_unchanged_under_reuse(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The header-graph attach is another parser over the same AST -- cover it.
+    """Compare populated header graphs across repeated service dumps.
 
-    ``workflows.dump.native`` builds the L2 semantic header graph by calling
-    ``dumper._clang_header_dump`` a second time, which constructs one more
-    ``_ClangAstParser`` over the tree the main pass already parsed. That is
-    precisely a consumer this change shares indexes with, and the sibling
-    tests miss it entirely: they call ``dumper.dump`` directly, and the graph
-    attach only happens on the ``service.run_dump`` path (``_HEADER_GRAPH_
-    ENABLED``), so their snapshots legitimately carry no graph at all.
-
-    So this one goes through the service entry point and compares the whole
-    serialized snapshot -- graph included -- with the reuse off and on, and
-    asserts the graph is actually populated so the comparison cannot pass
-    vacuously against two equally empty graphs.
+    A different version forces a new snapshot while keeping both requests on
+    the same header AST. The serialized snapshots include the graph built by
+    the service entry point.
     """
     from abicheck import dumper_clang
     from abicheck.serialization import snapshot_to_dict
@@ -526,7 +509,14 @@ def test_the_header_graph_pass_is_unchanged_under_reuse(
             if not reuse:
                 patch.setattr(dumper_clang, "_template_param_indexes_for", counted)
             with ast_acquisition_scope():
-                snap = run_dump(so, "elf", headers=[header], includes=[header.parent])
+                for version in ("first", "repeated"):
+                    snap = run_dump(
+                        so,
+                        "elf",
+                        headers=[header],
+                        includes=[header.parent],
+                        version=version,
+                    )
         builds[reuse] = count
         document = snapshot_to_dict(snap)
         for volatile in (
@@ -556,7 +546,7 @@ def test_the_header_graph_pass_is_unchanged_under_reuse(
     reuse_doc = _run(True)
     plain_doc = _run(False)
 
-    assert builds == {True: 1, False: 1}
+    assert builds == {True: 1, False: 2}
 
     graph = reuse_doc.get("surface_graph")
     assert graph, sorted(reuse_doc)

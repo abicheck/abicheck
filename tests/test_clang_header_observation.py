@@ -44,6 +44,12 @@ from abicheck.storage.header_ast_cache import ast_acquisition_scope
 pytestmark = pytest.mark.skipif(shutil.which("clang") is None, reason="needs clang")
 
 
+@pytest.fixture
+def available_builtin_layout(monkeypatch: pytest.MonkeyPatch) -> None:
+    layout = BuiltinAbi(plain_char_unsigned=False, layout={"int": (32, 32)})
+    monkeypatch.setattr(clang_backend, "probe_builtin_abi", lambda *_args: layout)
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(sys.platform != "linux", reason="needs Linux toolchain")
 def test_clang_observation_does_not_store_missing_builtin_layout(
@@ -74,6 +80,7 @@ def test_clang_observation_does_not_store_missing_builtin_layout(
 
 @pytest.mark.integration
 @pytest.mark.skipif(sys.platform != "linux", reason="needs Linux toolchain")
+@pytest.mark.usefixtures("available_builtin_layout")
 def test_clang_observation_reuses_template_facts_after_an_ast_reload(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -86,8 +93,6 @@ def test_clang_observation_reuses_template_facts_after_an_ast_reload(
     )
     request = HeaderParseRequest(headers=[header], extra_includes=[], lang="c++")
     backend = ClangBackend()
-    layout = BuiltinAbi(plain_char_unsigned=False, layout={"int": (32, 32)})
-    monkeypatch.setattr(clang_backend, "probe_builtin_abi", lambda *_args: layout)
     reads = 0
     normalize = header_surface._normalized
 
@@ -175,6 +180,7 @@ def test_header_observation_recovers_when_a_guarded_header_is_fixed(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("failure", ["exit", "missing-output", "exception"])
+@pytest.mark.usefixtures("available_builtin_layout")
 def test_clang_observation_retries_an_unavailable_enum_probe(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
@@ -218,6 +224,7 @@ def test_clang_observation_retries_an_unavailable_enum_probe(
     assert probes == 2
 
 
+@pytest.mark.usefixtures("available_builtin_layout")
 def test_clang_observation_clears_an_explicit_instantiation_gap_after_retry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -258,6 +265,7 @@ def test_clang_observation_clears_an_explicit_instantiation_gap_after_retry(
     assert text_passes == 2
 
 
+@pytest.mark.usefixtures("available_builtin_layout")
 def test_clang_observation_reuses_public_enum_evidence_with_a_private_enum(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
