@@ -411,3 +411,13 @@ def test_existence_accounting_builds_one_context_per_side(tmp_path, monkeypatch)
     assert sum(c.kind in _EXISTENCE for c in result.changes) >= 4
     assert contexts == {"1": 1, "2": 1}
     assert template_maps == {"1": 1, "2": 1}
+
+    template_maps.clear()
+    monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "1")
+    reference = compare(
+        _side(header, _SHAPES[:2], "1"), _side(header, _SHAPES[2:], "2")
+    )
+    assert sum(template_maps.values()) > 2
+    assert [(c.kind, c.symbol, c.description) for c in result.changes] == [
+        (c.kind, c.symbol, c.description) for c in reference.changes
+    ]

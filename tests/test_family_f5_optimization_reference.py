@@ -198,6 +198,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.comparability_fields::scoped_cache::_PATH_MEMO": H,
     "abicheck.buildsource.header_graph_ast_projection::scoped_cache::_BISECTION_SCOPE": _NEEDS_L5,
     "abicheck.buildsource.export_account_decision::scoped_cache::_CONTEXTS": H,
+    "abicheck.policy.admitted_templates::scoped_cache::_TEMPLATES": H,
     "abicheck.compare.detection_memo::scoped_cache::_MEMO": R,
     "abicheck.model.comparison_memo::scoped_cache::_MEMO": R,
     "abicheck.surface_graph::scoped_cache::_GRAPHS": "UNCOVERED: shared only under --pattern-verdicts plus --surface-metrics; tests/test_surface_graph_sharing.py states its contract",
