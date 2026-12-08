@@ -2276,12 +2276,10 @@ _SYCL_VECTOR_SPECIALIZATION = _VECTOR_SPECIALIZATION.replace(
 
 
 def _vector_specialization_fields(
-    first: int, second: int, *, runtime_index: bool = False, sycl_vec: bool = False
+    first: int, second: int, *, lane: str | None = None, sycl_vec: bool = False
 ) -> dict[str, str]:
     declaration = _SYCL_VECTOR_SPECIALIZATION if sycl_vec else _VECTOR_SPECIALIZATION
-    index = "0" if sycl_vec else "1"
-    if runtime_index:
-        index = "static_cast<int>(p[2]) & 1"
+    index = lane if lane is not None else ("0" if sycl_vec else "1")
     return {
         "api": "void sibling_default(sycl::queue &, float *);",
         "globals": declaration.format(first, second),
@@ -2519,11 +2517,12 @@ def _vector_specialization_edits() -> tuple[SyclEdit, ...]:
         consumer_error="",
         image_changes={_SPEC_DEFAULT_KIND: frozenset()},
     )
+    mask_index = "static_cast<int>(p[2]) & 1"
     dynamic = replace(
         selected,
         name="same_image_runtime_indexed_spec_constant_default_changed",
-        old=_vector_specialization_fields(1, 3, runtime_index=True),
-        new=_vector_specialization_fields(1, 5, runtime_index=True),
+        old=_vector_specialization_fields(1, 3, lane=mask_index),
+        new=_vector_specialization_fields(1, 5, lane=mask_index),
         why="the old client chooses both lanes at runtime and observes the changed default",
         consumer_error="runtime-selected specialization lane changed result",
         consumer_check="""
@@ -2557,17 +2556,19 @@ def _vector_specialization_edits() -> tuple[SyclEdit, ...]:
         "ext_vector_type(2)", "ext_vector_type(4)"
     ).replace("{}, {}", "{}, {}, {}, {}")
 
-    def masked_fields(second: int, third: int) -> dict[str, str]:
+    def four_lane_fields(
+        second: int, third: int, fourth: int = 11, *, lane: str = mask_index
+    ) -> dict[str, str]:
         return {
-            **_vector_specialization_fields(1, second, runtime_index=True),
-            "globals": four_lane_declaration.format(1, second, third, 11),
+            **_vector_specialization_fields(1, second, lane=lane),
+            "globals": four_lane_declaration.format(1, second, third, fourth),
         }
 
     masked = replace(
         dynamic,
         name="same_image_masked_spec_constant_member_default_changed",
-        old=masked_fields(3, 7),
-        new=masked_fields(5, 7),
+        old=four_lane_fields(3, 7),
+        new=four_lane_fields(5, 7),
         why="the runtime index mask allows the client to observe the changed lane",
         image_changes=selected.image_changes,
         extra_sources={
@@ -2579,7 +2580,7 @@ def _vector_specialization_edits() -> tuple[SyclEdit, ...]:
     masked_unused = replace(
         masked,
         name="same_image_masked_out_spec_constant_default_changed",
-        new=masked_fields(3, 9),
+        new=four_lane_fields(3, 9),
         why="the runtime index mask prevents either kernel from reading the changed lane",
         expected=unused.expected,
         verdict_min=unused.verdict_min,
@@ -2587,6 +2588,50 @@ def _vector_specialization_edits() -> tuple[SyclEdit, ...]:
         consumer=unused.consumer,
         consumer_error=unused.consumer_error,
         image_changes=unused.image_changes,
+    )
+    remainder_index = "static_cast<unsigned>(p[2]) % 3u"
+    remainder_check = """
+    sibling_default(q, p);
+    if (p[1] != 4.0f) return 2;
+    for (unsigned i = 0; i < 6; ++i) {
+      p[2] = static_cast<float>(i);
+      reduce(q, p);
+      const float expected[] = {1.0f, 3.0f, 7.0f};
+      if (i % 3 == 2 && p[0] == 9.0f) {
+        std::puts("remainder-selected specialization lane changed result");
+        return 3;
+      }
+      if (p[0] != expected[i % 3]) return 4;
+    }
+"""
+    remainder = replace(
+        masked,
+        name="same_image_remainder_spec_constant_member_default_changed",
+        old=four_lane_fields(3, 7, lane=remainder_index),
+        new=four_lane_fields(3, 9, lane=remainder_index),
+        why="an unsigned remainder by three can select the changed third lane",
+        consumer_error="remainder-selected specialization lane changed result",
+        consumer_check=remainder_check,
+        image_changes={
+            _SPEC_DEFAULT_KIND: frozenset(
+                {
+                    (
+                        "_ZN12_GLOBAL__N_113local_defaultE",
+                        "_ZTS9sy_reduce on spir64 at byte offset 8",
+                        "0x07000000",
+                        "0x09000000",
+                    )
+                }
+            )
+        },
+    )
+    remainder_unused = replace(
+        masked_unused,
+        name="same_image_remainder_unreachable_spec_constant_default_changed",
+        old=remainder.old,
+        new=four_lane_fields(3, 7, 13, lane=remainder_index),
+        why="an unsigned remainder by three cannot select the changed fourth lane",
+        consumer_check=remainder_check,
     )
     stored = replace(
         selected,
@@ -2669,6 +2714,8 @@ def _vector_specialization_edits() -> tuple[SyclEdit, ...]:
         dynamic,
         masked,
         masked_unused,
+        remainder,
+        remainder_unused,
         stored,
         unused_stored,
         conditional,

@@ -475,24 +475,32 @@ def test_vector_uses_include_only_specialization_origins(
 
 @pytest.mark.parametrize("order", ["<", ">"])
 @pytest.mark.parametrize(
-    ("mask", "reverse", "specialize_index", "leaves"),
+    ("operation", "literal", "reverse", "specialize_index", "leaves"),
     [
-        (0, False, False, {0}),
-        (1, False, False, {0, 1}),
-        (2, True, False, {0, 2}),
-        (2, False, True, {0, 2, 4}),
-        (4, False, False, {0, 1, 2, 3}),
-        (None, False, False, {0, 1, 2, 3}),
+        (199, 0, False, False, {0}),
+        (199, 1, False, False, {0, 1}),
+        (199, 2, True, False, {0, 2}),
+        (199, 2, False, True, {0, 2, 4}),
+        (199, 4, False, False, {0, 1, 2, 3}),
+        (199, None, False, False, {0, 1, 2, 3}),
+        (137, 1, False, False, {0}),
+        (137, 3, False, False, {0, 1, 2}),
+        (137, 3, False, True, {0, 1, 2, 4}),
+        (137, 3, True, False, {0, 1, 2, 3}),  # Literal dividend.
+        (137, None, False, True, {0, 1, 2, 3, 4}),  # Runtime divisor.
+        (137, 0, False, False, {0, 1, 2, 3}),  # Undefined remainder.
+        (137, 5, False, False, {0, 1, 2, 3}),  # Bound outside the vector.
+        (138, 3, False, False, {0, 1, 2, 3}),  # Signed remainder.
     ],
 )
-def test_vector_extract_uses_only_lanes_allowed_by_integer_mask(
-    mask, reverse, specialize_index, leaves, order
+def test_vector_extract_uses_only_lanes_allowed_by_bounded_index(
+    operation, literal, reverse, specialize_index, leaves, order
 ):
     def inst(op, *operands):
         return (((len(operands) + 1) << 16) | op, *operands)
 
     index = 16 if specialize_index else 22
-    other = 23 if mask is None else 17
+    other = 23 if literal is None else 17
     operands = (other, index) if reverse else (index, other)
     words = (
         0x07230203,
@@ -518,13 +526,13 @@ def test_vector_extract_uses_only_lanes_allowed_by_integer_mask(
         *inst(50, 2, 13, 3),
         *inst(51, 3, 14, 10, 11, 12, 13),
         *(inst(50, 2, 16, 0) if specialize_index else ()),
-        *(inst(43, 2, 17, mask) if mask is not None else ()),
+        *(inst(43, 2, 17, literal) if literal is not None else ()),
         *inst(54, 1, 20, 0, 5),
         *inst(55, 4, 21),
         *inst(55, 2, 22),
         *inst(55, 2, 23),
         *inst(248, 24),
-        *inst(199, 2, 25, *operands),
+        *inst(operation, 2, 25, *operands),
         *inst(77, 2, 26, 14, 25),
         *inst(62, 21, 26),
         *inst(253),

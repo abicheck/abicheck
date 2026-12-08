@@ -160,13 +160,29 @@ def test_every_scope_bucket_holds_some_kind_and_says_why() -> None:
 # --- declared coverage and the ledger -------------------------------------------
 
 
+def _dpcpp_edit_expectations() -> dict[str, frozenset[str]]:
+    from abiforge.run import sycl_device_functions, sycl_mixed_opencl
+    from abiforge.run.sycl_dpcpp import EDITS
+
+    expected = {edit.name: edit.expected | edit.also for edit in EDITS}
+    for case in sycl_device_functions.CASES:
+        for replacement in case.replacements:
+            name = sycl_device_functions._cell_name(case, replacement)
+            expected[name] = (
+                frozenset({"sycl_device_function_abi_changed"})
+                if replacement.signature
+                else frozenset()
+            )
+    provider = sycl_mixed_opencl.INCOMPATIBLE_PROVIDER
+    expected[provider.name] = frozenset(provider.kinds)
+    return expected
+
+
 def _independent_declared() -> set[str]:
     """Every kind any operator's edit *requires*, read off the dataclass
     fields: ``expected``, and an ``any_of`` group of one (a requirement spelled
     as a group). A member of a larger group is an accepted alternative, not
     declared coverage."""
-    from abiforge.run.sycl_dpcpp import EDITS
-
     out: set[str] = set()
     for op in OPERATORS:
         out |= set(op.expected)
@@ -176,7 +192,9 @@ def _independent_declared() -> set[str]:
             for g in rule.changes.get("any_of", ()):  # type: ignore[union-attr]
                 if len(g) == 1:
                     out |= g
-    out.update(kind.upper() for edit in EDITS for kind in (*edit.expected, *edit.also))
+    out.update(
+        kind.upper() for kinds in _dpcpp_edit_expectations().values() for kind in kinds
+    )
     # Kinds owed by a verdict rather than an edit are not declared coverage;
     # the hand-listed _SONAME_ADVISORY_ORACLE below pins which edits owe them.
     return out - {SONAME_ADVISORY}
@@ -226,15 +244,19 @@ def test_declared_kinds_match_an_independent_reading_of_the_operators() -> None:
 
 
 def test_declared_kinds_name_their_operators() -> None:
-    from abiforge.run.sycl_dpcpp import EDIT_BY_NAME
-
+    dpcpp = set()
     for kind, ops in cov.declared_kinds().items():
         for name in ops:
             if name.startswith("dpcpp:"):
-                edit = EDIT_BY_NAME[name.removeprefix("dpcpp:")]
-                assert kind.lower() in edit.expected | edit.also
+                dpcpp.add((name.removeprefix("dpcpp:"), kind))
             else:
                 assert kind in cov.op_declared_kinds(OP_BY_NAME[name])
+    assert dpcpp == {
+        (name, kind.upper())
+        for name, kinds in _dpcpp_edit_expectations().items()
+        for kind in kinds
+        if kind.upper() != SONAME_ADVISORY
+    }
 
 
 def test_ledger_declared_coverage_never_drops() -> None:

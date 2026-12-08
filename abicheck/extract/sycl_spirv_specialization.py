@@ -34,7 +34,8 @@ _EXT_INST_IMPORT, _EXT_INST = 11, 12
 _EXT_INST_WITH_FORWARD_REFS = 4433
 _CALL, _STORE, _COPY_OBJECT, _LABEL, _RETURN_VALUE = 57, 62, 83, 248, 254
 _VECTOR_EXTRACT_DYNAMIC, _COMPOSITE_EXTRACT = 77, 81
-_BITWISE_AND = 199
+_UNSIGNED_MOD, _BITWISE_AND = 137, 199
+_VECTOR_INDEX_OPS = {_UNSIGNED_MOD, _BITWISE_AND}
 _PHI = 245
 _MAX_PHI_ORIGINS = 8
 _MAX_VECTOR_LANES = 16  # OpenCL SPIR-V Vector16 capability.
@@ -90,7 +91,7 @@ class _SpecializationValues:
     composite_types: dict[int, int]
     memory_types: LocalMemoryTypes
     merges: dict[int, tuple[int, ...]]
-    integer_masks: dict[int, int]
+    bounded_indices: dict[int, tuple[int, ...]]
 
     def element(self, value: int, indices: tuple[int, ...]) -> int | None:
         for index in indices:
@@ -121,7 +122,7 @@ class _Declarations:
     composite_types: dict[int, int] = field(default_factory=dict)
     memory_types: LocalMemoryTypes = field(default_factory=LocalMemoryTypes)
     merges: dict[int, tuple[int, ...]] = field(default_factory=dict)
-    bitwise_operands: dict[int, tuple[int, int]] = field(default_factory=dict)
+    index_operations: dict[int, tuple[int, int, int]] = field(default_factory=dict)
 
     def observe(self, op: int, data: bytes, order: str, start: int, end: int) -> None:
         count = (end - start) // 4
@@ -134,7 +135,7 @@ class _Declarations:
             _PHI,
         ):
             self._composite(op, struct.unpack_from(f"{order}{count}I", data, start))
-        elif op in (_TYPE_INT, _CONSTANT, _CONSTANT_NULL, _BITWISE_AND):
+        elif op in (_TYPE_INT, _CONSTANT, _CONSTANT_NULL) or op in _VECTOR_INDEX_OPS:
             self._integer(op, struct.unpack_from(f"{order}{count}I", data, start))
         elif op == _DECORATE and count == 3:
             result, decoration, spec_id = struct.unpack_from(order + "III", data, start)
@@ -181,11 +182,11 @@ class _Declarations:
                 self.integer_types[result] = width
         elif op in (_CONSTANT, _CONSTANT_NULL) and len(args) >= 2:
             self._integer_literal(op, args)
-        elif op == _BITWISE_AND and len(args) == 4:
+        elif op in _VECTOR_INDEX_OPS and len(args) == 4:
             _, result, lhs, rhs = args
-            if result in self.bitwise_operands:
-                raise ValueError("duplicate specialization mask")
-            self.bitwise_operands[result] = (lhs, rhs)
+            if result in self.index_operations:
+                raise ValueError("duplicate specialization vector index")
+            self.index_operations[result] = (op, lhs, rhs)
 
     def _integer_literal(self, op: int, args: tuple[int, ...]) -> None:
         type_id, result, *words = args
@@ -209,7 +210,7 @@ class _Declarations:
             self.projections,
             self.merges,
             self.integer_literals,
-            self.bitwise_operands,
+            self.index_operations,
         ):
             if not ids.isdisjoint(group):
                 return False
@@ -237,9 +238,12 @@ def _specialization_results(
     )
     if not _resolve_composites(values, declarations.projections, len(data) // 4):
         return None
-    _resolve_merges_and_masks(
-        values, declarations.merges, declarations.bitwise_operands
+    values.merges.update(
+        (result, tracked)
+        for result, origins in declarations.merges.items()
+        if (tracked := tuple(origin for origin in origins if origin in leaves))
     )
+    _resolve_vector_indices(values, declarations.index_operations)
     return values
 
 
@@ -283,21 +287,23 @@ def _resolve_composites(
     return True
 
 
-def _resolve_merges_and_masks(
+def _resolve_vector_indices(
     values: _SpecializationValues,
-    merges: dict[int, tuple[int, ...]],
-    bitwise_operands: dict[int, tuple[int, int]],
+    operations: dict[int, tuple[int, int, int]],
 ) -> None:
-    values.merges.update(
-        (result, tracked)
-        for result, origins in merges.items()
-        if (tracked := tuple(origin for origin in origins if origin in values.leaves))
-    )
-    for result, operands in bitwise_operands.items():
-        for operand in operands:
+    for result, (op, lhs, rhs) in operations.items():
+        if op == _UNSIGNED_MOD:
+            divisor = values.integer_literals.get(rhs)
+            if divisor is not None and 0 < divisor <= _MAX_VECTOR_LANES:
+                values.bounded_indices[result] = tuple(range(divisor))
+            continue
+        for operand in (lhs, rhs):
             mask = values.integer_literals.get(operand)
             if mask is not None and mask < _MAX_VECTOR_LANES:
-                values.integer_masks[result] = mask
+                # Bitwise AND allows only indices whose set bits are in the mask.
+                values.bounded_indices[result] = tuple(
+                    lane for lane in range(mask + 1) if lane & mask == lane
+                )
                 break
 
 
@@ -341,19 +347,16 @@ def _record_dynamic_projection(
     if (literal := values.integer_literals.get(index)) is not None:
         _record_projection(active, values, source, (literal,))
         return
-    mask = values.integer_masks.get(index)
+    indices = values.bounded_indices.get(index)
     for origin in values.merges.get(source, (source,)):
         if origin not in values.leaves:
             continue
         parts = values.composites.get(origin, ())
-        if mask is None or mask >= len(parts):
+        if indices is None or indices[-1] >= len(parts):
             active.values.add(origin)
             continue
-        # Bitwise AND allows only indices whose set bits are in the mask.
         active.values.update(
-            parts[lane]
-            for lane in range(mask + 1)
-            if lane & mask == lane and parts[lane] in values.leaves
+            parts[lane] for lane in indices if parts[lane] in values.leaves
         )
 
 
