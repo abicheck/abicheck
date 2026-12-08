@@ -10,6 +10,10 @@ _OPTION = "-Xsycl-target-frontend"
 _TARGET = re.compile(r"[A-Za-z0-9_-]+")
 _DEFINE = re.compile(r"-D([A-Za-z_][A-Za-z0-9_]*)(?:=[^\0]*)?", re.DOTALL)
 _UNDEFINE = re.compile(r"-U([A-Za-z_][A-Za-z0-9_]*)")
+DPCPP_CUDA_TARGET = "nvptx64-nvidia-cuda"
+_CUDA_BACKEND = f"-Xsycl-target-backend={DPCPP_CUDA_TARGET}"
+_CUDA_ARCH = re.compile(r"sm_[0-9]+[a-z]?")
+_CUDA_DEFAULTS = frozenset({"-nocudainc", "-nocudalib"})
 
 
 def _forwarded_operands(argv: list[str]) -> dict[int, str | None]:
@@ -51,6 +55,53 @@ class FrontendMacroReplay:
         if not self.names:
             return flags
         return [token for token in flags if _macro_name(token) not in self.names]
+
+
+@dataclass(frozen=True)
+class CudaReplay:
+    architectures: tuple[str, ...]
+    argv: tuple[str, ...]
+    unsupported_architecture: bool
+
+
+def dpcpp_cuda_target_alias(target: str) -> str | None:
+    """Map an explicit DPC++ CUDA target spelling to its image identity."""
+    arch = target.removeprefix("nvidia_gpu_")
+    return f"nvptx64@{arch}" if arch != target and _CUDA_ARCH.fullmatch(arch) else None
+
+
+def dpcpp_cuda_replay(argv: list[str]) -> CudaReplay:
+    """Recover only DPC++'s explicit, CUDA-scoped architecture options."""
+    architectures = []
+    options: list[str] = []
+    unsupported = False
+    for index, option in enumerate(argv):
+        if not option.startswith("--offload-arch"):
+            continue
+        name, _, arch = option.partition("=")
+        if (
+            index
+            and argv[index - 1] == _CUDA_BACKEND
+            and name == "--offload-arch"
+            and _CUDA_ARCH.fullmatch(arch)
+        ):
+            architectures.append(arch)
+            options.extend((_CUDA_BACKEND, option))
+        else:
+            unsupported = True
+    targets = next(
+        (
+            arg.partition("=")[2]
+            for arg in reversed(argv)
+            if arg.startswith("-fsycl-targets=")
+        ),
+        "",
+    )
+    if architectures or any(
+        dpcpp_cuda_target_alias(target) for target in targets.split(",")
+    ):
+        options.extend(option for option in argv if option in _CUDA_DEFAULTS)
+    return CudaReplay(tuple(dict.fromkeys(architectures)), tuple(options), unsupported)
 
 
 def dpcpp_frontend_macros(argv: list[str]) -> FrontendMacroReplay:

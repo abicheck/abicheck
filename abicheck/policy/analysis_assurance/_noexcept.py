@@ -34,9 +34,9 @@ def _unobserved_count(snap: AbiSnapshot) -> int:
     return sum(
         1
         for f in snap.declarations.functions
-        if is_abi_visible(f)
-        and f.is_noexcept_fact is not None
+        if f.is_noexcept_fact is not None
         and f.is_noexcept_fact.status is FactStatus.NOT_COLLECTED
+        and is_abi_visible(f)
     )
 
 

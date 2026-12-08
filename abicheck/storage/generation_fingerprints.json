@@ -42,8 +42,8 @@
       "abicheck/extract/dependency_header_roots.py": "1eaf11025d92166b6c05dfbc73e52eb859225dc33200905fbf179f2fb61b789a",
       "abicheck/extract/detached_debug.py": "c20829397d3ac53e2e1dd3f4bc23a92098daadc566c745458aac94a7f6ce0c3a",
       "abicheck/extract/digest_memo.py": "babd25889fb4ac54b8defd27ea009fc2e125085c5692f5a4d864aec5491fbee9",
-      "abicheck/extract/dpcpp_forwarding.py": "248e1d6bc39ab1662b3bd2343e3adf53a75aa1b3b61e552017e8b2de0c63d3f0",
-      "abicheck/extract/dpcpp_jobs.py": "19b0949f46e73a35e96874514ab5ad6a68b6ee1d6d14e92b7c8aea0bc2fc89b7",
+      "abicheck/extract/dpcpp_forwarding.py": "45cca632b527be5e7516c7f49223a57d90e0f185a71e19d1eaa897cef4d5bd5e",
+      "abicheck/extract/dpcpp_jobs.py": "974459bc39ca28ede009bae90201a215a77d9cdcf604908f44005ddd9fd0300b",
       "abicheck/extract/dump_manifest_roots.py": "b616e45b7eafdd2dd4c69c1031f9a5c8b54973633aa3e9057edc60525ea0d15a",
       "abicheck/extract/dwarf_abi_fact.py": "b169fadd8bb32ee4e67f9c70d46e5392215f648fac55d0c782aeabe51bc58495",
       "abicheck/extract/dwarf_decl_file.py": "a585b6e38dc879b04db4b3d70a8b7131774a8b735df1068e6baafcaac934af42",
@@ -306,9 +306,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a84f368a520e059b846581051a869f10638b485e23cb953864a49a2872d40386",
+    "fingerprint": "c4422ec3f488e50a890e900fe7c2307262d74112618db72521e3cdfa3bb4751c",
     "generation": 140,
-    "reason": "Record SYCL extraction with the shared header observation parser from main"
+    "reason": "Record CUDA architecture selection in the real DPC++ frontend plan"
   },
   "resolver": {
     "files": {
@@ -358,7 +358,7 @@
       "abicheck/buildsource/source_extractors/base.py": "6e58567edf53d8883f749828e0ab12be61ed2a3a18369023e6e5ba38d5e3c1ce",
       "abicheck/buildsource/source_extractors/castxml.py": "0fe1e2577c93cd6e34011a08726f6115970e8be15dc5d18fc97a13f86b4c131c",
       "abicheck/buildsource/source_extractors/clang.py": "5035d215cae9c785fa321335ea5d7ed476337ad47da9c81998f135d8486feb03",
-      "abicheck/buildsource/source_extractors/clang_command.py": "faa9d2fad9507257a0e9b8fa101d2a485ac9e1cdee56ab3a0b9623a8dd4b2a00",
+      "abicheck/buildsource/source_extractors/clang_command.py": "c53cece0c81502a583a704c4fa080d3b736bd89f1bb8ded576fdb40508cff466",
       "abicheck/buildsource/source_extractors/clang_dump_errors.py": "ddb47a07d6258b83da0986248ece68fc6e737eb25dc7d90a141d4e1833dc1dd7",
       "abicheck/buildsource/source_extractors/clang_fingerprint_norm.py": "336efc202385f606a25168fc190cbbdc4746fd7061bf33ba40529ad7fd92a69b",
       "abicheck/buildsource/source_extractors/clang_inline_asm.py": "ec530d3c83e98da282689c7e41f433c6a513b4c8647f9de66791038c321343d9",
@@ -373,17 +373,17 @@
       "abicheck/buildsource/source_extractors/clang_source_edges.py": "c9b8c3daacd02c4913b486a6ac658b435744243ed4433f14792588f67ef800e9",
       "abicheck/buildsource/source_extractors/clang_typedefs.py": "587f6303a6395e5409bbe75586a2a2e28d77a4758d2efb9d9fc057203d5ddf5d",
       "abicheck/buildsource/source_extractors/compile_action.py": "c34a787fda80618c43ab3853e4f39d0d9b15a7d84268518758a9f2949b6ffd33",
-      "abicheck/buildsource/source_extractors/compile_invocation.py": "b08dadb36e57e2bbe2cf16c7852182f1b4142b1dc4e08a2fb1c4374ef71d8716",
+      "abicheck/buildsource/source_extractors/compile_invocation.py": "fddae9efc5bc896e835440e00411d8147e68f68c99ffc396b83285f8d4d5d650",
       "abicheck/buildsource/source_extractors/concept_constraints.py": "0f88fccdde860b7f7c717468b3940b9b93f6e39711682cad4452fbe2a7ea0127",
       "abicheck/buildsource/source_extractors/launcher_env.py": "a84547b10b80a8d02c07c5f2a1949fdf661afc0abeaf7dae486e3a1d7762b470",
       "abicheck/buildsource/source_extractors/launcher_env_path.py": "9f746dd8170e1c6d2ff7289998e0e8738fe0bdc4c35edb06c39db2a5ebd5c16d",
       "abicheck/buildsource/source_graph.py": "28cb2b485ffcf276e9c751b99261cc2d3f4ab2ad440612ddb3111bc307372652",
       "abicheck/buildsource/source_graph_build_source_abi.py": "55ecd8653d5f562f0a64553d26789bec08f62e89a809c546224a18513c5aaf1d",
       "abicheck/buildsource/source_link.py": "276c65e078749f19f0ed948c6f320da7f12ca6ba58ae7dbe64bc24f91a5493ac",
-      "abicheck/buildsource/source_replay.py": "720a4223bb3401dc1ff0721e298cfc7a3636d4da550e18ce259945ac650be62d",
+      "abicheck/buildsource/source_replay.py": "608245a5b23e455eac9a1d4d9bb84fefdd863b96088d729e289060db2e11abeb",
       "abicheck/buildsource/source_replay_pool.py": "9073d72dfb693fac045dc94dd8d03fb9ad3a6f653ddca15c712609a77302ece2",
       "abicheck/buildsource/source_replay_shared.py": "695ad69596ebb3f5d268bd80c7e4de7a2c6929d0f088955f967a5a70e849d3cd",
-      "abicheck/buildsource/sycl_source_replay.py": "2cc32722082d450e746b0344ab9348cef2074abc0e400d660d4d441bdf25fdee",
+      "abicheck/buildsource/sycl_source_replay.py": "d45bb62ba4b5debdc5bab3fc7b405d82f18c0a4fd4ee531613d275a6649374d5",
       "abicheck/buildsource/template_class_origin.py": "29c4d8511dff9be7ee58072f1f7526cd6a298f64c9bb60e0271892226a39f508",
       "abicheck/buildsource/template_graph.py": "57c5248820c2ade147850c9cb92a281087213b6d3b7420620ecbbdeef6a26756",
       "abicheck/buildsource/template_graph_fold.py": "630006aa35ad1a6dc2e3797b662e857aee790e94acee759331478993f5ffad03",
@@ -392,8 +392,8 @@
       "abicheck/buildsource/type_graph_index.py": "95d0406943cb946b3366b6112e0c3e601dfdfc2711d2e8d60d6f063d44e3b3f7",
       "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342"
     },
-    "fingerprint": "7702376a654174c4c0c9c450e8dd1f3c3ceb3ee6891628aebc7d43d671052b6a",
+    "fingerprint": "f8c9d072bbd5614f5a61a113552b638d8f1ecf972c10063f771c9a3643b4cbce",
     "generation": 23,
-    "reason": "Honor missing selected TUs in live and stored source-to-binary mapping coverage"
+    "reason": "Record distinct SYCL source facts for explicitly selected CUDA architectures"
   }
 }

@@ -9,7 +9,8 @@ from abiforge.run.sycl_dpcpp import _compile, _run
 from abiforge.run.sycl_source import _build_source_snapshot
 from abiforge.run.sycl_toolchains import SyclToolchain, record
 
-_KIND = "CONSTEXPR_VALUE_CHANGED"
+EDIT = "device_static_constant_values_changed"
+KIND = "CONSTEXPR_VALUE_CHANGED"
 _FLAGS = ("--offload-new-driver", "-fsycl-targets=spir64", "-sycl-std=2020")
 _HEADER = """#pragma once
 extern "C" int campaign_anchor();
@@ -93,8 +94,8 @@ def judge(root: Path, toolchain: SyclToolchain, *, change_values: bool) -> list[
     }
     expected = (
         {
-            (_KIND, "public_constant [SYCL device spir64]", "7", "13"),
-            (_KIND, "public_constexpr [SYCL device spir64]", "11", "17"),
+            (KIND, "public_constant [SYCL device spir64]", "7", "13"),
+            (KIND, "public_constexpr [SYCL device spir64]", "11", "17"),
         }
         if change_values
         else set()
@@ -104,9 +105,7 @@ def judge(root: Path, toolchain: SyclToolchain, *, change_values: bool) -> list[
         problems.append(f"{result.verdict} with findings {sorted(findings)}")
     record(
         toolchain,
-        "device_static_constant_values_changed"
-        if change_values
-        else "equivalent_device_static_constants",
+        EDIT if change_values else "equivalent_device_static_constants",
         expected={kind for kind, *_ in expected},
         kinds=result.kinds,
         verdict=result.verdict,

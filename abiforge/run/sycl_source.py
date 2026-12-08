@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from abiforge.run import sycl_cuda
 from abiforge.run.sycl_dpcpp import _compile
 from abiforge.run.sycl_headers import queue_alias_edit
 from abiforge.run.sycl_toolchains import SyclToolchain, record
@@ -22,6 +23,13 @@ _HOST_FINDINGS = {
     ("INLINE_BODY_CHANGED", "client_value"),
 }
 SOURCE_REPLAY_KINDS = frozenset(kind for kind, _ in _HOST_FINDINGS)
+_CUDA_ARCHES = ("sm_80", "sm_90")
+_CUDA_FLAGS = sycl_cuda.target_flags(_CUDA_ARCHES, spirv=True)
+_CUDA_ALIAS_FLAGS = (
+    "-nocudainc",
+    "-nocudalib",
+    "-fsycl-targets=spir64,nvidia_gpu_sm_80,nvidia_gpu_sm_90",
+)
 
 
 @dataclass(frozen=True)
@@ -32,13 +40,13 @@ class ReplayEdit:
     flags: tuple[str, ...] = ()
     aot: int = 12
     pvc: int = 18
-    requires_ocloc: bool = False
+    cuda_sm80: int = 8
+    required_tools: tuple[str, ...] = ()
     forwarded_cpu_macros: bool = False
 
     def unavailable(self) -> str | None:
-        if self.requires_ocloc and shutil.which("ocloc") is None:
-            return "needs ocloc for Intel GPU AOT"
-        return None
+        missing = [tool for tool in self.required_tools if shutil.which(tool) is None]
+        return f"needs offline tools {', '.join(missing)}" if missing else None
 
     @property
     def expected(self) -> set[tuple[str, str]]:
@@ -47,6 +55,7 @@ class ReplayEdit:
             (self.device != 6, "spir64"),
             (self.aot != 12, "spir64_x86_64"),
             (self.pvc != 18, "intel_gpu_pvc"),
+            (self.cuda_sm80 != 8, "nvptx64@sm_80"),
         ):
             if changed:
                 findings.update(
@@ -100,7 +109,22 @@ SOURCE_REPLAY_EDITS = (
         device=6,
         pvc=21,
         flags=("-fsycl-targets=intel_gpu_pvc,intel_gpu_bmg",),
-        requires_ocloc=True,
+        required_tools=("ocloc",),
+    ),
+    ReplayEdit(
+        "mixed_cuda_source_replay",
+        host=2,
+        device=6,
+        cuda_sm80=10,
+        flags=_CUDA_FLAGS,
+        required_tools=("ptxas", "fatbinary"),
+    ),
+    ReplayEdit(
+        "mixed_cuda_target_alias_source_replay",
+        host=2,
+        device=6,
+        flags=_CUDA_ALIAS_FLAGS,
+        required_tools=("ptxas", "fatbinary"),
     ),
 )
 
@@ -119,6 +143,12 @@ inline constexpr int client_value() {{ return 24; }}
 #endif
 {cpu_macros}
 inline constexpr int client_value() {{ return SYCL_CLIENT_FACTOR; }}
+#elif defined(__SYCL_DEVICE_ONLY__) && defined(__SYCL_TARGET_NVIDIA_GPU_SM_80__)
+#define SYCL_CLIENT_FACTOR {cuda_sm80}
+inline constexpr int client_value() {{ return {cuda_sm80}; }}
+#elif defined(__SYCL_DEVICE_ONLY__) && defined(__SYCL_TARGET_NVIDIA_GPU_SM_90__)
+#define SYCL_CLIENT_FACTOR 9
+inline constexpr int client_value() {{ return 9; }}
 #elif defined(__SYCL_DEVICE_ONLY__)
 #define SYCL_CLIENT_FACTOR {device}
 inline constexpr int client_value() {{ return {device}; }}
@@ -138,6 +168,12 @@ static_assert(client_value() == 24);
 #elif defined(__SYCL_DEVICE_ONLY__) && defined(__SYCL_TARGET_INTEL_X86_64__)
 static_assert(SYCL_CLIENT_FACTOR == {aot});
 static_assert(client_value() == {aot});
+#elif defined(__SYCL_DEVICE_ONLY__) && defined(__SYCL_TARGET_NVIDIA_GPU_SM_80__)
+static_assert(SYCL_CLIENT_FACTOR == {cuda_sm80});
+static_assert(client_value() == {cuda_sm80});
+#elif defined(__SYCL_DEVICE_ONLY__) && defined(__SYCL_TARGET_NVIDIA_GPU_SM_90__)
+static_assert(SYCL_CLIENT_FACTOR == 9);
+static_assert(client_value() == 9);
 #elif defined(__SYCL_DEVICE_ONLY__)
 static_assert(SYCL_CLIENT_FACTOR == {device});
 static_assert(client_value() == {device});
@@ -238,6 +274,20 @@ def _build_source_snapshot(
 
 
 _PROVIDER = '#include "public.hpp"\nextern "C" int campaign_anchor() { return 1; }\n'
+DEVICE_SOURCE_REMOVAL_EDITS = {
+    "complete_device_source_removal": frozenset(
+        {
+            ("PUBLIC_MACRO_VALUE_CHANGED", "CLIENT_FACTOR"),
+            ("INLINE_FUNCTION_REMOVED", "device_client_value"),
+        }
+    ),
+    "recovered_device_source": frozenset(
+        {
+            ("PUBLIC_MACRO_VALUE_CHANGED", "CLIENT_FACTOR"),
+            ("SOURCE_FACT_COVERAGE_INCOMPLETE", ""),
+        }
+    ),
+}
 
 
 def judge_device_source_removal(
@@ -286,11 +336,10 @@ def judge_device_source_removal(
         )
 
     device = " [SYCL device spir64]"
-    expected = {("PUBLIC_MACRO_VALUE_CHANGED", "CLIENT_FACTOR" + device)}
-    if recover:
-        expected.add(("SOURCE_FACT_COVERAGE_INCOMPLETE", device))
-    else:
-        expected.add(("INLINE_FUNCTION_REMOVED", "device_client_value" + device))
+    edit = "recovered_device_source" if recover else "complete_device_source_removal"
+    expected = {
+        (kind, symbol + device) for kind, symbol in DEVICE_SOURCE_REMOVAL_EDITS[edit]
+    }
     result = CHECKER.judge(*snapshots)
     observed = {
         (finding.kind, finding.symbol)
@@ -310,7 +359,7 @@ def judge_device_source_removal(
         )
     record(
         toolchain,
-        "recovered_device_source" if recover else "complete_device_source_removal",
+        edit,
         expected={kind for kind, _ in expected},
         kinds={kind for kind, _ in observed},
         verdict=result.verdict,
@@ -391,9 +440,12 @@ def judge_source_replay(
         "spir64",
     ).split(",")
     multi = int("spir64" in targets and "spir64_x86_64" in targets)
-    for side, host, device, aot, pvc in (
-        ("old", 2, 6, 12, 18),
-        ("new", edit.host, edit.device, edit.aot, edit.pvc),
+    cuda = edit.flags in (_CUDA_FLAGS, _CUDA_ALIAS_FLAGS)
+    if cuda:
+        targets = ["spir64", *(f"nvptx64@{arch}" for arch in _CUDA_ARCHES)]
+    for side, host, device, aot, pvc, cuda_sm80 in (
+        ("old", 2, 6, 12, 18, 8),
+        ("new", edit.host, edit.device, edit.aot, edit.pvc, edit.cuda_sm80),
     ):
         directory = root / side
         src = directory / "src"
@@ -404,6 +456,7 @@ def judge_source_replay(
                 device=device,
                 host=host,
                 pvc=pvc,
+                cuda_sm80=cuda_sm80,
                 multi=multi,
                 forwarded_checks=_FORWARDED_CHECKS if edit.forwarded_cpu_macros else "",
                 cpu_macros=_FORWARDED_CPU_MACROS
@@ -412,7 +465,9 @@ def judge_source_replay(
             )
         )
         (src / "client.cpp").write_text(
-            _CLIENT.format(device=device, host=host, aot=aot, pvc=pvc)
+            _CLIENT.format(
+                device=device, host=host, aot=aot, pvc=pvc, cuda_sm80=cuda_sm80
+            )
         )
         build_flags = (
             (*edit.flags, *_forwarded_macros(aot))
@@ -432,6 +487,22 @@ def judge_source_replay(
             problems.append(
                 f"{side} source targets {sorted(observed_targets)} != {targets}"
             )
+        if cuda and source_abi is not None:
+            expected_values = {
+                "spir64": str(device),
+                "nvptx64@sm_80": str(cuda_sm80),
+                "nvptx64@sm_90": "9",
+            }
+            observed_values = {
+                target: macro.value
+                for target, projection in source_abi.sycl_device_targets.items()
+                for macro in projection.reachable_macros
+                if macro.qualified_name == "SYCL_CLIENT_FACTOR"
+            }
+            if observed_values != expected_values:
+                problems.append(
+                    f"{side} device values {observed_values} != {expected_values}"
+                )
 
     if "-sycl-std=2020" in edit.flags:
         for side, snap in snapshots.items():

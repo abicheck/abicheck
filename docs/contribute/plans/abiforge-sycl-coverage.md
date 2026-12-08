@@ -714,7 +714,13 @@ widening the second argument from 4 to 8 bytes preserves its offset on both
 tested architectures. Live and saved comparisons report the change for
 each architecture. Removing `sm_90a` preserves `sm_90`, and removing CUDA
 from a mixed SPIR-V and CUDA library preserves SPIR-V. The oracle reads the
-compiled device artifacts on CPU. CUDA kernel launches still require a GPU.
+compiled device artifacts on CPU. The mixed-target source campaign uses the
+compiler's architecture-specific frontend jobs to check a public macro and
+inline body at L4. Changing their values for `sm_80` produces findings only
+for that architecture after the host, SPIR64, `sm_80`, and `sm_90` clients
+compile with their expected values. A saved snapshot control uses DPC++'s
+`nvidia_gpu_sm_*` spelling and keeps all four contexts unchanged. CUDA kernel
+launches still require a GPU.
 
 The Intel CPU AOT cases build for `spir64_x86_64` with `opencl-aot`.
 Widening a scalar capture from 4 to 8 bytes or a record capture from 12

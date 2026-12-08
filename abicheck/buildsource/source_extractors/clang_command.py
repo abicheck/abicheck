@@ -166,6 +166,8 @@ def _clang_context_args(
                 "wrong compilation context -- set compile.compiler in "
                 ".abicheck.yml to the real icx/icpx/dpcpp driver to extract it."
             )
+    else:
+        extra.extend(invocation.cuda_replay_options)
     if needs_sycl_host_only(clang_bin, [*cmd, *extra]):
         extra = [*extra, sycl_host_selector(extra)]
     cmd += extra

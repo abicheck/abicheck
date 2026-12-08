@@ -109,21 +109,23 @@ def record_unavailable(toolchain: SyclToolchain, reason: str) -> None:
         record(toolchain, edit.name, expected=edit.kinds, unavailable=reason)
 
 
-def _build(root: Path, name: str, build: _Build, toolchain: SyclToolchain) -> Path:
-    arches, width, spirv = build
+def target_flags(arches: tuple[str, ...], *, spirv: bool) -> tuple[str, ...]:
+    """Explicit DPC++ target instances for CUDA 13 offline compilation."""
     targets = (["spir64"] if spirv else []) + ([_CUDA] if arches else [])
-    options = []
+    options = ["-nocudainc", "-nocudalib", f"-fsycl-targets={','.join(targets)}"]
     for arch in arches:
         options.extend([f"-Xsycl-target-backend={_CUDA}", f"--offload-arch={arch}"])
+    return tuple(options)
+
+
+def _build(root: Path, name: str, build: _Build, toolchain: SyclToolchain) -> Path:
+    arches, width, spirv = build
     library = root / f"lib{name}.so"
     _compile(
         toolchain.command(
             "-shared",
             "-fPIC",
-            "-nocudainc",
-            "-nocudalib",
-            f"-fsycl-targets={','.join(targets)}",
-            *options,
+            *target_flags(arches, spirv=spirv),
             f"-DCAPTURE=std::uint{width}_t",
             "kernel.cpp",
             "-o",

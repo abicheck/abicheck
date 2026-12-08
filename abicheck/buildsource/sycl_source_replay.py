@@ -9,7 +9,12 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from ..extract.compiler_driver import is_intel_sycl_driver, needs_sycl_host_only
-from ..extract.dpcpp_forwarding import dpcpp_frontend_macros
+from ..extract.dpcpp_forwarding import (
+    DPCPP_CUDA_TARGET,
+    dpcpp_cuda_replay,
+    dpcpp_cuda_target_alias,
+    dpcpp_frontend_macros,
+)
 from .source_extractors.clang import ClangSourceExtractor
 from .source_extractors.compile_invocation import replayed_tokens_for
 
@@ -22,7 +27,6 @@ if TYPE_CHECKING:
     from .source_replay import SourceAbiCache
 
 _SPIR_TARGETS = frozenset({"spir64", "spir64_x86_64", "spir64_gen"})
-_FORWARDED_FRONTEND_OPTIONS = ("-Xarch_", "--offload-arch")
 
 
 def collect_sycl_device_replay(
@@ -58,21 +62,38 @@ def collect_sycl_device_replay(
         device_unit = replace(
             unit, abi_relevant_flags=[*unit.abi_relevant_flags, "-fsycl-device-only"]
         )
-        unsupported_forwarding = dpcpp_frontend_macros(unit.argv).unsupported or any(
-            arg.startswith(_FORWARDED_FRONTEND_OPTIONS) for arg in unit.argv
+        cuda = dpcpp_cuda_replay(unit.argv)
+        unsupported_forwarding = (
+            dpcpp_frontend_macros(unit.argv).unsupported
+            or cuda.unsupported_architecture
+            or any(arg.startswith("-Xarch_") for arg in unit.argv)
         )
         for target in dict.fromkeys(
             name.removesuffix("-unknown-unknown") or "(unspecified)"
             for name in targets.split(",")
         ):
-            if target not in _SPIR_TARGETS and not (
+            if target == DPCPP_CUDA_TARGET and cuda.architectures:
+                projections = tuple(f"nvptx64@{arch}" for arch in cuda.architectures)
+            elif cuda_alias := dpcpp_cuda_target_alias(target):
+                projections = (cuda_alias,)
+            elif target in _SPIR_TARGETS or (
                 target.startswith("intel_gpu_") and target.isidentifier()
             ):
-                unavailable[target] = "unsupported target"
-            elif unsupported_forwarding:
-                unavailable[target] = "unsupported forwarding to device frontend"
+                projections = (target,)
             else:
-                device_units[target].append(device_unit)
+                unavailable[target] = "unsupported target"
+                continue
+            for projection in projections:
+                if unsupported_forwarding:
+                    unavailable[projection] = (
+                        "unsupported forwarding to device frontend"
+                    )
+                else:
+                    device_units[projection].append(device_unit)
+    if cuda_reason := unavailable.get(DPCPP_CUDA_TARGET):
+        for projection in device_units:
+            if projection.startswith("nvptx64@"):
+                unavailable.setdefault(projection, cuda_reason)
     if unavailable:
         surface.coverage["sycl_device_unavailable"] = unavailable
         build.diagnostics.extend(

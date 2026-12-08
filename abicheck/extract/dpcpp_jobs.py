@@ -336,6 +336,8 @@ def _device_job_target(job: list[str]) -> str:
     if "-triple" not in job[:-1]:
         return ""
     target = job[job.index("-triple") + 1].partition("-")[0]
+    if target == "nvptx64" and "-target-cpu" in job[:-1]:
+        return f"nvptx64@{job[job.index('-target-cpu') + 1]}"
     if target != "spir64_gen":
         return target
     # Intel GPU variants share the cc1 triple. The driver adds its target

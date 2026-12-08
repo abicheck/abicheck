@@ -34,7 +34,11 @@ from collections.abc import Collection
 from dataclasses import dataclass
 
 from ..._compiler_options import replays_into_parse
-from ...extract.dpcpp_forwarding import dpcpp_frontend_macros, unscoped_frontend_argv
+from ...extract.dpcpp_forwarding import (
+    dpcpp_cuda_replay,
+    dpcpp_frontend_macros,
+    unscoped_frontend_argv,
+)
 from ...header_utils import match_gnu_forced_include, match_msvc_forced_include
 from ..abi_flags import is_split_operand_abi_flag_survivor, split_operand_survivor
 from ..build_evidence import CompileUnit
@@ -136,6 +140,7 @@ class CompilerInvocation:
     #: resolves them against the compile unit's ``directory`` exactly as it does
     #: :attr:`~..build_evidence.CompileUnit.include_paths`.
     replayed_include_dirs: tuple[str, ...] = ()
+    cuda_replay_options: tuple[str, ...] = ()
     #: What the driver does with its sources (``-c``/``-S``/``-E``/link), or
     #: ``None`` when the operand parse does not cover this driver (CL mode).
     action: CompileAction | None = None
@@ -674,6 +679,7 @@ def parse_compile_invocation(
         replayed_include_dirs=_replayed_include_operands(
             _probe_operand_tokens(compile_unit, carried, msvc), msvc
         ),
+        cuda_replay_options=dpcpp_cuda_replay(compile_unit.argv).argv,
         action=action,
         operands=operands,
         link_inputs=link_inputs,

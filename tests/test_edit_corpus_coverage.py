@@ -100,7 +100,8 @@ def test_scope_classifies_every_changekind_once() -> None:
         ("INLINE_FUNCTION_REMOVED", True),
         # Values abicheck reads only from L4 sources.
         ("PUBLIC_MACRO_VALUE_CHANGED", True),
-        ("CONSTEXPR_VALUE_CHANGED", False),
+        ("CONSTEXPR_VALUE_CHANGED", True),
+        ("SOURCE_FACT_COVERAGE_INCOMPLETE", True),
         # Other platforms, ecosystems and evidence levels: out.
         ("PE_MACHINE_CHANGED", False),
         ("MACHO_CPU_TYPE_CHANGED", False),
@@ -175,6 +176,21 @@ def _dpcpp_edit_expectations() -> dict[str, frozenset[str]]:
             )
     provider = sycl_mixed_opencl.INCOMPATIBLE_PROVIDER
     expected[provider.name] = frozenset(provider.kinds)
+    expected["device_static_constant_values_changed"] = frozenset(
+        {"CONSTEXPR_VALUE_CHANGED"}
+    )
+    expected["complete_device_source_removal"] = frozenset(
+        {
+            "PUBLIC_MACRO_VALUE_CHANGED",
+            "INLINE_FUNCTION_REMOVED",
+        }
+    )
+    expected["recovered_device_source"] = frozenset(
+        {
+            "PUBLIC_MACRO_VALUE_CHANGED",
+            "SOURCE_FACT_COVERAGE_INCOMPLETE",
+        }
+    )
     return expected
 
 

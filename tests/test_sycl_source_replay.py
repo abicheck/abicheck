@@ -56,10 +56,50 @@ from abicheck.model.change_catalog.kinds import ChangeKind
             set(),
         ),
         (
+            ["-fsycl", "-fsycl-targets=spir64,nvidia_gpu_sm_80,nvidia_gpu_sm_90a"],
+            [],
+            {"spir64", "nvptx64@sm_80", "nvptx64@sm_90a"},
+            set(),
+        ),
+        (
             ["-fsycl", "-fsycl-targets=spir64,nvptx64-nvidia-cuda"],
             [],
             {"spir64"},
             {"nvptx64-nvidia-cuda"},
+        ),
+        (
+            ["-fsycl", "-fsycl-targets=spir64,nvptx64-nvidia-cuda"],
+            [
+                "icpx",
+                "-Xsycl-target-backend=nvptx64-nvidia-cuda",
+                "--offload-arch=sm_80",
+                "-Xsycl-target-backend=nvptx64-nvidia-cuda",
+                "--offload-arch=sm_90a",
+            ],
+            {"spir64", "nvptx64@sm_80", "nvptx64@sm_90a"},
+            set(),
+        ),
+        (
+            ["-fsycl", "-fsycl-targets=spir64,nvptx64-nvidia-cuda"],
+            [
+                "icpx",
+                "-Xsycl-target-backend=nvptx64-nvidia-cuda",
+                "--offload-architecture=sm_80",
+            ],
+            set(),
+            {"spir64", "nvptx64-nvidia-cuda"},
+        ),
+        (
+            ["-fsycl", "-fsycl-targets=spir64,nvptx64-nvidia-cuda"],
+            [
+                "icpx",
+                "-Xsycl-target-backend=nvptx64-nvidia-cuda",
+                "--offload-arch=sm_80",
+                "-Xarch_device",
+                "-DFLAG",
+            ],
+            set(),
+            {"spir64", "nvptx64@sm_80"},
         ),
         (["-fsycl"], ["icpx", "-Xarch_device", "-DFLAG"], set(), {"spir64"}),
     ],
@@ -163,6 +203,40 @@ def test_unsupported_target_keeps_comparable_device_findings():
         (ChangeKind.PUBLIC_MACRO_VALUE_CHANGED, "COUNT [SYCL device spir64]"),
         (ChangeKind.SOURCE_FACT_COVERAGE_INCOMPLETE, "SYCL device nvptx64-nvidia-cuda"),
     }
+
+
+def test_cuda_projection_reports_units_with_unknown_architecture(monkeypatch):
+    flags = ["-fsycl", "-fsycl-targets=nvptx64-nvidia-cuda"]
+    known = CompileUnit(
+        id="known",
+        argv=[
+            "icpx",
+            "-Xsycl-target-backend=nvptx64-nvidia-cuda",
+            "--offload-arch=sm_80",
+        ],
+        abi_relevant_flags=flags,
+    )
+    unknown = CompileUnit(id="unknown", abi_relevant_flags=flags)
+    build = BuildEvidence(compile_units=[known, unknown])
+    surface = SourceAbiSurface(coverage={"replay_scope": "full"})
+    monkeypatch.setattr(
+        "abicheck.buildsource.source_replay.run_source_replay",
+        lambda *args, **kwargs: (SourceAbiSurface(), []),
+    )
+    collect_sycl_device_replay(
+        surface,
+        build,
+        ClangSourceExtractor(clang_bin="icpx"),
+        build.compile_units,
+        (),
+        None,
+        None,
+    )
+    assert set(surface.sycl_device_targets) == {"nvptx64@sm_80"}
+    assert (
+        surface.coverage["sycl_device_unavailable"]["nvptx64@sm_80"]
+        == "unsupported target"
+    )
 
 
 @pytest.mark.parametrize("collection", ["failed", "partial", "empty-confirmed"])
@@ -394,6 +468,24 @@ def test_driver_gpu_predefines_distinguish_a_shared_triple(monkeypatch, tmp_path
         ("intel_gpu_bmg", bmg),
     ):
         assert sycl_device_replay_job(["icpx"], tmp_path, target, cwd=None) == expected
+
+
+def test_cuda_frontend_uses_the_planned_architecture(monkeypatch, tmp_path):
+    common = [
+        "clang",
+        "-cc1",
+        "-triple",
+        "nvptx64-nvidia-cuda",
+        "-fsycl-is-device",
+        "-ast-dump=json",
+    ]
+    jobs = [[*common, "-target-cpu", arch] for arch in ("sm_80", "sm_90a")]
+    monkeypatch.setattr(
+        "abicheck.extract.dpcpp_jobs._driver_jobs", lambda *args, **kwargs: jobs
+    )
+    for job in jobs:
+        target = "nvptx64@" + job[-1]
+        assert sycl_device_replay_job(["icpx"], tmp_path, target, cwd=None) == job
 
 
 @pytest.mark.parametrize("target", ["spir64", "spir64_x86_64"])

@@ -255,6 +255,7 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.naming_conventions::_strip_param_decorators::re:'\\\\bconst\\\\b|\\\\bvolatile\\\\b'": "spelling",
     "abicheck.compare.parameter_spellings::<module>::re:'(?P<prefix>(?:(?:enum|const|volatile)\\\\s+)*)(?P<name>(?:::)?[A-Za-z_...": "spelling",
     "abicheck.compare.parameter_spellings::_enum_spelling::affix.endswith:'::' + relative": "spelling",
+    "abicheck.compare.source_replay_twins::_pair_one_twin::affix.endswith:']'": "own_format",
     "abicheck.compare.parameter_spellings::_enum_spelling::affix.removeprefix:'::'": "spelling",
     "abicheck.compare.parameter_spellings::_enum_spelling::affix.startswith:'::'": "spelling",
     "abicheck.compare.opaque_struct_downgrade::struct_change_record_name::affix.endswith:f'::{c.field_name}'": "spelling",
