@@ -162,6 +162,7 @@ def _observe(parser: object, *, producer: str, publish: bool) -> HeaderSurface:
             parse_class,
             *(tuple(getattr(parser, a, ())) for a in AST_SCOPE_ATTRIBUTES[1:]),
             getattr(parser, "_target_triple", None),
+            tuple(getattr(parser, name) for name in rebinding.carried),
             active_dependency_roots()
             if rebinding.observation_exports.no_binary_evidence
             else None,
