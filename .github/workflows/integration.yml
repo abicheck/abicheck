@@ -49,6 +49,7 @@ on:
       # The sycl-dpcpp job's toolchain installers.
       - 'scripts/install_dpcpp.sh'
       - 'scripts/install_adaptivecpp.sh'
+      - 'scripts/install_intel_sycl_aot.sh'
       # The sycl job's lane runner (tests + sycl coverage floor).
       - 'scripts/run_sycl_lane.py'
   workflow_dispatch:
@@ -419,6 +420,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      id-token: write  # Codecov OIDC upload
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -433,5 +435,25 @@ jobs:
         run: scripts/install_dpcpp.sh "$RUNNER_TEMP/dpcpp" >> "$GITHUB_PATH"
       - name: Install pinned AdaptiveCpp
         run: scripts/install_adaptivecpp.sh "$RUNNER_TEMP/acpp" >> "$GITHUB_PATH"
+      - name: Install pinned Intel GPU offline compiler
+        run: scripts/install_intel_sycl_aot.sh "$RUNNER_TEMP/sycl-intel-aot" >> "$GITHUB_PATH"
+      - name: Install pinned CUDA offline tools
+        run: |
+          python -m pip install --no-deps --target "$RUNNER_TEMP/sycl-cuda" \
+            nvidia-cuda-nvcc==13.2.86 nvidia-cuda-cuobjdump==13.2.86
+          echo "$RUNNER_TEMP/sycl-cuda/nvidia/cu13/bin" >> "$GITHUB_PATH"
+      - name: Stage historical DPC++ release binaries
+        run: python -m abiforge.run.sycl_releases "$RUNNER_TEMP/sycl-release-fixtures"
       - name: Real-compiler SYCL tests
+        env:
+          ABIFORGE_SYCL_RELEASE_FIXTURES: ${{ runner.temp }}/sycl-release-fixtures
+          PYTEST_ADDOPTS: -rs --cov=abicheck --cov-report=xml:coverage-sycl.xml
         run: python scripts/verify.py --profile full --only sycl --require-complete
+      - name: Upload SYCL coverage to Codecov
+        if: ${{ always() && hashFiles('coverage-sycl.xml') != '' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
+        with:
+          use_oidc: true
+          files: coverage-sycl.xml
+          flags: integration
+          fail_ci_if_error: false

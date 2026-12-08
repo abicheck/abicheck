@@ -175,6 +175,8 @@ def test_current_documents_load_lazily_and_legacy_ones_eagerly() -> None:
     assert not any(p in lazy for p in _FIXTURES.glob("schema/v*.json"))
     # Keep the established lazy coverage floor as the eager corpus grows.
     assert len(lazy) >= 72
+    assert _FIXTURES / "contract_context_v1" / "old.json" in lazy
+    assert _FIXTURES / "generations" / "gen35" / "corpus.json.gz" in lazy
 
 
 def test_snapshot_from_dict_without_a_scanned_source_stays_eager() -> None:

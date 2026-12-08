@@ -115,6 +115,7 @@ _OPTIONAL_FACTS = (
     "callable_alias_suffix",
     "callable_alias_target",
     "nested_callable_alias_signature",
+    "record_alias_target",
     "resolved_integer_value",
     "resolved_floating_value",
     "resolved_string_bytes",

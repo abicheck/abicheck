@@ -405,6 +405,15 @@ def test_source_abi_coverage_counts_decls_and_mappings() -> None:
     assert g.coverage["binary_symbol_mappings"] == 1
 
 
+def test_absent_source_tu_downgrades_mapping_coverage() -> None:
+    surface = _sample_surface()
+    surface.coverage.update(compile_units_parsed=1, compile_units_selected=2)
+    graph = build_source_graph(BuildEvidence(), source_abi=surface)
+    assert graph.coverage["binary_symbol_mappings"] == 1
+    assert graph.degraded_passes["source_abi"]
+    assert "source_abi" not in graph.extractor_passes
+
+
 def test_source_abi_decl_without_symbol_has_no_mapping_edge() -> None:
     s = SourceAbiSurface(library="l", target_id="target://t")
     s.reachable_declarations.append(_entity("foo::unshipped", "function"))

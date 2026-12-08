@@ -34,6 +34,11 @@ from collections.abc import Collection
 from dataclasses import dataclass
 
 from ..._compiler_options import replays_into_parse
+from ...extract.dpcpp_forwarding import (
+    dpcpp_cuda_replay,
+    dpcpp_frontend_macros,
+    unscoped_frontend_argv,
+)
 from ...header_utils import match_gnu_forced_include, match_msvc_forced_include
 from ..abi_flags import is_split_operand_abi_flag_survivor, split_operand_survivor
 from ..build_evidence import CompileUnit
@@ -135,6 +140,7 @@ class CompilerInvocation:
     #: resolves them against the compile unit's ``directory`` exactly as it does
     #: :attr:`~..build_evidence.CompileUnit.include_paths`.
     replayed_include_dirs: tuple[str, ...] = ()
+    cuda_replay_options: tuple[str, ...] = ()
     #: What the driver does with its sources (``-c``/``-S``/``-E``/link), or
     #: ``None`` when the operand parse does not cover this driver (CL mode).
     action: CompileAction | None = None
@@ -636,12 +642,18 @@ def parse_compile_invocation(
             compile_unit.system_include_paths, system_include_explicit
         )
     )
+    frontend = dpcpp_frontend_macros(compile_unit.argv)
     carried = (
-        *_carry_abi_relevant_flags(compile_unit.abi_relevant_flags, cc_id),
+        *_carry_abi_relevant_flags(
+            frontend.unscoped_flags(compile_unit.abi_relevant_flags), cc_id
+        ),
         *(
             CarriedFlag(token, deduplicated=False)
-            for token in _scan_argv_for_extra_flags(compile_unit.argv, cc_id)
+            for token in _scan_argv_for_extra_flags(
+                unscoped_frontend_argv(compile_unit.argv), cc_id
+            )
         ),
+        *(CarriedFlag(token, deduplicated=False) for token in frontend.argv),
     )
     action, operands, link_inputs = _source_operands(compile_unit, msvc)
     return CompilerInvocation(
@@ -651,8 +663,14 @@ def parse_compile_invocation(
         language="c++" if compile_unit.language.lower() in CXX_LANGS else "c",
         standard=compile_unit.standard,
         run_directory=run_directory,
-        defines=tuple(compile_unit.defines.items()),
-        undefines=tuple(compile_unit.undefines),
+        defines=tuple(
+            (name, value)
+            for name, value in compile_unit.defines.items()
+            if name not in frontend.names
+        ),
+        undefines=tuple(
+            name for name in compile_unit.undefines if name not in frontend.names
+        ),
         include_dirs=include_dirs,
         system_include_dirs=system_include_dirs,
         sysroot=compile_unit.sysroot or "",
@@ -661,6 +679,7 @@ def parse_compile_invocation(
         replayed_include_dirs=_replayed_include_operands(
             _probe_operand_tokens(compile_unit, carried, msvc), msvc
         ),
+        cuda_replay_options=dpcpp_cuda_replay(compile_unit.argv).argv,
         action=action,
         operands=operands,
         link_inputs=link_inputs,

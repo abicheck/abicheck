@@ -80,8 +80,8 @@ def embed_side_build_source(
     *source_frontend_compile*: the context whose ``gcc_path``/``gcc_prefix``
     selects the L4 replay compiler, when it is not ``evidence.compile`` --
     ``dump`` passes the *folded* (post-P0.3) context its L2 header AST was
-    actually pointed at. The two differ only when the caller set neither
-    selector and the matched compile unit named an MSVC/clang-cl driver.
+    actually pointed at. That fold can supply a driver when the caller left
+    the compiler unset and the matched unit named an eligible compiler.
     """
     import abicheck.service_compare_evidence as _sce
 

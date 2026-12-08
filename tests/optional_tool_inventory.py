@@ -243,6 +243,17 @@ INVENTORY: tuple[ToolLookup, ...] = (
     ),
     # --- required frontends --------------------------------------------------
     ToolLookup(
+        id="adaptivecpp",
+        role=_F,
+        sites=("which:abicheck/buildsource/header_compiler.py:name",),
+        depths=("headers", "build", "source"),
+        without=(
+            "An AdaptiveCpp generic compile command can select its recorded "
+            "driver only when that executable is installed on the scanner's PATH. "
+            "Other header and source frontends remain available."
+        ),
+    ),
+    ToolLookup(
         id="castxml",
         role=_F,
         sites=(

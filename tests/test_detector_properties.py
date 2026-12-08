@@ -629,7 +629,7 @@ def test_a_real_polymorphism_gain_is_always_reported(
 @st.composite
 def _both_captured_vtable_pair(draw: st.DrawFn) -> tuple[AbiSnapshot, AbiSnapshot]:
     """Two *different*, both-non-empty vtables on an otherwise identical class."""
-    name = draw(_ident)
+    name = f"Public_{draw(_ident)}"
     size = draw(st.sampled_from([64, 128]))
     a = draw(st.lists(_ident, min_size=1, max_size=3, unique=True))
     b = draw(st.lists(_ident, min_size=1, max_size=3, unique=True))

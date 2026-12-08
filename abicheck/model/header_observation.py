@@ -95,6 +95,7 @@ class HeaderAstFields(ClangAstTables):
     )
     callable_alias_suffixes: dict[str, str] = field(default_factory=dict, kw_only=True)
     callable_alias_targets: dict[str, str] = field(default_factory=dict, kw_only=True)
+    record_alias_targets: dict[str, str] = field(default_factory=dict, kw_only=True)
     nested_callable_alias_signatures: dict[str, str] = field(
         default_factory=dict, kw_only=True
     )

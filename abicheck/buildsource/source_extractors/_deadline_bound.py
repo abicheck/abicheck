@@ -35,9 +35,12 @@ message.
 from __future__ import annotations
 
 import subprocess
+import tempfile
+from pathlib import Path
 from typing import Any
 
 from ... import deadline
+from ._argv import unredact_home
 from .base import SourceExtractionError
 
 
@@ -47,6 +50,8 @@ def run_bounded_for_extraction(
     timeout: float,
     tool_label: str,
     unit_label: str,
+    replay_dpcpp_host: bool = False,
+    sycl_device_target: str | None = None,
     **run_kwargs: Any,
 ) -> subprocess.CompletedProcess[Any]:
     """``deadline.run_bounded()``, but capped by ``min(timeout, scan remaining)``.
@@ -67,6 +72,11 @@ def run_bounded_for_extraction(
     )
     try:
         with deadline.deadline_scope(effective_timeout):
+            if sycl_device_target or (
+                replay_dpcpp_host
+                and {"-fsycl-host-only", "--offload-host-only"}.intersection(cmd)
+            ):
+                return _run_dpcpp(cmd, timeout, run_kwargs, sycl_device_target)
             return deadline.run_bounded(cmd, timeout=timeout, **run_kwargs)
     except subprocess.TimeoutExpired as exc:
         # Always active for an ordinary (no outer deadline) timeout, since the
@@ -96,3 +106,64 @@ def run_bounded_for_extraction(
         raise SourceExtractionError(
             f"scan deadline exceeded running {tool_label} on {unit_label}"
         ) from exc
+
+
+def run_clang_macro_replay(
+    cmd: list[str],
+    directory: str,
+    unit_label: str,
+    timeout: float,
+    *,
+    sycl_device_target: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Run the macro pass, expanding redacted home paths in arguments and defines."""
+    return run_bounded_for_extraction(
+        [unredact_home(token) for token in cmd],
+        timeout=timeout,
+        tool_label="clang",
+        unit_label=unit_label,
+        replay_dpcpp_host=True,
+        sycl_device_target=sycl_device_target,
+        capture_output=True,
+        text=True,
+        cwd=directory or None,
+    )
+
+
+def _run_dpcpp(
+    cmd: list[str],
+    timeout: float,
+    run_kwargs: dict[str, Any],
+    device: str | None,
+) -> subprocess.CompletedProcess[Any]:
+    from ...errors import AstContextAmbiguousError, AstContextMissingError
+    from ...extract.dpcpp_jobs import sycl_device_replay_job, sycl_host_replay_jobs
+
+    cwd = run_kwargs.get("cwd")
+    text = run_kwargs.get("text", False)
+    with tempfile.TemporaryDirectory(prefix="abicheck-l4-sycl-") as scratch:
+        jobs: tuple[list[str], ...] | None
+        try:
+            if device:
+                jobs = (sycl_device_replay_job(cmd, Path(scratch), device, cwd=cwd),)
+            else:
+                jobs = sycl_host_replay_jobs(cmd, Path(scratch), cwd=cwd)
+        except (AstContextMissingError, AstContextAmbiguousError) as exc:
+            raise SourceExtractionError(str(exc)) from exc
+        if jobs is None:
+            return deadline.run_bounded(cmd, timeout=timeout, **run_kwargs)
+        cmd = jobs[-1]
+        for integration in jobs[:-1]:
+            generated = deadline.run_bounded(
+                integration,
+                timeout=timeout,
+                cwd=cwd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=text,
+            )
+            if generated.returncode:
+                return subprocess.CompletedProcess(
+                    cmd, generated.returncode, "" if text else b"", generated.stderr
+                )
+        return deadline.run_bounded(cmd, timeout=timeout, **run_kwargs)

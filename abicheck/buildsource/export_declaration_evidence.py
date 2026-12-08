@@ -55,7 +55,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..extract.header_exclusions import header_matches_exclusion
-from ..header_conditionals import _include_guard_macro, _strip_comments
 from ..model.execution_cache import memoized
 from ..model.export_entity_name import (
     PublicTemplateScopes,
@@ -66,6 +65,7 @@ from ..model.export_entity_name import (
     strip_template_args,
 )
 from ..model.vocabulary import ScopeOrigin
+from .pattern_facts_lexer import blank_comments, include_guard_macro
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -190,8 +190,8 @@ def _candidate_header_files(snapshot: AbiSnapshot) -> list[Path]:
 
 def _conditioned_lines(source: str) -> list[tuple[str, str | None]]:
     """Each line with the innermost active condition (include guard ignored)."""
-    lines = _strip_comments(source).splitlines()
-    guard_macro = _include_guard_macro(lines)
+    lines = blank_comments(source).splitlines()
+    guard_macro = include_guard_macro(lines)
     stack: list[str | None] = []
     out: list[tuple[str, str | None]] = []
     for line in lines:

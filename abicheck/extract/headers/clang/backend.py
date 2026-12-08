@@ -62,6 +62,7 @@ from ...builtin_abi import probe_builtin_abi
 from ...cache_input_digest import compiler_search_dirs
 from ...compiler_driver import (
     clang_bin_is_explicitly_configured as _clang_bin_is_explicitly_configured,
+    is_adaptivecpp_driver,
     is_cl_style_driver_name,
     is_default_clang_bin,
     resolve_clang_bin,
@@ -100,6 +101,7 @@ from .literal_constant_probe import record_literal_values
 from .locations import materialize_locations
 from .module_import_targets import record_import_targets
 from .module_reexports import collect_module_reexports
+from .noexcept_observations import record_noexcept_values
 
 # The orchestrator's logger name, kept from before the move so callers and
 # tests capturing "abicheck.dumper" logging see no change.
@@ -400,10 +402,13 @@ def clang_header_dump(
         sysinc: tuple[str, ...],
         manifest: cache_dep_manifest.DepManifest | None,
     ) -> None:
-        if fcpp and resolved_kind is None and manifest is not None:
+        if fcpp:
             command = partial(_command, fcpp=fcpp, fcpp20=fcpp20, sysinc=sysinc)
-            record_literal_values(root, active, command, run_ast, manifest)
-            record_import_targets(root, active, command, run_ast, manifest)
+            ordinary_manifest = manifest if resolved_kind is None else None
+            record_noexcept_values(root, active, command, run_ast, ordinary_manifest)
+            if ordinary_manifest is not None:
+                record_literal_values(root, active, command, run_ast, ordinary_manifest)
+                record_import_targets(root, active, command, run_ast, ordinary_manifest)
 
     _memoize = resolve_request_memoization(memoize)
     cache_dep_manifest.take_verified()  # a hit names only what it verified
@@ -428,7 +433,12 @@ def clang_header_dump(
             _surface_key_out.append(key)
         return root, resolved_kind, force_cpp
 
-    agg_ext = ".hpp" if force_cpp else ".h"
+    if is_adaptivecpp_driver(clang_bin):
+        # The wrapper classifies the action by source suffix even with -x c++.
+        # A header suffix bypasses its SYCL macro, SDK and plugin setup.
+        agg_ext = ".cpp" if force_cpp else ".c"
+    else:
+        agg_ext = ".hpp" if force_cpp else ".h"
     with tempfile.NamedTemporaryFile(suffix=agg_ext, mode="w", delete=False) as agg:
         agg_path = Path(agg.name)
     active_headers = list(headers)

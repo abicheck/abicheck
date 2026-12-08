@@ -15,14 +15,14 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **454**
-- Kinds with at least one real source: **250**
-- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **319**
-- Kinds per source: catalog 159, field_shapes 9, integration 153
+- Total kinds: **456**
+- Kinds with at least one real source: **252**
+- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **336**
+- Kinds per source: catalog 159, field_shapes 9, integration 156
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
-| L0 | 141 | 58 |
+| L0 | 143 | 58 |
 | L1 | 67 | 7 |
 | L2 | 85 | 36 |
 | L3 | 16 | 5 |
@@ -155,10 +155,12 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `support_promise_component_introduced` | COMPATIBLE | 0 | 0 | 0 |
 | `support_promise_component_retired` | BREAKING | 0 | 0 | 0 |
 | `sycl_device_export_removed` | BREAKING | 0 | 0 | 1 |
+| `sycl_device_function_abi_changed` | BREAKING | 0 | 0 | 1 |
 | `sycl_device_global_size_changed` | BREAKING | 0 | 0 | 1 |
 | `sycl_image_coverage_unknown` | COMPATIBLE | 0 | 0 | 2 |
 | `sycl_image_packaging_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `sycl_image_target_removed` | BREAKING | 0 | 0 | 2 |
+| `sycl_kernel_argument_abi_changed` | RISK | 0 | 0 | 1 |
 | `sycl_kernel_aspect_required` | BREAKING | 0 | 0 | 1 |
 | `sycl_kernel_launch_size_required` | BREAKING | 0 | 0 | 1 |
 | `sycl_kernel_removed` | RISK | 0 | 0 | 1 |
@@ -303,7 +305,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `func_exception_spec_changed` | RISK | 0 | 0 | 1 |
 | `func_lost_final` | RISK | 0 | 0 | 1 |
-| `func_noexcept_removed` | RISK | 1 | 0 | 0 |
+| `func_noexcept_removed` | RISK | 1 | 0 | 2 |
 | `func_override_specifier_added` | COMPATIBLE | 0 | 0 | 0 |
 | `func_override_specifier_removed` | RISK | 0 | 0 | 0 |
 | `func_ref_qual_changed` | BREAKING | 1 | 0 | 0 |

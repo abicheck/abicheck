@@ -101,6 +101,21 @@ TRIGGERS: dict[str, Callable[[AbiSnapshot], AbiSnapshot]] = {
     "_export_read": lambda s: dataclasses.replace(
         s, elf=ElfMetadata(export_read=ExportReadState.PARTIAL)
     ),
+    "_sycl_arguments": lambda s: dataclasses.replace(
+        s,
+        elf=dataclasses.replace(
+            s.elf or ElfMetadata(),
+            sycl_kernel_requirements=[
+                {
+                    "kernels": ["_ZTS1K"],
+                    "kernel_arguments": {
+                        "target": "spir64",
+                        "arguments": {"_ZTS1K": None},
+                    },
+                }
+            ],
+        ),
+    ),
     "_constexpr": lambda s: dataclasses.replace(
         s,
         from_headers=True,

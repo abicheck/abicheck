@@ -8,13 +8,15 @@ import struct
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
-import zstandard
 from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import SymbolTableSection
 
 from .elf_string_table import buffered_string_table, string_table_of
 from .elf_symbol_fastpath import iter_local_object_spans
+from .sycl_cuda_arguments import is_cuda_fatbinary, read_cuda_arguments
+from .sycl_image_payload import ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_offload_binary import read_offload_binaries as read_offload_binaries
+from .sycl_zebin_arguments import is_zebin_header, read_zebin_arguments
 
 if TYPE_CHECKING:
     from ..model.elf_facts import ElfMetadata
@@ -23,9 +25,7 @@ _PREFIX = "__CLANG_OFFLOAD_BUNDLE__sycl-"
 _TARGET = re.compile(r"(?:spir(?:v)?(?:32|64)?|nvptx64|amdgcn)(?:[-_][\w.-]+)?")
 _PAYLOAD_SYMBOL = re.compile(r"\.sycl_offloading\.\d+\.data")
 _SPIRV_ORDER = {b"\x03\x02\x23\x07": "<", b"\x07\x23\x02\x03": ">"}
-_ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 _MAX_SECTION = 128 * 1024 * 1024
-_MAX_IMAGE = 64 * 1024 * 1024
 
 
 def _section_candidate(name: str) -> bool:
@@ -77,25 +77,6 @@ def _indexed_payloads(
         end = start + size
         payloads.append(section_data[start:end])
     return None if any(section_data[end:]) else payloads
-
-
-def _decompress(frame: bytes) -> bytes | None:
-    try:
-        params = zstandard.get_frame_parameters(frame)
-        if params.window_size > _MAX_IMAGE:
-            return None
-        if (
-            params.content_size != zstandard.CONTENTSIZE_UNKNOWN
-            and params.content_size > _MAX_IMAGE
-        ):
-            return None
-        return zstandard.ZstdDecompressor().decompress(
-            frame,
-            max_output_size=_MAX_IMAGE,
-            allow_extra_data=False,
-        )
-    except zstandard.ZstdError:
-        return None
 
 
 def _entry_name(data: bytes, order: str) -> str | None:
@@ -152,12 +133,22 @@ def _aot_target(header: bytes) -> str:
     return _AOT_MACHINE.get(machine, "")
 
 
-def _image(data: bytes, known_section: bool) -> tuple[str, str, set[str] | None]:
-    compressed = known_section and data.startswith(_ZSTD_MAGIC)
+def _image(
+    data: bytes, known_section: bool, *, indexed: bool = False
+) -> tuple[str, str, set[str] | None]:
+    compressed = known_section and data.startswith(ZSTD_MAGIC)
     if compressed:
-        data = _decompress(data) or b""
+        data = decompress_sycl_payload(data) or b""
     if len(data) < 20:
         return "", "unknown", None
+    if known_section and is_cuda_fatbinary(data):
+        target, _ = read_cuda_arguments(data, include_layout=False)
+        if target:
+            return target, "Zstd+fatbinary" if compressed else "fatbinary", None
+    if indexed and is_zebin_header(data[:20]):
+        product, _ = read_zebin_arguments(data, include_layout=False)
+        if product:
+            return f"spir64_gen@{product}", "Zstd+ELF" if compressed else "ELF", None
     if known_section and (target := _aot_target(data[:20])):
         return target, "Zstd+ELF" if compressed else "ELF", None
     order = _SPIRV_ORDER.get(data[:4])
@@ -216,7 +207,7 @@ def _inventory(
             complete = False
             continue
         for payload in payloads:
-            target, fmt, entries = _image(payload, known)
+            target, fmt, entries = _image(payload, known, indexed=bool(indexed))
             if known or target:
                 row = {"section": sec.name, "target": target, "format": fmt}
                 if indexed:

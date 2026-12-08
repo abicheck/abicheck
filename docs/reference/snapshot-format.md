@@ -630,7 +630,7 @@ The optional binary extension `abicheck.elf_sycl_images` enumerates images
 delimited by DPC++ local payload symbols. Several rows can name one section.
 An indexed row has `image_indexed: "yes"`. Images from older snapshots can
 be compared at section granularity. Recorded image formats include
-`SPIR-V`, `Zstd+SPIR-V`, native ELF and `unknown`.
+`SPIR-V`, `Zstd+SPIR-V`, native ELF, CUDA `fatbinary` and `unknown`.
 Packaging comparison uses the distinct target, format and section tuples.
 The inventory preserves every readable payload, including when the compiler
 repartitions kernels within an existing tuple.
@@ -643,6 +643,63 @@ terminator-checked names. Launch requirements stay in the host
 `abicheck.elf_sycl_kernel_requirements` extension. Comparing complete
 device inventories can report a removed entry point even when host
 properties omit it.
+
+The optional binary extension `abicheck.elf_sycl_kernel_arguments` holds
+per-registered-image argument shapes keyed by kernel name. An absent
+`format` denotes the existing SPIR-V encoding. A native Intel GPU row
+uses `format: "zebin"` and appends the IntelGT product IP version to its
+registered target, for example `spir64_gen@12.60.7`. The layout captures
+explicit argument positions and input widths. Intel OpenCL CPU AOT rows
+use `format: "opencl-cpu-aot"` and retain the `spir64_x86_64` target.
+The CPU reader handles scalar and aggregate byte widths and global and
+constant pointers from the versioned native `.ocl.meta` records.
+CUDA fatbinaries with a native cubin record the architecture and its
+feature suffix, for example `nvptx64@sm_90a`. Their argument rows use
+`format: "cubin"` and carry byte widths and offsets from the parameter bank,
+for example `8B@0` and `4B@8`. The checker pairs these layouts by the
+registered kernel and native architecture.
+A null layout marks unknown evidence, including unsupported metadata
+versions or argument kinds. Indexed Intel GPU image inventories also use
+the product IP version to identify images that share a section or target.
+
+The optional binary extension `abicheck.elf_sycl_kernel_linkage` carries
+direct-call linkage from registered OpenCL SPIR-V images. Its array follows
+the kernel-requirement image order. An image record contains the target,
+the names of its explicitly exported function definitions, and a sparse
+mapping from registered kernel names to reachable `defined` and `required`
+functions. The optional `registered` flag records whether the image's
+registration table has an entry. A null flag means that the table was
+unreadable. The `declared_imports` list records the wrapper's declared device
+dependencies. Optional `export_signatures` and `import_signatures` maps
+key readable function signatures by linkage name. Signatures include result
+and parameter types, pointer width, storage class and pointee, and the
+by-value convention when present. A recursive type can refer back to an
+earlier type in its signature with a relative marker such as `ref[-2]`. A
+null element marks unavailable
+linkage evidence.
+The checker uses these facts when a kernel's previous definition or
+registered provider for a required function disappears. With complete
+wrapper and SPIR-V evidence, a replacement provider needs a registration
+entry, a declared export, and a definition in its payload. The calling
+image must declare the import. Older snapshots that lack registration or
+import metadata leave that part of the comparison undecided. With readable
+signatures, the checker also detects changes to a registered export and
+replacements that no longer satisfy a kernel's existing call. Unreadable or
+conflicting provider signatures can leave the comparison undecided.
+
+The checker uses the registered target identity on these rows to compare
+launch requirements for kernels present in multiple images. Conflicting
+requirements from alternate images for the same target leave that target
+undecided.
+
+The optional binary extension `abicheck.elf_sycl_kernel_spec_defaults`
+records scalar specialization defaults that the extractor can associate with
+registered SPIR-V entry points. Its array follows the kernel-requirement
+image order. An image object maps each resolved kernel name to constant
+names and their default bytes in hex. A null array element marks an image
+without kernel-scoped evidence. The checker uses these records when distinct
+constants share a local spelling in one image. Older snapshots can be
+compared with the target and image evidence they carry.
 
 ### SYCL/DPC++ frontend context (schema v17, header-AST parses only)
 

@@ -12,11 +12,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Bug classes where richer evidence restates a fact a weaker tier already read."""
+"""Bug classes where evidence depth or incomplete collection changes a finding."""
 
 from __future__ import annotations
 
-from .bug_class_schema import BugClass
+from .bug_class_schema import BugClass, KnownGap
 
 EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
@@ -53,5 +53,93 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
             "evidence": ("{B,H}", "{B,H,BD}", "{B,H,S}"),
             "frontend": ("castxml", "clang"),
         },
+    ),
+    BugClass(
+        id="coverage.discovery_derived_completeness",
+        invariant=(
+            "Sufficiency for an *absence* claim is computed from the "
+            "**expected** input set, never from what a discovery pass "
+            "happened to find. Every declared input is accounted for by "
+            "exactly one disposition -- scanned, missing, unreadable, "
+            "unsupported, deliberately excluded, or not licensed -- and any "
+            "of those gap states keeps the side insufficient, so a root that "
+            "did not exist can never yield 'fully covered'. Sufficiency is "
+            "answered per check (each check answering to its own evidence), "
+            "not by one global tally. Establishment is then per finding: "
+            "presence is established by observation, absence only by "
+            "sufficiency, so a fold may claim 'introduced'/'resolved' only "
+            "when the side whose *absence* it asserts is established, and an "
+            "undecidable identity is reported as not-evaluated rather than "
+            "dropped."
+        ),
+        fixed_by=(1141, 2273),
+        seed_tests=(
+            "tests/test_source_input_completeness.py",
+            "tests/test_pattern_preprocessor_scan_coverage.py",
+            "tests/test_preprocessor_probe_families.py",
+            "tests/test_source_graph_build.py",
+            "tests/test_source_replay_validation.py",
+            "tests/test_sycl_source_replay.py",
+            "tests/test_sycl_icpx.py",
+        ),
+        axes={
+            "disposition": (
+                "selected",
+                "scanned",
+                "missing",
+                "unreadable",
+                "unsupported",
+                "excluded",
+                "not_licensed",
+            ),
+            "check": (
+                "pattern_escalation",
+                "macro_divergence",
+                "header_leak",
+                "source_removal",
+                "source_symbol_mapping",
+            ),
+            "probe_family": ("macro", "header"),
+            "source_collection": (
+                "empty-confirmed",
+                "partial",
+                "failed",
+                "unsupported",
+            ),
+            "input_failure_mode": (
+                "missing_root",
+                "unreadable_file",
+                "unenumerable_directory",
+                "unexaminable_candidate",
+                "unstattable_candidate",
+                "unsupported_node",
+            ),
+            "fold_state": (
+                "persistent",
+                "introduced",
+                "resolved",
+                "not_evaluated",
+            ),
+        },
+        known_gaps=(
+            KnownGap(
+                description=(
+                    "A file the classifier cannot *examine* must be told apart "
+                    "from a file that was never evidence: a two-state "
+                    "scannable/not-scannable predicate collapses them, and the "
+                    "unreadable one then vanishes from the account instead of "
+                    "registering as a gap. The lexical pattern scan's sufficiency is "
+                    "per *check*, "
+                    "but its one check shares a single expected-input set: a "
+                    "gap in any declared root makes every PatternKind's "
+                    "absence unestablished, since a lexical scan cannot say "
+                    "which kind an unread file would have contained. A finer "
+                    "per-kind answer would need per-kind input attribution "
+                    "the scanner does not have."
+                ),
+                reference="abicheck/workflows/pattern_preprocessor_scan.py",
+                canary_test=None,
+            ),
+        ),
     ),
 )

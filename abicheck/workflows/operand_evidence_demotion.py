@@ -20,6 +20,8 @@ the operands' own evidence cannot establish:
 
 * an undeclared respelling between operands of different extractor
   generations (``workflows.generation_drift``, ADR-062 D2);
+* a deleted inline function or changed return type with no library export
+  on either side (``policy.header_function_changes``);
 * a removal resting on a partially read NEW export table
   (``policy.partial_export_read``, ADR-079 D4);
 * a toolchain-owned observation of a rebuild: a dependency's coalesced
@@ -38,7 +40,7 @@ from ..model.change import Change
 from ..model.snapshot import AbiSnapshot
 from ..policy.address_alignment_bound import bound_address_alignment_reductions
 from ..policy.castxml_return_evidence import qualify_castxml_return_spelling
-from ..policy.header_function_deletion import qualify_header_function_deletion
+from ..policy.header_function_changes import qualify_header_function_changes
 from ..policy.partial_export_read import demote_unestablished_export_removals
 from ..policy.stack_canary_provenance import qualify_stack_canary_removal
 from ..policy.toolchain_rebuild_drift import demote_toolchain_rebuild_drift
@@ -54,7 +56,7 @@ def demote_operand_evidence_gaps(
     returns it."""
     demote_cross_generation_drift(changes, old, new)
     qualify_castxml_return_spelling(changes, old, new)
-    qualify_header_function_deletion(changes, old, new)
+    qualify_header_function_changes(changes, old, new)
     demote_unestablished_export_removals(changes, new)
     qualify_stack_canary_removal(changes, old, new)
     bound_address_alignment_reductions(changes, old)

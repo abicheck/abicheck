@@ -48,6 +48,7 @@ from typing import Any
 from .. import serialization
 from ..elf_metadata import parse_elf_metadata
 from ..extract.export_table_read import read_exports_or_fail
+from .source_abi import normalize_source_abi_payload
 
 #: The only ``manifest_version`` ``actions/baseline/build_manifest.py`` has
 #: ever emitted. A resolver that doesn't recognize the value on a real
@@ -81,15 +82,6 @@ BASELINE_BINARIES_DIRNAME = "binaries"
 _VOLATILE_TOP_LEVEL_KEYS = ("created_at", "source_mtime", "source_mtime_epoch")
 _VOLATILE_BUILD_SOURCE_MANIFEST_KEYS = ("created_at",)
 _VOLATILE_BUILD_SOURCE_PACK_KEYS = ("path_hint",)
-_VOLATILE_COVERAGE_KEYS = (
-    "cache_lookup_s",
-    "extract_s",
-    "link_s",
-    "elapsed_s",
-    "cache_misses",
-    "cache_hits",
-    "extractor_jobs",
-)
 _VOLATILE_MANIFEST_COVERAGE_ROW_KEYS = ("detail", "elapsed_s")
 _VOLATILE_MANIFEST_EXTRACTOR_ROW_KEYS = ("detail", "started_at", "finished_at")
 
@@ -141,14 +133,7 @@ def strip_volatile_snapshot_fields(raw: dict[str, Any]) -> dict[str, Any]:
 
         source_abi = build_source.get("source_abi")
         if isinstance(source_abi, dict):
-            source_abi = dict(source_abi)
-            coverage = source_abi.get("coverage")
-            if isinstance(coverage, dict):
-                coverage = dict(coverage)
-                for key in _VOLATILE_COVERAGE_KEYS:
-                    coverage.pop(key, None)
-                source_abi["coverage"] = coverage
-            build_source["source_abi"] = source_abi
+            build_source["source_abi"] = normalize_source_abi_payload(source_abi)
 
         stable["build_source"] = build_source
 

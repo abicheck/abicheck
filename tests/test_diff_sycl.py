@@ -121,6 +121,12 @@ class TestDiffPiVersion:
         new = _make_sycl(pi_version="1.2")
         assert _diff_pi_version(old, new) == []
 
+    def test_exact_revision_does_not_compare_with_an_export_estimate(self):
+        old = _make_sycl(pi_version="1.2")
+        new = _make_sycl(pi_version="15.47.1")
+        assert _diff_pi_version(old, new) == []
+        assert _diff_pi_version(new, old) == []
+
 
 # ---------------------------------------------------------------------------
 # Plugin inventory diff

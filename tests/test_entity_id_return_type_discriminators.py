@@ -42,6 +42,7 @@ import pytest
 from test_entity_id_carrier import _clang_parser, _one
 
 from abicheck.dumper_clang import _ClangAstParser
+from abicheck.extract.headers.clang.backend import clang_header_dump
 
 
 @pytest.mark.integration
@@ -175,14 +176,13 @@ def test_live_clang_noexcept_expression_group_is_not_mistaken_for_return_type(
     text -- risking a spurious return-type-changed finding whenever only
     the `noexcept` condition changes (Codex review, PR #943, on a later
     round)."""
-    fn = _one(
-        _clang_parser(
-            "constexpr bool cond() { return true; } int f() noexcept(cond());",
-            tmp_path,
-            "noexceptgroup",
-        ).parse_functions(),
-        name="f",
+    header = tmp_path / "noexceptgroup.hpp"
+    header.write_text(
+        "constexpr bool cond() { return true; } int f() noexcept(cond());"
     )
+    # The compiler probe evaluates cond() during header acquisition.
+    root, _, _ = clang_header_dump([header], [], gcc_options="-std=c++17", lang="c++")
+    fn = _one(_ClangAstParser(root, set(), set()).parse_functions(), name="f")
     assert fn.return_type == "int"
     assert fn.is_noexcept is True
 

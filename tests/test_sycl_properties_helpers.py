@@ -60,43 +60,93 @@ def test_uint32_requirement_is_the_size_field():
 
 
 @pytest.mark.parametrize(
-    ("set_name", "kind", "value", "size", "data"),
+    ("kind", "value", "size", "data"),
     [
-        (sp._GLOBALS, 1, BASE, 16, _blob(4, 0)),  # not a byte array
-        (sp._GLOBALS, 2, None, 16, b""),  # no value pointer
-        (sp._GLOBALS, 2, BASE, 16, b""),  # value outside the image
-        (sp._SPEC, 2, BASE, 24, _blob(0, 0, 4, 0)),  # not whole triples
+        (1, BASE, 16, _blob(4, 0)),  # not a byte array
+        (2, None, 16, b""),  # no value pointer
+        (2, BASE, 16, b""),  # value outside the image
     ],
 )
-def test_unreadable_size_is_none(set_name, kind, value, size, data):
-    assert sp._sized(_Mem(data), set_name, kind, value, size) is None
+def test_unreadable_device_global_size_is_none(kind, value, size, data):
+    assert sp._device_global_size(_Mem(data), kind, value, size) is None
 
 
 @pytest.mark.parametrize(
-    ("data", "expected"),
+    ("data", "members", "size"),
     [
-        (_blob(3, 0, 4, 2, 4, 4), 2),  # lowest id wins
-        (_blob(sp._NO_ID, 0, 4, 7, 4, 4), 7),  # padding is not an id
-        (_blob(sp._NO_ID, 0, 4), None),  # only padding
-        (_blob(1, 0), None),  # not a whole triple
+        (_blob(3, 0, 4, 2, 4, 4), ((3, 0, 4), (2, 4, 4)), 8),
+        (
+            _blob(2, 0, 1, 3, 4, 4, 4, 8, 1, sp._NO_ID, 9, 3),
+            ((2, 0, 1), (3, 4, 4), (4, 8, 1)),
+            12,
+        ),
     ],
 )
-def test_first_id(data, expected):
-    assert sp._first_id(_Mem(data), 2, BASE, len(data)) == expected
+def test_specialization_layout(data, members, size):
+    layout = sp._specialization_layout(_Mem(data), 2, BASE, len(data))
+    assert layout == sp._SpecializationLayout(members, size)
+    assert layout.first_id == min(member[0] for member in members)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        _blob(0, 0, 4, 0),  # incomplete descriptor
+        _blob(sp._NO_ID, 0, 4),  # only padding
+        _blob(3, 0, 4, 3, 4, 4),  # duplicate id
+        _blob(3, 0, 4, 4, 2, 4),  # overlapping bytes
+    ],
+)
+def test_unreadable_specialization_layout(data):
+    assert sp._specialization_layout(_Mem(data), 2, BASE, len(data)) is None
+
+
+def test_interleaved_specialization_layouts_have_no_defaults_or_widths():
+    order = [
+        ("a", sp._SpecializationLayout(((0, 0, 4), (2, 4, 4)), 8)),
+        ("b", sp._SpecializationLayout(((1, 0, 4),), 4)),
+    ]
+    assert sp._defaults(bytes(12), order) == ({"a": None, "b": None}, [])
+
+
+def test_missing_default_blob_preserves_specialization_layouts():
+    layouts = [
+        ("s", sp._SpecializationLayout(((0, 0, 4), (1, 4, 4)), 8)),
+        ("s", sp._SpecializationLayout(((2, 0, 4),), 4)),
+    ]
+    defaults, constants = sp._defaults(None, layouts)
+    assert defaults == {"s": None}
+    assert {
+        spec_id: item.layout.size
+        for spec_id, item in sp._duplicate_specializations(constants).items()
+    } == {
+        0: 8,
+        1: 8,
+        2: 4,
+    }
 
 
 @pytest.mark.parametrize(
     ("blob", "order", "expected"),
     [
         (None, [(0, "a", 4)], {"a": None}),
-        (b"\1\0\0\0", [(None, "a", 4)], {"a": None}),  # id unread
-        (b"\1\0\0\0", [(0, "a", None)], {"a": None}),  # size unread
+        (b"\1\0\0\0", [(None, "a", 4)], {"a": None}),  # layout unread
         (b"\1\0", [(0, "a", 4)], {"a": None}),  # blob too short
+        (b"\1\0\0\0", [(0, "a", 2)], {"a": None}),  # unexplained bytes
         (b"\2\0\1\0", [(1, "b", 2), (0, "a", 2)], {"a": "0200", "b": "0100"}),
     ],
 )
 def test_defaults_split_in_id_order(blob, order, expected):
-    assert sp._defaults(blob, order) == expected
+    layouts = [
+        (
+            name,
+            sp._SpecializationLayout(((spec_id, 0, size),), size)
+            if spec_id is not None
+            else None,
+        )
+        for spec_id, name, size in order
+    ]
+    assert sp._defaults(blob, layouts)[0] == expected
 
 
 def _prop(name_at: int, kind: int, size: int) -> bytes:
@@ -113,13 +163,34 @@ def test_properties_skip_unnamed_and_reject_bad_bounds():
     assert sp._properties(mem, BASE, BASE + 31) == []  # not whole records
 
 
-@pytest.mark.parametrize("raw", [b"", b"\x01\x02\0", b"\x80\0"])
+@pytest.mark.parametrize("raw", [b"", b"\x01\x02\0", b"\x80\0", b"unterminated"])
 def test_unprintable_or_empty_name_is_none(raw):
     assert _Mem(raw).cstr(BASE) is None
 
 
 def test_name_reads_up_to_the_terminator():
     assert _Mem(b"SYCL/x\0junk").cstr(BASE) == "SYCL/x"
+
+
+@pytest.mark.parametrize("layout", ["legacy", "versioned"])
+def test_registration_reader_recovers_names_without_optimization_records(layout):
+    # The fixture follows the two host entry structs from DPC++ compiler.hpp.
+    if layout == "legacy":
+        entry = struct.pack("<QQQii", 0, 0, 0, 0, 0)
+        name_offset = 8
+    else:
+        entry = struct.pack("<QHHI5Q", 0, 1, 8, 0, 0, 0, 0, 0, 0)
+        name_offset = 24
+    names = b"_ZTS1K\0_ZTS1L\0"
+    end = BASE + 2 * len(entry)
+    pointers = {BASE + name_offset: end, BASE + len(entry) + name_offset: end + 7}
+    assert sp._entry_names(_Mem(entry * 2 + names, pointers), BASE, end) == {
+        "_ZTS1K",
+        "_ZTS1L",
+    }
+    assert sp._entry_names(_Mem(entry * 2 + names, pointers), BASE, end - 1) is None
+    del pointers[BASE + len(entry) + name_offset]
+    assert sp._entry_names(_Mem(entry * 2 + names, pointers), BASE, end) is None
 
 
 @pytest.mark.parametrize(

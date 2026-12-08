@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from ...model import AbiSnapshot
 
 from ...model.availability import FactStatus
+from ...model.surface_facts import is_abi_visible
 from ._unobserved_finding import Side, UnobservedFinding
 
 __all__ = ["NOEXCEPT_GAP_DIMENSION", "noexcept_findings"]
@@ -29,13 +30,13 @@ NOEXCEPT_GAP_DIMENSION = (
 
 
 def _unobserved_count(snap: AbiSnapshot) -> int:
-    """Functions whose ``is_noexcept_fact`` a producer recorded as not
-    collected (a function no producer judged at all carries no fact)."""
+    """Count visible functions whose exception specification is unobserved."""
     return sum(
         1
         for f in snap.declarations.functions
         if f.is_noexcept_fact is not None
         and f.is_noexcept_fact.status is FactStatus.NOT_COLLECTED
+        and is_abi_visible(f)
     )
 
 
@@ -56,10 +57,8 @@ def noexcept_findings(
                     NOEXCEPT_GAP_DIMENSION,
                     label,
                     f"{NOEXCEPT_GAP_DIMENSION}: {count} function(s) of the {label} "
-                    "snapshot have no observed exception specification (castxml "
-                    "writes none, and its clang join did not read them, or the "
-                    "snapshot predates that join), so a noexcept change to them "
-                    "is not assessed",
+                    "snapshot have no observed exception specification, so a "
+                    "noexcept change to them is not assessed",
                 )
             )
     return out

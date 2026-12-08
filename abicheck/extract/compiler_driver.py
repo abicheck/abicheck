@@ -67,6 +67,7 @@ __all__ = [
     "clang_available",
     "clang_bin_is_explicitly_configured",
     "default_clang_bin_name",
+    "is_adaptivecpp_driver",
     "is_cl_style_driver_name",
     "is_clang_family_binary",
     "is_default_clang_bin",
@@ -96,12 +97,22 @@ def clang_available(clang_bin: str = "clang") -> bool:
 #: general vendor-fork detection (e.g. Apple clang already spells "clang"); it is
 #: narrowly the known non-"clang"-named forks that are otherwise indistinguishable
 #: from a real GCC binary by name alone.
-_CLANG_FAMILY_ALIAS_NAMES = frozenset({"icx", "icpx", "dpcpp", "dpcpp-cl"})
+_INTEL_SYCL_DRIVER_NAMES = frozenset({"icx", "icpx", "dpcpp", "dpcpp-cl"})
+_ADAPTIVECPP_DRIVER_NAMES = frozenset({"acpp", "syclcc", "syclcc-clang"})
 
 
 def is_clang_family_binary(path: str) -> bool:
     stem = Path(path).stem.lower()
-    return "clang" in stem or stem in _CLANG_FAMILY_ALIAS_NAMES
+    return (
+        "clang" in stem
+        or stem in _INTEL_SYCL_DRIVER_NAMES
+        or is_adaptivecpp_driver(path)
+    )
+
+
+def is_adaptivecpp_driver(path: str) -> bool:
+    """True for the AdaptiveCpp compiler wrapper and its compatibility names."""
+    return Path(path).stem.lower() in _ADAPTIVECPP_DRIVER_NAMES
 
 
 def is_intel_sycl_driver(path: str) -> bool:
@@ -119,7 +130,7 @@ def is_intel_sycl_driver(path: str) -> bool:
     cannot parse, breaking a ``--compiler clang`` + ``-fsycl`` combination
     that previously worked.
     """
-    return Path(path).stem.lower() in _CLANG_FAMILY_ALIAS_NAMES
+    return Path(path).stem.lower() in _INTEL_SYCL_DRIVER_NAMES
 
 
 def is_dpcpp_family_binary(path: str) -> bool:
@@ -137,7 +148,7 @@ def is_dpcpp_family_binary(path: str) -> bool:
     selection) with independent docstrings/callers, not because the
     underlying test differs.
     """
-    return Path(path).stem.lower() in _CLANG_FAMILY_ALIAS_NAMES
+    return Path(path).stem.lower() in _INTEL_SYCL_DRIVER_NAMES
 
 
 #: Intel's legacy, now-deprecated "dpcpp"/"dpcpp-cl" driver names predate the

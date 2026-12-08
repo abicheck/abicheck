@@ -57,7 +57,9 @@ from typing import Any
 
 from ...deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ...extract.compiler_driver import is_intel_sycl_driver
-from ...extract.headers.clang.typedefs import typedef_underlying as _typedef_underlying
+from ...extract.headers.clang.typedefs import (
+    resolved_record_alias_targets,
+)
 from ...model.execution_cache import memoized, path_witness
 from ..build_evidence import CompileUnit
 from ..clang_ast_run import (
@@ -73,8 +75,8 @@ from ..source_abi import (
     default_fact_set,
 )
 from ..template_signature import template_relations
-from ._argv import resolve_read_files, unredact_home
-from ._deadline_bound import run_bounded_for_extraction
+from ._argv import resolve_read_files
+from ._deadline_bound import run_clang_macro_replay
 from .base import SourceExtractionError
 from .clang_command import (
     build_clang_macro_command,
@@ -91,7 +93,7 @@ from .clang_node_predicates import (
     _function_relations,
     _is_accessible,
     _is_concept_node,
-    _is_constexpr_var_node,
+    _is_constant_var_node,
     _is_function_node,
     _is_template_node,
     _is_type_node,
@@ -141,6 +143,7 @@ from .clang_public_roots import (  # noqa: F401
     clang_cache_identity_extra,
 )
 from .clang_source_edges import build_source_edges
+from .clang_typedefs import emit_typedef as _emit_typedef
 from .concept_constraints import emit_concept as _emit_concept
 from .launcher_env import effective_directory
 
@@ -180,7 +183,8 @@ from .launcher_env import effective_directory
 #: remains available.
 #: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves local packs.
 #: 0.26 handles control scopes and implicit declarations. 0.27–0.29 handle lambda captures.
-CLANG_EXTRACTOR_VERSION = "0.29"
+#: 0.32 records the resolved record target of qualified type aliases.
+CLANG_EXTRACTOR_VERSION = "0.32"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -259,11 +263,6 @@ def _clang_compiler_version(clang_bin: str) -> str:
         return ""
 
 
-#: Header extensions that are typically *generated* by the build (TableGen `.inc`,
-#: autotools/CMake `*.h.in` → `config.h`, protobuf/flatbuffers/moc outputs). When a
-#: "file not found" names one of these, the real cause is "the target wasn't built".
-#: Matches both clang ("'X' file not found") and gcc ("X: No such file or
-#: directory") missing-include wording for a header-looking path.
 def source_abi_from_clang_ast(
     ast_root: dict[str, Any],
     compile_unit: CompileUnit,
@@ -271,6 +270,7 @@ def source_abi_from_clang_ast(
     target_id: str,
     *,
     diagnostics: list[str] | None = None,
+    sycl_device: bool = False,
 ) -> SourceAbiTu:
     """Map a clang JSON AST root to a normalized :class:`SourceAbiTu` (D4).
 
@@ -286,7 +286,11 @@ def source_abi_from_clang_ast(
         validate_ast_shape(ast_root)
     except MalformedClangAstError as exc:
         raise SourceExtractionError(f"clang AST is malformed: {exc}") from exc
-    ctx = _ClassifyContext.for_unit(public_header_roots, compile_unit)
+    ctx = _ClassifyContext.for_unit(
+        public_header_roots, compile_unit, sycl_device=sycl_device
+    )
+    if ctx.is_cxx:
+        ctx.record_alias_targets = resolved_record_alias_targets(ast_root, by_id=True)
     tu = SourceAbiTu(
         tu_id=compile_unit.id,
         target_id=target_id or compile_unit.target_id,
@@ -352,7 +356,7 @@ def _emit_node(
         _emit_concept(node, ctx, tu, scope, file)
     elif _is_function_node(kind, name, accessible):
         _emit_function(node, ctx, tu, scope, file)
-    elif _is_constexpr_var_node(kind, name, node, accessible):
+    elif _is_constant_var_node(kind, name, node, accessible, ctx, enclosing_kind):
         _emit_constexpr(node, ctx, tu, scope, file)
     elif _is_variable_node(kind, name, node, accessible, enclosing_kind, ctx):
         _emit_variable(node, ctx, tu, scope, file)
@@ -735,44 +739,6 @@ def _emit_type(
     )
 
 
-def _emit_typedef(
-    node: dict[str, Any],
-    ctx: _ClassifyContext,
-    tu: SourceAbiTu,
-    scope: list[str],
-    file: str,
-) -> None:
-    """Emit a public typedef/alias entity so a target change is detectable (D6).
-
-    A bare typedef leaves no exported symbol of its own, so an underlying-type
-    change is invisible to L0/L1 unless some other declaration's signature
-    happens to spell it. Recording the alias and its underlying type lets the
-    source diff flag ``public_typedef_target_changed`` (ADR-030 follow-up #3).
-    """
-    visibility, origin, public = ctx.classify(file)
-    if not public:
-        return
-    underlying = _typedef_underlying(node)
-    if not underlying:
-        return
-    name = _qualified(scope, str(node.get("name", "")))
-    tu.types.append(
-        SourceEntity(
-            id=_hash("typedef", name, underlying),
-            kind="typedef",
-            qualified_name=name,
-            type_hash=_hash("typedef-target", underlying),
-            value=underlying,
-            names=_entity_names(name),
-            ownership=_entity_ownership(visibility, origin),
-            source_location=_location(file, _node_line(node), origin),
-            visibility=visibility,
-            api_relevant=True,
-            confidence=LayerConfidence.HIGH,
-        )
-    )
-
-
 class ClangSourceExtractor:
     """Produce a :class:`SourceAbiTu` from one compile unit via clang (D3, phase 5).
 
@@ -790,10 +756,12 @@ class ClangSourceExtractor:
         clang_bin: str = "clang",
         compiler_binary: str | None = None,
         timeout: int = 180,
+        sycl_device_target: str | None = None,
     ) -> None:
         self.clang_bin = clang_bin
         self.compiler_binary = compiler_binary
         self.timeout = timeout
+        self.sycl_device_target = sycl_device_target
 
     def available(self) -> bool:
         return shutil.which(self.clang_bin) is not None
@@ -809,7 +777,10 @@ class ClangSourceExtractor:
         )
 
     def cache_identity_extra(self) -> str:
-        return clang_cache_identity_extra(self.clang_bin, self.compiler_binary)
+        identity = clang_cache_identity_extra(self.clang_bin, self.compiler_binary)
+        if self.sycl_device_target:  # This projection also collects static literals.
+            return f"{identity}:sycl-device={self.sycl_device_target}:static-const-v1"
+        return identity
 
     def extract(
         self,
@@ -843,6 +814,7 @@ class ClangSourceExtractor:
             clang_bin=self.clang_bin,
             compiler_binary=self.compiler_binary,
             timeout=self.timeout,
+            sycl_device_target=self.sycl_device_target,
         )
 
     def extract_from_dump(
@@ -904,6 +876,7 @@ class ClangSourceExtractor:
             effective_public_roots,
             target_id,
             diagnostics=diags,
+            sycl_device=self.sycl_device_target is not None,
         )
         # P1 #17-18: source-graph edges from the SAME already-parsed AST dict —
         # parse_clang_ast_calls()/parse_clang_ast_types() are pure dict-walking
@@ -997,26 +970,12 @@ class ClangSourceExtractor:
     def _run(
         self, cmd: list[str], directory: str, source_label: str
     ) -> subprocess.CompletedProcess[str]:
-        """Run a clang command in the TU directory, un-redacting redacted paths.
-
-        Every token is un-redacted, including macro values: a home path used
-        inside a macro (e.g. ``-DCFG=~/build/cfg.h`` consumed by ``#include CFG``)
-        must be expanded or clang parses a different TU / cannot find the header.
-        ``unredact_home`` only rewrites a ``~`` standing in for a home directory,
-        so a literal ``~`` mid-token is left intact (mirrors castxml, PR #336).
-        """
-        # Bound by min(self.timeout, active --budget) and process-group-safe on
-        # timeout, same fix as the L2 header-AST subprocess (Codex review, PR
-        # #591, round 7).
-        cmd = [unredact_home(tok) for tok in cmd]
-        return run_bounded_for_extraction(
+        return run_clang_macro_replay(
             cmd,
-            timeout=self.timeout,
-            tool_label="clang",
-            unit_label=source_label,
-            capture_output=True,
-            text=True,
-            cwd=directory or None,
+            directory,
+            source_label,
+            self.timeout,
+            sycl_device_target=self.sycl_device_target,
         )
 
     def _attach_macros(

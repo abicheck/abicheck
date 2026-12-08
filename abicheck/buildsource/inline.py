@@ -1031,7 +1031,10 @@ def _run_inline_source_abi(
         SourceAbiCache,
         public_header_roots_for,
         run_source_replay,
+        select_compile_units,
     )
+    from .sycl_source_coverage import source_replay_record
+    from .sycl_source_replay import collect_sycl_device_replay
 
     if extractor == "hybrid":
         extractors.append(
@@ -1088,8 +1091,6 @@ def _run_inline_source_abi(
     # already-computed include graph — no extra clang pass). Returned so the L5
     # call-graph pass can match the L4 scope for an unseeded run (Gap-1 fix) rather
     # than re-parsing the whole compile DB.
-    from .source_replay import select_compile_units
-
     selected_units = select_compile_units(
         merged,
         scope=scope,
@@ -1123,9 +1124,11 @@ def _run_inline_source_abi(
         include_map=include_map,
         l5_run=l5_run,
     )
+    collect_sycl_device_replay(
+        surface, merged, impl, selected_units, roots, cache, include_map
+    )
     elapsed = time.monotonic() - started
-    if surface is not None:
-        surface.coverage.setdefault("elapsed_s", round(elapsed, 3))
+    surface.coverage.setdefault("elapsed_s", round(elapsed, 3))
     if cache is not None:
         rate = cache.hit_rate
         if rate is not None:
@@ -1136,28 +1139,15 @@ def _run_inline_source_abi(
         # Thread the cache stats into the surface so the live L4 coverage row can
         # report them too (ADR-035 P5) — not only `scan --estimate` (which probes
         # the cache up front). `build_inline_coverage` reads these keys.
-        if surface is not None:
-            surface.coverage["cache_hits"] = cache.hits
-            surface.coverage["cache_misses"] = cache.misses
+        surface.coverage.update(cache_hits=cache.hits, cache_misses=cache.misses)
     for diag in diagnostics:
         merged.diagnostics.append(f"source_abi: {diag}")
     failed = failed_unit_names(selected_units, diagnostics)
     if failed:
         surface.coverage["failed_compile_units"] = failed
-    parsed = int(surface.coverage.get("compile_units_parsed", 0) or 0)
-    selected = int(surface.coverage.get("compile_units_selected", 0) or 0)
-    extra = f", {elapsed:.2f}s"
-    if surface.coverage.get("scope_widened_to_full"):
-        extra += ", widened-to-full"
+
     extractors.append(
-        ExtractorRecord(
-            name=f"source_abi:{extractor}",
-            status="ok" if parsed else "partial",
-            detail=(
-                f"scope={scope}, {parsed}/{selected} TUs parsed, "
-                f"{len(diagnostics)} failures{extra}"
-            ),
-        )
+        source_replay_record(surface, extractor, scope, len(diagnostics), elapsed)
     )
     return surface, selected_units, l5_run
 
@@ -1371,6 +1361,8 @@ def build_inline_coverage(
     extractors: list[ExtractorRecord] | tuple[ExtractorRecord, ...] = (),
 ) -> list[LayerCoverage]:
     """Build L3/L4/L5 coverage rows for an inline-collected pack (ADR-028 D7)."""
+    from .sycl_source_coverage import with_sycl_source_coverage
+
     if has_build:
         systems = sorted({g.kind for g in merged.generators}) or ["generic"]
         p02 = l3_coverage_fields(merged)  # P0.2 root-target-scoping fields
@@ -1415,27 +1407,25 @@ def build_inline_coverage(
             )
 
     if surface is not None:
-        any_entities = bool(
-            surface.reachable_declarations
-            or surface.reachable_types
-            or surface.reachable_macros
-            or surface.reachable_templates
-            or surface.reachable_inline_bodies
+        any_entities = any(
+            any(view.reachable_buckets().values())
+            for view in (surface, *surface.sycl_device_targets.values())
         )
         cov = surface.coverage or {}
         exported = int(cov.get("exported_symbols", 0) or 0)
         matched = int(cov.get("matched_symbols", 0) or 0)
-        zero_match_degraded = exported > 0 and matched == 0
-        l4 = LayerCoverage(
-            layer=DataLayer.L4_SOURCE_ABI.value,
-            status=CoverageStatus.PRESENT
-            if any_entities and not zero_match_degraded
-            else CoverageStatus.PARTIAL,
-            confidence=LayerConfidence.HIGH
-            if any_entities and not zero_match_degraded
-            else LayerConfidence.REDUCED,
-            detail=_l4_coverage_detail(surface),
-            elapsed_s=float(cov.get("elapsed_s", 0.0) or 0.0),
+        l4_present = any_entities and not (exported and not matched)
+        l4 = with_sycl_source_coverage(
+            LayerCoverage(
+                layer=DataLayer.L4_SOURCE_ABI.value,
+                status=CoverageStatus.PRESENT if l4_present else CoverageStatus.PARTIAL,
+                confidence=LayerConfidence.HIGH
+                if l4_present
+                else LayerConfidence.REDUCED,
+                detail=_l4_coverage_detail(surface),
+                elapsed_s=float(cov.get("elapsed_s", 0.0) or 0.0),
+            ),
+            surface,
         )
     else:
         l4 = LayerCoverage(

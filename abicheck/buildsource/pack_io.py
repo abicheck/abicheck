@@ -61,7 +61,7 @@ from ..storage.tu_parse_store import digest_file as _file_sha256
 from .build_evidence import BuildEvidence
 from .model import BuildSourceManifest, BuildSourceRef
 from .pack import BuildSourcePack
-from .source_abi import SourceAbiSurface
+from .source_abi import SourceAbiSurface, normalize_source_abi_payload
 
 if TYPE_CHECKING:
     from ..model.source_graph import SourceGraphSummary
@@ -192,12 +192,12 @@ def _artifact_digests(pack: BuildSourcePack) -> list[str]:
     if sa_path.is_file():
         digests.append(
             "sha256:"
-            + _payload_sha256(_normalize_source_abi_payload(_read_json(sa_path)))
+            + _payload_sha256(normalize_source_abi_payload(_read_json(sa_path)))
         )
     elif pack.source_abi is not None:
         digests.append(
             "sha256:"
-            + _payload_sha256(_normalize_source_abi_payload(pack.source_abi.to_dict()))
+            + _payload_sha256(normalize_source_abi_payload(pack.source_abi.to_dict()))
         )
     sg_path = pack.root / SOURCE_GRAPH_REL
     if sg_path.is_file():
@@ -270,33 +270,6 @@ def verify_integrity(pack: BuildSourcePack) -> bool:
     if not recorded:
         return True
     return recorded == _artifact_digests(pack)
-
-
-# SourceAbiSurface.coverage keys populated by source_replay.py's replay
-# producer (wall-clock durations, its own parallelism setting) and
-# inline.py's per-TU cache bookkeeping -- runner/cache-warmth state, not a
-# property of the extracted source facts themselves.
-_VOLATILE_SOURCE_ABI_COVERAGE_KEYS = (
-    "cache_lookup_s",
-    "extract_s",
-    "link_s",
-    "elapsed_s",
-    "extractor_jobs",
-    "cache_misses",
-    "cache_hits",
-)
-
-
-def _normalize_source_abi_payload(payload: dict[str, Any]) -> dict[str, Any]:
-    """Strip volatile coverage timing/cache fields before hashing a source_abi payload."""
-    coverage = payload.get("coverage")
-    if not isinstance(coverage, dict):
-        return payload
-    normalized = dict(payload)
-    normalized["coverage"] = {
-        k: v for k, v in coverage.items() if k not in _VOLATILE_SOURCE_ABI_COVERAGE_KEYS
-    }
-    return normalized
 
 
 def _read_json(path: Path) -> dict[str, Any]:

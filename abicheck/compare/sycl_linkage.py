@@ -1,0 +1,174 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Compare device functions whose implementations are required by SYCL kernels."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import Any
+
+from ..diff_helpers import make_change
+from ..model.change import Change
+from ..model.change_catalog.kinds import ChangeKind
+
+
+@dataclass(frozen=True)
+class _Calls:
+    defined: frozenset[str]
+    required: frozenset[str]
+    announced: frozenset[str] | None
+    signatures: dict[str, str]
+    definitions: dict[str, str]
+
+
+@dataclass
+class _LinkageInventory:
+    calls: dict[tuple[str, str], _Calls | None] = field(default_factory=dict)
+    providers: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
+    registered_providers: dict[str, set[str]] = field(
+        default_factory=lambda: defaultdict(set)
+    )
+    unread_targets: set[str | None] = field(default_factory=set)
+    signatures: dict[tuple[str, str], set[str | None]] = field(
+        default_factory=lambda: defaultdict(set)
+    )
+
+
+def _inventory(rows: list[dict[str, Any]]) -> _LinkageInventory:
+    inventory = _LinkageInventory()
+    for row in rows:
+        image = row.get("kernel_linkage")
+        if image is None:
+            inventory.unread_targets.add(
+                (row.get("kernel_arguments") or {}).get("target")
+            )
+            continue
+        if image.get("registered") is False:
+            continue  # A wrapper with a known-empty registry cannot supply a function.
+        target = image["target"]
+        exports = image.get("export_signatures", {})
+        declared = row.get("exported_symbols")
+        if declared is None:
+            inventory.unread_targets.add(target)
+        elif image.get("registered") is True:
+            proven = set(declared).intersection(image["exports"])
+            inventory.providers[target].update(proven)
+            inventory.registered_providers[target].update(proven)
+            for name in proven:
+                inventory.signatures[target, name].add(exports.get(name))
+        else:
+            # Older snapshots do not establish how the wrapper registered this image.
+            inventory.providers[target].update(image["exports"])
+            inventory.providers[target].update(declared)
+            for name in set(image["exports"]).union(declared):
+                inventory.signatures[target, name].add(None)
+        declared_imports = image.get("declared_imports")
+        imports = image.get("import_signatures", {})
+        for kernel in row["kernels"]:
+            calls = image["kernels"].get(kernel, {})
+            required = frozenset(calls.get("required", ()))
+            defined = frozenset(calls.get("defined", ()))
+            linkage = _Calls(
+                defined,
+                required,
+                required.intersection(declared_imports)
+                if declared_imports is not None
+                else None,
+                {name: imports[name] for name in required if name in imports},
+                {name: exports[name] for name in defined if name in exports},
+            )
+            key = (target, kernel)
+            inventory.calls[key] = (
+                linkage if inventory.calls.get(key, linkage) == linkage else None
+            )
+    return inventory
+
+
+def _provided_signatures(
+    before: _LinkageInventory, after: _LinkageInventory, unread: set[str | None]
+) -> dict[tuple[str, str], Change]:
+    changes = {}
+    for key in sorted(before.signatures.keys() & after.signatures.keys()):
+        target, name = key
+        previous, current = before.signatures[key], after.signatures[key]
+        if target in unread or len(previous) != 1 or len(current) != 1:
+            continue
+        old, new = next(iter(previous)), next(iter(current))
+        if old and new and old != new:
+            changes[key] = make_change(
+                ChangeKind.SYCL_DEVICE_FUNCTION_ABI_CHANGED,
+                symbol=name,
+                field_name=target,
+                old=old,
+                new=new,
+                description=f"SYCL device function {name} on {target} changed its signature.",
+            )
+    return changes
+
+
+def compare_sycl_linkage(
+    old: list[dict[str, Any]],
+    new: list[dict[str, Any]],
+    reported_exports: set[str],
+) -> list[Change]:
+    before, after = _inventory(old), _inventory(new)
+    unread = before.unread_targets | after.unread_targets
+    if None in unread:
+        return []
+    direct = _provided_signatures(before, after, unread)
+    changes = list(direct.values())
+    for target, kernel in sorted(before.calls.keys() & after.calls.keys()):
+        previous = before.calls[target, kernel]
+        current = after.calls[target, kernel]
+        if previous is None or current is None or target in unread:
+            continue
+        supplied = before.registered_providers[target].intersection(
+            previous.announced or ()
+        )
+        available = after.providers[target]
+        if current.announced is not None:
+            available = available.intersection(current.announced)
+        lost = (
+            ((previous.defined | supplied) & current.required)
+            - available
+            - reported_exports
+        )
+        for name in sorted(lost):
+            changes.append(
+                make_change(
+                    ChangeKind.SYCL_DEVICE_EXPORT_REMOVED,
+                    symbol=name,
+                    field_name=f"{kernel} on {target}",
+                    old="defined" if name in previous.defined else "provided",
+                    new="required",
+                    description=(
+                        f"SYCL kernel {kernel} on {target} lost its device-side "
+                        f"provider for function {name}."
+                    ),
+                )
+            )
+        for name in sorted(available.intersection(current.announced or ())):
+            signature = current.signatures.get(name)
+            offered = after.signatures.get((target, name), set())
+            if not signature or not offered or None in offered or signature in offered:
+                continue
+            old_signature = previous.signatures.get(name)
+            previously_provided = (
+                old_signature == signature
+                and name in (previous.announced or ())
+                and signature in before.signatures.get((target, name), set())
+            )
+            if (target, name) not in direct and (
+                previous.definitions.get(name) == signature or previously_provided
+            ):
+                changes.append(
+                    make_change(
+                        ChangeKind.SYCL_DEVICE_FUNCTION_ABI_CHANGED,
+                        symbol=name,
+                        field_name=f"{kernel} on {target}",
+                        old=signature,
+                        new=" | ".join(sorted(s for s in offered if s is not None)),
+                        description=f"SYCL kernel {kernel} on {target} requires a different signature for {name}.",
+                    )
+                )
+    return changes

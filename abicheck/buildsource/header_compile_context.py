@@ -81,6 +81,7 @@ from .._compiler_options import (
 )
 from ..compile_context import CompileContext
 from ..errors import HeaderCompileContextAmbiguousError
+from ..extract.dpcpp_forwarding import dpcpp_frontend_macros, unscoped_frontend_argv
 from ..header_utils import forced_include_operands, iter_directory_headers
 from ..model.execution_cache import memoized
 from .adapters.adapter_shared import (
@@ -90,6 +91,10 @@ from .adapters.adapter_shared import (
 )
 from .build_query import PRUNED_HEADER_DIR_SEGMENTS
 from .forced_include_keys import path_keys
+from .header_compiler import (
+    installed_adaptivecpp_driver,
+    resolve_driver_token as _resolve_driver_token,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -616,18 +621,8 @@ class _EffectiveContextSignature:
     ``discussion_r3787772663``) — genuinely conditional on ``pin``, unlike
     the structured-field exclusion above.
 
-    This tuple compares ``cu.abi_relevant_flags`` entries verbatim as
-    strings, never through :func:`~abicheck.buildsource.source_extractors.
-    _argv.split_operand_survivor` — which is exactly why
-    ``adapters.base.extract_abi_relevant_flags`` must itself encode two
-    argv shapes that mean the same thing identically (P2 review,
-    "Canonicalize equivalent cc1 survivor spellings", fresh evidence): a
-    ``-target-abi``/``-target-cpu``/``-target-feature``/
-    ``-target-linker-version`` survivor captured bare (direct ``-cc1``) vs.
-    ``-Xclang``-wrapped (an ordinary driver invocation) used to encode as
-    two visually different strings for the same value, which made this
-    signature spuriously disagree between two otherwise-identical compile
-    units — see that function's own docstring for the full history.
+    Compare normalized cc1 survivors and the ordered DPC++ macro replay
+    together with the other ABI-relevant flags.
 
     ``forced_includes`` (plan PR 3B / PR D) compares exactly the tokens
     :func:`_forced_include_flags` would *render*, not the raw argv spellings —
@@ -657,24 +652,27 @@ class _EffectiveContextSignature:
         cls, cu: CompileUnit, pin: _ExplicitPin | None = None
     ) -> _EffectiveContextSignature:
         pin = pin or _ExplicitPin()
+        frontend = dpcpp_frontend_macros(cu.argv)
+        masked_defines = pin.defines | frontend.names
         return cls(
             language=cu.language,
             standard="" if pin.standard else cu.standard,
             target_triple="" if pin.target_triple else cu.target_triple,
             sysroot="" if pin.sysroot else (cu.sysroot or ""),
             defines=tuple(
-                sorted((k, v) for k, v in cu.defines.items() if k not in pin.defines)
+                sorted((k, v) for k, v in cu.defines.items() if k not in masked_defines)
             ),
-            undefines=tuple(sorted(u for u in cu.undefines if u not in pin.undefines)),
+            undefines=tuple(sorted(set(cu.undefines) - pin.undefines - frontend.names)),
             include_paths=tuple(cu.include_paths),
             system_include_paths=tuple(cu.system_include_paths),
-            abi_relevant_flags=tuple(
-                _mask_pinned_abi_flags(
-                    cu.abi_relevant_flags,
+            abi_relevant_flags=(
+                *_mask_pinned_abi_flags(
+                    frontend.unscoped_flags(cu.abi_relevant_flags),
                     pin,
                     cu_standard=cu.standard,
                     msvc=_is_msvc_command(cu.argv),
-                )
+                ),
+                *frontend.argv,
             ),
             gcc_path="" if pin.gcc_path else (_derived_gcc_path(cu) or ""),
             forced_includes=tuple(_forced_include_flags(cu)),
@@ -916,7 +914,7 @@ def _forced_include_search_dirs(cu: CompileUnit) -> list[Path]:
     """
     from ..header_utils import build_context_include_dirs_ordered
 
-    argv = list(cu.argv)
+    argv = unscoped_frontend_argv(cu.argv)
     structured: dict[str, list[str]] = {
         "-I": list(cu.include_paths),
         "-isystem": list(cu.system_include_paths),
@@ -1058,7 +1056,7 @@ def _forced_include_flags(
     search_dirs = _forced_include_search_dirs(cu)
     flags: list[str] = []
     for option, operand in forced_include_operands(
-        cu.argv, msvc=_is_msvc_command(cu.argv)
+        unscoped_frontend_argv(cu.argv), msvc=_is_msvc_command(cu.argv)
     ):
         if option in _UNRENDERABLE_FORCED_INCLUDE_OPTS:
             continue
@@ -1207,9 +1205,11 @@ def _context_flags(
         flags.append(
             f"--sysroot={_resolve_cu_relative_path(cu.sysroot, cu.directory).as_posix()}"
         )
-    for macro, value in sorted(cu.defines.items()):
+    frontend = dpcpp_frontend_macros(cu.argv)
+    for macro in sorted(cu.defines.keys() - frontend.names):
+        value = cu.defines[macro]
         flags.append(f"-D{macro}={value}" if value else f"-D{macro}")
-    for macro in sorted(cu.undefines):
+    for macro in sorted(set(cu.undefines) - frontend.names):
         flags.append(f"-U{macro}")
     for inc in cu.include_paths:
         flags.extend(["-I", _resolve_cu_relative_path(inc, cu.directory).as_posix()])
@@ -1217,7 +1217,7 @@ def _context_flags(
         flags.extend(
             ["-isystem", _resolve_cu_relative_path(inc, cu.directory).as_posix()]
         )
-    for f in cu.abi_relevant_flags:
+    for f in frontend.unscoped_flags(cu.abi_relevant_flags):
         if (
             f.startswith("@")
             or not replays_into_parse(f)
@@ -1225,6 +1225,7 @@ def _context_flags(
         ):
             continue
         flags.extend(_split_operand_survivor(f))
+    flags.extend(frontend.argv)
     # Last, so a forced header resolves through the include search this
     # function just rendered above it. Order within the group is the build's
     # own: forced includes are cumulative, never last-one-wins, so none of
@@ -1469,11 +1470,9 @@ def _derived_gcc_path(cu: CompileUnit) -> str | None:
     otherwise-working header parse into a hard failure for evidence that
     was, until this point, resolved and applied correctly.
 
-    Returns the driver token this compile unit was itself invoked with --
-    only when *cu* is genuinely MSVC/clang-cl-dialect
-    (:func:`~abicheck.buildsource.adapters.adapter_shared._is_msvc_command`). ``None``
-    otherwise -- a complete no-op for every non-MSVC unit, unchanged from
-    this module's pre-Finding-3 behavior.
+    MSVC/clang-cl units carry their recorded driver token.
+    AdaptiveCpp units with supported targets select a matching installed driver.
+    Other units leave the compiler unset.
 
     **Not unconditionally ``cu.argv[0]`` (P2 review,
     ``discussion_r3788073756``, fresh evidence): a compiler-cache/launcher
@@ -1542,7 +1541,7 @@ def _derived_gcc_path(cu: CompileUnit) -> str | None:
     needs.
     """
     if not cu.argv or not _is_msvc_command(cu.argv, directory=cu.directory):
-        return None
+        return installed_adaptivecpp_driver(cu)
     driver = msvc_driver_token(cu.argv, directory=cu.directory)
     if driver is None:
         # No CL-style-basename token was found anywhere in the leading
@@ -1589,139 +1588,6 @@ def _derived_gcc_path(cu: CompileUnit) -> str | None:
     if env_path_cleared_for_bare_token(cu.argv, token):
         return resolve_bare_token_with_default_path(token)
     return _resolve_driver_token(token, cu.directory)
-
-
-def _resolve_driver_token(token: str, directory: str) -> str:
-    """Expand ``~`` and resolve a path-bearing driver *token* against
-    *directory* (P2 review, ``discussion_r3788...`` follow-up, fresh
-    evidence).
-
-    Mirrors :func:`_resolve_cu_relative_path`'s treatment of every other
-    redacted/relative ``CompileUnit`` path field: a compile command naming
-    its compiler with a relative path (``../llvm/bin/clang-cl``) or a
-    home-redacted one (``~/llvm/bin/clang-cl``, ADR-032 D7) is only
-    meaningful relative to the compile unit's own ``directory`` -- not
-    abicheck's own current working directory, which is what a bare
-    ``shutil.which(token)``/subprocess call in
-    ``abicheck.extract.compiler_driver.resolve_clang_bin`` would otherwise use. Without this,
-    such a token was returned verbatim, so a genuinely executable compiler
-    (from the real build's own working directory) was reported missing.
-
-    A **bare** PATH name (``clang-cl``, no path separator at all) is left
-    unchanged -- resolving it against *directory* would be wrong, since a
-    bare name is looked up on ``PATH``, not relative to any directory.
-
-    **Foreign absolute paths (Codex review, "Recognize foreign absolute
-    driver paths", fresh evidence): a Windows-shaped absolute path parsed
-    on POSIX (or vice versa) is not recognized as absolute by host-native
-    ``Path.is_absolute()``, so it was wrongly treated as relative and
-    joined onto *directory*.** L3 build evidence is not always collected on
-    the same OS it is later analyzed on (a Windows compile database
-    inspected from a Linux CI runner, or the reverse) -- a driver token
-    such as ``C:\\LLVM\\bin\\clang-cl.exe`` contains a path separator, so it
-    is not the bare-name case above, but on a POSIX host
-    ``pathlib.Path(...).is_absolute()`` returns ``False`` for it (POSIX
-    ``Path`` only recognizes a leading ``/`` as absolute), so it was
-    prefixed with the compile unit's own ``directory`` -- corrupting
-    ``gcc_path`` into a nonexistent joined path and, worse, letting two
-    otherwise-identical units whose ``directory`` differs acquire different
-    ``gcc_path`` signatures and spuriously raise
-    ``HeaderCompileContextAmbiguousError``. The symmetric case (a POSIX
-    absolute path such as ``/opt/llvm/bin/clang-cl`` analyzed on a Windows
-    host, where native ``PureWindowsPath.is_absolute()`` requires a drive
-    letter or UNC root and returns ``False`` for it) has the identical
-    failure shape. Both are detected with host-*independent* path grammars
-    -- ``PureWindowsPath(...).is_absolute()`` (drive-letter and UNC forms)
-    checked first, then ``PurePosixPath(...).is_absolute()`` (a leading
-    ``/``) -- ahead of the host-native fallback below, and normalized with
-    the matching grammar's own ``normpath`` (``ntpath``/``posixpath``)
-    rather than the host-native one, which would silently corrupt the
-    other OS's separator convention. Deliberately **not** a blanket
-    ``ntpath.isabs()`` check on every token: ``ntpath.isabs("/opt/llvm/bin/
-    clang-cl")`` is also ``True`` (``ntpath`` accepts a bare ``/`` root as
-    absolute, drive-less), which would take this branch for a genuine POSIX
-    absolute path too and normalize it with backslash-flavored ``ntpath.
-    normpath`` -- corrupting it. Checking the *POSIX* grammar as its own,
-    second, independent branch (not "not Windows-absolute, so must be
-    POSIX-absolute") is what keeps a real POSIX path routed through
-    ``posixpath.normpath`` instead.
-
-    **Normalized before returning (P2 review, "Normalize resolved driver
-    paths before grouping", fresh evidence).** Two matched units in
-    different build subdirectories can spell the *same* executable through
-    a relative path containing ``..`` -- e.g.
-    ``/project/build/a/../../tool/clang-cl`` and
-    ``/project/build/b/../../tool/clang-cl`` both name
-    ``/project/tool/clang-cl`` once ``..`` segments are collapsed, but
-    joining each token onto its own unit ``directory`` alone (the fix this
-    function already applied for a prior finding) leaves the two joined
-    strings textually different -- resolving *only* the base directory does
-    not, by itself, provide a canonical comparison key. Since
-    :meth:`_EffectiveContextSignature.of` compares ``gcc_path`` by plain
-    string equality, the two textually-different-but-equivalent paths
-    grouped into two distinct signatures, raising a spurious
-    ``HeaderCompileContextAmbiguousError`` for units that in fact agree on
-    every ABI-relevant dimension. ``os.path.normpath`` (not ``Path.resolve()``)
-    matches this module's own existing precedent: every other path
-    normalization here (:func:`_resolve_cu_relative_path`,
-    :func:`_context_flags`'s ``-I``/``-isystem``/``--sysroot`` rendering)
-    is a lexical, symlink-blind join -- ``CompileUnit`` path fields are
-    already-redacted/relative labels for *display* and *replay-command*
-    purposes (a home-rooted path redacted to ``~/...``, ADR-032 D7), not
-    guaranteed to exist on abicheck's own filesystem at all (a persisted
-    build pack collected on a different machine), so resolving symlinks
-    against a path that may not even be present locally would raise or
-    silently produce nonsense -- a purely lexical normalization is safe
-    either way and is exactly what this signature comparison needs (collapse
-    equivalent *spellings*, not resolve real symlink targets).
-    **Foreign RELATIVE driver paths (round 27 Finding 2, Codex review,
-    fresh evidence).** The absolute-path fix above closes the cross-OS
-    mismatch for an already-absolute foreign token, but a *relative*
-    foreign-grammar token joined onto ``directory`` still used host-native
-    ``pathlib.Path``/``os.path.normpath``, unchanged. That is wrong the
-    identical way: for a Windows compile-unit ``directory``
-    (``C:\\work\\build``) and a Windows-style relative driver token
-    (``..\\llvm\\bin\\clang-cl.exe``), analyzed on a POSIX host,
-    host-native ``PosixPath`` recognizes neither string's backslashes as
-    separators at all -- both are treated as ONE opaque path component, so
-    joining them produced the corrupted, unnormalized
-    ``C:\\work\\build/..\\llvm\\bin\\clang-cl.exe`` instead of the correct
-    ``C:\\work\\llvm\\bin\\clang-cl.exe``. Delegates to
-    :func:`~abicheck.buildsource.source_extractors._argv.join_path_token`
-    instead -- the SAME helper the ``env -C``/``PATH=`` composition already
-    uses (see that module's own docstring): it chooses the join grammar
-    from *directory* itself when unambiguous (``PureWindowsPath``/
-    ``PurePosixPath`` are host-INDEPENDENT, unlike host-native
-    ``pathlib.Path``), so a Windows ``directory`` always composes with
-    ``ntpath`` and a POSIX one with ``posixpath``, regardless of which
-    host is doing the analysis -- closing this the same general way the
-    absolute case was closed, not with a second, narrower one-off check.
-    """
-    import os as _os
-
-    from .source_extractors._argv import (
-        is_absolute_path_token,
-        join_path_token,
-        normalize_path_token,
-    )
-
-    expanded = _os.path.expanduser(token)
-    if "/" not in expanded and "\\" not in expanded:
-        return expanded
-    if is_absolute_path_token(expanded):
-        # A token already absolute in ITS OWN grammar (Windows drive/UNC,
-        # or POSIX-rooted) must never be joined onto `directory` a second
-        # time, and must be normalized with that same grammar rather than
-        # the host's -- see `is_absolute_path_token`/`normalize_path_token`
-        # docstrings (Codex review, "Recognize foreign absolute driver
-        # paths", fresh evidence).
-        return normalize_path_token(expanded)
-    # A genuinely *relative* token: join it onto `directory` (when present)
-    # using THAT PAIR's own grammar, not the host's -- see this function's
-    # own "Foreign RELATIVE driver paths" note above (round 27 Finding 2).
-    if not directory:
-        return _os.path.normpath(expanded)
-    return join_path_token(_os.path.expanduser(directory), expanded)
 
 
 def _ambiguity_message(

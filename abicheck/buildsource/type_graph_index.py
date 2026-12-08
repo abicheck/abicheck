@@ -29,6 +29,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..extract.headers.clang.typedefs import resolved_record_alias_targets
 from ..model.execution_cache import request_key
 from ..model.execution_cache_scoped import ScopedCache
 from ..model.name_decoration import macho_underscore as macho_decoration
@@ -134,6 +135,7 @@ class _AstIndexes:
     external_types: set[str]
     function_symbols: dict[str, str] = field(default_factory=dict)
     enum_members: dict[str, str] = field(default_factory=dict)
+    record_alias_targets: dict[str, str] = field(default_factory=dict)
 
 
 def _new_ast_indexes() -> _AstIndexes:
@@ -628,6 +630,7 @@ def _ast_indexes(ast: dict[str, Any]) -> _AstIndexes:
     def build() -> _AstIndexes:
         idx = _new_ast_indexes()
         _index_declared_entities(ast, [], "", idx)
+        idx.record_alias_targets.update(resolved_record_alias_targets(ast, by_id=True))
         return idx
 
     return _AST_DERIVED.get_or_compute(

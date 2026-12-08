@@ -7,6 +7,8 @@ layout the offload wrapper emits, not the reader's own helper.
 
 from __future__ import annotations
 
+import ast
+import json
 import shutil
 import subprocess
 import sys
@@ -56,7 +58,18 @@ BASE = {
     [
         ({}, {}),
         ({"aspects": (5, 6)}, {"aspects": [5, 6]}),
-        ({"wg": (16, 2, 1)}, {"reqd_work_group_size": [16, 2, 1]}),
+        (
+            {"wg": (16, 2, 1)},
+            {"reqd_work_group_size": [16, 2, 1], "work_group_num_dim": None},
+        ),
+        (
+            {"wg": (16, 1, 1), "wg_dims": 2, "legacy_wg": (8, 1, 1)},
+            {"reqd_work_group_size": [16, 1, 1], "work_group_num_dim": [2]},
+        ),
+        (
+            {"legacy_wg": (16, 2)},
+            {"reqd_work_group_size": [16, 2], "work_group_num_dim": None},
+        ),
         ({"kernels": ("_ZTS1K",)}, {"kernels": ["_ZTS1K"]}),
         (
             {"globals_": {"_Z1a": 8, "_Z1b": 24}},
@@ -65,7 +78,15 @@ BASE = {
         # One {id, offset, size} triple per 4-byte element, summed back.
         (
             {"spec": {"_ZL1s": 12}},
-            {"spec_constants": {"_ZL1s": 12}, "spec_defaults": {"_ZL1s": "00" * 12}},
+            {
+                "spec_constants": {"_ZL1s": 12},
+                "spec_defaults": {"_ZL1s": "00" * 12},
+                "spec_default_members": {
+                    "_ZL1s": [
+                        {"offset": offset, "value": "00000000"} for offset in (0, 4, 8)
+                    ]
+                },
+            },
         ),
         # Defaults are recovered per constant, in element-id order.
         (
@@ -76,6 +97,12 @@ BASE = {
             {
                 "spec_constants": {"_ZL1a": 4, "_ZL1b": 8},
                 "spec_defaults": {"_ZL1a": "07000000", "_ZL1b": "0000000000010000"},
+                "spec_default_members": {
+                    "_ZL1b": [
+                        {"offset": 0, "value": "00000000"},
+                        {"offset": 4, "value": "00010000"},
+                    ]
+                },
             },
         ),
         ({"exports": ("_Z1z", "_Z1a")}, {"exported_symbols": ["_Z1a", "_Z1z"]}),
@@ -89,8 +116,204 @@ BASE = {
 )
 def test_reader_recovers_the_layout(tmp_path, props, changed):
     expected = {**BASE, **changed}
-    expected = {k: v for k, v in expected.items() if v is not None}
+    expected = {
+        k: v for k, v in expected.items() if v is not None or k == "work_group_num_dim"
+    }
     assert _rows(tmp_path, "lib", **props) == [expected]
+
+
+@needs_cc
+def test_reader_keeps_default_unknown_when_local_names_collide_in_one_image(tmp_path):
+    source = tmp_path / "collision.c"
+    library = tmp_path / "libcollision.so"
+    source.write_text(
+        sycl_property_sets(
+            spec={"s": 4, "t": 8, "u": 4}, defaults={"s": 1, "t": 7, "u": 3}
+        ).replace('uid0123456789abcdef___t"', 'uidfedcba9876543210___s"')
+    )
+    subprocess.run(
+        ["cc", "-shared", "-fPIC", str(source), "-o", str(library)], check=True
+    )
+    with library.open("rb") as stream:
+        rows = read_sycl_kernel_requirements(ELFFile(stream))
+    assert rows and rows[0]["spec_defaults"] == {"s": None, "u": "03000000"}
+    assert rows[0]["spec_constants"] == {"s": None, "u": 4}
+
+
+@needs_cc
+def test_unreadable_specialization_inventory_cannot_prove_removal(tmp_path):
+    old = _rows(tmp_path, "old", spec={"s": 4})
+    source = tmp_path / "truncated.c"
+    library = tmp_path / "libtruncated.so"
+    source.write_text(
+        sycl_property_sets(spec={"s": 4}).replace(
+            '"SYCL/specialization constants", sy_spec, sy_spec + 1',
+            '"SYCL/specialization constants", sy_spec + 1, sy_spec',
+        )
+    )
+    subprocess.run(
+        ["cc", "-shared", "-fPIC", str(source), "-o", str(library)], check=True
+    )
+    with library.open("rb") as stream:
+        new = read_sycl_kernel_requirements(ELFFile(stream))
+    assert new and new[0]["spec_constant_count"] is None
+    assert _changes(old, new) == []
+
+
+@needs_cc
+@pytest.mark.integration
+@pytest.mark.parametrize(("old_dim", "new_dim"), [(1, 2), (2, 3), (3, 1)])
+def test_runtime_launch_rank_changes_with_the_same_padded_sizes(
+    tmp_path, old_dim, new_dim
+):
+    old = _rows(tmp_path, "old", wg=(16, 1, 1), wg_dims=old_dim)
+    new = _rows(tmp_path, "new", wg=(16, 1, 1), wg_dims=new_dim)
+    changes = _changes(old, new)
+    assert len(changes) == len(SYCL_KERNELS)
+    assert all(change.kind.value == SIZE for change in changes)
+    assert all(
+        f"'work_group_num_dim': [{old_dim}]" in change.old_value for change in changes
+    )
+    assert all(
+        f"'work_group_num_dim': [{new_dim}]" in change.new_value for change in changes
+    )
+
+
+@needs_cc
+@pytest.mark.integration
+def test_padded_and_unpadded_encodings_have_the_same_launch_contract(tmp_path):
+    old = _rows(tmp_path, "old", legacy_wg=(16, 2))
+    new = _rows(tmp_path, "new", wg=(16, 2, 1), wg_dims=2)
+    assert _changes(old, new) == []
+
+
+def test_older_snapshot_does_not_infer_launch_rank_from_padding():
+    old = [{"kernels": [K], "reqd_work_group_size": [16, 1, 1]}]
+    new = [{**old[0], "work_group_num_dim": [1]}]
+    assert _changes(old, new) == []
+
+
+@needs_cc
+@pytest.mark.integration
+@pytest.mark.parametrize("property_name", ["wg", "legacy_wg"])
+def test_reader_keeps_the_rank_of_omitted_padded_extents_unknown(
+    tmp_path, property_name
+):
+    omitted = _rows(tmp_path, "omitted", **{property_name: (16, 1, 1)})
+    known = _rows(tmp_path, "known", wg=(16, 1, 1), wg_dims=1)
+    assert omitted[0]["work_group_num_dim"] is None
+    assert _changes(omitted, known) == _changes(known, omitted) == []
+
+
+@needs_cc
+@pytest.mark.integration
+@pytest.mark.parametrize("bad_rank_on_old", [False, True])
+def test_unread_launch_rank_preserves_confirmed_requirements(tmp_path, bad_rank_on_old):
+    old = _rows(
+        tmp_path,
+        "old",
+        wg=(16, 1, 1),
+        wg_dims=4 if bad_rank_on_old else 1,
+    )
+    new = _rows(
+        tmp_path,
+        "new",
+        aspects=(6,),
+        wg=(32, 1, 1),
+        wg_dims=1 if bad_rank_on_old else 4,
+    )
+
+    unread = old if bad_rank_on_old else new
+    assert unread[0]["work_group_num_dim"] is None
+    findings = _changes(old, new)
+    assert {(change.symbol, change.kind.value) for change in findings} == {
+        (symbol, kind) for symbol in SYCL_KERNELS for kind in (ASPECT, SIZE)
+    }
+
+
+def test_unread_launch_rank_does_not_prove_a_rank_change():
+    old = [
+        {"kernels": [K], "reqd_work_group_size": [16, 1, 1], "work_group_num_dim": None}
+    ]
+    new = [{**old[0], "work_group_num_dim": [3]}]
+    assert _changes(old, new) == []
+
+
+@pytest.mark.parametrize(
+    ("unread_key", "reported_sizes", "reports_aspect"),
+    [
+        ("aspects", {"reqd_work_group_size": [32], "reqd_sub_group_size": [16]}, False),
+        ("reqd_work_group_size", {"reqd_sub_group_size": [16]}, True),
+        ("reqd_sub_group_size", {"reqd_work_group_size": [32]}, True),
+    ],
+)
+@pytest.mark.parametrize("unread_on_old", [False, True])
+def test_unread_launch_requirement_keeps_other_properties(
+    unread_key, reported_sizes, reports_aspect, unread_on_old
+):
+    old = {"kernels": [K], "reqd_work_group_size": [16], "reqd_sub_group_size": [8]}
+    new = {
+        **old,
+        "reqd_work_group_size": [32],
+        "reqd_sub_group_size": [16],
+        "aspects": [6],
+    }
+    (old if unread_on_old else new)[unread_key] = None
+
+    changes = {change.kind.value: change.new_value for change in _changes([old], [new])}
+    assert ("sycl_kernel_aspect_required" in changes) is reports_aspect
+    assert ast.literal_eval(changes[SIZE]) == reported_sizes
+
+
+@needs_cc
+@pytest.mark.integration
+def test_launch_rank_is_reported_for_live_and_stored_operands(tmp_path):
+    from click.testing import CliRunner
+
+    from abicheck.cli import main
+
+    runner = CliRunner()
+    libraries, snapshots = [], []
+    for side, rank in (("old", 1), ("new", 2)):
+        _rows(tmp_path, side, wg=(16, 1, 1), wg_dims=rank)
+        lib = tmp_path / f"lib{side}.so"
+        stored = tmp_path / f"{side}.json"
+        dumped = runner.invoke(main, ["dump", str(lib), "-o", str(stored)])
+        assert dumped.exit_code == 0, dumped.output
+        libraries.append(str(lib))
+        snapshots.append(str(stored))
+
+    report = tmp_path / "report.json"
+    for operands in (libraries, snapshots):
+        compared = runner.invoke(
+            main, ["compare", *operands, "--output", f"json={report}"]
+        )
+        assert compared.exit_code == 4, compared.output
+        findings = [
+            change
+            for change in json.loads(report.read_text())["changes"]
+            if change["kind"] == SIZE
+        ]
+        assert {finding["symbol"] for finding in findings} == set(SYCL_KERNELS)
+        for finding in findings:
+            assert "'work_group_num_dim': [1]" in finding["old_value"]
+            assert "'work_group_num_dim': [2]" in finding["new_value"]
+
+
+@pytest.mark.parametrize(
+    ("new_inventory", "expected"),
+    [
+        ({"registered_kernel_count": [0]}, ["sycl_kernel_removed"]),
+        ({"registered_kernel_count": None}, []),
+        ({}, []),
+    ],
+)
+def test_kernel_absence_requires_a_comparable_registration_inventory(
+    new_inventory, expected
+):
+    old = [{"kernels": [K], "registered_kernel_count": [1]}]
+    new = [{"kernels": [], **new_inventory}]
+    assert _kinds(old, new) == expected
 
 
 def _changes(old_rows, new_rows):
@@ -131,9 +354,9 @@ SIZE = "sycl_kernel_launch_size_required"
             {"aspects": [6], "reqd_sub_group_size": [16]},
             [ASPECT, SIZE],
         ),
-        # An unreadable value decides nothing.
+        # An unreadable value supplies no evidence about its own requirement.
         ({"aspects": []}, {"aspects": None}, []),
-        ({"aspects": []}, {"aspects": [6], "reqd_work_group_size": None}, []),
+        ({"aspects": []}, {"aspects": [6], "reqd_work_group_size": None}, [ASPECT]),
     ],
 )
 def test_added_requirement_iff_reported(old, new, expected):
@@ -159,6 +382,63 @@ def test_kernel_takes_every_image_requirement():
     old = [{"kernels": [K], "aspects": []}, {"kernels": [K], "aspects": []}]
     new = [{"kernels": [K], "aspects": []}, {"kernels": [K], "aspects": [6]}]
     assert _kinds(old, new) == [ASPECT]
+
+
+def _targeted_launch(target, size, *, aspects=(), format="spirv"):
+    return {
+        "kernels": [K],
+        "aspects": list(aspects),
+        "reqd_work_group_size": [size, 1, 1],
+        "work_group_num_dim": [1],
+        "kernel_arguments": {"target": target, "format": format, "arguments": None},
+    }
+
+
+@pytest.mark.parametrize("reverse_old", [False, True])
+@pytest.mark.parametrize("reverse_new", [False, True])
+def test_launch_requirements_follow_the_target(reverse_old, reverse_new):
+    cpu = _targeted_launch("spir64_x86_64", 4, aspects=(6,), format="opencl-cpu-aot")
+    old = [_targeted_launch("spir64", 8), cpu]
+    new = [_targeted_launch("spir64", 16, aspects=(6,)), cpu]
+    findings = _changes(
+        old[::-1] if reverse_old else old, new[::-1] if reverse_new else new
+    )
+    assert [(change.kind.value, change.field_name) for change in findings] == [
+        (ASPECT, "spir64"),
+        (SIZE, "spir64"),
+    ]
+    assert all("on spir64 now requires" in change.description for change in findings)
+
+
+def test_conflicting_alternates_for_one_target_leave_the_other_comparable():
+    old = [
+        _targeted_launch("spir64", 8),
+        _targeted_launch("spir64", 4),
+        _targeted_launch("spir64_x86_64", 4, format="opencl-cpu-aot"),
+    ]
+    new = [
+        _targeted_launch("spir64", 16),
+        _targeted_launch("spir64_x86_64", 8, format="opencl-cpu-aot"),
+    ]
+    assert [(c.kind.value, c.field_name) for c in _changes(old, new)] == [
+        (SIZE, "spir64_x86_64")
+    ]
+
+
+def test_replaced_and_unidentified_device_targets_do_not_pair():
+    first = _targeted_launch("spir64_gen@12.60.7", 4, format="zebin")
+    replaced = _targeted_launch("spir64_gen@20.1.0", 8, format="zebin")
+    unresolved = _targeted_launch("spir64_gen", 8, format="zebin")
+    assert _changes([first], [replaced]) == []
+    assert _changes([first], [unresolved]) == []
+
+
+def test_legacy_single_image_keeps_its_kernel_only_finding():
+    old = {"kernels": [K], "reqd_work_group_size": [4, 1, 1]}
+    new = _targeted_launch("spir64", 8)
+    assert [(c.kind.value, c.field_name) for c in _changes([old], [new])] == [
+        (SIZE, None)
+    ]
 
 
 @needs_cc
@@ -217,6 +497,7 @@ EXPORT_GONE = "sycl_device_export_removed"
             [SPEC_GONE],
         ),
         ({"spec_constants": {"s": 4}}, {"spec_constants": {"s": 4, "t": 4}}, []),
+        ({"spec_constants": {"s": 4}}, {"spec_constant_count": None}, []),
         (
             {"spec_defaults": {"s": "01000000"}},
             {"spec_defaults": {"s": "05000000"}},
@@ -252,6 +533,140 @@ def test_inventory_change_iff_reported(old, new, expected):
     old_row = {"kernels": [K], **old}
     new_row = {"kernels": [K], **new}
     assert _kinds([old_row], [new_row]) == expected
+
+
+@pytest.mark.parametrize(
+    ("old_images", "new_images", "scopes"),
+    [
+        (
+            [("spir64", 1), ("spir64_x86_64", 1)],
+            [("spir64_x86_64", 1), ("spir64", 5)],
+            ["spir64"],
+        ),
+        (
+            [("spir64", 1), ("spir64_x86_64", 7)],
+            [("spir64", 5), ("spir64_x86_64", 5)],
+            ["spir64", "spir64_x86_64"],
+        ),
+        (
+            [("spir64", 1), ("spir64_x86_64", 1)],
+            [("spir64", 5), ("spir64_x86_64", 5)],
+            [None],
+        ),
+        (
+            [("spir64", 1), ("spir64_x86_64", 1)],
+            [("spir64", 5), ("spir64", 9), ("spir64_x86_64", 1)],
+            [],
+        ),
+        (
+            [("spir64", 1), ("spir64_x86_64", 1)],
+            [("spir64", None), ("spir64", 5), ("spir64_x86_64", 1)],
+            [],
+        ),
+        ([("spir64", 1), ("spir64_x86_64", 1)], [("spir64", 5), (None, 1)], []),
+        ([(None, 1)], [("spir64", 5), ("spir64_x86_64", 5)], [None]),
+        ([("spir64", 1)], [("spir", 5)], []),
+        (
+            [("spir64", 1), ("spir64_x86_64", 7)],
+            [("spir", 5), ("spir64_x86_64", 7)],
+            [],
+        ),
+    ],
+)
+def test_specialization_default_changes_follow_matched_targets(
+    old_images, new_images, scopes
+):
+    def rows(images):
+        return [
+            {
+                "kernels": [K],
+                "spec_defaults": {
+                    "s": value.to_bytes(4, "little").hex()
+                    if value is not None
+                    else None,
+                },
+                "kernel_arguments": {
+                    "target": target or "unknown",
+                    "arguments": {K: []},
+                },
+            }
+            for target, value in images
+        ]
+
+    assert [
+        (change.kind.value, change.symbol, change.field_name)
+        for change in _changes(rows(old_images), rows(new_images))
+    ] == [(DEFAULT, "s", scope) for scope in scopes]
+
+
+@pytest.mark.parametrize(
+    ("new_variants", "scopes"),
+    [
+        ([(K, 5, True), ("_ZTS1J", 7, True)], [K]),
+        ([("_ZTS1J", 8, True), (K, 5, True)], ["_ZTS1J", K]),
+        ([(K, 5, False), ("_ZTS1J", 7, True)], []),
+        ([(K, 5, True), (K, 8, True), ("_ZTS1J", 7, True)], []),
+        ([("_ZTS1J", 7, True), ("_ZTS1L", 5, True)], []),
+        ([(K, 5, True), ("_ZTSZ3runRiEUlvE_", 7, True)], [K]),
+    ],
+)
+def test_specialization_default_changes_follow_registered_images(new_variants, scopes):
+    def rows(variants):
+        return [
+            {
+                "kernels": [kernel],
+                "registered_kernel_count": [1] if registered else None,
+                "spec_constant_count": [1],
+                "spec_defaults": {"s": value.to_bytes(4, "little").hex()},
+                "kernel_arguments": {"target": "spir64", "arguments": {kernel: []}},
+            }
+            for kernel, value, registered in variants
+        ]
+
+    old = rows([(K, 1, True), ("_ZTS1J", 7, True)])
+    assert [
+        (change.kind.value, change.symbol, change.field_name)
+        for change in _changes(old, rows(new_variants))
+        if change.kind.value == DEFAULT
+    ] == [(DEFAULT, "s", f"{kernel} on spir64") for kernel in scopes]
+
+
+@pytest.mark.parametrize(
+    ("new_evidence", "missing"),
+    [
+        ({"spec_constant_count": [0]}, True),
+        ({"spec_constant_count": None}, False),
+        ({}, False),
+        ({"spec_constant_count": [0], "registered_kernel_count": None}, False),
+    ],
+)
+@pytest.mark.parametrize(
+    ("other_kernel", "other_target"), [("_ZTS1J", "spir64"), (K, "spir")]
+)
+def test_specialization_removal_from_one_kernel_bundle(
+    new_evidence, missing, other_kernel, other_target
+):
+    target = "spir64"
+    kernel_image = {
+        "kernels": [K],
+        "registered_kernel_count": [1],
+        "kernel_arguments": {"target": target, "arguments": {K: []}},
+    }
+    old = {**kernel_image, "spec_constant_count": [1], "spec_constants": {"s": 4}}
+    new = {**kernel_image, **new_evidence}
+    other = {
+        "kernels": [other_kernel],
+        "registered_kernel_count": [1],
+        "spec_constant_count": [1],
+        "spec_constants": {"s": 4},
+        "kernel_arguments": {"target": other_target, "arguments": {other_kernel: []}},
+    }
+    changes = _changes([old, other], [new, other])
+    assert [(c.kind.value, c.symbol, c.field_name) for c in changes] == (
+        [(SPEC_GONE, "s", f"{K} on {target}")] if missing else []
+    )
+    # A second image for the same kernel keeps the constant available.
+    assert _changes([old, other], [old, new, other]) == []
 
 
 @pytest.mark.parametrize(

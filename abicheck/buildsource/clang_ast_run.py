@@ -111,6 +111,7 @@ def dump_tu_ast(
     cwd: str | None,
     timeout: float,
     unit_label: str,
+    sycl_device_target: str | None = None,
 ) -> TuAstDump:
     """Run one AST dump command and read its tree, degrading on every failure.
 
@@ -135,6 +136,8 @@ def dump_tu_ast(
                     timeout=timeout,
                     tool_label="clang",
                     unit_label=unit_label,
+                    replay_dpcpp_host=True,
+                    sycl_device_target=sycl_device_target,
                     stdout=out,
                     stderr=subprocess.PIPE,
                     cwd=cwd,
@@ -192,6 +195,7 @@ def dump_compile_unit(
     clang_bin: str,
     compiler_binary: str | None = None,
     timeout: float = LOCAL_CAP_S,
+    sycl_device_target: str | None = None,
 ) -> TuAstDump:
     """The one AST dump of *compile_unit*, argv and cwd from the shared builders.
 
@@ -211,4 +215,5 @@ def dump_compile_unit(
         cwd=run_directory or None,
         timeout=timeout,
         unit_label=compile_unit.source,
+        **({"sycl_device_target": sycl_device_target} if sycl_device_target else {}),
     )

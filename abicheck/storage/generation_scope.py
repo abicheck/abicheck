@@ -140,11 +140,14 @@ SOURCE_EXTRACTOR_DIR = "abicheck/buildsource/source_extractors"
 #: recorded facts, not what is recorded, so they are out of scope.
 SOURCE_TIER_FILES: tuple[str, ...] = (
     # L4: replay and per-TU/per-library surface
+    "abicheck/buildsource/abi_flags.py",
+    "abicheck/buildsource/header_compiler.py",
     "abicheck/buildsource/source_abi.py",
     "abicheck/buildsource/source_link.py",
     "abicheck/buildsource/source_replay.py",
     "abicheck/buildsource/source_replay_shared.py",
     "abicheck/buildsource/source_replay_pool.py",
+    "abicheck/buildsource/sycl_source_replay.py",
     "abicheck/buildsource/clang_ast_run.py",
     # L5: the shared clang AST pass and the graph families it folds
     "abicheck/buildsource/l5_ast_pass.py",

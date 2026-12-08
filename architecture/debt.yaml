@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "abicheck/build_context.py",
-      "baseline_lines": 1386,
+      "baseline_lines": 1383,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -14,7 +14,7 @@
     },
     {
       "path": "abicheck/buildsource/adapters/adapter_shared.py",
-      "baseline_lines": 1110,
+      "baseline_lines": 1077,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -25,7 +25,7 @@
     },
     {
       "path": "abicheck/buildsource/baseline_set.py",
-      "baseline_lines": 1270,
+      "baseline_lines": 1255,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -113,7 +113,7 @@
     },
     {
       "path": "abicheck/buildsource/header_compile_context.py",
-      "baseline_lines": 1757,
+      "baseline_lines": 1623,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -124,7 +124,7 @@
     },
     {
       "path": "abicheck/buildsource/inline.py",
-      "baseline_lines": 1490,
+      "baseline_lines": 1480,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -168,7 +168,7 @@
     },
     {
       "path": "abicheck/buildsource/source_diff.py",
-      "baseline_lines": 997,
+      "baseline_lines": 957,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -179,7 +179,7 @@
     },
     {
       "path": "abicheck/buildsource/source_extractors/clang.py",
-      "baseline_lines": 1078,
+      "baseline_lines": 1037,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -608,7 +608,7 @@
     },
     {
       "path": "abicheck/header_conditionals.py",
-      "baseline_lines": 1367,
+      "baseline_lines": 1335,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -1708,7 +1708,7 @@
     },
     {
       "path": "tests/test_source_extractors_clang.py",
-      "baseline_lines": 3480,
+      "baseline_lines": 3479,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",

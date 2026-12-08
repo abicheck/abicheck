@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from abicheck.buildsource.pattern_facts_lexer import include_guard_macro
 from abicheck.header_conditionals import (
     attach_build_context,
     collect_build_context,
@@ -465,18 +466,16 @@ def test_scan_nested_ifdef_inside_include_guard_not_recorded():
 
 
 def test_include_guard_macro_detection():
-    from abicheck.header_conditionals import _include_guard_macro
-
-    assert _include_guard_macro(["#ifndef H", "#define H", "int x;"]) == "H"
+    assert include_guard_macro(["#ifndef H", "#define H", "int x;"]) == "H"
     # #define name must match the #ifndef name
-    assert _include_guard_macro(["#ifndef H", "#define OTHER"]) is None
+    assert include_guard_macro(["#ifndef H", "#define OTHER"]) is None
     # code before the guard → not a whole-file guard
-    assert _include_guard_macro(["struct S {};", "#ifndef H", "#define H"]) is None
+    assert include_guard_macro(["struct S {};", "#ifndef H", "#define H"]) is None
     # a lone #ifndef with no following #define is not an include guard
-    assert _include_guard_macro(["#ifndef H", "int x;"]) is None
+    assert include_guard_macro(["#ifndef H", "int x;"]) is None
     # only an #ifndef and nothing after (loop ends), or an empty file
-    assert _include_guard_macro(["#ifndef H"]) is None
-    assert _include_guard_macro([]) is None
+    assert include_guard_macro(["#ifndef H"]) is None
+    assert include_guard_macro([]) is None
 
 
 def test_scan_records_simple_negative_guard():
@@ -493,9 +492,7 @@ def test_include_guard_recognized_after_pragma_once():
     treated as a real negative guard and an inner ``#ifdef KEEP`` field (now
     double-guarded) is dropped, leaving no reconcilable evidence (Codex review
     #498, P2)."""
-    from abicheck.header_conditionals import _include_guard_macro
-
-    assert _include_guard_macro(["#pragma once", "#ifndef H", "#define H"]) == "H"
+    assert include_guard_macro(["#pragma once", "#ifndef H", "#define H"]) == "H"
     src = "#pragma once\n#ifndef H\n#define H\nstruct S {\n#ifdef KEEP\n int legacy;\n#endif\n};\n#endif\n"
     entry = _guard(scan_conditional_fields(src), "S", "legacy")
     assert entry["guard"] == "KEEP"  # single guard — the file wrapper is transparent

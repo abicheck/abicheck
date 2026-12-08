@@ -368,11 +368,12 @@ and exception-handler behavior with identical export names.
 `false-clean` — The castxml L4 extractor's persisted `compiler_version` and TU cache key omit the emulated compiler's identity, so changing that compiler can reuse stale facts. One attempted fix was a regression and was reverted. [Full write-up](known-gaps/the-castxml-l4-source-abi-extractor-does-not-fold-the-resolved.md)
 <!-- no-canary: needs two emulated compilers (different --castxml-cc identities) and a warm L4 cache; no second compiler in CI -->
 
-#### L4 SYCL replay via a resolved `--gcc-path icpx`/`dpcpp` override — flag vocabulary fixed, the two-pass JSON-document crash fixed, real host+device dual-context replay still not implemented
+#### L4 SYCL device replay covers DPC++ SPIR64 targets
 
-**Status (re-verified 2026-10-09 at `456989f`): PARTIAL.** Fixed: -fsycl flag vocabulary (buildsource/adapters/adapter_contract.py:160) and the two-pass JSON crash. Still open, as the entry says: host+device dual-context L4 replay.  
-`false-clean` — An `icpx`/`dpcpp` override now gets the right `-fsycl` flags and no longer crashes, but L4 replay still runs one context; host+device dual-context replay is not implemented. [Full write-up](known-gaps/l4-sycl-replay-via-a-resolved-gcc-path-icpxdpcpp-override-flag.md)
-<!-- no-canary: needs the Intel icpx/dpcpp SYCL compiler -->
+**Status (2026-12-07): PARTIAL.** AbiForge verifies separate host, generic SPIR64, CPU AOT, and Intel GPU AOT findings from DPC++ builds. Device-specific frontend forwarding and accelerator targets without a verified frontend identity remain open.
+
+An unsupported target or incomplete device replay reports unavailable source evidence. [Full write-up](known-gaps/l4-sycl-replay-via-a-resolved-gcc-path-icpxdpcpp-override-flag.md)
+<!-- no-canary: the real compiler tests run in the separate SYCL lane -->
 
 #### Include-graph dependency files are never captured in production
 

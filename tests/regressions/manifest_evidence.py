@@ -282,78 +282,6 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
     ),
     BugClass(
-        id="coverage.discovery_derived_completeness",
-        invariant=(
-            "Sufficiency for an *absence* claim is computed from the "
-            "**expected** input set, never from what a discovery pass "
-            "happened to find. Every declared input is accounted for by "
-            "exactly one disposition -- scanned, missing, unreadable, "
-            "unsupported, deliberately excluded, or not licensed -- and any "
-            "of those gap states keeps the side insufficient, so a root that "
-            "did not exist can never yield 'fully covered'. Sufficiency is "
-            "answered per check (each check answering to its own evidence), "
-            "not by one global tally. Establishment is then per finding: "
-            "presence is established by observation, absence only by "
-            "sufficiency, so a fold may claim 'introduced'/'resolved' only "
-            "when the side whose *absence* it asserts is established, and an "
-            "undecidable identity is reported as not-evaluated rather than "
-            "dropped."
-        ),
-        fixed_by=(1141,),
-        seed_tests=(
-            "tests/test_source_input_completeness.py",
-            "tests/test_pattern_preprocessor_scan_coverage.py",
-            "tests/test_preprocessor_probe_families.py",
-        ),
-        axes={
-            "disposition": (
-                "selected",
-                "scanned",
-                "missing",
-                "unreadable",
-                "unsupported",
-                "excluded",
-                "not_licensed",
-            ),
-            "check": ("pattern_escalation", "macro_divergence", "header_leak"),
-            "probe_family": ("macro", "header"),
-            "input_failure_mode": (
-                "missing_root",
-                "unreadable_file",
-                "unenumerable_directory",
-                "unexaminable_candidate",
-                "unstattable_candidate",
-                "unsupported_node",
-            ),
-            "fold_state": (
-                "persistent",
-                "introduced",
-                "resolved",
-                "not_evaluated",
-            ),
-        },
-        known_gaps=(
-            KnownGap(
-                description=(
-                    "A file the classifier cannot *examine* must be told apart "
-                    "from a file that was never evidence: a two-state "
-                    "scannable/not-scannable predicate collapses them, and the "
-                    "unreadable one then vanishes from the account instead of "
-                    "registering as a gap. The lexical pattern scan's sufficiency is "
-                    "per *check*, "
-                    "but its one check shares a single expected-input set: a "
-                    "gap in any declared root makes every PatternKind's "
-                    "absence unestablished, since a lexical scan cannot say "
-                    "which kind an unread file would have contained. A finer "
-                    "per-kind answer would need per-kind input attribution "
-                    "the scanner does not have."
-                ),
-                reference="abicheck/workflows/pattern_preprocessor_scan.py",
-                canary_test=None,
-            ),
-        ),
-    ),
-    BugClass(
         id="evidence.container_presence_read_as_evidence_content",
         invariant=(
             "Whether evidence was collected is answered from the evidence's "
@@ -1072,7 +1000,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "call edges only, so headers-only graphs had no template, override "
             "or callback facts although the same parse held them."
         ),
-        fixed_by=(1553,),
+        fixed_by=(1553, 2273),
         seed_tests=(
             # L5 edges through whole-tree and streamed readers.
             "tests/test_header_graph_semantic_facts.py",
@@ -1087,11 +1015,24 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_nofun_declarators.py",
             "tests/test_type_template_defaults.py",
             "tests/test_template_default_header_backends.py",
+            "tests/test_sycl_source_replay.py",
+            "tests/test_sycl_icpx.py",
         ),
         public_surfaces=("cli",),
         axes={
-            "family": ("template", "override", "virtual_dispatch", "callback"),
-            "producer": ("l2_header_whole_tree", "l2_header_streamed", "l5_per_tu"),
+            "family": (
+                "template",
+                "override",
+                "virtual_dispatch",
+                "callback",
+                "device_static_const",
+            ),
+            "producer": (
+                "l2_header_whole_tree",
+                "l2_header_streamed",
+                "l5_per_tu",
+                "dpcpp_device",
+            ),
             "operand": ("live", "stored_before_the_family"),
         },
     ),

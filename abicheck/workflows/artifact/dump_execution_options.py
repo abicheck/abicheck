@@ -124,7 +124,7 @@ class DumpExecutionOptions:
     whose own docstring documents each. Both default to the pre-typed-object
     behavior (``seed_collect_mode=None`` pins the L2 seed's collect mode to
     ``"off"``; ``source_frontend_from_folded_context=False`` keeps L4 replay
-    pointed at the pre-fold compiler). The retired ``perform_elf_dump``
+    pointed at the pre-fold compiler outside AdaptiveCpp generic inference). The retired ``perform_elf_dump``
     always forwarded its own resolved ``collect_mode`` to the identical L2
     seed call (unconditionally running a zero-config inferred build query
     for a ``--sources`` tree with no compile database) and always

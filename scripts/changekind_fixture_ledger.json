@@ -1,9 +1,9 @@
 {
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
-    "total_kinds": 454,
-    "backed": 319,
-    "unbacked": 135
+    "total_kinds": 456,
+    "backed": 336,
+    "unbacked": 120
   },
   "backed": {
     "abi_equivalent_type_changed": [
@@ -12,7 +12,8 @@
     ],
     "abi_relevant_build_flag_changed": [
       "catalog:case98_cxx_standard_floor_raised",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "abi_surface_explosion": [
       "edit_corpus:nightly",
@@ -127,6 +128,9 @@
     "constant_removed": [
       "edit_corpus:nightly",
       "edit_corpus:pr"
+    ],
+    "constexpr_value_changed": [
+      "edit_corpus:sycl"
     ],
     "cpo_kind_changed": [
       "catalog:case88_cpo_kind_changed",
@@ -427,7 +431,8 @@
     "func_noexcept_removed": [
       "catalog:case15_noexcept_change",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "func_override_specifier_added": [
       "edit_corpus:nightly",
@@ -572,7 +577,8 @@
     ],
     "header_only_function_params_changed": [
       "catalog:case122_template_signature_uninstantiated",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "hidden_friend_added": [
       "edit_corpus:nightly",
@@ -604,7 +610,8 @@
       "edit_corpus:pr"
     ],
     "inline_body_changed": [
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "inline_body_references_renamed_member": [
       "catalog:case89_inline_accessor_renamed_pimpl_member",
@@ -613,7 +620,8 @@
     ],
     "inline_function_removed": [
       "catalog:case157_inline_function_removed",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "inline_namespace_moved": [
       "catalog:case71_inline_namespace_moved",
@@ -716,7 +724,8 @@
     "param_default_value_changed": [
       "catalog:case32_param_defaults",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "param_default_value_removed": [
       "catalog:case123_default_argument_removed",
@@ -800,7 +809,8 @@
       "edit_corpus:pr"
     ],
     "public_macro_value_changed": [
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "public_not_exported": [
       "catalog:case150_xcheck_export_public_pair",
@@ -903,6 +913,9 @@
     "source_decl_binary_symbol_mismatch": [
       "edit_corpus:pr"
     ],
+    "source_fact_coverage_incomplete": [
+      "edit_corpus:sycl"
+    ],
     "source_level_kind_changed": [
       "edit_corpus:nightly",
       "edit_corpus:pr"
@@ -953,10 +966,31 @@
     "struct_size_changed": [
       "catalog:case121_kernel_btf_struct_field_added"
     ],
+    "sycl_backend_driver_req_changed": [
+      "edit_corpus:sycl"
+    ],
     "sycl_device_export_removed": [
       "edit_corpus:sycl"
     ],
+    "sycl_device_function_abi_changed": [
+      "edit_corpus:sycl"
+    ],
     "sycl_device_global_size_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_image_coverage_unknown": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_image_packaging_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_image_target_removed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_implementation_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_kernel_argument_abi_changed": [
       "edit_corpus:sycl"
     ],
     "sycl_kernel_aspect_required": [
@@ -972,7 +1006,31 @@
       "catalog:case82_sycl_overload_set_removed",
       "edit_corpus:sycl"
     ],
+    "sycl_pi_entrypoint_added": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_pi_entrypoint_removed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_pi_version_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_plugin_added": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_plugin_removed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_plugin_search_path_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_runtime_version_changed": [
+      "edit_corpus:sycl"
+    ],
     "sycl_spec_constant_default_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_spec_constant_removed": [
       "edit_corpus:sycl"
     ],
     "sycl_spec_constant_size_changed": [
@@ -1086,15 +1144,18 @@
       "catalog:case227_nested_namespace_template_default_changed",
       "catalog:case228_nontype_template_param_default_changed",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "template_param_type_changed": [
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "template_return_type_changed": [
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "text_relocation_introduced": [
       "edit_corpus:nightly",
@@ -1143,7 +1204,8 @@
       "catalog:case37_base_class",
       "catalog:case72_covariant_return_changed",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "type_became_abstract": [
       "edit_corpus:nightly",
@@ -1255,13 +1317,15 @@
     "typedef_base_changed": [
       "catalog:case73_typedef_underlying_changed",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "typedef_removed": [
       "catalog:case109_flow_graph_policy_renames",
       "catalog:case95_allocator_nested_typedef_removed",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "typedef_version_sentinel": [
       "edit_corpus:nightly",
@@ -1457,7 +1521,6 @@
     "compat_version_changed",
     "compile_context_conflict",
     "concept_removed",
-    "constexpr_value_changed",
     "consumer_probe_rejected",
     "consumer_required_symbol_removed",
     "cxx_standard_floor_raised",
@@ -1540,7 +1603,6 @@
     "runtime_weak_resolution_changed",
     "soname_bump_recommended",
     "source_binary_provenance_mismatch",
-    "source_fact_coverage_incomplete",
     "source_surface_dso_mismatch",
     "struct_alignment_changed",
     "struct_field_offset_changed",
@@ -1550,19 +1612,6 @@
     "support_promise_component_retired",
     "suppression_reachability_unknown",
     "suppression_would_hide_public_break",
-    "sycl_backend_driver_req_changed",
-    "sycl_image_coverage_unknown",
-    "sycl_image_packaging_changed",
-    "sycl_image_target_removed",
-    "sycl_implementation_changed",
-    "sycl_pi_entrypoint_added",
-    "sycl_pi_entrypoint_removed",
-    "sycl_pi_version_changed",
-    "sycl_plugin_added",
-    "sycl_plugin_removed",
-    "sycl_plugin_search_path_changed",
-    "sycl_runtime_version_changed",
-    "sycl_spec_constant_removed",
     "symbol_elf_visibility_changed",
     "toolchain_version_changed",
     "unresolved_export_ratio_increased",

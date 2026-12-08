@@ -178,6 +178,32 @@ def test_round_trip_keeps_absent_defaults_and_depths() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("replacement", "changed"),
+    [
+        ("( false )", False),
+        ("((false))", False),
+        ("((true))", True),
+        ("((false)", True),
+        ("(false || enabled)", True),
+    ],
+)
+def test_boolean_default_equivalence(replacement: str, changed: bool) -> None:
+    old = _view(_fn([("flag", "bool", "false", None, None)], False), True)
+    new = _view(_fn([("flag", "bool", replacement, None, None)], False), True)
+    findings = parameter_default_changes(
+        "_Z1fb",
+        "f",
+        old,
+        new,
+        entity_id=None,
+        value_comparison_unreliable=lambda *_: False,
+    )
+    assert [finding.kind for finding in findings] == (
+        [ChangeKind.PARAM_DEFAULT_VALUE_CHANGED] if changed else []
+    )
+
+
 def test_unreliable_default_value_is_not_reported_as_changed() -> None:
     o = _view(_fn([("a", "int", "0", None, None)], None), True)
     n = _view(_fn([("a", "int", "1", None, None)], None), True)

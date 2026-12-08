@@ -58,6 +58,7 @@ from ._extraction_limitations import (
 )
 from ._noexcept import NOEXCEPT_GAP_DIMENSION, noexcept_findings
 from ._scope_fallback import SCOPE_FALLBACK_DIMENSION, scope_fallback_findings
+from ._sycl_arguments import SYCL_ARGUMENT_GAP_DIMENSION, sycl_argument_findings
 from ._template_defaults import (
     TEMPLATE_DEFAULTS_DIMENSION,
     template_default_findings,
@@ -155,6 +156,12 @@ UNOBSERVED_DIMENSIONS: tuple[UnobservedDimension, ...] = (
         EXPORT_READ_DIMENSION,
         f"{_PKG}._export_read",
         export_read_findings,
+        coverage_warning=True,
+    ),
+    UnobservedDimension(
+        SYCL_ARGUMENT_GAP_DIMENSION,
+        f"{_PKG}._sycl_arguments",
+        sycl_argument_findings,
         coverage_warning=True,
     ),
 )

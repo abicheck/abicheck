@@ -23,10 +23,13 @@ effect on emitted edges is pinned in ``test_type_graph_roles.py``.
 
 from __future__ import annotations
 
+from abicheck.buildsource.type_graph import EDGE_TYPE_HAS_FIELD_TYPE
 from abicheck.buildsource.type_graph_index import (
     _anonymous_tag_id_referenced,
     _declares_anonymous_enum_type,
 )
+from abicheck.buildsource.type_graph_walk import parse_clang_ast_types
+from abicheck.model.graph_facts import CONF_HIGH
 
 
 def test_anonymous_tag_id_referenced_matches_via_nested_decl_fallback() -> None:
@@ -65,3 +68,31 @@ def test_declares_anonymous_enum_type_rejects_missing_or_non_dict_type() -> None
     assert not _declares_anonymous_enum_type(
         {"kind": "FieldDecl", "name": "x", "type": {"qualType": "int"}}
     )
+
+
+def test_qualified_alias_edge_uses_the_compiler_record_id() -> None:
+    # The namespace spelling is absent from the name index and there are
+    # two records with the same leaf. Only Clang's ID resolves the alias.
+    namespaces = [
+        {
+            "kind": "NamespaceDecl",
+            "name": name,
+            "inner": [{"kind": "CXXRecordDecl", "name": "Queue", "id": decl_id}],
+        }
+        for name, decl_id in (("one", "0x1"), ("two", "0x2"))
+    ]
+    alias = {
+        "kind": "TypeAliasDecl",
+        "id": "0x3",
+        "name": "PublicQueue",
+        "type": {"qualType": "legacy::Queue"},
+        "inner": [
+            {"kind": "RecordType", "decl": {"kind": "CXXRecordDecl", "id": "0x2"}}
+        ],
+    }
+    ast = {"kind": "TranslationUnitDecl", "inner": [*namespaces, alias]}
+    assert [
+        (edge.kind, edge.src, edge.dst, edge.confidence)
+        for edge in parse_clang_ast_types(ast)
+        if edge.role == "alias"
+    ] == [(EDGE_TYPE_HAS_FIELD_TYPE, "PublicQueue", "two::Queue", CONF_HIGH)]

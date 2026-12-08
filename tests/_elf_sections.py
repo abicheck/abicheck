@@ -4,7 +4,9 @@ import struct
 from pathlib import Path
 
 
-def write_elf_sections(path: Path, sections: list[tuple[str, int, bytes]]) -> Path:
+def write_elf_sections(
+    path: Path, sections: list[tuple[str, int, bytes]], *, machine: int = 62
+) -> Path:
     shstrtab = b"\x00" + b"".join(n.encode() + b"\x00" for n, _t, _c in sections)
     ehsize, shentsize = 64, 64
 
@@ -24,7 +26,7 @@ def write_elf_sections(path: Path, sections: list[tuple[str, int, bytes]]) -> Pa
     header[5] = 1  # ELFDATA2LSB
     header[6] = 1  # EV_CURRENT
     header[16:18] = struct.pack("<H", 3)  # ET_DYN
-    header[18:20] = struct.pack("<H", 62)  # EM_X86_64
+    header[18:20] = struct.pack("<H", machine)  # defaults to EM_X86_64
     header[20:24] = struct.pack("<I", 1)
     header[40:48] = struct.pack("<Q", sh_off)
     header[52:54] = struct.pack("<H", ehsize)

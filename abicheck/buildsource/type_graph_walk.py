@@ -322,7 +322,7 @@ def _emit_alias_edge(
     _emit_type_edges(
         edges,
         "::".join([*scope, name]),
-        _decl_type_name(node),
+        idx.record_alias_targets.get(str(node.get("id", ""))) or _decl_type_name(node),
         EDGE_TYPE_HAS_FIELD_TYPE,
         "alias",
         scope,

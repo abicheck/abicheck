@@ -411,12 +411,21 @@ def diff_typedefs(
             else:
                 old_type = _underlying(old_index, shared_id)
                 new_type = _underlying(new_index, shared_id)
-                old_type, new_type = paired_alias_targets(
-                    old_type,
-                    new_type,
-                    old_index.ir.occurrences[shared_id],
-                    new_index.ir.occurrences[shared_id],
-                )
+                old_entity = old_index.ir.occurrences[shared_id]
+                new_entity = new_index.ir.occurrences[shared_id]
+                old_record = old_entity.record_alias_target
+                new_record = new_entity.record_alias_target
+                if (
+                    old_record.is_present
+                    and new_record.is_present
+                    and old_record.value
+                    and new_record.value
+                ):
+                    old_type, new_type = old_record.value, new_record.value
+                else:
+                    old_type, new_type = paired_alias_targets(
+                        old_type, new_type, old_entity, new_entity
+                    )
                 description = (
                     f"Typedef base type changed: {bare_alias}{qualified_suffix}"
                 )

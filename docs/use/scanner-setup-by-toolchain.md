@@ -63,6 +63,7 @@ and calculates layout.
 | Setup | `compile.frontend` | Example `compile.compiler` | What the check sees | Setup and limits |
 |---|---|---|---|---|
 | Native Clang | `clang` | `/usr/bin/clang++-18` | The selected Clang parses headers and provides its AST. | Install Clang. Header layout coverage differs from CastXML. |
+| AdaptiveCpp generic SYCL | `clang` | `acpp` | The wrapper supplies the SDK and target macros for header parsing and source replay. | With `compile.frontend: clang`, a compile database that names an installed `acpp` and records `--acpp-targets=generic` selects the driver from PATH. For a header-only scan, set `compile.compiler: acpp` and put `--acpp-targets=generic` in `compile.options`. |
 | Native GCC | `gcc` | `/usr/bin/g++-14` | The selected GCC parses headers and supplies its own computed layout through the plugin. | Linux ELF or header-only C/C++. Install matching plugin development headers and build the plugins once. Experimental, with partial assurance. |
 | CastXML with Clang | `castxml` | `/usr/bin/clang++-18` | Clang's environment with parsing and layout from CastXML's bundled Clang. | Install CastXML and the selected driver. The bundled Clang may differ in version or feature support from the selected Clang. |
 | CastXML with GCC | `castxml` | `/usr/bin/g++-14` | GCC's environment with parsing and layout from CastXML's bundled Clang. | Install CastXML and the selected driver. Layout rules, builtins and supported syntax can differ from native GCC. |

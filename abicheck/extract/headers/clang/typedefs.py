@@ -33,6 +33,7 @@ from ....model.fundamental_type import is_fundamental_type_spelling
 from ...builtin_abi import builtin_type_fact
 from ..pack_index_returns import AliasReturnModifier, PackIndexReturn, ReturnIndirection
 from .ast_inner import ast_inner
+from .callable_alias_types import named_type_declarations, record_alias_target_id
 from .context import _Decl, is_builtin_file
 from .qualifiers import desugared_qualtype
 
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
 __all__ = [
     "TypedefSource",
     "declared_typedef_facts",
+    "resolved_record_alias_targets",
     "typedef_abi_facts",
     "typedef_underlying",
 ]
@@ -66,6 +68,46 @@ def typedef_underlying(node: dict[str, Any]) -> str:
     return pack_index_alias_target(node) or str(
         type_obj.get("qualType") or type_obj.get("desugaredQualType") or ""
     )
+
+
+def resolved_record_alias_targets(
+    root: dict[str, Any], *, by_id: bool = False
+) -> dict[str, str]:
+    """The named record Clang bound each alias to, keyed by name or AST ID."""
+    records: dict[str, tuple[str, ...]] = {}
+    aliases: dict[str, dict[str, Any]] = {}
+    repeated: set[str] = set()
+    for scope, node in named_type_declarations(
+        root, include_records=True, include_unnamed_namespaces=True
+    ):
+        if not all(part.isidentifier() for part in scope):
+            continue
+        kind = node.get("kind")
+        if kind in ("CXXRecordDecl", "RecordDecl"):
+            if isinstance(decl_id := node.get("id"), str):
+                records[decl_id] = scope
+        elif kind in ("TypedefDecl", "TypeAliasDecl"):
+            key = node.get("id") if by_id else "::".join(scope)
+            if not isinstance(key, str):
+                continue
+            if key in aliases:
+                repeated.add(key)
+            aliases[key] = node
+
+    targets: dict[str, str] = {}
+    for name, node in aliases.items():
+        if name in repeated:
+            continue
+        # A plain qualified name excludes CV, indirection, template arguments,
+        # and declarators that naming the referenced record alone would erase.
+        parts = typedef_underlying(node).removeprefix("::").split("::")
+        if len(parts) < 2 or not all(part.isidentifier() for part in parts):
+            continue
+        record_id = record_alias_target_id(node, cv_unqualified=True)
+        if record_id is not None and (target := records.get(record_id)):
+            if parts[-1] == target[-1]:
+                targets[name] = "::".join(target)
+    return targets
 
 
 def pack_index_alias_target(node: dict[str, Any]) -> str | None:

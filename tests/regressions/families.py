@@ -72,6 +72,8 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_public_header_identifiers.py",
                 "tests/test_abiforge_sycl_campaigns.py",
                 "tests/test_oneapi_header_coverage.py",
+                "tests/test_source_replay_validation.py",
+                "tests/test_sycl_source_replay.py",
             ),
         ),
         Family(
@@ -146,6 +148,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_shared_c_lexer.py",
                 "tests/test_source_replay_validation.py",
                 "tests/test_callable_aliases.py",
+                "tests/test_noexcept_header_backends.py",
             ),
             planned_reason="",
         ),
@@ -632,6 +635,7 @@ _F3 = (
 _F4 = (
     "scanner.dead_preprocessor_branch_read_as_live",
     "scanner.delimiter_inside_a_literal_counted_as_structure",
+    "extraction.exception_expression_qualifier_boundaries",
     "classification.name_shape_as_contract_membership",
     "classification.declaration_existence_as_export_obligation",
     "evidence.provenance_requires_exports_for_implicit_functions",

@@ -178,12 +178,8 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
     ScopeBucket(
         "asymmetric_evidence",
         False,
-        "the two sides were analyzed with different evidence; every corpus "
-        "cell gives both sides one evidence level (an asymmetric-evidence "
-        "axis is not modeled)",
-        names=frozenset(
-            {"layer_coverage_asymmetric", "source_fact_coverage_incomplete"}
-        ),
+        "cross-layer comparison where the two sides provide different evidence levels",
+        names=frozenset({"layer_coverage_asymmetric"}),
     ),
     # --- named, out of scope: L4/L5 source kinds two builds of one corpus
     # library with sources (a ``sources`` config) cannot reach.
@@ -198,7 +194,6 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         "headerless source-only dump, which the corpus does not model, keeps it",
         names=frozenset(
             {
-                "constexpr_value_changed",
                 "default_argument_changed",
                 "public_typedef_removed",
             }
@@ -338,6 +333,13 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
                 "uninstantiated_template_removed",
             }
         ),
+    ),
+    ScopeBucket(
+        "sycl_device_source_evidence",
+        True,
+        "the SPIR64 source replay campaign changes device-only constants and "
+        "exercises incomplete device source collection alongside complete macro evidence",
+        names=frozenset({"constexpr_value_changed", "source_fact_coverage_incomplete"}),
     ),
     # --- named, in scope: L4/L5 kinds only a multi-file, multi-TU source
     # tree shows (abiforge.operators.source_tree, the cxx_tree seed).

@@ -14,9 +14,10 @@ Each judged edit is a ``sycl``-tier coverage cell (``run/sycl_toolchains.py``).
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from abiforge.run.sycl_toolchains import ACPP, SyclToolchain, record, selected
@@ -117,6 +118,140 @@ def judge(edit: AcppEdit, root: Path, toolchain: SyclToolchain = ACPP) -> list[s
         expected=edit.expected,
         kinds=kinds,
         verdict=result.verdict,
+        passed=not problems,
+    )
+    return problems
+
+
+_SSCP_TARGET_MACRO = "__ACPP_ENABLE_LLVM_SSCP_TARGET__"
+_OMP_TARGET_MACRO = "__ACPP_ENABLE_OMPHOST_TARGET__"
+SOURCE_REPLAY_TARGET_MACROS = {
+    "generic": (_SSCP_TARGET_MACRO,),
+    "omp": (_OMP_TARGET_MACRO,),
+    "omp.accelerated": (_OMP_TARGET_MACRO,),
+    "omp.library-only": (_OMP_TARGET_MACRO,),
+    "generic;omp": (_SSCP_TARGET_MACRO, _OMP_TARGET_MACRO),
+    "omp;generic": (_SSCP_TARGET_MACRO, _OMP_TARGET_MACRO),
+    "generic;omp.accelerated": (_SSCP_TARGET_MACRO, _OMP_TARGET_MACRO),
+    "generic;omp.library-only": (_SSCP_TARGET_MACRO, _OMP_TARGET_MACRO),
+    "'GENERIC; OMP'": (_SSCP_TARGET_MACRO, _OMP_TARGET_MACRO),
+}
+_SOURCE_SYMBOLS = {
+    "inline_body_changed": "default_width",
+    "public_macro_value_changed": "ACPP_PUBLIC_WIDTH",
+}
+SOURCE_FINDINGS = frozenset(_SOURCE_SYMBOLS)
+
+
+def judge_source_replay(
+    root: Path, toolchain: SyclToolchain, *, target: str = "generic"
+) -> list[str]:
+    """Check a macro and inline body under the compile database's target."""
+    from abiforge.checkers.abicheck import CHECKER, round_trip_snapshot, snapshot
+
+    target_flag = f"--acpp-targets={target}"
+    missing_macros = " || ".join(
+        f"!defined({macro})" for macro in SOURCE_REPLAY_TARGET_MACROS[target]
+    )
+    toolchain = replace(
+        toolchain,
+        flags=(
+            target_flag,
+            *(
+                flag
+                for flag in toolchain.flags
+                if not flag.startswith("--acpp-targets=")
+            ),
+        ),
+    )
+    live_sides = []
+    saved_sides = []
+    problems = []
+    for side, value in (("old", 3), ("new", 7)):
+        directory = root.resolve() / side
+        directory.mkdir()
+        header = directory / "api.hpp"
+        header.write_text(
+            f"#if {missing_macros}\n"
+            f"#error AdaptiveCpp {target} frontend context is required\n"
+            "#endif\n"
+            f"#define ACPP_PUBLIC_WIDTH {value}\n"
+            f"inline int default_width() {{ return {value}; }}\n"
+            'extern "C" int anchor();\n'
+        )
+        source = directory / "provider.cpp"
+        source.write_text('#include "api.hpp"\nextern "C" int anchor() { return 1; }\n')
+        library = directory / "libsy.so"
+        built = subprocess.run(
+            toolchain.command(
+                "-std=c++17", "-fPIC", "-shared", str(source), "-o", str(library)
+            ),
+            cwd=directory,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=120,
+        )
+        if built.returncode:
+            return [f"{side} provider failed to build: {built.stderr[-2000:]}"]
+        database = directory / "compile_commands.json"
+        database.write_text(
+            json.dumps(
+                [
+                    {
+                        "directory": str(directory),
+                        "file": str(source),
+                        "arguments": toolchain.command(
+                            "-std=c++17",
+                            "-c",
+                            str(source),
+                            "-o",
+                            str(directory / "provider.o"),
+                        ),
+                    }
+                ]
+            )
+        )
+        live = snapshot(
+            library,
+            [header],
+            version=side,
+            is_cxx=True,
+            backend="clang",
+            gcc_options=None,
+            build_info=database,
+            sources=directory,
+        )
+        saved = round_trip_snapshot(live, directory / "snapshot.json")
+        live_sides.append(live)
+        saved_sides.append(saved)
+        context = saved.build_source
+        build = context.build_evidence if context else None
+        source_abi = context.source_abi if context else None
+        if build is None or not any(
+            target_flag in unit.abi_relevant_flags for unit in build.compile_units
+        ):
+            problems.append(f"{side} snapshot omitted the AdaptiveCpp target")
+        if source_abi is None or source_abi.coverage.get("compile_units_parsed") != 1:
+            problems.append(f"{side} snapshot did not replay the provider source")
+
+    live_result = CHECKER.judge(*live_sides)
+    saved_result = CHECKER.judge(*saved_sides)
+    expected = set(_SOURCE_SYMBOLS.items())
+    for comparison, result in (("live", live_result), ("stored", saved_result)):
+        observed = {
+            (finding.kind.lower(), finding.symbol) for finding in result.findings
+        }
+        if result.verdict != "API_BREAK" or observed != expected:
+            problems.append(
+                f"{comparison} comparison: {result.verdict} {observed} != API_BREAK {expected}"
+            )
+    record(
+        toolchain,
+        f"{target}_source_replay",
+        expected=SOURCE_FINDINGS,
+        kinds=saved_result.kinds,
+        verdict=saved_result.verdict,
         passed=not problems,
     )
     return problems

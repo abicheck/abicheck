@@ -44,6 +44,8 @@ INLINE_ASM_PAYLOAD = "inline_asm_payload"
 IMPLICIT_FUNCTION_DECLARATION = "implicit_function_declaration"
 CONSTEXPR_STRING_BYTES = "constexpr_string_bytes"
 CONSTEXPR_INTEGER_VALUE = "constexpr_integer_value"
+SYCL_STATIC_CONST = "sycl_static_const"
+RECORD_ALIAS_TARGET = "record_alias_target"
 
 #: Evidence-boundary labels stamped on every source-only finding (ADR-030 D10).
 #: They keep a source/API compatibility risk distinct from an artifact-proven
@@ -277,6 +279,22 @@ class SourceEntity:
             else (self.value, other.value)
         )
 
+    def changed_typedef_targets(self, other: SourceEntity) -> tuple[str, str] | None:
+        """Report distinct typedef targets, preferring two resolved identities."""
+        left = self.relations.get(RECORD_ALIAS_TARGET)
+        right = other.relations.get(RECORD_ALIAS_TARGET)
+        old_target, new_target = (
+            (left, right) if left and right else (self.type_hash, other.type_hash)
+        )
+        if old_target == new_target:
+            return None
+        old_value, new_value = self.value or old_target, other.value or new_target
+        return (
+            (old_value, new_value)
+            if old_value != new_value
+            else (old_target, new_target)
+        )
+
     def identity(self) -> str:
         """Stable cross-version identity that keeps C++ overloads distinct.
 
@@ -504,6 +522,47 @@ _SURFACE_UNMATCHED_KEYS: tuple[str, ...] = (
 )
 
 
+# Replay timing and cache counters describe the collection run.
+_VOLATILE_COVERAGE_KEYS = frozenset(
+    {
+        "cache_lookup_s",
+        "extract_s",
+        "link_s",
+        "elapsed_s",
+        "extractor_jobs",
+        "cache_misses",
+        "cache_hits",
+    }
+)
+
+
+def normalize_source_abi_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Ignore run-specific counters in each projection for content hashing."""
+    normalized = _normalize_projection_coverage(payload)
+    device = normalized.get("sycl_spir64")
+    if isinstance(device, dict):
+        normalized["sycl_spir64"] = _normalize_projection_coverage(device)
+    devices = normalized.get("sycl_device_targets")
+    if isinstance(devices, dict):
+        normalized["sycl_device_targets"] = {
+            name: _normalize_projection_coverage(surface)
+            if isinstance(surface, dict)
+            else surface
+            for name, surface in devices.items()
+        }
+    return normalized
+
+
+def _normalize_projection_coverage(payload: dict[str, Any]) -> dict[str, Any]:
+    normalized = dict(payload)
+    coverage = payload.get("coverage")
+    if isinstance(coverage, dict):
+        normalized["coverage"] = {
+            k: v for k, v in coverage.items() if k not in _VOLATILE_COVERAGE_KEYS
+        }
+    return normalized
+
+
 @dataclass
 class SourceAbiSurface:
     """Linked per-library source ABI surface — ``source/source_abi.json`` (D5).
@@ -577,6 +636,10 @@ class SourceAbiSurface:
         default_factory=lambda: {"symbols_without_decl": [], "decls_without_symbol": []}
     )
     coverage: dict[str, Any] = field(default_factory=dict)
+    #: Independent DPC++ device source projections, keyed by device target.
+    sycl_device_targets: dict[str, SourceAbiSurface] = field(
+        default_factory=dict, kw_only=True
+    )
 
     def reachable_buckets(self) -> dict[str, list[SourceEntity]]:
         return {
@@ -588,6 +651,19 @@ class SourceAbiSurface:
         }
 
     def to_dict(self) -> dict[str, Any]:
+        data = self._projection_dict()
+        devices = {
+            name: surface._projection_dict()
+            for name, surface in sorted(self.sycl_device_targets.items())
+        }
+        # Preserve the original single-target SPIR64 wire field.
+        if (spir64 := devices.pop("spir64", None)) is not None:
+            data["sycl_spir64"] = spir64
+        if devices:
+            data["sycl_device_targets"] = devices
+        return data
+
+    def _projection_dict(self) -> dict[str, Any]:
         return {
             "schema_version": self.schema_version,
             "library": self.library,
@@ -614,6 +690,57 @@ class SourceAbiSurface:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> SourceAbiSurface:
+        result = cls._from_projection(d)
+        devices = d.get("sycl_device_targets", {})
+        projections = (
+            list(devices.items())
+            if isinstance(devices, dict)
+            else [("(unspecified)", None)]
+        )
+        if "sycl_spir64" in d:
+            projections.append(("spir64", d["sycl_spir64"]))
+        malformed: dict[str, str] = {}
+        for name, raw in projections:
+            if not isinstance(name, str):
+                continue
+            if (surface := cls._read_device_projection(raw)) is not None:
+                result.sycl_device_targets[name] = surface
+                malformed.pop(name, None)
+            elif name not in result.sycl_device_targets:
+                malformed[name] = "malformed stored source projection"
+        if malformed:
+            unavailable = result.coverage.get("sycl_device_unavailable")
+            reasons = dict(unavailable) if isinstance(unavailable, dict) else {}
+            result.coverage["sycl_device_unavailable"] = {**reasons, **malformed}
+        return result
+
+    @classmethod
+    def _read_device_projection(cls, raw: object) -> SourceAbiSurface | None:
+        """Decode optional evidence without masking the host or other targets."""
+        if not isinstance(raw, dict) or any(
+            not isinstance(raw.get(key, {}), dict)
+            for key in (
+                "coverage",
+                "roots",
+                "mappings",
+                "unmatched",
+                "reachable_source_surface",
+            )
+        ):
+            return None
+        entities = raw.get("reachable_source_surface", {})
+        if any(
+            not isinstance(entities.get(key, []), list)
+            for key in ("declarations", "types", "macros", "templates", "inline_bodies")
+        ):
+            return None
+        try:
+            return cls._from_projection(raw)
+        except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
+            return None
+
+    @classmethod
+    def _from_projection(cls, d: dict[str, Any]) -> SourceAbiSurface:
         surface = d.get("reachable_source_surface", {})
 
         def _ents(key: str) -> list[SourceEntity]:

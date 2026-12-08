@@ -13,15 +13,20 @@ _INTEGER_TYPES = _SIGNED_TYPES | {"unsigned " + name for name in _SIGNED_TYPES}
 
 
 def _type(node: Node) -> str:
-    return str(node.get("type", {}).get("qualType", ""))
+    metadata = node.get("type")
+    return str(metadata.get("qualType", "")) if isinstance(metadata, dict) else ""
 
 
-def initialized_int_value(node: Node) -> int | None:
-    """Read an unconverted integer literal or a character promoted to int."""
+def initialized_int_value(node: Node, *, require_constexpr: bool = True) -> int | None:
+    """Read an unconverted integer literal or a character promoted to int.
+
+    A caller can establish constant storage independently of the AST's
+    constexpr specifier. The type and initializer checks still apply.
+    """
     declared = _type(node)
     target = declared.removeprefix("const ")
     if (
-        node.get("constexpr") is not True
+        (require_constexpr and node.get("constexpr") is not True)
         or target == declared
         or target not in _INTEGER_TYPES
     ):

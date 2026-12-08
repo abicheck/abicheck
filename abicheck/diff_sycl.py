@@ -63,17 +63,22 @@ def _diff_implementation(old: SyclMetadata, new: SyclMetadata) -> list[Change]:
 
 def _diff_pi_version(old: SyclMetadata, new: SyclMetadata) -> list[Change]:
     """Detect PI interface version changes at the runtime level."""
-    changes: list[Change] = []
-    if old.pi_version and new.pi_version and old.pi_version != new.pi_version:
-        changes.append(
-            make_change(
-                ChangeKind.SYCL_PI_VERSION_CHANGED,
-                symbol="sycl::pi",
-                old=old.pi_version,
-                new=new.pi_version,
-            )
+    old_version, new_version = old.pi_version, new.pi_version
+    if not old_version or not new_version or old_version == new_version:
+        return []
+    # Older snapshots and stripped plugins have two-component export-based
+    # estimates. They cannot establish a change against an exact PI revision.
+    if old_version.count(".") != new_version.count("."):
+        record_declined("sycl::pi", "PI interface versions have different precision")
+        return []
+    return [
+        make_change(
+            ChangeKind.SYCL_PI_VERSION_CHANGED,
+            symbol="sycl::pi",
+            old=old_version,
+            new=new_version,
         )
-    return changes
+    ]
 
 
 def _absence_observable(

@@ -70,6 +70,7 @@ from abicheck.model.identity import (
     entity_id_for_enum,
     entity_id_for_function,
     entity_id_for_type,
+    entity_id_for_typedef,
     entity_id_for_variable,
 )
 from abicheck.model.macho_facts import MachoMetadata
@@ -372,6 +373,7 @@ class Side:
     enums: tuple[EnumType, ...] = ()
     #: Overrides of ``_family_f1_containers.base_containers()`` for this side.
     containers: tuple[tuple[str, Any], ...] = ()
+    public_record_alias: str | None = None
 
 
 def _with_entity_ids(side: Side) -> Side:
@@ -408,21 +410,25 @@ def _with_entity_ids(side: Side) -> Side:
     )
 
 
-def _semantic_ir(side: Side) -> SemanticIR:
+def _semantic_ir(side: Side, typedefs: dict[str, str]) -> SemanticIR:
     return normalize_header_ast(
         types=side.types,
         enums=side.enums,
-        typedefs_qualified={},
-        typedef_entity_ids={},
-        producer="castxml",
+        typedefs_qualified=typedefs,
+        typedef_entity_ids={name: entity_id_for_typedef((), name) for name in typedefs},
+        producer="clang" if typedefs else "castxml",
         functions=side.functions,
         variables=side.variables,
+        record_alias_targets=typedefs,
     )
 
 
 def _snapshot(version: str, side: Side) -> AbiSnapshot:
     side = _with_entity_ids(side)
     funcs, vars_ = list(side.functions), list(side.variables)
+    typedefs = (
+        {"x_handle_t": side.public_record_alias} if side.public_record_alias else {}
+    )
     # The builders' real shared tail stamps the export-read facts
     # (binary_exported / elf_binding) from the ELF table, so the full-evidence
     # baseline carries them present rather than unknown.
@@ -434,13 +440,16 @@ def _snapshot(version: str, side: Side) -> AbiSnapshot:
             variables=vars_,
             types=list(side.types),
             enums=list(side.enums),
+            typedefs=typedefs,
+            typedefs_qualified=typedefs,
+            typedef_origins=dict.fromkeys(typedefs, ScopeOrigin.PUBLIC_HEADER),
             elf=_elf(funcs, vars_),
             dwarf=_dwarf(list(side.types)),
             from_headers=True,
             platform="elf",
             ast_resolved_standard_fact=Fact.present("c++17"),
             public_header_identifiers=_header_identifiers(side),
-            semantic_ir=_semantic_ir(side),
+            semantic_ir=_semantic_ir(side, typedefs),
             **{**base_containers(), **dict(side.containers)},
         )
     )
@@ -656,9 +665,9 @@ def _dedicated_pairs(b: Side) -> dict[str, tuple[AbiSnapshot, AbiSnapshot]]:
       the BREAKING finding must survive every ablation -- DWARF included.
     * ``public_typedef_retargeted``: a typedef no exported signature names,
       in the public surface only through its recorded header provenance
-      (``AbiSnapshot.typedef_origins``, extractor generation 62). Without
-      that provenance the typedef's origin is UNKNOWN: the run may narrow
-      the answer, but must say so -- never read it as private and pass.
+      (``AbiSnapshot.typedef_origins``, extractor generation 62). Its
+      compiler-resolved record identity is independently ablatable. Losing
+      provenance may narrow the answer if the report exposes the gap.
     """
     return {
         "pimpl_inline_body_renamed": (
@@ -666,18 +675,10 @@ def _dedicated_pairs(b: Side) -> dict[str, tuple[AbiSnapshot, AbiSnapshot]]:
             _snapshot("2.0", _pimpl_side(b, "iteration_cap_")),
         ),
         "public_typedef_retargeted": (
-            _with_public_typedef(_snapshot("1.0", b), "int"),
-            _with_public_typedef(_snapshot("2.0", b), "long"),
+            _snapshot("1.0", dataclasses.replace(b, public_record_alias="Point")),
+            _snapshot("2.0", dataclasses.replace(b, public_record_alias="Base")),
         ),
     }
-
-
-def _with_public_typedef(snap: AbiSnapshot, target: str) -> AbiSnapshot:
-    return dataclasses.replace(
-        snap,
-        typedefs={**snap.declarations.typedefs, "x_handle_t": target},
-        typedef_origins={"x_handle_t": ScopeOrigin.PUBLIC_HEADER},
-    )
 
 
 CORPUS: dict[str, tuple[AbiSnapshot, AbiSnapshot]] = _build_corpus()

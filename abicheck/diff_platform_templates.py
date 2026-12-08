@@ -21,6 +21,7 @@ file-size soft cap. Re-exported from ``diff_platform`` for back-compat with
 
 from __future__ import annotations
 
+from .compare.export_transition import regrade_unexported_params
 from .compare.public_surface import reconciled_function_surfaces
 from .detector_registry import registry
 from .diff_helpers import make_change
@@ -110,11 +111,9 @@ def _diff_template_inner_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Chang
 
     Compares param types and return types for functions present in both snapshots.
     When both old and new have a template specialization (e.g. ``std::vector<T>``)
-    with the *same outer template name* but *different type arguments*, this is an
-    ABI break: the instantiation's layout, size, and ABI fingerprint all differ.
-
-    This detector fires in addition to FUNC_PARAMS_CHANGED / FUNC_RETURN_CHANGED
-    to provide a more specific, actionable description of the inner-type change.
+    with the same outer template name and different arguments, report the
+    specific signature change. For parameter changes, declarations confirmed
+    unexported on both sides carry a source API verdict.
 
     Example::
 
@@ -173,6 +172,7 @@ def _diff_template_inner_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Chang
             )
 
         # --- Param template inner change ---
+        params: list[Change] = []
         for i, (p_old, p_new) in enumerate(zip(f_old.params, f_new.params)):
             old_args = _extract_template_args(p_old.type)
             new_args = _extract_template_args(p_new.type)
@@ -183,7 +183,7 @@ def _diff_template_inner_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Chang
                 and _template_outer(p_old.type) == _template_outer(p_new.type)
             ):
                 param_label = p_old.name or str(i)
-                changes.append(
+                params.append(
                     make_change(
                         ChangeKind.TEMPLATE_PARAM_TYPE_CHANGED,
                         symbol=mangled,
@@ -193,5 +193,6 @@ def _diff_template_inner_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Chang
                         new=p_new.type,
                     )
                 )
+        changes.extend(regrade_unexported_params(params, f_old, f_new))
 
     return changes

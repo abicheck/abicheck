@@ -36,6 +36,7 @@ from abiforge.checkers.protocol import Checker, Judgement
 from abiforge.model.finding import Finding
 
 if TYPE_CHECKING:
+    from abicheck.buildsource.source_abi import SourceAbiSurface
     from abicheck.checker_types import DiffResult
     from abicheck.model.change import Change
     from abicheck.model.snapshot import AbiSnapshot as AbiSnapshot
@@ -61,6 +62,7 @@ def snapshot(
     sources: Path | None = None,
     follow_deps: bool = False,
     include_roots: Sequence[Path] = (),
+    frontend_context: str = "host",
     public_dump: bool = False,
 ) -> AbiSnapshot:
     """abicheck's snapshot of one built library, made the way users get it.
@@ -75,6 +77,7 @@ def snapshot(
     searching the library's own directory (where the harness puts it).
     *include_roots* are given as ``abicheck dump -I`` gives them: include
     search roots that the public set may own (``Seed.include_root``).
+    *frontend_context* selects the DPC++ host or device header parse.
     *public_dump* uses the full native dump workflow for a binary and its
     headers, including record-layout enrichment.
     """
@@ -89,6 +92,7 @@ def snapshot(
         sources,
         compiler=compiler,
         include_roots=list(include_roots),
+        frontend_context=frontend_context,
         public_dump=public_dump,
     )
     if snap.sycl is None:
@@ -103,6 +107,35 @@ def snapshot(
 
         populate_dependency_info(snap, so, [so.parent], None, "")
     return snap
+
+
+def round_trip_snapshot(snap: AbiSnapshot, path: Path) -> AbiSnapshot:
+    """Save and reopen a snapshot through abicheck's public persistence API."""
+    from abicheck.serialization import load_snapshot, save_snapshot
+
+    save_snapshot(snap, path)
+    return load_snapshot(path)
+
+
+def has_resolved_source_alias(surface: SourceAbiSurface, name: str) -> bool:
+    from abicheck.buildsource.source_abi import RECORD_ALIAS_TARGET
+
+    return any(
+        entity.qualified_name == name and entity.relations.get(RECORD_ALIAS_TARGET)
+        for entity in surface.reachable_types
+    )
+
+
+def source_finding_kinds(
+    old: SourceAbiSurface, new: SourceAbiSurface, symbol: str
+) -> set[str]:
+    from abicheck.buildsource.source_diff import diff_source_abi
+
+    return {
+        change.kind.value.upper()
+        for change in diff_source_abi(old, new)
+        if change.symbol == symbol
+    }
 
 
 def snapshot_input_digest(snap: AbiSnapshot) -> str:
@@ -136,6 +169,7 @@ def _snapshot(
     *,
     compiler: str | None,
     include_roots: list[Path],
+    frontend_context: str,
     public_dump: bool,
 ) -> AbiSnapshot:
     from abicheck.compile_context import CompileContext
@@ -147,6 +181,7 @@ def _snapshot(
         gcc_path=compiler,
         gcc_options=gcc_options if headers else None,
         frontend=backend,
+        frontend_context=frontend_context,
     )
     if build_info is not None or sources is not None:
         from abicheck.workflows.dump.request import run_dump_request
@@ -192,6 +227,7 @@ def _snapshot(
             lang=lang,
             header_backend=backend,
             gcc_options=gcc_options if headers else None,
+            frontend_context=frontend_context,
             # ``abicheck dump -H`` tags each header it is given public
             # (ADR-015 provenance); the bare ``dump()`` only does when told,
             # and without it the cross-source checks (public-not-exported,

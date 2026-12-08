@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Classify deletions of inline functions against both binary export tables."""
+"""Classify inline API changes against both binary export tables."""
 
 from __future__ import annotations
 
@@ -15,6 +15,14 @@ from ..model.export_index import (
 from ..model.snapshot import AbiSnapshot
 from ..model.surface_facts import is_export_confirmed_absent, is_header_declared
 
+_HEADER_ONLY_API_KINDS = frozenset(
+    {
+        ChangeKind.FUNC_DELETED,
+        ChangeKind.FUNC_RETURN_CHANGED,
+        ChangeKind.TEMPLATE_RETURN_TYPE_CHANGED,
+    }
+)
+
 
 def _header_only(fn: Function | None) -> bool:
     return (
@@ -26,18 +34,19 @@ def _header_only(fn: Function | None) -> bool:
     )
 
 
-def qualify_header_function_deletion(
+def qualify_header_function_changes(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> None:
     candidates = [
         change
         for change in changes
-        if change.kind is ChangeKind.FUNC_DELETED and change.effective_verdict is None
+        if change.kind in _HEADER_ONLY_API_KINDS and change.effective_verdict is None
     ]
     if not candidates or not (old.from_headers and new.from_headers):
         return
     if any(
-        snapshot_export_table_state(snap) is not ExportTableState.READ
+        (snap.elf is None and snap.pe is None and snap.macho is None)
+        or snapshot_export_table_state(snap) is not ExportTableState.READ
         for snap in (old, new)
     ):
         return
@@ -52,7 +61,7 @@ def qualify_header_function_deletion(
         ):
             continue
         change.effective_verdict = Verdict.API_BREAK
-        change.modulation_rule = "func_deleted.unexported_header"
+        change.modulation_rule = f"{change.kind.value}.unexported_header"
         change.modulation_reason = (
             "Both snapshots confirm the inline declaration has no library export."
         )

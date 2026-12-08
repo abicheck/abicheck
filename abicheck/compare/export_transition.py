@@ -464,27 +464,33 @@ def regrade_unexported_params(
     export table was read and lacks it -- an uninstantiated function
     template, a header-only inline), no compiled consumer binds to it in
     the library, so ``FUNC_PARAMS_CHANGED``'s binary-break impact cannot
-    hold; the change is a source/API break, the same split
-    ``INLINE_FUNCTION_REMOVED`` makes for a removal (case122). An unknown
-    export status on either side, or an export on either side, keeps
-    ``FUNC_PARAMS_CHANGED``: an exported instantiation's ABI grading is not
-    touched.
+    hold. The template-specific finding preserves the changed type spelling
+    and uses the same API verdict. An export or an unknown status on either
+    side keeps the default grading.
     """
-    if not any(c.kind is ChangeKind.FUNC_PARAMS_CHANGED for c in changes) or not (
+    kinds = (ChangeKind.FUNC_PARAMS_CHANGED, ChangeKind.TEMPLATE_PARAM_TYPE_CHANGED)
+    if not any(c.kind in kinds for c in changes) or not (
         is_export_confirmed_absent(f_old) and is_export_confirmed_absent(f_new)
     ):
         return changes
-    return [
-        replace_with_fact_sync(
-            c,
-            kind=ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
-            description="Parameters changed (no exported symbol on either "
-            f"side): {f_old.name}",
-        )
-        if c.kind is ChangeKind.FUNC_PARAMS_CHANGED
-        else c
-        for c in changes
-    ]
+    regraded = []
+    for change in changes:
+        if change.kind is ChangeKind.FUNC_PARAMS_CHANGED:
+            change = replace_with_fact_sync(
+                change,
+                kind=ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
+                description="Parameters changed (no exported symbol on either "
+                f"side): {f_old.name}",
+            )
+        elif change.kind is ChangeKind.TEMPLATE_PARAM_TYPE_CHANGED:
+            change = replace_with_fact_sync(
+                change,
+                effective_verdict=Verdict.API_BREAK,
+                modulation_reason="declaration_never_exported",
+                modulation_rule="template_param_type.unexported_declaration",
+            )
+        regraded.append(change)
+    return regraded
 
 
 def unexported_aware_pointer_levels(

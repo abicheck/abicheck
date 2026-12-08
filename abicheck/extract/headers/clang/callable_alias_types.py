@@ -192,6 +192,8 @@ def named_type_declarations(
 ) -> Iterator[tuple[tuple[str, ...], dict[str, Any]]]:
     """Walk named types, optionally marking unnamed namespace components as empty."""
     for child in ast_inner(node):
+        if not isinstance(child, dict):
+            continue
         kind = child.get("kind")
         name = child.get("name")
         if not isinstance(name, str):

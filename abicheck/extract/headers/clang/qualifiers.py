@@ -43,6 +43,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ....model.signature_token_scan import _find_matching_paren
 from .ast_inner import ast_inner
 
 
@@ -661,23 +662,48 @@ def clang_record_type_traits(node: dict[str, Any]) -> tuple[bool | None, bool | 
 _clang_record_type_traits = clang_record_type_traits
 
 
-def is_noexcept_qualifier(quals: str) -> bool:
-    """Whether a function's trailing qualifiers denote a *non-throwing* spec.
+_EXCEPTION_SPECIFIER = re.compile(r"\b(?:noexcept|throw)\b")
+EVALUATED_NOEXCEPT = "_abicheck_evaluated_noexcept"
 
-    A bare ``noexcept`` (and ``noexcept(true)`` / ``noexcept(1)``) is
-    non-throwing; ``noexcept(false)`` / ``noexcept(0)`` is *throwing* and must
-    not be treated as ``noexcept`` — since C++17 the exception specification is
-    part of the function type, so conflating the two would hide a real ABI break
-    (CodeRabbit review). A dependent ``noexcept(expr)`` keeps its conservative
-    "non-throwing" reading (the spelling is all the header AST exposes).
+
+def function_cv_ref_qualifiers(quals: str) -> tuple[bool, bool, str]:
+    """Read the member qualifiers that precede the exception specification."""
+    member = _EXCEPTION_SPECIFIER.split(quals, maxsplit=1)[0]
+    if "&&" in member:
+        ref = "&&"
+    elif re.search(r"(?<!&)&(?!&)", member):
+        ref = "&"
+    else:
+        ref = ""
+    is_const = bool(re.search(r"\bconst\b", member))
+    is_volatile = bool(re.search(r"\bvolatile\b", member))
+    return is_const, is_volatile, ref
+
+
+def is_noexcept_qualifier(quals: str) -> bool | None:
+    """Read a literal noexcept condition through its enclosing parentheses.
+
+    Clang's declaration spelling alone leaves other expressions unobserved.
     """
-    m = re.search(r"\bnoexcept(?:\s*\(([^)]*)\))?", quals)
-    if m is None:
+    spec = _EXCEPTION_SPECIFIER.search(quals)
+    if spec is None or spec.group() != "noexcept":
         return False
-    expr = m.group(1)
-    if expr is None:
+    tail = quals[spec.end() :].lstrip()
+    if not tail.startswith("("):
         return True
-    return expr.strip() not in ("false", "0")
+    expr = tail[1 : _find_matching_paren(tail, 0)].strip()
+    while expr.startswith("(") and expr.endswith(")"):
+        expr = expr[1:-1].strip()
+    if expr in ("false", "0"):
+        return False
+    if expr in ("true", "1"):
+        return True
+    return None
+
+
+def clang_noexcept_value(node: dict[str, Any], quals: str) -> bool | None:
+    observed = node.get(EVALUATED_NOEXCEPT)
+    return observed if isinstance(observed, bool) else is_noexcept_qualifier(quals)
 
 
 def clang_exception_spec(quals: str) -> str:
@@ -686,7 +712,10 @@ def clang_exception_spec(quals: str) -> str:
     ``""`` when the function has no ``throw(...)`` spec (noexcept is handled
     separately by :func:`is_noexcept_qualifier`).
     """
-    m = re.search(r"\bthrow\s*\(([^)]*)\)", quals)
+    spec = _EXCEPTION_SPECIFIER.search(quals)
+    if spec is None or spec.group() != "throw":
+        return ""
+    m = re.match(r"\s*\(([^)]*)\)", quals[spec.end() :])
     if m is None:
         return ""
     inner = ", ".join(p.strip() for p in m.group(1).split(",") if p.strip())

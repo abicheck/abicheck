@@ -22,6 +22,59 @@ and neither may be imported from here, so it sits below both.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
+SYCL_ALLOW_UNNAMED_LAMBDA = "-fsycl-unnamed-lambda"
+SYCL_REQUIRE_NAMED_LAMBDA = "-fno-sycl-unnamed-lambda"
+SYCL_KERNEL_NAMING_FLAGS = (SYCL_ALLOW_UNNAMED_LAMBDA, SYCL_REQUIRE_NAMED_LAMBDA)
+
+
+def explicit_sycl_kernel_naming(flags: Sequence[str]) -> str | None:
+    """Return the last explicit DPC++ kernel-lambda naming option."""
+    return next(
+        (flag for flag in reversed(flags) if flag in SYCL_KERNEL_NAMING_FLAGS), None
+    )
+
+
+#: Compiler modes normalized per compile unit before build comparison.
+#: Both naming flags share the key already recorded for the enabling spelling.
+ABI_MODE_FLAGS: dict[str, tuple[str, str]] = {
+    "-fexceptions": ("exceptions", "on"),
+    "-fno-exceptions": ("exceptions", "off"),
+    "-frtti": ("rtti", "on"),
+    "-fno-rtti": ("rtti", "off"),
+    "-fextern-tls-init": ("tls_init", "extern"),
+    "-fno-extern-tls-init": ("tls_init", "local"),
+    "-fthreadsafe-statics": ("threadsafe_statics", "on"),
+    "-fno-threadsafe-statics": ("threadsafe_statics", "off"),
+    # Language-agnostic layout/codegen mode flips. Their compiler default is
+    # known and language-independent (int-sized enums / natural packing / no
+    # LTO), so the build-evidence diff can compare an explicit value against an
+    # omitted flag; char signedness is target-dependent and handled with a
+    # both-sides-explicit rule in build_diff. Keys are intentionally bare (not
+    # in _LANG_QUALIFIED_MODE_KEYS) so they are recorded unqualified.
+    "-fshort-enums": ("enum_size", "short"),
+    "-fno-short-enums": ("enum_size", "int"),
+    "-fsigned-char": ("char_signedness", "signed"),
+    "-funsigned-char": ("char_signedness", "unsigned"),
+    "-flto": ("lto", "on"),
+    "-fno-lto": ("lto", "off"),
+    # Whole-program devirtualization: enabling it lets the linker elide/rewrite
+    # vtable slots and typeinfo across TUs, so mixing a -fwhole-program-vtables
+    # build with one without it is ABI-risky. Default off (known).
+    "-fwhole-program-vtables": ("whole_program_vtables", "on"),
+    "-fno-whole-program-vtables": ("whole_program_vtables", "off"),
+    SYCL_ALLOW_UNNAMED_LAMBDA: (SYCL_ALLOW_UNNAMED_LAMBDA, SYCL_ALLOW_UNNAMED_LAMBDA),
+    SYCL_REQUIRE_NAMED_LAMBDA: (SYCL_ALLOW_UNNAMED_LAMBDA, SYCL_REQUIRE_NAMED_LAMBDA),
+}
+
+ADAPTIVECPP_TARGET_FLAG_PREFIXES = (
+    "--acpp-targets=",
+    "--opensycl-targets=",
+    "--hipsycl-targets=",
+)
+
+
 #: ABI/API-affecting compiler-flag prefixes (ADR-029 D9). Drift in any of these
 #: is treated as a risk signal by the build-evidence diff, not mere noise.
 #:
@@ -145,6 +198,9 @@ ABI_RELEVANT_FLAG_PREFIXES: tuple[str, ...] = (
     # replay unchanged.
     "-fsycl",
     "-fno-sycl",
+    "-sycl-std=",
+    # AdaptiveCpp backend selection controls the SDK macros seen by its AST.
+    *ADAPTIVECPP_TARGET_FLAG_PREFIXES,
 )
 
 
