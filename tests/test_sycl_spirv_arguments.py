@@ -344,12 +344,15 @@ def test_module_scope_specialization_projection_follows_the_selected_leaf(
     assert read_specialization_uses(data, {0, 1}) == expected
 
 
-def _runtime_vector_extract_module(index_kind: str, order: str) -> bytes:
+def _runtime_vector_extract_module(
+    index_kind: str, order: str, *, merge: bool = False, ordinary: bool = False
+) -> bytes:
     def inst(op, *operands):
         return (((len(operands) + 1) << 16) | op, *operands)
 
     indices = {
         "parameter": (),
+        "whole": (),
         "literal": inst(43, 10, 24, 1, 0),
         "null": inst(46, 2, 24),
         "literal_projection": (
@@ -361,27 +364,42 @@ def _runtime_vector_extract_module(index_kind: str, order: str) -> bytes:
         "outside": inst(43, 10, 24, 0, 1),
         "specialization": inst(50, 2, 24, 0),
     }
+    vector = ()
+    if ordinary:
+        vector = inst(43, 2, 40, 3) + inst(43, 2, 41, 5) + inst(44, 6, 42, 40, 41)
+    elif merge:
+        vector = inst(50, 2, 40, 3) + inst(50, 2, 41, 5) + inst(51, 6, 42, 40, 41)
+    source = 38 if merge else (42 if ordinary else 17)
+    use = (
+        inst(62, 21, source)
+        if index_kind == "whole"
+        else inst(77, 2, 25, source, 22 if index_kind == "parameter" else 24)
+        + inst(62, 21, 25)
+    )
     words = (
         0x07230203,
         0x00010000,
         0,
-        32,
+        43 if merge or ordinary else 32,
         0,
         *inst(14, 2, 2),
         *inst(15, 6, 20, ord("K")),
         *inst(71, 4, 1, 0),
         *inst(71, 5, 1, 1),
+        *(inst(71, 40, 1, 2) + inst(71, 41, 1, 3) if merge and not ordinary else ()),
         *(inst(71, 24, 1, 2) if index_kind == "specialization" else ()),
         *inst(19, 1),
         *inst(21, 2, 32, 0),
         *inst(21, 10, 64, 0),
         *inst(23, 6, 2, 2),
+        *(inst(20, 31) + inst(43, 2, 29, 0) if merge else ()),
         *inst(30, 15, 6),
-        *inst(32, 3, 5, 2),
+        *inst(32, 3, 5, 6 if index_kind == "whole" else 2),
         *inst(33, 8, 1, 3, 2),
         *inst(50, 2, 4, 1),
         *inst(50, 2, 5, 7),
         *inst(51, 6, 7, 4, 5),
+        *vector,
         *inst(51, 15, 16, 7),
         *inst(52, 6, 17, 81, 16, 0),  # Projection of a composite member.
         *indices[index_kind],
@@ -389,8 +407,19 @@ def _runtime_vector_extract_module(index_kind: str, order: str) -> bytes:
         *inst(55, 3, 21),
         *inst(55, 2, 22),
         *inst(248, 23),
-        *inst(77, 2, 25, 17, 22 if index_kind == "parameter" else 24),
-        *inst(62, 21, 25),
+        *(
+            inst(171, 31, 32, 22, 29)
+            + inst(250, 32, 35, 36)
+            + inst(248, 35)
+            + inst(249, 37)
+            + inst(248, 36)
+            + inst(249, 37)
+            + inst(248, 37)
+            + inst(245, 6, 38, 7, 35, 42, 36)
+            if merge
+            else ()
+        ),
+        *use,
         *inst(253),
         *inst(56),
     )
@@ -417,6 +446,33 @@ def test_vector_extract_distinguishes_fixed_and_runtime_indices(
     assert read_specialization_uses(data, spec_ids) == {"K": leaves}
 
 
+@pytest.mark.parametrize("order", ["<", ">"])
+@pytest.mark.parametrize(
+    ("index_kind", "leaves"),
+    [
+        ("literal", {1, 3}),
+        ("parameter", {0, 1, 2, 3}),
+        ("whole", {0, 1, 2, 3}),
+        ("outside", None),
+    ],
+)
+def test_merge_projects_each_possible_specialization_vector(index_kind, leaves, order):
+    data = _runtime_vector_extract_module(index_kind, order, merge=True)
+    assert read_specialization_uses(data, {0, 1, 2, 3}) == {"K": leaves}
+
+
+@pytest.mark.parametrize("order", ["<", ">"])
+@pytest.mark.parametrize(
+    ("merge", "index_kind", "leaves"),
+    [(False, "parameter", set()), (True, "parameter", {0, 1}), (True, "literal", {1})],
+)
+def test_vector_uses_include_only_specialization_origins(
+    merge, index_kind, leaves, order
+):
+    data = _runtime_vector_extract_module(index_kind, order, merge=merge, ordinary=True)
+    assert read_specialization_uses(data, {0, 1}) == {"K": leaves}
+
+
 def _locally_stored_specialization_module(case, order):
     def inst(op, *operands):
         return (((len(operands) + 1) << 16) | op, *operands)
@@ -434,6 +490,22 @@ def _locally_stored_specialization_module(case, order):
         "restart": inst(257, 31, 8) + inst(256, 31, 8),
         "ended": inst(257, 31, 8),
     }
+    branch_join = case.startswith("branch_join")
+    stores = inst(62, 30, 13, 2, 4)
+    if branch_join:
+        stores = (
+            inst(171, 50, 51, 24, 4)
+            + inst(250, 51, 37, 38)
+            + inst(248, 37)
+            + stores
+            + inst(249, 41)
+            + inst(248, 38)
+            + inst(62, 30, 49, 2, 4)
+            + inst(249, 41)
+            + inst(248, 41)
+        )
+        if case == "branch_join_escape":
+            stores += inst(57, 1, 39, 40, 29)
     if case == "first_member":
         pointer = inst(124, 18, 32, 29)
     elif case == "whole_load":
@@ -444,7 +516,11 @@ def _locally_stored_specialization_module(case, order):
         # Skip the outer struct's first member via a typed pointer bitcast.
         # The last index selects a lane inside that struct's array member.
         element = 5 if case == "nonzero_pointer_arithmetic" else 4
-        index = 24 if case == "dynamic" else (6 if case == "out_of_bounds" else 5)
+        index = (
+            24
+            if case in ("dynamic", "branch_join_dynamic")
+            else (6 if case == "out_of_bounds" else 5)
+        )
         pointer = inst(124, 17, 33, 29) + inst(70, 18, 32, 33, element, 4, index)
     load_type = 8 if case == "whole_load" else 2
     access = (1,) if case == "volatile" else (2, 4)
@@ -452,17 +528,19 @@ def _locally_stored_specialization_module(case, order):
         0x07230203,
         0x00010000,
         0,
-        45,
+        52 if branch_join else 45,
         0,
         *inst(14, 2, 2),
         *inst(15, 6, 26, ord("K")),
         *inst(71, 9, 1, 0),
         *inst(71, 10, 1, 1),
+        *(inst(71, 45, 1, 2) + inst(71, 46, 1, 3) if branch_join else ()),
         *(inst(72, 8, 0, 35, 4) if case == "explicit_layout" else ()),
         *(inst(71, 7, 6, 8) if case == "explicit_stride" else ()),
         *inst(19, 1),
         *inst(21, 2, 32, 0),
         *inst(21, 3, 8, 0),
+        *(inst(20, 50) if branch_join else ()),
         *inst(43, 2, 4, 0),
         *inst(43, 2, 5, 1),
         *inst(43, 2, 6, 2),
@@ -482,6 +560,15 @@ def _locally_stored_specialization_module(case, order):
         *inst(51, 7, 11, 9, 10),
         *inst(51, 20, 12, 11),
         *inst(51, 8, 13, 12),
+        *(
+            inst(50, 2, 45, 3)
+            + inst(50, 2, 46, 5)
+            + inst(51, 7, 47, 45, 46)
+            + inst(51, 20, 48, 47)
+            + inst(51, 8, 49, 48)
+            if branch_join
+            else ()
+        ),
         *inst(54, 1, 26, 0, 25),
         *inst(55, 16, 23),
         *inst(55, 2, 24),
@@ -491,7 +578,7 @@ def _locally_stored_specialization_module(case, order):
         *inst(124, 19, 31, 29),
         *inst(256, 31, 8),
         *before_store.get(case, ()),
-        *inst(62, 30, 13, 2, 4),
+        *stores,
         *after_store.get(case, ()),
         *pointer,
         *inst(61, load_type, 35, 32, *access),
@@ -519,6 +606,9 @@ def _locally_stored_specialization_module(case, order):
         ("branch", {1}),
         ("branch_local", {1}),
         ("cross_branch", {0, 1}),
+        ("branch_join", {1, 3}),
+        ("branch_join_dynamic", {0, 1, 2, 3}),
+        ("branch_join_escape", {0, 1, 2, 3}),
         ("dynamic", {0, 1}),
         ("escape", {0, 1}),
         ("explicit_layout", {0, 1}),
@@ -534,7 +624,8 @@ def _locally_stored_specialization_module(case, order):
 )
 def test_specialization_loads_narrow_only_proven_local_accesses(case, leaves, order):
     data = _locally_stored_specialization_module(case, order)
-    assert read_specialization_uses(data, {0, 1}) == {"K": leaves}
+    spec_ids = {0, 1, 2, 3} if case.startswith("branch_join") else {0, 1}
+    assert read_specialization_uses(data, spec_ids) == {"K": leaves}
 
 
 def test_stored_kernel_defaults_require_matching_unambiguous_evidence(tmp_path):

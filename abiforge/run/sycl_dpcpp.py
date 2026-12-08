@@ -1530,6 +1530,144 @@ void reduce(queue &q, float *p) {
     }
 
 
+def _branch_join_specialization_fields(
+    left: tuple[int, int], right: tuple[int, int], *, native_vector: bool = False
+) -> dict[str, str]:
+    declaration = (
+        "using Sample = int __attribute__((ext_vector_type(2)));"
+        if native_vector
+        else "struct Sample { int first; int second; };"
+    )
+    projection = "sample[0]" if native_vector else "sample.first"
+    return {
+        "api": "void sibling_default(sycl::queue &, float *);",
+        "globals": f"""{declaration}
+namespace {{
+constexpr sycl::specialization_id<Sample> left_default{{Sample{{{left[0]}, {left[1]}}}}};
+constexpr sycl::specialization_id<Sample> right_default{{Sample{{{right[0]}, {right[1]}}}}};
+}}
+""",
+        "reduce": """class sy_reduce;
+void reduce(queue &q, float *p) {
+  q.single_task<sy_reduce>([=](kernel_handler h) {
+    Sample sample;
+    if (p[2] > 0.0f) {
+      sample = h.get_specialization_constant<left_default>();
+      p[3] += 1.0f;
+    } else {
+      sample = h.get_specialization_constant<right_default>();
+      p[4] += 1.0f;
+    }
+    p[0] = SELECTED_MEMBER;
+  }).wait_and_throw();
+}
+""".replace("SELECTED_MEMBER", projection),
+    }
+
+
+def _branch_join_specialization_sibling(*, native_vector: bool = False) -> str:
+    globals_source = _branch_join_specialization_fields(
+        (17, 23), (19, 29), native_vector=native_vector
+    )["globals"]
+    first = "left[0] + right[0]" if native_vector else "left.first + right.first"
+    return (
+        '#include <sycl/sycl.hpp>\n#include "api.h"\n'
+        + globals_source
+        + """class same_name_branch_sibling;
+void sibling_default(sycl::queue &q, float *p) {
+  q.single_task<same_name_branch_sibling>([=](sycl::kernel_handler h) {
+    const auto left = h.get_specialization_constant<left_default>();
+    const auto right = h.get_specialization_constant<right_default>();
+    p[1] = SIBLING_VALUE;
+  }).wait_and_throw();
+}
+""".replace("SIBLING_VALUE", first)
+    )
+
+
+def _branch_join_specialization_edits() -> tuple[SyclEdit, ...]:
+    selected = SyclEdit(
+        "same_image_branch_join_selected_spec_defaults_changed",
+        _branch_join_specialization_fields((1, 3), (7, 11)),
+        _branch_join_specialization_fields((5, 3), (9, 11)),
+        "the joined read observes the new first member from either branch",
+        frozenset({_SPEC_DEFAULT_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        flags=("-fsycl-targets=spir64", "-fsycl-device-code-split=off"),
+        consumer="fails",
+        consumer_error="both selected specialization defaults changed",
+        consumer_check="""
+    sibling_default(q, p);
+    if (p[1] != 36.0f) return 6;
+    p[2] = 0.0f;
+    p[4] = 12.0f;
+    reduce(q, p);
+    const float right = p[0];
+    if (p[4] != 13.0f) return 2;
+    p[2] = 1.0f;
+    p[3] = 12.0f;
+    reduce(q, p);
+    if (p[3] != 13.0f) return 3;
+    if (p[0] == 5.0f && right == 9.0f) {
+      std::puts("both selected specialization defaults changed");
+      return 4;
+    }
+    if (p[0] != 1.0f || right != 7.0f) return 5;
+""",
+        extra_sources={"sibling.cpp": _branch_join_specialization_sibling()},
+        image_changes={
+            _SPEC_DEFAULT_KIND: frozenset(
+                {
+                    (
+                        "_ZN12_GLOBAL__N_112left_defaultE",
+                        "_ZTS9sy_reduce on spir64 at byte offset 0",
+                        "0x01000000",
+                        "0x05000000",
+                    ),
+                    (
+                        "_ZN12_GLOBAL__N_113right_defaultE",
+                        "_ZTS9sy_reduce on spir64 at byte offset 0",
+                        "0x07000000",
+                        "0x09000000",
+                    ),
+                }
+            )
+        },
+    )
+    unused = replace(
+        selected,
+        name="same_image_branch_join_unused_spec_defaults_changed",
+        new=_branch_join_specialization_fields((1, 5), (7, 13)),
+        why="neither branch contributes the changed second member to the read",
+        expected=frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        consumer="runs",
+        consumer_error="",
+        image_changes={_SPEC_DEFAULT_KIND: frozenset()},
+    )
+    merged = replace(
+        selected,
+        name="same_image_phi_selected_spec_defaults_changed",
+        old=_branch_join_specialization_fields((1, 3), (7, 11), native_vector=True),
+        new=_branch_join_specialization_fields((5, 3), (9, 11), native_vector=True),
+        why="the native vector merge preserves both candidates for the selected lane",
+        extra_sources={
+            "sibling.cpp": _branch_join_specialization_sibling(native_vector=True)
+        },
+    )
+    unused_merged = replace(
+        unused,
+        name="same_image_phi_unused_spec_defaults_changed",
+        old=merged.old,
+        new=_branch_join_specialization_fields((1, 5), (7, 13), native_vector=True),
+        why="changing the unread lane of either merged vector preserves both results",
+        extra_sources=merged.extra_sources,
+    )
+    return selected, unused, merged, unused_merged
+
+
 def _vector_specialization_edits() -> tuple[SyclEdit, ...]:
     sibling = _vector_specialization_sibling(_VECTOR_SPECIALIZATION, "0")
     selected = SyclEdit(
@@ -1835,6 +1973,7 @@ EDITS = (
     _composite_specialization_edit(padded=False, debug=True),
     _resized_composite_specialization_edit(),
     *_vector_specialization_edits(),
+    *_branch_join_specialization_edits(),
     *_legacy_image_argument_edits(),
     *_legacy_image_argument_edits(target=_CPU_AOT_TARGET),
     *_legacy_image_argument_edits(target="intel_gpu_bmg"),

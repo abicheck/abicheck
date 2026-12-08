@@ -273,8 +273,8 @@
       "abicheck/extract/sycl_properties.py": "76a275f99e52542a217d9715bcb6c42801c53c1dc9459946a6fec475dd6c8269",
       "abicheck/extract/sycl_runtime_versions.py": "33627d1269b241a9d55f9f177e501bd9ce066697202ab38ed8b4c0db2a3a89b2",
       "abicheck/extract/sycl_spirv_arguments.py": "138506487052f1ca98087c96de40be368b7cc2d5a93b6727ccdb22349408117b",
-      "abicheck/extract/sycl_spirv_local_memory.py": "42e590d763e845efe2d33e243354c2b966ff01d983320e0cda511739d20d4556",
-      "abicheck/extract/sycl_spirv_specialization.py": "2cdfebe802afcc22394c445613e1dc5cea8784a994151a646bf8a71e7d8723ed",
+      "abicheck/extract/sycl_spirv_local_memory.py": "dfa380176ba81f6a667c9f8cb92aa372fbc3ebd7a1679e74254661fa397f9518",
+      "abicheck/extract/sycl_spirv_specialization.py": "008561cff5e58a3a80e174f04791d8251cf6bf1e541bf2962278104789a5ae7f",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
@@ -303,9 +303,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "2ecc3e4f1216faff73022513079e22bbd1093060abfc590c6d28e9d29f401af9",
+    "fingerprint": "422bee2e647694175c7e0f12e3201e29c42891f2d47b8300cb1c5c6fa188e606",
     "generation": 138,
-    "reason": "Record SYCL resource argument and PI version facts and prove specialization reads from a dominating or same-block private store."
+    "reason": "Project typed specialization constants selected through branched local stores and SPIR-V merges"
   },
   "resolver": {
     "files": {

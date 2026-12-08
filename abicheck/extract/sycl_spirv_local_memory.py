@@ -60,9 +60,9 @@ class LocalMemoryTypes:
 
 @dataclass
 class _Slot:
-    store: int | None = None
-    store_block: int = 0
+    stores: dict[int, int] = field(default_factory=dict)
     reads: set[tuple[int, ...]] = field(default_factory=set)
+    unproven_order: bool = False
     uncertain: bool = False
     ended: bool = False
 
@@ -121,7 +121,7 @@ class LocalSpecializationMemory:
             if pointer := self.aliases.get(args[0]):
                 if op == _LIFETIME_STOP:
                     pointer.slot.ended = True
-                elif pointer.slot.store is not None:
+                elif pointer.slot.stores:
                     pointer.slot.uncertain = True
             return None
         for pointer_id in self.aliases.keys() & args:
@@ -130,16 +130,28 @@ class LocalSpecializationMemory:
 
     def selected(self) -> Iterable[tuple[int, set[tuple[int, ...]] | None]]:
         for slot in self.stores:
-            if slot.store is not None:
-                paths = slot.reads if slot.reads and not slot.uncertain else None
-                yield slot.store, paths
+            values = set(slot.stores.values())
+            paths = None
+            # A read can observe any whole-object write from another block.
+            # Project onto every candidate instead of guessing its predecessor.
+            if (
+                slot.reads
+                and not slot.uncertain
+                and (len(slot.stores) > 1 or not slot.unproven_order)
+            ):
+                if len(values) > 1:
+                    self.budget -= len(values) * len(slot.reads)
+                if self.budget >= 0:
+                    paths = slot.reads
+            for value in values:
+                yield value, paths
 
     def _store(
         self, pointer: _Pointer, value: int, operands: tuple[int, ...]
     ) -> int | None:
         slot = pointer.slot
         if (
-            slot.store is None
+            self.labels not in slot.stores
             and self.labels > 0
             and not slot.ended
             and not slot.uncertain
@@ -147,9 +159,9 @@ class LocalSpecializationMemory:
             and self.composites.get(value) == pointer.pointee
             and _ordinary_access(operands)
         ):
-            slot.store = value
-            slot.store_block = self.labels
-            self.stores.append(slot)
+            if not slot.stores:
+                self.stores.append(slot)
+            slot.stores[self.labels] = value
             return value
         slot.uncertain = True
         return None
@@ -159,10 +171,7 @@ class LocalSpecializationMemory:
     ) -> None:
         slot = pointer.slot
         if (
-            slot.store is None
-            # The entry block dominates the rest of the function. In other
-            # blocks a store only proves initialization for later local reads.
-            or slot.store_block not in (1, self.labels)
+            not slot.stores
             or slot.ended
             or pointer.path is None
             or pointer.pointee != result_type
@@ -170,6 +179,10 @@ class LocalSpecializationMemory:
         ):
             slot.uncertain = True
         else:
+            # One store in a different, non-entry block may not dominate
+            # this read. Leave single-store cases conservative.
+            if 1 not in slot.stores and self.labels not in slot.stores:
+                slot.unproven_order = True
             slot.reads.add(pointer.path)
 
     def _alias(self, op: int, args: tuple[int, ...], source: _Pointer) -> None:

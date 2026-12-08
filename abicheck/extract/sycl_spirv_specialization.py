@@ -34,6 +34,8 @@ _EXT_INST_IMPORT, _EXT_INST = 11, 12
 _EXT_INST_WITH_FORWARD_REFS = 4433
 _CALL, _STORE, _COPY_OBJECT, _LABEL, _RETURN_VALUE = 57, 62, 83, 248, 254
 _VECTOR_EXTRACT_DYNAMIC, _COMPOSITE_EXTRACT = 77, 81
+_PHI = 245
+_MAX_PHI_ORIGINS = 8
 _ENQUEUE_KERNEL = 292
 _ALIAS_DECLARATIONS = {5911, 5912, 5913}  # Intel alias domain, scope, and scope list
 _SCALAR_CONVERSIONS = frozenset(range(109, 117)) | {
@@ -85,6 +87,7 @@ class _SpecializationValues:
     integer_literals: dict[int, int]
     composite_types: dict[int, int]
     memory_types: LocalMemoryTypes
+    merges: dict[int, tuple[int, ...]]
 
     def element(self, value: int, indices: tuple[int, ...]) -> int | None:
         for index in indices:
@@ -114,6 +117,7 @@ def _specialization_results(
     integer_literals: dict[int, int] = {}
     composite_types: dict[int, int] = {}
     memory_types = LocalMemoryTypes()
+    merges: dict[int, tuple[int, ...]] = {}
     for op, start, end in _instructions(data, order):
         count = (end - start) // 4
         if op == _DECORATE and count == 3:
@@ -142,6 +146,15 @@ def _specialization_results(
                 if result in projections:
                     return None
                 projections[result] = projection
+        elif op == _PHI and 4 <= count <= 2 + 2 * _MAX_PHI_ORIGINS and count % 2 == 0:
+            result_type, result, *incoming = struct.unpack_from(
+                f"{order}{count}I", data, start
+            )
+            origins = tuple(dict.fromkeys(incoming[::2]))
+            if all(composite_types.get(origin) == result_type for origin in origins):
+                if result in merges:
+                    return None
+                merges[result] = origins
         elif op == _TYPE_INT and count == 3:
             result, width, _ = struct.unpack_from(order + "III", data, start)
             if 0 < width <= 64:
@@ -168,14 +181,17 @@ def _specialization_results(
         or not scalars.isdisjoint(composites)
         or not projections.keys().isdisjoint(composites)
         or not projections.keys().isdisjoint(scalars)
-        or not integer_literals.keys().isdisjoint(
+        or not merges.keys().isdisjoint(
             scalars | composites.keys() | projections.keys()
+        )
+        or not integer_literals.keys().isdisjoint(
+            scalars | composites.keys() | projections.keys() | merges.keys()
         )
     ):
         return None
     leaves = {result: {spec_id} for result, spec_id in results.items()}
     values = _SpecializationValues(
-        leaves, composites, integer_literals, composite_types, memory_types
+        leaves, composites, integer_literals, composite_types, memory_types, {}
     )
     derived = composites.keys() | projections.keys()
     graph = TopologicalSorter(
@@ -209,6 +225,11 @@ def _specialization_results(
                 if budget < 0:
                     return None
                 leaves.setdefault(result, set()).update(used)
+    values.merges.update(
+        (result, tracked)
+        for result, origins in merges.items()
+        if (tracked := tuple(origin for origin in origins if origin in leaves))
+    )
     return values
 
 
@@ -223,7 +244,25 @@ def _value_operands(op: int, args: tuple[int, ...]) -> tuple[int, ...]:
         return args[:1]
     if op == _CALL:
         return args[3:]
+    if op == _PHI and len(args) >= 4 and len(args) % 2 == 0:
+        return args[2::2]  # Incoming labels occupy the other half of the pairs.
     return ()
+
+
+def _record_projection(
+    active: _FunctionUses,
+    values: _SpecializationValues,
+    source: int,
+    indices: tuple[int, ...],
+) -> None:
+    for origin in values.merges.get(source, (source,)):
+        if origin not in values.leaves:
+            continue
+        member = values.element(origin, indices)
+        if member is None:
+            active.unknown.add(origin)
+        elif member in values.leaves:
+            active.values.add(member)
 
 
 def _local_storage_values(
@@ -311,6 +350,8 @@ def _module_uses(
             # Non-semantic sets can refer to constants for debug information.
             if import_name.startswith("NonSemantic."):
                 continue
+            if op == _PHI and len(args) >= 2 and args[1] in values.merges:
+                continue  # The merge's inputs are recorded at its uses.
             mentions = ids.intersection(args)
             if active is None:
                 # Composite declarations are already tracked by their result.
@@ -322,6 +363,8 @@ def _module_uses(
                     and op not in _NON_VALUE_GLOBALS
                 ):
                     unknown.update(mentions)
+                    if values.merges:
+                        unknown.update(values.merges.keys() & args)
                 continue
             # We only resolve direct calls and the OpenCL standard intrinsics.
             if (
@@ -337,16 +380,19 @@ def _module_uses(
                     return None
                 active.calls.add(args[2])
             deferred = memory.observe(op, args) if memory is not None else None
+            if values.merges:
+                merged_mentions = values.merges.keys() & args
+                if (
+                    op in (_COMPOSITE_EXTRACT, _VECTOR_EXTRACT_DYNAMIC)
+                    and len(args) >= 3
+                ):
+                    merged_mentions.discard(args[2])  # Projected below.
+                for merged in merged_mentions:
+                    active.values.update(values.merges[merged])
             if op == _COMPOSITE_EXTRACT:
                 if len(args) < 4:
                     return None
-                source = args[2]
-                if source in values.leaves:
-                    member = values.element(source, args[3:])
-                    if member is None:
-                        active.unknown.add(source)
-                    elif member in values.leaves:
-                        active.values.add(member)
+                _record_projection(active, values, args[2], args[3:])
                 continue  # The remaining operands are literals, types, and result IDs.
             if op == _VECTOR_EXTRACT_DYNAMIC:
                 if len(args) != 4:
@@ -354,13 +400,12 @@ def _module_uses(
                 source, index = args[2:]
                 if index in ids:
                     active.values.add(index)
-                if source in ids:
-                    if (literal := values.integer_literals.get(index)) is None:
-                        active.values.add(source)
-                    elif (member := values.element(source, (literal,))) is None:
-                        active.unknown.add(source)
-                    elif member in ids:
-                        active.values.add(member)
+                if (literal := values.integer_literals.get(index)) is None:
+                    active.values.update(
+                        ids.intersection(values.merges.get(source, (source,)))
+                    )
+                else:
+                    _record_projection(active, values, source, (literal,))
                 continue
             uses = ids.intersection(_value_operands(op, args))
             if deferred is not None:
