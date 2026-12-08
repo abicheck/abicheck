@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -75,6 +76,14 @@ def compare(
 RUNTIME_SWITCH_KINDS = frozenset(
     {"sycl_implementation_changed", "sycl_image_target_removed"}
 )
+UR_ADAPTER_LIBRARIES = (
+    "libur_adapter_level_zero.so.0",
+    "libur_adapter_level_zero_v2.so.0",
+)
+_UR_ADAPTER_LOOKUP = """import ctypes, sys
+for name in sys.argv[1:]:
+    assert ctypes.CDLL(name).urGetAdapterProcAddrTable
+"""
 _RUNTIME_SWITCH_PRODUCER = """#include <sycl/sycl.hpp>
 
 extern "C" int runtime_sample(int input) {
@@ -177,6 +186,67 @@ def compare_runtime_switch(out: Path) -> dict:
     if implementations != [("dpcpp", "adaptivecpp")]:
         raise RuntimeError(f"Unexpected runtime migration evidence: {implementations}")
     return outcome
+
+
+def compare_runtime_adapter_inventory(out: Path) -> dict[str, dict]:
+    """Compare distribution layouts using the DPC++ SDK's genuine UR adapters."""
+    out = out.resolve()
+    runtime = ICPX.runtime_libdir()
+    runtime_library = (runtime / "libsycl.so").resolve(strict=True)
+    provider = out / "libprobe.so"
+    build(provider, ("campaign_anchor",))
+    env = {
+        **os.environ,
+        "LD_LIBRARY_PATH": os.pathsep.join(
+            part
+            for part in (str(runtime), os.environ.get("LD_LIBRARY_PATH", ""))
+            if part
+        ),
+    }
+    saved = {}
+    for variant, names in (
+        ("all", UR_ADAPTER_LIBRARIES),
+        ("one", UR_ADAPTER_LIBRARIES[:1]),
+        ("relocated", UR_ADAPTER_LIBRARIES),
+        ("unchanged", UR_ADAPTER_LIBRARIES),
+    ):
+        directory = out / variant
+        directory.mkdir()
+        (directory / "libsycl.so").symlink_to(runtime_library)
+        library = directory / provider.name
+        shutil.copyfile(provider, library)
+        search = directory
+        if variant == "relocated":
+            search = directory / "sycl"
+            search.mkdir()
+        staged = []
+        for name in names:
+            destination = search / name
+            destination.symlink_to((runtime / name).resolve(strict=True))
+            staged.append(str(destination))
+        subprocess.run(
+            [sys.executable, "-c", _UR_ADAPTER_LOOKUP, *staged],
+            check=True,
+            env=env,
+            timeout=60,
+        )
+        saved[variant] = out / f"{variant}.abi.json"
+        dump(library, saved[variant])
+
+    return {
+        name: compare(out, name, saved[before], saved[after], expected)
+        for name, before, after, expected in (
+            ("adapter_removed", "all", "one", ["sycl_plugin_removed"]),
+            ("adapter_added", "one", "all", ["sycl_plugin_added"]),
+            (
+                "adapter_relocated",
+                "all",
+                "relocated",
+                ["sycl_plugin_search_path_changed"],
+            ),
+            ("adapter_inventory_unchanged", "all", "unchanged", []),
+        )
+    }
 
 
 def main() -> int:

@@ -18,7 +18,7 @@ edits, acpp for the AdaptiveCpp edits of `run/sycl_acpp.py`;
 `ABICHECK_SYCL_TOOLCHAIN` selects), the tests carry the registered `sycl`
 marker, and every judged edit is a `sycl`-tier coverage cell, so
 `verified_floor["sycl"]` holds the kinds real builds verified and
-`scripts/run_sycl_lane.py` fails CI when one drops. The floor covers 14 of
+`scripts/run_sycl_lane.py` fails CI when one drops. The floor covers 17 of
 the 22 SYCL-specific kinds, plus generic C++ and source findings exercised
 by SYCL clients.
 
@@ -27,7 +27,7 @@ by SYCL clients.
 | Kind | Generator | Ledger |
 |---|---|---|
 | `SYCL_IMAGE_TARGET_REMOVED`, `SYCL_IMAGE_PACKAGING_CHANGED`, `SYCL_IMAGE_COVERAGE_UNKNOWN` | `operators/sycl.py` on `c_elf` (`elf.sycl`). DPC++ verifies target removal and compression on linked shared libraries and coverage loss in a compiled relocatable object with a damaged offload container | covered |
-| `SYCL_PLUGIN_ADDED`, `SYCL_PLUGIN_REMOVED`, `SYCL_PI_ENTRYPOINT_ADDED`, `SYCL_PI_ENTRYPOINT_REMOVED`, `SYCL_PI_VERSION_CHANGED`, `SYCL_PLUGIN_SEARCH_PATH_CHANGED`, `SYCL_IMPLEMENTATION_CHANGED` | `operators/sycl.py` on the gated `c_sycl_rt` seed (`build.siblings`: `libsycl.so`/`libacpp-rt.so` and `libpi_*.so` built beside the library, a `sycl/` directory) | covered |
+| `SYCL_PLUGIN_ADDED`, `SYCL_PLUGIN_REMOVED`, `SYCL_PI_ENTRYPOINT_ADDED`, `SYCL_PI_ENTRYPOINT_REMOVED`, `SYCL_PI_VERSION_CHANGED`, `SYCL_PLUGIN_SEARCH_PATH_CHANGED`, `SYCL_IMPLEMENTATION_CHANGED` | `operators/sycl.py` on the gated `c_sycl_rt` seed (`build.siblings`: `libsycl.so`/`libacpp-rt.so` and `libpi_*.so` built beside the library, a `sycl/` directory). `run/sycl_plugins.py` also verifies inventory and search-path changes with real DPC++ Level Zero UR adapters | covered |
 | `SYCL_RUNTIME_VERSION_CHANGED`, `SYCL_BACKEND_DRIVER_REQ_CHANGED` | `operators/sycl.py` on `c_sycl_rt`: the runtime's versioned file (`libsycl.so.9.0.0`) and the driver SONAME the plugin `dlopen`s (`libOpenCL.so.1`), read by `abicheck/extract/sycl_runtime_versions.py` | covered |
 | `SYCL_KERNEL_ASPECT_REQUIRED`, `SYCL_KERNEL_LAUNCH_SIZE_REQUIRED`, `SYCL_KERNEL_REMOVED`, `SYCL_DEVICE_GLOBAL_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_REMOVED`, `SYCL_SPEC_CONSTANT_DEFAULT_CHANGED`, `SYCL_DEVICE_EXPORT_REMOVED` | `operators/sycl.py` on `c_elf` (`elf.sycl_props`: DPC++ property sets) | covered |
 | `SYCL_KERNEL_ARGUMENT_ABI_CHANGED` | `run/sycl_dpcpp.py` executes an old direct-launch client on OpenCL CPU and verifies native PVC and BMG argument widths in DPC++ AOT builds | covered |
@@ -167,6 +167,14 @@ and OpenMP respectively and returns 11 on both sides. The stored
 snapshots report the runtime implementation change from DPC++ to
 AdaptiveCpp and the removal of the SPIR-V target. Comparing the
 original snapshot with itself yields no SYCL findings.
+
+The adapter inventory case stages the SDK's two Level Zero UR binaries in
+different distribution layouts. A separate process loads each staged adapter
+and resolves `urGetAdapterProcAddrTable`. Comparing saved snapshots identifies
+adding or removing an adapter and moving both into the `sycl/` search
+directory. A second copy of the original layout yields no SYCL findings.
+The oracle verifies loader-facing ABI on CPU. Device execution still needs
+Level Zero hardware.
 
 At Khronos CTS revision `9cdbac28`, the three group barrier cases and
 the integer subgroup broadcast and selection case passed on DPC++ with

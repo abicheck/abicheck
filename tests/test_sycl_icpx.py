@@ -18,7 +18,12 @@ from elftools.elf.elffile import ELFFile
 
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
 from abiforge.run.sycl_headers import HEADER_EDITS, judge_header
-from abiforge.run.sycl_plugins import RUNTIME_SWITCH_KINDS, compare_runtime_switch
+from abiforge.run.sycl_plugins import (
+    RUNTIME_SWITCH_KINDS,
+    UR_ADAPTER_LIBRARIES,
+    compare_runtime_adapter_inventory,
+    compare_runtime_switch,
+)
 from abiforge.run.sycl_source import (
     SOURCE_REPLAY_EDITS,
     judge_source_replay,
@@ -92,6 +97,25 @@ def test_runtime_implementation_switch_preserves_a_frozen_c_client(tmp_path):
         passed=outcome["matches"],
     )
     assert outcome["matches"], outcome
+
+
+@_icpx
+def test_real_ur_adapter_inventory_changes(tmp_path):
+    runtime = ICPX.runtime_libdir()
+    if shutil.which("cc") is None or not all(
+        (runtime / name).is_file() for name in ("libsycl.so", *UR_ADAPTER_LIBRARIES)
+    ):
+        pytest.skip("requires a C compiler and the DPC++ Level Zero UR adapters")
+    outcomes = compare_runtime_adapter_inventory(tmp_path)
+    for name, outcome in outcomes.items():
+        record(
+            ICPX,
+            name,
+            expected=outcome["expected"],
+            kinds=outcome["actual"],
+            passed=outcome["matches"],
+        )
+    assert all(outcome["matches"] for outcome in outcomes.values()), outcomes
 
 
 @_icpx
