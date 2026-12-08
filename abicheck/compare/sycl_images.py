@@ -6,7 +6,11 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import ElfMetadata
 
-_LEGACY_FORMAT = {"Zstd+ELF": "ELF", "Zstd+SPIR-V": "SPIR-V"}
+_LEGACY_FORMAT = {
+    "Zstd+ELF": "ELF",
+    "Zstd+SPIR-V": "SPIR-V",
+    "Zstd+fatbinary": "fatbinary",
+}
 
 
 def compare_sycl_images(old: ElfMetadata, new: ElfMetadata) -> list[Change]:

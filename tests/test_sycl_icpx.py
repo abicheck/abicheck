@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from elftools.elf.elffile import ELFFile
 
-from abiforge.run import sycl_mixed_opencl, sycl_opencl_usm
+from abiforge.run import sycl_cuda, sycl_mixed_opencl, sycl_opencl_usm
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
 from abiforge.run.sycl_headers import HEADER_EDITS, judge_header
 from abiforge.run.sycl_plugins import (
@@ -67,6 +67,14 @@ def test_opencl_usm_copies_across_subdevices(tmp_path, toolchain):
         record(toolchain, edit.name, expected=edit.also, unavailable=reason)
         pytest.skip(reason)
     assert judge(edit, tmp_path, toolchain=toolchain).problems == []
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+def test_cuda_native_images_and_argument_layouts(tmp_path, toolchain):
+    if reason := sycl_cuda.unavailable(toolchain):
+        sycl_cuda.record_unavailable(toolchain, reason)
+        pytest.skip(reason)
+    assert sycl_cuda.judge(tmp_path, toolchain) == []
 
 
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)

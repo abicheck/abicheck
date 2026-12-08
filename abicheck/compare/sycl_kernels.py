@@ -117,8 +117,8 @@ def _launch_target(row: dict[str, Any]) -> str | None:
     target = image.get("target")
     if not isinstance(target, str) or target in ("", "unknown"):
         return None
-    if image.get("format") == "zebin" and "@" not in target:
-        return None  # Products sharing spir64_gen need the IntelGT product note.
+    if image.get("format") in ("zebin", "cubin") and "@" not in target:
+        return None  # Do not pair unqualified native GPU targets.
     return target
 
 
@@ -271,7 +271,7 @@ def _argument_shapes(
             continue
         target, arguments = image["target"], image["arguments"]
         encoding = image.get("format", "spirv")
-        if encoding not in ("spirv", "zebin", "opencl-cpu-aot"):
+        if encoding not in ("spirv", "zebin", "opencl-cpu-aot", "cubin"):
             continue
         if arguments is None:
             unknown_targets.add((encoding, target))

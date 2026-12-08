@@ -13,6 +13,7 @@ from elftools.elf.sections import SymbolTableSection
 
 from .elf_string_table import buffered_string_table, string_table_of
 from .elf_symbol_fastpath import iter_local_object_spans
+from .sycl_cuda_arguments import is_cuda_fatbinary, read_cuda_arguments
 from .sycl_image_payload import ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_offload_binary import read_offload_binaries as read_offload_binaries
 from .sycl_zebin_arguments import is_zebin_header, read_zebin_arguments
@@ -140,6 +141,10 @@ def _image(
         data = decompress_sycl_payload(data) or b""
     if len(data) < 20:
         return "", "unknown", None
+    if known_section and is_cuda_fatbinary(data):
+        target, _ = read_cuda_arguments(data, include_layout=False)
+        if target:
+            return target, "Zstd+fatbinary" if compressed else "fatbinary", None
     if indexed and is_zebin_header(data[:20]):
         product, _ = read_zebin_arguments(data, include_layout=False)
         if product:

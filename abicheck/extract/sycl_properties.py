@@ -28,6 +28,7 @@ from elftools.elf.relocation import RelocationSection, RelrRelocationSection
 from ..model.elf_facts import SyclSpecMemberDefault
 from ..model.execution_cache import memoized_property
 from .elf_bulk_entries import relocations_of
+from .sycl_cuda_arguments import CUDA_TARGET, is_cuda_fatbinary, read_cuda_arguments
 from .sycl_image_payload import MAX_IMAGE_BYTES, ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_opencl_cpu_arguments import is_opencl_cpu_header, read_opencl_cpu_arguments
 from .sycl_spirv_arguments import read_kernel_arguments
@@ -334,6 +335,7 @@ def _read_image_evidence(
     recognized = (
         compressed
         or is_zebin_header(header)
+        or (target == CUDA_TARGET and is_cuda_fatbinary(header))
         or (target == _OPENCL_CPU_TARGET and is_opencl_cpu_header(header))
         or header.startswith(_SPIRV_MAGICS)
     )
@@ -345,7 +347,9 @@ def _read_image_evidence(
     if compressed and payload is not None:
         payload = decompress_sycl_payload(payload)
     decoded_header = (payload or header)[:20]
-    if is_zebin_header(decoded_header) or (
+    if target == CUDA_TARGET:
+        row["kernel_arguments"] = _cuda_image_arguments(payload, kernels)
+    elif is_zebin_header(decoded_header) or (
         target == "spir64_gen" and not decoded_header.startswith(_SPIRV_MAGICS)
     ):
         row["kernel_arguments"] = _zebin_image_arguments(target, payload, kernels)
@@ -449,6 +453,21 @@ def _zebin_image_arguments(
         if kernels is not None and parsed is not None:
             result["arguments"] = {name: parsed.get(name) for name in kernels}
     return result
+
+
+def _cuda_image_arguments(
+    payload: bytes | None, kernels: set[str] | None
+) -> dict[str, Any]:
+    target, parsed = read_cuda_arguments(payload) if payload is not None else ("", None)
+    return {
+        "target": target or CUDA_TARGET,
+        "format": "cubin",
+        "arguments": (
+            {name: parsed.get(name) for name in kernels}
+            if kernels is not None and parsed is not None
+            else None
+        ),
+    }
 
 
 def _entry_names(image: _Image, begin: int | None, end: int | None) -> set[str] | None:

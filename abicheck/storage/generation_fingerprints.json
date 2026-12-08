@@ -265,12 +265,13 @@
       "abicheck/extract/semantic_normalizer_template_args.py": "9e07ae6b02395411ad22cbd02e2acbe3f9d70b5a33283b606a9296ba9d55b1b2",
       "abicheck/extract/stdlib_local_origin.py": "c489a6ff7e3e66f09f9f50835d7a2e909bb77b8c86ea7571e15d1b15bee216a7",
       "abicheck/extract/surface_fact_producers.py": "3a6c9b3a355342de1f4658a2154f9769dde9c1165dd7b90aba7d449f5f6b7cda",
+      "abicheck/extract/sycl_cuda_arguments.py": "8940433cc2de8acbbce7a76018e343745f74719ce6f91d2bae45a7cc6a36cf5b",
       "abicheck/extract/sycl_hcf.py": "e04dd70d90033121f550fa37a417d2cca2766d8750a05dc7caf0e6b97491bacc",
       "abicheck/extract/sycl_image_payload.py": "ed6ef6cb556d685c46c3b9fe03585775f1ed57361e9e37a0642a91dddd45845d",
-      "abicheck/extract/sycl_images.py": "aea791654208e593b692a8f46687042c60307867cce97f94a0ed76681708b52e",
+      "abicheck/extract/sycl_images.py": "9b166df7742d15ea48f4d575a6686c7e56aa72ab9351014f19c138b9d4de4c2e",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "f53ed3f5f2c334e9a3bec7ba679ac0f7ae61153ef241ea96d7e3454243f9aebe",
-      "abicheck/extract/sycl_properties.py": "9a1b4e25228ffe1643a505a2df331364ba9af373f5c61cfb6bcc4ea033aafdf0",
+      "abicheck/extract/sycl_properties.py": "64ddda8b617884eac444826bd5ecf857cc0e1f8300e64b1eacc6b70554aa7846",
       "abicheck/extract/sycl_runtime_versions.py": "33627d1269b241a9d55f9f177e501bd9ce066697202ab38ed8b4c0db2a3a89b2",
       "abicheck/extract/sycl_spirv_arguments.py": "138506487052f1ca98087c96de40be368b7cc2d5a93b6727ccdb22349408117b",
       "abicheck/extract/sycl_spirv_linkage.py": "4831213ee2594ed80af55793fa6f35d328deca7711117403af52e2cf76e7401c",
@@ -304,9 +305,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "bbb48348b42fdc82577c1d520cb479737001766c855346c1a2ea866c8ad1b563",
+    "fingerprint": "213f260a16cd74d80f0bc059e9e9bb31c05ee2bf0c55e153bc3ddd849e481482",
     "generation": 140,
-    "reason": "Record SYCL image linkage and compiler-resolved aliases alongside reusable CastXML observations"
+    "reason": "Record CUDA fatbinary target and argument evidence alongside SYCL linkage and compiler-resolved aliases"
   },
   "resolver": {
     "files": {

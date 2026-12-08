@@ -630,7 +630,7 @@ The optional binary extension `abicheck.elf_sycl_images` enumerates images
 delimited by DPC++ local payload symbols. Several rows can name one section.
 An indexed row has `image_indexed: "yes"`. Images from older snapshots can
 be compared at section granularity. Recorded image formats include
-`SPIR-V`, `Zstd+SPIR-V`, native ELF and `unknown`.
+`SPIR-V`, `Zstd+SPIR-V`, native ELF, CUDA `fatbinary` and `unknown`.
 Packaging comparison uses the distinct target, format and section tuples.
 The inventory preserves every readable payload, including when the compiler
 repartitions kernels within an existing tuple.
@@ -653,6 +653,11 @@ explicit argument positions and input widths. Intel OpenCL CPU AOT rows
 use `format: "opencl-cpu-aot"` and retain the `spir64_x86_64` target.
 The CPU reader handles scalar and aggregate byte widths and global and
 constant pointers from the versioned native `.ocl.meta` records.
+CUDA fatbinaries with a native cubin record the architecture and its
+feature suffix, for example `nvptx64@sm_90a`. Their argument rows use
+`format: "cubin"` and carry byte widths and offsets from the parameter bank,
+for example `8B@0` and `4B@8`. The checker pairs these layouts by the
+registered kernel and native architecture.
 A null layout marks unknown evidence, including unsupported metadata
 versions or argument kinds. Indexed Intel GPU image inventories also use
 the product IP version to identify images that share a section or target.

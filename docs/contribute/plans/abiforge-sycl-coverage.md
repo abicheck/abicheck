@@ -30,7 +30,7 @@ by SYCL clients.
 | `SYCL_PLUGIN_ADDED`, `SYCL_PLUGIN_REMOVED`, `SYCL_PI_ENTRYPOINT_ADDED`, `SYCL_PI_ENTRYPOINT_REMOVED`, `SYCL_PI_VERSION_CHANGED`, `SYCL_PLUGIN_SEARCH_PATH_CHANGED`, `SYCL_IMPLEMENTATION_CHANGED` | `operators/sycl.py` on the gated `c_sycl_rt` seed (`build.siblings`: `libsycl.so`/`libacpp-rt.so` and `libpi_*.so` built beside the library, a `sycl/` directory). `run/sycl_plugins.py` also verifies inventory and search-path changes with real DPC++ Level Zero UR adapters | covered |
 | `SYCL_RUNTIME_VERSION_CHANGED`, `SYCL_BACKEND_DRIVER_REQ_CHANGED` | `operators/sycl.py` on `c_sycl_rt`: the runtime's versioned file (`libsycl.so.9.0.0`) and the driver SONAME the plugin `dlopen`s (`libOpenCL.so.1`), read by `abicheck/extract/sycl_runtime_versions.py` | covered |
 | `SYCL_KERNEL_ASPECT_REQUIRED`, `SYCL_KERNEL_LAUNCH_SIZE_REQUIRED`, `SYCL_KERNEL_REMOVED`, `SYCL_DEVICE_GLOBAL_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_REMOVED`, `SYCL_SPEC_CONSTANT_DEFAULT_CHANGED`, `SYCL_DEVICE_EXPORT_REMOVED` | `operators/sycl.py` on `c_elf` (`elf.sycl_props`: DPC++ property sets) | covered |
-| `SYCL_KERNEL_ARGUMENT_ABI_CHANGED` | `run/sycl_dpcpp.py` executes an old direct-launch client on OpenCL CPU and verifies native PVC and BMG argument widths in DPC++ AOT builds | covered |
+| `SYCL_KERNEL_ARGUMENT_ABI_CHANGED` | `run/sycl_dpcpp.py` verifies OpenCL CPU launches and native PVC and BMG widths. `run/sycl_cuda.py` checks CUBIN parameter layouts with NVIDIA's `cuobjdump` | covered |
 | `SYCL_OVERLOAD_SET_REMOVED` | `operators/sycl.py` on the gated `cxx_sycl` seed (each entry point has a host and a `sycl::queue&` overload; the queue type is only declared, so g++ and clang build it); `run/onedal_sycl.py` checks the same on oneDAL with icpx | covered |
 
 The siblings are plain C shared objects: they model the runtime inventory a
@@ -69,7 +69,7 @@ edit there; **none** marks a catalog gap (no kind exists).
 | Cross-module device code | `SYCL_EXTERNAL` functions and SPIR-V linkage from OpenCL C | export removed, device signature change, or imported function without a replacement definition | `SYCL_DEVICE_EXPORT_REMOVED` uses `SYCL/exported symbols` and reachable SPIR-V linkage. A signature change can also carry the host `func_params_changed` (`run/sycl_dpcpp.py` `device_export_signature_changed`) |
 | Device globals | `device_global<T>` | type change (size) | `SYCL_DEVICE_GLOBAL_SIZE_CHANGED`; removal: host `var_removed` |
 | Specialization constants | `specialization_id<T>` | type (size) change, removal, default change | `SYCL_SPEC_CONSTANT_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_REMOVED`, `SYCL_SPEC_CONSTANT_DEFAULT_CHANGED` |
-| Kernel arguments | named kernels, scalar captures, by-value device-copyable structs | changed argument representation at a named device entry point | `SYCL_KERNEL_ARGUMENT_ABI_CHANGED` for DPC++ OpenCL SPIR-V and native Intel GPU Zebin images on x86-64 ELF. The selected header context can also yield generic L2 layout findings. |
+| Kernel arguments | named kernels, scalar captures, by-value device-copyable structs | changed argument representation at a named device entry point | `SYCL_KERNEL_ARGUMENT_ABI_CHANGED` for DPC++ OpenCL SPIR-V, Intel CPU AOT, Intel GPU Zebin and NVIDIA cubins on x86-64 ELF. The selected header context can also yield generic L2 layout findings. |
 | Device images | `-fsycl-targets` (spir64, spir64_gen AOT, nvptx64, amdgcn) | target removed, packaging changed | `SYCL_IMAGE_TARGET_REMOVED`, `SYCL_IMAGE_PACKAGING_CHANGED`, `SYCL_IMAGE_COVERAGE_UNKNOWN` |
 | Kernel identity | kernel names (`-fsycl-unnamed-lambda`), `kernel_id`, `kernel_bundle` | kernel removed or renamed | `SYCL_KERNEL_REMOVED`, including kernels with no arguments from DPC++ registration |
 | Kernel requirements | `[[sycl::device_has]]`/aspects, `reqd_work_group_size`, `reqd_sub_group_size`, kernel properties | requirement added, required work-group dimensions changed | `SYCL_KERNEL_ASPECT_REQUIRED`, `SYCL_KERNEL_LAUNCH_SIZE_REQUIRED` |
@@ -566,6 +566,14 @@ named kernel's scalar capture from 32 to 64 bits gives one finding for each
 product IP version. A body-only control preserves the input widths. The
 compressed variant runs under the new offload driver. These checks use
 compiled native images and the existing comparison pipeline.
+
+The CUDA campaign builds fatbinaries for `sm_80`, `sm_90` and `sm_90a`
+with DPC++ and CUDA 13.2 offline tools. NVIDIA's `cuobjdump` confirms that
+widening the second argument from 4 to 8 bytes preserves its offset on both
+tested architectures. Live and saved comparisons report the change for
+each architecture. Removing `sm_90a` preserves `sm_90`, and removing CUDA
+from a mixed SPIR-V and CUDA library preserves SPIR-V. The oracle reads the
+compiled device artifacts on CPU. CUDA kernel launches still require a GPU.
 
 The Intel CPU AOT cases build for `spir64_x86_64` with `opencl-aot`.
 Widening a scalar capture from 4 to 8 bytes or a record capture from 12

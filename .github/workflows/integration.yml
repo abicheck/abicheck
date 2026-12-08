@@ -434,6 +434,11 @@ jobs:
         run: scripts/install_dpcpp.sh "$RUNNER_TEMP/dpcpp" >> "$GITHUB_PATH"
       - name: Install pinned AdaptiveCpp
         run: scripts/install_adaptivecpp.sh "$RUNNER_TEMP/acpp" >> "$GITHUB_PATH"
+      - name: Install pinned CUDA offline tools
+        run: |
+          python -m pip install --no-deps --target "$RUNNER_TEMP/sycl-cuda" \
+            nvidia-cuda-nvcc==13.2.86 nvidia-cuda-cuobjdump==13.2.86
+          echo "$RUNNER_TEMP/sycl-cuda/nvidia/cu13/bin" >> "$GITHUB_PATH"
       - name: Stage historical DPC++ release binaries
         run: python -m abiforge.run.sycl_releases "$RUNNER_TEMP/sycl-release-fixtures"
       - name: Real-compiler SYCL tests
