@@ -61,6 +61,7 @@ def snapshot(
     sources: Path | None = None,
     follow_deps: bool = False,
     include_roots: Sequence[Path] = (),
+    public_dump: bool = False,
 ) -> AbiSnapshot:
     """abicheck's snapshot of one built library, made the way users get it.
 
@@ -74,6 +75,8 @@ def snapshot(
     searching the library's own directory (where the harness puts it).
     *include_roots* are given as ``abicheck dump -I`` gives them: include
     search roots that the public set may own (``Seed.include_root``).
+    *public_dump* uses the full native dump workflow for a binary and its
+    headers, including record-layout enrichment.
     """
     snap = _snapshot(
         so,
@@ -86,6 +89,7 @@ def snapshot(
         sources,
         compiler=compiler,
         include_roots=list(include_roots),
+        public_dump=public_dump,
     )
     if snap.sycl is None:
         # The public dump attaches the SYCL runtime inventory around the
@@ -132,6 +136,7 @@ def _snapshot(
     *,
     compiler: str | None,
     include_roots: list[Path],
+    public_dump: bool,
 ) -> AbiSnapshot:
     from abicheck.compile_context import CompileContext
     from abicheck.dumper import dump
@@ -162,7 +167,7 @@ def _snapshot(
                 frontend=backend,
             )
         )
-    if os.environ.get(PUBLIC_DUMP_ENV):
+    if public_dump or os.environ.get(PUBLIC_DUMP_ENV):
         # The public dump workflow end to end (``run_dump``), record-layout
         # enrichment included.
         from abicheck.workflows.dump.native import run_dump
