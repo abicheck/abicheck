@@ -94,9 +94,12 @@ address space. The old client checks the return type in a kernel, and DPC++
 accepts it after the expected type is updated. The checker retains the
 function return and template argument findings and grades both `API_BREAK`
 for an inline nonvirtual declaration whose absence from both libraries'
-export tables is confirmed. The `atomic_ref` cases use the same L2 path
-for changes to default memory order and scope. DPC++ rejects the old
-argument type and accepts a client using the updated specialization.
+export tables is confirmed. DPC++ and AdaptiveCpp reject the old
+`atomic_ref` argument type after a change to its default order, default
+scope, or address space. Both accept a client using the updated
+specialization. The header campaign also checks withdrawal of the explicit
+scope passed to `atomic_fence` and the separate failure order passed to
+`compare_exchange_strong`. The adapted clients still call the SYCL APIs.
 
 The L4 campaign in `abiforge/run/sycl_source.py` replays a real DPC++
 compile database and compares saved snapshots. A compiler oracle checks
@@ -149,7 +152,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, including an implicitly named function object, and scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata. DPC++ and AdaptiveCpp compile witnesses for withdrawal of a public `is_device_copyable` opt-in | Additional function-object captures, device-copyability rules for standard library types, and argument categories with incomplete metadata |
 | Error handling | L2 and frozen-client witnesses for changing an asynchronous handler from an `exception_list` callback to a single-exception callback. The old handler observes `errc::runtime` at event synchronization | Additional error codes and categories, synchronous exceptions, and delivery at other synchronization points |
 | Data types and stream | L2 compile witnesses for `marray` return extent, `vec` parameter width, a `half` return type, and explicit vector swizzle selection on DPC++ and AdaptiveCpp, and for withdrawal of a stream work-item buffer parameter on DPC++ | Additional `half` arithmetic and swizzle operations, more aggregate types, stream behavior and capabilities, and host/device availability |
-| Synchronization and atomics | L2 compile witnesses for `atomic_ref` default order and scope changes, and for withdrawing the explicit memory scope of a work-group barrier on DPC++ and AdaptiveCpp | Additional barrier and fence scopes, explicit atomic orders and scopes, `atomic_ref` value types and address spaces, device events, and deprecated atomics |
+| Synchronization and atomics | DPC++ and AdaptiveCpp L2 compile witnesses for `atomic_ref` default order, default scope, and address space changes, and for withdrawal of explicit work-group barrier and fence scopes and the separate compare-exchange failure order. A DPC++ OpenCL CPU client exercises successful and failed compare-exchange. Widening the atomic operand reports `atomic64` for the same kernel in live and saved comparisons. Changing signedness at the same width preserves compatibility | Other barrier and fence scopes, other explicit atomic order and scope combinations, other `atomic_ref` value types and address spaces, devices without `atomic64`, device events, and deprecated atomics |
 | Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
 | Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, targets, and separate-compilation configurations |
 | Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, and an executable bundle round trip through an OpenCL program | Reduced feature sets, ownership of other OpenCL object types, other bundle states, and offline linking with OpenCL C |
@@ -600,5 +603,6 @@ It sets a different default target to verify that replay uses the recorded
 flag. Non-generic AdaptiveCpp targets remain open.
 The `address_space` and `is_device_copyable` CTS categories at `9cdbac28`
 passed with AdaptiveCpp's generic target on CPU. The CTS skipped the FP16
-address-space case because the device lacks half precision. It marks
-`atomic_fence` disabled for AdaptiveCpp.
+address-space case because the device lacks half precision. It disables
+`atomic_fence` and the core `atomic_ref` compare-exchange test for AdaptiveCpp.
+The header campaign verifies compiler acceptance for both APIs.

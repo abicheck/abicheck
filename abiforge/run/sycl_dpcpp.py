@@ -130,7 +130,7 @@ _BUNDLE_CONSTANT_CHECK = """
     }).wait_and_throw();
     if (p[0] != 29) return 5;
 """
-_BUNDLE_CONSTANT_FLAGS = (
+_PER_KERNEL_SPIR64_FLAGS = (
     "-fsycl-targets=spir64",
     "-fsycl-device-code-split=per_kernel",
 )
@@ -556,6 +556,34 @@ void reduce(queue &q, float *p) {
 """
 
 
+def _atomic_compare_exchange(value_type: str) -> dict[str, str]:
+    return {
+        "reduce": f"""class sy_reduce;
+void reduce(queue &q, float *p) {{
+  using Value = {value_type};
+  auto *scratch = sycl::malloc_shared<Value>(1, q);
+  if (!scratch) throw exception(make_error_code(errc::memory_allocation));
+  *scratch = 2;
+  q.single_task<sy_reduce>([p, scratch] {{
+    atomic_ref<Value, memory_order::relaxed, memory_scope::device,
+               access::address_space::global_space> value(*scratch);
+    Value expected = 1;
+    bool rejected = !value.compare_exchange_strong(expected, 7,
+        memory_order::acq_rel, memory_order::acquire);
+    p[0] = rejected ? static_cast<float>(expected) : -1.0f;
+    bool replaced = value.compare_exchange_strong(expected, 7,
+        memory_order::acq_rel, memory_order::acquire);
+    p[1] = replaced ? static_cast<float>(value.load()) : -1.0f;
+  }}).wait_and_throw();
+  sycl::free(scratch, q);
+}}
+"""
+    }
+
+
+_ATOMIC_COMPARE_EXCHANGE_CHECK = "if (p[0] != 2 || p[1] != 7 || p[2] != 2) return 2;"
+
+
 @dataclass(frozen=True)
 class SyclEdit:
     """One edit: the fields it changes on each side and its ground truth."""
@@ -762,6 +790,31 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         consumer="runs",
     ),
     SyclEdit(
+        "atomic64_by_compare_exchange",
+        _atomic_compare_exchange("unsigned int"),
+        _atomic_compare_exchange("unsigned long long"),
+        "widening the atomic value adds atomic64 to the compare-exchange kernel",
+        frozenset({_ASPECT_KIND}),
+        flags=_PER_KERNEL_SPIR64_FLAGS,
+        consumer="runs",
+        consumer_check=_ATOMIC_COMPARE_EXCHANGE_CHECK,
+        image_changes={
+            _ASPECT_KIND: frozenset({("_ZTS9sy_reduce", "", "none", "atomic64")}),
+        },
+    ),
+    SyclEdit(
+        "atomic32_value_signedness_changed",
+        _atomic_compare_exchange("unsigned int"),
+        _atomic_compare_exchange("int"),
+        "changing a 32-bit atomic value to signed preserves its kernel requirements",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        flags=_PER_KERNEL_SPIR64_FLAGS,
+        consumer="runs",
+        consumer_check=_ATOMIC_COMPARE_EXCHANGE_CHECK,
+    ),
+    SyclEdit(
         "work_group_size_required",
         _ND,
         {**_ND, "attrs": "[[sycl::reqd_work_group_size(32)]]"},
@@ -961,7 +1014,7 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         "the named kernel no longer has a native OpenCL program",
         frozenset({"sycl_kernel_removed"}),
         verdict_min="COMPATIBLE_WITH_RISK",
-        flags=(*_BUNDLE_CONSTANT_FLAGS, "-lOpenCL"),
+        flags=(*_PER_KERNEL_SPIR64_FLAGS, "-lOpenCL"),
         consumer="fails",
         consumer_check=_NATIVE_BUNDLE_CHECK,
         consumer_error=_NATIVE_BUNDLE_KERNEL_ABSENT,
@@ -1036,7 +1089,7 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         _queryable_kernel(requires_gpu=True),
         "a registered kernel requiring the GPU aspect becomes incompatible with OpenCL CPU",
         frozenset({_ASPECT_KIND}),
-        flags=_BUNDLE_CONSTANT_FLAGS,
+        flags=_PER_KERNEL_SPIR64_FLAGS,
         consumer="fails",
         consumer_check=_KERNEL_COMPATIBILITY_CHECK,
         consumer_error=_KERNEL_INCOMPATIBLE,
@@ -1093,7 +1146,7 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         frozenset({_SPEC_DEFAULT_KIND}),
         verdict_min="COMPATIBLE_WITH_RISK",
         verdict_max="COMPATIBLE_WITH_RISK",
-        flags=_BUNDLE_CONSTANT_FLAGS,
+        flags=_PER_KERNEL_SPIR64_FLAGS,
         consumer="fails",
         consumer_error="only the first kernel's local default changed",
         consumer_check="""
@@ -1126,7 +1179,7 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         "the old input bundle no longer contains the specialization constant",
         frozenset({_SPEC_REMOVED_KIND}),
         verdict_min="COMPATIBLE_WITH_RISK",
-        flags=_BUNDLE_CONSTANT_FLAGS,
+        flags=_PER_KERNEL_SPIR64_FLAGS,
         consumer="fails",
         consumer_check=_BUNDLE_CONSTANT_CHECK,
         consumer_error=_BUNDLE_CONSTANT_ABSENT,
@@ -1139,7 +1192,7 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         "a bundle for one named kernel loses a constant retained by another image",
         frozenset({_SPEC_REMOVED_KIND}),
         verdict_min="COMPATIBLE_WITH_RISK",
-        flags=_BUNDLE_CONSTANT_FLAGS,
+        flags=_PER_KERNEL_SPIR64_FLAGS,
         consumer="fails",
         consumer_check=_BUNDLE_CONSTANT_CHECK,
         consumer_error=_BUNDLE_CONSTANT_ABSENT,

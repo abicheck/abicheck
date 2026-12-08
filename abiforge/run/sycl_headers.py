@@ -473,6 +473,33 @@ void synchronize(sycl::queue &q, int *out) {
         ),
     ),
     SyclHeaderEdit(
+        "atomic_fence_scope_parameter_withdrawn",
+        "fence_memory",
+        """template <class Scope, class Order>
+inline void fence_memory(Order order, Scope scope) {
+    atomic_fence(order, scope);
+}
+""",
+        """template <class Scope, class Order>
+inline void fence_memory(Order order) {
+    atomic_fence(order, Scope::work_group);
+}
+""",
+        """
+void synchronize(sycl::queue &q, int *out) {
+    q.parallel_for(sycl::nd_range<1>(8, 8), [=](sycl::nd_item<1> item) {
+        out[item.get_global_linear_id()] = static_cast<int>(item.get_local_linear_id());
+        fence_memory<sycl::memory_scope>(sycl::memory_order::acq_rel, sycl::memory_scope::device);
+    });
+}
+""",
+        (_PARAMS,),
+        (
+            "sycl::memory_order::acq_rel, sycl::memory_scope::device",
+            "sycl::memory_order::acq_rel",
+        ),
+    ),
+    SyclHeaderEdit(
         "multi_ptr_address_space_changed",
         "load_sample",
         _MULTI_PTR_PARAM.replace("SPACE", "1"),  # global_space
@@ -536,6 +563,52 @@ void load(sycl::queue &q, int *in, int *out) {
         _ATOMIC_REF_CLIENT,
         (_PARAMS, _TEMPLATE_PARAM),
         ("sycl::memory_scope::device", "sycl::memory_scope::work_group"),
+    ),
+    SyclHeaderEdit(
+        "atomic_ref_address_space_changed",
+        "load_atomic",
+        _ATOMIC_REF,
+        _ATOMIC_REF.replace(
+            "sycl::access::address_space>(1)", "sycl::access::address_space>(4)"
+        ),  # generic_space
+        _ATOMIC_REF_CLIENT,
+        (_PARAMS, _TEMPLATE_PARAM),
+        (
+            "sycl::access::address_space::global_space",
+            "sycl::access::address_space::generic_space",
+        ),
+    ),
+    SyclHeaderEdit(
+        "atomic_ref_compare_exchange_failure_order_withdrawn",
+        "replace_atomic",
+        """template <class Atomic, class T, class Order, class Scope>
+inline bool replace_atomic(Atomic &value, T &expected, T desired, Order success,
+                           Order failure, Scope scope) {
+    return value.compare_exchange_strong(expected, desired, success, failure, scope);
+}
+""",
+        """template <class Atomic, class T, class Order, class Scope>
+inline bool replace_atomic(Atomic &value, T &expected, T desired, Order success,
+                           Scope scope) {
+    return value.compare_exchange_strong(expected, desired, success, scope);
+}
+""",
+        """
+void replace(sycl::queue &q, int *in, bool *out) {
+    q.single_task([=] {
+        sycl::atomic_ref<int, sycl::memory_order::relaxed, sycl::memory_scope::device,
+                         sycl::access::address_space::global_space> value(*in);
+        int expected = 1;
+        *out = replace_atomic(value, expected, 2, sycl::memory_order::acquire,
+                              sycl::memory_order::relaxed, sycl::memory_scope::device);
+    });
+}
+""",
+        (_PARAMS,),
+        (
+            "sycl::memory_order::relaxed, sycl::memory_scope::device);",
+            "sycl::memory_scope::device);",
+        ),
     ),
     SyclHeaderEdit(
         "event_dependent_usm_copy_withdrawn",
@@ -878,6 +951,27 @@ _ACPP_MULTI_PTR_SPACES = {
     "multi_ptr_address_space_changed": (3, 1),  # local_space
     "multi_ptr_return_space_changed": (4, 4),  # generic_space
 }
+
+
+def _acpp_atomic_ref_header(header: str) -> str:
+    # AdaptiveCpp adds a defaulted SFINAE parameter to the class template.
+    return (
+        _acpp_header(header)
+        .replace(
+            "access::address_space Space>\n",
+            "access::address_space Space, class Enable>\n",
+        )
+        .replace("address_space>(1)> &value", "address_space>(0), void> &value")
+        .replace("address_space>(4)> &value", "address_space>(4), void> &value")
+        .replace("memory_order>(4)", "memory_order>(3)")  # acq_rel
+    )
+
+
+_ATOMIC_REF_TYPE_EDITS = {
+    "atomic_ref_default_order_changed",
+    "atomic_ref_default_scope_changed",
+    "atomic_ref_address_space_changed",
+}
 # The AdaptiveCpp vec implementation has a defaulted storage parameter. Spell
 # out the storage so the declaration can stand alongside the installed SDK.
 _ACPP_VEC = _acpp_header("""namespace sycl { inline namespace _V1 {
@@ -949,6 +1043,15 @@ ACPP_HEADER_EDITS = (
         if edit.name in _ACPP_DATA_TYPES
     )
     + tuple(
+        replace(
+            edit,
+            old=_acpp_atomic_ref_header(edit.old),
+            new=_acpp_atomic_ref_header(edit.new),
+        )
+        for edit in HEADER_EDITS
+        if edit.name in _ATOMIC_REF_TYPE_EDITS
+    )
+    + tuple(
         edit
         for edit in HEADER_EDITS
         if edit.name
@@ -958,6 +1061,8 @@ ACPP_HEADER_EDITS = (
             "command_group_second_dependency_required",
             "sub_group_peer_lane_parameter_withdrawn",
             "group_barrier_scope_parameter_withdrawn",
+            "atomic_fence_scope_parameter_withdrawn",
+            "atomic_ref_compare_exchange_failure_order_withdrawn",
         )
     )
     + tuple(
