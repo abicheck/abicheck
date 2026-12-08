@@ -230,6 +230,64 @@ class SyclHeaderEdit:
     expected_verdict: str | None = None
 
 
+def _atomic_capability_edit(owner: str) -> SyclHeaderEdit:
+    header = """namespace sycl { inline namespace _V1 { namespace info::OWNER {
+struct atomic_memory_order_capabilities;
+struct atomic_memory_scope_capabilities;
+}}}
+template <class Owner, class Descriptor = sycl::info::OWNER::atomic_memory_KIND_capabilities>
+inline typename Descriptor::return_type atomic_capabilities(const Owner &owner) {
+    return owner.template get_info<Descriptor>();
+}
+""".replace("OWNER", owner)
+    client = """
+#include <type_traits>
+#include <vector>
+bool supports_atomic_order(const sycl::OWNER &owner) {
+    auto capabilities = atomic_capabilities(owner);
+    static_assert(std::is_same_v<decltype(capabilities), std::vector<sycl::memory_order>>,
+                  "atomic_capabilities must return memory orders");
+    return !capabilities.empty();
+}
+""".replace("OWNER", owner)
+    return SyclHeaderEdit(
+        f"{owner}_atomic_capabilities_descriptor_changed",
+        "atomic_capabilities",
+        header.replace("KIND", "order"),
+        header.replace("KIND", "scope"),
+        client,
+        ("template_param_default_changed",),
+        ("std::vector<sycl::memory_order>", "std::vector<sycl::memory_scope>"),
+    )
+
+
+def _legacy_queue_alias_edit(*, adaptive: bool = False) -> SyclHeaderEdit:
+    if adaptive:
+        header = """namespace hipsycl::sycl { class queue; }
+namespace sycl { using namespace ::hipsycl::sycl; }
+namespace cl::sycl { using namespace ::hipsycl::sycl; }
+"""
+    else:
+        header = """namespace sycl { inline namespace _V1 { class queue; }}
+namespace cl { namespace sycl = ::sycl; }
+"""
+    header += "using PublicQueue = sycl::queue;\n"
+    return SyclHeaderEdit(
+        "legacy_queue_alias_withdrawn",
+        "LegacyQueue",
+        header + "using LegacyQueue = cl::sycl::queue;\n",
+        header,
+        """#include <CL/sycl.hpp>
+#include <type_traits>
+using ClientQueue = LegacyQueue;
+static_assert(std::is_same_v<ClientQueue, cl::sycl::queue>);
+void wait_for_queue(ClientQueue &queue) { queue.wait(); }
+""",
+        ("typedef_removed",),
+        ("LegacyQueue", "PublicQueue"),
+    )
+
+
 def _vector_builtin_edit(
     builtin: str, vector: str, operands: tuple[str, ...], *, scalar_result: bool = False
 ) -> SyclHeaderEdit:
@@ -355,6 +413,7 @@ sycl::context context_for(const std::vector<sycl::device> &devices) {
 )
 
 HEADER_EDITS = (
+    _legacy_queue_alias_edit(),
     *_VECTOR_BUILTIN_EDITS,
     *_RUNTIME_INTERFACE_EDITS,
     SyclHeaderEdit(
@@ -866,6 +925,7 @@ std::size_t local_limit(const sycl::device &device) {
         ("template_param_default_changed",),
         ("sycl::range<1>", "sycl::range<2>"),
     ),
+    *(_atomic_capability_edit(owner) for owner in ("device", "context")),
     SyclHeaderEdit(
         "nd_range_default_rank_changed",
         "make_tiles",
@@ -1024,7 +1084,8 @@ _ACPP_DEVICE_INTERFACES = {
 }
 
 ACPP_HEADER_EDITS = (
-    tuple(
+    (_legacy_queue_alias_edit(adaptive=True),)
+    + tuple(
         replace(
             edit,
             old=_acpp_multi_ptr_header(edit.old, 1, 0),  # global_space

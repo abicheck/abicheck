@@ -130,6 +130,36 @@ _BUNDLE_CONSTANT_CHECK = """
     }).wait_and_throw();
     if (p[0] != 29) return 5;
 """
+
+
+def _bundle_default_member(extra: int) -> dict[str, str]:
+    return {
+        "api": "int reported_default(sycl::queue &);",
+        "globals": f"""struct Sample {{ int used; int bundle_only; }};
+namespace {{
+constexpr sycl::specialization_id<Sample> private_default{{Sample{{1, {extra}}}}};
+}}
+""",
+        "extra": _EXPORT
+        + """
+class sy_reduce;
+int reported_default(queue &q) {
+  auto id = get_kernel_id<sy_reduce>();
+  auto bundle = get_kernel_bundle<bundle_state::input>(
+      q.get_context(), {q.get_device()}, {id});
+  if (!bundle.has_specialization_constant<private_default>()) return -1;
+  return bundle.get_specialization_constant<private_default>().bundle_only;
+}
+""",
+        "reduce": """void reduce(queue &q, float *p) {
+  q.single_task<sy_reduce>([=](kernel_handler h) {
+    p[0] = h.get_specialization_constant<private_default>().used;
+  }).wait_and_throw();
+}
+""",
+    }
+
+
 _PER_KERNEL_SPIR64_FLAGS = (
     "-fsycl-targets=spir64",
     "-fsycl-device-code-split=per_kernel",
@@ -1121,6 +1151,39 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
     }
     if (p[1] != 1.0f) return 3;
 """,
+    ),
+    SyclEdit(
+        "bundle_default_for_member_unused_by_kernel",
+        _bundle_default_member(3),
+        _bundle_default_member(5),
+        "the public bundle query exposes a default member the kernel does not read",
+        frozenset({_SPEC_DEFAULT_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        flags=_PER_KERNEL_SPIR64_FLAGS,
+        consumer="fails",
+        consumer_error="input bundle exposed the replacement default",
+        consumer_check="""
+    if (p[0] != 1) return 2;
+    int value = reported_default(q);
+    if (value == 5) {
+      std::puts("input bundle exposed the replacement default");
+      return 3;
+    }
+    if (value != 3) return 4;
+""",
+        image_changes={
+            _SPEC_DEFAULT_KIND: frozenset(
+                {
+                    (
+                        "_ZN12_GLOBAL__N_115private_defaultE",
+                        "",
+                        "0x0100000003000000",
+                        "0x0100000005000000",
+                    )
+                }
+            ),
+        },
     ),
     SyclEdit(
         "target_specific_spec_constant_default_changed",
