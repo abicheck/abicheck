@@ -25,6 +25,11 @@ from __future__ import annotations
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from .abi_flags import (
+    SYCL_ALLOW_UNNAMED_LAMBDA,
+    SYCL_REQUIRE_NAMED_LAMBDA,
+    explicit_sycl_kernel_naming,
+)
 from .build_evidence import BuildEvidence
 
 #: Canonical option keys whose drift specifically indicates a toolchain change
@@ -186,6 +191,22 @@ def _option_index(ev: BuildEvidence) -> tuple[dict[str, set[str]], set[str]]:
         values.setdefault(opt.key, set()).add(opt.value)
         if opt.abi_relevant:
             abi_keys.add(opt.key)
+    if SYCL_REQUIRE_NAMED_LAMBDA in values:
+        # Earlier packs stored the two spellings as separate options but kept
+        # their order in each compile unit.
+        legacy = values.pop(SYCL_REQUIRE_NAMED_LAMBDA)
+        effective = {
+            flag
+            for unit in ev.compile_units
+            if (flag := explicit_sycl_kernel_naming(unit.abi_relevant_flags))
+            is not None
+        }
+        values[SYCL_ALLOW_UNNAMED_LAMBDA] = effective or (
+            values.get(SYCL_ALLOW_UNNAMED_LAMBDA, set()) | legacy
+        )
+        if SYCL_REQUIRE_NAMED_LAMBDA in abi_keys:
+            abi_keys.remove(SYCL_REQUIRE_NAMED_LAMBDA)
+            abi_keys.add(SYCL_ALLOW_UNNAMED_LAMBDA)
     return values, abi_keys
 
 

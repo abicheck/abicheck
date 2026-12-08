@@ -12,7 +12,8 @@
     ],
     "abi_relevant_build_flag_changed": [
       "catalog:case98_cxx_standard_floor_raised",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "abi_surface_explosion": [
       "edit_corpus:nightly",

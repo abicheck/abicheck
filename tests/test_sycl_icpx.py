@@ -23,6 +23,7 @@ from abiforge.run import (
     sycl_bundle_states,
     sycl_cuda,
     sycl_device_functions,
+    sycl_kernel_naming,
     sycl_mixed_opencl,
     sycl_opencl_handles,
     sycl_opencl_usm,
@@ -242,6 +243,12 @@ def test_dpcpp_replays_contextual_source_facts(tmp_path, toolchain, edit):
 @pytest.mark.parametrize("backend", [False, True], ids=["language", "opencl"])
 def test_dpcpp_replays_device_only_feature_macro_withdrawal(tmp_path, backend):
     assert judge_feature_macro_withdrawal(tmp_path, ICPX, backend=backend) == []
+
+
+@_icpx
+@pytest.mark.parametrize("require_name", [False, True], ids=["unchanged", "restricted"])
+def test_dpcpp_kernel_lambda_naming(tmp_path, require_name):
+    assert sycl_kernel_naming.judge(tmp_path, ICPX, require_name=require_name) == []
 
 
 @pytest.mark.parametrize("toolchain", selected(), ids=lambda t: t.name)

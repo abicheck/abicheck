@@ -30,6 +30,8 @@ from ...header_utils import is_msvc_driver_stem
 from ..abi_flags import (
     _XCLANG_WRAPPED_ABI_FLAG_MARKER,
     SPLIT_OPERAND_ABI_FLAGS,
+    SYCL_ALLOW_UNNAMED_LAMBDA,
+    SYCL_KERNEL_NAMING_FLAGS,
     is_abi_relevant_flag,
     is_split_operand_abi_flag_survivor,
     split_operand_survivor as split_operand_survivor,
@@ -916,6 +918,8 @@ def _mode_flag_option(flag: str, cu: CompileUnit) -> tuple[str, str] | None:
     """
     if is_split_operand_abi_flag_survivor(flag):
         flag = flag.removeprefix(_XCLANG_WRAPPED_ABI_FLAG_MARKER)
+    if flag in SYCL_KERNEL_NAMING_FLAGS:
+        return SYCL_ALLOW_UNNAMED_LAMBDA, flag
     if flag in _RUNTIME_MODE_FLAGS:
         base_key, value = _RUNTIME_MODE_FLAGS[flag]
         # exceptions/rtti/threadsafe-statics have language-dependent

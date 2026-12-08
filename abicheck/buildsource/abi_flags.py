@@ -22,6 +22,20 @@ and neither may be imported from here, so it sits below both.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
+SYCL_ALLOW_UNNAMED_LAMBDA = "-fsycl-unnamed-lambda"
+SYCL_REQUIRE_NAMED_LAMBDA = "-fno-sycl-unnamed-lambda"
+SYCL_KERNEL_NAMING_FLAGS = (SYCL_ALLOW_UNNAMED_LAMBDA, SYCL_REQUIRE_NAMED_LAMBDA)
+
+
+def explicit_sycl_kernel_naming(flags: Sequence[str]) -> str | None:
+    """Return the last explicit DPC++ kernel-lambda naming option."""
+    return next(
+        (flag for flag in reversed(flags) if flag in SYCL_KERNEL_NAMING_FLAGS), None
+    )
+
+
 ADAPTIVECPP_TARGET_FLAG_PREFIXES = (
     "--acpp-targets=",
     "--opensycl-targets=",
