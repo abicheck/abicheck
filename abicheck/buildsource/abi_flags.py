@@ -36,6 +36,38 @@ def explicit_sycl_kernel_naming(flags: Sequence[str]) -> str | None:
     )
 
 
+#: Compiler modes normalized per compile unit before build comparison.
+#: Both naming flags share the key already recorded for the enabling spelling.
+ABI_MODE_FLAGS: dict[str, tuple[str, str]] = {
+    "-fexceptions": ("exceptions", "on"),
+    "-fno-exceptions": ("exceptions", "off"),
+    "-frtti": ("rtti", "on"),
+    "-fno-rtti": ("rtti", "off"),
+    "-fextern-tls-init": ("tls_init", "extern"),
+    "-fno-extern-tls-init": ("tls_init", "local"),
+    "-fthreadsafe-statics": ("threadsafe_statics", "on"),
+    "-fno-threadsafe-statics": ("threadsafe_statics", "off"),
+    # Language-agnostic layout/codegen mode flips. Their compiler default is
+    # known and language-independent (int-sized enums / natural packing / no
+    # LTO), so the build-evidence diff can compare an explicit value against an
+    # omitted flag; char signedness is target-dependent and handled with a
+    # both-sides-explicit rule in build_diff. Keys are intentionally bare (not
+    # in _LANG_QUALIFIED_MODE_KEYS) so they are recorded unqualified.
+    "-fshort-enums": ("enum_size", "short"),
+    "-fno-short-enums": ("enum_size", "int"),
+    "-fsigned-char": ("char_signedness", "signed"),
+    "-funsigned-char": ("char_signedness", "unsigned"),
+    "-flto": ("lto", "on"),
+    "-fno-lto": ("lto", "off"),
+    # Whole-program devirtualization: enabling it lets the linker elide/rewrite
+    # vtable slots and typeinfo across TUs, so mixing a -fwhole-program-vtables
+    # build with one without it is ABI-risky. Default off (known).
+    "-fwhole-program-vtables": ("whole_program_vtables", "on"),
+    "-fno-whole-program-vtables": ("whole_program_vtables", "off"),
+    SYCL_ALLOW_UNNAMED_LAMBDA: (SYCL_ALLOW_UNNAMED_LAMBDA, SYCL_ALLOW_UNNAMED_LAMBDA),
+    SYCL_REQUIRE_NAMED_LAMBDA: (SYCL_ALLOW_UNNAMED_LAMBDA, SYCL_REQUIRE_NAMED_LAMBDA),
+}
+
 ADAPTIVECPP_TARGET_FLAG_PREFIXES = (
     "--acpp-targets=",
     "--opensycl-targets=",

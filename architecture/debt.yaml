@@ -14,7 +14,7 @@
     },
     {
       "path": "abicheck/buildsource/adapters/adapter_shared.py",
-      "baseline_lines": 1109,
+      "baseline_lines": 1077,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

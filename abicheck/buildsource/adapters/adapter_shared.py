@@ -29,9 +29,8 @@ from ...extract.dpcpp_forwarding import unscoped_frontend_argv
 from ...header_utils import is_msvc_driver_stem
 from ..abi_flags import (
     _XCLANG_WRAPPED_ABI_FLAG_MARKER,
+    ABI_MODE_FLAGS,
     SPLIT_OPERAND_ABI_FLAGS,
-    SYCL_ALLOW_UNNAMED_LAMBDA,
-    SYCL_KERNEL_NAMING_FLAGS,
     is_abi_relevant_flag,
     is_split_operand_abi_flag_survivor,
     split_operand_survivor as split_operand_survivor,
@@ -56,39 +55,6 @@ _LANG_BY_EXT: dict[str, str] = {
     ".m": "OBJC",
     ".mm": "OBJCXX",
     ".cu": "CUDA",
-}
-
-#: Runtime-model flags normalized to a canonical (key, value) so a mode flip is
-#: diffable regardless of spelling/order, and absence (= compiler default) never
-#: reads as a change. The build-evidence diff routes these canonical keys to the
-#: dedicated EXCEPTIONS/RTTI/TLS/THREADSAFE_STATICS_MODE_CHANGED findings.
-#: Keys here are intentionally distinct from the raw-flag keys other options use.
-_RUNTIME_MODE_FLAGS: dict[str, tuple[str, str]] = {
-    "-fexceptions": ("exceptions", "on"),
-    "-fno-exceptions": ("exceptions", "off"),
-    "-frtti": ("rtti", "on"),
-    "-fno-rtti": ("rtti", "off"),
-    "-fextern-tls-init": ("tls_init", "extern"),
-    "-fno-extern-tls-init": ("tls_init", "local"),
-    "-fthreadsafe-statics": ("threadsafe_statics", "on"),
-    "-fno-threadsafe-statics": ("threadsafe_statics", "off"),
-    # Language-agnostic layout/codegen mode flips. Their compiler default is
-    # known and language-independent (int-sized enums / natural packing / no
-    # LTO), so the build-evidence diff can compare an explicit value against an
-    # omitted flag; char signedness is target-dependent and handled with a
-    # both-sides-explicit rule in build_diff. Keys are intentionally bare (not
-    # in _LANG_QUALIFIED_MODE_KEYS) so they are recorded unqualified.
-    "-fshort-enums": ("enum_size", "short"),
-    "-fno-short-enums": ("enum_size", "int"),
-    "-fsigned-char": ("char_signedness", "signed"),
-    "-funsigned-char": ("char_signedness", "unsigned"),
-    "-flto": ("lto", "on"),
-    "-fno-lto": ("lto", "off"),
-    # Whole-program devirtualization: enabling it lets the linker elide/rewrite
-    # vtable slots and typeinfo across TUs, so mixing a -fwhole-program-vtables
-    # build with one without it is ABI-risky. Default off (known).
-    "-fwhole-program-vtables": ("whole_program_vtables", "on"),
-    "-fno-whole-program-vtables": ("whole_program_vtables", "off"),
 }
 
 #: Runtime-mode keys whose compiler default depends on the source language
@@ -918,10 +884,8 @@ def _mode_flag_option(flag: str, cu: CompileUnit) -> tuple[str, str] | None:
     """
     if is_split_operand_abi_flag_survivor(flag):
         flag = flag.removeprefix(_XCLANG_WRAPPED_ABI_FLAG_MARKER)
-    if flag in SYCL_KERNEL_NAMING_FLAGS:
-        return SYCL_ALLOW_UNNAMED_LAMBDA, flag
-    if flag in _RUNTIME_MODE_FLAGS:
-        base_key, value = _RUNTIME_MODE_FLAGS[flag]
+    if flag in ABI_MODE_FLAGS:
+        base_key, value = ABI_MODE_FLAGS[flag]
         # exceptions/rtti/threadsafe-statics have language-dependent
         # compiler defaults (on for C++, off / N-A for C), so qualify the
         # key per language (mirrors the ``std:<lang>`` option) — the
@@ -951,7 +915,7 @@ def _mode_flag_option(flag: str, cu: CompileUnit) -> tuple[str, str] | None:
         return "struct_packing", flag.split("=", 1)[1] if "=" in flag else "1"
     if flag.startswith("-flto="):
         # -flto=<thin|auto|N>: an *enabling* spelling (bare -flto is caught
-        # by the _RUNTIME_MODE_FLAGS map above; -fno-lto too). Match only
+        # by the ABI_MODE_FLAGS map above; -fno-lto too). Match only
         # "-flto=" so LTO *tuning* flags that do not enable LTO
         # (-flto-partition=, -flto-jobs=) fall through to the generic
         # option path instead of falsely reporting lto off->on (Codex).

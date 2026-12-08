@@ -336,7 +336,7 @@
   },
   "source": {
     "files": {
-      "abicheck/buildsource/abi_flags.py": "40bd16b69556085124fb45a4574f7abe3aa1dbc91813d9e3b8196637e83ab46f",
+      "abicheck/buildsource/abi_flags.py": "7b25495844285ec9f2f714f647420fa9d784c54e16674fe1305f60a2168ad00c",
       "abicheck/buildsource/call_graph.py": "17239a230a134e2d95f2ab572dfffecb539e9a43e32826060568f7531c94c836",
       "abicheck/buildsource/clang_ast_run.py": "36e945771f14f2d6909061e8d1b2c7669576facb2a441ab3dfbb9264d66e2b9a",
       "abicheck/buildsource/header_compiler.py": "7285a45a42f7ddf97805d5695df608218c7a9a34d3d2d2a610e8d24321ab2d4c",
@@ -392,8 +392,8 @@
       "abicheck/buildsource/type_graph_index.py": "95d0406943cb946b3366b6112e0c3e601dfdfc2711d2e8d60d6f063d44e3b3f7",
       "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342"
     },
-    "fingerprint": "1afc9aa2f63211c70bcd455f69a23dd92a39bcc22a155d84fa45211bd19c57ce",
+    "fingerprint": "79793db86efc06b63cabb7898d641e32f9145cf5d6ab527bd8e00c025f4ce97b",
     "generation": 23,
-    "reason": "Replay AdaptiveCpp library-only and mixed generic and OpenMP compiler actions and retain DPC++ kernel naming flag order"
+    "reason": "Replay AdaptiveCpp compiler actions and share DPC++ kernel naming option vocabulary"
   }
 }
