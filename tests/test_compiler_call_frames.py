@@ -51,6 +51,7 @@ def test_call_frames_model_preserves_forced_options_and_leaf_only_policy():
     assert artifacts[only_leaf] != artifacts[Profile()]
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_call_frame_schedules_match_complete_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

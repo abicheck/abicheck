@@ -33,6 +33,7 @@ def test_format_warning_domain_preserves_ordered_parent_and_member_flags() -> No
         )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_format_warning_schedules_match_complete_reference(tmp_path: Path) -> None:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

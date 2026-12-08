@@ -33,6 +33,7 @@ def test_flexible_array_domain_includes_orders_and_local_overrides() -> None:
         assert enabled.level == 3
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_flexible_array_schedules_match_complete_reference(tmp_path: Path) -> None:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

@@ -51,6 +51,7 @@ def test_page_probe_grid_and_projections():
     assert artifacts[guard14] != artifacts[guard15]
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_page_probe_schedules_match_complete_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

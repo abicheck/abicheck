@@ -36,6 +36,7 @@ def test_multilib_model_keeps_the_two_ordered_stage_selections():
     assert MODES["-m32"].record_size == 20 and MODES["-mx32"].record_size == 24
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_multilib_compact_schedule_matches_the_full_build_grid(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

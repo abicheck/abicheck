@@ -68,6 +68,7 @@ def test_compiler_guard_offset_range_and_bases(spelling, value):
     assert offset_value(spelling) == value
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_canary_guard_schedules_match_complete_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

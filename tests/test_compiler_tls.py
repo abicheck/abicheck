@@ -31,6 +31,7 @@ def test_tls_model_accounts_for_local_exec_and_the_gnu2_segment_switch():
     assert not Profile(("local-exec",), (), ()).builds_shared_library
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_tls_full_reference_matches_an_independent_minimum_schedule(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

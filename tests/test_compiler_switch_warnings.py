@@ -64,6 +64,19 @@ def test_observation_schedules_require_complete_consistent_reference() -> None:
     )
     assert full["certificate"]["minimum_replacements"] == 2
     assert full["certificate"]["minimum_artifact_replacements"] == 1
+    sample = measure_schedule(
+        profiles,
+        observe,
+        compiler="gcc",
+        target="native",
+        controls={},
+        reference=None,
+        artifacts_only=False,
+        sample=(profiles[1],),
+    )
+    assert sample["mode"] == "sample"
+    assert sample["rows"] == {profiles[1].name: full["rows"][profiles[1].name]}
+    assert "certificate" not in sample
     incomplete = {**full, "rows": {profiles[0].name: full["rows"][profiles[0].name]}}
     with pytest.raises(ValueError, match="complete declared profile domain"):
         measure_schedule(
@@ -77,6 +90,7 @@ def test_observation_schedules_require_complete_consistent_reference() -> None:
         )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_switch_warning_schedules_match_complete_reference(tmp_path: Path) -> None:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

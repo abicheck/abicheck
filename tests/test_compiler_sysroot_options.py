@@ -49,6 +49,7 @@ def test_header_and_linker_roots_remain_independent_in_the_cover():
     ) == HeaderSearch(None, "no-search-path")
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_sysroot_compact_replays_all_header_and_linker_results(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not which(

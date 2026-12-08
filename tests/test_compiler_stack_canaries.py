@@ -80,6 +80,7 @@ def test_stack_canary_thresholds_and_diagnostic_precedence():
     assert artifact_cover[specific_error] == artifact_cover[global_error]
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_stack_canary_schedules_match_complete_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

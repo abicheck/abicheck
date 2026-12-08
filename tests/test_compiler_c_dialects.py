@@ -42,6 +42,7 @@ def test_c_dialect_and_inline_selectors_have_independent_precedence() -> None:
     assert DIALECTS["-std=c23"].has_typeof_keyword
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_c_dialect_schedules_match_complete_reference(tmp_path: Path) -> None:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

@@ -42,6 +42,7 @@ def test_location_view_model_separates_requested_and_emitted_settings():
     assert inline.artifact_view == ViewMode.INLINE
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_rebuild_location_view_schedules_against_complete_domain(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

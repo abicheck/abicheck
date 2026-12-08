@@ -27,6 +27,7 @@ def test_machine_abi_minima_distinguish_client_and_build_evidence():
     assert len(set(joint.values())) == 4
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_compact_machine_abi_replays_preserve_their_observations(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):

@@ -33,6 +33,7 @@ def test_ordered_file_profiles_keep_each_mode_and_last_explicit_location():
     )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_real_intermediate_files_and_transport_match_compact_replay(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not which(

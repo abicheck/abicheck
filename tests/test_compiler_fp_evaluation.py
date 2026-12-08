@@ -49,6 +49,7 @@ def test_floating_evaluation_projects_verified_rounding_and_hardware_effects():
     assert not Profile((MATH + "387", PRECISION + "16", NO_X87)).precision_refused
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_floating_evaluation_schedules_match_complete_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

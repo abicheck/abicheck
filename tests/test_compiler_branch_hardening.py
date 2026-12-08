@@ -53,6 +53,7 @@ def test_branch_hardening_model_distinguishes_effects_and_stage_refusals():
     assert Profile((INDIRECT + "thunk-extern", LARGE)).conflicts
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_branch_hardening_schedules_match_complete_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

@@ -55,6 +55,7 @@ def test_inventory_keeps_concrete_language_selectors_and_negative_storage_flags(
     assert receipt["unadvertised_interaction_flags"] == {}
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_data_storage_reference_matches_independent_compact_replay(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

@@ -163,6 +163,7 @@ def replay(
     *,
     reference: dict[str, Any] | None = None,
     artifacts_only: bool = False,
+    sample: tuple[Profile, ...] | None = None,
 ) -> dict[str, Any]:
     driver, inventory = _toolchain(cc)
     work = work.resolve()
@@ -206,6 +207,7 @@ def replay(
         controls=controls,
         reference=reference,
         artifacts_only=artifacts_only,
+        sample=sample,
     )
 
 

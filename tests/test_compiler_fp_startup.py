@@ -49,6 +49,7 @@ def test_floating_startup_projects_ordered_objects_and_runtime_precedence() -> N
     assert Profile(executable=(OFAST, NO_DAZ)).expected_state == (3, False)
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_floating_startup_schedules_match_complete_reference(tmp_path: Path) -> None:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

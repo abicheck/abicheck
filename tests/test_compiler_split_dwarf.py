@@ -33,6 +33,7 @@ def test_split_dwarf_model_preserves_forwarded_compression_order():
     assert Profile(5, (), ("-gz", "-gno-z")).compression_route == ()
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 @pytest.mark.known_gap_canary
 def test_rebuild_split_dwarf_schedules_against_all_ordered_profiles(tmp_path: Path):

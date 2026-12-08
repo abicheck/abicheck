@@ -34,6 +34,7 @@ def test_debug_retention_model_separates_compiler_and_artifact_policies():
     assert types_and_class.retain_types and types_and_class.emit_class
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 @pytest.mark.known_gap_canary
 def test_rebuild_debug_retention_schedules_and_class_diagnostics(tmp_path: Path):

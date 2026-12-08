@@ -30,6 +30,7 @@ def test_five_distinct_stages_cover_every_ordered_subset():
     )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_reference_and_compact_driver_replays_match(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not which(

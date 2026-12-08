@@ -36,6 +36,7 @@ def test_all_dependency_profiles_map_to_twelve_distinct_outputs():
     assert output(("-MF",)) == Output("driver-error", False, None)
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_dependency_reference_and_compact_replays_match(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not which(

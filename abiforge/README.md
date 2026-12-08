@@ -88,6 +88,22 @@ python -m abiforge.coverage ledger --write
 python -m abiforge.run.report RESULTS_DIR
 ```
 
+The standard integration lane builds representative compiler profiles and
+checks the resulting binaries, client behavior and ABI verdicts. The
+`abiforge_full` tests rebuild the complete compiler option domains and verify
+the compact schedules against their reference observations. The
+[AbiForge matrices workflow](../.github/workflows/abiforge-matrices.yml) runs
+these tests weekly and on manual dispatch. On a pull request or a push to
+`main`, it runs the matrices whose test or AbiForge dependencies changed.
+Mark new complete-matrix tests with both `integration` and `abiforge_full`.
+If the campaign is reached only through a subprocess, pass its module name
+to `abiforge_full` so the planner can follow its dependencies.
+
+```bash
+python scripts/verify.py --profile full --only integration
+python scripts/verify.py --profile full --only abiforge-matrices
+```
+
 ## Checking other tools
 
 The core (space, operators, expectations, oracle, coverage) does not import

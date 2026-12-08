@@ -36,6 +36,7 @@ def test_packing_model_distinguishes_the_global_switch_and_numeric_limit() -> No
             assert restored.layouts()["RestoredGlobal"] == (8, 2, 2, 6)
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_packing_schedules_match_complete_reference(tmp_path: Path) -> None:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

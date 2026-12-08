@@ -35,6 +35,7 @@ def test_stack_schedule_preserves_option_order_and_implicit_incoming_guarantees(
     assert Profile(preferred=(f"{PREFERRED}5", f"{PREFERRED}3")).preferred_bits == 3
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_stack_option_schedules_match_the_complete_grid(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

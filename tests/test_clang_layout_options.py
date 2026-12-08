@@ -23,6 +23,7 @@ from abiforge.model.clang_layout_options import (
     WCHAR,
     Profile,
 )
+from abiforge.run.clang_layout_options import replay
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -70,11 +71,8 @@ def _verify_schedule(
         ), name
 
 
-@pytest.mark.integration
-@pytest.mark.timeout(1200)
-def test_clang_l2_independent_schedules_preserve_complete_reference(
-    tmp_path: Path,
-) -> None:
+@pytest.fixture
+def clang19() -> str:
     compiler = which("clang-19")
     if (
         (platform.system(), platform.machine()) != ("Linux", "x86_64")
@@ -82,6 +80,16 @@ def test_clang_l2_independent_schedules_preserve_complete_reference(
         or not all(which(tool) for tool in ("nm", "strip"))
     ):
         pytest.skip("requires Linux x86-64, clang-19 and GNU binutils")
+    return compiler
+
+
+@pytest.mark.abiforge_full
+@pytest.mark.integration
+@pytest.mark.timeout(1200)
+def test_clang_l2_independent_schedules_preserve_complete_reference(
+    tmp_path: Path,
+    clang19: str,
+) -> None:
 
     def run_schedule(mode: str, *options: str) -> dict[str, Any]:
         receipt = tmp_path / f"{mode}.json"
@@ -92,7 +100,7 @@ def test_clang_l2_independent_schedules_preserve_complete_reference(
                 "abiforge.run.clang_layout_options",
                 str(receipt),
                 "--cc",
-                compiler,
+                clang19,
                 *options,
             ],
             check=True,
@@ -117,9 +125,38 @@ def test_clang_l2_independent_schedules_preserve_complete_reference(
     assert (
         len(artifacts["rows"]) == full["certificate"]["minimum_artifact_replacements"]
     )
+    _assert_layout_observations(full["rows"])
 
+
+@pytest.mark.integration
+def test_clang_l2_representative_profiles(tmp_path: Path, clang19: str) -> None:
+    options = (
+        (),
+        (f"{PACK}=2",),
+        (NO_PACK, f"{PACK}=2"),
+        (f"{PACK}=2", NO_PACK),
+        (f"{PACK}=2", NO_PACK, "-Werror"),
+        (f"{PACK}=2", NO_PACK, "-Werror", SUPPRESS_UNUSED),
+        (f"{PACK}=invalid",),
+        (ENUM, NO_ENUM),
+        (f"{PACK}=16",),
+        (f"{PACK}=2", ENUM, WCHAR),
+    )
+    report = replay(
+        tmp_path,
+        clang19,
+        sample=tuple(
+            Profile(standard, "-O2", flags)
+            for standard in ("c11", "c++17")
+            for flags in options
+        ),
+    )
+    _assert_layout_observations(report["rows"])
+
+
+def _assert_layout_observations(rows: Mapping[str, Any]) -> None:
     def observed(*options: str, standard: str = "c11") -> dict[str, Any]:
-        return full["rows"][_name(*options, standard=standard)]["observation"]
+        return rows[_name(*options, standard=standard)]["observation"]
 
     for standard in ("c11", "c++17"):
         default = observed(standard=standard)

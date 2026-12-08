@@ -34,6 +34,7 @@ def test_type_unit_model_accounts_for_explicit_defaults_in_producer_strings():
     assert reversed_flags.record_switches
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_rebuild_type_unit_schedules_against_every_order_and_version(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

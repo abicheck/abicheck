@@ -33,6 +33,7 @@ def test_struct_debug_model_validates_each_option_after_its_clauses():
     assert profiles["reduced"].policy.indirect == (FileScope.BASE, FileScope.BASE)
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 @pytest.mark.known_gap_canary
 def test_rebuild_struct_debug_schedule_against_complete_domain(tmp_path: Path):

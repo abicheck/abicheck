@@ -29,6 +29,7 @@ def test_dependency_decorations_cover_driver_errors_and_every_order():
     )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_dependency_rules_preserve_make_and_client_observations(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not which(

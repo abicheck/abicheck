@@ -21,6 +21,7 @@ def test_external_tls_init_model_preserves_final_client_switch():
     assert not Profile(True, (INIT,), (INIT, NO_INIT)).client_uses_hook
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_external_tls_init_full_reference_matches_a_frozen_client_schedule(
     tmp_path: Path,

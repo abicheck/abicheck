@@ -43,6 +43,7 @@ def test_minimum_cover_preserves_every_export_set():
     )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_full_and_compact_cover_identical_observations(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):

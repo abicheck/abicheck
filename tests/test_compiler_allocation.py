@@ -31,6 +31,7 @@ def test_allocation_model_resets_alignment_with_the_bare_switch():
     assert Profile("c++14", (), ()).uses_sized_overload
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_allocation_full_reference_matches_both_independent_schedules(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

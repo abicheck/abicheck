@@ -35,6 +35,7 @@ def test_plt_and_forwarded_binding_flags_choose_independent_states():
     assert advertised_spelling("-Wl,", {"-Wl,<options>": ["driver"]}) is None
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_complete_binding_reference_matches_independent_compact_replay(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

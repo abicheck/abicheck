@@ -32,6 +32,7 @@ def test_array_warning_domain_covers_thresholds_and_ordered_size_options() -> No
             )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_array_warning_schedules_match_complete_reference(tmp_path: Path) -> None:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

@@ -32,6 +32,7 @@ def test_lto_partition_model_preserves_monolithic_selection_in_both_orders():
     assert Profile(0, ("1to1", "max")).ltrans_invocations == 6
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_lto_parameter_reference_matches_both_independent_replays(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

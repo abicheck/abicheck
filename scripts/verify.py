@@ -567,7 +567,7 @@ STEPS: tuple[Step, ...] = (
             # msvc) belongs to that lane, which runs it with the tool
             # installed; selecting it here too ran it twice wherever the tool
             # is present (tests/test_surface_scope_parity.py on Linux).
-            "integration and not libabigail and not abicc and not msvc and not edit_corpus_nightly and not edit_corpus_weekly",
+            "integration and not abiforge_full and not libabigail and not abicc and not msvc and not edit_corpus_nightly and not edit_corpus_weekly",
             "--collect-mentioning=integration",
             "--tb=short",
             "--durations=30",
@@ -578,6 +578,21 @@ STEPS: tuple[Step, ...] = (
         env_defaults={"ABICHECK_MIN_EXECUTED": "1"},
         precondition=_need_bins("castxml"),
         description="DWARF/header parsing against real castxml + a C/C++ compiler",
+    ),
+    Step(
+        "abiforge-matrices",
+        _py(
+            "pytest",
+            "-m",
+            "integration and abiforge_full",
+            "--collect-mentioning=abiforge_full",
+            "--tb=short",
+            "--durations=30",
+        ),
+        frozenset({FULL}),
+        env_defaults={"ABICHECK_MIN_EXECUTED": "1"},
+        precondition=_need_bins("castxml"),
+        description="Full native AbiForge compiler profile matrices",
     ),
     Step(
         # G1: native PE/Mach-O `compare` workflows over binaries the host's own

@@ -50,6 +50,7 @@ def test_legacy_debug_model_preserves_driver_and_frontend_failures():
     assert artifacts[retired] == artifacts[Profile(("-g2",))]
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 @pytest.mark.parametrize(
     "legacy", (False, True), ids=("debug-controls", "legacy-formats")
