@@ -151,7 +151,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Data types and stream | L2 compile witnesses for `marray` return extent, `vec` parameter width, a `half` return type, and explicit vector swizzle selection on DPC++ and AdaptiveCpp, and for withdrawal of a stream work-item buffer parameter on DPC++ | Additional `half` arithmetic and swizzle operations, more aggregate types, stream behavior and capabilities, and host/device availability |
 | Synchronization and atomics | L2 compile witnesses for `atomic_ref` default order and scope changes, and for withdrawing the explicit memory scope of a work-group barrier on DPC++ and AdaptiveCpp | Additional barrier and fence scopes, explicit atomic orders and scopes, `atomic_ref` value types and address spaces, device events, and deprecated atomics |
 | Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
-| Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. L4 parses host and device contexts across DPC++ drivers | Unverified kernel attributes, language restrictions and diagnostics, address-space deduction, frontend arguments, targets, and separate-compilation configurations |
+| Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, targets, and separate-compilation configurations |
 | Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, and an executable bundle round trip through an OpenCL program | Reduced feature sets, ownership of other OpenCL object types, other bundle states, and offline linking with OpenCL C |
 
 Track implementation contracts alongside the core matrix. DPC++ image
@@ -495,7 +495,14 @@ and compared with `abicheck compare`:
 The two requirement kinds read the DPC++ property sets in the host binary
 (`abicheck/extract/sycl_properties.py`); `operators/sycl.py` generates both
 on `c_elf`'s `elf.sycl_props` role with a plain C compiler, in the same
-layout. A changed specialization-constant default (`specialization_id<int> S{1}` →
+layout. DPC++ also compiles both standard kernel hints with ignored and
+unknown attributes treated as errors. Changing a group-size or vector-type
+hint preserves the named kernel's compatibility verdict and the old
+client's launch. Khronos CTS revision `9cdbac28` passed 162 assertions in
+the two attribute cases on OpenCL CPU. The pinned AdaptiveCpp generic
+compiler diagnoses both attributes as unknown with the same strict flags.
+
+A changed specialization-constant default (`specialization_id<int> S{1}` →
 `{5}`) is now `sycl_spec_constant_default_changed`; the new offload driver's
 per-target sections are read as before. A `SYCL_EXTERNAL` function dropped
 from `SYCL/exported symbols` is `sycl_device_export_removed`. `abiforge/run/sycl_dpcpp.py` holds these edits with

@@ -406,6 +406,18 @@ void reduce(queue &q, float *p) {{
     }
 
 
+def _launch_hint(attribute: str) -> dict[str, str]:
+    return {
+        "reduce": f"""
+class sy_reduce;
+void reduce(queue &q, float *p) {{
+  q.parallel_for<sy_reduce>(nd_range<1>(64, 8), [=](nd_item<1> it)
+      [[sycl::{attribute}]] {{ p[it.get_global_id(0)] += 1; }}).wait_and_throw();
+}}
+"""
+    }
+
+
 def _target_specialization_default(generic_default: int) -> dict[str, str]:
     return {
         **_SPEC,
@@ -806,6 +818,30 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         {**_ND, "attrs": "[[sycl::reqd_sub_group_size(16)]]"},
         "a device without sub-group size 16 refuses the kernel",
         frozenset({"sycl_kernel_launch_size_required"}),
+    ),
+    SyclEdit(
+        "work_group_size_hint_changed",
+        _launch_hint("work_group_size_hint(8)"),
+        _launch_hint("work_group_size_hint(16)"),
+        "the old client can still launch eight work-items per group",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        flags=("-Werror=unknown-attributes", "-Werror=ignored-attributes"),
+        consumer="runs",
+        consumer_check=_LAUNCH_REDUCE_WITH_GROUP.format(size=8),
+    ),
+    SyclEdit(
+        "vector_type_hint_changed",
+        _launch_hint("vec_type_hint(sycl::float4)"),
+        _launch_hint("vec_type_hint(sycl::float8)"),
+        "the old client keeps the same kernel argument and launch geometry",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        flags=("-Werror=unknown-attributes", "-Werror=ignored-attributes"),
+        consumer="runs",
+        consumer_check=_LAUNCH_REDUCE_WITH_GROUP.format(size=8),
     ),
     SyclEdit(
         "zero_argument_kernel_removed",
