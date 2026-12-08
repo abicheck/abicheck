@@ -41,8 +41,8 @@ snapshot metadata, which this migration does not move.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping
+from string import whitespace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from ..diff_helpers import make_change
@@ -136,14 +136,11 @@ def _count(*seqs: tuple[Any, ...] | None) -> int:
     return min(len(s) for s in seqs if s is not None)
 
 
-_BOOLEAN_DEFAULT = re.compile(r"([\s(]*)(true|false)([\s)]*)")
-
-
 def _boolean_default(value: str) -> str:
     """Drop balanced parentheses surrounding a Boolean literal."""
-    match = _BOOLEAN_DEFAULT.fullmatch(value)
-    if match is not None and match[1].count("(") == match[3].count(")"):
-        return match[2]
+    literal = value.lstrip(whitespace + "(").rstrip(whitespace + ")")
+    if literal in ("true", "false") and value.count("(") == value.count(")"):
+        return literal
     return value
 
 

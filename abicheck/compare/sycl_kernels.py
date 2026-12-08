@@ -88,25 +88,20 @@ def _by_kernel(
 
 
 def _launch_requirements(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    req: dict[str, Any] = {"aspects": set(), "unread": False}
+    req: dict[str, Any] = {"aspects": set()}
     for row in rows:
         aspects = row.get("aspects", [])
         if aspects is None:
-            req["unread"] = True
-        else:
+            req["aspects"] = None
+        elif req["aspects"] is not None:
             req["aspects"].update(aspects)
         for key in (_WG, _SG):
-            if key not in row:
-                continue
-            if row[key] is None:
-                req["unread"] = True
-            else:
-                req[key] = tuple(row[key])
-        if _WG in row:
+            if key in row and req.get(key, ()) is not None:
+                value = row[key]
+                req[key] = tuple(value) if value is not None else None
+        if _WG in row and req.get(_WG_DIM, ()) is not None:
             dims = row.get(_WG_DIM)
             req[_WG_DIM] = tuple(dims) if dims is not None else None
-            if _WG_DIM in row and dims is None:
-                req["unread"] = True
     return req
 
 
@@ -164,12 +159,17 @@ def _changed_launch_sizes(
     old: dict[str, Any], new: dict[str, Any]
 ) -> tuple[dict[str, list[int]], dict[str, list[int]]]:
     before, after = {}, {}
-    if _SG in new and old.get(_SG) != new[_SG]:
+    old_subgroup, new_subgroup = old.get(_SG, ()), new.get(_SG)
+    if (
+        old_subgroup is not None
+        and new_subgroup is not None
+        and old_subgroup != new_subgroup
+    ):
         if _SG in old:
-            before[_SG] = list(old[_SG])
-        after[_SG] = list(new[_SG])
-    if _WG in new:
-        o_size, n_size = old.get(_WG, ()), new[_WG]
+            before[_SG] = list(old_subgroup)
+        after[_SG] = list(new_subgroup)
+    o_size, n_size = old.get(_WG, ()), new.get(_WG)
+    if o_size is not None and n_size is not None:
         o_dim, n_dim = old.get(_WG_DIM), new.get(_WG_DIM)
         # Older snapshots only carry the raw sizes. Padding with unit axes
         # compares their extents without guessing the original launch rank.
@@ -232,18 +232,21 @@ def _compare_launch_requirements(
 ) -> list[Change]:
     changes = []
     for target, o, n in _launch_pairs(old, new):
-        if o["unread"] or n["unread"]:
-            continue
         target_detail = f" on {target}" if target else ""
-        if n["aspects"] - o["aspects"]:
+        old_aspects, new_aspects = o["aspects"], n["aspects"]
+        if (
+            old_aspects is not None
+            and new_aspects is not None
+            and new_aspects - old_aspects
+        ):
             changes.append(
                 make_change(
                     ChangeKind.SYCL_KERNEL_ASPECT_REQUIRED,
                     symbol=kernel,
                     detail=target_detail,
                     field_name=target,
-                    old=_names(o["aspects"]),
-                    new=_names(n["aspects"]),
+                    old=_names(old_aspects),
+                    new=_names(new_aspects),
                 )
             )
         previous, added = _changed_launch_sizes(o, n)
@@ -490,7 +493,8 @@ def _compare_image_defaults(
                         name,
                         old_members[span],
                         new_members[span],
-                        f"{scope} at byte offset {span[0]}",
+                        scope,
+                        member_offset=span[0],
                     ):
                         changes.append(change)
     return changes

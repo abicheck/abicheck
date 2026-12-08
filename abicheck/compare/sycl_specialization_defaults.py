@@ -12,13 +12,22 @@ from ..model.change_catalog.kinds import ChangeKind
 
 
 def default_change(
-    name: str, old: str | None, new: str | None, scope: str | None
+    name: str,
+    old: str | None,
+    new: str | None,
+    scope: str | None,
+    *,
+    member_offset: int | None = None,
 ) -> Change | None:
     if old is None or new is None or old == new or len(old) != len(new):
         return None
     description = None
-    if scope is not None:
-        location = f"at {scope}" if scope.startswith("byte offset ") else f"on {scope}"
+    location = None if scope is None else f"on {scope}"
+    if member_offset is not None:
+        member = f"byte offset {member_offset}"
+        scope = member if scope is None else f"{scope} at {member}"
+        location = f"at {member}" if location is None else f"{location} at {member}"
+    if location is not None:
         description = (
             f"SYCL specialization constant {name} default changed from "
             f"0x{old} to 0x{new} {location}."
@@ -81,9 +90,9 @@ def aggregate_default_changes(
     for start, end in spans:
         if old[previous_end:start] != new[previous_end:start]:
             return [whole]
-        offset = f"byte offset {start // 2}"
-        member_scope = f"{scope} at {offset}" if scope is not None else offset
-        if change := default_change(name, old[start:end], new[start:end], member_scope):
+        if change := default_change(
+            name, old[start:end], new[start:end], scope, member_offset=start // 2
+        ):
             changes.append(change)
         previous_end = end
     if old[previous_end:] != new[previous_end:]:

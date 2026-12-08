@@ -19,14 +19,13 @@ from __future__ import annotations
 import struct
 from collections import Counter
 from collections.abc import Callable, Set
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection, RelrRelocationSection
 
 from ..model.elf_facts import SyclSpecMemberDefault
-from ..model.execution_cache import memoized_property
 from .elf_bulk_entries import relocations_of
 from .sycl_cuda_arguments import CUDA_TARGET, is_cuda_fatbinary, read_cuda_arguments
 from .sycl_image_payload import MAX_IMAGE_BYTES, ZSTD_MAGIC, decompress_sycl_payload
@@ -153,10 +152,12 @@ def _device_global_size(
 class _SpecializationLayout:
     members: tuple[tuple[int, int, int], ...]
     size: int
+    ids: frozenset[int] = field(init=False, repr=False, compare=False)
 
-    @memoized_property
-    def ids(self) -> frozenset[int]:
-        return frozenset(spec_id for spec_id, _, _ in self.members)
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "ids", frozenset(spec_id for spec_id, _, _ in self.members)
+        )
 
     @property
     def first_id(self) -> int:

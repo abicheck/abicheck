@@ -7,6 +7,7 @@ layout the offload wrapper emits, not the reader's own helper.
 
 from __future__ import annotations
 
+import ast
 import json
 import shutil
 import subprocess
@@ -192,6 +193,66 @@ def test_older_snapshot_does_not_infer_launch_rank_from_padding():
 
 @needs_cc
 @pytest.mark.integration
+@pytest.mark.parametrize("bad_rank_on_old", [False, True])
+def test_unread_launch_rank_preserves_confirmed_requirements(tmp_path, bad_rank_on_old):
+    old = _rows(
+        tmp_path,
+        "old",
+        wg=(16, 1, 1),
+        wg_dims=4 if bad_rank_on_old else 1,
+    )
+    new = _rows(
+        tmp_path,
+        "new",
+        aspects=(6,),
+        wg=(32, 1, 1),
+        wg_dims=1 if bad_rank_on_old else 4,
+    )
+
+    unread = old if bad_rank_on_old else new
+    assert unread[0]["work_group_num_dim"] is None
+    findings = _changes(old, new)
+    assert {(change.symbol, change.kind.value) for change in findings} == {
+        (symbol, kind) for symbol in SYCL_KERNELS for kind in (ASPECT, SIZE)
+    }
+
+
+def test_unread_launch_rank_does_not_prove_a_rank_change():
+    old = [
+        {"kernels": [K], "reqd_work_group_size": [16, 1, 1], "work_group_num_dim": None}
+    ]
+    new = [{**old[0], "work_group_num_dim": [3]}]
+    assert _changes(old, new) == []
+
+
+@pytest.mark.parametrize(
+    ("unread_key", "reported_sizes", "reports_aspect"),
+    [
+        ("aspects", {"reqd_work_group_size": [32], "reqd_sub_group_size": [16]}, False),
+        ("reqd_work_group_size", {"reqd_sub_group_size": [16]}, True),
+        ("reqd_sub_group_size", {"reqd_work_group_size": [32]}, True),
+    ],
+)
+@pytest.mark.parametrize("unread_on_old", [False, True])
+def test_unread_launch_requirement_keeps_other_properties(
+    unread_key, reported_sizes, reports_aspect, unread_on_old
+):
+    old = {"kernels": [K], "reqd_work_group_size": [16], "reqd_sub_group_size": [8]}
+    new = {
+        **old,
+        "reqd_work_group_size": [32],
+        "reqd_sub_group_size": [16],
+        "aspects": [6],
+    }
+    (old if unread_on_old else new)[unread_key] = None
+
+    changes = {change.kind.value: change.new_value for change in _changes([old], [new])}
+    assert ("sycl_kernel_aspect_required" in changes) is reports_aspect
+    assert ast.literal_eval(changes[SIZE]) == reported_sizes
+
+
+@needs_cc
+@pytest.mark.integration
 def test_launch_rank_is_reported_for_live_and_stored_operands(tmp_path):
     from click.testing import CliRunner
 
@@ -279,9 +340,9 @@ SIZE = "sycl_kernel_launch_size_required"
             {"aspects": [6], "reqd_sub_group_size": [16]},
             [ASPECT, SIZE],
         ),
-        # An unreadable value decides nothing.
+        # An unreadable value supplies no evidence about its own requirement.
         ({"aspects": []}, {"aspects": None}, []),
-        ({"aspects": []}, {"aspects": [6], "reqd_work_group_size": None}, []),
+        ({"aspects": []}, {"aspects": [6], "reqd_work_group_size": None}, [ASPECT]),
     ],
 )
 def test_added_requirement_iff_reported(old, new, expected):
