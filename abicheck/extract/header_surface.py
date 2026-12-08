@@ -116,11 +116,16 @@ def _observe(parser: object, *, producer: str, publish: bool) -> HeaderSurface:
             f"{producer}-persistent-surface",
             key,
             lambda: read_cached_fields(key),
+            witness=cache_dep_manifest.witnessed,
         )
     elif root is not None:
         key = repr((id(root), scope))
         fields = run_ast_acquisition(
-            f"{producer}-surface", key, read_fields, group=root
+            f"{producer}-surface",
+            key,
+            read_fields,
+            group=root,
+            witness=cache_dep_manifest.witnessed,
         )
     else:
         fields = read_fields()
