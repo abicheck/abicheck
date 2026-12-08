@@ -11,6 +11,7 @@ from .sycl_spirv_arguments import (
     _CONSTANT,
     _DECORATE,
     _ENTRY_POINT,
+    _FORWARD_POINTER,
     _FUNCTION,
     _FUNCTION_END,
     _FUNCTION_TYPE,
@@ -30,7 +31,7 @@ from .sycl_spirv_arguments import (
 _LINKAGE_ATTRIBUTES = 41
 _CALL, _LABEL = 57, 248
 _EXPORT, _IMPORT, _LINK_ONCE_ODR = 0, 1, 2
-_SIGNATURE_TYPES = _TYPES | {_CONSTANT, _MEMBER_DECORATE}
+_SIGNATURE_TYPES = _TYPES | {_CONSTANT, _FORWARD_POINTER, _MEMBER_DECORATE}
 
 
 @dataclass

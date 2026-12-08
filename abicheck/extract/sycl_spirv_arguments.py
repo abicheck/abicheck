@@ -9,7 +9,7 @@ An unhandled argument type leaves that kernel's signature unknown.
 from __future__ import annotations
 
 import struct
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 MAX_SPIRV_IMAGE_BYTES = 64 << 20
 _MAGIC = {b"\x03\x02\x23\x07": "<", b"\x07\x23\x02\x03": ">"}
@@ -17,7 +17,8 @@ _MEMORY_MODEL, _ENTRY_POINT = 14, 15
 _VOID, _INT, _FLOAT, _VECTOR = 19, 21, 22, 23
 _IMAGE, _SAMPLER = 25, 26
 _ARRAY, _STRUCT, _POINTER, _FUNCTION_TYPE = 28, 30, 32, 33
-_CONSTANT, _FUNCTION, _PARAMETER, _FUNCTION_END = 43, 54, 55, 56
+_FORWARD_POINTER, _CONSTANT = 39, 43
+_FUNCTION, _PARAMETER, _FUNCTION_END = 54, 55, 56
 _DECORATE, _MEMBER_DECORATE = 71, 72
 _GROUP_DECORATE, _GROUP_MEMBER_DECORATE = 74, 75
 _ARRAY_STRIDE, _PACKED, _OFFSET, _PARAM_ATTR, _ALIGNMENT = 6, 10, 35, 38, 44
@@ -59,6 +60,9 @@ class _Module:
         self.by_value_parameters: set[int] = set()
         self.member_offsets: dict[tuple[int, int], int] = {}
         self._shapes: dict[tuple[int, int], str | None] = {}
+        self._recursive_shapes: dict[tuple[int, int], str | None] = {}
+        self._forward_pointers: dict[int, int | None] = {}
+        self._guarded_pointers: set[int] | None = None
         self._parameters: list[tuple[int, int]] | None = None
         self._active: int | None = None
 
@@ -67,6 +71,11 @@ class _Module:
             self.address_bits = {1: 32, 2: 64}.get(args[0], 0)
         elif op in _TYPES and args:
             self.types[args[0]] = op, args[1:]
+        elif op == _FORWARD_POINTER and self.typed_pointers and len(args) == 2:
+            pointer, storage = args
+            self._forward_pointers[pointer] = (
+                None if pointer in self._forward_pointers else storage
+            )
         elif op == _CONSTANT and len(args) in (3, 4):
             self.constants[args[1]] = (args[0], *args[2:])
         elif op in (_FUNCTION, _PARAMETER, _FUNCTION_END):
@@ -162,14 +171,68 @@ class _Module:
         return f"{image}[{qualifier}]" if image and qualifier else None
 
     def shape(self, type_id: int, depth: int = 24) -> str | None:
+        result = self._tree_shape(type_id, depth)
+        if result is not None or not self._forward_pointers:
+            return result
+        key = (type_id, depth)
+        if key not in self._recursive_shapes:
+            self._recursive_shapes[key] = self._recursive_shape(type_id, depth)
+        return self._recursive_shapes[key]
+
+    def _tree_shape(self, type_id: int, depth: int) -> str | None:
         if not depth:
             return None
         key = (type_id, depth)
         if key not in self._shapes:
-            self._shapes[key] = self._shape(type_id, depth - 1)
+            self._shapes[key] = self._shape(type_id, depth - 1, self._tree_shape)
         return self._shapes[key]
 
-    def _shape(self, type_id: int, depth: int) -> str | None:
+    def _validated_forward_pointers(self) -> set[int]:
+        if self._guarded_pointers is not None:
+            return self._guarded_pointers
+        guarded_pointers = set()
+        for pointer, storage in self._forward_pointers.items():
+            op, operands = self.types.get(pointer, (0, ()))
+            if op == _POINTER and len(operands) == 2 and operands[0] == storage:
+                pointee_op, _ = self.types.get(operands[1], (0, ()))
+                if pointee_op == _STRUCT:
+                    guarded_pointers.add(pointer)
+        self._guarded_pointers = guarded_pointers
+        return guarded_pointers
+
+    def _recursive_shape(self, type_id: int, depth: int) -> str | None:
+        guarded_pointers = self._validated_forward_pointers()
+        if not guarded_pointers:
+            return None
+
+        # Back-references are relative to the active type path. Two images
+        # can assign unrelated SPIR-V result IDs to the same recursive type.
+        path: dict[int, int] = {}
+        budget = 4096
+
+        def render(current: int, remaining: int) -> str | None:
+            nonlocal budget
+            budget -= 1
+            if remaining <= 0 or budget < 0:
+                return None
+            if current in path:
+                start = path[current]
+                if any(
+                    index >= start and ancestor in guarded_pointers
+                    for ancestor, index in path.items()
+                ):
+                    return f"ref[-{len(path) - start}]"
+                return None
+            path[current] = len(path)
+            shape = self._shape(current, remaining - 1, render)
+            del path[current]
+            return shape
+
+        return render(type_id, depth)
+
+    def _shape(
+        self, type_id: int, depth: int, render: Callable[[int, int], str | None]
+    ) -> str | None:
         kind, args = self.types.get(type_id, (0, ()))
         if kind == _VOID and not args and self.typed_pointers:
             return "void"
@@ -182,12 +245,12 @@ class _Module:
             address = f"ptr{self.address_bits}[{args[0]}]"
             if not self.typed_pointers:
                 return address
-            pointee = self.shape(args[1], depth)
+            pointee = render(args[1], depth)
             if pointee is not None and self.address_bits:
                 return f"{address}<{pointee}>"
             return None
         if kind in (_ARRAY, _VECTOR) and len(args) == 2:
-            base = self.shape(args[0], depth)
+            base = render(args[0], depth)
             length = self._array_length(args[1]) if kind == _ARRAY else args[1]
             if base is None or not length:
                 return None
@@ -196,16 +259,20 @@ class _Module:
                 return f"{base}[{length}]" + (f" stride={stride}" if stride else "")
             return f"vec{length}<{base}>"
         if kind == _STRUCT and len(args) <= 128:
-            return self._record_shape(type_id, args, depth)
+            return self._record_shape(type_id, args, depth, render)
         return None
 
     def _record_shape(
-        self, type_id: int, members: tuple[int, ...], depth: int
+        self,
+        type_id: int,
+        members: tuple[int, ...],
+        depth: int,
+        render: Callable[[int, int], str | None],
     ) -> str | None:
         fields = []
         size = 0
         for index, member in enumerate(members):
-            field = self.shape(member, depth)
+            field = render(member, depth)
             if field is None:
                 return None
             offset = self.member_offsets.get((type_id, index))

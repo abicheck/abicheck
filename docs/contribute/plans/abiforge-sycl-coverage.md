@@ -171,7 +171,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Data types and stream | L2 compile witnesses for `marray` return extent, `vec` parameter width, a `half` return type, and explicit vector swizzle selection on DPC++ and AdaptiveCpp, and for withdrawal of a stream work-item buffer parameter on DPC++ | Additional `half` arithmetic and swizzle operations, more aggregate types, stream behavior and capabilities, and host/device availability |
 | Synchronization and atomics | DPC++ and AdaptiveCpp L2 compile witnesses for `atomic_ref` default order, default scope, and address space changes, and for withdrawal of explicit work-group barrier and fence scopes and the separate compare-exchange failure order. A DPC++ OpenCL CPU client exercises successful and failed compare-exchange. Widening the atomic operand reports `atomic64` for the same kernel in live and saved comparisons. Changing signedness at the same width preserves compatibility | Other barrier and fence scopes, other explicit atomic order and scope combinations, other `atomic_ref` value types and address spaces, devices without `atomic64`, device events, and deprecated atomics |
 | Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
-| Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. Separately linked SPIR-V providers have frozen-caller checks for scalar arguments and returns, pointer element and address space, by-value calling conventions, and records returned through an output pointer. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers and AdaptiveCpp generic, OpenMP, and combined generic and OpenMP compiler actions | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, AdaptiveCpp GPU and mixed CPU/GPU targets, and separate-compilation configurations |
+| Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. Separately linked SPIR-V providers have frozen-caller checks for scalar arguments and returns, pointer element and address space, by-value calling conventions, records returned through an output pointer, and recursive records declared with SPIR-V forward pointers. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers and AdaptiveCpp generic, OpenMP, and combined generic and OpenMP compiler actions | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, AdaptiveCpp GPU and mixed CPU/GPU targets, and separate-compilation configurations |
 | Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, native kernel ownership, and native context, queue, single-event, and buffer round trips. AbiForge reloads and links two compiled OpenCL C objects through the OpenCL runtime. The separate offline case links a SYCL kernel with an OpenCL C helper and checks the argument ABI of the packaged image it launches | Reduced feature sets, early release of imported contexts and queues, importing multiple events, other OpenCL object types and bundle states, other toolchains for offline linking, and mixed-language online linking |
 
 Track implementation contracts alongside the core matrix. DPC++ image
@@ -419,14 +419,18 @@ an incorrect result in the tested cases. Edits that preserve the signature
 keep the frozen caller working and produce `NO_CHANGE`. A kernel that moves
 from a local definition to an incompatible registered export gets a finding
 scoped to that kernel and target. The oracle verifies the finding in live
-and stored comparisons. Recursive pointee types, indirect calls, and
-device-function signatures in native backends remain open.
+and stored comparisons. Indirect calls and device-function signatures in
+native backends remain open.
 
 A record-return case uses an implicit output pointer in the compiled
 SPIR-V signature. Changing the type of the first returned member
 breaks the frozen caller's result. A replacement using an explicit
 output pointer with the same representation preserves the result and
-yields no ABI finding.
+yields no ABI finding. A separate case assembles an OpenCL SPIR-V
+recursive record with a forward pointer. Replacing the first field
+with a float changes the frozen caller's result and is reported in
+both live and saved comparisons. The same recursive signature with
+an equivalent body keeps the original result.
 
 The function-object case uses its C++ type as the implicit kernel name.
 Checker identifies the wider scalar member under that name, and OpenCL

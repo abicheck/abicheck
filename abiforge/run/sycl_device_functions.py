@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from abiforge.run import sycl_mixed_opencl, sycl_recursive_spirv
 from abiforge.run.sycl_dpcpp import _compile, _run
 from abiforge.run.sycl_mixed_opencl import (
     _CONSUMER,
@@ -39,6 +41,7 @@ class Case:
     replacements: tuple[Replacement, ...]
     result: int = 14
     preamble: str = ""
+    caller_assembly: str = ""
 
 
 _CASE_PREFIX = "separately_linked_opencl_c_function"
@@ -131,7 +134,32 @@ _RECORD_RETURN = Case(
     result=21,
     preamble=_PAIR,
 )
-CASES = (_SCALAR, _POINTER, _RECORD, _RECORD_RETURN)
+_RECURSIVE_RECORD = Case(
+    "recursive_record",
+    "",
+    "",
+    sycl_recursive_spirv.provider(),
+    "i32 (ptr64[7]<{i32, ref[-2]}>)",
+    (
+        Replacement(
+            "element",
+            sycl_recursive_spirv.provider(floating=True),
+            "i32 (ptr64[7]<{f32, ref[-2]}>)",
+            "device value:",
+        ),
+        Replacement("body", sycl_recursive_spirv.provider(reverse=True)),
+    ),
+    caller_assembly=sycl_recursive_spirv.CALLER,
+)
+CASES = (_SCALAR, _POINTER, _RECORD, _RECORD_RETURN, _RECURSIVE_RECORD)
+
+
+def unavailable(toolchain: SyclToolchain, case: Case) -> str | None:
+    if reason := sycl_mixed_opencl.unavailable(toolchain):
+        return reason
+    if case.caller_assembly and not shutil.which("spirv-as"):
+        return "needs the SPIR-V Tools assembler for recursive device types"
+    return None
 
 
 def _cell_name(case: Case, replacement: Replacement) -> str:
@@ -158,7 +186,13 @@ def record_unavailable(toolchain: SyclToolchain, case: Case, reason: str) -> Non
 
 
 def _build_image(
-    toolchain: SyclToolchain, llvm: Path, side: Path, source: str, *, provider: bool
+    toolchain: SyclToolchain,
+    llvm: Path,
+    side: Path,
+    source: str,
+    *,
+    provider: bool,
+    assemble: bool = False,
 ) -> Path:
     side.mkdir()
     name, anchor, value = (
@@ -175,7 +209,22 @@ def _build_image(
     (side / "properties.txt").write_text(
         f"{_DEVICE_REQUIREMENTS}[SYCL/{direction} symbols]\ntwice=1|1\n"
     )
-    image = _opencl_payload(llvm, side, "image", source)
+    if assemble:
+        (side / "image.spvasm").write_text(source)
+        _compile(
+            [
+                "spirv-as",
+                "--target-env",
+                "opencl2.2",
+                "image.spvasm",
+                "-o",
+                "image.spv",
+            ],
+            side,
+        )
+        image = side / "image.spv"
+    else:
+        image = _opencl_payload(llvm, side, "image", source)
     return _link_wrapped_library(
         toolchain,
         llvm,
@@ -190,14 +239,18 @@ def _build_frozen_consumer(
     toolchain: SyclToolchain, llvm: Path, root: Path, old: Path, case: Case
 ) -> Path:
     side = root / "caller"
+    source = case.caller_assembly or (
+        f"{case.preamble}{case.caller_declaration}\n"
+        f"__kernel void {_KERNEL}(__global int *out, int seed) "
+        f"{{ {case.caller_body} }}\n"
+    )
     _build_image(
         toolchain,
         llvm,
         side,
-        f"{case.preamble}{case.caller_declaration}\n"
-        f"__kernel void {_KERNEL}(__global int *out, int seed) "
-        f"{{ {case.caller_body} }}\n",
+        source,
         provider=False,
+        assemble=bool(case.caller_assembly),
     )
     (side / "consumer.cpp").write_text(
         ('extern "C" int provider_anchor();\n' + _CONSUMER)
@@ -229,8 +282,14 @@ def judge(root: Path, toolchain: SyclToolchain, case: Case) -> list[str]:
     llvm = _llvm_tools(toolchain)
     if llvm is None:
         raise RuntimeError("DPC++ offline-link tools are unavailable")
+    assemble = bool(case.caller_assembly)
     old = _build_image(
-        toolchain, llvm, root / "old", case.preamble + case.original, provider=True
+        toolchain,
+        llvm,
+        root / "old",
+        case.preamble + case.original,
+        provider=True,
+        assemble=assemble,
     )
     consumer = _build_frozen_consumer(toolchain, llvm, root, old, case)
     if (baseline := _run(consumer, old.parent, toolchain)) != "runs":
@@ -239,7 +298,12 @@ def judge(root: Path, toolchain: SyclToolchain, case: Case) -> list[str]:
     for replacement in case.replacements:
         side = root / replacement.name
         new = _build_image(
-            toolchain, llvm, side, case.preamble + replacement.source, provider=True
+            toolchain,
+            llvm,
+            side,
+            case.preamble + replacement.source,
+            provider=True,
+            assemble=assemble,
         )
         expected = (
             (

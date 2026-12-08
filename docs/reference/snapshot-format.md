@@ -673,7 +673,9 @@ unreadable. The `declared_imports` list records the wrapper's declared device
 dependencies. Optional `export_signatures` and `import_signatures` maps
 key readable function signatures by linkage name. Signatures include result
 and parameter types, pointer width, storage class and pointee, and the
-by-value convention when present. A null element marks unavailable
+by-value convention when present. A recursive type can refer back to an
+earlier type in its signature with a relative marker such as `ref[-2]`. A
+null element marks unavailable
 linkage evidence.
 The checker uses these facts when a kernel's previous definition or
 registered provider for a required function disappears. With complete

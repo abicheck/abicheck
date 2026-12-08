@@ -159,7 +159,7 @@ def test_offline_linked_opencl_c_provider_registration(tmp_path, toolchain, case
     "case", sycl_device_functions.CASES, ids=lambda case: case.name
 )
 def test_separately_linked_opencl_c_function_signature(tmp_path, toolchain, case):
-    if reason := sycl_mixed_opencl.unavailable(toolchain):
+    if reason := sycl_device_functions.unavailable(toolchain, case):
         sycl_device_functions.record_unavailable(toolchain, case, reason)
         pytest.skip(reason)
     assert sycl_device_functions.judge(tmp_path, toolchain, case) == []

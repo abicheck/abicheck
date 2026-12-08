@@ -74,6 +74,72 @@ def test_spirv_linkage_scopes_transitive_calls_to_the_reaching_kernel(order, lin
     assert read_kernel_linkage(data[:-4]) is None
 
 
+def _recursive_provider(
+    *,
+    bias: int = 0,
+    floating: bool = False,
+    forward_storage: int | None = 7,
+    by_value_cycle: bool = False,
+) -> bytes:
+    result, value, record, pointer, prototype, function, parameter, label = range(
+        bias + 1, bias + 9
+    )
+    instruction = _instruction
+    forward = (
+        instruction(39, pointer, forward_storage) if forward_storage is not None else ()
+    )
+    element = instruction(22, value, 32) if floating else instruction(21, value, 32, 0)
+    words = (
+        0x07230203,
+        0x00010000,
+        0,
+        bias + 9,
+        0,
+        *instruction(14, 2, 2),
+        *instruction(71, function, 41, *_name("twice"), 0),
+        *instruction(21, result, 32, 0),
+        *element,
+        *forward,
+        *instruction(30, record, value, record if by_value_cycle else pointer),
+        *instruction(32, pointer, 7, record),
+        *instruction(33, prototype, result, pointer),
+        *instruction(54, result, function, 0, prototype),
+        *instruction(55, pointer, parameter),
+        *instruction(248, label),
+        *instruction(56),
+    )
+    return struct.pack(f"<{len(words)}I", *words)
+
+
+def test_recursive_device_signatures_compare_fields_independently_of_result_ids():
+    original = read_kernel_linkage(_recursive_provider())
+    renumbered = read_kernel_linkage(_recursive_provider(bias=120))
+    replacement = read_kernel_linkage(_recursive_provider(floating=True, bias=200))
+    assert original is not None and renumbered is not None and replacement is not None
+    assert (
+        original.export_signatures
+        == renumbered.export_signatures
+        == {"twice": "i32 (ptr64[7]<{i32, ref[-2]}>)"}
+    )
+    assert replacement.export_signatures == {"twice": "i32 (ptr64[7]<{f32, ref[-2]}>)"}
+
+
+@pytest.mark.parametrize(
+    "module",
+    [
+        _recursive_provider(forward_storage=None),
+        _recursive_provider(forward_storage=5),
+        _recursive_provider(by_value_cycle=True),
+    ],
+    ids=["missing_forward_pointer", "different_storage", "by_value_cycle"],
+)
+def test_invalid_recursive_signature_keeps_the_name_as_evidence(module):
+    result = read_kernel_linkage(module)
+    assert result is not None
+    assert result.exports == ["twice"]
+    assert result.export_signatures == {}
+
+
 def _row(
     target,
     kernels,
