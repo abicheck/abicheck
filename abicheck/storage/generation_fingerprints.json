@@ -337,7 +337,7 @@
       "abicheck/buildsource/abi_flags.py": "c8127444083e5bdaa4f68337f05d76eb7f76e8f9c05c688d2c0517f567bc8bbb",
       "abicheck/buildsource/call_graph.py": "17239a230a134e2d95f2ab572dfffecb539e9a43e32826060568f7531c94c836",
       "abicheck/buildsource/clang_ast_run.py": "36e945771f14f2d6909061e8d1b2c7669576facb2a441ab3dfbb9264d66e2b9a",
-      "abicheck/buildsource/header_compiler.py": "6312ef4689517fcbdc8186e3e89f6089cd8ca0ce2d7407ca4bfa6fe18aa2b2d0",
+      "abicheck/buildsource/header_compiler.py": "7285a45a42f7ddf97805d5695df608218c7a9a34d3d2d2a610e8d24321ab2d4c",
       "abicheck/buildsource/include_graph.py": "66e0153b7bb6887ed532818ee1f8789667551179f40de9a35a34bcfbe415cd99",
       "abicheck/buildsource/include_graph_workers.py": "efd233af0f27f8c50f29eb467e88fe42cb907246de22285a78f8552981d0c027",
       "abicheck/buildsource/inline_graph_fold.py": "adb7db738f350679e27b2e3c79f9da4e127bb0963dd309767144cc15df34057a",
@@ -390,8 +390,8 @@
       "abicheck/buildsource/type_graph_index.py": "95d0406943cb946b3366b6112e0c3e601dfdfc2711d2e8d60d6f063d44e3b3f7",
       "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342"
     },
-    "fingerprint": "ddbef93349a3648df34844e161cefb821873fbccac9e1721eea25b64634c12a7",
+    "fingerprint": "86a495958a6235cc88d2561b4fae71454f8752e7b7f34ea60ae295ebd39e6a82",
     "generation": 23,
-    "reason": "Replay AdaptiveCpp OpenMP compiler actions with the installed driver"
+    "reason": "Replay AdaptiveCpp library-only and mixed generic and OpenMP compiler actions"
   }
 }

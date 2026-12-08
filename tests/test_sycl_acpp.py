@@ -77,7 +77,13 @@ def test_adaptivecpp_driver_uses_single_document_clang_parser(driver):
         (("generic",), True),
         (("omp",), True),
         (("omp.accelerated",), True),
+        (("omp.library-only",), True),
+        (("generic;omp",), True),
+        (("omp.accelerated;generic",), True),
         (("cuda:sm_80",), False),
+        (("generic;cuda:sm_80",), False),
+        (("generic;generic",), True),
+        (("omp;omp.accelerated",), False),
         (("generic", "omp"), False),
     ],
 )
@@ -207,7 +213,17 @@ def test_acpp_header_edits(tmp_path, toolchain, edit):
 @pytest.mark.parametrize("toolchain", selected("acpp"), ids=lambda t: t.name)
 @pytest.mark.parametrize("target", SOURCE_REPLAY_TARGET_MACROS)
 def test_acpp_replays_compile_database_target(tmp_path, monkeypatch, toolchain, target):
-    if reason := toolchain.available():
+    reason = toolchain.available()
+    if not reason and "omp.library-only" in target.split(";"):
+        # Use the SDK clang for the library-only flavor, which accepts other C++ compilers.
+        clang = toolchain.runtime_libdir().parent / "bin" / "clang++"
+        if clang.is_file():
+            monkeypatch.setenv("ACPP_CPU_CXX", str(clang))
+        else:
+            reason = (
+                "the AdaptiveCpp SDK clang++ is required to replay omp.library-only"
+            )
+    if reason:
         record(
             toolchain,
             f"{target}_source_replay",

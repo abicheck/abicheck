@@ -27,6 +27,8 @@ from .source_extractors.compile_invocation import pick_compiler_binary
 if TYPE_CHECKING:
     from .build_evidence import CompileUnit
 
+_ADAPTIVECPP_SOURCE_TARGETS = {"generic", "omp", "omp.accelerated", "omp.library-only"}
+
 
 def installed_adaptivecpp_driver(unit: CompileUnit) -> str | None:
     """Match a supported AdaptiveCpp action to a driver on the scanner's PATH.
@@ -39,7 +41,12 @@ def installed_adaptivecpp_driver(unit: CompileUnit) -> str | None:
         for flag in unit.abi_relevant_flags
         if flag.startswith(ADAPTIVECPP_TARGET_FLAG_PREFIXES)
     }
-    if len(targets) != 1 or not targets <= {"generic", "omp", "omp.accelerated"}:
+    if len(targets) != 1:
+        return None
+    # A single recorded flag can pair generic compilation with one OpenMP flavor.
+    target = targets.pop().replace("'", "").replace('"', "")
+    requested = {backend.strip().lower() for backend in target.split(";")}
+    if not requested <= _ADAPTIVECPP_SOURCE_TARGETS or len(requested - {"generic"}) > 1:
         return None
     recorded = pick_compiler_binary(unit, None)
     if not is_adaptivecpp_driver(recorded):

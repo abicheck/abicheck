@@ -170,7 +170,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Data types and stream | L2 compile witnesses for `marray` return extent, `vec` parameter width, a `half` return type, and explicit vector swizzle selection on DPC++ and AdaptiveCpp, and for withdrawal of a stream work-item buffer parameter on DPC++ | Additional `half` arithmetic and swizzle operations, more aggregate types, stream behavior and capabilities, and host/device availability |
 | Synchronization and atomics | DPC++ and AdaptiveCpp L2 compile witnesses for `atomic_ref` default order, default scope, and address space changes, and for withdrawal of explicit work-group barrier and fence scopes and the separate compare-exchange failure order. A DPC++ OpenCL CPU client exercises successful and failed compare-exchange. Widening the atomic operand reports `atomic64` for the same kernel in live and saved comparisons. Changing signedness at the same width preserves compatibility | Other barrier and fence scopes, other explicit atomic order and scope combinations, other `atomic_ref` value types and address spaces, devices without `atomic64`, device events, and deprecated atomics |
 | Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
-| Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers and AdaptiveCpp generic and OpenMP compiler actions | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, AdaptiveCpp library-only and mixed targets, and separate-compilation configurations |
+| Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers and AdaptiveCpp generic, OpenMP, and combined generic and OpenMP compiler actions | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, AdaptiveCpp GPU and mixed CPU/GPU targets, and separate-compilation configurations |
 | Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, and native kernel ownership through `make_kernel` and `get_native` | Reduced feature sets, ownership of other OpenCL object types, other bundle states, and offline linking with OpenCL C |
 
 Track implementation contracts alongside the core matrix. DPC++ image
@@ -677,13 +677,16 @@ consumer-visible. `tests/test_sycl_acpp.py` builds real libraries with acpp.
 The L2 campaign also compiles the two `multi_ptr` clients with AdaptiveCpp.
 The checker runs the wrapper on a C++ translation unit and validates the
 same signatures under the wrapper's SDK and generic target macros. The L4
-replay cases use `--acpp-targets=generic`, `--acpp-targets=omp`, and
-`--acpp-targets=omp.accelerated` from the compile database. The checker
-matches the recorded compiler to an installed AdaptiveCpp driver on its PATH.
+replay cases use `generic`, `omp`, `omp.accelerated`, `omp.library-only`, and
+combinations of `generic` with one OpenMP flavor from `--acpp-targets` in the
+compile database. The library-only cases select the SDK's Clang as the CPU
+compiler. The checker matches the recorded compiler to an installed
+AdaptiveCpp driver on its PATH.
 An explicit compiler selection takes precedence. The tests compare live and
 saved snapshots for an inline body and public macro edit. They set a
-different default target to verify that replay uses the recorded flag. The
-library-only OpenMP flavor, mixed targets, and GPU targets remain open.
+different default target to verify that replay uses the recorded flag. GPU
+targets and source facts from library-only builds with other CPU compilers
+remain open.
 The `address_space` and `is_device_copyable` CTS categories at `9cdbac28`
 passed with AdaptiveCpp's generic target on CPU. The CTS skipped the FP16
 address-space case because the device lacks half precision. It disables

@@ -123,10 +123,18 @@ def judge(edit: AcppEdit, root: Path, toolchain: SyclToolchain = ACPP) -> list[s
     return problems
 
 
+_SSCP_TARGET_MACRO = "__ACPP_ENABLE_LLVM_SSCP_TARGET__"
+_OMP_TARGET_MACRO = "__ACPP_ENABLE_OMPHOST_TARGET__"
 SOURCE_REPLAY_TARGET_MACROS = {
-    "generic": "__ACPP_ENABLE_LLVM_SSCP_TARGET__",
-    "omp": "__ACPP_ENABLE_OMPHOST_TARGET__",
-    "omp.accelerated": "__ACPP_ENABLE_OMPHOST_TARGET__",
+    "generic": (_SSCP_TARGET_MACRO,),
+    "omp": (_OMP_TARGET_MACRO,),
+    "omp.accelerated": (_OMP_TARGET_MACRO,),
+    "omp.library-only": (_OMP_TARGET_MACRO,),
+    "generic;omp": (_SSCP_TARGET_MACRO, _OMP_TARGET_MACRO),
+    "omp;generic": (_SSCP_TARGET_MACRO, _OMP_TARGET_MACRO),
+    "generic;omp.accelerated": (_SSCP_TARGET_MACRO, _OMP_TARGET_MACRO),
+    "generic;omp.library-only": (_SSCP_TARGET_MACRO, _OMP_TARGET_MACRO),
+    "'GENERIC; OMP'": (_SSCP_TARGET_MACRO, _OMP_TARGET_MACRO),
 }
 _SOURCE_SYMBOLS = {
     "inline_body_changed": "default_width",
@@ -142,7 +150,9 @@ def judge_source_replay(
     from abiforge.checkers.abicheck import CHECKER, round_trip_snapshot, snapshot
 
     target_flag = f"--acpp-targets={target}"
-    target_macro = SOURCE_REPLAY_TARGET_MACROS[target]
+    missing_macros = " || ".join(
+        f"!defined({macro})" for macro in SOURCE_REPLAY_TARGET_MACROS[target]
+    )
     toolchain = replace(
         toolchain,
         flags=(
@@ -162,7 +172,7 @@ def judge_source_replay(
         directory.mkdir()
         header = directory / "api.hpp"
         header.write_text(
-            f"#ifndef {target_macro}\n"
+            f"#if {missing_macros}\n"
             f"#error AdaptiveCpp {target} frontend context is required\n"
             "#endif\n"
             f"#define ACPP_PUBLIC_WIDTH {value}\n"
