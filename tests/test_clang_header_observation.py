@@ -18,29 +18,30 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 from _clang_ast_cache_isolation import _isolate_ast_cache, _reset_ast_memo
 
+from abicheck.dumper_clang_errors import run_clang_ast
 from abicheck.extract import header_surface
 from abicheck.extract.builtin_abi import BuiltinAbi
 from abicheck.extract.dependency_exclusion import dependency_exclusion_scope
-from abicheck.extract.header_surface import parse_header_ast_fields
+from abicheck.extract.header_surface import observe, parse_header_ast_fields
 from abicheck.extract.headers.backend_protocol import HeaderParseRequest
 from abicheck.extract.headers.clang import backend as clang_backend
 from abicheck.extract.headers.clang.backend import ClangBackend
+from abicheck.extract.headers.clang.enum_probe import _PREFIX
 from abicheck.storage.ast_cache_location import backend_cache_dir
 from abicheck.storage.header_ast_cache import ast_acquisition_scope
 
-pytestmark = pytest.mark.skipif(
-    sys.platform != "linux" or shutil.which("clang") is None,
-    reason="requires clang on Linux",
-)
+pytestmark = pytest.mark.skipif(shutil.which("clang") is None, reason="needs clang")
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="needs Linux toolchain")
 def test_clang_observation_does_not_store_missing_builtin_layout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -68,6 +69,7 @@ def test_clang_observation_does_not_store_missing_builtin_layout(
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="needs Linux toolchain")
 def test_clang_observation_reuses_template_facts_after_an_ast_reload(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -102,6 +104,7 @@ def test_clang_observation_reuses_template_facts_after_an_ast_reload(
     assert reads == 1
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="needs Linux headers")
 def test_header_observation_keeps_the_dependency_scope_in_its_cache_key(
     tmp_path: Path,
 ) -> None:
@@ -134,6 +137,7 @@ def test_header_observation_keeps_the_dependency_scope_in_its_cache_key(
     assert observed_names([header, stdlib]) == with_system_header
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="needs Linux headers")
 def test_header_observation_recovers_when_a_guarded_header_is_fixed(
     tmp_path: Path,
 ) -> None:
@@ -163,3 +167,47 @@ def test_header_observation_recovers_when_a_guarded_header_is_fixed(
     assert observed_names() == {"public_api"}
     config.write_text("#define API_ENABLED 1\n", encoding="utf-8")
     assert observed_names() == {"public_api", "recovered_api"}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("failure", ["exit", "missing-output", "exception"])
+def test_clang_observation_retries_an_unavailable_enum_probe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    _isolate_ast_cache(monkeypatch, tmp_path)
+    _reset_ast_memo()
+    header = tmp_path / "api.h"
+    header.write_text("enum Mode { MODE_A, MODE_B = 4 };\n", encoding="utf-8")
+    request = HeaderParseRequest(
+        headers=[header],
+        extra_includes=[header.parent],
+        lang="c",
+        public_header_paths=[str(header)],
+    )
+    probes = 0
+
+    def run_with_unavailable_probe(
+        cmd: list[str], **kwargs
+    ) -> subprocess.CompletedProcess[str]:
+        nonlocal probes
+        if _PREFIX in cmd:
+            probes += 1
+            if probes == 1:
+                if failure == "exception":
+                    raise OSError("enum probe unavailable")
+                return subprocess.CompletedProcess(cmd, int(failure == "exit"), "", "")
+        return run_clang_ast(cmd, **kwargs)
+
+    backend = ClangBackend(runner=run_with_unavailable_probe)
+    with ast_acquisition_scope():
+        first, second, third = (
+            observe(backend.parse(request), producer=backend.name) for _ in range(3)
+        )
+    assert first.fields.enums[0].underlying_type == "?"
+    assert second.fields.enums[0].underlying_type != "?"
+    assert third.fields is second.fields
+
+    with ast_acquisition_scope():
+        disk_hit = observe(backend.parse(request), producer=backend.name)
+    assert disk_hit.fields.enums == second.fields.enums
+    assert probes == 2
