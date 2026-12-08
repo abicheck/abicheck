@@ -135,10 +135,9 @@ class TestFieldDefaultsToNone:
         surface facts -- see `model/surface_facts.py`) immediately after
         `demangled_symbol`, then `entity_discriminator` (plan slice 7o's
         per-finding entity for a polymorphic `ChangeKind`), and finally
-        `review_evidence`, then `cross_source_providers`, then
-        `removed_instantiations` (the template-leak finding's uncapped removed
-        set, the newest) -- all twelve must stay keyword-only. (`library`, which sat between the last two, was removed
-        with the multi-library ABICC `compat` merge that set it.)
+        `review_evidence`, `cross_source_providers`, `removed_instantiations`,
+        and `direct_value_uses`. The SYCL source target and original symbol
+        follow these fields. Each field remains keyword-only.
 
         The last two arrived on separate branches that merged here, which is
         exactly the case this test exists to catch: each branch's own copy
@@ -162,10 +161,13 @@ class TestFieldDefaultsToNone:
         assert by_name["removed_instantiations"].kw_only is True
         assert by_name["direct_value_uses"].kw_only
         assert by_name["source_device_target"].kw_only
-        assert all_names[-3:] == [
+        assert by_name["source_device_symbol"].kw_only
+        assert by_name["source_device_symbol"].default is None
+        assert all_names[-4:] == [
             "removed_instantiations",
             "direct_value_uses",
             "source_device_target",
+            "source_device_symbol",
         ]
         assert (
             all_names.index("cross_source_providers")
