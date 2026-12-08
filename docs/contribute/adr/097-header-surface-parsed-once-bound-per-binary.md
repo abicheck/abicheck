@@ -17,8 +17,8 @@ The compiler inputs resolve the parse class before observation, and the
 in-request observation key includes it. CastXML's supplementary Clang
 passes receive the resolved language and target options. Step 5 is
 implemented for CastXML. Member dumps and the release public-surface pass
-share the observation cache and apply their own export tables. Steps 6
-and 7 are open.
+share the observation cache and apply their own export tables. Step 6
+routes Clang through the same observation and binding path. Step 7 is open.
 Builds on ADR-061 (responsibility packages), ADR-063 (one model, any
 cardinality) and ADR-067 (record before disposing).
 
