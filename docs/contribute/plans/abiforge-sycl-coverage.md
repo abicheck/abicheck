@@ -569,7 +569,9 @@ case reports failures for the nothrow move construction and assignment
 traits. The suite disables its local accessor reference-semantics cases for
 AdaptiveCpp.
 
-The Intel GPU AOT edit builds PVC and BMG images with `ocloc`. Widening a
+The Intel GPU AOT edit builds PVC and BMG images with `ocloc`. The Linux
+SYCL job installs the pinned offline compiler with
+`scripts/install_intel_sycl_aot.sh`. Widening a
 named kernel's scalar capture from 32 to 64 bits gives one finding for each
 product IP version. A body-only control preserves the input widths. The
 compressed variant runs under the new offload driver. These checks use
