@@ -171,7 +171,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Synchronization and atomics | DPC++ and AdaptiveCpp L2 compile witnesses for `atomic_ref` default order, default scope, and address space changes, and for withdrawal of explicit work-group barrier and fence scopes and the separate compare-exchange failure order. A DPC++ OpenCL CPU client exercises successful and failed compare-exchange. Widening the atomic operand reports `atomic64` for the same kernel in live and saved comparisons. Changing signedness at the same width preserves compatibility | Other barrier and fence scopes, other explicit atomic order and scope combinations, other `atomic_ref` value types and address spaces, devices without `atomic64`, device events, and deprecated atomics |
 | Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
 | Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers and AdaptiveCpp generic, OpenMP, and combined generic and OpenMP compiler actions | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, AdaptiveCpp GPU and mixed CPU/GPU targets, and separate-compilation configurations |
-| Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, native kernel ownership, and native context, queue, and single-event round trips. A SYCL submission depends on the imported OpenCL event while comparing a public parameter default change | Reduced feature sets, early release of imported contexts and queues, importing multiple events, other OpenCL object types and bundle states, and offline linking with OpenCL C |
+| Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, native kernel ownership, and native context, queue, single-event, and buffer round trips. The default-argument cases submit work after an imported event and import a buffer whose data comes from another OpenCL queue | Reduced feature sets, early release of imported contexts and queues, importing multiple events, other OpenCL object types and bundle states, and offline linking with OpenCL C |
 
 Track implementation contracts alongside the core matrix. DPC++ image
 containers, Intel native AOT payloads, AdaptiveCpp HCF, PI/UR adapters, and
@@ -370,6 +370,14 @@ released. On the pinned DPC++ 2026.2 SDK, separate probes crashed when the
 original context or queue reference was released while its imported wrapper
 was still live. Importing a vector of two OpenCL events triggered the SDK's
 single-event assertion.
+
+The native buffer case passes the event from a nonblocking write on a separate
+OpenCL queue to `make_buffer`. The library releases the original `cl_mem`
+reference after import and returns an owned reference from `get_native` to the
+same allocation. After the SYCL buffer has been destroyed, the frozen client
+reads values scaled by 2 through OpenCL and the rebuilt client reads values
+scaled by 3. The checker identifies the changed default in live and stored
+comparisons and reports ABI compatibility.
 
 The function-object case uses its C++ type as the implicit kernel name.
 Checker identifies the wider scalar member under that name, and OpenCL

@@ -305,12 +305,17 @@ _NATIVE_BUNDLE_CHECK = """
 """
 
 
-def _native_event_default(value: int) -> dict[str, str]:
-    return {
-        "api": f"""#ifdef SYCL_LANGUAGE_VERSION
+_OPENCL_EVENT_HEADER = f"""#ifdef SYCL_LANGUAGE_VERSION
 {_OPENCL_NATIVE_HEADER}
 #endif
 namespace sycl {{ inline namespace _V1 {{ class event; }} }}
+"""
+
+
+def _native_event_default(value: int) -> dict[str, str]:
+    return {
+        "api": _OPENCL_EVENT_HEADER
+        + f"""
 sycl::event fill_after_native_event(sycl::queue &, const sycl::event &, float *,
                                     int value = {value});
 """,
@@ -378,6 +383,72 @@ _NATIVE_EVENT_CHECK = """
                               sizeof(devices), &devices, nullptr);
     if (clReleaseContext(retained_context) != CL_SUCCESS || status != CL_SUCCESS ||
         devices != 1) return 14;
+"""
+
+
+def _native_buffer_default(factor: int) -> dict[str, str]:
+    return {
+        "api": _OPENCL_EVENT_HEADER
+        + f"""typedef struct _cl_mem *cl_mem;
+// Consumes one reference to raw and returns a retained reference.
+cl_mem scale_native_buffer(sycl::queue &, cl_mem raw, const sycl::event &,
+                           int factor = {factor});
+""",
+        "extra": _EXPORT
+        + """
+cl_mem scale_native_buffer(queue &q, cl_mem raw, const event &ready, int factor) {
+  auto imported = make_buffer<backend::opencl, int>(raw, q.get_context(), ready);
+  if (clReleaseMemObject(raw) != CL_SUCCESS)
+    throw exception(make_error_code(errc::runtime), "releasing original OpenCL buffer");
+  const auto extent = imported.get_range();
+  q.submit([&](handler &h) {
+    accessor values(imported, h, read_write);
+    h.parallel_for<class scale_opencl_buffer>(extent, [=](id<1> i) { values[i] *= factor; });
+  }).wait_and_throw();
+  cl_mem retained = nullptr;
+  for (auto candidate : get_native<backend::opencl>(imported)) {
+    if (!retained && candidate == raw) {
+      retained = candidate;
+    } else if (clReleaseMemObject(candidate) != CL_SUCCESS) {
+      throw exception(make_error_code(errc::runtime), "releasing extra OpenCL buffer reference");
+    }
+  }
+  return retained;
+}
+""",
+    }
+
+
+_NATIVE_BUFFER_CHECK = """
+    constexpr auto backend = sycl::backend::opencl;
+    const auto context = q.get_context();
+    auto native_context = sycl::get_native<backend>(context);
+    auto native_device = sycl::get_native<backend>(q.get_device());
+    cl_int status = CL_SUCCESS;
+    auto producer = clCreateCommandQueue(native_context, native_device, 0, &status);
+    if (clReleaseDevice(native_device) != CL_SUCCESS || status != CL_SUCCESS) return 2;
+    const int input[]{3, 5, 7, 11};
+    auto raw = clCreateBuffer(native_context, CL_MEM_READ_WRITE, sizeof(input), nullptr, &status);
+    if (clReleaseContext(native_context) != CL_SUCCESS || status != CL_SUCCESS) return 3;
+    cl_event wrote = nullptr;
+    if (clEnqueueWriteBuffer(producer, raw, CL_FALSE, 0, sizeof(input), input,
+                             0, nullptr, &wrote) != CL_SUCCESS ||
+        clFlush(producer) != CL_SUCCESS) return 4;
+    cl_mem retained = nullptr;
+    {
+      auto ready = sycl::make_event<backend>({wrote}, context);
+      if (clReleaseEvent(wrote) != CL_SUCCESS) return 5;
+      retained = scale_native_buffer(q, raw, ready);
+    }
+    if (retained != raw) return 6;
+    int output[4]{};
+    status = clEnqueueReadBuffer(producer, retained, CL_TRUE, 0, sizeof(output), output,
+                                 0, nullptr, nullptr);
+    if (clReleaseMemObject(retained) != CL_SUCCESS ||
+        clReleaseCommandQueue(producer) != CL_SUCCESS || status != CL_SUCCESS) return 7;
+    for (int i = 0; i < 4; ++i) {
+      if (output[i] != FACTOR * input[i]) return 8;
+    }
 """
 _LOCAL_DEFAULT = (
     "namespace {{ constexpr sycl::specialization_id<int> local_default{{{}}}; }}"
@@ -1403,6 +1474,34 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
                         "",
                         "13",
                         "17",
+                    )
+                }
+            ),
+        },
+    ),
+    SyclEdit(
+        "opencl_native_buffer_multiplier_default_changed",
+        _native_buffer_default(2),
+        _native_buffer_default(3),
+        "the clients can read the retained OpenCL buffer after the SYCL wrapper "
+        "releases it and observe the scaling factor compiled into each call",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        flags=(*_PER_KERNEL_SPIR64_FLAGS, "-lOpenCL"),
+        headers=True,
+        also=frozenset({"param_default_value_changed"}),
+        consumer="runs",
+        consumer_check=_NATIVE_BUFFER_CHECK.replace("FACTOR", "2"),
+        rebuilt_consumer_check=_NATIVE_BUFFER_CHECK.replace("FACTOR", "3"),
+        image_changes={
+            "param_default_value_changed": frozenset(
+                {
+                    (
+                        "_Z19scale_native_bufferRN4sycl3_V15queueEP7_cl_memRKNS0_5eventEi",
+                        "",
+                        "2",
+                        "3",
                     )
                 }
             ),
