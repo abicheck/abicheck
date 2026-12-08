@@ -303,8 +303,8 @@ def test_hybrid_dump_records_the_real_typedef_spelling_conflict(compiled_lib) ->
     ``semantic_ir``. castxml resolves ``PointAlias``'s underlying type to
     the bare ``"Point"``; clang resolves it to the partially-qualified
     ``"inner::Point"`` -- a genuine disagreement (not a null-vs-value gap),
-    so the merge keeps castxml's value as base and records the conflict
-    rather than silently discarding either side.
+    so the merge keeps castxml's spelling and records the conflict. The
+    merged occurrence also carries Clang's resolved record identity.
     """
     so, header = compiled_lib
     snap = dump(so, [header], header_backend="hybrid")
@@ -316,8 +316,10 @@ def test_hybrid_dump_records_the_real_typedef_spelling_conflict(compiled_lib) ->
         if occ.entity_id.leaf_name == "PointAlias"
     )
     occ_id, entity = typedef_entry
-    assert entity.producer == "castxml"
+    assert entity.producer == "hybrid"
     assert entity.canonical_spelling.value == "Point"
+    assert entity.record_alias_target.value == "outer::inner::Point"
+    assert entity.record_alias_target.producer == "clang"
 
     from abicheck.model.semantic_ir import semantic_ir_conflict_key
 
