@@ -667,8 +667,11 @@ registration table has an entry. A null flag means that the table was
 unreadable. The `declared_imports` list records the wrapper's declared device
 dependencies. A null element marks unavailable linkage evidence.
 The checker uses these facts when a kernel's previous definition or
-registered provider for a required function disappears. Images with a
-known-empty registry are excluded from the replacement providers.
+registered provider for a required function disappears. With complete
+wrapper and SPIR-V evidence, a replacement provider needs a registration
+entry, a declared export, and a definition in its payload. The calling
+image must declare the import. Older snapshots that lack registration or
+import metadata leave that part of the comparison undecided.
 
 The checker uses the registered target identity on these rows to compare
 launch requirements for kernels present in multiple images. Conflicting

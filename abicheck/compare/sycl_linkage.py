@@ -16,7 +16,7 @@ from ..model.change_catalog.kinds import ChangeKind
 class _Calls:
     defined: frozenset[str]
     required: frozenset[str]
-    announced: frozenset[str]
+    announced: frozenset[str] | None
 
 
 @dataclass
@@ -41,24 +41,27 @@ def _inventory(rows: list[dict[str, Any]]) -> _LinkageInventory:
         if image.get("registered") is False:
             continue  # A wrapper with a known-empty registry cannot supply a function.
         target = image["target"]
-        inventory.providers[target].update(image["exports"])
         declared = row.get("exported_symbols")
         if declared is None:
             inventory.unread_targets.add(target)
+        elif image.get("registered") is True:
+            proven = set(declared).intersection(image["exports"])
+            inventory.providers[target].update(proven)
+            inventory.registered_providers[target].update(proven)
         else:
+            # Older snapshots do not establish how the wrapper registered this image.
+            inventory.providers[target].update(image["exports"])
             inventory.providers[target].update(declared)
-            if image.get("registered") is True:
-                inventory.registered_providers[target].update(
-                    set(declared).intersection(image["exports"])
-                )
-        announced = frozenset(image.get("declared_imports") or ())
+        declared_imports = image.get("declared_imports")
         for kernel in row["kernels"]:
             calls = image["kernels"].get(kernel, {})
             required = frozenset(calls.get("required", ()))
             linkage = _Calls(
                 frozenset(calls.get("defined", ())),
                 required,
-                required & announced,
+                required.intersection(declared_imports)
+                if declared_imports is not None
+                else None,
             )
             key = (target, kernel)
             inventory.calls[key] = (
@@ -82,10 +85,15 @@ def compare_sycl_linkage(
         current = after.calls[target, kernel]
         if previous is None or current is None or target in unread:
             continue
-        supplied = before.registered_providers[target] & previous.announced
+        supplied = before.registered_providers[target].intersection(
+            previous.announced or ()
+        )
+        available = after.providers[target]
+        if current.announced is not None:
+            available = available.intersection(current.announced)
         lost = (
             ((previous.defined | supplied) & current.required)
-            - after.providers[target]
+            - available
             - reported_exports
         )
         for name in sorted(lost):

@@ -7,7 +7,7 @@ generated: false
 
 # abiforge: SYCL coverage
 
-Status (2026-12-07): **step 1 done, step 3 in progress** — the `sycl` scope
+Status (2026-12-08): **step 1 done, step 3 in progress** — the `sycl` scope
 bucket (`abiforge/coverage_scope.py`) is in scope, so the 22 SYCL
 `ChangeKind`s are counted in `abiforge/coverage_ledger.json`. The synthetic
 operators cover 21 and the DPC++ campaign declares the kernel argument kind.
@@ -160,7 +160,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Common interfaces, properties, and information queries | DPC++ OpenCL handle type change at L2. DPC++ and AdaptiveCpp compile clients of a `max_work_item_sizes` descriptor whose default rank changes | Reference and by-value contracts, additional property combinations, and other information descriptors |
 | Runtime classes | L2 queue overload withdrawal, changes to the default profiling and in-order queue properties, and removal of a USM copy event parameter. DPC++ and AdaptiveCpp verify withdrawal of a platform device-type filter, a callable device selector, and a context asynchronous handler. DPC++ clients query event status and profiling timestamps and check implicit ordering between submissions on an in-order queue. DPC++ header clients check a change from order to scope capability queries on both the device and its context | Other platform filters, aspect selectors, context properties, multi-device atomic capability intersections, additional queue properties, and other event queries |
 | Data access and storage | L2 `multi_ptr` address spaces, decoration, and narrowing from generic storage to global or local storage. DPC++ tests generic pointers originating in global, local, and private storage, and sub-buffer aliasing and construction errors. Both compilers exercise ranged placeholder windows and final-data write-back after buffer destruction. L2 also covers buffer and image accessor modes, local accessor and sampled-image rank, and image-sampler filtering. L0 covers local-accessor captures and SPIR-V, Intel CPU AOT, and Intel GPU AOT arguments for legacy image handles and samplers | Checked casts to incompatible storage, additional decoration and const combinations, sub-buffer alignment and AdaptiveCpp sub-buffer support, other buffer properties and accessor modes, device support for SYCL 2020 images, and extended image types |
-| Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query host, shared, and device allocation kinds and the owning device after default-argument changes. Device USM copies span two queues in one context, and the pointer queries enforce the allocation's context | Devices without USM aspects, allocation alignment and overloads, multiple devices in one context, other memory commands, and broader backend coverage |
+| Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query host, shared, and device allocation kinds and the owning device after default-argument changes. Device USM copies span two queues on one device and two queues on distinct sub-devices in one context. Pointer queries enforce the allocation's context | Devices without USM aspects, allocation alignment and overloads, contexts spanning distinct root devices, other memory commands, and broader backend coverage |
 | Parallelism, command groups, and handler | L2 compile witnesses for reduction identity, an `nd_range` default rank change, and a second command-group dependency. L0 launch witnesses for work-group size and rank and named kernel lookup | Further range and item type changes, reducer types and initialization, multi-queue dependencies, hierarchical kernels, and additional handler overloads |
 | Specialization constants | L0 DPC++ snapshots for size changes of same-named constants scoped to the affected kernel, scalar, aggregate, and selected-member default changes, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates, select a component after a conditional branch, native vector merge, or bitwise masking of a runtime index, and set a constant through the bundle. A public input-bundle query exposes a changed default member when its kernel reads a different member, and the checker reports the byte offset in live and stored comparisons. The branch and index cases keep a sibling kernel with the same constant names in the image. SPIR-V fixtures also cover typed whole-object stores in separate branches that feed a common read | Escaping pointers, copies through reinterpreted storage, exact reaching stores when branches read different components, other specialization operations, runtime index bounds from arithmetic or control flow, and alternate images with the same registered kernels |
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
@@ -402,13 +402,17 @@ argument but omits the OpenCL C helper. The kernel's SPIR-V call graph now
 reaches an import for `twice`, which the original image defined. Both live
 and saved comparisons report `SYCL_DEVICE_EXPORT_REMOVED` for that kernel
 and target. The frozen client fails at device link time. A replacement
-provider on the same target suppresses this finding when its image has a
-registered entry. In the companion-image controls, the exported SPIR-V code
-and export property stay identical while the `twice` entry is registered or
-withdrawn. The registered provider restores the launch. Removing that entry
-from an existing provider produces the linkage finding again, even when the
-caller's SPIR-V remains identical. A kernel-name property alone leaves an
-empty registration table, which DPC++ 2026.2 also rejects in the control.
+provider on the same target restores the launch when it has a registered
+entry, declares the export, and defines the function in SPIR-V. The caller
+also declares its import. The companion can register the export itself or
+register a different kernel. The frozen client fails when an edit removes
+the entry, the export declaration, the function definition, or the caller's
+import declaration. The checker attributes each loss to the calling kernel
+in live and stored comparisons. A kernel-name property can coexist with an
+empty registration table, which DPC++ 2026.2 rejects in the control.
+Changing a separately linked function's signature while keeping its
+export name remains open. DPC++ rejects the tested `int`-to-`long` and
+`int`-to-`float` changes at link time.
 
 The function-object case uses its C++ type as the implicit kernel name.
 Checker identifies the wider scalar member under that name, and OpenCL
@@ -497,6 +501,15 @@ for the frozen caller. Both clients chain copies through an event across two
 queues in the allocation context and release the memory through that context.
 The pointer type query returns `unknown` in a distinct context for the same
 device, where the pointer device query raises `errc::invalid`.
+For the multi-device case, DPC++ partitions the OpenCL CPU and allocates
+device USM on the first sub-device. The frozen client still reads the
+allocation through the second sub-device's queue on the replacement library.
+The rebuilt client uses the first queue. Both check the copied data, the
+allocation owner, and the queue recorded by the native OpenCL copy event.
+The live and saved comparisons report the changed queue-selection default
+and preserve ABI compatibility. The case requires two OpenCL CPU
+sub-devices with device USM support. The focused Khronos CTS device and
+context cases at `9cdbac28` pass 262 assertions on the same runtime.
 The Khronos CTS USM category at `9cdbac28` passes all 40 cases on DPC++
 2026.2 with OpenCL CPU, including device allocation, aligned allocations,
 pointer queries, and memory commands with event dependencies.

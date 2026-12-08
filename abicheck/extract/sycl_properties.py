@@ -364,7 +364,10 @@ def _read_image_evidence(
         }
         if payload and kernels is not None:
             linkage = read_kernel_linkage(payload)
-            if linkage is not None and kernels <= linkage.entries:
+            # The entry table can include a device export omitted by its properties.
+            if linkage is not None and kernels <= linkage.entries.union(
+                linkage.exports
+            ):
                 row["kernel_linkage"] = {
                     "target": target,
                     "registered": (

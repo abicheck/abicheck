@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from elftools.elf.elffile import ELFFile
 
-from abiforge.run import sycl_mixed_opencl
+from abiforge.run import sycl_mixed_opencl, sycl_opencl_usm
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
 from abiforge.run.sycl_headers import HEADER_EDITS, judge_header
 from abiforge.run.sycl_plugins import (
@@ -61,6 +61,15 @@ def test_edit_is_judged_and_executed_as_declared(tmp_path, toolchain, name):
 
 
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+def test_opencl_usm_copies_across_subdevices(tmp_path, toolchain):
+    edit = sycl_opencl_usm.COPY_QUEUE_DEFAULT
+    if reason := sycl_opencl_usm.unavailable(tmp_path, toolchain):
+        record(toolchain, edit.name, expected=edit.also, unavailable=reason)
+        pytest.skip(reason)
+    assert judge(edit, tmp_path, toolchain=toolchain).problems == []
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
 def test_offline_linked_opencl_c_kernel_argument_abi(tmp_path, toolchain):
     if reason := sycl_mixed_opencl.unavailable(toolchain):
         record(
@@ -97,8 +106,21 @@ def test_offline_linked_opencl_c_device_definition_removed(tmp_path, toolchain):
         sycl_mixed_opencl.UNREGISTERED,
         sycl_mixed_opencl.PROPERTY_ONLY,
         sycl_mixed_opencl.REGISTRATION_REMOVED,
+        sycl_mixed_opencl.OTHER_REGISTERED_ENTRY,
+        sycl_mixed_opencl.EXPORT_DECLARATION_OMITTED,
+        sycl_mixed_opencl.FUNCTION_DEFINITION_OMITTED,
+        sycl_mixed_opencl.IMPORT_DECLARATION_REMOVED,
     ],
-    ids=["registered", "unregistered", "property_only", "registration_removed"],
+    ids=[
+        "registered",
+        "unregistered",
+        "property_only",
+        "registration_removed",
+        "other_registered_entry",
+        "export_declaration_omitted",
+        "function_definition_omitted",
+        "import_declaration_removed",
+    ],
 )
 def test_offline_linked_opencl_c_provider_registration(tmp_path, toolchain, case):
     if reason := sycl_mixed_opencl.unavailable(toolchain):

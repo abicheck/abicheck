@@ -73,6 +73,14 @@ int main() try {
 
 
 @dataclass(frozen=True)
+class Provider:
+    entries: str
+    declares_export: bool = True
+    defines_function: bool = True
+    has_kernel: bool = False
+
+
+@dataclass(frozen=True)
 class Case:
     name: str
     scalar: str
@@ -80,9 +88,9 @@ class Case:
     finding: tuple[str, str, str, str, str] | None
     rejection: str = ""
     link_helper: bool = False
-    provider_entries: str | None = None
-    previous_provider_entries: str | None = None
-    provider_kernel_property: bool = False
+    provider: Provider | None = None
+    previous_provider: Provider | None = None
+    declares_import: bool = True
 
     @property
     def kinds(self) -> tuple[str, ...]:
@@ -113,7 +121,7 @@ UNREGISTERED = Case(
     "BREAKING",
     _MISSING_FINDING,
     rejection=_UNREGISTERED_HELPER,
-    provider_entries="",
+    provider=Provider(""),
 )
 PROPERTY_ONLY = Case(
     "offline_opencl_c_provider_with_kernel_property_only",
@@ -121,24 +129,64 @@ PROPERTY_ONLY = Case(
     "BREAKING",
     _MISSING_FINDING,
     rejection=_UNREGISTERED_HELPER,
-    provider_entries="",
-    provider_kernel_property=True,
+    provider=Provider("", has_kernel=True),
 )
+_REGISTERED_PROVIDER = Provider("twice\n")
 REGISTERED = Case(
     "offline_opencl_c_registered_provider",
     "int",
     "NO_CHANGE",
     None,
-    provider_entries="twice\n",
+    provider=_REGISTERED_PROVIDER,
+)
+_PROVIDER_REMOVED_FINDING = (
+    LOST_HELPER_KIND,
+    "twice",
+    f"{_KERNEL} on spir64",
+    "provided",
+    "required",
 )
 REGISTRATION_REMOVED = Case(
     "offline_opencl_c_provider_loses_registration",
     "int",
     "BREAKING",
-    (LOST_HELPER_KIND, "twice", f"{_KERNEL} on spir64", "provided", "required"),
+    _PROVIDER_REMOVED_FINDING,
     rejection=_UNREGISTERED_HELPER,
-    provider_entries="",
-    previous_provider_entries="twice\n",
+    provider=Provider(""),
+    previous_provider=_REGISTERED_PROVIDER,
+)
+OTHER_REGISTERED_ENTRY = Case(
+    "offline_opencl_c_provider_registers_a_kernel",
+    "int",
+    "NO_CHANGE",
+    None,
+    provider=Provider("companion\n", has_kernel=True),
+)
+EXPORT_DECLARATION_OMITTED = Case(
+    "offline_opencl_c_provider_omits_export_declaration",
+    "int",
+    "BREAKING",
+    _MISSING_FINDING,
+    rejection=_UNREGISTERED_HELPER,
+    provider=Provider("twice\n", declares_export=False),
+)
+FUNCTION_DEFINITION_OMITTED = Case(
+    "offline_opencl_c_provider_omits_function_definition",
+    "int",
+    "BREAKING",
+    _MISSING_FINDING,
+    rejection=_MISSING_HELPER,
+    provider=Provider("companion\n", defines_function=False, has_kernel=True),
+)
+IMPORT_DECLARATION_REMOVED = Case(
+    "offline_opencl_c_caller_loses_import_declaration",
+    "int",
+    "BREAKING",
+    _PROVIDER_REMOVED_FINDING,
+    rejection=_MISSING_HELPER,
+    provider=_REGISTERED_PROVIDER,
+    previous_provider=_REGISTERED_PROVIDER,
+    declares_import=False,
 )
 
 
@@ -170,7 +218,8 @@ def _build_library(
     helper: Path | None,
     scalar: str,
     *,
-    companion: tuple[Path, str, bool] | None = None,
+    companion: tuple[Path, Provider] | None = None,
+    declares_import: bool = True,
 ) -> Path:
     side.mkdir()
     (side / "kernel.cpp").write_text(_DEVICE_SOURCE.replace("SCALAR", scalar))
@@ -180,7 +229,7 @@ def _build_library(
     )
     (side / "entries.txt").write_text(f"{_KERNEL}\n")
     properties = _DEVICE_REQUIREMENTS
-    if companion is not None:
+    if companion is not None and declares_import:
         properties += "[SYCL/imported symbols]\ntwice=1|1\n"
     (side / "properties.txt").write_text(properties)
     _compile(
@@ -223,10 +272,12 @@ def _build_library(
         "linked.spv",
     ]
     if companion is not None:
-        provider, entries, kernel_property = companion
-        (side / "provider.entries").write_text(entries)
-        properties = _DEVICE_REQUIREMENTS + "[SYCL/exported symbols]\ntwice=1|1\n"
-        if kernel_property:
+        payload, provider = companion
+        (side / "provider.entries").write_text(provider.entries)
+        properties = _DEVICE_REQUIREMENTS
+        if provider.declares_export:
+            properties += "[SYCL/exported symbols]\ntwice=1|1\n"
+        if provider.has_kernel:
             properties += "[SYCL/kernel names]\ncompanion=1|1\n"
         (side / "provider.properties").write_text(properties)
         wrap.extend(
@@ -235,10 +286,10 @@ def _build_library(
                 "-format=spirv",
                 "-entries=provider.entries",
                 "-properties=provider.properties",
-                str(provider),
+                str(payload),
             ]
         )
-        images.append(provider)
+        images.append(payload)
     _compile([*wrap, "-o", "wrapper.bc"], side)
     _compile(
         [str(llvm / "clang"), "-c", "-fPIC", "wrapper.bc", "-o", "wrapper.o"], side
@@ -298,23 +349,9 @@ def _build_consumer(toolchain: SyclToolchain, side: Path, scalar: str) -> Path:
     return side / "consumer"
 
 
-def judge(root: Path, toolchain: SyclToolchain, *, case: Case = WIDTH) -> list[str]:
-    """Build and launch the same wrapped images that abicheck compares."""
-    from abicheck.serialization import save_snapshot
-    from abiforge.checkers import abicheck_cli
-    from abiforge.checkers.abicheck import CHECKER, snapshot
-
-    root = root.resolve()
-    llvm = _llvm_tools(toolchain)
-    if llvm is None:
-        raise RuntimeError("DPC++ offline-link tools are unavailable")
-    helper_source = "int twice(int x) { return 2 * x; }\n"
-    if case.provider_kernel_property:
-        helper_source += (
-            "__kernel void companion(__global int *out) { *out = twice(3); }\n"
-        )
-    (root / "helper.cl").write_text(helper_source)
-    helper = root / "helper.bc"
+def _compile_opencl(llvm: Path, root: Path, name: str, source: str) -> Path:
+    (root / f"{name}.cl").write_text(source)
+    bitcode = root / f"{name}.bc"
     _compile(
         [
             str(llvm / "clang"),
@@ -325,50 +362,74 @@ def judge(root: Path, toolchain: SyclToolchain, *, case: Case = WIDTH) -> list[s
             "-cl-std=CL1.2",
             "-emit-llvm",
             "-c",
-            "helper.cl",
+            f"{name}.cl",
             "-o",
-            str(helper),
+            str(bitcode),
         ],
         root,
     )
-    provider = root / "provider.spv"
-    if case.provider_entries is not None or case.previous_provider_entries is not None:
-        _compile(
-            [
-                str(llvm / "llvm-spirv"),
-                "--spirv-max-version=1.2",
-                str(helper),
-                "-o",
-                str(provider),
-            ],
-            root,
+    return bitcode
+
+
+def _provider_payload(llvm: Path, root: Path, name: str, provider: Provider) -> Path:
+    function = "twice" if provider.defines_function else "other"
+    source = f"int {function}(int x) {{ return 2 * x; }}\n"
+    if provider.has_kernel:
+        source += (
+            f"__kernel void companion(__global int *out) {{ *out = {function}(3); }}\n"
         )
-    sides = (
-        (
-            "old",
-            "int",
-            helper if case.previous_provider_entries is None else None,
-            case.previous_provider_entries,
-        ),
-        (
-            "new",
-            case.scalar,
-            helper if case.link_helper else None,
-            case.provider_entries,
-        ),
+    bitcode = _compile_opencl(llvm, root, name, source)
+    payload = root / f"{name}.spv"
+    _compile(
+        [
+            str(llvm / "llvm-spirv"),
+            "--spirv-max-version=1.2",
+            str(bitcode),
+            "-o",
+            str(payload),
+        ],
+        root,
     )
+    return payload
+
+
+def judge(root: Path, toolchain: SyclToolchain, *, case: Case = WIDTH) -> list[str]:
+    """Build and launch the same wrapped images that abicheck compares."""
+    from abicheck.serialization import save_snapshot
+    from abiforge.checkers import abicheck_cli
+    from abiforge.checkers.abicheck import CHECKER, snapshot
+
+    root = root.resolve()
+    llvm = _llvm_tools(toolchain)
+    if llvm is None:
+        raise RuntimeError("DPC++ offline-link tools are unavailable")
+    helper = _compile_opencl(
+        llvm, root, "helper", "int twice(int x) { return 2 * x; }\n"
+    )
+    sides = (
+        ("old", "int", case.previous_provider is None, case.previous_provider, True),
+        ("new", case.scalar, case.link_helper, case.provider, case.declares_import),
+    )
+    payloads: dict[tuple[bool, bool], Path] = {}
     live = []
     saved = []
-    for version, scalar, definition, entries in sides:
+    for version, scalar, link_helper, provider, declares_import in sides:
+        companion = None
+        if provider is not None:
+            shape = (provider.defines_function, provider.has_kernel)
+            if shape not in payloads:
+                payloads[shape] = _provider_payload(
+                    llvm, root, f"provider-{version}", provider
+                )
+            companion = (payloads[shape], provider)
         library = _build_library(
             toolchain,
             llvm,
             root / version,
-            definition,
+            helper if link_helper else None,
             scalar,
-            companion=(provider, entries, case.provider_kernel_property)
-            if entries is not None
-            else None,
+            companion=companion,
+            declares_import=declares_import,
         )
         facts = snapshot(
             library,

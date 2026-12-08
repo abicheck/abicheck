@@ -75,7 +75,14 @@ def test_spirv_linkage_scopes_transitive_calls_to_the_reaching_kernel(order, lin
 
 
 def _row(
-    target, kernels, *, exports=(), declared=(), imports=(), calls=None, registered=None
+    target,
+    kernels,
+    *,
+    exports=(),
+    declared=(),
+    imports=None,
+    calls=None,
+    registered=None,
 ):
     return {
         "kernels": kernels,
@@ -83,7 +90,7 @@ def _row(
         "kernel_linkage": {
             "target": target,
             "registered": registered,
-            "declared_imports": list(imports),
+            "declared_imports": list(imports) if imports is not None else None,
             "exports": list(exports),
             "kernels": calls or {},
         },
@@ -96,7 +103,20 @@ def _row(
         ([], True),
         ([_row("spir64", [], exports=("twice",))], False),
         ([_row("spir64", [], declared=("twice",))], False),
-        ([_row("spir64", [], exports=("twice",), registered=True)], False),
+        (
+            [
+                _row(
+                    "spir64",
+                    [],
+                    exports=("twice",),
+                    declared=("twice",),
+                    registered=True,
+                )
+            ],
+            False,
+        ),
+        ([_row("spir64", [], exports=("twice",), registered=True)], True),
+        ([_row("spir64", [], declared=("twice",), registered=True)], True),
         ([_row("spir64", [], exports=("twice",), registered=False)], True),
         ([_row("spir64", [], declared=("twice",), registered=False)], True),
         ([_row("spir64_x86_64", [], exports=("twice",))], True),
@@ -174,3 +194,20 @@ def test_registration_loss_requires_a_previously_confirmed_provider(
     assert [
         (change.symbol, change.old_value, change.new_value) for change in changes
     ] == ([("twice", "provided", "required")] if reported else [])
+
+
+@pytest.mark.parametrize(
+    ("imports", "reported"),
+    [(None, False), (("twice",), False), ((), True), (("other",), True)],
+)
+def test_registered_provider_requires_an_import_declaration(imports, reported):
+    calls = {"kernel": {"defined": [], "required": ["twice"]}}
+    previous = _row("spir64", ["kernel"], imports=("twice",), calls=calls)
+    current = _row("spir64", ["kernel"], imports=imports, calls=calls)
+    provider = _row(
+        "spir64", [], exports=("twice",), declared=("twice",), registered=True
+    )
+    changes = compare_sycl_linkage([previous, provider], [current, provider], set())
+    assert [(c.symbol, c.field_name) for c in changes] == (
+        [("twice", "kernel on spir64")] if reported else []
+    )
