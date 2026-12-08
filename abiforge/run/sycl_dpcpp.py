@@ -292,6 +292,33 @@ _USM_ALLOCATION_CHECK = """
     sycl::free(sample, q);
     if (kind != sycl::usm::alloc::EXPECTED_KIND || device != q.get_device()) return 3;
 """
+_USM_CONTEXT_CHECK = """
+    const auto device = q.get_device();
+    if (!device.has(sycl::aspect::usm_device_allocations)) return 2;
+    const auto context = q.get_context();
+    const auto foreign = sycl::context{device};
+    if (foreign == context) return 3;
+    sycl::queue second{context, device};
+    auto *sample = allocate_samples(q);
+    if (!sample) return 4;
+    const auto kind = sycl::get_pointer_type(sample, context);
+    const auto owner = sycl::get_pointer_device(sample, context);
+    const auto foreign_kind = sycl::get_pointer_type(sample, foreign);
+    bool foreign_device_rejected = false;
+    try {
+      (void)sycl::get_pointer_device(sample, foreign);
+    } catch (const sycl::exception &e) {
+      foreign_device_rejected = e.code() == sycl::make_error_code(sycl::errc::invalid);
+    }
+    const float input = 23;
+    float output = 0;
+    auto written = second.memcpy(sample, &input, sizeof(input));
+    q.memcpy(&output, sample, sizeof(output), written).wait_and_throw();
+    sycl::free(sample, context);
+    if (kind != sycl::usm::alloc::EXPECTED_KIND || owner != device ||
+        foreign_kind != sycl::usm::alloc::unknown || !foreign_device_rejected ||
+        output != input) return 5;
+"""
 _QUEUE_PROFILING_CHECK = """
     auto queue = make_profile_queue(q);
     if (queue.has_property<sycl::property::queue::enable_profiling>() != EXPECTED_PROFILING)
@@ -307,6 +334,18 @@ _QUEUE_PROFILING_CHECK = """
     } catch (const sycl::exception &e) {
       if (EXPECTED_PROFILING || e.code() != sycl::make_error_code(sycl::errc::invalid)) return 5;
     }
+"""
+_QUEUE_ORDER_CHECK = """
+    auto queue = make_ordered_queue(q);
+    if (queue.get_context() != q.get_context() || queue.get_device() != q.get_device() ||
+        queue.is_in_order() != EXPECTED_ORDER ||
+        queue.has_property<sycl::property::queue::in_order>() != EXPECTED_ORDER) return 2;
+    auto first = queue.single_task([=] { p[0] = 23; });
+    queue.submit([&](sycl::handler &h) {
+      if (!EXPECTED_ORDER) h.depends_on(first);
+      h.single_task([=] { p[1] = p[0] + 1; });
+    }).wait_and_throw();
+    if (p[1] != 24) return 3;
 """
 
 _DG = (
@@ -714,6 +753,20 @@ def _queue_profiling_default(enabled: str) -> dict[str, str]:
 queue make_profile_queue(const queue &parent, bool enabled) {
   property_list properties;
   if (enabled) properties = property_list{property::queue::enable_profiling{}};
+  return queue(parent.get_context(), parent.get_device(), properties);
+}
+""",
+    }
+
+
+def _queue_order_default(enabled: str) -> dict[str, str]:
+    return {
+        "api": f"sycl::queue make_ordered_queue(const sycl::queue &parent, bool enabled = {enabled});",
+        "extra": _EXPORT
+        + """
+queue make_ordered_queue(const queue &parent, bool enabled) {
+  property_list properties;
+  if (enabled) properties = property_list{property::queue::in_order{}};
   return queue(parent.get_context(), parent.get_device(), properties);
 }
 """,
@@ -1317,6 +1370,21 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         rebuilt_consumer_check=_USM_ALLOCATION_CHECK.replace("EXPECTED_KIND", "host"),
     ),
     SyclEdit(
+        "usm_device_allocation_default_changed",
+        _usm_default_allocation(1),  # device
+        _usm_default_allocation(2),  # shared
+        "frozen callers retain device USM and rebuilt callers request shared USM; "
+        "each copy chain can use two queues in the allocation context",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        headers=True,
+        also=frozenset({"param_default_value_changed"}),
+        consumer="runs",
+        consumer_check=_USM_CONTEXT_CHECK.replace("EXPECTED_KIND", "device"),
+        rebuilt_consumer_check=_USM_CONTEXT_CHECK.replace("EXPECTED_KIND", "shared"),
+    ),
+    SyclEdit(
         "queue_profiling_default_changed",
         _queue_profiling_default("true"),
         _queue_profiling_default("false"),
@@ -1331,6 +1399,21 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         rebuilt_consumer_check=_QUEUE_PROFILING_CHECK.replace(
             "EXPECTED_PROFILING", "false"
         ),
+    ),
+    SyclEdit(
+        "queue_in_order_default_changed",
+        _queue_order_default("true"),
+        _queue_order_default("false"),
+        "frozen callers retain in-order queues; rebuilt callers need an explicit "
+        "event dependency to guarantee the same ordering",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        headers=True,
+        also=frozenset({"param_default_value_changed"}),
+        consumer="runs",
+        consumer_check=_QUEUE_ORDER_CHECK.replace("EXPECTED_ORDER", "true"),
+        rebuilt_consumer_check=_QUEUE_ORDER_CHECK.replace("EXPECTED_ORDER", "false"),
     ),
     SyclEdit(
         "local_accessor_capture_rank_changed",

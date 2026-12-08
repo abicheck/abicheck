@@ -144,9 +144,9 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 |---|---|---|
 | Programming interface, backends, headers, and namespaces | Host, generic device, CPU AOT, and Intel GPU AOT macro/body edits with real frontend replay at L4. Undefining `SYCL_LANGUAGE_VERSION` for SPIR64 withdraws a public feature macro and inline function from the device projection while the host client still compiles. The OpenCL backend case also withdraws a public macro and inline function guarded by `SYCL_BACKEND_OPENCL` only from the SPIR64 projection. DPC++ and AdaptiveCpp header clients include `<CL/sycl.hpp>` and distinguish changing a public alias spelling from `cl::sycl::queue` to `sycl::queue`, retargeting the alias to `sycl::device`, and removing it. Saved header and source snapshots preserve the compiler-resolved record identity | Other backend feature macros, dependent namespace aliases, transitive header compatibility, additional targets and portable extension macros |
 | Common interfaces, properties, and information queries | DPC++ OpenCL handle type change at L2. DPC++ and AdaptiveCpp compile clients of a `max_work_item_sizes` descriptor whose default rank changes | Reference and by-value contracts, additional property combinations, and other information descriptors |
-| Runtime classes | L2 queue overload withdrawal, queue profiling default change, and removal of a USM copy event parameter. DPC++ and AdaptiveCpp verify withdrawal of a platform device-type filter, a callable device selector, and a context asynchronous handler. DPC++ clients query event status and profiling timestamps at runtime. DPC++ header clients check a change from order to scope capability queries on both the device and its context | Other platform filters, aspect selectors, context properties, multi-device atomic capability intersections, cross-context compatibility, additional queue properties, and other event queries |
+| Runtime classes | L2 queue overload withdrawal, changes to the default profiling and in-order queue properties, and removal of a USM copy event parameter. DPC++ and AdaptiveCpp verify withdrawal of a platform device-type filter, a callable device selector, and a context asynchronous handler. DPC++ clients query event status and profiling timestamps and check implicit ordering between submissions on an in-order queue. DPC++ header clients check a change from order to scope capability queries on both the device and its context | Other platform filters, aspect selectors, context properties, multi-device atomic capability intersections, additional queue properties, and other event queries |
 | Data access and storage | L2 `multi_ptr` address spaces and a change from undecorated to decorated global pointers, buffer accessor mode, local accessor rank, sampled-image rank, host image-accessor mode, and image-sampler filtering parameter. L0 direct launch checks for local-accessor captures and SPIR-V and Intel CPU and GPU AOT argument checks for legacy image handles and samplers | Additional address-space conversions and decoration combinations, buffer requirements, additional accessor modes and targets, device support for SYCL 2020 images, extended image types, shared host memory and synchronization |
-| Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query the allocation kind and owning device after a default-argument change | Allocation capabilities, device-only allocation contracts, and memory lifetime across queue and context boundaries |
+| Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query host, shared, and device allocation kinds and the owning device after default-argument changes. Device USM copies span two queues in one context, and the pointer queries enforce the allocation's context | Devices without USM aspects, allocation alignment and overloads, multiple devices in one context, other memory commands, and broader backend coverage |
 | Parallelism, command groups, and handler | L2 compile witnesses for reduction identity, an `nd_range` default rank change, and a second command-group dependency. L0 launch witnesses for work-group size and rank and named kernel lookup | Further range and item type changes, reducer types and initialization, multi-queue dependencies, hierarchical kernels, and additional handler overloads |
 | Specialization constants | L0 DPC++ snapshots for size changes of same-named constants scoped to the affected kernel, scalar, aggregate, and selected-member default changes, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates, select a component after a conditional branch or native vector merge, and set a constant through the bundle. A public input-bundle query also observes a changed default member when its kernel reads a different member. The branch cases keep a sibling kernel with the same constant names in the image. SPIR-V fixtures also cover typed whole-object stores in separate branches that feed a common read | Member-level reporting for uniquely named constants, escaping pointers, copies through reinterpreted storage, exact reaching stores when branches read different components, other specialization operations, runtime index range analysis, and alternate images with the same registered kernels |
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
@@ -376,6 +376,11 @@ host allocation. The checker reports the default change and preserves a
 compatible ABI verdict. On the new library the old binary still obtains
 shared memory. A rebuilt client obtains host memory. Both check the
 allocation kind and the owning device through the allocation's context.
+The device-to-shared default change also keeps the original allocation kind
+for the frozen caller. Both clients chain copies through an event across two
+queues in the allocation context and release the memory through that context.
+The pointer type query returns `unknown` in a distinct context for the same
+device, where the pointer device query raises `errc::invalid`.
 
 The command-group cases compile clients that launch a kernel with a typed
 `nd_item` and order submissions with `handler::depends_on`. Changing the
@@ -392,6 +397,14 @@ the default query rank from 1 to 2. Old source fails its return-type check,
 and source expecting `range<2>` compiles with both SDKs. Khronos CTS at
 `9cdbac28` passes the selected DPC++ device-info, queue property, event status,
 and profiling cases on OpenCL CPU.
+
+The in-order case changes a queue factory's default from ordered to unordered.
+The frozen client still submits two dependent kernels on its in-order queue
+without an explicit event dependency. The rebuilt client verifies the
+property was withdrawn and supplies the dependency with
+`handler::depends_on`. Both clients observe the same result. The three
+Khronos CTS queue property cases at `9cdbac28` pass 102 assertions on DPC++
+with OpenCL CPU, and the direct event-dependency case passes four.
 
 The runtime-class edits remove a device-type filter from a platform query,
 a callable device selector, or an asynchronous handler from a context
