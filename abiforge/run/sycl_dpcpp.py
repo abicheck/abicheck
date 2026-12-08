@@ -1634,26 +1634,42 @@ void reduce(queue &q, float *p) {{
     }
 
 
-def _legacy_image_argument_edits() -> tuple[SyclEdit, ...]:
-    shape = "(ptr64[5], image{}d_t[read_only], sampler_t)"
+def _legacy_image_argument_edits(*, target: str = "spir64") -> tuple[SyclEdit, ...]:
+    if target == _CPU_AOT_TARGET:
+        prefix, scope = "cpu_aot_", target
+        pointer, image, sampler = "pointer<global>:8B", "image{}d_t:8B", "sampler_t:8B"
+    elif target == "intel_gpu_bmg":
+        prefix, scope = "bmg_aot_", "spir64_gen@20.1.0"
+        pointer, image, sampler = (
+            "pointer<global>:8B",
+            "image{}d_t[read_only]:8B",
+            "sampler_t:8B",
+        )
+    else:
+        prefix, scope = "", target
+        pointer, image, sampler = "ptr64[5]", "image{}d_t[read_only]", "sampler_t"
+    shape = f"({pointer}, {image}, {sampler})"
+    unsampled_shape = f"({pointer}, {image.format(2)})"
     resized = SyclEdit(
-        "legacy_sampled_kernel_image_rank_changed",
+        f"{prefix}legacy_sampled_kernel_image_rank_changed",
         _legacy_image_fields(2),
         _legacy_image_fields(3),
         "a named kernel's sampled image argument changes rank and retains its sampler",
         frozenset({_ARGUMENT_KIND}),
         verdict_min="COMPATIBLE_WITH_RISK",
         verdict_max="COMPATIBLE_WITH_RISK",
-        flags=("-fsycl-targets=spir64", "-Wno-deprecated-declarations"),
+        flags=(f"-fsycl-targets={target}", "-Wno-deprecated-declarations"),
+        requires_opencl_aot=target == _CPU_AOT_TARGET,
+        requires_ocloc=target == "intel_gpu_bmg",
         image_changes={
             _ARGUMENT_KIND: frozenset(
-                {("_ZTS9sy_reduce", "spir64", shape.format(2), shape.format(3))}
+                {("_ZTS9sy_reduce", scope, shape.format(2), shape.format(3))}
             ),
         },
     )
     unchanged = replace(
         resized,
-        name="legacy_sampled_kernel_body_changed_argument_abi_stable",
+        name=f"{prefix}legacy_sampled_kernel_body_changed_argument_abi_stable",
         new=_legacy_image_fields(2, increment=2),
         why="the image rank, access qualifier and sampler stay stable when the kernel body changes",
         expected=frozenset(),
@@ -1663,7 +1679,7 @@ def _legacy_image_argument_edits() -> tuple[SyclEdit, ...]:
     )
     sampler_removed = replace(
         resized,
-        name="legacy_kernel_sampler_argument_removed",
+        name=f"{prefix}legacy_kernel_sampler_argument_removed",
         new=_legacy_image_fields(2, sampled=False),
         why="a legacy kernel switches to an unsampled read of the same image argument",
         image_changes={
@@ -1671,9 +1687,9 @@ def _legacy_image_argument_edits() -> tuple[SyclEdit, ...]:
                 {
                     (
                         "_ZTS9sy_reduce",
-                        "spir64",
+                        scope,
                         shape.format(2),
-                        "(ptr64[5], image2d_t[read_only])",
+                        unsampled_shape,
                     )
                 }
             ),
@@ -1725,6 +1741,8 @@ EDITS = (
     _resized_composite_specialization_edit(),
     *_vector_specialization_edits(),
     *_legacy_image_argument_edits(),
+    *_legacy_image_argument_edits(target=_CPU_AOT_TARGET),
+    *_legacy_image_argument_edits(target="intel_gpu_bmg"),
     *(
         _cpu_aot_edit(edit, _CPU_AOT_WIDTHS[edit.name])
         for edit in _BASE_EDITS

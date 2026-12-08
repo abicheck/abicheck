@@ -32,6 +32,18 @@ _PROPERTIES_SUFFIX = 31
 _EMPTY_PROGRAM_METADATA = bytes(20)
 
 _POINTER_ADDRESS_SPACES = {9: "global", 10: "constant"}
+# Observed with OpenCL C and DPC++ images compiled by the Intel CPU runtime.
+# These descriptors carry the image kind and handle width. The three access
+# modes of an image2d_t all emit the same kind.
+_RESOURCE_KINDS = {
+    11: "image2d_t",
+    13: "image3d_t",
+    14: "image2d_array_t",
+    16: "image1d_t",
+    17: "image1d_array_t",
+    18: "image1d_buffer_t",
+    21: "sampler_t",
+}
 _BY_VALUE_KINDS = {0, 7}  # Scalar and aggregate kernel arguments.
 
 
@@ -135,4 +147,6 @@ def _argument(data: bytes) -> str | None:
         return f"byval:{size}B"
     if size == 8 and (address_space := _POINTER_ADDRESS_SPACES.get(kind)):
         return f"pointer<{address_space}>:{size}B"
+    if size == 8 and (resource := _RESOURCE_KINDS.get(kind)):
+        return f"{resource}:{size}B"
     return None

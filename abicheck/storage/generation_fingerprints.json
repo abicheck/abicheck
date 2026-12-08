@@ -269,13 +269,13 @@
       "abicheck/extract/sycl_image_payload.py": "ed6ef6cb556d685c46c3b9fe03585775f1ed57361e9e37a0642a91dddd45845d",
       "abicheck/extract/sycl_images.py": "aea791654208e593b692a8f46687042c60307867cce97f94a0ed76681708b52e",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
-      "abicheck/extract/sycl_opencl_cpu_arguments.py": "020927af85a33679a2309e2ca85ec6aa645b0ce2d7f7d9d9592bea3d59a504fa",
+      "abicheck/extract/sycl_opencl_cpu_arguments.py": "f53ed3f5f2c334e9a3bec7ba679ac0f7ae61153ef241ea96d7e3454243f9aebe",
       "abicheck/extract/sycl_properties.py": "76a275f99e52542a217d9715bcb6c42801c53c1dc9459946a6fec475dd6c8269",
       "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/sycl_spirv_arguments.py": "138506487052f1ca98087c96de40be368b7cc2d5a93b6727ccdb22349408117b",
       "abicheck/extract/sycl_spirv_local_memory.py": "d23f21efa31a663fe2a4dec6eecd04fe33ae0250c43cd22a1d362906d3eb677e",
       "abicheck/extract/sycl_spirv_specialization.py": "2cdfebe802afcc22394c445613e1dc5cea8784a994151a646bf8a71e7d8723ed",
-      "abicheck/extract/sycl_zebin_arguments.py": "fd50298e5f2f36724f7279d4b665f153bffee6fbe7441f0bfb69617b54058b9a",
+      "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
       "abicheck/extract/target_platform_probe.py": "b8f0c127648d1b71190a1150ef9f9c710798fb08f8c35ed1e271392084270ecf",
@@ -303,9 +303,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "772e8361a4a816f03f613c2928a8954221504b45b5bef45e2ce74f2e967fd9ca",
+    "fingerprint": "568620ee56c59df064a118bb7f292b339b10ef0753cabf571d32844a87935570",
     "generation": 138,
-    "reason": "Record OpenCL image and sampler ABI alongside SYCL specialization, argument and launch evidence"
+    "reason": "Record SYCL resource arguments from SPIR-V, native Intel CPU metadata and Zebin"
   },
   "resolver": {
     "files": {

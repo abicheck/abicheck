@@ -81,6 +81,28 @@ def test_reads_all_kernel_records_and_isolates_unknown_argument_kinds(tmp_path):
     }
 
 
+def test_reads_opencl_resource_kinds_at_the_verified_handle_width(tmp_path):
+    kinds = (11, 13, 14, 16, 17, 18, 21)
+    meta = _metadata(
+        _kernel(_KERNEL, [(kind, 8) for kind in kinds]),
+        _kernel("_ZTS5Width", [(11, 4)]),
+        _kernel("_ZTS7Unknown", [(12, 8)]),
+    )
+    assert read_opencl_cpu_arguments(_image(tmp_path, meta)) == {
+        _KERNEL: [
+            "image2d_t:8B",
+            "image3d_t:8B",
+            "image2d_array_t:8B",
+            "image1d_t:8B",
+            "image1d_array_t:8B",
+            "image1d_buffer_t:8B",
+            "sampler_t:8B",
+        ],
+        "_ZTS5Width": None,
+        "_ZTS7Unknown": None,
+    }
+
+
 @pytest.mark.parametrize(
     "meta",
     [

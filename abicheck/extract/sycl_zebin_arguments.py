@@ -26,6 +26,19 @@ _MAX_SECTIONS = 8192
 _MAX_NOTE = 1 << 16
 _MAX_ZEINFO = 2 << 20
 _MAX_ARGUMENT_SIZE = (1 << 16) - 1
+_IMAGE_RESOURCE_TYPES = {
+    "image_1d": "image1d_t",
+    "image_1d_array": "image1d_array_t",
+    "image_buffer": "image1d_buffer_t",
+    "image_2d": "image2d_t",
+    "image_2d_array": "image2d_array_t",
+    "image_3d": "image3d_t",
+}
+_IMAGE_RESOURCE_ACCESS = {
+    "readonly": "read_only",
+    "writeonly": "write_only",
+    "readwrite": "read_write",
+}
 
 
 def is_zebin_header(data: bytes) -> bool:
@@ -153,7 +166,7 @@ def _explicit_arg(entries: list[dict[str, Any]]) -> str | None:
             "constant",
         ):
             return f"pointer<{address_space}>:{first['size']}B"
-        return None
+        return _bindless_resource(first)
     size = 0
     for index, entry in enumerate(entries):
         # Zebin omits the optional is_ptr tag for ordinary by-value payloads.
@@ -168,6 +181,27 @@ def _explicit_arg(entries: list[dict[str, Any]]) -> str | None:
         # Cross-thread destination offsets are internal to the compiled kernel.
         size = max(size, source + entry["size"])
     return f"byval:{size}B" if size <= _MAX_ARGUMENT_SIZE else None
+
+
+def _bindless_resource(entry: dict[str, Any]) -> str | None:
+    # A binding index locates the resource inside the image. The caller's
+    # argument shape is the bindless handle and the resource it represents.
+    if entry.get("addrmode") != "bindless" or entry["size"] != 8:
+        return None
+    if entry.get("addrspace") == "image":
+        kind, access = entry.get("image_type"), entry.get("access_type")
+        if isinstance(kind, str) and isinstance(access, str):
+            name = _IMAGE_RESOURCE_TYPES.get(kind)
+            qualifier = _IMAGE_RESOURCE_ACCESS.get(access)
+            if name is not None and qualifier is not None:
+                return f"{name}[{qualifier}]:8B"
+    if (
+        entry.get("addrspace") == "sampler"
+        and entry.get("sampler_type") == "texture"
+        and _unsigned(entry.get("sampler_index"))
+    ):
+        return "sampler_t:8B"
+    return None
 
 
 def _unsigned(value: Any) -> bool:

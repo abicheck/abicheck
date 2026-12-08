@@ -78,6 +78,76 @@ def test_argument_width_uses_source_bytes_and_skips_implicit_payload(
     )
 
 
+def _bindless_image(**changes):
+    return {
+        "arg_type": "arg_bypointer",
+        "arg_index": 0,
+        "offset": 8,
+        "size": 8,
+        "addrmode": "bindless",
+        "addrspace": "image",
+        "image_type": "image_2d",
+        "access_type": "readonly",
+        **changes,
+    }
+
+
+def _bindless_sampler(**changes):
+    return {
+        "arg_type": "arg_bypointer",
+        "arg_index": 1,
+        "offset": 0,
+        "size": 8,
+        "addrmode": "bindless",
+        "addrspace": "sampler",
+        "sampler_type": "texture",
+        "sampler_index": 0,
+        **changes,
+    }
+
+
+@pytest.mark.parametrize(
+    ("kind", "access", "expected"),
+    [
+        ("image_1d", "readonly", "image1d_t[read_only]:8B"),
+        ("image_1d_array", "writeonly", "image1d_array_t[write_only]:8B"),
+        ("image_buffer", "readonly", "image1d_buffer_t[read_only]:8B"),
+        ("image_2d", "readwrite", "image2d_t[read_write]:8B"),
+        ("image_2d_array", "readonly", "image2d_array_t[read_only]:8B"),
+        ("image_3d", "readonly", "image3d_t[read_only]:8B"),
+    ],
+)
+def test_bindless_image_and_sampler_use_resource_types(
+    tmp_path, kind, access, expected
+):
+    payload = [
+        _bindless_sampler(sampler_index=3),
+        _bindless_image(image_type=kind, access_type=access),
+    ]
+    assert read_zebin_arguments(_elf(tmp_path, _document(payload))) == (
+        "12.60.7",
+        {_KERNEL: [expected, "sampler_t:8B"]},
+    )
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [_bindless_image(addrmode="stateful")],
+        [_bindless_image(size=4)],
+        [_bindless_image(image_type="image_cube")],
+        [_bindless_image(access_type=["readonly"])],
+        [_bindless_image(), _bindless_sampler(sampler_index=-1)],
+        [_bindless_image(), _bindless_sampler(sampler_type="invalid")],
+    ],
+)
+def test_unsupported_bindless_resource_is_unknown(tmp_path, payload):
+    assert read_zebin_arguments(_elf(tmp_path, _document(payload))) == (
+        "12.60.7",
+        {_KERNEL: None},
+    )
+
+
 @pytest.mark.parametrize(
     "payload",
     [

@@ -140,7 +140,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Programming interface, backends, headers, and namespaces | Host, generic device, CPU AOT, and Intel GPU AOT macro/body edits with real frontend replay at L4 | Standard and backend feature-macro withdrawal, deprecated header and namespace spellings, additional targets and portable extension macros |
 | Common interfaces, properties, and information queries | DPC++ OpenCL handle type change at L2. DPC++ and AdaptiveCpp compile clients of a `max_work_item_sizes` descriptor whose default rank changes | Reference and by-value contracts, additional property combinations, and other information descriptors |
 | Runtime classes | L2 queue overload withdrawal, queue profiling default change, and removal of a USM copy event parameter. DPC++ clients query event status and profiling timestamps at runtime | Platform enumeration, device selectors and aspects, context compatibility, additional queue properties, and other event queries |
-| Data access and storage | L2 `multi_ptr` address spaces, buffer accessor mode, local accessor rank, sampled-image rank, host image-accessor mode, and image-sampler filtering parameter. L0 direct launch checks for local-accessor captures and SPIR-V argument checks for legacy image handles and samplers | Address-space conversions and decoration, buffer requirements, additional accessor modes and targets, device support for SYCL 2020 images, extended image types, shared host memory and synchronization |
+| Data access and storage | L2 `multi_ptr` address spaces, buffer accessor mode, local accessor rank, sampled-image rank, host image-accessor mode, and image-sampler filtering parameter. L0 direct launch checks for local-accessor captures and SPIR-V and Intel CPU and GPU AOT argument checks for legacy image handles and samplers | Address-space conversions and decoration, buffer requirements, additional accessor modes and targets, device support for SYCL 2020 images, extended image types, shared host memory and synchronization |
 | Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query the allocation kind and owning device after a default-argument change | Allocation capabilities, device-only allocation contracts, and memory lifetime across queue and context boundaries |
 | Parallelism, command groups, and handler | L2 compile witnesses for reduction identity, an `nd_range` default rank change, and a second command-group dependency. L0 launch witnesses for work-group size and rank and named kernel lookup | Further range and item type changes, reducer types and initialization, multi-queue dependencies, hierarchical kernels, and additional handler overloads |
 | Specialization constants | L0 DPC++ snapshots for size changes of same-named constants scoped to the affected kernel, scalar, aggregate, and selected-member default changes, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates, select vector components directly or through function-local storage, and set a constant through the bundle | Escaping pointers, control-flow-dependent stores, other specialization operations, runtime index range analysis, and alternate images with the same registered kernels |
@@ -182,7 +182,18 @@ a sampled read with an unsampled read. Both live and stored comparisons
 identify the changed named kernel and target. Changing only the result
 calculation preserves the argument ABI. A frozen OpenCL CPU client
 returns 11 before and after both signature edits and 13 after the
-body-only edit.
+body-only edit. A direct OpenCL client supplying the original argument
+list gets `CL_INVALID_ARG_INDEX` on the samplerless kernel with both
+SPIR-V and Intel CPU AOT. The CPU AOT executable metadata distinguishes
+image kinds and sampler handles. It uses one descriptor kind for all
+three access modes of a 2D image. SPIR-V and Intel BMG Zebin carry the
+access qualifier. The BMG tests compare bindless image and sampler
+descriptors in the compiled artifacts.
+
+Focused Khronos CTS numerical checks at `9cdbac28` passed for the five
+vector built-ins on DPC++ with OpenCL CPU and for `fma`, `clamp`, and
+`dot` on AdaptiveCpp with OpenMP. AdaptiveCpp's SDK lacks the tested
+`add_sat` and `isgreater` vector overloads.
 
 The specialization-constant campaign builds DPC++ images with one kernel
 per image. The old client sets a value through an input bundle and observes
