@@ -36,7 +36,7 @@ from abicheck.storage.generation_spelling_types import is_placeholder_reason
 # accessor). These are the numbers stamped into packages today.
 _TODAY_HEADS = [
     pytest.param(GenerationAxis.EXTRACTOR, 139, EXTRACTOR_GENERATION, id="extractor"),
-    pytest.param(GenerationAxis.RESOLVER, 6, RESOLVER_GENERATION, id="resolver"),
+    pytest.param(GenerationAxis.RESOLVER, 7, RESOLVER_GENERATION, id="resolver"),
     pytest.param(GenerationAxis.SOURCE, 23, SOURCE_GENERATION, id="source"),
 ]
 
@@ -82,8 +82,8 @@ def test_fixed_axis_constants_are_unchanged(
 
 
 def test_this_build_generations_matches_today() -> None:
-    assert this_build_generations() == (139, 6, UNSTATED_GENERATION)
-    assert this_build_generations(carries_source_facts=True) == (139, 6, 23)
+    assert this_build_generations() == (139, 7, UNSTATED_GENERATION)
+    assert this_build_generations(carries_source_facts=True) == (139, 7, 23)
 
 
 def test_extractor_steps_are_contiguous_from_one() -> None:
@@ -96,7 +96,7 @@ def test_extractor_steps_are_contiguous_from_one() -> None:
 @pytest.mark.parametrize(
     ("axis", "head"),
     [
-        pytest.param(GenerationAxis.RESOLVER, 6, id="resolver-head-only"),
+        pytest.param(GenerationAxis.RESOLVER, 7, id="resolver-head-only"),
         pytest.param(GenerationAxis.SOURCE, 23, id="source-head-only"),
     ],
 )

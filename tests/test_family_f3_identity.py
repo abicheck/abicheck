@@ -834,14 +834,13 @@ def test_mutant_m8_builtin_type_as_rename_candidate_is_caught(
     """Pre-fix: any record_type node was a rename candidate, so a builtin
     parameter's size change (8 -> 16 bytes) reconciled as the same declaration,
     renamed. Distinct entities stay distinct: a fundamental type is not one."""
-    from abicheck.buildsource import graph_reconcile as gr
-    from abicheck.buildsource.graph_reconcile_candidates import RECONCILABLE_KINDS
+    from abicheck.buildsource import graph_reconcile_candidates as candidates
 
     assert not _builtin_pair_reconciles()
     monkeypatch.setattr(
-        gr,
+        candidates,
         "is_reconcilable_candidate",
-        lambda node: node.kind in RECONCILABLE_KINDS,
+        lambda node: node.kind in candidates.RECONCILABLE_KINDS,
     )
     assert _builtin_pair_reconciles()
 

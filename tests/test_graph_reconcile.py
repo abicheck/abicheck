@@ -132,6 +132,32 @@ def test_rename_reconciles_via_structural_context() -> None:
     assert pair.outcome == OUTCOME_RENAMED
 
 
+def test_reference_change_does_not_rename_an_unrelated_declaration() -> None:
+    caller = GraphNode(id="decl://copy", kind="source_decl", label="copy")
+    before = GraphNode(id="decl://global", kind="source_decl", label="global")
+    after = GraphNode(id="decl://local", kind="source_decl", label="local")
+    old_graph, new_graph = (
+        _graph(
+            [caller, value],
+            [
+                GraphEdge(
+                    src=caller.id,
+                    dst=value.id,
+                    kind="DECL_REFERENCES_DECL",
+                    attrs={"role": "ref"},
+                )
+            ],
+        )
+        for value in (before, after)
+    )
+
+    result = reconcile_added_removed([before], [after], old_graph, new_graph)
+
+    assert result.reconciled == []
+    assert result.true_removed == [before]
+    assert result.true_added == [after]
+
+
 def test_structural_context_uses_neighbor_kind_not_raw_id() -> None:
     """Codex review: when old/new header graphs are collected from separate
     checkout roots, a declaring-parent neighbor (e.g. a header node) gets a

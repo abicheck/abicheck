@@ -363,6 +363,17 @@ _USM_CONTEXT_CHECK = """
         foreign_kind != sycl::usm::alloc::unknown || !foreign_device_rejected ||
         output != input) return 5;
 """
+_MULTI_PTR_CONVERSION_CHECK = """
+    copy_from_address_space(q, p);
+    if (p[1] != EXPECTED_SAMPLE) return 2;
+    for (auto origin : {address_origin::global_storage, address_origin::local_storage,
+                        address_origin::private_storage}) {
+      copy_from_address_space(q, p, origin);
+      float expected = origin == address_origin::global_storage ? p[0] :
+                       origin == address_origin::local_storage ? 41 : 59;
+      if (p[1] != expected) return 3;
+    }
+"""
 _QUEUE_PROFILING_CHECK = """
     auto queue = make_profile_queue(q);
     if (queue.has_property<sycl::property::queue::enable_profiling>() != EXPECTED_PROFILING)
@@ -784,6 +795,45 @@ def _usm_default_allocation(kind: int) -> dict[str, str]:
         + """
 float *allocate_samples(queue &q, sycl::usm::alloc kind) {
   return sycl::malloc<float>(1, q, kind);
+}
+""",
+    }
+
+
+def _multi_ptr_conversion_default(origin: str) -> dict[str, str]:
+    return {
+        "api": "enum class address_origin { global_storage, local_storage, private_storage };\n"
+        "void copy_from_address_space(sycl::queue &, float *, "
+        f"address_origin origin = address_origin::{origin});",
+        "extra": _EXPORT
+        + """
+void copy_from_address_space(queue &q, float *p, address_origin origin) {
+  q.submit([&](handler &h) {
+    local_accessor<float, 1> local(range<1>(1), h);
+    h.parallel_for(nd_range<1>(1, 1), [=](nd_item<1>) {
+      using access::address_space;
+      using access::decorated;
+      auto load = [](auto original) {
+        multi_ptr<float, address_space::generic_space, decorated::yes> generic;
+        generic = original;
+        using Specific = multi_ptr<float, decltype(original)::address_space, decorated::no>;
+        return *static_cast<Specific>(generic);
+      };
+      switch (origin) {
+      case address_origin::global_storage:
+        p[1] = load(address_space_cast<address_space::global_space, decorated::yes>(p));
+        break;
+      case address_origin::local_storage:
+        local[0] = 41;
+        p[1] = load(local.get_multi_ptr<decorated::yes>());
+        break;
+      case address_origin::private_storage:
+        float value = 59;
+        p[1] = load(address_space_cast<address_space::private_space, decorated::yes>(&value));
+        break;
+      }
+    });
+  }).wait_and_throw();
 }
 """,
     }
@@ -1429,6 +1479,23 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         consumer="runs",
         consumer_check=_USM_CONTEXT_CHECK.replace("EXPECTED_KIND", "device"),
         rebuilt_consumer_check=_USM_CONTEXT_CHECK.replace("EXPECTED_KIND", "shared"),
+    ),
+    SyclEdit(
+        "multi_ptr_conversion_default_space_changed",
+        _multi_ptr_conversion_default("global_storage"),
+        _multi_ptr_conversion_default("local_storage"),
+        "the frozen client keeps the global default and rebuilt callers read "
+        "from local storage; all three explicit conversions preserve their values",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        headers=True,
+        also=frozenset({"param_default_value_changed"}),
+        consumer="runs",
+        consumer_check=_MULTI_PTR_CONVERSION_CHECK.replace("EXPECTED_SAMPLE", "p[0]"),
+        rebuilt_consumer_check=_MULTI_PTR_CONVERSION_CHECK.replace(
+            "EXPECTED_SAMPLE", "41"
+        ),
     ),
     SyclEdit(
         "queue_profiling_default_changed",

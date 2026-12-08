@@ -99,10 +99,9 @@ class GenerationStep:
 
 _RESOLVER_HEAD = GenerationStep(
     GenerationAxis.RESOLVER,
-    6,
-    "resolution semantics: provider selection, alias normalization, "
-    "symbol-version handling, reachability (per-step history not yet in the "
-    "ledger; current head only)",
+    7,
+    "Declaration reconciliation requires structural evidence beyond inbound "
+    "references alone.",
 )
 
 _SOURCE_HEAD = GenerationStep(

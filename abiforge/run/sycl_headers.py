@@ -187,6 +187,21 @@ inline sycl::multi_ptr<T, static_cast<sycl::access::address_space>(SPACE),
 """
 )
 
+_MULTI_PTR_NARROW = (
+    _MULTI_PTR_DECL
+    + """
+template <class T>
+inline sycl::multi_ptr<T, static_cast<sycl::access::address_space>(SPACE),
+                          static_cast<sycl::access::decorated>(0)>
+narrow_pointer(sycl::multi_ptr<T, static_cast<sycl::access::address_space>(4),
+                                 static_cast<sycl::access::decorated>(1)> pointer) {
+    using result = sycl::multi_ptr<T, static_cast<sycl::access::address_space>(SPACE),
+                                      static_cast<sycl::access::decorated>(0)>;
+    return static_cast<result>(pointer);
+}
+"""
+)
+
 
 # The DPC++ enumerators below encode relaxed order, device scope, and global
 # address space. The client passes the SDK's atomic_ref specialization.
@@ -646,6 +661,37 @@ void copy(sycl::queue &q, int *in, int *out) {
         ("sycl::access::decorated::no", "sycl::access::decorated::yes"),
     ),
     SyclHeaderEdit(
+        "multi_ptr_generic_narrowing_target_changed",
+        "narrow_pointer",
+        _MULTI_PTR_NARROW.replace("SPACE", "1"),  # global_space
+        _MULTI_PTR_NARROW.replace("SPACE", "3"),  # local_space
+        """
+#include <type_traits>
+void load(sycl::queue &q, int *in, int *out) {
+    q.submit([&](sycl::handler &h) {
+        sycl::local_accessor<int, 1> local(sycl::range<1>(1), h);
+        h.parallel_for(sycl::nd_range<1>(1, 1), [=](sycl::nd_item<1>) {
+            auto global_ptr = sycl::address_space_cast<
+                sycl::access::address_space::global_space,
+                sycl::access::decorated::no>(in);
+            auto local_ptr = local.get_multi_ptr<sycl::access::decorated::no>();
+            *local_ptr = *global_ptr;
+            auto source = global_ptr;
+            sycl::multi_ptr<int, sycl::access::address_space::generic_space,
+                                 sycl::access::decorated::yes> generic;
+            generic = source;
+            auto narrowed = narrow_pointer(generic);
+            static_assert(std::is_same_v<decltype(narrowed), decltype(source)>,
+                          "narrow_pointer must return the original address space");
+            *out = *narrowed;
+        });
+    });
+}
+""",
+        ("func_return_changed", "template_return_type_changed"),
+        ("source = global_ptr", "source = local_ptr"),
+    ),
+    SyclHeaderEdit(
         "atomic_ref_default_order_changed",
         "load_atomic",
         _ATOMIC_REF,
@@ -1055,6 +1101,7 @@ _ACPP_MULTI_PTR_SPACES = {
     "multi_ptr_address_space_changed": (3, 1),  # local_space
     "multi_ptr_return_space_changed": (4, 4),  # generic_space
     "multi_ptr_decoration_changed": (1, 0),  # global_space
+    "multi_ptr_generic_narrowing_target_changed": (3, 1),  # local_space
 }
 
 

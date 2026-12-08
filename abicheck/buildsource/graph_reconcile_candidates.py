@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Which graph nodes may ever be a rename/move candidate (ADR-048 D2).
+"""Candidate evidence for declaration rename/move reconciliation (ADR-048 D2).
 
 :mod:`.graph_reconcile` pairs a removed node with an added one only when both
 are candidates. A candidate is a user-declared entity: a declarable kind, and
@@ -21,6 +21,8 @@ match tiers in :mod:`.graph_reconcile` own that.
 """
 
 from __future__ import annotations
+
+from collections.abc import Iterable
 
 from ..model.fundamental_type import is_fundamental_type_spelling
 from ..model.graph_facts import GraphNode
@@ -72,3 +74,16 @@ def is_reconcilable_candidate(node: GraphNode) -> bool:
         if isinstance(spelling, str) and is_fundamental_type_spelling(spelling):
             return False
     return True
+
+
+def has_structural_context(context: Iterable[tuple[str, str, str]]) -> bool:
+    """Require more than inbound references to establish a structural position.
+
+    Header graphs can emit a node only when a declaration references it.
+    Changing a default argument from one enum constant to another can therefore
+    remove one node and add the other without either declaration changing.
+    """
+    return any(
+        direction != "in" or relation.partition(":")[0] != "DECL_REFERENCES_DECL"
+        for direction, relation, _ in context
+    )

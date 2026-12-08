@@ -310,8 +310,8 @@
   },
   "resolver": {
     "files": {
-      "abicheck/buildsource/graph_reconcile.py": "cf30e08971e29884bcdd7315e9f5b08d821f403989f97e3a757fda4bb8874e7a",
-      "abicheck/buildsource/graph_reconcile_candidates.py": "23f4564b0e61c7658ee86df1bb3f7af5ec023ae1c20d20711a5fe5eaa5ed0f5e",
+      "abicheck/buildsource/graph_reconcile.py": "0d9dc972c289d1f94d3f7b7c09192cc0da8e4a504398660af227dda2e94453be",
+      "abicheck/buildsource/graph_reconcile_candidates.py": "13a24530734d955ad15b01b1955cc5ce0628af527c4bfd20c06aba8239e556a6",
       "abicheck/buildsource/providers.py": "3600c12dcfa6320f22624685931fd3b21cc9e3c41fd37fb7cfc78b7cee5216ff",
       "abicheck/buildsource/source_extractors/resolver.py": "ca778b1305f4ecf6d591c166853a33a7c66d442bffd701b091f8f52378f66730",
       "abicheck/bundle_resolution_reachability.py": "7d60ccf82fe98a12c7c81ac02d2c920492c8c20c52f0b13398195c4590615c08",
@@ -328,9 +328,9 @@
       "abicheck/workflows/compare/resolve.py": "bbb246e4003ea143561b7d0875899a3e5c21e4628bb852a35dcc4f4175449fee",
       "abicheck/workflows/elf_dependency_resolver.py": "69cdd9d8129410f824768fdc67ab14b2836761552fe300b63ebb0e290ee3a0b5"
     },
-    "fingerprint": "d3cf94b3bd229e12b2019cbef0e8db8fd15321d15b099ace8a1d2e1e6af9a855",
-    "generation": 6,
-    "reason": "request-scoped unparseable-header memo entered around resolution (no output change)"
+    "fingerprint": "521172835bf70fc8c1d2e9c1a9de8d47a4634f02f67b718f00d5d3acc0c1e748",
+    "generation": 7,
+    "reason": "Require structural evidence beyond inbound references for declaration rename reconciliation"
   },
   "source": {
     "files": {

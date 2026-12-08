@@ -120,7 +120,7 @@ from ..model.source_graph_query import (
     decl_declaring_file_sets,
     representative_declaring_files,
 )
-from .graph_reconcile_candidates import is_reconcilable_candidate, layout_contradicts
+from . import graph_reconcile_candidates as candidate_evidence
 from .graph_reconcile_outcome import (
     _OUTCOME_PROSE,
     COORDINATE_EVIDENCE_PARTIAL_DECLARING_FILE,
@@ -436,7 +436,7 @@ class _Reconciler:
         """
         oid = old_node.id
         new_node = next(n for n in kind_pass.new_list if n.id == new_id)
-        if layout_contradicts(old_node, new_node):
+        if candidate_evidence.layout_contradicts(old_node, new_node):
             return
         old_files = self.old_declaring_files.get(oid, ())
         new_files = self.new_declaring_files.get(new_id, ())
@@ -580,14 +580,14 @@ class _Reconciler:
             if n.id in self.matched_new:
                 continue
             ctx = self.new_contexts.get(n.id, frozenset())
-            if ctx:
+            if candidate_evidence.has_structural_context(ctx):
                 ctx_new.setdefault(ctx, []).append(n.id)
         for old_node in remaining_old:
             oid = old_node.id
             if oid in self.matched_old:
                 continue
             ctx = self.old_contexts.get(oid, frozenset())
-            if not ctx:
+            if not candidate_evidence.has_structural_context(ctx):
                 continue
             candidates = [c for c in ctx_new.get(ctx, []) if c not in self.matched_new]
             if len(candidates) > 1:
@@ -651,7 +651,7 @@ def _group_reconcilable_by_kind(
     """
     by_kind: dict[str, list[GraphNode]] = {}
     for n in nodes:
-        if is_reconcilable_candidate(n):
+        if candidate_evidence.is_reconcilable_candidate(n):
             by_kind.setdefault(n.kind, []).append(n)
         else:
             unreconcilable.append(n)
