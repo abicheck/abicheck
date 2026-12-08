@@ -20,13 +20,13 @@ import struct
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import cached_property
 from typing import Any
 
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection, RelrRelocationSection
 
 from ..model.elf_facts import SyclSpecMemberDefault
+from ..model.execution_cache import memoized_property
 from .elf_bulk_entries import relocations_of
 from .sycl_image_payload import MAX_IMAGE_BYTES, ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_opencl_cpu_arguments import is_opencl_cpu_header, read_opencl_cpu_arguments
@@ -151,7 +151,7 @@ class _SpecializationLayout:
     members: tuple[tuple[int, int, int], ...]
     size: int
 
-    @cached_property
+    @memoized_property
     def ids(self) -> frozenset[int]:
         return frozenset(spec_id for spec_id, _, _ in self.members)
 

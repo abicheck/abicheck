@@ -292,6 +292,7 @@ def _add_occurrence(
     resolved_literal_value: int | str | list[int] | None = None,
     callable_alias_suffix: str | None = None,
     callable_alias_target: str | None = None,
+    record_alias_target: str | None = None,
     nested_callable_alias_signature: str | None = None,
 ) -> None:
     """Record one occurrence, first-observation-wins on a key collision.
@@ -345,6 +346,11 @@ def _add_occurrence(
             if callable_alias_target is None
             else Fact.present(callable_alias_target, producer="clang")
         ),
+        record_alias_target=(
+            Fact.not_collected()
+            if record_alias_target is None
+            else Fact.present(record_alias_target, producer="clang")
+        ),
         nested_callable_alias_signature=(
             Fact.not_collected()
             if nested_callable_alias_signature is None
@@ -378,6 +384,7 @@ def normalize_header_ast(
     disambiguate_by_source_location: bool = False,
     callable_alias_suffixes: Mapping[str, str] = {},
     callable_alias_targets: Mapping[str, str] = {},
+    record_alias_targets: Mapping[str, str] = {},
     nested_callable_alias_signatures: Mapping[str, str] = {},
 ) -> SemanticIR:
     """Build a :class:`SemanticIR` from one header-AST backend's already-
@@ -466,6 +473,11 @@ def normalize_header_ast(
             producer=producer,
             callable_alias_target=(
                 callable_alias_targets.get(qualified_name)
+                if spelling_fact.is_present
+                else None
+            ),
+            record_alias_target=(
+                record_alias_targets.get(qualified_name)
                 if spelling_fact.is_present
                 else None
             ),

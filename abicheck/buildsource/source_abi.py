@@ -44,6 +44,7 @@ INLINE_ASM_PAYLOAD = "inline_asm_payload"
 IMPLICIT_FUNCTION_DECLARATION = "implicit_function_declaration"
 CONSTEXPR_STRING_BYTES = "constexpr_string_bytes"
 CONSTEXPR_INTEGER_VALUE = "constexpr_integer_value"
+RECORD_ALIAS_TARGET = "record_alias_target"
 
 #: Evidence-boundary labels stamped on every source-only finding (ADR-030 D10).
 #: They keep a source/API compatibility risk distinct from an artifact-proven
@@ -275,6 +276,22 @@ class SourceEntity:
             (left, right)
             if left is not None and right is not None
             else (self.value, other.value)
+        )
+
+    def changed_typedef_targets(self, other: SourceEntity) -> tuple[str, str] | None:
+        """Report distinct typedef targets, preferring two resolved identities."""
+        left = self.relations.get(RECORD_ALIAS_TARGET)
+        right = other.relations.get(RECORD_ALIAS_TARGET)
+        old_target, new_target = (
+            (left, right) if left and right else (self.type_hash, other.type_hash)
+        )
+        if old_target == new_target:
+            return None
+        old_value, new_value = self.value or old_target, other.value or new_target
+        return (
+            (old_value, new_value)
+            if old_value != new_value
+            else (old_target, new_target)
         )
 
     def identity(self) -> str:

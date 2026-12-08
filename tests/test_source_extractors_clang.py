@@ -1592,14 +1592,14 @@ def test_ast_mapping_extracts_typedef_underlying_type() -> None:
 
 
 def test_typedef_underlying_fallback_and_missing() -> None:
-    from abicheck.buildsource.source_extractors.clang import _typedef_underlying
+    from abicheck.extract.headers.clang.typedefs import typedef_underlying
 
     # qualType wins; desugaredQualType is the fallback; a non-dict/absent type
     # yields "" so _emit_typedef skips the entity.
-    assert _typedef_underlying({"type": {"qualType": "int32_t"}}) == "int32_t"
-    assert _typedef_underlying({"type": {"desugaredQualType": "int"}}) == "int"
-    assert _typedef_underlying({"type": None}) == ""
-    assert _typedef_underlying({}) == ""
+    assert typedef_underlying({"type": {"qualType": "int32_t"}}) == "int32_t"
+    assert typedef_underlying({"type": {"desugaredQualType": "int"}}) == "int"
+    assert typedef_underlying({"type": None}) == ""
+    assert typedef_underlying({}) == ""
 
 
 def test_typedef_without_underlying_is_skipped() -> None:

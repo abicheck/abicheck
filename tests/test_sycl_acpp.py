@@ -66,7 +66,7 @@ def test_adaptivecpp_driver_uses_single_document_clang_parser(driver):
     assert not is_dpcpp_family_binary(driver)
 
 
-@pytest.mark.parametrize("driver", ["bare", "installed", "workspace"])
+@pytest.mark.parametrize("driver", ["bare", "installed", "workspace", "missing"])
 def test_adaptivecpp_driver_is_selected_from_scanner_path(
     tmp_path, monkeypatch, driver
 ):
@@ -76,12 +76,14 @@ def test_adaptivecpp_driver_is_selected_from_scanner_path(
         exe.parent.mkdir()
         exe.touch()
     monkeypatch.setattr(
-        "shutil.which", lambda name: str(installed) if name == "acpp" else None
+        "shutil.which",
+        lambda name: str(installed) if name == "acpp" and driver != "missing" else None,
     )
     recorded = {
         "bare": "acpp",
         "installed": str(installed),
         "workspace": str(workspace),
+        "missing": "acpp",
     }
     unit = CompileUnit(
         id="cu://provider.cpp",
@@ -89,7 +91,7 @@ def test_adaptivecpp_driver_is_selected_from_scanner_path(
         argv=["ccache", recorded[driver], "--acpp-targets=generic", "provider.cpp"],
         abi_relevant_flags=["--acpp-targets=generic"],
     )
-    expected = None if driver == "workspace" else str(installed)
+    expected = None if driver in {"workspace", "missing"} else str(installed)
     assert installed_adaptivecpp_driver(unit) == expected
 
 

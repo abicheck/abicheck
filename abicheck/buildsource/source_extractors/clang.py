@@ -57,7 +57,9 @@ from typing import Any
 
 from ...deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ...extract.compiler_driver import is_intel_sycl_driver
-from ...extract.headers.clang.typedefs import typedef_underlying as _typedef_underlying
+from ...extract.headers.clang.typedefs import (
+    resolved_record_alias_targets,
+)
 from ...model.execution_cache import memoized, path_witness
 from ..build_evidence import CompileUnit
 from ..clang_ast_run import (
@@ -141,6 +143,7 @@ from .clang_public_roots import (  # noqa: F401
     clang_cache_identity_extra,
 )
 from .clang_source_edges import build_source_edges
+from .clang_typedefs import emit_typedef as _emit_typedef
 from .concept_constraints import emit_concept as _emit_concept
 from .launcher_env import effective_directory
 
@@ -180,7 +183,8 @@ from .launcher_env import effective_directory
 #: remains available.
 #: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves local packs.
 #: 0.26 handles control scopes and implicit declarations. 0.27–0.29 handle lambda captures.
-CLANG_EXTRACTOR_VERSION = "0.31"
+#: 0.32 records the resolved record target of qualified type aliases.
+CLANG_EXTRACTOR_VERSION = "0.32"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -287,6 +291,8 @@ def source_abi_from_clang_ast(
     except MalformedClangAstError as exc:
         raise SourceExtractionError(f"clang AST is malformed: {exc}") from exc
     ctx = _ClassifyContext.for_unit(public_header_roots, compile_unit)
+    if ctx.is_cxx:
+        ctx.record_alias_targets = resolved_record_alias_targets(ast_root, by_id=True)
     tu = SourceAbiTu(
         tu_id=compile_unit.id,
         target_id=target_id or compile_unit.target_id,
@@ -725,44 +731,6 @@ def _emit_type(
             kind=kind,
             qualified_name=name,
             type_hash=_subtree_hash(node),
-            names=_entity_names(name),
-            ownership=_entity_ownership(visibility, origin),
-            source_location=_location(file, _node_line(node), origin),
-            visibility=visibility,
-            api_relevant=True,
-            confidence=LayerConfidence.HIGH,
-        )
-    )
-
-
-def _emit_typedef(
-    node: dict[str, Any],
-    ctx: _ClassifyContext,
-    tu: SourceAbiTu,
-    scope: list[str],
-    file: str,
-) -> None:
-    """Emit a public typedef/alias entity so a target change is detectable (D6).
-
-    A bare typedef leaves no exported symbol of its own, so an underlying-type
-    change is invisible to L0/L1 unless some other declaration's signature
-    happens to spell it. Recording the alias and its underlying type lets the
-    source diff flag ``public_typedef_target_changed`` (ADR-030 follow-up #3).
-    """
-    visibility, origin, public = ctx.classify(file)
-    if not public:
-        return
-    underlying = _typedef_underlying(node)
-    if not underlying:
-        return
-    name = _qualified(scope, str(node.get("name", "")))
-    tu.types.append(
-        SourceEntity(
-            id=_hash("typedef", name, underlying),
-            kind="typedef",
-            qualified_name=name,
-            type_hash=_hash("typedef-target", underlying),
-            value=underlying,
             names=_entity_names(name),
             ownership=_entity_ownership(visibility, origin),
             source_location=_location(file, _node_line(node), origin),

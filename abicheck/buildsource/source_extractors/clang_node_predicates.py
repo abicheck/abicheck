@@ -119,6 +119,7 @@ class _ClassifyContext:
         # Darwin-aware C-linkage rule for every declaration's linker name.
         self.target_triple = target_triple
         self.is_cxx = is_cxx
+        self.record_alias_targets: dict[str, str] = {}
 
         # A public root may be a *directory* (`--headers include/`). Feeding it to
         # build_public_set as a header file would never match a decl under it

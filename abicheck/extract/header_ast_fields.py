@@ -81,6 +81,7 @@ from .headers.clang.template_default_entries import (
     public_template_defaults,
     template_default_entries,
 )
+from .headers.clang.typedefs import resolved_record_alias_targets
 from .semantic_normalizer import normalize_header_ast
 
 __all__ = ["AST_SCOPE_ATTRIBUTES", "HeaderAstFields", "parse_header_ast_fields"]
@@ -173,6 +174,7 @@ class HeaderAstFields(ClangAstTables):
     )
     callable_alias_suffixes: dict[str, str] = field(default_factory=dict, kw_only=True)
     callable_alias_targets: dict[str, str] = field(default_factory=dict, kw_only=True)
+    record_alias_targets: dict[str, str] = field(default_factory=dict, kw_only=True)
     nested_callable_alias_signatures: dict[str, str] = field(
         default_factory=dict, kw_only=True
     )
@@ -492,6 +494,13 @@ def _parse_header_ast_legacy(
             if producer == "clang" and isinstance(root, dict)
             else {}
         ),
+        record_alias_targets=(
+            resolved_record_alias_targets(root)
+            if producer == "clang"
+            and isinstance(root, dict)
+            and getattr(parser, "_is_cxx", False)
+            else {}
+        ),
         callable_alias_suffixes=getattr(
             parser, "parse_callable_alias_suffixes", dict
         )(),
@@ -560,5 +569,6 @@ def _normalize_header_ast_fields(
         resolved_literal_constants=fields.resolved_literal_constants,
         callable_alias_suffixes=fields.callable_alias_suffixes,
         callable_alias_targets=fields.callable_alias_targets,
+        record_alias_targets=fields.record_alias_targets,
         nested_callable_alias_signatures=fields.nested_callable_alias_signatures,
     )

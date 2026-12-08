@@ -2,8 +2,8 @@
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
     "total_kinds": 455,
-    "backed": 323,
-    "unbacked": 132
+    "backed": 333,
+    "unbacked": 122
   },
   "backed": {
     "abi_equivalent_type_changed": [
@@ -958,16 +958,25 @@
     "struct_size_changed": [
       "catalog:case121_kernel_btf_struct_field_added"
     ],
+    "sycl_backend_driver_req_changed": [
+      "edit_corpus:sycl"
+    ],
     "sycl_device_export_removed": [
       "edit_corpus:sycl"
     ],
     "sycl_device_global_size_changed": [
       "edit_corpus:sycl"
     ],
+    "sycl_image_coverage_unknown": [
+      "edit_corpus:sycl"
+    ],
     "sycl_image_packaging_changed": [
       "edit_corpus:sycl"
     ],
     "sycl_image_target_removed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_implementation_changed": [
       "edit_corpus:sycl"
     ],
     "sycl_kernel_argument_abi_changed": [
@@ -984,6 +993,27 @@
     ],
     "sycl_overload_set_removed": [
       "catalog:case82_sycl_overload_set_removed",
+      "edit_corpus:sycl"
+    ],
+    "sycl_pi_entrypoint_added": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_pi_entrypoint_removed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_pi_version_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_plugin_added": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_plugin_removed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_plugin_search_path_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_runtime_version_changed": [
       "edit_corpus:sycl"
     ],
     "sycl_spec_constant_default_changed": [
@@ -1570,16 +1600,6 @@
     "support_promise_component_retired",
     "suppression_reachability_unknown",
     "suppression_would_hide_public_break",
-    "sycl_backend_driver_req_changed",
-    "sycl_image_coverage_unknown",
-    "sycl_implementation_changed",
-    "sycl_pi_entrypoint_added",
-    "sycl_pi_entrypoint_removed",
-    "sycl_pi_version_changed",
-    "sycl_plugin_added",
-    "sycl_plugin_removed",
-    "sycl_plugin_search_path_changed",
-    "sycl_runtime_version_changed",
     "symbol_elf_visibility_changed",
     "toolchain_version_changed",
     "unresolved_export_ratio_increased",

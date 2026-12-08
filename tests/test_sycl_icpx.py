@@ -34,7 +34,8 @@ from abiforge.run.sycl_releases import (
 )
 from abiforge.run.sycl_source import (
     SOURCE_REPLAY_EDITS,
-    judge_language_macro_withdrawal,
+    judge_feature_macro_withdrawal,
+    judge_queue_alias_replay,
     judge_source_replay,
 )
 from abiforge.run.sycl_toolchains import ACPP, ICPX, record, selected
@@ -87,8 +88,17 @@ def test_dpcpp_replays_contextual_source_facts(tmp_path, toolchain, edit):
 
 
 @_icpx
-def test_dpcpp_replays_device_only_language_macro_withdrawal(tmp_path):
-    assert judge_language_macro_withdrawal(tmp_path, ICPX) == []
+@pytest.mark.parametrize("backend", [False, True], ids=["language", "opencl"])
+def test_dpcpp_replays_device_only_feature_macro_withdrawal(tmp_path, backend):
+    assert judge_feature_macro_withdrawal(tmp_path, ICPX, backend=backend) == []
+
+
+@pytest.mark.parametrize("toolchain", selected(), ids=lambda t: t.name)
+@pytest.mark.parametrize("retarget", [False, True])
+def test_sycl_replays_legacy_queue_alias(tmp_path, toolchain, retarget):
+    if reason := toolchain.available():
+        pytest.skip(reason)
+    assert judge_queue_alias_replay(tmp_path, toolchain, retarget=retarget) == []
 
 
 @_icpx

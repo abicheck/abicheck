@@ -228,6 +228,7 @@ class SyclHeaderEdit:
     client_edit: tuple[str, str] | None = None
     device_only: bool = False
     expected_verdict: str | None = None
+    persist: bool = False
 
 
 def _atomic_capability_edit(owner: str) -> SyclHeaderEdit:
@@ -261,17 +262,40 @@ bool supports_atomic_order(const sycl::OWNER &owner) {
     )
 
 
-def _legacy_queue_alias_edit(*, adaptive: bool = False) -> SyclHeaderEdit:
+def _queue_declarations(*, adaptive: bool) -> str:
     if adaptive:
-        header = """namespace hipsycl::sycl { class queue; }
+        return """namespace hipsycl::sycl { class queue; class device; }
 namespace sycl { using namespace ::hipsycl::sycl; }
 namespace cl::sycl { using namespace ::hipsycl::sycl; }
 """
-    else:
-        header = """namespace sycl { inline namespace _V1 { class queue; }}
+    return """namespace sycl { inline namespace _V1 { class queue; class device; }}
 namespace cl { namespace sycl = ::sycl; }
 """
-    header += "using PublicQueue = sycl::queue;\n"
+
+
+def queue_alias_edit(*, adaptive: bool, retarget: bool) -> SyclHeaderEdit:
+    header = _queue_declarations(adaptive=adaptive)
+    target = "device" if retarget else "queue"
+    return SyclHeaderEdit(
+        "legacy_queue_alias_retargeted" if retarget else "legacy_queue_alias_respelled",
+        "PublicQueue",
+        header + "using PublicQueue = cl::sycl::queue;\n",
+        header + f"using PublicQueue = sycl::{target};\n",
+        """#include <CL/sycl.hpp>
+#include <type_traits>
+static_assert(std::is_same_v<PublicQueue, cl::sycl::queue>, "PublicQueue changed");
+""",
+        ("typedef_base_changed",) if retarget else (),
+        ("cl::sycl::queue", "sycl::device") if retarget else None,
+        expected_verdict="BREAKING" if retarget else None,
+        persist=True,
+    )
+
+
+def _legacy_queue_alias_edit(*, adaptive: bool = False) -> SyclHeaderEdit:
+    header = (
+        _queue_declarations(adaptive=adaptive) + "using PublicQueue = sycl::queue;\n"
+    )
     return SyclHeaderEdit(
         "legacy_queue_alias_withdrawn",
         "LegacyQueue",
@@ -414,6 +438,7 @@ sycl::context context_for(const std::vector<sycl::device> &devices) {
 
 HEADER_EDITS = (
     _legacy_queue_alias_edit(),
+    *(queue_alias_edit(adaptive=False, retarget=change) for change in (False, True)),
     *_VECTOR_BUILTIN_EDITS,
     *_RUNTIME_INTERFACE_EDITS,
     SyclHeaderEdit(
@@ -600,6 +625,25 @@ void load(sycl::queue &q, int *in, int *out) {
 """,
         ("func_return_changed", "template_return_type_changed"),
         ("global_space", "generic_space"),
+    ),
+    SyclHeaderEdit(
+        "multi_ptr_decoration_changed",
+        "load_sample",
+        _MULTI_PTR_PARAM.replace("SPACE", "1"),
+        _MULTI_PTR_PARAM.replace("SPACE", "1").replace(
+            "sycl::access::decorated>(0)", "sycl::access::decorated>(1)"
+        ),
+        """
+void copy(sycl::queue &q, int *in, int *out) {
+    q.single_task([=] {
+        auto ptr = sycl::address_space_cast<sycl::access::address_space::global_space,
+                                            sycl::access::decorated::no>(in);
+        *out = load_sample(ptr);
+    });
+}
+""",
+        (_PARAMS, _TEMPLATE_PARAM),
+        ("sycl::access::decorated::no", "sycl::access::decorated::yes"),
     ),
     SyclHeaderEdit(
         "atomic_ref_default_order_changed",
@@ -1010,6 +1054,7 @@ def _acpp_multi_ptr_header(header: str, before: int, after: int) -> str:
 _ACPP_MULTI_PTR_SPACES = {
     "multi_ptr_address_space_changed": (3, 1),  # local_space
     "multi_ptr_return_space_changed": (4, 4),  # generic_space
+    "multi_ptr_decoration_changed": (1, 0),  # global_space
 }
 
 
@@ -1084,7 +1129,10 @@ _ACPP_DEVICE_INTERFACES = {
 }
 
 ACPP_HEADER_EDITS = (
-    (_legacy_queue_alias_edit(adaptive=True),)
+    (
+        _legacy_queue_alias_edit(adaptive=True),
+        *(queue_alias_edit(adaptive=True, retarget=change) for change in (False, True)),
+    )
     + tuple(
         replace(
             edit,
@@ -1154,7 +1202,7 @@ def judge_header(
     edit: SyclHeaderEdit, root: Path, toolchain: SyclToolchain
 ) -> list[str]:
     """Validate an API edit against the checker and a compiler acceptance test."""
-    from abiforge.checkers.abicheck import CHECKER, snapshot
+    from abiforge.checkers.abicheck import CHECKER, round_trip_snapshot, snapshot
 
     library = root / "libheader.so"
     provider = root / "provider.cpp"
@@ -1185,7 +1233,7 @@ def judge_header(
                 f"client failed outside the edited API: {compiled.stderr[-2000:]}"
             )
         for context in contexts:
-            snapshots[context][side] = snapshot(
+            evidence = snapshot(
                 library,
                 [header],
                 version=side,
@@ -1194,6 +1242,11 @@ def judge_header(
                 gcc_options=shlex.join((*toolchain.flags, "-std=c++17")),
                 compiler=toolchain.cxx,
                 frontend_context=context,
+            )
+            snapshots[context][side] = (
+                round_trip_snapshot(evidence, directory / f"{context}.json")
+                if edit.persist
+                else evidence
             )
     if edit.client_edit is not None:
         old_call, new_call = edit.client_edit

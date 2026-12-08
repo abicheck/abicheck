@@ -519,21 +519,21 @@ def _diff_typedefs(
         ov, nv = old_t[key], new_t[key]
         if _is_generated(nv):
             continue
-        if ov.type_hash != nv.type_hash:
-            name = nv.qualified_name
+        if targets := ov.changed_typedef_targets(nv):
+            old_value, new_value = targets
             changes.append(
                 Change(
                     kind=ChangeKind.PUBLIC_TYPEDEF_TARGET_CHANGED,
-                    symbol=name,
+                    symbol=nv.qualified_name,
                     description=(
-                        f"Public typedef {name!r} now resolves to a different "
-                        f"underlying type: {ov.value!r} -> {nv.value!r}. Source "
+                        f"Public typedef {nv.qualified_name!r} now resolves to a different "
+                        f"underlying type: {old_value!r} -> {new_value!r}. Source "
                         "relying on the old aliased type may change meaning or "
                         "fail to compile; recompile consumers against the new "
                         "headers."
                     ),
-                    old_value=ov.value or ov.type_hash,
-                    new_value=nv.value or nv.type_hash,
+                    old_value=old_value,
+                    new_value=new_value,
                     source_location=_loc(nv),
                 )
             )

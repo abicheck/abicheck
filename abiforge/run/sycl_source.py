@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from abiforge.run.sycl_dpcpp import _compile
+from abiforge.run.sycl_headers import queue_alias_edit
 from abiforge.run.sycl_toolchains import SyclToolchain, record
 
 if TYPE_CHECKING:
@@ -233,6 +234,67 @@ def _build_source_snapshot(
     return round_trip_snapshot(snap, directory / "snapshot.json")
 
 
+def judge_queue_alias_replay(
+    root: Path, toolchain: SyclToolchain, *, retarget: bool
+) -> list[str]:
+    """Judge the alias in saved source projections of the compiler's real build."""
+    from abicheck.buildsource.source_abi import RECORD_ALIAS_TARGET
+    from abicheck.buildsource.source_diff import diff_source_abi
+
+    adaptive = toolchain.family == "acpp"
+    edit = queue_alias_edit(adaptive=adaptive, retarget=retarget)
+    flags = () if adaptive else ("-fsycl-targets=spir64", "-sycl-std=2020")
+    expected = {"PUBLIC_TYPEDEF_TARGET_CHANGED"} if retarget else set()
+    sides = []
+    problems = []
+    for side, source in (("old", edit.old), ("new", edit.new)):
+        directory = root.resolve() / side
+        directory.mkdir()
+        header = directory / "public.hpp"
+        header.write_text(source)
+        snap = _build_source_snapshot(directory, header, side, toolchain, flags, flags)
+        abi = snap.build_source.source_abi if snap.build_source else None
+        if abi is None:
+            problems.append(f"{side} snapshot did not replay the compile database")
+            continue
+        projections = {"host": abi, **abi.sycl_device_targets}
+        if projections.keys() != ({"host"} if adaptive else {"host", "spir64"}):
+            problems.append(f"{side} replayed {sorted(projections)}")
+        for target, surface in projections.items():
+            if not any(
+                entity.qualified_name == edit.subject
+                and entity.relations.get(RECORD_ALIAS_TARGET)
+                for entity in surface.reachable_types
+            ):
+                problems.append(f"{side} {target} omitted the resolved queue alias")
+        sides.append(projections)
+
+    kinds = set()
+    if len(sides) == 2:
+        old, new = sides
+        for name in old.keys() & new.keys():
+            changes = diff_source_abi(old[name], new[name])
+            actual = {
+                change.kind.value.upper()
+                for change in changes
+                if change.symbol == edit.subject
+            }
+            kinds.update(actual)
+            if actual != expected:
+                problems.append(
+                    f"{name} {edit.subject}: {sorted(actual)} != {sorted(expected)}"
+                )
+    record(
+        toolchain,
+        f"{edit.name}_source_replay",
+        expected=expected,
+        kinds=kinds,
+        verdict="API_BREAK" if retarget else "NO_CHANGE",
+        passed=not problems,
+    )
+    return problems
+
+
 def judge_source_replay(
     edit: ReplayEdit, root: Path, toolchain: SyclToolchain
 ) -> list[str]:
@@ -330,13 +392,34 @@ def judge_source_replay(
     return problems
 
 
-def judge_language_macro_withdrawal(root: Path, toolchain: SyclToolchain) -> list[str]:
-    """Withdraw a feature guarded by the standard SYCL macro on SPIR64 only."""
+def judge_feature_macro_withdrawal(
+    root: Path, toolchain: SyclToolchain, *, backend: bool
+) -> list[str]:
+    """Withdraw a language or OpenCL feature macro only from the SPIR64 API."""
     from abiforge.checkers.abicheck import CHECKER
 
+    if backend:
+        feature = "opencl_backend"
+        public_macro = "PUBLIC_OPENCL_QUEUE_API"
+        public_function = "opencl_queue_api"
+        enable = "defined(SYCL_BACKEND_OPENCL)"
+        switch = "-DABIFORGE_NO_OPENCL"
+        prelude = """#include <sycl/feature_test.hpp>
+#ifdef ABIFORGE_NO_OPENCL
+#undef SYCL_BACKEND_OPENCL
+#endif
+"""
+    else:
+        feature = "language"
+        public_macro = "LIB_SYCL_2020_QUEUE_API"
+        public_function = "queue_api"
+        enable = "defined(SYCL_LANGUAGE_VERSION) && SYCL_LANGUAGE_VERSION >= 202012L"
+        switch = "-USYCL_LANGUAGE_VERSION"
+        prelude = ""
+    diagnostic = "missing public queue API"
     expected = {
-        ("PUBLIC_MACRO_REMOVED", "LIB_SYCL_2020_QUEUE_API [SYCL device spir64]"),
-        ("INLINE_FUNCTION_REMOVED", "queue_api [SYCL device spir64]"),
+        ("PUBLIC_MACRO_REMOVED", f"{public_macro} [SYCL device spir64]"),
+        ("INLINE_FUNCTION_REMOVED", f"{public_function} [SYCL device spir64]"),
     }
     snapshots = []
     problems = []
@@ -345,16 +428,17 @@ def judge_language_macro_withdrawal(root: Path, toolchain: SyclToolchain) -> lis
         directory.mkdir()
         header = directory / "public.hpp"
         header.write_text(
-            """#if defined(SYCL_LANGUAGE_VERSION) && SYCL_LANGUAGE_VERSION >= 202012L
-#define LIB_SYCL_2020_QUEUE_API 1
-inline constexpr int queue_api() { return 2020; }
+            prelude
+            + f"""#if {enable}
+#define {public_macro} 1
+inline constexpr int {public_function}() {{ return 1; }}
 #endif
 extern "C" int campaign_anchor();
 """
         )
         flags = ("-fsycl-targets=spir64", "-sycl-std=2020")
         if side == "new":
-            flags += ("-Xsycl-target-frontend=spir64", "-USYCL_LANGUAGE_VERSION")
+            flags += ("-Xsycl-target-frontend=spir64", switch)
         for context, guard in (
             ("host", "!defined(__SYCL_DEVICE_ONLY__)"),
             ("device", "defined(__SYCL_DEVICE_ONLY__)"),
@@ -363,9 +447,9 @@ extern "C" int campaign_anchor();
             client.write_text(
                 '#include "public.hpp"\n'
                 f"#if {guard}\n"
-                "#ifndef LIB_SYCL_2020_QUEUE_API\n"
-                "#error missing public SYCL 2020 queue API\n"
-                "#endif\nstatic_assert(queue_api() == 2020);\n#endif\n"
+                f"#ifndef {public_macro}\n"
+                f"#error {diagnostic}\n"
+                f"#endif\nstatic_assert({public_function}() == 1);\n#endif\n"
             )
             built = subprocess.run(
                 toolchain.command(*flags, "-fsyntax-only", client.name),
@@ -377,10 +461,7 @@ extern "C" int campaign_anchor();
             )
             missing = side == "new" and context == "device"
             if missing:
-                if (
-                    built.returncode == 0
-                    or "missing public SYCL 2020 queue API" not in built.stderr
-                ):
+                if built.returncode == 0 or diagnostic not in built.stderr:
                     problems.append(
                         "the replacement device frontend must reject the old client"
                     )
@@ -398,7 +479,7 @@ extern "C" int campaign_anchor();
         problems.append(f"{result.verdict} with findings {sorted(observed)}")
     record(
         toolchain,
-        "language_macro_withdrawn_from_spir64",
+        f"{feature}_macro_withdrawn_from_spir64",
         expected={kind for kind, _ in expected},
         kinds=result.kinds,
         verdict=result.verdict,

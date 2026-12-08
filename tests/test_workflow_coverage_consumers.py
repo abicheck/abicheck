@@ -200,11 +200,34 @@ def _has_consumer(
     for step in steps:
         if step is producer:
             continue
-        if not condition_holds(step.get("if"), ctx):
+        condition = step.get("if")
+        if isinstance(condition, str):
+            # This path starts after the producer wrote the report. A guard
+            # checking that particular file can therefore succeed.
+            condition = re.sub(
+                rf"\bhashFiles\(\s*'{re.escape(report)}'\s*\)\s*!=\s*''",
+                "true",
+                condition,
+            )
+        if not condition_holds(condition, ctx):
             continue
         if report in yaml.safe_dump(step):
             return True
     return False
+
+
+def test_consumer_can_guard_on_the_written_report() -> None:
+    producer = {"run": "pytest --cov-report=xml:report.xml"}
+    consumer = {
+        "if": "${{ runner.os == 'Linux' && hashFiles('report.xml') != '' }}",
+        "with": {"files": "report.xml"},
+    }
+    assert _has_consumer(
+        [producer, consumer], producer, "report.xml", {"runner.os": "Linux"}
+    )
+    assert not _has_consumer(
+        [producer, consumer], producer, "report.xml", {"runner.os": "macOS"}
+    )
 
 
 def test_every_written_coverage_report_has_a_consumer() -> None:
