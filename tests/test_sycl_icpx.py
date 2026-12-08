@@ -30,6 +30,7 @@ from abiforge.run import (
     sycl_opencl_usm,
     sycl_reference_semantics,
     sycl_static_constants,
+    sycl_subgroups,
     sycl_usm_alignment,
 )
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
@@ -81,6 +82,15 @@ def test_opencl_native_device_platform_abi(tmp_path, toolchain, edit):
         record(toolchain, edit.name, expected=edit.also, unavailable=reason)
         pytest.skip(reason)
     assert judge(edit, tmp_path, toolchain=toolchain).problems == []
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize("edit", sycl_subgroups.EDITS, ids=lambda edit: edit.name)
+def test_required_sub_group_width_is_observed_by_clients(tmp_path, toolchain, edit):
+    if reason := sycl_subgroups.unavailable(toolchain, tmp_path):
+        record(toolchain, edit.name, expected=edit.expected, unavailable=reason)
+        pytest.skip(reason)
+    assert judge(edit, tmp_path / "case", toolchain=toolchain).problems == []
 
 
 @pytest.mark.parametrize("toolchain", selected(), ids=lambda t: t.name)
