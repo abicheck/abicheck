@@ -512,6 +512,8 @@ class Change:
     direct_value_uses: dict[str, list[str]] | None = field(default=None, kw_only=True)
     #: Recorded device context of a source replay finding. Host findings use None.
     source_device_target: str | None = field(default=None, kw_only=True, compare=False)
+    #: Original declaration name before the device target is added to the label.
+    source_device_symbol: str | None = field(default=None, kw_only=True, compare=False)
 
 
 @dataclass

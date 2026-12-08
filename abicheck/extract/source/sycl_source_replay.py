@@ -5,51 +5,37 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
-from ..extract.compiler_driver import is_intel_sycl_driver, needs_sycl_host_only
-from ..extract.dpcpp_forwarding import (
+from ..compiler_driver import needs_sycl_host_only
+from ..dpcpp_forwarding import (
     DPCPP_CUDA_TARGET,
     dpcpp_cuda_replay,
     dpcpp_cuda_target_alias,
     dpcpp_frontend_macros,
 )
-from .source_extractors.clang import ClangSourceExtractor
-from .source_extractors.compile_invocation import replayed_tokens_for
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Callable, Iterable
 
-    from .build_evidence import BuildEvidence, CompileUnit
-    from .source_abi import SourceAbiSurface
-    from .source_extractors.base import SourceAbiExtractor
-    from .source_replay import SourceAbiCache
+    from ...buildsource.source_abi import SourceAbiSurface
 
 _SPIR_TARGETS = frozenset({"spir64", "spir64_x86_64", "spir64_gen"})
+_Unit = TypeVar("_Unit")
 
 
 def collect_sycl_device_replay(
     surface: SourceAbiSurface,
-    build: BuildEvidence,
-    extractor: SourceAbiExtractor,
-    units: Sequence[CompileUnit],
-    roots: Sequence[str],
-    cache: SourceAbiCache | None,
-    include_map: Mapping[str, Iterable[str]] | None,
+    clang_bin: str,
+    units: Iterable[tuple[_Unit, list[str], list[str]]],
+    replay: Callable[[str, list[_Unit]], tuple[SourceAbiSurface, list[str]]],
+    diagnostics: list[str],
 ) -> None:
-    """Replay the same selected TUs, keeping device evidence separate from ELF."""
-    if not isinstance(extractor, ClangSourceExtractor) or not is_intel_sycl_driver(
-        extractor.clang_bin
-    ):
-        return
-    from .source_replay import run_source_replay
-
-    device_units: dict[str, list[CompileUnit]] = defaultdict(list)
+    """Collect DPC++ projections for selected units, replay flags and original argv."""
+    device_units: dict[str, list[_Unit]] = defaultdict(list)
     unavailable: dict[str, str] = {}
-    for unit in units:
-        flags = replayed_tokens_for(unit, extractor.compiler_binary)
-        if not needs_sycl_host_only(extractor.clang_bin, flags):
+    for unit, flags, argv in units:
+        if not needs_sycl_host_only(clang_bin, flags):
             continue
         targets = next(
             (
@@ -59,14 +45,11 @@ def collect_sycl_device_replay(
             ),
             "spir64",
         )
-        device_unit = replace(
-            unit, abi_relevant_flags=[*unit.abi_relevant_flags, "-fsycl-device-only"]
-        )
-        cuda = dpcpp_cuda_replay(unit.argv)
+        cuda = dpcpp_cuda_replay(argv)
         unsupported_forwarding = (
-            dpcpp_frontend_macros(unit.argv).unsupported
+            dpcpp_frontend_macros(argv).unsupported
             or cuda.unsupported_architecture
-            or any(arg.startswith("-Xarch_") for arg in unit.argv)
+            or any(arg.startswith("-Xarch_") for arg in argv)
         )
         for target in dict.fromkeys(
             name.removesuffix("-unknown-unknown") or "(unspecified)"
@@ -89,35 +72,22 @@ def collect_sycl_device_replay(
                         "unsupported forwarding to device frontend"
                     )
                 else:
-                    device_units[projection].append(device_unit)
+                    device_units[projection].append(unit)
     if cuda_reason := unavailable.get(DPCPP_CUDA_TARGET):
         for projection in device_units:
             if projection.startswith("nvptx64@"):
                 unavailable.setdefault(projection, cuda_reason)
     if unavailable:
         surface.coverage["sycl_device_unavailable"] = unavailable
-        build.diagnostics.extend(
+        diagnostics.extend(
             f"source_abi: SYCL device {target}: {reason}"
             for target, reason in sorted(unavailable.items())
         )
 
     for target, selected in sorted(device_units.items()):
-        target_extractor = ClangSourceExtractor(
-            clang_bin=extractor.clang_bin,
-            compiler_binary=extractor.compiler_binary,
-            timeout=extractor.timeout,
-            sycl_device_target=target,
-        )
-        device, diagnostics = run_source_replay(
-            replace(build, compile_units=selected),
-            target_extractor,
-            scope="full",  # the caller has already applied the requested TU scope
-            public_header_roots=roots,
-            cache=cache,
-            include_map=include_map,
-        )
+        device, replay_diagnostics = replay(target, selected)
         device.coverage["replay_scope"] = surface.coverage["replay_scope"]
         surface.sycl_device_targets[target] = device
-        build.diagnostics.extend(
-            f"source_abi: SYCL device {target}: {diag}" for diag in diagnostics
+        diagnostics.extend(
+            f"source_abi: SYCL device {target}: {diag}" for diag in replay_diagnostics
         )
