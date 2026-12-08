@@ -171,7 +171,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Synchronization and atomics | DPC++ and AdaptiveCpp L2 compile witnesses for `atomic_ref` default order, default scope, and address space changes, and for withdrawal of explicit work-group barrier and fence scopes and the separate compare-exchange failure order. A DPC++ OpenCL CPU client exercises successful and failed compare-exchange. Widening the atomic operand reports `atomic64` for the same kernel in live and saved comparisons. Changing signedness at the same width preserves compatibility | Other barrier and fence scopes, other explicit atomic order and scope combinations, other `atomic_ref` value types and address spaces, devices without `atomic64`, device events, and deprecated atomics |
 | Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
 | Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers and AdaptiveCpp generic, OpenMP, and combined generic and OpenMP compiler actions | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, AdaptiveCpp GPU and mixed CPU/GPU targets, and separate-compilation configurations |
-| Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, native kernel ownership, and native context, queue, single-event, and buffer round trips. AbiForge also reloads two compiled OpenCL C objects, links them into a program, and launches the imported kernel | Reduced feature sets, early release of imported contexts and queues, importing multiple events, other OpenCL object types and bundle states, and offline linking of SYCL device code against OpenCL C libraries |
+| Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, native kernel ownership, and native context, queue, single-event, and buffer round trips. AbiForge reloads and links two compiled OpenCL C objects through the OpenCL runtime. The separate offline case links a SYCL kernel with an OpenCL C helper and checks the argument ABI of the packaged image it launches | Reduced feature sets, early release of imported contexts and queues, importing multiple events, other OpenCL object types and bundle states, other toolchains for offline linking, and mixed-language online linking |
 
 Track implementation contracts alongside the core matrix. DPC++ image
 containers, Intel native AOT payloads, AdaptiveCpp HCF, PI/UR adapters, and
@@ -387,6 +387,15 @@ the kernel takes a 32-bit or 64-bit scalar. OpenCL rejects the opposite width
 in each client. Both widths produce the expected output after launch, and live
 and saved checker comparisons report the change to the public default. This
 case uses the OpenCL runtime compiler and linker for both device objects.
+
+The offline campaign compiles a SYCL kernel and an OpenCL C helper to LLVM
+bitcode, resolves their C-linkage call with `llvm-link`, and translates the
+result to SPIR-V. The DPC++ wrapper puts that image and its registered kernel
+name in the shared library used by both checker and consumer. The live
+comparison and the command-line comparison of saved snapshots identify the
+scalar argument change from `i32` to `i64` on `spir64`. OpenCL CPU rejects
+the frozen client's 32-bit argument on the replacement library. The adapted
+client passes 64 bits and observes the result of the OpenCL C helper.
 
 The function-object case uses its C++ type as the implicit kernel name.
 Checker identifies the wider scalar member under that name, and OpenCL

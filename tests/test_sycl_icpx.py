@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 from elftools.elf.elffile import ELFFile
 
+from abiforge.run import sycl_mixed_opencl
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
 from abiforge.run.sycl_headers import HEADER_EDITS, judge_header
 from abiforge.run.sycl_plugins import (
@@ -57,6 +58,19 @@ def test_edit_is_judged_and_executed_as_declared(tmp_path, toolchain, name):
         pytest.skip(reason)
     outcome = judge(edit, tmp_path, toolchain=toolchain)
     assert outcome.problems == []
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+def test_offline_linked_opencl_c_kernel_argument_abi(tmp_path, toolchain):
+    if reason := sycl_mixed_opencl.unavailable(toolchain):
+        record(
+            toolchain,
+            sycl_mixed_opencl.EDIT,
+            expected=(sycl_mixed_opencl.KIND,),
+            unavailable=reason,
+        )
+        pytest.skip(reason)
+    assert sycl_mixed_opencl.judge(tmp_path, toolchain) == []
 
 
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
