@@ -23,6 +23,7 @@ from abiforge.run import (
     sycl_cuda,
     sycl_device_functions,
     sycl_mixed_opencl,
+    sycl_opencl_handles,
     sycl_opencl_usm,
     sycl_usm_alignment,
 )
@@ -65,6 +66,15 @@ def test_edit_is_judged_and_executed_as_declared(tmp_path, toolchain, name):
         pytest.skip(reason)
     outcome = judge(edit, tmp_path, toolchain=toolchain)
     assert outcome.problems == []
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize("edit", sycl_opencl_handles.EDITS, ids=lambda e: e.name)
+def test_opencl_native_device_platform_abi(tmp_path, toolchain, edit):
+    if reason := edit.unavailable(toolchain):
+        record(toolchain, edit.name, expected=edit.also, unavailable=reason)
+        pytest.skip(reason)
+    assert judge(edit, tmp_path, toolchain=toolchain).problems == []
 
 
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)

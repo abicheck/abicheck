@@ -145,6 +145,13 @@ atomic capability queries on the same CPU. The focused core `atomic_ref` compare
 31,104 assertions on the same toolchain. The CTS checks toolchain behavior.
 AbiForge checks compatibility across edits.
 
+The Khronos device suite passed three of four cases on DPC++ 2026.2 with
+OpenCL CPU. Its common reference semantics case found a potentially throwing
+move constructor for `sycl::device`. A standalone traits probe found the same
+for DPC++ `sycl::buffer<int, 1>` and found potentially throwing move construction
+and assignment for AdaptiveCpp `sycl::queue`. The `sycl::kernel_id` compile probe
+fails on the pinned AdaptiveCpp headers.
+
 ### SYCL 2020 coverage matrix
 
 The language inventory follows Khronos SYCL 2020 revision 13. The DPC++
@@ -158,7 +165,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Specification surface | Compatibility witness and checker depth | Open coverage |
 |---|---|---|
 | Programming interface, backends, headers, and namespaces | Host, generic device, CPU AOT, and Intel GPU AOT macro/body edits with real frontend replay at L4. Undefining `SYCL_LANGUAGE_VERSION` for SPIR64 withdraws a public feature macro and inline function from the device projection while the host client still compiles. The OpenCL backend case also withdraws a public macro and inline function guarded by `SYCL_BACKEND_OPENCL` only from the SPIR64 projection. DPC++ and AdaptiveCpp header clients include `<CL/sycl.hpp>` and distinguish changing a public alias spelling from `cl::sycl::queue` to `sycl::queue`, retargeting the alias to `sycl::device`, and removing it. Saved header and source snapshots preserve the compiler-resolved record identity | Other backend feature macros, dependent namespace aliases, transitive header compatibility, additional targets and portable extension macros |
-| Common interfaces, properties, and information queries | DPC++ OpenCL handle type change at L2. DPC++ and AdaptiveCpp compile clients of a `max_work_item_sizes` descriptor whose default rank changes | Reference and by-value contracts, additional property combinations, and other information descriptors |
+| Common interfaces, properties, and information queries | DPC++ OpenCL handle type changes at L2, including frozen-client checks for device and platform handles. DPC++ and AdaptiveCpp compile clients of a `max_work_item_sizes` descriptor whose default rank changes | Additional reference and by-value contracts, including common reference semantics, additional property combinations, and other information descriptors |
 | Runtime classes | L2 queue overload withdrawal, changes to the default profiling and in-order queue properties, and removal of a USM copy event parameter. DPC++ and AdaptiveCpp verify withdrawal of a platform device-type filter, a callable device selector, and a context asynchronous handler. DPC++ clients query event status and profiling timestamps and check implicit ordering between submissions on an in-order queue. DPC++ header clients check a change from order to scope capability queries on both the device and its context | Other platform filters, aspect selectors, context properties, multi-device atomic capability intersections, additional queue properties, and other event queries |
 | Data access and storage | L2 `multi_ptr` address spaces, decoration, and narrowing from generic storage to global or local storage. DPC++ tests generic pointers originating in global, local, and private storage, and sub-buffer aliasing and construction errors. Both compilers exercise ranged placeholder windows and final-data write-back after buffer destruction. L2 also covers buffer and image accessor modes, local accessor and sampled-image rank, and image-sampler filtering. L0 covers local-accessor captures and SPIR-V, Intel CPU AOT, and Intel GPU AOT arguments for legacy image handles and samplers | Checked casts to incompatible storage, additional decoration and const combinations, sub-buffer alignment and AdaptiveCpp sub-buffer support, other buffer properties and accessor modes, device support for SYCL 2020 images, and extended image types |
 | Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query host, shared, and device allocation kinds and the owning device after default-argument changes. Device USM copies span two queues on one device and two queues on distinct sub-devices in one context. Pointer queries enforce the allocation's context. DPC++ frozen clients check aligned host, shared, and device allocations across queue and explicit-context overloads. AdaptiveCpp verifies the host and device cases | Devices without USM aspects, AdaptiveCpp shared alignment, additional allocation properties, contexts spanning distinct root devices, other memory commands, and broader backend coverage |
@@ -172,7 +179,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Synchronization and atomics | DPC++ and AdaptiveCpp L2 compile witnesses for `atomic_ref` default order, default scope, and address space changes, and for withdrawal of explicit work-group barrier and fence scopes and the separate compare-exchange failure order. A DPC++ OpenCL CPU client exercises successful and failed compare-exchange. Widening the atomic operand reports `atomic64` for the same kernel in live and saved comparisons. Changing signedness at the same width preserves compatibility | Other barrier and fence scopes, other explicit atomic order and scope combinations, other `atomic_ref` value types and address spaces, devices without `atomic64`, device events, and deprecated atomics |
 | Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
 | Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. Separately linked SPIR-V providers have frozen-caller checks for scalar arguments and returns, pointer element and address space, by-value calling conventions, records returned through an output pointer, and recursive records declared with SPIR-V forward pointers. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers and AdaptiveCpp generic, OpenMP, and combined generic and OpenMP compiler actions | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, AdaptiveCpp GPU and mixed CPU/GPU targets, and separate-compilation configurations |
-| Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, native kernel ownership, and native context, queue, single-event, and buffer round trips. AbiForge reloads and links two compiled OpenCL C objects through the OpenCL runtime. The separate offline case links a SYCL kernel with an OpenCL C helper and checks the argument ABI of the packaged image it launches | Reduced feature sets, early release of imported contexts and queues, importing multiple events, other OpenCL object types and bundle states, other toolchains for offline linking, and mixed-language online linking |
+| Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, native kernel ownership, and native platform, device, context, queue, single-event, and buffer round trips. Device and platform queries against the wrong backend throw `errc::backend_mismatch`. AbiForge reloads and links two compiled OpenCL C objects through the OpenCL runtime. The separate offline case links a SYCL kernel with an OpenCL C helper and checks the argument ABI of the packaged image it launches | Reduced feature sets, early release of imported contexts and queues, importing multiple events, other OpenCL object types and bundle states, other toolchains for offline linking, and mixed-language online linking |
 
 Track implementation contracts alongside the core matrix. DPC++ image
 containers, Intel native AOT payloads, AdaptiveCpp HCF, PI/UR adapters, and
@@ -370,6 +377,15 @@ The replacement library removes the named kernel. The checker reports the
 removal and the frozen client loses access to its native program and
 kernel. Khronos CTS `opencl_interop` at `9cdbac28` passes 32 assertions in
 four cases on DPC++ 2026.2 with OpenCL CPU.
+
+The native handle cases change an exported return type between
+`cl_device_id` and `cl_platform_id` in both directions. Every library
+exports the same function symbol. Each frozen client checks native handle
+identity before passing it to an OpenCL function, and rejects the new handle.
+The rebuilt client imports both handles, executes a kernel on the imported
+device, and checks the synchronous exception from a native query for the
+wrong backend. The live and serialized checker comparisons identify the
+return type change at the same symbol.
 
 The OpenCL event dependency case imports a native context and queue and
 wraps a user event from that context. The client releases its original event
