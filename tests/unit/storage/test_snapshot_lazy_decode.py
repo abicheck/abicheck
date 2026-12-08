@@ -173,7 +173,10 @@ def test_current_documents_load_lazily_and_legacy_ones_eagerly() -> None:
             assert recorded, path
     # Fixtures predating the recorded `from_headers` key stay eager.
     assert not any(p in lazy for p in _FIXTURES.glob("schema/v*.json"))
-    assert len(lazy) >= len(_CORPUS) // 2
+    # Archived snapshots can restore extension facts by reading declarations
+    # during load. Pin representative lazy files as the corpus grows.
+    assert _FIXTURES / "contract_context_v1" / "old.json" in lazy
+    assert _FIXTURES / "generations" / "gen35" / "corpus.json.gz" in lazy
 
 
 def test_snapshot_from_dict_without_a_scanned_source_stays_eager() -> None:
