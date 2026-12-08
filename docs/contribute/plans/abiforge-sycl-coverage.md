@@ -149,8 +149,8 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, including an implicitly named function object, and scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata. DPC++ and AdaptiveCpp compile witnesses for withdrawal of a public `is_device_copyable` opt-in | Additional function-object captures, device-copyability rules for standard library types, and argument categories with incomplete metadata |
 | Error handling | L2 and frozen-client witnesses for changing an asynchronous handler from an `exception_list` callback to a single-exception callback. The old handler observes `errc::runtime` at event synchronization | Additional error codes and categories, synchronous exceptions, and delivery at other synchronization points |
 | Data types and stream | L2 compile witnesses for `marray` return extent, `vec` parameter width, a `half` return type, and explicit vector swizzle selection on DPC++ and AdaptiveCpp, and for withdrawal of a stream work-item buffer parameter on DPC++ | Additional `half` arithmetic and swizzle operations, more aggregate types, stream behavior and capabilities, and host/device availability |
-| Synchronization and atomics | L2 compile witnesses for `atomic_ref` default order and scope changes | Barrier and fence semantics, explicit atomic orders and scopes, `atomic_ref` value types and address spaces, device events, and deprecated atomics |
-| Built-ins | L2 compile witness for group algorithm withdrawal in both public and device-only headers | Group and subgroup constraints, function objects, and math, integer, common, geometric, and relational built-ins |
+| Synchronization and atomics | L2 compile witnesses for `atomic_ref` default order and scope changes, and for withdrawing the explicit memory scope of a work-group barrier on DPC++ and AdaptiveCpp | Additional barrier and fence scopes, explicit atomic orders and scopes, `atomic_ref` value types and address spaces, device events, and deprecated atomics |
+| Built-ins | L2 compile witnesses for group reduction withdrawal in public and device-only headers, and for withdrawing the requested peer lane of `select_from_group` on DPC++ and AdaptiveCpp | Other group and subgroup constraints, function objects, and math, integer, common, geometric, and relational built-ins |
 | Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. L4 parses host and device contexts across DPC++ drivers | Unverified kernel attributes, language restrictions and diagnostics, address-space deduction, frontend arguments, targets, and separate-compilation configurations |
 | Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, and an executable bundle round trip through an OpenCL program | Reduced feature sets, ownership of other OpenCL object types, other bundle states, and offline linking with OpenCL C |
 
@@ -160,6 +160,12 @@ containers, Intel native AOT payloads, AdaptiveCpp HCF, PI/UR adapters, and
 The ledger and the real-compiler lane cover the specific edits above.
 Additional accelerator backends, non-x86 hosts, and unverified feature
 and compiler combinations remain open.
+
+At Khronos CTS revision `9cdbac28`, the three group barrier cases and
+the integer subgroup broadcast and selection case passed on DPC++ with
+OpenCL CPU and AdaptiveCpp with OpenMP. With AdaptiveCpp targeting the
+Intel OpenCL CPU device, both focused binaries passed their assertions
+and then exited with SIGSEGV during shutdown.
 
 The specialization-constant campaign builds DPC++ images with one kernel
 per image. The old client sets a value through an input bundle and observes

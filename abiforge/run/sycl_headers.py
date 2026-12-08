@@ -269,6 +269,62 @@ void fold(sycl::queue &q, int *result) {
         device_only=True,
     ),
     SyclHeaderEdit(
+        "sub_group_peer_lane_parameter_withdrawn",
+        "read_sub_group_lane",
+        """template <class Group, class T, class Id>
+inline T read_sub_group_lane(Group group, T value, Id lane) {
+    return select_from_group(group, value, lane);
+}
+""",
+        """template <class Group, class T>
+inline T read_sub_group_lane(Group group, T value) {
+    return select_from_group(group, value, typename Group::id_type(0));
+}
+""",
+        """
+void select_peer(sycl::queue &q, int *out) {
+    q.parallel_for(sycl::nd_range<1>(16, 16), [=](sycl::nd_item<1> item) {
+        auto group = item.get_sub_group();
+        int value = static_cast<int>(item.get_local_linear_id());
+        out[item.get_global_linear_id()] = read_sub_group_lane(group, value, sycl::id<1>(1));
+    });
+}
+""",
+        (_PARAMS,),
+        (
+            "read_sub_group_lane(group, value, sycl::id<1>(1))",
+            "read_sub_group_lane(group, value)",
+        ),
+    ),
+    SyclHeaderEdit(
+        "group_barrier_scope_parameter_withdrawn",
+        "synchronize_group",
+        """template <class Group, class Scope>
+inline void synchronize_group(Group group, Scope scope) {
+    group_barrier(group, scope);
+}
+""",
+        """template <class Group>
+inline void synchronize_group(Group group) {
+    group_barrier(group);
+}
+""",
+        """
+void synchronize(sycl::queue &q, int *out) {
+    q.parallel_for(sycl::nd_range<1>(8, 8), [=](sycl::nd_item<1> item) {
+        auto group = item.get_group();
+        out[item.get_global_linear_id()] = static_cast<int>(item.get_local_linear_id());
+        synchronize_group(group, sycl::memory_scope::work_group);
+    });
+}
+""",
+        (_PARAMS,),
+        (
+            "synchronize_group(group, sycl::memory_scope::work_group)",
+            "synchronize_group(group)",
+        ),
+    ),
+    SyclHeaderEdit(
         "multi_ptr_address_space_changed",
         "load_sample",
         _MULTI_PTR_PARAM.replace("SPACE", "1"),  # global_space
@@ -699,6 +755,8 @@ ACPP_HEADER_EDITS = (
             "half_result_promoted_to_float",
             "explicit_vector_swizzle_removed",
             "command_group_second_dependency_required",
+            "sub_group_peer_lane_parameter_withdrawn",
+            "group_barrier_scope_parameter_withdrawn",
         )
     )
     + tuple(
