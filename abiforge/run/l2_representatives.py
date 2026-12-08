@@ -217,7 +217,7 @@ Both* object() {
     return header, body, client
 
 
-def call_signature(ir, name):
+def call_signature(ir: str, name: str) -> tuple[str, list[str], bool]:
     line = next(
         line
         for line in ir.splitlines()

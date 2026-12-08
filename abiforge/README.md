@@ -1502,6 +1502,48 @@ python -m abiforge.run.compiler_enum_widths /tmp/enum-widths-compact.json --refe
 python -m abiforge.run.compiler_enum_widths /tmp/enum-widths-artifacts.json --reference /tmp/enum-widths-full.json --artifacts
 ```
 
+### Linux L2 with Clang packing and width options
+
+The Clang 19.1.1 campaign covers C11 and C++17 on Linux x86-64 SysV LP64.
+The `-O2` reference includes the defaults, every ordered pair of declared
+packing and width options with repeats, every order of the bare, negative
+and valued packing forms, and every order of a valid packing form with
+both enum and wchar width switches. It also checks selected warning
+promotion and suppression combinations. The `-O0` profiles replay
+defaults, individual options and the two width switches at packing cap 2.
+
+Numeric packing takes priority over bare packing switches in both orders.
+Clang warns about the unused switches. The warning can cause a build
+refusal under `-Werror`. Nested packing pragmas override the default cap,
+and the final pop restores it. The fixture includes cap 3 and two invalid
+integral spellings. The declared enum range and the SysV data model bound
+the width and layout conclusions.
+
+Each accepted profile supplies exact object and library fingerprints,
+DWARF field offsets, LLVM argument and return signatures, and frozen
+client output. The client reads the same bytes through stable scalar
+entry points, including the byte at the provider's wide-character field
+offset. The Clang header frontend extracts the stripped provider twice.
+With the provider's flags, L2 detects layouts and call conventions that
+changed. With the default flags and identical headers, it reports no
+change for these fixtures. The separate native observations show the
+breaks in the latter case.
+
+The two compact schedules independently compile one representative per
+distinct observation in the complete reference. The full observation
+includes compiler diagnostics. The artifact projection includes compile
+exit, exact binaries, DWARF, client and LLVM observations, and both L2
+results. Distinct observations give the lower bound for each schedule.
+The reference contains 1,320 profiles with 1,144 providers and 176
+expected refusals. The minimum schedules contain 130 profiles with
+diagnostics and 71 profiles without diagnostic text.
+
+```sh
+python -m abiforge.run.clang_layout_options /tmp/clang-layout-full.json --cc clang-19
+python -m abiforge.run.clang_layout_options /tmp/clang-layout-compact.json --reference /tmp/clang-layout-full.json
+python -m abiforge.run.clang_layout_options /tmp/clang-layout-artifacts.json --reference /tmp/clang-layout-full.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -2563,6 +2605,38 @@ with the snapshot cache enabled. The fixtures exercise the exported loader
 interface only.
 
 Run both integration tests with `ABIFORGE_ONEDAL_PREFIX="$PWD/sdk" pytest -m integration tests/test_abiforge_sycl_campaigns.py`.
+
+### Linux L2 with Clang bit-field allocation
+
+The 268-profile Clang 19.1.1 reference pairs the positive and negative
+Microsoft bit-field switches with the default and one-byte packing
+spellings on Linux x86-64. It covers C11 and C++17 at `-O0` and `-O2`,
+every ordered pair with repeats, and all orders of the two bit-field
+switches with each packing spelling.
+
+The seven records exercise allocation across different declared types,
+same-unit packing, a field that crosses a byte boundary, zero-width
+barriers after a scalar or bit-field, and an ordinary scalar record.
+In Microsoft mode the narrow field and the following wider field occupy
+separate storage units. A barrier after a bit-field uses its natural
+alignment even when the record is built with one-byte packing. In the
+mixed-width record, Microsoft mode expands the layout from four to
+twelve bytes and changes the SysV integer argument and return signature.
+
+A frozen client reads the bytes set by each individual field through
+unchanged scalar functions. Raw DWARF supplies the bit offsets and
+widths, and LLVM IR supplies the by-value signatures. AbiCheck compares
+stripped providers and the common public header with exact compiler
+options and with default header options. With exact options it reports
+172 breaking profiles and 96 controls with no change. The separately
+rebuilt schedules preserve all observed classes with 32 profiles
+including diagnostics and 16 profiles excluding diagnostic text.
+
+```sh
+python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-full.json
+python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-compact.json --reference /tmp/clang-bitfields-full.json
+python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-artifacts.json --reference /tmp/clang-bitfields-full.json --artifacts
+```
 
 ### oneDAL-relevant L2 representatives on Linux x86-64
 
