@@ -215,13 +215,25 @@ def qualtype_desugared(node: dict[str, Any]) -> str:
     return qualtype(node)
 
 
+def node_file(node: dict[str, Any], current: str) -> str:
+    """The declaring file for *node*, honoring clang's sticky ``loc.file``."""
+    loc = node.get("loc")
+    if isinstance(loc, dict):
+        for part in (loc, loc.get("expansionLoc"), loc.get("spellingLoc")):
+            if isinstance(part, dict):
+                file = part.get("file")
+                if isinstance(file, str) and file:
+                    return file
+    return current
+
+
 def node_line(node: dict[str, Any]) -> int:
     loc = node.get("loc")
     if isinstance(loc, dict):
         line = loc.get("line")
         if isinstance(line, int):
             return line
-        # Mirror `dumper_clang._node_file`'s macro/expansion fallback so a decl
+        # Mirror node_file's macro/expansion fallback so a decl
         # whose file comes from expansionLoc/spellingLoc gets its line from
         # the same place.
         for sub in ("expansionLoc", "spellingLoc"):

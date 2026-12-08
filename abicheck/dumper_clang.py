@@ -1249,20 +1249,8 @@ _Decl = _clang_context._Decl
 _qualtype = _clang_context.qualtype
 
 
-def _node_file(node: dict[str, Any], current: str) -> str:
-    """The declaring file for *node*, honoring clang's sticky ``loc.file``."""
-    loc = node.get("loc")
-    if isinstance(loc, dict):
-        f = loc.get("file")
-        if isinstance(f, str) and f:
-            return f
-        for sub in ("expansionLoc", "spellingLoc"):
-            s = loc.get(sub)
-            if isinstance(s, dict):
-                sf = s.get("file")
-                if isinstance(sf, str) and sf:
-                    return sf
-    return current
+# Keep the parser-level name for callers that read the raw AST helpers.
+_node_file = _clang_context.node_file
 
 
 _node_line = _clang_context.node_line
