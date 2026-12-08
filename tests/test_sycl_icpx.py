@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 from elftools.elf.elffile import ELFFile
 
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abiforge.run import (
     sycl_bundle_states,
     sycl_cuda,
@@ -204,7 +205,9 @@ def test_separately_linked_opencl_c_function_signature(tmp_path, toolchain, case
     if reason := sycl_device_functions.unavailable(toolchain, case):
         sycl_device_functions.record_unavailable(toolchain, case, reason)
         pytest.skip(reason)
-    assert sycl_device_functions.judge(tmp_path, toolchain, case) == []
+    problems, kinds = sycl_device_functions.judge(tmp_path, toolchain, case)
+    assert not problems, problems
+    assert ChangeKind.SYCL_DEVICE_FUNCTION_ABI_CHANGED.name in kinds
 
 
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)

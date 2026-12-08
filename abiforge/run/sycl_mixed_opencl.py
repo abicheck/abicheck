@@ -498,9 +498,8 @@ def _compare_libraries(
     verdict: str,
     finding: tuple[str, str, str, str, str] | None,
 ) -> tuple[list[str], frozenset[str], str]:
-    from abicheck.serialization import save_snapshot
     from abiforge.checkers import abicheck_cli
-    from abiforge.checkers.abicheck import CHECKER, snapshot
+    from abiforge.checkers.abicheck import CHECKER, round_trip_snapshot, snapshot
 
     live = []
     saved = []
@@ -515,7 +514,7 @@ def _compare_libraries(
         )
         live.append(facts)
         snapshot_path = library.with_suffix(".abi.json")
-        save_snapshot(facts, snapshot_path)
+        round_trip_snapshot(facts, snapshot_path)
         saved.append(snapshot_path)
 
     problems = []

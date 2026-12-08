@@ -188,7 +188,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 |---|---|---|
 | Programming interface, backends, headers, and namespaces | Host, generic device, CPU AOT, and Intel GPU AOT macro/body edits with real frontend replay at L4. Undefining `SYCL_LANGUAGE_VERSION` for SPIR64 withdraws a public feature macro and inline function from the device projection while the host client still compiles. The OpenCL backend case also withdraws a public macro and inline function guarded by `SYCL_BACKEND_OPENCL` only from the SPIR64 projection. DPC++ and AdaptiveCpp header clients include `<CL/sycl.hpp>` and distinguish changing a public alias spelling from `cl::sycl::queue` to `sycl::queue`, retargeting the alias to `sycl::device`, and removing it. Saved header and source snapshots preserve the compiler-resolved record identity | Other backend feature macros, dependent namespace aliases, transitive header compatibility, additional targets and portable extension macros |
 | Common interfaces, properties, and information queries | DPC++ OpenCL handle type changes at L2, including frozen-client checks for device and platform handles. DPC++ and AdaptiveCpp compile clients of a `max_work_item_sizes` descriptor whose default rank changes | Additional reference and by-value contracts, including common reference semantics, additional property combinations, and other information descriptors |
-| Runtime classes | L2 queue overload withdrawal, changes to the default profiling and in-order queue properties, and removal of a USM copy event parameter. DPC++ and AdaptiveCpp verify withdrawal of a platform device-type filter, a callable device selector, and a context asynchronous handler. DPC++ clients query event status and profiling timestamps and check implicit ordering between submissions on an in-order queue. DPC++ header clients check a change from order to scope capability queries on both the device and its context. Both SDKs verify changes to the exception guarantee of a public event move helper | Other platform filters, aspect selectors, context properties, multi-device atomic capability intersections, additional queue properties, and other event queries |
+| Runtime classes | L2 queue overload withdrawal, changes to the default profiling and in-order queue properties, and removal of a USM copy event parameter. DPC++ and AdaptiveCpp verify withdrawal of a platform device-type filter, a callable device selector, and a context asynchronous handler. Frozen and rebuilt clients on both SDKs check required and denied aspects through the device-selector factory. Changing the default denies the CPU for the rebuilt client, while parenthesizing the original default preserves its selection. DPC++ clients query event status and profiling timestamps and check implicit ordering between submissions on an in-order queue. DPC++ header clients check a change from order to scope capability queries on both the device and its context. Both SDKs verify changes to the exception guarantee of a public event move helper | Other platform filters, multi-aspect selector combinations, context properties, multi-device atomic capability intersections, additional queue properties, and other event queries |
 | Data access and storage | L2 `multi_ptr` address spaces, decoration, and narrowing from generic storage to global or local storage. DPC++ tests generic pointers originating in global, local, and private storage, and sub-buffer aliasing and construction errors. Both compilers exercise ranged placeholder windows and final-data write-back after buffer destruction. L2 also covers buffer and image accessor modes, local accessor and sampled-image rank, and image-sampler filtering. L0 covers local-accessor captures and SPIR-V, Intel CPU AOT, and Intel GPU AOT arguments for legacy image handles and samplers | Checked casts to incompatible storage, additional decoration and const combinations, sub-buffer alignment and AdaptiveCpp sub-buffer support, other buffer properties and accessor modes, device support for SYCL 2020 images, and extended image types |
 | Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query host, shared, and device allocation kinds and the owning device after default-argument changes. Device USM copies span two queues on one device and two queues on distinct sub-devices in one context. Pointer queries enforce the allocation's context. DPC++ frozen clients check aligned host, shared, and device allocations across queue and explicit-context overloads. AdaptiveCpp verifies the host and device cases | Devices without USM aspects, AdaptiveCpp shared alignment, additional allocation properties, contexts spanning distinct root devices, other memory commands, and broader backend coverage |
 | Parallelism, command groups, and handler | L2 compile witnesses for reduction identity, an `nd_range` default rank change, and a second command-group dependency. L0 launch witnesses for work-group size and rank and named kernel lookup | Further range and item type changes, reducer types and initialization, multi-queue dependencies, hierarchical kernels, and additional handler overloads |
@@ -209,6 +209,16 @@ containers, Intel native AOT payloads, AdaptiveCpp HCF, PI/UR adapters, and
 The ledger and the real-compiler lane cover the specific edits above.
 Additional accelerator backends, non-x86 hosts, and unverified feature
 and compiler combinations remain open.
+
+To close a row, enumerate its public declarations and behavioral rules.
+Record the compiler, target, feature condition, minimum evidence level,
+and oracle for each applicable compatibility edit. Pair the change with a
+control that preserves the contract. Use the Khronos CTS for requirements
+about execution or diagnostics and record the grounds for unsupported
+configurations. The reduced feature set needs three explicit comparisons
+with the full profile. It can require names for kernel lambdas, use inferred
+address spaces, and omit device odr-use of static `const` or `constexpr`
+variables. [SYCL 2020 feature sets](https://github.com/KhronosGroup/SYCL-Docs/blob/SYCL-2020/final-rev13/adoc/chapters/feature_sets.adoc)
 
 The runtime switch builds the same C ABI provider with DPC++ and
 AdaptiveCpp. A frozen C client launches the kernel through OpenCL CPU
@@ -624,6 +634,15 @@ a callable device selector, or an asynchronous handler from a context
 factory. On both DPC++ and AdaptiveCpp, the original source compiles against
 the original interface, rejects the replacement, and compiles after adapting
 the call. The checker reports an API break for each header-only function.
+
+The aspect-selector campaign uses both the required and denied lists. Its
+frozen client can still select a CPU when the replacement changes the default
+deny list. The rebuilt client exercises the selector's rejection and gets
+`errc::runtime` from device construction. Both SDKs preserve the result and
+the compatibility verdict when the old default is parenthesized. The
+Khronos CTS at `9cdbac28` passes 4,356 assertions across four device-selector
+cases on DPC++ OpenCL CPU. The pinned AdaptiveCpp fails to compile that suite
+at the empty aspect template and the named-kernel `is_compatible` call.
 
 Khronos CTS at `9cdbac28` passes all platform and context cases on DPC++
 2026.2 with OpenCL CPU. The device suite fails the nothrow move-construction

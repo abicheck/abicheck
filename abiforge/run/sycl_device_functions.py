@@ -277,7 +277,9 @@ def _build_frozen_consumer(
     return side / "consumer"
 
 
-def judge(root: Path, toolchain: SyclToolchain, case: Case) -> list[str]:
+def judge(
+    root: Path, toolchain: SyclToolchain, case: Case
+) -> tuple[list[str], frozenset[str]]:
     root = root.resolve()
     llvm = _llvm_tools(toolchain)
     if llvm is None:
@@ -293,8 +295,9 @@ def judge(root: Path, toolchain: SyclToolchain, case: Case) -> list[str]:
     )
     consumer = _build_frozen_consumer(toolchain, llvm, root, old, case)
     if (baseline := _run(consumer, old.parent, toolchain)) != "runs":
-        return [f"frozen caller with original provider: {baseline}"]
+        return [f"frozen caller with original provider: {baseline}"], frozenset()
     problems = []
+    produced: set[str] = set()
     for replacement in case.replacements:
         side = root / replacement.name
         new = _build_image(
@@ -319,6 +322,7 @@ def judge(root: Path, toolchain: SyclToolchain, case: Case) -> list[str]:
         issues, kinds, verdict = _compare_libraries(
             side, old, new, "BREAKING" if expected else "NO_CHANGE", expected
         )
+        produced.update(kinds)
         result = _run(consumer, side, toolchain, expected_error=replacement.failure)
         if result != ("fails" if replacement.failure else "runs"):
             issues.append(f"frozen caller with replacement provider: {result}")
@@ -331,4 +335,4 @@ def judge(root: Path, toolchain: SyclToolchain, case: Case) -> list[str]:
             passed=not issues,
         )
         problems.extend(f"{replacement.name}: {issue}" for issue in issues)
-    return problems
+    return problems, frozenset(produced)

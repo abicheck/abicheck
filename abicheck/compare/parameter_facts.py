@@ -41,6 +41,7 @@ snapshot metadata, which this migration does not move.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -135,6 +136,17 @@ def _count(*seqs: tuple[Any, ...] | None) -> int:
     return min(len(s) for s in seqs if s is not None)
 
 
+_BOOLEAN_DEFAULT = re.compile(r"([\s(]*)(true|false)([\s)]*)")
+
+
+def _boolean_default(value: str) -> str:
+    """Drop balanced parentheses surrounding a Boolean literal."""
+    match = _BOOLEAN_DEFAULT.fullmatch(value)
+    if match is not None and match[1].count("(") == match[3].count(")"):
+        return match[2]
+    return value
+
+
 def parameter_default_changes(
     mangled: str,
     name: str,
@@ -165,7 +177,9 @@ def parameter_default_changes(
                 )
             )
         elif d_old is not None and d_new is not None and d_old != d_new:
-            if value_comparison_unreliable(d_old, d_new):
+            if _boolean_default(d_old) == _boolean_default(
+                d_new
+            ) or value_comparison_unreliable(d_old, d_new):
                 continue
             changes.append(
                 make_change(

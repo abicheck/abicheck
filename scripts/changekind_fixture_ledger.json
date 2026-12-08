@@ -427,7 +427,8 @@
     "func_noexcept_removed": [
       "catalog:case15_noexcept_change",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "func_override_specifier_added": [
       "edit_corpus:nightly",
@@ -1196,7 +1197,8 @@
       "catalog:case37_base_class",
       "catalog:case72_covariant_return_changed",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "type_became_abstract": [
       "edit_corpus:nightly",
@@ -1308,13 +1310,15 @@
     "typedef_base_changed": [
       "catalog:case73_typedef_underlying_changed",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "typedef_removed": [
       "catalog:case109_flow_graph_policy_renames",
       "catalog:case95_allocator_nested_typedef_removed",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "typedef_version_sentinel": [
       "edit_corpus:nightly",

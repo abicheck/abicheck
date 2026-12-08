@@ -185,11 +185,13 @@ def test_acpp_edit_yields_its_sycl_finding(tmp_path, toolchain, name):
 @pytest.mark.parametrize(
     "name",
     [
+        "aspect_selector_deny_cpu_default_changed",
+        "aspect_selector_equivalent_default",
         "placeholder_buffer_window_default_offset_changed",
         "buffer_final_data_writeback_default_changed",
     ],
 )
-def test_acpp_buffer_edits_run_frozen_and_rebuilt_clients(tmp_path, toolchain, name):
+def test_acpp_runtime_edits_run_frozen_and_rebuilt_clients(tmp_path, toolchain, name):
     edit = RUNTIME_EDIT_BY_NAME[name]
     if reason := edit.unavailable(toolchain):
         record(toolchain, name, expected=edit.expected | edit.also, unavailable=reason)

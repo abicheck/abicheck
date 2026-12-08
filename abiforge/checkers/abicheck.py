@@ -36,6 +36,7 @@ from abiforge.checkers.protocol import Checker, Judgement
 from abiforge.model.finding import Finding
 
 if TYPE_CHECKING:
+    from abicheck.buildsource.source_abi import SourceAbiSurface
     from abicheck.checker_types import DiffResult
     from abicheck.model.change import Change
     from abicheck.model.snapshot import AbiSnapshot as AbiSnapshot
@@ -110,6 +111,27 @@ def round_trip_snapshot(snap: AbiSnapshot, path: Path) -> AbiSnapshot:
 
     save_snapshot(snap, path)
     return load_snapshot(path)
+
+
+def has_resolved_source_alias(surface: SourceAbiSurface, name: str) -> bool:
+    from abicheck.buildsource.source_abi import RECORD_ALIAS_TARGET
+
+    return any(
+        entity.qualified_name == name and entity.relations.get(RECORD_ALIAS_TARGET)
+        for entity in surface.reachable_types
+    )
+
+
+def source_finding_kinds(
+    old: SourceAbiSurface, new: SourceAbiSurface, symbol: str
+) -> set[str]:
+    from abicheck.buildsource.source_diff import diff_source_abi
+
+    return {
+        change.kind.value.upper()
+        for change in diff_source_abi(old, new)
+        if change.symbol == symbol
+    }
 
 
 def snapshot_input_digest(snap: AbiSnapshot) -> str:

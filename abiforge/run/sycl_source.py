@@ -15,7 +15,7 @@ from abiforge.run.sycl_headers import queue_alias_edit
 from abiforge.run.sycl_toolchains import SyclToolchain, record
 
 if TYPE_CHECKING:
-    from abicheck.model import AbiSnapshot
+    from abiforge.checkers.abicheck import AbiSnapshot
 
 _HOST_FINDINGS = {
     ("PUBLIC_MACRO_VALUE_CHANGED", "SYCL_CLIENT_FACTOR"),
@@ -238,8 +238,10 @@ def judge_queue_alias_replay(
     root: Path, toolchain: SyclToolchain, *, retarget: bool
 ) -> list[str]:
     """Judge the alias in saved source projections of the compiler's real build."""
-    from abicheck.buildsource.source_abi import RECORD_ALIAS_TARGET
-    from abicheck.buildsource.source_diff import diff_source_abi
+    from abiforge.checkers.abicheck import (
+        has_resolved_source_alias,
+        source_finding_kinds,
+    )
 
     adaptive = toolchain.family == "acpp"
     edit = queue_alias_edit(adaptive=adaptive, retarget=retarget)
@@ -261,11 +263,7 @@ def judge_queue_alias_replay(
         if projections.keys() != ({"host"} if adaptive else {"host", "spir64"}):
             problems.append(f"{side} replayed {sorted(projections)}")
         for target, surface in projections.items():
-            if not any(
-                entity.qualified_name == edit.subject
-                and entity.relations.get(RECORD_ALIAS_TARGET)
-                for entity in surface.reachable_types
-            ):
+            if not has_resolved_source_alias(surface, edit.subject):
                 problems.append(f"{side} {target} omitted the resolved queue alias")
         sides.append(projections)
 
@@ -273,12 +271,7 @@ def judge_queue_alias_replay(
     if len(sides) == 2:
         old, new = sides
         for name in old.keys() & new.keys():
-            changes = diff_source_abi(old[name], new[name])
-            actual = {
-                change.kind.value.upper()
-                for change in changes
-                if change.symbol == edit.subject
-            }
+            actual = source_finding_kinds(old[name], new[name], edit.subject)
             kinds.update(actual)
             if actual != expected:
                 problems.append(

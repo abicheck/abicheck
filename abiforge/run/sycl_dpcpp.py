@@ -42,7 +42,7 @@ from typing import TYPE_CHECKING
 from abiforge.run.sycl_toolchains import ICPX, SyclToolchain, record, selected
 
 if TYPE_CHECKING:
-    from abicheck.model.snapshot import AbiSnapshot
+    from abiforge.checkers.abicheck import AbiSnapshot
     from abiforge.checkers.protocol import Judgement
 
 
@@ -1226,6 +1226,48 @@ queue make_ordered_queue(const queue &parent, bool enabled) {
     }
 
 
+def _aspect_selector_fields(deny_cpu: str) -> dict[str, str]:
+    return {
+        "api": f'extern "C" int select_cpu(const sycl::queue &q, bool deny_cpu = {deny_cpu});',
+        "extra": _EXPORT
+        + """
+int select_cpu(const queue &q, bool deny_cpu) {
+  const auto criteria = aspect_selector(std::vector<aspect>{aspect::cpu},
+      std::vector<aspect>{deny_cpu ? aspect::cpu : aspect::gpu});
+  if ((criteria(q.get_device()) >= 0) == deny_cpu) return -1;
+  try {
+    return device(criteria).is_cpu() ? 1 : -1;
+  } catch (const exception &error) {
+    return error.code() == errc::runtime ? 0 : -1;
+  }
+}
+""",
+    }
+
+
+_ASPECT_SELECTOR_CHECK = """
+    if (select_cpu(q) != EXPECTED || select_cpu(q, false) != 1 ||
+        select_cpu(q, true) != 0) return 2;
+"""
+_ASPECT_SELECTOR_DEFAULT = SyclEdit(
+    "aspect_selector_deny_cpu_default_changed",
+    _aspect_selector_fields("false"),
+    _aspect_selector_fields("true"),
+    "the frozen client can select a CPU while the rebuilt client's default denies it",
+    frozenset(),
+    verdict_min="COMPATIBLE",
+    verdict_max="COMPATIBLE",
+    headers=True,
+    also=frozenset({"param_default_value_changed"}),
+    consumer="runs",
+    consumer_check=_ASPECT_SELECTOR_CHECK.replace("EXPECTED", "1"),
+    rebuilt_consumer_check=_ASPECT_SELECTOR_CHECK.replace("EXPECTED", "0"),
+    image_changes={
+        "param_default_value_changed": frozenset({("select_cpu", "", "false", "true")})
+    },
+)
+
+
 def _host_task(*, interop: bool) -> dict[str, str]:
     handle = ", sycl::interop_handle" if interop else ""
     signature = (
@@ -2016,6 +2058,18 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         consumer="runs",
         consumer_check=_QUEUE_ORDER_CHECK.replace("EXPECTED_ORDER", "true"),
         rebuilt_consumer_check=_QUEUE_ORDER_CHECK.replace("EXPECTED_ORDER", "false"),
+    ),
+    _ASPECT_SELECTOR_DEFAULT,
+    replace(
+        _ASPECT_SELECTOR_DEFAULT,
+        name="aspect_selector_equivalent_default",
+        new=_aspect_selector_fields("(false)"),
+        why="parenthesizing the default preserves the device selection",
+        verdict_min="NO_CHANGE",
+        verdict_max="NO_CHANGE",
+        also=frozenset(),
+        rebuilt_consumer_check=_ASPECT_SELECTOR_DEFAULT.consumer_check,
+        image_changes={"param_default_value_changed": frozenset()},
     ),
     SyclEdit(
         "local_accessor_capture_rank_changed",
