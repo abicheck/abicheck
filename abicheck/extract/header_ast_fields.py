@@ -65,6 +65,7 @@ from .extraction_limitations import (
     provenance_with_limitations,
     unresolved_spelling_limitation,
 )
+from .header_parse_class import parse_class_of
 from .headers.castxml.clang_semantics import (
     castxml_concept_constraints,
     castxml_template_defaults,
@@ -419,18 +420,21 @@ def parse_header_ast_fields(
         semantic_ir = _normalize_header_ast_fields(legacy, producer=producer)
     else:
         retain_ast_context_object(root)
+        # The parser interface is structural. Only the two backends with a
+        # rebinding can publish an observation for a typed parse class.
+        rebinding = getattr(parser, "_abicheck_rebinding", None)
+        neutral_factory = None if rebinding is None else rebinding.neutral
         scope_key = repr(
             (
                 id(root),
                 *(tuple(getattr(parser, a, ())) for a in AST_SCOPE_ATTRIBUTES[1:]),
                 getattr(parser, "_target_triple", None),
                 getattr(parser, "_is_cxx", None),
+                parse_class_of(parser, producer, rebinding.exports)
+                if rebinding is not None
+                else None,
             )
         )
-        # ADR-097 step 1: the backend's rebinding seam re-reads the same AST
-        # with no exports (``extract/header_surface.py``).
-        rebinding = getattr(parser, "_abicheck_rebinding", None)
-        neutral_factory = None if rebinding is None else rebinding.neutral
 
         def _normalize_context() -> SemanticIR:
             if neutral_factory is None:
