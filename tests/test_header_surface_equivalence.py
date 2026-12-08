@@ -17,7 +17,7 @@
 parse of ``X`` with exports ``E``, field by field.
 
 The oracle is the backend's own parser built with ``E`` (what a member dump
-uses today), read through ``_parse_header_ast_legacy``. The surface is
+uses today), read through ``read_header_ast``. The surface is
 observed from that same parse, so the parse class matches by construction.
 Each header is checked under several export tables derived from what it
 declares: none, all guessed spellings, every other one, the bare names (the
@@ -34,24 +34,32 @@ import json
 import re
 import shutil
 import sys
+from copy import copy
 from pathlib import Path
 
 import pytest
 from _clang_ast_cache_isolation import _isolate_ast_cache, _reset_ast_memo
 
+from abicheck.dumper_clang import _ClangAstParser
 from abicheck.errors import SnapshotError
 from abicheck.extract.header_ast_fields import (
     HeaderAstFields,
     _normalize_header_ast_fields,
-    _parse_header_ast_legacy,
+    read_header_ast,
 )
 from abicheck.extract.header_parse_class import parse_class_of
-from abicheck.extract.header_surface import bind, observe, rebind_fields
+from abicheck.extract.header_surface import (
+    bind,
+    observation_source,
+    observe,
+    rebind_fields,
+)
 from abicheck.extract.headers.backend_protocol import (
     HeaderAstBackend,
     HeaderParseRequest,
 )
 from abicheck.extract.headers.castxml.backend import CastxmlBackend
+from abicheck.extract.headers.castxml.dumper import _CastxmlParser
 from abicheck.extract.headers.clang.backend import ClangBackend
 from abicheck.model.header_surface_inputs import (
     CxxAbiTarget,
@@ -151,6 +159,33 @@ def _parse(
     )
 
 
+def _reference_parse(
+    parser: object, exports: ExportTable, producer: str
+) -> HeaderAstFields:
+    """Rebuild the former parser-time binding over the frontend's same AST."""
+    source = observation_source(parser)
+    if source is not None and source.prepare is not None:
+        source.prepare()
+    if isinstance(parser, _CastxmlParser):
+        oracle = copy(parser)
+        oracle._ctx = copy(parser._ctx)
+        oracle._ctx.exports = exports
+        oracle._ctx.cxx_only_files = None
+        oracle._ctx.export_lookups = {}
+        oracle._ctx.spelling_choices = {}
+        oracle._ctx.function_dependencies = {}
+    elif isinstance(parser, _ClangAstParser):
+        oracle = copy(parser)
+        oracle._exports = exports
+        oracle.export_lookups = {}
+    else:
+        raise TypeError(type(parser).__name__)
+    fields = read_header_ast(oracle, producer)
+    return dataclasses.replace(
+        fields, semantic_ir=_normalize_header_ast_fields(fields, producer=producer)
+    )
+
+
 def _differences(left: HeaderAstFields, right: HeaderAstFields) -> list[str]:
     return [
         f.name
@@ -180,11 +215,7 @@ def _assert_equivalent(
     neutral = observe(parse(ExportTable()), producer=backend.name)
     for label, exports in _export_tables(neutral.fields).items():
         parser = parse(exports)
-        oracle = _parse_header_ast_legacy(parser, backend.name)  # type: ignore[arg-type]
-        oracle = dataclasses.replace(
-            oracle,
-            semantic_ir=_normalize_header_ast_fields(oracle, producer=backend.name),
-        )
+        oracle = _reference_parse(parser, exports, backend.name)
         surface = observe(parser, producer=backend.name)
         bound = bind(surface, exports)
         assert _differences(bound, oracle) == [], (
@@ -377,31 +408,42 @@ def test_castxml_call_traits_do_not_require_an_exported_record_slot(
 @pytest.mark.skipif(
     sys.platform == "win32", reason="uses the same default ABI class on Unix"
 )
-def test_castxml_warm_observation_rebinds_across_requests(
-    tmp_path: Path, isolated_cache: None, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("producer", ["castxml", "clang"])
+def test_warm_observation_rebinds_across_requests(
+    producer: str, tmp_path: Path, isolated_cache: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from abicheck.extract import header_surface
+    from abicheck.extract.headers.clang import backend as clang_backend
     from abicheck.storage.header_ast_cache import ast_acquisition_scope
 
     header = tmp_path / "api.hpp"
     header.write_text(
         "struct Payload { int value; };\n"
         "typedef Payload PayloadAlias;\n"
+        "enum Kind { kOne, kTwo };\n"
         "Payload uses_records(PayloadAlias p);\n"
         "int api(int);\n",
         encoding="utf-8",
     )
-    backend = CastxmlBackend()
+    backend = CastxmlBackend() if producer == "castxml" else ClangBackend()
     exports_a = ExportTable.of({"api"}, ())
     exports_b = ExportTable.of((), {"_Z3apii"})
-    original = header_surface._parse_header_ast_legacy
+    original = header_surface.read_header_ast
     calls = []
+    probes = []
+    original_probe = clang_backend.probe_enum_types
+
+    def counted_probe(*args, **kwargs):
+        probes.append(1)
+        return original_probe(*args, **kwargs)
+
+    monkeypatch.setattr(clang_backend, "probe_enum_types", counted_probe)
 
     def counted(*args, **kwargs):
         calls.append(1)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(header_surface, "_parse_header_ast_legacy", counted)
+    monkeypatch.setattr(header_surface, "read_header_ast", counted)
     with ast_acquisition_scope():
         a = observe(_parse(backend, header, "c++", exports_a), producer=backend.name)
 
@@ -414,6 +456,7 @@ def test_castxml_warm_observation_rebinds_across_requests(
 
     assert declaring_header(warm.fields.typedefs, "PayloadAlias") == str(header)
     assert len(calls) == 1
+    assert len(probes) == (1 if producer == "clang" else 0)
 
     cold_binding = bind(a, exports_b)
     warm_binding = bind(warm, exports_b)
@@ -422,9 +465,10 @@ def test_castxml_warm_observation_rebinds_across_requests(
         next(fn for fn in warm_binding.functions if fn.name == "api").mangled
         == "_Z3apii"
     )
+    spellings = {"castxml": "api", "clang": "_Z3apii"}
     assert (
         next(fn for fn in bind(warm, exports_a).functions if fn.name == "api").mangled
-        == "api"
+        == spellings[producer]
     )
 
     header.write_text("int added();\n", encoding="utf-8")
@@ -457,40 +501,6 @@ def test_field_shape_headers_bind_equivalently(
         _assert_equivalent(
             backend, header, "c++", option_tokens=options, includes=includes
         )
-
-
-@pytest.mark.integration
-@pytest.mark.skipif(not _HAVE_CLANG, reason="needs clang")
-def test_clang_observation_retries_an_unavailable_enum_probe(
-    tmp_path: Path, isolated_cache: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from abicheck.extract import cache_dep_manifest
-    from abicheck.extract.headers.clang import backend as clang_backend
-    from abicheck.storage.header_ast_cache import ast_acquisition_scope
-
-    header = tmp_path / "enum.h"
-    header.write_text("enum Mode { MODE_A, MODE_B = 4 };\n", encoding="utf-8")
-    backend = ClangBackend()
-    original = clang_backend.probe_enum_types
-    probes = 0
-
-    def fail_once(*args, **kwargs):
-        nonlocal probes
-        probes += 1
-        if probes == 1:
-            cache_dep_manifest.note_uncacheable()
-            return {}
-        return original(*args, **kwargs)
-
-    monkeypatch.setattr(clang_backend, "probe_enum_types", fail_once)
-    with ast_acquisition_scope():
-        first, second, third = (
-            observe(_parse(backend, header, "c", ExportTable()), producer=backend.name)
-            for _ in range(3)
-        )
-    assert first.fields.enums[0].underlying_type == "?"
-    assert second.fields.enums[0].underlying_type != "?"
-    assert third.fields is second.fields
 
 
 def _catalog_headers() -> list[Path]:

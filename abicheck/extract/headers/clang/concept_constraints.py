@@ -64,7 +64,7 @@ from ....model.identity import canonicalize_type_param_references
 from ...declaration_provenance import classify_origin, header_from_location
 from .ast_inner import ast_inner
 from .constraints import FunctionConstraintIndex
-from .context import is_builtin_file
+from .context import is_builtin_file, node_file
 from .lambda_aliases import direct_lambda_record, primary_lambda_call_operator
 from .lambda_pack_folds import normalize_pack_folds
 from .source_spans import source_span_reader
@@ -101,17 +101,6 @@ def _is_template_parameter_pack(node: dict[str, Any]) -> bool:
 def _is_expression(node: Any) -> bool:
     kind = node.get("kind", "") if isinstance(node, dict) else ""
     return kind.endswith(("Expr", "Operator"))
-
-
-def _node_file(node: dict[str, Any], current: str) -> str:
-    loc = node.get("loc")
-    if isinstance(loc, dict):
-        for part in (loc, loc.get("expansionLoc"), loc.get("spellingLoc")):
-            if isinstance(part, dict):
-                f = part.get("file")
-                if isinstance(f, str) and f:
-                    return f
-    return current
 
 
 def _node_line(node: dict[str, Any]) -> int | None:
@@ -167,7 +156,7 @@ class _Collector:
     ) -> str:
         if not isinstance(node, dict):
             return file
-        file = _node_file(node, file)
+        file = node_file(node, file)
         kind = node.get("kind")
         # Clang can repeat a lambda record outside its LambdaExpr. Closure
         # methods have no stable name here, so collect through the public alias.
@@ -256,9 +245,7 @@ class _Collector:
             ),
             None,
         )
-        header = (
-            "" if pattern is None else self._header(node, _node_file(pattern, file))
-        )
+        header = "" if pattern is None else self._header(node, node_file(pattern, file))
         if pattern is None or not header:
             return
         name = "::".join((*scope, str(node.get("name") or "")))

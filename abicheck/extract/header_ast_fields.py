@@ -268,9 +268,7 @@ class PrenormalizedHeaderAst:
     normalized_fields: HeaderAstFields
 
 
-def _parse_header_ast_legacy(
-    parser: _HeaderAstParser, producer: str
-) -> HeaderAstFields:
+def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
     functions = tuple(parser.parse_functions())
     root = getattr(parser, "_root", None)
     if producer == "clang":

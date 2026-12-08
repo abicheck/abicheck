@@ -57,7 +57,11 @@ from ... import cache_dep_manifest
 from ...cache_input_digest import compiler_search_dirs, search_dirs_material
 from ...castxml_header_compat import is_aggregate_file, write_castxml_aggregate
 from ...extraction_limitations import join_gaps, note_parser_limitation
-from ...header_surface import HeaderRebinding, attach_rebinding, observation_input_key
+from ...header_surface import (
+    HeaderObservationSource,
+    attach_observation_source,
+    observation_input_key,
+)
 from ...path_aliases import absolutize_include_roots
 from ..ast_config import (
     _build_castxml_command,
@@ -740,11 +744,10 @@ class CastxmlBackend:
         )
         parser = _CastxmlParser(
             xml_root,
-            r.exported_dynamic,
-            r.exported_static,
+            set(),
+            set(),
             public_header_paths=r.public_header_paths,
             public_dir_paths=r.public_dir_paths,
-            no_binary_evidence=r.no_binary_evidence,
             plain_char_unsigned=plain_char,
             target_triple=triple,
         )
@@ -752,26 +755,14 @@ class CastxmlBackend:
             note_parser_limitation(parser, gap)
         manifest = dependencies.manifest() if surface_keys and not unparseable else None
         raw_key, target = surface_keys[0] if surface_keys else ("", CxxAbiTarget.NONE)
-        attach_rebinding(
+        attach_observation_source(
             parser,
-            HeaderRebinding(
+            HeaderObservationSource(
                 ExportTable.of(
                     r.exported_dynamic,
                     r.exported_static,
                     no_binary_evidence=r.no_binary_evidence,
                 ),
-                lambda exports: _CastxmlParser(
-                    xml_root,
-                    set(exports.dynamic),
-                    set(exports.static),
-                    public_header_paths=r.public_header_paths,
-                    public_dir_paths=r.public_dir_paths,
-                    no_binary_evidence=exports.no_binary_evidence,
-                    plain_char_unsigned=plain_char,
-                    target_triple=triple,
-                ),
-                parser,
-                binds_surface=True,
                 observation_key=observation_input_key(
                     raw_key, manifest, repr(plain_char), repr(triple)
                 ),

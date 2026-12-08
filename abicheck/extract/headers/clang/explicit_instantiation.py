@@ -35,8 +35,8 @@ declaration. The two dumps of one translation unit are joined by
 The text pass is gated by :func:`may_hold_explicit_instantiation`, a source
 prefilter over the headers. It decides only whether the pass runs: a spelling
 it misses leaves the facts unset (``NOT_COLLECTED``), which every rule reads as
-"no evidence", never as "implicit". The pass is not cached, so a warm and a
-cold dump of the same headers read the same facts.
+"no evidence", never as "implicit". A warm header observation reuses the
+facts collected by the cold pass.
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ from typing import Any
 from ....model import Fact
 from ....model.explicit_instantiation import ExplicitInstantiation
 from ... import cache_dep_manifest
-from ...extraction_limitations import note_parser_limitation
+from ...extraction_limitations import clear_parser_limitation, note_parser_limitation
 from .ast_inner import ast_inner
 
 #: The limitation a failed explicit-instantiation text pass leaves on the parse.
@@ -67,6 +67,8 @@ def apply_explicit_instantiations(
     if facts is None:
         note_parser_limitation(parser, EXPLICIT_INSTANTIATION_GAP)
         cache_dep_manifest.note_uncacheable()
+    else:
+        clear_parser_limitation(parser, EXPLICIT_INSTANTIATION_GAP)
     parser.explicit_instantiations = facts or {}
 
 

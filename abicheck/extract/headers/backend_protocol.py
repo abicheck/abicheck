@@ -20,8 +20,8 @@ A :class:`HeaderAstBackend` runs one AST frontend (castxml or clang) over a
 and returns the parser that exposes the shared ``parse_*`` format-builder
 interface (:class:`~abicheck.extract.header_ast_fields._HeaderAstParser`).
 That parser is the IR-fragment producer:
-:func:`~abicheck.extract.header_ast_fields.parse_header_ast_fields` turns it
-into a :class:`~abicheck.extract.header_ast_fields.HeaderAstFields`.
+:func:`~abicheck.extract.header_surface.parse_header_ast_fields` turns it
+into a :class:`~abicheck.model.header_observation.HeaderAstFields`.
 
 Backends take their process runner as a constructor argument, so a test
 supplies a fake runner (or a fake backend) instead of patching a module

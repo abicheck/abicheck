@@ -84,6 +84,15 @@ def note_parser_limitation(parser: object, reason: str) -> None:
         setattr(parser, PARSER_LIMITATIONS_ATTR, (*current, reason))
 
 
+def clear_parser_limitation(parser: object, reason: str) -> None:
+    """Remove a transient limitation after its evidence is recovered."""
+    current = parser_limitations(parser)
+    if reason in current:
+        setattr(
+            parser, PARSER_LIMITATIONS_ATTR, tuple(r for r in current if r != reason)
+        )
+
+
 def parser_limitations(parser: object) -> tuple[str, ...]:
     """The reasons :func:`note_parser_limitation` recorded on *parser*."""
     raw = getattr(parser, PARSER_LIMITATIONS_ATTR, ())

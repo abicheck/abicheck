@@ -25,7 +25,7 @@ from .declarations import Function, Variable
 from .entities import EnumType, RecordType
 from .fact import Fact
 from .header_spelling import SpellingChoice
-from .header_surface_inputs import CxxFileEvidence, ExportLookup
+from .header_surface_inputs import CxxFileEvidence, ExportLookup, ParseClass
 from .identity import EntityId
 from .semantic_ir import SemanticIR
 from .template_default_table import TemplateDefaults
@@ -128,3 +128,12 @@ class HeaderAstFields(ClangAstTables):
     function_dependencies: tuple[bool | None, ...] = field(default=(), kw_only=True)
     #: The header evidence the spelling rule reads (castxml only).
     cxx_file_evidence: CxxFileEvidence | None = field(default=None, kw_only=True)
+
+
+@dataclass(frozen=True)
+class HeaderSurface:
+    """A header set observed under a single parse class."""
+
+    producer: str
+    parse_class: ParseClass
+    fields: HeaderAstFields

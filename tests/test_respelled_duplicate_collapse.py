@@ -13,18 +13,12 @@ the ones where no collapse happens.
 
 from __future__ import annotations
 
-import dataclasses
 import shutil
 from pathlib import Path
 
 import pytest
 
-from abicheck.extract.header_ast_fields import (
-    HeaderAstFields,
-    _normalize_header_ast_fields,
-    _parse_header_ast_legacy,
-)
-from abicheck.extract.header_surface import observe, rebind_fields
+from abicheck.extract.header_surface import bind, observe
 from abicheck.extract.headers.backend_protocol import HeaderParseRequest
 from abicheck.extract.headers.castxml.backend import CastxmlBackend
 from abicheck.extract.headers.castxml.duplicate_declarations import (
@@ -47,9 +41,6 @@ _API = """#pragma once
 int api_call(int);
 """
 
-#: Bookkeeping that records the linker spelling the parse chose.
-_BOOKKEEPING = {"function_export_lookups", "variable_export_lookups"}
-
 
 def _parse(api: Path, sysinc: Path, exports: ExportTable) -> object:
     return CastxmlBackend().parse(
@@ -62,13 +53,6 @@ def _parse(api: Path, sysinc: Path, exports: ExportTable) -> object:
             public_header_paths=[str(api)],
             no_binary_evidence=exports.no_binary_evidence,
         )
-    )
-
-
-def _oracle(api: Path, sysinc: Path, exports: ExportTable) -> HeaderAstFields:
-    fields = _parse_header_ast_legacy(_parse(api, sysinc, exports), "castxml")  # type: ignore[arg-type]
-    return dataclasses.replace(
-        fields, semantic_ir=_normalize_header_ast_fields(fields, producer="castxml")
     )
 
 
@@ -94,17 +78,18 @@ def test_rebound_surface_collapses_like_the_bound_parse(
     api = proj / "api.h"
     api.write_text(_API)
 
+    from test_header_surface_equivalence import (
+        _assert_rebinds_without_the_ast,
+        _differences,
+        _reference_parse,
+    )
+
     exports = ExportTable.of(exported, ())
-    neutral = observe(_parse(api, sysinc, ExportTable()), producer="castxml")
-    rebound = rebind_fields(neutral.fields, exports, "castxml")
-    oracle = _oracle(api, sysinc, exports)
-    differences = [
-        f.name
-        for f in dataclasses.fields(HeaderAstFields)
-        if f.name not in _BOOKKEEPING
-        and getattr(rebound, f.name) != getattr(oracle, f.name)
-    ]
-    assert differences == []
+    parser = _parse(api, sysinc, exports)
+    surface = observe(parser, producer="castxml")
+    oracle = _reference_parse(parser, exports, "castxml")
+    assert _differences(bind(surface, exports), oracle) == []
+    _assert_rebinds_without_the_ast(surface.fields, oracle, exports, "castxml")
 
 
 def test_key_sharing_indexes_is_exactly_the_meeting_declarations() -> None:

@@ -34,12 +34,11 @@ from ....model.template_default_table import (
 from ...declaration_provenance import classify_origin, header_from_location
 from .ast_inner import ast_inner
 from .concept_constraints import (
-    _node_file,
     _node_line,
     _type_param_names,
     _without_auto_constraints,
 )
-from .context import is_builtin_file
+from .context import is_builtin_file, node_file
 from .template_default_spelling import _template_param_default_spellings
 from .template_param_indexes import _source_span_reader
 
@@ -150,7 +149,7 @@ class _Collector:
         # only where it changes; recording is limited to declaration contexts.
         if not isinstance(node, dict):
             return file
-        file = _node_file(node, file)
+        file = node_file(node, file)
         kind = node.get("kind")
         children = ast_inner(node)
         if mode != _OFF and kind in _FAMILIES and not node.get("isImplicit"):
@@ -204,7 +203,7 @@ class _Collector:
         range_ = node.get("range") or {}
         begin, end = range_.get("begin") or {}, range_.get("end") or {}
         start, stop = begin.get("offset"), end.get("offset")
-        path = begin.get("file") or _node_file(node, file)
+        path = begin.get("file") or node_file(node, file)
         if not (
             isinstance(start, int) and isinstance(stop, int) and isinstance(path, str)
         ):
@@ -234,7 +233,7 @@ class _Collector:
         )
         if pattern is None:
             return
-        pattern_file = _node_file(pattern, file)
+        pattern_file = node_file(pattern, file)
         if not pattern_file or is_builtin_file(pattern_file):
             return
         line = _node_line(node)

@@ -34,7 +34,11 @@ import pytest
 
 from abicheck.dumper_clang import _ClangAstParser
 from abicheck.extract.header_ast_fields import AST_SCOPE_ATTRIBUTES
-from abicheck.extract.header_surface import HeaderRebinding, parse_header_ast_fields
+from abicheck.extract.header_surface import (
+    HeaderObservationSource,
+    attach_observation_source,
+    parse_header_ast_fields,
+)
 from abicheck.extract.headers.castxml.dumper import _CastxmlParser
 from abicheck.model.entities import RecordType
 from abicheck.model.header_surface_inputs import ExportTable
@@ -137,7 +141,7 @@ class _Stub:
         self._names = names
         for key, value in attrs.items():
             setattr(self, key, value)
-        self._abicheck_rebinding = HeaderRebinding(ExportTable(), lambda _e: self, self)
+        attach_observation_source(self, HeaderObservationSource(ExportTable()))
 
     def parse_functions(self):
         return []

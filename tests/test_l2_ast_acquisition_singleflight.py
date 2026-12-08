@@ -23,11 +23,15 @@ from abicheck import dumper_clang_errors
 from abicheck.deadline import DeadlineExceeded, deadline_scope
 from abicheck.errors import SnapshotError
 from abicheck.extract import cache_dep_manifest
-from abicheck.extract.header_surface import HeaderRebinding, parse_header_ast_fields
+from abicheck.extract.header_surface import (
+    HeaderObservationSource,
+    attach_observation_source,
+    parse_header_ast_fields,
+)
 from abicheck.extract.headers.castxml import backend as castxml_backend
 from abicheck.extract.headers.clang import backend as clang_backend
 from abicheck.model import Function, Visibility
-from abicheck.model.header_surface_inputs import NO_EXPORTS
+from abicheck.model.header_surface_inputs import ExportLookup, ExportTable
 from abicheck.model.identity import entity_id_for_function
 from abicheck.storage import header_ast_cache as dumper_cache
 from abicheck.storage.header_ast_cache import (
@@ -192,7 +196,7 @@ def test_waiter_preserves_completed_producer_timeout_error() -> None:
             assert calls == 1
 
 
-def test_normalized_header_evidence_is_shared_after_per_binary_parsing() -> None:
+def test_member_dumps_bind_one_observation_per_producer() -> None:
     root: dict[str, object] = {"kind": "TranslationUnitDecl"}
     calls = 0
 
@@ -204,28 +208,24 @@ def test_normalized_header_evidence_is_shared_after_per_binary_parsing() -> None
         _is_cxx = True
         _no_binary_evidence = False
 
-        def __init__(self, exports: set[str], *, neutral: bool = False) -> None:
-            self._exported_dynamic = exports
-            self._exported_static = set(exports)
-            self._neutral = neutral
-            self._abicheck_rebinding = HeaderRebinding(
-                NO_EXPORTS, lambda _e: Parser(set(), neutral=True), self
+        def __init__(self, exports: set[str]) -> None:
+            attach_observation_source(
+                self, HeaderObservationSource(ExportTable.of(exports, ()))
             )
+            self.export_lookups: dict[int, ExportLookup] = {}
 
         def parse_functions(self) -> list[Function]:
             nonlocal calls
             calls += 1
-            return [
-                Function(
-                    name="api",
-                    mangled="_Z3apiv",
-                    return_type=(
-                        "int" if self._neutral or self._exported_dynamic else "long"
-                    ),
-                    visibility=Visibility.PUBLIC,
-                    entity_id=entity_id_for_function((), "api", mangled_name="_Z3apiv"),
-                )
-            ]
+            fn = Function(
+                name="api",
+                mangled="_Z3apiv",
+                return_type="int",
+                visibility=Visibility.HIDDEN,
+                entity_id=entity_id_for_function((), "api", mangled_name="_Z3apiv"),
+            )
+            self.export_lookups[id(fn)] = ExportLookup(("_Z3apiv",), "api")
+            return [fn]
 
         def parse_variables(self) -> list[object]:
             return []
@@ -255,15 +255,10 @@ def test_normalized_header_evidence_is_shared_after_per_binary_parsing() -> None
         hidden = parse_header_ast_fields(Parser(set()), producer="clang")
         c_linkage = parse_header_ast_fields(Parser({"api"}), producer="castxml")
 
-    # Legacy declaration construction remains per binary because the concrete
-    # parser owns nuanced export/fallback binding. Canonical normalization is
-    # shared for the two clang consumers, while a distinct producer stays
-    # isolated.
-    # Three member-specific parses plus one neutral parse for each producer.
-    assert calls == 5
+    assert calls == 2
     assert exporting.functions[0] is not hidden.functions[0]
-    assert exporting.functions[0].return_type == "int"
-    assert hidden.functions[0].return_type == "long"
+    assert exporting.functions[0].visibility == Visibility.PUBLIC
+    assert hidden.functions[0].visibility == Visibility.HIDDEN
     assert exporting.semantic_ir.occurrences
     assert exporting.semantic_ir is hidden.semantic_ir
     assert c_linkage.semantic_ir is not exporting.semantic_ir
