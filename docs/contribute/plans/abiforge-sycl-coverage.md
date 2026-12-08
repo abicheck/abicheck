@@ -159,7 +159,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Programming interface, backends, headers, and namespaces | Host, generic device, CPU AOT, and Intel GPU AOT macro/body edits with real frontend replay at L4. Undefining `SYCL_LANGUAGE_VERSION` for SPIR64 withdraws a public feature macro and inline function from the device projection while the host client still compiles. The OpenCL backend case also withdraws a public macro and inline function guarded by `SYCL_BACKEND_OPENCL` only from the SPIR64 projection. DPC++ and AdaptiveCpp header clients include `<CL/sycl.hpp>` and distinguish changing a public alias spelling from `cl::sycl::queue` to `sycl::queue`, retargeting the alias to `sycl::device`, and removing it. Saved header and source snapshots preserve the compiler-resolved record identity | Other backend feature macros, dependent namespace aliases, transitive header compatibility, additional targets and portable extension macros |
 | Common interfaces, properties, and information queries | DPC++ OpenCL handle type change at L2. DPC++ and AdaptiveCpp compile clients of a `max_work_item_sizes` descriptor whose default rank changes | Reference and by-value contracts, additional property combinations, and other information descriptors |
 | Runtime classes | L2 queue overload withdrawal, changes to the default profiling and in-order queue properties, and removal of a USM copy event parameter. DPC++ and AdaptiveCpp verify withdrawal of a platform device-type filter, a callable device selector, and a context asynchronous handler. DPC++ clients query event status and profiling timestamps and check implicit ordering between submissions on an in-order queue. DPC++ header clients check a change from order to scope capability queries on both the device and its context | Other platform filters, aspect selectors, context properties, multi-device atomic capability intersections, additional queue properties, and other event queries |
-| Data access and storage | L2 `multi_ptr` address spaces, decoration, and explicit narrowing from generic storage to global or local storage. DPC++ runtime tests assign and narrow generic pointers originating in global, local, and private storage. The lane also covers buffer accessor mode, placeholder binding and ranged buffer windows, local accessor rank, sampled-image rank, host image-accessor mode, and image-sampler filtering. L0 direct launch checks cover local-accessor captures and SPIR-V and Intel CPU and GPU AOT argument checks for legacy image handles and samplers | Checked casts of a generic pointer to incompatible storage, additional decoration and const combinations, sub-buffer alignment and aliasing, other buffer properties and accessor modes, device support for SYCL 2020 images, and extended image types |
+| Data access and storage | L2 `multi_ptr` address spaces, decoration, and narrowing from generic storage to global or local storage. DPC++ tests generic pointers originating in global, local, and private storage, and sub-buffer aliasing and construction errors. Both compilers exercise ranged placeholder windows and final-data write-back after buffer destruction. L2 also covers buffer and image accessor modes, local accessor and sampled-image rank, and image-sampler filtering. L0 covers local-accessor captures and SPIR-V, Intel CPU AOT, and Intel GPU AOT arguments for legacy image handles and samplers | Checked casts to incompatible storage, additional decoration and const combinations, sub-buffer alignment and AdaptiveCpp sub-buffer support, other buffer properties and accessor modes, device support for SYCL 2020 images, and extended image types |
 | Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query host, shared, and device allocation kinds and the owning device after default-argument changes. Device USM copies span two queues in one context, and the pointer queries enforce the allocation's context | Devices without USM aspects, allocation alignment and overloads, multiple devices in one context, other memory commands, and broader backend coverage |
 | Parallelism, command groups, and handler | L2 compile witnesses for reduction identity, an `nd_range` default rank change, and a second command-group dependency. L0 launch witnesses for work-group size and rank and named kernel lookup | Further range and item type changes, reducer types and initialization, multi-queue dependencies, hierarchical kernels, and additional handler overloads |
 | Specialization constants | L0 DPC++ snapshots for size changes of same-named constants scoped to the affected kernel, scalar, aggregate, and selected-member default changes, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates, select a component after a conditional branch or native vector merge, and set a constant through the bundle. A public input-bundle query exposes a changed default member when its kernel reads a different member, and the checker reports the byte offset in live and stored comparisons. The branch cases keep a sibling kernel with the same constant names in the image. SPIR-V fixtures also cover typed whole-object stores in separate branches that feed a common read | Escaping pointers, copies through reinterpreted storage, exact reaching stores when branches read different components, other specialization operations, runtime index range analysis, and alternate images with the same registered kernels |
@@ -411,7 +411,29 @@ accessor observes the final values. The frozen client updates the first
 element and the rebuilt client updates the second. The checker reports
 the default-argument change and grades the ABI compatible. On DPC++ OpenCL
 CPU, the Khronos CTS at `9cdbac28` passes 18 ranged placeholder accessor
-cases with offset and the `handler::require` case.
+cases with offset and the `handler::require` case. AdaptiveCpp with OpenMP
+also runs the frozen and rebuilt buffer-window clients.
+
+The DPC++ sub-buffer test changes the default extent from one element to
+two. A kernel writes through the sub-buffer, and a host accessor to the
+parent observes which elements changed. The same client checks that nested
+and out-of-bounds sub-buffers raise `errc::invalid`. The pinned AdaptiveCpp
+SDK rejects the sub-buffer constructor while compiling its base-class
+initialization. On DPC++ OpenCL CPU, an aligned placeholder sub-buffer
+submits successfully. A misaligned sub-buffer reaches enqueue and reports
+`UR_RESULT_ERROR_UNKNOWN`. The standard specifies `errc::invalid` from
+`handler::require` for that case.
+
+The write-back test sets a final host destination, copies the buffer, and
+writes through the surviving handle. The frozen client reads the copied
+values after destruction of the last buffer handle. The rebuilt client
+observes the original destination values when the new default disables
+write-back. Both DPC++ OpenCL CPU and AdaptiveCpp OpenMP pass the runtime
+checks and report the default change with a compatible ABI verdict.
+Khronos CTS at `9cdbac28` passes the focused buffer constructor, storage,
+and destructor cases on DPC++ OpenCL CPU. On AdaptiveCpp OpenMP, the
+destructor case passes and the core storage case fails to compile its
+`set_final_data` calls with array smart-pointer destinations.
 
 The USM allocation case changes a public default argument from shared to
 host allocation. The checker reports the default change and preserves a

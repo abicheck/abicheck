@@ -23,7 +23,8 @@ symbol that went away fails at load; a requirement the device meets, or a
 change internal to the library, runs.
 
 Needs ``icpx`` on PATH (``scripts/install_dpcpp.sh``) and, for the execution
-oracle, a SYCL device.
+oracle, a SYCL device. AdaptiveCpp uses the same frozen client runner for
+shared host-interface edits.
 """
 
 from __future__ import annotations
@@ -43,11 +44,18 @@ DEPS = "-fsycl-allow-device-image-dependencies"
 
 _HEADER = """#pragma once
 #include <cstddef>
-namespace sycl {{ inline namespace _V1 {{ class queue; }} }}
+{queue_declaration}
 void scale(sycl::queue &q, float *p, std::size_t n);
 {reduce_decl}
 {api}
 """
+_QUEUE_DECLARATIONS = {
+    "dpcpp": "namespace sycl { inline namespace _V1 { class queue; } }",
+    "acpp": (
+        "namespace hipsycl { namespace sycl { class queue; } }\n"
+        "namespace sycl { using hipsycl::sycl::queue; }"
+    ),
+}
 _LIB = """#include <sycl/sycl.hpp>
 #include "api.h"
 using namespace sycl;
@@ -377,6 +385,15 @@ _MULTI_PTR_CONVERSION_CHECK = """
 _PLACEHOLDER_WINDOW_CHECK = """
     update_buffer_window(q, p);
     if (p[0] != FIRST || p[1] != SECOND || p[2] != 30) return 2;
+"""
+_SUB_BUFFER_CHECK = """
+    if (!update_sub_buffer(q, p)) return 2;
+    if (p[0] != 13 || p[1] != EXPECTED_SECOND || p[2] != 11 || p[3] != 19)
+      return 3;
+"""
+_BUFFER_WRITEBACK_CHECK = """
+    write_buffer_copy(q, p);
+    if (p[0] != EXPECTED_FIRST || p[1] != EXPECTED_SECOND) return 2;
 """
 _QUEUE_PROFILING_CHECK = """
     auto queue = make_profile_queue(q);
@@ -864,6 +881,63 @@ void update_buffer_window(queue &q, float *out, std::size_t offset) {
   });
   host_accessor result(data, read_only);
   for (std::size_t i = 0; i < 3; ++i) out[i] = result[i];
+}
+""",
+    }
+
+
+def _sub_buffer_default(extent: int) -> dict[str, str]:
+    return {
+        "api": f"bool update_sub_buffer(sycl::queue &q, float *out, std::size_t extent = {extent});",
+        "extra": _EXPORT
+        + """
+bool update_sub_buffer(queue &q, float *out, std::size_t extent) {
+  float values[] = {3, 7, 11, 19};
+  buffer<float, 1> parent(values, range<1>(4));
+  buffer<float, 1> child(parent, id<1>(0), range<1>(extent));
+  auto rejects = [](buffer<float, 1> &source, std::size_t offset) {
+    try {
+      buffer<float, 1> invalid(source, id<1>(offset), range<1>(1));
+    } catch (const exception &e) {
+      return e.code() == make_error_code(errc::invalid);
+    }
+    return false;
+  };
+  if (parent.is_sub_buffer() || !child.is_sub_buffer() ||
+      !rejects(child, 0) || !rejects(parent, 4)) return false;
+  q.submit([&](handler &h) {
+    accessor view(child, h, read_write);
+    h.parallel_for(range<1>(extent), [=](id<1> i) { view[i] += 10; });
+  });
+  host_accessor result(parent, read_only);
+  for (std::size_t i = 0; i < 4; ++i) out[i] = result[i];
+  return true;
+}
+""",
+    }
+
+
+def _buffer_writeback_default(enabled: str) -> dict[str, str]:
+    return {
+        "api": f"void write_buffer_copy(sycl::queue &q, float *out, bool enabled = {enabled});",
+        "extra": _EXPORT
+        + """
+void write_buffer_copy(queue &q, float *out, bool enabled) {
+  float final_data[] = {-1, -1};
+  {
+    auto data = [&] {
+      buffer<float, 1> original(range<1>(2));
+      original.set_final_data(final_data);
+      original.set_write_back(enabled);
+      return buffer<float, 1>(original);
+    }();
+    q.submit([&](handler &h) {
+      accessor values(data, h, write_only);
+      h.single_task([=] { values[0] = 23; values[1] = 29; });
+    });
+  }
+  out[0] = final_data[0];
+  out[1] = final_data[1];
 }
 """,
     }
@@ -1545,6 +1619,40 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         rebuilt_consumer_check=_PLACEHOLDER_WINDOW_CHECK.replace("FIRST", "10").replace(
             "SECOND", "50"
         ),
+    ),
+    SyclEdit(
+        "sub_buffer_default_extent_changed",
+        _sub_buffer_default(1),
+        _sub_buffer_default(2),
+        "a sub-buffer writes through to its parent with the extent requested by "
+        "the caller; nested and out-of-bounds views raise errc::invalid",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        headers=True,
+        also=frozenset({"param_default_value_changed"}),
+        consumer="runs",
+        consumer_check=_SUB_BUFFER_CHECK.replace("EXPECTED_SECOND", "7"),
+        rebuilt_consumer_check=_SUB_BUFFER_CHECK.replace("EXPECTED_SECOND", "17"),
+    ),
+    SyclEdit(
+        "buffer_final_data_writeback_default_changed",
+        _buffer_writeback_default("true"),
+        _buffer_writeback_default("false"),
+        "frozen clients retain final-data write-back after the last buffer reference "
+        "is destroyed, while rebuilt clients suppress it",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        headers=True,
+        also=frozenset({"param_default_value_changed"}),
+        consumer="runs",
+        consumer_check=_BUFFER_WRITEBACK_CHECK.replace("EXPECTED_FIRST", "23").replace(
+            "EXPECTED_SECOND", "29"
+        ),
+        rebuilt_consumer_check=_BUFFER_WRITEBACK_CHECK.replace(
+            "EXPECTED_FIRST", "-1"
+        ).replace("EXPECTED_SECOND", "-1"),
     ),
     SyclEdit(
         "queue_profiling_default_changed",
@@ -2369,7 +2477,11 @@ def build(
     """One side: ``api.h`` and ``libsy.so`` in *directory*."""
     directory.mkdir(parents=True)
     merged = {**BASE, **fields}
-    (directory / "api.h").write_text(_HEADER.format(**merged))
+    (directory / "api.h").write_text(
+        _HEADER.format(
+            queue_declaration=_QUEUE_DECLARATIONS[toolchain.family], **merged
+        )
+    )
     (directory / "lib.cpp").write_text(_LIB.format(**merged))
     sources = extra_sources or {}
     for name, source in sources.items():
@@ -2386,11 +2498,14 @@ def build(
 def _run(
     exe: Path, lib: Path, toolchain: SyclToolchain = ICPX, *, expected_error: str = ""
 ) -> str:
-    """Run *exe* with *lib*'s directory first, then the compiler's libsycl."""
+    """Run *exe* with *lib*'s directory first, then the compiler's SYCL runtime."""
     runtime = toolchain.runtime_libdir()
     paths = [str(lib), str(runtime), os.environ.get("LD_LIBRARY_PATH", "")]
     env = {**os.environ, "LD_LIBRARY_PATH": ":".join(p for p in paths if p)}
-    env.setdefault("ONEAPI_DEVICE_SELECTOR", "opencl:cpu")
+    if toolchain.family == "acpp":
+        env.setdefault("ACPP_VISIBILITY_MASK", "omp")
+    else:
+        env.setdefault("ONEAPI_DEVICE_SELECTOR", "opencl:cpu")
     done = subprocess.run(
         [str(exe)], capture_output=True, text=True, env=env, timeout=120, check=False
     )

@@ -31,6 +31,10 @@ from abiforge.run.sycl_acpp import (
     judge,
     judge_source_replay,
 )
+from abiforge.run.sycl_dpcpp import (
+    EDIT_BY_NAME as RUNTIME_EDIT_BY_NAME,
+    judge as judge_runtime,
+)
 from abiforge.run.sycl_headers import ACPP_HEADER_EDITS, judge_header
 from abiforge.run.sycl_toolchains import record, selected
 
@@ -156,6 +160,24 @@ def test_acpp_edit_yields_its_sycl_finding(tmp_path, toolchain, name):
         record(toolchain, name, expected=edit.expected, unavailable=reason)
         pytest.skip(reason)
     assert judge(edit, tmp_path, toolchain) == []
+
+
+@pytest.mark.integration
+@pytest.mark.sycl
+@pytest.mark.parametrize("toolchain", selected("acpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize(
+    "name",
+    [
+        "placeholder_buffer_window_default_offset_changed",
+        "buffer_final_data_writeback_default_changed",
+    ],
+)
+def test_acpp_buffer_edits_run_frozen_and_rebuilt_clients(tmp_path, toolchain, name):
+    edit = RUNTIME_EDIT_BY_NAME[name]
+    if reason := edit.unavailable(toolchain):
+        record(toolchain, name, expected=edit.expected | edit.also, unavailable=reason)
+        pytest.skip(reason)
+    assert judge_runtime(edit, tmp_path, toolchain=toolchain).problems == []
 
 
 @pytest.mark.integration
