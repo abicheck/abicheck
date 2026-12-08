@@ -423,9 +423,12 @@ def _locally_stored_specialization_module(case, order):
 
     before_store = {
         "load_before_store": inst(61, 8, 39, 29),
+        "branch_local": inst(249, 37) + inst(248, 37),
+        "cross_branch": inst(249, 37) + inst(248, 37),
     }
     after_store = {
         "branch": inst(249, 38) + inst(248, 38),
+        "cross_branch": inst(249, 38) + inst(248, 38),
         "escape": inst(57, 1, 39, 40, 29),
         "overwrite": inst(62, 29, 13),
         "restart": inst(257, 31, 8) + inst(256, 31, 8),
@@ -513,7 +516,9 @@ def _locally_stored_specialization_module(case, order):
         ("access_chain", {1}),
         ("ordinary_access_chain", {1}),
         ("whole_load", {0, 1}),
-        ("branch", {0, 1}),
+        ("branch", {1}),
+        ("branch_local", {1}),
+        ("cross_branch", {0, 1}),
         ("dynamic", {0, 1}),
         ("escape", {0, 1}),
         ("explicit_layout", {0, 1}),

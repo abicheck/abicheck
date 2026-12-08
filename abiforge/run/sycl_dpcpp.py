@@ -1508,6 +1508,28 @@ void sibling_default(sycl::queue &q, float *p) {
     )
 
 
+def _conditional_vector_specialization_fields(
+    first: int, second: int
+) -> dict[str, str]:
+    return {
+        **_vector_specialization_fields(first, second, sycl_vec=True),
+        "reduce": """class sy_reduce;
+void reduce(queue &q, float *p) {
+  q.single_task<sy_reduce>([=](kernel_handler h) {
+    const auto sample = h.get_specialization_constant<local_default>();
+    if (p[2] > 0.0f) {
+      p[0] = sample[0];
+      p[3] *= sample[0];
+    } else {
+      p[0] = -1.0f;
+      p[4] += 1.0f;
+    }
+  }).wait_and_throw();
+}
+""",
+    }
+
+
 def _vector_specialization_edits() -> tuple[SyclEdit, ...]:
     sibling = _vector_specialization_sibling(_VECTOR_SPECIALIZATION, "0")
     selected = SyclEdit(
@@ -1636,7 +1658,44 @@ def _vector_specialization_edits() -> tuple[SyclEdit, ...]:
         consumer_error="",
         image_changes={_SPEC_DEFAULT_KIND: frozenset()},
     )
-    return selected, unused, dynamic, stored, unused_stored
+    conditional_check = (
+        """
+    p[2] = 0.0f;
+    p[4] = 12.0f;
+    reduce(q, p);
+    if (p[0] != -1.0f || p[4] != 13.0f) return 5;
+    p[2] = 1.0f;
+    p[3] = 2.0f;
+    reduce(q, p);
+"""
+        + stored.consumer_check
+        + "    if (p[3] != 2.0f) return 6;\n"
+    )
+    conditional = replace(
+        stored,
+        name="same_image_conditionally_read_spec_constant_default_changed",
+        old=_conditional_vector_specialization_fields(1, 3),
+        new=_conditional_vector_specialization_fields(5, 3),
+        why="the branch reads the changed lane from the entry block's private store",
+        consumer_check=conditional_check,
+    )
+    unused_conditional = replace(
+        unused_stored,
+        name="same_image_unused_conditional_spec_constant_default_changed",
+        old=conditional.old,
+        new=_conditional_vector_specialization_fields(1, 5),
+        why="neither branch uses the changed lane of the stored vector",
+        consumer_check=conditional_check,
+    )
+    return (
+        selected,
+        unused,
+        dynamic,
+        stored,
+        unused_stored,
+        conditional,
+        unused_conditional,
+    )
 
 
 def _legacy_image_fields(

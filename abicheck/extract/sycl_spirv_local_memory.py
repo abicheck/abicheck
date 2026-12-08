@@ -61,6 +61,7 @@ class LocalMemoryTypes:
 @dataclass
 class _Slot:
     store: int | None = None
+    store_block: int = 0
     reads: set[tuple[int, ...]] = field(default_factory=set)
     uncertain: bool = False
     ended: bool = False
@@ -130,11 +131,7 @@ class LocalSpecializationMemory:
     def selected(self) -> Iterable[tuple[int, set[tuple[int, ...]] | None]]:
         for slot in self.stores:
             if slot.store is not None:
-                paths = (
-                    slot.reads
-                    if self.labels == 1 and slot.reads and not slot.uncertain
-                    else None
-                )
+                paths = slot.reads if slot.reads and not slot.uncertain else None
                 yield slot.store, paths
 
     def _store(
@@ -143,6 +140,7 @@ class LocalSpecializationMemory:
         slot = pointer.slot
         if (
             slot.store is None
+            and self.labels > 0
             and not slot.ended
             and not slot.uncertain
             and pointer.path == ()
@@ -150,6 +148,7 @@ class LocalSpecializationMemory:
             and _ordinary_access(operands)
         ):
             slot.store = value
+            slot.store_block = self.labels
             self.stores.append(slot)
             return value
         slot.uncertain = True
@@ -161,6 +160,9 @@ class LocalSpecializationMemory:
         slot = pointer.slot
         if (
             slot.store is None
+            # The entry block dominates the rest of the function. In other
+            # blocks a store only proves initialization for later local reads.
+            or slot.store_block not in (1, self.labels)
             or slot.ended
             or pointer.path is None
             or pointer.pointee != result_type

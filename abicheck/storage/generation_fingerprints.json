@@ -273,7 +273,7 @@
       "abicheck/extract/sycl_properties.py": "76a275f99e52542a217d9715bcb6c42801c53c1dc9459946a6fec475dd6c8269",
       "abicheck/extract/sycl_runtime_versions.py": "33627d1269b241a9d55f9f177e501bd9ce066697202ab38ed8b4c0db2a3a89b2",
       "abicheck/extract/sycl_spirv_arguments.py": "138506487052f1ca98087c96de40be368b7cc2d5a93b6727ccdb22349408117b",
-      "abicheck/extract/sycl_spirv_local_memory.py": "d23f21efa31a663fe2a4dec6eecd04fe33ae0250c43cd22a1d362906d3eb677e",
+      "abicheck/extract/sycl_spirv_local_memory.py": "42e590d763e845efe2d33e243354c2b966ff01d983320e0cda511739d20d4556",
       "abicheck/extract/sycl_spirv_specialization.py": "2cdfebe802afcc22394c445613e1dc5cea8784a994151a646bf8a71e7d8723ed",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
@@ -303,9 +303,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "dbf7208a61dc7718bf2b5e1507298b0a597e8b80782adadda2f352facfe2be42",
+    "fingerprint": "2ecc3e4f1216faff73022513079e22bbd1093060abfc590c6d28e9d29f401af9",
     "generation": 138,
-    "reason": "Record SYCL native image and specialization facts and use the legacy PI SupportedVersion object when available."
+    "reason": "Record SYCL resource argument and PI version facts and prove specialization reads from a dominating or same-block private store."
   },
   "resolver": {
     "files": {
