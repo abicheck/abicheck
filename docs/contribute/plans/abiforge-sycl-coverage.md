@@ -233,7 +233,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
 | Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments. Frozen clients query input and executable states, join, compile, and link an input bundle, and build and launch a selected input image. DPC++ clients check an exported bundle return type across object and executable states and verify the native OpenCL program type before launch. A public alias changing from executable to input adds a source-compatibility witness. Requiring an incompatible aspect removes the image from the CPU selection while other images remain available | Other state and compatibility combinations, fixed-function kernels, and launch through a bundle selected directly in the executable state |
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, including an implicitly named function object, and scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata. DPC++ and AdaptiveCpp compile witnesses for withdrawal of a public `is_device_copyable` opt-in | Additional function-object captures, device-copyability rules for standard library types, and argument categories with incomplete metadata |
-| Error handling | L2 and frozen-client witnesses for changing an asynchronous handler from an `exception_list` callback to a single-exception callback. The old handler observes `errc::runtime` at event synchronization | Additional error codes and categories, synchronous exceptions, and delivery at other synchronization points |
+| Error handling | L2 and frozen-client witnesses for changing an asynchronous handler from an `exception_list` callback to a single-exception callback. The old handler observes `errc::runtime` at event synchronization. DPC++ frozen and rebuilt clients check queue versus context handler precedence, delivery and consumption through `throw_asynchronous` and `wait_and_throw`, and a synchronous `errc::invalid` from the context constructor | Additional error codes and categories, delivery at destruction and static event synchronization, fallback queues, and AdaptiveCpp error delivery |
 | Data types and stream | L2 compile witnesses for `marray` return extent, `vec` parameter width, a `half` return type, and explicit vector swizzle selection on DPC++ and AdaptiveCpp, and for withdrawal of a stream work-item buffer parameter on DPC++ | Additional `half` arithmetic and swizzle operations, more aggregate types, stream behavior and capabilities, and host/device availability |
 | Synchronization and atomics | DPC++ and AdaptiveCpp L2 compile witnesses for `atomic_ref` default order, default scope, and address space changes, and for withdrawal of explicit work-group barrier and fence scopes and the separate compare-exchange failure order. A DPC++ OpenCL CPU client exercises successful and failed compare-exchange. Widening the atomic operand reports `atomic64` for the same kernel in live and saved comparisons. Changing signedness at the same width preserves compatibility | Other barrier and fence scopes, other explicit atomic order and scope combinations, other `atomic_ref` value types and address spaces, devices without `atomic64`, device events, and deprecated atomics |
 | Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
@@ -320,6 +320,20 @@ new width with the replacement. The rebuilt client accepts the new width.
 Live and stored comparisons give `SYCL_KERNEL_LAUNCH_SIZE_REQUIRED` for
 that kernel. Parenthesizing the original attribute value preserves the
 width and gives `NO_CHANGE`.
+
+The DPC++ error-delivery cases change public defaults while preserving the
+compiled function signatures. A frozen client receives a host task's
+`errc::runtime` through the context handler and a rebuilt client receives
+it through the higher-priority queue handler. `queue::wait` leaves the
+error pending. Both `throw_asynchronous` and `wait_and_throw` deliver it
+exactly once. Parenthesizing the original default leaves the comparison
+at `NO_CHANGE`. A second edit gives the rebuilt client a synchronous
+`errc::invalid` from the empty device-list context constructor. The frozen
+client still constructs a context with one device. Both comparisons for
+each edit report the changed default as ABI-compatible. The pinned
+AdaptiveCpp OpenMP runtime instead throws `errc::platform` for the empty
+list. Khronos CTS revision `9cdbac28` passes nine exception cases with
+97 assertions on DPC++ OpenCL CPU.
 
 On DPC++ 2026.2 with OpenCL CPU, the six Khronos CTS host image and
 host image-accessor cases at `9cdbac28` passed. The device reports

@@ -23,6 +23,7 @@ from abiforge.run import (
     sycl_bundle_states,
     sycl_cuda,
     sycl_device_functions,
+    sycl_error_delivery,
     sycl_hierarchical,
     sycl_kernel_naming,
     sycl_mixed_opencl,
@@ -91,6 +92,15 @@ def test_required_sub_group_width_is_observed_by_clients(tmp_path, toolchain, ed
         record(toolchain, edit.name, expected=edit.expected, unavailable=reason)
         pytest.skip(reason)
     assert judge(edit, tmp_path / "case", toolchain=toolchain).problems == []
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize("edit", sycl_error_delivery.EDITS, ids=lambda edit: edit.name)
+def test_sycl_error_delivery_is_observed_by_clients(tmp_path, toolchain, edit):
+    if reason := edit.unavailable(toolchain):
+        record(toolchain, edit.name, expected=edit.also, unavailable=reason)
+        pytest.skip(reason)
+    assert judge(edit, tmp_path, toolchain=toolchain).problems == []
 
 
 @pytest.mark.parametrize("toolchain", selected(), ids=lambda t: t.name)
