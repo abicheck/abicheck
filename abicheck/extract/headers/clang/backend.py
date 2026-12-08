@@ -718,7 +718,9 @@ class ClangBackend:
                     run_ast=self.runner,
                 )
                 _apply_explicit_instantiations(parser, explicit)
+            parser._deferred_header_evidence = None
 
+        parser._deferred_header_evidence = prepare
         abi = (
             exported_cxx_abi(r.exported_dynamic | r.exported_static)
             if r.gcc_option_tokens != request.gcc_option_tokens

@@ -79,6 +79,7 @@ parsing, was not itself split out.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from .extract.builtin_abi import BuiltinAbi
@@ -272,6 +273,7 @@ class _ClangAstParser:
     """
 
     builtin_abi: BuiltinAbi | None = None
+    _deferred_header_evidence: Callable[[], None] | None = None
 
     def __init__(
         self,
@@ -883,6 +885,11 @@ class _ClangAstParser:
 
     # ── parse_* (mirror _CastxmlParser's public surface) ─────────────────────
 
+    def _ensure_header_evidence(self) -> None:
+        """Prepare compiler evidence when consuming the parser directly."""
+        if self._deferred_header_evidence is not None:
+            self._deferred_header_evidence()
+
     def parse_functions(self) -> list[Function]:
         """Delegate to ``extract.headers.clang.functions.parse_functions``.
         ``default_value`` is passed as a bound-method reference (matching
@@ -892,6 +899,7 @@ class _ClangAstParser:
         ``diff_cxx_rules`` and so cannot be imported from the
         ``extract``-classified ``functions.py`` module directly.
         """
+        self._ensure_header_evidence()
         return _clang_functions.parse_functions(
             self._functions,
             type_identities=self._type_identities,
@@ -911,6 +919,7 @@ class _ClangAstParser:
         )
 
     def parse_variables(self) -> list[Variable]:
+        self._ensure_header_evidence()
         variables: list[Variable] = []
         redeclared = RedeclarationIdentity()  # out-of-line static member def
         for entry in self._variables:
@@ -1089,6 +1098,7 @@ class _ClangAstParser:
 
     def parse_types(self) -> list[RecordType]:
         """Pass expression evaluators across the header extraction boundary."""
+        self._ensure_header_evidence()
         records = _clang_records.parse_types(
             self._records,
             self._typedefs,
@@ -1168,6 +1178,7 @@ class _ClangAstParser:
         )
 
     def parse_enums(self) -> list[EnumType]:
+        self._ensure_header_evidence()
         return _clang_enums.parse_enums(
             self._typedefs,
             self._enums,
@@ -1220,6 +1231,7 @@ class _ClangAstParser:
         return out
 
     def parse_typedef_abi_facts(self) -> dict[str, Fact[AbiFundamental]]:
+        self._ensure_header_evidence()
         return _typedef_abi_facts(self)
 
 
