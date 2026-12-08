@@ -300,6 +300,14 @@ def judge_device_source_removal(
     problems = []
     if observed != expected or result.verdict != "API_BREAK":
         problems.append(f"{result.verdict} with device findings {sorted(observed)}")
+    lost_mappings = {
+        "SOURCE_DECL_BINARY_SYMBOL_MISMATCH",
+        "SOURCE_TO_BINARY_MAPPING_CHANGED",
+    } & result.kinds
+    if lost_mappings:
+        problems.append(
+            f"unchanged provider reported lost mappings {sorted(lost_mappings)}"
+        )
     record(
         toolchain,
         "recovered_device_source" if recover else "complete_device_source_removal",

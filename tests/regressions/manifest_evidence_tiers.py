@@ -77,6 +77,7 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_source_input_completeness.py",
             "tests/test_pattern_preprocessor_scan_coverage.py",
             "tests/test_preprocessor_probe_families.py",
+            "tests/test_source_graph_build.py",
             "tests/test_source_replay_validation.py",
             "tests/test_sycl_source_replay.py",
             "tests/test_sycl_icpx.py",
@@ -96,6 +97,7 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
                 "macro_divergence",
                 "header_leak",
                 "source_removal",
+                "source_symbol_mapping",
             ),
             "probe_family": ("macro", "header"),
             "source_collection": (

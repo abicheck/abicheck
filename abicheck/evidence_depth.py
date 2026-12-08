@@ -38,7 +38,7 @@ genuinely need both:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from .model.evidence_depth_levels import USER_DEPTHS
@@ -46,6 +46,7 @@ from .model.evidence_depth_levels import USER_DEPTHS
 if TYPE_CHECKING:
     from .buildsource.model import LayerCoverage
     from .buildsource.pack import BuildSourcePack
+    from .buildsource.source_abi import SourceAbiSurface
     from .model import AbiSnapshot
     from .model.source_graph import SourceGraphSummary
 
@@ -156,9 +157,8 @@ def resolve_l5_source_graph(
         # known gap "A `--build-info` dump's L5 graph displaces the header
         # graph"). Only the closure is borrowed -- see
         # :func:`with_header_public_closure`.
-        return with_header_public_closure(
-            pack.source_graph, embedded_header_graph(snap)
-        )
+        graph = _with_source_mapping_coverage(pack.source_graph, pack.source_abi)
+        return with_header_public_closure(graph, embedded_header_graph(snap))
     if pack is None:
         # No pack at all: a plain header-only dump carries its header graph
         # on `surface_graph` alone (ADR-063 Phase 10 -- no synthesized pack).
@@ -171,6 +171,28 @@ def resolve_l5_source_graph(
     ):
         return embedded_header_graph(snap)
     return None
+
+
+def _with_source_mapping_coverage(
+    graph: SourceGraphSummary, surface: SourceAbiSurface | None
+) -> SourceGraphSummary:
+    """Correct stored graph stamps using the pack's recorded replay coverage."""
+    from .buildsource.fact_set import source_mapping_complete
+    from .model.source_graph_coverage import SOURCE_ABI_PASS
+
+    if (
+        surface is None
+        or not graph.extractor_passes.get(SOURCE_ABI_PASS)
+        or source_mapping_complete(surface)
+    ):
+        return graph
+    completed = dict(graph.extractor_passes)
+    completed.pop(SOURCE_ABI_PASS)
+    return replace(
+        graph,
+        extractor_passes=completed,
+        degraded_passes={**graph.degraded_passes, SOURCE_ABI_PASS: True},
+    )
 
 
 _PUBLIC_CLOSURE_EDGE = "SOURCE_DECLARES"

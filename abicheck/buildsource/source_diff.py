@@ -868,12 +868,9 @@ def _diff_mappings(old: SourceAbiSurface, new: SourceAbiSurface) -> list[Change]
         ):
             _emit(name, old_sym)
 
-    # Declaration's identity gone from the new surface while its symbol is still
-    # exported (stale export): L0 sees no removed symbol, so without this the
-    # source/API regression would be missed. Guarded by ``not in
-    # new_mapped_symbols`` so a decl that merely changed identity (e.g. a
-    # build-root path shift) but still provides the symbol is not falsely
-    # flagged.
+    # A stale export requires evidence that source replay saw all declarations.
+    if not source_families_allow_absence(new, "functions", "variables"):
+        return changes
     for name in sorted(set(old_map) - set(new_map)):
         sym = old_map.get(name) or ""
         if sym and sym in new_exports and sym not in new_mapped_symbols:

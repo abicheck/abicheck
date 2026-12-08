@@ -241,12 +241,23 @@ def surface_family_states(surface: SourceAbiSurface) -> dict[str, str]:
 
 
 def source_families_allow_absence(surface: SourceAbiSurface, *families: str) -> bool:
-    """Require complete collection for absence claims where states were recorded."""
+    """Require complete coverage of selected units and recorded families."""
+    coverage = surface.coverage if isinstance(surface.coverage, dict) else {}
+    selected = coverage.get("compile_units_selected")
+    parsed = coverage.get("compile_units_parsed")
+    if type(selected) is int and type(parsed) is int and parsed < selected:
+        # Rolled-up family states describe only the TUs that yielded facts.
+        return False
     states = surface_family_states(surface)
     return all(
         states.get(family, "complete") in {"complete", "empty-confirmed"}
         for family in families
     )
+
+
+def source_mapping_complete(surface: SourceAbiSurface) -> bool:
+    """Check the declaration families used to link the source graph."""
+    return source_families_allow_absence(surface, "functions", "variables", "types")
 
 
 def check_fact_set_compatibility(

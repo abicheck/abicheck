@@ -150,7 +150,10 @@ source surface with a partially recovered AST from an archived translation
 unit. Both comparisons preserve the observed device macro change. The
 checker reports the inline-function removal when collection completes and
 reports incomplete device source evidence when the AST cannot establish
-absence. Both comparisons reload the evidence from saved snapshots.
+absence. The incomplete replay also lowers source-to-binary mapping
+coverage. The checker preserves the export and withholds mapping-loss
+findings for the unparsed translation unit. Both comparisons reload the
+evidence from saved snapshots.
 
 The Khronos SYCL CTS at `9cdbac28` passed the `kernel`, `kernel_args`,
 `is_device_copyable`, `address_space`, `atomic_fence`, and `multi_ptr`

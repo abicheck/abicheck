@@ -378,7 +378,7 @@
       "abicheck/buildsource/source_extractors/launcher_env.py": "a84547b10b80a8d02c07c5f2a1949fdf661afc0abeaf7dae486e3a1d7762b470",
       "abicheck/buildsource/source_extractors/launcher_env_path.py": "9f746dd8170e1c6d2ff7289998e0e8738fe0bdc4c35edb06c39db2a5ebd5c16d",
       "abicheck/buildsource/source_graph.py": "28cb2b485ffcf276e9c751b99261cc2d3f4ab2ad440612ddb3111bc307372652",
-      "abicheck/buildsource/source_graph_build_source_abi.py": "abc43bd1d6845f2af8ae1ad868e5455962452d64838f6c0abedc281e244090ff",
+      "abicheck/buildsource/source_graph_build_source_abi.py": "55ecd8653d5f562f0a64553d26789bec08f62e89a809c546224a18513c5aaf1d",
       "abicheck/buildsource/source_link.py": "276c65e078749f19f0ed948c6f320da7f12ca6ba58ae7dbe64bc24f91a5493ac",
       "abicheck/buildsource/source_replay.py": "720a4223bb3401dc1ff0721e298cfc7a3636d4da550e18ce259945ac650be62d",
       "abicheck/buildsource/source_replay_pool.py": "9073d72dfb693fac045dc94dd8d03fb9ad3a6f653ddca15c712609a77302ece2",
@@ -392,8 +392,8 @@
       "abicheck/buildsource/type_graph_index.py": "95d0406943cb946b3366b6112e0c3e601dfdfc2711d2e8d60d6f063d44e3b3f7",
       "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342"
     },
-    "fingerprint": "2c0e6988dde2809ba2d0c408eee8b0024b53a300d81620ef369c1cc0e1d7c462",
+    "fingerprint": "7702376a654174c4c0c9c450e8dd1f3c3ceb3ee6891628aebc7d43d671052b6a",
     "generation": 23,
-    "reason": "Record literal integral static const values in DPC++ device source replay"
+    "reason": "Honor missing selected TUs in live and stored source-to-binary mapping coverage"
   }
 }

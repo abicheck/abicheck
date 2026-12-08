@@ -23,6 +23,7 @@ from dataclasses import dataclass
 import pytest
 
 from abicheck.buildsource.pack import BuildSourcePack
+from abicheck.buildsource.source_abi import SourceAbiSurface
 from abicheck.buildsource.source_graph_findings import diff_source_graph_findings
 from abicheck.evidence_depth import resolve_l5_source_graph, with_header_public_closure
 from abicheck.model import AbiSnapshot
@@ -244,6 +245,22 @@ def test_merge_is_identity_when_header_has_no_closure() -> None:
     )
     assert with_header_public_closure(pack_graph, header) is pack_graph
     assert with_header_public_closure(pack_graph, pack_graph) is pack_graph
+
+
+def test_stored_graph_uses_the_observed_source_coverage(tmp_path) -> None:
+    graph = SourceGraphSummary(extractor_passes={"source_abi": True})
+    surface = SourceAbiSurface(
+        coverage={"compile_units_parsed": 0, "compile_units_selected": 1}
+    )
+    pack = BuildSourcePack(root=tmp_path, source_graph=graph, source_abi=surface)
+    snap = AbiSnapshot(library="lib.so", version="new", build_source=pack)
+    resolved = resolve_l5_source_graph(snap, pack)
+    assert resolved is not None
+    assert resolved.degraded_passes == {"source_abi": True}
+    assert not resolved.extractor_passes
+    assert pack.source_graph is graph
+    assert graph.extractor_passes == {"source_abi": True}
+    assert not graph.degraded_passes
 
 
 def test_closure_edge_with_endpoint_missing_from_header_nodes_still_merges() -> None:
