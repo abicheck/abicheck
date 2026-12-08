@@ -226,7 +226,12 @@ def optional_coverage(
     from ..evidence_depth import header_graph_coverage, resolve_l5_source_graph
 
     if pack is not None:
-        return list(pack.manifest.coverage)
+        from .sycl_source_coverage import with_sycl_source_coverage
+
+        return [
+            with_sycl_source_coverage(row, pack.source_abi)
+            for row in pack.manifest.coverage
+        ]
     graph = resolve_l5_source_graph(snap, None) if snap is not None else None
     if graph is not None:
         return header_graph_coverage(graph)

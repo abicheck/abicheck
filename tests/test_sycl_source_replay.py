@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from abicheck.buildsource import pack_io
 from abicheck.buildsource.baseline_set import compute_snapshot_content_hash
 from abicheck.buildsource.build_evidence import BuildEvidence, CompileUnit
+from abicheck.buildsource.evidence_report import optional_coverage
+from abicheck.buildsource.inline import build_inline_coverage
+from abicheck.buildsource.model import CoverageStatus
 from abicheck.buildsource.pack import BuildSourcePack
 from abicheck.buildsource.source_abi import (
     SourceAbiSurface,
@@ -19,8 +24,13 @@ from abicheck.buildsource.source_extractors.clang import (
 )
 from abicheck.buildsource.sycl_source_diff import diff_sycl_device_source
 from abicheck.buildsource.sycl_source_replay import collect_sycl_device_replay
+from abicheck.compare.source_replay_twins import (
+    SOURCE_REPLAY_EVIDENCE,
+    drop_replay_twins,
+)
 from abicheck.errors import AstContextAmbiguousError
 from abicheck.extract.dpcpp_jobs import sycl_device_replay_job
+from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 
 
@@ -247,6 +257,100 @@ def test_static_const_integer_evidence_respects_the_sycl_context(tmp_path, devic
         (item.qualified_name, item.relations.get("constexpr_integer_value"))
         for item in facts.constexpr_values
     ] == expected
+
+
+@pytest.mark.parametrize(
+    ("replacement", "replay_kind", "header_kind"),
+    [
+        (
+            "",
+            ChangeKind.PARAM_DEFAULT_VALUE_REMOVED,
+            ChangeKind.PARAM_DEFAULT_VALUE_REMOVED,
+        ),
+        (
+            "p0=7",
+            ChangeKind.DEFAULT_ARGUMENT_CHANGED,
+            ChangeKind.PARAM_DEFAULT_VALUE_CHANGED,
+        ),
+    ],
+)
+def test_device_default_changes_keep_their_own_findings(
+    replacement, replay_kind, header_kind
+):
+    def side(value):
+        decl = SourceEntity(
+            id="function://lookup",
+            kind="function",
+            qualified_name="lookup",
+            mangled_name="_Z6lookupi",
+            signature_hash="lookup(int)",
+            value=value,
+        )
+        return SourceAbiSurface(
+            sycl_device_targets={
+                target: SourceAbiSurface(
+                    reachable_declarations=[decl],
+                    coverage={"compile_units_parsed": 1, "compile_units_selected": 1},
+                )
+                for target in ("spir64", "spir64_x86_64")
+            }
+        )
+
+    header = Change(header_kind, "_Z6lookupi", "Host declaration changed")
+    device_findings = [
+        replace(change, evidence_category=SOURCE_REPLAY_EVIDENCE)
+        for change in diff_sycl_device_source(side("p0=3"), side(replacement))
+    ]
+    assert [change.kind for change in device_findings] == [replay_kind, replay_kind]
+    assert drop_replay_twins([header, *device_findings]) == [header, *device_findings]
+
+
+@pytest.mark.parametrize(
+    ("parsed", "states", "expected", "detail"),
+    [
+        (1, {"functions": "complete"}, "present", "scope=full"),
+        (0, {}, "partial", "SYCL device spir64 (0/1 TUs parsed)"),
+        (
+            1,
+            {"functions": "partial"},
+            "partial",
+            "SYCL device spir64 (functions incomplete)",
+        ),
+    ],
+)
+def test_source_coverage_tracks_device_replay(
+    tmp_path, parsed, states, expected, detail
+):
+    surface = SourceAbiSurface(
+        reachable_macros=[
+            SourceEntity(id="macro://COUNT", kind="macro", qualified_name="COUNT")
+        ],
+        coverage={
+            "replay_scope": "full",
+            "compile_units_parsed": 1,
+            "compile_units_selected": 1,
+        },
+        sycl_device_targets={
+            "spir64": SourceAbiSurface(
+                coverage={
+                    "compile_units_parsed": parsed,
+                    "compile_units_selected": 1,
+                    "fact_family_states": states,
+                }
+            )
+        },
+    )
+    _, source, _ = build_inline_coverage(BuildEvidence(), True, surface, None)
+    assert source.status.value == expected
+    assert detail in source.detail
+    pack = BuildSourcePack(root=tmp_path, source_abi=surface)
+    recorded = replace(source, status=CoverageStatus.PRESENT, detail="host replay")
+    pack.manifest.coverage = [recorded]
+    (stored,) = optional_coverage(pack)
+    assert stored.status == source.status
+    if expected == "partial":
+        assert detail in stored.detail
+    assert recorded.status is CoverageStatus.PRESENT
 
 
 def test_two_frontend_jobs_with_same_triple_are_ambiguous(monkeypatch, tmp_path):

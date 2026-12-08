@@ -154,6 +154,10 @@ absence. The incomplete replay also lowers source-to-binary mapping
 coverage. The checker preserves the export and withholds mapping-loss
 findings for the unparsed translation unit. Both comparisons reload the
 evidence from saved snapshots.
+The L4 coverage row names incomplete or unavailable device projections
+even when host replay completes. Device-side default argument changes keep
+their target identity when a header-tier comparison reports a change to
+the same overload on the host.
 
 The Khronos SYCL CTS at `9cdbac28` passed the `kernel`, `kernel_args`,
 `is_device_copyable`, `address_space`, `atomic_fence`, and `multi_ptr`

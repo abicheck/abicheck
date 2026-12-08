@@ -24,6 +24,8 @@ from dataclasses import dataclass, field
 
 from .availability import FactStatus
 
+SYCL_DEVICE_SOURCE_MARKER = " [SYCL device "
+
 
 @dataclass
 class SyclPluginInfo:

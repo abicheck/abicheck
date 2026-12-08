@@ -1371,6 +1371,8 @@ def build_inline_coverage(
     extractors: list[ExtractorRecord] | tuple[ExtractorRecord, ...] = (),
 ) -> list[LayerCoverage]:
     """Build L3/L4/L5 coverage rows for an inline-collected pack (ADR-028 D7)."""
+    from .sycl_source_coverage import with_sycl_source_coverage
+
     if has_build:
         systems = sorted({g.kind for g in merged.generators}) or ["generic"]
         p02 = l3_coverage_fields(merged)  # P0.2 root-target-scoping fields
@@ -1415,27 +1417,25 @@ def build_inline_coverage(
             )
 
     if surface is not None:
-        any_entities = bool(
-            surface.reachable_declarations
-            or surface.reachable_types
-            or surface.reachable_macros
-            or surface.reachable_templates
-            or surface.reachable_inline_bodies
+        any_entities = any(
+            any(view.reachable_buckets().values())
+            for view in (surface, *surface.sycl_device_targets.values())
         )
         cov = surface.coverage or {}
         exported = int(cov.get("exported_symbols", 0) or 0)
         matched = int(cov.get("matched_symbols", 0) or 0)
-        zero_match_degraded = exported > 0 and matched == 0
-        l4 = LayerCoverage(
-            layer=DataLayer.L4_SOURCE_ABI.value,
-            status=CoverageStatus.PRESENT
-            if any_entities and not zero_match_degraded
-            else CoverageStatus.PARTIAL,
-            confidence=LayerConfidence.HIGH
-            if any_entities and not zero_match_degraded
-            else LayerConfidence.REDUCED,
-            detail=_l4_coverage_detail(surface),
-            elapsed_s=float(cov.get("elapsed_s", 0.0) or 0.0),
+        l4_present = any_entities and not (exported and not matched)
+        l4 = with_sycl_source_coverage(
+            LayerCoverage(
+                layer=DataLayer.L4_SOURCE_ABI.value,
+                status=CoverageStatus.PRESENT if l4_present else CoverageStatus.PARTIAL,
+                confidence=LayerConfidence.HIGH
+                if l4_present
+                else LayerConfidence.REDUCED,
+                detail=_l4_coverage_detail(surface),
+                elapsed_s=float(cov.get("elapsed_s", 0.0) or 0.0),
+            ),
+            surface,
         )
     else:
         l4 = LayerCoverage(

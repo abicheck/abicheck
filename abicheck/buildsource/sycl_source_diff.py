@@ -9,8 +9,10 @@ from typing import TYPE_CHECKING
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.sycl_facts import SYCL_DEVICE_SOURCE_MARKER
 from .source_abi import EVIDENCE_TIER_L4
 from .source_diff import diff_source_abi
+from .sycl_source_coverage import incomplete_device_units, unavailable_device_sources
 
 if TYPE_CHECKING:
     from .source_abi import SourceAbiSurface
@@ -20,8 +22,8 @@ def diff_sycl_device_source(
     old: SourceAbiSurface, new: SourceAbiSurface
 ) -> list[Change]:
     """Compare only like device contexts with all selected TUs present."""
-    old_unavailable = _unavailable_targets(old)
-    new_unavailable = _unavailable_targets(new)
+    old_unavailable = unavailable_device_sources(old)
+    new_unavailable = unavailable_device_sources(new)
     targets = (
         old.sycl_device_targets.keys()
         | new.sycl_device_targets.keys()
@@ -50,8 +52,8 @@ def _diff_device_target(
     new_unavailable: str | None,
 ) -> list[Change]:
     context = f"SYCL device {target}"
-    old_status = old_unavailable or _incomplete_replay(old)
-    new_status = new_unavailable or _incomplete_replay(new)
+    old_status = old_unavailable or incomplete_device_units(old)
+    new_status = new_unavailable or incomplete_device_units(new)
     if old_status or new_status:
         return [
             Change(
@@ -65,28 +67,6 @@ def _diff_device_target(
         ]
     assert old is not None and new is not None
     return [
-        replace(change, symbol=f"{change.symbol} [{context}]")
+        replace(change, symbol=f"{change.symbol}{SYCL_DEVICE_SOURCE_MARKER}{target}]")
         for change in diff_source_abi(old, new)
     ]
-
-
-def _unavailable_targets(surface: SourceAbiSurface) -> dict[str, str]:
-    legacy = surface.coverage.get("sycl_device_replay_unavailable")
-    unavailable = {"spir64": legacy} if isinstance(legacy, str) else {}
-    raw = surface.coverage.get("sycl_device_unavailable")
-    if isinstance(raw, dict):
-        unavailable.update(
-            (target, reason)
-            for target, reason in raw.items()
-            if isinstance(target, str) and isinstance(reason, str)
-        )
-    return unavailable
-
-
-def _incomplete_replay(surface: SourceAbiSurface | None) -> str:
-    if surface is None:
-        return "no device source projection"
-    coverage = surface.coverage
-    selected = coverage.get("compile_units_selected", 0)
-    parsed = coverage.get("compile_units_parsed", 0)
-    return "" if selected and parsed == selected else f"{parsed}/{selected} TUs parsed"

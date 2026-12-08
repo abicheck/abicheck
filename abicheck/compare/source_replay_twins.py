@@ -61,6 +61,7 @@ from ..model.change_catalog.assembled import (
     RISK_KINDS,
 )
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.sycl_facts import SYCL_DEVICE_SOURCE_MARKER
 
 #: The evidence bucket the L4 source replay tags its findings with (set by
 #: ``buildsource.evidence_report`` before the disposition pipeline runs).
@@ -376,6 +377,8 @@ def _pair_one_twin(
     for i, c in enumerate(changes):
         if c.kind is not twin.replay or c.evidence_category != SOURCE_REPLAY_EVIDENCE:
             continue
+        if SYCL_DEVICE_SOURCE_MARKER in c.symbol and c.symbol.endswith("]"):
+            continue  # The header observation belongs to the host context.
         key = twin.replay_key(c)
         candidates = [
             j
