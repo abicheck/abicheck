@@ -516,6 +516,7 @@ class TestMemberIndependence:
         collapsing six members' findings into one.
         """
         from abicheck.dumper_clang import _ClangAstParser
+        from abicheck.model import Visibility
 
         root = _rich_tree()
         with ast_acquisition_scope():
@@ -524,7 +525,9 @@ class TestMemberIndependence:
         assert first._template_param_kinds_by_qualname is (
             second._template_param_kinds_by_qualname
         )
-        assert first._exported_dynamic != second._exported_dynamic
+        assert first._visibility("a") is Visibility.PUBLIC
+        assert second._visibility("a") is Visibility.HIDDEN
+        assert second._visibility("b") is Visibility.PUBLIC
         for attr in (
             "_functions",
             "_variables",

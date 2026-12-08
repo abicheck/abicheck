@@ -25,7 +25,13 @@ from ..model.header_surface_inputs import (
 )
 
 
-def parse_class_of(parser: object, producer: str, exports: ExportTable) -> ParseClass:
+def parse_class_of(
+    parser: object,
+    producer: str,
+    exports: ExportTable,
+    *,
+    abi: CxxAbiTarget | None = None,
+) -> ParseClass:
     """The parse class the parser was built under.
 
     Step 1 records it from the parser. The language is the mode the parse
@@ -44,5 +50,7 @@ def parse_class_of(parser: object, producer: str, exports: ExportTable) -> Parse
         language = HeaderLanguage.CXX
     else:
         language = HeaderLanguage.C
-    abi = exported_cxx_abi(exports.dynamic | exports.static)
-    return ParseClass(language, CxxAbiTarget(abi) if abi else CxxAbiTarget.NONE)
+    if abi is None:
+        candidate = exported_cxx_abi(exports.dynamic | exports.static)
+        abi = CxxAbiTarget(candidate) if candidate else CxxAbiTarget.NONE
+    return ParseClass(language, abi)

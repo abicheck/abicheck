@@ -79,6 +79,7 @@ parsing, was not itself split out.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from .extract.builtin_abi import BuiltinAbi
@@ -272,6 +273,7 @@ class _ClangAstParser:
     """
 
     builtin_abi: BuiltinAbi | None = None
+    _deferred_header_evidence: Callable[[], None] | None = None
 
     def __init__(
         self,
@@ -283,6 +285,8 @@ class _ClangAstParser:
         target_triple: str | None = None,
         no_binary_evidence: bool = False,
         is_cxx: bool = True,
+        *,
+        prune_dependency_decls: bool = False,
     ) -> None:
         self._root = root
         # May be unavailable for synthetic/unit ASTs or an unprobeable
@@ -303,11 +307,9 @@ class _ClangAstParser:
         # unconditional gate broke self-comparison of unchanged plain-C
         # headers, reporting a spurious FUNC_LANGUAGE_LINKAGE_CHANGED).
         self._is_cxx = is_cxx
-        self._exported_dynamic = exported_dynamic
-        self._exported_static = exported_static
         # Workstream F S1 ("Header-only comparison"): see
         # `extract.headers.clang.context.visibility`'s own docstring.
-        self._no_binary_evidence = no_binary_evidence
+        self._prune_dependency_decls = no_binary_evidence or prune_dependency_decls
         self._exports = ExportTable.of(
             exported_dynamic, exported_static, no_binary_evidence
         )
@@ -749,7 +751,7 @@ class _ClangAstParser:
         predicate = self._dependency_predicate
         return (
             predicate is not None
-            and self._no_binary_evidence
+            and self._prune_dependency_decls
             and bool(name)
             and (kind in _FUNCTION_NODE_KINDS or kind == "VarDecl")
             and predicate(file)
@@ -816,13 +818,9 @@ class _ClangAstParser:
         See ``extract.headers.clang.context.visibility`` (the canonical
         implementation this delegates to) for the full contract.
         """
-        return _clang_context.visibility(
-            self._exported_dynamic,
-            self._exported_static,
-            mangled,
-            name,
-            no_binary_evidence=self._no_binary_evidence,
-        )
+        return bind_export(
+            _clang_context.export_lookup(mangled, name), self._exports
+        ).visibility
 
     @staticmethod
     def _symbol_candidates(mangled: str) -> tuple[str, ...]:
@@ -887,6 +885,11 @@ class _ClangAstParser:
 
     # ── parse_* (mirror _CastxmlParser's public surface) ─────────────────────
 
+    def _ensure_header_evidence(self) -> None:
+        """Prepare compiler evidence when consuming the parser directly."""
+        if self._deferred_header_evidence is not None:
+            self._deferred_header_evidence()
+
     def parse_functions(self) -> list[Function]:
         """Delegate to ``extract.headers.clang.functions.parse_functions``.
         ``default_value`` is passed as a bound-method reference (matching
@@ -896,6 +899,7 @@ class _ClangAstParser:
         ``diff_cxx_rules`` and so cannot be imported from the
         ``extract``-classified ``functions.py`` module directly.
         """
+        self._ensure_header_evidence()
         return _clang_functions.parse_functions(
             self._functions,
             type_identities=self._type_identities,
@@ -915,6 +919,7 @@ class _ClangAstParser:
         )
 
     def parse_variables(self) -> list[Variable]:
+        self._ensure_header_evidence()
         variables: list[Variable] = []
         redeclared = RedeclarationIdentity()  # out-of-line static member def
         for entry in self._variables:
@@ -1093,6 +1098,7 @@ class _ClangAstParser:
 
     def parse_types(self) -> list[RecordType]:
         """Pass expression evaluators across the header extraction boundary."""
+        self._ensure_header_evidence()
         records = _clang_records.parse_types(
             self._records,
             self._typedefs,
@@ -1172,6 +1178,7 @@ class _ClangAstParser:
         )
 
     def parse_enums(self) -> list[EnumType]:
+        self._ensure_header_evidence()
         return _clang_enums.parse_enums(
             self._typedefs,
             self._enums,
@@ -1224,6 +1231,7 @@ class _ClangAstParser:
         return out
 
     def parse_typedef_abi_facts(self) -> dict[str, Fact[AbiFundamental]]:
+        self._ensure_header_evidence()
         return _typedef_abi_facts(self)
 
 
@@ -1241,20 +1249,8 @@ _Decl = _clang_context._Decl
 _qualtype = _clang_context.qualtype
 
 
-def _node_file(node: dict[str, Any], current: str) -> str:
-    """The declaring file for *node*, honoring clang's sticky ``loc.file``."""
-    loc = node.get("loc")
-    if isinstance(loc, dict):
-        f = loc.get("file")
-        if isinstance(f, str) and f:
-            return f
-        for sub in ("expansionLoc", "spellingLoc"):
-            s = loc.get(sub)
-            if isinstance(s, dict):
-                sf = s.get("file")
-                if isinstance(sf, str) and sf:
-                    return sf
-    return current
+# Keep the parser-level name for callers that read the raw AST helpers.
+_node_file = _clang_context.node_file
 
 
 _node_line = _clang_context.node_line

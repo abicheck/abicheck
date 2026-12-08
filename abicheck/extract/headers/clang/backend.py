@@ -69,7 +69,11 @@ from ...compiler_driver import (
     resolve_dpcpp_acquisition,
 )
 from ...dependency_exclusion import active_dependency_roots
-from ...header_surface import HeaderRebinding, attach_rebinding, observation_input_key
+from ...header_surface import (
+    HeaderObservationSource,
+    attach_observation_source,
+    observation_input_key,
+)
 from ...path_aliases import absolutize_include_roots
 from ..ast_config import (
     _build_clang_header_command,
@@ -684,47 +688,49 @@ class ClangBackend:
         )
         parser = _ClangAstParser(
             ast_root,
-            r.exported_dynamic,
-            r.exported_static,
+            set(),
+            set(),
             public_header_paths=r.public_header_paths,
             public_dir_paths=r.public_dir_paths,
             target_triple=target_triple,
-            no_binary_evidence=r.no_binary_evidence,
+            prune_dependency_decls=r.no_binary_evidence,
             is_cxx=resolved_force_cpp,
         )
-        if resolved_force_cpp:
-            setattr(
-                parser,
-                "_abicheck_module_reexports",
-                collect_module_reexports(ast_root, r),
+
+        def prepare() -> None:
+            if resolved_force_cpp:
+                setattr(
+                    parser,
+                    "_abicheck_module_reexports",
+                    collect_module_reexports(ast_root, r),
+                )
+            # The same options the parse was given, in the same order (the
+            # ``gcc_options`` string, then ``gcc_option_tokens``): a probe that
+            # drops ``-m32`` measures the host's builtins, not the parsed target's.
+            parser.builtin_abi = probe_builtin_abi(
+                str(clang_bin), probe_option_tokens(r.gcc_options, r.gcc_option_tokens)
             )
-        # The same options the parse was given, in the same order (the
-        # ``gcc_options`` string, then ``gcc_option_tokens``): a probe that
-        # drops ``-m32`` measures the host's builtins, not the parsed target's.
-        parser.builtin_abi = probe_builtin_abi(
-            str(clang_bin), probe_option_tokens(r.gcc_options, r.gcc_option_tokens)
-        )
-        if parser.builtin_abi is None:
-            cache_dep_manifest.note_uncacheable()
-        if resolved_kind is None:
-            parser.enum_underlying_types = probe_enum_types(
-                r,
-                parser._enums,
-                clang_bin=clang_bin,
-                force_cpp=resolved_force_cpp,
-                run_ast=self.runner,
-            )
-        explicit_failed = False
-        if resolved_kind is None:  # a DPC++ dump keeps its facts unset
-            explicit = _explicit_instantiation_facts(
-                r,
-                ast_root,
-                clang_bin=clang_bin,
-                force_cpp=resolved_force_cpp,
-                run_ast=self.runner,
-            )
-            _apply_explicit_instantiations(parser, explicit)
-            explicit_failed = explicit is None
+            if parser.builtin_abi is None:
+                cache_dep_manifest.note_uncacheable()
+            if resolved_kind is None:  # a DPC++ dump keeps these facts unset
+                parser.enum_underlying_types = probe_enum_types(
+                    r,
+                    parser._enums,
+                    clang_bin=clang_bin,
+                    force_cpp=resolved_force_cpp,
+                    run_ast=self.runner,
+                )
+                explicit = _explicit_instantiation_facts(
+                    r,
+                    ast_root,
+                    clang_bin=clang_bin,
+                    force_cpp=resolved_force_cpp,
+                    run_ast=self.runner,
+                )
+                _apply_explicit_instantiations(parser, explicit)
+            parser._deferred_header_evidence = None
+
+        parser._deferred_header_evidence = prepare
         abi = (
             exported_cxx_abi(r.exported_dynamic | r.exported_static)
             if r.gcc_option_tokens != request.gcc_option_tokens
@@ -735,43 +741,24 @@ class ClangBackend:
                 surface_keys[0],
                 dependencies.manifest(),
                 repr(r.pruning_header_roots),
-                repr(
-                    tuple(
-                        parser.enum_underlying_types.get(str(enum.node.get("id")))
-                        for enum in parser._enums
-                    )
-                ),
             )
-            if surface_keys and not explicit_failed and parser.builtin_abi is not None
+            if surface_keys
             else None
         )
-        attach_rebinding(
+        attach_observation_source(
             parser,
-            HeaderRebinding(
+            HeaderObservationSource(
                 ExportTable.of(
                     r.exported_dynamic,
                     r.exported_static,
                     no_binary_evidence=r.no_binary_evidence,
                 ),
-                lambda exports: _ClangAstParser(
-                    ast_root,
-                    set(exports.dynamic),
-                    set(exports.static),
-                    public_header_paths=r.public_header_paths,
-                    public_dir_paths=r.public_dir_paths,
-                    target_triple=target_triple,
-                    no_binary_evidence=exports.no_binary_evidence,
-                    is_cxx=resolved_force_cpp,
-                ),
-                parser,
-                carried=("enum_underlying_types", "explicit_instantiations"),
-                binds_surface=True,
                 effective_abi=CxxAbiTarget(abi) if abi else CxxAbiTarget.NONE,
                 observation_key=observation_key,
-                observation_exports=ExportTable(
-                    no_binary_evidence=r.no_binary_evidence
-                    and active_dependency_roots() is not None
-                ),
+                dependency_scope=active_dependency_roots()
+                if r.no_binary_evidence
+                else None,
+                prepare=prepare,
             ),
         )
         stamped = cast(

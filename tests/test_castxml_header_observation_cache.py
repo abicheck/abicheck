@@ -6,6 +6,7 @@ from __future__ import annotations
 import shutil
 from contextlib import nullcontext
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -166,7 +167,8 @@ def test_observation_rebuilds_invalid_field_shapes(
         semantic_ir=SemanticIR(),
     )
     key = "a" * 64
-    load_or_observe(key, lambda: original)
+    acquire = partial(load_or_observe, key, cacheable=lambda: True)
+    acquire(lambda: original)
     store = TuParseStore(backend_cache_dir("header-observation-v1"))
     payload = store.lookup(key)
     assert payload is not None
@@ -174,8 +176,8 @@ def test_observation_rebuilds_invalid_field_shapes(
     store.publish(key, payload, ())
 
     replacement = replace(original, functions=())
-    assert load_or_observe(key, lambda: replacement) == replacement
-    assert load_or_observe(key, lambda: original) == replacement
+    assert acquire(lambda: replacement) == replacement
+    assert acquire(lambda: original) == replacement
 
 
 @pytest.mark.integration

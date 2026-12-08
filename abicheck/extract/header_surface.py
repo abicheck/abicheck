@@ -13,24 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""``observe()`` / ``bind()``: the header surface and its per-binary binding
-(ADR-097 D1).
-
-``observe()`` records what a header set declares under one compile
-configuration and parse class, with no export table. ``bind()`` decides,
-for one binary, which of those declarations it exports and under which
-spelling.
-
-Migration step 1 (ADR-097 "Migration"): ``bind()`` is still an identity
-over today's parse. The surface wraps the neutral parse, and binding re-runs
-the export-bound legacy parser on the same AST. Later steps move each
-export-dependent decision out of the parsers and into named rules here,
-under the equivalence harness in ``tests/test_header_surface_equivalence.py``.
-
-A backend opts in by attaching a :class:`HeaderRebinding` to its parser as
-``_abicheck_rebinding``: the export table the parser was built with and a
-factory that builds the same parser, over the same AST, for another table.
-"""
+"""Read one header surface and bind it independently for each binary (ADR-097)."""
 
 from __future__ import annotations
 
@@ -39,93 +22,47 @@ from copy import deepcopy
 from dataclasses import dataclass, replace
 from typing import Any
 
+from ..model.header_observation import HeaderSurface
 from ..model.header_surface_inputs import (
     NO_EXPORTS,
     CxxAbiTarget,
     ExportTable,
-    ParseClass,
 )
 from ..storage.code_identity import abicheck_code_fingerprint
 from ..storage.header_ast_cache import ast_acquisition_active, run_ast_acquisition
 from ..storage.header_observation_cache import load_or_observe
 from ..storage.tu_parse_store import content_key
 from . import cache_dep_manifest
-from .dependency_exclusion import active_dependency_roots
 from .header_ast_fields import (
     AST_SCOPE_ATTRIBUTES,
     HeaderAstFields,
     PrenormalizedHeaderAst,
     _HeaderAstParser,
     _normalize_header_ast_fields,
-    _parse_header_ast_legacy,
+    read_header_ast,
 )
 from .header_parse_class import parse_class_of as parse_class_of
 
-REBINDING_ATTRIBUTE = "_abicheck_rebinding"
 
-
-@dataclass(frozen=True, eq=False)
-class HeaderRebinding:
-    """How a parser re-reads its own AST under another export table.
-
-    ``factory`` builds the parser over the same AST for *exports*.
-    ``template`` is the parser this rebinding is attached to: the state a
-    backend stamped onto it after construction (probe results, toolchain
-    metadata, recorded limitations) does not depend on exports, so a
-    rebuilt parser carries it over: every attribute the constructor does not
-    set, plus the ``carried`` ones it sets and the backend then replaces.
-    """
+@dataclass(frozen=True)
+class HeaderObservationSource:
+    """The inputs to observing the AST and binding it for this dump."""
 
     exports: ExportTable
-    factory: Callable[[ExportTable], Any]
-    template: Any
-    #: Attributes the constructor initializes and the backend overwrites
-    #: afterwards with export-independent probe results.
-    carried: tuple[str, ...] = ()
-    #: The backend records all inputs for AST-free binding.
-    binds_surface: bool = False
     observation_key: str | None = None
-    effective_abi: CxxAbiTarget | None = None
-    observation_exports: ExportTable = NO_EXPORTS
-
-    def rebind(self, exports: ExportTable) -> Any:
-        parser = self.factory(exports)
-        own = vars(parser)
-        for name, value in vars(self.template).items():
-            if name == REBINDING_ATTRIBUTE:
-                continue
-            if name not in own or name in self.carried:
-                setattr(parser, name, value)
-        return parser
-
-    def neutral(self) -> Any:
-        return self.rebind(self.observation_exports)
+    effective_abi: CxxAbiTarget = CxxAbiTarget.NONE
+    dependency_scope: tuple[str, ...] | None = None
+    #: Optional compiler evidence that is only needed for a fresh observation.
+    prepare: Callable[[], None] | None = None
 
 
-@dataclass(frozen=True, eq=False)
-class HeaderSurface:
-    """What one header set declares, before any binary is consulted.
-
-    ``fields`` is the neutral observation. ``_rebinding`` is the step-1
-    seam that ``bind()`` re-parses through; it disappears once every
-    binding rule lives in ``bind()`` (ADR-097 step 7).
-    """
-
-    producer: str
-    parse_class: ParseClass
-    fields: HeaderAstFields
-    _rebinding: HeaderRebinding
+def attach_observation_source(parser: object, source: HeaderObservationSource) -> None:
+    setattr(parser, "_abicheck_observation_source", source)
 
 
-def attach_rebinding(parser: object, rebinding: HeaderRebinding) -> None:
-    # Spelled literally: the parser-interface test finds stamped attributes
-    # by their string name.
-    setattr(parser, "_abicheck_rebinding", rebinding)
-
-
-def rebinding_of(parser: object) -> HeaderRebinding | None:
-    rebinding = getattr(parser, REBINDING_ATTRIBUTE, None)
-    return rebinding if isinstance(rebinding, HeaderRebinding) else None
+def observation_source(parser: object) -> HeaderObservationSource | None:
+    source = getattr(parser, "_abicheck_observation_source", None)
+    return source if isinstance(source, HeaderObservationSource) else None
 
 
 def observation_input_key(
@@ -143,53 +80,56 @@ def observe(parser: object, *, producer: str) -> HeaderSurface:
 
 
 def _observe(parser: object, *, producer: str, publish: bool) -> HeaderSurface:
-    rebinding = rebinding_of(parser)
-    if rebinding is None:
-        raise TypeError(
-            f"{type(parser).__name__} has no {REBINDING_ATTRIBUTE}; "
-            "its backend does not support observe()/bind()"
-        )
-    parse_class = parse_class_of(parser, producer, rebinding.exports)
-    if rebinding.effective_abi is not None:
-        parse_class = replace(parse_class, cxx_abi=rebinding.effective_abi)
+    source = observation_source(parser)
+    if source is None:
+        raise TypeError(f"{type(parser).__name__} cannot observe a header surface")
+    parse_class = parse_class_of(
+        parser, producer, source.exports, abi=source.effective_abi
+    )
     root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
 
     def read_fields() -> HeaderAstFields:
-        return _normalized(rebinding.neutral(), producer)
+        if source.prepare is not None:
+            source.prepare()
+        return _normalized(parser, producer)
 
-    scope = (
-        parse_class,
-        *(tuple(getattr(parser, a, ())) for a in AST_SCOPE_ATTRIBUTES[1:]),
-        getattr(parser, "_target_triple", None),
-        active_dependency_roots()
-        if rebinding.observation_exports.no_binary_evidence
-        else None,
-    )
-    if rebinding.observation_key is not None:
-        key = content_key(
-            (rebinding.observation_key, repr(scope), abicheck_code_fingerprint())
+    def read_cached_fields(key: str) -> HeaderAstFields:
+        with cache_dep_manifest.recording() as supplementary:
+            return load_or_observe(
+                key,
+                read_fields,
+                publish=publish,
+                cacheable=lambda: supplementary.manifest() is not None,
+            )
+
+    scope = repr(
+        (
+            parse_class,
+            *(tuple(getattr(parser, a, ())) for a in AST_SCOPE_ATTRIBUTES[1:]),
+            getattr(parser, "_target_triple", None),
+            source.dependency_scope,
         )
+    )
+    if source.observation_key is not None:
+        key = content_key((source.observation_key, scope, abicheck_code_fingerprint()))
         fields = run_ast_acquisition(
             f"{producer}-persistent-surface",
             key,
-            lambda: load_or_observe(key, read_fields, publish=publish),
+            lambda: read_cached_fields(key),
+            witness=cache_dep_manifest.witnessed,
         )
     elif root is not None:
-        # Carried probe tables can contain Python object IDs. They distinguish
-        # local results but are meaningless in a persistent key.
-        key = repr(
-            (
-                id(root),
-                scope,
-                tuple(getattr(parser, name) for name in rebinding.carried),
-            )
-        )
+        key = repr((id(root), scope))
         fields = run_ast_acquisition(
-            f"{producer}-surface", key, read_fields, group=root
+            f"{producer}-surface",
+            key,
+            read_fields,
+            group=root,
+            witness=cache_dep_manifest.witnessed,
         )
     else:
         fields = read_fields()
-    return HeaderSurface(producer, parse_class, fields, rebinding)
+    return HeaderSurface(producer, parse_class, fields)
 
 
 def bind(
@@ -199,19 +139,15 @@ def bind(
     shared_ir: bool = False,
 ) -> HeaderAstFields:
     """*surface* as the binary with *exports* sees it."""
-    if surface._rebinding.binds_surface:
-        fields = surface.fields
-        # Snapshot consumers may annotate the legacy model instances in place.
-        # Keep those mutations out of the observation borrowed by other members.
-        member = deepcopy(fields, {id(fields.semantic_ir): fields.semantic_ir})
-        if exports == NO_EXPORTS:
-            return member
-        return _rebind_fields(
-            member, exports, surface.producer, normalize=not shared_ir, owned=True
-        )
+    fields = surface.fields
+    # Snapshot consumers may annotate the legacy model instances in place.
+    # Keep those mutations out of the observation borrowed by other members.
+    member = deepcopy(fields, {id(fields.semantic_ir): fields.semantic_ir})
     if exports == NO_EXPORTS:
-        return surface.fields
-    return _normalized(surface._rebinding.rebind(exports), surface.producer)
+        return member
+    return _rebind_fields(
+        member, exports, surface.producer, normalize=not shared_ir, owned=True
+    )
 
 
 def parse_header_ast_fields(
@@ -220,34 +156,26 @@ def parse_header_ast_fields(
     """Produce the header facts for the consumer's export table."""
     if isinstance(parser, PrenormalizedHeaderAst):
         return parser.normalized_fields
-    rebinding = rebinding_of(parser)
+    source = observation_source(parser)
+    if source is None:
+        return _normalized(parser, producer)
     shared = ast_acquisition_active()
-    if rebinding is not None and rebinding.binds_surface:
-        # A release can amortize publication across its members. A standalone
-        # dump can consume that cache and already has a whole-snapshot cache.
-        surface = _observe(parser, producer=producer, publish=shared)
-        if shared:
-            return bind(surface, rebinding.exports, shared_ir=True)
-        # Outside an acquisition scope the observation is freshly built or
-        # read from disk. Its mutable declarations can become this member's.
-        fields = surface.fields
-        if rebinding.exports == NO_EXPORTS:
-            return fields
-        return _rebind_fields(
-            fields, rebinding.exports, producer, normalize=False, owned=True
-        )
-    legacy = _parse_header_ast_legacy(parser, producer)
-    if shared and rebinding is not None:
-        semantic_ir = observe(parser, producer=producer).fields.semantic_ir
-    else:
-        semantic_ir = _normalize_header_ast_fields(legacy, producer=producer)
-    return replace(legacy, semantic_ir=semantic_ir)
+    # A release can amortize publication across its members. A standalone
+    # dump can consume that cache and already has a whole-snapshot cache.
+    surface = _observe(parser, producer=producer, publish=shared)
+    if shared:
+        return bind(surface, source.exports, shared_ir=True)
+    # Outside an acquisition scope the observation is freshly built or
+    # read from disk. Its mutable declarations can become this member's.
+    fields = surface.fields
+    if source.exports == NO_EXPORTS:
+        return fields
+    return _rebind_fields(fields, source.exports, producer, normalize=False, owned=True)
 
 
 def _normalized(parser: Any, producer: str) -> HeaderAstFields:
-    """The parse with its own ``SemanticIR``: the legacy intermediate's
-    placeholder never leaves ``extract/``."""
-    fields = _parse_header_ast_legacy(parser, producer)
+    """Read header declarations and their normalized semantic IR."""
+    fields = read_header_ast(parser, producer)
     return replace(
         fields, semantic_ir=_normalize_header_ast_fields(fields, producer=producer)
     )
