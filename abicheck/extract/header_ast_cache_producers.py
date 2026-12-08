@@ -77,6 +77,8 @@ CASTXML_AST_OUTPUT_MODULES: tuple[str, ...] = (
 
 #: Modules whose code determines the bytes of a stored clang entry.
 CLANG_AST_OUTPUT_MODULES: tuple[str, ...] = (
+    # Tracks headers excluded by the retry and publishes only complete parses.
+    "abicheck.extract.headers.clang.backend",
     # Decides what is published: compacted single document vs. the selected
     # DPC++ document, and whether a result is written at all.
     "abicheck.dumper_clang_errors",
@@ -116,11 +118,8 @@ NON_SHAPING_MODULES: dict[str, str] = {
     # retry re-resolves the same inputs. The resolved binary is already keyed by
     # the cache's tool identity, so this decision does not shape the stored entry.
     "abicheck.extract.compiler_driver": "pure driver and SYCL-mode decision over inputs already in the cache key",
-    # The failing-header retry calls back into the run to rebuild clang's
-    # input for the reduced header set. That input comes from the same
-    # builders the key's invocation digest calls, so it is keyed already.
-    "abicheck.extract.headers.clang.backend": "rebuilds the aggregate for a retry (`clang_aggregate_text`, keyed)",
     "abicheck.extract.headers.ast_config": "rebuilds the command line for a retry (keyed builder)",
+    "abicheck.extract.headers.clang.explicit_instantiation": "records facts after AST acquisition; its gap constant is only re-exported by the backend",
     "abicheck.extract.headers.clang_header_argv": "the body of that keyed builder, rendering the same argv",
     "abicheck.dumper_clang": "command-line helpers of that keyed builder",
     "abicheck._compiler_options": "command-line helpers of that keyed builder",

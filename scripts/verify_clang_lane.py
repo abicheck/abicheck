@@ -51,6 +51,7 @@ CLANG_SENSITIVE_TESTS: tuple[str, ...] = (
     "tests/test_clang_record_layout_dump.py",
     "tests/test_family_f8_target_parity.py",
     "tests/test_clang_header_backend_integration.py",
+    "tests/test_clang_header_observation.py",
     "tests/test_header_backend_parity_probes_integration.py",
     "tests/test_castxml_clang_parity_gate.py",
     "tests/test_clang_castxml_origin_parity.py",

@@ -48,7 +48,7 @@ from ....dumper_clang_errors import (
     run_clang_ast,
 )
 from ....errors import SnapshotError
-from ....model.header_surface_inputs import ExportTable
+from ....model.header_surface_inputs import CxxAbiTarget, ExportTable
 from ....storage.header_ast_cache import (
     _cache_path,
     ast_acquisition_active,
@@ -68,7 +68,8 @@ from ...compiler_driver import (
     resolve_clang_bin,
     resolve_dpcpp_acquisition,
 )
-from ...header_surface import HeaderRebinding, attach_rebinding
+from ...dependency_exclusion import active_dependency_roots
+from ...header_surface import HeaderRebinding, attach_rebinding, observation_input_key
 from ...path_aliases import absolutize_include_roots
 from ..ast_config import (
     _build_clang_header_command,
@@ -84,7 +85,7 @@ from ..toolchain import (
     _stamp_ast_parser,
     _tool_identity,
 )
-from .abi_target import with_binary_abi_target
+from .abi_target import exported_cxx_abi, with_binary_abi_target
 from .enum_probe import probe_enum_types
 from .error_header_retry import retry_excluding_error_headers
 from .explicit_instantiation import (
@@ -224,6 +225,7 @@ def clang_header_dump(
     resolved_lang_mode: str | None = None,
     _coordinated: bool = False,
     _expected_acquisition_key: str | None = None,
+    _surface_key_out: list[str] | None = None,
     run_ast: ClangAstRunner = run_clang_ast,
     _probe_only: bool = False,
 ) -> tuple[dict[str, Any], str | None, bool]:
@@ -364,6 +366,8 @@ def clang_header_dump(
             ),
             cache_dep_manifest.witnessed,
         )
+        if _surface_key_out is not None:
+            _surface_key_out.append(_entry_path(acquired).stem)
         return acquired
 
     def _command(
@@ -417,6 +421,8 @@ def clang_header_dump(
         cache_dep_manifest.note(manifest)
         root = cast("dict[str, Any]", _cached_result)
         _read_probes(root, headers, force_cpp, force_cpp20, system_includes, manifest)
+        if _surface_key_out is not None:
+            _surface_key_out.append(key)
         return root, resolved_kind, force_cpp
 
     if is_adaptivecpp_driver(clang_bin):
@@ -431,6 +437,7 @@ def clang_header_dump(
     module_input = clang_module_input(headers)
 
     def _write_agg(hdrs: list[Path]) -> None:
+        active_headers[:] = hdrs
         agg_path.write_text(clang_aggregate_text(hdrs), encoding="utf-8")
 
     _write_agg(active_headers)
@@ -533,8 +540,10 @@ def clang_header_dump(
             if result.returncode == 0
             else None
         )
-        cache_dep_manifest.note(manifest)
-        if manifest is not None:
+        # The retry depfile omits inputs of the excluded headers.
+        complete = active_headers == headers
+        cache_dep_manifest.note(manifest if complete else None)
+        if complete and manifest is not None:
             # Under the lookup path too: the memo handoff is keyed there.
             cache_dep_manifest.remember(str(cached), manifest)
             cache_dep_manifest.remember(str(write_cached), manifest)
@@ -542,6 +551,7 @@ def clang_header_dump(
         # stored, since no digest taken now describes what clang read.
         identities_stable = (
             identities_stable
+            and complete
             and manifest is not None
             and cache_dep_manifest.write_sidecar(write_cached, manifest)
         )
@@ -567,6 +577,8 @@ def clang_header_dump(
                 root,
                 still_valid=cache_dep_manifest.VerifiedGate(manifest),
             )
+        if _surface_key_out is not None and identities_stable:
+            _surface_key_out.append(write_key)
         return root, resolved_kind, cur_fcpp
     finally:
         parse_deps.close()
@@ -607,25 +619,28 @@ class ClangBackend:
                 exported=r.exported_dynamic | r.exported_static,
             ),
         )
-        ast_root, resolved_kind, resolved_force_cpp = clang_header_dump(
-            r.headers,
-            r.extra_includes,
-            compiler=r.compiler,
-            gcc_path=r.gcc_path,
-            gcc_prefix=r.gcc_prefix,
-            gcc_options=r.gcc_options,
-            gcc_option_tokens=r.gcc_option_tokens,
-            sysroot=r.sysroot,
-            nostdinc=r.nostdinc,
-            lang=r.lang,
-            extra_hash_dirs=r.extra_hash_dirs,
-            frontend_context=r.frontend_context,
-            pruning_header_roots=r.pruning_header_roots
-            if r.pruning_header_roots is not None
-            else tuple(r.public_header_paths + r.public_dir_paths),
-            exported_symbols=frozenset(r.exported_dynamic | r.exported_static),
-            run_ast=self.runner,
-        )
+        surface_keys: list[str] = []
+        with cache_dep_manifest.recording() as dependencies:
+            ast_root, resolved_kind, resolved_force_cpp = clang_header_dump(
+                r.headers,
+                r.extra_includes,
+                compiler=r.compiler,
+                gcc_path=r.gcc_path,
+                gcc_prefix=r.gcc_prefix,
+                gcc_options=r.gcc_options,
+                gcc_option_tokens=r.gcc_option_tokens,
+                sysroot=r.sysroot,
+                nostdinc=r.nostdinc,
+                lang=r.lang,
+                extra_hash_dirs=r.extra_hash_dirs,
+                frontend_context=r.frontend_context,
+                pruning_header_roots=r.pruning_header_roots
+                if r.pruning_header_roots is not None
+                else tuple(r.public_header_paths + r.public_dir_paths),
+                exported_symbols=frozenset(r.exported_dynamic | r.exported_static),
+                _surface_key_out=surface_keys,
+                run_ast=self.runner,
+            )
         is_cl_mode = _effective_driver_mode_is_cl(
             is_cl_style_driver_name(clang_bin), r.gcc_options, r.gcc_option_tokens
         )
@@ -685,6 +700,8 @@ class ClangBackend:
         parser.builtin_abi = probe_builtin_abi(
             str(clang_bin), probe_option_tokens(r.gcc_options, r.gcc_option_tokens)
         )
+        if parser.builtin_abi is None:
+            cache_dep_manifest.note_uncacheable()
         if resolved_kind is None:
             parser.enum_underlying_types = probe_enum_types(
                 r,
@@ -693,6 +710,7 @@ class ClangBackend:
                 force_cpp=resolved_force_cpp,
                 run_ast=self.runner,
             )
+        explicit_failed = False
         if resolved_kind is None:  # a DPC++ dump keeps its facts unset
             explicit = _explicit_instantiation_facts(
                 r,
@@ -702,6 +720,27 @@ class ClangBackend:
                 run_ast=self.runner,
             )
             _apply_explicit_instantiations(parser, explicit)
+            explicit_failed = explicit is None
+        abi = (
+            exported_cxx_abi(r.exported_dynamic | r.exported_static)
+            if r.gcc_option_tokens != request.gcc_option_tokens
+            else None
+        )
+        observation_key = (
+            observation_input_key(
+                surface_keys[0],
+                dependencies.manifest(),
+                repr(r.pruning_header_roots),
+                repr(
+                    tuple(
+                        parser.enum_underlying_types.get(str(enum.node.get("id")))
+                        for enum in parser._enums
+                    )
+                ),
+            )
+            if surface_keys and not explicit_failed and parser.builtin_abi is not None
+            else None
+        )
         attach_rebinding(
             parser,
             HeaderRebinding(
@@ -722,6 +761,13 @@ class ClangBackend:
                 ),
                 parser,
                 carried=("enum_underlying_types", "explicit_instantiations"),
+                binds_surface=True,
+                effective_abi=CxxAbiTarget(abi) if abi else CxxAbiTarget.NONE,
+                observation_key=observation_key,
+                observation_exports=ExportTable(
+                    no_binary_evidence=r.no_binary_evidence
+                    and active_dependency_roots() is not None
+                ),
             ),
         )
         stamped = cast(

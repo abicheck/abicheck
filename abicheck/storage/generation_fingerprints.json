@@ -38,7 +38,7 @@
       "abicheck/extract/debug_layout_semantic_ir.py": "b4cc00e22312c64e6905ef0aa6a716e3feb258be48f93a20ee1b6472aa69e89a",
       "abicheck/extract/debug_section_presence.py": "7604222ad6db748c6772539dbafd1ac4cedf0f580b9a258d2a4ec2959dd82f57",
       "abicheck/extract/declaration_provenance.py": "4e15f22d3ce0b8580c92194f9b8376363a4f5362bdce5b3cd7a366b16f566e03",
-      "abicheck/extract/dependency_exclusion.py": "0df4685014893a9b463aeda47c08fca3b0244455325e96f2991e0cdd506287dc",
+      "abicheck/extract/dependency_exclusion.py": "19e89c24283d10700af2b725896cf9f68b52d9df1a1a9f72879051df17c6902c",
       "abicheck/extract/dependency_header_roots.py": "1eaf11025d92166b6c05dfbc73e52eb859225dc33200905fbf179f2fb61b789a",
       "abicheck/extract/detached_debug.py": "c20829397d3ac53e2e1dd3f4bc23a92098daadc566c745458aac94a7f6ce0c3a",
       "abicheck/extract/digest_memo.py": "babd25889fb4ac54b8defd27ea009fc2e125085c5692f5a4d864aec5491fbee9",
@@ -86,7 +86,7 @@
       "abicheck/extract/extraction_limitations.py": "b37f010164cf4e3e10e39a3cbb009e23b521244608da9269771e6c70806b4340",
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
       "abicheck/extract/header_ast_backend.py": "f4780958fa3781a21ea52af883047a2d175d3484d5b80b011ec7494029fb6696",
-      "abicheck/extract/header_ast_cache_producers.py": "aa85ae5d148526267f600b0972ca89afc27b6b8cb3f51b4c781a1526773600b4",
+      "abicheck/extract/header_ast_cache_producers.py": "87cba35ec2efc3f933bb35c37d2f92080679d57d791d33e2417f637854e6fe81",
       "abicheck/extract/header_ast_fields.py": "73a89e2224c1aff8ade81991a173938d7301073dfed81a79a483c9f30d381b8a",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_binding.py": "f3f1c4c6a0a37c359c39342e97cc170485930c248afc5910e57e18024a7fa4bb",
@@ -95,7 +95,7 @@
       "abicheck/extract/header_order_witness.py": "40a29ffe7ed3751f9bb8e3bbce7f49011569b9d1d0d99947641d9ba178982966",
       "abicheck/extract/header_parse_class.py": "da3f50e0b1348f6027ec1bc555d1cfd5135193adc1a83df3c62e63ec974c6825",
       "abicheck/extract/header_scan_memo.py": "56f79b5316354b938b08a5f29779c3aaf40481892d947784ec2adb48ab5e83fb",
-      "abicheck/extract/header_surface.py": "22473de274f7d9e91180f9a4ceca98b4e32a5ce346df9795579e3065752038a7",
+      "abicheck/extract/header_surface.py": "09f221792c12c99fd596be91cbec0c8129159dfba6699bd814aac395e44194f8",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
       "abicheck/extract/headers/ast_config.py": "b395ba02ac0231081022293493b9979f4436c42cca284535f7148b2580dbcd7c",
@@ -150,7 +150,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
-      "abicheck/extract/headers/clang/backend.py": "25d1076fe0c940d06b4b6b9d139b06757647490df066405b5157a8553adfae8f",
+      "abicheck/extract/headers/clang/backend.py": "419f70788cef9ed8880c16326306e4bf951ad5ba792a53e584a00b405feba301",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "acdcba8c1889acebc0e65f87c7557f00d1c1af51d502aeea3654984e052b89a5",
@@ -305,9 +305,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "5ba6febc4b13019cc34bf491dc561825f63026143569a07bbcead88f7c085c01",
+    "fingerprint": "aa30d25ac258d795c5f56f8804cbad5713e54a951df8e04edd6e1cbd8bc276bd",
     "generation": 140,
-    "reason": "Compare recursive SYCL SPIR-V device types through validated forward pointers."
+    "reason": "Record recursive SYCL device type evidence after syncing Clang header observation from main."
   },
   "resolver": {
     "files": {
