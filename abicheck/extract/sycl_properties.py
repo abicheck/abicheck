@@ -48,6 +48,7 @@ _GLOBALS = "SYCL/device globals"
 _SPEC = "SYCL/specialization constants"
 _SPEC_DEFAULTS = "SYCL/specialization constants default values"
 _EXPORTED = "SYCL/exported symbols"
+_IMPORTED = "SYCL/imported symbols"
 _NO_ID = 0xFFFFFFFF  # a padding element of a composite constant
 _NAME_LIMIT = 64 * 1024
 _NAME_CHUNK_SIZE = 256
@@ -318,6 +319,7 @@ def _read_image_evidence(
     image: _Image,
     descriptor: _DeviceImage,
     kernels: set[str] | None,
+    registered_entries: set[str] | None,
     row: dict[str, Any],
     local_constants: dict[int, _LocalSpecialization],
 ) -> None:
@@ -365,6 +367,9 @@ def _read_image_evidence(
             if linkage is not None and kernels <= linkage.entries:
                 row["kernel_linkage"] = {
                     "target": target,
+                    "registered": (
+                        None if registered_entries is None else bool(registered_entries)
+                    ),
                     "exports": linkage.exports,
                     "kernels": {
                         name: calls
@@ -508,6 +513,7 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         order: list[tuple[str, _SpecializationLayout | None]] = []
         blob: bytes | None = None
         exports_read = True
+        declared_imports: set[str] | None = set()
         spec_constants_read = True
         kernel_names: set[str] | None = None
         for _slot, name, begin, end in group:
@@ -516,6 +522,11 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
             if name == _EXPORTED and not complete:
                 # Bad bounds or an unreadable entry: the list is not known.
                 exports_read = False
+            if name == _IMPORTED and declared_imports is not None:
+                if complete:
+                    declared_imports.update(prop for prop, _ in props)
+                else:
+                    declared_imports = None
             if name == _SPEC and not complete:
                 spec_constants_read = False
             if name == _KERNEL_NAMES:
@@ -569,14 +580,16 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         else:
             row.pop("exported_symbols", None)
         table = tables.get((group[0][0], group[-1][0] + _SET_SIZE))
+        registered_entries = (
+            _entry_names(image, *table.entries) if table is not None else None
+        )
         if not spec_constants_read:
             row["spec_constant_count"] = None
         elif table is not None:
             row["spec_constant_count"] = [len(order)]
         if kernel_names is None and table is not None:
-            names = _entry_names(image, *table.entries)
-            if names is not None and exports_read:
-                kernel_names = names.difference(row["exported_symbols"])
+            if registered_entries is not None and exports_read:
+                kernel_names = registered_entries.difference(row["exported_symbols"])
             else:
                 row["registered_kernel_count"] = None
         if kernel_names is not None:
@@ -586,6 +599,12 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         else:
             row["kernels"].sort()
         if table is not None:
-            _read_image_evidence(image, table, kernel_names, row, local_constants)
+            _read_image_evidence(
+                image, table, kernel_names, registered_entries, row, local_constants
+            )
+        if "kernel_linkage" in row:
+            row["kernel_linkage"]["declared_imports"] = (
+                sorted(declared_imports) if declared_imports is not None else None
+            )
         rows.append(row)
     return rows

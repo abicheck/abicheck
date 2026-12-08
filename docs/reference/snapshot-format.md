@@ -662,10 +662,13 @@ direct-call linkage from registered OpenCL SPIR-V images. Its array follows
 the kernel-requirement image order. An image record contains the target,
 the names of its explicitly exported function definitions, and a sparse
 mapping from registered kernel names to reachable `defined` and `required`
-functions. A null element marks unavailable linkage evidence. The checker
-uses this fact to identify a missing device definition when a kernel starts
-importing a function it previously defined and no replacement image on that
-target provides it.
+functions. The optional `registered` flag records whether the image's
+registration table has an entry. A null flag means that the table was
+unreadable. The `declared_imports` list records the wrapper's declared device
+dependencies. A null element marks unavailable linkage evidence.
+The checker uses these facts when a kernel's previous definition or
+registered provider for a required function disappears. Images with a
+known-empty registry are excluded from the replacement providers.
 
 The checker uses the registered target identity on these rows to compare
 launch requirements for kernels present in multiple images. Conflicting

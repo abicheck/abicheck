@@ -402,7 +402,13 @@ argument but omits the OpenCL C helper. The kernel's SPIR-V call graph now
 reaches an import for `twice`, which the original image defined. Both live
 and saved comparisons report `SYCL_DEVICE_EXPORT_REMOVED` for that kernel
 and target. The frozen client fails at device link time. A replacement
-definition on the same target suppresses this finding.
+provider on the same target suppresses this finding when its image has a
+registered entry. In the companion-image controls, the exported SPIR-V code
+and export property stay identical while the `twice` entry is registered or
+withdrawn. The registered provider restores the launch. Removing that entry
+from an existing provider produces the linkage finding again, even when the
+caller's SPIR-V remains identical. A kernel-name property alone leaves an
+empty registration table, which DPC++ 2026.2 also rejects in the control.
 
 The function-object case uses its C++ type as the implicit kernel name.
 Checker identifies the wider scalar member under that name, and OpenCL

@@ -83,7 +83,28 @@ def test_offline_linked_opencl_c_device_definition_removed(tmp_path, toolchain):
             unavailable=reason,
         )
         pytest.skip(reason)
-    assert sycl_mixed_opencl.judge(tmp_path, toolchain, missing_helper=True) == []
+    assert (
+        sycl_mixed_opencl.judge(tmp_path, toolchain, case=sycl_mixed_opencl.MISSING)
+        == []
+    )
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize(
+    "case",
+    [
+        sycl_mixed_opencl.REGISTERED,
+        sycl_mixed_opencl.UNREGISTERED,
+        sycl_mixed_opencl.PROPERTY_ONLY,
+        sycl_mixed_opencl.REGISTRATION_REMOVED,
+    ],
+    ids=["registered", "unregistered", "property_only", "registration_removed"],
+)
+def test_offline_linked_opencl_c_provider_registration(tmp_path, toolchain, case):
+    if reason := sycl_mixed_opencl.unavailable(toolchain):
+        record(toolchain, case.name, expected=case.kinds, unavailable=reason)
+        pytest.skip(reason)
+    assert sycl_mixed_opencl.judge(tmp_path, toolchain, case=case) == []
 
 
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)

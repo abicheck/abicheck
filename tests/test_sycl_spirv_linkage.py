@@ -74,12 +74,16 @@ def test_spirv_linkage_scopes_transitive_calls_to_the_reaching_kernel(order, lin
     assert read_kernel_linkage(data[:-4]) is None
 
 
-def _row(target, kernels, *, exports=(), declared=(), calls=None):
+def _row(
+    target, kernels, *, exports=(), declared=(), imports=(), calls=None, registered=None
+):
     return {
         "kernels": kernels,
         "exported_symbols": list(declared),
         "kernel_linkage": {
             "target": target,
+            "registered": registered,
+            "declared_imports": list(imports),
             "exports": list(exports),
             "kernels": calls or {},
         },
@@ -92,6 +96,9 @@ def _row(target, kernels, *, exports=(), declared=(), calls=None):
         ([], True),
         ([_row("spir64", [], exports=("twice",))], False),
         ([_row("spir64", [], declared=("twice",))], False),
+        ([_row("spir64", [], exports=("twice",), registered=True)], False),
+        ([_row("spir64", [], exports=("twice",), registered=False)], True),
+        ([_row("spir64", [], declared=("twice",), registered=False)], True),
         ([_row("spir64_x86_64", [], exports=("twice",))], True),
         ([_row("spir64", ["calling_kernel"])], False),
         ([{"kernel_arguments": {"target": "spir64", "arguments": None}}], False),
@@ -142,3 +149,28 @@ def test_incomplete_image_inventory_leaves_device_linkage_undecided():
     ]
     new.sycl_images = [image, image]
     assert compare_sycl_kernels(old, new) == []
+
+
+@pytest.mark.parametrize(
+    ("registered", "declared_imports", "reported"),
+    [(True, ("twice",), True), (None, ("twice",), False), (True, (), False)],
+)
+def test_registration_loss_requires_a_previously_confirmed_provider(
+    registered, declared_imports, reported
+):
+    caller = _row(
+        "spir64",
+        ["kernel"],
+        imports=declared_imports,
+        calls={"kernel": {"defined": [], "required": ["twice"]}},
+    )
+    previous = _row(
+        "spir64", [], exports=("twice",), declared=("twice",), registered=registered
+    )
+    replacement = _row(
+        "spir64", [], exports=("twice",), declared=("twice",), registered=False
+    )
+    changes = compare_sycl_linkage([caller, previous], [caller, replacement], set())
+    assert [
+        (change.symbol, change.old_value, change.new_value) for change in changes
+    ] == ([("twice", "provided", "required")] if reported else [])

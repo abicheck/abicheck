@@ -171,6 +171,12 @@ def _kernel_linkage_codec(value: Any) -> list[dict[str, Any] | None]:
             return True
         if not isinstance(row, dict) or not isinstance(row.get("target"), str):
             return False
+        if row.get("registered") is not None and type(row["registered"]) is not bool:
+            return False
+        if row.get("declared_imports") is not None and not names(
+            row["declared_imports"]
+        ):
+            return False
         kernels = row.get("kernels")
         return (
             names(row.get("exports"))

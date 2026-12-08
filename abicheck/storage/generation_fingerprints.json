@@ -271,7 +271,7 @@
       "abicheck/extract/sycl_images.py": "aea791654208e593b692a8f46687042c60307867cce97f94a0ed76681708b52e",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "f53ed3f5f2c334e9a3bec7ba679ac0f7ae61153ef241ea96d7e3454243f9aebe",
-      "abicheck/extract/sycl_properties.py": "de0a5a3943220333b6e650b1e5662620179b0e8896767c850968dc7e2c6e96dd",
+      "abicheck/extract/sycl_properties.py": "c641d2d84f6519ff01bd0078f6dfd0150443cc42addd3ce42dde745891d0c07e",
       "abicheck/extract/sycl_runtime_versions.py": "33627d1269b241a9d55f9f177e501bd9ce066697202ab38ed8b4c0db2a3a89b2",
       "abicheck/extract/sycl_spirv_arguments.py": "138506487052f1ca98087c96de40be368b7cc2d5a93b6727ccdb22349408117b",
       "abicheck/extract/sycl_spirv_linkage.py": "4831213ee2594ed80af55793fa6f35d328deca7711117403af52e2cf76e7401c",
@@ -305,9 +305,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "b88e4fd181503aaa8db6b036ca697e4cb02aa60af6d0d22b39a05dd501270d60",
+    "fingerprint": "54fdc3c08b333b5d0c14bb619e785d72e7ee6a4e40e28d863a31212dc919eab9",
     "generation": 139,
-    "reason": "Preserve direct SPIR-V device call linkage for registered SYCL kernels"
+    "reason": "Use DPC++ entry-table registration and imports to resolve SYCL device providers"
   },
   "resolver": {
     "files": {

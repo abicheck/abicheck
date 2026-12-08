@@ -6,9 +6,11 @@ from __future__ import annotations
 import os
 import platform
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
 
 from elftools.elf.elffile import ELFFile
+from elftools.elf.sections import SymbolTableSection
 
 from abiforge.run.sycl_dpcpp import _compile, _run
 from abiforge.run.sycl_toolchains import SyclToolchain, record
@@ -23,6 +25,8 @@ _DEVICE = "spir64-unknown-unknown"
 _TOOLS = ("clang", "llvm-link", "llvm-spirv", "clang-offload-wrapper")
 _REJECTED_WIDTH = "UR_RESULT_ERROR_INVALID_KERNEL_ARGUMENT_SIZE"
 _MISSING_HELPER = "Symbols not found: [ twice ]"
+_UNREGISTERED_HELPER = "No device image found for external symbol twice"
+_DEVICE_REQUIREMENTS = "[SYCL/device requirements]\n"
 _DEVICE_SOURCE = """#include <sycl/sycl.hpp>
 extern "C" SYCL_EXTERNAL int twice(int);
 class MixedOpenCL;
@@ -68,6 +72,76 @@ int main() try {
 """
 
 
+@dataclass(frozen=True)
+class Case:
+    name: str
+    scalar: str
+    verdict: str
+    finding: tuple[str, str, str, str, str] | None
+    rejection: str = ""
+    link_helper: bool = False
+    provider_entries: str | None = None
+    previous_provider_entries: str | None = None
+    provider_kernel_property: bool = False
+
+    @property
+    def kinds(self) -> tuple[str, ...]:
+        return (self.finding[0],) if self.finding is not None else ()
+
+
+WIDTH = Case(
+    EDIT,
+    "long",
+    "COMPATIBLE_WITH_RISK",
+    (KIND, _KERNEL, "spir64", "(ptr64[5], i32)", "(ptr64[5], i64)"),
+    rejection=_REJECTED_WIDTH,
+    link_helper=True,
+)
+_MISSING_FINDING = (
+    LOST_HELPER_KIND,
+    "twice",
+    f"{_KERNEL} on spir64",
+    "defined",
+    "required",
+)
+MISSING = Case(
+    LOST_HELPER_EDIT, "int", "BREAKING", _MISSING_FINDING, rejection=_MISSING_HELPER
+)
+UNREGISTERED = Case(
+    "offline_opencl_c_unregistered_provider",
+    "int",
+    "BREAKING",
+    _MISSING_FINDING,
+    rejection=_UNREGISTERED_HELPER,
+    provider_entries="",
+)
+PROPERTY_ONLY = Case(
+    "offline_opencl_c_provider_with_kernel_property_only",
+    "int",
+    "BREAKING",
+    _MISSING_FINDING,
+    rejection=_UNREGISTERED_HELPER,
+    provider_entries="",
+    provider_kernel_property=True,
+)
+REGISTERED = Case(
+    "offline_opencl_c_registered_provider",
+    "int",
+    "NO_CHANGE",
+    None,
+    provider_entries="twice\n",
+)
+REGISTRATION_REMOVED = Case(
+    "offline_opencl_c_provider_loses_registration",
+    "int",
+    "BREAKING",
+    (LOST_HELPER_KIND, "twice", f"{_KERNEL} on spir64", "provided", "required"),
+    rejection=_UNREGISTERED_HELPER,
+    provider_entries="",
+    previous_provider_entries="twice\n",
+)
+
+
 def _llvm_tools(toolchain: SyclToolchain) -> Path | None:
     driver = shutil.which(toolchain.cxx)
     if driver is None:
@@ -90,7 +164,13 @@ def unavailable(toolchain: SyclToolchain) -> str | None:
 
 
 def _build_library(
-    toolchain: SyclToolchain, llvm: Path, side: Path, helper: Path | None, scalar: str
+    toolchain: SyclToolchain,
+    llvm: Path,
+    side: Path,
+    helper: Path | None,
+    scalar: str,
+    *,
+    companion: tuple[Path, str, bool] | None = None,
 ) -> Path:
     side.mkdir()
     (side / "kernel.cpp").write_text(_DEVICE_SOURCE.replace("SCALAR", scalar))
@@ -99,7 +179,10 @@ def _build_library(
         '#include "api.h"\nextern "C" int mixed_anchor() { return 17; }\n'
     )
     (side / "entries.txt").write_text(f"{_KERNEL}\n")
-    (side / "properties.txt").write_text("[SYCL/device requirements]\n")
+    properties = _DEVICE_REQUIREMENTS
+    if companion is not None:
+        properties += "[SYCL/imported symbols]\ntwice=1|1\n"
+    (side / "properties.txt").write_text(properties)
     _compile(
         toolchain.command(
             "-fsycl-targets=spir64",
@@ -127,22 +210,36 @@ def _build_library(
         ],
         side,
     )
-    _compile(
-        [
-            str(llvm / "clang-offload-wrapper"),
-            f"-host={_HOST}",
-            "-kind=sycl",
-            "-target=spir64",
-            "-format=spirv",
-            "-entries=entries.txt",
-            "-properties=properties.txt",
-            "-emit-reg-funcs",
-            "linked.spv",
-            "-o",
-            "wrapper.bc",
-        ],
-        side,
-    )
+    images = [side / "linked.spv"]
+    wrap = [
+        str(llvm / "clang-offload-wrapper"),
+        f"-host={_HOST}",
+        "-kind=sycl",
+        "-target=spir64",
+        "-format=spirv",
+        "-entries=entries.txt",
+        "-properties=properties.txt",
+        "-emit-reg-funcs",
+        "linked.spv",
+    ]
+    if companion is not None:
+        provider, entries, kernel_property = companion
+        (side / "provider.entries").write_text(entries)
+        properties = _DEVICE_REQUIREMENTS + "[SYCL/exported symbols]\ntwice=1|1\n"
+        if kernel_property:
+            properties += "[SYCL/kernel names]\ncompanion=1|1\n"
+        (side / "provider.properties").write_text(properties)
+        wrap.extend(
+            [
+                "-target=spir64",
+                "-format=spirv",
+                "-entries=provider.entries",
+                "-properties=provider.properties",
+                str(provider),
+            ]
+        )
+        images.append(provider)
+    _compile([*wrap, "-o", "wrapper.bc"], side)
     _compile(
         [str(llvm / "clang"), "-c", "-fPIC", "wrapper.bc", "-o", "wrapper.o"], side
     )
@@ -164,11 +261,29 @@ def _build_library(
     )
     library = side / "libmixed.so"
     with library.open("rb") as stream:
-        section = ELFFile(stream).get_section_by_name(
-            "__CLANG_OFFLOAD_BUNDLE__sycl-spir64"
-        )
-        if section is None or section.data() != (side / "linked.spv").read_bytes():
-            raise RuntimeError("the host link changed the packaged SPIR-V image")
+        elf = ELFFile(stream)
+        section = elf.get_section_by_name("__CLANG_OFFLOAD_BUNDLE__sycl-spir64")
+        table = elf.get_section_by_name(".symtab")
+        if section is None or not isinstance(table, SymbolTableSection):
+            raise RuntimeError(
+                "the host link omitted the wrapped SPIR-V section or symbol table"
+            )
+        data = section.data()
+        for index, image in enumerate(images):
+            symbols = table.get_symbol_by_name(f".sycl_offloading.{index}.data")
+            if not symbols or len(symbols) != 1:
+                raise RuntimeError(
+                    f"the host link omitted the SPIR-V symbol for image {index}"
+                )
+            offset = symbols[0]["st_value"] - section["sh_addr"]
+            end = offset + symbols[0]["st_size"]
+            if (
+                not 0 <= offset < end <= len(data)
+                or data[offset:end] != image.read_bytes()
+            ):
+                raise RuntimeError(
+                    f"the host link changed the SPIR-V payload of image {index}"
+                )
     return library
 
 
@@ -183,9 +298,7 @@ def _build_consumer(toolchain: SyclToolchain, side: Path, scalar: str) -> Path:
     return side / "consumer"
 
 
-def judge(
-    root: Path, toolchain: SyclToolchain, *, missing_helper: bool = False
-) -> list[str]:
+def judge(root: Path, toolchain: SyclToolchain, *, case: Case = WIDTH) -> list[str]:
     """Build and launch the same wrapped images that abicheck compares."""
     from abicheck.serialization import save_snapshot
     from abiforge.checkers import abicheck_cli
@@ -195,7 +308,12 @@ def judge(
     llvm = _llvm_tools(toolchain)
     if llvm is None:
         raise RuntimeError("DPC++ offline-link tools are unavailable")
-    (root / "helper.cl").write_text("int twice(int x) { return 2 * x; }\n")
+    helper_source = "int twice(int x) { return 2 * x; }\n"
+    if case.provider_kernel_property:
+        helper_source += (
+            "__kernel void companion(__global int *out) { *out = twice(3); }\n"
+        )
+    (root / "helper.cl").write_text(helper_source)
     helper = root / "helper.bc"
     _compile(
         [
@@ -213,18 +331,45 @@ def judge(
         ],
         root,
     )
-    edit = LOST_HELPER_EDIT if missing_helper else EDIT
-    kind = LOST_HELPER_KIND if missing_helper else KIND
-    verdict = "BREAKING" if missing_helper else "COMPATIBLE_WITH_RISK"
+    provider = root / "provider.spv"
+    if case.provider_entries is not None or case.previous_provider_entries is not None:
+        _compile(
+            [
+                str(llvm / "llvm-spirv"),
+                "--spirv-max-version=1.2",
+                str(helper),
+                "-o",
+                str(provider),
+            ],
+            root,
+        )
     sides = (
-        (("old", "int", helper), ("new", "int", None))
-        if missing_helper
-        else (("old", "int", helper), ("new", "long", helper))
+        (
+            "old",
+            "int",
+            helper if case.previous_provider_entries is None else None,
+            case.previous_provider_entries,
+        ),
+        (
+            "new",
+            case.scalar,
+            helper if case.link_helper else None,
+            case.provider_entries,
+        ),
     )
     live = []
     saved = []
-    for version, scalar, definition in sides:
-        library = _build_library(toolchain, llvm, root / version, definition, scalar)
+    for version, scalar, definition, entries in sides:
+        library = _build_library(
+            toolchain,
+            llvm,
+            root / version,
+            definition,
+            scalar,
+            companion=(provider, entries, case.provider_kernel_property)
+            if entries is not None
+            else None,
+        )
         facts = snapshot(
             library,
             [library.with_name("api.h")],
@@ -239,11 +384,7 @@ def judge(
         saved.append(snapshot_path)
 
     problems = []
-    expected = (
-        {(kind, "twice", f"{_KERNEL} on spir64", "defined", "required")}
-        if missing_helper
-        else {(kind, _KERNEL, "spir64", "(ptr64[5], i32)", "(ptr64[5], i64)")}
-    )
+    expected = {case.finding} if case.finding is not None else set()
     live_result = CHECKER.judge(*live)
     changes = {
         (
@@ -256,7 +397,7 @@ def judge(
         for finding in live_result.findings
         if finding.kind.lower().startswith("sycl_")
     }
-    if live_result.verdict != verdict or changes != expected:
+    if live_result.verdict != case.verdict or changes != expected:
         problems.append(f"live: {live_result.verdict} with SYCL findings {changes}")
 
     public = abicheck_cli.run(saved[0], saved[1], root, headers=None, stem="stored")
@@ -278,27 +419,27 @@ def judge(
             for change in report["changes"]
             if change["kind"].startswith("sycl_")
         }
-        if report["verdict"] != verdict or changes != expected:
+        if report["verdict"] != case.verdict or changes != expected:
             problems.append(f"stored: {report['verdict']} with SYCL findings {changes}")
 
     old, new = root / "old", root / "new"
     frozen = _build_consumer(toolchain, old, "int")
     if (baseline := _run(frozen, old, toolchain)) != "runs":
         problems.append(f"old consumer on the original image: {baseline}")
-    rejection = _MISSING_HELPER if missing_helper else _REJECTED_WIDTH
+    expected_runtime = "fails" if case.rejection else "runs"
     if (
-        replacement := _run(frozen, new, toolchain, expected_error=rejection)
-    ) != "fails":
+        replacement := _run(frozen, new, toolchain, expected_error=case.rejection)
+    ) != expected_runtime:
         problems.append(f"old consumer on the replacement image: {replacement}")
-    if not missing_helper:
-        rebuilt = _build_consumer(toolchain, new, "long")
+    if case.scalar != "int":
+        rebuilt = _build_consumer(toolchain, new, case.scalar)
         if (adapted := _run(rebuilt, new, toolchain)) != "runs":
             problems.append(f"rebuilt consumer on the replacement image: {adapted}")
 
     record(
         toolchain,
-        edit,
-        expected=(kind,),
+        case.name,
+        expected=case.kinds,
         kinds=live_result.kinds,
         verdict=live_result.verdict,
         passed=not problems,
