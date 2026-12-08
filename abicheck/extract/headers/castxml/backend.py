@@ -773,7 +773,7 @@ class CastxmlBackend:
                 parser,
                 binds_surface=True,
                 observation_key=observation_input_key(
-                    raw_key, manifest, repr(plain_char)
+                    raw_key, manifest, repr(plain_char), repr(triple)
                 ),
                 effective_abi=target,
             ),

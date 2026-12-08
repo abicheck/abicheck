@@ -94,7 +94,7 @@
       "abicheck/extract/header_order_witness.py": "40a29ffe7ed3751f9bb8e3bbce7f49011569b9d1d0d99947641d9ba178982966",
       "abicheck/extract/header_parse_class.py": "da3f50e0b1348f6027ec1bc555d1cfd5135193adc1a83df3c62e63ec974c6825",
       "abicheck/extract/header_scan_memo.py": "56f79b5316354b938b08a5f29779c3aaf40481892d947784ec2adb48ab5e83fb",
-      "abicheck/extract/header_surface.py": "3ed3b6d8ac8c2a4071027b2370b409342b82c277e88c22b4b7f8604340e175ce",
+      "abicheck/extract/header_surface.py": "22473de274f7d9e91180f9a4ceca98b4e32a5ce346df9795579e3065752038a7",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
       "abicheck/extract/headers/ast_config.py": "b395ba02ac0231081022293493b9979f4436c42cca284535f7148b2580dbcd7c",
@@ -104,7 +104,7 @@
       "abicheck/extract/headers/backend_registry.py": "5223cf34abe3322c36cf70d9381f22a8c079408aca80a1559b82f7d007c7cccb",
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "1317349eb6f7c59851d049270b8065a22c3d2465fa44b714ade2c9c45bda8d50",
-      "abicheck/extract/headers/castxml/backend.py": "0a180a7b346e90b185d284cfd0fbc3468428ec41bd0e62c44c9ef5e989d57d3a",
+      "abicheck/extract/headers/castxml/backend.py": "c0641e8430dee6470f7c7f9665c1b2889e10b998bc1655e4c7da34741e2c7213",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "06e21843cb25bd68187236bf0d638f769ad2b2e25a35460f6b488f8120b614e9",
@@ -296,9 +296,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "f7d7681f73269395d06aa99acc4eb86289c8400d10a34c4b6907cea048482a88",
-    "generation": 138,
-    "reason": "Keep shared observations immutable and bind owned declarations without copying"
+    "fingerprint": "37a49cdad0a7f90855b98394e4b309f70597af25302aa9c8305a6bd643652a7e",
+    "generation": 139,
+    "reason": "ADR-097: align each CastXML member SemanticIR with bound declarations and invalidate incompatible observations"
   },
   "resolver": {
     "files": {

@@ -223,13 +223,8 @@ def parse_header_ast_fields(
         fields = surface.fields
         if rebinding.exports == NO_EXPORTS:
             return fields
-        # Visibility and export annotations are not part of the normalized
-        # IR. A spelling choice can change identity, linkage or a duplicate.
-        can_respell = any(fields.function_spelling_choices) or any(
-            fields.variable_spelling_choices
-        )
         return _rebind_fields(
-            fields, rebinding.exports, producer, normalize=can_respell, owned=True
+            fields, rebinding.exports, producer, normalize=False, owned=True
         )
     legacy = _parse_header_ast_legacy(parser, producer)
     if shared and rebinding is not None:
@@ -284,12 +279,14 @@ def _rebind_fields(
         if fields.cxx_file_evidence is not None
         else frozenset()
     )
+    identity_changed = False
 
     def rebound(
         declarations: tuple[Any, ...],
         lookups: tuple[Any, ...],
         choices: tuple[Any, ...],
     ) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
+        nonlocal identity_changed
         out = []
         rebound_lookups = list(lookups)
         for index, declaration in enumerate(declarations):
@@ -297,6 +294,7 @@ def _rebind_fields(
             lookup = lookups[index] if index < len(lookups) else None
             if choice is not None:
                 spelling = choice.pick(bind_spelling(choice.lookup, exports, cxx_files))
+                identity_changed |= spelling.entity_id != declaration.entity_id
                 declaration = spelling.apply(declaration)
                 if lookup is not None:
                     lookup = replace(lookup, linker_spelling=spelling.mangled)
@@ -340,11 +338,14 @@ def _rebind_fields(
         variables=variables,
         variable_export_lookups=variable_lookups,
     )
-    out = _collapse_respelled_duplicates(out)
-    if not normalize:
+    collapsed = _collapse_respelled_duplicates(out)
+    # Visibility and export annotations are absent from SemanticIR. Its
+    # occurrence identities and membership must still match the bound fields.
+    if not normalize and not identity_changed and collapsed is out:
         return out
     return replace(
-        out, semantic_ir=_normalize_header_ast_fields(out, producer=producer)
+        collapsed,
+        semantic_ir=_normalize_header_ast_fields(collapsed, producer=producer),
     )
 
 

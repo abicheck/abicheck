@@ -97,6 +97,19 @@ _RECORD_FIELDS = {
 _OBSERVATION_FIELDS = tuple(
     member.name for member in fields(HeaderAstFields) if member.name != "semantic_ir"
 )
+_DECLARATION_TYPES = {
+    "functions": Function,
+    "variables": Variable,
+    "types": RecordType,
+    "enums": EnumType,
+}
+_PARALLEL_FIELDS = (
+    ("function_export_lookups", "functions", ExportLookup),
+    ("variable_export_lookups", "variables", ExportLookup),
+    ("function_spelling_choices", "functions", SpellingChoice),
+    ("variable_spelling_choices", "variables", SpellingChoice),
+    ("function_dependencies", "functions", bool),
+)
 
 
 def _encode(value: Any) -> Any:
@@ -187,10 +200,26 @@ def _decode_observation(payload: Any) -> HeaderAstFields:
     raw = payload["fields"]
     if not isinstance(raw, dict) or raw.keys() != set(_OBSERVATION_FIELDS):
         raise ValueError("malformed header observation fields")
+    decoded = {name: _decode(raw[name]) for name in _OBSERVATION_FIELDS}
+    for name, record_type in _DECLARATION_TYPES.items():
+        declarations = decoded[name]
+        if not isinstance(declarations, tuple) or not all(
+            isinstance(record, record_type) for record in declarations
+        ):
+            raise ValueError(f"malformed declaration collection: {name}")
+    for name, declarations_name, entry_type in _PARALLEL_FIELDS:
+        entries = decoded[name]
+        if (
+            not isinstance(entries, tuple)
+            or (entries and len(entries) != len(decoded[declarations_name]))
+            or not all(
+                entry is None or isinstance(entry, entry_type) for entry in entries
+            )
+        ):
+            raise ValueError(f"malformed declaration metadata: {name}")
     ir, _ = semantic_ir_from_document(payload["ir"])
     return HeaderAstFields(
-        semantic_ir=ir if ir is not None else SemanticIR(),
-        **{name: _decode(raw[name]) for name in _OBSERVATION_FIELDS},
+        semantic_ir=ir if ir is not None else SemanticIR(), **decoded
     )
 
 

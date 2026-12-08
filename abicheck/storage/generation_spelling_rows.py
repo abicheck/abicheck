@@ -1,6 +1,5 @@
 # Copyright 2026 Nikolay Petrov
 # SPDX-License-Identifier: Apache-2.0
-#
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     136: GenerationSpellingChange("Re-dump for DPC++ selection and header layouts."),
     137: GenerationSpellingChange("Re-dump clang inline.", migrates_facts=True),
     138: GenerationSpellingChange("Re-dump for CastXML header call traits."),
+    139: GenerationSpellingChange("Re-dump for consistent bound header identities."),
 }

@@ -185,6 +185,11 @@ A difference is either a bug in the migration or a documented
 correction (with its own changelog entry and ground-truth update). It is
 never silently accepted.
 
+CastXML members that bind a different linker spelling rebuild their
+SemanticIR when the selected identity or duplicate membership changes.
+Extractor generation 139 records the correction for older release dumps
+that could retain the neutral identities after binding.
+
 ## Migration
 
 Each step is its own PR and keeps the full suite green. No step changes
