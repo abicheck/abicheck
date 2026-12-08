@@ -19,6 +19,7 @@ import pytest
 from elftools.elf.elffile import ELFFile
 
 from abiforge.run import (
+    sycl_bundle_states,
     sycl_cuda,
     sycl_device_functions,
     sycl_mixed_opencl,
@@ -70,6 +71,15 @@ def test_edit_is_judged_and_executed_as_declared(tmp_path, toolchain, name):
 def test_opencl_usm_copies_across_subdevices(tmp_path, toolchain):
     edit = sycl_opencl_usm.COPY_QUEUE_DEFAULT
     if reason := sycl_opencl_usm.unavailable(tmp_path, toolchain):
+        record(toolchain, edit.name, expected=edit.also, unavailable=reason)
+        pytest.skip(reason)
+    assert judge(edit, tmp_path, toolchain=toolchain).problems == []
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize("edit", sycl_bundle_states.EDITS, ids=lambda edit: edit.name)
+def test_kernel_bundle_return_state_abi(tmp_path, toolchain, edit):
+    if reason := edit.unavailable(toolchain):
         record(toolchain, edit.name, expected=edit.also, unavailable=reason)
         pytest.skip(reason)
     assert judge(edit, tmp_path, toolchain=toolchain).problems == []

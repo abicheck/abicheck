@@ -13,6 +13,7 @@ import subprocess
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from abiforge.run.sycl_bundle_states import bundle_alias
 from abiforge.run.sycl_toolchains import SyclToolchain, record
 
 _PARAMS = "header_only_function_params_changed"
@@ -489,6 +490,22 @@ HEADER_EDITS = (
     *(queue_alias_edit(adaptive=False, retarget=change) for change in (False, True)),
     *_VECTOR_BUILTIN_EDITS,
     *_RUNTIME_INTERFACE_EDITS,
+    SyclHeaderEdit(
+        "kernel_bundle_alias_executable_to_input",
+        "PublicKernelBundle",
+        bundle_alias("executable"),
+        bundle_alias("input"),
+        """
+#include <type_traits>
+using Expected = sycl::kernel_bundle<sycl::bundle_state::executable>;
+static_assert(std::is_same_v<PublicKernelBundle, Expected>,
+              "PublicKernelBundle must name an executable bundle");
+""",
+        ("typedef_base_changed",),
+        ("bundle_state::executable>", "bundle_state::input>"),
+        expected_verdict="BREAKING",
+        persist=True,
+    ),
     SyclHeaderEdit(
         "reduction_identity_required",
         "make_reduction",

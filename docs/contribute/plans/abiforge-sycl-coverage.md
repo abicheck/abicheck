@@ -165,7 +165,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Parallelism, command groups, and handler | L2 compile witnesses for reduction identity, an `nd_range` default rank change, and a second command-group dependency. L0 launch witnesses for work-group size and rank and named kernel lookup | Further range and item type changes, reducer types and initialization, multi-queue dependencies, hierarchical kernels, and additional handler overloads |
 | Specialization constants | L0 DPC++ snapshots for size changes of same-named constants scoped to the affected kernel, scalar, aggregate, and selected-member default changes, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates, select a component after a conditional branch, native vector merge, or bitwise masking of a runtime index, and set a constant through the bundle. A public input-bundle query exposes a changed default member when its kernel reads a different member, and the checker reports the byte offset in live and stored comparisons. The branch and index cases keep a sibling kernel with the same constant names in the image. SPIR-V fixtures also cover typed whole-object stores in separate branches that feed a common read | Escaping pointers, copies through reinterpreted storage, exact reaching stores when branches read different components, other specialization operations, runtime index bounds from arithmetic or control flow, and alternate images with the same registered kernels |
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
-| Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments. Frozen clients query input and executable states, join, compile, and link an input bundle, and build and launch a selected input image. Requiring an incompatible aspect removes the image from the CPU selection while other images remain available | Other state and compatibility combinations, fixed-function kernels, and launch through a bundle selected directly in the executable state |
+| Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments. Frozen clients query input and executable states, join, compile, and link an input bundle, and build and launch a selected input image. DPC++ clients check an exported bundle return type across object and executable states and verify the native OpenCL program type before launch. A public alias changing from executable to input adds a source-compatibility witness. Requiring an incompatible aspect removes the image from the CPU selection while other images remain available | Other state and compatibility combinations, fixed-function kernels, and launch through a bundle selected directly in the executable state |
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, including an implicitly named function object, and scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata. DPC++ and AdaptiveCpp compile witnesses for withdrawal of a public `is_device_copyable` opt-in | Additional function-object captures, device-copyability rules for standard library types, and argument categories with incomplete metadata |
 | Error handling | L2 and frozen-client witnesses for changing an asynchronous handler from an `exception_list` callback to a single-exception callback. The old handler observes `errc::runtime` at event synchronization | Additional error codes and categories, synchronous exceptions, and delivery at other synchronization points |
 | Data types and stream | L2 compile witnesses for `marray` return extent, `vec` parameter width, a `half` return type, and explicit vector swizzle selection on DPC++ and AdaptiveCpp, and for withdrawal of a stream work-item buffer parameter on DPC++ | Additional `half` arithmetic and swizzle operations, more aggregate types, stream behavior and capabilities, and host/device availability |
@@ -331,6 +331,18 @@ executable bundle remains available. With the original library the client
 joins, compiles, and links the input bundle and launches the resulting kernel.
 Four focused Khronos CTS cases at `9cdbac28` pass on DPC++ 2026.2 with OpenCL
 CPU, covering state queries for a named kernel, join, compile, and link.
+
+A public bundle factory keeps the same Itanium ELF symbol when its
+return type changes between `kernel_bundle<executable>` and
+`kernel_bundle<object>`. Frozen clients query the native OpenCL program
+binary type and reject the substituted state before attempting a launch.
+A client rebuilt for an object bundle links it before launching the same
+kernel. A client rebuilt for an executable bundle launches it directly.
+The checker reports both return-type findings with the bundle states in
+live and stored snapshots. Switching between two named-kernel lookup
+overloads keeps the executable return contract and yields `NO_CHANGE`.
+A separate header case checks an executable-to-input bundle alias change
+against old and adapted source clients on DPC++.
 
 The compatibility-query case adds a GPU aspect requirement to a named
 kernel and retains its registration. With the original library the frozen
