@@ -237,6 +237,10 @@ _PORTABLE_ATOMICS = """#include <sycl/sycl.hpp>
 #include <iostream>
 class PortableCounters;
 static constexpr int step = 1;
+static int &counter_at(int *pointer) {
+  int *alias = pointer;
+  return *alias;
+}
 int main() {
   sycl::queue q;
   int values[] = {0, 0, 0};
@@ -249,12 +253,14 @@ int main() {
           sycl::nd_range<1>(8, 4), [=](sycl::nd_item<1> it) {
         if (it.get_local_linear_id() == 0) local[0] = 0;
         sycl::group_barrier(it.get_group());
+        int *local_value = local.get_multi_ptr<sycl::access::decorated::no>().get();
+        int *global_values = out.get_multi_ptr<sycl::access::decorated::no>().get();
         sycl::atomic_ref<int, sycl::memory_order::relaxed,
             sycl::memory_scope::work_group, sycl::access::address_space::local_space>
-            group_total(local[0]);
+            group_total(counter_at(local_value));
         sycl::atomic_ref<int, sycl::memory_order::relaxed,
             sycl::memory_scope::device, sycl::access::address_space::global_space>
-            device_total(out[2]);
+            device_total(counter_at(global_values + 2));
         group_total.fetch_add(step);
         device_total.fetch_add(step);
         sycl::group_barrier(it.get_group());
@@ -270,8 +276,8 @@ int main() {
 
 @pytest.mark.parametrize("toolchain", selected(), ids=lambda t: t.name)
 def test_atomic_ref_matching_scopes_and_explicit_address_spaces(tmp_path, toolchain):
-    # A named kernel and explicit global/local spaces also exercise a program
-    # that does not depend on the full profile's generic address-space mode.
+    # The same pointer helper receives both local and global storage. The
+    # caller carries the originating address space under the inference rules.
     assert _probe(tmp_path, toolchain, _PORTABLE_ATOMICS) == "4 4 8"
 
 
@@ -281,6 +287,173 @@ def test_portable_atomic_kernel_when_names_are_required(tmp_path, toolchain):
         _probe(tmp_path, toolchain, _PORTABLE_ATOMICS, "-fno-sycl-unnamed-lambda")
         == "4 4 8"
     )
+    unnamed = tmp_path / "unnamed.cpp"
+    unnamed.write_text(
+        _PORTABLE_ATOMICS.replace("parallel_for<PortableCounters>", "parallel_for")
+    )
+    accepted = _compile(
+        toolchain, "-fsycl-unnamed-lambda", "-fsyntax-only", str(unnamed)
+    )
+    assert accepted.returncode == 0, accepted.stderr
+    rejected = _compile(
+        toolchain, "-fno-sycl-unnamed-lambda", "-fsyntax-only", str(unnamed)
+    )
+    assert rejected.returncode != 0
+    assert "provide a kernel name" in rejected.stderr
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize(
+    ("target", "architecture", "flags"),
+    [
+        pytest.param(
+            "nvidia_gpu_sm_80",
+            "__SYCL_TARGET_NVIDIA_GPU_SM_80__",
+            ("-nocudainc", "-nocudalib"),
+            id="cuda-sm80",
+        ),
+        pytest.param(
+            "amd_gpu_gfx90a",
+            "__gfx90a__",
+            ("-fno-sycl-libspirv", "-nogpulib"),
+            id="amd-gfx90a",
+        ),
+    ],
+)
+def test_portable_atomic_kernel_gpu_frontends(
+    tmp_path, toolchain, target, architecture, flags
+):
+    if reason := toolchain.available():
+        pytest.skip(reason)
+    source = tmp_path / "portable.cpp"
+    source.write_text(
+        f"#if !defined(__SYCL_DEVICE_ONLY__) || !defined({architecture})\n"
+        '#error "expected the selected SYCL device frontend"\n#endif\n'
+        + _PORTABLE_ATOMICS
+    )
+    result = _compile(
+        toolchain,
+        "--offload-new-driver",
+        "-fsycl-device-only",
+        f"-fsycl-targets={target}",
+        "-fno-sycl-unnamed-lambda",
+        *flags,
+        "-fsyntax-only",
+        str(source),
+    )
+    assert result.returncode == 0, result.stderr
+
+
+_CONTEXT_ATOMICS = """#include <sycl/sycl.hpp>
+#include <algorithm>
+#include <atomic>
+#include <iostream>
+#include <iterator>
+#include <set>
+
+template<class ContextInfo, class DeviceInfo>
+bool common_capabilities(const sycl::context &ctx, const sycl::device &first,
+                         const sycl::device &second) {
+  const auto left = first.get_info<DeviceInfo>();
+  const auto right = second.get_info<DeviceInfo>();
+  const std::set a(left.begin(), left.end());
+  const std::set b(right.begin(), right.end());
+  std::set<typename ContextInfo::return_type::value_type> common;
+  std::set_intersection(a.begin(), a.end(), b.begin(), b.end(),
+                        std::inserter(common, common.end()));
+  const auto reported = ctx.get_info<ContextInfo>();
+  return common == std::set(reported.begin(), reported.end());
+}
+
+class SystemCounter;
+int main() {
+  using namespace sycl;
+  auto root = queue{}.get_device();
+  const auto partitions = root.get_info<info::device::partition_properties>();
+  const auto units = root.get_info<info::device::max_compute_units>();
+  constexpr auto equally = info::partition_property::partition_equally;
+  if (units < 2 || std::find(partitions.begin(), partitions.end(), equally) == partitions.end()) {
+    std::cout << "no partitions";
+    return 0;
+  }
+  const auto parts = root.create_sub_devices<equally>(units / 2);
+  if (parts.size() < 2 || parts[0] == parts[1]) return 1;
+  const auto &first = parts[0];
+  const auto &second = parts[1];
+  const context ctx({first, second});
+  if (ctx.get_devices().size() != 2) return 2;
+  namespace context_info = info::context;
+  namespace device_info = info::device;
+  std::cout
+      << common_capabilities<context_info::atomic_memory_order_capabilities,
+                             device_info::atomic_memory_order_capabilities>(ctx, first, second)
+      << common_capabilities<context_info::atomic_memory_scope_capabilities,
+                             device_info::atomic_memory_scope_capabilities>(ctx, first, second)
+      << common_capabilities<context_info::atomic_fence_order_capabilities,
+                             device_info::atomic_fence_order_capabilities>(ctx, first, second)
+      << common_capabilities<context_info::atomic_fence_scope_capabilities,
+                             device_info::atomic_fence_scope_capabilities>(ctx, first, second)
+      << '\\n';
+  const auto scopes = ctx.get_info<context_info::atomic_memory_scope_capabilities>();
+  if (!first.has(aspect::usm_shared_allocations) ||
+      !first.has(aspect::usm_atomic_shared_allocations) ||
+      !second.has(aspect::usm_atomic_shared_allocations) ||
+      std::find(scopes.begin(), scopes.end(), memory_scope::system) == scopes.end()) {
+    std::cout << "no system atomics";
+    return 0;
+  }
+  queue one(ctx, first), two(ctx, second);
+  using device_atomic = atomic_ref<int, memory_order::relaxed, memory_scope::system,
+                                   access::address_space::global_space>;
+  constexpr auto alignment = std::max(device_atomic::required_alignment,
+                                      std::atomic_ref<int>::required_alignment);
+  auto *count = aligned_alloc_shared<int>(alignment, 1, one);
+  if (!count) return 3;
+  *count = 0;
+  constexpr int increments = 128;
+  auto increment = [count](queue &q) {
+    return q.parallel_for<SystemCounter>(range<1>(increments), [=](id<1>) {
+      device_atomic(*count).fetch_add(1);
+    });
+  };
+  auto one_done = increment(one);
+  auto two_done = increment(two);
+  {
+    std::atomic_ref<int> value(*count);
+    for (int i = 0; i < increments; ++i) value.fetch_add(1, std::memory_order_relaxed);
+  }
+  one_done.wait_and_throw();
+  two_done.wait_and_throw();
+  std::cout << *count;
+  free(count, ctx);
+}
+"""
+
+
+@pytest.fixture(scope="module", params=selected("dpcpp"), ids=lambda t: t.name)
+def context_atomics(request, tmp_path_factory):
+    actual = _probe(
+        tmp_path_factory.mktemp("sycl-context-atomics"),
+        request.param,
+        _CONTEXT_ATOMICS,
+        "-std=c++20",
+    )
+    if actual == "no partitions":
+        pytest.skip("selected device does not support equal partitioning")
+    capabilities, counter = actual.splitlines()
+    return capabilities, counter
+
+
+def test_context_atomic_capabilities_match_member_intersection(context_atomics):
+    capabilities, _ = context_atomics
+    assert capabilities == "1111"
+
+
+def test_system_atomic_ref_across_host_and_subdevices(context_atomics):
+    _, counter = context_atomics
+    if counter == "no system atomics":
+        pytest.skip("sub-devices do not share system-scope atomics on shared USM")
+    assert counter == "384"
 
 
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
@@ -341,9 +514,86 @@ def test_sycl_2020_device_image_reads_when_available(tmp_path, toolchain):
     assert actual == "11 19"
 
 
+_HOST_IMAGE_READS = """#include <sycl/sycl.hpp>
+#include <array>
+#include <iostream>
+int main() {
+  using namespace sycl;
+  using Pixel = std::array<int, 4>;
+  const std::array<Pixel, 6> source{{
+      {11, 12, 13, 14}, {21, 22, 23, 24}, {90, 90, 90, 90},
+      {31, 32, 33, 34}, {41, 42, 43, 44}, {90, 90, 90, 90}}};
+  auto pixels = source;
+  const range<2> extent(2, 2);
+  const range<1> row_pitch(3 * sizeof(Pixel));
+  const image_sampler sampler{addressing_mode::clamp_to_edge,
+      coordinate_normalization_mode::unnormalized, filtering_mode::nearest};
+  {
+    sampled_image<2> sampled(source.data(), image_format::r32b32g32a32_sint,
+                            sampler, extent, row_pitch);
+    unsampled_image<2> unsampled(pixels.data(), image_format::r32b32g32a32_sint,
+                                extent, row_pitch);
+ACCESS
+  }
+  std::cout << pixels[4][0] << ' ' << pixels[5][0];
+}
+"""
+
+_HOST_IMAGE_ACCESS = """\
+    host_sampled_image_accessor<int4, 2> read(sampled);
+    host_unsampled_image_accessor<int4, 2, access_mode::read_write> write(unsampled);
+    std::cout << read.read(float2(1.5f, 1.5f))[0] << ' '
+              << write.read(int2(0, 1))[0] << ' ';
+    write.write(int2(1, 1), int4(51, 52, 53, 54));
+    std::cout << write.read(int2(1, 1))[0] << ' ';
+"""
+
+_HOST_TASK_IMAGE_ACCESS = """\
+    queue q;
+    int sampled_value = 0;
+    int initial_value = 0;
+    auto read_done = q.submit([&](handler &h) {
+      sampled_image_accessor<int4, 2, image_target::host_task> read(sampled, h);
+      unsampled_image_accessor<int4, 2, access_mode::read, image_target::host_task>
+          unsampled_read(unsampled, h);
+      h.host_task([=, &sampled_value, &initial_value] {
+        sampled_value = read.read(float2(1.5f, 1.5f))[0];
+        initial_value = unsampled_read.read(int2(1, 1))[0];
+      });
+    });
+    auto write_done = q.submit([&](handler &h) {
+      unsampled_image_accessor<int4, 2, access_mode::write, image_target::host_task>
+          write(unsampled, h);
+      h.host_task([=] { write.write(int2(1, 1), int4(51, 52, 53, 54)); });
+    });
+    write_done.wait_and_throw();
+    read_done.wait_and_throw();
+    host_unsampled_image_accessor<int4, 2, access_mode::read> final_read(unsampled);
+    std::cout << sampled_value << ' ' << initial_value << ' '
+              << final_read.read(int2(1, 1))[0] << ' ';
+"""
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize(
+    ("access", "expected"),
+    [
+        pytest.param(_HOST_IMAGE_ACCESS, "41 31 51 51 90", id="host-accessor"),
+        pytest.param(_HOST_TASK_IMAGE_ACCESS, "41 41 51 51 90", id="host-task"),
+    ],
+)
+def test_sycl_2020_host_image_row_pitch_and_writeback(
+    tmp_path, toolchain, access, expected
+):
+    assert _probe(tmp_path, toolchain, _HOST_IMAGE_READS.replace("ACCESS", access)) == (
+        expected
+    )
+
+
 _SELECTED_BUNDLE = """#include <sycl/sycl.hpp>
 #include <iostream>
 #include <type_traits>
+#include <vector>
 class SelectedKernel;
 class SiblingKernel;
 template<sycl::bundle_state State>
@@ -362,10 +612,28 @@ int main() {
   auto target = get_kernel_id<SelectedKernel>();
   auto sibling = get_kernel_id<SiblingKernel>();
   q.single_task<SiblingKernel>([] {}).wait_and_throw();
+  auto ctx = q.get_context();
+  auto reject = [](const Image &) { return false; };
+  auto none = get_kernel_bundle<state>(ctx, {device, device}, reject);
+  if (!none.empty() || none.begin() != none.end() || none.has_kernel(target) ||
+      none.get_devices() != std::vector<sycl::device>{device} ||
+      none.get_context() != ctx) return 2;
+  try {
+    get_kernel_bundle<state>(ctx, std::vector<sycl::device>{}, reject);
+    return 3;
+  } catch (const sycl::exception &e) {
+    if (e.code() != sycl::make_error_code(sycl::errc::invalid)) return 4;
+  }
+#ifdef SELECT_BY_NAME
+  auto selected = get_kernel_bundle<SelectedKernel, state>(ctx, {device, device});
+#else
   auto selected = get_kernel_bundle<state>(
-      q.get_context(), {device}, [&](const Image &image) {
+      ctx, {device, device}, [&](const Image &image) {
         return image.has_kernel(target, device) && !image.has_kernel(sibling);
       });
+#endif
+  if (selected.get_devices() != std::vector<sycl::device>{device} ||
+      !has_kernel_bundle<state>(ctx, {device}, {target})) return 5;
   if (selected.empty() || !selected.has_kernel(target, device) ||
       selected.has_kernel(sibling, device)) return 1;
   auto bundle = executable(selected);
@@ -386,13 +654,16 @@ int main() {
 
 
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
-@pytest.mark.parametrize("state", ["input", "executable"])
+@pytest.mark.parametrize("state", ["input", "executable", "named-executable"])
 def test_launch_from_selected_device_image(tmp_path, toolchain, state):
+    flags = ["-fsycl-device-code-split=per_kernel"]
+    if state == "named-executable":
+        flags.append("-DSELECT_BY_NAME")
     result = _run_probe(
         tmp_path,
         toolchain,
-        _SELECTED_BUNDLE.replace("SOURCE_STATE", state),
-        "-fsycl-device-code-split=per_kernel",
+        _SELECTED_BUNDLE.replace("SOURCE_STATE", state.removeprefix("named-")),
+        *flags,
     )
     actual = result.stdout.splitlines()
     if (
