@@ -112,6 +112,10 @@ def _assert_bitfield_observations(rows: dict[str, Any]) -> None:
         assert original == control
         changed = rows[Profile(standard, "-O2", (MS,)).name]["observation"]
         assert changed["frozen_client"]["Mixed"]["size"] == 12
-        assert changed["llvm_calls"]["Mixed"] == ["{ i64, i8 }", ["i64", "i8"], False]
+        assert tuple(changed["llvm_calls"]["Mixed"]) == (
+            "{ i64, i8 }",
+            ["i64", "i8"],
+            False,
+        )
         assert changed["l2_matched_flags"]["verdict"] == "BREAKING"
         assert changed["l2_default_flags"] == {"verdict": "NO_CHANGE", "findings": []}
