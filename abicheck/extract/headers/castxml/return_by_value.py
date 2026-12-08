@@ -74,23 +74,14 @@ def _by_value(
     return None
 
 
-def _constructor_owners(exported: frozenset[str]) -> set[str]:
-    from ....model.mangled_name import itanium_scope_components
-
-    return {
-        parts[-2].split("<", 1)[0]
-        for name in exported
-        if name.startswith("_Z") and any(code in name for code in ("C1", "C2", "C3"))
-        if (parts := itanium_scope_components(name))
-        and len(parts) >= 2
-        and parts[-1] == "{ctor}"
-    }
-
-
-def has_exported_record_argument(root: Any, exported: frozenset[str]) -> bool:
-    """Whether the exported call or one of its callbacks passes a record by value."""
+def has_record_argument(
+    root: Element, *, is_dependency: Callable[[str | None], bool]
+) -> bool:
+    """Whether a header declaration or its callbacks need record call traits."""
     by_id = {el.get("id"): el for el in root if el.get("id")}
-    constructor_owners = _constructor_owners(exported)
+    dependency_files = {
+        el.get("id", "") for el in root.iter("File") if is_dependency(el.get("name"))
+    }
 
     def target(type_id: str) -> Element | None:
         el = by_id.get(type_id)
@@ -121,22 +112,14 @@ def has_exported_record_argument(root: Any, exported: frozenset[str]) -> bool:
         )
 
     for fn in root:
-        if fn.tag not in (
+        # A toolchain declaration like stdlib's div can otherwise force a
+        # full Clang parse even when the supplied headers have no record calls.
+        if fn.get("file", "") in dependency_files or fn.tag not in (
             "Function",
             "Method",
             "Constructor",
             "OperatorMethod",
             "OperatorFunction",
-        ):
-            continue
-        if (
-            exported
-            and not (
-                fn.tag == "Constructor"
-                and not fn.get("mangled")
-                and fn.get("name") in constructor_owners
-            )
-            and (fn.get("mangled") or fn.get("name")) not in exported
         ):
             continue
         result = target(fn.get("returns", ""))

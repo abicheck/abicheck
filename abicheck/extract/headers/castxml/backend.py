@@ -33,6 +33,7 @@ after it.
 from __future__ import annotations
 
 import functools
+import hashlib
 import logging
 import shutil
 import subprocess
@@ -64,6 +65,7 @@ from ..ast_config import (
     _resolve_compiler_binary,
 )
 from ..backend_protocol import HeaderParseRequest
+from ..clang.abi_target import compile_binary_abi_tokens
 from ..preprocessor_branches import hidden_declarations_for_headers
 from ..toolchain import (
     _allow_unsupported_castxml_enabled,
@@ -203,6 +205,14 @@ def _read_castxml_cache(store: TuParseStore, key: str) -> Element | None:
     return root
 
 
+def _joined_ast_key(
+    raw_key: str, force_cpp: bool, clang_tokens: tuple[str, ...]
+) -> str:
+    """Key for a CastXML AST with Clang evidence (ADR-097 D2)."""
+    inputs = ("castxml-clang-joins-v2", raw_key, force_cpp, clang_tokens)
+    return hashlib.sha256(repr(inputs).encode()).hexdigest()
+
+
 def castxml_dump(
     headers: list[Path],
     extra_includes: list[Path],
@@ -299,25 +309,24 @@ def castxml_dump(
     # hashes every include root, once per probe.
     key = "" if _probe_only else _make_key()
 
-    def _with_vectors(root: Element, parsed_cpp: bool) -> Element:
-        joined = join_vector_spellings(
-            root,
-            key,
-            headers=headers,
-            extra_includes=extra_includes,
-            compiler=compiler,
+    # CastXML's own driver is unchanged. The joined AST and the Clang
+    # sidecars must also distinguish the effective target of the side passes.
+    clang_tokens = (
+        gcc_option_tokens
+        if _probe_only
+        else compile_binary_abi_tokens(
+            compiler,
             gcc_path=gcc_path,
             gcc_prefix=gcc_prefix,
             gcc_options=gcc_options,
-            gcc_option_tokens=gcc_option_tokens,
-            sysroot=sysroot,
-            nostdinc=nostdinc,
-            lang=lang,
-            extra_hash_dirs=extra_hash_dirs,
-            exported_symbols=exported_symbols,
+            tokens=gcc_option_tokens,
+            exported=exported_symbols,
         )
-        # castxml has no element for a variable template; clang's const ones
-        # are written in as Variable elements (see variable_template_join).
+    )
+    joined_key = _joined_ast_key(key, force_cpp, clang_tokens)
+
+    def _with_clang_facts(root: Element, parsed_cpp: bool) -> Element:
+        sidecar_key = _joined_ast_key(key, parsed_cpp, clang_tokens)
         clang_inputs: dict[str, Any] = {
             "headers": headers,
             "extra_includes": extra_includes,
@@ -325,23 +334,21 @@ def castxml_dump(
             "gcc_path": gcc_path,
             "gcc_prefix": gcc_prefix,
             "gcc_options": gcc_options,
-            "gcc_option_tokens": gcc_option_tokens,
+            "gcc_option_tokens": clang_tokens,
             "sysroot": sysroot,
             "nostdinc": nostdinc,
             "lang": lang,
             "extra_hash_dirs": extra_hash_dirs,
-            "exported_symbols": exported_symbols,
+            "resolved_lang_mode": "c++" if parsed_cpp else "c",
         }
-        joined = join_variable_templates(joined, key, **clang_inputs)
-        # noexcept and C++20 constraints: castxml writes neither (see
-        # clang_semantics_join).
-        # Uninstantiated templates can disappear completely from the XML.
-        # Pass the actual parse language, including a successful C++ retry.
-        return join_clang_semantics(
-            joined, key, resolved_lang_mode="c++" if parsed_cpp else "c", **clang_inputs
-        )
+        joined = join_vector_spellings(root, sidecar_key, **clang_inputs)
+        joined = join_variable_templates(joined, sidecar_key, **clang_inputs)
+        return join_clang_semantics(joined, sidecar_key, **clang_inputs)
 
-    if _expected_acquisition_key is not None and key != _expected_acquisition_key:
+    if (
+        _expected_acquisition_key is not None
+        and joined_key != _expected_acquisition_key
+    ):
         raise SnapshotError("header inputs changed before CastXML acquisition started")
     store = ast_cache_store(key, "castxml")
     if not _probe_only and not _coordinated and ast_acquisition_active():
@@ -367,7 +374,7 @@ def castxml_dump(
                 exported_symbols=exported_symbols,
                 _coordinated=True,
                 _template_capability=_template_capability,
-                _expected_acquisition_key=key,
+                _expected_acquisition_key=joined_key,
                 run=run,
                 check_deadline=check_deadline,
             )
@@ -375,7 +382,7 @@ def castxml_dump(
 
         root, selected_meta = run_ast_acquisition(
             "castxml",
-            key,
+            joined_key,
             _produce,
             witness=cache_dep_manifest.witnessed,
         )
@@ -400,7 +407,7 @@ def castxml_dump(
         check_deadline()
         if _selected_meta_out is not None:
             _selected_meta_out.append((resolved_compiler, force_cpp))
-        return _with_vectors(_cached_root, force_cpp)
+        return _with_clang_facts(_cached_root, force_cpp)
 
     with tempfile.NamedTemporaryFile(suffix=".xml", delete=False) as tmp:
         out_xml = Path(tmp.name)
@@ -508,7 +515,7 @@ def castxml_dump(
         check_deadline()
         if _selected_meta_out is not None:
             _selected_meta_out.append((resolved_compiler, final_force_cpp))
-        return _with_vectors(root, final_force_cpp)
+        return _with_clang_facts(root, final_force_cpp)
     finally:
         parse_deps.close()
         out_xml.unlink(missing_ok=True)

@@ -23,7 +23,6 @@ from ....errors import SnapshotError
 from ....storage.ast_cache_location import ast_cache_store
 from ... import cache_dep_manifest
 from ...extraction_limitations import with_join_gap
-from ..clang.abi_target import compile_binary_abi_tokens
 from ..clang.backend import clang_header_dump
 from ..clang.pack_index_callback_returns import clang_pack_callback_returns
 from .context import PACK_CALLBACK_RETURNS_ATTR
@@ -105,7 +104,7 @@ def join_vector_spellings(
     nostdinc: bool,
     lang: str | None,
     extra_hash_dirs: tuple[Path, ...],
-    exported_symbols: frozenset[str],
+    resolved_lang_mode: str | None = None,
 ) -> Element:
     """Return *root* carrying the clang-derived type spellings and function-type
     calling conventions, using the sidecar.
@@ -141,22 +140,12 @@ def join_vector_spellings(
                 gcc_path=gcc_path,
                 gcc_prefix=gcc_prefix,
                 gcc_options=gcc_options,
-                # The binary's C++ ABI, as the primary clang parse uses
-                # (abi_target): a Windows clang's MSVC default cannot parse a
-                # MinGW library's headers.
-                gcc_option_tokens=compile_binary_abi_tokens(
-                    compiler,
-                    gcc_path=gcc_path,
-                    gcc_prefix=gcc_prefix,
-                    gcc_options=gcc_options,
-                    tokens=gcc_option_tokens,
-                    exported=exported_symbols,
-                ),
+                gcc_option_tokens=gcc_option_tokens,
                 sysroot=sysroot,
                 nostdinc=nostdinc,
                 lang=lang,
+                resolved_lang_mode=resolved_lang_mode,
                 extra_hash_dirs=extra_hash_dirs,
-                exported_symbols=exported_symbols,
             )
     except (SnapshotError, OSError) as exc:
         log.warning(

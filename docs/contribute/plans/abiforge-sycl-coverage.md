@@ -381,6 +381,9 @@ for the frozen caller. Both clients chain copies through an event across two
 queues in the allocation context and release the memory through that context.
 The pointer type query returns `unknown` in a distinct context for the same
 device, where the pointer device query raises `errc::invalid`.
+The Khronos CTS USM category at `9cdbac28` passes all 40 cases on DPC++
+2026.2 with OpenCL CPU, including device allocation, aligned allocations,
+pointer queries, and memory commands with event dependencies.
 
 The command-group cases compile clients that launch a kernel with a typed
 `nd_item` and order submissions with `handler::depends_on`. Changing the

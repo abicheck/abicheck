@@ -262,7 +262,6 @@ def test_a_c_parse_that_spells_no_alignment_is_never_joined(tmp_path: Path) -> N
         root, "k", headers=[header], extra_includes=[], compiler="cc",
         gcc_path=None, gcc_prefix=None, gcc_options=None, gcc_option_tokens=(),
         sysroot=None, nostdinc=False, lang="c", extra_hash_dirs=(),
-        exported_symbols=frozenset(),
     )  # fmt: skip
     assert out is root and out.get(SEMANTICS_ATTR) is None
 
@@ -437,7 +436,7 @@ def test_call_traits_join_only_when_the_slot_can_use_it(layout, argument, needs_
     from defusedxml.ElementTree import fromstring
 
     from abicheck.extract.headers.castxml.return_by_value import (
-        has_exported_record_argument,
+        has_record_argument,
     )
 
     root = fromstring(
@@ -446,7 +445,46 @@ def test_call_traits_join_only_when_the_slot_can_use_it(layout, argument, needs_
         + ('<Argument type="r"/>' if argument else "")
         + "</Function></CastXML>"
     )
-    assert has_exported_record_argument(root, frozenset({"api"})) is needs_traits
+    assert has_record_argument(root, is_dependency=lambda _path: False) is needs_traits
+
+
+@pytest.mark.parametrize(
+    ("function_file", "argument", "needs_traits"),
+    [
+        ("system", "record", False),
+        ("owned", "record", True),
+        ("owned", "callback", True),
+        ("explicit", "record", True),
+        ("unclassified", "record", True),
+    ],
+)
+def test_record_call_trait_gate_uses_header_ownership(
+    tmp_path, function_file, argument, needs_traits
+):
+    from abicheck.extract.dependency_header_roots import dependency_header_predicate
+    from abicheck.extract.headers.castxml.return_by_value import has_record_argument
+
+    include = tmp_path / "usr" / "include"
+    public_dir = include / "mylib"
+    root = Element("CastXML")
+    for name, path in (
+        ("system", include / "stdlib.h"),
+        ("owned", public_dir / "detail.h"),
+        ("explicit", include / "api.h"),
+    ):
+        SubElement(root, "File", id=name, name=str(path))
+    SubElement(root, "Struct", id="record", file="system", size="64")
+    SubElement(root, "FundamentalType", id="int", name="int")
+    callback = SubElement(root, "FunctionType", id="signature", returns="int")
+    SubElement(callback, "Argument", type="record")
+    SubElement(root, "PointerType", id="callback", type="signature")
+    fn = SubElement(root, "Function", name="api", file=function_file, returns="int")
+    SubElement(fn, "Argument", type=argument)
+    is_dependency = dependency_header_predicate(
+        [public_dir / "api.h", include / "api.h"]
+    )
+    assert is_dependency(str(include / "stdlib.h"))
+    assert has_record_argument(root, is_dependency=is_dependency) is needs_traits
 
 
 def test_castxml_callable_alias_join_requires_one_scoped_target() -> None:

@@ -40,16 +40,17 @@ from typing import Any
 
 from ..model.header_surface_inputs import (
     NO_EXPORTS,
-    CxxAbiTarget,
     ExportTable,
-    HeaderLanguage,
     ParseClass,
 )
+from ..storage.header_ast_cache import run_ast_acquisition
 from .header_ast_fields import (
+    AST_SCOPE_ATTRIBUTES,
     HeaderAstFields,
     _normalize_header_ast_fields,
     _parse_header_ast_legacy,
 )
+from .header_parse_class import parse_class_of as parse_class_of
 
 REBINDING_ATTRIBUTE = "_abicheck_rebinding"
 
@@ -113,29 +114,6 @@ def rebinding_of(parser: object) -> HeaderRebinding | None:
     return rebinding if isinstance(rebinding, HeaderRebinding) else None
 
 
-def parse_class_of(parser: object, producer: str, exports: ExportTable) -> ParseClass:
-    """The parse class the parser was built under.
-
-    Step 1 records it from the parser. The language is the mode the parse
-    resolved (``ast_toolchain["resolved_lang_mode"]``, stamped by both
-    backends), else the clang parser's own flag; castxml without a record
-    parses C++. The ABI follows ``clang/abi_target.py``: the full export
-    table, and none when Itanium and MSVC names coexist (ADR-097 D2).
-    """
-    from ..model.header_lang_mode import recorded_lang_mode
-    from .headers.clang.abi_target import exported_cxx_abi
-
-    recorded = recorded_lang_mode(getattr(parser, "_abicheck_ast_toolchain", None))
-    if recorded in (HeaderLanguage.C, HeaderLanguage.CXX):
-        language = HeaderLanguage(recorded)
-    elif getattr(parser, "_is_cxx", producer == "castxml"):
-        language = HeaderLanguage.CXX
-    else:
-        language = HeaderLanguage.C
-    abi = exported_cxx_abi(exports.dynamic | exports.static)
-    return ParseClass(language, CxxAbiTarget(abi) if abi else CxxAbiTarget.NONE)
-
-
 def observe(parser: object, *, producer: str) -> HeaderSurface:
     """The header surface behind *parser*'s AST, parsed with no exports."""
     rebinding = rebinding_of(parser)
@@ -144,12 +122,30 @@ def observe(parser: object, *, producer: str) -> HeaderSurface:
             f"{type(parser).__name__} has no {REBINDING_ATTRIBUTE}; "
             "its backend does not support observe()/bind()"
         )
-    return HeaderSurface(
-        producer=producer,
-        parse_class=parse_class_of(parser, producer, rebinding.exports),
-        fields=_normalized(rebinding.neutral(), producer),
-        _rebinding=rebinding,
-    )
+    parse_class = parse_class_of(parser, producer, rebinding.exports)
+    root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
+
+    def read_fields() -> HeaderAstFields:
+        return _normalized(rebinding.neutral(), producer)
+
+    if root is None:
+        fields = read_fields()
+    else:
+        # The root already embodies the compiler inputs. Include the declaration
+        # scope because consumers of a shared AST may expose different headers.
+        key = repr(
+            (
+                id(root),
+                parse_class,
+                *(tuple(getattr(parser, a, ())) for a in AST_SCOPE_ATTRIBUTES[1:]),
+                getattr(parser, "_target_triple", None),
+                tuple(getattr(parser, name) for name in rebinding.carried),
+            )
+        )
+        fields = run_ast_acquisition(
+            f"{producer}-surface", key, read_fields, group=root
+        )
+    return HeaderSurface(producer, parse_class, fields, rebinding)
 
 
 def bind(surface: HeaderSurface, exports: ExportTable) -> HeaderAstFields:

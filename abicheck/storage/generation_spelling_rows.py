@@ -19,7 +19,6 @@ from collections.abc import Mapping
 from .generation_spelling_types import GenerationSpellingChange
 
 __all__ = ["SPELLING_MIGRATIONS"]
-
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     1: GenerationSpellingChange("85d745b9a (#1538): first stamp, no rewrite."),
     2: GenerationSpellingChange(
@@ -796,5 +795,6 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     135: GenerationSpellingChange("Re-dump for indexed SYCL images."),
     136: GenerationSpellingChange("Re-dump for DPC++ selection and header layouts."),
     137: GenerationSpellingChange("Re-dump clang inline.", migrates_facts=True),
-    138: GenerationSpellingChange("SYCL kernel facts and AdaptiveCpp header ASTs."),
+    138: GenerationSpellingChange("Re-dump for CastXML header call traits."),
+    139: GenerationSpellingChange("SYCL kernel facts and AdaptiveCpp header ASTs."),
 }

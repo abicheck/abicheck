@@ -51,7 +51,12 @@ from abicheck.extract.headers.backend_protocol import (
 )
 from abicheck.extract.headers.castxml.backend import CastxmlBackend
 from abicheck.extract.headers.clang.backend import ClangBackend
-from abicheck.model.header_surface_inputs import ExportTable
+from abicheck.model.header_surface_inputs import (
+    CxxAbiTarget,
+    ExportTable,
+    HeaderLanguage,
+    ParseClass,
+)
 
 _HAVE_CASTXML = shutil.which("castxml") is not None
 _HAVE_CLANG = shutil.which("clang") is not None or shutil.which("clang++") is not None
@@ -287,6 +292,94 @@ def test_bind_of_observe_equals_export_bound_parse(
     header.write_text(text, encoding="utf-8")
     for backend in _backends():
         _assert_equivalent(backend, header, lang)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not (_HAVE_CASTXML or _HAVE_CLANG), reason="needs castxml or clang")
+def test_parse_class_correlates_language_but_reads_full_abi_evidence(
+    tmp_path: Path, isolated_cache: None
+) -> None:
+    header = tmp_path / "api.h"
+    header.write_text("int api(int);\n", encoding="utf-8")
+    # MSVC and Itanium exports coexist. Only the Itanium one names a
+    # declaration in this header, but the other one still affects the ABI.
+    cases = (
+        (
+            ExportTable.of({"?elsewhere@@YAHH@Z"}, ()),
+            ParseClass(HeaderLanguage.C, CxxAbiTarget.MSVC),
+        ),
+        (
+            ExportTable.of((), {"_Z3apii"}),
+            ParseClass(HeaderLanguage.CXX, CxxAbiTarget.ITANIUM),
+        ),
+        (
+            ExportTable.of({"?elsewhere@@YAHH@Z"}, {"_Z3apii"}),
+            ParseClass(HeaderLanguage.CXX),
+        ),
+    )
+    for backend in _backends():
+        for exports, expected in cases:
+            surface = observe(
+                _parse(backend, header, None, exports), producer=backend.name
+            )
+            assert surface.parse_class == expected
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not (_HAVE_CASTXML and _HAVE_CLANG), reason="needs castxml and clang"
+)
+def test_castxml_call_traits_do_not_require_an_exported_record_slot(
+    tmp_path: Path, isolated_cache: None
+) -> None:
+    header = tmp_path / "api.hpp"
+    header.write_text(
+        "struct Payload { int value; };\nvoid header_only(Payload p);\nint api(int);\n",
+        encoding="utf-8",
+    )
+    backend = CastxmlBackend()
+    for exports in (ExportTable(), ExportTable.of({"_Z3apii"}, ())):
+        surface = observe(
+            _parse(backend, header, "c++", exports), producer=backend.name
+        )
+        record = next(
+            record for record in surface.fields.types if record.name == "Payload"
+        )
+        assert record.trivial_for_calls is True
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _HAVE_CLANG, reason="needs clang")
+def test_clang_observation_retries_an_unavailable_enum_probe(
+    tmp_path: Path, isolated_cache: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from abicheck.extract import cache_dep_manifest
+    from abicheck.extract.headers.clang import backend as clang_backend
+    from abicheck.storage.header_ast_cache import ast_acquisition_scope
+
+    header = tmp_path / "enum.h"
+    header.write_text("enum Mode { MODE_A, MODE_B = 4 };\n", encoding="utf-8")
+    backend = ClangBackend()
+    original = clang_backend.probe_enum_types
+    probes = 0
+
+    def fail_once(*args, **kwargs):
+        nonlocal probes
+        probes += 1
+        if probes == 1:
+            cache_dep_manifest.note_uncacheable()
+            return {}
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(clang_backend, "probe_enum_types", fail_once)
+    with ast_acquisition_scope():
+        first, second, third = (
+            observe(_parse(backend, header, "c", ExportTable()), producer=backend.name)
+            for _ in range(3)
+        )
+    assert first.fields.enums[0].underlying_type == "?"
+    assert second.fields.enums[0].underlying_type != "?"
+    assert third.fields is second.fields
 
 
 def _catalog_headers() -> list[Path]:
