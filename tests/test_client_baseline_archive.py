@@ -118,3 +118,18 @@ def test_staged_bundle_rejects_a_reordered_recipe(tmp_path):
         stage_client_baseline(reader, wrong, source.name, staged)
     with pytest.raises(SnapshotError, match="hashing"):
         load_bundle_facts(staged)
+
+
+def test_pack_enforces_the_index_budget_before_publishing(tmp_path, monkeypatch):
+    from abicheck.storage import client_baseline_archive
+
+    source = tmp_path / "clang.zip"
+    _baseline(source, ("lib.so",), version="1")
+    target = tmp_path / "published.zip"
+    target.write_bytes(b"previous release")
+    monkeypatch.setattr(
+        client_baseline_archive, "DEFAULT_MAX_MANIFEST_JSON_CONTAINER_NODES", 1
+    )
+    with pytest.raises(SnapshotError, match="client baseline index"):
+        pack_client_baselines(target, [source])
+    assert target.read_bytes() == b"previous release"

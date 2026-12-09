@@ -20,17 +20,21 @@ from zipfile import ZIP_STORED, ZipFile
 from ..errors import SnapshotError
 from .bundle_archive import (
     DEFAULT_MAX_BLOB_BYTES,
+    DEFAULT_MAX_MANIFEST_BYTES,
+    DEFAULT_MAX_MANIFEST_JSON_CONTAINER_NODES,
     MANIFEST_MEMBER,
     BundleArchiveReader,
     BundleArchiveWriter,
     _blob_member_name,
 )
+from .bundle_archive_json_guard import bounded_encode_utf8
 from .bundle_facts_archive import (
     BUNDLE_ARCHIVE_SCHEMA_VERSION,
     DEFAULT_MAX_BUNDLE_DECODED_BYTES,
     DEFAULT_MAX_LIBRARY_COUNT,
 )
 from .bundle_facts_validation import (
+    check_bundle_facts_json_budget,
     load_bundle_facts_blob_json,
     require_int_schema_version,
     validate_bundle_archive_artifact_type,
@@ -161,14 +165,24 @@ def pack_client_baselines(
             )
             for source in sorted(sources, key=lambda path: path.name)
         }
-        writer.write_manifest(
-            {
-                "artifact_type": CLIENT_BASELINE_ARCHIVE_TYPE,
-                "schema_version": CLIENT_BASELINE_ARCHIVE_VERSION,
-                "profiles": profiles,
-                "recipes": recipes,
-            }
+        index = {
+            "artifact_type": CLIENT_BASELINE_ARCHIVE_TYPE,
+            "schema_version": CLIENT_BASELINE_ARCHIVE_VERSION,
+            "profiles": profiles,
+            "recipes": recipes,
+        }
+        encoded = bounded_encode_utf8(index, DEFAULT_MAX_MANIFEST_BYTES)
+        if encoded is None:
+            raise SnapshotError(
+                f"{output}: client baseline index exceeds the size limit"
+            )
+        check_bundle_facts_json_budget(
+            encoded,
+            DEFAULT_MAX_MANIFEST_JSON_CONTAINER_NODES,
+            path=output,
+            description="client baseline index",
         )
+        writer.write_manifest(index)
 
 
 def stage_client_baseline(
