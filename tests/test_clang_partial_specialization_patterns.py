@@ -10,8 +10,18 @@ import pytest
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("pattern", ["T *", "T const &"])
-def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
+@pytest.mark.parametrize(
+    ("primary_params", "partial_params", "pattern", "concrete"),
+    [
+        ("class T", "class T", "T *", "int *"),
+        ("class T", "class T", "T const &", "int const &"),
+        ("class... T", "class T, class... Tail", "T *, Tail...", "int *, double"),
+        ("class T, int Rank", "class T", "T *, 1", "int *, 1"),
+    ],
+)
+def test_partial_specialization_field_loss_is_reported(
+    tmp_path, primary_params, partial_params, pattern, concrete
+):
     clang = shutil.which("clang++")
     if clang is None:
         pytest.skip("requires clang++")
@@ -20,11 +30,10 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     for side, field in (("old", "int removed;"), ("new", "")):
         header = tmp_path / f"{side}.hpp"
         header.write_text(
-            "namespace svs { template<class T> struct Node { int removed; }; "
-            f"template<class T> struct Node<{pattern}> {{ int retained; {field} }}; "
+            f"namespace svs {{ template<{primary_params}> struct Node {{ int removed; }}; "
+            f"template<{partial_params}> struct Node<{pattern}> {{ int retained; {field} }}; "
             "}"
         )
-        concrete = pattern.replace("T", "int", 1)
         client = subprocess.run(
             [clang, "-x", "c++", "-fsyntax-only", "-"],
             input=f'#include "{header}"\nint main() {{ svs::Node<{concrete}> n; return n.removed; }}',

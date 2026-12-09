@@ -536,14 +536,15 @@ class _ClangAstParser:
             "ClassTemplatePartialSpecializationDecl",
         ):
             # A specialization's record and members share the same spelling.
+            template_qualname = "::".join((*lookup_scope, name))
+            param_kinds = self._template_param_kinds_by_qualname.get(template_qualname)
             if kind == "ClassTemplatePartialSpecializationDecl":
-                spelling = partial_specialization_spelling(node, name)
+                spelling = partial_specialization_spelling(node, name, param_kinds)
             else:
-                template_qualname = "::".join((*lookup_scope, name))
                 spelling = _specialization_spelling(
                     node,
                     name,
-                    self._template_param_kinds_by_qualname.get(template_qualname),
+                    param_kinds,
                     self._template_param_defaults_by_qualname.get(template_qualname),
                     self._template_param_names_by_qualname.get(template_qualname),
                 )

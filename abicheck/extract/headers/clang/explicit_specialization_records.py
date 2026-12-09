@@ -31,7 +31,7 @@ context its base lookup uses, so the record name and its members' owner agree.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from ....model import RecordType
@@ -85,19 +85,35 @@ def is_explicit_specialization(node: dict[str, Any], *, in_template: bool) -> bo
     )
 
 
-def partial_specialization_spelling(node: dict[str, Any], name: str) -> str | None:
-    """Name a complete, unconstrained pattern with type parameters and arguments."""
+def partial_specialization_spelling(
+    node: dict[str, Any], name: str, param_kinds: Sequence[str | None] | None
+) -> str | None:
+    """Name a complete, unconstrained pattern over type parameters."""
     if (
         node.get("completeDefinition") is not True
         or node.get("isImplicit")
         or node.get("parentDeclContextId")
     ):
         return None
+    arguments: list[dict[str, Any]] = []
     for child in ast_inner(node):
         kind = child.get("kind")
         if kind == "CXXRecordDecl" and child.get("isImplicit"):
-            return _specialization_spelling(node, name, None)
+            return _specialization_spelling({"inner": arguments}, name, param_kinds)
         if kind == "TemplateArgument":
+            if child.get("isPack"):
+                elements = ast_inner(child)
+                if any(
+                    element.get("kind") != "TemplateArgument"
+                    or element.get("isPack")
+                    or not isinstance(element_type := element.get("type"), dict)
+                    or not element_type.get("qualType")
+                    for element in elements
+                ):
+                    return None
+                arguments.extend(elements)
+            else:
+                arguments.append(child)
             continue
         if kind != "TemplateTypeParmDecl" or ast_inner(child):
             # A requires-clause, constrained parameter, or a parameter kind
