@@ -24,6 +24,8 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from abicheck.model.synthetic_key import is_synthetic_dtor_key, synthetic_ctor_owner
+
 #: Snapshot sections that carry the public surface. Everything else
 #: (provenance, debug/toolchain context, build pack, layout scope, the
 #: derived surface graph and semantic IR) describes *how* a snapshot was
@@ -272,19 +274,18 @@ def surface_differences(
     return out
 
 
-_CTOR_PREFIX = "__abicheck_ctor__"
-
-
 def _special_member_owner(label: str) -> str | None:
     """The record a constructor/destructor label belongs to.
 
     Snapshot labels spell a constructor ``__abicheck_ctor__ns::T(args)`` and
-    a destructor ``~ns::T``; a finding about the record ``ns::T`` (added,
-    removed, layout) accounts for its special members.
+    a destructor ``~ns::T`` (``model.synthetic_key``); a finding about the
+    record ``ns::T`` (added, removed, layout) accounts for its special
+    members.
     """
-    if label.startswith(_CTOR_PREFIX):
-        return label[len(_CTOR_PREFIX) :].split("(", 1)[0] or None
-    if label.startswith("~"):
+    owner = synthetic_ctor_owner(label)
+    if owner:
+        return owner
+    if is_synthetic_dtor_key(label):
         return label[1:].split("(", 1)[0] or None
     return None
 
