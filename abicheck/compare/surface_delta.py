@@ -24,8 +24,6 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from abicheck.model.synthetic_key import is_synthetic_dtor_key, synthetic_ctor_owner
-
 #: Snapshot sections that carry the public surface. Everything else
 #: (provenance, debug/toolchain context, build pack, layout scope, the
 #: derived surface graph and semantic IR) describes *how* a snapshot was
@@ -274,22 +272,6 @@ def surface_differences(
     return out
 
 
-def _special_member_owner(label: str) -> str | None:
-    """The record a constructor/destructor label belongs to.
-
-    Snapshot labels spell a constructor ``__abicheck_ctor__ns::T(args)`` and
-    a destructor ``~ns::T`` (``model.synthetic_key``); a finding about the
-    record ``ns::T`` (added, removed, layout) accounts for its special
-    members.
-    """
-    owner = synthetic_ctor_owner(label)
-    if owner:
-        return owner
-    if is_synthetic_dtor_key(label):
-        return label[1:].split("(", 1)[0] or None
-    return None
-
-
 def entity_names(diff: SurfaceDifference) -> frozenset[str]:
     """Names a finding may use to refer to *diff*'s entity.
 
@@ -304,10 +286,6 @@ def entity_names(diff: SurfaceDifference) -> frozenset[str]:
     path_parts = [p for p in diff.field_path.split(".") if p] if diff.field_path else []
     for label in (*diff.entity[2:], *path_parts):
         names.add(label)
-        owner = _special_member_owner(label)
-        if owner:
-            names.add(owner)
-            names.add(owner.rsplit("::", 1)[-1])
         bare = (
             label.split(":", 1)[1]
             if ":" in label and "::" not in label.split(":", 1)[0]
