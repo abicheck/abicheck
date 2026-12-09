@@ -167,6 +167,40 @@ def test_warm_is_skipped_in_reference_mode(spawns, monkeypatch):
     assert spawns == []
 
 
+def test_report_keeps_its_batch_through_finding_serialization(spawns, monkeypatch):
+    from abicheck.checker import Change, DiffResult, Verdict
+    from abicheck.model.change_catalog.kinds import ChangeKind
+    from abicheck.report import change_json
+    from abicheck.report.document_builder import build_report_document
+
+    changes = [
+        Change(
+            kind=ChangeKind.FUNC_REMOVED, symbol=_mangled(i, "r"), description="removed"
+        )
+        for i in range(9)
+    ]
+    result = DiffResult(
+        library="lib.so",
+        old_version="1",
+        new_version="2",
+        changes=changes,
+        verdict=Verdict.BREAKING,
+    )
+    prewarm = change_json.prewarm_change_demangling
+
+    def evict(result):
+        names = prewarm(result)
+        demangle._reset_demangle_batch_cache()
+        return names
+
+    monkeypatch.setattr(change_json, "prewarm_change_demangling", evict)
+    document = build_report_document(result).to_mapping()
+    assert [row["demangled_symbol"] for row in document["changes"]] == [
+        f"lib::rf{i}(int)" for i in range(len(changes))
+    ]
+    assert spawns == [len(changes)]
+
+
 @pytest.mark.parametrize("brk", ["\n", "\r", "\r\n"])
 @pytest.mark.parametrize("position", [0, 1, 2])
 def test_a_name_with_a_line_break_never_shifts_other_answers(

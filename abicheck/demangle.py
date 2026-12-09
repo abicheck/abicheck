@@ -627,7 +627,7 @@ def extract_mangled_tokens(text: str) -> set[str]:
 
 def prewarm_demangle_batch(
     objs: list[object], attrs: tuple[str, ...] = ("symbol", "description")
-) -> None:
+) -> dict[str, str]:
     """Pre-warm :func:`demangle_batch`'s process-wide cache from *attrs* of
     every object in *objs* (e.g. one HTML report's whole change list).
 
@@ -646,8 +646,7 @@ def prewarm_demangle_batch(
     for obj in objs:
         for attr in attrs:
             tokens |= extract_mangled_tokens(str(getattr(obj, attr, "") or ""))
-    if tokens:
-        demangle_batch(sorted(tokens), accept_macho_prefix=True)
+    return demangle_batch(sorted(tokens), accept_macho_prefix=True) if tokens else {}
 
 
 def prewarm_demangle_from_json_value(value: object) -> None:
