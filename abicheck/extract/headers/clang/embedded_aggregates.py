@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Read unnamed records attached to named declarators."""
+"""Read unnamed records attached to named declarators or injected fields."""
 
 from __future__ import annotations
 
@@ -26,9 +26,12 @@ def _begin_offset(node: dict[str, Any]) -> int | None:
 
 
 def record_embedded_aggregates(
-    node: dict[str, Any], bit_width: Callable[[dict[str, Any]], int | None]
+    node: dict[str, Any],
+    bit_width: Callable[[dict[str, Any]], int | None],
+    *,
+    injected: set[str] | None = None,
 ) -> dict[str, EmbeddedAggregate] | None:
-    """Join direct fields to unnamed tags with the same declarator start."""
+    """Join fields to unnamed tags with the same declarator start."""
     tags: dict[int, EmbeddedAggregate | None] = {}
     embedded: dict[str, EmbeddedAggregate] = {}
     for child in ast_inner(node):
@@ -41,15 +44,24 @@ def record_embedded_aggregates(
                 tags[offset] = (
                     None if offset in tags else _read_members(child, bit_width)
                 )
-        elif kind == "FieldDecl" and name and tags:
+        elif kind == "FieldDecl" and tags:
             offset = _begin_offset(child)
             shape = tags.get(offset) if offset is not None else None
             if shape is None:
                 continue
+            if injected is not None:
+                # Clang uses an implicit field at the tag's offset and injects
+                # the anonymous aggregate's visible names as sibling nodes.
+                members = {member.name for member in shape.members}
+                if not name and child.get("isImplicit") and members <= injected:
+                    embedded[min(members)] = shape
+                continue
             spelling = (child.get("type") or {}).get("qualType") or ""
-            if (match := _DIRECT_AGGREGATE.fullmatch(spelling)) and match[
-                "tag"
-            ] == shape.kind:
+            if (
+                name
+                and (match := _DIRECT_AGGREGATE.fullmatch(spelling))
+                and match["tag"] == shape.kind
+            ):
                 embedded[name] = shape
     return embedded or None
 

@@ -258,6 +258,9 @@ class RecordType:
     embedded_aggregates: dict[str, EmbeddedAggregate] | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
+    anonymous_aggregates: dict[str, EmbeddedAggregate] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
     # Bit offset of the vtable pointer within the object (0 for a simple
     # polymorphic class; nonzero with virtual bases). None when the type is
     # non-polymorphic or the dumper could not determine it. Introducing the

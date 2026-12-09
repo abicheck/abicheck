@@ -8,6 +8,8 @@ from typing import Any
 
 from abiforge.model.partial_specializations import (
     PATTERNS,
+    anonymous_union_split_edit,
+    dependent_layout_growth_edit,
     enable_if_binding_edits,
     void_t_comparison_edit,
     void_t_predicate_edit,
@@ -28,10 +30,46 @@ def replay(out: Path, cc: str) -> list[dict[str, Any]]:
             and checker["verdict"] == "BREAKING"
             and [kind for kind, _ in checker["findings"]] == ["TYPE_FIELD_REMOVED"]
         )
+    rows.append(replay_dependent_layout_growth(out, cc))
+    rows.append(replay_anonymous_union_split(out, cc))
     rows.append(replay_void_t_predicate(out, cc))
     rows.extend(replay_enable_if_bindings(out, cc))
     rows.append(replay_void_t_comparison(out, cc))
     return rows
+
+
+def replay_dependent_layout_growth(out: Path, cc: str) -> dict[str, Any]:
+    (row,) = header_campaign(
+        out, cc, "c++17", "clang", edits=(dependent_layout_growth_edit(),)
+    )
+    row["matches"] = (
+        not row["old_client_compiles"]
+        and row["preserving_client_compiles"]
+        and row["checker"]
+        == {
+            "verdict": "BREAKING",
+            "findings": [
+                ("TYPE_FIELD_ADDED", "Sequence<0, non-type-parameter-0-0...>")
+            ],
+        }
+    )
+    return row
+
+
+def replay_anonymous_union_split(out: Path, cc: str) -> dict[str, Any]:
+    (row,) = header_campaign(
+        out, cc, "c++17", "clang", edits=(anonymous_union_split_edit(),)
+    )
+    row["matches"] = (
+        not row["old_client_compiles"]
+        and row["preserving_client_compiles"]
+        and row["checker"]
+        == {
+            "verdict": "BREAKING",
+            "findings": [("TYPE_FIELD_TYPE_CHANGED", "Storage<type-parameter-0-0, 0>")],
+        }
+    )
+    return row
 
 
 def replay_void_t_predicate(out: Path, cc: str) -> dict[str, Any]:

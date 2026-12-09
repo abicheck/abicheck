@@ -429,6 +429,53 @@ inline bool operator==(const EqualityOnly&, const EqualityOnly&) { return true; 
     )
 
 
+def dependent_layout_growth_edit() -> HeaderEdit:
+    """Append storage to the pattern selected by a frozen client."""
+    before = """template<int N, int... Values> struct Sequence {};
+template<int... Values>
+struct Sequence<0, Values...> { int existing; };
+template<int... Values>
+struct Sequence<1, Values...> { int existing; };
+"""
+    return HeaderEdit(
+        "partial-dependent-layout-growth",
+        "direct-integral-pack",
+        before,
+        before.replace(
+            "Sequence<0, Values...> { int existing; }",
+            "Sequence<0, Values...> { int existing; int added; }",
+        ),
+        "static_assert(sizeof(Sequence<0, 3, 5>) == sizeof(int));",
+        since=2017,
+    )
+
+
+def anonymous_union_split_edit() -> HeaderEdit:
+    """Split one injected union while keeping the same visible field names."""
+    before = """template<class T, int N> struct Storage;
+template<class T> struct Storage<T, 0> {
+    T tag;
+    union { T first; T second; };
+};
+template<class T> struct Storage<T, 1> {
+    T tag;
+    union { T first; T second; };
+};
+"""
+    return HeaderEdit(
+        "partial-anonymous-union-split",
+        "anonymous-union-membership",
+        before,
+        before.replace(
+            "union { T first; T second; };",
+            "union { T first; }; union { T second; };",
+            1,
+        ),
+        "static_assert(sizeof(Storage<int, 0>) == 2 * sizeof(int));",
+        since=2017,
+    )
+
+
 def enable_if_binding_edits() -> tuple[HeaderEdit, HeaderEdit]:
     """Rename local type binders in a variable and a member predicate."""
     variable = """#include <type_traits>

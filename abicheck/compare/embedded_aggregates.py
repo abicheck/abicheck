@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compare the members of an unnamed aggregate used by a named field."""
+"""Compare unnamed aggregates used by named fields or injecting members."""
 
 from ..diff_helpers import _field_type_genuinely_changed, make_change
 from ..model.change import Change
@@ -59,7 +59,62 @@ def embedded_aggregate_changes(
         old, new = old_shapes[field], new_shapes[field]
         if old.kind == new.kind:
             changes.extend(_compare_members(name, field, old, new, before, after))
+    changes.extend(_anonymous_membership_changes(name, before, after))
     return changes
+
+
+_Membership = tuple[str, tuple[str, ...]]
+
+
+def _membership_index(
+    groups: dict[str, EmbeddedAggregate], shared: set[str]
+) -> dict[str, _Membership]:
+    index = {}
+    for group in groups.values():
+        members = tuple(
+            sorted(member.name for member in group.members if member.name in shared)
+        )
+        for member in members:
+            index[member] = (group.kind, members)
+    return index
+
+
+def _anonymous_membership_changes(
+    name: str, before: RecordType, after: RecordType
+) -> list[Change]:
+    """Compare grouping only for members whose grouping both readers observed."""
+    if not before.anonymous_aggregates or not after.anonymous_aggregates:
+        return []
+    old_groups, new_groups = before.anonymous_aggregates, after.anonymous_aggregates
+    shared = {m.name for group in old_groups.values() for m in group.members} & {
+        m.name for group in new_groups.values() for m in group.members
+    }
+    old = _membership_index(old_groups, shared)
+    new = _membership_index(new_groups, shared)
+    changes = []
+    for prior in sorted(set(old.values())):
+        current = sorted({new[member] for member in prior[1]})
+        if current == [prior]:
+            continue
+        field = prior[1][0]
+        changes.append(
+            make_change(
+                ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+                symbol=name,
+                field_name=field,
+                old=_membership_spelling(prior),
+                new="; ".join(map(_membership_spelling, current)),
+                description=f"Anonymous aggregate membership changed for {name}::{field}.",
+                qualified_name=after.qualified_name or before.qualified_name,
+                entity_id=before.entity_id or after.entity_id,
+            )
+        )
+    return changes
+
+
+def _membership_spelling(group: _Membership) -> str:
+    kind, members = group
+    return f"{kind} {{ {', '.join(members)} }}"
 
 
 def _compare_members(

@@ -3,6 +3,8 @@
 from .single_factor_edits import ParameterEdit
 
 PROJECT_CONTROLS = {
+    "partial-anonymous-union-split": "static_assert(sizeof(Storage<int, 1>) == 2 * sizeof(int));",
+    "partial-dependent-layout-growth": "static_assert(sizeof(Sequence<1, 3, 5>) == sizeof(int));",
     "partial-void-t-comparison": "static_assert(Probe<int, int>::value);",
     "partial-qualified-nested-type-pack": (
         "int keep() { svs::Node<svs::right::Tuple<int, double>> n; return n.removed; }"

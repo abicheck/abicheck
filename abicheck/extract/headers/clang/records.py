@@ -398,6 +398,15 @@ def _build_record(
         embedded_aggregates=record_embedded_aggregates(
             node, lambda field: _bitfield_width(field, evaluate_bitfield_int)[0]
         ),
+        anonymous_aggregates=(
+            record_embedded_aggregates(
+                node,
+                lambda field: _bitfield_width(field, evaluate_bitfield_int)[0],
+                injected=injected,
+            )
+            if injected
+            else None
+        ),
         is_template_pattern=entry.in_template,
         # ADR-085 D1: the spelled defaults when the caller resolved them (a
         # class-template pattern whose defaults are all spelled), else not

@@ -183,6 +183,18 @@ EMBEDDED_AGGREGATES: ExtensionFact[dict[str, dict[str, EmbeddedAggregate]]] = (
     )
 )
 
+ANONYMOUS_AGGREGATES: ExtensionFact[dict[str, dict[str, EmbeddedAggregate]]] = (
+    ExtensionFact(
+        name="abicheck.anonymous_aggregates",
+        section="declarations",
+        semantics=ReaderSemantics.OPTIONAL,
+        absent_reads_as="injected anonymous aggregate groups were not recorded",
+        owner="ADR-062",
+        encode=_embedded_aggregates,
+        decode=_embedded_aggregates,
+    )
+)
+
 VARIABLE_EMBEDDED_AGGREGATES: ExtensionFact[dict[str, EmbeddedAggregate]] = (
     ExtensionFact(
         name="abicheck.variable_embedded_aggregates",
@@ -250,5 +262,6 @@ RECORD_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("cxx_designator_order", CXX_DESIGNATOR_ORDERS),
     ("cxx_direct_bases_fact", CXX_DIRECT_BASES),
     ("embedded_aggregates", EMBEDDED_AGGREGATES),
+    ("anonymous_aggregates", ANONYMOUS_AGGREGATES),
     ("instantiated_base_patterns", INSTANTIATED_BASE_PATTERNS),
 )

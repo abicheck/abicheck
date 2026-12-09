@@ -11,10 +11,81 @@ import pytest
 from abiforge.model.partial_specializations import PATTERNS
 from abiforge.model.single_factors import HEADERS
 from abiforge.run.partial_specializations import (
+    replay_anonymous_union_split,
+    replay_dependent_layout_growth,
     replay_enable_if_bindings,
     replay_void_t_comparison,
     replay_void_t_predicate,
 )
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="builds ELF libraries")
+def test_anonymous_union_split_breaks_the_old_client(tmp_path):
+    clang = shutil.which("clang++")
+    if clang is None:
+        pytest.skip("requires clang++")
+    result = replay_anonymous_union_split(tmp_path, clang)
+    assert result["matches"], result
+    snapshots = []
+    for side, members in (
+        ("old", [("first", "second")]),
+        ("new", [("first",), ("second",)]),
+    ):
+        directory = tmp_path / f"partial-anonymous-union-split-{side}"
+        snapshot = directory / "snapshot.json"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "abicheck",
+                "dump",
+                "--depth",
+                "headers",
+                "-H",
+                str(directory / "api.hpp"),
+                "--set",
+                "compile.frontend=clang",
+                "-o",
+                str(snapshot),
+            ],
+            check=True,
+        )
+        groups = json.loads(snapshot.read_text())["sections"]["declarations"][
+            "extensions"
+        ]["abicheck.anonymous_aggregates"]["Storage<type-parameter-0-0, 0>"]
+        assert {
+            tuple(member[0] for member in group[1]) for group in groups.values()
+        } == set(members)
+        snapshots.append(snapshot)
+    report = tmp_path / "stored.json"
+    compared = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abicheck",
+            "compare",
+            *map(str, snapshots),
+            "-o",
+            f"json={report}",
+        ],
+        check=False,
+    )
+    assert compared.returncode == 4
+    changes = json.loads(report.read_text())["changes"]
+    assert [(c["kind"], c["symbol"], c["field_name"]) for c in changes] == [
+        ("type_field_type_changed", "Storage<type-parameter-0-0, 0>", "first"),
+    ]
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="builds ELF libraries")
+def test_dependent_layout_growth_breaks_the_old_client(tmp_path):
+    clang = shutil.which("clang++")
+    if clang is None:
+        pytest.skip("requires clang++")
+    result = replay_dependent_layout_growth(tmp_path, clang)
+    assert result["matches"], result
 
 
 @pytest.mark.integration
