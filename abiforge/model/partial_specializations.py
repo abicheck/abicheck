@@ -71,7 +71,7 @@ PATTERNS = (
         "class T",
         "T, std::void_t<decltype(std::declval<T>().size())>",
         "svs::Client",
-        declarations="struct Client { int size() const; };",
+        declarations="struct Client { int size() const { return 1; } };",
         includes=("utility",),
     ),
     Pattern(
@@ -80,7 +80,7 @@ PATTERNS = (
         "class T",
         "T, std::void_t<decltype(std::declval<T>().operator[](0))>",
         "svs::Client",
-        declarations="struct Client { int operator[](int) const; };",
+        declarations="struct Client { int operator[](int) const { return 1; } };",
         includes=("utility",),
     ),
     Pattern(
@@ -89,7 +89,7 @@ PATTERNS = (
         "class T",
         "T, ::std::void_t<decltype(&T::operator())>",
         "svs::Client",
-        declarations="struct Client { int operator()() const; };",
+        declarations="struct Client { int operator()() const { return 1; } };",
         includes=("type_traits",),
     ),
     Pattern(
