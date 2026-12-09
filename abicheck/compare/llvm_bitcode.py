@@ -21,7 +21,18 @@ def _slot_spelling(slot: LlvmValueAbi) -> str:
     attributes = " ".join(
         name if value == 0 else f"{name}({value})" for name, value in slot.attributes
     )
-    return f"{slot.spelling} {attributes}" if attributes else slot.spelling
+    spelling = f"{slot.spelling} {attributes}" if attributes else slot.spelling
+    layouts = ", ".join(
+        f"{name} {_layout_spelling(layout)}" for name, layout in slot.layouts
+    )
+    return f"{spelling} [{layouts}]" if layouts else spelling
+
+
+def _slot_changed(before: LlvmValueAbi, after: LlvmValueAbi) -> bool:
+    if (before.spelling, before.attributes) != (after.spelling, after.attributes):
+        return True
+    old, new = dict(before.layouts), dict(after.layouts)
+    return any(old[key] != new[key] for key in old.keys() & new.keys())
 
 
 def _parameters(function: LlvmFunctionAbi) -> str:
@@ -35,7 +46,7 @@ def _type_changes(
     name: str, before: LlvmFunctionAbi, after: LlvmFunctionAbi
 ) -> list[Change]:
     changes = []
-    if before.result != after.result:
+    if _slot_changed(before.result, after.result):
         changes.append(
             make_change(
                 ChangeKind.FUNC_RETURN_CHANGED,
@@ -44,7 +55,14 @@ def _type_changes(
                 new=_slot_spelling(after.result),
             )
         )
-    if (before.parameters, before.variadic) != (after.parameters, after.variadic):
+    if (
+        before.variadic != after.variadic
+        or len(before.parameters) != len(after.parameters)
+        or any(
+            _slot_changed(old, new)
+            for old, new in zip(before.parameters, after.parameters, strict=True)
+        )
+    ):
         changes.append(
             make_change(
                 ChangeKind.FUNC_PARAMS_CHANGED,
@@ -76,11 +94,15 @@ def _object_spelling(value: LlvmGlobalAbi, layout: LlvmObjectLayout | None) -> s
         f"thread_local_mode({value.thread_local_mode})"
     )
     if layout is not None:
-        return (
-            f"{spelling}, size {layout.size_bytes} bytes, "
-            f"ABI alignment {layout.alignment_bytes}, layout {layout.members}"
-        )
+        return f"{spelling}, {_layout_spelling(layout)}"
     return spelling
+
+
+def _layout_spelling(layout: LlvmObjectLayout) -> str:
+    return (
+        f"size {layout.size_bytes} bytes, "
+        f"ABI alignment {layout.alignment_bytes}, layout {layout.members}"
+    )
 
 
 def _matched_object_changes(

@@ -9,9 +9,16 @@ from typing import NamedTuple
 _LINKABLE = frozenset({0, 2, 3, 4, 5, 6, 11, 12})
 
 
+class LlvmObjectLayout(NamedTuple):
+    size_bytes: int
+    alignment_bytes: int
+    members: str
+
+
 class LlvmValueAbi(NamedTuple):
     spelling: str
     attributes: tuple[tuple[str, int | str], ...]
+    layouts: tuple[tuple[str, LlvmObjectLayout], ...] = ()
 
 
 class LlvmFunctionAbi(NamedTuple):
@@ -41,12 +48,6 @@ class LlvmGlobalAbi(NamedTuple):
     @property
     def externally_linkable(self) -> bool:
         return self.linkage == 14 or self.linkage in _LINKABLE  # CommonLinkage
-
-
-class LlvmObjectLayout(NamedTuple):
-    size_bytes: int
-    alignment_bytes: int
-    members: str
 
 
 @dataclass(frozen=True, slots=True)

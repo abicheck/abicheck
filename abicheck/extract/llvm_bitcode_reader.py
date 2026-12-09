@@ -8,7 +8,7 @@ import json
 import os
 import re
 import sys
-from dataclasses import asdict
+from collections.abc import Callable
 
 from ..model.llvm_bitcode import (
     LlvmBitcodeModule,
@@ -17,6 +17,7 @@ from ..model.llvm_bitcode import (
     LlvmObjectLayout,
     LlvmValueAbi,
 )
+from ..storage.llvm_bitcode_facts import encode_llvm_bitcode
 
 _CALL_ATTRIBUTES = (
     "align",
@@ -43,6 +44,7 @@ _UNQUOTED_NAME = re.compile(rb"[-A-Za-z0-9$._]+")
 # extension types have no portable fixed layout available through this API.
 _STRUCT, _ARRAY = 10, 11
 _FIXED_LEAVES = frozenset({1, 2, 3, 4, 5, 6, 8, 12, 13, 18})
+_LayoutLookup = Callable[[int], LlvmObjectLayout | None]
 
 
 def _load_library(path: str) -> c.CDLL:
@@ -143,10 +145,19 @@ def _reader_version(llvm: c.CDLL) -> tuple[int, int, int] | None:
 
 
 def _slot(
-    llvm: c.CDLL, fn: int, slot: int, value: int, codes: dict[int, str]
+    llvm: c.CDLL,
+    fn: int,
+    slot: int,
+    value: int,
+    codes: dict[int, str],
+    layout_for: _LayoutLookup | None,
 ) -> LlvmValueAbi:
     size = llvm.LLVMGetAttributeCountAtIndex(fn, slot)
     attributes = {}
+    layouts = {}
+    if layout_for is not None and llvm.LLVMGetTypeKind(value) in (_STRUCT, _ARRAY):
+        if layout := layout_for(value):
+            layouts["value"] = layout
     entries = (_PTR * size)()
     if size:
         llvm.LLVMGetAttributesAtIndex(fn, slot, entries)
@@ -155,23 +166,38 @@ def _slot(
         if not typed and not llvm.LLVMIsEnumAttribute(attribute):
             continue
         name = codes.get(llvm.LLVMGetEnumAttributeKind(attribute))
-        if name is not None:
-            attributes[name] = (
-                _type_spelling(llvm, llvm.LLVMGetTypeAttributeValue(attribute))
-                if typed
-                else llvm.LLVMGetEnumAttributeValue(attribute)
-            )
-    return LlvmValueAbi(_type_spelling(llvm, value), tuple(sorted(attributes.items())))
+        if name is None:
+            continue
+        if typed:
+            attr_type = llvm.LLVMGetTypeAttributeValue(attribute)
+            attributes[name] = _type_spelling(llvm, attr_type)
+            if layout_for is not None and (layout := layout_for(attr_type)):
+                layouts[name] = layout
+        else:
+            attributes[name] = llvm.LLVMGetEnumAttributeValue(attribute)
+    return LlvmValueAbi(
+        _type_spelling(llvm, value),
+        tuple(sorted(attributes.items())),
+        tuple(sorted(layouts.items())),
+    )
 
 
-def _function(llvm: c.CDLL, fn: int, codes: dict[int, str]) -> LlvmFunctionAbi:
+def _function(
+    llvm: c.CDLL,
+    fn: int,
+    codes: dict[int, str],
+    layout_for: _LayoutLookup | None,
+) -> LlvmFunctionAbi:
     signature = llvm.LLVMGlobalGetValueType(fn)
     params = (_PTR * llvm.LLVMCountParamTypes(signature))()
     if params:
         llvm.LLVMGetParamTypes(signature, params)
     return LlvmFunctionAbi(
-        _slot(llvm, fn, 0, llvm.LLVMGetReturnType(signature), codes),
-        tuple(_slot(llvm, fn, i, value, codes) for i, value in enumerate(params, 1)),
+        _slot(llvm, fn, 0, llvm.LLVMGetReturnType(signature), codes, layout_for),
+        tuple(
+            _slot(llvm, fn, i, value, codes, layout_for)
+            for i, value in enumerate(params, 1)
+        ),
         bool(llvm.LLVMIsFunctionVarArg(signature)),
         llvm.LLVMGetFunctionCallConv(fn),
         llvm.LLVMGetLinkage(fn),
@@ -227,13 +253,10 @@ def _fixed_layout(
 def _global_objects(
     llvm: c.CDLL,
     module: c.c_void_p,
-    *,
-    has_layout: bool,
+    layout_for: _LayoutLookup | None,
 ) -> tuple[dict[str, LlvmGlobalAbi], dict[str, LlvmObjectLayout] | None]:
     objects = {}
-    layouts: dict[str, LlvmObjectLayout] | None = {} if has_layout else None
-    cache: dict[int, LlvmObjectLayout | None] = {}
-    target = llvm.LLVMGetModuleDataLayout(module) if has_layout else None
+    layouts: dict[str, LlvmObjectLayout] | None = {} if layout_for is not None else None
     length = _SIZE()
     current = llvm.LLVMGetFirstGlobal(module)
     while current:
@@ -254,8 +277,8 @@ def _global_objects(
             )
             if (
                 layouts is not None
-                and target is not None
-                and (layout := _fixed_layout(llvm, target, typ, cache))
+                and layout_for is not None
+                and (layout := layout_for(typ))
             ):
                 layouts[name] = layout
         current = llvm.LLVMGetNextGlobal(current)
@@ -272,6 +295,16 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
             raise ValueError(c.string_at(error).decode("utf-8", "replace"))
         if llvm.LLVMParseBitcodeInContext2(context, buffer, c.byref(module)):
             raise ValueError("LLVM could not decode the bitcode module")
+        layout = llvm.LLVMGetDataLayoutStr(module).decode("ascii")
+        target = llvm.LLVMGetModuleDataLayout(module) if layout else None
+        cache: dict[int, LlvmObjectLayout | None] = {}
+
+        def layout_for(typ: int) -> LlvmObjectLayout | None:
+            return (
+                _fixed_layout(llvm, target, typ, cache) if target is not None else None
+            )
+
+        lookup = layout_for if target is not None else None
         definitions = {}
         codes, length = _attribute_codes(llvm), _SIZE()
         fn = llvm.LLVMGetFirstFunction(module)
@@ -281,10 +314,9 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
                 name = _llvm_name(c.string_at(value, length.value))
                 if name in definitions:
                     raise ValueError("LLVM module has a repeated function name")
-                definitions[name] = _function(llvm, fn, codes)
+                definitions[name] = _function(llvm, fn, codes, lookup)
             fn = llvm.LLVMGetNextFunction(fn)
-        layout = llvm.LLVMGetDataLayoutStr(module).decode("ascii")
-        objects, object_layouts = _global_objects(llvm, module, has_layout=bool(layout))
+        objects, object_layouts = _global_objects(llvm, module, lookup)
         return LlvmBitcodeModule(
             llvm.LLVMGetTarget(module).decode("ascii"),
             layout,
@@ -306,7 +338,9 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
 def main() -> int:
     try:
         library, path = sys.argv[1:]
-        sys.stdout.write(json.dumps(asdict(_read(_load_library(library), path))))
+        sys.stdout.write(
+            json.dumps(encode_llvm_bitcode(_read(_load_library(library), path)))
+        )
     except (AttributeError, OSError, ValueError) as exc:
         sys.stderr.write(f"{exc}\n")
         return 1

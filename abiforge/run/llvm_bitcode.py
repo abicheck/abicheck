@@ -33,6 +33,10 @@ define signext i8 @result(i8 %value) { ret i8 %value }
 define fastcc void @convention() { ret void }
 define weak void @removed() { ret void }
 define internal void @local() { ret void }
+define %outer @nested_result() { ret %outer zeroinitializer }
+define void @nested_byval(ptr byval(%outer) %value) { ret void }
+define void @nested_sret(ptr sret(%outer) %value) { ret void }
+define void @plain_pointer(ptr %value) { ret void }
 """
 _NEW = """
 target datalayout = "e-p:64:64-i64:64"
@@ -55,13 +59,20 @@ define i8 @argument(i8 zeroext %value) { ret i8 %value }
 define zeroext i8 @result(i8 %value) { ret i8 %value }
 define coldcc void @convention() { ret void }
 define void @added() { ret void }
+define %outer @nested_result() { ret %outer zeroinitializer }
+define void @nested_byval(ptr byval(%outer) %value) { ret void }
+define void @nested_sret(ptr sret(%outer) %value) { ret void }
+define void @plain_pointer(ptr %value) { ret void }
 """
 EXPECTED = {
     ("calling_convention_changed", "convention"),
     ("func_added", "added"),
     ("func_params_changed", "argument"),
+    ("func_params_changed", "nested_byval"),
+    ("func_params_changed", "nested_sret"),
     ("func_removed", "removed"),
     ("func_return_changed", "result"),
+    ("func_return_changed", "nested_result"),
     ("var_added", "added_object"),
     ("var_alignment_changed", "aligned"),
     ("var_became_const", "qualified"),

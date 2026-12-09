@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
 from typing import Any
 
 from ..model.llvm_bitcode import (
@@ -16,7 +15,7 @@ from ..model.llvm_bitcode import (
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
 
-def _value_abi(row: Any) -> LlvmValueAbi:
+def _value_abi(row: Any, layout_entries: Any = ()) -> LlvmValueAbi:
     if (
         not isinstance(row, (list, tuple))
         or len(row) != 2
@@ -35,7 +34,23 @@ def _value_abi(row: Any) -> LlvmValueAbi:
         ):
             raise TypeError("invalid LLVM ABI attribute")
         attributes[attr[0]] = attr[1]
-    return LlvmValueAbi(row[0], tuple(sorted(attributes.items())))
+    layouts = {}
+    if not isinstance(layout_entries, (list, tuple)):
+        raise TypeError("invalid LLVM ABI slot layouts")
+    for entry in layout_entries:
+        if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+            raise TypeError("invalid LLVM ABI slot layout entry")
+        key, layout = entry
+        if (
+            not isinstance(key, str)
+            or key in layouts
+            or (key != "value" and not isinstance(attributes.get(key), str))
+        ):
+            raise TypeError("invalid LLVM ABI slot layout name")
+        layouts[key] = _object_layout(layout)
+    return LlvmValueAbi(
+        row[0], tuple(sorted(attributes.items())), tuple(sorted(layouts.items()))
+    )
 
 
 def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
@@ -43,11 +58,14 @@ def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
         raise TypeError("expected an LLVM module inventory")
     target, layout = document.get("target"), document.get("data_layout")
     definitions = document.get("definitions")
+    callable_layouts = document.get("callable_layouts", {})
     version = document.get("reader_version")
     if (
         not isinstance(target, str)
         or not isinstance(layout, str)
         or not isinstance(definitions, dict)
+        or not isinstance(callable_layouts, dict)
+        or callable_layouts.keys() - definitions.keys()
     ):
         raise TypeError("invalid LLVM module target or definitions")
     if version is not None and (
@@ -68,9 +86,12 @@ def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
             or not all(type(x) is int and x >= 0 for x in row[3:])
         ):
             raise TypeError("invalid LLVM function ABI record")
-        functions[name] = LlvmFunctionAbi(
-            _value_abi(row[0]), tuple(map(_value_abi, row[1])), *row[2:]
-        )
+        slots = (row[0], *row[1])
+        layout_rows = callable_layouts.get(name, ((),) * len(slots))
+        if not isinstance(layout_rows, (list, tuple)) or len(layout_rows) != len(slots):
+            raise TypeError("invalid LLVM callable layouts")
+        result, *parameters = map(_value_abi, slots, layout_rows)
+        functions[name] = LlvmFunctionAbi(result, tuple(parameters), *row[2:])
     globals_by_name = _global_objects(document.get("globals"))
     return LlvmBitcodeModule(
         target,
@@ -113,20 +134,48 @@ def _object_layouts(
         raise TypeError("invalid LLVM global object layout inventory")
     layouts = {}
     for name, row in data.items():
-        if (
-            name not in globals_by_name
-            or not isinstance(row, (list, tuple))
-            or len(row) != 3
-            or type(row[0]) is not int
-            or row[0] < 0
-            or type(row[1]) is not int
-            or row[1] < 1
-            or not isinstance(row[2], str)
-            or not row[2]
-        ):
+        if name not in globals_by_name:
             raise TypeError("invalid LLVM global object layout record")
-        layouts[name] = LlvmObjectLayout(*row)
+        layouts[name] = _object_layout(row)
     return layouts
+
+
+def _object_layout(row: Any) -> LlvmObjectLayout:
+    if (
+        not isinstance(row, (list, tuple))
+        or len(row) != 3
+        or type(row[0]) is not int
+        or row[0] < 0
+        or type(row[1]) is not int
+        or row[1] < 1
+        or not isinstance(row[2], str)
+        or not row[2]
+    ):
+        raise TypeError("invalid LLVM object layout record")
+    return LlvmObjectLayout(*row)
+
+
+def encode_llvm_bitcode(module: LlvmBitcodeModule) -> dict[str, Any]:
+    # Keep the original function record shape for pre-layout readers.
+    document: dict[str, Any] = {
+        "target": module.target,
+        "data_layout": module.data_layout,
+        "reader_version": module.reader_version,
+        "globals": module.globals,
+        "global_layouts": module.global_layouts,
+    }
+    definitions = {}
+    callable_layouts = {}
+    for name, function in module.definitions.items():
+        slots = (function.result, *function.parameters)
+        result, *parameters = ((slot.spelling, slot.attributes) for slot in slots)
+        definitions[name] = (result, parameters, *function[2:])
+        if any(slot.layouts for slot in slots):
+            callable_layouts[name] = tuple(slot.layouts for slot in slots)
+    document["definitions"] = definitions
+    if callable_layouts:
+        document["callable_layouts"] = callable_layouts
+    return document
 
 
 LLVM_BITCODE: ExtensionFact[LlvmBitcodeModule] = ExtensionFact(
@@ -135,6 +184,6 @@ LLVM_BITCODE: ExtensionFact[LlvmBitcodeModule] = ExtensionFact(
     semantics=ReaderSemantics.OPTIONAL,
     absent_reads_as="LLVM function definitions were not observed",
     owner="ADR-062",
-    encode=asdict,
+    encode=encode_llvm_bitcode,
     decode=decode_llvm_bitcode,
 )

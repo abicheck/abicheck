@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native bitcode comparison through both CLI operand paths."""
 
+import json
 import shutil
 from pathlib import Path
 
@@ -39,6 +40,15 @@ def test_llvm_function_abi_live_and_stored(
     rows = replay(tmp_path, assembler)
     assert set(rows) == {"live", "stored"}
     assert all(row["matches"] for row in rows.values()), rows
+    old_path = tmp_path / "old.json"
+    legacy = json.loads(old_path.read_text())
+    binary = legacy["sections"]["binary"]["extensions"]["abicheck.llvm_bitcode"]
+    assert "nested_sret" in binary.pop("callable_layouts")
+    assert len(binary["definitions"]["nested_sret"][1][0]) == 2
+    legacy_path = tmp_path / "legacy.json"
+    legacy_path.write_text(json.dumps(legacy))
+    checked = CliRunner().invoke(main, ["compare", str(legacy_path), str(old_path)])
+    assert checked.exit_code == 0, checked.output
     monkeypatch.setenv("ABICHECK_LLVM_LIBRARY", str(tmp_path / "missing-libLLVM"))
     failed = CliRunner().invoke(
         main, ["dump", str(tmp_path / "old.bc"), "-o", str(tmp_path / "invalid.json")]
