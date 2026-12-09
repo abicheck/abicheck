@@ -51,7 +51,11 @@ from abicheck.dumper_clang import (
 )
 from abicheck.dumper_clang_errors import _parse_clang_ast_result
 from abicheck.errors import SnapshotError
-from abicheck.extract import compiler_driver, header_ast_backend as ast_backend
+from abicheck.extract import (
+    compiler_driver,
+    dpcpp_jobs,
+    header_ast_backend as ast_backend,
+)
 from abicheck.extract.compiler_driver import (
     is_clang_family_binary,
     is_intel_sycl_driver,
@@ -3093,26 +3097,17 @@ def test_build_clang_header_command_cpp_and_c(tmp_path: Path) -> None:
         # A flag that merely starts with "-fsycl" is not the bare enabling
         # flag itself (exact-token match, not a prefix/substring check).
         ("icpx", ["-fsycl-device-only"], False),
-        # Stock clang accepts a bare -fsycl as a single pass and does not
-        # recognize -fsycl-host-only at all (Codex review, PR #643) -- must
-        # never be gated on for a non-Intel clang-family binary.
+        # An installed Clang can support either plan independently of its name.
         ("clang", ["-fsycl"], False),
         ("clang++", ["-fsycl"], False),
         ("/usr/bin/clang-18", ["-fsycl"], False),
-        # The clang driver applies -fsycl/-fno-sycl last-flag-wins like any
-        # other toggle (confirmed via `clang++ -fsycl -fno-sycl -###`, which
-        # emits a single ordinary host -cc1, no device pass). A later
-        # -fno-sycl means SYCL is not actually enabled, so nothing needs
-        # pinning to a single pass (Codex review, PR #643, round 5).
+        ("clang-with-split-plan", ["-fsycl"], True),
+        # The last SYCL toggle controls whether a selector is needed.
         ("icpx", ["-fsycl", "-fno-sycl"], False),
         ("icpx", ["-fno-sycl", "-fsycl"], True),
         ("icpx", ["-fsycl", "-fno-sycl", "-fsycl"], True),
         ("icpx", ["-fno-sycl"], False),
-        # Intel's legacy "dpcpp"/"dpcpp-cl" driver names imply SYCL is
-        # already on even with no -fsycl token at all (Codex review, PR
-        # #643, round 8) -- an explicit -fno-sycl still overrides that
-        # default. icx/icpx are NOT in this default-on set: they need an
-        # explicit -fsycl, same as stock clang.
+        # Legacy DPC++ names default to SYCL on; icx/icpx require -fsycl.
         ("dpcpp", [], True),
         ("dpcpp-cl", [], True),
         ("/opt/oneapi/bin/dpcpp", [], True),
@@ -3124,7 +3119,14 @@ def test_build_clang_header_command_cpp_and_c(tmp_path: Path) -> None:
         ("icx", [], False),
     ],
 )
-def test_needs_sycl_host_only(cc_bin: str, tokens: list[str], expected: bool) -> None:
+def test_needs_sycl_host_only(
+    cc_bin: str, tokens: list[str], expected: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        dpcpp_jobs,
+        "host_and_device_are_available",
+        lambda name, _: name == "clang-with-split-plan",
+    )
     assert needs_sycl_host_only(cc_bin, tokens) is expected
 
 
@@ -3213,18 +3215,16 @@ def test_build_clang_header_command_without_sycl_unaffected(tmp_path: Path) -> N
     assert "-fsycl-host-only" not in cmd
 
 
-def test_build_clang_header_command_stock_clang_sycl_not_gated(tmp_path: Path) -> None:
-    # Codex review (PR #643): stock upstream clang accepts a bare -fsycl and
-    # parses it as a single pass fine, but does not recognize
-    # -fsycl-host-only at all -- it hard-rejects it with "unknown argument".
-    # Appending it here would turn a working --compiler clang + -fsycl parse
-    # into a guaranteed failure, so this must stay gated on the resolved
-    # binary actually being an Intel oneAPI driver (icx/icpx/dpcpp[-cl]).
+@pytest.mark.parametrize("split", (False, True))
+def test_build_clang_header_command_follows_sycl_plan(
+    tmp_path: Path, split: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(dpcpp_jobs, "host_and_device_are_available", lambda *_: split)
     agg = tmp_path / "agg.hpp"
     cmd = _build_clang_header_command(
         "clang++", "gnu", [], agg, force_cpp=True, gcc_options="-fsycl"
     )
-    assert "-fsycl-host-only" not in cmd
+    assert ("-fsycl-host-only" in cmd) == split
 
 
 def test_build_clang_header_command_sycl_via_gcc_option_tokens(tmp_path: Path) -> None:
