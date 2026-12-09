@@ -12,7 +12,13 @@ import pytest
 from abicheck.checker import compare
 from abicheck.errors import SnapshotError, ValidationError
 from abicheck.extract.fortran_module import _gnu_module_facts, _named_candidates
-from abicheck.model.fortran_module import FortranIntegerParameter, FortranModule
+from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.fortran_module import (
+    FortranGeneric,
+    FortranIntegerParameter,
+    FortranModule,
+    FortranProcedure,
+)
 from abicheck.model.snapshot import AbiSnapshot
 from abicheck.storage.fortran_module_facts import FORTRAN_MODULE
 from abiforge.run.fortran_modules import replay
@@ -78,6 +84,38 @@ def test_old_gnu_snapshot_reads_without_parameter_evidence():
     before = AbiSnapshot(library="m.mod", version="old", fortran_module=previous)
     after = AbiSnapshot(library="m.mod", version="new", fortran_module=current)
     assert not compare(before, after).changes
+
+
+def test_gnu_interface_changes_keep_procedure_and_generic_findings_distinct():
+    names = ("apply", "choose", "extend")
+    before = FortranModule(
+        "m",
+        names,
+        procedures=(
+            FortranProcedure("apply", "subroutine", ("a", "b")),
+            FortranProcedure("extend", "subroutine", ("a",)),
+        ),
+        generics=(FortranGeneric("choose", ("from_int", "from_real")),),
+    )
+    after = FortranModule(
+        "m",
+        names,
+        procedures=(
+            FortranProcedure("apply", "subroutine", ("b", "a")),
+            FortranProcedure("extend", "subroutine", ("a", "new")),
+        ),
+        generics=(FortranGeneric("choose", ("from_int",)),),
+    )
+    result = compare(
+        AbiSnapshot(library="m.mod", version="old", fortran_module=before),
+        AbiSnapshot(library="m.mod", version="new", fortran_module=after),
+    )
+    assert result.verdict.value == "API_BREAK"
+    assert {c.symbol for c in result.changes} == {"m::apply", "m::choose"}
+    assert {c.kind for c in result.changes} == {
+        ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED,
+        ChangeKind.FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED,
+    }
 
 
 @pytest.mark.integration

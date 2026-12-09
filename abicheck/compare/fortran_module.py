@@ -5,7 +5,7 @@ from ..detector_registry import registry
 from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.fortran_module import FortranModule
+from ..model.fortran_module import FortranModule, FortranProcedure
 from ..model.snapshot import AbiSnapshot
 
 
@@ -24,14 +24,18 @@ def _diff_fortran_module(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         )
         for name in sorted(names)
     ]
-    return names + _diff_integer_parameters(before, after)
+    if before.name != after.name:
+        return names
+    return (
+        names
+        + _diff_integer_parameters(before, after)
+        + _diff_interfaces(before, after)
+    )
 
 
 def _diff_integer_parameters(
     before: FortranModule, after: FortranModule
 ) -> list[Change]:
-    if before.name != after.name:
-        return []
     old = {parameter.name: parameter for parameter in before.integer_parameters}
     new = {parameter.name: parameter for parameter in after.integer_parameters}
     return [
@@ -45,3 +49,47 @@ def _diff_integer_parameters(
         for name in sorted(old.keys() & new.keys())
         if old[name] != new[name]
     ]
+
+
+def _procedure_shape(procedure: FortranProcedure) -> str:
+    args = ", ".join(procedure.arguments)
+    result = f" -> {procedure.result_type}" if procedure.result_type else ""
+    return f"{procedure.flavor}({args}){result}"
+
+
+def _procedure_break(old: FortranProcedure, new: FortranProcedure) -> bool:
+    return (
+        old.flavor != new.flavor
+        or old.arguments != new.arguments[: len(old.arguments)]
+        or bool(
+            old.result_type and new.result_type and old.result_type != new.result_type
+        )
+    )
+
+
+def _diff_interfaces(before: FortranModule, after: FortranModule) -> list[Change]:
+    old_procedures = {entry.name: entry for entry in before.procedures}
+    new_procedures = {entry.name: entry for entry in after.procedures}
+    old_generics = {entry.name: entry.specifics for entry in before.generics}
+    new_generics = {entry.name: entry.specifics for entry in after.generics}
+    procedures = [
+        make_change(
+            ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED,
+            symbol=f"{before.name}::{name}",
+            old=_procedure_shape(old_procedures[name]),
+            new=_procedure_shape(new_procedures[name]),
+        )
+        for name in sorted(old_procedures.keys() & new_procedures.keys())
+        if _procedure_break(old_procedures[name], new_procedures[name])
+    ]
+    generics = [
+        make_change(
+            ChangeKind.FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED,
+            symbol=f"{before.name}::{name}",
+            old=", ".join(old_generics[name]),
+            new=", ".join(new_generics[name]),
+        )
+        for name in sorted(old_generics.keys() & new_generics.keys())
+        if old_generics[name] != new_generics[name]
+    ]
+    return procedures + generics

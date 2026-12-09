@@ -18,23 +18,49 @@ module witness
   implicit none
   private
   public :: alias, stable, stable_generic, {entry}
+{procedure_exports}
   integer, parameter :: stable = {stable_value}, hidden = 2, {entry} = 3
   interface stable_generic
     module procedure implementation
+{generic_member}
   end interface
 contains
   integer function implementation()
     implementation = stable
   end function
+{extra_procedures}
 end module
 """
+_GNU_PROCEDURES = """
+  subroutine scale({keyword})
+    integer, intent(in) :: {keyword}
+  end subroutine
+  integer(kind={result_kind}) function measure()
+    measure = 1
+  end function
+  integer function from_count(count)
+    integer, intent(in) :: count
+    from_count = count
+  end function
+"""
+_GNU_INTERFACE_CALLERS = {
+    "keyword": "use witness, only: scale\ncall scale(first=1)\n",
+    "result": (
+        "use witness, only: measure\ncall accept(measure())\n"
+        "contains\nsubroutine accept(value)\ninteger(kind=4) :: value\nend subroutine\n"
+    ),
+    "generic": "use witness, only: stable_generic\nprint *, stable_generic(1)\n",
+}
 _EXPECTED = {
     ("fortran_module_name_removed", "witness::retired"),
     ("fortran_module_name_added", "witness::replacement"),
 }
-_GNU_CONSTANTS = {
+_GNU_EXPECTED = {
     ("constant_changed", "witness::alias"),
     ("constant_changed", "witness::stable"),
+    ("fortran_module_procedure_changed", "witness::scale"),
+    ("fortran_module_procedure_changed", "witness::measure"),
+    ("fortran_module_generic_members_changed", "witness::stable_generic"),
 }
 
 
@@ -59,7 +85,7 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
     module_option = "-J" if gnu else "-module"
     syntax_option = "-fsyntax-only" if gnu else "-syntax-only"
     driver = [str(compiler), "-fno-use-linker-plugin"] if gnu else [str(compiler)]
-    modules, snapshots, witnesses, constants = [], [], {}, {}
+    modules, snapshots, witnesses, gnu_callers = [], [], {}, {}
     for side, entry in (("old", "retired"), ("new", "replacement")):
         directory = out / side
         directory.mkdir(parents=True, exist_ok=True)
@@ -70,6 +96,16 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                 entry=entry,
                 alias_kind=8 if changed else 4,
                 stable_value=19 if changed else -17,
+                procedure_exports="  public :: scale, measure" if gnu else "",
+                generic_member="    module procedure from_count"
+                if gnu and not changed
+                else "",
+                extra_procedures=_GNU_PROCEDURES.format(
+                    keyword="renamed" if changed else "first",
+                    result_kind=8 if changed else 4,
+                )
+                if gnu
+                else "",
             )
         )
         subprocess.run(
@@ -84,7 +120,7 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
             "program caller\nuse witness, only: retired, alias, stable, stable_generic\nend program\n",
         )
         if gnu:
-            constants[side] = {
+            gnu_callers[side] = {
                 label: _check_caller(
                     compiler_command,
                     directory,
@@ -98,6 +134,17 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                     ("kind", "kind(alias) == 4"),
                 )
             }
+            gnu_callers[side].update(
+                {
+                    label: _check_caller(
+                        compiler_command,
+                        directory,
+                        f"caller_{label}",
+                        f"program caller\n{body}end program\n",
+                    )
+                    for label, body in _GNU_INTERFACE_CALLERS.items()
+                }
+            )
         module, snapshot = directory / "witness.mod", directory / "witness.json"
         subprocess.run(
             [*command, "dump", str(module), "-o", str(snapshot)], check=True, env=env
@@ -107,9 +154,9 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
     result: dict[str, object] = {"caller_exit": witnesses}
     ok = witnesses["old"] == 0 and witnesses["new"] != 0
     if gnu:
-        result["constant_caller_exit"] = constants
-        ok &= all(code == 0 for code in constants["old"].values()) and all(
-            code != 0 for code in constants["new"].values()
+        result["gnu_caller_exit"] = gnu_callers
+        ok &= all(code == 0 for code in gnu_callers["old"].values()) and all(
+            code != 0 for code in gnu_callers["new"].values()
         )
     for mode, inputs in (("live", modules), ("stored", snapshots)):
         output = out / f"{mode}.json"
@@ -124,7 +171,7 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
         (out / f"{mode}.log").write_text(compared.stdout + compared.stderr)
         report = json.loads(output.read_text())
         findings = {(row["kind"], row["symbol"]) for row in report["changes"]}
-        ok &= findings == (_EXPECTED | _GNU_CONSTANTS if gnu else _EXPECTED)
+        ok &= findings == (_EXPECTED | _GNU_EXPECTED if gnu else _EXPECTED)
         ok &= compared.returncode == 2 and report["verdict"] == "API_BREAK"
         result[mode] = {"exit": compared.returncode, "findings": sorted(findings)}
     result["matches"] = ok

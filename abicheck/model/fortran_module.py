@@ -12,7 +12,23 @@ class FortranIntegerParameter:
 
 
 @dataclass(frozen=True, slots=True)
+class FortranProcedure:
+    name: str
+    flavor: str
+    arguments: tuple[str, ...]
+    result_type: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class FortranGeneric:
+    name: str
+    specifics: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class FortranModule:
     name: str
     imports: tuple[str, ...]
     integer_parameters: tuple[FortranIntegerParameter, ...] = ()
+    procedures: tuple[FortranProcedure, ...] = ()
+    generics: tuple[FortranGeneric, ...] = ()

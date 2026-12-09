@@ -4,54 +4,82 @@
 from dataclasses import asdict
 from typing import Any
 
-from ..model.fortran_module import FortranIntegerParameter, FortranModule
+from ..model.fortran_module import (
+    FortranGeneric,
+    FortranIntegerParameter,
+    FortranModule,
+    FortranProcedure,
+)
 from .extension_fact_types import ExtensionFact, ReaderSemantics
+
+
+def _named_records(
+    document: dict[str, Any], key: str, imports: set[str]
+) -> dict[str, dict[str, Any]]:
+    records = document.get(key, ())
+    if not isinstance(records, (list, tuple)):
+        raise TypeError(f"invalid Fortran module {key}")
+    observed: dict[str, dict[str, Any]] = {}
+    for entry in records:
+        if not isinstance(entry, dict):
+            raise TypeError(f"invalid Fortran module {key} entry")
+        name = entry.get("name")
+        if not isinstance(name, str) or name not in imports or name in observed:
+            raise TypeError(f"invalid Fortran module {key} name")
+        observed[name] = entry
+    return dict(sorted(observed.items()))
+
+
+def _string_tuple(value: Any) -> tuple[str, ...]:
+    if not isinstance(value, (list, tuple)) or any(
+        not isinstance(s, str) or not s for s in value
+    ):
+        raise TypeError("invalid Fortran module list of names")
+    return tuple(value)
 
 
 def _decode(document: Any) -> FortranModule:
     if not isinstance(document, dict):
         raise TypeError("invalid Fortran module inventory")
-    name, imports = document.get("name"), document.get("imports")
-    if (
-        not isinstance(name, str)
-        or not name
-        or not isinstance(imports, (list, tuple))
-        or any(not isinstance(entry, str) or not entry for entry in imports)
-        or len(set(imports)) != len(imports)
-    ):
-        raise TypeError("invalid Fortran module name or imports")
-    parameters = document.get("integer_parameters", ())
-    if not isinstance(parameters, (list, tuple)):
-        raise TypeError("invalid Fortran integer parameters")
+    name = document.get("name")
+    imports = _string_tuple(document.get("imports"))
     import_names = set(imports)
-    observed: dict[str, FortranIntegerParameter] = {}
-    for entry in parameters:
-        if not isinstance(entry, dict):
-            raise TypeError("invalid Fortran integer parameter")
-        parameter, kind, value = (
-            entry.get("name"),
-            entry.get("kind"),
-            entry.get("value"),
-        )
-        if (
-            not isinstance(parameter, str)
-            or parameter not in import_names
-            or parameter in observed
-            or type(kind) is not int
-            or kind < 1
-            or type(value) is not int
-        ):
+    if not isinstance(name, str) or not name or len(import_names) != len(imports):
+        raise TypeError("invalid Fortran module name or imports")
+    integers = []
+    for parameter, entry in _named_records(
+        document, "integer_parameters", import_names
+    ).items():
+        kind, value = entry.get("kind"), entry.get("value")
+        if type(kind) is not int or kind < 1 or type(value) is not int:
             raise TypeError("invalid Fortran integer parameter declaration")
-        observed[parameter] = FortranIntegerParameter(parameter, kind, value)
+        integers.append(FortranIntegerParameter(parameter, kind, value))
+    procedures = []
+    for procedure, entry in _named_records(
+        document, "procedures", import_names
+    ).items():
+        flavor, result = entry.get("flavor"), entry.get("result_type", "")
+        if flavor not in ("function", "subroutine") or not isinstance(result, str):
+            raise TypeError("invalid Fortran procedure declaration")
+        procedures.append(
+            FortranProcedure(
+                procedure, flavor, _string_tuple(entry.get("arguments")), result
+            )
+        )
+    generics = tuple(
+        FortranGeneric(generic, tuple(sorted(_string_tuple(entry.get("specifics")))))
+        for generic, entry in _named_records(document, "generics", import_names).items()
+    )
     return FortranModule(
-        name, tuple(sorted(import_names)), tuple(observed[k] for k in sorted(observed))
+        name, tuple(sorted(import_names)), tuple(integers), tuple(procedures), generics
     )
 
 
 def _encode(module: FortranModule) -> dict[str, Any]:
     document = asdict(module)
-    if not module.integer_parameters:
-        del document["integer_parameters"]
+    for field in ("integer_parameters", "procedures", "generics"):
+        if not document[field]:
+            del document[field]
     return document
 
 

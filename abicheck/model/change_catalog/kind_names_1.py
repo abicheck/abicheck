@@ -623,4 +623,10 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "unresolved_export_ratio_increased",
         "share of exports the parsed public headers do not let the contract place rose (export_resolution)",
     ),
+    ("FORTRAN_MODULE_PROCEDURE_CHANGED", "fortran_module_procedure_changed", None),
+    (
+        "FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED",
+        "fortran_module_generic_members_changed",
+        None,
+    ),
 )

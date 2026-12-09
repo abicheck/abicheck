@@ -299,6 +299,8 @@ def _is_batch_shaped_change(change: Change, kind_value: str) -> bool:
 _EQUIVALENT_CHANGE_CATEGORIES = {
     "fortran_module_name_added": "fortran_module_name_added",
     "fortran_module_name_removed": "fortran_module_name_removed",
+    "fortran_module_procedure_changed": "fortran_module_procedure_changed",
+    "fortran_module_generic_members_changed": "fortran_module_generic_members_changed",
     # One finding represents the entire guide set for each class template.
     "deduction_guide_set_changed": "deduction_guide_set_changed",
     "func_removed": "func_removal",

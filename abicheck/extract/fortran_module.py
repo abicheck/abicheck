@@ -11,12 +11,18 @@ import struct
 import subprocess
 import zlib
 from collections.abc import Iterator, Sequence
+from itertools import islice
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from ..deadline import run_bounded
 from ..errors import SnapshotError
-from ..model.fortran_module import FortranIntegerParameter, FortranModule
+from ..model.fortran_module import (
+    FortranGeneric,
+    FortranIntegerParameter,
+    FortranModule,
+    FortranProcedure,
+)
 
 _IDENTIFIER = re.compile(rb"[A-Za-z][A-Za-z0-9_]{0,62}")
 _TABLE_ROW = struct.Struct("<4I")
@@ -27,7 +33,9 @@ _BATCH_SIZE = 36
 _GNU_HEADER = re.compile(rb"GFORTRAN module version '(?:14|15|16)' created from .+\n")
 _GNU_TOKEN = re.compile(rb"'(?:[^']|'')*'|[()]|[^()'\s]+")
 _GNU_PUBLIC_ENTRY = re.compile(rb"'([^']*)'\s+(\d+)\s+(\d+)\s*")
-_GNU_GENERIC_ENTRY = re.compile(rb"\(\s*'([^']*)'\s+'[^']*'(?:\s+\d+)*\s*\)\s*")
+_GNU_GENERIC_ENTRY = re.compile(rb"\(\s*'([^']*)'\s+'[^']*'((?:\s+\d+)*)\s*\)\s*")
+_GNU_PROCEDURE = re.compile(rb"\(\s*\(\s*PROCEDURE\s+([^()]*)\)")
+_GNU_RESULT_TYPE = re.compile(rb"\(\s*(INTEGER|REAL|COMPLEX|LOGICAL)\s+([1-9]\d?)\s")
 # A PARAMETER declaration has attributes, components, typespec, namespace
 # references, formal arguments and then its value. Require a scalar integer
 # typespec and a scalar constant expression of the same integer kind.
@@ -206,7 +214,7 @@ def _gnu_name_entries(
 
 def _gnu_declarations(
     module: bytes, start: int, end: int
-) -> Iterator[tuple[bytes, int, int]]:
+) -> Iterator[tuple[bytes, bytes, int, int]]:
     # The declaration table is a sequence of records consisting of the ID,
     # three quoted strings, namespace reference, and one balanced list.
     header: list[bytes] = []
@@ -216,14 +224,18 @@ def _gnu_declarations(
         value = token.group()
         if value == b"(":
             if not depth:
-                if len(header) != 5 or not header[0].isdigit():
+                if (
+                    len(header) != 5
+                    or not header[0].isdigit()
+                    or not header[1].startswith(b"'")
+                ):
                     raise SnapshotError("Invalid GNU Fortran declaration header")
                 body_start = token.start()
             depth += 1
         elif value == b")":
             depth -= 1
             if not depth:
-                yield header[0], body_start, token.end()
+                yield header[0], header[1][1:-1], body_start, token.end()
                 header.clear()
         elif not depth:
             header.append(value)
@@ -233,27 +245,102 @@ def _gnu_declarations(
         raise SnapshotError("Truncated GNU Fortran declaration")
 
 
+def _gnu_fields(module: bytes, start: int, end: int) -> Iterator[bytes]:
+    depth = 0
+    field_start = start
+    for token in _GNU_TOKEN.finditer(module, start, end):
+        value = token.group()
+        if value == b"(":
+            if not depth:
+                field_start = token.start()
+            depth += 1
+        elif value == b")":
+            if not depth:
+                return
+            depth -= 1
+            if not depth:
+                yield module[field_start : token.end()]
+        elif not depth:
+            yield value
+
+
+def _gnu_procedure(
+    data: bytes, start: int, end: int, names: dict[bytes, str]
+) -> tuple[str, tuple[str, ...], str] | None:
+    procedure = _GNU_PROCEDURE.match(data, start, end)
+    if procedure is None:
+        return None
+    attributes = set(procedure[1].split())
+    if b"GENERIC" in attributes:
+        return None
+    if b"SUBROUTINE" in attributes:
+        flavor = "subroutine"
+    elif b"FUNCTION" in attributes:
+        flavor = "function"
+    else:
+        return None
+    fields = tuple(islice(_gnu_fields(data, procedure.end(), end), 5))
+    if len(fields) != 5 or not fields[4].startswith(b"("):
+        return None
+    references = fields[4][1:-1].split()
+    if any(ref != b"0" and ref not in names for ref in references):
+        return None
+    # Reference zero denotes a Fortran alternate return, printed as * by gfortran.
+    arguments = tuple(names[ref] if ref != b"0" else "*" for ref in references)
+    result = _GNU_RESULT_TYPE.match(fields[1]) if flavor == "function" else None
+    result_type = b" ".join(result.groups()).decode("ascii") if result else ""
+    return flavor, arguments, result_type
+
+
 def _gnu_module_facts(module: str, data: bytes) -> FortranModule:
     tables = _gnu_tables(data)
-    names = {
-        name for name, _ in _gnu_name_entries(data, *tables[2], _GNU_GENERIC_ENTRY)
+    generics = {
+        name: row[2].split()
+        for name, row in _gnu_name_entries(data, *tables[2], _GNU_GENERIC_ENTRY)
     }
+    names = set(generics)
     public_ids: dict[bytes, set[str]] = {}
     for name, row in _gnu_name_entries(data, *tables[-1], _GNU_PUBLIC_ENTRY):
         names.add(name)
         if row[2] == b"0":
             public_ids.setdefault(row[3], set()).add(name)
+    declarations = {
+        ref: (name, start, end)
+        for ref, name, start, end in _gnu_declarations(data, *tables[6])
+    }
+    spellings = {
+        ref: name.decode("ascii").lower()
+        for ref, (name, _, _) in declarations.items()
+        if name.isascii() and name
+    }
     parameters: list[FortranIntegerParameter] = []
-    for reference, start, end in _gnu_declarations(data, *tables[6]):
-        if reference in public_ids and (
-            value := _GNU_INTEGER_PARAMETER.match(data, start, end)
-        ):
+    procedures: list[FortranProcedure] = []
+    for reference, aliases in public_ids.items():
+        if reference not in declarations:
+            continue
+        _, start, end = declarations[reference]
+        if value := _GNU_INTEGER_PARAMETER.match(data, start, end):
             parameters.extend(
                 FortranIntegerParameter(name, int(value["kind"]), int(value["value"]))
-                for name in public_ids[reference]
+                for name in aliases
             )
+        elif signature := _gnu_procedure(data, start, end, spellings):
+            procedures.extend(
+                FortranProcedure(name, *signature)
+                for name in aliases
+                if name not in generics
+            )
+    interfaces = [
+        FortranGeneric(name, tuple(sorted(spellings[ref] for ref in refs)))
+        for name, refs in generics.items()
+        if refs and all(ref in spellings for ref in refs)
+    ]
     return FortranModule(
-        module, tuple(sorted(names)), tuple(sorted(parameters, key=lambda p: p.name))
+        module,
+        tuple(sorted(names)),
+        tuple(sorted(parameters, key=lambda p: p.name)),
+        tuple(sorted(procedures, key=lambda p: p.name)),
+        tuple(sorted(interfaces, key=lambda p: p.name)),
     )
 
 

@@ -33,6 +33,8 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     # tests/test_fortran_module.py
     ChangeKind.FORTRAN_MODULE_NAME_ADDED,
     ChangeKind.FORTRAN_MODULE_NAME_REMOVED,
+    ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED,
+    ChangeKind.FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED,
     # tests/test_runtime_requirements.py
     ChangeKind.SANITIZER_RUNTIME_REQUIRED,
     ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,

@@ -85,7 +85,7 @@
       "abicheck/extract/export_table_read.py": "60fbf398e40df9cd48a9146ae1b79910cb7da865015a171405a727284848f7bd",
       "abicheck/extract/extraction_limitations.py": "c3fa55fc5bf7e22fcdb3c32df9165f8c4d4724395959f7e7f5446d3424066980",
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
-      "abicheck/extract/fortran_module.py": "291a3d5a91812e2c7def7e18be7437ec0fb1722de24c6c79e5e87cc3f7531434",
+      "abicheck/extract/fortran_module.py": "c0ef7279a5ed294cd82913a741392b0bdd1939519d770143a90acdd42c2c976c",
       "abicheck/extract/header_ast_backend.py": "f4780958fa3781a21ea52af883047a2d175d3484d5b80b011ec7494029fb6696",
       "abicheck/extract/header_ast_cache_producers.py": "87cba35ec2efc3f933bb35c37d2f92080679d57d791d33e2417f637854e6fe81",
       "abicheck/extract/header_ast_fields.py": "4a756cdd289ecd865c9c929900fed6dcc8be7e0d13eb202ba0b9cb8ff7f1b057",
@@ -313,9 +313,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "f554e036c9ee0c9b92de061c6e04fd98ffdf97ababc2d8370dfddf8c03f8ab84",
+    "fingerprint": "0c758f1c85208b2014202b32eff6b57a076e17ed4be8c820cad0ea03762b46d1",
     "generation": 145,
-    "reason": "Record public scalar integer parameter values and kinds from GNU Fortran modules"
+    "reason": "Record GNU Fortran procedure argument names, intrinsic result kinds and named generic members"
   },
   "resolver": {
     "files": {

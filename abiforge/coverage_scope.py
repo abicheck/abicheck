@@ -187,6 +187,17 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         "requires Intel ifx compiler modules and runs in abiforge.run.fortran_modules",
         names=frozenset({"fortran_module_name_added", "fortran_module_name_removed"}),
     ),
+    ScopeBucket(
+        "gnu_fortran_interface_replay",
+        False,
+        "requires GNU Fortran compiler modules and runs in abiforge.run.fortran_modules",
+        names=frozenset(
+            {
+                "fortran_module_procedure_changed",
+                "fortran_module_generic_members_changed",
+            }
+        ),
+    ),
     # --- named, out of scope: L4/L5 source kinds two builds of one corpus
     # library with sources (a ``sources`` config) cannot reach.
     ScopeBucket(

@@ -66,6 +66,26 @@ _OBS_BHS = observable(
 
 SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
+        "fortran_module_procedure_changed",
+        _A,
+        impact="Fortran consumers may need to update positional or keyword calls, or adapt to a new function result kind.",
+        description_template="Fortran procedure {symbol} changed from {old} to {new}",
+        entity=_ENT.SOURCE,
+        operation=_OP.MODIFIED,
+        contract_subject=_CS.DECLARATION,
+        observable_at=(_OBS_B,),
+    ),
+    _E(
+        "fortran_module_generic_members_changed",
+        _R,
+        impact="The named generic resolves through a different set of specific declarations. Existing calls may resolve differently or fail.",
+        description_template="Fortran generic {symbol} changed specific declarations from {old} to {new}",
+        entity=_ENT.SOURCE,
+        operation=_OP.MODIFIED,
+        contract_subject=_CS.DECLARATION,
+        observable_at=(_OBS_B,),
+    ),
+    _E(
         "fortran_module_name_added",
         _C,
         impact="Fortran consumers can import an additional name from the module.",

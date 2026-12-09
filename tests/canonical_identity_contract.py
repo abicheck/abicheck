@@ -92,6 +92,8 @@ VALUE_INSENSITIVE = frozenset(
         "func_added",
         "fortran_module_name_added",
         "fortran_module_name_removed",
+        "fortran_module_procedure_changed",
+        "fortran_module_generic_members_changed",
         # Schema v69 (compare/abi_equivalent_retype.py, diff_atomic.py): old/new
         # are a slot's raw spellings of an ABI-identical retype, the same shape
         # as func_params_changed's. A backend spells one type differently from
