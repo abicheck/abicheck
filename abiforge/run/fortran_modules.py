@@ -11,14 +11,14 @@ import sys
 from pathlib import Path
 
 _SOURCE = """module provider
-  integer, parameter :: original = 7
+  integer(kind={alias_kind}), parameter :: original = 7
 end module
 module witness
   use provider, only: alias => original
   implicit none
   private
   public :: alias, stable, stable_generic, {entry}
-  integer, parameter :: stable = 1, hidden = 2, {entry} = 3
+  integer, parameter :: stable = {stable_value}, hidden = 2, {entry} = 3
   interface stable_generic
     module procedure implementation
   end interface
@@ -32,6 +32,24 @@ _EXPECTED = {
     ("fortran_module_name_removed", "witness::retired"),
     ("fortran_module_name_added", "witness::replacement"),
 }
+_GNU_CONSTANTS = {
+    ("constant_changed", "witness::alias"),
+    ("constant_changed", "witness::stable"),
+}
+
+
+def _check_caller(command: list[str], directory: Path, name: str, source: str) -> int:
+    caller = directory / f"{name}.f90"
+    caller.write_text(source)
+    witness = subprocess.run(
+        [*command, "-I", str(directory), str(caller)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (directory / f"{name}.log").write_text(witness.stderr)
+    return witness.returncode
 
 
 def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]:
@@ -41,29 +59,45 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
     module_option = "-J" if gnu else "-module"
     syntax_option = "-fsyntax-only" if gnu else "-syntax-only"
     driver = [str(compiler), "-fno-use-linker-plugin"] if gnu else [str(compiler)]
-    modules, snapshots, witnesses = [], [], {}
+    modules, snapshots, witnesses, constants = [], [], {}, {}
     for side, entry in (("old", "retired"), ("new", "replacement")):
         directory = out / side
         directory.mkdir(parents=True, exist_ok=True)
         source = directory / "source.f90"
-        source.write_text(_SOURCE.format(entry=entry))
+        changed = gnu and side == "new"
+        source.write_text(
+            _SOURCE.format(
+                entry=entry,
+                alias_kind=8 if changed else 4,
+                stable_value=19 if changed else -17,
+            )
+        )
         subprocess.run(
             [*driver, syntax_option, module_option, str(directory), str(source)],
             check=True,
         )
-        caller = directory / "caller.f90"
-        caller.write_text(
-            "program caller\nuse witness, only: retired, alias, stable, stable_generic\nend program\n"
+        compiler_command = [*driver, syntax_option]
+        witnesses[side] = _check_caller(
+            compiler_command,
+            directory,
+            "caller",
+            "program caller\nuse witness, only: retired, alias, stable, stable_generic\nend program\n",
         )
-        witness = subprocess.run(
-            [*driver, syntax_option, "-I", str(directory), str(caller)],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-        )
-        witnesses[side] = witness.returncode
-        (directory / "caller.log").write_text(witness.stderr)
+        if gnu:
+            constants[side] = {
+                label: _check_caller(
+                    compiler_command,
+                    directory,
+                    f"caller_{label}",
+                    "program caller\nuse witness, only: alias, stable\n"
+                    f"integer, parameter :: assertion = 1 / merge(1, 0, {condition})\n"
+                    "end program\n",
+                )
+                for label, condition in (
+                    ("value", "stable == -17"),
+                    ("kind", "kind(alias) == 4"),
+                )
+            }
         module, snapshot = directory / "witness.mod", directory / "witness.json"
         subprocess.run(
             [*command, "dump", str(module), "-o", str(snapshot)], check=True, env=env
@@ -72,6 +106,11 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
         snapshots.append(snapshot)
     result: dict[str, object] = {"caller_exit": witnesses}
     ok = witnesses["old"] == 0 and witnesses["new"] != 0
+    if gnu:
+        result["constant_caller_exit"] = constants
+        ok &= all(code == 0 for code in constants["old"].values()) and all(
+            code != 0 for code in constants["new"].values()
+        )
     for mode, inputs in (("live", modules), ("stored", snapshots)):
         output = out / f"{mode}.json"
         compared = subprocess.run(
@@ -85,7 +124,8 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
         (out / f"{mode}.log").write_text(compared.stdout + compared.stderr)
         report = json.loads(output.read_text())
         findings = {(row["kind"], row["symbol"]) for row in report["changes"]}
-        ok &= findings == _EXPECTED
+        ok &= findings == (_EXPECTED | _GNU_CONSTANTS if gnu else _EXPECTED)
+        ok &= compared.returncode == 2 and report["verdict"] == "API_BREAK"
         result[mode] = {"exit": compared.returncode, "findings": sorted(findings)}
     result["matches"] = ok
     (out / "receipt.json").write_text(json.dumps(result, indent=2) + "\n")

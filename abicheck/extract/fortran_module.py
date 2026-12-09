@@ -10,13 +10,13 @@ import shutil
 import struct
 import subprocess
 import zlib
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from ..deadline import run_bounded
 from ..errors import SnapshotError
-from ..model.fortran_module import FortranModule
+from ..model.fortran_module import FortranIntegerParameter, FortranModule
 
 _IDENTIFIER = re.compile(rb"[A-Za-z][A-Za-z0-9_]{0,62}")
 _TABLE_ROW = struct.Struct("<4I")
@@ -26,8 +26,18 @@ _MAX_MODULE_BYTES = 64 << 20
 _BATCH_SIZE = 36
 _GNU_HEADER = re.compile(rb"GFORTRAN module version '(?:14|15|16)' created from .+\n")
 _GNU_TOKEN = re.compile(rb"'(?:[^']|'')*'|[()]|[^()'\s]+")
-_GNU_PUBLIC_ENTRY = re.compile(rb"'([^']*)'\s+\d+\s+\d+\s*")
+_GNU_PUBLIC_ENTRY = re.compile(rb"'([^']*)'\s+(\d+)\s+(\d+)\s*")
 _GNU_GENERIC_ENTRY = re.compile(rb"\(\s*'([^']*)'\s+'[^']*'(?:\s+\d+)*\s*\)\s*")
+# A PARAMETER declaration has attributes, components, typespec, namespace
+# references, formal arguments and then its value. Require a scalar integer
+# typespec and a scalar constant expression of the same integer kind.
+_GNU_INTEGER_PARAMETER = re.compile(
+    rb"\(\s*\(\s*PARAMETER\s+[^()]*\)\s*\(\s*\)\s*"
+    rb"\(\s*INTEGER\s+(?P<kind>[1-9][0-9]?)\s+[^()]*\(\s*\)\s*\)\s*"
+    rb"\d+\s+\d+\s*\(\s*\)\s*\(\s*CONSTANT\s*"
+    rb"\(\s*INTEGER\s+(?P=kind)\s+[^()]*\(\s*\)\s*\)\s+0\s+"
+    rb"'(?P<value>-?[0-9]{1,39})'"
+)
 
 
 def _named_candidates(data: bytes) -> set[str]:
@@ -148,7 +158,7 @@ def _module_name(path: Path) -> str:
     return module
 
 
-def _gnu_public_names(module: bytes) -> tuple[str, ...]:
+def _gnu_tables(module: bytes) -> list[tuple[int, int]]:
     header = _GNU_HEADER.match(module)
     if header is None:
         raise SnapshotError("Unsupported GNU Fortran module format")
@@ -175,15 +185,12 @@ def _gnu_public_names(module: bytes) -> tuple[str, ...]:
             raise SnapshotError("Malformed GNU Fortran module table")
     if depth or len(tables) != 8 or module[previous:].strip():
         raise SnapshotError("Truncated GNU Fortran module")
-    names: set[str] = set()
-    _read_gnu_names(module, *tables[2], _GNU_GENERIC_ENTRY, names)
-    _read_gnu_names(module, *tables[-1], _GNU_PUBLIC_ENTRY, names)
-    return tuple(sorted(names))
+    return tables
 
 
-def _read_gnu_names(
-    module: bytes, cursor: int, end: int, entry: re.Pattern[bytes], names: set[str]
-) -> None:
+def _gnu_name_entries(
+    module: bytes, cursor: int, end: int, entry: re.Pattern[bytes]
+) -> Iterator[tuple[str, re.Match[bytes]]]:
     while cursor < end:
         while cursor < end and module[cursor : cursor + 1].isspace():
             cursor += 1
@@ -193,8 +200,61 @@ def _read_gnu_names(
         if row is None:
             raise SnapshotError("Invalid GNU Fortran public-name entry")
         if _IDENTIFIER.fullmatch(row[1]):
-            names.add(row[1].decode("ascii").lower())
+            yield row[1].decode("ascii").lower(), row
         cursor = row.end()
+
+
+def _gnu_declarations(
+    module: bytes, start: int, end: int
+) -> Iterator[tuple[bytes, int, int]]:
+    # The declaration table is a sequence of records consisting of the ID,
+    # three quoted strings, namespace reference, and one balanced list.
+    header: list[bytes] = []
+    depth = 0
+    body_start = start
+    for token in _GNU_TOKEN.finditer(module, start, end):
+        value = token.group()
+        if value == b"(":
+            if not depth:
+                if len(header) != 5 or not header[0].isdigit():
+                    raise SnapshotError("Invalid GNU Fortran declaration header")
+                body_start = token.start()
+            depth += 1
+        elif value == b")":
+            depth -= 1
+            if not depth:
+                yield header[0], body_start, token.end()
+                header.clear()
+        elif not depth:
+            header.append(value)
+            if len(header) > 5:
+                raise SnapshotError("Invalid GNU Fortran declaration header")
+    if header:
+        raise SnapshotError("Truncated GNU Fortran declaration")
+
+
+def _gnu_module_facts(module: str, data: bytes) -> FortranModule:
+    tables = _gnu_tables(data)
+    names = {
+        name for name, _ in _gnu_name_entries(data, *tables[2], _GNU_GENERIC_ENTRY)
+    }
+    public_ids: dict[bytes, set[str]] = {}
+    for name, row in _gnu_name_entries(data, *tables[-1], _GNU_PUBLIC_ENTRY):
+        names.add(name)
+        if row[2] == b"0":
+            public_ids.setdefault(row[3], set()).add(name)
+    parameters: list[FortranIntegerParameter] = []
+    for reference, start, end in _gnu_declarations(data, *tables[6]):
+        if reference in public_ids and (
+            value := _GNU_INTEGER_PARAMETER.match(data, start, end)
+        ):
+            parameters.extend(
+                FortranIntegerParameter(name, int(value["kind"]), int(value["value"]))
+                for name in public_ids[reference]
+            )
+    return FortranModule(
+        module, tuple(sorted(names)), tuple(sorted(parameters, key=lambda p: p.name))
+    )
 
 
 def read_gnu_fortran_module(path: Path) -> FortranModule:
@@ -206,4 +266,4 @@ def read_gnu_fortran_module(path: Path) -> FortranModule:
         raise SnapshotError(f"Cannot decompress GNU Fortran module: {exc}") from exc
     if len(data) > _MAX_MODULE_BYTES:
         raise SnapshotError("GNU Fortran module exceeds the size limit")
-    return FortranModule(module, _gnu_public_names(data))
+    return _gnu_module_facts(module, data)

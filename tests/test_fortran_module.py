@@ -11,9 +11,10 @@ import pytest
 
 from abicheck.checker import compare
 from abicheck.errors import SnapshotError, ValidationError
-from abicheck.extract.fortran_module import _gnu_public_names, _named_candidates
-from abicheck.model.fortran_module import FortranModule
+from abicheck.extract.fortran_module import _gnu_module_facts, _named_candidates
+from abicheck.model.fortran_module import FortranIntegerParameter, FortranModule
 from abicheck.model.snapshot import AbiSnapshot
+from abicheck.storage.fortran_module_facts import FORTRAN_MODULE
 from abiforge.run.fortran_modules import replay
 
 
@@ -32,12 +33,19 @@ def test_gnu_module_uses_only_the_public_symtree():
     module = (
         b"GFORTRAN module version '16' created from m.f90\n"
         b"()\n()\n(('action' 'm' 1 2))\n()\n()\n()\n"
-        b"('nested' ('unicode ()'))\n"
-        b"('stable' 0 2 'reexport' 0 4 '__generated' 0 7)\n"
+        b"(2 'stable' 'm' '' 1 ((PARAMETER X) () (INTEGER 4 0 0 0 INTEGER ()) "
+        b"0 0 () (CONSTANT (INTEGER 4 0 0 0 INTEGER ()) 0 '-17') () 0) "
+        b"7 'private' 'm' '' 1 ((VARIABLE X) ('unicode ()')))\n"
+        b"('stable' 0 2 'reexport' 0 2 '__generated' 0 7)\n"
     )
-    assert _gnu_public_names(module) == ("action", "reexport", "stable")
+    facts = _gnu_module_facts("m", module)
+    assert facts.imports == ("action", "reexport", "stable")
+    assert [(p.name, p.kind, p.value) for p in facts.integer_parameters] == [
+        ("reexport", 4, -17),
+        ("stable", 4, -17),
+    ]
     with pytest.raises(SnapshotError, match="Truncated GNU Fortran module"):
-        _gnu_public_names(module[:-2])
+        _gnu_module_facts("m", module[:-2])
 
 
 def test_fortran_names_are_compared_without_claiming_binary_symbol_changes():
@@ -62,6 +70,14 @@ def test_intel_module_cannot_compare_as_a_host_binary():
     new = AbiSnapshot(library="m.so", version="new", platform="elf")
     with pytest.raises(ValidationError, match="requires the same compiler family"):
         compare(old, new)
+
+
+def test_old_gnu_snapshot_reads_without_parameter_evidence():
+    previous = FORTRAN_MODULE.decode({"name": "m", "imports": ["limit"]})
+    current = FortranModule("m", ("limit",), (FortranIntegerParameter("limit", 8, 17),))
+    before = AbiSnapshot(library="m.mod", version="old", fortran_module=previous)
+    after = AbiSnapshot(library="m.mod", version="new", fortran_module=current)
+    assert not compare(before, after).changes
 
 
 @pytest.mark.integration

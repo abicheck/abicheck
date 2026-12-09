@@ -357,9 +357,10 @@ Snapshots, custom policies, rendering, and the CLI/API parity table: [Python API
 | macOS (Mach-O) | ✅ | — | Apple-clang dylibs validated end-to-end; no debug-info cross-check yet |
 
 Use `abicheck compare old/m.mod new/m.mod` to check named imports in Intel
-Fortran version 13 and GNU Fortran versions 14–16 module files. For Intel
-modules, set `ABICHECK_IFX` to select the verification compiler and pass
-dependency directories with `-I`.
+Fortran version 13 and GNU Fortran versions 14–16 module files. GNU module
+comparisons also check the values and kinds of public scalar integer
+parameters. For Intel modules, set `ABICHECK_IFX` to select the verification
+compiler and pass dependency directories with `-I`.
 
 Details, including which toolchains each lane exercises: [Platform Support](https://abicheck.github.io/abicheck/reference/platforms/). What abicheck does *not* catch: [Limitations](https://abicheck.github.io/abicheck/learn/limitations/).
 
