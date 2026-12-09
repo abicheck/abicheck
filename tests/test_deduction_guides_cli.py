@@ -22,6 +22,7 @@ CASES = (
     ("tighten-deduction-guide-constraint", True),
     ("make-deduction-guide-explicit", True),
     ("rename-constrained-deduction-guide-parameter", False),
+    ("document-deduction-guide-concept", False),
     ("make-deduction-guide-conditionally-implicit", False),
 )
 

@@ -336,6 +336,19 @@ HEADERS = (
         since=2020,
     ),
     HeaderEdit(
+        "document-deduction-guide-concept",
+        "deduction-guide",
+        "/// A previous description.\n"
+        "template<class T> concept Eligible = sizeof(T) > 1;\n"
+        "template<class T>struct S{S(T);}; template<Eligible T> S(T)->S<short>;",
+        "/// A revised description.\n"
+        "template<class T> concept Eligible = sizeof(T) > 1;\n"
+        "template<class T>struct S{S(T);}; template<Eligible T> S(T)->S<short>;",
+        "static_assert(__is_same(decltype(S(3)), S<short>));",
+        True,
+        since=2020,
+    ),
+    HeaderEdit(
         "make-deduction-guide-conditionally-implicit",
         "deduction-guide",
         "template<class T>struct S{S(int);}; S(int)->S<long>;",

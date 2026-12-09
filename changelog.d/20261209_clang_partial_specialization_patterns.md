@@ -22,3 +22,5 @@
   specialization arguments.
 - Preserve Clang's folded Boolean values in enum initializers and implicit
   successor values.
+- Ignore documentation comments copied into Clang's concept argument AST
+  when comparing constraints on functions and deduction guides.

@@ -100,6 +100,14 @@ def _is_expression(node: Any) -> bool:
     return kind.endswith(("Expr", "Operator"))
 
 
+def _constraint_children(node: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        child
+        for child in ast_inner(node)
+        if isinstance(child, dict) and child.get("kind") != "FullComment"
+    ]
+
+
 class FunctionConstraintIndex:
     """``id(function node) -> constraint nodes`` plus the concept-name index,
     built in one pass over *root*; :meth:`signature` serializes on demand."""
@@ -196,7 +204,7 @@ class FunctionConstraintIndex:
         if not isinstance(node, dict):
             return ""
         kind = str(node.get("kind", ""))
-        inner = [c for c in ast_inner(node) if isinstance(c, dict)]
+        inner = _constraint_children(node)
         if kind == "ParenExpr" and len(inner) == 1:
             return self._serialize(inner[0], names)
         if kind == "TemplateTypeParmType":
@@ -206,7 +214,9 @@ class FunctionConstraintIndex:
                 if child.get("kind") == "ImplicitConceptSpecializationDecl":
                     # Its arguments are written in canonical
                     # `type-parameter-D-I` form, independent of renames.
-                    args = ",".join(self._serialize(a, names) for a in ast_inner(child))
+                    args = ",".join(
+                        self._serialize(a, names) for a in _constraint_children(child)
+                    )
                     return f"concept {self._concept_name(child)}<{args}>"
         parts = [kind]
         for key, value in node.items():
