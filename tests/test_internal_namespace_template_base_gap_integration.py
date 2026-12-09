@@ -94,7 +94,7 @@ def _build(root: Path, ns: str, param: str) -> Path:
     return root
 
 
-def _consumer_breaks(old: Path, new: Path) -> bool:
+def _assert_consumer_breaks(old: Path, new: Path) -> None:
     """Build the consumer against *old*; it must run on *old* and fail to
     load on *new* with an undefined symbol."""
     (old / "app.cpp").write_text(_APP)
@@ -118,7 +118,8 @@ def _consumer_breaks(old: Path, new: Path) -> bool:
     after = subprocess.run(
         [app], env={"LD_LIBRARY_PATH": str(new)}, capture_output=True, text=True
     )
-    return after.returncode != 0 and "undefined symbol" in after.stderr
+    assert after.returncode != 0, after.stderr
+    assert "undefined symbol" in after.stderr, after.stderr
 
 
 def _compare_exit(old: Path, new: Path) -> int:
@@ -143,7 +144,7 @@ def test_detail_namespace_template_base_retype_reads_clean(tmp_path: Path) -> No
     _need_toolchain()
     old = _build(tmp_path / "v1", "detail", "std::int64_t")
     new = _build(tmp_path / "v2", "detail", "std::int32_t")
-    assert _consumer_breaks(old, new)
+    _assert_consumer_breaks(old, new)
     assert _compare_exit(old, new) == 0
 
 
@@ -153,5 +154,5 @@ def test_public_namespace_template_base_retype_is_an_abi_break(tmp_path: Path) -
     _need_toolchain()
     old = _build(tmp_path / "v1", "base", "std::int64_t")
     new = _build(tmp_path / "v2", "base", "std::int32_t")
-    assert _consumer_breaks(old, new)
+    _assert_consumer_breaks(old, new)
     assert _compare_exit(old, new) == 4
