@@ -366,6 +366,15 @@ def _partial_specialization_spelling(
         if kind in ("FullComment", "DeprecatedAttr"):
             continue
         if kind == "CXXRecordDecl" and child.get("isImplicit"):
+            scalar_slots = {
+                name: f"non-type-parameter-{depth}-{position}"
+                for name, key in binding_names.items()
+                for scalar, depth, position in (bindings[key],)
+                if not scalar.endswith("...")
+            }
+            predicates = recover_partial_alias_arguments(
+                arguments, written_arguments, type_parameter_names, scalar_slots
+            )
             resolved = resolve_partial_parameters(
                 arguments,
                 param_kinds,
@@ -376,6 +385,7 @@ def _partial_specialization_spelling(
                 bitint_alias_names,
                 enum_parameter,
                 enum_type,
+                predicates,
             )
             if resolved is None:
                 return None
@@ -400,11 +410,7 @@ def _partial_specialization_spelling(
             resolved.update(
                 _typed_value_arguments(arguments, param_kinds, enum_parameter)
             )
-            resolved.update(
-                recover_partial_alias_arguments(
-                    arguments, written_arguments, type_parameter_names
-                )
-            )
+            resolved.update(predicates)
             spelling = _specialization_spelling(
                 {"inner": arguments},
                 name,

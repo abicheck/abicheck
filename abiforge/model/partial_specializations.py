@@ -402,6 +402,26 @@ PATTERNS = (
         sibling="Box<T, Count, char>",
     ),
     Pattern(
+        "partial-enable-if-nested-trait-member",
+        "class T, class = void",
+        "class T, int Size",
+        "Tile<T, Size>, std::enable_if_t<Ready<Tile<T, Size>, T>::value>",
+        "svs::Tile<int, 3>",
+        declarations=(
+            "template<class T, int Size> struct Tile {}; "
+            "template<class Tile, class T> struct Ready : std::true_type {}; "
+        ),
+        includes=("type_traits",),
+    ),
+    Pattern(
+        "partial-enable-if-conjunction",
+        "class T, int Size, class = void",
+        "class T, int Size",
+        "T, Size, std::enable_if_t<(!std::is_same_v<T, void> && Size != 0)>",
+        "int, 3",
+        includes=("type_traits",),
+    ),
+    Pattern(
         "partial-nested-value-default",
         "class T, class Tag = void",
         "class T, int Count",

@@ -442,6 +442,26 @@ def _assert_sibling_ownership(pattern, symbol, record, types):
         )
 
 
+def _rename_enable_if_parameters(pattern, declarations, side):
+    if side == "new" and pattern.name.startswith("partial-enable-if-"):
+        return declarations.replace("Size", "Length")
+    return declarations
+
+
+def _assert_enable_if_owner(pattern, symbol):
+    predicates = {
+        "partial-enable-if-nested-trait-member": (
+            "Ready<Tile<type-parameter-0-0, non-type-parameter-0-1>, "
+            "type-parameter-0-0>::value"
+        ),
+        "partial-enable-if-conjunction": (
+            "!std::is_same_v<type-parameter-0-0, void> && non-type-parameter-0-1 != 0"
+        ),
+    }
+    if predicate := predicates.get(pattern.name):
+        assert symbol.endswith(f"std::enable_if_t<{predicate}>>")
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("pattern", PATTERNS, ids=lambda pattern: pattern.name)
 def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
@@ -511,6 +531,7 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             and side == "new"
         ):
             declarations = "\n" + declarations.replace("Items", "Elements")
+        declarations = _rename_enable_if_parameters(pattern, declarations, side)
         header.write_text(declarations)
         client_source = f'#include "{header}"\n{pattern.client}'
         client = subprocess.run(
@@ -595,6 +616,7 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     assert len(removals) == 1
     symbol = removals[0]["symbol"]
     assert symbol.startswith("Node<")
+    _assert_enable_if_owner(pattern, symbol)
     types = json.loads(snapshots[0].read_text())["sections"]["types"]["payload"][
         "types"
     ]

@@ -19,6 +19,9 @@ _DEPENDENT_MEMBER = re.compile(
     r"(?:\s*<\s*([A-Za-z_]\w*)\s*>)?\s*::\s*([A-Za-z_]\w*)\Z",
     re.ASCII,
 )
+_SCALAR_TEST = re.compile(
+    r"([A-Za-z0-9_-]+)\s*(==|!=)\s*(-?(?:0|[1-9][0-9]*))\Z", re.ASCII
+)
 _ENABLE_IF_TYPE = re.compile(
     r"(?:typename\s+)?((?:::)?(?:std::)?enable_if<.*>)::type\Z"
 )
@@ -43,9 +46,10 @@ def recover_partial_alias_arguments(
     arguments: list[dict[str, Any]],
     written: Callable[[], tuple[str, ...] | None],
     parameters: dict[str, tuple[int, int]],
+    scalar_slots: dict[str, str],
 ) -> dict[int, str]:
     """Recover substitution predicates from supported dependent alias arguments."""
-    if not parameters:
+    if not parameters and not scalar_slots:
         return {}
     candidates = {
         index: spelling
@@ -69,7 +73,7 @@ def recover_partial_alias_arguments(
             ):
                 recovered[index] = predicate
         elif _written_std_enable_if(spelled[index], source) and (
-            predicate := _enable_if_argument(canonical, parameters)
+            predicate := _enable_if_argument(canonical, parameters, scalar_slots)
         ):
             recovered[index] = predicate
     return recovered
@@ -131,14 +135,14 @@ def _void_t_decltype(
 
 
 def _enable_if_argument(
-    argument: str, parameters: dict[str, tuple[int, int]]
+    argument: str, parameters: dict[str, tuple[int, int]], scalar_slots: dict[str, str]
 ) -> str | None:
     match = _ENABLE_IF_TYPE.fullmatch(argument)
     if match is None or (canonical := _template_id(match[1])) is None:
         return None
     if len(canonical[1]) != 2 or canonical[1][1] != "void":
         return None
-    predicate = _bound_enable_if_predicate(canonical[1][0], parameters)
+    predicate = _bound_enable_if_predicate(canonical[1][0], parameters, scalar_slots)
     return f"std::enable_if_t<{predicate}>" if predicate else None
 
 
@@ -155,23 +159,59 @@ def _written_std_enable_if(
     )
 
 
+def _bound_enable_if_operand(
+    text: str, slots: dict[str, str], depth: int = 0
+) -> str | None:
+    """Keep qualified leaves and nested template-ids while binding local names."""
+    if depth >= 16:
+        return None
+    if text in slots:
+        return slots[text]
+    parameter, _, member = text.partition("::")
+    if parameter in slots and _QUALIFIED_NAME.fullmatch(member):
+        return f"{slots[parameter]}::{member}"
+    if _QUALIFIED_NAME.fullmatch(text) or re.fullmatch(r"-?(?:0|[1-9][0-9]*)", text):
+        return text
+    suffix = "::value" if text.endswith(">::value") else ""
+    if (parsed := _template_id(text.removesuffix(suffix))) is None:
+        return None
+    name, arguments = parsed
+    resolved = [_bound_enable_if_operand(arg, slots, depth + 1) for arg in arguments]
+    if any(arg is None for arg in resolved):
+        return None
+    return f"{name}<{', '.join(arg for arg in resolved if arg is not None)}>{suffix}"
+
+
 def _bound_enable_if_predicate(
-    condition: str, parameters: dict[str, tuple[int, int]]
+    condition: str, parameters: dict[str, tuple[int, int]], scalar_slots: dict[str, str]
 ) -> str | None:
     slots = {
         name: f"type-parameter-{depth}-{index}"
         for name, (depth, index) in parameters.items()
     }
-    # Older Clang uses the written identifier; Clang 22 already uses slots.
+    slots.update(scalar_slots)
+    # Older Clang uses written identifiers; newer Clang can use its own slots.
     slots.update({slot: slot for slot in tuple(slots.values())})
-    parameter, _, member = condition.partition("::")
-    if parameter in slots and _QUALIFIED_NAME.fullmatch(member):
-        return f"{slots[parameter]}::{member}"
-    if (parsed := _template_id(condition)) is not None:
-        name, arguments = parsed
-        if arguments and all(argument in slots for argument in arguments):
-            return f"{name}<{', '.join(slots[argument] for argument in arguments)}>"
-    return None
+    scalar_slots = {**scalar_slots, **{slot: slot for slot in scalar_slots.values()}}
+    if condition.startswith("(") and condition.endswith(")"):
+        condition = condition[1:-1].strip()
+    terms = []
+    for term in condition.split("&&"):
+        term = term.strip()
+        if test := _SCALAR_TEST.fullmatch(term):
+            left, operator, right = test.groups()
+            if left not in scalar_slots:
+                return None
+            terms.append(f"{scalar_slots[left]} {operator} {right}")
+            continue
+        negated = term.startswith("!")
+        operand = _bound_enable_if_operand(
+            term[1:].lstrip() if negated else term, slots
+        )
+        if operand is None:
+            return None
+        terms.append(f"!{operand}" if negated else operand)
+    return " && ".join(terms)
 
 
 def bitint_aliases(root: dict[str, Any]) -> dict[str, set[str]]:
@@ -524,6 +564,7 @@ def resolve_partial_parameters(
     bitint_alias_names: Callable[[str], set[str]],
     enum_parameter: Callable[[int], str | None],
     enum_type: Callable[[dict[str, Any]], str | None],
+    recovered_predicates: dict[int, str],
 ) -> dict[int, str] | None:
     """Match scalar references by AST declaration ID, then spell by parameter order."""
     if not bindings:
@@ -535,6 +576,10 @@ def resolve_partial_parameters(
     written: tuple[str, ...] | None = None
     read_written = False
     for index, (argument, kind) in enumerate(zip(arguments, param_kinds)):
+        if index in recovered_predicates:
+            # The predicate is not a deduced argument. Confirm the scalar
+            # binder through the remaining structural arguments.
+            continue
         inner = ast_inner(argument)
         if len(inner) != 1 or not isinstance(inner[0], dict):
             continue
