@@ -343,6 +343,8 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             declarations = declarations.replace("Slots", "Indices")
         if pattern.name == "partial-forwarded-template-template" and side == "new":
             declarations = declarations.replace("Port", "Adapter")
+        if pattern.name == "partial-forwarded-template-template-pack" and side == "new":
+            declarations = declarations.replace("Checks", "Requirements")
         if pattern.name == "partial-direct-integer-pack" and side == "new":
             declarations = declarations.replace("Items", "Values")
         if pattern.name == "partial-nested-enum-parameter" and side == "new":
@@ -587,6 +589,18 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         )
         assert any(
             record["name"] == symbol.replace("::Set", "::OtherSet") for record in types
+        )
+    elif pattern.name == "partial-forwarded-template-template-pack":
+        assert symbol in {
+            f"Node<type-parameter-0-0, {guard}<"
+            "template-parameter-0-1<type-parameter-0-0>...>::type, "
+            "template-parameter-0-1...>"
+            for guard in ("typename VoidImpl", "svs::VoidImpl")
+        }
+        assert any(
+            record["name"]
+            == "Node<type-parameter-0-0, char, template-parameter-0-1...>"
+            for record in types
         )
     elif pattern.name == "partial-unsigned-max":
         assert symbol == "Node<type-parameter-0-0, static_cast<unsigned long>(-1)>"

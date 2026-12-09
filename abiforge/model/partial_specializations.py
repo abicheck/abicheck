@@ -66,6 +66,21 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-forwarded-template-template-pack",
+        "class T, class Guard, template<class> class... Checks",
+        "class T, template<class> class... Checks",
+        "T, Void<Checks<T>...>, Checks...",
+        "int, void, svs::Valid, svs::Applicable",
+        declarations=(
+            "template<class...> struct VoidImpl { using type = void; }; "
+            "template<class... T> using Void = typename VoidImpl<T...>::type; "
+            "template<class> struct Valid {}; "
+            "template<class> struct Applicable {}; "
+        ),
+        sibling_params="class T, template<class> class... Checks",
+        sibling="T, char, Checks...",
+    ),
+    Pattern(
         "partial-nested-enum-parameter",
         "class T, class Range",
         "class T, class U, Mode Position",

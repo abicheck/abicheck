@@ -292,11 +292,34 @@ def _forwarded_template_slots(
         return None
     slots = {}
     for index, (argument, phrase) in enumerate(zip(arguments, written, strict=True)):
-        if phrase in binders and argument == {"kind": "TemplateArgument"}:
+        if (
+            phrase in binders
+            and not binders[phrase].endswith("...")
+            and argument == {"kind": "TemplateArgument"}
+        ):
             slots[index] = binders[phrase]
-        elif any(word in binders for word in re.findall(r"\b[A-Za-z_]\w*\b", phrase)):
-            return None
+        elif _unspelled_template_pack(argument) and phrase.endswith("..."):
+            binder = binders.get(phrase.removesuffix("...").rstrip())
+            if not binder or not binder.endswith("..."):
+                return None
+            slots[index] = binder
+        else:
+            # Dependent type arguments may also mention the pack. Keep the
+            # type printer's canonical parameter slots when it already
+            # identifies every local binder mentioned in the written phrase.
+            shown = (argument.get("type") or {}).get("qualType") or ""
+            for word in re.findall(r"\b[A-Za-z_]\w*\b", phrase):
+                if word in binders and not re.search(
+                    rf"\b{re.escape(binders[word].removesuffix('...'))}\b", shown
+                ):
+                    return None
     return slots if set(slots.values()) == set(binders.values()) else None
+
+
+def _unspelled_template_pack(argument: dict[str, Any]) -> bool:
+    return argument.get("isPack") is True and ast_inner(argument) == [
+        {"kind": "TemplateArgument"}
+    ]
 
 
 def _partial_specialization_spelling(
@@ -368,12 +391,12 @@ def _partial_specialization_spelling(
         if kind == "TemplateArgument":
             if child.get("isPack"):
                 elements = ast_inner(child)
-                if (
+                if _unspelled_template_pack(child) or (
                     len(elements) == 1
                     and elements[0].get("kind") == "TemplateArgument"
                     and elements[0].get("isExpr")
                 ):
-                    # Keep the value pack in its primary template parameter slot.
+                    # Keep the value or template pack in its parameter slot.
                     arguments.append(child)
                 elif any(
                     element.get("kind") != "TemplateArgument"
@@ -402,7 +425,7 @@ def _partial_specialization_spelling(
                 binding_names[param_name] = child["id"]
             continue
         if kind == "TemplateTemplateParmDecl":
-            # Retain only an unconstrained, non-pack template<class> binder.
+            # Retain an unconstrained template<class> binder or pack.
             parameters = ast_inner(child)
             binder, depth, position = (
                 child.get("name"),
@@ -413,14 +436,14 @@ def _partial_specialization_spelling(
                 not isinstance(binder, str)
                 or type(depth) is not int
                 or type(position) is not int
-                or child.get("isParameterPack")
                 or len(parameters) != 1
                 or parameters[0].get("kind") != "TemplateTypeParmDecl"
                 or parameters[0].get("isParameterPack")
                 or ast_inner(parameters[0])
             ):
                 return None
-            template_binders[binder] = f"template-parameter-{depth}-{position}"
+            suffix = "..." if child.get("isParameterPack") else ""
+            template_binders[binder] = f"template-parameter-{depth}-{position}{suffix}"
             continue
         if kind in (
             "ConceptSpecializationExpr",

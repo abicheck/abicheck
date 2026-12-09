@@ -170,7 +170,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "4610e5d6e0646418a95297e009ca3ac0aee45d4b5843a3b3e76e8440c591d1f7",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "fedfcc0b88f78d4b299e3f6e1fb0d2860010dd55281424ddd5fa03e305509568",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "9f1c697ed8580dd08c3504bbbddbc7490f174dbd90bd6f6291d7b9c3456d208e",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
@@ -322,9 +322,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "1db22a069ce918779d5a84995522cbd74e54d4db3aa1850fd9902094c8fa1d03",
+    "fingerprint": "e032cd9aa5217c742af06a8918610e3fdfadd0c3fc8a58838408761565008f7b",
     "generation": 145,
-    "reason": "Preserve directly nested enum-valued specialization parameters across Clang AST versions"
+    "reason": "Preserve directly forwarded template-template packs"
   },
   "resolver": {
     "files": {
