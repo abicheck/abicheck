@@ -172,6 +172,7 @@ type_deprecated_removed          H
 type_lost_abstract               H
 type_lost_final                  H
 type_removed                     H
+typedef_added                    H
 typedef_removed                  H
 unspecified_return_now_named     H
 # -- types: binary facts (B) ----------------------------------------------
