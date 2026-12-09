@@ -227,9 +227,12 @@ abicheck project pack-baselines release-baseline.zip \
 ```
 
 The command stores identical sections once. During comparison, each client
-stages the compressed data for its own profile. The same matrix also accepts
-a ZIP containing the individual BundleFacts archives. Publish and verify the
-SHA-256 of the outer archive as part of your release process.
+reads its profile directly from the shared archive. Newly packed archives
+store surface graphs separately and read them on first access. Pack the
+baseline with the same abicheck version used by the comparison. The same
+matrix also accepts a ZIP containing individual BundleFacts archives.
+Publish and verify the SHA-256 of the outer archive as part of your release
+process.
 
 The shared `sdk.yml` assigns a header profile to each library. This example
 uses oneDAL's four CPU libraries and two SYCL libraries.

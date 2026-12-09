@@ -3,8 +3,8 @@
 
 Each profile records a G40 manifest. A recipe maps a logical G40 blob
 digest to the ordered hashes of its individually compressed fragments.
-Selecting a profile concatenates those zstd frames inside a regular G40
-ZIP. The existing comparison reader validates and decodes that stream.
+The reader assembles a logical blob only when G40 requests it. A snapshot
+can refer to an independently hashed graph whose bytes are read on demand.
 """
 
 from __future__ import annotations
@@ -13,19 +13,17 @@ import hashlib
 import json
 import re
 from collections.abc import Iterator, Sequence
+from io import BytesIO
 from pathlib import Path
 from typing import Any
-from zipfile import ZIP_STORED, ZipFile
 
 from ..errors import SnapshotError
 from .bundle_archive import (
     DEFAULT_MAX_BLOB_BYTES,
     DEFAULT_MAX_MANIFEST_BYTES,
     DEFAULT_MAX_MANIFEST_JSON_CONTAINER_NODES,
-    MANIFEST_MEMBER,
     BundleArchiveReader,
     BundleArchiveWriter,
-    _blob_member_name,
 )
 from .bundle_archive_json_guard import bounded_encode_utf8
 from .bundle_facts_archive import (
@@ -39,10 +37,11 @@ from .bundle_facts_validation import (
     require_int_schema_version,
     validate_bundle_archive_artifact_type,
 )
-from .zip_member import deterministic_zipinfo
+from .client_baseline_graph import detach_graph
 
 CLIENT_BASELINE_ARCHIVE_TYPE = "abicheck.client-baselines"
-CLIENT_BASELINE_ARCHIVE_VERSION = 1
+CLIENT_BASELINE_ARCHIVE_VERSION = 2
+CLIENT_BASELINE_PROFILE_ENV = "ABICHECK_CLIENT_BASELINE_PROFILE"
 DEFAULT_PACK_JSON_NODES = 25_000_000
 _PROFILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 _DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -114,6 +113,7 @@ def _pack_profile(
                     raise SnapshotError(
                         f"{source}: library {name!r} must hold a snapshot object"
                     )
+                graph_size = detach_graph(document, writer)
                 logical = hashlib.sha256()
                 frames = []
                 size = 0
@@ -124,7 +124,7 @@ def _pack_profile(
                 del document, part
                 result = logical.hexdigest()
                 recipes.setdefault(result, tuple(frames))
-                cached = translated[digest] = result, size
+                cached = translated[digest] = result, size + graph_size
             libraries[name] = cached[0]
             packed_size += cached[1]
             del raw
@@ -185,47 +185,46 @@ def pack_client_baselines(
         writer.write_manifest(index)
 
 
-def stage_client_baseline(
-    reader: BundleArchiveReader, source: Path, profile: str, destination: Path
-) -> None:
-    """Stage only *profile* in a private directory without inflating its frames."""
-    index = reader.read_manifest()
-    if index.get("artifact_type") != CLIENT_BASELINE_ARCHIVE_TYPE:
-        raise SnapshotError(f"Expected a single file named {profile!r} in {source}")
-    version = require_int_schema_version(
-        index.get("schema_version"), field="schema_version", path=source
-    )
-    if version != CLIENT_BASELINE_ARCHIVE_VERSION:
-        raise SnapshotError(
-            f"{source}: unsupported client baseline archive version {version}"
+class ClientBaselineProfile:
+    """A G40 reader view over one profile, sharing the caller's open ZIP."""
+
+    def __init__(
+        self,
+        reader: BundleArchiveReader,
+        source: str | Path,
+        index: dict[str, Any],
+        profile: str,
+    ) -> None:
+        self.reader = reader
+        self.source = source
+        version = require_int_schema_version(
+            index.get("schema_version"), field="schema_version", path=source
         )
-    profiles = index.get("profiles")
-    recipes = index.get("recipes")
-    if not isinstance(profiles, dict) or not isinstance(recipes, dict):
-        raise SnapshotError(f"{source}: invalid client baseline index")
-    manifest = profiles.get(profile)
-    if not isinstance(manifest, dict):
-        raise SnapshotError(f"{source}: no baseline profile named {profile!r}")
-    blobs = set(_library_blobs(manifest, source).values())
-    blobs.update(
-        _hash(manifest[field])
-        for field in _METADATA_BLOBS
-        if manifest.get(field) is not None
-    )
-    plans = {}
-    for digest in sorted(blobs):
-        frames = recipes.get(digest)
+        if version not in (1, CLIENT_BASELINE_ARCHIVE_VERSION):
+            raise SnapshotError(
+                f"{source}: unsupported client baseline archive version {version}"
+            )
+        self.detached_graphs = version == CLIENT_BASELINE_ARCHIVE_VERSION
+        profiles = index.get("profiles")
+        recipes = index.get("recipes")
+        if not isinstance(profiles, dict) or not isinstance(recipes, dict):
+            raise SnapshotError(f"{source}: invalid client baseline index")
+        manifest = profiles.get(profile)
+        if not isinstance(manifest, dict):
+            raise SnapshotError(f"{source}: no baseline profile named {profile!r}")
+        self.manifest = manifest
+        self.recipes = recipes
+        self.stored_remaining = DEFAULT_MAX_BLOB_BYTES
+
+    def read_blob(self, digest: str, *, max_decoded_bytes: int) -> bytes:
+        frames = self.recipes.get(_hash(digest))
         if not isinstance(frames, list) or not frames:
-            raise SnapshotError(f"{source}: missing baseline recipe for {digest}")
-        plans[digest] = [_hash(frame) for frame in frames]
-    budget = DEFAULT_MAX_BLOB_BYTES
-    with ZipFile(destination, "x", compression=ZIP_STORED) as staged:
-        staged.writestr(deterministic_zipinfo(MANIFEST_MEMBER), _compact(manifest))
-        for digest, frames in plans.items():
-            with staged.open(
-                deterministic_zipinfo(_blob_member_name(digest)), "w"
-            ) as blob:
-                for frame in frames:
-                    stored = reader.read_stored_blob(frame, max_bytes=budget)
-                    budget -= len(stored)
-                    blob.write(stored)
+            raise SnapshotError(f"{self.source}: missing baseline recipe for {digest}")
+        compressed = BytesIO()
+        for frame in frames:
+            part = self.reader.read_stored_blob(
+                _hash(frame), max_bytes=self.stored_remaining
+            )
+            self.stored_remaining -= len(part)
+            compressed.write(part)
+        return self.reader.decode_blob(digest, compressed.getvalue(), max_decoded_bytes)

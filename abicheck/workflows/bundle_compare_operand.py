@@ -521,6 +521,7 @@ def _looks_like_stored_bundle_facts_archive(path: Path) -> bool:
         sniff_bundle_archive_format,
     )
     from ..storage.bundle_facts_validation import BUNDLE_ARCHIVE_ARTIFACT_TYPE
+    from ..storage.client_baseline_archive import CLIENT_BASELINE_ARCHIVE_TYPE
 
     try:
         if sniff_bundle_archive_format(path) != "archive":
@@ -532,7 +533,10 @@ def _looks_like_stored_bundle_facts_archive(path: Path) -> bool:
         # .whl/.conda package, a corrupted file, ...) -- not a classification
         # failure, just "not this".
         return False
-    return manifest.get("artifact_type") == BUNDLE_ARCHIVE_ARTIFACT_TYPE
+    return manifest.get("artifact_type") in (
+        BUNDLE_ARCHIVE_ARTIFACT_TYPE,
+        CLIENT_BASELINE_ARCHIVE_TYPE,
+    )
 
 
 def _marker_lookup_at_window(path: Path, n: int) -> tuple[bool | None, bool]:

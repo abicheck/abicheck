@@ -115,6 +115,7 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from .canonical import canonical_input_trusted, input_is_owned
+from .client_baseline_graph import DeferredGraphSection
 from .dto import (
     BINARY_SECTION_KIND,
     BUILD_SECTION_KIND,
@@ -573,13 +574,14 @@ def _graph_section_loader(
     owned = input_is_owned()
 
     def load() -> dict[str, Any]:
-        current = current_section_payload(raw, owned=owned)
+        section = raw.load() if isinstance(raw, DeferredGraphSection) else raw
+        current = current_section_payload(section, owned=owned)
         if current is not None and current[0] == GRAPH_SECTION_KIND:
             # The eager path's fast decode (`_owned_document`): same checks,
             # same document, no throwaway DTO copies.
             graph = _owned_document(GraphSection, current[1])["surface_graph"]
         else:
-            dto = SectionDTO.from_dict(raw)
+            dto = SectionDTO.from_dict(section)
             _check_section_kind(dto, GRAPH_SECTION_KIND, artifact_id, locator)
             graph = _owned_document(GraphSection, _migrated_section_payload(dto))[
                 "surface_graph"

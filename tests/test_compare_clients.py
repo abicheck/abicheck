@@ -216,6 +216,15 @@ def test_matrix_reports_other_clients_when_archive_member_is_missing(
     def compare(args, *, env, timeout):
         staged = Path(args[5])
         if packed:
+            from abicheck.storage.client_baseline_archive import (
+                CLIENT_BASELINE_PROFILE_ENV,
+            )
+
+            assert staged == baseline
+            assert env[CLIENT_BASELINE_PROFILE_ENV] == "gcc.bundlefacts.zip"
+            monkeypatch.setenv(
+                CLIENT_BASELINE_PROFILE_ENV, env[CLIENT_BASELINE_PROFILE_ENV]
+            )
             assert list(load_bundle_facts(staged).per_library_snapshots) == ["lib.so"]
         else:
             assert staged.read_bytes() == b"stored baseline"

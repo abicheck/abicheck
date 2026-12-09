@@ -9,13 +9,19 @@ import pytest
 from abicheck.errors import SnapshotError
 from abicheck.model import AbiSnapshot, Variable
 from abicheck.model.bundle_facts import BUNDLE_FACTS_SCHEMA_VERSION
+from abicheck.model.graph_facts import GraphNode
+from abicheck.model.source_graph import SourceGraphSummary
 from abicheck.serialization import load_bundle_facts, snapshot_to_dict, snapshot_to_json
-from abicheck.storage.bundle_archive import BundleArchiveReader, BundleArchiveWriter
+from abicheck.storage.bundle_archive import (
+    BundleArchiveReader,
+    BundleArchiveWriter,
+    _blob_member_name,
+)
 from abicheck.storage.bundle_facts_archive import BUNDLE_ARCHIVE_SCHEMA_VERSION
 from abicheck.storage.bundle_facts_validation import BUNDLE_ARCHIVE_ARTIFACT_TYPE
 from abicheck.storage.client_baseline_archive import (
+    CLIENT_BASELINE_PROFILE_ENV,
     pack_client_baselines,
-    stage_client_baseline,
 )
 
 
@@ -34,11 +40,17 @@ def _declarations_digest(snapshot: AbiSnapshot) -> str:
     ).hexdigest()
 
 
-def _baseline(path: Path, names: tuple[str, ...], *, version: str) -> None:
+def _baseline(
+    path: Path, names: tuple[str, ...], *, version: str, graph: str | None = None
+) -> None:
     with BundleArchiveWriter(path) as writer:
         libraries = {}
         for name in names:
             snapshot = _snapshot(name, version)
+            if graph is not None:
+                surface = SourceGraphSummary()
+                surface.add_node(GraphNode(id=graph, kind="source_decl"))
+                snapshot.surface_graph = surface
             libraries[name] = writer.put_blob(snapshot_to_json(snapshot).encode())
         writer.write_manifest(
             {
@@ -52,7 +64,7 @@ def _baseline(path: Path, names: tuple[str, ...], *, version: str) -> None:
         )
 
 
-def test_pack_shares_sections_and_stages_only_the_selected_profile(
+def test_pack_shares_sections_and_reads_only_the_selected_profile(
     tmp_path, monkeypatch
 ):
     first, second = (tmp_path / name for name in ("clang.zip", "gcc.zip"))
@@ -72,22 +84,18 @@ def test_pack_shares_sections_and_stages_only_the_selected_profile(
         assert sum(len(frames) for frames in recipes.values()) > len(
             {frame for frames in recipes.values() for frame in frames}
         )
-        touched = []
-        read_stored = reader.read_stored_blob
+    touched = []
+    read_stored = BundleArchiveReader.read_stored_blob
 
-        def observe(digest, **kwargs):
-            touched.append(digest)
-            return read_stored(digest, **kwargs)
+    def observe(reader, digest, **kwargs):
+        touched.append(digest)
+        return read_stored(reader, digest, **kwargs)
 
-        def unexpected_decode(*_args, **_kwargs):
-            pytest.fail("staging should copy compressed frames")
-
-        monkeypatch.setattr(reader, "read_stored_blob", observe)
-        monkeypatch.setattr(reader, "read_blob", unexpected_decode)
-        chosen = tmp_path / "selected.zip"
-        stage_client_baseline(reader, archive, first.name, chosen)
-        assert touched == recipes[lhs]
-    actual, expected = load_bundle_facts(chosen), load_bundle_facts(first)
+    monkeypatch.setenv(CLIENT_BASELINE_PROFILE_ENV, first.name)
+    monkeypatch.setattr(BundleArchiveReader, "read_stored_blob", observe)
+    actual = load_bundle_facts(archive)
+    assert touched == recipes[lhs]
+    expected = load_bundle_facts(first)
     assert actual.inventory_complete is expected.inventory_complete is True
     assert actual.variant_fingerprint == expected.variant_fingerprint
     assert {
@@ -103,7 +111,7 @@ def test_pack_shares_sections_and_stages_only_the_selected_profile(
     assert archive.read_bytes() == other.read_bytes()
 
 
-def test_staged_bundle_rejects_a_reordered_recipe(tmp_path):
+def test_direct_read_rejects_a_reordered_recipe(tmp_path, monkeypatch):
     source = tmp_path / "clang.zip"
     _baseline(source, ("lib.so",), version="1")
     packed = tmp_path / "original.zip"
@@ -117,11 +125,62 @@ def test_staged_bundle_rejects_a_reordered_recipe(tmp_path):
             if item.filename != "manifest.json":
                 archive.writestr(item, original.read(item))
         archive.writestr("manifest.json", json.dumps(index))
-    staged = tmp_path / "staged.zip"
-    with BundleArchiveReader.open(wrong) as reader:
-        stage_client_baseline(reader, wrong, source.name, staged)
-    with pytest.raises(SnapshotError, match="hashing"):
-        load_bundle_facts(staged)
+    monkeypatch.setenv(CLIENT_BASELINE_PROFILE_ENV, source.name)
+    with pytest.raises(SnapshotError):
+        load_bundle_facts(wrong)
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_detached_graph_is_read_only_on_access(tmp_path, monkeypatch, missing):
+    source = tmp_path / "clang.zip"
+    _baseline(source, ("lib.so",), version="1", graph="decl://my_function")
+    packed = tmp_path / "release.zip"
+    pack_client_baselines(packed, [source])
+    with BundleArchiveReader.open(packed) as reader:
+        index = reader.read_manifest()
+        recipe_frames = {
+            frame for frames in index["recipes"].values() for frame in frames
+        }
+    with ZipFile(packed) as archive:
+        detached = {
+            member
+            for member in archive.namelist()
+            if member != "manifest.json"
+            and member not in {_blob_member_name(digest) for digest in recipe_frames}
+        }
+    assert len(detached) == 1
+    (graph_member,) = detached
+    if missing:
+        incomplete = tmp_path / "incomplete.zip"
+        with ZipFile(packed) as original, ZipFile(incomplete, "w") as output:
+            for item in original.infolist():
+                if item.filename != graph_member:
+                    output.writestr(item, original.read(item))
+        packed = incomplete
+
+    touches = []
+    read_stored = BundleArchiveReader.read_stored_blob
+
+    def observe(reader, digest, **kwargs):
+        if _blob_member_name(digest) == graph_member:
+            touches.append(digest)
+        return read_stored(reader, digest, **kwargs)
+
+    monkeypatch.setattr(BundleArchiveReader, "read_stored_blob", observe)
+    monkeypatch.setenv(CLIENT_BASELINE_PROFILE_ENV, source.name)
+    snap = load_bundle_facts(packed).per_library_snapshots["lib.so"]
+    assert snap.declarations.variables[0].name == "setting"
+    assert not touches
+    if missing:
+        with pytest.raises(SnapshotError, match="no corresponding archive member"):
+            _ = snap.surface_graph
+    else:
+        expected = load_bundle_facts(source).per_library_snapshots["lib.so"]
+        graph = snap.surface_graph
+        assert graph is not None
+        assert snapshot_to_dict(snap) == snapshot_to_dict(expected)
+        assert snap.surface_graph is graph
+        assert len(touches) == 1
 
 
 def test_pack_enforces_the_index_budget_before_publishing(tmp_path, monkeypatch):

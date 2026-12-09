@@ -25,7 +25,11 @@ from ..storage.bundle_archive import (
     BundleArchiveReader,
 )
 from ..storage.bundle_archive_cd_guard import reject_absurd_central_directory
-from ..storage.client_baseline_archive import stage_client_baseline
+from ..storage.client_baseline_archive import (
+    CLIENT_BASELINE_ARCHIVE_TYPE,
+    CLIENT_BASELINE_PROFILE_ENV,
+    ClientBaselineProfile,
+)
 from .bundle_facts_library_overrides import RELEASE_PROFILE_SELECTION_SCHEMA
 
 
@@ -58,6 +62,7 @@ def run_client_matrix(
         workers = pool.granted_threads or 1
         notify(f"Comparing {len(clients)} clients with {workers} worker(s)")
         env = dict(os.environ, ABICHECK_SNAPSHOT_CACHE_WRITE="1")
+        env.pop(CLIENT_BASELINE_PROFILE_ENV, None)
         env.setdefault("ABICHECK_TEMPORARY_SNAPSHOT_DIR", cache)
         if workers > 1:
             # Bound nested release fan-out as well as the outer pool.
@@ -75,10 +80,10 @@ def run_client_matrix(
         return list(pool.map(compare, clients))
 
 
-def _baseline_file(client: ClientProfile, cache: Path) -> Path:
+def _baseline_file(client: ClientProfile, cache: Path) -> tuple[Path, str | None]:
     member = client.baseline_member
     if member is None:
-        return client.baseline
+        return client.baseline, None
     destination = cache / "baselines" / client.name / member
     with client.baseline.open("rb") as stream:
         reject_absurd_central_directory(
@@ -87,12 +92,13 @@ def _baseline_file(client: ClientProfile, cache: Path) -> Path:
         with ZipFile(stream) as archive:
             entries = [item for item in archive.infolist() if item.filename == member]
             if not entries and MANIFEST_MEMBER in archive.namelist():
-                destination.parent.mkdir(parents=True, exist_ok=True)
                 with BundleArchiveReader.from_open_file(
                     stream, client.baseline
                 ) as reader:
-                    stage_client_baseline(reader, client.baseline, member, destination)
-                return destination
+                    index = reader.read_manifest()
+                    if index.get("artifact_type") == CLIENT_BASELINE_ARCHIVE_TYPE:
+                        ClientBaselineProfile(reader, client.baseline, index, member)
+                        return client.baseline, member
             if len(entries) != 1 or entries[0].is_dir():
                 raise ValueError(
                     f"Expected a single file named {member!r} in {client.baseline}"
@@ -105,7 +111,7 @@ def _baseline_file(client: ClientProfile, cache: Path) -> Path:
             destination.parent.mkdir(parents=True)
             with archive.open(entry) as source, destination.open("xb") as output:
                 shutil.copyfileobj(source, output, length=1024 * 1024)
-    return destination
+    return destination, None
 
 
 def _compare_client(
@@ -128,7 +134,9 @@ def _compare_client(
         )
         markdown.unlink(missing_ok=True)
         json_report.unlink(missing_ok=True)
-        baseline = _baseline_file(client, cache)
+        baseline, profile = _baseline_file(client, cache)
+        if profile is not None:
+            env = {**env, CLIENT_BASELINE_PROFILE_ENV: profile}
         args = [
             sys.executable,
             "-I",

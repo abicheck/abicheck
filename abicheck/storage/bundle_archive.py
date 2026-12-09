@@ -736,12 +736,15 @@ class BundleArchiveReader:
     def read_blob(
         self, content_hash_hex: str, *, max_decoded_bytes: int = DEFAULT_MAX_BLOB_BYTES
     ) -> bytes:
-        """Decompress one blob within the decoded-size budget and verify its hash.
-
-        The stored read has its own size limit. The decoded limit is
-        enforced during streaming, before the frame completeness check."""
-        member = _blob_member_name(content_hash_hex)
+        """Read and verify a content-addressed blob."""
         compressed = self.read_stored_blob(content_hash_hex)
+        return self.decode_blob(content_hash_hex, compressed, max_decoded_bytes)
+
+    def decode_blob(
+        self, content_hash_hex: str, compressed: bytes, max_decoded_bytes: int
+    ) -> bytes:
+        """Decode a stored blob or an assembled stream of its compressed frames."""
+        member = _blob_member_name(content_hash_hex)
         zstandard = _zstd_module()
         decompressor = zstandard.ZstdDecompressor(
             max_window_size=1 << _ZSTD_MAX_WINDOW_LOG
@@ -767,11 +770,7 @@ class BundleArchiveReader:
             raise SnapshotError(
                 f"{self._path}: blob {content_hash_hex!r} failed to decompress: {exc}"
             ) from exc
-        # A frame truncated at just the right point can decompress above
-        # with no error, silently yielding fewer bytes than intended --
-        # this shared cross-check catches it (a hostile archive can name
-        # a member after a truncated payload's own hash, defeating the
-        # content-hash check below alone).
+        # A truncated frame may decompress without an error above.
         validate_zstd_frame_completeness(
             zstandard,
             decompressor,
