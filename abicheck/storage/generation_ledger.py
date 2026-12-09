@@ -105,9 +105,8 @@ _RESOLVER_HEAD = GenerationStep(
 
 _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
-    23,
-    "DPC++ source replay keeps the host and each supported device target separate. "
-    "AdaptiveCpp replay preserves the recorded backend and uses the matched installed driver.",
+    24,
+    "Normalize Clang's unnamed type locations when the compiler omits the tag kind.",
 )
 
 #: Every declared generation step, all axes. Extractor steps come from the

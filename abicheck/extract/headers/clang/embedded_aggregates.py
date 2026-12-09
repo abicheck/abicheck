@@ -15,8 +15,8 @@ if TYPE_CHECKING:
     from .context import _Decl
 
 _DIRECT_AGGREGATE = re.compile(
-    r"(?:(?:const|volatile) )*(struct|union) (?:[^()]+::)?"
-    r"\(unnamed (?:struct|union) at .+:\d+:(\d+)\)"
+    r"(?:(?:const|volatile) )*(?P<tag>struct|union) (?:[^()]+::)?"
+    r"\(unnamed(?: (?P=tag))? at .+:\d+:(\d+)\)"
 )
 
 
@@ -47,7 +47,9 @@ def record_embedded_aggregates(
             if shape is None:
                 continue
             spelling = (child.get("type") or {}).get("qualType") or ""
-            if f"(unnamed {shape.kind} at " in spelling:
+            if (match := _DIRECT_AGGREGATE.fullmatch(spelling)) and match[
+                "tag"
+            ] == shape.kind:
                 embedded[name] = shape
     return embedded or None
 

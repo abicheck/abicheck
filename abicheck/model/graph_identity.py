@@ -132,9 +132,10 @@ from .execution_cache_scoped import SharedScopedCache
 #: into the node id: two builds of the identical, unedited declaration
 #: produced two different ids, read downstream as a spurious
 #: ``declaration_renamed``.
+_CLOSURE_MARKER = r"lambda|unnamed(?:\s+\w+)?|anonymous\s+\w+"
 _BARE_ANON_TYPE_LOCATION_RE = re.compile(
-    r"\b(lambda|unnamed\s+\w+|anonymous\s+\w+)\s+at\s+"
-    r"((?:(?!(?:lambda|unnamed\s+\w+|anonymous\s+\w+)\s+at\s)[^\"])*):(\d+):(\d+)\b"
+    rf"\b({_CLOSURE_MARKER})\s+at\s+"
+    rf'((?:(?!(?:{_CLOSURE_MARKER})\s+at\s)[^"])*):(\d+):(\d+)\b'
 )
 
 
@@ -451,7 +452,7 @@ def header_node_id(path: str) -> str:
 #: *already-normalized* text rather than duplicating the quote/timestamp-
 #: aware machinery `_normalize_graph_identity`'s own regexes already carry.
 _NORMALIZED_CLOSURE_DISCRIMINATOR_RE = re.compile(
-    r"\b(lambda|unnamed\s+\w+|anonymous\s+\w+):[^():\"]*:\d+:\d+\b"
+    rf'\b({_CLOSURE_MARKER}):[^():"]*:\d+:\d+\b'
 )
 
 
@@ -631,9 +632,7 @@ _basename = path_basename
 #: closing ``#<digits>`` (the basename may not contain ``"``, ``(``, ``)``
 #: or ``:``, the same shape :data:`_NORMALIZED_CLOSURE_DISCRIMINATOR_RE`
 #: already relies on).
-_CLOSURE_ORDINAL_RE = re.compile(
-    r"\b(lambda|unnamed\s+\w+|anonymous\s+\w+):[^():\"]*#\d+\b"
-)
+_CLOSURE_ORDINAL_RE = re.compile(rf'\b({_CLOSURE_MARKER}):[^():"]*#\d+\b')
 
 
 @memoized(maxsize=8192)
@@ -670,9 +669,7 @@ def closure_discriminator_free_identity(identity: str) -> str:
 #: A marker carrying its per-header ordinal, capturing the marker kind, the
 #: header basename and the ordinal. The ordinal is numbered per (kind, header),
 #: so the same ordinal in two different headers names two different closures.
-_CLOSURE_ORDINAL_KEY_RE = re.compile(
-    r"\b(lambda|unnamed\s+\w+|anonymous\s+\w+):([^():\"]*)#(\d+)\b"
-)
+_CLOSURE_ORDINAL_KEY_RE = re.compile(rf'\b({_CLOSURE_MARKER}):([^():"]*)#(\d+)\b')
 
 
 def closure_ordinal_keys(identity: str) -> tuple[tuple[str, str, int], ...]:

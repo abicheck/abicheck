@@ -405,12 +405,12 @@ def _specialization_scope_key(node: dict[str, Any]) -> str:
 
 #: Matches clang's location-bearing anonymous/lambda type spellings, e.g.
 #: ``"(unnamed enum at t.hpp:1:1)"`` or ``"S::(lambda at t.hpp:2:38)"`` --
-#: group 2 (the tag kind, absent for "lambda") is the only part kept.
+#: keep the marker, including the tag kind if the compiler supplies it.
 #: The path is matched non-greedily up to the trailing ``:<line>:<col>)``
 #: rather than with ``[^)]*``, so a checkout path containing a literal ``)``
 #: (``C:\\release (old)\\x.h``) is still stripped -- same rule as
 #: ``name_classification._ANON_TYPE_LOCATION_RE``.
-_ANON_TYPE_LOCATION_RE = re.compile(r"\((unnamed (\w+)|lambda) at .*?:\d+:\d+\)")
+_ANON_TYPE_LOCATION_RE = re.compile(r"\((unnamed(?: \w+)?|lambda) at .*?:\d+:\d+\)")
 
 
 def _normalize_qual_type(qual_type: str) -> str:
@@ -430,11 +430,7 @@ def _normalize_qual_type(qual_type: str) -> str:
     unchanged.
     """
 
-    def _repl(m: re.Match[str]) -> str:
-        kind = m.group(2)
-        return f"(unnamed {kind})" if kind else "(lambda)"
-
-    return _ANON_TYPE_LOCATION_RE.sub(_repl, qual_type)
+    return _ANON_TYPE_LOCATION_RE.sub(r"(\1)", qual_type)
 
 
 def _canonical_expr(node: Any, id_index: _IdIndexProvider | None = None) -> Any:
