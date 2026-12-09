@@ -15,10 +15,13 @@ from pathlib import Path
 import pytest
 
 from abicheck.errors import AstContextMissingError, SnapshotError
-from abicheck.extract import compiler_driver as driver
+from abicheck.extract import compiler_driver as driver, dpcpp_jobs
 from abicheck.extract.compiler_driver import (
     needs_sycl_host_only,
     resolve_dpcpp_acquisition,
+)
+from abicheck.extract.dpcpp_jobs import (
+    host_and_device_are_available as _probe_sycl_job_plan,
 )
 
 # Driver spellings the decisions must cover: plain clang, versioned clang,
@@ -99,6 +102,13 @@ def probe_answers(monkeypatch: pytest.MonkeyPatch):
         )
 
     return _set
+
+
+@pytest.fixture(autouse=True)
+def clang_driver_job_plan(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        dpcpp_jobs, "host_and_device_are_available", lambda *_args: False
+    )
 
 
 @pytest.fixture
@@ -364,3 +374,31 @@ def test_resolve_dpcpp_multi_context_device_with_fno_sycl_raises() -> None:
 
     with pytest.raises(AstContextMissingError, match="-fno-sycl"):
         resolve_dpcpp_acquisition("icpx", "device", None, ("-fno-sycl",))
+
+
+@pytest.mark.parametrize("has_host", (False, True))
+def test_clang_named_sycl_driver_needs_both_frontend_jobs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    no_host_only_probe,
+    has_host: bool,
+) -> None:
+    compiler = str(tmp_path / "clang++")
+    jobs = [[compiler, "-cc1", "-fsycl-is-device"]]
+    if has_host:
+        jobs.append([compiler, "-cc1", "-fsycl-is-host"])
+    monkeypatch.setattr(dpcpp_jobs, "_driver_jobs", lambda _argv: jobs)
+    monkeypatch.setattr(
+        dpcpp_jobs, "host_and_device_are_available", _probe_sycl_job_plan
+    )
+    assert resolve_dpcpp_acquisition(compiler, "host", None, ()) == (False, False)
+    assert resolve_dpcpp_acquisition(compiler, "host", None, ("-fsycl",)) == (
+        has_host,
+        False,
+    )
+    assert needs_sycl_host_only(compiler, ["-fsycl"]) is has_host
+    if has_host:
+        assert resolve_dpcpp_acquisition(compiler, "device", None, ()) == (True, False)
+    else:
+        with pytest.raises(AstContextMissingError, match=r"DPC\+\+-capable"):
+            resolve_dpcpp_acquisition(compiler, "device", None, ())
