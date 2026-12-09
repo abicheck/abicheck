@@ -39,6 +39,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
 
+from .ast_inner import ast_inner
 from .source_spans import source_span_reader
 from .template_decl_walk import ClassTemplateDecls
 from .template_default_spelling import _template_param_default_spellings
@@ -108,6 +109,43 @@ class TemplateParamIndexes:
     # defaults are all spelled (a non-type or template-template default is
     # spelled too). A template with an unspelled default has no row.
     fact_defaults: TemplateParamIndex
+
+
+def enum_parameter_types(
+    template: str, node: dict[str, Any], enums: set[str]
+) -> list[str | None]:
+    """Resolve proven namespace enum types at their template argument positions."""
+    types: list[str | None] = []
+    parameters: set[str] = set()
+    scope = template.rpartition("::")[0]
+    for child in ast_inner(node):
+        kind = child.get("kind")
+        if kind == "NonTypeTemplateParmDecl":
+            info = child.get("type") or {}
+            spelling = info.get("desugaredQualType") or info.get("qualType")
+            if (
+                not isinstance(spelling, str)
+                or spelling.split("::", 1)[0] in parameters
+            ):
+                types.append(None)
+            else:
+                qualified = f"{scope}::{spelling}" if scope else spelling
+                candidates = {spelling, qualified} & enums
+                if (
+                    info.get("desugaredQualType")
+                    and "::" in spelling
+                    and spelling in enums
+                ):
+                    types.append(spelling)
+                else:
+                    types.append(candidates.pop() if len(candidates) == 1 else None)
+        elif kind in ("TemplateTypeParmDecl", "TemplateTemplateParmDecl"):
+            types.append(None)
+        else:
+            break
+        if isinstance(name := child.get("name"), str):
+            parameters.add(name)
+    return types
 
 
 def _freeze_template_param_index(

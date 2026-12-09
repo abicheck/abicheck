@@ -51,7 +51,7 @@ from .nested_partial_arguments import (
 from .scope import scope_segment_for
 from .source_spans import source_span_reader
 from .template_decl_walk import class_template_decls
-from .template_param_indexes import TemplateParamIndexes
+from .template_param_indexes import TemplateParamIndexes, enum_parameter_types
 from .templates import _SAFE_NONTYPE_INT_TYPES, _register_all, _specialization_spelling
 
 
@@ -92,7 +92,7 @@ class SpecializationContext:
             _, enums = self._declarations()
             self._enum_parameters = _register_all(
                 class_template_decls(self._root),
-                lambda qualified, node: _enum_parameter_types(qualified, node, enums),
+                lambda qualified, node: enum_parameter_types(qualified, node, enums),
             )
         types = self._enum_parameters.get(template)
         return types[index] if types is not None and index < len(types) else None
@@ -173,6 +173,16 @@ class SpecializationContext:
                 param_kinds,
                 self._indexes.defaults.get(template_name),
                 self._indexes.names.get(template_name),
+                resolved_arguments=_typed_value_arguments(
+                    [
+                        child
+                        for child in ast_inner(node)
+                        if isinstance(child, dict)
+                        and child.get("kind") == "TemplateArgument"
+                    ],
+                    param_kinds,
+                    lambda index: self._enum_parameter(template_name, index),
+                ),
             )
         return scope, scope_path, lookup_scope, spelling, scope_known
 
@@ -263,42 +273,6 @@ def _is_constexpr_predicate(node: dict[str, Any]) -> bool:
     )
 
 
-def _enum_parameter_types(
-    template: str, node: dict[str, Any], enums: set[str]
-) -> list[str | None]:
-    types: list[str | None] = []
-    parameters: set[str] = set()
-    scope = template.rpartition("::")[0]
-    for child in ast_inner(node):
-        kind = child.get("kind")
-        if kind == "NonTypeTemplateParmDecl":
-            info = child.get("type") or {}
-            spelling = info.get("desugaredQualType") or info.get("qualType")
-            if (
-                not isinstance(spelling, str)
-                or spelling.split("::", 1)[0] in parameters
-            ):
-                types.append(None)
-            else:
-                qualified = f"{scope}::{spelling}" if scope else spelling
-                candidates = {spelling, qualified} & enums
-                if (
-                    info.get("desugaredQualType")
-                    and "::" in spelling
-                    and spelling in enums
-                ):
-                    types.append(spelling)
-                else:
-                    types.append(candidates.pop() if len(candidates) == 1 else None)
-        elif kind in ("TemplateTypeParmDecl", "TemplateTemplateParmDecl"):
-            types.append(None)
-        else:
-            break
-        if isinstance(name := child.get("name"), str):
-            parameters.add(name)
-    return types
-
-
 def _partial_specialization_spelling(
     node: dict[str, Any],
     name: str,
@@ -334,22 +308,9 @@ def _partial_specialization_spelling(
             )
             if resolved is None:
                 return None
-            for index, argument in enumerate(arguments):
-                value = argument.get("value")
-                if type(value) is not int:
-                    continue
-                kind = (
-                    param_kinds[index]
-                    if param_kinds and index < len(param_kinds)
-                    else None
-                )
-                if kind is None:
-                    if enum_type := enum_parameter(index):
-                        resolved[index] = f"{enum_type}({value})"
-                elif value == -1 and kind.startswith("unsigned "):
-                    # Clang serializes the unsigned maximum as signed -1. A
-                    # typed conversion preserves that value without guessing a width.
-                    resolved[index] = f"static_cast<{kind}>(-1)"
+            resolved.update(
+                _typed_value_arguments(arguments, param_kinds, enum_parameter)
+            )
             spelling = _specialization_spelling(
                 {"inner": arguments},
                 name,
@@ -408,6 +369,27 @@ def _partial_specialization_spelling(
                 return None
             constraints.append(constraint)
     return None
+
+
+def _typed_value_arguments(
+    arguments: Sequence[dict[str, Any]],
+    param_kinds: Sequence[str | None] | None,
+    enum_parameter: Callable[[int], str | None],
+) -> dict[int, str]:
+    resolved = {}
+    for index, argument in enumerate(arguments):
+        value = argument.get("value")
+        if type(value) is not int:
+            continue
+        kind = param_kinds[index] if param_kinds and index < len(param_kinds) else None
+        if kind is None:
+            if enum_type := enum_parameter(index):
+                resolved[index] = f"{enum_type}({value})"
+        elif value == -1 and kind.startswith("unsigned "):
+            # Clang serializes the unsigned maximum as signed -1. A typed
+            # conversion preserves the value without guessing a target width.
+            resolved[index] = f"static_cast<{kind}>(-1)"
+    return resolved
 
 
 def _associated_requirement(

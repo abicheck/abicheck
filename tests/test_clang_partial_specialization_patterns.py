@@ -9,6 +9,7 @@ import sys
 import pytest
 
 from abiforge.model.partial_specializations import PATTERNS
+from abiforge.model.single_factors import HEADERS
 
 
 @pytest.mark.integration
@@ -46,6 +47,75 @@ def test_unsigned_template_argument_is_not_stored_as_negative(tmp_path):
     records = json.loads(snapshot.read_text())["sections"]["types"]["payload"]["types"]
     assert any(record["name"] == "Node" for record in records)
     assert not any("-1>" in record["name"] for record in records)
+
+
+@pytest.mark.integration
+def test_explicit_enum_specialization_field_loss_has_one_owner(tmp_path):
+    clang = shutil.which("clang++")
+    if clang is None:
+        pytest.skip("requires clang++")
+    edit = next(edit for edit in HEADERS if edit.name == "explicit-enum-argument")
+    snapshots = []
+    for side, declarations in (("old", edit.before), ("new", edit.after)):
+        header = tmp_path / f"{side}.hpp"
+        header.write_text(declarations)
+        for tag in ("red", "blue"):
+            client = subprocess.run(
+                [clang, "-std=c++17", "-x", "c++", "-fsyntax-only", "-"],
+                input=f'#include "{header}"\n'
+                + edit.client.replace("::red", f"::{tag}"),
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            assert (client.returncode == 0) == (side == "old" or tag == "blue")
+        snapshot = tmp_path / f"{side}.json"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "abicheck",
+                "dump",
+                "--depth",
+                "headers",
+                "-H",
+                str(header),
+                "--set",
+                "compile.frontend=clang",
+                "--set",
+                "compile.lang=c++",
+                "-o",
+                str(snapshot),
+            ],
+            check=True,
+        )
+        snapshots.append(snapshot)
+        types = json.loads(snapshot.read_text())["sections"]["types"]["payload"][
+            "types"
+        ]
+        assert {r["name"] for r in types if r["name"].startswith("S<")} == {
+            "S<ns::Tag(0), static_cast<unsigned long>(-1)>",
+            "S<ns::Tag(1), static_cast<unsigned long>(-1)>",
+        }
+    output = tmp_path / "compare.json"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abicheck",
+            "compare",
+            *map(str, snapshots),
+            "-o",
+            f"json={output}",
+        ],
+        check=False,
+    )
+    payload = json.loads(output.read_text())
+    assert [
+        (row["kind"], row["symbol"])
+        for row in payload["changes"]
+        if row["kind"] == "type_field_removed"
+    ] == [("type_field_removed", "S<ns::Tag(0), static_cast<unsigned long>(-1)>")]
 
 
 @pytest.mark.integration

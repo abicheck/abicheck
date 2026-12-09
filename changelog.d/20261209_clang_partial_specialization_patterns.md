@@ -24,3 +24,5 @@
   successor values.
 - Ignore documentation comments copied into Clang's concept argument AST
   when comparing constraints on functions and deduction guides.
+- Preserve enum-valued template arguments and maximum unsigned values in
+  complete explicit specializations and instantiations.
