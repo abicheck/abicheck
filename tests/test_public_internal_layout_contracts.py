@@ -31,8 +31,10 @@ _CLANG = shutil.which("clang++")
 @pytest.mark.skipif(
     sys.platform != "linux" or _CLANG is None, reason="requires Clang and ELF"
 )
+@pytest.mark.parametrize("partial", [False, True], ids=["primary", "partial"])
 def test_hybrid_contract_keeps_by_value_record_from_public_using(
     tmp_path: Path,
+    partial: bool,
 ) -> None:
     assert _CLANG is not None
     runner = CliRunner()
@@ -51,7 +53,9 @@ def test_hybrid_contract_keeps_by_value_record_from_public_using(
         directory = tmp_path / side
         directory.mkdir()
         header = directory / "api.hpp"
-        header.write_text(public_template_parameter_header(grow=side == "new"))
+        header.write_text(
+            public_template_parameter_header(grow=side == "new", partial=partial)
+        )
         source = directory / "api.cpp"
         source.write_text(PUBLIC_TEMPLATE_PARAMETER_PROVIDER)
         client = directory / "client.cpp"

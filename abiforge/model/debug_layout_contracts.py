@@ -59,9 +59,26 @@ CASES = (
 )
 
 
-def public_template_parameter_header(*, grow: bool) -> str:
+def public_template_parameter_header(*, grow: bool, partial: bool = False) -> str:
     """An exported value and an opaque pointer use distinct re-exported templates."""
     member = "int extra;" if grow else ""
+    if partial:
+        return f"""
+namespace api::detail {{
+template<class T> struct Port {{}};
+template<class T> struct Tuple {{}};
+template<template<class> class P, class T> struct Value;
+template<template<class> class P, class T>
+struct Value<P, Tuple<T>> {{ int payload[2]; {member} }};
+template<template<class> class P, class T> struct Opaque;
+template<template<class> class P, class T>
+struct Opaque<P, Tuple<T>> {{ int payload[2]; {member} }};
+}}
+using Public = api::detail::Value<api::detail::Port, api::detail::Tuple<int>>;
+using Indirect = api::detail::Opaque<api::detail::Port, api::detail::Tuple<int>>*;
+extern "C" unsigned value_size(Public value);
+extern "C" unsigned opaque_size(Indirect value);
+"""
     return f"""
 namespace api {{
 namespace detail {{
