@@ -58,8 +58,8 @@ from ..model.semantic_ir_legacy_adapter import (
 )
 from ..model.semantic_ir_record_layout import entity_layout
 from .aggregate_designators import aggregate_designator_change
-from .friend_template_grants import friend_template_removals
 from .declined_comparisons import record_declined
+from .friend_template_grants import friend_template_removals
 from .record_packing import record_packing_changes
 from .record_return_convention import (
     record_return_convention_changes,

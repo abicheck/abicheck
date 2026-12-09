@@ -121,6 +121,7 @@ from .extract.headers.clang.expr import (  # noqa: F401  (some re-exported for t
     is_const_variable,
     non_const_variable_value,
 )
+from .extract.headers.clang.friend_template_grants import friend_template_grant_reader
 from .extract.headers.clang.function_template_defaults import (
     FUNCTION_NODE_KINDS as _FUNCTION_NODE_KINDS,
     function_template_default_index,
@@ -156,7 +157,6 @@ from .extract.headers.clang.template_param_indexes import (
     TemplateParamIndexes,
     build_template_param_indexes,
 )
-from .extract.headers.clang.friend_template_grants import friend_template_grants
 from .extract.headers.clang.type_identity import TypeIdentityIndex
 from .extract.headers.clang.typedefs import (
     declared_typedef_facts as _declared_typedef_facts,
@@ -388,6 +388,9 @@ class _ClangAstParser:
             in_friend=False,
         )
 
+        self._friend_template_grants = friend_template_grant_reader(
+            self._root.get("id"), self._specialization_context.namespace_scope
+        )
         self._type_identities = TypeIdentityIndex(
             root, self._records, self._enums, self._typedefs
         )
@@ -463,8 +466,7 @@ class _ClangAstParser:
         kind = node.get("kind")
         name = node.get("name") or ""
 
-        # Clang embeds a namespace template redeclaration under FriendDecl.
-        # Its lexical record grants access; it does not own a nested class.
+        # Namespace friends are grants, not lexical nested record declarations.
         if (
             in_friend
             and kind == "ClassTemplateDecl"
@@ -1099,15 +1101,6 @@ class _ClangAstParser:
             entry, self._pub_header_segs, self._pub_dir_segs, self._have_public_set
         )
 
-    def _friend_template_grants(self, node: dict[str, Any]) -> tuple[str, ...] | None:
-        def namespace(parent: str) -> tuple[str, ...] | None:
-            if parent == self._root.get("id"):
-                return ()
-            scope = self._specialization_context.namespace_scope(parent)
-            return scope[0] if scope is not None else None
-
-        return friend_template_grants(node, namespace)
-
     def parse_types(self) -> list[RecordType]:
         """Pass expression evaluators across the header extraction boundary."""
         self._ensure_header_evidence()
@@ -1146,8 +1139,7 @@ class _ClangAstParser:
         dep_msg: str | None = None,
         override_kind: str | None = None,
     ) -> RecordType:
-        """See ``extract.headers.clang.records._build_record`` (the
-        canonical implementation this delegates to) for the full contract."""
+        """Build a specialization with the same record facts as the primary."""
         return _clang_records._build_record(
             entry,
             self._base_lookup_index(),

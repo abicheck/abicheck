@@ -4,7 +4,7 @@
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
       "abicheck/ctf_metadata.py": "97413edf3222a6c2355d3c7f8731859f759411a58876c211713c616a4fc3d689",
       "abicheck/dumper.py": "496a4f00cadb3618055e998afcfa7f7152cccf1563e50ad58ed0df1afde0407c",
-      "abicheck/dumper_clang.py": "900b6d5f8bb1686ac25b0ca6e4c5bc6a4b8a99d76e7b61d1deedb746cdc669b1",
+      "abicheck/dumper_clang.py": "e562dbe0e89692293299158c8ba8c145e2234fa373ba3edfc3b731867f84ebab",
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
       "abicheck/dwarf_metadata.py": "3fefe9d61665167cf9b4f2d622ad62e0c259fce6efc3f969a7f7b0ddd123a332",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
@@ -174,7 +174,7 @@
       "abicheck/extract/headers/clang/explicit_specialization_records.py": "d059059a520a7362f79e536fb789f66b9a272623d38f1e21a897897ae1a72964",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
-      "abicheck/extract/headers/clang/friend_template_grants.py": "17137f836d117929dcc2f0271426c9b9a5ed08fae0454e728e42caf47baa28bc",
+      "abicheck/extract/headers/clang/friend_template_grants.py": "9a7db79eecdeb1e566d8b4a018d998f3508d7fbcb7c591e5832d5a7c25d3cf22",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
       "abicheck/extract/headers/clang/functions.py": "4ae8cf1371c91cd7660974fe1305e93c30ade3fc14f359660f5dbf08d8174694",
       "abicheck/extract/headers/clang/inline_semantics.py": "faab5c2149830789d7cc75d9ebf677f8cd1df4b9106457a828d776b442311a33",
@@ -325,7 +325,7 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a42cb8bebf4773d69b39ab9b29a416ae6546bcd76414163321812e4f0ac24fac",
+    "fingerprint": "0646fe4ee0da5b8f325669e87e523fcd70a3e57c5653aba6571f8cd102ca277a",
     "generation": 145,
     "reason": "Retain namespace class-template friendship in C++ record evidence"
   },
