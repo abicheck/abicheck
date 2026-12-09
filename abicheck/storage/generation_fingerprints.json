@@ -8,7 +8,7 @@
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
       "abicheck/dwarf_metadata.py": "3fefe9d61665167cf9b4f2d622ad62e0c259fce6efc3f969a7f7b0ddd123a332",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
-      "abicheck/dwarf_snapshot.py": "d96188a13f37c7001988831a658c5a852d36a792bcf2c0c2c3535dc009171ff1",
+      "abicheck/dwarf_snapshot.py": "19a04a52904df65542fe941b364031f0c3f61f1d4239e960c8ff2ffaf2720e59",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "4cef17c9d4ed06c753e792e3b9d448b2412dd76d505bf3607902f0f5ee869fc8",
       "abicheck/dwarf_utils.py": "7d94088db18ebd8e734e6259c5fa784709fd19417ad02c3e243c8b41a18212eb",
@@ -312,9 +312,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "94ea19278a590a68f44f97835683b50ba93e871815ac2eb5f7cc3b1710559918",
+    "fingerprint": "79d6278276b5b0c716ed77607e194a0548db643bbf5e2e0cb3047803c93a846c",
     "generation": 145,
-    "reason": "Preserve standalone LLVM global object ABI evidence"
+    "reason": "Retain DWARF signatures of exported standard templates over application types"
   },
   "resolver": {
     "files": {

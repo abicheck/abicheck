@@ -32,7 +32,9 @@ from abicheck.model.elf_facts import ElfImport, ElfMetadata, ElfSymbol
 from abicheck.model.name_decoration.itanium_template_origin import (
     has_foreign_template_argument,
 )
-from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
+from abicheck.model.surface_facts import is_export_table_only_record
+from abicheck.serialization import load_snapshot, snapshot_from_dict, snapshot_to_dict
+from abiforge.run.dwarf_std_specializations import build
 
 
 def _non_default(cls: type, f: dataclasses.Field) -> object:
@@ -190,6 +192,43 @@ def test_generated_binary_against_cxxfilt_oracle(tmp_path: Path) -> None:
     ]
     # Exact agreement with the demangler: reclassified iff it names our type.
     assert not disagreements, disagreements
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux")
+    or not all(shutil.which(tool) for tool in ("g++", "nm", "c++filt")),
+    reason="requires Linux, g++ and GNU binutils",
+)
+@pytest.mark.parametrize("dwarf_version", [4, 5])
+@pytest.mark.parametrize("shared", [False, True], ids=["relocatable", "shared"])
+def test_dwarf_retains_application_std_specialization(
+    tmp_path: Path, dwarf_version: int, shared: bool
+) -> None:
+    control = build(tmp_path, dwarf_version=dwarf_version, shared=shared)
+    stored = tmp_path / "snapshot.json"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abicheck",
+            "dump",
+            "--depth",
+            "binary",
+            control.elf,
+            "-o",
+            stored,
+        ],
+        check=True,
+        timeout=30,
+    )
+    functions = {f.mangled: f for f in load_snapshot(stored).declarations.functions}
+    function = functions[control.application]
+    assert not is_export_table_only_record(function)
+    assert function.name == "std::less<library_api::Key>::operator()"
+    assert function.return_type == "bool"
+    assert [p.type for p in function.params] == ["const Key &", "const Key &"]
+    assert control.runtime not in functions
 
 
 # Every std-scoped export of a g++ 13 -O1 build (std::shared_ptr deleters and

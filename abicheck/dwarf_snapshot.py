@@ -113,6 +113,7 @@ from .model.identity import (
     entity_id_for_type,
     entity_id_for_typedef,
 )
+from .model.name_decoration.itanium_template_origin import has_foreign_template_argument
 
 if TYPE_CHECKING:
     from .dwarf_unified import DwarfSession
@@ -542,13 +543,12 @@ class _DwarfSnapshotBuilder:
         mangled = _members.chained_linkage_name(die, CU) or name
         qualified_name = f"{scope}::{name}" if scope else name
 
-        # Deleted functions intentionally bypass the exported-symbol check so a
-        # `= delete`d public API stays observable -- but that bypass must not
-        # re-admit transitive stdlib/runtime subprograms into a non-runtime
-        # library's public surface.
-        if not self._is_abi_relevant_export(
-            mangled
-        ) or not self._is_abi_relevant_export(qualified_name):
+        # The linkage name can prove that a std template uses an application
+        # type even when the qualified DWARF spelling loses that distinction.
+        if not self._is_abi_relevant_export(mangled) or not (
+            self._is_abi_relevant_export(qualified_name)
+            or has_foreign_template_argument(mangled)
+        ):
             return
 
         # DWARF5 DW_AT_deleted: function marked as = delete by the compiler.
