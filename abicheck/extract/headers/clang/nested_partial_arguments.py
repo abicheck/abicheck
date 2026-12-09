@@ -515,6 +515,8 @@ def resolve_partial_parameters(
     binding_names: dict[str, str],
     written_arguments: Callable[[], tuple[str, ...] | None],
     bitint_alias_names: Callable[[str], set[str]],
+    enum_parameter: Callable[[int], str | None],
+    enum_type: Callable[[dict[str, Any]], str | None],
 ) -> dict[int, str] | None:
     """Match scalar references by AST declaration ID, then spell by parameter order."""
     if not bindings:
@@ -604,8 +606,14 @@ def resolve_partial_parameters(
             if not spelling.endswith("..."):
                 return None
             spelling = spelling.removesuffix("...")
-        if "<" in spelling or (element is None and kind != spelling):
+        if "<" in spelling:
             return None
+        if element is None and kind != spelling:
+            # The primary and the exact forwarded reference must name the
+            # same enum. Clang may print the binder type without its scope.
+            expected = enum_parameter(index)
+            if expected is None or enum_type(ref.get("type") or {}) != expected:
+                return None
         prefix = "auto-" if spelling == "auto" else ""
         slot = f"{prefix}non-type-parameter-{depth}-{position}"
         if pack:

@@ -93,13 +93,14 @@ class SpecializationContext:
     def _declaration_name(self, decl_id: str) -> str | None:
         return self._declarations()[0].get(decl_id)
 
-    def _is_enum_type(self, scope: tuple[str, ...], info: dict[str, Any]) -> bool:
+    def _enum_type(self, scope: tuple[str, ...], info: dict[str, Any]) -> str | None:
         _, enums = self._declarations()
         canonical = info.get("desugaredQualType")
         if isinstance(canonical, str):
-            return canonical in enums
+            return canonical if canonical in enums else None
         # Newer Clang versions can leave a local enum name unqualified.
-        return "::".join((*scope, info["qualType"])) in enums
+        written = "::".join((*scope, info.get("qualType", "")))
+        return written if written in enums else None
 
     def _enum_parameter(
         self, template: str, index: int, arguments: Sequence[dict[str, Any]] = ()
@@ -189,7 +190,7 @@ class SpecializationContext:
                     ),
                     lambda index: self._enum_parameter(template_name, index),
                     self._bitint_alias_names,
-                    lambda info: self._is_enum_type(lookup_scope, info),
+                    lambda info: self._enum_type(lookup_scope, info),
                     self._concrete_arguments.get,
                 )
                 if scope_known
@@ -352,7 +353,7 @@ def _partial_specialization_spelling(
     written_arguments: Callable[[], tuple[str, ...] | None] = lambda: None,
     enum_parameter: Callable[[int], str | None] = lambda _: None,
     bitint_alias_names: Callable[[str], set[str]] = lambda _: set(),
-    is_enum_type: Callable[[dict[str, Any]], bool] = lambda _: False,
+    enum_type: Callable[[dict[str, Any]], str | None] = lambda _: None,
     concrete_argument: Callable[[int], str | None] = lambda _: None,
 ) -> str | None:
     """Name a complete pattern with resolved arguments and type constraints."""
@@ -378,6 +379,8 @@ def _partial_specialization_spelling(
                 binding_names,
                 written_arguments,
                 bitint_alias_names,
+                enum_parameter,
+                enum_type,
             )
             if resolved is None:
                 return None
@@ -444,7 +447,7 @@ def _partial_specialization_spelling(
                 child,
                 allow_structural=True,
                 allow_pack=True,
-                is_enum_type=is_enum_type,
+                is_enum_type=lambda info: enum_type(info) is not None,
             )
             if binding is None:
                 return None

@@ -456,7 +456,11 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             )
         if pattern.name == "partial-direct-integer-pack" and side == "new":
             declarations = declarations.replace("Items", "Values")
-        if pattern.name == "partial-nested-enum-parameter" and side == "new":
+        if (
+            pattern.name
+            in {"partial-forwarded-enum-parameter", "partial-nested-enum-parameter"}
+            and side == "new"
+        ):
             declarations = declarations.replace("Position", "Selected")
         if pattern.name == "partial-void-t-member" and side == "new":
             declarations = declarations.replace(
@@ -571,6 +575,12 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         assert symbol == "Node<const type-parameter-0-0[non-type-parameter-0-1]>"
         assert any(
             record["name"] == "Node<type-parameter-0-0[non-type-parameter-0-1]>"
+            for record in types
+        )
+    elif pattern.name == "partial-forwarded-enum-parameter":
+        assert symbol == "Node<non-type-parameter-0-0, type-parameter-0-1 *>"
+        assert any(
+            record["name"] == "Node<non-type-parameter-0-0, const type-parameter-0-1 *>"
             for record in types
         )
     elif pattern.name == "partial-constrained-type":

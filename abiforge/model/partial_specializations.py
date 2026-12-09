@@ -93,6 +93,16 @@ PATTERNS = (
         sibling="T, char, Checks...",
     ),
     Pattern(
+        "partial-forwarded-enum-parameter",
+        "Mode Position, class T",
+        "Mode Position, class T",
+        "Position, T *",
+        "svs::Mode::local, int *",
+        declarations="enum class Mode { indexed, local }; ",
+        sibling_params="Mode Position, class T",
+        sibling="Position, const T *",
+    ),
+    Pattern(
         "partial-nested-enum-parameter",
         "class T, class Range",
         "class T, class U, Mode Position",
