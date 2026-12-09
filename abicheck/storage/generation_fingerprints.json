@@ -192,7 +192,7 @@
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
       "abicheck/extract/headers/clang/nested_callable_aliases.py": "415c862d945e1fbf17c6facab20b8e4d4df14049c01349272dff509b555171b4",
-      "abicheck/extract/headers/clang/nested_partial_arguments.py": "5b31b9c93e56371494adccc08b70130bc0cf8a42d9b98a423622a947570450c4",
+      "abicheck/extract/headers/clang/nested_partial_arguments.py": "6fdfda6298105f31b98847239ad171363a7bc8b00cce5348a8368623cdf7d624",
       "abicheck/extract/headers/clang/noexcept_observations.py": "ca02522ab6df7d8f6ffb3854d3afed0d32e23a0a6d4ccfca6cb2b0e408fa30c8",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
@@ -324,9 +324,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "2d16b405c8b0a041f194cc5e371e4969245bea4757c7dfe16085aea61a3145de",
+    "fingerprint": "520dd3a812bdf8c3a54c234df775c8c19bc815109fdcbc3f64668d824b22ca08",
     "generation": 145,
-    "reason": "Recover verified member alias bindings with both type and value parameters"
+    "reason": "Preserve scalar boolean predicates in dependent SFINAE specialization arguments"
   },
   "resolver": {
     "files": {

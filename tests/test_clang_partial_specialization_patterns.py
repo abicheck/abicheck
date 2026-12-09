@@ -429,6 +429,15 @@ def _assert_sibling_ownership(pattern, symbol, record, types):
     elif pattern.name == "partial-forwarded-scalar-template-template":
         assert symbol == "Node<1, template-parameter-0-0<int>>"
         assert any(r["name"] == "Node<2, template-parameter-0-0<int>>" for r in types)
+    elif pattern.name == "partial-enable-if-boolean-literals":
+        assert any(
+            r["name"].startswith("Node<")
+            and r["name"].endswith(
+                "std::enable_if_t<non-type-parameter-0-1 == 3 && "
+                "non-type-parameter-0-2 == true>>"
+            )
+            for r in types
+        )
     elif pattern.name == "partial-member-scalar-alias-ancestor-qualification":
         assert symbol == (
             "Node<svs::traits::Box<svs::backend::Key, "
@@ -487,6 +496,10 @@ def _assert_enable_if_owner(pattern, symbol):
         ),
         "partial-enable-if-conjunction": (
             "!std::is_same_v<type-parameter-0-0, void> && non-type-parameter-0-1 != 0"
+        ),
+        "partial-enable-if-boolean-literals": (
+            "non-type-parameter-0-1 == 3 && non-type-parameter-0-2 == false && "
+            "!detail::Known<type-parameter-0-0>::value"
         ),
     }
     if predicate := predicates.get(pattern.name):

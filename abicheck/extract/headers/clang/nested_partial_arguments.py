@@ -22,7 +22,7 @@ _DEPENDENT_MEMBER = re.compile(
     re.ASCII,
 )
 _SCALAR_TEST = re.compile(
-    r"([A-Za-z0-9_-]+)\s*(==|!=)\s*(-?(?:0|[1-9][0-9]*))\Z", re.ASCII
+    r"([A-Za-z0-9_-]+)\s*(==|!=)\s*(true|false|-?(?:0|[1-9][0-9]*))\Z", re.ASCII
 )
 _ENABLE_IF_TYPE = re.compile(
     r"(?:typename\s+)?((?:::)?(?:std::)?enable_if<.*>)::type\Z", re.DOTALL

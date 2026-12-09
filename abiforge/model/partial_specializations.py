@@ -545,6 +545,18 @@ PATTERNS = (
         includes=("type_traits",),
     ),
     Pattern(
+        "partial-enable-if-boolean-literals",
+        "class T, int Size, bool View, class = void",
+        "class T, int Size, bool View",
+        "T, Size, View, std::enable_if_t<Size == 3 && View == false && "
+        "!detail::Known<T>::value>",
+        "int, 3, false",
+        declarations="namespace detail { template<class T> struct Known : std::false_type {}; } ",
+        sibling_params="class T, int Size, bool View",
+        sibling="T, Size, View, std::enable_if_t<Size == 3 && View == true>",
+        includes=("type_traits",),
+    ),
+    Pattern(
         "partial-nested-value-default",
         "class T, class Tag = void",
         "class T, int Count",
