@@ -248,7 +248,7 @@
       "abicheck/extract/headers/using_enum.py": "9750d3f29b721023e865bd7a17c1569adb6da15fcac9fef7ed19f61289fb5445",
       "abicheck/extract/library_export_facts.py": "02f4f9bdc8ed4ec7215c3f40e4d4183e695d304c44f0ccaa44ec4cd18b72a927",
       "abicheck/extract/llvm_bitcode.py": "709b9ab101f766c797d1e8cec2941787c8dda852fbbd2d8a3632dd5dba6d2b07",
-      "abicheck/extract/llvm_bitcode_reader.py": "b48dc297fa69c14b53293fe9d83fd510a2509ccd14cd4459eff692439df50fc0",
+      "abicheck/extract/llvm_bitcode_reader.py": "97819a5c8a47cce255b6c378454cf9f0f34b3ab8bbf148cdf1050b62d75b51da",
       "abicheck/extract/macho_build_signals.py": "c277bfdd55f26aae61af66c8fa6c5cdc5fa45acc49a3ae513af5899417db88bb",
       "abicheck/extract/macho_debug.py": "b0dd120827d3a8f7e4b4add6a197a06df8efcecfa3b92d482c892954cd0b6256",
       "abicheck/extract/macho_dsym.py": "56c2ca93a16bdad453a524122078931b80b629ff5a2a835de6ff21139c78ac7f",
@@ -323,9 +323,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a54885033c61c9c261fd0b6a2119d2c2d0b7e031ef93755cebab9a05b2284d8d",
+    "fingerprint": "2ba80e706f2520111607514040771734c1712b2d4c05640f1490fdda7a924c88",
     "generation": 145,
-    "reason": "Retain reserved type spellings under declared header provenance"
+    "reason": "Preserve and validate exact LLVM integer constant initializers"
   },
   "resolver": {
     "files": {

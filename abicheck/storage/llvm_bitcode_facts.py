@@ -93,6 +93,19 @@ def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
         result, *parameters = map(_value_abi, slots, layout_rows)
         functions[name] = LlvmFunctionAbi(result, tuple(parameters), *row[2:])
     globals_by_name = _global_objects(document.get("globals"))
+    initializers = document.get("integer_initializers")
+    if initializers is not None and (
+        not isinstance(initializers, dict)
+        or globals_by_name is None
+        or any(
+            name not in globals_by_name
+            or not globals_by_name[name].constant
+            or not isinstance(value, str)
+            or not value.startswith(globals_by_name[name].spelling + " ")
+            for name, value in initializers.items()
+        )
+    ):
+        raise TypeError("invalid LLVM integer initializer inventory")
     return LlvmBitcodeModule(
         target,
         layout,
@@ -100,6 +113,7 @@ def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
         (version[0], version[1], version[2]) if version is not None else None,
         globals_by_name,
         _object_layouts(document.get("global_layouts"), globals_by_name),
+        initializers,
     )
 
 
@@ -175,6 +189,8 @@ def encode_llvm_bitcode(module: LlvmBitcodeModule) -> dict[str, Any]:
     document["definitions"] = definitions
     if callable_layouts:
         document["callable_layouts"] = callable_layouts
+    if module.integer_initializers:
+        document["integer_initializers"] = module.integer_initializers
     return document
 
 

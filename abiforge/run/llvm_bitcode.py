@@ -30,6 +30,7 @@ target triple = "x86_64-unknown-linux-gnu"
 @stronger = weak global i8 0
 @hidden_data = global i8 0
 @exported_data = hidden global i8 0
+@constant_value = constant i128 18446744073709551616
 
 define i8 @argument(i8 signext %value) { ret i8 %value }
 define signext i8 @result(i8 %value) { ret i8 %value }
@@ -63,6 +64,7 @@ target triple = "x86_64-unknown-linux-gnu"
 @stronger = global i8 0
 @hidden_data = hidden global i8 0
 @exported_data = global i8 0
+@constant_value = constant i128 18446744073709551617
 
 define i8 @argument(i8 zeroext %value) { ret i8 %value }
 define zeroext i8 @result(i8 %value) { ret i8 %value }
@@ -98,6 +100,7 @@ EXPECTED = {
     ("var_type_changed", "reordered"),
     ("var_type_changed", "storage"),
     ("var_type_changed", "threaded"),
+    ("var_value_changed", "constant_value"),
     ("var_visibility_changed", "hidden_data"),
 }
 

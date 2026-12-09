@@ -218,6 +218,8 @@ def _object_changes(
     }
     old_layouts = old.global_layouts or {}
     new_layouts = new.global_layouts or {}
+    old_initializers = old.integer_initializers or {}
+    new_initializers = new.integer_initializers or {}
     changes = [
         make_change(
             ChangeKind.VAR_REMOVED,
@@ -254,6 +256,24 @@ def _object_changes(
             )
         ):
             changes.append(visibility)
+        before_value, after_value = (
+            old_initializers.get(name),
+            new_initializers.get(name),
+        )
+        if (
+            before_value is not None
+            and after_value is not None
+            and before_value != after_value
+            and _object_type(previous[name]) == _object_type(current[name])
+        ):
+            changes.append(
+                make_change(
+                    ChangeKind.VAR_VALUE_CHANGED,
+                    symbol=name,
+                    old=before_value,
+                    new=after_value,
+                )
+            )
     return changes
 
 

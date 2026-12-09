@@ -44,6 +44,10 @@ def test_llvm_function_abi_live_and_stored(
     old_path = tmp_path / "old.json"
     legacy = json.loads(old_path.read_text())
     binary = legacy["sections"]["binary"]["extensions"]["abicheck.llvm_bitcode"]
+    assert (
+        binary.pop("integer_initializers")["constant_value"]
+        == "i128 18446744073709551616"
+    )
     assert "nested_sret" in binary.pop("callable_layouts")
     assert len(binary["definitions"]["nested_sret"][1][0]) == 2
     legacy_path = tmp_path / "legacy.json"

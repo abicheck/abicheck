@@ -65,6 +65,9 @@ def _load_library(path: str) -> c.CDLL:
         "LLVMGetFirstGlobal": (_PTR, _PTR),
         "LLVMGetNextGlobal": (_PTR, _PTR),
         "LLVMIsGlobalConstant": (c.c_int, _PTR),
+        "LLVMGetInitializer": (_PTR, _PTR),
+        "LLVMIsAConstantInt": (_PTR, _PTR),
+        "LLVMPrintValueToString": (_PTR, _PTR),
         "LLVMGetAlignment": (_UINT, _PTR),
         "LLVMGetThreadLocalMode": (_UINT, _PTR),
         "LLVMTypeOf": (_PTR, _PTR),
@@ -254,8 +257,11 @@ def _global_objects(
     llvm: c.CDLL,
     module: c.c_void_p,
     layout_for: _LayoutLookup | None,
-) -> tuple[dict[str, LlvmGlobalAbi], dict[str, LlvmObjectLayout] | None]:
+) -> tuple[
+    dict[str, LlvmGlobalAbi], dict[str, LlvmObjectLayout] | None, dict[str, str]
+]:
     objects = {}
+    initializers: dict[str, str] = {}
     layouts: dict[str, LlvmObjectLayout] | None = {} if layout_for is not None else None
     length = _SIZE()
     current = llvm.LLVMGetFirstGlobal(module)
@@ -276,13 +282,25 @@ def _global_objects(
                 llvm.LLVMGetVisibility(current),
             )
             if (
+                objects[name].constant
+                and (initializer := llvm.LLVMGetInitializer(current))
+                and llvm.LLVMIsAConstantInt(initializer)
+            ):
+                # Keep the exact LLVM integer spelling, including integers
+                # wider than LLVMConstIntGetZExtValue's 64-bit return type.
+                text = llvm.LLVMPrintValueToString(initializer)
+                try:
+                    initializers[name] = c.string_at(text).decode("ascii")
+                finally:
+                    llvm.LLVMDisposeMessage(text)
+            if (
                 layouts is not None
                 and layout_for is not None
                 and (layout := layout_for(typ))
             ):
                 layouts[name] = layout
         current = llvm.LLVMGetNextGlobal(current)
-    return objects, layouts
+    return objects, layouts, initializers
 
 
 def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
@@ -316,7 +334,7 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
                     raise ValueError("LLVM module has a repeated function name")
                 definitions[name] = _function(llvm, fn, codes, lookup)
             fn = llvm.LLVMGetNextFunction(fn)
-        objects, object_layouts = _global_objects(llvm, module, lookup)
+        objects, object_layouts, initializers = _global_objects(llvm, module, lookup)
         return LlvmBitcodeModule(
             llvm.LLVMGetTarget(module).decode("ascii"),
             layout,
@@ -324,6 +342,7 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
             _reader_version(llvm),
             objects,
             object_layouts,
+            initializers,
         )
     finally:
         if module.value:
