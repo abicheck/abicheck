@@ -3,6 +3,9 @@
 from .single_factor_edits import ParameterEdit
 
 PROJECT_CONTROLS = {
+    "partial-qualified-nested-type-pack": (
+        "int keep() { svs::Node<svs::right::Tuple<int, double>> n; return n.removed; }"
+    ),
     "partial-void-t-predicate": "static_assert(Category<Both>::value);",
     "using-overload": "void use(D d){d.f(1); d.B::f();}",
     "retarget-namespace-alias": "A::X item;",

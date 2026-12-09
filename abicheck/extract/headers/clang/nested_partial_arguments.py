@@ -209,6 +209,47 @@ def _nested_template(argument: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def qualify_nested_type_arguments(arguments: list[dict[str, Any]]) -> dict[int, str]:
+    """Keep canonical class-template scopes that Clang omits from qualType."""
+    return {
+        index: spelling
+        for index, argument in enumerate(arguments)
+        if (spelling := _qualified_nested_type(argument)) is not None
+    }
+
+
+def _qualified_nested_type(argument: dict[str, Any], depth: int = 0) -> str | None:
+    if depth >= 16 or (node := _nested_template(argument)) is None:
+        return None
+    spelling = (argument.get("type") or {}).get("qualType")
+    if not isinstance(spelling, str) or (parsed := _template_id(spelling)) is None:
+        return None
+    original_name, original_parts = parsed
+    name, parts = parsed
+    template_name = node.get("templateName")
+    if (
+        isinstance(template_name, str)
+        and _QUALIFIED_NAME.fullmatch(template_name)
+        and "::" in template_name
+        and template_name.rsplit("::", 1)[-1] == name.rsplit("::", 1)[-1]
+    ):
+        name = template_name.removeprefix("::")
+    child_arguments = [
+        item
+        for child in ast_inner(node)
+        if child.get("kind") == "TemplateArgument"
+        for item in (ast_inner(child) if child.get("isPack") else (child,))
+    ]
+    if len(child_arguments) == len(parts):
+        parts = tuple(
+            _qualified_nested_type(child, depth + 1) or part
+            for child, part in zip(child_arguments, parts, strict=True)
+        )
+    if name == original_name and parts == original_parts:
+        return None
+    return f"{name}<{', '.join(parts)}>"
+
+
 def structural_parameter_type(node: dict[str, Any]) -> str | None:
     """Recognize dependent class template-id types in value parameter declarations."""
     info = node.get("type") or {}

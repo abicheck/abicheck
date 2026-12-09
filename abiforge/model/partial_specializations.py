@@ -66,6 +66,19 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-qualified-nested-type-pack",
+        "class T",
+        "class... Items",
+        "left::Tuple<Items...>",
+        "svs::left::Tuple<int, double>",
+        sibling="right::Tuple<Items...>",
+        sibling_params="class... Items",
+        declarations=(
+            "namespace left { template<class...> struct Tuple {}; } "
+            "namespace right { template<class...> struct Tuple {}; }"
+        ),
+    ),
+    Pattern(
         "partial-void-t-member",
         "class T, class Enable = void",
         "class T",

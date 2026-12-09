@@ -282,6 +282,10 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             "partial-overloaded-predicate-requires": ("Node<int>", "Node<char>"),
             "partial-structural-value": ('"a", void>', '"a", int>'),
             "partial-void-t-member": ("Node<svs::Client>", "Node<svs::Client, int>"),
+            "partial-qualified-nested-type-pack": (
+                "svs::left::Tuple",
+                "svs::right::Tuple",
+            ),
         }.get(pattern.name)
         if sibling_client:
             subprocess.run(
@@ -431,6 +435,12 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         )
         assert any(
             record["name"] == "Node<type-parameter-0-0, int>" for record in types
+        )
+    elif pattern.name == "partial-qualified-nested-type-pack":
+        assert symbol == "Node<svs::left::Tuple<type-parameter-0-0...>>"
+        assert any(
+            record["name"] == symbol.replace("::left::", "::right::")
+            for record in types
         )
     elif pattern.name == "partial-nested-value-default":
         assert (

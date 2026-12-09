@@ -42,6 +42,7 @@ from .constraints import FunctionConstraintIndex
 from .context import _Decl, is_builtin_file
 from .nested_partial_arguments import (
     bitint_aliases,
+    qualify_nested_type_arguments,
     recover_void_t_arguments,
     resolve_bitint_argument,
     resolve_nested_argument,
@@ -310,6 +311,10 @@ def _partial_specialization_spelling(
             )
             if resolved is None:
                 return None
+            for index, qualification in qualify_nested_type_arguments(
+                arguments
+            ).items():
+                resolved.setdefault(index, qualification)
             resolved.update(
                 _typed_value_arguments(arguments, param_kinds, enum_parameter)
             )
