@@ -172,7 +172,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "796d513a38cf868a709a266c69588f95fbefb5aacdb3ae4ff2d46efd89e049b4",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "0be38901f255f354d9fdfe80ac0380cae69b5887946bace3bd20138e612d4b99",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "37a0cef259daec6103375a8647e8746f563ac43d48a7e50ae75bc3c99bf576cf",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
       "abicheck/extract/headers/clang/friend_template_grants.py": "9a7db79eecdeb1e566d8b4a018d998f3508d7fbcb7c591e5832d5a7c25d3cf22",
@@ -195,13 +195,14 @@
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
       "abicheck/extract/headers/clang/nested_callable_aliases.py": "415c862d945e1fbf17c6facab20b8e4d4df14049c01349272dff509b555171b4",
-      "abicheck/extract/headers/clang/nested_partial_arguments.py": "f2a9961890d5a4aecaea722f978f9f36a3f76c3d0314159c971d6fd15d198ea7",
+      "abicheck/extract/headers/clang/nested_partial_arguments.py": "4f6490dc14eb66fcb92369b69014dce625c5e275b43dab9a803089ae113bbc02",
       "abicheck/extract/headers/clang/noexcept_observations.py": "ca02522ab6df7d8f6ffb3854d3afed0d32e23a0a6d4ccfca6cb2b0e408fa30c8",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
       "abicheck/extract/headers/clang/pack_index_parameters.py": "3e1edfd866a880beffbcd83669d3dfb63388b19ae9ff46899f778b435d9abab6",
       "abicheck/extract/headers/clang/pack_index_values.py": "8be87ea50ada5dbf9f209a3a4821a911f72be0a65137e771c7056ddebb403e7d",
       "abicheck/extract/headers/clang/param_kind.py": "78351f59d837f0d367655e591d861518fdadc4227b905cf72deb2207b311e024",
+      "abicheck/extract/headers/clang/partial_argument_packs.py": "41d204909a5432dd9ecd8a035a1fd0a0857241f402ea5a719b6e4844c684fc6d",
       "abicheck/extract/headers/clang/pointer_depth.py": "65354d97df0eb34314be714d4fa66f28e0d8087cd2d9403f14413ba7febd461c",
       "abicheck/extract/headers/clang/qualifiers.py": "5b4649c16b1b33739ba74f6e4b59711be56b8d4998192be1a79c070019dc3c8b",
       "abicheck/extract/headers/clang/record_layout_dump.py": "59752bd281d8f646019ab6fc5f026d1d82d0670e8d5cf53ce5e268877223a58c",
@@ -212,7 +213,7 @@
       "abicheck/extract/headers/clang/return_type.py": "6d4388b022d03180f3fcf17dc4e01c2d8b97f00e92a1f38ec7e753abd8cc92bd",
       "abicheck/extract/headers/clang/scalar_member_aliases.py": "3dcfbd4d822542998e879000af403e9bb33384fe9d3f96a444d36522f0ad62ae",
       "abicheck/extract/headers/clang/scope.py": "5b7bf471b1e95184c97da44aed88c8f4b29b36f77699a44255c33a889ea3a4b3",
-      "abicheck/extract/headers/clang/source_spans.py": "8615f8dd9cd3be5e1abe906b2996efea16829966030b53eadd163a9bdd94c643",
+      "abicheck/extract/headers/clang/source_spans.py": "c5dd5966964b1a93992e094725a79ef4554eaaf1e2d065670b3c38eb2f9fe7ff",
       "abicheck/extract/headers/clang/specialization_arguments.py": "43b7082d7ff68f7e685af28da0e90867830259eda81aae0b33defcd510e295c7",
       "abicheck/extract/headers/clang/streaming.py": "21db95a9e99e3dd51bef00492f9b4eb046d0d3e9d32f3b511391dfdf704dbfff",
       "abicheck/extract/headers/clang/string_literal_bytes.py": "2b49f622c6efb0545c42e41bc96ff455e56c3a8ef404292614055ae51ac69ee4",
@@ -327,9 +328,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a514da46fcb5ec5980520d047728a40068c9a9b46a38f91b32fa9547315b4f38",
+    "fingerprint": "6b9b822e664b1f8bba8d8ef779e3491ca2cff9b8ca58b15f0ae361c0ccb9ceb5",
     "generation": 145,
-    "reason": "Preserve compiler-proven width arguments in extended vector specializations"
+    "reason": "Preserve individually bound scalar operands and verified decimal literals in partial specialization packs"
   },
   "resolver": {
     "files": {

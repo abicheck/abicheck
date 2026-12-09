@@ -74,6 +74,31 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-scalar-pack-prefix",
+        "unsigned... Values",
+        "unsigned First, unsigned... Rest",
+        "First, Rest...",
+        "1, 2, 3",
+    ),
+    Pattern(
+        "partial-enum-pack-prefix",
+        "Mode... Values",
+        "Mode First, Mode... Rest",
+        "First, Rest...",
+        "svs::Mode::first, svs::Mode::second",
+        declarations="enum class Mode { first, second };",
+    ),
+    Pattern(
+        "partial-mixed-character-packs",
+        "class A, class B, char... Extra",
+        "unsigned... Rest, char... Parsed, char... Tail",
+        "Values<0, Rest...>, Tags<Parsed...>, Tail...",
+        "svs::Values<0, 1>, svs::Tags<'a'>, 'b'",
+        declarations="template<unsigned...> struct Values {}; template<char...> struct Tags {};",
+        sibling_params="unsigned... Rest, char... Parsed, char... Tail",
+        sibling="Values<1, Rest...>, Tags<Parsed...>, Tail...",
+    ),
+    Pattern(
         "partial-ext-vector-direct-bound",
         "class T, int Key",
         "class T, int N",

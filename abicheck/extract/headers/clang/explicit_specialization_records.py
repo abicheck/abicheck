@@ -47,11 +47,11 @@ from .nested_partial_arguments import (
     recover_partial_alias_arguments,
     resolve_partial_parameters,
     structural_parameter_type,
-    written_partial_arguments,
 )
+from .partial_argument_packs import partial_argument_items, unspelled_template_pack
 from .scalar_member_aliases import ScalarMemberAliases, scalar_member_aliases
 from .scope import scope_segment_for
-from .source_spans import source_span_reader
+from .source_spans import source_span_reader, written_partial_arguments
 from .template_decl_walk import class_template_decls
 from .template_param_indexes import (
     TemplateParamIndexes,
@@ -304,7 +304,7 @@ def _forwarded_template_slots(
             and argument == {"kind": "TemplateArgument"}
         ):
             slots[index] = binders[phrase]
-        elif _unspelled_template_pack(argument) and phrase.endswith("..."):
+        elif unspelled_template_pack(argument) and phrase.endswith("..."):
             binder = binders.get(phrase.removesuffix("...").rstrip())
             if not binder or not binder.endswith("..."):
                 return None
@@ -343,12 +343,6 @@ def _forwarded_template_binder(node: dict[str, Any]) -> str | None:
             return None
         slot += f"<{scalar[0]}>"
     return slot + ("..." if node.get("isParameterPack") else "")
-
-
-def _unspelled_template_pack(argument: dict[str, Any]) -> bool:
-    return argument.get("isPack") is True and ast_inner(argument) == [
-        {"kind": "TemplateArgument"}
-    ]
 
 
 def _partial_specialization_spelling(
@@ -438,27 +432,9 @@ def _partial_specialization_spelling(
                 return f"{spelling} requires {' && '.join(constraints)}"
             return spelling
         if kind == "TemplateArgument":
-            if child.get("isPack"):
-                elements = ast_inner(child)
-                if _unspelled_template_pack(child) or (
-                    len(elements) == 1
-                    and elements[0].get("kind") == "TemplateArgument"
-                    and elements[0].get("isExpr")
-                ):
-                    # Keep the value or template pack in its parameter slot.
-                    arguments.append(child)
-                elif any(
-                    element.get("kind") != "TemplateArgument"
-                    or element.get("isPack")
-                    or not isinstance(element_type := element.get("type"), dict)
-                    or not element_type.get("qualType")
-                    for element in elements
-                ):
-                    return None
-                else:
-                    arguments.extend(elements)
-            else:
-                arguments.append(child)
+            if (items := partial_argument_items(child)) is None:
+                return None
+            arguments.extend(items)
             continue
         if kind == "NonTypeTemplateParmDecl":
             binding = _scalar_partial_parameter(
@@ -747,7 +723,7 @@ def _scalar_partial_parameter(
     ):
         return None
     if isinstance(spelling, str) and (
-        spelling in ("bool", "auto")
+        spelling in ("bool", "auto", "char")
         or spelling in _SAFE_NONTYPE_INT_TYPES
         or is_enum_type(info)
     ):

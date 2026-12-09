@@ -15,6 +15,11 @@ from .dependent_width_arguments import (
     dependent_vector_argument,
 )
 from .macro_specialization_arguments import macro_nested_argument
+from .partial_argument_packs import (
+    confirmed_decimal,
+    direct_scalar_pack,
+    type_pack_pattern,
+)
 from .scalar_member_aliases import ScalarMemberAliases, resolve_member_scalar_alias
 from .specialization_arguments import _SAFE_NONTYPE_INT_TYPES
 
@@ -302,52 +307,6 @@ def resolve_bitint_argument(
     return f"{match[1]}(non-type-parameter-{depth}-{position})", key
 
 
-def written_partial_arguments(
-    node: dict[str, Any],
-    name: str,
-    file: str,
-    span: Callable[[str, int, int], str | None],
-) -> tuple[str, ...] | None:
-    """Read the template-id at the declaration name, using Clang byte offsets."""
-    loc = node.get("loc") or {}
-    extent = node.get("range") or {}
-    begin, end = extent.get("begin") or {}, extent.get("end") or {}
-    if any(
-        k in point
-        for point in (begin, loc, end)
-        for k in ("expansionLoc", "spellingLoc")
-    ):
-        return None
-    if any(point.get("file", file) != file for point in (begin, loc, end)):
-        return None
-    origin, start, stop, length = (
-        begin.get("offset"),
-        loc.get("offset"),
-        end.get("offset"),
-        end.get("tokLen"),
-    )
-    if (
-        type(origin) is not int
-        or type(start) is not int
-        or type(stop) is not int
-        or type(length) is not int
-        or not 0 <= origin <= start < stop
-    ):
-        return None
-    if origin != start:
-        prefix = span(file, origin, start)
-        if prefix is None or "#" in prefix:
-            return None
-    written = span(file, start, min(stop + length, start + 4096))
-    if not written or not written.startswith(name):
-        return None
-    args = written[len(name) :].lstrip()
-    close = skip_template_arguments(args, 0)
-    if not close or args[close - 1] != ">" or "#" in args[:close]:
-        return None
-    return split_template_arguments(name + args[:close])
-
-
 def _template_id(text: str) -> tuple[str, tuple[str, ...]] | None:
     prefix, sep, _ = text.partition("<")
     name = prefix.strip()
@@ -503,18 +462,6 @@ def uses_bound_scalar(written: str, names: dict[str, str]) -> bool:
     return bool(names.keys() & set(re.findall(r"\b[A-Za-z_]\w*\b", written)))
 
 
-def _type_pack_pattern(argument: dict[str, Any]) -> dict[str, Any] | None:
-    nodes = ast_inner(argument)
-    if len(nodes) != 1 or not isinstance(expansion := nodes[0], dict):
-        return None
-    if expansion.get("kind") != "PackExpansionType":
-        return None
-    children = ast_inner(expansion)
-    if len(children) != 1 or not isinstance(pattern := children[0], dict):
-        return None
-    return {"type": pattern.get("type"), "inner": [pattern]}
-
-
 def resolve_nested_argument(
     argument: dict[str, Any],
     written: str,
@@ -527,7 +474,7 @@ def resolve_nested_argument(
     """Rebuild a template-id using its AST shape and source-level argument order."""
     if depth >= 16:
         return None
-    if written.endswith("...") and (pattern := _type_pack_pattern(argument)):
+    if written.endswith("...") and (pattern := type_pack_pattern(argument)):
         expanded = resolve_nested_argument(
             pattern,
             written[:-3].rstrip(),
@@ -615,7 +562,9 @@ def resolve_nested_argument(
         ):
             argument_text, nested_used = nested
             used.update(nested_used)
-        elif child.get("type") and not uses_bound_scalar(spelling, names):
+        elif confirmed_decimal(child, spelling, original) or (
+            child.get("type") and not uses_bound_scalar(spelling, names)
+        ):
             argument_text = original
         else:
             return None
@@ -653,10 +602,30 @@ def resolve_partial_parameters(
             # The predicate is not a deduced argument. Confirm the scalar
             # binder through the remaining structural arguments.
             continue
+        pack = argument.get("isPack") is True
+        if pack:
+            if not read_written:
+                written = written_arguments()
+                read_written = True
+            if (
+                written is not None
+                and index == len(arguments) - 1
+                and (
+                    pack_values := direct_scalar_pack(
+                        argument,
+                        written[index:],
+                        lambda element, phrase: _scalar_reference(
+                            element, phrase, bindings, binding_names
+                        ),
+                    )
+                )
+            ):
+                resolved[index], keys = pack_values
+                used.update(keys)
+                continue
         inner = ast_inner(argument)
         if len(inner) != 1 or not isinstance(inner[0], dict):
             continue
-        pack = argument.get("isPack") is True
         if inner[0].get("kind") == "DependentSizedExtVectorType":
             if not read_written:
                 written = written_arguments()

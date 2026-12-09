@@ -459,6 +459,12 @@ def _assert_sibling_ownership(pattern, symbol, record, types):
             "type-parameter-0-1>>"
         )
         assert any(r["name"] == symbol.replace("::Key", "::Other") for r in types)
+    elif pattern.name == "partial-mixed-character-packs":
+        assert symbol == (
+            "Node<svs::Values<0, non-type-parameter-0-0...>, "
+            "svs::Tags<non-type-parameter-0-1...>, non-type-parameter-0-2...>"
+        )
+        assert any(r["name"] == symbol.replace("Values<0,", "Values<1,") for r in types)
     elif pattern.name.startswith("partial-type-pack-wrapped-"):
         value, tail = (
             (
@@ -516,6 +522,8 @@ def _assert_specialization_owner(pattern, symbol):
         assert symbol == (
             "Node<type-parameter-0-0 __attribute__((ext_vector_type(non-type-parameter-0-1))), 0>"
         )
+    if pattern.name in {"partial-scalar-pack-prefix", "partial-enum-pack-prefix"}:
+        assert symbol == "Node<non-type-parameter-0-0, non-type-parameter-0-1...>"
     if pattern.name == "partial-macro-bound-enum":
         assert symbol == "Node<svs::Box<non-type-parameter-0-0>>"
     predicates = {
