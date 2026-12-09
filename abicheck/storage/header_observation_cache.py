@@ -39,7 +39,8 @@ from ..model.vocabulary import (
     ScopeOrigin,
     Visibility,
 )
-from .ast_cache_location import ast_cache_store
+from .ast_cache_location import AST_DISK_CACHE, ast_cache_store
+from .cross_process_lock import single_flight
 from .json_stream import LazyItems, LazySequence
 from .semantic_ir_codec import semantic_ir_from_document, semantic_ir_to_document
 
@@ -232,17 +233,32 @@ def load_or_observe(
 ) -> HeaderAstFields:
     """Read the observation under a dependency-checked parse key."""
     store = ast_cache_store(key, _CACHE_BACKEND)
-    payload = store.lookup(key)
-    if payload is not None:
+
+    def lookup(*, evict_invalid: bool = False) -> HeaderAstFields | None:
+        payload = store.lookup(key)
+        if payload is None:
+            return None
         try:
             return _decode_observation(payload)
         except (TypeError, ValueError, KeyError, AttributeError, RecursionError):
-            store.evict(key)
-    observation = observe()
-    if not publish or not cacheable():
+            if evict_invalid:
+                store.evict(key)
+            return None
+
+    if (cached := lookup()) is not None:
+        return cached
+    if not publish or not AST_DISK_CACHE.enabled():
+        return observe()
+
+    # Two release profiles can share the same AST and observation. Recheck
+    # after the lock so only the first worker normalizes and publishes it.
+    with single_flight(f"ast:{_CACHE_BACKEND}:{key}"):
+        if (cached := lookup(evict_invalid=True)) is not None:
+            return cached
+        observation = observe()
+        if cacheable():
+            try:
+                store.publish(key, _encode_observation(observation), (), compact=True)
+            except (TypeError, ValueError):
+                pass
         return observation
-    try:
-        store.publish(key, _encode_observation(observation), (), compact=True)
-    except (TypeError, ValueError):
-        return observation
-    return observation

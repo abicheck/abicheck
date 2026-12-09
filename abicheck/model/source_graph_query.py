@@ -43,7 +43,7 @@ was not asked at the time and is exactly what unblocks ``extract``.
 from __future__ import annotations
 
 import re
-from collections.abc import Set as AbstractSet
+from collections.abc import Mapping, Set as AbstractSet
 
 from .graph_facts import GraphEdge, GraphNode
 from .source_graph import SourceGraphSummary, _symbol_node_id
@@ -453,7 +453,12 @@ def kind_map(graph: SourceGraphSummary) -> dict[str, str]:
     return {n.id: n.kind for n in graph.nodes}
 
 
-def format_dependency_path(graph: SourceGraphSummary, path: list[GraphEdge]) -> str:
+def format_dependency_path(
+    graph: SourceGraphSummary,
+    path: list[GraphEdge],
+    *,
+    labels: Mapping[str, str] | None = None,
+) -> str:
     """Render a dependency path (a list of graph edges) as a human-readable chain.
 
     E.g. ``pub() --[DECL_CALLS_DECL]--> helper() --[DECL_HAS_TYPE]--> detail::Impl``.
@@ -461,7 +466,8 @@ def format_dependency_path(graph: SourceGraphSummary, path: list[GraphEdge]) -> 
     """
     if not path:
         return ""
-    labels = label_map(graph)
+    if labels is None:
+        labels = label_map(graph)
     parts = [labels.get(path[0].src, path[0].src)]
     for e in path:
         parts.append(f"--[{e.kind}]--> {labels.get(e.dst, e.dst)}")

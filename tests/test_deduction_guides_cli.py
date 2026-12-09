@@ -6,12 +6,12 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import sys
 
 import pytest
 
 from abiforge.model.consumer_witnesses import PROJECT_CONTROLS
 from abiforge.model.single_factors import HEADERS
+from tests._abicheck_subprocess import abicheck_command
 
 CASES = (
     ("deduction-guide", True),
@@ -58,10 +58,7 @@ def test_deduction_guides_from_saved_headers(tmp_path, backend, case, changes):
 
         snapshot = root / "snapshot.json"
         subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "abicheck",
+            abicheck_command(
                 "dump",
                 "-H",
                 str(header),
@@ -73,22 +70,19 @@ def test_deduction_guides_from_saved_headers(tmp_path, backend, case, changes):
                 "compile.std=c++17",
                 "-o",
                 str(snapshot),
-            ],
+            ),
             check=True,
         )
         paths.append(snapshot)
 
     report = tmp_path / "report.json"
     subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "compare",
             *map(str, paths),
             "-o",
             f"json={report}",
-        ],
+        ),
         check=False,
     )
     rows = json.loads(report.read_text())["changes"]

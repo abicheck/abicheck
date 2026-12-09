@@ -757,6 +757,11 @@ def same_persisted_content(old: AbiSnapshot, new: AbiSnapshot) -> bool:
         return True
     if persisted_content_provably_differs(old, new):
         return False
+    if old.wire_extensions is None and new.wire_extensions is None:
+        if old.stale_fact_families.intersection(
+            FACT_FAMILIES
+        ) != new.stale_fact_families.intersection(FACT_FAMILIES):
+            return False
     try:
         return snapshot_content_digest(old) == snapshot_content_digest(new)
     except Exception:
