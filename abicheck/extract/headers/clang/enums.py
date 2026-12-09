@@ -99,10 +99,17 @@ def parse_enums(
             value = explicit if explicit is not None else next_value
             members.append(EnumMember(name=str(child.get("name", "")), value=value))
             next_value = value + 1
+        underlying_type = (underlying_types or {}).get(
+            str(node.get("id", "")), _enum_underlying(node)
+        )
         if not name:
             result.extend(
                 unnamed_enumerators(
-                    members, entry.scope_path, entry.scope, _source_location(entry)
+                    members,
+                    entry.scope_path,
+                    entry.scope,
+                    _source_location(entry),
+                    underlying_type=underlying_type,
                 )
             )
             continue
@@ -116,9 +123,7 @@ def parse_enums(
             EnumType(
                 name=name,
                 members=members,
-                underlying_type=(underlying_types or {}).get(
-                    str(node.get("id", "")), _enum_underlying(node)
-                ),
+                underlying_type=underlying_type,
                 source_location=_source_location(entry),
                 qualified_name=enum_qualified_name,
                 qualified_name_fact=Fact.present(enum_qualified_name),

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from ....dumper_ast_config_cpp20 import _detect_cpp20_headers
+from ....model.identity import Anonymous, LocalToFunction, Record
 from ... import cache_dep_manifest
 from ...path_aliases import absolutize_include_roots
 from ..ast_config import _build_clang_header_command, clang_aggregate_text
@@ -38,6 +39,34 @@ _TYPES = (
 _PREFIX = "__abicheck_enum_representation_"
 _DIAGNOSTIC_ERROR = re.compile(r"(?:^|: )(?:fatal )?error: ")
 log = logging.getLogger(__name__)
+
+
+def _cpp_enum_type(entry: _Decl) -> tuple[str, tuple[str, ...]]:
+    name = entry.node.get("name")
+    if name:
+        return "::" + "::".join((*entry.scope, name)), ()
+    # A public C++ enumerator has the enum's actual type. Skip dependent and
+    # inaccessible scopes, which cannot be named from the probe translation unit.
+    if (
+        entry.in_template
+        or entry.access in ("private", "protected")
+        or not all(part.isidentifier() for part in entry.scope)
+        or any(
+            isinstance(segment, (Anonymous, LocalToFunction))
+            or isinstance(segment, Record)
+            and segment.access in ("private", "protected")
+            for segment in entry.scope_path
+        )
+    ):
+        return "", ()
+    for child in ast_inner(entry.node):
+        if isinstance(child, dict) and child.get("kind") == "EnumConstantDecl":
+            name = child.get("name", "")
+            if name.isidentifier() and not name.startswith("__"):
+                identifiers = (*entry.scope, name)
+                qualified = "::".join(identifiers)
+                return f"decltype(::{qualified})", identifiers
+    return "", ()
 
 
 def _only_probe_access_errors(stderr: str, source: Path, probe_lines: range) -> bool:
@@ -69,26 +98,20 @@ def probe_enum_types(
     includes and ABI flags as the original parse apply. No host executable is
     built or run, so cross compilation is supported. One batched pass per dump.
     """
-    selected = [
-        e
-        for e in enums
-        if e.node.get("name")
-        and not e.node.get("fixedUnderlyingType")
-        and not is_builtin_file(e.file)
-    ]
-    if not selected:
-        return {}
+    selected: list[_Decl] = []
     probes = []
-    for i, entry in enumerate(selected):
-        name = (
-            "::".join((*entry.scope, entry.node["name"]))
-            if force_cpp
-            else entry.node["name"]
+    for entry in enums:
+        if entry.node.get("fixedUnderlyingType") or is_builtin_file(entry.file):
+            continue
+        name, identifiers = (
+            _cpp_enum_type(entry) if force_cpp else (entry.node.get("name"), ())
         )
+        if not name:
+            continue
         if force_cpp:
             expr = (
                 "".join(
-                    f"__is_same(__underlying_type(::{name}), {t}) ? {j} : "
+                    f"__is_same(__underlying_type({name}), {t}) ? {j} : "
                     for j, t in enumerate(_TYPES, 1)
                 )
                 + "0"
@@ -101,7 +124,16 @@ def probe_enum_types(
                 + ", ".join(f"{t}: {j}" for j, t in enumerate(_TYPES, 1))
                 + ", default: 0)"
             )
-        probes.append(f"enum {{ {_PREFIX}{i} = {expr} }};\n")
+        probe = f"enum {{ {_PREFIX}{len(selected)} = {expr} }};\n"
+        if identifiers:
+            # Macros visible after the include must not redirect the probe
+            # to an unrelated declaration.
+            condition = " && ".join(f"!defined({part})" for part in identifiers)
+            probe = f"#if {condition}\n{probe}#endif\n"
+        probes.append(probe)
+        selected.append(entry)
+    if not selected:
+        return {}
     system_includes = _resolve_clang_system_includes(
         request.compiler,
         gcc_path=request.gcc_path,
@@ -186,7 +218,10 @@ def probe_enum_types(
             and _only_probe_access_errors(
                 getattr(run, "stderr", "") or "",
                 path,
-                range(first_probe_line, first_probe_line + len(probes)),
+                range(
+                    first_probe_line,
+                    first_probe_line + sum(p.count("\n") for p in probes),
+                ),
             )
         ):
             cache_dep_manifest.note_uncacheable()

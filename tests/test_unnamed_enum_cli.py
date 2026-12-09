@@ -18,6 +18,7 @@ CASES = (
     ("unnamed-enum-implicit-value", {"initial", "next"}),
     ("unnamed-enum-folded-bool", {"enabled", "next"}),
     ("unnamed-enum-regroup", set()),
+    ("unnamed-enum-underlying-size", set()),
 )
 
 
@@ -109,5 +110,15 @@ def test_unnamed_enum_public_constants(tmp_path, backend, case, changes):
         if change["kind"] == "enum_member_value_changed"
     }
     assert findings == changes
+    enum_width_changes = [
+        (change["symbol"].rsplit("::", 1)[-1], change["old_value"], change["new_value"])
+        for change in result["changes"]
+        if change["kind"] == "enum_underlying_size_changed"
+    ]
+    assert enum_width_changes == (
+        [("[enumerator version]", "1", "4")]
+        if case == "unnamed-enum-underlying-size"
+        else []
+    )
     if edit.compatible:
         assert result["verdict"] == "NO_CHANGE"

@@ -238,6 +238,14 @@ HEADERS = (
         since=2017,
     ),
     HeaderEdit(
+        "unnamed-enum-underlying-size",
+        "enum-base",
+        "struct Pool { enum : unsigned char { version = 1 }; };",
+        "struct Pool { enum { version = 1 }; };",
+        "static_assert(Pool::version == 1 && sizeof(Pool::version) == 1);",
+        since=2017,
+    ),
+    HeaderEdit(
         "alignment",
         "alignment-specifier",
         "struct alignas(8) S{char x;};",

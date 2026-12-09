@@ -42,6 +42,8 @@ def unnamed_enumerators(
     scope: ScopePath,
     flat_scope: tuple[str, ...],
     location: str | None,
+    *,
+    underlying_type: str = "?",
 ) -> list[EnumType]:
     """Keep the constants independently of how the header groups them."""
     if any(isinstance(segment, (Anonymous, LocalToFunction)) for segment in scope):
@@ -55,7 +57,7 @@ def unnamed_enumerators(
             EnumType(
                 name=name,
                 members=[member],
-                underlying_type="?",
+                underlying_type=underlying_type,
                 source_location=location,
                 qualified_name="::".join((*flat_scope, name)) if flat_scope else None,
                 is_scoped=False,

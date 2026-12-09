@@ -92,8 +92,10 @@ class CastxmlParserContext:
         public_header_paths: list[str] | None = None,
         public_dir_paths: list[str] | None = None,
         no_binary_evidence: bool = False,
+        is_cxx: bool = False,
     ) -> None:
         self.root = root
+        self.is_cxx = is_cxx
         self.exports = ExportTable.of(
             exported_dynamic, exported_static, no_binary_evidence=no_binary_evidence
         )

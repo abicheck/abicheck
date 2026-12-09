@@ -66,15 +66,23 @@ def parse_enums(ctx: CastxmlParserContext) -> list[EnumType]:
                 except ValueError:
                     m_val = 0
                 members.append(EnumMember(name=m_name, value=m_val))
+        enum_type_id = el.get("type", "")
         if not name:
             scope = scope_path(ctx, el)
             enums.extend(
                 unnamed_enumerators(
-                    members, scope, flat_names(scope), source_location(ctx, el)
+                    members,
+                    scope,
+                    flat_names(scope),
+                    source_location(ctx, el),
+                    underlying_type=(
+                        _underlying_type_name(ctx, enum_type_id)
+                        if ctx.is_cxx and enum_type_id
+                        else "?"
+                    ),
                 )
             )
             continue
-        enum_type_id = el.get("type", "")
         underlying_type = (
             _underlying_type_name(ctx, enum_type_id) if enum_type_id else "int"
         )

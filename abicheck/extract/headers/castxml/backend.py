@@ -750,6 +750,7 @@ class CastxmlBackend:
             public_dir_paths=r.public_dir_paths,
             plain_char_unsigned=plain_char,
             target_triple=triple,
+            is_cxx=bool(selected_meta and selected_meta[-1][1]),
         )
         for gap in join_gaps(xml_root):
             note_parser_limitation(parser, gap)

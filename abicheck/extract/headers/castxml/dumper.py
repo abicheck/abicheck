@@ -148,6 +148,7 @@ class _CastxmlParser:
         no_binary_evidence: bool = False,
         plain_char_unsigned: bool | None = None,
         target_triple: str | None = None,
+        is_cxx: bool = False,
     ):
         # All parser state now lives on a shared context object (ADR-061 D9
         # "context.py") so entity-parsing modules under
@@ -162,6 +163,7 @@ class _CastxmlParser:
             public_header_paths,
             public_dir_paths,
             no_binary_evidence=no_binary_evidence,
+            is_cxx=is_cxx,
         )
         self._ctx.build_id_map()
         self._ctx.plain_char_unsigned = plain_char_unsigned
