@@ -380,15 +380,32 @@ def _scalar_reference(
     argument: dict[str, Any], written: str, bindings: _BINDINGS, names: dict[str, str]
 ) -> tuple[str, str] | None:
     nodes = ast_inner(argument)
-    if len(nodes) != 1 or nodes[0].get("kind") != "DeclRefExpr":
+    if len(nodes) != 1:
         return None
     ref = nodes[0]
+    pack = ref.get("kind") == "PackExpansionExpr"
+    if pack:
+        parts = ast_inner(ref)
+        if not written.endswith("...") or len(parts) != 1:
+            return None
+        ref = parts[0]
+        written = written.removesuffix("...").rstrip()
+        if ref.get("kind") == "SubstNonTypeTemplateParmExpr":
+            parts = ast_inner(ref)
+            if len(parts) != 2 or parts[0].get("kind") != "NonTypeTemplateParmDecl":
+                return None
+            ref = parts[1]
+    if ref.get("kind") != "DeclRefExpr":
+        return None
     decl = ref.get("referencedDecl") or {}
     local = names.get(written)
     if local is None or decl.get("kind") != "NonTypeTemplateParmDecl":
         return None
     info = ref.get("type") or {}
     expected, depth, position = bindings[local]
+    if pack != expected.endswith("..."):
+        return None
+    expected = expected.removesuffix("...")
     if "<" in expected:
         # For a direct class-valued reference Clang already validated the type
         # substitution. Clang 19 may print the inner primary's formal names.
@@ -404,7 +421,8 @@ def _scalar_reference(
     # A local AST reference, when present, must agree with the written binding.
     if (key := decl.get("id")) in bindings and key != local:
         return None
-    return f"{prefix}non-type-parameter-{depth}-{position}", local
+    suffix = "..." if pack else ""
+    return f"{prefix}non-type-parameter-{depth}-{position}{suffix}", local
 
 
 def uses_bound_scalar(written: str, names: dict[str, str]) -> bool:
@@ -429,11 +447,20 @@ def resolve_nested_argument(
         return None
     spelled_name, spelled = written_id
     canonical_name, canonical = canonical_id
-    if spelled_name.rsplit("::", 1)[-1] != canonical_name.rsplit("::", 1)[-1]:
+    spelled_leaf = spelled_name.rsplit("::", 1)[-1]
+    canonical_leaf = canonical_name.rsplit("::", 1)[-1]
+    template_name = node.get("templateName")
+    if (
+        spelled_leaf == "index_sequence"
+        and template_name == "std::integer_sequence"
+        and len(canonical) == len(spelled) + 1
+    ):
+        # std::index_sequence supplies the element type of std::integer_sequence.
+        spelled = (canonical[0], *spelled)
+    elif spelled_leaf != canonical_leaf:
         return None
     # Clang can print a short name in qualType even when the AST has the
     # qualified template name (Clang 19 versus 22 for the same declaration).
-    template_name = node.get("templateName")
     if (
         isinstance(template_name, str)
         and _QUALIFIED_NAME.fullmatch(template_name)
@@ -441,7 +468,11 @@ def resolve_nested_argument(
         and template_name.rsplit("::", 1)[-1] == canonical_name.rsplit("::", 1)[-1]
     ):
         canonical_name = template_name.removeprefix("::")
-    children = ast_inner(node)
+    children = [
+        item
+        for child in ast_inner(node)
+        for item in (ast_inner(child) if child.get("isPack") else (child,))
+    ]
     if len(children) != len(canonical) or len(spelled) != len(canonical):
         return None
     arguments = []

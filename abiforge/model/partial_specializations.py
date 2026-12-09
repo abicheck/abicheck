@@ -66,6 +66,14 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-nested-index-pack",
+        "class T",
+        "std::size_t... Slots",
+        "std::index_sequence<Slots...>",
+        "std::index_sequence<2, 4>",
+        includes=("cstddef", "utility"),
+    ),
+    Pattern(
         "partial-void-t-member-call",
         "class T, class Enable = void",
         "class T",

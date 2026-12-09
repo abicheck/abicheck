@@ -348,7 +348,9 @@ def _partial_specialization_spelling(
                 arguments.append(child)
             continue
         if kind == "NonTypeTemplateParmDecl":
-            binding = _scalar_partial_parameter(child, allow_structural=True)
+            binding = _scalar_partial_parameter(
+                child, allow_structural=True, allow_pack=True
+            )
             if binding is None:
                 return None
             bindings[child["id"]] = binding
@@ -605,14 +607,14 @@ def _concept_builtin_arguments(arguments: Sequence[dict[str, Any]]) -> list[str]
 
 
 def _scalar_partial_parameter(
-    node: dict[str, Any], *, allow_structural: bool = False
+    node: dict[str, Any], *, allow_structural: bool = False, allow_pack: bool = False
 ) -> tuple[str, int, int] | None:
     info = node.get("type") or {}
     spelling = info.get("desugaredQualType") or info.get("qualType")
     depth, index = node.get("depth"), node.get("index")
     if (
         not isinstance(node.get("id"), str)
-        or node.get("isParameterPack")
+        or (node.get("isParameterPack") and not allow_pack)
         or ast_inner(node)
         or type(depth) is not int
         or type(index) is not int
@@ -621,7 +623,7 @@ def _scalar_partial_parameter(
     if isinstance(spelling, str) and (
         spelling in ("bool", "auto") or spelling in _SAFE_NONTYPE_INT_TYPES
     ):
-        return spelling, depth, index
+        return spelling + ("..." if node.get("isParameterPack") else ""), depth, index
     if allow_structural and (structural := structural_parameter_type(node)):
         return structural, depth, index
     return None

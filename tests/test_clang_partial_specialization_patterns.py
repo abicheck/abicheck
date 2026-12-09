@@ -268,6 +268,8 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             )
         if pattern.name == "partial-bitint-width" and side == "new":
             declarations = declarations.replace("Count", "Width").replace("Size", "N")
+        if pattern.name == "partial-nested-index-pack" and side == "new":
+            declarations = declarations.replace("Slots", "Indices")
         if pattern.name == "partial-void-t-member" and side == "new":
             declarations = declarations.replace(
                 "class T> struct Node<T, std::void_t<typename Traits<T>",
@@ -431,6 +433,9 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         )
     elif pattern.name == "partial-nested-size-alias":
         assert "Buffer<type-parameter-0-0, non-type-parameter-0-1>" in symbol
+    elif pattern.name == "partial-nested-index-pack":
+        assert symbol.startswith("Node<std::integer_sequence<")
+        assert symbol.endswith(", non-type-parameter-0-0...>>")
     elif pattern.name == "partial-bitint-width":
         width = "(non-type-parameter-0-0), type-parameter-0-1>"
         assert symbol == f"Node<_BitInt{width}"
