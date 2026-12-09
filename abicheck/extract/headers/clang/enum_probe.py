@@ -38,6 +38,8 @@ _TYPES = (
 )
 _PREFIX = "__abicheck_enum_representation_"
 _DIAGNOSTIC_ERROR = re.compile(r"(?:^|: )(?:fatal )?error: ")
+_UNSUPPORTED_SCOPE_TOKEN = re.compile(r"[^A-Za-z0-9_:<>, \t]")
+_IDENTIFIER = re.compile(r"[A-Za-z_]\w*", re.ASCII)
 log = logging.getLogger(__name__)
 
 
@@ -45,27 +47,39 @@ def _cpp_enum_type(entry: _Decl) -> tuple[str, tuple[str, ...]]:
     name = entry.node.get("name")
     if name:
         return "::" + "::".join((*entry.scope, name)), ()
-    # A public C++ enumerator has the enum's actual type. Skip dependent and
-    # inaccessible scopes, which cannot be named from the probe translation unit.
-    if (
-        entry.in_template
-        or entry.access in ("private", "protected")
-        or not all(part.isidentifier() for part in entry.scope)
-        or any(
-            isinstance(segment, (Anonymous, LocalToFunction))
-            or isinstance(segment, Record)
-            and segment.access in ("private", "protected")
-            for segment in entry.scope_path
-        )
+    # A public C++ enumerator has the enum's actual type.
+    if entry.access in ("private", "protected") or any(
+        isinstance(segment, (Anonymous, LocalToFunction))
+        or isinstance(segment, Record)
+        and segment.access in ("private", "protected")
+        for segment in entry.scope_path
     ):
         return "", ()
+    owner = "::".join(entry.scope)
+    specialized = not all(part.isidentifier() for part in entry.scope)
+    if entry.in_template or specialized:
+        if "<" not in owner or _UNSUPPORTED_SCOPE_TOKEN.search(owner):
+            return "", ()
     for child in ast_inner(entry.node):
         if isinstance(child, dict) and child.get("kind") == "EnumConstantDecl":
             name = child.get("name", "")
             if name.isidentifier() and not name.startswith("__"):
-                identifiers = (*entry.scope, name)
-                qualified = "::".join(identifiers)
-                return f"decltype(::{qualified})", identifiers
+                if specialized:
+                    # Instantiations reached through the primary template
+                    # retain in_template too. The enumerator's canonical
+                    # type must name this exact concrete owner.
+                    enum_type = (child.get("type") or {}).get("qualType", "")
+                    if not isinstance(enum_type, str) or not enum_type.startswith(
+                        f"{owner}::("
+                    ):
+                        return "", ()
+                qualified = "::".join((*entry.scope, name))
+                identifiers = (
+                    tuple(dict.fromkeys(_IDENTIFIER.findall(owner)))
+                    if specialized
+                    else entry.scope
+                )
+                return f"decltype(::{qualified})", (*identifiers, name)
     return "", ()
 
 

@@ -20,6 +20,10 @@ CASES = (
     ("unnamed-enum-regroup", set()),
     ("unnamed-enum-underlying-size", set()),
 )
+WIDTH_CHANGES = {
+    "unnamed-enum-underlying-size": [("[enumerator version]", "1", "4")],
+    "unnamed-enum-instantiated-width": [("[enumerator version]", "4", "1")],
+}
 
 
 def test_unnamed_enum_does_not_imply_removal_in_an_older_snapshot():
@@ -35,8 +39,15 @@ def test_unnamed_enum_does_not_imply_removal_in_an_older_snapshot():
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize(("case", "changes"), CASES)
+@pytest.mark.parametrize(
+    ("backend", "case", "changes"),
+    [
+        (backend, case, changes)
+        for backend in ("clang", "castxml")
+        for case, changes in CASES
+    ]
+    + [("clang", "unnamed-enum-instantiated-width", set())],
+)
 def test_unnamed_enum_public_constants(tmp_path, backend, case, changes):
     compiler = shutil.which("clang++")
     if compiler is None or (backend == "castxml" and shutil.which("castxml") is None):
@@ -115,10 +126,6 @@ def test_unnamed_enum_public_constants(tmp_path, backend, case, changes):
         for change in result["changes"]
         if change["kind"] == "enum_underlying_size_changed"
     ]
-    assert enum_width_changes == (
-        [("[enumerator version]", "1", "4")]
-        if case == "unnamed-enum-underlying-size"
-        else []
-    )
+    assert enum_width_changes == WIDTH_CHANGES.get(case, [])
     if edit.compatible:
         assert result["verdict"] == "NO_CHANGE"

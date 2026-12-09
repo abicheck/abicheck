@@ -246,6 +246,16 @@ HEADERS = (
         since=2017,
     ),
     HeaderEdit(
+        "unnamed-enum-instantiated-width",
+        "enum-base",
+        "template<class T> struct Pool { enum { version = 1 } phase; }; "
+        "using Selected = Pool<int>; static_assert(sizeof(Selected) > 0);",
+        "template<class T> struct Pool { enum : unsigned char { version = 1 } phase; }; "
+        "using Selected = Pool<int>; static_assert(sizeof(Selected) > 0);",
+        "static_assert(Selected::version == 1 && sizeof(Selected::phase) == 4);",
+        since=2017,
+    ),
+    HeaderEdit(
         "alignment",
         "alignment-specifier",
         "struct alignas(8) S{char x;};",
