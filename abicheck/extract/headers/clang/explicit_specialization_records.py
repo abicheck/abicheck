@@ -331,7 +331,7 @@ def _partial_specialization_spelling(
     constraints: list[str] = []
     for child in ast_inner(node):
         kind = child.get("kind")
-        if kind == "FullComment":
+        if kind in ("FullComment", "DeprecatedAttr"):
             continue
         if kind == "CXXRecordDecl" and child.get("isImplicit"):
             resolved = resolve_partial_parameters(

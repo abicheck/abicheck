@@ -20,6 +20,7 @@ class Pattern:
     requirement: str = ""
     sibling_requirement: str = ""
     includes: tuple[str, ...] = ()
+    deprecated: str = ""
 
     def header(self, *, has_field: bool) -> str:
         field = "int removed;" if has_field else ""
@@ -28,8 +29,9 @@ class Pattern:
             f"requires {self.sibling_requirement} " if self.sibling_requirement else ""
         )
         documentation = "/// A constrained specialization.\n" if requirement else ""
+        attribute = f'[[deprecated("{self.deprecated}")]] ' if self.deprecated else ""
         specialization = (
-            f"{documentation}template<{self.partial_params}> {requirement}struct "
+            f"{documentation}template<{self.partial_params}> {requirement}struct {attribute}"
             f"{'svs::' if self.qualified else ''}Node<{self.arguments}> "
             f"{{ int retained; {field} }};\n"
         )
@@ -101,6 +103,20 @@ PATTERNS = (
         declarations="enum class Mode { indexed, local }; ",
         sibling_params="Mode Position, class T",
         sibling="Position, const T *",
+    ),
+    Pattern(
+        "partial-deprecated-enum-parameter",
+        "Mode Position, class T",
+        "Mode Position, class T",
+        "Position, Buffer<T>",
+        "svs::Mode::local, svs::Buffer<int>",
+        declarations=(
+            "enum class Mode { indexed, local }; "
+            "template<class T, int Rank = 1, class Storage = void> struct Buffer {}; "
+        ),
+        sibling_params="Mode Position, class T",
+        sibling="Position, Buffer<T, 2>",
+        deprecated="use pointers",
     ),
     Pattern(
         "partial-nested-enum-parameter",

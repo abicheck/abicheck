@@ -171,7 +171,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "796d513a38cf868a709a266c69588f95fbefb5aacdb3ae4ff2d46efd89e049b4",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "1e1b9c5c2e53439c66081bf93ab694188ffed1b3b5c73c6896035d0d971a480f",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "90fbbc994402dfc39edbadb8dd9e2da87fe089734f8d522ba4d2eaa802d869cc",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
@@ -323,9 +323,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "e773de828f0845994ed2cda4e04b5930fa23310320e481756504fe8478af1e4e",
+    "fingerprint": "e9daeefc3eeb568034f25afea1963e149bd38d990303bfb9e9091c379764ce7b",
     "generation": 145,
-    "reason": "Resolve compiler-elided inline namespace enum spellings in explicit and partial specializations"
+    "reason": "Retain deprecated specializations while preserving their deprecation fact"
   },
   "resolver": {
     "files": {

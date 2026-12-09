@@ -590,6 +590,14 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             record["name"] == "Node<non-type-parameter-0-0, const type-parameter-0-1 *>"
             for record in types
         )
+    elif pattern.name == "partial-deprecated-enum-parameter":
+        assert symbol.startswith("Node<non-type-parameter-0-0, ")
+        assert "Buffer<type-parameter-0-1, 1, void>" in symbol
+        assert record["deprecated"] == pattern.deprecated
+        assert any(
+            candidate["name"] == symbol.replace(", 1, void>", ", 2, void>")
+            for candidate in types
+        )
     elif pattern.name == "partial-constrained-type":
         assert (
             symbol
