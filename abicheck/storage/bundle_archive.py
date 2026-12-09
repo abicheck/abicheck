@@ -736,8 +736,8 @@ class BundleArchiveReader:
     def read_blob(
         self, content_hash_hex: str, *, max_decoded_bytes: int = DEFAULT_MAX_BLOB_BYTES
     ) -> bytes:
-        """Read and verify a content-addressed blob."""
-        compressed = self.read_stored_blob(content_hash_hex)
+        stored_cap = DEFAULT_MAX_STORED_BLOB_BYTES
+        compressed = self.read_stored_blob(content_hash_hex, max_bytes=stored_cap)
         return self.decode_blob(content_hash_hex, compressed, max_decoded_bytes)
 
     def decode_blob(
