@@ -240,6 +240,23 @@ Derive per-API lifecycle events from an ordered chain of SNAPSHOTS (offline long
 | `--output`, `-o` | no | — | Export this run's report as FORMAT to DESTINATION. FORMAT is one of json/text/html; DESTINATION is a file path, or '-' for stdout. Repeatable: every export renders the same completed analysis, so the result never depends on which (or how many) you ask for. Default: json=-. | Action: `format`, `output-file` |
 | `--verbose`, `-v` | no | `False` | Enable verbose/debug output. | Action: `verbose` |
 
+### `project pack-baselines`
+
+Pack BundleFacts archives, keyed by their filenames, for compare-clients.
+
+**Arguments**
+
+| Name | Required | Description |
+|---|:--:|---|
+| `output` | yes |  |
+| `baselines` | yes |  |
+
+**Options**
+
+| Option | Required | Default | Description | Same option on other surfaces |
+|---|:--:|---|---|---|
+| `--max-json-nodes` | no | `25000000` | JSON allocation budget for each input library snapshot. | — |
+
 ### `project plan`
 
 Generate run-plan.json from CONFIG's targets:/bundles:/profiles: block.

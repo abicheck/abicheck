@@ -437,6 +437,19 @@ INVENTORY: tuple[ToolLookup, ...] = (
         ),
     ),
     ToolLookup(
+        id="client-baseline-profile",
+        role=_I,
+        sites=("env:ABICHECK_CLIENT_BASELINE_PROFILE",),
+        without=(
+            "compare-clients passes its baseline-member to the comparison subprocess. "
+            "A shared archive needs that selection to identify its input snapshots. "
+            "Ordinary BundleFacts archives do not use this variable."
+        ),
+        proof=(
+            "tests/test_compare_clients.py::test_two_clients_share_capture_and_both_report_a_break",
+        ),
+    ),
+    ToolLookup(
         id="tuning",
         role=_N,
         sites=tuple(

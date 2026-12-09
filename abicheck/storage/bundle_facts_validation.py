@@ -181,6 +181,26 @@ def check_bundle_facts_json_budget(
 BUNDLE_ARCHIVE_ARTIFACT_TYPE = "abicheck.bundle-facts-archive"
 
 
+#: Schema version for G40's content-addressed archive *container* --
+#: independent of `BUNDLE_FACTS_SCHEMA_VERSION` (the container's own
+#: manifest shape vs. the `BundleFacts` shape it encodes), for the same
+#: reason that field is independent of `AbiSnapshot.SCHEMA_VERSION`.
+BUNDLE_ARCHIVE_SCHEMA_VERSION = 1
+
+#: Aggregate decoded-size cap for a whole read_bundle_facts_archive() load
+#: -- same 1 GiB value as `snapshot_io.DEFAULT_MAX_DECODED_BYTES`. A crafted
+#: archive with many individually-valid blobs (or many library names
+#: referencing one large blob) could otherwise amplify past `read_blob`'s
+#: own per-call `max_decoded_bytes` across the whole load (Codex review).
+DEFAULT_MAX_BUNDLE_DECODED_BYTES = 1024 * 1024 * 1024
+
+#: Hard cap on the number of `library_blobs` entries one archive manifest
+#: may name -- independent of any byte-size cap (a shared blob's decoded
+#: bytes are charged once, but each name sharing it still materializes its
+#: own AbiSnapshot object graph). No real bundle approaches this.
+DEFAULT_MAX_LIBRARY_COUNT = 20_000
+
+
 def require_int_schema_version(value: Any, *, field: str, path: str | Path) -> int:
     """Validate a manifest integer field strictly -- a bare ``int()``
     coercion would silently truncate 1.9, accept True/False as 1/0 (bool

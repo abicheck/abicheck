@@ -1301,6 +1301,11 @@ concepts:
       - compare-clients --job-memory-gib
     action:
       - actions/compare-clients:job-memory-gib
+  - concept: client_baseline.max_json_nodes
+    tier: core
+    renames: []
+    cli:
+      - project pack-baselines --max-json-nodes
   - concept: output.view
     tier: config
     renames: []
