@@ -163,10 +163,45 @@ class MachoAdapter:
         return snap
 
 
+class SpirvAdapter:
+    """Standalone OpenCL device module, with no host ABI to extract."""
+
+    format = "spirv"
+
+    def extract(self, request: NativeExtractRequest) -> AbiSnapshot:
+        from ...errors import SnapshotError, ValidationError
+        from ...extract.sycl_images import standalone_spirv_entries
+        from ...extract.sycl_spirv_arguments import MAX_SPIRV_IMAGE_BYTES
+        from ...model import AbiSnapshot
+
+        if request.headers or request.dump_manifest is not None or request.dwarf_only:
+            raise ValidationError(
+                "Standalone SPIR-V does not accept host headers or DWARF"
+            )
+        try:
+            with request.path.open("rb") as stream:
+                data = stream.read(MAX_SPIRV_IMAGE_BYTES + 1)
+        except OSError as exc:
+            raise SnapshotError(f"Cannot read SPIR-V module: {exc}") from exc
+        if len(data) > MAX_SPIRV_IMAGE_BYTES:
+            raise SnapshotError("Standalone SPIR-V exceeds the device image size limit")
+        entries = standalone_spirv_entries(data)
+        if entries is None:
+            raise SnapshotError("Invalid or unsupported OpenCL SPIR-V module")
+        return AbiSnapshot(
+            library=request.path.name,
+            version=request.version,
+            platform=self.format,
+            language_profile="sycl",
+            standalone_spirv=entries,
+        )
+
+
 #: PE and Mach-O. The ELF adapter lives with its extractor in
 #: ``workflows.dump.native``, which composes the full registry
 #: (``workflows.dump.native.FORMAT_ADAPTERS``).
 DEFAULT_ADAPTERS: Mapping[str, BinaryFormatAdapter] = {
     "pe": PeAdapter(),
     "macho": MachoAdapter(),
+    "spirv": SpirvAdapter(),
 }

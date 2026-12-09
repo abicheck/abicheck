@@ -217,7 +217,7 @@ def compare_sycl_kernels(
         )
     changes.extend(_compare_kernel_spec_removals(before, after, new_props))
     changes.extend(_compare_defaults(old_props, new_props))
-    changes.extend(_compare_arguments(old_props, new_props))
+    changes.extend(compare_sycl_arguments(old_props, new_props))
     return changes
 
 
@@ -284,7 +284,7 @@ def _argument_shapes(
     }
 
 
-def _compare_arguments(
+def compare_sycl_arguments(
     old: list[dict[str, Any]], new: list[dict[str, Any]]
 ) -> list[Change]:
     before, after = _argument_shapes(old), _argument_shapes(new)

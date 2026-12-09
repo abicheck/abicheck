@@ -2724,6 +2724,20 @@ python -m abiforge.run.duplicate_provider "$DPC_DSO" "$CPU_DSO" "$DPC_CLIENT" "$
 
 ### Cross-checks on released libraries and compiled clients
 
+Use the ELF export accounting replay to check whether a report accounts for
+names that GNU readelf sees disappear between releases. The receipt separates
+unattributed names from a timeout and retains the finding kinds behind each
+match. A parameter change or the disappearance of a dependency leak can
+account for a removed name.
+
+```sh
+python -m abiforge.run.elf_export_accounting OLD.so NEW.so --out RESULTS
+```
+
+The SYCL image campaign covers both indexed ELF device images and standalone
+OpenCL SPIR-V. It checks kernel and target removals, known scalar argument ABI
+changes, byte-order controls, saved snapshots, and refused inputs.
+
 On Debian amd64, comparing packaged zlib 1.2.13 and 1.3.1 with each release's
 own headers reports `NO_CHANGE` in both directions. Comparing the stripped
 libraries alone reports `UNCONFIRMED`. A client built against each release

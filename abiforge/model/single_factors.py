@@ -274,6 +274,44 @@ HEADERS = (
         since=2017,
     ),
     HeaderEdit(
+        "tighten-deduction-guide-constraint",
+        "deduction-guide",
+        "template<class T>struct S{S(T);}; "
+        "template<class U> requires(sizeof(U)>1) S(U)->S<short>;",
+        "template<class T>struct S{S(T);}; "
+        "template<class U> requires(sizeof(U)>8) S(U)->S<short>;",
+        "static_assert(__is_same(decltype(S(3)), S<short>));",
+        since=2020,
+    ),
+    HeaderEdit(
+        "make-deduction-guide-explicit",
+        "deduction-guide",
+        "template<class T>struct S{S(int);}; S(int)->S<long>;",
+        "template<class T>struct S{S(int);}; explicit S(int)->S<long>;",
+        "S witness = 3; static_assert(__is_same(decltype(witness), S<long>));",
+        since=2017,
+    ),
+    HeaderEdit(
+        "rename-constrained-deduction-guide-parameter",
+        "deduction-guide",
+        "template<class T>struct S{S(T);}; "
+        "template<class U> requires(sizeof(U)>1) S(U)->S<short>;",
+        "template<class T>struct S{S(T);}; "
+        "template<class V> requires(sizeof(V)>1) S(V)->S<short>;",
+        "static_assert(__is_same(decltype(S(3)), S<short>));",
+        True,
+        since=2020,
+    ),
+    HeaderEdit(
+        "make-deduction-guide-conditionally-implicit",
+        "deduction-guide",
+        "template<class T>struct S{S(int);}; S(int)->S<long>;",
+        "template<class T>struct S{S(int);}; explicit(false) S(int)->S<long>;",
+        "S witness = 3; static_assert(__is_same(decltype(witness), S<long>));",
+        True,
+        since=2020,
+    ),
+    HeaderEdit(
         "constraint",
         "requires-clause",
         "template<class T> requires(sizeof(T)>=1) void f(T);",

@@ -62,7 +62,7 @@ if TYPE_CHECKING:
         PythonExtMetadata,
     )
     from .semantic_ir import SemanticIR
-    from .sycl_facts import SyclMetadata
+    from .sycl_facts import SpirvEntryPoints, SyclMetadata
 
 
 def _empty_ir() -> SemanticIR:
@@ -326,10 +326,9 @@ class AbiSnapshot:
     # their historical position, so the wire format is unchanged.
     stale_fact_families: frozenset[str] = field(default=frozenset(), kw_only=True)
 
-    # Phase 3: binary format platform — detected from ELF/PE/MachO metadata.
-    # None = unknown / not yet detected.
-    # Populated by detect_platform() in pipeline or by the dumper.
-    platform: str | None = None  # "elf" | "pe" | "macho" | None
+    # Set by the dumper or detected from format-specific metadata.
+    platform: str | None = None
+    standalone_spirv: SpirvEntryPoints | None = field(default=None, kw_only=True)
 
     # Phase 4: language profile — detected from symbol mangling / extern "C" annotations.
     # None = unknown / mixed / not yet detected.

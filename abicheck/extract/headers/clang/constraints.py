@@ -104,7 +104,13 @@ class FunctionConstraintIndex:
     """``id(function node) -> constraint nodes`` plus the concept-name index,
     built in one pass over *root*; :meth:`signature` serializes on demand."""
 
-    def __init__(self, root: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        root: dict[str, Any],
+        *,
+        declaration_kinds: frozenset[str] = FUNCTION_NODE_KINDS,
+    ) -> None:
+        self._declaration_kinds = declaration_kinds
         self._concepts: dict[tuple[Any, ...], Any] = {}
         self._by_function: dict[int, list[tuple[str, dict[str, Any]]]] = {}
         stack: list[tuple[Any, tuple[str, ...]]] = [(root, ())]
@@ -119,7 +125,7 @@ class FunctionConstraintIndex:
                 continue
             if kind == "FunctionTemplateDecl":
                 self._record_template(children)
-            elif kind in FUNCTION_NODE_KINDS:
+            elif kind in self._declaration_kinds:
                 trailing = [("trailing", c) for c in children if _is_expression(c)]
                 if trailing:
                     self._by_function.setdefault(id(node), []).extend(trailing)
@@ -159,7 +165,7 @@ class FunctionConstraintIndex:
         if not found:
             return
         for child in children:
-            if isinstance(child, dict) and child.get("kind") in FUNCTION_NODE_KINDS:
+            if isinstance(child, dict) and child.get("kind") in self._declaration_kinds:
                 # Template-level constraints precede the trailing ones the
                 # function node itself records when the walk reaches it.
                 self._by_function.setdefault(id(child), [])[:0] = found

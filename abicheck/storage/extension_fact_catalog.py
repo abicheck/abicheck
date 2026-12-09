@@ -70,7 +70,7 @@ from .record_extension_values import (
     CXX_DIRECT_BASES,
     RECORD_CALL_TRAITS,
 )
-from .sycl_extension_facts import ELF_SYCL_FACTS
+from .sycl_extension_facts import ELF_SYCL_FACTS, STANDALONE_SPIRV
 
 __all__ = [
     "BINARY_PURITY",
@@ -756,7 +756,6 @@ def evidence_header_extras(
     return out
 
 
-#: Optional extension facts supplied by this build (ADR-062 D19).
 EXTENSION_FACTS = ExtensionFactRegistry(
     (
         BINARY_PURITY,
@@ -776,6 +775,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CLASS_TEMPLATE_DEFINED,
         ELF_RTTI_ACCESS,
         *ELF_SYCL_FACTS,
+        STANDALONE_SPIRV,
         ELF_VTT_ENTRIES,
         EXPORT_READ,
         FINAL_MEMBER_FUNCTIONS,

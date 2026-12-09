@@ -316,6 +316,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.types": _LOOKUP,
         },
     ),
+    "standalone_spirv": _NONE,
     "sycl": _NONE,
     "time64_abi": DetectorInputs(
         tolerates={

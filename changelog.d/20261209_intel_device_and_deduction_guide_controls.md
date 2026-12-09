@@ -1,0 +1,8 @@
+### Added
+
+- Compare standalone OpenCL SPIR-V modules for removed kernel entry points and targets and changes to known kernel argument ABI shapes.
+
+### Fixed
+
+- Detect changes to C++ deduction guide constraints and explicitness through the Clang and CastXML header frontends.
+- Read complete legacy DPC++ sections containing aligned SPIR-V modules or a valid empty module.

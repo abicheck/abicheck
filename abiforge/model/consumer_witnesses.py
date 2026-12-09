@@ -19,6 +19,8 @@ PROJECT_CONTROLS = {
     "remove-header-guard": "S item;",
     "deduction-guide": "S<long> use(){return S<long>(1);}",
     "remove-deduction-guide": "S<long> use(){return S<long>(1);}",
+    "tighten-deduction-guide-constraint": "S<short> use(){return S<short>(1);}",
+    "make-deduction-guide-explicit": "S<long> use(){return S(1);}",
     "constraint": "void use(){f(1);}",
     "concept": "static_assert(C<int>);",
     "designated-init": "S s{.x=1};",

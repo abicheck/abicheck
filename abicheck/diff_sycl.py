@@ -318,6 +318,44 @@ def _diff_backend_driver_reqs(
 # ---------------------------------------------------------------------------
 
 
+@registry.detector("standalone_spirv")
+def _diff_standalone_spirv(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    from .compare.sycl_kernels import compare_sycl_arguments
+
+    before, after = old.standalone_spirv, new.standalone_spirv
+    if before is None or after is None:
+        return []
+    changes = [
+        make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=kernel)
+        for kernel in sorted(set(before.kernels) - set(after.kernels))
+    ]
+    if before.target != after.target:
+        changes.append(
+            make_change(ChangeKind.SYCL_IMAGE_TARGET_REMOVED, symbol=before.target)
+        )
+    changes.extend(
+        compare_sycl_arguments(
+            [
+                {
+                    "kernel_arguments": {
+                        "target": before.target,
+                        "arguments": before.arguments,
+                    }
+                }
+            ],
+            [
+                {
+                    "kernel_arguments": {
+                        "target": after.target,
+                        "arguments": after.arguments,
+                    }
+                }
+            ],
+        )
+    )
+    return changes
+
+
 @registry.detector(
     "sycl",
     requires_support=lambda o, n: (

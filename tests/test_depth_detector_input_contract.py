@@ -90,6 +90,7 @@ def _full_snapshot(version: str, *, pack: bool) -> AbiSnapshot:
     )
     snap.semantic_ir = SemanticIR()
     snap.cxx_concept_constraints = {"concept C": "conj:a"}
+    snap.cxx_deduction_guides = {"Box: auto (int) -> Box<int>": "Box"}
     snap.class_template_min_args = {"Box": 1}
     snap.class_template_defined = {"Box": True}
     snap.cxx_template_defaults = {"class Box": (None, "int")}

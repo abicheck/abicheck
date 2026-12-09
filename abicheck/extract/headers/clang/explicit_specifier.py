@@ -230,11 +230,12 @@ def explicit_specifier_fact(
     node: Mapping[str, Any],
     *,
     file_cache: dict[str, bytes | None] | None = None,
+    default_file: str | None = None,
 ) -> Fact[bool | None]:
-    """The ``explicit`` Fact of a Clang ``CXXConstructorDecl``/``CXXConversionDecl``.
+    """The ``explicit`` Fact of a constructor, conversion or deduction guide.
 
-    Expects a node whose locations were materialized (every location dict
-    carries ``file``), as the Clang header backend's walk produces.
+    Raw AST walkers can supply Clang's last ordinary source file when the
+    location elides it. Macro expansions still require an unambiguous range.
     """
     if "explicit" in node:
         # A Clang that does serialize the specifier is authoritative.
@@ -249,11 +250,16 @@ def explicit_specifier_fact(
         return Fact.not_collected("no source range in the AST", producer=_PRODUCER)
     b_exp = _point(begin, "expansionLoc")
     name = _point(loc, "expansionLoc")
-    file = b_exp.get("file")
+    fallback = (
+        default_file
+        if "expansionLoc" not in begin and "expansionLoc" not in loc
+        else None
+    )
+    file = b_exp.get("file", fallback)
     start, stop = b_exp.get("offset"), name.get("offset")
     if (
         not isinstance(file, str)
-        or file != name.get("file")
+        or file != name.get("file", fallback)
         or not isinstance(start, int)
         or not isinstance(stop, int)
         or stop < start

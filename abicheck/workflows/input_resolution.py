@@ -111,7 +111,7 @@ _SNIFF_BYTES = 256
 def detect_binary_format(path: Path) -> str | None:
     """Detect binary format from magic bytes.
 
-    Returns ``'elf'``, ``'pe'``, ``'macho'``, or *None* for non-binary / unknown.
+    Returns the format name, or *None* for non-binary / unknown.
     """
     from ..binary_utils import detect_binary_format as _detect
 
@@ -732,7 +732,7 @@ def _resolve_input_impl(
         raise ValidationError(str(exc)) from exc
     raise ValidationError(
         f"Cannot detect format of '{path}'. "
-        "Expected: ELF (.so), PE (.dll), Mach-O (.dylib), or JSON snapshot."
+        "Expected: ELF (.so), PE (.dll), Mach-O (.dylib), SPIR-V (.spv), or JSON snapshot."
     )
 
 

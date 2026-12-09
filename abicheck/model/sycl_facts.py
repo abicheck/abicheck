@@ -73,3 +73,12 @@ class SyclMetadata:
         treated as distinct entries.
         """
         return {(p.interface_type, p.name): p for p in self.plugins}
+
+
+@dataclass(frozen=True)
+class SpirvEntryPoints:
+    """Observed OpenCL kernel entry points of a standalone SPIR-V module."""
+
+    target: str
+    kernels: tuple[str, ...]
+    arguments: dict[str, list[str] | None] | None = None

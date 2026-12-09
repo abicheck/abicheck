@@ -367,8 +367,11 @@ no extra memory allocation.
   may use different plugin mechanisms.
 - Static extraction (parsing exports) is less precise than runtime probing
   but works without any SYCL runtime installed, which is the key requirement.
-- SPIR-V device-code compatibility checking is deferred (complex, analogous
-  to CUDA PTX/cubin problem).
+- Standalone OpenCL SPIR-V modules carry the target and named kernel entry
+  points read by the same parser as embedded SPIR-V. The standalone comparison
+  reports target and entry-point removals and compares known kernel argument
+  ABI shapes for a surviving entry point on the same target. Wider standalone
+  device ABI comparison remains deferred.
 
 ### Risks
 

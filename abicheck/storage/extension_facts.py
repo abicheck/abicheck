@@ -65,7 +65,11 @@ from .function_extension_facts import FUNCTION_FACTS
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .module_reexports import MODULE_REEXPORTS
 from .record_extension_values import capture_record_values
-from .sycl_extension_facts import apply_sycl_elf_facts, sync_sycl_elf_facts
+from .sycl_extension_facts import (
+    STANDALONE_SPIRV,
+    apply_sycl_elf_facts,
+    sync_sycl_elf_facts,
+)
 from .wire_extensions import (
     EXTENSIONS_KEY,
     MUST_UNDERSTAND_KEY,
@@ -358,6 +362,8 @@ def sync_model_extension_facts(snap: Any) -> None:
     """Record model extension facts before writing or digesting the snapshot."""
     sync_export_read_fact(snap)
     sync_macho_sizes_fact(snap)
+    if snap.standalone_spirv is not None:
+        write_extension_fact(snap, STANDALONE_SPIRV, snap.standalone_spirv)
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
         if elf.rtti_access is None:
@@ -371,7 +377,6 @@ def sync_model_extension_facts(snap: Any) -> None:
         )
     sync_vtt_entries_fact(snap)
     _sync_binary_sha256(snap)
-    # Typedef origins belong to a different section than the early return.
     _sync_typedef_origins(snap)
     _sync_std_reexports(snap)
     _sync_binary_purity(snap)
@@ -663,6 +668,11 @@ def apply_model_extension_facts(snap: Any) -> None:
     _apply_bitfield_units(snap)
     apply_export_read_fact(snap)
     apply_macho_sizes_fact(snap)
+    spirv = read_extension_fact(snap, STANDALONE_SPIRV)
+    if spirv.status is FactStatus.PRESENT:
+        snap.standalone_spirv = spirv.value
+    elif spirv.status is FactStatus.FAILED and _blocked_reason(snap, "binary") is None:
+        raise SnapshotError("snapshot's standalone SPIR-V inventory is unreadable")
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
         access = read_extension_fact(snap, ELF_RTTI_ACCESS)

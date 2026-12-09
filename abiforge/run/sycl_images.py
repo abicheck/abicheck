@@ -16,31 +16,64 @@ from pathlib import Path
 import zstandard
 
 from abiforge.checkers import abicheck_cli
+from abiforge.checkers.tools import run_tool
 
 SECTION = "__CLANG_OFFLOAD_BUNDLE__sycl-spir64"
 
 
 def spirv_image(kernel: str, addressing: int = 2) -> bytes:
+    return spirv_module((kernel,), addressing)
+
+
+def spirv_module(
+    kernels: tuple[str, ...], addressing: int = 2, order: str = "<"
+) -> bytes:
+    prefix = struct.pack(
+        order + "10I",
+        0x07230203,
+        0x10000,
+        0,
+        len(kernels) + 1,
+        0,
+        (2 << 16) | 17,
+        6,
+        (3 << 16) | 14,
+        addressing,
+        2,
+    )
+    return prefix + b"".join(
+        _entry_point(kernel, index, order)
+        for index, kernel in enumerate(kernels, start=1)
+    )
+
+
+def _entry_point(kernel: str, index: int, order: str) -> bytes:
     name = kernel.encode() + b"\0"
     name += b"\0" * (-len(name) % 4)
+    if order == ">":
+        name = b"".join(name[i : i + 4][::-1] for i in range(0, len(name), 4))
+    return struct.pack(order + "3I", ((len(name) // 4 + 3) << 16) | 15, 6, index) + name
+
+
+def spirv_scalar_argument(width: int, order: str, kernel: str = "scalar") -> bytes:
+    def instruction(opcode: int, *operands: int) -> tuple[int, ...]:
+        return (((len(operands) + 1) << 16) | opcode, *operands)
+
+    header = (0x07230203, 0x10000, 0, 7, 0, *instruction(14, 2, 2))
+    body = (
+        *instruction(19, 2),  # void
+        *instruction(21, 3, width, 0),
+        *instruction(33, 4, 2, 3),
+        *instruction(54, 2, 1, 0, 4),
+        *instruction(55, 3, 5),
+        *instruction(248, 6),
+        *instruction(253),
+        *instruction(56),
+    )
     return (
-        struct.pack(
-            "<13I",
-            0x07230203,
-            0x10000,
-            0,
-            8,
-            0,
-            (2 << 16) | 17,
-            6,
-            (3 << 16) | 14,
-            addressing,
-            2,
-            ((len(name) // 4 + 3) << 16) | 15,
-            6,
-            1,
-        )
-        + name
+        struct.pack(f"{order}{len(header)}I", *header)
+        + _entry_point(kernel, 1, order)
+        + struct.pack(f"{order}{len(body)}I", *body)
     )
 
 
@@ -56,6 +89,29 @@ def build_indexed_images(library: Path, payloads: list[bytes]) -> None:
     subprocess.run(
         ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", str(library)],
         input="\n".join(source),
+        text=True,
+        check=True,
+    )
+
+
+def _build_unindexed(
+    library: Path, kernels: tuple[str, ...], *, invalid: bool = False
+) -> None:
+    modules = [spirv_scalar_argument(32, "<", kernel) for kernel in kernels]
+    data = b"".join(module + b"\0" * (-len(module) % 16) for module in modules)
+    if not modules:
+        data = spirv_module(()) + struct.pack("<3I", (3 << 16) | 3, 4, 100000)
+    if invalid:
+        data += b"\0\0\0\x01"
+    initializer = ",".join(map(str, data))
+    source = (
+        "int host_anchor(void) { return 7; }\n"
+        f'__attribute__((used, section("{SECTION}"), aligned(16))) '
+        f"static const unsigned char raw_modules[] = {{{initializer}}};"
+    )
+    subprocess.run(
+        ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", str(library)],
+        input=source,
         text=True,
         check=True,
     )
@@ -78,6 +134,88 @@ def _compare(
         if change["kind"].startswith("sycl_")
     )
     return {"expected": expected, "actual": actual, "matches": actual == expected}
+
+
+def _standalone_campaign(out: Path, removed: str) -> dict[str, dict[str, object]]:
+    old, new, retired, retargeted, malformed = (
+        out / f"standalone-{name}.spv"
+        for name in ("old", "new", "empty", "retargeted", "malformed")
+    )
+    old.write_bytes(spirv_module(("kept", removed)))
+    new.write_bytes(spirv_module(("kept", "added"), order=">"))
+    retired.write_bytes(spirv_module(()))
+    retargeted.write_bytes(spirv_module(("kept", removed), addressing=1))
+    malformed.write_bytes(new.read_bytes()[:-1])
+    rows = {
+        "standalone-live-removal": _compare(
+            out, "standalone-live-removal", old, new, [("sycl_kernel_removed", removed)]
+        ),
+        "standalone-empty-inventory": _compare(
+            out,
+            "standalone-empty-inventory",
+            new,
+            retired,
+            [("sycl_kernel_removed", "added"), ("sycl_kernel_removed", "kept")],
+        ),
+        "standalone-target-change": _compare(
+            out,
+            "standalone-target-change",
+            old,
+            retargeted,
+            [("sycl_image_target_removed", "spir64")],
+        ),
+    }
+    stored = []
+    for module in (old, new):
+        snapshot = module.with_suffix(".snapshot.json")
+        step = run_tool(
+            [*abicheck_cli.ABICHECK, "dump", str(module), "-o", str(snapshot)],
+            module.with_suffix(".dump.log"),
+        )
+        if step.exit != 0:
+            raise RuntimeError(step.stderr_tail)
+        stored.append(snapshot)
+    rows["standalone-stored-removal"] = _compare(
+        out, "standalone-stored-removal", *stored, [("sycl_kernel_removed", removed)]
+    )
+    scalar, reordered, widened = (
+        out / f"standalone-{name}.spv" for name in ("scalar", "reordered", "widened")
+    )
+    scalar.write_bytes(spirv_scalar_argument(32, "<"))
+    reordered.write_bytes(spirv_scalar_argument(32, ">"))
+    widened.write_bytes(spirv_scalar_argument(64, ">"))
+    rows["standalone-argument-changed"] = _compare(
+        out,
+        "standalone-argument-changed",
+        scalar,
+        widened,
+        [("sycl_kernel_argument_abi_changed", "scalar")],
+    )
+    rows["standalone-argument-byte-order"] = _compare(
+        out, "standalone-argument-byte-order", scalar, reordered, []
+    )
+    refusal = abicheck_cli.run(
+        old, malformed, out, headers=None, stem="standalone-invalid"
+    )
+    step = refusal.steps[-1]
+    rows["standalone-invalid"] = {
+        "exit": step.exit,
+        "matches": step.exit == 1
+        and "report" not in refusal.reports
+        and not step.timed_out
+        and "Invalid or unsupported OpenCL SPIR-V module" in step.stderr_tail,
+    }
+    mixed = abicheck_cli.run(
+        old, out / "raw-old.so", out, headers=None, stem="standalone-host-mismatch"
+    )
+    step = mixed.steps[-1]
+    rows["standalone-host-mismatch"] = {
+        "exit": step.exit,
+        "matches": step.exit == 64
+        and "report" not in mixed.reports
+        and "Standalone SPIR-V requires another standalone module" in step.stderr_tail,
+    }
+    return rows
 
 
 def main() -> int:
@@ -111,6 +249,35 @@ def main() -> int:
             broken,
             [("sycl_image_coverage_unknown", "sycl::images")],
         )
+    rows.update(_standalone_campaign(out, name))
+    legacy_old, legacy_new, legacy_bad, legacy_empty = (
+        out / f"legacy-{tag}.so" for tag in ("old", "new", "bad", "empty")
+    )
+    _build_unindexed(legacy_old, ("kept", "gone"))
+    _build_unindexed(legacy_new, ("kept", "added"))
+    _build_unindexed(legacy_bad, ("kept", "added"), invalid=True)
+    _build_unindexed(legacy_empty, ())
+    rows["legacy-concatenated-removal"] = _compare(
+        out,
+        "legacy-concatenated-removal",
+        legacy_old,
+        legacy_new,
+        [("sycl_kernel_removed", "gone")],
+    )
+    rows["legacy-concatenated-malformed"] = _compare(
+        out,
+        "legacy-concatenated-malformed",
+        legacy_old,
+        legacy_bad,
+        [("sycl_image_coverage_unknown", "sycl::images")],
+    )
+    rows["legacy-empty-module"] = _compare(
+        out,
+        "legacy-empty-module",
+        legacy_old,
+        legacy_empty,
+        [("sycl_kernel_removed", "gone"), ("sycl_kernel_removed", "kept")],
+    )
     (out / "receipt.json").write_text(json.dumps(rows, indent=2) + "\n")
     return int(not all(row["matches"] for row in rows.values()))
 

@@ -9,6 +9,7 @@ from typing import Any
 from ..errors import SnapshotError
 from ..model.availability import FactStatus
 from ..model.elf_facts import SyclSpecMemberDefault
+from ..model.sycl_facts import SpirvEntryPoints
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
 __all__ = [
@@ -23,6 +24,7 @@ __all__ = [
     "ELF_SYCL_KERNEL_SPEC_DEFAULTS",
     "ELF_SYCL_KERNEL_SPEC_SIZES",
     "ELF_SYCL_SPEC_DEFAULT_MEMBERS",
+    "STANDALONE_SPIRV",
     "apply_sycl_elf_facts",
     "merge_device_exports",
     "split_device_exports",
@@ -438,6 +440,39 @@ ELF_SYCL_ENTRY_POINTS = ExtensionFact(
     encode=_entry_points_codec,
     decode=_entry_points_codec,
 )
+
+
+def _standalone_spirv_decode(value: Any) -> SpirvEntryPoints:
+    if not isinstance(value, dict) or value.get("target") not in ("spir", "spir64"):
+        raise ValueError("invalid standalone SPIR-V target")
+    kernels = _entry_points_codec({"kernels": value.get("kernels")})["kernels"]
+    if kernels is None or any(not name for name in kernels):
+        raise ValueError("missing or invalid standalone SPIR-V kernel names")
+    target = value["target"]
+    arguments = _kernel_arguments_codec(
+        [{"target": target, "arguments": value.get("arguments")}]
+    )[0]
+    assert arguments is not None
+    shapes = arguments["arguments"]
+    if shapes is not None and set(shapes) - set(kernels):
+        raise ValueError("standalone SPIR-V arguments name an unknown kernel")
+    return SpirvEntryPoints(target, tuple(sorted(set(kernels))), shapes)
+
+
+STANDALONE_SPIRV = ExtensionFact(
+    name="abicheck.standalone_spirv",
+    section="binary",
+    semantics=ReaderSemantics.DOCUMENT_MUST_UNDERSTAND,
+    absent_reads_as="no standalone SPIR-V entry-point evidence",
+    owner="ADR-062",
+    encode=lambda value: {
+        "target": value.target,
+        "kernels": list(value.kernels),
+        "arguments": value.arguments,
+    },
+    decode=_standalone_spirv_decode,
+)
+
 
 ELF_SYCL_FACTS = (
     ELF_SYCL_DEVICE_EXPORTS,
