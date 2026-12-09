@@ -66,6 +66,20 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-forwarded-template-template",
+        "template<class> class Port, class T",
+        "template<class> class Port, class... Items",
+        "Port, Tuple<Items...>",
+        "svs::Wrapper, svs::Tuple<int>",
+        declarations=(
+            "template<class...> struct Tuple {}; "
+            "template<class...> struct OtherTuple {}; "
+            "template<class> struct Wrapper {}; "
+        ),
+        sibling_params="template<class> class Port, class... Items",
+        sibling="Port, OtherTuple<Items...>",
+    ),
+    Pattern(
         "partial-nested-index-pack",
         "class T",
         "std::size_t... Slots",

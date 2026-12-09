@@ -270,6 +270,8 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             declarations = declarations.replace("Count", "Width").replace("Size", "N")
         if pattern.name == "partial-nested-index-pack" and side == "new":
             declarations = declarations.replace("Slots", "Indices")
+        if pattern.name == "partial-forwarded-template-template" and side == "new":
+            declarations = declarations.replace("Port", "Adapter")
         if pattern.name == "partial-void-t-member" and side == "new":
             declarations = declarations.replace(
                 "class T> struct Node<T, std::void_t<typename Traits<T>",
@@ -292,6 +294,7 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         )
         assert (client.returncode == 0) == (side == "old"), client.stderr
         sibling_client = {
+            "partial-forwarded-template-template": ("svs::Tuple", "svs::OtherTuple"),
             "partial-nested-permuted-values": ("Cell<5, 3>, 3", "Cell<3, 5>, 3"),
             "partial-constrained-type": ("CallableClient", "SizedClient"),
             "partial-concept-type-pack": ("IntClient", "CharClient"),
@@ -488,6 +491,14 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     elif pattern.name == "partial-nested-value-default":
         assert (
             symbol == "Node<svs::Box<type-parameter-0-0, non-type-parameter-0-1>, void>"
+        )
+    elif pattern.name == "partial-forwarded-template-template":
+        assert (
+            symbol == "Node<template-parameter-0-0, svs::Tuple<type-parameter-0-1...>>"
+        )
+        assert any(
+            record["name"] == symbol.replace("::Tuple", "::OtherTuple")
+            for record in types
         )
     elif pattern.name == "partial-unsigned-max":
         assert symbol == "Node<type-parameter-0-0, static_cast<unsigned long>(-1)>"

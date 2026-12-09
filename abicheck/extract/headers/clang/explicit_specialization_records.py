@@ -44,10 +44,8 @@ from .nested_partial_arguments import (
     bitint_aliases,
     qualify_nested_type_arguments,
     recover_partial_alias_arguments,
-    resolve_bitint_argument,
-    resolve_nested_argument,
+    resolve_partial_parameters,
     structural_parameter_type,
-    uses_bound_scalar,
     written_partial_arguments,
 )
 from .scope import scope_segment_for
@@ -275,6 +273,23 @@ def _is_constexpr_predicate(node: dict[str, Any]) -> bool:
     )
 
 
+def _forwarded_template_slots(
+    arguments: list[dict[str, Any]],
+    written: tuple[str, ...] | None,
+    binders: dict[str, str],
+) -> dict[int, str] | None:
+    """Fill Clang's empty template arguments from the corresponding local binders."""
+    if written is None or len(written) != len(arguments):
+        return None
+    slots = {}
+    for index, (argument, phrase) in enumerate(zip(arguments, written, strict=True)):
+        if phrase in binders and argument == {"kind": "TemplateArgument"}:
+            slots[index] = binders[phrase]
+        elif any(word in binders for word in re.findall(r"\b[A-Za-z_]\w*\b", phrase)):
+            return None
+    return slots if set(slots.values()) == set(binders.values()) else None
+
+
 def _partial_specialization_spelling(
     node: dict[str, Any],
     name: str,
@@ -294,13 +309,14 @@ def _partial_specialization_spelling(
     binding_names: dict[str, str] = {}
     type_parameters: dict[tuple[int, int], bool] = {}
     type_parameter_names: dict[str, tuple[int, int]] = {}
+    template_binders: dict[str, str] = {}
     constraints: list[str] = []
     for child in ast_inner(node):
         kind = child.get("kind")
         if kind == "FullComment":
             continue
         if kind == "CXXRecordDecl" and child.get("isImplicit"):
-            resolved = _resolve_partial_parameters(
+            resolved = resolve_partial_parameters(
                 arguments,
                 param_kinds,
                 bindings,
@@ -311,6 +327,13 @@ def _partial_specialization_spelling(
             )
             if resolved is None:
                 return None
+            if template_binders:
+                slots = _forwarded_template_slots(
+                    arguments, written_arguments(), template_binders
+                )
+                if slots is None:
+                    return None
+                resolved.update(slots)
             for index, qualification in qualify_nested_type_arguments(
                 arguments
             ).items():
@@ -356,6 +379,27 @@ def _partial_specialization_spelling(
             bindings[child["id"]] = binding
             if isinstance(param_name := child.get("name"), str):
                 binding_names[param_name] = child["id"]
+            continue
+        if kind == "TemplateTemplateParmDecl":
+            # Retain only an unconstrained, non-pack template<class> binder.
+            parameters = ast_inner(child)
+            binder, depth, position = (
+                child.get("name"),
+                child.get("depth"),
+                child.get("index"),
+            )
+            if (
+                not isinstance(binder, str)
+                or type(depth) is not int
+                or type(position) is not int
+                or child.get("isParameterPack")
+                or len(parameters) != 1
+                or parameters[0].get("kind") != "TemplateTypeParmDecl"
+                or parameters[0].get("isParameterPack")
+                or ast_inner(parameters[0])
+            ):
+                return None
+            template_binders[binder] = f"template-parameter-{depth}-{position}"
             continue
         if kind in (
             "ConceptSpecializationExpr",
@@ -627,129 +671,6 @@ def _scalar_partial_parameter(
     if allow_structural and (structural := structural_parameter_type(node)):
         return structural, depth, index
     return None
-
-
-def _resolve_partial_parameters(
-    arguments: list[dict[str, Any]],
-    param_kinds: Sequence[str | None] | None,
-    bindings: dict[str, tuple[str, int, int]],
-    array_bound_parameter: Callable[[str], tuple[str, int, int] | None],
-    binding_names: dict[str, str],
-    written_arguments: Callable[[], tuple[str, ...] | None],
-    bitint_alias_names: Callable[[str], set[str]],
-) -> dict[int, str] | None:
-    """Match scalar references by AST declaration ID, then spell by parameter order."""
-    if not bindings:
-        return {}
-    if param_kinds is None:
-        return None
-    resolved = {}
-    used = set()
-    written: tuple[str, ...] | None = None
-    read_written = False
-    for index, (argument, kind) in enumerate(zip(arguments, param_kinds)):
-        inner = ast_inner(argument)
-        if len(inner) != 1 or not isinstance(inner[0], dict):
-            continue
-        array = _dependent_array_argument(argument, inner[0])
-        if array is not None:
-            element, ref = array
-        elif argument.get("isExpr"):
-            element, ref = None, inner[0]
-        else:
-            spelling = (argument.get("type") or {}).get("qualType") or ""
-            bitint = inner[0].get("kind") == "DependentBitIntType"
-            if kind is not None or (not bitint and "<" not in spelling):
-                continue
-            if not read_written:
-                written = written_arguments()
-                read_written = True
-            if (
-                written is not None
-                and index < len(written) <= len(arguments)
-                and all(
-                    _is_concrete_builtin_argument(tail)
-                    for tail in arguments[len(written) :]
-                )
-            ):
-                if bitint:
-                    width = resolve_bitint_argument(
-                        inner[0],
-                        written[index],
-                        bindings,
-                        binding_names,
-                        bitint_alias_names,
-                    )
-                    if width is None:
-                        return None
-                    resolved[index], width_declaration = width
-                    used.add(width_declaration)
-                    continue
-                nested = resolve_nested_argument(
-                    argument, written[index], bindings, binding_names
-                )
-                if nested is not None and nested[1]:
-                    resolved[index] = nested[0]
-                    used.update(nested[1])
-                elif uses_bound_scalar(written[index], binding_names):
-                    return None
-            elif bitint:
-                return None
-            continue
-        if ref.get("kind") != "DeclRefExpr":
-            continue
-        declaration = (ref.get("referencedDecl") or {}).get("id")
-        if not isinstance(declaration, str):
-            continue
-        binding = bindings.get(declaration)
-        if binding is None and element is not None:
-            # Canonical array types can retain a bound from an earlier pattern.
-            # Its scalar type and depth/index must still identify a local slot.
-            canonical = array_bound_parameter(declaration)
-            candidates = [key for key, value in bindings.items() if value == canonical]
-            if len(candidates) == 1:
-                declaration = candidates[0]
-                binding = canonical
-        if binding is None:
-            continue
-        spelling, depth, position = binding
-        if "<" in spelling or (element is None and kind != spelling):
-            return None
-        prefix = "auto-" if spelling == "auto" else ""
-        slot = f"{prefix}non-type-parameter-{depth}-{position}"
-        resolved[index] = slot if element is None else f"{element}[{slot}]"
-        used.add(declaration)
-    return resolved if used == bindings.keys() else None
-
-
-def _is_concrete_builtin_argument(node: dict[str, Any]) -> bool:
-    types = ast_inner(node)
-    return len(types) == 1 and types[0].get("kind") == "BuiltinType"
-
-
-def _dependent_array_argument(
-    argument: dict[str, Any], node: dict[str, Any]
-) -> tuple[str, dict[str, Any]] | None:
-    """Recognize a simple array whose bound is a direct parameter reference."""
-    if node.get("kind") == "QualType":
-        qualified = ast_inner(node)
-        if len(qualified) != 1 or not isinstance(qualified[0], dict):
-            return None
-        node = qualified[0]
-    if node.get("kind") != "DependentSizedArrayType":
-        return None
-    children = ast_inner(node)
-    if len(children) != 2 or any(not isinstance(c, dict) for c in children):
-        return None
-    element_type, ref = children
-    if element_type.get("kind") not in ("BuiltinType", "TemplateTypeParmType"):
-        return None
-    bound = (ref.get("referencedDecl") or {}).get("name")
-    spelled = (argument.get("type") or {}).get("qualType")
-    suffix = f"[{bound}]"
-    if not bound or not isinstance(spelled, str) or not spelled.endswith(suffix):
-        return None
-    return spelled.removesuffix(suffix), ref
 
 
 def collect_specialization_record(

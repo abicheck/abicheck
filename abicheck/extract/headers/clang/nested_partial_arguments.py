@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from ....model.qualified_name_split import skip_template_arguments
@@ -505,3 +505,126 @@ def resolve_nested_argument(
             return None
         arguments.append(argument_text)
     return f"{canonical_name}<{', '.join(arguments)}>", used
+
+
+def resolve_partial_parameters(
+    arguments: list[dict[str, Any]],
+    param_kinds: Sequence[str | None] | None,
+    bindings: dict[str, tuple[str, int, int]],
+    array_bound_parameter: Callable[[str], tuple[str, int, int] | None],
+    binding_names: dict[str, str],
+    written_arguments: Callable[[], tuple[str, ...] | None],
+    bitint_alias_names: Callable[[str], set[str]],
+) -> dict[int, str] | None:
+    """Match scalar references by AST declaration ID, then spell by parameter order."""
+    if not bindings:
+        return {}
+    if param_kinds is None:
+        return None
+    resolved = {}
+    used = set()
+    written: tuple[str, ...] | None = None
+    read_written = False
+    for index, (argument, kind) in enumerate(zip(arguments, param_kinds)):
+        inner = ast_inner(argument)
+        if len(inner) != 1 or not isinstance(inner[0], dict):
+            continue
+        array = _dependent_array_argument(argument, inner[0])
+        if array is not None:
+            element, ref = array
+        elif argument.get("isExpr"):
+            element, ref = None, inner[0]
+        else:
+            spelling = (argument.get("type") or {}).get("qualType") or ""
+            bitint = inner[0].get("kind") == "DependentBitIntType"
+            if kind is not None or (not bitint and "<" not in spelling):
+                continue
+            if not read_written:
+                written = written_arguments()
+                read_written = True
+            if (
+                written is not None
+                and index < len(written) <= len(arguments)
+                and all(
+                    _is_concrete_builtin_argument(tail)
+                    for tail in arguments[len(written) :]
+                )
+            ):
+                if bitint:
+                    width = resolve_bitint_argument(
+                        inner[0],
+                        written[index],
+                        bindings,
+                        binding_names,
+                        bitint_alias_names,
+                    )
+                    if width is None:
+                        return None
+                    resolved[index], width_declaration = width
+                    used.add(width_declaration)
+                    continue
+                nested = resolve_nested_argument(
+                    argument, written[index], bindings, binding_names
+                )
+                if nested is not None and nested[1]:
+                    resolved[index] = nested[0]
+                    used.update(nested[1])
+                elif uses_bound_scalar(written[index], binding_names):
+                    return None
+            elif bitint:
+                return None
+            continue
+        if ref.get("kind") != "DeclRefExpr":
+            continue
+        declaration = (ref.get("referencedDecl") or {}).get("id")
+        if not isinstance(declaration, str):
+            continue
+        binding = bindings.get(declaration)
+        if binding is None and element is not None:
+            # Canonical array types can retain a bound from an earlier pattern.
+            # Its scalar type and depth/index must still identify a local slot.
+            canonical = array_bound_parameter(declaration)
+            candidates = [key for key, value in bindings.items() if value == canonical]
+            if len(candidates) == 1:
+                declaration = candidates[0]
+                binding = canonical
+        if binding is None:
+            continue
+        spelling, depth, position = binding
+        if "<" in spelling or (element is None and kind != spelling):
+            return None
+        prefix = "auto-" if spelling == "auto" else ""
+        slot = f"{prefix}non-type-parameter-{depth}-{position}"
+        resolved[index] = slot if element is None else f"{element}[{slot}]"
+        used.add(declaration)
+    return resolved if used == bindings.keys() else None
+
+
+def _is_concrete_builtin_argument(node: dict[str, Any]) -> bool:
+    types = ast_inner(node)
+    return len(types) == 1 and types[0].get("kind") == "BuiltinType"
+
+
+def _dependent_array_argument(
+    argument: dict[str, Any], node: dict[str, Any]
+) -> tuple[str, dict[str, Any]] | None:
+    """Recognize a simple array whose bound is a direct parameter reference."""
+    if node.get("kind") == "QualType":
+        qualified = ast_inner(node)
+        if len(qualified) != 1 or not isinstance(qualified[0], dict):
+            return None
+        node = qualified[0]
+    if node.get("kind") != "DependentSizedArrayType":
+        return None
+    children = ast_inner(node)
+    if len(children) != 2 or any(not isinstance(c, dict) for c in children):
+        return None
+    element_type, ref = children
+    if element_type.get("kind") not in ("BuiltinType", "TemplateTypeParmType"):
+        return None
+    bound = (ref.get("referencedDecl") or {}).get("name")
+    spelled = (argument.get("type") or {}).get("qualType")
+    suffix = f"[{bound}]"
+    if not bound or not isinstance(spelled, str) or not spelled.endswith(suffix):
+        return None
+    return spelled.removesuffix(suffix), ref
