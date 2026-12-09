@@ -203,7 +203,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     ),
     "pe": frozenset(["binary", "layout"]),
     "pointer_levels": frozenset(
-        ["binary", "declarations", "layout", "provenance", "semantic_ir", "types"]
+        ["binary", "debug", "declarations", "layout", "provenance", "semantic_ir", "types"]
     ),
     "protected_visibility": frozenset(["binary"]),
     "python_api": frozenset(["declarations"]),
@@ -211,7 +211,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "reserved_fields": frozenset(["binary", "declarations", "provenance", "types"]),
     "stdlib_impl": frozenset(["binary", "declarations", "types"]),
     "standalone_spirv": frozenset(["binary"]),
-    "llvm_bitcode": frozenset(["binary"]),
+    "llvm_bitcode": frozenset(["binary", "provenance"]),
     "fortran_module": frozenset(["binary"]),
     "sycl": frozenset(["declarations"]),
     "symbol_renames": frozenset(

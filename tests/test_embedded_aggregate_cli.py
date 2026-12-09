@@ -107,8 +107,12 @@ def test_unnamed_union_of_header_variable(
             ],
         )
         assert dumped.exit_code == 0, dumped.output
-        facts = json.loads(stored.read_text())["sections"]["declarations"]["extensions"]
-        shapes = facts["abicheck.variable_embedded_aggregates"]
+        declarations = json.loads(stored.read_text())["sections"]["declarations"]
+        assert all(
+            "embedded_aggregate" not in row
+            for row in declarations["payload"]["variables"]
+        )
+        shapes = declarations["extensions"]["abicheck.variable_embedded_aggregates"]
         (shape,) = shapes.values()
         assert shape == [
             "union",

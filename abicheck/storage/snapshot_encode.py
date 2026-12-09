@@ -129,26 +129,9 @@ _LEAF = _IMMUTABLE_LEAF_TYPES
 def _encode_value(obj: Any) -> Any:
     """Project one model value into its JSON-shaped, detached equivalent.
 
-    This is the *single* structural walk of the snapshot tree. It replaces
-    the former ``dataclasses.asdict(snap)`` followed by a second full
-    ``_sets_to_lists(...)`` pass: those built two complete container trees
-    where one suffices, so the encoder's transient peak was roughly twice
-    the encoded size before anything had been written.
-
-    Semantics are ``asdict``'s, fused with the set-to-sorted-list conversion
-    the second pass used to perform (``asdict`` leaves sets alone, and
-    ``json.dumps`` raises ``TypeError`` on one):
-
-    * a dataclass instance becomes a plain ``dict`` of its fields;
-    * ``set``/``frozenset`` becomes a sorted ``list`` (elements are *not*
-      recursed into, matching the pass this replaces);
-    * ``list``/``tuple`` keep their type and are recursed into;
-    * ``dict`` keeps its keys as-is and recurses into its values -- keys are
-      left alone deliberately, since ``asdict`` recursing into a *key* is
-      what made an ``OccurrenceId``-keyed mapping raise (unhashable dict
-      key) rather than encode;
-    * any other leaf is shared when provably immutable, and deep-copied
-      otherwise.
+    One walk encodes dataclass fields, preserves list and tuple types, and
+    sorts sets into lists. Dictionary keys stay intact so dataclass keys
+    remain hashable. Immutable leaves are shared and other leaves copied.
     """
     cls = type(obj)
     if cls in _IMMUTABLE_LEAF_TYPES:
@@ -416,7 +399,7 @@ def snapshot_to_dict(snap: AbiSnapshot) -> dict[str, Any]:
     refuse_lossy_flattening(snap)
     refuse_flat_module_snapshot(snap)
     _refuse_macho_object_sizes(snap)
-    return _snapshot_to_dict(snap, _encode_value)
+    return _snapshot_to_dict(snap, _encode_value, flat_variable_aggregates=True)
 
 
 def _refuse_macho_object_sizes(snap: AbiSnapshot) -> None:
@@ -446,11 +429,17 @@ def flat_document_and_carriers(
     hashes them with it (the `evidence` digest). The two are produced
     together so a caller never holds one without the other. A writer still
     calls `wire_extensions.refuse_unwritable_extensions` first."""
-    return _snapshot_to_dict(snap, _encode_value), extensions_of(snap)
+    return _snapshot_to_dict(
+        snap, _encode_value, flat_variable_aggregates=True
+    ), extensions_of(snap)
 
 
 def _snapshot_to_dict(
-    snap: AbiSnapshot, encode: Any, keys: frozenset[str] | None = None
+    snap: AbiSnapshot,
+    encode: Any,
+    keys: frozenset[str] | None = None,
+    *,
+    flat_variable_aggregates: bool = False,
 ) -> dict[str, Any]:
     """`snapshot_to_dict`, walking the model with *encode* --
     :func:`_encode_value`, or :func:`_encode_value_sorted` for a document
@@ -486,8 +475,14 @@ def _snapshot_to_dict(
         if isinstance(var, dict):
             if var.get("initializer_hex") is None:
                 var.pop("initializer_hex", None)
-            if keys is not None or var.get("embedded_aggregate") is None:
-                var.pop("embedded_aggregate", None)  # declarations extension on disk
+    # Sectioned snapshots carry these shapes in an optional extension. The
+    # public flat format also has to carry them, inline with each variable.
+    if flat_variable_aggregates and "variables" in d:
+        for row, variable in zip(
+            d["variables"], snap.declarations.variables, strict=True
+        ):
+            if variable.embedded_aggregate is not None:
+                row["embedded_aggregate"] = encode(variable.embedded_aggregate)
     d = _expand_stale_fact_families(d, snap)
     # Runtime-only source-read licence — never persisted, by design. Writing it
     # would let a stored snapshot grant itself permission to re-read whatever

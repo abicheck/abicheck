@@ -59,7 +59,6 @@ from .record_extension_values import (
     VARIABLE_EMBEDDED_AGGREGATES,
     capture_record_values,
     capture_variable_aggregates,
-    restore_variable_aggregates,
 )
 from .standalone_module_facts import apply_standalone_modules, sync_standalone_modules
 from .sycl_extension_facts import (
@@ -723,10 +722,12 @@ def apply_model_extension_facts(snap: Any) -> None:
             label = descriptor.name.removeprefix("abicheck.").replace("_", " ")
             raise SnapshotError(f"unreadable {label}: {traits.diagnostics}")
     if _blocked_reason(snap, VARIABLE_EMBEDDED_AGGREGATES.section) is None:
-        restore_variable_aggregates(
-            snap.declarations.variables,
-            read_extension_fact(snap, VARIABLE_EMBEDDED_AGGREGATES),
-        )
+        aggregates = read_extension_fact(snap, VARIABLE_EMBEDDED_AGGREGATES)
+        if aggregates.is_present and aggregates.value is not None:
+            for variable in snap.declarations.variables:
+                variable.embedded_aggregate = aggregates.value.get(variable.mangled)
+        elif aggregates.status is FactStatus.FAILED:
+            raise SnapshotError("unreadable variable embedded aggregates")
     _apply_binary_purity(snap)
     _apply_typedef_origins(snap)
     _apply_std_reexports(snap)

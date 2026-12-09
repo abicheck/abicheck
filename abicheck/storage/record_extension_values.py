@@ -6,8 +6,6 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from ..errors import SnapshotError
-from ..model.availability import FactStatus
 from ..model.declarations import Variable
 from ..model.entities import (
     DirectBase,
@@ -27,7 +25,6 @@ __all__ = [
     "VARIABLE_EMBEDDED_AGGREGATES",
     "capture_variable_aggregates",
     "decode_embedded_aggregate",
-    "restore_variable_aggregates",
     "capture_record_values",
 ]
 
@@ -222,16 +219,6 @@ def capture_variable_aggregates(
             values[name] = variable.embedded_aggregate
         seen.add(name)
     return values
-
-
-def restore_variable_aggregates(
-    variables: Iterable[Variable], fact: Fact[dict[str, EmbeddedAggregate]]
-) -> None:
-    if fact.is_present and fact.value is not None:
-        for variable in variables:
-            variable.embedded_aggregate = fact.value.get(variable.mangled)
-    elif fact.status is FactStatus.FAILED:
-        raise SnapshotError("unreadable variable embedded aggregates")
 
 
 def _instantiated_base_patterns(value: Any) -> dict[str, tuple[str, ...]]:

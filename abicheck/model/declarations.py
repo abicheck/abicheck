@@ -565,7 +565,9 @@ class Variable:
     initializer_hex: str | None = field(default=None, kw_only=True)
     # Member declarations of a by-value unnamed aggregate. None means the
     # producer did not establish a shape for this variable.
-    embedded_aggregate: EmbeddedAggregate | None = field(default=None, kw_only=True)
+    embedded_aggregate: EmbeddedAggregate | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
     # See ``Function.explicit_instantiation_fact``: a static data member of an
     # explicitly instantiated class template, or a namespace-scope template
     # variable instance.

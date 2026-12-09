@@ -464,6 +464,12 @@ def _fingerprint_renames_support(
         ]
         where = "both sides" if len(missing) == 2 else f"the {missing[0]} side"
         return False, f"missing ELF metadata on {where}"
+    if not (old.elf_only_mode or new.elf_only_mode):
+        return False, (
+            "neither side was dumped in elf_only_mode (both carry headers or "
+            "debug info); fingerprint rename matching runs only on stripped, "
+            "symbol-only dumps"
+        )
     if not (_uses_symbol_only_fingerprints(old) or _uses_symbol_only_fingerprints(new)):
         return False, (
             "both sides carry callable declaration evidence; fingerprint "
@@ -473,8 +479,10 @@ def _fingerprint_renames_support(
 
 
 def _uses_symbol_only_fingerprints(snap: AbiSnapshot) -> bool:
+    if not snap.elf_only_mode:
+        return False
     debug = snap.declarations.debug_layout
-    return snap.elf_only_mode and (debug is None or not debug.function_signatures)
+    return debug is None or not debug.function_signatures
 
 
 @registry.detector("fingerprint_renames", requires_support=_fingerprint_renames_support)
