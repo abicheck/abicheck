@@ -45,7 +45,7 @@ from .semantic_ir_codec import semantic_ir_from_document, semantic_ir_to_documen
 
 __all__ = ["load_or_observe"]
 
-_CACHE_BACKEND = "header-observation-v2"
+_CACHE_BACKEND = "header-observation-v3"
 
 # The payload is private to one extractor build. Unlike the public snapshot
 # codec, it retains internal fields needed to bind under another export table.

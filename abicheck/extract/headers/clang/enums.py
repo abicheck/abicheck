@@ -37,6 +37,7 @@ from typing import Any
 
 from ....model import EnumMember, EnumType, Fact
 from ....model.identity import entity_id_for_enum
+from ....model.unnamed_enums import unnamed_enumerators
 from .ast_inner import ast_inner
 from .context import (
     _Decl,
@@ -81,7 +82,9 @@ def parse_enums(
         name = str(node.get("name", "")) or typedef_names_by_enum_id.get(
             str(node.get("id", "")), ""
         )
-        if not name or name.startswith("__"):
+        if name.startswith("__") or (
+            not name and entry.access in ("private", "protected")
+        ):
             continue
         members: list[EnumMember] = []
         # C/C++ enumerator values auto-increment from the previous one
@@ -96,6 +99,13 @@ def parse_enums(
             value = explicit if explicit is not None else next_value
             members.append(EnumMember(name=str(child.get("name", "")), value=value))
             next_value = value + 1
+        if not name:
+            result.extend(
+                unnamed_enumerators(
+                    members, entry.scope_path, entry.scope, _source_location(entry)
+                )
+            )
+            continue
         # See RecordType.qualified_name (_build_record) for why this is
         # only set when it differs from the bare name; entry.scope is a
         # clean structural fact from clang's tree-shaped AST, so an empty

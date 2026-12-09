@@ -16,7 +16,6 @@ from collections.abc import Mapping
 
 from .generation_spelling_types import GenerationSpellingChange
 
-__all__ = ["SPELLING_MIGRATIONS"]
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     1: GenerationSpellingChange("85d745b9a (#1538): first stamp, no rewrite."),
     2: GenerationSpellingChange(
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     141: GenerationSpellingChange("Capture DPC++ image aspect numbering."),
     142: GenerationSpellingChange("Re-dump for C++ deduction guides."),
     143: GenerationSpellingChange("Deduction guide details and standalone SPIR-V."),
+    144: GenerationSpellingChange("Record constants from unnamed public enums."),
 }

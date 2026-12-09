@@ -116,6 +116,7 @@ from .model.identity import EntityId, EntityKind
 from .model.lambda_call_kinds import observed_lambda_call_kinds
 from .model.semantic_ir_legacy_adapter import semantic_ir_covers_kind
 from .model.snapshot_reliability import family_reliable
+from .model.unnamed_enums import comparable_enum_declarations
 
 #: Back-compat alias: the ADR-063 Phase 6 typedef cutover moved this
 #: predicate into ``diff_typedefs.py`` with the rest of its family, but
@@ -1057,21 +1058,14 @@ def _diff_type_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Ch
 def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     changes: list[Change] = []
     excl = _exclude_stdlib_namespaces(old, new)
-    # Namespace-qualified matching (build_type_map/lookup_matched_type,
-    # generalized from RecordType in PR #608 follow-up): two distinct enums
-    # sharing a bare leaf name in different namespaces must not cross-match
-    # across old/new the way a plain ``{e.name: e}`` dict would.
-    old_map = _build_type_map(
-        e
-        for e in old.declarations.enums
-        if not _is_non_abi_surface_type(e.name, exclude_stdlib_namespaces=excl)
+    old_map, new_map = (
+        _build_type_map(
+            enum
+            for enum in enums
+            if not _is_non_abi_surface_type(enum.name, exclude_stdlib_namespaces=excl)
+        )
+        for enums in comparable_enum_declarations(old, new)
     )
-    new_map = _build_type_map(
-        e
-        for e in new.declarations.enums
-        if not _is_non_abi_surface_type(e.name, exclude_stdlib_namespaces=excl)
-    )
-    # A wholly-removed (or added) enum is stored in snap.enums, NOT snap.types, so the TYPE_REMOVED loop in _diff_types() never sees it, so the removal went silently undetected (case78). Emit it here, guarded by the same stripped-binary suppression _diff_types uses so a stripped new side can't manufacture phantom removals.
     suppress_removed = _removals_are_unconfirmed(old, new)
     argument_paths = None
 

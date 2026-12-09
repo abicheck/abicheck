@@ -71,7 +71,7 @@ def test_clang_observation_does_not_store_missing_builtin_layout(
         return decl.return_type_abi_fact
 
     assert builtin_fact() is None
-    assert not list(backend_cache_dir("header-observation-v2").glob("*.json"))
+    assert not list(backend_cache_dir("header-observation-v3").glob("*.json"))
     evidence = layout
     recovered = builtin_fact()
     assert recovered is not None and recovered.is_present
