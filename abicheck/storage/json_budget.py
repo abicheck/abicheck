@@ -88,6 +88,9 @@ _NON_BRACKET_BYTES = bytes(b for b in range(256) if b not in b"{}[]")
 #: is the nesting depth after each bracket.
 #: Bytes of *raw* :func:`_within_budget` examines at a time.
 _FAST_PATH_CHUNK = 1 << 22
+#: Dense escapes are cheaper in the C regex token scanner than in the
+#: per-escape masking loop, especially for a single large quoted string.
+_FAST_PATH_BACKSLASH_LIMIT = 4096
 _DEPTH_STEP = bytes.maketrans(b"{[}]", b"\x02\x02\x00\x00")
 
 _OPEN_TOKENS = (b"{", b"[")
@@ -160,6 +163,8 @@ def _mask_string_escapes(chunk: bytes) -> bytes | None:
     The token scanner treats any backslash pair inside a string as part of
     that string. An escape outside a string needs the original scanner.
     """
+    if chunk.count(b"\\") > _FAST_PATH_BACKSLASH_LIMIT:
+        return None
     masked = bytearray(chunk)
     inside = False
     previous = 0

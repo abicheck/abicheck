@@ -263,7 +263,8 @@ def test_snapshot_from_dict_never_aliases_a_callers_document(tmp_path: Path) -> 
 
 
 def test_load_strips_raw_locations_without_rewriting_unmarked_records(monkeypatch):
-    from abicheck.storage import closure_marker_walk, snapshot_load_normalization
+    from abicheck import qualified_name_segments_walk
+    from abicheck.storage import closure_marker_walk
 
     snap = AbiSnapshot(
         library="lib.so",
@@ -289,12 +290,12 @@ def test_load_strips_raw_locations_without_rewriting_unmarked_records(monkeypatc
                 seen.append(value.name)
         return real(value, rewrite, field_name=field_name)
 
-    monkeypatch.setattr(snapshot_load_normalization, "_walk_rewrite_strings", observe)
+    monkeypatch.setattr(qualified_name_segments_walk, "_walk_rewrite_strings", observe)
     monkeypatch.setattr(closure_marker_walk, "_walk_rewrite_strings", observe)
     assert _dumped(normalize_and_renumber_closure_identities_on_load(snap)) == _dumped(
         expected
     )
-    assert "Unmarked" not in seen
+    assert set(seen) == {"(lambda at /src/a.h:2:3)"}
 
 
 def test_migrated_section_uses_document_validation_without_refreezing(

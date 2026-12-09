@@ -181,6 +181,18 @@ def test_escaped_strings_stay_on_fast_path_across_chunks(monkeypatch, chunk_size
     )
 
 
+def test_escape_dense_chunk_uses_the_token_scan(monkeypatch):
+    import abicheck.storage.json_budget as jb
+
+    monkeypatch.setattr(jb, "_FAST_PATH_BACKSLASH_LIMIT", 8)
+    raw = json.dumps(['\\"[' * 24, {}]).encode()
+    assert not _within_budget(raw, 3)
+    assert _outcome(check_json_container_budget, raw, 3) == "ok"
+    assert _outcome(check_json_container_budget, raw, 2) == _outcome(
+        _check_token_by_token, raw, 2
+    )
+
+
 def test_over_budget_payload_is_rejected_after_one_chunk(monkeypatch):
     """The fast path stops at the first chunk past the budget instead of
     splitting the whole payload first (review: peak memory grew with the
