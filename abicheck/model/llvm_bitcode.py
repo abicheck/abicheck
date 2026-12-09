@@ -60,3 +60,7 @@ class LlvmBitcodeModule:
     global_layouts: dict[str, LlvmObjectLayout] | None = None
     literal_initializers: dict[str, str] | None = None
     symbolic_initializers: dict[str, str] | None = field(default=None, kw_only=True)
+    declarations: dict[str, LlvmFunctionAbi] | None = field(default=None, kw_only=True)
+    referenced_declarations: frozenset[str] = field(
+        default_factory=frozenset, kw_only=True
+    )

@@ -12,7 +12,7 @@ from click.testing import CliRunner
 from abicheck.cli import main
 from abicheck.extract.llvm_bitcode import _library_candidates
 from abicheck.storage.llvm_bitcode_facts import decode_llvm_bitcode
-from abiforge.run.llvm_bitcode import SPIR_VISIBILITY, replay
+from abiforge.run.llvm_bitcode import SPIR_VISIBILITY, replay, replay_imports
 
 
 def test_llvm_global_layout_is_optional_in_stored_records() -> None:
@@ -29,6 +29,28 @@ def test_llvm_global_layout_is_optional_in_stored_records() -> None:
     assert legacy.globals == current.globals
     assert legacy.global_layouts is None
     assert current.global_layouts == {"storage": (8, 8, "i64")}
+
+
+@pytest.mark.integration
+def test_spir_import_abi_live_and_stored(tmp_path: Path) -> None:
+    assembler = shutil.which("llvm-as")
+    if assembler is None or not _library_candidates():
+        pytest.skip("requires llvm-as and a matching libLLVM")
+    rows = replay_imports(tmp_path, assembler)
+    assert set(rows) == {"live", "stored"}
+    assert all(row["matches"] for row in rows.values()), rows
+    old_path = tmp_path / "old.json"
+    legacy = json.loads(old_path.read_text())
+    binary = legacy["sections"]["binary"]["extensions"]["abicheck.llvm_bitcode"]
+    assert set(binary.pop("declarations")) == {"device_dependency", "unused_dependency"}
+    assert binary.pop("referenced_declarations") == ["device_dependency"]
+    assert not binary.get("declaration_layouts")
+    legacy_path = tmp_path / "legacy.json"
+    legacy_path.write_text(json.dumps(legacy))
+    checked = CliRunner().invoke(
+        main, ["compare", str(legacy_path), str(tmp_path / "new.json")]
+    )
+    assert checked.exit_code == 0, checked.output
 
 
 @pytest.mark.integration

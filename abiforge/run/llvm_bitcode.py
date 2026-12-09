@@ -159,14 +159,46 @@ SPIR_VISIBILITY = {
     for side, visibility in (("old", ""), ("new", "hidden "))
 }
 
+SPIR_IMPORTS = {
+    side: (
+        'target triple = "spir64-unknown-unknown"\n'
+        f"declare spir_func i16 @device_dependency(i16 {extension})\n"
+        f"declare spir_func void @unused_dependency({unused_type})\n"
+        "declare i16 @llvm.ctpop.i16(i16)\n"
+        "define spir_func i16 @entry(i16 %value) {\n"
+        "    %count = call i16 @llvm.ctpop.i16(i16 %value)\n"
+        f"    %result = call spir_func i16 @device_dependency(i16 {extension} %count)\n"
+        "    ret i16 %result\n"
+        "}\n"
+    )
+    for side, extension, unused_type in (
+        ("old", "signext", "i16"),
+        ("new", "zeroext", "i32"),
+    )
+}
+EXPECTED_IMPORTS = {("func_params_changed", "device_dependency")}
+
 
 def replay(out: Path, llvm_as: str) -> dict[str, Any]:
+    return _replay_pair(out, llvm_as, {"old": _OLD, "new": _NEW}, EXPECTED)
+
+
+def replay_imports(out: Path, llvm_as: str) -> dict[str, Any]:
+    return _replay_pair(out, llvm_as, SPIR_IMPORTS, EXPECTED_IMPORTS)
+
+
+def _replay_pair(
+    out: Path,
+    llvm_as: str,
+    sources: dict[str, str],
+    expected: set[tuple[str, str]],
+) -> dict[str, Any]:
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     checker = [sys.executable, "-m", "abicheck"]
     modules = []
     snapshots = []
-    for side, source in (("old", _OLD), ("new", _NEW)):
+    for side, source in sources.items():
         ir = out / f"{side}.ll"
         ir.write_text(source)
         module = out / f"{side}.bc"
@@ -205,7 +237,7 @@ def replay(out: Path, llvm_as: str) -> dict[str, Any]:
             else set()
         )
         results[mode] = {
-            "matches": compared.exit == 4 and findings == EXPECTED,
+            "matches": compared.exit == 4 and findings == expected,
             "findings": sorted(findings),
             "comparison": compared.to_json(),
         }
@@ -217,11 +249,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("--llvm-as", default="llvm-as")
+    parser.add_argument("--imports", action="store_true", help="compare SPIR imports")
     args = parser.parse_args()
     llvm_as = shutil.which(args.llvm_as)
     if not llvm_as:
         parser.error(f"assembler not found: {args.llvm_as}")
-    return int(not all(row["matches"] for row in replay(args.out, llvm_as).values()))
+    run = replay_imports if args.imports else replay
+    return int(not all(row["matches"] for row in run(args.out, llvm_as).values()))
 
 
 if __name__ == "__main__":

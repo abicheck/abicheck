@@ -103,6 +103,8 @@ def _load_library(path: str) -> c.CDLL:
         "LLVMABIAlignmentOfType": (_UINT, _PTR, _PTR),
         "LLVMOffsetOfElement": (c.c_uint64, _PTR, _PTR, _UINT),
         "LLVMIsDeclaration": (c.c_int, _PTR),
+        "LLVMGetIntrinsicID": (_UINT, _PTR),
+        "LLVMGetFirstUse": (_PTR, _PTR),
         "LLVMGetValueName2": (_PTR, _PTR, c.POINTER(_SIZE)),
         "LLVMGlobalGetValueType": (_PTR, _PTR),
         "LLVMGetReturnType": (_PTR, _PTR),
@@ -442,16 +444,25 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
             )
 
         lookup = layout_for if target is not None else None
-        definitions = {}
+        definitions: dict[str, LlvmFunctionAbi] = {}
+        declarations: dict[str, LlvmFunctionAbi] = {}
+        referenced_declarations: set[str] = set()
         codes, length = _attribute_codes(llvm), _SIZE()
         fn = llvm.LLVMGetFirstFunction(module)
         while fn:
-            if not llvm.LLVMIsDeclaration(fn):
+            is_declaration = llvm.LLVMIsDeclaration(fn)
+            if not is_declaration or not llvm.LLVMGetIntrinsicID(fn):
                 value = llvm.LLVMGetValueName2(fn, c.byref(length))
                 name = _llvm_name(c.string_at(value, length.value))
-                if name in definitions:
+                if name in definitions or name in declarations:
                     raise ValueError("LLVM module has a repeated function name")
-                definitions[name] = _function(llvm, fn, codes, lookup)
+                function = _function(llvm, fn, codes, lookup)
+                if is_declaration:
+                    declarations[name] = function
+                    if llvm.LLVMGetFirstUse(fn):
+                        referenced_declarations.add(name)
+                else:
+                    definitions[name] = function
             fn = llvm.LLVMGetNextFunction(fn)
         objects, object_layouts, initializers, symbolic = _global_objects(
             llvm, module, lookup
@@ -465,6 +476,8 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
             object_layouts,
             initializers,
             symbolic_initializers=symbolic,
+            declarations=declarations,
+            referenced_declarations=frozenset(referenced_declarations),
         )
     finally:
         if module.value:

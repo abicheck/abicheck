@@ -57,41 +57,19 @@ def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
     if not isinstance(document, dict):
         raise TypeError("expected an LLVM module inventory")
     target, layout = document.get("target"), document.get("data_layout")
-    definitions = document.get("definitions")
-    callable_layouts = document.get("callable_layouts", {})
     version = document.get("reader_version")
-    if (
-        not isinstance(target, str)
-        or not isinstance(layout, str)
-        or not isinstance(definitions, dict)
-        or not isinstance(callable_layouts, dict)
-        or callable_layouts.keys() - definitions.keys()
-    ):
-        raise TypeError("invalid LLVM module target or definitions")
+    if not isinstance(target, str) or not isinstance(layout, str):
+        raise TypeError("invalid LLVM module target or data layout")
     if version is not None and (
         not isinstance(version, (list, tuple))
         or len(version) != 3
         or not all(type(x) is int and x >= 0 for x in version)
     ):
         raise TypeError("invalid LLVM reader version")
-    functions = {}
-    for name, row in definitions.items():
-        if (
-            not isinstance(name, str)
-            or not name
-            or not isinstance(row, (list, tuple))
-            or len(row) != 6
-            or not isinstance(row[1], (list, tuple))
-            or type(row[2]) is not bool
-            or not all(type(x) is int and x >= 0 for x in row[3:])
-        ):
-            raise TypeError("invalid LLVM function ABI record")
-        slots = (row[0], *row[1])
-        layout_rows = callable_layouts.get(name, ((),) * len(slots))
-        if not isinstance(layout_rows, (list, tuple)) or len(layout_rows) != len(slots):
-            raise TypeError("invalid LLVM callable layouts")
-        result, *parameters = map(_value_abi, slots, layout_rows)
-        functions[name] = LlvmFunctionAbi(result, tuple(parameters), *row[2:])
+    functions = _functions(
+        document.get("definitions"), document.get("callable_layouts", {})
+    )
+    declarations, referenced = _declarations(document, functions)
     globals_by_name = _global_objects(document.get("globals"))
     initializers = _initializers(
         document, globals_by_name, ("integer_initializers", "literal_initializers")
@@ -108,7 +86,61 @@ def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
         _object_layouts(document.get("global_layouts"), globals_by_name),
         initializers,
         symbolic_initializers=symbolic,
+        declarations=declarations,
+        referenced_declarations=referenced,
     )
+
+
+def _functions(records: Any, layouts: Any) -> dict[str, LlvmFunctionAbi]:
+    if (
+        not isinstance(records, dict)
+        or not isinstance(layouts, dict)
+        or layouts.keys() - records.keys()
+    ):
+        raise TypeError("invalid LLVM function inventory")
+    functions = {}
+    for name, row in records.items():
+        if (
+            not isinstance(name, str)
+            or not name
+            or not isinstance(row, (list, tuple))
+            or len(row) != 6
+            or not isinstance(row[1], (list, tuple))
+            or type(row[2]) is not bool
+            or not all(type(x) is int and x >= 0 for x in row[3:])
+        ):
+            raise TypeError("invalid LLVM function ABI record")
+        slots = (row[0], *row[1])
+        layout_rows = layouts.get(name, ((),) * len(slots))
+        if not isinstance(layout_rows, (list, tuple)) or len(layout_rows) != len(slots):
+            raise TypeError("invalid LLVM callable layouts")
+        result, *parameters = map(_value_abi, slots, layout_rows)
+        functions[name] = LlvmFunctionAbi(result, tuple(parameters), *row[2:])
+    return functions
+
+
+def _declarations(
+    document: dict[str, Any], definitions: dict[str, LlvmFunctionAbi]
+) -> tuple[dict[str, LlvmFunctionAbi] | None, frozenset[str]]:
+    if (
+        not {"declarations", "declaration_layouts", "referenced_declarations"}
+        & document.keys()
+    ):
+        return None, frozenset()
+    declarations = _functions(
+        document.get("declarations"), document.get("declaration_layouts", {})
+    )
+    referenced = document.get("referenced_declarations")
+    if (
+        declarations.keys() & definitions.keys()
+        or not isinstance(referenced, (list, tuple))
+        or any(
+            not isinstance(name, str) or name not in declarations for name in referenced
+        )
+        or len(set(referenced)) != len(referenced)
+    ):
+        raise TypeError("invalid LLVM declaration references")
+    return declarations, frozenset(referenced)
 
 
 def _global_objects(data: Any) -> dict[str, LlvmGlobalAbi] | None:
@@ -196,6 +228,25 @@ def _object_layout(row: Any) -> LlvmObjectLayout:
     return LlvmObjectLayout(*row)
 
 
+def _encode_functions(
+    document: dict[str, Any],
+    records: dict[str, LlvmFunctionAbi],
+    function_field: str,
+    layout_field: str,
+) -> None:
+    functions = {}
+    layouts = {}
+    for name, function in records.items():
+        slots = (function.result, *function.parameters)
+        result, *parameters = ((slot.spelling, slot.attributes) for slot in slots)
+        functions[name] = (result, parameters, *function[2:])
+        if any(slot.layouts for slot in slots):
+            layouts[name] = tuple(slot.layouts for slot in slots)
+    document[function_field] = functions
+    if layouts:
+        document[layout_field] = layouts
+
+
 def encode_llvm_bitcode(module: LlvmBitcodeModule) -> dict[str, Any]:
     # Keep the original function record shape for pre-layout readers.
     document: dict[str, Any] = {
@@ -205,17 +256,12 @@ def encode_llvm_bitcode(module: LlvmBitcodeModule) -> dict[str, Any]:
         "globals": module.globals,
         "global_layouts": module.global_layouts,
     }
-    definitions = {}
-    callable_layouts = {}
-    for name, function in module.definitions.items():
-        slots = (function.result, *function.parameters)
-        result, *parameters = ((slot.spelling, slot.attributes) for slot in slots)
-        definitions[name] = (result, parameters, *function[2:])
-        if any(slot.layouts for slot in slots):
-            callable_layouts[name] = tuple(slot.layouts for slot in slots)
-    document["definitions"] = definitions
-    if callable_layouts:
-        document["callable_layouts"] = callable_layouts
+    _encode_functions(document, module.definitions, "definitions", "callable_layouts")
+    if module.declarations is not None:
+        _encode_functions(
+            document, module.declarations, "declarations", "declaration_layouts"
+        )
+        document["referenced_declarations"] = sorted(module.referenced_declarations)
     if module.literal_initializers and module.globals:
         # Keep the older field for immutable scalar integers. Older readers
         # can still compare those values without interpreting the newer field.

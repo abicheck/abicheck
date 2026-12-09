@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compare the ABI and binding of standalone LLVM module definitions."""
+"""Compare definitions and referenced declarations in standalone LLVM modules."""
 
 from __future__ import annotations
 
@@ -95,7 +95,11 @@ def _native_export_visibility_change(
 
 
 def _type_changes(
-    name: str, before: LlvmFunctionAbi, after: LlvmFunctionAbi
+    name: str,
+    before: LlvmFunctionAbi,
+    after: LlvmFunctionAbi,
+    *,
+    imported: bool = False,
 ) -> list[Change]:
     changes = []
     if _slot_changed(before.result, after.result):
@@ -105,6 +109,9 @@ def _type_changes(
                 symbol=name,
                 old=_slot_spelling(before.result),
                 new=_slot_spelling(after.result),
+                description=f"LLVM import {name} changed its return ABI."
+                if imported
+                else None,
             )
         )
     if (
@@ -121,6 +128,9 @@ def _type_changes(
                 symbol=name,
                 old=_parameters(before),
                 new=_parameters(after),
+                description=f"LLVM import {name} changed its parameter ABI."
+                if imported
+                else None,
             )
         )
     if before.calling_convention != after.calling_convention:
@@ -130,12 +140,34 @@ def _type_changes(
                 symbol=name,
                 old=str(before.calling_convention),
                 new=str(after.calling_convention),
-                description=f"LLVM calling convention changed for {name}.",
+                description=(
+                    f"LLVM import {name} changed its calling convention."
+                    if imported
+                    else f"LLVM calling convention changed for {name}."
+                ),
             )
         )
-    if binding := _binding_change(name, before.linkage, after.linkage):
+    if not imported and (
+        binding := _binding_change(name, before.linkage, after.linkage)
+    ):
         changes.append(binding)
     return changes
+
+
+def _import_changes(
+    before: LlvmBitcodeModule, after: LlvmBitcodeModule
+) -> list[Change]:
+    previous, current = before.declarations, after.declarations
+    if previous is None or current is None:
+        return []
+    return [
+        change
+        for name in sorted(
+            before.referenced_declarations & after.referenced_declarations
+        )
+        if not name.startswith("llvm.")
+        for change in _type_changes(name, previous[name], current[name], imported=True)
+    ]
 
 
 def _object_type(value: LlvmGlobalAbi) -> tuple[str, int, int]:
@@ -334,4 +366,8 @@ def _diff_llvm_bitcode(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             )
         ):
             changes.append(visibility)
-    return changes + _object_changes(before, after, native_elf_visibility)
+    return (
+        changes
+        + _import_changes(before, after)
+        + _object_changes(before, after, native_elf_visibility)
+    )
