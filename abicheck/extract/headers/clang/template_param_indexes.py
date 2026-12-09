@@ -114,16 +114,28 @@ class TemplateParamIndexes:
 def enum_parameter_types(
     template: str, node: dict[str, Any], enums: set[str]
 ) -> list[str | None]:
-    """Resolve proven namespace enum types at their template argument positions."""
+    """Index enum names and references to earlier direct type parameters.
+
+    A row entry like "#0" defers type resolution to the concrete argument at
+    that position. The prefix cannot be part of a C++ qualified enum name.
+    """
     types: list[str | None] = []
     parameters: set[str] = set()
+    type_parameters: dict[str, int] = {}
     scope = template.rpartition("::")[0]
     for child in ast_inner(node):
         kind = child.get("kind")
         if kind == "NonTypeTemplateParmDecl":
             info = child.get("type") or {}
             spelling = info.get("desugaredQualType") or info.get("qualType")
+            written = info.get("qualType")
             if (
+                isinstance(written, str)
+                and written in type_parameters
+                and not child.get("isParameterPack")
+            ):
+                types.append(f"#{type_parameters[written]}")
+            elif (
                 not isinstance(spelling, str)
                 or spelling.split("::", 1)[0] in parameters
             ):
@@ -140,6 +152,12 @@ def enum_parameter_types(
                 else:
                     types.append(candidates.pop() if len(candidates) == 1 else None)
         elif kind in ("TemplateTypeParmDecl", "TemplateTemplateParmDecl"):
+            if (
+                kind == "TemplateTypeParmDecl"
+                and not child.get("isParameterPack")
+                and isinstance(name := child.get("name"), str)
+            ):
+                type_parameters[name] = len(types)
             types.append(None)
         else:
             break

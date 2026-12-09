@@ -101,7 +101,9 @@ class SpecializationContext:
         # Newer Clang versions can leave a local enum name unqualified.
         return "::".join((*scope, info["qualType"])) in enums
 
-    def _enum_parameter(self, template: str, index: int) -> str | None:
+    def _enum_parameter(
+        self, template: str, index: int, arguments: Sequence[dict[str, Any]] = ()
+    ) -> str | None:
         if self._enum_parameters is None:
             _, enums = self._declarations()
             self._enum_parameters = _register_all(
@@ -109,7 +111,18 @@ class SpecializationContext:
                 lambda qualified, node: enum_parameter_types(qualified, node, enums),
             )
         types = self._enum_parameters.get(template)
-        return types[index] if types is not None and index < len(types) else None
+        spelling = types[index] if types is not None and index < len(types) else None
+        if spelling is None or not spelling.startswith("#"):
+            return spelling
+        position = int(spelling[1:])
+        if position >= len(arguments):
+            return None
+        argument_type = arguments[position].get("type") or {}
+        canonical = argument_type.get("desugaredQualType") or argument_type.get(
+            "qualType"
+        )
+        _, enums = self._declarations()
+        return canonical if isinstance(canonical, str) and canonical in enums else None
 
     def _array_bound_parameter(self, decl_id: str) -> tuple[str, int, int] | None:
         if self._scalar_parameters is None:
@@ -183,6 +196,11 @@ class SpecializationContext:
                 else None
             )
         else:
+            arguments = [
+                child
+                for child in ast_inner(node)
+                if isinstance(child, dict) and child.get("kind") == "TemplateArgument"
+            ]
             spelling = _specialization_spelling(
                 node,
                 name,
@@ -190,14 +208,9 @@ class SpecializationContext:
                 self._indexes.defaults.get(template_name),
                 self._indexes.names.get(template_name),
                 resolved_arguments=_typed_value_arguments(
-                    [
-                        child
-                        for child in ast_inner(node)
-                        if isinstance(child, dict)
-                        and child.get("kind") == "TemplateArgument"
-                    ],
+                    arguments,
                     param_kinds,
-                    lambda index: self._enum_parameter(template_name, index),
+                    lambda index: self._enum_parameter(template_name, index, arguments),
                 ),
             )
         return scope, scope_path, lookup_scope, spelling, scope_known

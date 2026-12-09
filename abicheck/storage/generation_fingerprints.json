@@ -171,7 +171,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "796d513a38cf868a709a266c69588f95fbefb5aacdb3ae4ff2d46efd89e049b4",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "5632f56fa5702d3fa59b1f1fac07afb39820cbb5dc96a0d0b74f5088f4112a0e",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "a86bb9db56735a37a9de194fde952fcb0f594e77aabeb5ed8c562db5001fe8dd",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
@@ -216,7 +216,7 @@
       "abicheck/extract/headers/clang/template_decl_walk.py": "ea3d022f01c86057a69229a5ecaba9d5a7b8a476445678c438dc6662bedfada0",
       "abicheck/extract/headers/clang/template_default_entries.py": "122246dd9bc8f420f658ebeab2a3a253cd532cb3aad76eb2084d3d27c00bed55",
       "abicheck/extract/headers/clang/template_default_spelling.py": "aee49f3bf9bf4a96a3cc062c8b56b5cb5033f29fe9f8b92c11f5421043ae14bd",
-      "abicheck/extract/headers/clang/template_param_indexes.py": "71614be7ae4b648f718312c57a38c2c9b047e5cca9b78516089ef7cd324b43d5",
+      "abicheck/extract/headers/clang/template_param_indexes.py": "ae8eac4b2246c6c6f4e9ca8489adf485c4173305d9afd6982a68dbad455a8f13",
       "abicheck/extract/headers/clang/templates.py": "8277ab5af4aca2caf3fd36091f20acad2999a73557443a2cb2a6951afce72cad",
       "abicheck/extract/headers/clang/type_identity.py": "ae7f05487fe8cc0df0c7fb8d2b1030a5a2ec5ff14195633af2fb01aefcbb7abf",
       "abicheck/extract/headers/clang/typedefs.py": "553982735007f73cb36540244534e6fa26c8c93f9324e9680213c922e1d8e399",
@@ -323,9 +323,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "2259fdb01f553bd78a0337e824c43316208a00979e50522a78f176672e74624e",
+    "fingerprint": "027f703962e723548d6b76dee5c2888de60c837a36d4be04157e89f90f0b7390",
     "generation": 145,
-    "reason": "Preserve LLVM symbolic initializers and normalize references to local literal data"
+    "reason": "Resolve concrete enum value types from earlier class template arguments"
   },
   "resolver": {
     "files": {

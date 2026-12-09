@@ -170,6 +170,13 @@ def test_unsigned_template_argument_is_not_stored_as_negative(tmp_path):
             },
         ),
         (
+            "explicit-dependent-enum-value",
+            "ns::Tag, ns::Tag::first",
+            ("ns::Other, ns::Other::first",),
+            "S<ns::Tag, ns::Tag(0)>",
+            {"S<ns::Tag, ns::Tag(0)>", "S<ns::Other, ns::Other(0)>"},
+        ),
+        (
             "explicit-bool-argument",
             "S<true>",
             ("S<false>",),
@@ -234,7 +241,7 @@ def test_explicit_specialization_field_loss_has_one_owner(
         ]
         assert {r["name"] for r in types if r["name"].startswith("S<")} == owners
     output = tmp_path / "compare.json"
-    subprocess.run(
+    compared = subprocess.run(
         [
             sys.executable,
             "-m",
@@ -247,6 +254,9 @@ def test_explicit_specialization_field_loss_has_one_owner(
         check=False,
     )
     payload = json.loads(output.read_text())
+    if edit_name == "explicit-dependent-enum-value":
+        assert compared.returncode == 4
+        assert payload["verdict"] == "BREAKING"
     assert [
         (row["kind"], row["symbol"])
         for row in payload["changes"]

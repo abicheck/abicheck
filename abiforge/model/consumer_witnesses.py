@@ -18,6 +18,9 @@ PROJECT_CONTROLS = {
     "conditional-noexcept": "void use(){f();}",
     "lookup-original-namespace": "A::X item;",
     "instantiate-in-header": "S<int> item;",
+    "explicit-dependent-enum-value": (
+        "int sibling(S<ns::Other, ns::Other::first> value) { return value.removed; }"
+    ),
     "explicit-bool-argument": "int sibling(S<false> value){return value.removed;}",
     "explicit-type-pack": (
         "int empty(S<> value){return value.removed;} "

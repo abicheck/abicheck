@@ -250,6 +250,20 @@ HEADERS += (
         "int use(S<ns::Tag::red, Max> value) { return value.removed; }",
     ),
     HeaderEdit(
+        "explicit-dependent-enum-value",
+        "explicit-specialization",
+        "namespace ns { enum class Tag { first }; enum class Other { first }; } "
+        "template<class T, T Value> struct S; "
+        "template<> struct S<ns::Tag, ns::Tag::first> { int keep; int removed; }; "
+        "template<> struct S<ns::Other, ns::Other::first> { int keep; int removed; };",
+        "namespace ns { enum class Tag { first }; enum class Other { first }; } "
+        "template<class E, E Key> struct S; "
+        "using Alias = ns::Tag; "
+        "template<> struct S<Alias, static_cast<Alias>(0)> { int keep; }; "
+        "template<> struct S<ns::Other, ns::Other::first> { int keep; int removed; };",
+        "int use(S<ns::Tag, ns::Tag::first> value) { return value.removed; }",
+    ),
+    HeaderEdit(
         "explicit-bool-argument",
         "explicit-specialization",
         "template<bool B> struct S; "
