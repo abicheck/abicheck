@@ -74,6 +74,27 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-type-pack-wrapped-values",
+        "class Key, class... Values",
+        "unsigned First, unsigned... Rest",
+        "int, std::integral_constant<unsigned, First>, std::integral_constant<unsigned, Rest>...",
+        "int, std::integral_constant<unsigned, 1>, std::integral_constant<unsigned, 2>",
+        sibling_params="unsigned First, unsigned... Rest",
+        sibling="char, std::integral_constant<unsigned, First>, std::integral_constant<unsigned, Rest>...",
+        includes=("type_traits",),
+    ),
+    Pattern(
+        "partial-type-pack-wrapped-enums",
+        "class Key, class... Values",
+        "Mode M, Scope S",
+        "int, std::integral_constant<Mode, M>, std::integral_constant<Scope, S>",
+        "int, std::integral_constant<svs::Mode, svs::Mode::first>, std::integral_constant<svs::Scope, svs::Scope::local>",
+        declarations="enum class Mode { first }; enum class Scope { local };",
+        sibling_params="Mode M, Scope S",
+        sibling="char, std::integral_constant<Mode, M>, std::integral_constant<Scope, S>",
+        includes=("type_traits",),
+    ),
+    Pattern(
         "partial-macro-bound-scalar",
         "class T",
         "class Tag, int Count",

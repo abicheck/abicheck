@@ -429,7 +429,12 @@ def structural_parameter_type(node: dict[str, Any]) -> str | None:
 
 
 def _scalar_reference(
-    argument: dict[str, Any], written: str, bindings: _BINDINGS, names: dict[str, str]
+    argument: dict[str, Any],
+    written: str,
+    bindings: _BINDINGS,
+    names: dict[str, str],
+    *,
+    in_type_expansion: bool = False,
 ) -> tuple[str, str] | None:
     nodes = ast_inner(argument)
     if len(nodes) != 1:
@@ -463,7 +468,8 @@ def _scalar_reference(
         return None
     info = ref.get("type") or {}
     expected, depth, position = bindings[local]
-    if pack != expected.endswith("..."):
+    bound_pack = expected.endswith("...")
+    if (pack and not bound_pack) or (bound_pack and not (pack or in_type_expansion)):
         return None
     expected = expected.removesuffix("...")
     if "<" in expected:
@@ -493,6 +499,18 @@ def uses_bound_scalar(written: str, names: dict[str, str]) -> bool:
     return bool(names.keys() & set(re.findall(r"\b[A-Za-z_]\w*\b", written)))
 
 
+def _type_pack_pattern(argument: dict[str, Any]) -> dict[str, Any] | None:
+    nodes = ast_inner(argument)
+    if len(nodes) != 1 or not isinstance(expansion := nodes[0], dict):
+        return None
+    if expansion.get("kind") != "PackExpansionType":
+        return None
+    children = ast_inner(expansion)
+    if len(children) != 1 or not isinstance(pattern := children[0], dict):
+        return None
+    return {"type": pattern.get("type"), "inner": [pattern]}
+
+
 def resolve_nested_argument(
     argument: dict[str, Any],
     written: str,
@@ -500,9 +518,22 @@ def resolve_nested_argument(
     names: dict[str, str],
     *,
     depth: int = 0,
+    in_type_expansion: bool = False,
 ) -> tuple[str, set[str]] | None:
     """Rebuild a template-id using its AST shape and source-level argument order."""
     if depth >= 16:
+        return None
+    if written.endswith("...") and (pattern := _type_pack_pattern(argument)):
+        expanded = resolve_nested_argument(
+            pattern,
+            written[:-3].rstrip(),
+            bindings,
+            names,
+            depth=depth + 1,
+            in_type_expansion=True,
+        )
+        if expanded and any(bindings[key][0].endswith("...") for key in expanded[1]):
+            return expanded[0] + "...", expanded[1]
         return None
     node = _nested_template(argument)
     written_id = _template_id(written)
@@ -560,13 +591,24 @@ def resolve_nested_argument(
             len(nodes) == 1 and nodes[0].get("kind") == "DeclRefExpr"
         ):
             if (
-                resolved := _scalar_reference(child, spelling, bindings, names)
+                resolved := _scalar_reference(
+                    child,
+                    spelling,
+                    bindings,
+                    names,
+                    in_type_expansion=in_type_expansion,
+                )
             ) is None:
                 return None
             argument_text, declaration = resolved
             used.add(declaration)
         elif nested := resolve_nested_argument(
-            child, spelling, bindings, names, depth=depth + 1
+            child,
+            spelling,
+            bindings,
+            names,
+            depth=depth + 1,
+            in_type_expansion=in_type_expansion,
         ):
             argument_text, nested_used = nested
             used.update(nested_used)
@@ -602,7 +644,9 @@ def resolve_partial_parameters(
     used = set()
     written: tuple[str, ...] | None = None
     read_written = False
-    for index, (argument, kind) in enumerate(zip(arguments, param_kinds)):
+    for index, argument in enumerate(arguments):
+        # The record collector flattens additional type arguments of a pack.
+        kind = param_kinds[index] if index < len(param_kinds) else None
         if index in recovered_predicates:
             # The predicate is not a deduced argument. Confirm the scalar
             # binder through the remaining structural arguments.

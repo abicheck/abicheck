@@ -459,6 +459,25 @@ def _assert_sibling_ownership(pattern, symbol, record, types):
             "type-parameter-0-1>>"
         )
         assert any(r["name"] == symbol.replace("::Key", "::Other") for r in types)
+    elif pattern.name.startswith("partial-type-pack-wrapped-"):
+        value, tail = (
+            (
+                "unsigned int",
+                "std::integral_constant<unsigned int, non-type-parameter-0-1>...",
+            )
+            if pattern.name.endswith("values")
+            else (
+                "svs::Mode",
+                "std::integral_constant<svs::Scope, non-type-parameter-0-1>",
+            )
+        )
+        assert (
+            symbol
+            == f"Node<int, std::integral_constant<{value}, non-type-parameter-0-0>, {tail}>"
+        )
+        assert any(
+            r["name"] == symbol.replace("Node<int,", "Node<char,") for r in types
+        )
     elif pattern.name.startswith("partial-member-scalar-alias"):
         suffixes = {
             "partial-member-scalar-alias": ((0, False),),
