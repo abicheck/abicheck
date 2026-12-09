@@ -414,10 +414,23 @@ PATTERNS = (
         includes=("type_traits",),
     ),
     Pattern(
+        "partial-enable-if-converted-scalar",
+        "class T, class = void",
+        "class T, int Size",
+        "Tile<T, Size>, std::enable_if_t<Ready<Tile<T, Size>, T>::value>",
+        "svs::Tile<int, 3>",
+        declarations=(
+            "template<class T, unsigned Size> struct Tile {}; "
+            "template<class Tile, class T> struct Ready : std::true_type {}; "
+        ),
+        includes=("type_traits",),
+    ),
+    Pattern(
         "partial-enable-if-conjunction",
         "class T, int Size, class = void",
         "class T, int Size",
-        "T, Size, std::enable_if_t<(!std::is_same_v<T, void> && Size != 0)>",
+        "T, Size, typename std::enable_if<(\n"
+        "    !std::is_same_v<T, void> && Size != 0)>::type",
         "int, 3",
         includes=("type_traits",),
     ),

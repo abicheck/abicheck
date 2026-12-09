@@ -10,6 +10,7 @@ from typing import Any
 from ....model.qualified_name_split import skip_template_arguments
 from ...semantic_normalizer_template_args import split_template_arguments
 from .ast_inner import ast_inner
+from .specialization_arguments import _SAFE_NONTYPE_INT_TYPES
 
 _QUALIFIED_NAME = re.compile(r"(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*\Z", re.ASCII)
 _BINDINGS = dict[str, tuple[str, int, int]]
@@ -23,7 +24,7 @@ _SCALAR_TEST = re.compile(
     r"([A-Za-z0-9_-]+)\s*(==|!=)\s*(-?(?:0|[1-9][0-9]*))\Z", re.ASCII
 )
 _ENABLE_IF_TYPE = re.compile(
-    r"(?:typename\s+)?((?:::)?(?:std::)?enable_if<.*>)::type\Z"
+    r"(?:typename\s+)?((?:::)?(?:std::)?enable_if<.*>)::type\Z", re.DOTALL
 )
 _DECLVAL = r"(?:::)?std::declval\s*<\s*(?P<{}>[A-Za-z_]\w*)\s*>\s*\(\s*\)"
 _DECLTYPE = re.compile(r"decltype\s*\((.*)\)\Z", re.DOTALL)
@@ -189,10 +190,18 @@ def _bound_enable_if_predicate(
         name: f"type-parameter-{depth}-{index}"
         for name, (depth, index) in parameters.items()
     }
+    # Clang can render a value parameter using its name or its ordinal.
+    value_slots = {
+        slot.replace("non-type-parameter-", "value-parameter-", 1): slot
+        for slot in scalar_slots.values()
+    }
+    scalar_slots = {
+        **scalar_slots,
+        **value_slots,
+        **{slot: slot for slot in scalar_slots.values()},
+    }
     slots.update(scalar_slots)
-    # Older Clang uses written identifiers; newer Clang can use its own slots.
     slots.update({slot: slot for slot in tuple(slots.values())})
-    scalar_slots = {**scalar_slots, **{slot: slot for slot in scalar_slots.values()}}
     if condition.startswith("(") and condition.endswith(")"):
         condition = condition[1:-1].strip()
     terms = []
@@ -435,6 +444,14 @@ def _scalar_reference(
             if len(parts) != 2 or parts[0].get("kind") != "NonTypeTemplateParmDecl":
                 return None
             ref = parts[1]
+    cast_type = None
+    if ref.get("kind") == "ImplicitCastExpr" and ref.get("castKind") == "IntegralCast":
+        info = ref.get("type") or {}
+        cast_type = info.get("desugaredQualType") or info.get("qualType")
+        operands = ast_inner(ref)
+        if cast_type not in _SAFE_NONTYPE_INT_TYPES or len(operands) != 1:
+            return None
+        ref = operands[0]
     if ref.get("kind") != "DeclRefExpr":
         return None
     decl = ref.get("referencedDecl") or {}
@@ -461,8 +478,12 @@ def _scalar_reference(
     # A local AST reference, when present, must agree with the written binding.
     if (key := decl.get("id")) in bindings and key != local:
         return None
-    suffix = "..." if pack else ""
-    return f"{prefix}non-type-parameter-{depth}-{position}{suffix}", local
+    slot = f"{prefix}non-type-parameter-{depth}-{position}"
+    if cast_type is not None:
+        if expected not in _SAFE_NONTYPE_INT_TYPES:
+            return None
+        slot = f"static_cast<{cast_type}>({slot})"
+    return slot + ("..." if pack else ""), local
 
 
 def uses_bound_scalar(written: str, names: dict[str, str]) -> bool:

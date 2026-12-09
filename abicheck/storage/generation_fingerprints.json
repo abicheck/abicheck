@@ -192,7 +192,7 @@
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
       "abicheck/extract/headers/clang/nested_callable_aliases.py": "415c862d945e1fbf17c6facab20b8e4d4df14049c01349272dff509b555171b4",
-      "abicheck/extract/headers/clang/nested_partial_arguments.py": "30c44b65c43a1611522375d65c27a75e4f388c771c2671da925dc606ff0b85c9",
+      "abicheck/extract/headers/clang/nested_partial_arguments.py": "665cc7ee20a919c77d77ec3629ac9357713e0b63acfc118bc9c8dd85968b4855",
       "abicheck/extract/headers/clang/noexcept_observations.py": "ca02522ab6df7d8f6ffb3854d3afed0d32e23a0a6d4ccfca6cb2b0e408fa30c8",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
@@ -323,9 +323,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "c41bc0367508d6cf23cc21440c79e94b3f6cb6eb1c28af58fbaedc80757c79df",
+    "fingerprint": "f03e8bd2343bd3fe000b458350c5f6f246d7d1c934b05adfbb4eb9d8b6812358",
     "generation": 145,
-    "reason": "Keep nested trait predicates and bound scalar conjunctions in partial specialization identities"
+    "reason": "Preserve integral casts and multiline dependent predicates in SYCL specializations"
   },
   "resolver": {
     "files": {

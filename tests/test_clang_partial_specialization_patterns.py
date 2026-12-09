@@ -454,12 +454,18 @@ def _assert_enable_if_owner(pattern, symbol):
             "Ready<Tile<type-parameter-0-0, non-type-parameter-0-1>, "
             "type-parameter-0-0>::value"
         ),
+        "partial-enable-if-converted-scalar": (
+            "Ready<Tile<type-parameter-0-0, non-type-parameter-0-1>, "
+            "type-parameter-0-0>::value"
+        ),
         "partial-enable-if-conjunction": (
             "!std::is_same_v<type-parameter-0-0, void> && non-type-parameter-0-1 != 0"
         ),
     }
     if predicate := predicates.get(pattern.name):
-        assert symbol.endswith(f"std::enable_if_t<{predicate}>>")
+        assert symbol.replace("svs::", "").endswith(f"std::enable_if_t<{predicate}>>")
+    if pattern.name == "partial-enable-if-converted-scalar":
+        assert "static_cast<unsigned int>(non-type-parameter-0-1)" in symbol
 
 
 @pytest.mark.integration
