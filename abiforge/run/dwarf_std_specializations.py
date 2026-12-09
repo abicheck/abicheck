@@ -9,6 +9,8 @@ from abiforge.run.single_factors import run
 
 _SOURCE = """\
 #include <functional>
+#include <memory>
+#include <optional>
 
 namespace library_api {
 struct Key {
@@ -17,9 +19,25 @@ struct Key {
 };
 }
 
-template struct std::less<library_api::Key>;
-template struct std::less<int>;
 """
+
+_SPECIALIZATIONS = {
+    "less": (
+        "template struct std::less<library_api::Key>;\n"
+        "template struct std::less<int>;\n",
+        "std::less<{}>::operator()(",
+    ),
+    "allocator": (
+        "template struct std::allocator<library_api::Key>;\n"
+        "template struct std::allocator<int>;\n",
+        "std::allocator<{}>::allocator()",
+    ),
+    "rvalue-optional": (
+        "template library_api::Key&& std::optional<library_api::Key>::value() &&;\n"
+        "template int&& std::optional<int>::value() &&;\n",
+        "std::optional<{}>::value() &&",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -29,9 +47,10 @@ class ExportControl:
     runtime: str
 
 
-def build(work: Path, *, dwarf_version: int, shared: bool) -> ExportControl:
+def build(work: Path, *, dwarf_version: int, shared: bool, kind: str) -> ExportControl:
     source = work / "keys.cpp"
-    source.write_text(_SOURCE)
+    specialization, member = _SPECIALIZATIONS[kind]
+    source.write_text(_SOURCE + specialization)
     elf = work / ("libkeys.so" if shared else "keys.o")
     run(
         [
@@ -51,17 +70,30 @@ def build(work: Path, *, dwarf_version: int, shared: bool) -> ExportControl:
         ["nm", *(["-D"] if shared else []), "--defined-only", "--format=posix", elf],
         work,
     )
-    names = [line.split()[0] for line in symbols.stdout.splitlines()]
+    names = [
+        name
+        for name, binding, *_ in map(str.split, symbols.stdout.splitlines())
+        if binding in {"T", "W"}
+    ]
+    # Constructor aliases need not carry a separate debug declaration.
+    debug = run(["readelf", "--debug-dump=info", elf], work)
+    debug_linkage_names = {
+        line.split()[-1]
+        for line in debug.stdout.splitlines()
+        if "DW_AT_linkage_name" in line
+    }
     demangled = run(["c++filt"], work, "\n".join(names)).stdout.splitlines()
-    exports = dict(zip(demangled, names, strict=True))
+    exports = [
+        (spelling, name)
+        for spelling, name in zip(demangled, names, strict=True)
+        if name in debug_linkage_names
+    ]
     (application,) = (
         name
-        for spelling, name in exports.items()
-        if spelling.startswith("std::less<library_api::Key>::operator()(")
+        for spelling, name in exports
+        if spelling.startswith(member.format("library_api::Key"))
     )
     (runtime,) = (
-        name
-        for spelling, name in exports.items()
-        if spelling.startswith("std::less<int>::operator()(")
+        name for spelling, name in exports if spelling.startswith(member.format("int"))
     )
     return ExportControl(elf, application, runtime)

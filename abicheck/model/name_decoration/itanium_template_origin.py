@@ -19,6 +19,8 @@ existing runtime attribution rather than being reclassified on a guess.
 
 from __future__ import annotations
 
+import re
+
 #: Source-names that open a runtime-owned scope as a nested-name's first part.
 _RUNTIME_SCOPES = frozenset(
     {
@@ -38,6 +40,7 @@ _RUNTIME_SCOPES = frozenset(
 #: Two-letter standard substitutions (``St`` = ``::std::``; the rest name
 #: std types). All of them are runtime-owned.
 _STD_SUBSTITUTIONS = frozenset({"St", "Sa", "Sb", "Ss", "Si", "So", "Sd"})
+_STD_NESTED_NAME = re.compile(r"Nr?V?K?[RO]?S[tabsiod]")
 
 #: Single-letter ``<builtin-type>`` codes and type qualifiers/prefixes that
 #: carry no name and are simply skipped.
@@ -62,9 +65,9 @@ def _type_done(stack: list[tuple[str, bool]]) -> None:
 def has_foreign_template_argument(name: str) -> bool:
     """True when a std-prefixed *name* names a non-runtime ``<source-name>``.
 
-    Only meaningful for names whose outer scope is ``std`` (``_ZNSt``,
-    ``_ZNKSt``, ``_ZSt``, and the ``_ZTV``/``_ZTT``/``_ZTI``/``_ZTS`` special
-    names of a std type); anything else returns ``False``.
+    Only meaningful for names whose outer scope is ``std``, including
+    cv/ref-qualified members, standard substitutions such as ``Sa`` for
+    ``std::allocator``, and RTTI or vtable names of standard types.
     """
     return _scan(name) is True
 
@@ -90,8 +93,8 @@ def _scan(name: str) -> bool | None:
     if not name.startswith("_Z"):
         return None
     stack: list[tuple[str, bool]]
-    if body.startswith(("NSt", "NKSt")):
-        i = len(name) - len(body) + body.index("St") + 2
+    if nested := _STD_NESTED_NAME.match(body):
+        i = len(name) - len(body) + nested.end()
         # Outer nested-name chain is std-scoped.
         stack = [("N", True)]
     elif body.startswith("St"):

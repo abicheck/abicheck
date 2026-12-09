@@ -28,7 +28,10 @@ from .model.elf_facts import SymbolType
 # name; combined below with _STDLIB_PREFIXES to drop transitive runtime symbols.
 from .model.execution_cache import memoized, request_key
 from .model.execution_cache_scoped import InstanceMemo
-from .model.name_decoration.itanium_template_origin import has_foreign_template_argument
+from .model.name_decoration.itanium_template_origin import (
+    has_foreign_template_argument,
+    names_only_runtime_types,
+)
 from .name_classification import STDLIB_RTTI_PREFIXES as _STDLIB_RTTI_PREFIXES
 
 # ELF symbol types (STT_*) that represent a callable function surface and a
@@ -198,16 +201,15 @@ def is_abi_relevant_elf_symbol(
     # One tuple-argument ``startswith`` per group: ``str.startswith`` scans a
     # tuple in C, where the earlier per-prefix Python loops cost ~48 calls per
     # symbol (169M calls on a 65k-export libmkl_rt scan).
-    if (
-        filter_transitive_runtime_symbols
-        and (
+    if filter_transitive_runtime_symbols:
+        if (
             name.startswith(_TRANSITIVE_RUNTIME_PREFIXES)
             or _MANGLED_RUNTIME_NAMESPACE.match(name) is not None
             or is_global_allocation_function(name)
-        )
-        and not has_foreign_template_argument(name)
-    ):
-        return False
+        ):
+            return has_foreign_template_argument(name)
+        if name.startswith("_ZN") and names_only_runtime_types(name):
+            return False
 
     # Private C symbols with __ as a namespace separator
     # (e.g. H5C__flush_marked_entries, MPI__send). C++ mangled names start

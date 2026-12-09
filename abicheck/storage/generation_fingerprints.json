@@ -314,7 +314,7 @@
     },
     "fingerprint": "79d6278276b5b0c716ed77607e194a0548db643bbf5e2e0cb3047803c93a846c",
     "generation": 145,
-    "reason": "Retain DWARF signatures of exported standard templates over application types"
+    "reason": "Preserve DWARF signatures and classify ELF runtime ownership for ref-qualified standard template members and standard substitutions"
   },
   "resolver": {
     "files": {
