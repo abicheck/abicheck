@@ -74,6 +74,26 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-ext-vector-direct-bound",
+        "class T, int Key",
+        "class T, int N",
+        "T __attribute__((ext_vector_type(N))), 0",
+        "svs::Lane<int, 4>, 0",
+        declarations="template<class T, int N> using Lane = T __attribute__((ext_vector_type(N)));",
+        sibling_params="class T, int N",
+        sibling="T __attribute__((ext_vector_type(N))), 1",
+    ),
+    Pattern(
+        "partial-ext-vector-alias-bound",
+        "class T, int Key",
+        "class T, int N",
+        "Lane<T, N>, 0",
+        "svs::Lane<int, 4>, 0",
+        declarations="template<class T, int N> using Lane = T __attribute__((ext_vector_type(N)));",
+        sibling_params="class T, int N",
+        sibling="Lane<T, N>, 1",
+    ),
+    Pattern(
         "partial-type-pack-wrapped-values",
         "class Key, class... Values",
         "unsigned First, unsigned... Rest",

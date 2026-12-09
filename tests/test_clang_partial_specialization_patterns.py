@@ -512,6 +512,10 @@ def _rename_enable_if_parameters(pattern, declarations, side):
 
 
 def _assert_specialization_owner(pattern, symbol):
+    if pattern.name.startswith("partial-ext-vector-"):
+        assert symbol == (
+            "Node<type-parameter-0-0 __attribute__((ext_vector_type(non-type-parameter-0-1))), 0>"
+        )
     if pattern.name == "partial-macro-bound-enum":
         assert symbol == "Node<svs::Box<non-type-parameter-0-0>>"
     predicates = {

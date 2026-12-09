@@ -10,6 +10,10 @@ from typing import Any
 from ....model.qualified_name_split import skip_template_arguments
 from ...semantic_normalizer_template_args import split_template_arguments
 from .ast_inner import ast_inner
+from .dependent_width_arguments import (
+    dependent_array_argument,
+    dependent_vector_argument,
+)
 from .macro_specialization_arguments import macro_nested_argument
 from .scalar_member_aliases import ScalarMemberAliases, resolve_member_scalar_alias
 from .specialization_arguments import _SAFE_NONTYPE_INT_TYPES
@@ -570,8 +574,7 @@ def resolve_nested_argument(
     ]
     if len(children) != len(canonical) or len(spelled) > len(canonical):
         return None
-    # The written type may omit trailing defaults already filled by Clang.
-    # Only use builtin types, whose canonical AST does not depend on a binder.
+    # Only fill omitted defaults with Clang-confirmed builtin types.
     if not all(
         _is_concrete_builtin_argument(child) for child in children[len(spelled) :]
     ):
@@ -645,7 +648,6 @@ def resolve_partial_parameters(
     written: tuple[str, ...] | None = None
     read_written = False
     for index, argument in enumerate(arguments):
-        # The record collector flattens additional type arguments of a pack.
         kind = param_kinds[index] if index < len(param_kinds) else None
         if index in recovered_predicates:
             # The predicate is not a deduced argument. Confirm the scalar
@@ -655,7 +657,30 @@ def resolve_partial_parameters(
         if len(inner) != 1 or not isinstance(inner[0], dict):
             continue
         pack = argument.get("isPack") is True
-        array = _dependent_array_argument(argument, inner[0])
+        if inner[0].get("kind") == "DependentSizedExtVectorType":
+            if not read_written:
+                written = written_arguments()
+                read_written = True
+            if (
+                written is None
+                or index >= len(written)
+                or (
+                    vector := dependent_vector_argument(
+                        inner[0],
+                        written[index],
+                        type_parameter_names,
+                        binding_names,
+                        bindings,
+                        array_bound_parameter,
+                    )
+                )
+                is None
+            ):
+                return None
+            resolved[index], key = vector
+            used.add(key)
+            continue
+        array = dependent_array_argument(argument, inner[0])
         if pack:
             expansion = ast_inner(inner[0])
             if len(expansion) != 1 or expansion[0].get("kind") != "PackExpansionExpr":
@@ -773,28 +798,3 @@ def resolve_partial_parameters(
 def _is_concrete_builtin_argument(node: dict[str, Any]) -> bool:
     types = ast_inner(node)
     return len(types) == 1 and types[0].get("kind") == "BuiltinType"
-
-
-def _dependent_array_argument(
-    argument: dict[str, Any], node: dict[str, Any]
-) -> tuple[str, dict[str, Any]] | None:
-    """Recognize a simple array whose bound is a direct parameter reference."""
-    if node.get("kind") == "QualType":
-        qualified = ast_inner(node)
-        if len(qualified) != 1 or not isinstance(qualified[0], dict):
-            return None
-        node = qualified[0]
-    if node.get("kind") != "DependentSizedArrayType":
-        return None
-    children = ast_inner(node)
-    if len(children) != 2 or any(not isinstance(c, dict) for c in children):
-        return None
-    element_type, ref = children
-    if element_type.get("kind") not in ("BuiltinType", "TemplateTypeParmType"):
-        return None
-    bound = (ref.get("referencedDecl") or {}).get("name")
-    spelled = (argument.get("type") or {}).get("qualType")
-    suffix = f"[{bound}]"
-    if not bound or not isinstance(spelled, str) or not spelled.endswith(suffix):
-        return None
-    return spelled.removesuffix(suffix), ref
