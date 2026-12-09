@@ -49,6 +49,7 @@ from ....dumper_clang_errors import (
 )
 from ....errors import SnapshotError
 from ....model.header_surface_inputs import CxxAbiTarget, ExportTable
+from ....storage.derived_ast import carries_superseded_ast
 from ....storage.header_ast_cache import (
     _cache_path,
     ast_acquisition_active,
@@ -404,7 +405,8 @@ def clang_header_dump(
         sysinc: tuple[str, ...],
         manifest: cache_dep_manifest.DepManifest | None,
     ) -> None:
-        if fcpp:
+        # A derived cache consumer can take the result without reading an AST.
+        if fcpp and not carries_superseded_ast(root):
             command = partial(_command, fcpp=fcpp, fcpp20=fcpp20, sysinc=sysinc)
             ordinary_manifest = manifest if resolved_kind is None else None
             record_noexcept_values(root, active, command, run_ast, ordinary_manifest)
