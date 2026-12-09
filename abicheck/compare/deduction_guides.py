@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Compare the public explicit deduction guide sets of two header snapshots."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Exercise frozen CTAD consumers and the analyzer's stored header snapshots."""
 
 from __future__ import annotations

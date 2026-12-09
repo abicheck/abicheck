@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Read public, user-declared deduction guide signatures from a Clang AST."""
 
 from __future__ import annotations
