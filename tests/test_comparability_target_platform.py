@@ -239,6 +239,44 @@ def test_recorded_target_platform_msvc_records_nothing(monkeypatch):
     )
 
 
+def test_selected_sycl_device_platform_precedes_explicit_host(monkeypatch):
+    monkeypatch.setattr(
+        target_platform_probe,
+        "_probe_sycl_device_platform",
+        lambda *args: {
+            "target_triple_effective": "spir64-unknown-unknown",
+            "target_pointer_width": "64",
+        },
+    )
+    result = target_platform_probe.recorded_target_platform(
+        {"compiler_target_triple": "x86_64-pc-windows-msvc"},
+        "clang",
+        "icpx",
+        "gnu",
+        "--target=x86_64-pc-windows-msvc",
+        ("-fsycl-targets=spir64",),
+        "x86_64-pc-windows-msvc",
+        True,
+        frontend_context="device",
+    )
+    assert result["target_triple_effective"] == "spir64-unknown-unknown"
+    assert result["target_pointer_width"] == "64"
+
+
+def test_legacy_sycl_device_platform_requires_the_same_driver_and_options():
+    old = _side(_X64, "x64")
+    new = _side(("spir64-unknown-unknown", 64, "little"), "x64")
+    for snapshot in (old, new):
+        snapshot.frontend_context_kind = "device"
+        snapshot.ast_compile_args = ("-fsycl", "-fsycl-targets=spir64")
+        snapshot.ast_toolchain = {"compiler_sha256": "same-driver"}
+    new.ast_toolchain["target_frontend_context"] = "device"
+    assert check_contracts_comparable(old, new) is None
+    new.ast_compile_args = ("-fsycl", "-fsycl-targets=spir64_gen")
+    with pytest.raises(ProfileMismatchError):
+        check_contracts_comparable(old, new)
+
+
 def _gcc_supports_m32() -> bool:
     gcc = shutil.which("gcc")
     if gcc is None:

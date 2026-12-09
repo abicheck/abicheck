@@ -155,7 +155,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
-      "abicheck/extract/headers/clang/backend.py": "9ad9ad96500f77cdbcd421cd8c0fe64b91430dac3f9584caa286e60bf903b37e",
+      "abicheck/extract/headers/clang/backend.py": "fcbd401a8a1f8955de3e2869dec39971cb1f0545ef259ce85e31ae44ac98540d",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "acdcba8c1889acebc0e65f87c7557f00d1c1af51d502aeea3654984e052b89a5",
@@ -240,7 +240,7 @@
       "abicheck/extract/headers/std_reexports.py": "fc9a3aa7123707b327837a06ee3e6ba461f007b734b0a745446ad9e26ac3aac4",
       "abicheck/extract/headers/sysinc.py": "d960478911ab9d37612d2707dc537962080e6e4de22b7e52ef7134dfd76bc63c",
       "abicheck/extract/headers/template_default_scan.py": "ce339dc8dbb5ad58c29e0b09dbbaa2fb6aed40af50bd015b28849cbf7c02b7d2",
-      "abicheck/extract/headers/toolchain.py": "9dfc6f0e091a65d53b62a37c59a68394331f7901b469a30253ae6c0be37ebe3a",
+      "abicheck/extract/headers/toolchain.py": "9a4953f23bb69c203dd8a4a3ce32e470329c0cec6f194c8a742a3692908562b5",
       "abicheck/extract/headers/using_enum.py": "9750d3f29b721023e865bd7a17c1569adb6da15fcac9fef7ed19f61289fb5445",
       "abicheck/extract/library_export_facts.py": "02f4f9bdc8ed4ec7215c3f40e4d4183e695d304c44f0ccaa44ec4cd18b72a927",
       "abicheck/extract/llvm_bitcode.py": "709b9ab101f766c797d1e8cec2941787c8dda852fbbd2d8a3632dd5dba6d2b07",
@@ -293,7 +293,7 @@
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
-      "abicheck/extract/target_platform_probe.py": "b8f0c127648d1b71190a1150ef9f9c710798fb08f8c35ed1e271392084270ecf",
+      "abicheck/extract/target_platform_probe.py": "b463d1c3003460b99120e94071727cfabbd2b45379305f788b513c5a4c7dafb9",
       "abicheck/extract/toolchain_identity.py": "a695a96ce37cc859a048d7cde13d2b28ca5b2509c0a800d238cb268248cf1d1f",
       "abicheck/extract/tu_jobs.py": "6ed530395738f83bc46664a6ae9e91fa7286a2a6bb81e4fbb723447f6524b070",
       "abicheck/extract/unparseable_header_fallback.py": "f67ec8d1f757f168b0ff8e9af6fc28665c14f72329fd2ae38e8d2549a810ae2d",
@@ -319,9 +319,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "211dbda435d182f3beaa645ae9ef61073d00b52e65797fbef0cf17bea2976705",
+    "fingerprint": "4b49e8fcd549b389463a0cab713f86aae7b525e2dce28477646dfab404d32985",
     "generation": 145,
-    "reason": "Observe Intel encoded operator interfaces and confirm their USE-associated imports"
+    "reason": "Capture the effective target and platform predefines from the selected DPC++ device frontend"
   },
   "resolver": {
     "files": {

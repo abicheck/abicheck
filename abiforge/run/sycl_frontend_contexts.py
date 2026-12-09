@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import shlex
 import shutil
 import sys
 from pathlib import Path
@@ -40,6 +41,34 @@ def main() -> int:
     rows = {}
     for context in ("host", "device"):
         expected = f"{context}_context_probe"
+        driver_path = out / f"{context}-driver.log"
+        driver = run_tool(
+            [
+                compiler,
+                *flags,
+                f"-fsycl-{context}-only",
+                "-fsyntax-only",
+                "-x",
+                "c++",
+                str(header),
+                "-###",
+            ],
+            driver_path,
+            timeout=30,
+        )
+        driver_jobs = [
+            shlex.split(line)
+            for line in driver_path.with_name(driver_path.name + ".stderr")
+            .read_text()
+            .splitlines()
+            if '"-cc1"' in line
+        ]
+        targets = {
+            job[job.index("-triple") + 1]
+            for job in driver_jobs
+            if f"-fsycl-is-{context}" in job and "-triple" in job[:-1]
+        }
+        reference_target = next(iter(targets)) if len(targets) == 1 else None
         preprocessed = out / f"{context}.ii"
         oracle = run_tool(
             [
@@ -79,10 +108,15 @@ def main() -> int:
             timeout=60,
         )
         actual = None
+        actual_target = None
+        pointer_width = None
         names = []
         if extracted.exit == 0:
             sections = json.loads(dump.read_text())["sections"]
             actual = sections["debug"]["payload"].get("frontend_context_kind")
+            toolchain = sections["debug"]["payload"].get("ast_toolchain", {})
+            actual_target = toolchain.get("target_triple_effective")
+            pointer_width = toolchain.get("target_pointer_width")
             names = sorted(
                 r["name"]
                 for r in sections["declarations"]["payload"]["functions"]
@@ -99,14 +133,32 @@ def main() -> int:
         allowed = {declaration}
         if context == "host":
             allowed.add('extern "C" int device_context_probe();')
+        target_matches = (
+            actual_target == reference_target
+            if context == "device"
+            else (
+                bool(
+                    reference_target
+                    and actual_target
+                    and reference_target.startswith(actual_target)
+                )
+            )
+        )
         rows[context] = {
             "compiler": oracle.to_json(),
+            "driver": driver.to_json(),
             "checker": extracted.to_json(),
             "compiler_declarations": sorted(reference),
             "observed_context": actual,
+            "reference_target": reference_target,
+            "observed_target": actual_target,
+            "observed_pointer_width": pointer_width,
             "observed_names": names,
             "matches": (
                 oracle.exit == extracted.exit == 0
+                and driver.exit == 0
+                and target_matches
+                and (context != "device" or pointer_width == "64")
                 and actual == context
                 and names == [expected]
                 and declaration in reference

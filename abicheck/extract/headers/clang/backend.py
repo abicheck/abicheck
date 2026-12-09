@@ -776,6 +776,7 @@ class ClangBackend:
                 gcc_options=r.gcc_options,
                 gcc_option_tokens=r.gcc_option_tokens,
                 target_triple=established_triple,
+                frontend_context=resolved_kind,
             ),
         )
         setattr(stamped, "_abicheck_frontend_context_kind", resolved_kind)
