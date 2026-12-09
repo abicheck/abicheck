@@ -3,6 +3,9 @@
 from .single_factor_edits import ParameterEdit
 
 PROJECT_CONTROLS = {
+    "friend-template-grant-removed": (
+        "int keep(const api::Node<int, false> &value) { return value.stable(); }"
+    ),
     "partial-anonymous-union-split": "static_assert(sizeof(Storage<int, 1>) == 2 * sizeof(int));",
     "nested-anonymous-aggregate": (
         "static_assert(sizeof(Storage) == 8 && alignof(Storage) == 1); "
