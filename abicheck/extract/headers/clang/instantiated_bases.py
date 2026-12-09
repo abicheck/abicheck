@@ -17,6 +17,9 @@ if TYPE_CHECKING:
     from ....model.entities import RecordType
     from .context import _Decl
 
+WITNESSED_PATTERNS = "_abicheck_template_base_witnesses"
+
+
 _Site = tuple[str, int]
 _Node = dict[str, Any]
 
@@ -93,6 +96,11 @@ def attach_instantiated_bases(
     records_by_name = {
         record.qualified_name or record.name: record for record in records
     }
+    for name, targets in root.get(WITNESSED_PATTERNS, {}).items():
+        if name in records_by_name:
+            observed = tuple(target for target in targets if target in records_by_name)
+            if observed:
+                records_by_name[name].instantiated_base_patterns = observed
     partials = _pattern_sites(specializations, records_by_name)
     if not partials:
         return records
@@ -149,5 +157,8 @@ def attach_instantiated_bases(
                 edges[source].add(selected)
 
     for name, targets in edges.items():
-        records_by_name[name].instantiated_base_patterns = tuple(sorted(targets))
+        record = records_by_name[name]
+        record.instantiated_base_patterns = tuple(
+            sorted(targets.union(record.instantiated_base_patterns or ()))
+        )
     return records

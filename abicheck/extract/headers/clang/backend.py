@@ -102,6 +102,7 @@ from .locations import materialize_locations
 from .module_import_targets import record_import_targets
 from .module_reexports import collect_module_reexports
 from .noexcept_observations import record_noexcept_values
+from .template_base_probe import record_template_base_witnesses
 
 # The orchestrator's logger name, kept from before the move so callers and
 # tests capturing "abicheck.dumper" logging see no change.
@@ -319,6 +320,7 @@ def clang_header_dump(
                 str(dpcpp_multi_context),
                 str(dpcpp_host_context),
             ),
+            probe_header_roots=pruning_header_roots or () if fcpp else (),
         )
 
     key = _make_key(
@@ -409,6 +411,17 @@ def clang_header_dump(
             if ordinary_manifest is not None:
                 record_literal_values(root, active, command, run_ast, ordinary_manifest)
                 record_import_targets(root, active, command, run_ast, ordinary_manifest)
+                if clang_module_input(active) is None and not is_adaptivecpp_driver(
+                    clang_bin
+                ):
+                    record_template_base_witnesses(
+                        root,
+                        active,
+                        pruning_header_roots or tuple(map(str, active)),
+                        command,
+                        run_ast,
+                        ordinary_manifest,
+                    )
 
     _memoize = resolve_request_memoization(memoize)
     cache_dep_manifest.take_verified()  # a hit names only what it verified

@@ -108,12 +108,24 @@ int field(sample::Record<int> value) { return value.tracked; }
 """
 
 
-def selected_template_base_header(*, remove: bool, use_default: bool) -> str:
+def selected_template_base_header(
+    *,
+    remove: bool,
+    use_default: bool,
+    include_witness: bool = True,
+    reject_sample: bool = False,
+) -> str:
     """Force one public template instance to select a partial base pattern."""
     tracked = "" if remove else "T tracked;"
     flag = " = Mode<true>" if use_default else ""
     base = "Base<T, N>" if use_default else "Base<T, N, Mode<true>>"
     alias = "using BaseAlias = Base<T, N>;" if use_default else ""
+    constraint = (
+        'static_assert(N != 2, "unsupported dimension");' if reject_sample else ""
+    )
+    witness = (
+        "static_assert(sizeof(sample::Range<int, 2>) > 0);" if include_witness else ""
+    )
     return f"""
 namespace sample {{
 namespace detail {{
@@ -129,11 +141,12 @@ template<class T, unsigned N> struct Base<T, N, Mode<false>> {{
 }};
 template<class T, unsigned N> struct Range : {base} {{
     {alias}
+    {constraint}
 }};
 }}
 using detail::Range;
 }}
-static_assert(sizeof(sample::Range<int, 2>) > 0);
+{witness}
 """
 
 

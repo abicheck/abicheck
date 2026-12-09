@@ -117,6 +117,7 @@ def _cache_key(
     frontend_context: str = "host",
     invocation_tool: tuple[str, ...] = (),
     castxml_templates: bool = False,
+    probe_header_roots: tuple[str, ...] = (),
 ) -> str:
     if backend == "castxml":
         return _castxml_store_key(
@@ -220,6 +221,9 @@ def _cache_key(
                 )
             ).encode()
         )
+    if probe_header_roots:
+        # Scope-dependent AST observations must not be reused across roots.
+        h.update(json.dumps(sorted(probe_header_roots)).encode())
     if backend == "clang":
         h.update(f"output_code={clang_ast_output_fingerprint()}".encode())
     return h.hexdigest()
