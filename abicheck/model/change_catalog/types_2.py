@@ -500,6 +500,18 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         observable_at=(_OBS_DH,),
     ),
     _E(
+        "typedef_added",
+        _C,
+        is_addition=True,
+        impact="New typedef/alias available to source; a typedef is never encoded in a "
+        "binary, so existing binaries are unaffected.",
+        description_template="Typedef added: {name}",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.ADDED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "typedef_removed",
         _A,
         impact="Source that names the typedef no longer compiles. A typedef is never "

@@ -230,3 +230,95 @@ def test_a_thunk_into_a_template_specialization_has_no_bare_owner() -> None:
 def test_a_thunk_without_a_class_scope_has_no_owner() -> None:
     # Malformed / unscoped operand: nothing to credit.
     assert owner_names(_sym("_ZThn8_1fv")) == frozenset()
+
+
+def _type_diff(label: str) -> SurfaceDifference:
+    return SurfaceDifference(("types", "types", label), "size_bits", 8, 16)
+
+
+def _facts_diff(alias: str) -> SurfaceDifference:
+    return SurfaceDifference(("declarations",), f"typedef_abi_facts.{alias}", None, {})
+
+
+def _cov(diff: SurfaceDifference, *changes: SimpleNamespace, **kw: object):
+    [cov] = classify_coverage([diff], changes, **kw)
+    return cov
+
+
+#: Hand-written expectations (not the predicate's own output): is the type
+#: outside the library's surface, with and without the stdlib exclusion?
+_SCOPE_TABLE = [
+    ("std::vector<int>", True, False),
+    ("__gnu_cxx::__normal_iterator<int*>", True, False),
+    ("mylib::Widget", False, False),
+    ("Widget", False, False),
+    ("mylib::stdlib_compat", False, False),
+]
+
+
+@pytest.mark.parametrize(("name", "excluded", "excluded_in_runtime"), _SCOPE_TABLE)
+@pytest.mark.parametrize("shape", ["type", "typedef"])
+def test_a_non_abi_type_is_out_of_scope_not_residual(
+    name: str, excluded: bool, excluded_in_runtime: bool, shape: str
+) -> None:
+    diff = (
+        _type_diff(f"type:{name}")
+        if shape == "type"
+        else SurfaceDifference(("declarations",), f"typedefs.{name}", "int", "long")
+    )
+    for excl, expected in ((True, excluded), (False, excluded_in_runtime)):
+        cov = _cov(diff, exclude_stdlib_namespaces=excl)
+        assert cov.out_of_scope is expected
+        assert cov.residual is not expected
+        assert not cov.explained
+        assert cov.scope_reason == ("non_abi_type" if expected else None)
+
+
+def test_a_fact_for_an_undeclared_typedef_is_out_of_scope() -> None:
+    surface = {"mylib::handle_t", "handle_t"}
+    declared = _cov(_facts_diff("mylib::handle_t"), typedef_surface=surface)
+    undeclared = _cov(_facts_diff("__dev_t"), typedef_surface=surface)
+    unknown = _cov(_facts_diff("__dev_t"))  # no surface given: rule skipped
+    assert declared.residual
+    assert undeclared.out_of_scope
+    assert undeclared.scope_reason == "undeclared_typedef_fact"
+    assert unknown.residual
+    # The rule reads only the fact table, never the typedef surface itself.
+    plain = SurfaceDifference(("declarations",), "typedefs.__dev_t", None, "int")
+    assert _cov(plain, typedef_surface=surface).residual
+
+
+def test_an_explained_difference_is_never_reported_out_of_scope() -> None:
+    diff = _type_diff("type:std::vector<int>")
+    cov = _cov(diff, _change("type_size_changed", "std::vector<int>"))
+    assert cov.explained and cov.rule == "named" and cov.scope_reason is None
+
+
+def test_every_scope_reason_is_documented() -> None:
+    from abicheck.compare.surface_coverage import SCOPE_REASONS
+
+    assert set(SCOPE_REASONS) == {"non_abi_type", "undeclared_typedef_fact"}
+    assert all(text.strip() for text in SCOPE_REASONS.values())
+
+
+@pytest.mark.parametrize(
+    ("diff", "subject"),
+    [
+        (_type_diff("type:ns::S"), "ns::S"),
+        (_type_diff("S"), "S"),
+        (_facts_diff("ns::T"), "ns::T"),
+        (
+            SurfaceDifference(("declarations",), "typedefs_qualified.ns::T", 1, 2),
+            "ns::T",
+        ),
+        (_fn("_Z1fv"), None),
+        (_sym("_ZTV1S"), None),
+        (SurfaceDifference(("binary",), "elf.needed", [], ["a"]), None),
+    ],
+)
+def test_scope_subject_reads_only_type_and_typedef_entities(
+    diff: SurfaceDifference, subject: str | None
+) -> None:
+    from abicheck.compare.surface_coverage import scope_subject
+
+    assert scope_subject(diff) == subject

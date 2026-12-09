@@ -58,7 +58,7 @@ from ....storage.header_ast_cache import (
     store_cached_ast,
 )
 from ... import cache_dep_manifest
-from ...builtin_abi import probe_builtin_abi
+from ...builtin_abi import BuiltinAbi, dpcpp_rejects_c_probe, probe_builtin_abi
 from ...cache_input_digest import compiler_search_dirs
 from ...compiler_driver import (
     clang_bin_is_explicitly_configured as _clang_bin_is_explicitly_configured,
@@ -159,6 +159,20 @@ def probe_option_tokens(
             continue
         kept.append(token)
     return tuple(kept)
+
+
+def _builtin_abi_for_context(
+    clang_bin: str, options: tuple[str, ...], frontend_context: str | None
+) -> BuiltinAbi | None:
+    builtin_abi = probe_builtin_abi(clang_bin, options)
+    # The C probe cannot establish evidence in this DPC++ mode. Keep the
+    # evidence absent, but do not treat the driver's explicit refusal as a
+    # transient failure. The AST still has its own dependency manifest.
+    if builtin_abi is None and not (
+        frontend_context == "host" and dpcpp_rejects_c_probe(clang_bin, options)
+    ):
+        cache_dep_manifest.note_uncacheable()
+    return builtin_abi
 
 
 def resolve_clang_langmode(
@@ -451,11 +465,10 @@ def clang_header_dump(
     _write_agg(active_headers)
 
     _ast_paths: list[Path] = []  # each attempt's AST, cleaned up in `finally` below
-    # The files the parse reads, from clang's own depfile (ADR-062 D11). A
-    # DPC++ multi-pass driver run is left without one: the full-content
-    # fallback stands in.
+    # Direct host DPC++ uses the compiler's depfile, including system
+    # headers. A multi-pass run cannot certify its host inputs this way.
     parse_deps = cache_dep_manifest.ParseDeps(
-        enabled=not (dpcpp_multi_context or dpcpp_host_context or _probe_only),
+        enabled=not (dpcpp_multi_context or _probe_only),
         project_roots=(*headers, *extra_includes, *extra_hash_dirs),
     )
 
@@ -463,7 +476,11 @@ def clang_header_dump(
         fcpp: bool, fcpp20: bool, sysinc: tuple[str, ...]
     ) -> subprocess.CompletedProcess[str]:
         cmd = _command(module_input or agg_path, fcpp, fcpp20, sysinc)
-        cmd[-1:-1] = parse_deps.args()  # the aggregate header stays last
+        dep_args = parse_deps.args()
+        if dpcpp_host_context and dep_args:
+            # A forwarded -MMD wins in the driver, so ask the frontend directly.
+            dep_args += ["-Xclang", "-sys-header-deps"]
+        cmd[-1:-1] = dep_args  # the aggregate header stays last
         if _probe_only and "-ast-dump=json" in cmd:  # and its `-Xclang`
             i = cmd.index("-ast-dump=json")
             del cmd[i - 1 : i + 1]
@@ -544,6 +561,7 @@ def clang_header_dump(
                     *compiler_search_dirs(clang_bin, cpp=cur_fcpp),
                 ),
                 exclude=lambda dep: dep == agg_name,
+                require_depfile=resolved_kind == "host",
             )
             if result.returncode == 0
             else None
@@ -707,11 +725,11 @@ class ClangBackend:
             # The same options the parse was given, in the same order (the
             # ``gcc_options`` string, then ``gcc_option_tokens``): a probe that
             # drops ``-m32`` measures the host's builtins, not the parsed target's.
-            parser.builtin_abi = probe_builtin_abi(
-                str(clang_bin), probe_option_tokens(r.gcc_options, r.gcc_option_tokens)
+            parser.builtin_abi = _builtin_abi_for_context(
+                str(clang_bin),
+                probe_option_tokens(r.gcc_options, r.gcc_option_tokens),
+                resolved_kind,
             )
-            if parser.builtin_abi is None:
-                cache_dep_manifest.note_uncacheable()
             if resolved_kind is None:  # a DPC++ dump keeps these facts unset
                 parser.enum_underlying_types = probe_enum_types(
                     r,

@@ -25,13 +25,26 @@ Rules, tried in order (the first that matches is recorded):
     name (a whole ``elf.needed`` list), matched component by component. :data:`KIND_FIELD_COVERAGE` holds
     those declarations until ADR-096 moves them onto ``ChangeKindMeta``.
 
+A difference no rule explains is then checked against the detectors' own
+scope and is **out of scope** (rule ``scope``, with its
+:data:`SCOPE_REASONS` entry) when it is about a type or typedef that
+:func:`is_non_abi_surface_type` says is never the library's surface
+(stdlib/runtime namespaces, compiler-internal and anonymous names), or is a
+``typedef_abi_facts`` entry for an alias neither side declares in its
+typedef surface (the fact table is recorded unfiltered; such an alias is
+observable only through declarations that use it, which have their own
+findings). That is a disposition, not an explanation: it is
+counted apart from both the explained and the residual, so a deliberate
+exclusion stays visible and never masks a coverage gap (ADR-067's
+record-before-disposing; ADR-096 D3 turns it into a finding later).
+
 Report-free like ``surface_delta``: only
 ``scripts/measure_surface_residual.py`` calls it until ADR-096 is accepted.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -40,9 +53,33 @@ from abicheck.model.change_catalog.assembled import REGISTRY
 from abicheck.model.change_catalog.dimensions import ChangeEntity
 from abicheck.model.cxx_artifact_symbols import cxx_class_artifact_kind
 from abicheck.model.export_entity_name import entity_name_components
+from abicheck.model.identity import EntityKind
 from abicheck.model.owner_recovery import itanium_class_metadata_owner
 from abicheck.model.symbol_ownership import owning_scope_components
 from abicheck.model.synthetic_key import is_synthetic_dtor_key, synthetic_ctor_owner
+from abicheck.name_classification import is_non_abi_surface_type
+
+#: Why a ``scope`` difference is not a coverage gap, by cause.
+SCOPE_REASONS: Mapping[str, str] = {
+    "non_abi_type": (
+        "type outside the library's own ABI surface (stdlib/runtime namespace, "
+        "compiler-internal or anonymous name); the type and typedef detectors "
+        "exclude it with the same predicate"
+    ),
+    "undeclared_typedef_fact": (
+        "ABI fact recorded for a typedef neither side declares in its typedef "
+        "surface; the alias is reachable only through the declarations that "
+        "use it, which carry their own findings"
+    ),
+}
+
+#: The ``kind:`` prefixes ``surface_delta`` puts on an entity-id label.
+_ENTITY_KINDS = frozenset(kind.value for kind in EntityKind)
+
+#: ``declarations`` maps keyed by a typedef's (qualified) name.
+_TYPEDEF_NAME_MAPS = frozenset(
+    {"typedefs", "typedefs_qualified", "typedef_abi_facts", "typedef_entity_ids"}
+)
 
 #: Kind -> the ``(section, field path)`` locations it explains, for
 #: differences that carry no entity name. A location covers itself and every
@@ -65,11 +102,20 @@ class Coverage:
     """How one surface difference is explained, or that it is not."""
 
     difference: SurfaceDifference
-    rule: str | None  # "named" | "owner" | "kind_field" | None (residual)
+    rule: str | None  # "named" | "owner" | "kind_field" | "scope" | None
+    scope_reason: str | None = None  # a SCOPE_REASONS key when rule == "scope"
 
     @property
     def explained(self) -> bool:
-        return self.rule is not None
+        return self.rule is not None and self.rule != "scope"
+
+    @property
+    def out_of_scope(self) -> bool:
+        return self.rule == "scope"
+
+    @property
+    def residual(self) -> bool:
+        return self.rule is None
 
 
 def record_finding_names(changes: Iterable[Any]) -> frozenset[str]:
@@ -167,10 +213,57 @@ def _kind_covers(kinds: frozenset[str], diff: SurfaceDifference) -> bool:
     return False
 
 
+def scope_subject(diff: SurfaceDifference) -> str | None:
+    """The type or typedef name *diff* is about, or ``None`` for any other
+    entity: a ``types`` record's label, or the key of a typedef-name map."""
+    if diff.section == "types" and len(diff.entity) > 2:
+        # ``kind:scope::leaf`` (surface_delta's entity-id label) or a bare name.
+        label = diff.entity[2]
+        kind, sep, rest = label.partition(":")
+        return rest if sep and rest and kind in _ENTITY_KINDS else label
+    if diff.entity == ("declarations",) and diff.field_path:
+        family, _, rest = diff.field_path.partition(".")
+        if family in _TYPEDEF_NAME_MAPS and rest:
+            return rest.split(".", 1)[0]
+    return None
+
+
+def _scope_reason(
+    diff: SurfaceDifference,
+    *,
+    exclude_stdlib_namespaces: bool,
+    typedef_surface: Collection[str] | None,
+) -> str | None:
+    subject = scope_subject(diff)
+    if subject is None:
+        return None
+    if is_non_abi_surface_type(
+        subject, exclude_stdlib_namespaces=exclude_stdlib_namespaces
+    ):
+        return "non_abi_type"
+    if (
+        typedef_surface is not None
+        and diff.field_path.partition(".")[0] == "typedef_abi_facts"
+        and subject not in typedef_surface
+    ):
+        return "undeclared_typedef_fact"
+    return None
+
+
 def classify_coverage(
-    differences: Iterable[SurfaceDifference], changes: Iterable[Any]
+    differences: Iterable[SurfaceDifference],
+    changes: Iterable[Any],
+    *,
+    exclude_stdlib_namespaces: bool = True,
+    typedef_surface: Collection[str] | None = None,
 ) -> list[Coverage]:
-    """Each difference with the first rule that explains it (or ``None``)."""
+    """Each difference with the first rule that explains it, else ``scope``
+    when the detectors exclude its type, else ``None`` (residual).
+
+    *exclude_stdlib_namespaces* is the detectors' own switch: ``False`` when
+    the library is the C++ runtime, whose ``std::`` types are its surface.
+    *typedef_surface* is every alias either side declares (``typedefs`` and
+    ``typedefs_qualified`` keys); ``None`` skips the fact-table rule."""
     change_list = list(changes)
     named = finding_names(change_list)
     records = record_finding_names(change_list)
@@ -184,16 +277,24 @@ def classify_coverage(
         elif _kind_covers(kinds, diff):
             rule = "kind_field"
         else:
-            rule = None
+            reason = _scope_reason(
+                diff,
+                exclude_stdlib_namespaces=exclude_stdlib_namespaces,
+                typedef_surface=typedef_surface,
+            )
+            out.append(Coverage(diff, "scope" if reason else None, reason))
+            continue
         out.append(Coverage(diff, rule))
     return out
 
 
 __all__ = [
     "KIND_FIELD_COVERAGE",
+    "SCOPE_REASONS",
     "Coverage",
     "classify_coverage",
     "finding_names",
     "owner_names",
     "record_finding_names",
+    "scope_subject",
 ]

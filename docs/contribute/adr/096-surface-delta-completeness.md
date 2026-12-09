@@ -201,6 +201,35 @@ The `owner` rule took eight pairs to zero residual. What remains:
 `KIND_FIELD_COVERAGE` stays in `compare/` until ADR-096 is accepted; then
 it moves onto `ChangeKindMeta` as each kind's declared coverage (D2).
 
+### Out-of-scope disposition (2026-12-09)
+
+A difference no rule explains is now checked against the detectors' own
+scope and, when excluded, recorded as `scope` with a reason from
+`SCOPE_REASONS`: `non_abi_type` (a type or typedef that
+`is_non_abi_surface_type` rejects, the predicate the type and typedef
+detectors use; `std::` stays in scope for a C++ runtime library) and
+`undeclared_typedef_fact` (a `typedef_abi_facts` entry for an alias
+neither side declares in its typedef surface — the fact table is recorded
+unfiltered: `case126`'s v1 holds 266 glibc facts and an empty typedef
+surface; the reserved `__x` names among them are already `non_abi_type`,
+the rest, such as `_Atomic_word`, are not). `scope` is counted apart from both explained and
+residual, so an exclusion stays visible and never hides a gap; D3 turns it
+into a disposed finding. The structural diff also stopped labelling
+stored entity-id scopes with each segment's `repr`
+(`type:{'kind': 'namespace', …}::S`): they read `type:ns::S`, so `named`
+matches scoped types.
+
+| | S2 | + scope |
+|---|---|---|
+| explained | 1252 | 1252 |
+| out of scope | — | 273 (`non_abi_type` 162, `undeclared_typedef_fact` 111) |
+| unexplained | 434 in 29 pairs | 161 in 29 pairs |
+
+The rest is the classes listed above minus the typedef entries: derived
+extension facts (67, mostly `case80`), ELF symbols (40: thunks and
+`std::` instantiations), declarations (19) and out-of-contract
+types/enums.
+
 ## Alternatives considered
 
 - **Only add more detectors.** Never reaches a guarantee: without an

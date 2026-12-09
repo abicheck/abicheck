@@ -50,6 +50,7 @@ from abicheck.compare.surface_delta import (  # noqa: E402
     SurfaceDifference,
     surface_differences,
 )
+from abicheck.name_classification import is_cxx_runtime_library  # noqa: E402
 from abicheck.serialization import load_snapshot  # noqa: E402
 
 
@@ -61,6 +62,7 @@ class PairResult:
     finding_kinds: list[str] = field(default_factory=list)
     differences: int = 0
     explained: int = 0
+    out_of_scope: Counter[str] = field(default_factory=Counter)
     by_rule: Counter[str] = field(default_factory=Counter)
     unexplained: list[SurfaceDifference] = field(default_factory=list)
     error: str | None = None
@@ -81,10 +83,21 @@ def measure(name: str, old_path: Path, new_path: Path) -> PairResult:
         json.loads(old_path.read_text()), json.loads(new_path.read_text())
     )
     result.differences = len(diffs)
-    for cov in classify_coverage(diffs, diff.changes):
+    excl = not is_cxx_runtime_library(old.library)
+    aliases = {
+        alias
+        for snap in (old, new)
+        for table in (snap.declarations.typedefs, snap.declarations.typedefs_qualified)
+        for alias in (table or {})
+    }
+    for cov in classify_coverage(
+        diffs, diff.changes, exclude_stdlib_namespaces=excl, typedef_surface=aliases
+    ):
         if cov.explained:
             result.explained += 1
             result.by_rule[cov.rule or ""] += 1
+        elif cov.out_of_scope:
+            result.out_of_scope[cov.scope_reason or ""] += 1
         else:
             result.unexplained.append(cov.difference)
     return result
@@ -162,6 +175,7 @@ def _summary(results: list[PairResult], skipped: list[str]) -> dict[str, Any]:
         "differences": sum(r.differences for r in ok),
         "explained": sum(r.explained for r in ok),
         "explained_by_rule": dict(sum((r.by_rule for r in ok), Counter())),
+        "out_of_scope": dict(sum((r.out_of_scope for r in ok), Counter())),
         "unexplained": sum(len(r.unexplained) for r in ok),
         "pairs_with_unexplained": sum(1 for r in ok if r.unexplained),
         "silent_pairs": [r.name for r in ok if r.findings == 0 and r.differences > 0],
@@ -174,6 +188,7 @@ def _summary(results: list[PairResult], skipped: list[str]) -> dict[str, Any]:
                 "finding_kinds": r.finding_kinds,
                 "differences": r.differences,
                 "explained": r.explained,
+                "out_of_scope": dict(r.out_of_scope),
                 "unexplained": [
                     {
                         "entity": list(d.entity),
@@ -225,6 +240,9 @@ def main(argv: list[str] | None = None) -> int:
         f"unexplained {summary['unexplained']} in {summary['pairs_with_unexplained']} pairs"
     )
     print(f"explained by rule: {summary['explained_by_rule']}")
+    print(
+        f"out of scope, by reason (not counted as explained): {summary['out_of_scope']}"
+    )
     print(f"pairs with differences but zero findings: {len(summary['silent_pairs'])}")
     for name in summary["silent_pairs"]:
         print(f"  {name}")

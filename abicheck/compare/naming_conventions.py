@@ -499,12 +499,14 @@ def _family_successor_added(fact_input: tuple[str, frozenset[str]]) -> bool:
 
 #: Registered name heuristic (design-hardening Phase 5): a version-stamped
 #: typedef name only *lowers* its removal to ``typedef_version_sentinel``,
-#: and only when the NEW side declares a successor in the same family.
+#: and only when the NEW side declares a successor in the same family; the
+#: successor itself is then that rotation's other half, not a
+#: ``typedef_added`` (``compare.typedef_additions``).
 TYPEDEF_VERSION_STAMP = register_name_heuristic(
     "typedef_version_stamp",
     owner=__name__,
     effect=NameHeuristicEffect.LOWER_CONFIDENCE,
-    lowers_from=("TYPEDEF_REMOVED", "TYPEDEF_BASE_CHANGED"),
+    lowers_from=("TYPEDEF_REMOVED", "TYPEDEF_BASE_CHANGED", "TYPEDEF_ADDED"),
     description=(
         "a *_version_N_N_N typedef is a compile-time version sentinel, not "
         "part of the binary ABI"
