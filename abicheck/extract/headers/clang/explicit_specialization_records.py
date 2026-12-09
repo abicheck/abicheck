@@ -323,25 +323,32 @@ def _forwarded_template_slots(
 
 
 def _forwarded_template_binder(node: dict[str, Any]) -> str | None:
-    """Identify a template binder with one unconstrained type or scalar parameter."""
+    """Identify a template binder by its slot and unconstrained parameter list."""
     parameters = ast_inner(node)
     binder, depth, position = node.get("name"), node.get("depth"), node.get("index")
     if (
         not isinstance(binder, str)
         or type(depth) is not int
         or type(position) is not int
-        or len(parameters) != 1
+        or not parameters
     ):
         return None
-    parameter = parameters[0]
-    if parameter.get("isParameterPack") or ast_inner(parameter):
-        return None
-    slot = f"template-parameter-{depth}-{position}"
-    if parameter.get("kind") != "TemplateTypeParmDecl":
-        scalar = _scalar_partial_parameter(parameter)
-        if parameter.get("kind") != "NonTypeTemplateParmDecl" or scalar is None:
+    markers = []
+    for parameter in parameters:
+        if not isinstance(parameter, dict) or ast_inner(parameter):
             return None
-        slot += f"<{scalar[0]}>"
+        kind = parameter.get("kind")
+        if kind == "TemplateTypeParmDecl":
+            markers.append("type..." if parameter.get("isParameterPack") else "type")
+        elif kind == "NonTypeTemplateParmDecl" and (
+            scalar := _scalar_partial_parameter(parameter, allow_pack=True)
+        ):
+            markers.append(scalar[0])
+        else:
+            return None
+    slot = f"template-parameter-{depth}-{position}"
+    if markers != ["type"]:
+        slot += f"<{', '.join(markers)}>"
     return slot + ("..." if node.get("isParameterPack") else "")
 
 

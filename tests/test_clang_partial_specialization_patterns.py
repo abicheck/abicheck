@@ -524,6 +524,16 @@ def _assert_specialization_owner(pattern, symbol):
         )
     if pattern.name in {"partial-scalar-pack-prefix", "partial-enum-pack-prefix"}:
         assert symbol == "Node<non-type-parameter-0-0, non-type-parameter-0-1...>"
+    if pattern.name == "partial-forwarded-binary-template":
+        assert symbol == (
+            "Node<type-parameter-0-0, template-parameter-0-1<type, type>, "
+            "type-parameter-0-2, type-parameter-0-3...>"
+        )
+    if pattern.name == "partial-forwarded-variadic-value-template":
+        assert (
+            symbol
+            == "Node<void, template-parameter-0-0<auto...>, auto-non-type-parameter-0-1...>"
+        )
     if pattern.name == "partial-macro-bound-enum":
         assert symbol == "Node<svs::Box<non-type-parameter-0-0>>"
     predicates = {

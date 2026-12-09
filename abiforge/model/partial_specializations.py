@@ -74,6 +74,22 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-forwarded-binary-template",
+        "class Data, template<class, class> class Flatten, class... Args",
+        "class Data, template<class, class> class Flatten, class First, class... Rest",
+        "Data, Flatten, First, Rest...",
+        "int, svs::Pair, char, double",
+        declarations="template<class A, class B> struct Pair {};",
+    ),
+    Pattern(
+        "partial-forwarded-variadic-value-template",
+        "class Tag, template<auto...> class Property, auto... Args",
+        "template<auto...> class Property, auto... Args",
+        "void, Property, Args...",
+        "void, svs::Values, 1, true",
+        declarations="template<auto...> struct Values {};",
+    ),
+    Pattern(
         "partial-scalar-pack-prefix",
         "unsigned... Values",
         "unsigned First, unsigned... Rest",
