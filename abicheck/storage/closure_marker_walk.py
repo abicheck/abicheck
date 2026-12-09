@@ -94,7 +94,12 @@ def _descended(value: object, container: object = None) -> bool:
 
 
 def _collect_marking(
-    value: object, out: list[str], flagged: set[int], collect: bool = True
+    value: object,
+    out: list[str],
+    flagged: set[int],
+    collect: bool = True,
+    *,
+    predicate: _Callable[[str], bool] = _may_hold_marker,
 ) -> None:
     """:func:`_collect_strings` over *value*, also recording in *flagged*
     the ``id`` of every hand-off subtree that may hold a marker.
@@ -111,7 +116,7 @@ def _collect_marking(
     """
     if isinstance(value, list):
         for item in value:
-            if _collect_and_flag(item, out, _may_hold_marker, collect=collect):
+            if _collect_and_flag(item, out, predicate, collect=collect):
                 flagged.add(id(item))
         return
     if type(value) is dict or _other_mapping(value):
@@ -120,11 +125,11 @@ def _collect_marking(
                 (isinstance(k, str) and not isinstance(k, _Enum))
                 or (_dataclasses.is_dataclass(k) and not isinstance(k, type))
             )
-            if _collect_and_flag(k, out, _may_hold_marker, collect=key_collected):
+            if _collect_and_flag(k, out, predicate, collect=key_collected):
                 flagged.add(id(k))
             if _descended(v, value):
-                _collect_marking(v, out, flagged, collect)
-            elif _collect_and_flag(v, out, _may_hold_marker, collect=collect):
+                _collect_marking(v, out, flagged, collect, predicate=predicate)
+            elif _collect_and_flag(v, out, predicate, collect=collect):
                 flagged.add(id(v))
         return
     if _handoff_dataclass(value):
@@ -134,10 +139,14 @@ def _collect_marking(
             if excluded:
                 continue
             _collect_marking(
-                getattr(value, name), out, flagged, collect and name in collected
+                getattr(value, name),
+                out,
+                flagged,
+                collect and name in collected,
+                predicate=predicate,
             )
         return
-    if _collect_and_flag(value, out, _may_hold_marker, collect=collect):
+    if _collect_and_flag(value, out, predicate, collect=collect):
         flagged.add(id(value))
 
 

@@ -60,6 +60,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from ..model.lazy_graph import PendingGraph, set_pending_graph
+from .canonical import input_is_owned
 from .graph_table_codec import decode_graph_table, encode_graph_table, is_graph_table
 
 if TYPE_CHECKING:
@@ -159,9 +160,9 @@ def decode_surface_graph(d: dict[str, Any], snap: AbiSnapshot) -> None:
     if isinstance(raw, DeferredGraphPayload):
         load_payload = raw.load
     elif isinstance(raw, dict):
-        # Detached: the graph decodes later, and a caller may reuse or
-        # mutate the document it handed in after the load returns.
-        load_payload = _constant(copy.deepcopy(raw))
+        # Archive JSON is already private. The public dict loader still
+        # detaches its input because the graph decodes after it returns.
+        load_payload = _constant(raw if input_is_owned() else copy.deepcopy(raw))
     else:
         return
     cell = PendingGraph(GraphPayloadDecoder(load_payload))

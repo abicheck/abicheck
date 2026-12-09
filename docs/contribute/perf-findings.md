@@ -16,6 +16,9 @@ decided about yet.
 
 | Fix | Guard |
 |---|---|
+| An escape in a stored baseline forced a token-by-token scan of the full JSON blob. The budget precheck now masks escapes inside strings within each bounded chunk and keeps the exact fallback for rejected inputs. | `tests/test_json_budget_fast_path.py` |
+| Stripping raw anonymous type locations rewrote cleared subtrees. Reuse the closure-marking walk to visit the affected records, and pass detached section payloads through document validation without freezing them again. | `tests/unit/storage/test_snapshot_io_fast_paths.py` |
+| Compact graph decoding built temporary entity lists and resolved ordinary node facts twice. It now feeds rows to the graph's normal registration methods and preserves pre-alias normalization where an alias requires it. | `tests/test_graph_table_codec.py` |
 | `pattern_verdicts` type-name and pimpl-pointee scans were types × findings; now indexed (`_TypeNameIndex`, `_PimplPointeeIndex`) | `tests/test_compare_call_complexity.py`, `tests/test_pattern_verdicts_indices.py` |
 | `_attribute_stdlib_embedding` re-scanned a record's fields once per field (O(width²)); now once per record | `wide_record_churn` workload in the call-count gate |
 | Namespace-shape detectors demangled the public surface per detector; now once per snapshot via `detection_memo` | `repeats:*` budgets |

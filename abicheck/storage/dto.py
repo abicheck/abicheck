@@ -100,6 +100,7 @@ __all__ = [
     "legacy_section_from_dto",
     "legacy_section_to_dto",
     "migrate_section_dto",
+    "migrated_section_payload",
     "provenance_from_dto",
     "provenance_to_dto",
     "semantic_ir_from_dto",
@@ -640,15 +641,21 @@ def _decode_current(dto: SectionDTO, kind: str, codec: _SectionCodec[_S]) -> _S:
     """Decode a migrated section from a detached, canonical dict/list tree."""
     if dto.section_kind != kind:
         raise ValueError(f"expected section kind {kind!r}, got {dto.section_kind!r}")
-    migrated = _migrated_payload(dto, SECTION_SCHEMA_VERSIONS[kind])
+    payload = migrated_section_payload(dto)
+    with canonical_input_trusted():
+        return codec.from_document(payload)
+
+
+def migrated_section_payload(dto: SectionDTO) -> dict[str, Any]:
+    """Return an owned canonical document after running the DTO migrations."""
+    migrated = _migrated_payload(dto, SECTION_SCHEMA_VERSIONS[dto.section_kind])
     # A validating migration returns the original canonical, frozen payload.
     # A migration that adds data must still pass canonical validation.
     payload = (
         _unfreeze(migrated) if migrated is dto.payload else canonical_form(migrated)
     )
     assert isinstance(payload, dict)
-    with canonical_input_trusted():
-        return codec.from_document(payload)
+    return payload
 
 
 def types_from_dto(dto: SectionDTO) -> TypesSection:

@@ -37,6 +37,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from hypothesis import HealthCheck, given, settings, strategies as st
 
 from abicheck.model import AbiSnapshot, RecordType
@@ -57,6 +58,7 @@ from abicheck.serialization import (
 )
 from abicheck.storage.closure_identity import renumber_anonymous_closure_identities
 from abicheck.storage.closure_marking import json_text_may_hold_marker
+from abicheck.storage.dto import DECLARATIONS_SECTION_KIND, SECTION_SCHEMA_VERSIONS
 from abicheck.storage.sectioned_document import (
     from_sectioned_document,
     to_sectioned_document,
@@ -258,6 +260,67 @@ def test_snapshot_from_dict_never_aliases_a_callers_document(tmp_path: Path) -> 
 
     _scramble(document)
     assert _dumped(loaded) == before
+
+
+def test_load_strips_raw_locations_without_rewriting_unmarked_records(monkeypatch):
+    from abicheck.storage import closure_marker_walk, snapshot_load_normalization
+
+    snap = AbiSnapshot(
+        library="lib.so",
+        version="1",
+        types=[
+            RecordType(name=name, kind="struct", qualified_name=name)
+            for name in ("Unmarked", "(lambda at /src/a.h:2:3)")
+        ],
+    )
+    expected = copy.deepcopy(snap)
+    normalize_anonymous_type_spellings_on_load(expected)
+    renumber_anonymous_closure_identities(expected)
+    real = closure_marker_walk._walk_rewrite_strings
+    seen = []
+
+    def observe(value, rewrite, field_name=None):
+        if rewrite.__name__ == "strip_anonymous_type_location":
+            if isinstance(value, list):
+                seen.extend(
+                    record.name for record in value if isinstance(record, RecordType)
+                )
+            elif isinstance(value, RecordType):
+                seen.append(value.name)
+        return real(value, rewrite, field_name=field_name)
+
+    monkeypatch.setattr(snapshot_load_normalization, "_walk_rewrite_strings", observe)
+    monkeypatch.setattr(closure_marker_walk, "_walk_rewrite_strings", observe)
+    assert _dumped(normalize_and_renumber_closure_identities_on_load(snap)) == _dumped(
+        expected
+    )
+    assert "Unmarked" not in seen
+
+
+def test_migrated_section_uses_document_validation_without_refreezing(
+    tmp_path, monkeypatch
+):
+    from abicheck.storage.sparse_section_codec import DeclarationsSection
+
+    snap = AbiSnapshot(library="lib.so", version="1")
+    path = tmp_path / "baseline.json"
+    write_snapshot(snap, path, compression="none")
+    document = json.loads(path.read_text())
+    section = document["sections"][DECLARATIONS_SECTION_KIND]
+    old = SECTION_SCHEMA_VERSIONS[DECLARATIONS_SECTION_KIND] - 1
+    document["section_schema_versions"][DECLARATIONS_SECTION_KIND] = old
+    section["section_schema_version"] = old
+    path.write_text(json.dumps(document))
+
+    def redundant_construction(*args, **kwargs):
+        raise AssertionError("reader refroze the already validated DTO payload")
+
+    monkeypatch.setattr(DeclarationsSection, "from_document", redundant_construction)
+    assert load_snapshot(path).library == "lib.so"
+    section["payload"].pop("functions")
+    path.write_text(json.dumps(document))
+    with pytest.raises(ValueError, match="functions"):
+        load_snapshot(path)
 
 
 @_SETTINGS

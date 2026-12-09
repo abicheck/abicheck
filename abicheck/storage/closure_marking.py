@@ -39,6 +39,7 @@ from collections.abc import Iterator
 from contextvars import ContextVar
 from typing import TypeVar
 
+from ..name_classification import has_anonymous_type_location
 from .closure_identity import (
     _LAMBDA_IDENTITY_FIELDS,
     _container_of,
@@ -46,7 +47,7 @@ from .closure_identity import (
     _has_any_marker,
     _renumber_collected,
 )
-from .closure_marker_walk import _collect_marking
+from .closure_marker_walk import _collect_marking, _may_hold_marker
 
 _SnapshotT = TypeVar("_SnapshotT")
 
@@ -134,13 +135,24 @@ class ClosureIdentityMarking:
         return _has_any_marker(self.strings)
 
 
-def collect_closure_identity_marking(snapshot: object) -> ClosureIdentityMarking:
+def _may_hold_marker_or_location(text: str) -> bool:
+    return "(" in text and (
+        _may_hold_marker(text) or ("at" in text and has_anonymous_type_location(text))
+    )
+
+
+def collect_closure_identity_marking(
+    snapshot: object, *, include_raw_locations: bool = False
+) -> ClosureIdentityMarking:
     """The single walk `renumber_anonymous_closure_identities` begins with."""
     containers = [_container_of(snapshot, name) for name in _LAMBDA_IDENTITY_FIELDS]
     strings: list[str] = []
     flagged: set[int] = set()
+    predicate = (
+        _may_hold_marker_or_location if include_raw_locations else _may_hold_marker
+    )
     for container in containers:
-        _collect_marking(container, strings, flagged)
+        _collect_marking(container, strings, flagged, predicate=predicate)
     return ClosureIdentityMarking(containers, strings, flagged)
 
 
