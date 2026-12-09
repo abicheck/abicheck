@@ -50,6 +50,12 @@ class LlvmGlobalAbi(NamedTuple):
         return self.linkage == 14 or self.linkage in _LINKABLE  # CommonLinkage
 
 
+class LlvmGlobalImports(NamedTuple):
+    objects: dict[str, LlvmGlobalAbi]
+    layouts: dict[str, LlvmObjectLayout] | None
+    referenced: frozenset[str]
+
+
 @dataclass(frozen=True, slots=True)
 class LlvmBitcodeModule:
     target: str
@@ -61,6 +67,7 @@ class LlvmBitcodeModule:
     literal_initializers: dict[str, str] | None = None
     symbolic_initializers: dict[str, str] | None = field(default=None, kw_only=True)
     declarations: dict[str, LlvmFunctionAbi] | None = field(default=None, kw_only=True)
+    global_imports: LlvmGlobalImports | None = field(default=None, kw_only=True)
     referenced_declarations: frozenset[str] = field(
         default_factory=frozenset, kw_only=True
     )

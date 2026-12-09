@@ -197,8 +197,11 @@ def _matched_object_changes(
     after: LlvmGlobalAbi,
     old_layout: LlvmObjectLayout | None,
     new_layout: LlvmObjectLayout | None,
+    *,
+    imported: bool = False,
 ) -> list[Change]:
     changes = []
+    role = "LLVM global import" if imported else "LLVM global"
     layout_changed = (
         old_layout is not None and new_layout is not None and old_layout != new_layout
     )
@@ -209,6 +212,9 @@ def _matched_object_changes(
                 symbol=name,
                 old=_object_spelling(before, old_layout),
                 new=_object_spelling(after, new_layout),
+                description=f"{role} {name} changed its data ABI."
+                if imported
+                else None,
             )
         )
     if before.constant != after.constant:
@@ -219,7 +225,7 @@ def _matched_object_changes(
             make_change(
                 kind,
                 symbol=name,
-                description=f"LLVM global constant qualification changed for {name}.",
+                description=f"{role} constant qualification changed for {name}.",
             )
         )
     if before.alignment and after.alignment and before.alignment != after.alignment:
@@ -229,12 +235,36 @@ def _matched_object_changes(
                 symbol=name,
                 old=str(8 * before.alignment),
                 new=str(8 * after.alignment),
-                description=f"Declared LLVM global alignment changed for {name}.",
+                description=f"Declared {role} alignment changed for {name}.",
             )
         )
-    if binding := _binding_change(name, before.linkage, after.linkage):
+    if not imported and (
+        binding := _binding_change(name, before.linkage, after.linkage)
+    ):
         changes.append(binding)
     return changes
+
+
+def _global_import_changes(
+    old: LlvmBitcodeModule, new: LlvmBitcodeModule
+) -> list[Change]:
+    previous, current = old.global_imports, new.global_imports
+    if previous is None or current is None:
+        return []
+    before_layouts, after_layouts = previous.layouts or {}, current.layouts or {}
+    return [
+        change
+        for name in sorted(previous.referenced & current.referenced)
+        if not name.startswith("llvm.")
+        for change in _matched_object_changes(
+            name,
+            previous.objects[name],
+            current.objects[name],
+            before_layouts.get(name),
+            after_layouts.get(name),
+            imported=True,
+        )
+    ]
 
 
 def _object_changes(
@@ -369,5 +399,6 @@ def _diff_llvm_bitcode(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     return (
         changes
         + _import_changes(before, after)
+        + _global_import_changes(before, after)
         + _object_changes(before, after, native_elf_visibility)
     )

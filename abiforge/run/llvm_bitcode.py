@@ -162,21 +162,30 @@ SPIR_VISIBILITY = {
 SPIR_IMPORTS = {
     side: (
         'target triple = "spir64-unknown-unknown"\n'
+        'target datalayout = "e-i64:64-n8:16:32:64-G1"\n'
+        f"@device_state = external addrspace(1) global [{width} x i32], align 4\n"
+        f"@unused_state = external addrspace(1) global {unused_type}\n"
         f"declare spir_func i16 @device_dependency(i16 {extension})\n"
         f"declare spir_func void @unused_dependency({unused_type})\n"
         "declare i16 @llvm.ctpop.i16(i16)\n"
         "define spir_func i16 @entry(i16 %value) {\n"
-        "    %count = call i16 @llvm.ctpop.i16(i16 %value)\n"
+        "    %state = load i32, ptr addrspace(1) @device_state, align 4\n"
+        "    %narrow = trunc i32 %state to i16\n"
+        "    %input = add i16 %value, %narrow\n"
+        "    %count = call i16 @llvm.ctpop.i16(i16 %input)\n"
         f"    %result = call spir_func i16 @device_dependency(i16 {extension} %count)\n"
         "    ret i16 %result\n"
         "}\n"
     )
-    for side, extension, unused_type in (
-        ("old", "signext", "i16"),
-        ("new", "zeroext", "i32"),
+    for side, extension, unused_type, width in (
+        ("old", "signext", "i16", 2),
+        ("new", "zeroext", "i32", 3),
     )
 }
-EXPECTED_IMPORTS = {("func_params_changed", "device_dependency")}
+EXPECTED_IMPORTS = {
+    ("func_params_changed", "device_dependency"),
+    ("var_type_changed", "device_state"),
+}
 
 
 def replay(out: Path, llvm_as: str) -> dict[str, Any]:

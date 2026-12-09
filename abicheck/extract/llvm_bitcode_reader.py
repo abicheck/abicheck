@@ -15,6 +15,7 @@ from ..model.llvm_bitcode import (
     LlvmBitcodeModule,
     LlvmFunctionAbi,
     LlvmGlobalAbi,
+    LlvmGlobalImports,
     LlvmObjectLayout,
     LlvmValueAbi,
 )
@@ -372,48 +373,60 @@ def _global_objects(
     dict[str, LlvmObjectLayout] | None,
     dict[str, str],
     dict[str, str],
+    LlvmGlobalImports,
 ]:
-    objects = {}
+    objects: dict[str, LlvmGlobalAbi] = {}
+    declared: dict[str, LlvmGlobalAbi] = {}
+    referenced: set[str] = set()
     initializers: dict[str, str] = {}
     deferred: dict[str, int] = {}
     local_literals: dict[str, str] = {}
     layouts: dict[str, LlvmObjectLayout] | None = {} if layout_for is not None else None
+    declared_layouts: dict[str, LlvmObjectLayout] | None = (
+        {} if layout_for is not None else None
+    )
     length = _SIZE()
     current = llvm.LLVMGetFirstGlobal(module)
     while current:
-        if not llvm.LLVMIsDeclaration(current):
-            value = llvm.LLVMGetValueName2(current, c.byref(length))
-            name = _llvm_name(c.string_at(value, length.value))
-            if name in objects:
-                raise ValueError("LLVM module has a repeated global object name")
-            typ = llvm.LLVMGlobalGetValueType(current)
-            objects[name] = LlvmGlobalAbi(
-                _type_spelling(llvm, typ),
-                bool(llvm.LLVMIsGlobalConstant(current)),
-                llvm.LLVMGetAlignment(current),
-                llvm.LLVMGetPointerAddressSpace(llvm.LLVMTypeOf(current)),
-                llvm.LLVMGetThreadLocalMode(current),
-                llvm.LLVMGetLinkage(current),
-                llvm.LLVMGetVisibility(current),
-            )
+        value = llvm.LLVMGetValueName2(current, c.byref(length))
+        name = _llvm_name(c.string_at(value, length.value))
+        if name in objects or name in declared:
+            raise ValueError("LLVM module has a repeated global object name")
+        typ = llvm.LLVMGlobalGetValueType(current)
+        obj = LlvmGlobalAbi(
+            _type_spelling(llvm, typ),
+            bool(llvm.LLVMIsGlobalConstant(current)),
+            llvm.LLVMGetAlignment(current),
+            llvm.LLVMGetPointerAddressSpace(llvm.LLVMTypeOf(current)),
+            llvm.LLVMGetThreadLocalMode(current),
+            llvm.LLVMGetLinkage(current),
+            llvm.LLVMGetVisibility(current),
+        )
+        if llvm.LLVMIsDeclaration(current):
+            declared[name] = obj
+            selected_layouts = declared_layouts
+            if llvm.LLVMGetFirstUse(current):
+                referenced.add(name)
+        else:
+            objects[name] = obj
+            selected_layouts = layouts
             if initializer := llvm.LLVMGetInitializer(current):
                 literal = _initializer_text(llvm, initializer)
                 if literal is None:
                     deferred[name] = initializer
                 else:
                     initializers[name] = literal
-                    obj = objects[name]
                     if obj.linkage in _LOCAL_LINKAGES:
                         # Include the address space and object traits along
                         # with the typed literal, without embedding large data.
                         material = repr((obj[:5], literal)).encode("utf-8")
                         local_literals[name] = hashlib.sha256(material).hexdigest()
-            if (
-                layouts is not None
-                and layout_for is not None
-                and (layout := layout_for(typ))
-            ):
-                layouts[name] = layout
+        if (
+            selected_layouts is not None
+            and layout_for is not None
+            and (layout := layout_for(typ))
+        ):
+            selected_layouts[name] = layout
         current = llvm.LLVMGetNextGlobal(current)
     symbolic = {
         name: rendered
@@ -421,7 +434,8 @@ def _global_objects(
         if (rendered := _symbolic_initializer(llvm, initializer, local_literals))
         is not None
     }
-    return objects, layouts, initializers, symbolic
+    imports = LlvmGlobalImports(declared, declared_layouts, frozenset(referenced))
+    return objects, layouts, initializers, symbolic, imports
 
 
 def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
@@ -464,7 +478,7 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
                 else:
                     definitions[name] = function
             fn = llvm.LLVMGetNextFunction(fn)
-        objects, object_layouts, initializers, symbolic = _global_objects(
+        objects, object_layouts, initializers, symbolic, imports = _global_objects(
             llvm, module, lookup
         )
         return LlvmBitcodeModule(
@@ -478,6 +492,7 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
             symbolic_initializers=symbolic,
             declarations=declarations,
             referenced_declarations=frozenset(referenced_declarations),
+            global_imports=imports,
         )
     finally:
         if module.value:

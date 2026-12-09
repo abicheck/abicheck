@@ -45,6 +45,11 @@ def test_spir_import_abi_live_and_stored(tmp_path: Path) -> None:
     assert set(binary.pop("declarations")) == {"device_dependency", "unused_dependency"}
     assert binary.pop("referenced_declarations") == ["device_dependency"]
     assert not binary.get("declaration_layouts")
+    imports = binary.pop("global_imports")
+    assert set(imports["objects"]) == {"device_state", "unused_state"}
+    assert imports["objects"]["device_state"][:4] == ["[2 x i32]", False, 4, 1]
+    assert imports["layouts"]["device_state"][:2] == [8, 4]
+    assert imports["referenced"] == ["device_state"]
     legacy_path = tmp_path / "legacy.json"
     legacy_path.write_text(json.dumps(legacy))
     checked = CliRunner().invoke(

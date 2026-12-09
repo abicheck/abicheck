@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 
 from ..model.llvm_bitcode import (
     LlvmBitcodeModule,
     LlvmFunctionAbi,
     LlvmGlobalAbi,
+    LlvmGlobalImports,
     LlvmObjectLayout,
     LlvmValueAbi,
 )
@@ -88,6 +90,7 @@ def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
         symbolic_initializers=symbolic,
         declarations=declarations,
         referenced_declarations=referenced,
+        global_imports=_global_imports(document, globals_by_name),
     )
 
 
@@ -130,17 +133,39 @@ def _declarations(
     declarations = _functions(
         document.get("declarations"), document.get("declaration_layouts", {})
     )
-    referenced = document.get("referenced_declarations")
+    if declarations.keys() & definitions.keys():
+        raise TypeError("LLVM function is both declared and defined")
+    return declarations, _referenced_names(
+        document.get("referenced_declarations"), declarations
+    )
+
+
+def _referenced_names(data: Any, names: Collection[str]) -> frozenset[str]:
     if (
-        declarations.keys() & definitions.keys()
-        or not isinstance(referenced, (list, tuple))
-        or any(
-            not isinstance(name, str) or name not in declarations for name in referenced
-        )
-        or len(set(referenced)) != len(referenced)
+        not isinstance(data, (list, tuple))
+        or any(not isinstance(name, str) or name not in names for name in data)
+        or len(set(data)) != len(data)
     ):
         raise TypeError("invalid LLVM declaration references")
-    return declarations, frozenset(referenced)
+    return frozenset(data)
+
+
+def _global_imports(
+    document: dict[str, Any], definitions: dict[str, LlvmGlobalAbi] | None
+) -> LlvmGlobalImports | None:
+    if "global_imports" not in document:
+        return None
+    data = document["global_imports"]
+    if not isinstance(data, dict):
+        raise TypeError("invalid LLVM global import inventory")
+    objects = _global_objects(data.get("objects"))
+    if objects is None or objects.keys() & (definitions or {}).keys():
+        raise TypeError("invalid LLVM global import declarations")
+    return LlvmGlobalImports(
+        objects,
+        _object_layouts(data.get("layouts"), objects),
+        _referenced_names(data.get("referenced"), objects),
+    )
 
 
 def _global_objects(data: Any) -> dict[str, LlvmGlobalAbi] | None:
@@ -286,6 +311,12 @@ def encode_llvm_bitcode(module: LlvmBitcodeModule) -> dict[str, Any]:
             document["literal_initializers"] = other_literals
     if module.symbolic_initializers:
         document["symbolic_initializers"] = module.symbolic_initializers
+    if imports := module.global_imports:
+        document["global_imports"] = {
+            "objects": imports.objects,
+            "layouts": imports.layouts,
+            "referenced": sorted(imports.referenced),
+        }
     return document
 
 
