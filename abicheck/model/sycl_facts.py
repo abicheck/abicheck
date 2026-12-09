@@ -83,3 +83,4 @@ class SpirvEntryPoints:
     kernels: tuple[str, ...]
     arguments: dict[str, list[str] | None] | None = None
     function_exports: dict[str, str | None] | None = None
+    execution_modes: dict[str, dict[str, int | None]] | None = None

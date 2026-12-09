@@ -18,6 +18,7 @@ __all__ = [
     "ELF_SYCL_FACTS",
     "ELF_SYCL_IMAGES",
     "ELF_SYCL_KERNEL_ARGUMENTS",
+    "ELF_SYCL_KERNEL_EXECUTION_MODES",
     "ELF_SYCL_KERNEL_LINKAGE",
     "ELF_SYCL_KERNEL_REQUIREMENTS",
     "ELF_SYCL_KERNEL_SPEC_DEFAULT_MEMBERS",
@@ -161,6 +162,43 @@ ELF_SYCL_KERNEL_ARGUMENTS = ExtensionFact(
     owner="ADR-062",
     encode=_kernel_arguments_codec,
     decode=_kernel_arguments_codec,
+)
+
+
+def _kernel_execution_modes_codec(value: Any) -> list[dict[str, Any] | None]:
+    def valid(row: Any) -> bool:
+        return row is None or (
+            isinstance(row, dict)
+            and all(
+                isinstance(name, str)
+                and isinstance(modes, dict)
+                and all(
+                    key
+                    in (
+                        "subgroup_size",
+                        "shared_local_memory_size",
+                        "named_barrier_count",
+                    )
+                    and (size is None or (type(size) is int and 0 <= size < 2**32))
+                    for key, size in modes.items()
+                )
+                for name, modes in row.items()
+            )
+        )
+
+    if not isinstance(value, list) or not all(valid(row) for row in value):
+        raise ValueError("invalid SYCL kernel execution modes")
+    return value
+
+
+ELF_SYCL_KERNEL_EXECUTION_MODES = ExtensionFact(
+    name="abicheck.elf_sycl_kernel_execution_modes",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="SPIR-V execution modes not read",
+    owner="ADR-062",
+    encode=_kernel_execution_modes_codec,
+    decode=_kernel_execution_modes_codec,
 )
 
 
@@ -467,7 +505,10 @@ def _standalone_spirv_decode(value: Any) -> SpirvEntryPoints:
         )
     ):
         raise ValueError("invalid standalone SPIR-V function exports")
-    return SpirvEntryPoints(target, tuple(sorted(set(kernels))), shapes, exports)
+    modes = _kernel_execution_modes_codec([value.get("execution_modes")])[0]
+    if modes is not None and set(modes) - set(kernels):
+        raise ValueError("standalone SPIR-V execution modes name an unknown kernel")
+    return SpirvEntryPoints(target, tuple(sorted(set(kernels))), shapes, exports, modes)
 
 
 STANDALONE_SPIRV = ExtensionFact(
@@ -481,6 +522,7 @@ STANDALONE_SPIRV = ExtensionFact(
         "kernels": list(value.kernels),
         "arguments": value.arguments,
         "function_exports": value.function_exports,
+        "execution_modes": value.execution_modes,
     },
     decode=_standalone_spirv_decode,
 )
@@ -491,6 +533,7 @@ ELF_SYCL_FACTS = (
     ELF_SYCL_ENTRY_POINTS,
     ELF_SYCL_IMAGES,
     ELF_SYCL_KERNEL_ARGUMENTS,
+    ELF_SYCL_KERNEL_EXECUTION_MODES,
     ELF_SYCL_KERNEL_LINKAGE,
     ELF_SYCL_KERNEL_REQUIREMENTS,
     ELF_SYCL_KERNEL_SPEC_DEFAULT_MEMBERS,
@@ -508,6 +551,11 @@ _IMAGE_FACTS = (
 _KERNEL_IMAGE_FACTS = (
     ("exported_symbols", ELF_SYCL_DEVICE_EXPORTS, "device exports"),
     ("kernel_arguments", ELF_SYCL_KERNEL_ARGUMENTS, "kernel argument records"),
+    (
+        "kernel_execution_modes",
+        ELF_SYCL_KERNEL_EXECUTION_MODES,
+        "kernel execution modes",
+    ),
     ("kernel_linkage", ELF_SYCL_KERNEL_LINKAGE, "kernel linkage records"),
     (
         "kernel_spec_defaults",

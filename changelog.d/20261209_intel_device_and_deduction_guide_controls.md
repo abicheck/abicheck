@@ -2,6 +2,7 @@
 
 - Compare standalone OpenCL SPIR-V modules for removed kernel entry points and targets and changes to known kernel argument ABI shapes.
 - Report removed standalone SPIR-V function exports and changes to their known signatures, including signed and unsigned parameter extension.
+- Read explicit sub-group widths, shared local memory sizes and named barrier counts from OpenCL SPIR-V. Report a changed subgroup requirement when both images expose it.
 
 ### Fixed
 

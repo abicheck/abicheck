@@ -320,7 +320,7 @@ def _diff_backend_driver_reqs(
 
 @registry.detector("standalone_spirv")
 def _diff_standalone_spirv(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    from .compare.sycl_kernels import compare_sycl_arguments
+    from .compare.sycl_kernels import compare_sycl_arguments, compare_sycl_kernel_launch
     from .compare.sycl_linkage import compare_standalone_spirv_exports
 
     before, after = old.standalone_spirv, new.standalone_spirv
@@ -354,6 +354,23 @@ def _diff_standalone_spirv(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             ],
         )
     )
+    if (
+        before.target == after.target
+        and before.execution_modes is not None
+        and after.execution_modes is not None
+    ):
+        old_image = {
+            "kernel_arguments": {"target": before.target},
+            "kernel_execution_modes": before.execution_modes,
+        }
+        new_image = {
+            "kernel_arguments": {"target": after.target},
+            "kernel_execution_modes": after.execution_modes,
+        }
+        for kernel in sorted(
+            before.execution_modes.keys() & after.execution_modes.keys()
+        ):
+            changes.extend(compare_sycl_kernel_launch(kernel, [old_image], [new_image]))
     return changes + compare_standalone_spirv_exports(before, after)
 
 

@@ -32,6 +32,7 @@ from .sycl_cuda_arguments import CUDA_TARGET, is_cuda_fatbinary, read_cuda_argum
 from .sycl_image_payload import MAX_IMAGE_BYTES, ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_opencl_cpu_arguments import is_opencl_cpu_header, read_opencl_cpu_arguments
 from .sycl_spirv_arguments import read_kernel_arguments
+from .sycl_spirv_execution_modes import read_spirv_execution_modes
 from .sycl_spirv_linkage import read_kernel_linkage
 from .sycl_spirv_specialization import read_specialization_uses
 from .sycl_zebin_arguments import is_zebin_header, read_zebin_arguments
@@ -388,6 +389,10 @@ def _read_spirv_evidence(
     }
     if not payload or kernels is None:
         return
+    if kernels and (modes := read_spirv_execution_modes(payload)) is not None:
+        row["kernel_execution_modes"] = {
+            name: values for name, values in modes.items() if name in kernels
+        }
     linkage = read_kernel_linkage(payload)
     # The entry table can include a device export omitted by its properties.
     if linkage is not None and kernels <= linkage.entries.union(linkage.exports):

@@ -18,6 +18,7 @@ from .sycl_cuda_arguments import is_cuda_fatbinary, read_cuda_arguments
 from .sycl_image_payload import ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_offload_binary import read_offload_binaries as read_offload_binaries
 from .sycl_spirv_arguments import read_kernel_arguments
+from .sycl_spirv_execution_modes import read_spirv_execution_modes
 from .sycl_spirv_linkage import read_kernel_linkage
 from .sycl_zebin_arguments import is_zebin_header, read_zebin_arguments
 
@@ -177,7 +178,8 @@ def standalone_spirv_entries(data: bytes) -> SpirvEntryPoints | None:
         if linkage is not None
         else None
     )
-    return SpirvEntryPoints(target, tuple(sorted(kernels)), arguments, exports)
+    modes = read_spirv_execution_modes(data) if kernels else {}
+    return SpirvEntryPoints(target, tuple(sorted(kernels)), arguments, exports, modes)
 
 
 def _legacy_spirv_payloads(data: bytes, alignment: int) -> list[bytes] | None:

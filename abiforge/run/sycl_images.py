@@ -62,6 +62,7 @@ def spirv_scalar_argument(
     *,
     exported: bool = False,
     extension: str | None = None,
+    subgroup_size: int | None = None,
 ) -> bytes:
     def instruction(opcode: int, *operands: int) -> tuple[int, ...]:
         return (((len(operands) + 1) << 16) | opcode, *operands)
@@ -73,9 +74,11 @@ def spirv_scalar_argument(
         capabilities.append(11)  # Int64
     if width == 16:
         capabilities.append(22)  # Int16
+    if subgroup_size is not None:
+        capabilities.extend([19, 58])  # DeviceEnqueue, SubgroupDispatch
     header = (
         0x07230203,
-        0x10000,
+        0x10100 if subgroup_size is not None else 0x10000,
         0,
         7,
         0,
@@ -100,6 +103,9 @@ def spirv_scalar_argument(
         identity = struct.pack(f"{order}{len(decoration)}I", *decoration)
     else:
         identity = _entry_point(kernel, 1, order)
+    if subgroup_size is not None:
+        mode = instruction(16, 1, 35, subgroup_size)
+        identity += struct.pack(f"{order}{len(mode)}I", *mode)
     if extension is not None:
         decoration = instruction(71, 5, 38, {"zeroext": 0, "signext": 1}[extension])
         identity += struct.pack(f"{order}{len(decoration)}I", *decoration)
@@ -277,6 +283,26 @@ def _standalone_campaign(out: Path, removed: str) -> dict[str, dict[str, object]
         sign_extended,
         zero_extended,
         expected_change,
+    )
+    subgroup8, subgroup16 = (
+        out / f"standalone-subgroup-{width}.spv" for width in (8, 16)
+    )
+    subgroup8.write_bytes(spirv_scalar_argument(32, "<", subgroup_size=8))
+    subgroup16.write_bytes(spirv_scalar_argument(32, ">", subgroup_size=16))
+    expected_subgroup = [("sycl_kernel_launch_size_required", "scalar")]
+    rows["standalone-subgroup-required-size-changed"] = _compare(
+        out,
+        "standalone-subgroup-required-size-changed",
+        subgroup8,
+        subgroup16,
+        expected_subgroup,
+    )
+    rows["standalone-stored-subgroup-required-size-changed"] = _compare(
+        out,
+        "standalone-stored-subgroup-required-size-changed",
+        _snapshot_spirv(subgroup8),
+        _snapshot_spirv(subgroup16),
+        expected_subgroup,
     )
     refusal = abicheck_cli.run(
         old, malformed, out, headers=None, stem="standalone-invalid"
