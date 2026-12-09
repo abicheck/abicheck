@@ -21,6 +21,7 @@ from abicheck.workflows.compare import resolve as resolve_mod
 from abicheck.workflows.compare.order_proof import (
     operand_is_live_binary,
     order_proof_needed,
+    resolve_against_stored_order,
     should_resolve_with_order_witness,
 )
 
@@ -104,6 +105,29 @@ def _hdrs(tmp_path: Path, *names: str) -> list[Path]:
     for n in names:
         (tmp_path / n).write_text("// x\n")
     return [tmp_path / n for n in names]
+
+
+@pytest.mark.parametrize(
+    ("baseline", "calls"),
+    [
+        (_snap(_BA, _AB), [_BA]),
+        (_snap(_AB), [_BA]),
+        (_snap(_AB, _AB), [_BA, _BA, _AB]),
+    ],
+)
+def test_stored_baseline_only_reads_a_candidate_proof_when_usable(
+    tmp_path, monkeypatch, baseline, calls
+):
+    from abicheck.workflows.compare import order_proof
+
+    monkeypatch.setattr(order_proof, "operand_is_live_binary", lambda _: True)
+    observed = []
+    dumped = _dump_counting(observed)
+    headers = _hdrs(tmp_path, "b.h", "a.h")
+    path = Path("lib.so")
+    result = resolve_against_stored_order(baseline, path, lambda: dumped(path, headers))
+    assert observed == calls
+    assert result.contract.header_canonical == (_AB if len(calls) == 3 else None)
 
 
 def test_a_deferred_unsorted_order_is_dumped_once_and_left_unproven(tmp_path):

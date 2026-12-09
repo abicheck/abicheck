@@ -53,6 +53,7 @@ from .closure_identity import (
     _set_identity_container,
     renumber_anonymous_closure_identities,
 )
+from .closure_marker_walk import _rewrite_marked_subtrees
 from .closure_marking import (
     collect_closure_identity_marking,
     defer_active,
@@ -92,14 +93,21 @@ def normalize_and_renumber_closure_identities_on_load(
     if defer_active():
         normalize_anonymous_type_spellings_on_load(snapshot)
         return renumber_anonymous_closure_identities(snapshot)
-    marking = collect_closure_identity_marking(snapshot)
+    marking = collect_closure_identity_marking(snapshot, include_raw_locations=True)
     if not marking.has_marker or not any(
         has_anonymous_type_location(s) for s in marking.strings
     ):
         # No raw ``at <path>`` spelling: the strip would rewrite nothing, so
         # the marking is still valid and its walk is not repeated.
         return renumber_with_marking(snapshot, marking)
-    _strip_anonymous_type_locations(snapshot, marking.containers)
+    for name, container in zip(
+        _LAMBDA_IDENTITY_FIELDS, marking.containers, strict=True
+    ):
+        rewritten = _rewrite_marked_subtrees(
+            container, strip_anonymous_type_location, marking.flagged
+        )
+        if rewritten is not container:
+            _set_identity_container(snapshot, name, rewritten)
     return renumber_anonymous_closure_identities(snapshot)
 
 

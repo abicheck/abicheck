@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Callable, Mapping
+from contextlib import nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -48,6 +49,7 @@ from ..model.bundle_facts import (
     document_schema_version,
 )
 from ..model.release_surface import ReleasePublicSurface
+from .acyclic_json import gc_paused
 from .bundle_facts_validation import (
     BUNDLE_ARCHIVE_ARTIFACT_TYPE,
     load_bundle_facts_blob_json,
@@ -62,6 +64,9 @@ from .bundle_facts_validation import (
     validated_variant_fingerprint,
 )
 from .bundle_member_carriers import require_sectioned_member_version
+from .canonical import owned_input
+from .closure_marking import json_text_may_hold_marker, markers_absent_from_source
+from .snapshot_codec import eager_section_decode
 
 if TYPE_CHECKING:
     from ..snapshot_io import SnapshotWriteResult
@@ -472,7 +477,8 @@ def read_bundle_facts_archive(
         # AttributeError for a malformed nested shape (e.g. {"functions":
         # [None]}) instead of this module's own SnapshotError (Codex).
         try:
-            return snapshot_from_dict(blob)
+            with owned_input():
+                return snapshot_from_dict(blob)
         except (TypeError, KeyError, AttributeError, IndexError) as exc:
             raise SnapshotError(
                 f"{path}: {description} has a malformed snapshot shape: {exc}"
@@ -541,6 +547,10 @@ def read_bundle_facts_archive(
         # Aggregate cap plus a cache keyed by hash so shared blobs decompress once.
         total_decoded = 0
         blob_cache: dict[str, bytes] = {}
+        shared_blob_roles = (
+            manifest.get("manifest_blob"),
+            manifest.get("public_surface_blob"),
+        )
 
         def _cached_blob(h: str) -> bytes:
             nonlocal total_decoded
@@ -561,7 +571,8 @@ def read_bundle_facts_archive(
                 )
             raw = reader.read_blob(h, max_decoded_bytes=remaining)
             total_decoded += len(raw)
-            blob_cache[h] = raw
+            if h in shared_blob_roles:
+                blob_cache[h] = raw
             return raw
 
         # read_blob() verifies the blob's *hash*, not its JSON *shape* -- a
@@ -609,18 +620,27 @@ def read_bundle_facts_archive(
                     ) from exc
                 continue
             raw = _cached_blob(h)
-            blob = _load_blob_json(raw, f"blob for library {name!r}")
-            if not isinstance(blob, dict):
-                raise ValueError(
-                    f"bundle archive: blob for library {name!r} must decode "
-                    f"to a JSON object, got {type(blob).__name__}"
-                )
-            require_sectioned_member_version(
-                {name: blob}, bundle_facts_schema_version, what=f"{path}"
+            marker_scope = (
+                nullcontext()
+                if json_text_may_hold_marker(raw)
+                else markers_absent_from_source()
             )
-            snap = _load_snapshot_dict(blob, f"blob for library {name!r}")
+            # Keep malformed declaration sections inside the archive's error
+            # boundary even when the original JSON proves renumbering is a no-op.
+            with gc_paused(), marker_scope, eager_section_decode():
+                blob = _load_blob_json(raw, f"blob for library {name!r}")
+                snapshot_blob_len[h] = len(raw)
+                del raw
+                if not isinstance(blob, dict):
+                    raise ValueError(
+                        f"bundle archive: blob for library {name!r} must decode "
+                        f"to a JSON object, got {type(blob).__name__}"
+                    )
+                require_sectioned_member_version(
+                    {name: blob}, bundle_facts_schema_version, what=f"{path}"
+                )
+                snap = _load_snapshot_dict(blob, f"blob for library {name!r}")
             snapshot_cache[h] = snap
-            snapshot_blob_len[h] = len(raw)
             per_library_snapshots[name] = snap
         manifest_blob = manifest.get("manifest_blob")
         instantiation_manifest = None

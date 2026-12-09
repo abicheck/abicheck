@@ -273,6 +273,7 @@ def compare_release_against_bundle_facts(
         validate_matched_library_overrides,
     )
     from .workflows.bundle_symbol_status import build_bundle_signature_evidence
+    from .workflows.compare.order_proof import resolve_against_stored_order
     from .workflows.compare_policy import compare_snapshots
     from .workflows.extraction import ast_acquisition_scope, build_match_map
     from .workflows.input_resolution import resolve_input
@@ -423,18 +424,22 @@ def compare_release_against_bundle_facts(
                 lib_headers or []
             )
             try:
-                new_snapshot = resolve_input(
+                new_snapshot = resolve_against_stored_order(
+                    old_snapshot,
                     new_path,
-                    headers=lib_headers,
-                    public_headers=new_public_headers,
-                    public_header_dirs=new_public_header_dirs,
-                    includes=lib_includes,
-                    version=new_version,
-                    lang=lang,
-                    lang_explicit=lang_explicit,
-                    header_backend=header_backend,
-                    compile=lib_compile,
-                    include_dependencies=include_dependencies,
+                    lambda: resolve_input(
+                        new_path,
+                        headers=lib_headers,
+                        public_headers=new_public_headers,
+                        public_header_dirs=new_public_header_dirs,
+                        includes=lib_includes,
+                        version=new_version,
+                        lang=lang,
+                        lang_explicit=lang_explicit,
+                        header_backend=header_backend,
+                        compile=lib_compile,
+                        include_dependencies=include_dependencies,
+                    ),
                 )
             except (IncompatibleSnapshotSchemaError, UnsupportedArtifactError) as exc:
                 unsupported[key] = str(exc)

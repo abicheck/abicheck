@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import shutil
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -20,6 +20,7 @@ from abicheck.model.declaration_headers import declaring_header
 from abicheck.model.header_observation import HeaderAstFields
 from abicheck.model.header_surface_inputs import ExportTable
 from abicheck.model.semantic_ir import SemanticIR
+from abicheck.storage import header_observation_cache
 from abicheck.storage.ast_cache_location import backend_cache_dir
 from abicheck.storage.header_ast_cache import ast_acquisition_scope
 from abicheck.storage.header_observation_cache import load_or_observe
@@ -178,6 +179,49 @@ def test_observation_rebuilds_invalid_field_shapes(
     replacement = replace(original, functions=())
     assert acquire(lambda: replacement) == replacement
     assert acquire(lambda: original) == replacement
+
+
+def test_waiting_observer_uses_the_entry_published_by_another_worker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    expected = HeaderAstFields(
+        functions=(Function(name="api", mangled="api", return_type="int"),),
+        variables=(),
+        types=(),
+        enums=(),
+        typedefs={},
+        typedefs_qualified={},
+        constants={},
+        typedef_entity_ids={},
+        constant_entity_ids={},
+        semantic_ir=SemanticIR(),
+    )
+    key = "b" * 64
+    backend = header_observation_cache._CACHE_BACKEND
+    store = TuParseStore(backend_cache_dir(backend))
+
+    @contextmanager
+    def wait_for_worker(lock_key: str):
+        assert lock_key == f"ast:{backend}:{key}"
+        store.publish(
+            key,
+            header_observation_cache._encode_observation(expected),
+            (),
+            compact=True,
+        )
+        yield
+
+    monkeypatch.setattr(header_observation_cache, "single_flight", wait_for_worker)
+    assert (
+        load_or_observe(
+            key,
+            lambda: pytest.fail("the second worker normalized again"),
+            cacheable=lambda: True,
+        )
+        == expected
+    )
 
 
 @pytest.mark.integration

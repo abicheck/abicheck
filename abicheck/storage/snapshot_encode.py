@@ -737,12 +737,8 @@ def same_persisted_content(old: AbiSnapshot, new: AbiSnapshot) -> bool:
     possible. The converse is neither claimed nor needed -- inequality
     falls through to the ordinary degraded report, the safe direction.
 
-    Fails closed on *any* encoding failure, for the same reason. A
-    snapshot carrying a value the encoder cannot serialize is not provably
-    the same content as anything, and the caller is a status field on an
-    already-degraded path: answering "not provably equal" there costs an
-    over-cautious ``degraded``, while letting the exception out would fail
-    a comparison that used to complete.
+    Encoding failure leaves equality unproven. The caller can still report
+    a degraded comparison instead of failing during status calculation.
 
     ``old is new`` short-circuits without serializing anything. That is
     not an optimization that weakens the answer: one object trivially has
@@ -759,6 +755,11 @@ def same_persisted_content(old: AbiSnapshot, new: AbiSnapshot) -> bool:
         return True
     if persisted_content_provably_differs(old, new):
         return False
+    if old.wire_extensions is None and new.wire_extensions is None:
+        if old.stale_fact_families.intersection(
+            FACT_FAMILIES
+        ) != new.stale_fact_families.intersection(FACT_FAMILIES):
+            return False
     try:
         return snapshot_content_digest(old) == snapshot_content_digest(new)
     except Exception:

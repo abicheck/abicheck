@@ -191,6 +191,37 @@ def test_internal_leak_call_graph_leak_paths_unchanged_by_migration() -> None:
     assert "pubFn" in pre_result["ns::detail::helper"][0]
 
 
+def test_internal_leak_indexes_labels_once_for_multiple_paths(monkeypatch) -> None:
+    from abicheck.compare.internal_leak_graph import compute_call_graph_leak_paths
+    from abicheck.model import source_graph_query
+
+    graph = SourceGraphSummary(
+        nodes=[
+            _decl("decl://pub", "pubFn", "public_header"),
+            _decl("decl://a", "ns::detail::a", "source"),
+            _decl("decl://b", "ns::detail::b", "source"),
+        ],
+        edges=[
+            GraphEdge(src="decl://pub", dst=target, kind="DECL_CALLS_DECL")
+            for target in ("decl://a", "decl://b")
+        ],
+    )
+    _, snap = _pre_and_post_phase3_snaps(graph)
+    original = source_graph_query.label_map
+    indexed = []
+
+    def count(graph):
+        indexed.append(graph)
+        return original(graph)
+
+    monkeypatch.setattr(source_graph_query, "label_map", count)
+    assert compute_call_graph_leak_paths(snap) == {
+        "ns::detail::a": ["pubFn --[DECL_CALLS_DECL]--> ns::detail::a"],
+        "ns::detail::b": ["pubFn --[DECL_CALLS_DECL]--> ns::detail::b"],
+    }
+    assert indexed == [graph]
+
+
 def test_internal_leak_prefers_the_richer_build_source_graph() -> None:
     """Security regression (PR #1216 review): a weaker, header-only
     ``surface_graph`` with none of the real call-graph edges must never hide
