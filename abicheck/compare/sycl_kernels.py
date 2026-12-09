@@ -75,6 +75,12 @@ def _by_kernel(
 def _launch_requirements(rows: list[dict[str, Any]]) -> dict[str, Any]:
     req: dict[str, Any] = {"aspects": set(), "aspect_layouts": set()}
     for row in rows:
+        arguments = row.get("kernel_arguments") or {}
+        if (
+            arguments.get("format") == "spirv-legacy"
+            and arguments.get("registered") is False
+        ):
+            req[_WG] = req[_WG_DIM] = req[_SG] = None
         aspects = row.get("aspects", [])
         if aspects is None:
             req["aspects"] = None

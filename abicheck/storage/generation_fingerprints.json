@@ -4,7 +4,7 @@
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
       "abicheck/ctf_metadata.py": "97413edf3222a6c2355d3c7f8731859f759411a58876c211713c616a4fc3d689",
       "abicheck/dumper.py": "496a4f00cadb3618055e998afcfa7f7152cccf1563e50ad58ed0df1afde0407c",
-      "abicheck/dumper_clang.py": "04f6e90d31416556fc009c307e2c337a222780d07b92e8a30c300bffab40331c",
+      "abicheck/dumper_clang.py": "053eb08088b99cecd19e4347415577fa9e2d76dc370d2ae46b088c1ac3e0e3d4",
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
       "abicheck/dwarf_metadata.py": "3fefe9d61665167cf9b4f2d622ad62e0c259fce6efc3f969a7f7b0ddd123a332",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
@@ -164,7 +164,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "4610e5d6e0646418a95297e009ca3ac0aee45d4b5843a3b3e76e8440c591d1f7",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "360f300217af325163cdc80be502974f05a48fb814f6945c2d3a7c785cea3bc0",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "89b93e302cc9a260d312a7c110ea7acff323af502d0c6c34b5b719faf34710d3",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "da2554d914f005f8525e0a411b36e93e3dd3dc80957cc7597245c9257b875994",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
@@ -270,7 +270,7 @@
       "abicheck/extract/sycl_cuda_arguments.py": "777950f6076909f1673ba2d9b8e8184668dcec52269c473a2662d05434f023a0",
       "abicheck/extract/sycl_hcf.py": "e04dd70d90033121f550fa37a417d2cca2766d8750a05dc7caf0e6b97491bacc",
       "abicheck/extract/sycl_image_payload.py": "ed6ef6cb556d685c46c3b9fe03585775f1ed57361e9e37a0642a91dddd45845d",
-      "abicheck/extract/sycl_images.py": "4ec666088843930e17c9152c277822f8e2d342dfe216cfca669bbc10fdfd9d1b",
+      "abicheck/extract/sycl_images.py": "eddfe4102c4c289922913b16acef6d970781ba79adc8eb709934d6eb58b38c1f",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "f53ed3f5f2c334e9a3bec7ba679ac0f7ae61153ef241ea96d7e3454243f9aebe",
       "abicheck/extract/sycl_properties.py": "c0642805a2acb488da3b395651696faee3422bb16aa62457321cb71197b3fb1c",
@@ -309,9 +309,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "e309c74b13445b8f5b4b2882cbc4b1d1783f14f670b994e5ebaf2121f88a12d9",
+    "fingerprint": "f97c348cab00d43c040081c37f544e96efd34a5e217d4406611330d9443a1298",
     "generation": 145,
-    "reason": "Record unconstrained C++ partial specialization packs and confirmed integral arguments"
+    "reason": "Resolve qualified template patterns and match legacy SYCL image evidence to registrations"
   },
   "resolver": {
     "files": {

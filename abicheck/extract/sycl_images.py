@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import re
 import struct
-from collections import defaultdict
-from typing import TYPE_CHECKING
+from collections import Counter, defaultdict
+from typing import TYPE_CHECKING, Any
 
 from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import SymbolTableSection
@@ -222,6 +222,8 @@ def _legacy_spirv_payloads(data: bytes, alignment: int) -> list[bytes] | None:
 
 def _inventory(
     elf: ELFFile,
+    *,
+    legacy_properties: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, str]], bool, set[str] | None]:
     sections = list(elf.iter_sections())
     names = {i for i, sec in enumerate(sections) if _section_candidate(sec.name)}
@@ -289,7 +291,43 @@ def _inventory(
                     complete = False
                 else:
                     kernels.update(entries)
+                    if legacy and entries and legacy_properties is not None:
+                        requirement: dict[str, Any] = {
+                            "kernels": sorted(entries),
+                            "aspects": None,
+                            "kernel_arguments": {
+                                "target": target,
+                                "format": "spirv-legacy",
+                                "registered": False,
+                                "arguments": read_kernel_arguments(payload),
+                            },
+                        }
+                        if (modes := read_spirv_execution_modes(payload)) is not None:
+                            requirement["kernel_execution_modes"] = modes
+                        legacy_properties.append(requirement)
     return images, framed, kernels if complete else None
+
+
+def _enrich_legacy_properties(
+    registered: list[dict[str, Any]], legacy: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Join an old registration row to a single image with the same kernels."""
+    image_by_names: dict[frozenset[str], dict[str, Any] | None] = {}
+    for raw_image in legacy:
+        names = frozenset(raw_image["kernels"])
+        image_by_names[names] = None if names in image_by_names else raw_image
+    registration_count = Counter(frozenset(row["kernels"]) for row in registered)
+    for row in registered:
+        if "kernel_arguments" in row:
+            continue
+        names = frozenset(row["kernels"])
+        image = image_by_names.get(names)
+        if image is None or registration_count[names] != 1:
+            continue
+        row["kernel_arguments"] = {**image["kernel_arguments"], "registered": True}
+        if "kernel_execution_modes" in image:
+            row["kernel_execution_modes"] = image["kernel_execution_modes"]
+    return registered
 
 
 def attach_sycl_evidence(elf: ELFFile, metadata: ElfMetadata) -> None:
@@ -297,8 +335,15 @@ def attach_sycl_evidence(elf: ELFFile, metadata: ElfMetadata) -> None:
     from .sycl_hcf import read_hcf
     from .sycl_properties import read_sycl_kernel_requirements
 
-    images, framed, kernels = _inventory(elf)
     properties = read_sycl_kernel_requirements(elf)
+    legacy_properties: list[dict[str, Any]] = []
+    images, framed, kernels = _inventory(elf, legacy_properties=legacy_properties)
+    if legacy_properties and kernels is not None:
+        properties = (
+            _enrich_legacy_properties(properties, legacy_properties)
+            if properties
+            else legacy_properties
+        )
     hcf_images, hcf_properties = read_hcf(elf)
     if hcf_images:
         images += hcf_images

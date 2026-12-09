@@ -49,6 +49,28 @@ def _indexed_sections(payload, spans):
     return [(LEGACY, 1, payload), (".symtab", 2, symbols), (".strtab", 3, names)]
 
 
+def test_legacy_image_evidence_joins_a_unique_registration_kernel_set():
+    from abicheck.extract.sycl_images import _enrich_legacy_properties
+
+    image = {
+        "kernels": ["kernel"],
+        "kernel_arguments": {
+            "target": "spir64",
+            "format": "spirv-legacy",
+            "arguments": {"kernel": []},
+        },
+        "kernel_execution_modes": {"kernel": {"subgroup_size": 8}},
+    }
+    registration = {"kernels": ["kernel"], "reqd_work_group_size": [64]}
+    (merged,) = _enrich_legacy_properties([registration.copy()], [image])
+    assert merged["reqd_work_group_size"] == [64]
+    assert merged["kernel_arguments"]["registered"] is True
+    assert merged["kernel_execution_modes"] == image["kernel_execution_modes"]
+    assert _enrich_legacy_properties([registration.copy()], [image, image]) == [
+        registration
+    ]
+
+
 @pytest.mark.parametrize("compressed", [False, True])
 def test_indexed_elf_recovers_names_and_rejects_unreadable_payloads(
     tmp_path, compressed

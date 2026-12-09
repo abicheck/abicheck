@@ -39,10 +39,57 @@ from ....model.identity import ScopePath
 from .ast_inner import ast_inner
 from .context import _Decl, is_builtin_file
 from .scope import scope_segment_for
+from .template_param_indexes import TemplateParamIndexes
 from .templates import _specialization_spelling
 
 
-def _namespace_scopes(
+class SpecializationContext:
+    """Resolve a specialization's record and member scope together."""
+
+    def __init__(self, root: dict[str, Any], indexes: TemplateParamIndexes) -> None:
+        self._root = root
+        self._indexes = indexes
+        self._namespaces: dict[str, tuple[tuple[str, ...], ScopePath]] | None = None
+
+    def resolve(
+        self,
+        node: dict[str, Any],
+        name: str,
+        scope: tuple[str, ...],
+        scope_path: ScopePath,
+        lookup_scope: tuple[str, ...],
+    ) -> tuple[tuple[str, ...], ScopePath, tuple[str, ...], str | None, bool]:
+        parent = node.get("parentDeclContextId")
+        scope_known = True
+        if isinstance(parent, str):
+            if self._namespaces is None:
+                self._namespaces = _specialization_namespace_scopes(self._root)
+            semantic = self._namespaces.get(parent)
+            scope_known = semantic is not None
+            if semantic is not None:
+                scope, scope_path = semantic
+                lookup_scope = scope
+
+        template_name = "::".join((*lookup_scope, name))
+        param_kinds = self._indexes.kinds.get(template_name)
+        if node.get("kind") == "ClassTemplatePartialSpecializationDecl":
+            spelling = (
+                _partial_specialization_spelling(node, name, param_kinds)
+                if scope_known
+                else None
+            )
+        else:
+            spelling = _specialization_spelling(
+                node,
+                name,
+                param_kinds,
+                self._indexes.defaults.get(template_name),
+                self._indexes.names.get(template_name),
+            )
+        return scope, scope_path, lookup_scope, spelling, scope_known
+
+
+def _specialization_namespace_scopes(
     root: dict[str, Any],
 ) -> dict[str, tuple[tuple[str, ...], ScopePath]]:
     """``NamespaceDecl`` id -> the (names, typed path) of the scope it opens.
@@ -50,8 +97,8 @@ def _namespace_scopes(
     An anonymous namespace is left out: its typed segment needs the walk's
     per-parent ordinal, so a specialization declared into one keeps its
     lexical scope instead of a guessed one. Only namespace-level nodes are
-    visited, and only for an explicit specialization declared outside its
-    namespace, so it is not cached.
+    visited. The caller builds the index only when a declaration names its
+    semantic parent explicitly.
     """
     index: dict[str, tuple[tuple[str, ...], ScopePath]] = {}
     stack: list[tuple[Any, tuple[str, ...], ScopePath]] = [(root, (), ())]
@@ -85,15 +132,11 @@ def is_explicit_specialization(node: dict[str, Any], *, in_template: bool) -> bo
     )
 
 
-def partial_specialization_spelling(
+def _partial_specialization_spelling(
     node: dict[str, Any], name: str, param_kinds: Sequence[str | None] | None
 ) -> str | None:
     """Name a complete, unconstrained pattern over type parameters."""
-    if (
-        node.get("completeDefinition") is not True
-        or node.get("isImplicit")
-        or node.get("parentDeclContextId")
-    ):
+    if node.get("completeDefinition") is not True or node.get("isImplicit"):
         return None
     arguments: list[dict[str, Any]] = []
     for child in ast_inner(node):
@@ -128,24 +171,12 @@ def collect_specialization_record(
     spelling: str,
     in_template: bool,
     decl_args: tuple[Any, ...],
-    root: dict[str, Any],
 ) -> None:
-    """Append a supported explicit specialization or partial pattern with its scope.
-
-    ``extern template class detail::B<int>;`` written in ``namespace lib``
-    sits lexically in ``lib`` but belongs to ``lib::detail``; clang names the
-    semantic parent in ``parentDeclContextId``, and that scope is used.
-    """
+    """Append a supported specialization with the resolved semantic scope."""
     partial = node.get("kind") == "ClassTemplatePartialSpecializationDecl"
     if not partial and not is_explicit_specialization(node, in_template=in_template):
         return
     scope, file, access, extern_c, in_friend, scope_path = decl_args
-    parent = node.get("parentDeclContextId")
-    if isinstance(parent, str):
-        semantic = _namespace_scopes(root).get(parent)
-        if semantic is None:
-            return  # a semantic scope that cannot be named exactly: no record
-        scope, scope_path = semantic
     entry = _Decl(
         node,
         scope,

@@ -3,6 +3,7 @@
 - Compare standalone OpenCL SPIR-V modules for removed kernel entry points and targets and changes to known kernel argument ABI shapes.
 - Report removed standalone SPIR-V function exports and changes to their known signatures, including signed and unsigned parameter extension.
 - Compare explicit OpenCL SPIR-V sub-group widths and report increases in shared local memory size or named barrier count.
+- Compare kernel arguments and execution requirements from fully readable legacy DPC++ images without host registration properties.
 
 ### Fixed
 
@@ -12,4 +13,4 @@
 - Preserve Itanium guard exports when filtering libmvec vector ABI symbols.
 - Preserve ELF exports for standard-library templates instantiated over application types.
 - Resolve pure virtual slots in their relocatable ELF sections without rereading symbol tables for each relocation section.
-- Compare class-template partial specialization patterns containing type packs or fixed integer arguments whose parameter type is known.
+- Compare class-template partial specialization patterns containing type packs or fixed integer arguments whose parameter type is known, including patterns declared with a qualified namespace.

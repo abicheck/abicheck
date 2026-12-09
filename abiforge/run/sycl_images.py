@@ -148,9 +148,16 @@ def build_indexed_images(library: Path, payloads: list[bytes]) -> None:
 
 
 def _build_unindexed(
-    library: Path, kernels: tuple[str, ...], *, invalid: bool = False
+    library: Path,
+    kernels: tuple[str, ...],
+    *,
+    invalid: bool = False,
+    subgroup_size: int | None = None,
 ) -> None:
-    modules = [spirv_scalar_argument(32, "<", kernel) for kernel in kernels]
+    modules = [
+        spirv_scalar_argument(32, "<", kernel, subgroup_size=subgroup_size)
+        for kernel in kernels
+    ]
     data = b"".join(module + b"\0" * (-len(module) % 16) for module in modules)
     if not modules:
         data = spirv_module(()) + struct.pack("<3I", (3 << 16) | 3, 4, 100000)
@@ -420,6 +427,16 @@ def main() -> int:
         legacy_old,
         legacy_empty,
         [("sycl_kernel_removed", "gone"), ("sycl_kernel_removed", "kept")],
+    )
+    subgroup8, subgroup16 = (out / f"legacy-subgroup-{width}.so" for width in (8, 16))
+    _build_unindexed(subgroup8, ("shared",), subgroup_size=8)
+    _build_unindexed(subgroup16, ("shared",), subgroup_size=16)
+    rows["legacy-subgroup-requirement-changed"] = _compare(
+        out,
+        "legacy-subgroup-requirement-changed",
+        subgroup8,
+        subgroup16,
+        [("sycl_kernel_launch_size_required", "shared")],
     )
     (out / "receipt.json").write_text(json.dumps(rows, indent=2) + "\n")
     return int(not all(row["matches"] for row in rows.values()))

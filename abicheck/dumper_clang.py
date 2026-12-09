@@ -102,9 +102,9 @@ from .extract.headers.clang.attributes import _clang_contract_attributes  # noqa
 from .extract.headers.clang.constraints import FunctionConstraintIndex
 from .extract.headers.clang.deleted_comparisons import collect_generated_equality
 from .extract.headers.clang.explicit_specialization_records import (
+    SpecializationContext,
     collect_specialization_record as _collect_specialization,
     explicit_specialization_records as _explicit_spec_records,
-    partial_specialization_spelling,
 )
 from .extract.headers.clang.expr import (  # noqa: F401  (some re-exported for tests)
     _SCOPE_NODE_KINDS,
@@ -155,7 +155,6 @@ from .extract.headers.clang.template_param_indexes import (
     TemplateParamIndexes,
     build_template_param_indexes,
 )
-from .extract.headers.clang.templates import _specialization_spelling
 from .extract.headers.clang.type_identity import TypeIdentityIndex
 from .extract.headers.clang.typedefs import (
     declared_typedef_facts as _declared_typedef_facts,
@@ -355,22 +354,10 @@ class _ClangAstParser:
         # backend when its text pass ran (``extract/headers/clang/
         # explicit_instantiation.py``); empty means not collected.
         self.explicit_instantiations: dict[int, Fact[ExplicitInstantiation]] = {}
-        # Computed eagerly (not lazily like the id-qualified-names cache
-        # above) because `_walk` itself -- run immediately below, during
-        # __init__ -- needs these to correctly scope a specialization's own
-        # members (see the `ClassTemplateSpecializationDecl` branch below);
-        # a per-call lazy build wouldn't help since the first call IS during
-        # this walk.
-        #
-        # Shared per raw AST rather than rebuilt per parser: see
-        # `_template_param_indexes_for` below. The three bundled indexes are
-        # read-only (`TemplateParamIndexes`), so nothing downstream may write
-        # through them into another member's view.
+        # The walk and vtable recovery use the same read-only template indexes.
         indexes = _template_param_indexes_for(root)
-        self._template_param_kinds_by_qualname = indexes.kinds
-        self._template_param_defaults_by_qualname = indexes.defaults
+        self._specialization_context = SpecializationContext(root, indexes)
         self._template_param_default_facts_by_qualname = indexes.fact_defaults
-        self._template_param_names_by_qualname = indexes.names
         # Lazily-built, memoized record/specialization/vtable indices shared
         # by record parsing (_build_record's base lookup) and function
         # parsing (parse_functions' is_virtual override recovery). Built
@@ -381,9 +368,9 @@ class _ClangAstParser:
             root,
             self._records,
             self._typedefs,
-            self._template_param_kinds_by_qualname,
-            self._template_param_defaults_by_qualname,
-            self._template_param_names_by_qualname,
+            indexes.kinds,
+            indexes.defaults,
+            indexes.names,
         )
         self._walk(
             root,
@@ -535,27 +522,21 @@ class _ClangAstParser:
             "ClassTemplateSpecializationDecl",
             "ClassTemplatePartialSpecializationDecl",
         ):
-            # A specialization's record and members share the same spelling.
-            template_qualname = "::".join((*lookup_scope, name))
-            param_kinds = self._template_param_kinds_by_qualname.get(template_qualname)
-            if kind == "ClassTemplatePartialSpecializationDecl":
-                spelling = partial_specialization_spelling(node, name, param_kinds)
-            else:
-                spelling = _specialization_spelling(
-                    node,
-                    name,
-                    param_kinds,
-                    self._template_param_defaults_by_qualname.get(template_qualname),
-                    self._template_param_names_by_qualname.get(template_qualname),
+            scope, scope_path, lookup_scope, spelling, semantic_scope_known = (
+                self._specialization_context.resolve(
+                    node, name, scope, scope_path, lookup_scope
                 )
+            )
             child_scope = (*scope, spelling) if spelling else scope
             child_lookup_scope = lookup_scope
             if spelling:
                 segment = _record_scope_segment(spelling, access=access)
-                if not self._skips_dependency_decl("CXXRecordDecl", name, file):
+                if semantic_scope_known and not self._skips_dependency_decl(
+                    "CXXRecordDecl", name, file
+                ):
                     _collect_specialization(
                         self._explicit_specializations, node, spelling, in_template,
-                        (scope, file, access, extern_c, in_friend, scope_path), self._root,
+                        (scope, file, access, extern_c, in_friend, scope_path),
                     )  # fmt: skip
         else:
             child_scope = scope
