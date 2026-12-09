@@ -119,6 +119,14 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             declarations = declarations.replace(
                 "Node<T, Max>", "Node<T, static_cast<unsigned long>(-1)>"
             )
+        if pattern.name == "partial-structural-value" and side == "new":
+            declarations = (
+                declarations.replace("class C,", "class Letter,")
+                .replace("<C,", "<Letter,")
+                .replace(" N,", " Width,")
+                .replace(" N>", " Width>")
+                .replace(" Key", " Value")
+            )
         if pattern.name == "partial-enum-value" and side == "new":
             declarations = declarations.replace(
                 "Node<flags::First, T>", "Node<static_cast<flags::Choice>(1), T>"
@@ -155,6 +163,8 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             ),
             "partial-enum-value": ("flags::First, int", "flags::Second, int"),
             "partial-bitint-width": ("detail::Signed<9>", "detail::Unsigned<9>"),
+            "partial-overloaded-predicate-requires": ("Node<int>", "Node<char>"),
+            "partial-structural-value": ('"a", void>', '"a", int>'),
         }.get(pattern.name)
         if sibling_client:
             subprocess.run(
@@ -268,6 +278,12 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         assert any(
             f"Cell<{first}, {second}>, {first}>" in entry["name"] for entry in types
         )
+    elif pattern.name == "partial-overloaded-predicate-requires":
+        assert symbol.endswith(" requires (svs::tags::ready<type-parameter-0-0>())")
+        assert any(
+            record["name"] == symbol.replace("::ready<", "::alternate<")
+            for record in types
+        )
     elif pattern.name == "partial-nested-size-alias":
         assert "Buffer<type-parameter-0-0, non-type-parameter-0-1>" in symbol
     elif pattern.name == "partial-bitint-width":
@@ -275,6 +291,14 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         assert symbol == f"Node<_BitInt{width}"
         assert any(
             record["name"] == f"Node<unsigned _BitInt{width}" for record in types
+        )
+    elif pattern.name == "partial-structural-value":
+        assert symbol == (
+            "Node<svs::detail::Box<type-parameter-0-0, non-type-parameter-0-1, "
+            "class-non-type-parameter-0-2, void>>"
+        )
+        assert any(
+            record["name"] == symbol.replace(", void>>", ", int>>") for record in types
         )
     elif pattern.name == "partial-enum-value":
         assert symbol == "Node<svs::flags::Choice(1), type-parameter-0-0>"

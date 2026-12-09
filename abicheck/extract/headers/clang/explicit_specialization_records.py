@@ -44,6 +44,7 @@ from .nested_partial_arguments import (
     bitint_aliases,
     resolve_bitint_argument,
     resolve_nested_argument,
+    structural_parameter_type,
     uses_bound_scalar,
     written_partial_arguments,
 )
@@ -233,7 +234,7 @@ def _namespace_constraint_declarations(
             "RecordDecl",
             "CXXRecordDecl",
             "EnumConstantDecl",
-        ):
+        ) or (kind == "FunctionTemplateDecl" and _is_constexpr_predicate(node)):
             name, key = node.get("name"), node.get("id")
             if isinstance(name, str) and name and isinstance(key, str):
                 names[key] = "::".join((*scope, name))
@@ -251,6 +252,15 @@ def _namespace_constraint_declarations(
             (child, scope) for child in ast_inner(node) if isinstance(child, dict)
         )
     return names, enums
+
+
+def _is_constexpr_predicate(node: dict[str, Any]) -> bool:
+    return any(
+        child.get("kind") == "FunctionDecl"
+        and child.get("constexpr") is True
+        and (child.get("type") or {}).get("qualType") in ("bool ()", "bool () noexcept")
+        for child in ast_inner(node)
+    )
 
 
 def _enum_parameter_types(
@@ -366,14 +376,19 @@ def _partial_specialization_spelling(
                 arguments.append(child)
             continue
         if kind == "NonTypeTemplateParmDecl":
-            binding = _scalar_partial_parameter(child)
+            binding = _scalar_partial_parameter(child, allow_structural=True)
             if binding is None:
                 return None
             bindings[child["id"]] = binding
             if isinstance(param_name := child.get("name"), str):
                 binding_names[param_name] = child["id"]
             continue
-        if kind in ("ConceptSpecializationExpr", "UnresolvedLookupExpr"):
+        if kind in (
+            "ConceptSpecializationExpr",
+            "UnresolvedLookupExpr",
+            "ParenExpr",
+            "CallExpr",
+        ):
             constraint = _associated_requirement(
                 child, concept_name, declaration_name, type_parameters
             )
@@ -401,8 +416,14 @@ def _associated_requirement(
     declaration_name: Callable[[str], str | None],
     parameters: dict[tuple[int, int], bool],
 ) -> str | None:
+    while expression.get("kind") == "ParenExpr":
+        children = ast_inner(expression)
+        if len(children) != 1:
+            return None
+        expression = children[0]
     name: str | None
-    if expression.get("kind") == "ConceptSpecializationExpr":
+    kind = expression.get("kind")
+    if kind == "ConceptSpecializationExpr":
         children = ast_inner(expression)
         if (
             not children
@@ -411,7 +432,13 @@ def _associated_requirement(
             return None
         use = children[0]
         name = concept_name(use)
-    else:
+    elif kind == "CallExpr":
+        call = ast_inner(expression)
+        if len(call) != 1 or call[0].get("kind") != "UnresolvedLookupExpr":
+            return None
+        use = call[0]
+        name = _nullary_predicate_name(use, declaration_name)
+    elif kind == "UnresolvedLookupExpr":
         lookups = expression.get("lookups")
         if (
             expression.get("usesADL") is not False
@@ -423,6 +450,8 @@ def _associated_requirement(
             return None
         use = expression
         name = declaration_name(lookups[0].get("id", ""))
+    else:
+        return None
     if not name or name == "?":
         return None
     arguments = []
@@ -442,7 +471,26 @@ def _associated_requirement(
             if spelling is None:
                 return None
             arguments.append(spelling)
-    return f"{name}<{', '.join(arguments)}>"
+    suffix = "()" if kind == "CallExpr" else ""
+    return f"{name}<{', '.join(arguments)}>{suffix}"
+
+
+def _nullary_predicate_name(
+    lookup: dict[str, Any], declaration_name: Callable[[str], str | None]
+) -> str | None:
+    """Require a single qualified overload family for a call without ADL arguments."""
+    lookups = lookup.get("lookups")
+    if not isinstance(lookups, list) or not lookups:
+        return None
+    names = set()
+    for entry in lookups:
+        if not isinstance(entry, dict) or entry.get("kind") != "FunctionTemplateDecl":
+            return None
+        name = declaration_name(entry.get("id", ""))
+        if name is None:
+            return None
+        names.add(name)
+    return names.pop() if len(names) == 1 else None
 
 
 def _associated_argument(
@@ -512,7 +560,11 @@ def _bound_type_constraint(
         or expression[0].get("kind") != "ImplicitConceptSpecializationDecl"
     ):
         return None
-    canonical = ast_inner(expression[0])
+    canonical = [
+        child
+        for child in ast_inner(expression[0])
+        if child.get("kind") != "FullComment"
+    ]
     argument = f"type-parameter-{depth}-{index}"
     if not canonical or canonical[0].get("kind") != "TemplateArgument":
         return None
@@ -557,7 +609,9 @@ def _concept_builtin_arguments(arguments: Sequence[dict[str, Any]]) -> list[str]
     return spellings
 
 
-def _scalar_partial_parameter(node: dict[str, Any]) -> tuple[str, int, int] | None:
+def _scalar_partial_parameter(
+    node: dict[str, Any], *, allow_structural: bool = False
+) -> tuple[str, int, int] | None:
     info = node.get("type") or {}
     spelling = info.get("desugaredQualType") or info.get("qualType")
     depth, index = node.get("depth"), node.get("index")
@@ -565,13 +619,17 @@ def _scalar_partial_parameter(node: dict[str, Any]) -> tuple[str, int, int] | No
         not isinstance(node.get("id"), str)
         or node.get("isParameterPack")
         or ast_inner(node)
-        or not isinstance(spelling, str)
-        or not (spelling in ("bool", "auto") or spelling in _SAFE_NONTYPE_INT_TYPES)
         or type(depth) is not int
         or type(index) is not int
     ):
         return None
-    return spelling, depth, index
+    if isinstance(spelling, str) and (
+        spelling in ("bool", "auto") or spelling in _SAFE_NONTYPE_INT_TYPES
+    ):
+        return spelling, depth, index
+    if allow_structural and (structural := structural_parameter_type(node)):
+        return structural, depth, index
+    return None
 
 
 def _resolve_partial_parameters(
@@ -658,7 +716,7 @@ def _resolve_partial_parameters(
         if binding is None:
             continue
         spelling, depth, position = binding
-        if element is None and kind != spelling:
+        if "<" in spelling or (element is None and kind != spelling):
             return None
         prefix = "auto-" if spelling == "auto" else ""
         slot = f"{prefix}non-type-parameter-{depth}-{position}"

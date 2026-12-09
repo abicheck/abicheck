@@ -161,6 +161,22 @@ def _nested_template(argument: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def structural_parameter_type(node: dict[str, Any]) -> str | None:
+    """Recognize dependent class template-id types in value parameter declarations."""
+    info = node.get("type") or {}
+    if info.get("typeAliasDeclId"):
+        return None
+    spelling = info.get("desugaredQualType") or info.get("qualType")
+    if not isinstance(spelling, str) or (parsed := _template_id(spelling)) is None:
+        return None
+    name, arguments = parsed
+    if not arguments or any(
+        not re.fullmatch(r"[A-Za-z_]\w*", arg, re.ASCII) for arg in arguments
+    ):
+        return None
+    return f"{name.rsplit('::', 1)[-1]}<{len(arguments)}>"
+
+
 def _scalar_reference(
     argument: dict[str, Any], written: str, bindings: _BINDINGS, names: dict[str, str]
 ) -> tuple[str, str] | None:
@@ -174,14 +190,21 @@ def _scalar_reference(
         return None
     info = ref.get("type") or {}
     expected, depth, position = bindings[local]
-    if (info.get("desugaredQualType") or info.get("qualType")) != expected:
-        return None
+    if "<" in expected:
+        # For a direct class-valued reference Clang already validated the type
+        # substitution. Clang 19 may print the inner primary's formal names.
+        if structural_parameter_type(ref) != expected:
+            return None
+        prefix = "class-"
+    else:
+        if (info.get("desugaredQualType") or info.get("qualType")) != expected:
+            return None
+        prefix = "auto-" if expected == "auto" else ""
     # Clang can reuse the primary template's canonical parameter node. Use the
     # actual identifier at this argument position and check its scalar type.
     # A local AST reference, when present, must agree with the written binding.
     if (key := decl.get("id")) in bindings and key != local:
         return None
-    prefix = "auto-" if expected == "auto" else ""
     return f"{prefix}non-type-parameter-{depth}-{position}", local
 
 
@@ -231,7 +254,10 @@ def resolve_nested_argument(
             or child.get("isPack")
         ):
             return None
-        if child.get("isExpr"):
+        nodes = ast_inner(child)
+        if child.get("isExpr") or (
+            len(nodes) == 1 and nodes[0].get("kind") == "DeclRefExpr"
+        ):
             if (
                 resolved := _scalar_reference(child, spelling, bindings, names)
             ) is None:

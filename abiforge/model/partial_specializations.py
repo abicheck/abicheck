@@ -113,6 +113,7 @@ PATTERNS = (
         "svs::CallableClient",
         sibling="T",
         declarations=(
+            "\n/// A type with a call tag.\n"
             "template<class T> concept Callable = requires { typename T::call_tag; }; "
             "template<class T> concept Sized = requires { typename T::size_tag; }; "
             "struct CallableClient { using call_tag = void; }; "
@@ -170,6 +171,22 @@ PATTERNS = (
             "namespace tags { enum Category { Value = 2, Reference = 3 }; "
             "template<Category Tag, class To, class... Ts> inline constexpr bool applicable = "
             "(Tag == Value && __is_same(To, int)) || (Tag == Reference && __is_same(To, char)); }"
+        ),
+    ),
+    Pattern(
+        "partial-overloaded-predicate-requires",
+        "class T",
+        "class T",
+        "T",
+        "int",
+        sibling="T",
+        requirement="(tags::ready<T>())",
+        sibling_requirement="(tags::alternate<T>())",
+        declarations=(
+            "namespace tags { template<class T> constexpr bool ready() { return false; } "
+            "template<class T> requires __is_same(T, int) "
+            "constexpr bool ready() { return true; } "
+            "template<class T> constexpr bool alternate() { return __is_same(T, char); } }"
         ),
     ),
     Pattern(
@@ -233,6 +250,22 @@ PATTERNS = (
             "namespace detail { template<int Size> using Signed = _BitInt(Size); "
             "template<int Size> using Unsigned = unsigned _BitInt(Size); }\n"
             "#pragma clang diagnostic pop\n"
+        ),
+    ),
+    Pattern(
+        "partial-structural-value",
+        "class T",
+        "class C, unsigned N, detail::Fixed<C, N> Key",
+        "detail::Box<C, N, Key, void>",
+        'svs::detail::Box<char, 2, "a", void>',
+        sibling="detail::Box<C, N, Key, int>",
+        sibling_params="class C, unsigned N, detail::Fixed<C, N> Key",
+        declarations=(
+            "namespace detail { template<class Char, unsigned Len> struct Fixed { "
+            "Char data[Len]; constexpr Fixed(const Char (&s)[Len]) : data{} { "
+            "for (unsigned i = 0; i < Len; ++i) data[i] = s[i]; } }; "
+            "template<class Char, unsigned Len, Fixed<Char, Len> Val, class Tag> "
+            "struct Box {}; }"
         ),
     ),
     Pattern(

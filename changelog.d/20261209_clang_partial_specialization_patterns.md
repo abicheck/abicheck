@@ -16,3 +16,7 @@
   and written nested arguments followed by compiler-supplied builtin defaults.
 - Compare signed and unsigned dependent `_BitInt` patterns, including alias
   templates that forward the width.
+- Retain documented type constraints and direct nullary constexpr predicate
+  calls in class template partial specialization constraints.
+- Keep direct C++20 class-valued parameter bindings in nested partial
+  specialization arguments.
