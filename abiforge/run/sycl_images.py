@@ -57,7 +57,7 @@ def _entry_point(kernel: str, index: int, order: str) -> bytes:
 
 
 def spirv_scalar_argument(
-    width: int,
+    width: int | None,
     order: str,
     kernel: str = "scalar",
     *,
@@ -98,7 +98,7 @@ def spirv_scalar_argument(
     )
     body = (
         *instruction(19, 2),  # void
-        *instruction(21, 3, width, 0),
+        *(instruction(20, 3) if width is None else instruction(21, 3, width, 0)),
         *instruction(33, 4, 2, 3),
         *instruction(54, 2, 1, 0, 4),
         *instruction(55, 3, 5),
@@ -293,6 +293,15 @@ def _standalone_campaign(out: Path, removed: str) -> dict[str, dict[str, object]
     )
     rows["standalone-argument-byte-order"] = _compare(
         out, "standalone-argument-byte-order", scalar, reordered, []
+    )
+    boolean = out / "standalone-boolean.spv"
+    boolean.write_bytes(spirv_scalar_argument(None, "<"))
+    rows["standalone-boolean-argument-changed"] = _compare(
+        out,
+        "standalone-boolean-argument-changed",
+        boolean,
+        scalar,
+        [("sycl_kernel_argument_abi_changed", "scalar")],
     )
     exported, expanded, renamed = (
         out / f"standalone-export-{name}.spv"

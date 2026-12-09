@@ -278,7 +278,7 @@
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "f53ed3f5f2c334e9a3bec7ba679ac0f7ae61153ef241ea96d7e3454243f9aebe",
       "abicheck/extract/sycl_properties.py": "3ae690de105ee2823c8304752cdd7740325247c7cc77fb43b3839a3eff9e5b29",
       "abicheck/extract/sycl_runtime_versions.py": "33627d1269b241a9d55f9f177e501bd9ce066697202ab38ed8b4c0db2a3a89b2",
-      "abicheck/extract/sycl_spirv_arguments.py": "2aa40e7116fb00fafba4aa5c9928df5bfef86f80af93859e5ed04b16b580a15a",
+      "abicheck/extract/sycl_spirv_arguments.py": "13b2195900c5617017ebf5e25226fafa77eec5c31aa9dc74266648e7d027b614",
       "abicheck/extract/sycl_spirv_execution_modes.py": "215257f7409bfab503d661d7d6272d7ddcf4927129a68ce3a95a3c61550d3966",
       "abicheck/extract/sycl_spirv_linkage.py": "be61e95d7bd930f688cba9ecf57d0057411b92ff3031ae1148c8c725ea60304f",
       "abicheck/extract/sycl_spirv_local_memory.py": "1bfa74dd4e0e457d892322e3ef701e52f1a92ec5b145f3e3c3f7ebba465c233b",
@@ -312,9 +312,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "90f755f0bfff0331c19ca599e6549ed783e21a591f05fad21f824c9fdeaa88b7",
+    "fingerprint": "1ab1463da1c702eed3bc5676a6cf088948fb54ef8fe6bb5d3d69f3795b34c705",
     "generation": 145,
-    "reason": "Read legacy v2 DPC++ registration descriptors and LLVM call layouts"
+    "reason": "Read LLVM layouts and SYCL v2 registrations and boolean arguments"
   },
   "resolver": {
     "files": {

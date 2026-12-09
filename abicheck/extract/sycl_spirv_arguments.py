@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator
 MAX_SPIRV_IMAGE_BYTES = 64 << 20
 _MAGIC = {b"\x03\x02\x23\x07": "<", b"\x07\x23\x02\x03": ">"}
 _MEMORY_MODEL, _ENTRY_POINT = 14, 15
-_VOID, _INT, _FLOAT, _VECTOR = 19, 21, 22, 23
+_VOID, _BOOL, _INT, _FLOAT, _VECTOR = 19, 20, 21, 22, 23
 _IMAGE, _SAMPLER = 25, 26
 _ARRAY, _STRUCT, _POINTER, _FUNCTION_TYPE = 28, 30, 32, 33
 _FORWARD_POINTER, _CONSTANT = 39, 43
@@ -26,6 +26,7 @@ _BY_VALUE = 2
 _PARAMETER_EXTENSION = {0: "zeroext", 1: "signext"}
 _TYPES = {
     _VOID,
+    _BOOL,
     _INT,
     _FLOAT,
     _VECTOR,
@@ -259,6 +260,8 @@ class _Module:
         kind, args = self.types.get(type_id, (0, ()))
         if kind == _VOID and not args and self.typed_pointers:
             return "void"
+        if kind == _BOOL and not args:
+            return "bool"
         if kind == _INT and len(args) == 2 and 0 < args[0] <= 128:
             return f"i{args[0]}"
         if kind == _FLOAT and len(args) == 1 and args[0] in (16, 32, 64):
