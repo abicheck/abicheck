@@ -75,6 +75,8 @@ def _drop_unobserved_odr_conflicts(d: dict[str, Any]) -> None:
             dwarf.pop(key, None)
     if not dwarf.get("odr_conflicts_observed"):
         dwarf.pop("odr_conflicts_observed", None)
+    if dwarf.get("function_signatures") is None:
+        dwarf.pop("function_signatures", None)
 
 
 #: Schema v54's per-slot resolved type identities, written only when a

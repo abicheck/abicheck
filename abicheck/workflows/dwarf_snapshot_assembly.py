@@ -28,6 +28,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..dwarf_snapshot import extract_dwarf_declarations
+from ..extract.dwarf_function_signatures import capture_dwarf_function_signatures
 from .snapshot_factory import new_snapshot
 
 if TYPE_CHECKING:
@@ -62,6 +63,7 @@ def build_snapshot_from_dwarf(
     and ``elf_only_mode=False``.
     """
     decls = extract_dwarf_declarations(elf_path, elf_meta, session=session)
+    dwarf_meta.function_signatures = capture_dwarf_function_signatures(decls.functions)
     snap = new_snapshot(
         library=elf_path.name,
         version=version,

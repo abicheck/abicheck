@@ -25,7 +25,7 @@ from abicheck.extract.dwarf_layout_backfill import (
     backfill_dwarf_layout,
     dwarf_layout_types_or_empty,
 )
-from abicheck.model import Fact, RecordType, TypeField
+from abicheck.model import Fact, Function, Param, RecordType, TypeField
 from abicheck.model.availability import FactStatus
 
 
@@ -39,9 +39,7 @@ def _dwarf_meta(has_dwarf: bool):
 
 
 class TestDwarfLayoutTypesOrEmpty:
-    """dwarf_layout_types_or_empty must gate on the *actual* parser backend,
-    not a static --ast-frontend guess (Codex/CodeRabbit review: the "auto"
-    frontend can fall back from castxml to clang internally)."""
+    """Backfill layouts only for the actual Clang header frontend."""
 
     @pytest.mark.parametrize(
         (
@@ -52,7 +50,6 @@ class TestDwarfLayoutTypesOrEmpty:
             "debug_format",
         ),
         [
-            (False, True, False, False, None),
             (True, False, False, False, None),
             (True, True, True, False, None),
             (True, True, False, True, None),
@@ -60,7 +57,6 @@ class TestDwarfLayoutTypesOrEmpty:
             (True, True, False, False, "ctf"),
         ],
         ids=[
-            "not-clang-backend",
             "no-dwarf",
             "symbols-only",
             "debug-presence-only",
@@ -76,7 +72,7 @@ class TestDwarfLayoutTypesOrEmpty:
         debug_presence_only: bool,
         debug_format: str | None,
     ) -> None:
-        """Each gate is a no-op on its own: wrong backend, no DWARF, either of
+        """Each gate is a no-op on its own: no DWARF, either of
         the two evidence-skipping modes (CodeRabbit: the original tests
         didn't cover debug_presence_only, so a regression there could have
         started building a full DWARF snapshot it never needs), or a forced
@@ -98,16 +94,17 @@ class TestDwarfLayoutTypesOrEmpty:
         )
         assert result == []
 
-    def test_extracts_dwarf_types_when_applicable(
-        self, monkeypatch: pytest.MonkeyPatch
+    @pytest.mark.parametrize("is_clang", (True, False))
+    def test_extracts_signatures_and_backfills_only_clang_layouts(
+        self, monkeypatch: pytest.MonkeyPatch, is_clang: bool
     ) -> None:
-        """The one branch that actually calls build_snapshot_from_dwarf."""
         import abicheck.dwarf_snapshot as dwarf_snapshot
 
         expected = [RecordType(name="Point", kind="struct", size_bits=64)]
 
         class _FakeSnap:
             types = expected
+            functions = [Function("point", "point", "void", params=[Param("n", "int")])]
             declarations = property(lambda self: self)
 
         calls = []
@@ -118,18 +115,20 @@ class TestDwarfLayoutTypesOrEmpty:
 
         monkeypatch.setattr(dwarf_snapshot, "extract_dwarf_declarations", _fake_build)
 
+        meta = _dwarf_meta(True)
         result = dwarf_layout_types_or_empty(
             "libfoo.so",
             None,
-            _dwarf_meta(True),
-            True,
+            meta,
+            is_clang,
             symbols_only=False,
             debug_presence_only=False,
             debug_format=None,
             session=None,
         )
-        assert result == expected
+        assert result == (expected if is_clang else [])
         assert calls == [("libfoo.so", None)]
+        assert meta.function_signatures["point"].params[0].type_name == "int"
 
     def test_extracts_dwarf_types_when_debug_format_is_dwarf(
         self,
@@ -143,6 +142,7 @@ class TestDwarfLayoutTypesOrEmpty:
 
         class _FakeSnap:
             types = expected
+            functions = ()
             declarations = property(lambda self: self)
 
         monkeypatch.setattr(

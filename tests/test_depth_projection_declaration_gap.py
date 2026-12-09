@@ -150,6 +150,8 @@ def test_projected_header_pair_is_never_falsely_clean(
     )
     named = [n for n in assurance["notes"] if "not assessed at depth binary" in n]
     assert assurance["status"] == "partial", (name, verdict, assurance)
+    if name in {"return_type", "param_type"}:
+        assert verdict == oracle
     assert any("signatures and typedefs" in n for n in named), assurance
     assert any("record relations" in n for n in named), assurance
 

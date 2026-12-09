@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Decode an optional subprogram signature inventory in the debug section."""
+
+from typing import Any
+
+from ..model.dwarf_facts import DwarfFunctionSignature, DwarfParameterSignature
+
+
+def decode_dwarf_function_signatures(
+    raw: Any,
+) -> dict[str, DwarfFunctionSignature] | None:
+    if not isinstance(raw, dict):
+        return None
+    signatures = {}
+    for symbol, entry in raw.items():
+        if not isinstance(symbol, str) or not symbol or not isinstance(entry, dict):
+            continue
+        name, return_type = entry.get("name"), entry.get("return_type")
+        depth, parameters = entry.get("return_pointer_depth"), entry.get("params")
+        variadic = entry.get("is_variadic")
+        virtual = entry.get("is_virtual", False)
+        if (
+            not isinstance(name, str)
+            or not isinstance(return_type, str)
+            or type(depth) is not int
+            or depth < 0
+            or not isinstance(parameters, list)
+            or (variadic is not None and type(variadic) is not bool)
+            or type(virtual) is not bool
+        ):
+            continue
+        slots = []
+        for param in parameters:
+            if not isinstance(param, dict):
+                break
+            label, spelling, pointer_depth = (
+                param.get("name"),
+                param.get("type_name"),
+                param.get("pointer_depth"),
+            )
+            if (
+                not isinstance(label, str)
+                or not isinstance(spelling, str)
+                or type(pointer_depth) is not int
+                or pointer_depth < 0
+            ):
+                break
+            slots.append(DwarfParameterSignature(label, spelling, pointer_depth))
+        else:
+            signatures[symbol] = DwarfFunctionSignature(
+                name, return_type, depth, tuple(slots), variadic, virtual
+            )
+    return signatures

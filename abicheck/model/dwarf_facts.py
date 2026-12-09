@@ -93,6 +93,25 @@ class EnumInfo:
     decl_file: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class DwarfParameterSignature:
+    name: str
+    type_name: str
+    pointer_depth: int
+
+
+@dataclass(frozen=True, slots=True)
+class DwarfFunctionSignature:
+    """Return and argument information read from an exported subprogram DIE."""
+
+    name: str
+    return_type: str
+    return_pointer_depth: int
+    params: tuple[DwarfParameterSignature, ...]
+    is_variadic: bool | None
+    is_virtual: bool
+
+
 @dataclass
 class DwarfMetadata:
     """All DWARF-derived ABI-relevant type information from one .so.
@@ -124,6 +143,8 @@ class DwarfMetadata:
     # before schema v51 leave it False, so empty conflict maps there mean
     # "not looked for", never "none exist".
     odr_conflicts_observed: bool = False
+    # None means that no independent callable inventory was captured.
+    function_signatures: dict[str, DwarfFunctionSignature] | None = None
 
 
 @dataclass

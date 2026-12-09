@@ -15,14 +15,11 @@
 
 """Evidence a ``binary`` projection of a header-built snapshot cannot rebuild.
 
-A binary-only dump reads function/variable signatures, typedefs and record
-relations (bases, vtable slots, member access, field qualifiers) from the
-debug-info records. A header-built snapshot keeps the header's spelling of
-those facts instead and does not persist the debug-info records, so its
-``--depth binary`` projection (``policy/depth_projection.py``) drops the
-header spelling and has nothing to put back. The projection still compares
-the export table and the persisted debug layouts, but a signature, typedef,
-vtable or base change goes unseen.
+The projection compares the export table, debug layouts, and the exported
+callable signatures captured from DWARF. The debug evidence that remains
+outside this view includes variable signatures, typedefs, and record
+relations such as bases and vtable slots. Older snapshots also lack the
+independent callable inventory.
 
 That is missing evidence, not a clean result. The projection records each
 gap on the projected snapshot (``AbiSnapshot.projection_evidence_gaps``), and
@@ -65,4 +62,10 @@ def binary_projection_gaps(snap: AbiSnapshot, dwarf_sourced: bool) -> tuple[str,
         return ()
     if not debug_info_evidence(snap).basic:
         return ()
+    debug = snap.declarations.debug_layout
+    if debug is not None and debug.function_signatures is not None:
+        return (
+            "debug-info variable signatures and typedefs, and callable signatures without matching DWARF",
+            DEBUG_DECLARATION_GAPS[1],
+        )
     return DEBUG_DECLARATION_GAPS

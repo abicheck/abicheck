@@ -48,7 +48,8 @@
       "abicheck/extract/dwarf_abi_fact.py": "b169fadd8bb32ee4e67f9c70d46e5392215f648fac55d0c782aeabe51bc58495",
       "abicheck/extract/dwarf_decl_file.py": "a585b6e38dc879b04db4b3d70a8b7131774a8b735df1068e6baafcaac934af42",
       "abicheck/extract/dwarf_export_gaps.py": "1df26393d9ecb1e50c2244efbe3bce0129efa1687af1a6feacf40b598de6df15",
-      "abicheck/extract/dwarf_layout_backfill.py": "b8b51921415365a6f3695aa7183c45e27ae83fde35b3c915999e302157624f6f",
+      "abicheck/extract/dwarf_function_signatures.py": "9c312aa4df3394b391c8d36fb74ec97e0eba2056ea8c89c1b4ac9653c98b7537",
+      "abicheck/extract/dwarf_layout_backfill.py": "6c575fa8d934e0c32dfcb614610633bf05f248553496c56ccd1e650c16a7a38e",
       "abicheck/extract/dwarf_member_functions.py": "3137906ab1d893cc6e4867ba96ae9476c4cb5d499a117e51afd2319561acf61e",
       "abicheck/extract/dwarf_member_pointer.py": "bf0573a9f6f9f5179f0a3fd5f8f0d634921664f5048b0e27c377f6f13e613d1c",
       "abicheck/extract/dwarf_producer.py": "4b85d88dd77f7dca39669cceb2f494e58c81063ebd35bf59674bbee8504cac5f",
@@ -316,9 +317,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "106d2402feba1956b93132c5cb85256df142a69cde9deb055e4b37428cc00dd3",
+    "fingerprint": "3c65c796d707e10e2c6522293a34d0b388271240c104e16cfa2132941bd2d338",
     "generation": 145,
-    "reason": "Preserve member enumerator imports across observed explicit specialization bases"
+    "reason": "Persist independent DWARF callable signatures in binary depth projection"
   },
   "resolver": {
     "files": {
