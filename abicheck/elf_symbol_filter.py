@@ -208,7 +208,7 @@ def is_abi_relevant_elf_symbol(
             or is_global_allocation_function(name)
         ):
             return has_foreign_template_argument(name)
-        if name.startswith("_ZN") and names_only_runtime_types(name):
+        if name.startswith(("_ZN", "_ZZ")) and names_only_runtime_types(name):
             return False
 
     # Private C symbols with __ as a namespace separator

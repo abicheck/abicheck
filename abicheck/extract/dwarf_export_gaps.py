@@ -34,8 +34,8 @@ re-attempt"): a removal is still read from the export table.
 Not filled, because another owner already models them or they are not
 declarations: Itanium class metadata (``_ZT*``: vtables, typeinfo, VTTs,
 thunks, TLS wrappers), guard variables (``_ZGV``), function-local statics
-(``_ZZ``), and a constructor/destructor variant (``C1``/``D1``...) whose
-family DWARF already describes through another variant.
+(``_ZZ``), and constructor/destructor variants already described by DWARF.
+Proven application-owned lambda calls are functions, even with a local name.
 """
 
 from __future__ import annotations
@@ -44,6 +44,9 @@ from collections.abc import Iterable
 
 from ..model import Function, Variable
 from ..model.name_decoration import itanium_structors
+from ..model.name_decoration.itanium_template_origin import (
+    has_foreign_template_argument,
+)
 from .export_symbol_identity import itanium_export_function, itanium_export_variable
 
 __all__ = ["undescribed_export_records"]
@@ -83,7 +86,11 @@ def undescribed_export_records(
     new_f = [
         itanium_export_function(name)
         for name in sorted(set(exported_functions))
-        if not name.startswith(_NOT_A_DECLARATION) and _family(name) not in described_f
+        if (
+            not name.startswith(_NOT_A_DECLARATION)
+            or (name.startswith("_ZZ") and has_foreign_template_argument(name))
+        )
+        and _family(name) not in described_f
     ]
     new_v = [
         itanium_export_variable(name)

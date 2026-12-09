@@ -35,7 +35,7 @@ from abicheck.model.name_decoration.itanium_template_origin import (
 )
 from abicheck.model.surface_facts import is_export_table_only_record
 from abicheck.serialization import load_snapshot, snapshot_from_dict, snapshot_to_dict
-from abiforge.run.dwarf_std_specializations import build
+from abiforge.run.dwarf_std_specializations import build, build_variant_lambdas
 
 
 def _non_default(cls: type, f: dataclasses.Field) -> object:
@@ -251,6 +251,41 @@ def test_dwarf_retains_application_std_specialization(
     assert function.return_type == result
     assert [p.type for p in function.params] == parameters
     assert control.runtime not in functions
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux")
+    or not all(shutil.which(tool) for tool in ("g++", "nm", "c++filt")),
+    reason="requires Linux, g++ and GNU binutils",
+)
+def test_local_std_lambda_owners_match_gnu_elf_oracle(tmp_path: Path) -> None:
+    elf, labels = build_variant_lambdas(tmp_path)
+    assert set(labels.values()) == {False, True}
+    assert {name: is_abi_relevant_elf_symbol(name) for name in labels} == labels
+    stored = tmp_path / "variant.json"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abicheck",
+            "dump",
+            "--depth",
+            "binary",
+            elf,
+            "-o",
+            stored,
+        ],
+        check=True,
+        timeout=30,
+    )
+    snapshot = load_snapshot(stored)
+    assert snapshot.elf is not None
+    assert labels.keys() <= {symbol.name for symbol in snapshot.elf.symbols}
+    recorded = {function.mangled for function in snapshot.declarations.functions}
+    assert recorded & labels.keys() == {
+        name for name, application in labels.items() if application
+    }
 
 
 # Every std-scoped export of a g++ 13 -O1 build (std::shared_ptr deleters and

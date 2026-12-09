@@ -39,6 +39,18 @@ _SPECIALIZATIONS = {
     ),
 }
 
+_VARIANT_SOURCE = """\
+#include <string>
+#include <variant>
+
+namespace library_api {
+struct Key { std::string value; };
+}
+
+template class std::variant<int, std::string>;
+template class std::variant<library_api::Key, std::string>;
+"""
+
 
 @dataclass(frozen=True)
 class ExportControl:
@@ -47,10 +59,9 @@ class ExportControl:
     runtime: str
 
 
-def build(work: Path, *, dwarf_version: int, shared: bool, kind: str) -> ExportControl:
+def _compile(work: Path, text: str, dwarf_version: int, shared: bool) -> Path:
     source = work / "keys.cpp"
-    specialization, member = _SPECIALIZATIONS[kind]
-    source.write_text(_SOURCE + specialization)
+    source.write_text(text)
     elf = work / ("libkeys.so" if shared else "keys.o")
     run(
         [
@@ -66,15 +77,26 @@ def build(work: Path, *, dwarf_version: int, shared: bool, kind: str) -> ExportC
         ],
         work,
     )
+    return elf
+
+
+def _exports(elf: Path, *, shared: bool) -> list[tuple[str, str]]:
     symbols = run(
         ["nm", *(["-D"] if shared else []), "--defined-only", "--format=posix", elf],
-        work,
+        elf.parent,
     )
     names = [
         name
         for name, binding, *_ in map(str.split, symbols.stdout.splitlines())
         if binding in {"T", "W"}
     ]
+    demangled = run(["c++filt"], elf.parent, "\n".join(names)).stdout.splitlines()
+    return list(zip(demangled, names, strict=True))
+
+
+def build(work: Path, *, dwarf_version: int, shared: bool, kind: str) -> ExportControl:
+    specialization, member = _SPECIALIZATIONS[kind]
+    elf = _compile(work, _SOURCE + specialization, dwarf_version, shared)
     # Constructor aliases need not carry a separate debug declaration.
     debug = run(["readelf", "--debug-dump=info", elf], work)
     debug_linkage_names = {
@@ -82,10 +104,9 @@ def build(work: Path, *, dwarf_version: int, shared: bool, kind: str) -> ExportC
         for line in debug.stdout.splitlines()
         if "DW_AT_linkage_name" in line
     }
-    demangled = run(["c++filt"], work, "\n".join(names)).stdout.splitlines()
     exports = [
         (spelling, name)
-        for spelling, name in zip(demangled, names, strict=True)
+        for spelling, name in _exports(elf, shared=shared)
         if name in debug_linkage_names
     ]
     (application,) = (
@@ -97,3 +118,15 @@ def build(work: Path, *, dwarf_version: int, shared: bool, kind: str) -> ExportC
         name for spelling, name in exports if spelling.startswith(member.format("int"))
     )
     return ExportControl(elf, application, runtime)
+
+
+def build_variant_lambdas(work: Path) -> tuple[Path, dict[str, bool]]:
+    elf = _compile(work, _VARIANT_SOURCE, 5, True)
+    labels = {
+        name: "library_api::Key" in spelling
+        for spelling, name in _exports(elf, shared=True)
+        if name.startswith("_ZZNSt")
+        and "}::operator()<" in spelling
+        and "__variant::_Variant_storage" in spelling
+    }
+    return elf, labels
