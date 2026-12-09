@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Check device USM copies across OpenCL sub-devices in one SYCL context."""
+"""Check portable USM copies across OpenCL sub-devices in one context."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from abiforge.run.sycl_dpcpp import (
@@ -15,7 +16,6 @@ from abiforge.run.sycl_dpcpp import (
 )
 from abiforge.run.sycl_toolchains import SyclToolchain
 
-_MISSING_CAPABILITY = "requires two OpenCL CPU sub-devices with device USM"
 _PROBE = """#include <sycl/sycl.hpp>
 #include <algorithm>
 #include <cstdio>
@@ -32,8 +32,8 @@ int main() {
       auto parts = root.create_sub_devices<
         sycl::info::partition_property::partition_equally>(units / 2);
       if (parts.size() < 2 || parts[0] == parts[1]) return 1;
-      if (parts[0].has(sycl::aspect::usm_device_allocations) &&
-          parts[1].has(sycl::aspect::usm_device_allocations)) {
+      if (parts[0].has(sycl::aspect::CAPABILITY_ASPECT) &&
+          parts[1].has(sycl::aspect::CAPABILITY_ASPECT) ALLOCATOR_CAPABILITY) {
         std::puts("ok");
         return 0;
       }
@@ -42,22 +42,32 @@ int main() {
   std::fputs("CAPABILITY", stderr);
   return 77;
 }
-""".replace("CAPABILITY", _MISSING_CAPABILITY)
+"""
 
 
-def unavailable(root: Path, toolchain: SyclToolchain) -> str | None:
+def unavailable(root: Path, toolchain: SyclToolchain, kind: str) -> str | None:
     """Report an absent optional capability and surface unexpected failures."""
     if reason := toolchain.available():
         return reason
     source = root / "partition.cpp"
     executable = root / "partition"
-    source.write_text(_PROBE)
+    shared = kind == "shared"
+    aspect = "usm_atomic_shared_allocations" if shared else "usm_host_allocations"
+    missing = f"requires two OpenCL CPU sub-devices with {aspect}"
+    source.write_text(
+        _PROBE.replace("CAPABILITY_ASPECT", aspect)
+        .replace(
+            "ALLOCATOR_CAPABILITY",
+            "&& parts[0].has(sycl::aspect::usm_shared_allocations)" if shared else "",
+        )
+        .replace('"CAPABILITY"', f'"{missing}"')
+    )
     _compile(toolchain.command(source.name, "-o", executable.name), root)
-    status = _run(executable, root, toolchain, expected_error=_MISSING_CAPABILITY)
+    status = _run(executable, root, toolchain, expected_error=missing)
     if status == "runs":
         return None
     if status == "fails":
-        return _MISSING_CAPABILITY
+        return missing
     raise RuntimeError(f"SYCL partition capability probe: {status}")
 
 
@@ -87,10 +97,10 @@ _CHECK = """
     sycl::context context({parts[0], parts[1]});
     if (context.get_devices().size() != 2) return 3;
     sycl::queue members[]{sycl::queue(context, parts[0]), sycl::queue(context, parts[1])};
-    auto *slot = sycl::malloc_device<int>(1, members[0]);
+    auto *slot = ALLOCATION;
     if (!slot) return 4;
-    if (sycl::get_pointer_type(slot, context) != sycl::usm::alloc::device ||
-        sycl::get_pointer_device(slot, context) != parts[0]) return 5;
+    if (sycl::get_pointer_type(slot, context) != sycl::usm::alloc::KIND ||
+        sycl::get_pointer_device(slot, context) != OWNER) return 5;
     const int input = 17;
     int observed = 0;
     auto written = members[0].memcpy(slot, &input, sizeof(input));
@@ -109,11 +119,28 @@ _CHECK = """
 """
 
 _KIND = "param_default_value_changed"
-COPY_QUEUE_DEFAULT = SyclEdit(
-    "opencl_usm_multi_device_copy_queue_default_changed",
+
+
+def _check(kind: str, member: int) -> str:
+    shared = kind == "shared"
+    return (
+        _CHECK.replace(
+            "ALLOCATION",
+            "sycl::malloc_shared<int>(1, members[0])"
+            if shared
+            else "sycl::malloc_host<int>(1, context)",
+        )
+        .replace("KIND", kind)
+        .replace("OWNER", "parts[0]" if shared else "context.get_devices().front()")
+        .replace("MEMBER", str(member))
+    )
+
+
+_HOST_COPY_QUEUE = SyclEdit(
+    "opencl_host_usm_multi_device_copy_queue_default_changed",
     _fields(1),
     _fields(0),
-    "the frozen client copies device USM across sub-devices and the rebuilt client stays on the owner",
+    "both revisions can copy the host USM allocation from either sub-device",
     frozenset(),
     verdict_min="COMPATIBLE",
     verdict_max="COMPATIBLE",
@@ -121,11 +148,22 @@ COPY_QUEUE_DEFAULT = SyclEdit(
     headers=True,
     also=frozenset({_KIND}),
     consumer="runs",
-    consumer_check=_CHECK.replace("MEMBER", "1"),
-    rebuilt_consumer_check=_CHECK.replace("MEMBER", "0"),
+    consumer_check=_check("host", 1),
+    rebuilt_consumer_check=_check("host", 0),
     image_changes={
         _KIND: frozenset(
             {("_Z15copy_for_memberPN4sycl3_V15queueEPiPKiRKNS0_5eventEj", "", "1", "0")}
         )
     },
 )
+
+COPY_QUEUE_EDITS = {
+    "host": _HOST_COPY_QUEUE,
+    "shared": replace(
+        _HOST_COPY_QUEUE,
+        name="opencl_shared_usm_multi_device_copy_queue_default_changed",
+        why="both sub-devices advertise atomic shared allocations in the same context",
+        consumer_check=_check("shared", 1),
+        rebuilt_consumer_check=_check("shared", 0),
+    ),
+}
