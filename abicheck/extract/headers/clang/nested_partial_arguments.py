@@ -533,10 +533,8 @@ def resolve_nested_argument(
     ]
     if len(children) != len(canonical) or len(spelled) > len(canonical):
         return None
-    # Only fill omitted defaults with Clang-confirmed builtin types.
-    if not all(
-        _is_concrete_builtin_argument(child) for child in children[len(spelled) :]
-    ):
+    # Clang includes canonical type defaults that are absent from the source.
+    if not all(_is_concrete_default_type(child) for child in children[len(spelled) :]):
         return None
     spelled = (*spelled, *canonical[len(spelled) :])
     arguments = []
@@ -574,8 +572,10 @@ def resolve_nested_argument(
         ):
             argument_text, nested_used = nested
             used.update(nested_used)
-        elif confirmed_decimal(child, spelling, original) or (
-            child.get("type") and not uses_bound_scalar(spelling, names)
+        elif (
+            confirmed_decimal(child, spelling, original)
+            or _confirmed_enum(child, spelling, original)
+            or (child.get("type") and not uses_bound_scalar(spelling, names))
         ):
             argument_text = original
         else:
@@ -686,7 +686,7 @@ def resolve_partial_parameters(
                 written is not None
                 and index < len(written) <= len(arguments)
                 and all(
-                    _is_concrete_builtin_argument(tail)
+                    _is_concrete_default_type(tail)
                     for tail in arguments[len(written) :]
                 )
             ):
@@ -776,6 +776,23 @@ def resolve_partial_parameters(
     return resolved if used == bindings.keys() else None
 
 
-def _is_concrete_builtin_argument(node: dict[str, Any]) -> bool:
+def _is_concrete_default_type(node: dict[str, Any]) -> bool:
     types = ast_inner(node)
-    return len(types) == 1 and types[0].get("kind") == "BuiltinType"
+    return len(types) == 1 and types[0].get("kind") in {"BuiltinType", "RecordType"}
+
+
+def _confirmed_enum(argument: dict[str, Any], written: str, canonical: str) -> bool:
+    # The nested AST stores an enumerator as an integral payload and prints
+    # its qualified name in the enclosing type. Source may omit outer scopes.
+    if (
+        type(argument.get("value")) is not int
+        or not _QUALIFIED_NAME.fullmatch(written)
+        or not _QUALIFIED_NAME.fullmatch(canonical)
+    ):
+        return False
+    canonical = canonical.removeprefix("::")
+    if "::" not in canonical:
+        return False
+    if written.startswith("::"):
+        return written[2:] == canonical
+    return canonical == written or canonical.endswith(f"::{written}")

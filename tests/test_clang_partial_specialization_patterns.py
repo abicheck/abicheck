@@ -461,6 +461,15 @@ def _assert_sibling_ownership(pattern, symbol, record, types):
         assert any(r["name"] == symbol.replace("::Key", "::Other") for r in types)
     elif pattern.name == "partial-applied-template-binder":
         assert any(r["name"] == symbol.replace("<void>", "<int>") for r in types)
+    elif pattern.name == "partial-nested-record-default":
+        assert symbol.endswith(", svs::Properties<>>>")
+        assert any(
+            r["name"] == symbol.replace("Properties<>", "Properties<void>")
+            for r in types
+        )
+    elif pattern.name == "partial-nested-fixed-enum":
+        assert symbol.endswith(", svs::Kind::image>>")
+        assert any(r["name"] == symbol.replace("::image", "::device") for r in types)
     elif pattern.name == "partial-mixed-character-packs":
         assert symbol == (
             "Node<svs::Values<0, non-type-parameter-0-0...>, "
@@ -593,6 +602,10 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             declarations = "\n" + declarations.replace(
                 "Callable T> struct Node<T>", "Callable U> struct Node<U>"
             )
+        if pattern.name == "partial-nested-record-default" and side == "new":
+            declarations = declarations.replace("Box<T, N>", "Box<T, N, Properties<>>")
+        if pattern.name == "partial-nested-fixed-enum" and side == "new":
+            declarations = declarations.replace("Kind::image>", "::svs::Kind::image>")
         if pattern.name == "partial-nested-size-alias" and side == "new":
             declarations = "\n" + declarations.replace("Extent", "Length")
         if pattern.name == "partial-unsigned-max" and side == "new":

@@ -74,6 +74,32 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-nested-record-default",
+        "class T",
+        "class T, int N",
+        "Box<T, N>",
+        "svs::Box<int, 2>",
+        declarations=(
+            "template<class...> struct Properties {};\n"
+            "template<class T, int N, class P = Properties<>> struct Box {};"
+        ),
+        sibling_params="class T, int N",
+        sibling="Box<T, N, Properties<void>>",
+    ),
+    Pattern(
+        "partial-nested-fixed-enum",
+        "class T",
+        "class T, int N",
+        "Box<T, N, Kind::image>",
+        "svs::Box<int, 2, svs::Kind::image>",
+        declarations=(
+            "enum class Kind { image = 2017, device = 2014 };\n"
+            "template<class T, int N, Kind K> struct Box {};"
+        ),
+        sibling_params="class T, int N",
+        sibling="Box<T, N, Kind::device>",
+    ),
+    Pattern(
         "partial-applied-template-binder",
         "class T",
         "template<class> class Wrap",
