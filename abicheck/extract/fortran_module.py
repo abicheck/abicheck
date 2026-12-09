@@ -600,8 +600,8 @@ def _gnu_operator_interfaces(
             return None
         label = "assignment(=)" if name == "=" else f"operator({name})"
         references.setdefault(label, set()).update(ids)
-    for name, row in _gnu_name_entries(data, *tables[1], _GNU_GENERIC_ENTRY):
-        references.setdefault(f"operator(.{name}.)", set()).update(row[2].split())
+    for name, entry in _gnu_name_entries(data, *tables[1], _GNU_GENERIC_ENTRY):
+        references.setdefault(f"operator(.{name}.)", set()).update(entry[2].split())
     if any(ref not in spellings for ids in references.values() for ref in ids):
         return None
     return tuple(
