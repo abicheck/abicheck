@@ -68,9 +68,8 @@ def test_valid_json_matches_decoded_oracle(value, indent, ascii_only, slack):
     raw = json.dumps(value, indent=indent, ensure_ascii=ascii_only).encode()
     nodes, _ = _oracle(value)
     check_json_container_budget(raw, nodes + slack)
-    if b"\\" not in raw:
-        # Decided by the fast path itself, not by the fallback.
-        assert _within_budget(raw, nodes + slack)
+    # Decided by the fast path itself, including escaped strings.
+    assert _within_budget(raw, nodes + slack)
     with pytest.raises(JsonContainerBudgetExceeded):
         check_json_container_budget(raw, nodes - 1)
 
@@ -166,6 +165,32 @@ def test_valid_json_any_chunk_size_matches_oracle(value, chunk):
             check_json_container_budget(raw, nodes - 1)
     finally:
         jb._FAST_PATH_CHUNK = saved
+
+
+@pytest.mark.parametrize("chunk_size", [32, 33, 63, 64])
+def test_escaped_strings_stay_on_fast_path_across_chunks(monkeypatch, chunk_size):
+    import abicheck.storage.json_budget as jb
+
+    value = [13, 'quoted "[[]]"', '\\"', "line\nfeed", "\\u005b", "á"] * 20
+    raw = json.dumps(value).encode()
+    budget, _ = _oracle(value)
+    monkeypatch.setattr(jb, "_FAST_PATH_CHUNK", chunk_size)
+    assert _within_budget(raw, budget)
+    assert _outcome(check_json_container_budget, raw, budget - 1) == _outcome(
+        _check_token_by_token, raw, budget - 1
+    )
+
+
+def test_escape_dense_chunk_uses_the_token_scan(monkeypatch):
+    import abicheck.storage.json_budget as jb
+
+    monkeypatch.setattr(jb, "_FAST_PATH_BACKSLASH_LIMIT", 8)
+    raw = json.dumps(['\\"[' * 24, {}]).encode()
+    assert not _within_budget(raw, 3)
+    assert _outcome(check_json_container_budget, raw, 3) == "ok"
+    assert _outcome(check_json_container_budget, raw, 2) == _outcome(
+        _check_token_by_token, raw, 2
+    )
 
 
 def test_over_budget_payload_is_rejected_after_one_chunk(monkeypatch):

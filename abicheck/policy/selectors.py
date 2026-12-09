@@ -429,6 +429,8 @@ def _matches_symbol(
     symbol: str | None,
     compiled_pattern: re.Pattern[str] | None,
     change: SelectorMatchable,
+    *,
+    match_sycl_device_symbol: bool,
 ) -> bool:
     """Return True if *change.symbol* satisfies the symbol/symbol_pattern selector.
 
@@ -441,6 +443,10 @@ def _matches_symbol(
     if symbol is None and compiled_pattern is None:
         return True
     labels = [change.symbol]
+    if match_sycl_device_symbol and (
+        device_symbol := getattr(change, "source_device_symbol", None)
+    ):
+        labels.append(device_symbol)
     qualified = _qualified_type_label(change)
     if qualified is not None:
         labels.append(qualified)
@@ -536,6 +542,9 @@ class SelectorSet:
     #: growth of earlier by-value members whose types all fullmatch this
     #: regex (see :func:`_matches_shift_cause`).
     shifted_by_type_pattern: str | None = None
+    #: Suppression and reclassification accept the declaration name as an
+    #: alias. Acknowledgments require the target-qualified finding label.
+    match_sycl_device_symbol: bool = field(default=True, kw_only=True, repr=False)
     _compiled_pattern: re.Pattern[str] | None = field(
         default=None, init=False, repr=False
     )
@@ -691,7 +700,12 @@ class SelectorSet:
             return _matches_type_pattern(
                 self._compiled_type_pattern, self.change_kind, change
             )
-        if not _matches_symbol(self.symbol, self._compiled_pattern, change):
+        if not _matches_symbol(
+            self.symbol,
+            self._compiled_pattern,
+            change,
+            match_sycl_device_symbol=self.match_sycl_device_symbol,
+        ):
             return False
         if self.change_kind is not None and (
             change.kind.value not in kind_match_set(self.change_kind)

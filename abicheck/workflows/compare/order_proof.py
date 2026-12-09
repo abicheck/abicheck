@@ -22,7 +22,10 @@ reads the proof and whether resolving again could supply it.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
+
+from ...model.snapshot import AbiSnapshot
 
 __all__ = [
     "operand_is_live_binary",
@@ -93,3 +96,22 @@ def operand_is_live_binary(path: Any) -> bool:
     if path is None:
         return False
     return detect_binary_format(resolve_linker_script_chain(path)) is not None
+
+
+def resolve_against_stored_order(
+    old: AbiSnapshot, new_path: Any, resolve: Callable[[], AbiSnapshot]
+) -> AbiSnapshot:
+    """Resolve a candidate without re-parsing its headers for an unused proof."""
+    from ...extract.header_order_witness import deferred_order_witness
+
+    with deferred_order_witness():
+        new = resolve()
+    if (
+        old.contract is not None
+        and old.contract.header_canonical is not None
+        and order_proof_needed(old, new)
+        and operand_is_live_binary(new_path)
+    ):
+        del new
+        return resolve()
+    return new

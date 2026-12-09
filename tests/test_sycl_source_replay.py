@@ -22,16 +22,21 @@ from abicheck.buildsource.source_extractors.clang import (
     ClangSourceExtractor,
     source_abi_from_clang_ast,
 )
-from abicheck.buildsource.sycl_source_diff import diff_sycl_device_source
-from abicheck.buildsource.sycl_source_replay import collect_sycl_device_replay
+from abicheck.buildsource.sycl_source_inputs import replay_sycl_device_sources
+from abicheck.compare.finding_identity import report_canonical_finding_id
 from abicheck.compare.source_replay_twins import (
     SOURCE_REPLAY_EVIDENCE,
     drop_replay_twins,
 )
+from abicheck.compare.sycl_source_diff import diff_sycl_device_source
 from abicheck.errors import AstContextAmbiguousError
 from abicheck.extract.dpcpp_jobs import sycl_device_replay_job
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.change_catalog.registry import Verdict
+from abicheck.policy.acknowledgment import Acknowledgment
+from abicheck.policy.reclassify import ReclassifyRule
+from abicheck.policy.suppression.rules import Suppression
 
 
 @pytest.mark.parametrize(
@@ -118,7 +123,7 @@ def test_device_projection_only_replays_matching_build_units(
         return SourceAbiSurface(), []
 
     monkeypatch.setattr("abicheck.buildsource.source_replay.run_source_replay", replay)
-    collect_sycl_device_replay(
+    replay_sycl_device_sources(
         surface, build, ClangSourceExtractor(clang_bin="icpx"), [unit], (), None, None
     )
     assert set(observed) == surface.sycl_device_targets.keys() == expected
@@ -203,6 +208,41 @@ def test_unsupported_target_keeps_comparable_device_findings():
         (ChangeKind.PUBLIC_MACRO_VALUE_CHANGED, "COUNT [SYCL device spir64]"),
         (ChangeKind.SOURCE_FACT_COVERAGE_INCOMPLETE, "SYCL device nvptx64-nvidia-cuda"),
     }
+
+
+def test_device_source_findings_accept_original_and_target_qualified_symbols():
+    def surface(value):
+        device = SourceAbiSurface(
+            reachable_macros=[
+                SourceEntity(
+                    id="macro://COUNT",
+                    kind="macro",
+                    qualified_name="COUNT",
+                    value=value,
+                )
+            ],
+            coverage={"compile_units_parsed": 1, "compile_units_selected": 1},
+        )
+        return SourceAbiSurface(sycl_device_targets={"spir64": device})
+
+    (finding,) = diff_sycl_device_source(surface("1"), surface("2"))
+    host = replace(
+        finding, symbol="COUNT", source_device_target=None, source_device_symbol=None
+    )
+    assert finding.symbol == "COUNT [SYCL device spir64]"
+    assert Suppression(symbol="COUNT", reason="test").matches(finding)
+    assert ReclassifyRule(
+        symbol_pattern="COUNT", to_verdict=Verdict.COMPATIBLE
+    ).matches(finding)
+    device_rule = Suppression(symbol=finding.symbol, reason="test")
+    assert device_rule.matches(finding)
+    assert not device_rule.matches(host)
+    assert not Suppression(symbol="OTHER", reason="test").matches(finding)
+    assert report_canonical_finding_id(host) != report_canonical_finding_id(finding)
+    ack = Acknowledgment(symbol=host.symbol, change_kind=host.kind.value, reason="test")
+    assert ack.matches(host)
+    assert not ack.matches(finding)
+    assert replace(ack, symbol=finding.symbol).matches(finding)
 
 
 @pytest.mark.parametrize("legacy", [True, False], ids=["legacy", "target-map"])
@@ -300,7 +340,7 @@ def test_cuda_projection_reports_units_with_unknown_architecture(monkeypatch):
         "abicheck.buildsource.source_replay.run_source_replay",
         lambda *args, **kwargs: (SourceAbiSurface(), []),
     )
-    collect_sycl_device_replay(
+    replay_sycl_device_sources(
         surface,
         build,
         ClangSourceExtractor(clang_bin="icpx"),

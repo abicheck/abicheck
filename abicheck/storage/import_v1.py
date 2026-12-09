@@ -127,26 +127,11 @@ from .dto import (
     SEMANTIC_IR_SECTION_KIND,
     TYPES_SECTION_KIND,
     SectionDTO,
-    binary_from_dto,
-    binary_to_dto,
-    build_from_dto,
-    build_to_dto,
-    debug_from_dto,
-    debug_to_dto,
-    declarations_from_dto,
-    declarations_to_dto,
-    graph_from_dto,
-    graph_to_dto,
-    layout_from_dto,
-    layout_to_dto,
+    _migrated_section_payload,
     legacy_section_from_dto,
     legacy_section_to_dto,
-    provenance_from_dto,
-    provenance_to_dto,
     semantic_ir_from_dto,
     semantic_ir_to_dto,
-    types_from_dto,
-    types_to_dto,
 )
 from .evidence_digest import evidence_digest_of_document
 from .generation_ledger import FactGenerations
@@ -184,57 +169,7 @@ from .wire_extensions import (
     section_blocking_reason,
 )
 
-#: ADR-063 Track 4 (8B), third slice: one entry per `LEGACY_SECTION_KINDS`
-#: member that has its own dedicated DTO -- every one of them, as of this
-#: slice. Keyed by section kind, each value is `(to_dto, from_dto)`: `to_dto`
-#: takes a section's own already-split payload mapping and returns a
-#: `SectionDTO` (via that section's `from_document` + `*_to_dto`, mirroring
-#: `types_to_dto(TypesSection.from_document(payload))`'s own shape);
-#: `from_dto` is the matching `*_from_dto` function, taking a `SectionDTO`
-#: back to the typed domain object. A registry here (rather than a growing
-#: `if`/`elif` chain in both `import_legacy_snapshot` and
-#: `export_legacy_snapshot`) is what keeps adding a ninth section's own DTO
-#: a one-line addition instead of a second edit in two functions each time.
-_LEGACY_SECTION_CODECS: Mapping[
-    str, tuple[Callable[[Mapping[str, Any]], SectionDTO], Callable[[SectionDTO], Any]]
-] = {
-    TYPES_SECTION_KIND: (
-        lambda payload: types_to_dto(TypesSection.from_document(payload)),
-        types_from_dto,
-    ),
-    GRAPH_SECTION_KIND: (
-        lambda payload: graph_to_dto(GraphSection.from_document(payload)),
-        graph_from_dto,
-    ),
-    BINARY_SECTION_KIND: (
-        lambda payload: binary_to_dto(BinarySection.from_document(payload)),
-        binary_from_dto,
-    ),
-    DECLARATIONS_SECTION_KIND: (
-        lambda payload: declarations_to_dto(DeclarationsSection.from_document(payload)),
-        declarations_from_dto,
-    ),
-    LAYOUT_SECTION_KIND: (
-        lambda payload: layout_to_dto(LayoutSection.from_document(payload)),
-        layout_from_dto,
-    ),
-    DEBUG_SECTION_KIND: (
-        lambda payload: debug_to_dto(DebugSection.from_document(payload)),
-        debug_from_dto,
-    ),
-    BUILD_SECTION_KIND: (
-        lambda payload: build_to_dto(BuildSection.from_document(payload)),
-        build_from_dto,
-    ),
-    PROVENANCE_SECTION_KIND: (
-        lambda payload: provenance_to_dto(ProvenanceSection.from_document(payload)),
-        provenance_from_dto,
-    ),
-}
-
-#: The codec class behind each `_LEGACY_SECTION_CODECS` entry, for
-#: `export_legacy_sections`' current-version fast path and the generated
-#: wire-contract inventory (`tests/_wire_inventory.py`).
+#: Validated document codecs for the section reader, writer and wire inventory.
 LEGACY_SECTION_DOCUMENT_CODECS: Mapping[str, Any] = {
     TYPES_SECTION_KIND: TypesSection,
     GRAPH_SECTION_KIND: GraphSection,
@@ -539,7 +474,7 @@ def legacy_section_dto_dict(
     *shared*: as `legacy_section_dtos`' *document_encoded_here*.
     """
     # ADR-063 Track 4 (8B): every `LEGACY_SECTION_KINDS` member has its own
-    # DTO (`_LEGACY_SECTION_CODECS`); the fallback is for a future kind.
+    # DTO; the fallback is for a future kind.
     document_codec = LEGACY_SECTION_DOCUMENT_CODECS.get(section_kind)
     if document_codec is None:
         return legacy_section_to_dto(section_kind, payload).to_dict()
@@ -646,7 +581,9 @@ def _graph_section_loader(
         else:
             dto = SectionDTO.from_dict(raw)
             _check_section_kind(dto, GRAPH_SECTION_KIND, artifact_id, locator)
-            graph = graph_from_dto(dto).to_document()["surface_graph"]
+            graph = _owned_document(GraphSection, _migrated_section_payload(dto))[
+                "surface_graph"
+            ]
         if not isinstance(graph, dict):  # GraphSection guarantees a mapping
             raise ValueError("a 'graph' section decoded to a non-mapping graph")
         return graph
@@ -755,17 +692,10 @@ def export_legacy_sections(
             ir, conflicts = semantic_ir_from_dto(dto)
             document.update(semantic_ir_to_document(ir, conflicts))
             continue
-        codec = _LEGACY_SECTION_CODECS.get(section_kind)
-        if codec is not None:
-            # Every dedicated section DTO's own `from_document` already
-            # refuses a missing required field (or a malformed payload)
-            # structurally -- `TypesSection`/`GraphSection`'s docstrings
-            # made this point first; it generalizes identically to the
-            # remaining six. The `missing_required_section_fields` check the
-            # generic branch below still needs is therefore redundant here,
-            # so there is nothing further to check before merging.
-            _to_dto_fn, from_dto_fn = codec
-            document.update(from_dto_fn(dto).to_document())
+        if document_codec is not None:
+            document.update(
+                _owned_document(document_codec, _migrated_section_payload(dto))
+            )
         else:
             payload = legacy_section_from_dto(dto)
             # A section whose *object* hashes and decodes fine can still

@@ -111,15 +111,20 @@ def test_every_resolver_named_module_is_classified_exactly_once() -> None:
         assert reason.strip(), f"empty reason for {path}"
 
 
-def test_extractor_scope_covers_every_extract_module() -> None:
-    """Every ``extract/`` module is in scope, so a new one cannot be missed."""
-    files = scope.scope_files("extractor")
-    on_disk = sorted(
+def test_generation_scopes_cover_every_extract_module() -> None:
+    """Source replay modules under extract/ belong to the source axis."""
+    source = set(scope.scope_files("source"))
+    extractor = set(scope.scope_files("extractor"))
+    on_disk = {
         p.relative_to(REPO_ROOT).as_posix()
         for p in (REPO_ROOT / "abicheck" / "extract").rglob("*.py")
         if "__pycache__" not in p.parts
-    )
-    assert set(on_disk) <= set(files), sorted(set(on_disk) - set(files))
+    }
+    source_owner = {
+        path for path in on_disk if path.startswith("abicheck/extract/source/")
+    }
+    assert source_owner <= source
+    assert on_disk - source_owner <= extractor
 
 
 def test_source_scope_covers_every_source_extractor_module() -> None:

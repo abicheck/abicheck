@@ -78,6 +78,7 @@ _CONTAINER_TOKEN_RE = re.compile(
 
 #: The non-string, non-bracket tokens of :data:`_CONTAINER_TOKEN_RE`.
 _NUMBER_OR_LITERAL_RE = re.compile(rb"-?\d[\d.eE+-]*|true|false|null")
+_ESCAPED_PAIR = re.compile(rb"\\(?:.|$)", re.DOTALL)
 _WORD_CHARS = b"0123456789.eE+-truefalsn"
 #: Keeps the bytes a number or literal can contain; every other byte
 #: becomes a space, so ``split()`` yields the candidate tokens.
@@ -87,6 +88,9 @@ _NON_BRACKET_BYTES = bytes(b for b in range(256) if b not in b"{}[]")
 #: is the nesting depth after each bracket.
 #: Bytes of *raw* :func:`_within_budget` examines at a time.
 _FAST_PATH_CHUNK = 1 << 22
+#: Dense escapes are cheaper in the C regex token scanner than in the
+#: per-escape masking loop, especially for a single large quoted string.
+_FAST_PATH_BACKSLASH_LIMIT = 4096
 _DEPTH_STEP = bytes.maketrans(b"{[}]", b"\x02\x02\x00\x00")
 
 _OPEN_TOKENS = (b"{", b"[")
@@ -153,12 +157,33 @@ def check_json_container_budget(
     _check_token_by_token(raw, max_container_nodes)
 
 
+def _mask_string_escapes(chunk: bytes) -> bytes | None:
+    """Hide escaped quotes from split(), without moving any chunk offsets.
+
+    The token scanner treats any backslash pair inside a string as part of
+    that string. An escape outside a string needs the original scanner.
+    """
+    if chunk.count(b"\\") > _FAST_PATH_BACKSLASH_LIMIT:
+        return None
+    masked = bytearray(chunk)
+    inside = False
+    previous = 0
+    for match in _ESCAPED_PAIR.finditer(chunk):
+        start, end = match.span()
+        inside ^= bool(chunk.count(b'"', previous, start) % 2)
+        if not inside:
+            return None
+        masked[start:end] = b"__"[: end - start]
+        previous = end
+    return bytes(masked)
+
+
 def _within_budget(raw: bytes, max_container_nodes: int) -> bool:
     """Whether *raw* is inside both budgets, decided without a per-byte
     Python or regex step.
 
-    Applies only when *raw* holds no backslash: then every string runs from
-    one quote to the next, so ``split(b'"')`` finds them all. The text
+    After masking escape pairs inside strings, every string runs from one
+    quote to the next, so ``split(b'"')`` finds them all. The text
     between strings is split into words on every byte a number or literal
     cannot contain; each distinct word must be exactly one number or
     literal, which is then one token of :data:`_CONTAINER_TOKEN_RE`'s scan.
@@ -175,25 +200,28 @@ def _within_budget(raw: bytes, max_container_nodes: int) -> bool:
     pos = 0
     size = len(raw)
     # Chunked so the work and memory before a budget is known exceeded stay
-    # bounded by the chunk, not by *raw*: a chunk always ends just after a
-    # quote that closes a string (or at the end), so no string is cut. A
-    # word cut at a chunk end can only be over-counted or read as invalid,
-    # and both answer False -- the exact token loop then decides.
+    # bounded by the chunk, not by *raw*. Leave an unfinished string or
+    # word for the next chunk. If a whole chunk cannot advance, the token
+    # scan can read the long token without copying it into the fast path.
     while pos < size:
         end = min(pos + _FAST_PATH_CHUNK, size)
-        if raw.count(b'"', pos, end) % 2:
-            # Extend to the closing quote, at most one more chunk: a longer
-            # (or unterminated) string goes to the token loop.
-            close = raw.find(b'"', end, pos + 2 * _FAST_PATH_CHUNK)
-            if close < 0:
-                return False
-            end = close + 1
         chunk = raw[pos:end]
         if b"\\" in chunk:
+            masked = _mask_string_escapes(chunk)
+            if masked is None:
+                return False
+            chunk = masked
+        if chunk.count(b'"') % 2:
+            if end == size:
+                return False
+            chunk = chunk[: chunk.rfind(b'"')]
+        elif end < size and raw[end] in _WORD_CHARS:
+            chunk = chunk.rstrip(_WORD_CHARS)
+        if not chunk:
             return False
+        pos += len(chunk)
         parts = chunk.split(b'"')
         del chunk
-        pos = end
         tokens += len(parts) // 2
         # Joined with a separator so the tokens on either side of a
         # string stay apart.

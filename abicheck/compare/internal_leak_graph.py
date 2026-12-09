@@ -111,6 +111,7 @@ def compute_call_graph_leak_paths(
     from abicheck.model.source_graph_query import (
         format_dependency_path,
         is_consumer_compiled_public_entry,
+        label_map,
     )
 
     if not any(
@@ -143,6 +144,7 @@ def compute_call_graph_leak_paths(
         graph, CALL_GRAPH_TRAVERSAL_POLICY, entries, node_by_id
     )
     result: dict[str, list[str]] = collections.defaultdict(list)
+    labels = None
     for entry in entries:
         targets, came_from, degraded = reachability.get(
             entry, (frozenset(), {}, frozenset())
@@ -182,7 +184,9 @@ def compute_call_graph_leak_paths(
                 lookup_name, path_edges, internal_namespaces=internal_set
             ):
                 continue
-            formatted = format_dependency_path(graph, path_edges)
+            if labels is None:
+                labels = label_map(graph)
+            formatted = format_dependency_path(graph, path_edges, labels=labels)
             if target in degraded:
                 # ADR-046 D5 effect_transitions: this proof crossed a
                 # virtual/function-pointer call, so it is an

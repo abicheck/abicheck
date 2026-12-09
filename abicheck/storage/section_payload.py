@@ -123,6 +123,8 @@ def current_section_payload(
         owned = input_is_owned()
     if owned and type(payload) is dict and is_canonical_tree(payload):
         return header.section_kind, payload
-    canonical = canonical_form(payload)
+    # The archive owns this JSON tree. If only a few records need
+    # canonicalization, preserve every already-canonical subtree.
+    canonical = canonical_form_shared(payload) if owned else canonical_form(payload)
     assert isinstance(canonical, dict)
     return header.section_kind, canonical

@@ -151,6 +151,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "concept_constraint_changed",
         "concept_tightened",
         "concept_removed",
+        "deduction_guide_set_changed",
         "constant_added",
         "constant_changed",
         "constant_removed",

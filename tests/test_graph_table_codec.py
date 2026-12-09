@@ -258,6 +258,37 @@ class TestDirectDecoder:
                 for obj in (fact, *nested):
                     assert owner.setdefault(id(obj), index) == index
 
+    def test_ordinary_nodes_resolve_facts_once(self, monkeypatch) -> None:
+        from abicheck.model import graph_facts, source_graph
+
+        graph = SourceGraphSummary()
+        for name in ("a", "b", "c"):
+            graph.add_node(GraphNode(id=f"decl://{name}", kind="function"))
+        payload = _through_storage(encode_graph_table(graph.finalize()))
+        expected = _oracle(graph)
+        real = graph_facts.ensure_facts_and_resolve
+        resolved = []
+
+        def observe(entity):
+            resolved.append(entity.id)
+            return real(entity)
+
+        monkeypatch.setattr(graph_facts, "ensure_facts_and_resolve", observe)
+        monkeypatch.setattr(source_graph, "ensure_facts_and_resolve", observe)
+        assert decode_graph_table(payload).to_dict() == expected
+        assert resolved == ["decl://a", "decl://b", "decl://c"]
+
+    def test_alias_preserves_pre_alias_identity_normalization(self) -> None:
+        raw = "(lambda at /build/out/a.h:2:3)"
+        graph = SourceGraphSummary()
+        graph.add_node(GraphNode(id="header://in", kind="header", label=raw))
+        payload = _through_storage(encode_graph_table(graph.finalize()))
+        payload["strings"][payload["nodes"]["id"][0]] = "decl://surrogate"
+        payload["identity_aliases"] = {"decl://surrogate": "header://in"}
+        legacy = SourceGraphSummary.from_dict(graph_table_to_legacy_dict(payload))
+        assert decode_graph_table(payload).to_dict() == legacy.to_dict()
+        assert legacy.nodes[0].label == "(lambda:a.h:2:3)"
+
     def test_normalizing_one_entity_never_changes_a_sibling_sharing_its_row(
         self,
     ) -> None:

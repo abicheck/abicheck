@@ -77,10 +77,11 @@ with ``from_dict`` exactly as before.
 from __future__ import annotations
 
 import copy
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from ..model.graph_facts import GraphEdge, GraphNode
     from ..model.source_graph import SourceGraphSummary
 
 __all__ = [
@@ -391,7 +392,7 @@ def decode_graph_table(payload: Mapping[str, Any]) -> SourceGraphSummary:
 
 def _decode_entities(
     payload: Mapping[str, Any],
-) -> tuple[dict[str, Any], list[Any], list[Any]]:
+) -> tuple[dict[str, Any], Iterator[GraphNode], Iterator[GraphEdge]]:
     """The graph-level fields, nodes and edges *payload* encodes, built
     directly rather than through per-entity pre-v49 ``to_dict()`` dicts.
 
@@ -405,10 +406,10 @@ def _decode_entities(
       gated on the entity's kind) but shares the row's ``attrs`` dict when
       every value is a scalar, since ``_normalize_identity_attrs`` is
       copy-on-write; a nested value is still deep-copied per entity;
-    * an edge is not resolved here: :meth:`SourceGraphSummary.add_edge`
-      resolves every edge unconditionally, and ``GraphEdge.from_dict``'s
-      earlier resolve was overwritten by it. A node keeps its resolve,
-      because ``add_node`` merges a coalesced duplicate's facts as given.
+    * materialize rows directly into the graph as it registers them.
+      Registration normalizes ids and resolves facts, so ordinary rows do
+      not need those operations here as well. Aliased nodes retain the
+      pre-alias normalization of their labels and identity facts.
     """
     from ..model.graph_facts import (
         GraphEdge,
@@ -425,6 +426,8 @@ def _decode_entities(
     read = _Reader(payload)
     node_cols = _columns(payload, "nodes", _NODE_COLUMNS)
     edge_cols = _columns(payload, "edges", _EDGE_COLUMNS)
+    fields = {name: payload[name] for name in _SCALAR_FIELDS if name in payload}
+    aliases = {str(key) for key in dict(fields.get("identity_aliases") or {})}
     decoded: dict[int, tuple[str, str, dict[str, Any], bool]] = {}
 
     def fact_row(index: Any, where: str) -> tuple[str, str, dict[str, Any], bool]:
@@ -457,24 +460,27 @@ def _decode_entities(
             for producer, confidence, attrs, flat in rows
         ]
 
-    nodes = []
-    for i, k, lb, f in zip(*node_cols):
-        node = GraphNode(
-            id=_normalize_if_decl_or_type(read.string(i, "nodes.id")),
-            kind=read.string(k, "nodes.kind"),
-            label=read.string(lb, "nodes.label"),
-            facts=facts(f, "nodes.facts"),
-        )
-        ensure_facts_and_resolve(node)
-        nodes.append(node)
-    edges = [
-        GraphEdge(
-            src=_normalize_if_decl_or_type(read.string(src, "edges.src")),
-            dst=_normalize_if_decl_or_type(read.string(d, "edges.dst")),
-            kind=read.string(k, "edges.kind"),
-            facts=facts(f, "edges.facts"),
-        )
-        for src, d, k, f in zip(*edge_cols)
-    ]
-    fields = {name: payload[name] for name in _SCALAR_FIELDS if name in payload}
-    return fields, nodes, edges
+    def nodes() -> Iterator[GraphNode]:
+        for node_id, kind, label, fact in zip(*node_cols):
+            node = GraphNode(
+                id=read.string(node_id, "nodes.id"),
+                kind=read.string(kind, "nodes.kind"),
+                label=read.string(label, "nodes.label"),
+                facts=facts(fact, "nodes.facts"),
+            )
+            if aliases:
+                node.id = _normalize_if_decl_or_type(node.id)
+                if node.id in aliases:
+                    ensure_facts_and_resolve(node)
+            yield node
+
+    def edges() -> Iterator[GraphEdge]:
+        for src, dst, kind, fact in zip(*edge_cols):
+            yield GraphEdge(
+                src=read.string(src, "edges.src"),
+                dst=read.string(dst, "edges.dst"),
+                kind=read.string(kind, "edges.kind"),
+                facts=facts(fact, "edges.facts"),
+            )
+
+    return fields, nodes(), edges()
