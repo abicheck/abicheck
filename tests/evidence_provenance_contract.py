@@ -171,7 +171,6 @@ PROVENANCE_UNVERIFIED = frozenset(
         "declaration_moved",
         "declaration_renamed",
         "default_argument_changed",
-        "deduction_guide_set_changed",
         "default_template_arg_changed",
         "template_param_default_changed",
         "dt_relr_introduced",
