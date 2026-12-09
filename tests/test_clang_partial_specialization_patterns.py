@@ -412,7 +412,13 @@ def test_nested_scalar_expression_is_not_reported_as_a_forwarded_binding(
 
 
 def _assert_sibling_ownership(pattern, symbol, record, types):
-    if pattern.name == "partial-forwarded-enum-parameter":
+    if pattern.name == "partial-macro-enable-if":
+        assert symbol == (
+            "Node<svs::Box<type-parameter-0-0>, "
+            "std::enable_if_t<std::is_same_v<type-parameter-0-0, int>>>"
+        )
+        assert any(r["name"] == symbol.replace(", int>", ", char>") for r in types)
+    elif pattern.name == "partial-forwarded-enum-parameter":
         assert symbol == "Node<non-type-parameter-0-0, type-parameter-0-1 *>"
         assert any(
             record["name"] == "Node<non-type-parameter-0-0, const type-parameter-0-1 *>"

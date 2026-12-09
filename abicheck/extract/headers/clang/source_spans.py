@@ -41,12 +41,21 @@ def written_partial_arguments(
     name: str,
     file: str,
     span: Callable[[str, int, int], str | None],
+    *,
+    macro_spelling: bool = False,
 ) -> tuple[str, ...] | None:
     """Read the template-id at the declaration name, using Clang byte offsets."""
+    if not file:
+        return None
     loc = node.get("loc") or {}
     extent = node.get("range") or {}
     begin, end = extent.get("begin") or {}, extent.get("end") or {}
-    if any(
+    if macro_spelling:
+        points = _single_macro_spelling((begin, loc, end), file)
+        if points is None:
+            return None
+        begin, loc, end = points
+    elif any(
         k in point
         for point in (begin, loc, end)
         for k in ("expansionLoc", "spellingLoc")
@@ -80,3 +89,24 @@ def written_partial_arguments(
     if not close or args[close - 1] != ">" or "#" in args[:close]:
         return None
     return split_template_arguments(name + args[:close])
+
+
+def _single_macro_spelling(
+    points: tuple[dict[str, Any], ...], file: str
+) -> tuple[dict[str, Any], ...] | None:
+    spelling = []
+    offsets = set()
+    for point in points:
+        origin = point.get("spellingLoc") or {}
+        expansion = point.get("expansionLoc") or {}
+        offset = expansion.get("offset")
+        if (
+            not origin
+            or type(offset) is not int
+            or expansion.get("isMacroArgExpansion")
+            or expansion.get("file", file) != file
+        ):
+            return None
+        spelling.append(origin)
+        offsets.add(offset)
+    return tuple(spelling) if len(offsets) == 1 else None

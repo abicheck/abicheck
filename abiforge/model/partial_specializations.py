@@ -74,6 +74,17 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-macro-enable-if",
+        "class T, class = void",
+        "class T",
+        "Box<T>, std::enable_if_t<std::is_same_v<T, int>>",
+        "svs::Box<int>",
+        declarations="template<class> struct Box {};",
+        sibling="Box<T>, std::enable_if_t<std::is_same_v<T, char>>",
+        includes=("type_traits",),
+        macro=True,
+    ),
+    Pattern(
         "partial-nested-deduced-pointer",
         "class T",
         "auto *Function",

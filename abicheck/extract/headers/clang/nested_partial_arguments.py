@@ -60,6 +60,8 @@ def recover_partial_alias_arguments(
     written: Callable[[], tuple[str, ...] | None],
     parameters: dict[str, tuple[int, int]],
     scalar_slots: dict[str, str],
+    *,
+    include_void_t: bool = True,
 ) -> dict[int, str]:
     """Recover substitution predicates from supported dependent alias arguments."""
     if not parameters and not scalar_slots:
@@ -79,7 +81,7 @@ def recover_partial_alias_arguments(
     for index, canonical in candidates.items():
         spelling = re.sub(r"^typename\s+", "", spelled[index], count=1)
         source = _template_id(spelling)
-        if canonical == "void":
+        if canonical == "void" and include_void_t:
             if (
                 source is not None
                 and source[0].removeprefix("::") == "std::void_t"

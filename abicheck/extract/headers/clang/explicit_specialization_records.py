@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Sequence
-from functools import cached_property
+from functools import cached_property, partial
 from typing import Any
 
 from ....model import RecordType
@@ -200,6 +200,13 @@ class SpecializationContext:
         template_name = "::".join((*lookup_scope, name))
         param_kinds = self._indexes.kinds.get(template_name)
         if node.get("kind") == "ClassTemplatePartialSpecializationDecl":
+            written = partial(
+                written_partial_arguments,
+                node,
+                name,
+                file or "",
+                self._read_partial_source,
+            )
             spelling = (
                 _partial_specialization_spelling(
                     node,
@@ -208,18 +215,13 @@ class SpecializationContext:
                     self._concept_name,
                     self._declaration_name,
                     self._array_bound_parameter,
-                    lambda: (
-                        written_partial_arguments(
-                            node, name, file, self._read_partial_source
-                        )
-                        if file
-                        else None
-                    ),
+                    written,
                     lambda index: self._enum_parameter(template_name, index),
                     self._bitint_alias_names,
                     lambda info: self._enum_type(lookup_scope, info),
                     self._concrete_arguments.get,
                     lambda: self._scalar_member_aliases,
+                    partial(written, macro_spelling=True),
                 )
                 if scope_known
                 else None
@@ -369,6 +371,7 @@ def _partial_specialization_spelling(
     enum_type: Callable[[dict[str, Any]], str | None] = lambda _: None,
     concrete_argument: Callable[[int], str | None] = lambda _: None,
     member_aliases: Callable[[], ScalarMemberAliases] = dict,
+    written_macro_arguments: Callable[[], tuple[str, ...] | None] = lambda: None,
 ) -> str | None:
     """Name a complete pattern with resolved arguments and type constraints."""
     if node.get("completeDefinition") is not True or node.get("isImplicit"):
@@ -391,8 +394,13 @@ def _partial_specialization_spelling(
                 for scalar, depth, position in (bindings[key],)
                 if not scalar.endswith("...")
             }
+            macro_expansion = "expansionLoc" in (node.get("loc") or {})
             predicates = recover_partial_alias_arguments(
-                arguments, written_arguments, type_parameter_names, scalar_slots
+                arguments,
+                written_macro_arguments if macro_expansion else written_arguments,
+                type_parameter_names,
+                scalar_slots,
+                include_void_t=not macro_expansion,
             )
             resolved = resolve_partial_parameters(
                 arguments,
@@ -407,7 +415,7 @@ def _partial_specialization_spelling(
                 predicates,
                 type_parameter_names,
                 member_aliases,
-                macro_expansion="expansionLoc" in (node.get("loc") or {}),
+                macro_expansion=macro_expansion,
             )
             if resolved is None:
                 return None
