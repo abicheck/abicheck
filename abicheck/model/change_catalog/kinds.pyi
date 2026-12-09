@@ -193,6 +193,7 @@ class ChangeKind(StrEnum):
     MODULE_REEXPORT_REMOVED = 'module_reexport_removed'
     MODULE_REEXPORT_ADDED = 'module_reexport_added'
     SYCL_KERNEL_ARGUMENT_ABI_CHANGED = 'sycl_kernel_argument_abi_changed'
+    SYCL_KERNEL_DEVICE_RESOURCES_INCREASED = 'sycl_kernel_device_resources_increased'
     UNRESOLVED_EXPORT_RATIO_INCREASED = 'unresolved_export_ratio_increased'
     FUNC_BECAME_INLINE = 'func_became_inline'
     FUNC_LOST_INLINE = 'func_lost_inline'

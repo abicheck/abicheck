@@ -281,6 +281,16 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
+        "sycl_kernel_device_resources_increased",
+        _R,
+        impact="A device with insufficient shared local memory or named barriers may no longer launch the kernel.",
+        description_template="SYCL kernel {symbol}{detail} increased its device resource requirements from {old} to {new}.",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF_X86_64,),
+    ),
+    _E(
         "sycl_kernel_launch_size_required",
         _B,
         impact="A launch with any other work-group or sub-group size now fails.",

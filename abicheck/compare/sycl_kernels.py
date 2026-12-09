@@ -23,7 +23,11 @@ from .sycl_aspects import (
     describe_added_aspects,
     stamp_default_layout,
 )
-from .sycl_execution_modes import changed_spirv_subgroups, sycl_image_target
+from .sycl_execution_modes import (
+    compare_spirv_execution_modes,
+    launch_size_change,
+    sycl_image_target,
+)
 from .sycl_linkage import compare_sycl_linkage
 from .sycl_specialization_defaults import aggregate_default_changes, default_change
 
@@ -213,8 +217,7 @@ def compare_sycl_kernels(
 def compare_sycl_kernel_launch(
     kernel: str, old: list[dict[str, Any]], new: list[dict[str, Any]]
 ) -> list[Change]:
-    changes = []
-    subgroups = changed_spirv_subgroups(kernel, old, new)
+    subgroups, changes = compare_spirv_execution_modes(kernel, old, new)
     for target, o, n in _launch_pairs(old, new):
         target_detail = f" on {target}" if target else ""
         if aspects := describe_added_aspects(
@@ -238,25 +241,14 @@ def compare_sycl_kernel_launch(
                     previous[_SG] = [raw_before]
                 added[_SG] = [raw_after]
         if added:
-            changes.append(
-                make_change(
-                    ChangeKind.SYCL_KERNEL_LAUNCH_SIZE_REQUIRED,
-                    symbol=kernel,
-                    detail=target_detail,
-                    field_name=target,
-                    old=str(previous),
-                    new=str(added),
-                )
-            )
+            changes.append(launch_size_change(kernel, target, previous, added))
     for target, (previous_size, required_size) in subgroups.items():
         changes.append(
-            make_change(
-                ChangeKind.SYCL_KERNEL_LAUNCH_SIZE_REQUIRED,
-                symbol=kernel,
-                detail=f" on {target}" if target else "",
-                field_name=target,
-                old=str({_SG: [previous_size]} if previous_size else {}),
-                new=str({_SG: [required_size]}),
+            launch_size_change(
+                kernel,
+                target,
+                {_SG: [previous_size]} if previous_size else {},
+                {_SG: [required_size]},
             )
         )
     return changes

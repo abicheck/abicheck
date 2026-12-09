@@ -473,6 +473,7 @@ UNVERIFIED = frozenset(
         "sycl_image_target_removed",
         "sycl_kernel_argument_abi_changed",
         "sycl_kernel_aspect_required",
+        "sycl_kernel_device_resources_increased",
         "sycl_kernel_launch_size_required",
         "sycl_kernel_removed",
         "sycl_device_global_size_changed",

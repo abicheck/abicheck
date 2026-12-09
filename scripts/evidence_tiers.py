@@ -79,6 +79,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "sycl_image_coverage_unknown": "L0",
     "sycl_kernel_argument_abi_changed": "L0",
     "sycl_kernel_aspect_required": "L0",
+    "sycl_kernel_device_resources_increased": "L0",
     "sycl_kernel_launch_size_required": "L0",
     "sycl_kernel_removed": "L0",
     "sycl_device_global_size_changed": "L0",

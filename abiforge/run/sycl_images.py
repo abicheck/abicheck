@@ -63,6 +63,7 @@ def spirv_scalar_argument(
     exported: bool = False,
     extension: str | None = None,
     subgroup_size: int | None = None,
+    device_resources: tuple[int, int] | None = None,
 ) -> bytes:
     def instruction(opcode: int, *operands: int) -> tuple[int, ...]:
         return (((len(operands) + 1) << 16) | opcode, *operands)
@@ -76,6 +77,14 @@ def spirv_scalar_argument(
         capabilities.append(22)  # Int16
     if subgroup_size is not None:
         capabilities.extend([19, 58])  # DeviceEnqueue, SubgroupDispatch
+    extension_words = ()
+    if device_resources is not None:
+        capabilities.extend([5619, 5617])  # VectorAnyINTEL, VectorComputeINTEL
+        extension_name = b"SPV_INTEL_vector_compute\0"
+        extension_name += b"\0" * (-len(extension_name) % 4)
+        extension_words = instruction(
+            10, *struct.unpack(f"<{len(extension_name) // 4}I", extension_name)
+        )
     header = (
         0x07230203,
         0x10100 if subgroup_size is not None else 0x10000,
@@ -83,6 +92,7 @@ def spirv_scalar_argument(
         7,
         0,
         *(word for cap in capabilities for word in instruction(17, cap)),
+        *extension_words,
         *instruction(14, 2, 2),
     )
     body = (
@@ -106,6 +116,10 @@ def spirv_scalar_argument(
     if subgroup_size is not None:
         mode = instruction(16, 1, 35, subgroup_size)
         identity += struct.pack(f"{order}{len(mode)}I", *mode)
+    if device_resources is not None:
+        for kind, amount in zip((5618, 6417), device_resources, strict=True):
+            mode = instruction(16, 1, kind, amount)
+            identity += struct.pack(f"{order}{len(mode)}I", *mode)
     if extension is not None:
         decoration = instruction(71, 5, 38, {"zeroext": 0, "signext": 1}[extension])
         identity += struct.pack(f"{order}{len(decoration)}I", *decoration)
@@ -303,6 +317,25 @@ def _standalone_campaign(out: Path, removed: str) -> dict[str, dict[str, object]
         _snapshot_spirv(subgroup8),
         _snapshot_spirv(subgroup16),
         expected_subgroup,
+    )
+    fewer, more = (
+        out / f"standalone-resources-{suffix}.spv" for suffix in ("low", "high")
+    )
+    fewer.write_bytes(spirv_scalar_argument(32, "<", device_resources=(0, 0)))
+    more.write_bytes(spirv_scalar_argument(32, "<", device_resources=(2048, 1)))
+    rows["standalone-device-resources-increased"] = _compare(
+        out,
+        "standalone-device-resources-increased",
+        _snapshot_spirv(fewer),
+        _snapshot_spirv(more),
+        [("sycl_kernel_device_resources_increased", "scalar")],
+    )
+    rows["standalone-device-resources-decreased"] = _compare(
+        out,
+        "standalone-device-resources-decreased",
+        more,
+        fewer,
+        [],
     )
     refusal = abicheck_cli.run(
         old, malformed, out, headers=None, stem="standalone-invalid"
