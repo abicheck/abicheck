@@ -104,6 +104,18 @@ def test_order_does_not_depend_on_map_order() -> None:
             {"png_libpng_version_1_6_47"},
             ["png_libpng_version_1_6_47"],
         ),
+        # the old stamp is kept: no rotation, so the new stamp is an addition
+        (
+            {"png_libpng_version_1_6_46"},
+            {"png_libpng_version_1_6_46", "png_libpng_version_1_6_47"},
+            ["png_libpng_version_1_6_47"],
+        ),
+        # a same-prefix old alias that is not itself a stamp is no rotation
+        (
+            {"png_libpng_version_helper"},
+            {"png_libpng_version_1_6_47"},
+            ["png_libpng_version_1_6_47"],
+        ),
     ],
 )
 def test_version_sentinel_successor(
