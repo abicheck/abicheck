@@ -473,8 +473,15 @@ def resolve_nested_argument(
         for child in ast_inner(node)
         for item in (ast_inner(child) if child.get("isPack") else (child,))
     ]
-    if len(children) != len(canonical) or len(spelled) != len(canonical):
+    if len(children) != len(canonical) or len(spelled) > len(canonical):
         return None
+    # The written type may omit trailing defaults already filled by Clang.
+    # Only use builtin types, whose canonical AST does not depend on a binder.
+    if not all(
+        _is_concrete_builtin_argument(child) for child in children[len(spelled) :]
+    ):
+        return None
+    spelled = (*spelled, *canonical[len(spelled) :])
     arguments = []
     used = set()
     for child, spelling, original in zip(children, spelled, canonical, strict=True):

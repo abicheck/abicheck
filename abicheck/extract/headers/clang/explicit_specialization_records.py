@@ -104,9 +104,18 @@ class SpecializationContext:
         canonical = info.get("desugaredQualType")
         if isinstance(canonical, str):
             return enums.get(canonical)
-        # Newer Clang versions can leave a local enum name unqualified.
-        written = "::".join((*scope, info.get("qualType", "")))
-        return enums.get(written)
+        # Newer Clang versions can omit desugaredQualType, even for names
+        # qualified in a different namespace (for example std::hash inputs).
+        written = info.get("qualType")
+        if not isinstance(written, str):
+            return None
+        scoped = "::".join((*scope, written))
+        if written.startswith("::"):
+            return enums.get(written[2:])
+        if "::" in written and written in enums:
+            candidate = enums[written]
+            return candidate if enums.get(scoped, candidate) == candidate else None
+        return enums.get(scoped)
 
     def _enum_parameter(
         self, template: str, index: int, arguments: Sequence[dict[str, Any]] = ()
@@ -300,6 +309,29 @@ def _forwarded_template_slots(
     return slots if set(slots.values()) == set(binders.values()) else None
 
 
+def _forwarded_template_binder(node: dict[str, Any]) -> str | None:
+    """Identify a template binder with one unconstrained type or scalar parameter."""
+    parameters = ast_inner(node)
+    binder, depth, position = node.get("name"), node.get("depth"), node.get("index")
+    if (
+        not isinstance(binder, str)
+        or type(depth) is not int
+        or type(position) is not int
+        or len(parameters) != 1
+    ):
+        return None
+    parameter = parameters[0]
+    if parameter.get("isParameterPack") or ast_inner(parameter):
+        return None
+    slot = f"template-parameter-{depth}-{position}"
+    if parameter.get("kind") != "TemplateTypeParmDecl":
+        scalar = _scalar_partial_parameter(parameter)
+        if parameter.get("kind") != "NonTypeTemplateParmDecl" or scalar is None:
+            return None
+        slot += f"<{scalar[0]}>"
+    return slot + ("..." if node.get("isParameterPack") else "")
+
+
 def _unspelled_template_pack(argument: dict[str, Any]) -> bool:
     return argument.get("isPack") is True and ast_inner(argument) == [
         {"kind": "TemplateArgument"}
@@ -419,25 +451,10 @@ def _partial_specialization_spelling(
                 binding_names[param_name] = child["id"]
             continue
         if kind == "TemplateTemplateParmDecl":
-            # Retain an unconstrained template<class> binder or pack.
-            parameters = ast_inner(child)
-            binder, depth, position = (
-                child.get("name"),
-                child.get("depth"),
-                child.get("index"),
-            )
-            if (
-                not isinstance(binder, str)
-                or type(depth) is not int
-                or type(position) is not int
-                or len(parameters) != 1
-                or parameters[0].get("kind") != "TemplateTypeParmDecl"
-                or parameters[0].get("isParameterPack")
-                or ast_inner(parameters[0])
-            ):
+            slot = _forwarded_template_binder(child)
+            if slot is None:
                 return None
-            suffix = "..." if child.get("isParameterPack") else ""
-            template_binders[binder] = f"template-parameter-{depth}-{position}{suffix}"
+            template_binders[child["name"]] = slot
             continue
         if kind in (
             "ConceptSpecializationExpr",

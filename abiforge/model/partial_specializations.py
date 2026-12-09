@@ -80,6 +80,16 @@ PATTERNS = (
         sibling="right::Box, T",
     ),
     Pattern(
+        "partial-forwarded-scalar-template-template",
+        "int N, template<int> class T",
+        "template<int> class T",
+        "1, T",
+        "1, svs::Wrap",
+        declarations="template<int> struct Wrap {}; ",
+        sibling_params="template<int> class T",
+        sibling="2, T",
+    ),
+    Pattern(
         "partial-forwarded-template-template-pack",
         "class T, class Guard, template<class> class... Checks",
         "class T, template<class> class... Checks",
@@ -380,6 +390,16 @@ PATTERNS = (
         "Const<V>",
         "svs::Const<3>",
         declarations="template<auto Entry> struct Const {};",
+    ),
+    Pattern(
+        "partial-nested-trailing-type-default",
+        "class T",
+        "class T, int Count",
+        "Box<T, Count>",
+        "svs::Box<int, 3>",
+        declarations="template<class T, int Length, class Tag = void> struct Box {};",
+        sibling_params="class T, int Count",
+        sibling="Box<T, Count, char>",
     ),
     Pattern(
         "partial-nested-value-default",

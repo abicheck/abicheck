@@ -426,6 +426,14 @@ def _assert_sibling_ownership(pattern, symbol, record, types):
             candidate["name"] == symbol.replace(", 1, void>", ", 2, void>")
             for candidate in types
         )
+    elif pattern.name == "partial-forwarded-scalar-template-template":
+        assert symbol == "Node<1, template-parameter-0-0<int>>"
+        assert any(r["name"] == "Node<2, template-parameter-0-0<int>>" for r in types)
+    elif pattern.name == "partial-nested-trailing-type-default":
+        assert (
+            symbol == "Node<svs::Box<type-parameter-0-0, non-type-parameter-0-1, void>>"
+        )
+        assert any(r["name"] == symbol.replace(", void>>", ", char>>") for r in types)
     else:
         assert symbol.endswith(f", {pattern.arguments.rsplit(' ', 1)[-1]}>")
         sibling_value = pattern.sibling.rsplit(" ", 1)[-1]
