@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ctypes as c
+import hashlib
 import json
 import os
 import re
@@ -47,6 +48,9 @@ _FIXED_LEAVES = frozenset({1, 2, 3, 4, 5, 6, 8, 12, 13, 18})
 _LayoutLookup = Callable[[int], LlvmObjectLayout | None]
 # Bound how much an aggregate DAG can expand when LLVM prints it as a tree.
 _MAX_LITERAL_ELEMENTS = 65536
+_LOCAL_LINKAGES = frozenset({8, 9, 15, 16})
+_IR_STRING = r'"(?:\\[0-9A-Fa-f]{2}|[^"\\])*"'
+_IR_REFERENCE = re.compile(rf"@(?P<name>{_IR_STRING}|[-A-Za-z0-9$._]+)|{_IR_STRING}")
 
 
 def _load_library(path: str) -> c.CDLL:
@@ -79,6 +83,8 @@ def _load_library(path: str) -> c.CDLL:
         "LLVMIsAConstantArray": (_PTR, _PTR),
         "LLVMIsAConstantStruct": (_PTR, _PTR),
         "LLVMIsAConstantVector": (_PTR, _PTR),
+        "LLVMIsAConstantExpr": (_PTR, _PTR),
+        "LLVMIsAGlobalValue": (_PTR, _PTR),
         "LLVMGetNumOperands": (c.c_int, _PTR),
         "LLVMGetOperand": (_PTR, _PTR, _UINT),
         "LLVMPrintValueToString": (_PTR, _PTR),
@@ -268,8 +274,10 @@ def _fixed_layout(
     return layout
 
 
-def _literal_initializer(llvm: c.CDLL, initializer: int) -> str | None:
-    """Keep literals, omitting values that refer to another definition."""
+def _initializer_text(
+    llvm: c.CDLL, initializer: int, references: dict[str, int] | None = None
+) -> str | None:
+    """Limit printed expansion and collect only references in supported value trees."""
     remaining = _MAX_LITERAL_ELEMENTS
     pending = [initializer]
     while pending:
@@ -283,11 +291,21 @@ def _literal_initializer(llvm: c.CDLL, initializer: int) -> str | None:
             llvm.LLVMIsAConstantArray(value)
             or llvm.LLVMIsAConstantStruct(value)
             or llvm.LLVMIsAConstantVector(value)
+            or (references is not None and llvm.LLVMIsAConstantExpr(value))
         ):
             count = llvm.LLVMGetNumOperands(value)
             if count + len(pending) > remaining:
                 return None
             pending.extend(llvm.LLVMGetOperand(value, index) for index in range(count))
+        elif references is not None and llvm.LLVMIsAGlobalValue(value):
+            size = _SIZE()
+            address = llvm.LLVMGetValueName2(value, c.byref(size))
+            if not size.value:
+                return None
+            name = _llvm_name(c.string_at(address, size.value))
+            if name[0].isdigit():
+                name = f'"{name}"'
+            references[name] = value
         elif not (
             llvm.LLVMIsAConstantInt(value)
             or llvm.LLVMIsAConstantFP(value)
@@ -299,6 +317,9 @@ def _literal_initializer(llvm: c.CDLL, initializer: int) -> str | None:
             return None
         if remaining < len(pending):
             return None
+    # LLVMPrintValueToString prints a definition for a direct global reference.
+    if references and llvm.LLVMIsAGlobalValue(initializer):
+        return f"{_type_spelling(llvm, llvm.LLVMTypeOf(initializer))} @{next(iter(references))}"
     # Preserve the exact LLVM spelling, including wide integers and NaN payloads.
     text = llvm.LLVMPrintValueToString(initializer)
     try:
@@ -307,15 +328,53 @@ def _literal_initializer(llvm: c.CDLL, initializer: int) -> str | None:
         llvm.LLVMDisposeMessage(text)
 
 
+def _symbolic_initializer(
+    llvm: c.CDLL, initializer: int, local_literals: dict[str, str]
+) -> str | None:
+    references: dict[str, int] = {}
+    text = _initializer_text(llvm, initializer, references)
+    if text is None or not references:
+        return text
+    local_names = {
+        name
+        for name, value in references.items()
+        if llvm.LLVMGetLinkage(value) in _LOCAL_LINKAGES
+    }
+    if local_names - local_literals.keys():
+        return None
+    seen: set[str] = set()
+    local_order: dict[str, int] = {}
+
+    def replace_reference(match: re.Match[str]) -> str:
+        name = match["name"]
+        if name is None:
+            return match[0]
+        seen.add(name)
+        if name not in local_names:
+            return match[0]
+        # Local identities are scoped to the initializer. Repeated references
+        # preserve sharing while independently named objects use their initial data.
+        ordinal = local_order.setdefault(name, len(local_order))
+        return f"@<local:{ordinal}:{local_literals[name]}>"
+
+    normalized = _IR_REFERENCE.sub(replace_reference, text)
+    return normalized if seen == references.keys() else None
+
+
 def _global_objects(
     llvm: c.CDLL,
     module: c.c_void_p,
     layout_for: _LayoutLookup | None,
 ) -> tuple[
-    dict[str, LlvmGlobalAbi], dict[str, LlvmObjectLayout] | None, dict[str, str]
+    dict[str, LlvmGlobalAbi],
+    dict[str, LlvmObjectLayout] | None,
+    dict[str, str],
+    dict[str, str],
 ]:
     objects = {}
     initializers: dict[str, str] = {}
+    deferred: dict[str, int] = {}
+    local_literals: dict[str, str] = {}
     layouts: dict[str, LlvmObjectLayout] | None = {} if layout_for is not None else None
     length = _SIZE()
     current = llvm.LLVMGetFirstGlobal(module)
@@ -335,10 +394,18 @@ def _global_objects(
                 llvm.LLVMGetLinkage(current),
                 llvm.LLVMGetVisibility(current),
             )
-            if (initializer := llvm.LLVMGetInitializer(current)) and (
-                literal := _literal_initializer(llvm, initializer)
-            ) is not None:
-                initializers[name] = literal
+            if initializer := llvm.LLVMGetInitializer(current):
+                literal = _initializer_text(llvm, initializer)
+                if literal is None:
+                    deferred[name] = initializer
+                else:
+                    initializers[name] = literal
+                    obj = objects[name]
+                    if obj.linkage in _LOCAL_LINKAGES:
+                        # Include the address space and object traits along
+                        # with the typed literal, without embedding large data.
+                        material = repr((obj[:5], literal)).encode("utf-8")
+                        local_literals[name] = hashlib.sha256(material).hexdigest()
             if (
                 layouts is not None
                 and layout_for is not None
@@ -346,7 +413,13 @@ def _global_objects(
             ):
                 layouts[name] = layout
         current = llvm.LLVMGetNextGlobal(current)
-    return objects, layouts, initializers
+    symbolic = {
+        name: rendered
+        for name, initializer in deferred.items()
+        if (rendered := _symbolic_initializer(llvm, initializer, local_literals))
+        is not None
+    }
+    return objects, layouts, initializers, symbolic
 
 
 def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
@@ -380,7 +453,9 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
                     raise ValueError("LLVM module has a repeated function name")
                 definitions[name] = _function(llvm, fn, codes, lookup)
             fn = llvm.LLVMGetNextFunction(fn)
-        objects, object_layouts, initializers = _global_objects(llvm, module, lookup)
+        objects, object_layouts, initializers, symbolic = _global_objects(
+            llvm, module, lookup
+        )
         return LlvmBitcodeModule(
             llvm.LLVMGetTarget(module).decode("ascii"),
             layout,
@@ -389,6 +464,7 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
             objects,
             object_layouts,
             initializers,
+            symbolic_initializers=symbolic,
         )
     finally:
         if module.value:

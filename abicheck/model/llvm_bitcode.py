@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import NamedTuple
 
 _LINKABLE = frozenset({0, 2, 3, 4, 5, 6, 11, 12})
@@ -59,3 +59,4 @@ class LlvmBitcodeModule:
     globals: dict[str, LlvmGlobalAbi] | None = None
     global_layouts: dict[str, LlvmObjectLayout] | None = None
     literal_initializers: dict[str, str] | None = None
+    symbolic_initializers: dict[str, str] | None = field(default=None, kw_only=True)

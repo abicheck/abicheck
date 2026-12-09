@@ -52,6 +52,10 @@ def test_llvm_function_abi_live_and_stored(
     assert literals["floating_value"] == "double 0x7FF8000000000001"
     assert literals["mutable_literal"] == "i32 1"
     assert "symbolic_initializer" not in literals
+    symbolic = binary.pop("symbolic_initializers")
+    assert symbolic["symbolic_initializer"] == "ptr @set"
+    assert "addrspacecast (ptr addrspace(1) @cast_target" in symbolic["offload"]
+    assert "message old" not in symbolic["message_only"]
     assert "nested_sret" in binary.pop("callable_layouts")
     assert len(binary["definitions"]["nested_sret"][1][0]) == 2
     legacy_path = tmp_path / "legacy.json"

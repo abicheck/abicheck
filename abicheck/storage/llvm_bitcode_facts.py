@@ -93,7 +93,12 @@ def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
         result, *parameters = map(_value_abi, slots, layout_rows)
         functions[name] = LlvmFunctionAbi(result, tuple(parameters), *row[2:])
     globals_by_name = _global_objects(document.get("globals"))
-    initializers = _literal_initializers(document, globals_by_name)
+    initializers = _initializers(
+        document, globals_by_name, ("integer_initializers", "literal_initializers")
+    )
+    symbolic = _initializers(document, globals_by_name, ("symbolic_initializers",))
+    if initializers and symbolic and initializers.keys() & symbolic.keys():
+        raise TypeError("invalid LLVM global initializer inventory")
     return LlvmBitcodeModule(
         target,
         layout,
@@ -102,6 +107,7 @@ def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
         globals_by_name,
         _object_layouts(document.get("global_layouts"), globals_by_name),
         initializers,
+        symbolic_initializers=symbolic,
     )
 
 
@@ -126,12 +132,13 @@ def _global_objects(data: Any) -> dict[str, LlvmGlobalAbi] | None:
     return objects
 
 
-def _literal_initializers(
+def _initializers(
     document: dict[str, Any],
     globals_by_name: dict[str, LlvmGlobalAbi] | None,
+    keys: tuple[str, ...],
 ) -> dict[str, str] | None:
     result: dict[str, str] = {}
-    for key in ("integer_initializers", "literal_initializers"):
+    for key in keys:
         data = document.get(key)
         if data is None:
             continue
@@ -231,6 +238,8 @@ def encode_llvm_bitcode(module: LlvmBitcodeModule) -> dict[str, Any]:
             document["integer_initializers"] = integers
         if other_literals:
             document["literal_initializers"] = other_literals
+    if module.symbolic_initializers:
+        document["symbolic_initializers"] = module.symbolic_initializers
     return document
 
 

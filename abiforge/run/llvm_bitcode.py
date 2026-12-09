@@ -37,6 +37,19 @@ target triple = "x86_64-unknown-linux-gnu"
 @symbolic_initializer = constant ptr @set
 @set = global i32 0
 @other_set = global i32 0
+@"message old" = internal addrspace(2) constant [4 x i8] c"a@bc"
+@changed_message = private constant [3 x i8] c"abc"
+@cast_target = external addrspace(1) global i32
+@other_target = external addrspace(1) global i32
+@offload = constant { ptr addrspace(4), ptr addrspace(2) } {
+    ptr addrspace(4) addrspacecast (ptr addrspace(1) @cast_target to ptr addrspace(4)),
+    ptr addrspace(2) @"message old"
+}
+@message_only = constant ptr addrspace(2) @"message old"
+@message_value = constant ptr @changed_message
+@private_seed = internal global i32 4
+@seed_reference = constant ptr @private_seed
+@literal_to_symbol = constant ptr null
 
 define i8 @argument(i8 signext %value) { ret i8 %value }
 define signext i8 @result(i8 %value) { ret i8 %value }
@@ -77,6 +90,19 @@ target triple = "x86_64-unknown-linux-gnu"
 @symbolic_initializer = constant ptr @other_set
 @set = global i32 0
 @other_set = global i32 0
+@"message new" = internal addrspace(2) constant [4 x i8] c"a@bc"
+@changed_data = private constant [3 x i8] c"abd"
+@cast_target = external addrspace(1) global i32
+@other_target = external addrspace(1) global i32
+@offload = constant { ptr addrspace(4), ptr addrspace(2) } {
+    ptr addrspace(4) addrspacecast (ptr addrspace(1) @other_target to ptr addrspace(4)),
+    ptr addrspace(2) @"message new"
+}
+@message_only = constant ptr addrspace(2) @"message new"
+@message_value = constant ptr @changed_data
+@renamed_seed = internal global i32 5
+@seed_reference = constant ptr @renamed_seed
+@literal_to_symbol = constant ptr @set
 
 define i8 @argument(i8 zeroext %value) { ret i8 %value }
 define zeroext i8 @result(i8 %value) { ret i8 %value }
@@ -116,6 +142,11 @@ EXPECTED = {
     ("var_value_changed", "floating_value"),
     ("var_value_changed", "compound_value"),
     ("var_value_changed", "mutable_literal"),
+    ("var_value_changed", "symbolic_initializer"),
+    ("var_value_changed", "offload"),
+    ("var_value_changed", "message_value"),
+    ("var_value_changed", "seed_reference"),
+    ("var_value_changed", "literal_to_symbol"),
     ("var_visibility_changed", "hidden_data"),
 }
 
