@@ -114,6 +114,54 @@ the pair from reading "no surface changes".
 4. **S4** abiforge per-operator residual and a no-op-edit noise lane
    (identical surface must give zero differences).
 
+## S1 measurement (2026-12-09)
+
+`abicheck/compare/surface_delta.py` and
+`scripts/measure_surface_residual.py --catalog`, on every catalog case
+with the plain `v1/v2` `.c/.h` or `.cpp/.hpp` layout, built with GCC and
+dumped with its header (L2): 135 pairs measured, 3 failed to build, 94
+skipped for another layout. Matching a finding to a difference is
+provisional (finding names against the difference's identity chain, plus a
+nine-kind field table for name-less ELF lists), so the residual is a lower
+bound.
+
+| | count |
+|---|---|
+| surface differences | 1686 |
+| explained by some finding | 1220 |
+| unexplained | 466, in 37 of 135 pairs |
+| pairs with differences and zero findings | 4 |
+
+What the residual holds, by class:
+
+- **Out-of-contract changes with no record (4 pairs, the zero-finding
+  ones).** `case118`–`case120`, `case184`: internal struct/enum changes
+  that public-surface scoping excludes. The exclusion is right; that it
+  leaves no visible disposition is the ADR-067 gap this ADR's D3 closes.
+- **Typedef entries (338 in 6 pairs).** Mostly `case80`'s transitively
+  recorded `std::unique_ptr` internals; also a public typedef *added*
+  (`case108`, `case109`, `case111`) with no kind for it — the catalog has
+  `TYPEDEF_REMOVED` and `TYPEDEF_BASE_CHANGED` but no addition.
+- **Function declarations added/removed (39 in 16 pairs).** Mostly
+  implicit special members (`operator=(T&&)`) appearing with a class; a
+  finding about the class accounts for them, but no finding names them.
+- **ELF symbols (43 in 8 pairs).** Vtable, thunk and RTTI symbols
+  (`_ZThn…`, `_ZTv…`) beside a vtable finding that names the class, not
+  the symbol.
+- **ELF header fields (3).** `osabi` and `has_stack_canary` change with no
+  finding (`case116`, `case178`, `case80`).
+- **Derived extension facts (14).** Binary purity, call traits, final
+  members, RTTI access: derived from facts other findings report.
+- **Declaration fields with a finding that names them differently (10).**
+  An access, constant or default-argument change whose finding the
+  provisional matcher misses.
+
+Consequences for the remaining slices: S2's coverage declarations must
+cover owner-to-member (a record finding explains its implicit members and
+its vtable/thunk/RTTI symbols) and kind-to-field (ELF lists) explicitly;
+typedef addition and the ELF header fields are the candidate new kinds;
+the out-of-contract classes are the first users of D3.
+
 ## Alternatives considered
 
 - **Only add more detectors.** Never reaches a guarantee: without an
