@@ -254,6 +254,33 @@ def test_spirv_subgroup_change_is_visible_without_host_launch_property(tmp_path)
     assert compare_sycl_kernels(old, new) == []
 
 
+def test_spirv_resource_increase_requires_an_observed_previous_requirement():
+    from abicheck.compare.sycl_kernels import compare_sycl_kernel_launch
+    from abicheck.model.change_catalog.kinds import ChangeKind
+
+    def image(requirements):
+        return [
+            {
+                "kernel_arguments": {"target": "spir64"},
+                "kernel_execution_modes": {"kernel": requirements},
+            }
+        ]
+
+    old = image({"shared_local_memory_size": 0, "named_barrier_count": 0})
+    new = image({"shared_local_memory_size": 2048, "named_barrier_count": 1})
+    (change,) = compare_sycl_kernel_launch("kernel", old, new)
+    assert change.kind is ChangeKind.SYCL_KERNEL_DEVICE_RESOURCES_INCREASED
+    assert (
+        change.old_value == "{'shared_local_memory_size': 0, 'named_barrier_count': 0}"
+    )
+    assert (
+        change.new_value
+        == "{'shared_local_memory_size': 2048, 'named_barrier_count': 1}"
+    )
+    assert compare_sycl_kernel_launch("kernel", new, old) == []
+    assert compare_sycl_kernel_launch("kernel", image({}), new) == []
+
+
 @pytest.mark.parametrize(
     "value",
     [
