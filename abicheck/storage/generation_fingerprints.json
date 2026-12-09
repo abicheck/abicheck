@@ -89,7 +89,7 @@
       "abicheck/extract/fortran_record_layout.py": "c8380ea158c9e9986ac01874788df5beb3119f864f6598a4587baa9d4106b926",
       "abicheck/extract/header_ast_backend.py": "f4780958fa3781a21ea52af883047a2d175d3484d5b80b011ec7494029fb6696",
       "abicheck/extract/header_ast_cache_producers.py": "87cba35ec2efc3f933bb35c37d2f92080679d57d791d33e2417f637854e6fe81",
-      "abicheck/extract/header_ast_fields.py": "4a756cdd289ecd865c9c929900fed6dcc8be7e0d13eb202ba0b9cb8ff7f1b057",
+      "abicheck/extract/header_ast_fields.py": "da33bcade5d068031281b619165167e15d440529db1f8186172f483f4b76b363",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_binding.py": "f3f1c4c6a0a37c359c39342e97cc170485930c248afc5910e57e18024a7fa4bb",
       "abicheck/extract/header_exclusions.py": "254ca6e4ccf7366b9db516183d6814cb865c279845abe7d05051ac2f72bf0884",
@@ -112,7 +112,7 @@
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "06e21843cb25bd68187236bf0d638f769ad2b2e25a35460f6b488f8120b614e9",
       "abicheck/extract/headers/castxml/clang_semantics.py": "e1fbd0cd087454a8a617cfe0d70bca1f671f65b72c1d985f50ab84fdcc52e209",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "1d1429f75bef68e097920e7277d5bbbb69f7738e3692bf7783b906babd8e3f63",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "3aab47deee8eca6a05fa33ea2c6e35531cbc85db5c161d42eaef7c83894c01c9",
       "abicheck/extract/headers/castxml/context.py": "68d89e3b3aa647db4e5e4881d70bae01fd2721cbf5ba570254a908fd12debe57",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -238,7 +238,7 @@
       "abicheck/extract/headers/sysinc.py": "d960478911ab9d37612d2707dc537962080e6e4de22b7e52ef7134dfd76bc63c",
       "abicheck/extract/headers/template_default_scan.py": "ce339dc8dbb5ad58c29e0b09dbbaa2fb6aed40af50bd015b28849cbf7c02b7d2",
       "abicheck/extract/headers/toolchain.py": "9dfc6f0e091a65d53b62a37c59a68394331f7901b469a30253ae6c0be37ebe3a",
-      "abicheck/extract/headers/using_enum.py": "9513d59d00cb288a4c980e3e522d145bab2594f47fff8cddaa425dcb2103d6eb",
+      "abicheck/extract/headers/using_enum.py": "9750d3f29b721023e865bd7a17c1569adb6da15fcac9fef7ed19f61289fb5445",
       "abicheck/extract/library_export_facts.py": "02f4f9bdc8ed4ec7215c3f40e4d4183e695d304c44f0ccaa44ec4cd18b72a927",
       "abicheck/extract/llvm_bitcode.py": "709b9ab101f766c797d1e8cec2941787c8dda852fbbd2d8a3632dd5dba6d2b07",
       "abicheck/extract/llvm_bitcode_reader.py": "b48dc297fa69c14b53293fe9d83fd510a2509ccd14cd4459eff692439df50fc0",
@@ -316,9 +316,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "70090e8b7c239e248ebfb5dc702d382ed19183c138b92382d4dfde2487276b4d",
+    "fingerprint": "106d2402feba1956b93132c5cb85256df142a69cde9deb055e4b37428cc00dd3",
     "generation": 145,
-    "reason": "Preserve bool and trailing concrete class-template type packs across record and base extraction"
+    "reason": "Preserve member enumerator imports across observed explicit specialization bases"
   },
   "resolver": {
     "files": {

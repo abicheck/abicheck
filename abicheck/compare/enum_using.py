@@ -91,22 +91,16 @@ def enum_import_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
     changes = []
     for scope, original in sorted(before.items()):
-        if (
-            not original
-            or not any(original.values())
-            or not _scope_observed(after, scope)
-        ):
+        if not original or not any(original.values()):
             continue
         current = after.get(scope) or {}
         if original.get(RECORD_KEY) == RECORD_VALUE:
-            if current.get(RECORD_KEY) == RECORD_VALUE and _scope_observed(
-                before, scope
-            ):
+            if current.get(RECORD_KEY) == RECORD_VALUE:
                 changes.extend(
                     _record_import_changes(scope, original, current, retargeted)
                 )
             continue
-        if current.get(RECORD_KEY) == RECORD_VALUE:
+        if current.get(RECORD_KEY) == RECORD_VALUE or not _scope_observed(after, scope):
             continue
         for name, target in sorted(original.items()):
             if not target:

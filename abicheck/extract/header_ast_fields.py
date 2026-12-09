@@ -197,7 +197,7 @@ def _enum_using_bindings(
         and isinstance(root, dict)
         and getattr(parser, "_is_cxx", False)
     ):
-        rows = enum_using_rows(root)
+        rows = enum_using_rows(root, getattr(parser, "_specialization_context", None))
     else:
         return None
     if rows is None:

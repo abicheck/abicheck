@@ -274,6 +274,31 @@ HEADERS += (
         "int use(S<int, char> value) { return value.removed; }",
     ),
     HeaderEdit(
+        "remove-enum-import-from-explicit-specialization",
+        "using-enum-declaration",
+        "enum class Mode { active, idle }; struct Base {}; "
+        "namespace api { inline namespace v1 { template<class> struct Renderer; "
+        "template<> struct Renderer<Mode> : Base { using enum Mode; }; }}",
+        "enum class Mode { active, idle }; struct Base {}; "
+        "namespace api { inline namespace v1 { template<class> struct Renderer; "
+        "template<> struct Renderer<Mode> : Base { using Mode::idle; }; }}",
+        "static_assert(api::Renderer<Mode>::active == Mode::active);",
+        since=2020,
+    ),
+    HeaderEdit(
+        "preserve-inherited-enum-import-in-explicit-specialization",
+        "using-enum-declaration",
+        "enum class Mode { active, idle }; struct Base { using Mode::active; }; "
+        "namespace api { inline namespace v1 { template<class> struct Renderer; "
+        "template<> struct Renderer<Mode> : Base { using enum Mode; }; }}",
+        "enum class Mode { active, idle }; struct Base { using Mode::active; }; "
+        "namespace api { inline namespace v1 { template<class> struct Renderer; "
+        "template<> struct Renderer<Mode> : Base { using Mode::idle; }; }}",
+        "static_assert(api::Renderer<Mode>::active == Mode::active);",
+        since=2020,
+        compatible=True,
+    ),
+    HeaderEdit(
         "instantiate-in-header",
         "explicit-instantiation",
         "template<class> struct S {}; extern template struct S<int>;",
