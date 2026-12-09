@@ -52,9 +52,9 @@ from ..model.release_surface import ReleasePublicSurface
 from .acyclic_json import gc_paused
 from .bundle_facts_validation import (
     BUNDLE_ARCHIVE_ARTIFACT_TYPE,
-    BUNDLE_ARCHIVE_SCHEMA_VERSION,
-    DEFAULT_MAX_BUNDLE_DECODED_BYTES,
-    DEFAULT_MAX_LIBRARY_COUNT,
+    BUNDLE_ARCHIVE_SCHEMA_VERSION as BUNDLE_ARCHIVE_SCHEMA_VERSION,
+    DEFAULT_MAX_BUNDLE_DECODED_BYTES as DEFAULT_MAX_BUNDLE_DECODED_BYTES,
+    DEFAULT_MAX_LIBRARY_COUNT as DEFAULT_MAX_LIBRARY_COUNT,
     load_bundle_facts_blob_json,
     require_degraded_marker_version,
     require_int_schema_version,
@@ -74,6 +74,7 @@ from .snapshot_codec import eager_section_decode
 if TYPE_CHECKING:
     from ..snapshot_io import SnapshotWriteResult
     from .bundle_facts_spool import BlobSpool, SpooledBlob
+
 
 def maybe_write_bundle_facts_archive(
     facts: BundleFacts,

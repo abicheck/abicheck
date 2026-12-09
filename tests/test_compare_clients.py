@@ -605,3 +605,16 @@ def test_mixed_compiler_matrix_shares_two_sycl_captures(tmp_path):
     for row in report["libraries"]:
         expected = "not_comparable" if row["library"] in cpu else "NO_CHANGE"
         assert row["verdict"] == expected
+
+
+def test_pack_baselines_cli_reports_invalid_archive(tmp_path):
+    source = tmp_path / "input.zip"
+    with ZipFile(source, "w"):
+        pass
+    target = tmp_path / "release.zip"
+
+    result = CliRunner().invoke(pack_baselines_cmd, [str(target), str(source)])
+
+    assert result.exit_code == 1
+    assert "manifest.json" in result.output
+    assert not target.exists()

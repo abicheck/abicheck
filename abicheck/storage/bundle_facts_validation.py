@@ -200,6 +200,7 @@ DEFAULT_MAX_BUNDLE_DECODED_BYTES = 1024 * 1024 * 1024
 #: own AbiSnapshot object graph). No real bundle approaches this.
 DEFAULT_MAX_LIBRARY_COUNT = 20_000
 
+
 def require_int_schema_version(value: Any, *, field: str, path: str | Path) -> int:
     """Validate a manifest integer field strictly -- a bare ``int()``
     coercion would silently truncate 1.9, accept True/False as 1/0 (bool
