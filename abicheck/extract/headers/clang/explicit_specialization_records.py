@@ -225,17 +225,17 @@ def _partial_specialization_spelling(
             # A requires-clause or unsupported parameter can distinguish patterns.
             return None
         if ast_inner(child):
-            constraint = _unary_type_constraint(child, concept_name)
+            constraint = _bound_type_constraint(child, concept_name)
             if constraint is None:
                 return None
             constraints.append(constraint)
     return None
 
 
-def _unary_type_constraint(
+def _bound_type_constraint(
     parameter: dict[str, Any], concept_name: Callable[[dict[str, Any]], str]
 ) -> str | None:
-    """Resolve a unary concept applied directly to this non-pack parameter."""
+    """Resolve a concept applied to this parameter and optional builtin types."""
     nodes = ast_inner(parameter)
     depth, index = parameter.get("depth"), parameter.get("index")
     if (
@@ -255,7 +255,7 @@ def _unary_type_constraint(
         return None
     canonical = ast_inner(expression[0])
     argument = f"type-parameter-{depth}-{index}"
-    if len(canonical) != 1 or canonical[0].get("kind") != "TemplateArgument":
+    if not canonical or canonical[0].get("kind") != "TemplateArgument":
         return None
     types = ast_inner(canonical[0])
     if len(types) != 1 or types[0].get("kind") != "TemplateTypeParmType":
@@ -269,7 +269,33 @@ def _unary_type_constraint(
     ).get("id") != parameter.get("id"):
         return None
     name = concept_name(expression[0])
-    return None if name == "?" else f"{name}<{argument}>"
+    extra = _concept_builtin_arguments(canonical[1:])
+    if name == "?" or extra is None:
+        return None
+    return f"{name}<{', '.join((argument, *extra))}>"
+
+
+def _concept_builtin_arguments(arguments: Sequence[dict[str, Any]]) -> list[str] | None:
+    """Spell only concrete builtin arguments, including a flat type pack."""
+    spellings = []
+    for argument in arguments:
+        if argument.get("kind") != "TemplateArgument":
+            return None
+        elements = ast_inner(argument) if argument.get("isPack") else (argument,)
+        for element in elements:
+            if (
+                not isinstance(element, dict)
+                or element.get("kind") != "TemplateArgument"
+            ):
+                return None
+            types = ast_inner(element)
+            if len(types) != 1 or types[0].get("kind") != "BuiltinType":
+                return None
+            spelling = (types[0].get("type") or {}).get("qualType")
+            if not isinstance(spelling, str) or not spelling:
+                return None
+            spellings.append(spelling)
+    return spellings
 
 
 def _scalar_partial_parameter(node: dict[str, Any]) -> tuple[str, int, int] | None:
@@ -316,8 +342,10 @@ def _resolve_partial_parameters(
         if ref.get("kind") != "DeclRefExpr":
             continue
         declaration = (ref.get("referencedDecl") or {}).get("id")
+        if not isinstance(declaration, str):
+            continue
         binding = bindings.get(declaration)
-        if binding is None and element is not None and isinstance(declaration, str):
+        if binding is None and element is not None:
             # Canonical array types can retain a bound from an earlier pattern.
             # Its scalar type and depth/index must still identify a local slot.
             canonical = array_bound_parameter(declaration)

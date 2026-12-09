@@ -78,10 +78,14 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             check=False,
         )
         assert (client.returncode == 0) == (side == "old"), client.stderr
-        if pattern.name == "partial-constrained-type":
+        sibling_client = {
+            "partial-constrained-type": ("CallableClient", "SizedClient"),
+            "partial-concept-type-pack": ("IntClient", "CharClient"),
+        }.get(pattern.name)
+        if sibling_client:
             subprocess.run(
                 [clang, "-std=c++20", "-x", "c++", "-fsyntax-only", "-"],
-                input=client_source.replace("CallableClient", "SizedClient"),
+                input=client_source.replace(*sibling_client),
                 text=True,
                 capture_output=True,
                 check=True,
@@ -156,6 +160,16 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         assert any(
             record["name"]
             == "Node<type-parameter-0-0> requires svs::Sized<type-parameter-0-0>"
+            for record in types
+        )
+    elif pattern.name == "partial-concept-type-pack":
+        assert (
+            symbol
+            == "Node<type-parameter-0-0> requires svs::Accepts<type-parameter-0-0, int>"
+        )
+        assert any(
+            record["name"]
+            == "Node<type-parameter-0-0> requires svs::Accepts<type-parameter-0-0, char>"
             for record in types
         )
     elif pattern.sibling:

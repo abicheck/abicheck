@@ -114,6 +114,23 @@ PATTERNS = (
         sibling_params="Sized T",
     ),
     Pattern(
+        "partial-concept-type-pack",
+        "class T",
+        "Accepts<int> T",
+        "T",
+        "svs::IntClient",
+        sibling="T",
+        declarations=(
+            "template<class T, class... Args> concept Accepts = "
+            "requires { typename T::template argument<Args...>; }; "
+            "struct IntClient { template<class Arg> requires __is_same(Arg, int) "
+            "using argument = void; }; "
+            "struct CharClient { template<class Arg> requires __is_same(Arg, char) "
+            "using argument = void; };"
+        ),
+        sibling_params="Accepts<char> T",
+    ),
+    Pattern(
         "partial-qualified-integer",
         "class T, int Rank",
         "class T",
