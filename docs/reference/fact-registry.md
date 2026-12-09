@@ -67,7 +67,7 @@ Phase 5 section for the design this page's data comes from.
 | `Param.kind` | `ParamKind` | castxml, clang, dwarf | consumed | ✅ | — | ✅ | — | ✅ |
 | `Param.trivial_for_calls` | `bool` | castxml, clang | consumed | ✅ | — | ✅ | — | ✅ |
 | `Param.type_abi` | `AbiFundamental` | castxml, clang, dwarf | consumed | ✅ | — | ✅ | — | ✅ |
-| `Param.type_identities` | `tuple[str, ...]` | castxml | consumed | ✅ | — | — | — | — |
+| `Param.type_identities` | `tuple[str, ...]` | castxml, dwarf | consumed | ✅ | — | — | — | — |
 | `PeMetadata.delay_imports` | `dict[str, list[str]] \| None` | pe | persisted | ✅ | — | ✅ | — | ✅ |
 | `RecordType.base_access` | `dict[str, str]` | castxml, clang | consumed | ✅ | — | ✅ | — | ✅ |
 | `RecordType.bases` | `list[str]` | castxml, clang, dwarf | consumed | ✅ | — | ✅ | — | ✅ |

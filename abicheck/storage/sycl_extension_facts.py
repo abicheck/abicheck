@@ -535,6 +535,35 @@ def _standalone_signatures(
     return signatures
 
 
+def _image_global_linkage_codec(value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        raise ValueError("invalid embedded SPIR-V global linkage")
+    for row in value:
+        if (
+            not isinstance(row, dict)
+            or row.get("target") not in ("spir", "spir64")
+            or not isinstance(row.get("kernels"), list)
+            or not all(isinstance(name, str) and name for name in row["kernels"])
+            or len(row["kernels"]) != len(set(row["kernels"]))
+            or not {"imports", "exports"} <= row.keys()
+        ):
+            raise ValueError("invalid embedded SPIR-V global linkage row")
+        _standalone_signatures(row, "imports")
+        _standalone_signatures(row, "exports")
+    return value
+
+
+ELF_SYCL_GLOBAL_LINKAGE = ExtensionFact(
+    name="abicheck.elf_sycl_global_linkage",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="embedded SPIR-V global linkage not read",
+    owner="ADR-062",
+    encode=_image_global_linkage_codec,
+    decode=_image_global_linkage_codec,
+)
+
+
 STANDALONE_SPIRV = ExtensionFact(
     name="abicheck.standalone_spirv",
     section="binary",
@@ -557,6 +586,7 @@ STANDALONE_SPIRV = ExtensionFact(
 ELF_SYCL_FACTS = (
     ELF_SYCL_DEVICE_EXPORTS,
     ELF_SYCL_ENTRY_POINTS,
+    ELF_SYCL_GLOBAL_LINKAGE,
     ELF_SYCL_IMAGES,
     ELF_SYCL_KERNEL_ARGUMENTS,
     ELF_SYCL_KERNEL_EXECUTION_MODES,
@@ -572,6 +602,7 @@ ELF_SYCL_FACTS = (
 _IMAGE_FACTS = (
     ("sycl_images", ELF_SYCL_IMAGES, "embedded SYCL image inventory"),
     ("sycl_entry_points", ELF_SYCL_ENTRY_POINTS, "SYCL entry-point inventory"),
+    ("sycl_global_linkage", ELF_SYCL_GLOBAL_LINKAGE, "embedded SPIR-V global linkage"),
 )
 
 _KERNEL_IMAGE_FACTS = (

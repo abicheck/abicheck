@@ -414,6 +414,49 @@ def _indexed_library(tmp_path, name, payloads):
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("packaging", ["indexed", "compressed", "legacy"])
+def test_embedded_globals_survive_snapshot_and_compare(tmp_path, packaging):
+    import shutil
+    import subprocess
+
+    from abiforge.run.sycl_global_linkage import module
+
+    assembler = shutil.which("spirv-as")
+    if assembler is None:
+        pytest.skip("requires spirv-as")
+    validator = shutil.which("spirv-val")
+    snapshots = []
+    for side, bits in (("old", 32), ("new", 64)):
+        output = tmp_path / f"{side}.spv"
+        subprocess.run(
+            [assembler, "-", "-o", output],
+            input=module(bits=bits, untyped=packaging == "compressed", kernel=True),
+            text=True,
+            check=True,
+        )
+        if validator:
+            subprocess.run([validator, output], check=True)
+        payload = output.read_bytes()
+        if packaging == "compressed":
+            payload = zstandard.ZstdCompressor().compress(payload)
+        if packaging == "legacy":
+            library = write_elf_sections(tmp_path / side, [(LEGACY, 1, payload)])
+            snapshot = AbiSnapshot(library="libdevice.so", version=side)
+            snapshot.elf = parse_elf_metadata(library)
+            saved = tmp_path / f"{side}.json"
+            save_snapshot(snapshot, saved)
+            snapshots.append(load_snapshot(saved))
+        else:
+            snapshots.append(_indexed_library(tmp_path, side, [payload]))
+    changes = compare(*snapshots).changes
+    assert [
+        (change.symbol, change.old_value, change.new_value)
+        for change in changes
+        if change.kind.value == "var_type_changed"
+    ] == [("runtime_table", "i32 storage=5", "i64 storage=5")]
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("compressed_first", [False, True])
 def test_indexed_images_and_kernel_removal(tmp_path, compressed_first):
     import zstandard

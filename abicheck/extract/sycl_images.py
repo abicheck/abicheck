@@ -140,9 +140,19 @@ def _aot_target(header: bytes) -> str:
 def _image(
     data: bytes, known_section: bool, *, indexed: bool = False
 ) -> tuple[str, str, set[str] | None]:
-    compressed = known_section and data.startswith(ZSTD_MAGIC)
-    if compressed:
-        data = decompress_sycl_payload(data) or b""
+    payload, compressed = _image_payload(data, known_section)
+    return _decoded_image(payload, known_section, indexed, compressed)
+
+
+def _image_payload(data: bytes, known_section: bool) -> tuple[bytes, bool]:
+    if known_section and data.startswith(ZSTD_MAGIC):
+        return decompress_sycl_payload(data) or b"", True
+    return data, False
+
+
+def _decoded_image(
+    data: bytes, known_section: bool, indexed: bool, compressed: bool
+) -> tuple[str, str, set[str] | None]:
     if len(data) < 20:
         return "", "unknown", None
     if known_section and is_cuda_fatbinary(data):
@@ -233,6 +243,7 @@ def _inventory(
     elf: ELFFile,
     *,
     legacy_properties: list[dict[str, Any]] | None = None,
+    global_linkage: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, str]], bool, set[str] | None]:
     sections = list(elf.iter_sections())
     names = {i for i, sec in enumerate(sections) if _section_candidate(sec.name)}
@@ -290,12 +301,25 @@ def _inventory(
             complete = False
             continue
         for payload in payloads:
-            target, fmt, entries = _image(payload, known, indexed=bool(indexed))
+            code, compressed = _image_payload(payload, known)
+            target, fmt, entries = _decoded_image(
+                code, known, bool(indexed), compressed
+            )
             if known or target:
                 row = {"section": sec.name, "target": target, "format": fmt}
                 if indexed:
                     row["image_indexed"] = "yes"
                 images.append(row)
+                if global_linkage is not None and entries is not None:
+                    imports, exports = read_global_linkage(code) or (None, None)
+                    global_linkage.append(
+                        {
+                            "target": target,
+                            "kernels": sorted(entries),
+                            "imports": imports,
+                            "exports": exports,
+                        }
+                    )
                 if (not indexed and not legacy) or entries is None:
                     complete = False
                 else:
@@ -346,7 +370,10 @@ def attach_sycl_evidence(elf: ELFFile, metadata: ElfMetadata) -> None:
 
     properties = read_sycl_kernel_requirements(elf)
     legacy_properties: list[dict[str, Any]] = []
-    images, framed, kernels = _inventory(elf, legacy_properties=legacy_properties)
+    global_linkage: list[dict[str, Any]] = []
+    images, framed, kernels = _inventory(
+        elf, legacy_properties=legacy_properties, global_linkage=global_linkage
+    )
     if legacy_properties and kernels is not None:
         properties = (
             _enrich_legacy_properties(properties, legacy_properties)
@@ -359,6 +386,7 @@ def attach_sycl_evidence(elf: ELFFile, metadata: ElfMetadata) -> None:
         properties = (properties or []) + hcf_properties
         kernels = None  # the SPIR-V inventory excludes HCF code objects
     metadata.sycl_images = images
+    metadata.sycl_global_linkage = global_linkage or None
     metadata.sycl_kernel_requirements = properties
     if framed:
         metadata.sycl_entry_points = {

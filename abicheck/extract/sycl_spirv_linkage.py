@@ -321,20 +321,17 @@ def read_kernel_linkage(
 def read_global_linkage(
     data: bytes,
 ) -> tuple[dict[str, str | None], dict[str, str | None]] | None:
-    """Read program-scope imports and exports independently of function bodies."""
+    """Read program-scope linkage from an image with validated instruction bounds."""
     order = _spirv_order(data)
     if order is None:
         return None
     module = _LinkageModule(
         struct.unpack_from(order + "I", data, 12)[0], types=_Module(typed_pointers=True)
     )
-    in_functions = False
     try:
         for op, start, end in _instructions(data, order):
             if op == _FUNCTION:
-                in_functions = True
-            if in_functions:
-                continue
+                break  # Module-scope variables and their annotations precede functions.
             if op in (_VARIABLE, _UNTYPED_POINTER, _UNTYPED_VARIABLE):
                 module._observe_global(op, data, order, start, end)
             elif op in _SIGNATURE_TYPES or op in (

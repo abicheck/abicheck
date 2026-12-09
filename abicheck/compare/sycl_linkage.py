@@ -55,19 +55,7 @@ def compare_standalone_spirv_globals(
     ):
         if old is None or new is None:
             continue
-        for name in sorted(old.keys() & new.keys()):
-            previous, current = old[name], new[name]
-            if previous is not None and current is not None and previous != current:
-                changes.append(
-                    make_change(
-                        ChangeKind.VAR_TYPE_CHANGED,
-                        symbol=name,
-                        field_name=before.target,
-                        old=previous,
-                        new=current,
-                        description=f"SPIR-V global {role} {name} changed its data ABI.",
-                    )
-                )
+        changes.extend(_global_type_changes(old, new, before.target, role))
         if role == "export":
             changes.extend(
                 make_change(
@@ -78,6 +66,56 @@ def compare_standalone_spirv_globals(
                 )
                 for name in sorted(old.keys() - new.keys())
             )
+    return changes
+
+
+def _global_type_changes(
+    old: dict[str, str | None],
+    new: dict[str, str | None],
+    target: str,
+    role: str,
+) -> list[Change]:
+    return [
+        make_change(
+            ChangeKind.VAR_TYPE_CHANGED,
+            symbol=name,
+            field_name=target,
+            old=previous,
+            new=current,
+            description=f"SPIR-V global {role} {name} changed its data ABI.",
+        )
+        for name in sorted(old.keys() & new.keys())
+        if (previous := old[name]) is not None
+        and (current := new[name]) is not None
+        and previous != current
+    ]
+
+
+def compare_image_global_linkage(
+    before: list[dict[str, Any]], after: list[dict[str, Any]]
+) -> list[Change]:
+    def inventory(
+        rows: list[dict[str, Any]],
+    ) -> dict[tuple[str, tuple[str, ...]], dict[str, Any] | None]:
+        matched: dict[tuple[str, tuple[str, ...]], dict[str, Any] | None] = {}
+        for row in rows:
+            if not row["kernels"]:
+                continue  # A library-only image has no stable matching key here.
+            key = row["target"], tuple(sorted(row["kernels"]))
+            matched[key] = None if key in matched else row
+        return matched
+
+    old, new = inventory(before), inventory(after)
+    changes = []
+    for key in sorted(old.keys() & new.keys()):
+        previous, current = old[key], new[key]
+        if previous is None or current is None:
+            continue
+        for part, role in (("imports", "import"), ("exports", "export")):
+            if previous[part] is not None and current[part] is not None:
+                changes.extend(
+                    _global_type_changes(previous[part], current[part], key[0], role)
+                )
     return changes
 
 
