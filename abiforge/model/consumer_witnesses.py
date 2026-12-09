@@ -21,6 +21,10 @@ PROJECT_CONTROLS = {
     "explicit-dependent-enum-value": (
         "int sibling(S<ns::Other, ns::Other::first> value) { return value.removed; }"
     ),
+    "explicit-enum-layout-growth": (
+        'static_assert(sizeof(S<ns::Other, ns::Other::first>) == 1, "sibling size");'
+        'static_assert(sizeof(Native<signed char>) == 1, "aliased specialization size");'
+    ),
     "explicit-bool-argument": "int sibling(S<false> value){return value.removed;}",
     "explicit-type-pack": (
         "int empty(S<> value){return value.removed;} "

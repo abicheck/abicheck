@@ -264,6 +264,23 @@ HEADERS += (
         "int use(S<ns::Tag, ns::Tag::first> value) { return value.removed; }",
     ),
     HeaderEdit(
+        "explicit-enum-layout-growth",
+        "explicit-specialization",
+        "namespace ns { enum class Tag { first }; enum class Other { first }; } "
+        "template<class T, T Value> struct S; "
+        "template<> struct S<ns::Tag, ns::Tag::first> {}; "
+        "template<> struct S<ns::Other, ns::Other::first> { char unchanged; }; "
+        "using Octet = signed char; template<class> struct Native; "
+        "template<> struct Native<Octet> { Octet byte; };",
+        "namespace ns { enum class Tag { first }; enum class Other { first }; } "
+        "template<class T, T Value> struct S; "
+        "template<> struct S<ns::Tag, ns::Tag::first> { unsigned payload; }; "
+        "template<> struct S<ns::Other, ns::Other::first> { char unchanged; }; "
+        "using Octet = signed char; template<class> struct Native; "
+        "template<> struct Native<Octet> { Octet byte; };",
+        'static_assert(sizeof(S<ns::Tag, ns::Tag::first>) == 1, "published size");',
+    ),
+    HeaderEdit(
         "explicit-bool-argument",
         "explicit-specialization",
         "template<bool B> struct S; "

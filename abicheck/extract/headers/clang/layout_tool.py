@@ -478,11 +478,16 @@ def apply_layout_facts(
     if not records:
         return snapshot
     exact: dict[str, dict[str, Any]] = {}
+    probe_exact: dict[str, dict[str, Any]] = {}
     normalized: dict[str, list[dict[str, Any]]] = {}
     unscoped: dict[str, list[dict[str, Any]]] = {}
     for r in records:
         if isinstance(r, dict) and isinstance(r.get("qualified_name"), str):
             exact.setdefault(r["qualified_name"], r)
+            if isinstance(aliases := r.get("probe_aliases"), list):
+                for alias in aliases:
+                    if isinstance(alias, str):
+                        probe_exact.setdefault(alias, r)
             normalized.setdefault(
                 normalized_record_name(r["qualified_name"]), []
             ).append(r)
@@ -507,6 +512,8 @@ def apply_layout_facts(
         # default proven), so no record's spelling captures another's.
         if key in exact:
             return exact[key]
+        if key in probe_exact:
+            return probe_exact[key]
         candidates = normalized.get(normalized_record_name(key), [])
         if candidates:
             return candidates[0] if len(candidates) == 1 else None

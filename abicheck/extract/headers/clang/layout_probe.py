@@ -99,7 +99,7 @@ def run_builtin_layout_dump(
         except (subprocess.SubprocessError, OSError, AstContextAmbiguousError) as exc:
             log.debug("clang record-layout dump failed: %s", exc)
             return None
-        records = parse_record_layout_dump(result.stdout or "")
+        records = parse_record_layout_dump(result.stdout or "", probe_names)
         if not records:
             log.debug("clang produced no record layouts: %s", result.stderr)
         return records or None

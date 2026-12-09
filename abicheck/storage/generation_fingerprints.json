@@ -181,8 +181,8 @@
       "abicheck/extract/headers/clang/integer_literal_value.py": "83dc5fa11b58dd48fc3413ddfb67f817a00187a44fe2126f7de603b60791cf8b",
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
       "abicheck/extract/headers/clang/lambda_pack_folds.py": "0adf081158baa2d296fb7a8b29fc1ac55ff6e2e58be0456661cddcbd9373ddd8",
-      "abicheck/extract/headers/clang/layout_probe.py": "affb47b70b80cdb049cf9e03b911c3cdb15fd7910fb2d68d2950570404c526f4",
-      "abicheck/extract/headers/clang/layout_tool.py": "719340b225ebe3748f4fa901c41f4c67f334c098d4f46bd224de2c06fe82fdfb",
+      "abicheck/extract/headers/clang/layout_probe.py": "ea1e71aa402592f4cf5b0f1db0755d4b6f7665cf40069c80576ff8d6e4572b17",
+      "abicheck/extract/headers/clang/layout_tool.py": "175c73c1c396bb1b86c9b2285144732086a22335995ebd8d3cd79a630c3cec58",
       "abicheck/extract/headers/clang/lexical_declarations.py": "ade0d0a448963f1bb7e9333c848df5f48ae86830e6fc34ea47bd3bfc8ec2f6fc",
       "abicheck/extract/headers/clang/literal_constant_probe.py": "ce1cc47d93ee0b2806e08162882418d353e30b8f74840844ca678839eecb34ec",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
@@ -201,7 +201,7 @@
       "abicheck/extract/headers/clang/param_kind.py": "78351f59d837f0d367655e591d861518fdadc4227b905cf72deb2207b311e024",
       "abicheck/extract/headers/clang/pointer_depth.py": "65354d97df0eb34314be714d4fa66f28e0d8087cd2d9403f14413ba7febd461c",
       "abicheck/extract/headers/clang/qualifiers.py": "5b4649c16b1b33739ba74f6e4b59711be56b8d4998192be1a79c070019dc3c8b",
-      "abicheck/extract/headers/clang/record_layout_dump.py": "b13e605f68dcac20acfbe519f530608f05b4a7d83efde2c72e83cb4cde925eea",
+      "abicheck/extract/headers/clang/record_layout_dump.py": "59752bd281d8f646019ab6fc5f026d1d82d0670e8d5cf53ce5e268877223a58c",
       "abicheck/extract/headers/clang/record_reexports.py": "71829c9c9cb9a42b7620a679f578c1236ec1db0daac939103efc8461c10eed78",
       "abicheck/extract/headers/clang/records.py": "2907e503771a12d6ef2a42cab3c3e38e56f897966d9d149bae4b44657ef98b7c",
       "abicheck/extract/headers/clang/redeclarations.py": "a721440b183b81c24d1faad4c75dbb2241d28bc29c64792d79f99863b56029c8",
@@ -323,9 +323,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "027f703962e723548d6b76dee5c2888de60c837a36d4be04157e89f90f0b7390",
+    "fingerprint": "d41b7ecc76f1d916aba3ef9c1fe7606dd1091b8489bd6f05826d45bf42fc4fdf",
     "generation": 145,
-    "reason": "Resolve concrete enum value types from earlier class template arguments"
+    "reason": "Associate concrete layout probes with the compiler-printed record before matching"
   },
   "resolver": {
     "files": {

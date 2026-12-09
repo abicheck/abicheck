@@ -38,6 +38,7 @@ and only ever fills a field that is still empty.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from ....model.specialization_spelling import split_top_level
@@ -67,6 +68,10 @@ _RECORD_KEYWORD_RE = re.compile(r"^(?:class|struct|union)\s+")
 _ANON_MEMBER_RE = re.compile(
     r"^(?:class|struct|union)\s+.*\((?:anonymous|unnamed)\b[^()]*\)$"
 )
+_PROBE_NAMESPACE = "__abicheck_layout_probe"
+_PROBE_RECORD = "__abicheck_record_"
+_PROBE_FIELD = "__abicheck_target"
+_PROBE_RECORD_RE = re.compile(rf"{_PROBE_NAMESPACE}::{_PROBE_RECORD}([0-9]+)")
 
 
 def probeable_record_name(name: str) -> bool:
@@ -100,7 +105,17 @@ def probe_source(include_lines: str, names: list[str], *, c_mode: bool = False) 
         f"constexpr unsigned long __abicheck_layout_{i} = sizeof(::{n});\n"
         for i, n in enumerate(names)
     )
-    return f"{include_lines}namespace __abicheck_layout_probe {{\n{body}}}\n"
+    # Clang can print an enumerator or type alias in a specialization layout
+    # where the snapshot uses a numeric cast or desugared type. The wrapper
+    # associates both spellings without interpreting either.
+    wrappers = "".join(
+        f"struct {_PROBE_RECORD}{i} {{ ::{n} {_PROBE_FIELD}; }};\n"
+        f"constexpr unsigned long __abicheck_record_size_{i} = "
+        f"sizeof({_PROBE_RECORD}{i});\n"
+        for i, n in enumerate(names)
+        if "<" in n
+    )
+    return f"{include_lines}namespace {_PROBE_NAMESPACE} {{\n{body}{wrappers}}}\n"
 
 
 def _field_name(text: str) -> str | None:
@@ -199,22 +214,56 @@ def _parse_entry(lines: list[str]) -> dict[str, Any] | None:
     return record
 
 
-def parse_record_layout_dump(text: str) -> list[dict[str, Any]]:
+def _probe_member_name(lines: list[str]) -> str | None:
+    # The wrapper's only direct member comes immediately after the record.
+    rows = (m for line in lines if (m := _LINE_RE.match(line)) is not None)
+    next(rows, None)
+    member = next(rows, None)
+    if member is None or member[1] != "0" or member[2] is not None:
+        return None
+    text = _EMPTY_TAG_RE.sub("", member[4].strip())
+    tag = _RECORD_KEYWORD_RE.match(text)
+    suffix = f" {_PROBE_FIELD}"
+    if tag is None or not text.endswith(suffix):
+        return None
+    return text[tag.end() : -len(suffix)]
+
+
+def parse_record_layout_dump(
+    text: str, probe_names: Sequence[str] = ()
+) -> list[dict[str, Any]]:
     """Parse ``-fdump-record-layouts`` stdout into per-record layout facts.
 
-    Records clang laid out more than once (the same type reached twice) keep
-    the first entry; an entry that does not parse is skipped, never guessed.
+    Records clang laid out more than once keep the first entry. A generated
+    wrapper only associates the requested spelling with an unambiguous
+    standalone record. Its own layout is never returned.
     """
-    out: list[dict[str, Any]] = []
-    seen: set[str] = set()
+    records: dict[str, dict[str, Any]] = {}
+    ambiguous: set[str] = set()
+    probe_requests = {str(i): name for i, name in enumerate(probe_names)}
+    probe_targets: dict[str, set[str]] = {}
     chunks = text.split(_HEADER)
     for chunk in chunks[1:]:
-        entry = _parse_entry(chunk.splitlines())
-        if entry is None or entry["qualified_name"] in seen:
+        lines = chunk.splitlines()
+        entry = _parse_entry(lines)
+        if entry is None:
             continue
-        seen.add(entry["qualified_name"])
-        out.append(entry)
-    return out
+        name = entry["qualified_name"]
+        if probe := _PROBE_RECORD_RE.fullmatch(name):
+            request = probe_requests.get(probe[1])
+            if request is not None and (member := _probe_member_name(lines)):
+                probe_targets.setdefault(request, set()).add(member)
+        else:
+            if records.setdefault(name, entry) != entry:
+                ambiguous.add(name)
+
+    for name, targets in probe_targets.items():
+        if len(targets) != 1:
+            continue
+        target = next(iter(targets))
+        if target in records and target not in ambiguous and name not in records:
+            records[target].setdefault("probe_aliases", []).append(name)
+    return list(records.values())
 
 
 def normalized_record_name(name: str) -> str:
