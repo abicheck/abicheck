@@ -20,9 +20,9 @@ first, as on the flat load path.
 
 **Laziness (ADR-062 D18).** A stored graph is decoded on first access
 (`model.lazy_graph.PendingGraph`). Its pending decoder is wrapped so the
-renumbering runs when it decodes; nothing is decoded at load. The wrapped
-decode and an eager one are the same function -- decode, then rewrite the
-graph's ``to_dict`` form and decode that -- so the two cannot differ.
+renumbering runs when it decodes; nothing is decoded at load. The compact
+table can prove that no rewrite is needed. Other inputs use the same
+graph rewrite as the eager path.
 """
 
 from __future__ import annotations

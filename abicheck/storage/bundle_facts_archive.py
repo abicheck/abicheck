@@ -66,7 +66,7 @@ from .bundle_facts_validation import (
 from .bundle_member_carriers import require_sectioned_member_version
 from .canonical import owned_input
 from .closure_marking import json_text_may_hold_marker, markers_absent_from_source
-from .snapshot_lazy_decode import eager_section_decode
+from .snapshot_codec import eager_section_decode
 
 if TYPE_CHECKING:
     from ..snapshot_io import SnapshotWriteResult
