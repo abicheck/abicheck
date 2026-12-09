@@ -60,7 +60,8 @@ from .source_identifiers import identifier_tokens
 #: an entry became valid only beside its dependency manifest
 #: (`extract.cache_dep_manifest`): an older entry has no manifest.
 #: Version 6 selects the host pass using the configured SYCL offload driver.
-_CLANG_CACHE_SCHEMA_VERSION = 6
+#: Version 7 requires the host DPC++ depfile to cover system headers.
+_CLANG_CACHE_SCHEMA_VERSION = 7
 
 #: Salts every castxml header-parse cache key. Bumped to 2 when castxml's
 #: emulated compiler started receiving the run's standard/sysroot/target

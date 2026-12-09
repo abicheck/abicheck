@@ -29,7 +29,7 @@ from typing import Any
 import pytest
 
 from abicheck.errors import SnapshotError
-from abicheck.extract import cache_input_digest
+from abicheck.extract import cache_dep_manifest, cache_input_digest
 from abicheck.extract.headers.clang import backend as clang_backend
 from abicheck.extract.headers.clang.backend import clang_header_dump
 from abicheck.storage import header_ast_cache
@@ -158,6 +158,54 @@ def test_warm_hit_iff_a_read_system_header_is_unchanged(
     assert got == oracle
     if inputs_changed:
         assert got != first
+
+
+@pytest.mark.parametrize("mode", ["direct", "missing", "multi"])
+def test_dpcpp_host_needs_a_depfile_for_snapshot_reuse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    fx = _tree(tmp_path / "w")
+    monkeypatch.setattr(
+        clang_backend,
+        "resolve_dpcpp_acquisition",
+        lambda *a: (mode == "multi", mode != "multi"),
+    )
+
+    class HostRunner(_Runner):
+        def __call__(self, cmd: list[str], **kw: Any) -> Any:
+            # Use real clang for the parse and depfile, stripping just the
+            # mocked DPC++ selector and, in the negative control, -MD/-MF.
+            args = [a for a in cmd if a not in {"-fsycl", "-fsycl-host-only", "-v"}]
+            if mode == "missing" and "-MD" in args:
+                i = args.index("-MD")
+                del args[i : i + 3]
+            context = kw.pop("sycl_context", None)
+            result = super().__call__(args, **kw)
+            if context is not None:
+                result.abicheck_selected_sycl_context = context
+            return result
+
+    cache = tmp_path / "cache"
+    cold = HostRunner()
+    with cache_dep_manifest.recording() as parses:
+        first = _dump(fx, monkeypatch, cache, cold)
+    manifest = parses.manifest()
+    assert cold.calls == 1 and first != SnapshotError
+    if mode == "direct":
+        assert manifest is not None and str(fx["transitive"]) in manifest.files
+    else:
+        assert manifest is None
+
+    unchanged = HostRunner()
+    assert _dump(fx, monkeypatch, cache, unchanged) == first
+    assert unchanged.calls == (0 if mode == "direct" else 1)
+
+    _edit(fx["transitive"])
+    warm = HostRunner()
+    got = _dump(fx, monkeypatch, cache, warm)
+    fresh = _dump(fx, monkeypatch, tmp_path / "fresh", HostRunner())
+    assert warm.calls == 1
+    assert got == fresh and got != first
 
 
 def test_corrupt_or_missing_manifest_is_a_miss(

@@ -465,11 +465,10 @@ def clang_header_dump(
     _write_agg(active_headers)
 
     _ast_paths: list[Path] = []  # each attempt's AST, cleaned up in `finally` below
-    # The files the parse reads, from clang's own depfile (ADR-062 D11). A
-    # DPC++ multi-pass driver run is left without one: the full-content
-    # fallback stands in.
+    # Direct host DPC++ uses the compiler's depfile, including system
+    # headers. A multi-pass run cannot certify its host inputs this way.
     parse_deps = cache_dep_manifest.ParseDeps(
-        enabled=not (dpcpp_multi_context or dpcpp_host_context or _probe_only),
+        enabled=not (dpcpp_multi_context or _probe_only),
         project_roots=(*headers, *extra_includes, *extra_hash_dirs),
     )
 
@@ -558,6 +557,7 @@ def clang_header_dump(
                     *compiler_search_dirs(clang_bin, cpp=cur_fcpp),
                 ),
                 exclude=lambda dep: dep == agg_name,
+                require_depfile=resolved_kind == "host",
             )
             if result.returncode == 0
             else None

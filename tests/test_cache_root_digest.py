@@ -183,6 +183,24 @@ def test_a_depfile_parse_that_got_no_depfile_rejects_a_mid_parse_edit(
         stable.close()
 
 
+@pytest.mark.parametrize("depfile", [None, "", "target:"])
+def test_required_depfile_cannot_be_replaced_by_the_project_witness(
+    tmp_path: Path, depfile: str | None
+) -> None:
+    root = _root(tmp_path)
+    deps = cdm.ParseDeps(project_roots=[root])
+    try:
+        deps.args()
+        if depfile is not None:
+            deps.depfile.write_text(depfile)
+        assert (
+            deps.manifest(search_dirs=(), exclude=lambda _: False, require_depfile=True)
+            is None
+        )
+    finally:
+        deps.close()
+
+
 def test_a_depfile_less_manifest_records_the_pre_parse_content(tmp_path: Path) -> None:
     """The stored witness is the content the parse started from, so an edit
     landing after the parse (between check and store) fails `verify` rather
