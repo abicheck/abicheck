@@ -38,6 +38,8 @@ from typing import Any
 from abicheck.compare.surface_delta import SurfaceDifference, entity_names
 from abicheck.model.change_catalog.assembled import REGISTRY
 from abicheck.model.change_catalog.dimensions import ChangeEntity
+from abicheck.model.cxx_artifact_symbols import cxx_class_artifact_kind
+from abicheck.model.export_entity_name import entity_name_components
 from abicheck.model.owner_recovery import itanium_class_metadata_owner
 from abicheck.model.symbol_ownership import owning_scope_components
 from abicheck.model.synthetic_key import is_synthetic_dtor_key, synthetic_ctor_owner
@@ -111,7 +113,29 @@ def _owner_of(label: str) -> str | None:
     if metadata:
         return metadata
     scope = owning_scope_components(label)
-    return "::".join(scope) if scope else None
+    if scope:
+        return "::".join(scope)
+    return _thunk_owner(label)
+
+
+def _thunk_owner(label: str) -> str | None:
+    """The class a ``_ZTh``/``_ZTv``/``_ZTc`` thunk adjusts into, or ``None``.
+
+    The thunk's operand is the target member's encoding, which
+    :func:`entity_name_components` peels structurally; its scope is the
+    owning class. A template-specialization owner stays ``None``, as in
+    :func:`itanium_class_metadata_owner`, because no finding names the
+    specialization by its bare spelling.
+    """
+    if cxx_class_artifact_kind(label) != "thunk":
+        return None
+    name = entity_name_components(label)
+    if name is None or not name.nested or len(name.components) < 2:
+        return None
+    owner = name.components[:-1]
+    if any(pos < len(owner) for pos in name.template_positions):
+        return None
+    return "::".join(owner)
 
 
 def owner_names(diff: SurfaceDifference) -> frozenset[str]:

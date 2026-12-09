@@ -186,9 +186,11 @@ The `owner` rule took eight pairs to zero residual. What remains:
   `unique_ptr` members emitted weak into the library when the pimpl holder
   changed (`case80`, `case126`): a dependency's code, not this library's
   surface; a candidate for a reasoned scope exclusion, not a finding.
-- **Thunks (15, 4 pairs)**: `_ZThn…`/`_ZTv…` have no structural owner in
-  `model`, so they are not credited; adding thunk support to
-  `owner_recovery` closes them.
+- **Thunks (15, 4 pairs)**: closed 2026-12-09 — a `_ZTh`/`_ZTv`/`_ZTc`
+  thunk is credited to the class it adjusts into, read with
+  `model.export_entity_name.entity_name_components` (which peels the
+  call-offset structurally); a thunk into a template specialization stays
+  uncredited for the reason below. `owner` 89 → 104, thunk residual 0.
 - **Members of class-template specializations (11, 5 pairs)**: the owner
   the parser returns keeps the mangled template arguments
   (`descriptorINS_…EE`), which no finding spells; matching needs the
