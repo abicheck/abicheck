@@ -98,6 +98,33 @@ _GNU_PROCEDURES = """
 {explicit_callback}
   end subroutine
 """
+_INTEL_PROCEDURES = """
+  subroutine machine_argument(input)
+    integer(kind={kind}), intent(in) :: input
+  end subroutine
+  integer(kind={kind}) function machine_result()
+    machine_result = 7
+  end function
+  subroutine machine_stable(input)
+    integer(kind=4), intent(in) :: input
+  end subroutine
+  subroutine machine_array(input)
+    integer(kind={kind}), intent(in) :: input(:)
+  end subroutine
+  subroutine machine_callback(input)
+    interface
+      subroutine input(value)
+        integer(kind={kind}) :: value
+      end subroutine
+    end interface
+  end subroutine
+"""
+_INTEL_EXPECTED = {
+    ("fortran_module_procedure_changed", "witness::machine_argument"),
+    ("fortran_module_procedure_changed", "witness::machine_array"),
+    ("fortran_module_procedure_changed", "witness::machine_callback"),
+    ("fortran_module_procedure_changed", "witness::machine_result"),
+}
 _GNU_OPERATOR_INTERFACES = """
   public :: box, operator({not_equal})
   type :: box
@@ -219,6 +246,7 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
         {},
     )
     operator_controls = {}
+    intel_procedure_controls = {}
     for side, entry in (("old", "retired"), ("new", "replacement")):
         directory = out / side
         directory.mkdir(parents=True, exist_ok=True)
@@ -234,7 +262,10 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                     "  public :: scale, measure, typed, shaped, omittable, passed, extend, add_optional\n"
                     "  public :: pointed, allocated, invoke_abstract, invoke_inline, invoke_with_interface"
                     if gnu
-                    else ""
+                    else (
+                        "  public :: machine_argument, machine_result, machine_stable\n"
+                        "  public :: machine_array, machine_callback"
+                    )
                 ),
                 callback_interfaces=_GNU_CALLBACK_INTERFACES.format(
                     result_kind=8 if changed else 4
@@ -271,7 +302,7 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                     ),
                 )
                 if gnu
-                else "",
+                else _INTEL_PROCEDURES.format(kind=8 if changed else 4),
             )
         )
         subprocess.run(
@@ -326,6 +357,42 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                 + _GNU_OPERATOR_CALLER.format(token="/=")
                 + "end program\n",
             )
+        else:
+            variant_callers[side].update(
+                {
+                    label: _check_caller(
+                        [*compiler_command, "-warn", "errors"],
+                        directory,
+                        f"caller_{label}",
+                        f"program caller\nuse witness\n{body}\nend program\n",
+                    )
+                    for label, body in (
+                        (
+                            "machine_argument",
+                            "integer(kind=4) :: input\ninput = 1\ncall machine_argument(input)",
+                        ),
+                        (
+                            "machine_result",
+                            "integer, parameter :: check = 1 / merge(1, 0, kind(machine_result()) == 4)",
+                        ),
+                        (
+                            "machine_array",
+                            "integer(kind=4) :: input(2)\ninput = 1\ncall machine_array(input)",
+                        ),
+                        (
+                            "machine_callback",
+                            "call machine_callback(frozen_callback)\ncontains\n"
+                            "subroutine frozen_callback(value)\ninteger(kind=4) :: value\nend subroutine",
+                        ),
+                    )
+                }
+            )
+            intel_procedure_controls[side] = _check_caller(
+                compiler_command,
+                directory,
+                "caller_machine_stable",
+                "program caller\nuse witness, only: machine_stable\ncall machine_stable(1_4)\nend program\n",
+            )
         module, snapshot = directory / "witness.mod", directory / "witness.json"
         subprocess.run(
             [*command, "dump", str(module), "-o", str(snapshot)], check=True, env=env
@@ -345,6 +412,9 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
         result["stable_operator_caller_exit"] = operator_controls
         ok &= all(code == 0 for code in optional_callers.values())
         ok &= all(code == 0 for code in operator_controls.values())
+    else:
+        result["intel_stable_procedure_caller_exit"] = intel_procedure_controls
+        ok &= all(code == 0 for code in intel_procedure_controls.values())
     for mode, inputs in (("live", modules), ("stored", snapshots)):
         output = out / f"{mode}.json"
         compared = subprocess.run(
@@ -358,7 +428,7 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
         (out / f"{mode}.log").write_text(compared.stdout + compared.stderr)
         report = json.loads(output.read_text())
         findings = {(row["kind"], row["symbol"]) for row in report["changes"]}
-        ok &= findings == (_EXPECTED | _GNU_EXPECTED if gnu else _EXPECTED)
+        ok &= findings == (_EXPECTED | (_GNU_EXPECTED if gnu else _INTEL_EXPECTED))
         ok &= compared.returncode == 2 and report["verdict"] == "API_BREAK"
         result[mode] = {"exit": compared.returncode, "findings": sorted(findings)}
     result["matches"] = ok

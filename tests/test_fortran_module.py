@@ -269,6 +269,11 @@ def test_fortran_module_comparison_live_and_stored(tmp_path):
     assert module["imports"] == [
         "alias",
         "enabled",
+        "machine_argument",
+        "machine_array",
+        "machine_callback",
+        "machine_result",
+        "machine_stable",
         "retired",
         "stable",
         "stable_generic",
@@ -283,6 +288,9 @@ def test_fortran_module_comparison_live_and_stored(tmp_path):
         {"name": "enabled", "kind": 4, "value": True},
         {"name": "unchanged", "kind": 4, "value": False},
     ]
+    procedures = {entry["name"]: entry for entry in module["machine_procedures"]}
+    assert len(procedures["machine_argument"]["arguments"]) == 1
+    assert procedures["machine_result"]["is_function"]
 
 
 @pytest.mark.integration

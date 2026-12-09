@@ -12,6 +12,7 @@ from ..model.fortran_module import (
     FortranGeneric,
     FortranIntegerParameter,
     FortranLogicalParameter,
+    FortranMachineProcedure,
     FortranModule,
     FortranProcedure,
     FortranRecord,
@@ -53,6 +54,24 @@ def _string_tuple(value: Any) -> tuple[str, ...]:
     ):
         raise TypeError("invalid Fortran module list of names")
     return tuple(value)
+
+
+def _decode_machine_procedure(
+    name: str, entry: dict[str, Any]
+) -> FortranMachineProcedure:
+    function, result, args = (
+        entry.get("is_function"),
+        entry.get("result_type"),
+        entry.get("arguments"),
+    )
+    if (
+        type(function) is not bool
+        or not isinstance(result, str)
+        or not isinstance(args, (list, tuple))
+        or any(not isinstance(argument, str) for argument in args)
+    ):
+        raise TypeError("invalid Fortran machine procedure")
+    return FortranMachineProcedure(name, function, result, tuple(args))
 
 
 def _decode_callback(value: Any) -> FortranCallback | None:
@@ -240,6 +259,12 @@ def _decode(document: Any) -> FortranModule:
         ),
         _decode_operators(document),
         tuple(logicals),
+        tuple(
+            _decode_machine_procedure(name, entry)
+            for name, entry in _named_records(
+                document, "machine_procedures", import_names
+            ).items()
+        ),
     )
 
 
@@ -250,6 +275,7 @@ def _encode(module: FortranModule) -> dict[str, Any]:
     for field in (
         "integer_parameters",
         "logical_parameters",
+        "machine_procedures",
         "procedures",
         "generics",
         "records",

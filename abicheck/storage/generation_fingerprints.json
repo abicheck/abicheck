@@ -86,7 +86,8 @@
       "abicheck/extract/export_table_read.py": "60fbf398e40df9cd48a9146ae1b79910cb7da865015a171405a727284848f7bd",
       "abicheck/extract/extraction_limitations.py": "c3fa55fc5bf7e22fcdb3c32df9165f8c4d4724395959f7e7f5446d3424066980",
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
-      "abicheck/extract/fortran_module.py": "0bfcbf470444cc090c2cf4e6b636f7af050ec30b71eb44a313d08cedd1137912",
+      "abicheck/extract/fortran_ifx_procedures.py": "8f20d9c3e41fd0521d7c8d596f59961151faf89c43486052f804ac6df7210bc0",
+      "abicheck/extract/fortran_module.py": "24c15e2e31eab1a075fcb20f71153295adedf4b411d5f2e73dfc0eb7ddc7755e",
       "abicheck/extract/fortran_record_layout.py": "c8380ea158c9e9986ac01874788df5beb3119f864f6598a4587baa9d4106b926",
       "abicheck/extract/header_ast_backend.py": "f4780958fa3781a21ea52af883047a2d175d3484d5b80b011ec7494029fb6696",
       "abicheck/extract/header_ast_cache_producers.py": "87cba35ec2efc3f933bb35c37d2f92080679d57d791d33e2417f637854e6fe81",
@@ -317,9 +318,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "c2cfbb56eeb63dc795b6350a703e731428bf9dd215228da462d89e560475ac89",
+    "fingerprint": "3b3cfb5d1620a8e97c6ab867f2e42d74109f038be7633e4ca81dfac93e078ee1",
     "generation": 145,
-    "reason": "Keep scalar return and formal-argument ABI facts through binary-depth projection"
+    "reason": "Capture Intel Fortran module procedure-pointer DWARF as comparative machine signatures"
   },
   "resolver": {
     "files": {

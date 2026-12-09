@@ -46,6 +46,16 @@ class FortranProcedure:
 
 
 @dataclass(frozen=True, slots=True)
+class FortranMachineProcedure:
+    """Compiler-emitted procedure type with ordered machine parameter slots."""
+
+    name: str
+    is_function: bool
+    result_type: str
+    arguments: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class FortranGeneric:
     name: str
     specifics: tuple[str, ...]
@@ -82,3 +92,4 @@ class FortranModule:
     # None denotes a compiler format or snapshot without operator evidence.
     operators: tuple[FortranGeneric, ...] | None = None
     logical_parameters: tuple[FortranLogicalParameter, ...] = ()
+    machine_procedures: tuple[FortranMachineProcedure, ...] = ()

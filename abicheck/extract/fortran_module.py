@@ -29,6 +29,7 @@ from ..model.fortran_module import (
     FortranProcedure,
     FortranRecord,
 )
+from .fortran_ifx_procedures import read_ifx_procedures
 
 _IDENTIFIER = re.compile(rb"[A-Za-z][A-Za-z0-9_]{0,62}")
 _TABLE_ROW = struct.Struct("<4I")
@@ -231,7 +232,6 @@ def read_intel_fortran_module(path: Path, includes: Sequence[Path]) -> FortranMo
         )
     command = [
         os.path.abspath(compiler),
-        "-syntax-only",
         "-I",
         str(path.resolve().parent),
     ]
@@ -240,13 +240,22 @@ def read_intel_fortran_module(path: Path, includes: Sequence[Path]) -> FortranMo
     confirmed = set()
     with TemporaryDirectory(prefix="abicheck-ifx-") as directory:
         source = Path(directory) / "abi_probe.f90"
+        syntax_command = [command[0], "-syntax-only", *command[1:]]
         # A successful module-only import distinguishes an empty public name
         # inventory from a probe failing before it reaches any USE ONLY names.
-        _probe(command, source, module, ())
+        _probe(syntax_command, source, module, ())
         for start in range(0, len(candidates), _BATCH_SIZE):
             confirmed.update(
-                _probe(command, source, module, candidates[start : start + _BATCH_SIZE])
+                _probe(
+                    syntax_command,
+                    source,
+                    module,
+                    candidates[start : start + _BATCH_SIZE],
+                )
             )
+        machine_procedures = read_ifx_procedures(
+            command, source, module, data, table, definitions, confirmed
+        )
     imports = tuple(sorted(confirmed))
     integers, logicals = [], []
     for name in imports:
@@ -259,7 +268,11 @@ def read_intel_fortran_module(path: Path, includes: Sequence[Path]) -> FortranMo
         elif isinstance(parameter, FortranLogicalParameter):
             logicals.append(parameter)
     return FortranModule(
-        module, imports, tuple(integers), logical_parameters=tuple(logicals)
+        module,
+        imports,
+        tuple(integers),
+        logical_parameters=tuple(logicals),
+        machine_procedures=machine_procedures,
     )
 
 

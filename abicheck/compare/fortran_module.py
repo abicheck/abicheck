@@ -8,6 +8,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.fortran_module import (
     FortranArgument,
     FortranCallback,
+    FortranMachineProcedure,
     FortranModule,
     FortranProcedure,
     FortranRecord,
@@ -39,8 +40,49 @@ def _diff_fortran_module(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         names
         + _diff_scalar_parameters(before, after)
         + _diff_interfaces(before, after)
+        + _diff_machine_procedures(before, after)
         + _diff_records(before, after)
     )
+
+
+def _machine_shape(procedure: FortranMachineProcedure) -> str:
+    arguments = ", ".join(argument or "?" for argument in procedure.arguments)
+    if procedure.is_function:
+        return f"function({arguments}) -> {procedure.result_type or '?'}"
+    return f"subroutine({arguments})"
+
+
+def _machine_procedure_changed(
+    old: FortranMachineProcedure, new: FortranMachineProcedure
+) -> bool:
+    return (
+        old.is_function != new.is_function
+        or len(old.arguments) != len(new.arguments)
+        or bool(
+            old.result_type and new.result_type and old.result_type != new.result_type
+        )
+        or any(
+            left and right and left != right
+            for left, right in zip(old.arguments, new.arguments)
+        )
+    )
+
+
+def _diff_machine_procedures(
+    before: FortranModule, after: FortranModule
+) -> list[Change]:
+    old = {entry.name: entry for entry in before.machine_procedures}
+    new = {entry.name: entry for entry in after.machine_procedures}
+    return [
+        make_change(
+            ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED,
+            symbol=f"{before.name}::{name}",
+            old=_machine_shape(old[name]),
+            new=_machine_shape(new[name]),
+        )
+        for name in sorted(old.keys() & new.keys())
+        if _machine_procedure_changed(old[name], new[name])
+    ]
 
 
 def _scalar_parameter_literals(module: FortranModule) -> dict[str, str]:
