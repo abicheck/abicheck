@@ -217,6 +217,28 @@ class LlvmBitcodeAdapter:
         )
 
 
+class IntelFortranModuleAdapter:
+    """Standalone Intel Fortran compiler module."""
+
+    format = "intel-fortran-module"
+
+    def extract(self, request: NativeExtractRequest) -> AbiSnapshot:
+        from ...errors import ValidationError
+        from ...extract.fortran_module import read_intel_fortran_module
+        from ...model import AbiSnapshot
+
+        if request.headers or request.dump_manifest is not None or request.dwarf_only:
+            raise ValidationError(
+                "Intel Fortran modules do not accept host headers or DWARF"
+            )
+        return AbiSnapshot(
+            library=request.path.name,
+            version=request.version,
+            platform=self.format,
+            fortran_module=read_intel_fortran_module(request.path, request.includes),
+        )
+
+
 #: PE and Mach-O. The ELF adapter lives with its extractor in
 #: ``workflows.dump.native``, which composes the full registry
 #: (``workflows.dump.native.FORMAT_ADAPTERS``).
@@ -225,4 +247,5 @@ DEFAULT_ADAPTERS: Mapping[str, BinaryFormatAdapter] = {
     "macho": MachoAdapter(),
     "spirv": SpirvAdapter(),
     "llvm-bitcode": LlvmBitcodeAdapter(),
+    "intel-fortran-module": IntelFortranModuleAdapter(),
 }

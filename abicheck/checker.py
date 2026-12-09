@@ -28,7 +28,7 @@ from . import (
 )
 from .checker_types import DiffResult
 from .comparability import check_contracts_comparable, comparability_outcome
-from .compare import llvm_bitcode  # noqa: F401
+from .compare import fortran_module, llvm_bitcode  # noqa: F401
 from .compare.debug_layout_view import (
     advanced_dwarf_support,
     debug_layout_view as _debug_layout_view,

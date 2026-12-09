@@ -66,6 +66,26 @@ _OBS_BHS = observable(
 
 SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
+        "fortran_module_name_added",
+        _C,
+        impact="Fortran consumers can import an additional name from the module.",
+        description_template="Fortran module import added: {symbol}",
+        entity=_ENT.SOURCE,
+        operation=_OP.ADDED,
+        contract_subject=_CS.DECLARATION,
+        observable_at=(_OBS_B,),
+    ),
+    _E(
+        "fortran_module_name_removed",
+        _A,
+        impact="Fortran consumers using this named import can no longer compile against the module.",
+        description_template="Fortran module import removed: {symbol}",
+        entity=_ENT.SOURCE,
+        operation=_OP.REMOVED,
+        contract_subject=_CS.DECLARATION,
+        observable_at=(_OBS_B,),
+    ),
+    _E(
         "module_reexport_removed",
         _R,
         impact="A public C++ module lost a direct re-export of another named "

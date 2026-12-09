@@ -94,6 +94,8 @@ def detect_binary_format(path: str | Path) -> str | None:
             magic = f.read(4)
     except OSError:
         return None
+    if Path(path).suffix.lower() == ".mod" and magic == b"\x0d\x00\x01\x00":
+        return "intel-fortran-module"
     return classify_magic(magic)
 
 

@@ -10,13 +10,27 @@ from ..errors import SnapshotError
 from ..model.availability import FactStatus
 from ..model.fact import Fact
 from .extension_fact_types import ExtensionFact
+from .fortran_module_facts import FORTRAN_MODULE
 from .llvm_bitcode_facts import LLVM_BITCODE
 from .sycl_extension_facts import STANDALONE_SPIRV
 
 STANDALONE_MODULE_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("standalone_spirv", STANDALONE_SPIRV),
     ("llvm_bitcode", LLVM_BITCODE),
+    ("fortran_module", FORTRAN_MODULE),
 )
+
+_MODULE_LABELS = {
+    "standalone_spirv": "Standalone SPIR-V",
+    "llvm_bitcode": "LLVM bitcode",
+    "fortran_module": "Intel Fortran module",
+}
+
+
+def refuse_flat_module_snapshot(snapshot: Any) -> None:
+    for attr, _ in STANDALONE_MODULE_FACTS:
+        if getattr(snapshot, attr, None) is not None:
+            raise SnapshotError(f"{_MODULE_LABELS[attr]} requires a sectioned snapshot")
 
 
 def sync_standalone_modules(
@@ -38,7 +52,6 @@ def apply_standalone_modules(
         if module.status is FactStatus.PRESENT:
             setattr(snapshot, attr, module.value)
         elif module.status is FactStatus.FAILED and not binary_blocked:
-            label = (
-                "standalone SPIR-V" if attr == "standalone_spirv" else "LLVM bitcode"
+            raise SnapshotError(
+                f"snapshot's {_MODULE_LABELS[attr]} inventory is unreadable"
             )
-            raise SnapshotError(f"snapshot's {label} inventory is unreadable")

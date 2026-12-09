@@ -52,6 +52,7 @@ if TYPE_CHECKING:
     from .dwarf_facts import AdvancedDwarfMetadata, DwarfMetadata
     from .elf_facts import ElfMetadata
     from .extraction_scope import ExtractionScope
+    from .fortran_module import FortranModule
     from .identity import EntityId
     from .kabi_facts import KabiMetadata
     from .llvm_bitcode import LlvmBitcodeModule
@@ -330,10 +331,9 @@ class AbiSnapshot:
     platform: str | None = None
     standalone_spirv: SpirvEntryPoints | None = field(default=None, kw_only=True)
     llvm_bitcode: LlvmBitcodeModule | None = field(default=None, kw_only=True)
+    fortran_module: FortranModule | None = field(default=None, kw_only=True)
 
-    # Phase 4: language profile — detected from symbol mangling / extern "C" annotations.
-    # None = unknown / mixed / not yet detected.
-    # Populated by detect_profile() in pipeline or by the dumper.
+    # Language profile inferred from mangling or explicit linkage. None is unknown.
     language_profile: str | None = None  # "c" | "cpp" | "sycl" | None
 
     # ADR-024 §D5.3 — structured confidence signal for header-scope resolution.

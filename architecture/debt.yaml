@@ -322,7 +322,7 @@
     },
     {
       "path": "abicheck/comparability.py",
-      "baseline_lines": 1305,
+      "baseline_lines": 1303,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",

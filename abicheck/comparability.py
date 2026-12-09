@@ -1199,17 +1199,15 @@ def check_contracts_comparable(
     :func:`comparability_sequences.scope_header_delta` realigns the two
     sides by directory prefix before attributing the change.
 
-    Profile drift is checked after extraction because the probed compiler
-    identity and resolved includes come from the parse.
-
-    ``diagnostic=True`` (ADR-050's ``--diagnostic-comparison`` escape hatch)
-    downgrades a hard-fail into a :class:`ComparabilityMismatch` descriptor
-    returned to the caller instead of raised — the one sanctioned way to
-    force a tentative diff through a genuine contract mismatch. ``None`` is
-    returned (in either mode) when the pair is comparable.
+    Profile drift is checked after extraction, when compiler and include facts are available.
+    ``diagnostic=True`` returns a :class:`ComparabilityMismatch` instead of raising
+    for a contract mismatch. Comparable inputs return ``None``.
     """
     if (old.platform == "spirv") != (new.platform == "spirv"):
         raise ValidationError("Standalone SPIR-V requires another standalone module")
+    fortran = "intel-fortran-module"
+    if (old.platform == fortran) != (new.platform == fortran):
+        raise ValidationError("Intel Fortran requires another Intel Fortran module")
     # Evaluate the checks in order so the first mismatch wins.
     checks: tuple[Callable[[], ComparabilityMismatch | None], ...] = (
         lambda: _check_dependency_scope_comparable(old, new),

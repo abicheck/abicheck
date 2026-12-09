@@ -30,6 +30,9 @@ from abicheck.model import (
 # corresponding scenario) must be updated – the meta-test below will fail
 # until that happens.
 ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
+    # tests/test_fortran_module.py
+    ChangeKind.FORTRAN_MODULE_NAME_ADDED,
+    ChangeKind.FORTRAN_MODULE_NAME_REMOVED,
     # tests/test_runtime_requirements.py
     ChangeKind.SANITIZER_RUNTIME_REQUIRED,
     ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,

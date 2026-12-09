@@ -212,6 +212,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "stdlib_impl": frozenset(["binary", "declarations", "types"]),
     "standalone_spirv": frozenset(["binary"]),
     "llvm_bitcode": frozenset(["binary"]),
+    "fortran_module": frozenset(["binary"]),
     "sycl": frozenset(["declarations"]),
     "symbol_renames": frozenset(
         ["binary", "declarations", "layout", "provenance", "types"]

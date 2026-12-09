@@ -133,8 +133,8 @@ def _dump_is_cacheable(req: DumpCacheRequest) -> bool:
     lookup happens *before* extraction even runs.
     """
     return (
-        # The selected libLLVM can change independently of the module bytes.
-        req.binary_fmt != "llvm-bitcode"
+        # Module readers and Fortran dependency modules can change independently.
+        req.binary_fmt not in {"llvm-bitcode", "intel-fortran-module"}
         and req.pdb_path is None
         and not req.dwarf_only
         and not req.debug_roots

@@ -318,6 +318,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "standalone_spirv": _NONE,
     "llvm_bitcode": _NONE,
+    "fortran_module": _NONE,
     "sycl": _NONE,
     "time64_abi": DetectorInputs(
         tolerates={

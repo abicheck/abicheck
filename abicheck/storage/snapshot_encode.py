@@ -50,6 +50,7 @@ from .snapshot_record_compaction import compact_records
 from .snapshot_runtime_only import RUNTIME_ONLY_SNAPSHOT_FIELDS
 from .snapshot_schema_versions import SCHEMA_VERSION
 from .snapshot_section_stream import sectioned_document_stream
+from .standalone_module_facts import refuse_flat_module_snapshot
 from .surface_graph_codec import drop_shared_source_graph, encode_surface_graph
 from .wire_extensions import (
     WireExtensions,
@@ -413,10 +414,7 @@ def snapshot_to_dict(snap: AbiSnapshot) -> dict[str, Any]:
     the flat document.
     """
     refuse_lossy_flattening(snap)
-    if snap.standalone_spirv is not None:
-        raise SnapshotError("Standalone SPIR-V requires a sectioned snapshot")
-    if snap.llvm_bitcode is not None:
-        raise SnapshotError("LLVM bitcode requires a sectioned snapshot")
+    refuse_flat_module_snapshot(snap)
     _refuse_macho_object_sizes(snap)
     return _snapshot_to_dict(snap, _encode_value)
 

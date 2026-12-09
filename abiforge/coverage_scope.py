@@ -181,6 +181,12 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         "cross-layer comparison where the two sides provide different evidence levels",
         names=frozenset({"layer_coverage_asymmetric"}),
     ),
+    ScopeBucket(
+        "intel_fortran_module_replay",
+        False,
+        "requires Intel ifx compiler modules and runs in abiforge.run.fortran_modules",
+        names=frozenset({"fortran_module_name_added", "fortran_module_name_removed"}),
+    ),
     # --- named, out of scope: L4/L5 source kinds two builds of one corpus
     # library with sources (a ``sources`` config) cannot reach.
     ScopeBucket(

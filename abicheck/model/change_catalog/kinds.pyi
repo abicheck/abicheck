@@ -239,6 +239,8 @@ class ChangeKind(StrEnum):
     SYCL_SPEC_CONSTANT_DEFAULT_CHANGED = 'sycl_spec_constant_default_changed'
     SYCL_DEVICE_EXPORT_REMOVED = 'sycl_device_export_removed'
     SYCL_DEVICE_FUNCTION_ABI_CHANGED = 'sycl_device_function_abi_changed'
+    FORTRAN_MODULE_NAME_ADDED = 'fortran_module_name_added'
+    FORTRAN_MODULE_NAME_REMOVED = 'fortran_module_name_removed'
     SYCL_PLUGIN_SEARCH_PATH_CHANGED = 'sycl_plugin_search_path_changed'
     SYCL_RUNTIME_VERSION_CHANGED = 'sycl_runtime_version_changed'
     SYCL_BACKEND_DRIVER_REQ_CHANGED = 'sycl_backend_driver_req_changed'
