@@ -39,6 +39,7 @@ from collections.abc import Mapping
 from .binary_fingerprint import (
     _MIN_SYMBOL_SIZE,
     FunctionFingerprint,
+    PartitionedRenameKey,
     match_renamed_functions,
 )
 from .compare.namespace_move import (  # noqa: F401  (public-surface re-exports)
@@ -390,7 +391,9 @@ def _plausible_rename(old_name: str, new_name: str) -> bool:
     return sig_match and _shared_affix_len(base_a, base_b) >= _RENAME_MIN_SHARED_AFFIX
 
 
-def _plausible_rename_keys(name: str) -> tuple[tuple[object, ...], ...]:
+def _plausible_rename_keys(
+    name: str,
+) -> tuple[tuple[object, ...] | PartitionedRenameKey, ...]:
     """Blocking keys for :func:`_plausible_rename`: it accepts a pair only
     when their key sets intersect (``match_renamed_functions``' contract).
 
@@ -404,8 +407,8 @@ def _plausible_rename_keys(name: str) -> tuple[tuple[object, ...], ...]:
     return (
         ("name", name),
         ("leaf", variant, leaf),
-        ("prefix", variant, params, ret, base[:length]),
-        ("suffix", variant, params, ret, base[-length:]),
+        PartitionedRenameKey(("prefix", variant, params, ret, base[:length]), base),
+        PartitionedRenameKey(("suffix", variant, params, ret, base[-length:]), base),
     )
 
 

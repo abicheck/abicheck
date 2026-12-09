@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import bisect
 from collections.abc import Callable, Hashable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # ---------------------------------------------------------------------------
 # Data models
@@ -203,6 +203,14 @@ def match_renamed_functions(
     return candidates
 
 
+@dataclass(frozen=True)
+class PartitionedRenameKey:
+    """A shared blocking key that matches only across distinct partitions."""
+
+    key: tuple[Hashable, ...]
+    partition: str = field(compare=False)
+
+
 class _KeyedBuckets:
     """Each size bucket's entries, indexed by ``name_keys``, built lazily per
     size: ``partners(size, old_name)`` is the subset of the bucket sharing a
@@ -218,7 +226,7 @@ class _KeyedBuckets:
     ) -> None:
         self._by_size = by_size
         self._keys = name_keys
-        self._index: dict[int, dict[Hashable, list[int]]] = {}
+        self._index: dict[int, dict[Hashable, dict[str | None, list[int]]]] = {}
 
     def partners(
         self, size: int, old_name: str
@@ -231,10 +239,16 @@ class _KeyedBuckets:
             index = self._index[size] = {}
             for pos, (name, _fp) in enumerate(bucket):
                 for key in set(self._keys(name)):
-                    index.setdefault(key, []).append(pos)
+                    group = (
+                        key.partition if isinstance(key, PartitionedRenameKey) else None
+                    )
+                    index.setdefault(key, {}).setdefault(group, []).append(pos)
         positions: set[int] = set()
         for key in self._keys(old_name):
-            positions.update(index.get(key, ()))
+            blocked = key.partition if isinstance(key, PartitionedRenameKey) else None
+            for group, entries in index.get(key, {}).items():
+                if blocked is None or group != blocked:
+                    positions.update(entries)
         return [bucket[pos] for pos in sorted(positions)]
 
 
