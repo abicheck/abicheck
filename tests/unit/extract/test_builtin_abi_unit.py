@@ -150,9 +150,11 @@ _LP64 = BuiltinAbi(plain_char_unsigned=False, layout=_lp64_layout())
 @pytest.fixture(autouse=True)
 def _fresh_probe_memos() -> Any:
     """The probes are process-lifetime memos; each test starts from empty."""
+    builtin_abi._plain_char_probe.cache_clear()
     plain_char_is_unsigned.cache_clear()
     probe_builtin_abi.cache_clear()
     yield
+    builtin_abi._plain_char_probe.cache_clear()
     plain_char_is_unsigned.cache_clear()
     probe_builtin_abi.cache_clear()
 
@@ -770,3 +772,34 @@ def test_garbled_probe_output_gives_no_layout(
         _run_step(stdout=line + "\n"),
     )
     assert probe_builtin_abi("cc", ("-m32",)) is None
+
+
+@pytest.mark.parametrize(
+    ("compiler_error", "expected_cacheable"),
+    [
+        (
+            "icpx: error: '-x c' must not be used in conjunction with '-fsycl', which expects C++ source",
+            True,
+        ),
+        ("icpx: error: unable to execute command", False),
+        ("icpx: error: no such file or directory: 'required-header.h'", False),
+    ],
+)
+def test_dpcpp_host_builtin_rejection_keeps_the_existing_evidence(
+    monkeypatch: pytest.MonkeyPatch, compiler_error: str, expected_cacheable: bool
+) -> None:
+    from abicheck.extract import cache_dep_manifest
+    from abicheck.extract.headers.clang.backend import _builtin_abi_for_context
+
+    options = ("-fsycl", "-m32")
+    runner = _install(
+        monkeypatch,
+        {
+            "argv": ("icpx", *options, "-dM", "-E", "-x", "c", os.devnull),
+            "returns": proc(stderr=compiler_error, returncode=1),
+        },
+    )
+    with cache_dep_manifest.recording() as recording:
+        assert _builtin_abi_for_context("icpx", options, "host") is None
+    assert (recording.manifest() is not None) is expected_cacheable
+    runner.assert_exhausted()

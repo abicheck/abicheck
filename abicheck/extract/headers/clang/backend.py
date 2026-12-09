@@ -58,7 +58,7 @@ from ....storage.header_ast_cache import (
     store_cached_ast,
 )
 from ... import cache_dep_manifest
-from ...builtin_abi import probe_builtin_abi
+from ...builtin_abi import BuiltinAbi, dpcpp_rejects_c_probe, probe_builtin_abi
 from ...cache_input_digest import compiler_search_dirs
 from ...compiler_driver import (
     clang_bin_is_explicitly_configured as _clang_bin_is_explicitly_configured,
@@ -159,6 +159,20 @@ def probe_option_tokens(
             continue
         kept.append(token)
     return tuple(kept)
+
+
+def _builtin_abi_for_context(
+    clang_bin: str, options: tuple[str, ...], frontend_context: str | None
+) -> BuiltinAbi | None:
+    builtin_abi = probe_builtin_abi(clang_bin, options)
+    # The C probe cannot establish evidence in this DPC++ mode. Keep the
+    # evidence absent, but do not treat the driver's explicit refusal as a
+    # transient failure. The AST still has its own dependency manifest.
+    if builtin_abi is None and not (
+        frontend_context == "host" and dpcpp_rejects_c_probe(clang_bin, options)
+    ):
+        cache_dep_manifest.note_uncacheable()
+    return builtin_abi
 
 
 def resolve_clang_langmode(
@@ -707,11 +721,11 @@ class ClangBackend:
             # The same options the parse was given, in the same order (the
             # ``gcc_options`` string, then ``gcc_option_tokens``): a probe that
             # drops ``-m32`` measures the host's builtins, not the parsed target's.
-            parser.builtin_abi = probe_builtin_abi(
-                str(clang_bin), probe_option_tokens(r.gcc_options, r.gcc_option_tokens)
+            parser.builtin_abi = _builtin_abi_for_context(
+                str(clang_bin),
+                probe_option_tokens(r.gcc_options, r.gcc_option_tokens),
+                resolved_kind,
             )
-            if parser.builtin_abi is None:
-                cache_dep_manifest.note_uncacheable()
             if resolved_kind is None:  # a DPC++ dump keeps these facts unset
                 parser.enum_underlying_types = probe_enum_types(
                     r,
