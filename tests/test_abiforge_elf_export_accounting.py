@@ -55,3 +55,37 @@ def test_export_accounting_includes_parameter_changes_and_dependency_leaks(tmp_p
     assert attributed["_ZNSt6vectorIiSaIiEE7reserveEm"] == [
         "symbol_leaked_from_dependency_changed"
     ]
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="requires GNU ELF tools")
+def test_archive_pair_accounts_for_removed_index_names(tmp_path):
+    if any(shutil.which(tool) is None for tool in ("cc", "ar", "readelf")):
+        pytest.skip("requires cc, ar and GNU readelf")
+    archives = []
+    removed = (
+        "int withdrawn(void) { return 1; }\n"
+        'int runtime_def(void) __asm__("_ZSt3foov");\n'
+        "int runtime_def(void) { return 2; }"
+    )
+    for side, extra in (("old", removed), ("new", "")):
+        obj = tmp_path / f"{side}.o"
+        archive = tmp_path / f"{side}.a"
+        subprocess.run(
+            ["cc", "-c", "-x", "c", "-", "-o", str(obj)],
+            input=f"int retained(void) {{ return 0; }}\n{extra}",
+            text=True,
+            check=True,
+        )
+        subprocess.run(["ar", "rcs", str(archive), str(obj)], check=True)
+        archives.append(archive)
+
+    result = account(*archives, tmp_path / "report", 60)
+    assert result["status"] == "measured"
+    assert result["verdict"] == "BREAKING"
+    assert result["expected"] == 2
+    assert result["attributed"] == {
+        "_ZSt3foov": ["func_removed_elf_only"],
+        "withdrawn": ["func_removed_elf_only"],
+    }
+    assert result["missing"] == []

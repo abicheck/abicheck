@@ -99,9 +99,8 @@ class GenerationStep:
 
 _RESOLVER_HEAD = GenerationStep(
     GenerationAxis.RESOLVER,
-    7,
-    "Declaration reconciliation requires structural evidence beyond inbound "
-    "references alone.",
+    8,
+    "Resolve two regular ELF archives as a pair using their linker indexes.",
 )
 
 _SOURCE_HEAD = GenerationStep(

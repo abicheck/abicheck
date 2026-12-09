@@ -25,6 +25,13 @@ EXPORT_FINDINGS = frozenset(
 
 
 def readelf_names(path: Path) -> set[str]:
+    with path.open("rb") as stream:
+        is_archive = stream.read(8) == b"!<arch>\n"
+    if is_archive:
+        result = subprocess.check_output(
+            ["readelf", "--archive-index", path], text=True
+        )
+        return {line.strip() for line in result.splitlines() if line.startswith("\t")}
     result = subprocess.check_output(
         ["readelf", "--wide", "--dyn-syms", path], text=True
     )

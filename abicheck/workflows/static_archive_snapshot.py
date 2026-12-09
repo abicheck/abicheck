@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""A static archive as the ``compare --no-baseline`` operand (ADR-086).
+"""Static archive operands for ``compare`` (ADR-086).
 
 ``compare --no-baseline libfoo.a -H include/`` audits declared-vs-defined:
 the public headers are parsed exactly as a header-only dump parses them
@@ -24,13 +24,12 @@ read from the archive: it has no dynamic section, so SONAME, symbol
 versioning and visibility stay unobserved, and the snapshot says so through
 :attr:`~abicheck.model.AbiSnapshot.static_archive`.
 
-Every other command keeps rejecting an archive (``resolve_input``'s own
-error); only the no-baseline audit opts in, through ``static_archive=True``.
+Two archives can also be compared using their linker indexes.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from ..errors import ValidationError
 
@@ -41,6 +40,7 @@ if TYPE_CHECKING:
     from ..model import AbiSnapshot
 
 __all__ = ["STATIC_ARCHIVE_NOTICE", "dump_static_archive_snapshot"]
+StaticArchiveMode = Literal["compare"] | bool
 
 #: The run-level notice (``AbiSnapshot.load_notices`` ->
 #: ``DiffResult.coverage_warnings``) naming what an archive cannot show.
@@ -64,14 +64,15 @@ def dump_static_archive_snapshot(
     header_backend: str = "auto",
     compile: CompileContext | None = None,
     include_dependencies: bool = False,
+    mode: StaticArchiveMode = True,
 ) -> AbiSnapshot:
     """Build the audit snapshot for the static archive at *path*.
 
     Raises :class:`ValidationError` -- never returns an empty export table --
     when the archive cannot answer "what does it define": no symbol index
     (the message says to run ``ranlib``), a thin archive, or members that
-    are not all ELF objects of one target. Headers are required: without a
-    declared surface there is nothing for the audit to compare.
+    are not all ELF objects of one target. The declared-vs-defined audit
+    also requires public headers.
     """
     from ..dry_run_estimate import expand_header_inputs
     from ..extract.ar_archive import (
@@ -81,6 +82,7 @@ def dump_static_archive_snapshot(
     )
     from ..extract.ar_archive_format import ArchiveFormatError
     from ..header_only_dump import build_header_only_snapshot
+    from ..model import AbiSnapshot
     from .snapshot_factory import (
         DependencyScopeInputs,
         ProvenanceInputs,
@@ -95,25 +97,29 @@ def dump_static_archive_snapshot(
     if read.status != ARCHIVE_EXPORTS_READ:
         raise ValidationError(f"static archive '{path}': {read.reason}.")
     resolved_headers = expand_header_inputs(headers)
-    if not resolved_headers:
+    if not resolved_headers and mode != "compare":
         raise ValidationError(
             f"static archive '{path}' needs public headers (-H/--header): the "
             "archive audit compares the declared surface against the archive's "
             "symbol index, and there is no declared surface without headers."
         )
 
-    snap = build_header_only_snapshot(
-        library_hint=path,
-        version=version,
-        headers=resolved_headers,
-        extra_includes=list(includes),
-        dump_manifest=None,
-        backend=header_backend,
-        compile=compile,
-        lang=lang,
-        lang_explicit=lang_explicit,
-        public_headers=list(public_headers or []),
-        public_header_dirs=list(public_header_dirs or []),
+    snap = (
+        build_header_only_snapshot(
+            library_hint=path,
+            version=version,
+            headers=resolved_headers,
+            extra_includes=list(includes),
+            dump_manifest=None,
+            backend=header_backend,
+            compile=compile,
+            lang=lang,
+            lang_explicit=lang_explicit,
+            public_headers=list(public_headers or []),
+            public_header_dirs=list(public_header_dirs or []),
+        )
+        if resolved_headers
+        else AbiSnapshot(library=path.name, version=version, language_profile=lang)
     )
     snap = finish_snapshot(
         snap,

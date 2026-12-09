@@ -1,7 +1,7 @@
 # ADR-086: A Static Archive Is a `compare --no-baseline` Audit Operand, Read Through Its Own Symbol Index
 
 **Date:** 2026-10-22
-**Status:** Accepted (2026-10-23) — implemented (`compare --no-baseline LIB.a -H include/`). Every other command still rejects an archive.
+**Status:** Accepted (2026-10-23) — implemented (`compare --no-baseline LIB.a -H include/`). Two regular ELF archives also support paired comparison of their linker indexes.
 
 Governed by: [ADR-061](061-responsibility-package-architecture.md) (owner of each stage), [ADR-063](063-one-semantic-pipeline.md) / [ADR-064](064-canonical-gate-algorithm-and-exit-decision.md) (missing evidence narrows conclusions, never fabricates them), [ADR-068](068-one-comparison-product-and-scan-retirement.md) (the `--no-baseline` single-build audit). Amends the G8 "option A" decision recorded on `UC-ARCH-static-lib` (`docs/contribute/usecase-registry.yaml`).
 
@@ -15,9 +15,11 @@ The declared-vs-defined question needs none of that. For a static archive, "expo
 
 ## Decision
 
-### D1. Only the `--no-baseline` audit accepts an archive
+### D1. Archive operands in single-build and paired comparisons
 
-`compare --no-baseline LIB.a -H include/` (and the typed `run_no_baseline_compare` path it shares) accepts an `ar` archive. `dump`, two-sided `compare`, and every other command keep rejecting it with exit 64; the rejection message now names the one command that does read an archive. The opt-in is the `static_archive=True` keyword on `workflows.input_resolution.resolve_input`, passed only by `workflows.no_baseline_compare.resolve_no_baseline_candidate`.
+`compare --no-baseline LIB.a -H include/` requires public headers to audit archive definitions. `compare OLD.a NEW.a` can also compare two regular ELF archives. Each side supplies the names in its linker index. Headers are optional for paired comparison and add declarations when supplied.
+
+Paired archive comparisons require two archive operands. The index carries names and the members establish the ELF target. Symbol kinds, per-member layout and dynamic-linker facts are outside this comparison.
 
 Two-sided comparison of archives is out of scope: comparing two indexes would report additions and removals, but with no dynamic section the comparison could not tell an ABI change from a link-model change, and the change is not trivial.
 
