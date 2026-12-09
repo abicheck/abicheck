@@ -225,6 +225,8 @@ def _partial_specialization_spelling(
     constraints: list[str] = []
     for child in ast_inner(node):
         kind = child.get("kind")
+        if kind == "FullComment":
+            continue
         if kind == "CXXRecordDecl" and child.get("isImplicit"):
             resolved = _resolve_partial_parameters(
                 arguments, param_kinds, bindings, array_bound_parameter
@@ -316,6 +318,8 @@ def _associated_requirement(
         return None
     arguments = []
     for argument in ast_inner(use):
+        if argument.get("kind") == "FullComment":
+            continue
         if argument.get("kind") != "TemplateArgument":
             return None
         elements = ast_inner(argument) if argument.get("isPack") else (argument,)

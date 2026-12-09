@@ -26,8 +26,9 @@ class Pattern:
         sibling_requirement = (
             f"requires {self.sibling_requirement} " if self.sibling_requirement else ""
         )
+        documentation = "/// A constrained specialization.\n" if requirement else ""
         specialization = (
-            f"template<{self.partial_params}> {requirement}struct "
+            f"{documentation}template<{self.partial_params}> {requirement}struct "
             f"{'svs::' if self.qualified else ''}Node<{self.arguments}> "
             f"{{ int retained; {field} }};\n"
         )
