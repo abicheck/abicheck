@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any, NamedTuple
 
 from .ast_inner import ast_inner
+from .template_decl_walk import is_template_parameter_pack
 
 
 @dataclass(frozen=True)
@@ -174,7 +175,7 @@ def _definitions(nodes: list[dict[str, Any]]) -> tuple[_Parameter, ...] | None:
         reference, value_type = node.get("id"), _canonical_type(node)
         if ast_inner(node) or not isinstance(reference, str):
             return None
-        kind, pack = node.get("kind"), bool(node.get("isParameterPack"))
+        kind, pack = node.get("kind"), is_template_parameter_pack(node)
         if kind == "TemplateTypeParmDecl" and not pack:
             parameters.append(_Parameter(reference, None, False))
         elif kind == "NonTypeTemplateParmDecl" and value_type:

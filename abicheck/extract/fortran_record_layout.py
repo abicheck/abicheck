@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from elftools.common.exceptions import ELFError
 from elftools.elf.elffile import ELFFile
 
-from ..deadline import run_bounded
+from ..deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ..errors import SnapshotError
 from ..model.fortran_module import FortranModule, FortranRecord, FortranRecordLayout
 
@@ -110,7 +110,7 @@ def read_record_layouts(
             process = run_bounded(
                 command,
                 cwd=temporary,
-                timeout=30,
+                timeout=PROBE_HANG_TIMEOUT_S,
                 capture_output=True,
                 text=True,
                 env={**os.environ, "LC_ALL": "C"},

@@ -4,11 +4,11 @@
 import json
 import shutil
 import subprocess
-import sys
 
 import pytest
 
 from abiforge.model.single_factors import HEADERS
+from tests._abicheck_subprocess import abicheck_command
 
 
 @pytest.mark.integration
@@ -37,10 +37,7 @@ def test_reserved_types_in_declared_header_are_compared(tmp_path, backend):
         assert (client.returncode == 0) == (name == "old"), client.stderr
         output = tmp_path / f"{name}.json"
         subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "abicheck",
+            abicheck_command(
                 "dump",
                 "-H",
                 str(header),
@@ -52,7 +49,7 @@ def test_reserved_types_in_declared_header_are_compared(tmp_path, backend):
                 "compile.std=c++17",
                 "-o",
                 str(output),
-            ],
+            ),
             check=True,
         )
         sections = json.loads(output.read_text())["sections"]
@@ -67,17 +64,14 @@ def test_reserved_types_in_declared_header_are_compared(tmp_path, backend):
 
     result = tmp_path / "compare.json"
     comparison = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "compare",
             *map(str, snapshots),
             "--contract",
             "all",
             "-o",
             f"json={result}",
-        ],
+        ),
         check=False,
     )
     assert comparison.returncode == 4

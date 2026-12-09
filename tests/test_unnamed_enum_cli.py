@@ -4,7 +4,6 @@
 import json
 import shutil
 import subprocess
-import sys
 
 import pytest
 
@@ -12,6 +11,7 @@ from abicheck.diff_types import _diff_enums
 from abicheck.model import AbiSnapshot, EnumMember
 from abicheck.model.unnamed_enums import unnamed_enumerators
 from abiforge.model.single_factors import HEADERS
+from tests._abicheck_subprocess import abicheck_command
 
 CASES = (
     ("unnamed-enum-constant", {"omp_unassigned_thread"}),
@@ -80,10 +80,7 @@ def test_unnamed_enum_public_constants(tmp_path, backend, case, changes):
         )
         snapshot = directory / "snapshot.json"
         subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "abicheck",
+            abicheck_command(
                 "dump",
                 "-H",
                 str(header),
@@ -95,22 +92,19 @@ def test_unnamed_enum_public_constants(tmp_path, backend, case, changes):
                 "compile.std=c++17",
                 "-o",
                 str(snapshot),
-            ],
+            ),
             check=True,
         )
         snapshots.append(snapshot)
 
     report = tmp_path / "compare.json"
     comparison = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "compare",
             *snapshots,
             "-o",
             f"json={report}",
-        ],
+        ),
         check=False,
     )
     assert comparison.returncode in (0, 1, 2, 4)

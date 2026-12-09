@@ -11,7 +11,7 @@ from ctypes.util import find_library
 from pathlib import Path
 from typing import cast
 
-from ..deadline import run_bounded
+from ..deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ..errors import SnapshotError
 from ..model.llvm_bitcode import LlvmBitcodeModule
 from ..storage.llvm_bitcode_facts import decode_llvm_bitcode
@@ -64,7 +64,7 @@ def _worker_output(path: Path) -> str:
                     library,
                     str(path.resolve()),
                 ],
-                timeout=60,
+                timeout=PROBE_HANG_TIMEOUT_S,
                 capture_output=True,
                 text=True,
             )

@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from ..deadline import run_bounded
+from ..deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ..errors import SnapshotError
 from ..model.fortran_module import FortranGeneric, FortranMachineProcedure
 from .fortran_ifx_procedures import IFX_PROCEDURE_TAGS
@@ -327,7 +327,7 @@ def _confirmed_operators(
             env={**os.environ, "LC_ALL": "C"},
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=PROBE_HANG_TIMEOUT_S,
         )
     except (OSError, subprocess.TimeoutExpired):
         return None

@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 import pytest
+from _abicheck_subprocess import abicheck_command
 
 from abiforge.run.elf_export_accounting import account
 
@@ -169,7 +170,7 @@ def test_coff_archive_pair_preserves_decorated_link_names(tmp_path):
     unindexed = tmp_path / "unindexed.lib"
     subprocess.run(["ar", "rcS", str(unindexed), str(tmp_path / "new.obj")], check=True)
     refusal = subprocess.run(
-        [sys.executable, "-m", "abicheck", "compare", str(archives[0]), str(unindexed)],
+        abicheck_command("compare", archives[0], unindexed),
         capture_output=True,
         text=True,
         check=False,

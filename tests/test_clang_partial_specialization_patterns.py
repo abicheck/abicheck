@@ -18,6 +18,7 @@ from abiforge.run.partial_specializations import (
     replay_void_t_comparison,
     replay_void_t_predicate,
 )
+from tests._abicheck_subprocess import abicheck_command
 
 
 @pytest.mark.integration
@@ -36,10 +37,7 @@ def test_anonymous_union_split_breaks_the_old_client(tmp_path):
         directory = tmp_path / f"partial-anonymous-union-split-{side}"
         snapshot = directory / "snapshot.json"
         subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "abicheck",
+            abicheck_command(
                 "dump",
                 "--depth",
                 "headers",
@@ -49,7 +47,7 @@ def test_anonymous_union_split_breaks_the_old_client(tmp_path):
                 "compile.frontend=clang",
                 "-o",
                 str(snapshot),
-            ],
+            ),
             check=True,
         )
         groups = json.loads(snapshot.read_text())["sections"]["declarations"][
@@ -61,15 +59,12 @@ def test_anonymous_union_split_breaks_the_old_client(tmp_path):
         snapshots.append(snapshot)
     report = tmp_path / "stored.json"
     compared = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "compare",
             *map(str, snapshots),
             "-o",
             f"json={report}",
-        ],
+        ),
         check=False,
     )
     assert compared.returncode == 4
@@ -113,10 +108,7 @@ def test_nested_anonymous_membership_survives_snapshot_round_trip(tmp_path):
         header = tmp_path / f"nested-anonymous-aggregate-{side}" / "api.hpp"
         snapshot = tmp_path / f"{side}.json"
         subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "abicheck",
+            abicheck_command(
                 "dump",
                 "--depth",
                 "headers",
@@ -126,7 +118,7 @@ def test_nested_anonymous_membership_survives_snapshot_round_trip(tmp_path):
                 "compile.frontend=clang",
                 "-o",
                 str(snapshot),
-            ],
+            ),
             check=True,
         )
         snapshots[side] = snapshot
@@ -144,15 +136,12 @@ def test_nested_anonymous_membership_survives_snapshot_round_trip(tmp_path):
     assert flat_layouts[0] == flat_layouts[1]
     report = tmp_path / "comparison.json"
     compared = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "compare",
             *map(str, snapshots.values()),
             "-o",
             f"json={report}",
-        ],
+        ),
         check=False,
     )
     assert compared.returncode == 4
@@ -168,16 +157,13 @@ def test_nested_anonymous_membership_survives_snapshot_round_trip(tmp_path):
     legacy_path.write_text(json.dumps(legacy))
     baseline = tmp_path / "legacy-comparison.json"
     subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "compare",
             str(legacy_path),
             str(snapshots["new"]),
             "-o",
             f"json={baseline}",
-        ],
+        ),
         check=True,
     )
     assert json.loads(baseline.read_text())["changes"] == []
@@ -227,10 +213,7 @@ def test_unsigned_template_argument_is_not_stored_as_negative(tmp_path):
     )
     snapshot = tmp_path / "unsigned.json"
     subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "dump",
             "--depth",
             "headers",
@@ -242,7 +225,7 @@ def test_unsigned_template_argument_is_not_stored_as_negative(tmp_path):
             "compile.lang=c++",
             "-o",
             str(snapshot),
-        ],
+        ),
         check=True,
     )
     records = json.loads(snapshot.read_text())["sections"]["types"]["payload"]["types"]
@@ -319,10 +302,7 @@ def test_explicit_specialization_field_loss_has_one_owner(
             )
         snapshot = tmp_path / f"{side}.json"
         subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "abicheck",
+            abicheck_command(
                 "dump",
                 "--depth",
                 "headers",
@@ -334,7 +314,7 @@ def test_explicit_specialization_field_loss_has_one_owner(
                 "compile.lang=c++",
                 "-o",
                 str(snapshot),
-            ],
+            ),
             check=True,
         )
         snapshots.append(snapshot)
@@ -344,15 +324,12 @@ def test_explicit_specialization_field_loss_has_one_owner(
         assert {r["name"] for r in types if r["name"].startswith("S<")} == owners
     output = tmp_path / "compare.json"
     compared = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "compare",
             *map(str, snapshots),
             "-o",
             f"json={output}",
-        ],
+        ),
         check=False,
     )
     payload = json.loads(output.read_text())
@@ -388,10 +365,7 @@ def test_nested_scalar_expression_is_not_reported_as_a_forwarded_binding(
     )
     snapshot = tmp_path / "expression.json"
     subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "dump",
             "--depth",
             "headers",
@@ -403,7 +377,7 @@ def test_nested_scalar_expression_is_not_reported_as_a_forwarded_binding(
             "compile.lang=c++",
             "-o",
             str(snapshot),
-        ],
+        ),
         check=True,
     )
     records = json.loads(snapshot.read_text())["sections"]["types"]["payload"]["types"]
@@ -719,10 +693,7 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             )
         snapshot = tmp_path / f"{side}.json"
         subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "abicheck",
+            abicheck_command(
                 "dump",
                 "--depth",
                 "headers",
@@ -736,22 +707,19 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
                 "compile.std=c++20",
                 "-o",
                 str(snapshot),
-            ],
+            ),
             check=True,
         )
         snapshots.append(snapshot)
 
     report = tmp_path / "compare.json"
     subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "compare",
             *map(str, snapshots),
             "-o",
             f"json={report}",
-        ],
+        ),
         check=False,
     )
     changes = json.loads(report.read_text())["changes"]

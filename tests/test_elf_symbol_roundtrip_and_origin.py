@@ -36,6 +36,7 @@ from abicheck.model.name_decoration.itanium_template_origin import (
 from abicheck.model.surface_facts import is_export_table_only_record
 from abicheck.serialization import load_snapshot, snapshot_from_dict, snapshot_to_dict
 from abiforge.run.dwarf_std_specializations import build, build_variant_lambdas
+from tests._abicheck_subprocess import abicheck_command
 
 
 def _non_default(cls: type, f: dataclasses.Field) -> object:
@@ -230,17 +231,14 @@ def test_dwarf_retains_application_std_specialization(
     assert not is_abi_relevant_elf_symbol(control.runtime)
     stored = tmp_path / "snapshot.json"
     subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "dump",
             "--depth",
             "binary",
             control.elf,
             "-o",
             stored,
-        ],
+        ),
         check=True,
         timeout=30,
     )
@@ -265,17 +263,14 @@ def test_local_std_lambda_owners_match_gnu_elf_oracle(tmp_path: Path) -> None:
     assert {name: is_abi_relevant_elf_symbol(name) for name in labels} == labels
     stored = tmp_path / "variant.json"
     subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "dump",
             "--depth",
             "binary",
             elf,
             "-o",
             stored,
-        ],
+        ),
         check=True,
         timeout=30,
     )

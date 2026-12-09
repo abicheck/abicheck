@@ -7,10 +7,10 @@ import json
 import shutil
 import struct
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
+from _abicheck_subprocess import abicheck_command
 
 from abicheck.compare.sycl_kernels import compare_sycl_kernels
 from abicheck.compare.sycl_linkage import compare_sycl_linkage
@@ -36,7 +36,7 @@ def test_standalone_global_linkage_live_and_stored(tmp_path: Path):
     if not assembler:
         pytest.skip("requires spirv-as")
     validator = shutil.which("spirv-val")
-    checker = [sys.executable, "-m", "abicheck"]
+    checker = abicheck_command()
     snapshots = []
     modules = []
     for side, bits, untyped in (("old", 32, False), ("new", 64, True)):

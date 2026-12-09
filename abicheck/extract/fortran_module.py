@@ -16,7 +16,7 @@ from itertools import islice
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from ..deadline import run_bounded
+from ..deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ..errors import SnapshotError
 from ..model.fortran_module import (
     FortranArgument,
@@ -156,7 +156,7 @@ def _probe(
             env={**os.environ, "LC_ALL": "C"},
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=PROBE_HANG_TIMEOUT_S,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise SnapshotError(

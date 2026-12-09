@@ -12,7 +12,7 @@ from typing import Any
 from elftools.common.exceptions import ELFError
 from elftools.elf.elffile import ELFFile
 
-from ..deadline import run_bounded
+from ..deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ..dwarf_utils import attr_int, attr_str, resolve_die_ref
 from ..model.fortran_module import FortranMachineProcedure
 
@@ -141,7 +141,7 @@ def _measure_batch(
             env={**os.environ, "LC_ALL": "C"},
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=PROBE_HANG_TIMEOUT_S,
         )
         if completed.returncode == 0:
             return _read_compiler_object(obj, names)

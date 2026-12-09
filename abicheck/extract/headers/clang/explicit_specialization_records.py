@@ -52,7 +52,7 @@ from .partial_argument_packs import partial_argument_items, unspelled_template_p
 from .scalar_member_aliases import ScalarMemberAliases, scalar_member_aliases
 from .scope import scope_segment_for
 from .source_spans import source_span_reader, written_partial_arguments
-from .template_decl_walk import class_template_decls
+from .template_decl_walk import class_template_decls, is_template_parameter_pack
 from .template_param_indexes import (
     TemplateParamIndexes,
     enum_parameter_types,
@@ -492,7 +492,7 @@ def _partial_specialization_spelling(
             return None
         depth, position = child.get("depth"), child.get("index")
         if type(depth) is int and type(position) is int:
-            type_parameters[depth, position] = bool(child.get("isParameterPack"))
+            type_parameters[depth, position] = is_template_parameter_pack(child)
             if isinstance(param_name := child.get("name"), str):
                 type_parameter_names[param_name] = (depth, position)
         if ast_inner(child):
