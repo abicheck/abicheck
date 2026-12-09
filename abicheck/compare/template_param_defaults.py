@@ -252,6 +252,14 @@ def detect_function_template_param_default_changed(
     return findings, suppressed
 
 
+def _template_arg_parts(args: str) -> tuple[str, ...]:
+    return (
+        tuple(part.strip() for part in _split_top_level_commas(args))
+        if args.strip()
+        else ()
+    )
+
+
 def _stable_leading_template_args(old_args: str, new_args: str) -> bool:
     """Return ``True`` iff *old_args* and *new_args* differ ONLY in
     trailing positions — i.e. some non-empty leading prefix is identical.
@@ -277,21 +285,8 @@ def _stable_leading_template_args(old_args: str, new_args: str) -> bool:
     >>> _stable_leading_template_args("A", "B")  # one argument: undecidable
     False
     """
-    # An empty argument list has nothing to compare. Checked up front, not left
-    # to the splitter, which yields one empty part for "" (the legacy splitter
-    # yielded none, and this keeps that answer).
-    if not old_args.strip() or not new_args.strip():
-        return False
-    old_list = [p.strip() for p in _split_top_level_commas(old_args)]
-    new_list = [p.strip() for p in _split_top_level_commas(new_args)]
-    # Same length, identical leading prefix of size >= 1.
-    if len(old_list) != len(new_list):
-        return False
-    diff_idx = next(
-        (i for i in range(len(old_list)) if old_list[i] != new_list[i]),
-        len(old_list),
-    )
-    return 1 <= diff_idx < len(old_list)
+    before, after = _template_arg_parts(old_args), _template_arg_parts(new_args)
+    return len(before) == len(after) >= 2 and before[0] == after[0] and before != after
 
 
 def _extract_template_args(demangled: str) -> str | None:
@@ -397,7 +392,9 @@ def detect_default_template_arg_changed(
     # against ``ns2::bar::compute`` and other namespace-confusion false
     # positives — only different instantiations of the SAME callable get
     # paired.
-    added_by_entity: dict[str, list[Function]] = defaultdict(list)
+    added_by_shape: dict[
+        tuple[str, int, str], list[tuple[Function, str, tuple[str, ...]]]
+    ] = defaultdict(list)
     old_name_of = qualified_name_lookup(old)
     new_name_of = qualified_name_lookup(new)
     old_mangled = {f.mangled for f in old_funcs}
@@ -408,7 +405,16 @@ def detect_default_template_arg_changed(
         if fn.mangled in old_mangled:
             continue
         qname = new_name_of(fn)
-        added_by_entity[_pairing_key(qname)].append(fn)
+        if _extract_template_args(qname) is None:
+            continue
+        args = _substituted_template_args(fn, qname)
+        if args is None:
+            continue
+        parts = _template_arg_parts(args)
+        if len(parts) >= 2:
+            added_by_shape[_pairing_key(qname), len(parts), parts[0]].append(
+                (fn, args, parts)
+            )
     findings: list[Change] = []
     seen_pairs: set[tuple[str, str]] = set()
     for fn in removed:
@@ -418,22 +424,14 @@ def detect_default_template_arg_changed(
         old_args = _substituted_template_args(fn, old_qname)
         if old_args is None:
             continue
-        entity = _pairing_key(old_qname)
-        for cand in added_by_entity.get(entity, []):
-            new_qname = new_name_of(cand)
-            if _extract_template_args(new_qname) is None:
-                continue
-            new_args = _substituted_template_args(cand, new_qname)
-            if new_args is None or new_args == old_args:
-                continue
-            # Require that the two argument lists differ only in trailing
-            # positions — i.e. there is a non-empty leading prefix that
-            # matches. A "default template argument changed" can only
-            # affect positions the user didn't supply explicitly, which
-            # are by C++ rule the trailing ones; an explicit change to a
-            # LEADING arg is something else (and should not be flagged
-            # here, since it's not subsumed by a default change).
-            if not _stable_leading_template_args(old_args, new_args):
+        old_parts = _template_arg_parts(old_args)
+        if len(old_parts) < 2:
+            continue
+        # Only candidates with the same arity and leading argument can vary
+        # in a default. The bucket preserves the order of the new exports.
+        shape = (_pairing_key(old_qname), len(old_parts), old_parts[0])
+        for cand, new_args, new_parts in added_by_shape.get(shape, []):
+            if new_parts == old_parts:
                 continue
             key = (fn.mangled, cand.mangled)
             if key in seen_pairs:

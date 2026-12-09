@@ -8,3 +8,5 @@
   parameter evidence.
 - Retain a comparison's batch-demangled names through finding disposition so
   large C++ export inventories do not restart the demangler for each name.
+- Index default-template-argument candidates by callable, argument count,
+  and leading argument. Parse each candidate's arguments once per comparison.

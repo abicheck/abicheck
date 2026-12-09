@@ -100,6 +100,34 @@ def test_sycl_overload_skips_reconciliation_without_old_parameters(monkeypatch, 
     assert detect_sycl_overload_set_removal(old, new) == ([], set())
 
 
+@pytest.mark.parametrize("count", [6, 24])
+def test_default_template_detector_prepares_each_candidate_once(monkeypatch, count):
+    from abicheck.compare import template_param_defaults
+
+    calls = []
+    resolve = template_param_defaults._substituted_template_args
+
+    def count_arguments(function, name):
+        calls.append(function.mangled)
+        return resolve(function, name)
+
+    monkeypatch.setattr(
+        template_param_defaults, "_substituted_template_args", count_arguments
+    )
+    old = _snap(
+        functions=[
+            _fn(f"lib::plan<Old{i}, Marker>(int)", f"old_{i}") for i in range(count)
+        ]
+    )
+    new = _snap(
+        functions=[
+            _fn(f"lib::plan<New{i}, Marker>(int)", f"new_{i}") for i in range(count)
+        ]
+    )
+    assert detect_default_template_arg_changed(old, new) == []
+    assert len(calls) <= 2 * count
+
+
 # ---------------------------------------------------------------------------
 # _last_segment / _parent_namespace (line 104)
 # ---------------------------------------------------------------------------
