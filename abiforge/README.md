@@ -2724,14 +2724,25 @@ python -m abiforge.run.duplicate_provider "$DPC_DSO" "$CPU_DSO" "$DPC_CLIENT" "$
 
 ### Cross-checks on released libraries and compiled clients
 
-Use the ELF export accounting replay to check whether a report accounts for
-names that GNU readelf sees disappear between releases. The receipt separates
+Use the export accounting replay to check whether a report accounts for
+names that GNU readelf sees disappear between ELF releases or regular ELF
+and COFF archives of the same format. The receipt separates
 unattributed names from a timeout and retains the finding kinds behind each
 match. A parameter change or the disappearance of a dependency leak can
 account for a removed name.
 
 ```sh
 python -m abiforge.run.elf_export_accounting OLD.so NEW.so --out RESULTS
+```
+
+For LLVM bitcode, compare the function-definition and direct kernel names
+printed by Clang and llvm-link. Use binaries compatible with the bitcode
+producer. The receipt preserves each tool's status and the target triple
+reported by llvm-link. The two tools share LLVM's reader. Their agreement
+covers names only.
+
+```sh
+python -m abiforge.run.llvm_bitcode_oracle MODULE.bc --out RESULTS
 ```
 
 The SYCL image campaign covers both indexed ELF device images and standalone

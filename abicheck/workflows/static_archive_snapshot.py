@@ -77,6 +77,7 @@ def dump_static_archive_snapshot(
     from ..dry_run_estimate import expand_header_inputs
     from ..extract.ar_archive import (
         ARCHIVE_EXPORTS_READ,
+        archive_coff_metadata,
         archive_elf_metadata,
         read_archive_exports,
     )
@@ -96,6 +97,10 @@ def dump_static_archive_snapshot(
         raise ValidationError(f"cannot read static archive '{path}': {exc}") from exc
     if read.status != ARCHIVE_EXPORTS_READ:
         raise ValidationError(f"static archive '{path}': {read.reason}.")
+    if read.object_format == "coff" and mode != "compare":
+        raise ValidationError(
+            "The declared-vs-defined archive audit requires an ELF archive"
+        )
     resolved_headers = expand_header_inputs(headers)
     if not resolved_headers and mode != "compare":
         raise ValidationError(
@@ -134,14 +139,20 @@ def dump_static_archive_snapshot(
             ),
         ),
     )
-    # Header facts above, archive export facts here: from this point the
-    # snapshot is a binary-backed (export-table-carrying) ELF snapshot whose
-    # dynamic section was never observable.
-    snap.elf = archive_elf_metadata(read)
-    snap.platform = "elf"
+    if read.object_format == "coff":
+        snap.pe = archive_coff_metadata(read)
+        snap.platform = "pe"
+        notice = (
+            f"COFF archive '{path.name}': compared link names from the linker index. "
+            "DLL ordinals, forwarders and import dependencies were not collected."
+        )
+    else:
+        snap.elf = archive_elf_metadata(read)
+        snap.platform = "elf"
+        notice = STATIC_ARCHIVE_NOTICE.format(name=path.name)
     snap.header_only = False
     snap.static_archive = True
     snap.library = path.name
     snap.source_path = str(path.resolve())
-    snap.load_notices = (STATIC_ARCHIVE_NOTICE.format(name=path.name),)
+    snap.load_notices = (notice,)
     return snap

@@ -497,6 +497,8 @@ def _resolve_compare_request_once(
                 old_res = old_future.result()
                 new_res = new_future.result()
     old, new = old_res.snapshot, new_res.snapshot
+    if archive_pair and old.platform != new.platform:
+        raise ValidationError("Cannot compare ELF and COFF archive indexes")
 
     # ADR-055 D1: `--follow-deps`'s transitive DependencyInfo. After both sides
     # resolve, not inside `_resolve_side`: it reads the on-disk ELF, so it

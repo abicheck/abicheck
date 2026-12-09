@@ -99,8 +99,8 @@ class GenerationStep:
 
 _RESOLVER_HEAD = GenerationStep(
     GenerationAxis.RESOLVER,
-    8,
-    "Resolve two regular ELF archives as a pair using their linker indexes.",
+    9,
+    "Reject mixed-format archive pairs and compare two COFF linker indexes.",
 )
 
 _SOURCE_HEAD = GenerationStep(

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Replay an ELF release pair against GNU readelf's exported names."""
+"""Replay an ELF or archive release pair against GNU readelf's link names."""
 
 from __future__ import annotations
 
@@ -24,10 +24,13 @@ EXPORT_FINDINGS = frozenset(
 )
 
 
-def readelf_names(path: Path) -> set[str]:
+def _is_archive(path: Path) -> bool:
     with path.open("rb") as stream:
-        is_archive = stream.read(8) == b"!<arch>\n"
-    if is_archive:
+        return stream.read(8) == b"!<arch>\n"
+
+
+def readelf_names(path: Path) -> set[str]:
+    if _is_archive(path):
         result = subprocess.check_output(
             ["readelf", "--archive-index", path], text=True
         )
@@ -84,10 +87,13 @@ def account(old: Path, new: Path, out: Path, timeout: float) -> dict[str, object
         result["status"] = "timeout" if run.timed_out else "no_answer"
         return result
     doc = parse(report_path.read_text(encoding="utf-8"))
+    archive_pair = _is_archive(old) and _is_archive(new)
     accounted: dict[str, set[str]] = {}
     for change in doc["changes"]:
         kind = change["kind"]
-        name = change["symbol"].partition("@")[0]
+        name = change["symbol"]
+        if not archive_pair and name not in removed:
+            name = name.partition("@")[0]
         if name not in removed or kind not in EXPORT_FINDINGS:
             continue
         if (

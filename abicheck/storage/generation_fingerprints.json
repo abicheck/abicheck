@@ -14,7 +14,7 @@
       "abicheck/dwarf_utils.py": "7d94088db18ebd8e734e6259c5fa784709fd19417ad02c3e243c8b41a18212eb",
       "abicheck/elf_metadata.py": "e18fa2a3874da04bf379f874b376bde144127305c06f0204bf09d12c217ac916",
       "abicheck/extract/__init__.py": "011ec37fad96ea2035983eaaedeba0976940a570900f85db8c03bb7369af742a",
-      "abicheck/extract/ar_archive.py": "4bfeceb1816aee5c2622c5dbbc2d8580bfb56a71e9a29460dc828b21b288382e",
+      "abicheck/extract/ar_archive.py": "b62c98844bf0191648d83ac8dd6790b738a072150543016d24485d21072848b3",
       "abicheck/extract/ar_archive_format.py": "38a51cae7762eb269af3788d5dca9cfe50de38d9b315f34fa31427f791cb7e62",
       "abicheck/extract/archive_integrity.py": "8d2b9fb73980bf646972da75431adf6437335bd83aa7b14678d531b1084995cb",
       "abicheck/extract/binary_dialect.py": "5e23d8f51db7e2670f267144ee1abf852520e016767f3af12aba0dbf300ab3a9",
@@ -309,9 +309,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "e27a152e93653246b2e4f11f083c527532573601c65eaa40f5f4fc05d54cb4c6",
-    "generation": 144,
-    "reason": "Record constants from unnamed public enums"
+    "fingerprint": "078d44c080383b6eeb7d9f27917f2c82087a7296d08e123975eacbd8f518ba6a",
+    "generation": 145,
+    "reason": "bumped to 145 for a semantic change"
   },
   "resolver": {
     "files": {
@@ -330,12 +330,12 @@
       "abicheck/type_reachability.py": "1fe18d38eef5ebed444a3aac59247f72bbef677755652be333cb631dceaeb0c2",
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
-      "abicheck/workflows/compare/resolve.py": "5980ea371e49467f8575afdec1fa45956aca564cecdebd352e4e373345827c73",
+      "abicheck/workflows/compare/resolve.py": "12f83b5ca7d61074267a3760865886bba9c9d2dad3cee3bc554914d982690685",
       "abicheck/workflows/elf_dependency_resolver.py": "69cdd9d8129410f824768fdc67ab14b2836761552fe300b63ebb0e290ee3a0b5"
     },
-    "fingerprint": "c65edd7f9bceb47dffc032f52404c1b3612073a3a80eb1e5a8fbcc5bb75588dc",
-    "generation": 8,
-    "reason": "Resolve two regular ELF archives as a pair using their linker indexes"
+    "fingerprint": "b9e0b08bf6f4c4a8904d62275c046192b1c35dc26653a5b84b765b57e7330e8d",
+    "generation": 9,
+    "reason": "bumped to 9 for a semantic change"
   },
   "source": {
     "files": {

@@ -715,8 +715,8 @@ def _resolve_input_impl(
             )
         raise ValidationError(
             f"'{path}' is a static/import library archive (.a/.lib). "
-            "Use `compare OLD.a NEW.a` or `compare --no-baseline LIB.a -H include/` "
-            "with regular ELF archives."
+            "Use `compare OLD NEW` with two regular ELF or two COFF archives, "
+            "or `compare --no-baseline LIB.a -H include/` for the single-build ELF audit."
         )
 
     # A zip/tar-shaped operand no format accepted is corrupt, not unknown.

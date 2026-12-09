@@ -47,8 +47,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     10: GenerationSpellingChange(
         "1fc6c46c5 (#1720): ElfSymbol.origin_lib attributes std template "
-        "local statics to the C++ runtime -- a symbol attribute, no stored "
-        "type spelling changed"
+        "local statics to the C++ runtime -- a symbol attribute, no stored type spelling changed"
     ),
     11: GenerationSpellingChange(
         "34c66d618 (#1745): clang records non-type and template-template "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     142: GenerationSpellingChange("Re-dump for C++ deduction guides."),
     143: GenerationSpellingChange("Deduction guide details and standalone SPIR-V."),
     144: GenerationSpellingChange("Record constants from unnamed public enums."),
+    145: GenerationSpellingChange("Read link names from regular COFF archives."),
 }

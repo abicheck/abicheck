@@ -89,3 +89,48 @@ def test_archive_pair_accounts_for_removed_index_names(tmp_path):
         "withdrawn": ["func_removed_elf_only"],
     }
     assert result["missing"] == []
+
+
+@pytest.mark.integration
+def test_coff_archive_pair_preserves_decorated_link_names(tmp_path):
+    if any(shutil.which(tool) is None for tool in ("clang", "ar", "readelf")):
+        pytest.skip("requires clang and GNU ar/readelf")
+    archives = []
+    for side, extra in (("old", "int withdrawn() { return 1; }"), ("new", "")):
+        obj = tmp_path / f"{side}.obj"
+        archive = tmp_path / f"{side}.lib"
+        subprocess.run(
+            [
+                "clang",
+                "--target=x86_64-pc-windows-msvc",
+                "-x",
+                "c++",
+                "-c",
+                "-",
+                "-o",
+                str(obj),
+            ],
+            input=f"int retained() {{ return 0; }}\n{extra}",
+            text=True,
+            check=True,
+        )
+        subprocess.run(["ar", "rcs", str(archive), str(obj)], check=True)
+        archives.append(archive)
+
+    result = account(*archives, tmp_path / "report", 60)
+    assert result["status"] == "measured"
+    assert result["verdict"] == "BREAKING"
+    assert result["expected"] == 1
+    assert result["attributed"] == {"?withdrawn@@YAHXZ": ["func_removed_elf_only"]}
+    assert result["missing"] == []
+
+    unindexed = tmp_path / "unindexed.lib"
+    subprocess.run(["ar", "rcS", str(unindexed), str(tmp_path / "new.obj")], check=True)
+    refusal = subprocess.run(
+        [sys.executable, "-m", "abicheck", "compare", str(archives[0]), str(unindexed)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert refusal.returncode == 64
+    assert "no symbol index" in refusal.stderr
