@@ -116,6 +116,7 @@ NON_ADR062_MODULES = frozenset(
         "bundle_facts_package",
         # The shared client transport composes G40 archives.
         "client_baseline_archive",
+        "client_baseline_graph",
         # The `--bundle-facts-out` member spool: the G40 archive's own
         # blobs, held on disk until the BundleFacts writer runs -- part of
         # that codec group, not a Phase 0 primitive.

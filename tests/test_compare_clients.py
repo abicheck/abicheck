@@ -170,14 +170,15 @@ def test_shared_matrix_rejects_invalid_client(tmp_path, client_overrides, messag
 
 
 @pytest.mark.parametrize("packed", [False, True])
+@pytest.mark.parametrize("member", ["gcc.bundlefacts.zip", "manifest.json"])
 def test_matrix_reports_other_clients_when_archive_member_is_missing(
-    tmp_path, monkeypatch, packed
+    tmp_path, monkeypatch, packed, member
 ):
     config = tmp_path / "sdk.yml"
     config.touch()
     baseline = tmp_path / "base.zip"
     if packed:
-        profile = tmp_path / "gcc.bundlefacts.zip"
+        profile = tmp_path / member
         save_bundle_facts(
             BundleFacts(per_library_snapshots={"lib.so": AbiSnapshot("lib.so", "1")}),
             profile,
@@ -187,7 +188,7 @@ def test_matrix_reports_other_clients_when_archive_member_is_missing(
         assert result.exit_code == 0, result.output
     else:
         with ZipFile(baseline, "w") as archive:
-            archive.writestr("gcc.bundlefacts.zip", b"stored baseline")
+            archive.writestr(member, b'{"version":"1"}')
     matrix = tmp_path / "clients.yml"
     matrix.write_text(
         yaml.safe_dump(
@@ -200,7 +201,7 @@ def test_matrix_reports_other_clients_when_archive_member_is_missing(
                     },
                     "gcc": {
                         "baseline": baseline.name,
-                        "baseline-member": "gcc.bundlefacts.zip",
+                        "baseline-member": member,
                         "profile-map": {"native-clang": "castxml-gcc"},
                     },
                 },
@@ -221,13 +222,13 @@ def test_matrix_reports_other_clients_when_archive_member_is_missing(
             )
 
             assert staged == baseline
-            assert env[CLIENT_BASELINE_PROFILE_ENV] == "gcc.bundlefacts.zip"
+            assert env[CLIENT_BASELINE_PROFILE_ENV] == member
             monkeypatch.setenv(
                 CLIENT_BASELINE_PROFILE_ENV, env[CLIENT_BASELINE_PROFILE_ENV]
             )
             assert list(load_bundle_facts(staged).per_library_snapshots) == ["lib.so"]
         else:
-            assert staged.read_bytes() == b"stored baseline"
+            assert staged.read_bytes() == b'{"version":"1"}'
         assert args[args.index("--config") + 1] == str(config)
         assert args[-4:] == ["--policy", "strict", "--label", "new=revision"]
         selection = Path(args[args.index("--bundle-facts-library-manifest") + 1])

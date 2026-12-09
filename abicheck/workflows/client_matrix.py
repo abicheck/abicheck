@@ -91,14 +91,24 @@ def _baseline_file(client: ClientProfile, cache: Path) -> tuple[Path, str | None
         )
         with ZipFile(stream) as archive:
             entries = [item for item in archive.infolist() if item.filename == member]
-            if not entries and MANIFEST_MEMBER in archive.namelist():
+            if MANIFEST_MEMBER in archive.namelist():
+                # The bundle reader owns its stream. Keep the original open
+                # for ordinary ZIP members without reopening the archive path.
+                probe = os.fdopen(os.dup(stream.fileno()), "rb")
                 with BundleArchiveReader.from_open_file(
-                    stream, client.baseline
+                    probe, client.baseline
                 ) as reader:
-                    index = reader.read_manifest()
-                    if index.get("artifact_type") == CLIENT_BASELINE_ARCHIVE_TYPE:
-                        ClientBaselineProfile(reader, client.baseline, index, member)
-                        return client.baseline, member
+                    try:
+                        index = reader.read_manifest()
+                    except SnapshotError:
+                        if not entries:
+                            raise
+                    else:
+                        if index.get("artifact_type") == CLIENT_BASELINE_ARCHIVE_TYPE:
+                            ClientBaselineProfile(
+                                reader, client.baseline, index, member
+                            )
+                            return client.baseline, member
             if len(entries) != 1 or entries[0].is_dir():
                 raise ValueError(
                     f"Expected a single file named {member!r} in {client.baseline}"
