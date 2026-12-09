@@ -218,8 +218,8 @@ def _object_changes(
     }
     old_layouts = old.global_layouts or {}
     new_layouts = new.global_layouts or {}
-    old_initializers = old.integer_initializers or {}
-    new_initializers = new.integer_initializers or {}
+    old_initializers = old.literal_initializers or {}
+    new_initializers = new.literal_initializers or {}
     changes = [
         make_change(
             ChangeKind.VAR_REMOVED,

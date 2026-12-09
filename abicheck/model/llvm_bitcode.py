@@ -58,4 +58,4 @@ class LlvmBitcodeModule:
     reader_version: tuple[int, int, int] | None = None
     globals: dict[str, LlvmGlobalAbi] | None = None
     global_layouts: dict[str, LlvmObjectLayout] | None = None
-    integer_initializers: dict[str, str] | None = None
+    literal_initializers: dict[str, str] | None = None

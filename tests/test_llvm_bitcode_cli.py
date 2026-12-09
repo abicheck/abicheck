@@ -48,6 +48,10 @@ def test_llvm_function_abi_live_and_stored(
         binary.pop("integer_initializers")["constant_value"]
         == "i128 18446744073709551616"
     )
+    literals = binary.pop("literal_initializers")
+    assert literals["floating_value"] == "double 0x7FF8000000000001"
+    assert literals["mutable_literal"] == "i32 1"
+    assert "symbolic_initializer" not in literals
     assert "nested_sret" in binary.pop("callable_layouts")
     assert len(binary["definitions"]["nested_sret"][1][0]) == 2
     legacy_path = tmp_path / "legacy.json"

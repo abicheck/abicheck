@@ -45,6 +45,8 @@ _UNQUOTED_NAME = re.compile(rb"[-A-Za-z0-9$._]+")
 _STRUCT, _ARRAY = 10, 11
 _FIXED_LEAVES = frozenset({1, 2, 3, 4, 5, 6, 8, 12, 13, 18})
 _LayoutLookup = Callable[[int], LlvmObjectLayout | None]
+# Bound how much an aggregate DAG can expand when LLVM prints it as a tree.
+_MAX_LITERAL_ELEMENTS = 65536
 
 
 def _load_library(path: str) -> c.CDLL:
@@ -67,6 +69,18 @@ def _load_library(path: str) -> c.CDLL:
         "LLVMIsGlobalConstant": (c.c_int, _PTR),
         "LLVMGetInitializer": (_PTR, _PTR),
         "LLVMIsAConstantInt": (_PTR, _PTR),
+        "LLVMIsAConstantFP": (_PTR, _PTR),
+        "LLVMIsAConstantAggregateZero": (_PTR, _PTR),
+        "LLVMIsAConstantPointerNull": (_PTR, _PTR),
+        "LLVMIsAUndefValue": (_PTR, _PTR),
+        "LLVMIsAPoisonValue": (_PTR, _PTR),
+        "LLVMIsAConstantDataArray": (_PTR, _PTR),
+        "LLVMIsAConstantDataVector": (_PTR, _PTR),
+        "LLVMIsAConstantArray": (_PTR, _PTR),
+        "LLVMIsAConstantStruct": (_PTR, _PTR),
+        "LLVMIsAConstantVector": (_PTR, _PTR),
+        "LLVMGetNumOperands": (c.c_int, _PTR),
+        "LLVMGetOperand": (_PTR, _PTR, _UINT),
         "LLVMPrintValueToString": (_PTR, _PTR),
         "LLVMGetAlignment": (_UINT, _PTR),
         "LLVMGetThreadLocalMode": (_UINT, _PTR),
@@ -78,6 +92,7 @@ def _load_library(path: str) -> c.CDLL:
         "LLVMGetSubtypes": (None, _PTR, ptr_out),
         "LLVMIsPackedStruct": (c.c_int, _PTR),
         "LLVMGetArrayLength2": (c.c_uint64, _PTR),
+        "LLVMGetVectorSize": (_UINT, _PTR),
         "LLVMABISizeOfType": (c.c_uint64, _PTR, _PTR),
         "LLVMABIAlignmentOfType": (_UINT, _PTR, _PTR),
         "LLVMOffsetOfElement": (c.c_uint64, _PTR, _PTR, _UINT),
@@ -253,6 +268,45 @@ def _fixed_layout(
     return layout
 
 
+def _literal_initializer(llvm: c.CDLL, initializer: int) -> str | None:
+    """Keep literals, omitting values that refer to another definition."""
+    remaining = _MAX_LITERAL_ELEMENTS
+    pending = [initializer]
+    while pending:
+        value = pending.pop()
+        remaining -= 1
+        if llvm.LLVMIsAConstantDataArray(value):
+            remaining -= llvm.LLVMGetArrayLength2(llvm.LLVMTypeOf(value))
+        elif llvm.LLVMIsAConstantDataVector(value):
+            remaining -= llvm.LLVMGetVectorSize(llvm.LLVMTypeOf(value))
+        elif (
+            llvm.LLVMIsAConstantArray(value)
+            or llvm.LLVMIsAConstantStruct(value)
+            or llvm.LLVMIsAConstantVector(value)
+        ):
+            count = llvm.LLVMGetNumOperands(value)
+            if count + len(pending) > remaining:
+                return None
+            pending.extend(llvm.LLVMGetOperand(value, index) for index in range(count))
+        elif not (
+            llvm.LLVMIsAConstantInt(value)
+            or llvm.LLVMIsAConstantFP(value)
+            or llvm.LLVMIsAConstantAggregateZero(value)
+            or llvm.LLVMIsAConstantPointerNull(value)
+            or llvm.LLVMIsAUndefValue(value)
+            or llvm.LLVMIsAPoisonValue(value)
+        ):
+            return None
+        if remaining < len(pending):
+            return None
+    # Preserve the exact LLVM spelling, including wide integers and NaN payloads.
+    text = llvm.LLVMPrintValueToString(initializer)
+    try:
+        return c.string_at(text).decode("utf-8", "backslashreplace")
+    finally:
+        llvm.LLVMDisposeMessage(text)
+
+
 def _global_objects(
     llvm: c.CDLL,
     module: c.c_void_p,
@@ -281,18 +335,10 @@ def _global_objects(
                 llvm.LLVMGetLinkage(current),
                 llvm.LLVMGetVisibility(current),
             )
-            if (
-                objects[name].constant
-                and (initializer := llvm.LLVMGetInitializer(current))
-                and llvm.LLVMIsAConstantInt(initializer)
-            ):
-                # Keep the exact LLVM integer spelling, including integers
-                # wider than LLVMConstIntGetZExtValue's 64-bit return type.
-                text = llvm.LLVMPrintValueToString(initializer)
-                try:
-                    initializers[name] = c.string_at(text).decode("ascii")
-                finally:
-                    llvm.LLVMDisposeMessage(text)
+            if (initializer := llvm.LLVMGetInitializer(current)) and (
+                literal := _literal_initializer(llvm, initializer)
+            ) is not None:
+                initializers[name] = literal
             if (
                 layouts is not None
                 and layout_for is not None

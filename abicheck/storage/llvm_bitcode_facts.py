@@ -93,19 +93,7 @@ def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
         result, *parameters = map(_value_abi, slots, layout_rows)
         functions[name] = LlvmFunctionAbi(result, tuple(parameters), *row[2:])
     globals_by_name = _global_objects(document.get("globals"))
-    initializers = document.get("integer_initializers")
-    if initializers is not None and (
-        not isinstance(initializers, dict)
-        or globals_by_name is None
-        or any(
-            name not in globals_by_name
-            or not globals_by_name[name].constant
-            or not isinstance(value, str)
-            or not value.startswith(globals_by_name[name].spelling + " ")
-            for name, value in initializers.items()
-        )
-    ):
-        raise TypeError("invalid LLVM integer initializer inventory")
+    initializers = _literal_initializers(document, globals_by_name)
     return LlvmBitcodeModule(
         target,
         layout,
@@ -136,6 +124,38 @@ def _global_objects(data: Any) -> dict[str, LlvmGlobalAbi] | None:
             raise TypeError("invalid LLVM global object ABI record")
         objects[name] = LlvmGlobalAbi(*row)
     return objects
+
+
+def _literal_initializers(
+    document: dict[str, Any],
+    globals_by_name: dict[str, LlvmGlobalAbi] | None,
+) -> dict[str, str] | None:
+    result: dict[str, str] = {}
+    for key in ("integer_initializers", "literal_initializers"):
+        data = document.get(key)
+        if data is None:
+            continue
+        if (
+            not isinstance(data, dict)
+            or globals_by_name is None
+            or any(
+                name not in globals_by_name
+                or name in result
+                or not isinstance(value, str)
+                or not value
+                or (
+                    key == "integer_initializers"
+                    and (
+                        not globals_by_name[name].constant
+                        or not value.startswith(globals_by_name[name].spelling + " ")
+                    )
+                )
+                for name, value in data.items()
+            )
+        ):
+            raise TypeError("invalid LLVM global initializer inventory")
+        result.update(data)
+    return result or None
 
 
 def _object_layouts(
@@ -189,8 +209,28 @@ def encode_llvm_bitcode(module: LlvmBitcodeModule) -> dict[str, Any]:
     document["definitions"] = definitions
     if callable_layouts:
         document["callable_layouts"] = callable_layouts
-    if module.integer_initializers:
-        document["integer_initializers"] = module.integer_initializers
+    if module.literal_initializers and module.globals:
+        # Keep the older field for immutable scalar integers. Older readers
+        # can still compare those values without interpreting the newer field.
+        integers: dict[str, str] = {}
+        other_literals: dict[str, str] = {}
+        for name, value in module.literal_initializers.items():
+            obj = module.globals[name]
+            spelling = obj.spelling
+            output = (
+                integers
+                if obj.constant
+                and spelling.startswith("i")
+                and spelling[1:].isdigit()
+                and value.startswith(spelling + " ")
+                and value.split(" ", 1)[1] not in ("undef", "poison")
+                else other_literals
+            )
+            output[name] = value
+        if integers:
+            document["integer_initializers"] = integers
+        if other_literals:
+            document["literal_initializers"] = other_literals
     return document
 
 

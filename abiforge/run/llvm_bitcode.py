@@ -31,6 +31,12 @@ target triple = "x86_64-unknown-linux-gnu"
 @hidden_data = global i8 0
 @exported_data = hidden global i8 0
 @constant_value = constant i128 18446744073709551616
+@floating_value = constant double 0x7FF8000000000001
+@compound_value = constant { i32, [2 x i8] } { i32 1, [2 x i8] c"ab" }
+@mutable_literal = global i32 1
+@symbolic_initializer = constant ptr @set
+@set = global i32 0
+@other_set = global i32 0
 
 define i8 @argument(i8 signext %value) { ret i8 %value }
 define signext i8 @result(i8 %value) { ret i8 %value }
@@ -65,6 +71,12 @@ target triple = "x86_64-unknown-linux-gnu"
 @hidden_data = hidden global i8 0
 @exported_data = global i8 0
 @constant_value = constant i128 18446744073709551617
+@floating_value = constant double 0x7FF8000000000002
+@compound_value = constant { i32, [2 x i8] } { i32 1, [2 x i8] c"ac" }
+@mutable_literal = global i32 2
+@symbolic_initializer = constant ptr @other_set
+@set = global i32 0
+@other_set = global i32 0
 
 define i8 @argument(i8 zeroext %value) { ret i8 %value }
 define zeroext i8 @result(i8 %value) { ret i8 %value }
@@ -101,6 +113,9 @@ EXPECTED = {
     ("var_type_changed", "storage"),
     ("var_type_changed", "threaded"),
     ("var_value_changed", "constant_value"),
+    ("var_value_changed", "floating_value"),
+    ("var_value_changed", "compound_value"),
+    ("var_value_changed", "mutable_literal"),
     ("var_visibility_changed", "hidden_data"),
 }
 
