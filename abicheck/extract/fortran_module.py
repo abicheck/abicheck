@@ -24,6 +24,7 @@ from ..model.fortran_module import (
     FortranComponent,
     FortranGeneric,
     FortranIntegerParameter,
+    FortranLogicalParameter,
     FortranModule,
     FortranProcedure,
     FortranRecord,
@@ -32,6 +33,7 @@ from ..model.fortran_module import (
 _IDENTIFIER = re.compile(rb"[A-Za-z][A-Za-z0-9_]{0,62}")
 _TABLE_ROW = struct.Struct("<4I")
 _INTEL_INTEGER_KINDS = {5: 1, 6: 2, 7: 4, 8: 8}
+_INTEL_LOGICAL_KINDS = {0: 1, 1: 2, 2: 4, 3: 8}
 _INTEL_PARAMETER_TAG = 0x12
 _INTEL_ARRAY_DESCRIPTOR = 0x20
 _INTEL_DEFINITION_TYPE = 64
@@ -91,14 +93,14 @@ _GNU_ARGUMENT_ATTRIBUTES = frozenset(
 _GNU_RESULT_TYPE = re.compile(rb"\(\s*(INTEGER|REAL|COMPLEX|LOGICAL)\s+([1-9]\d?)\s")
 _GnuDeclaration = tuple[bytes, bytes, int, int]
 # A PARAMETER declaration has attributes, components, typespec, namespace
-# references, formal arguments and then its value. Require a scalar integer
-# typespec and a scalar constant expression of the same integer kind.
-_GNU_INTEGER_PARAMETER = re.compile(
+# references, formal arguments and then its value. Require scalar type and
+# value records that agree on the intrinsic family and kind.
+_GNU_SCALAR_PARAMETER = re.compile(
     rb"\(\s*\(\s*PARAMETER\s+[^()]*\)\s*\(\s*\)\s*"
-    rb"\(\s*INTEGER\s+(?P<kind>[1-9][0-9]?)\s+[^()]*\(\s*\)\s*\)\s*"
+    rb"\(\s*(?P<type>INTEGER|LOGICAL)\s+(?P<kind>[1-9][0-9]?)\s+[^()]*\(\s*\)\s*\)\s*"
     rb"\d+\s+\d+\s*\(\s*\)\s*\(\s*CONSTANT\s*"
-    rb"\(\s*INTEGER\s+(?P=kind)\s+[^()]*\(\s*\)\s*\)\s+0\s+"
-    rb"'(?P<value>-?[0-9]{1,39})'"
+    rb"\(\s*(?P=type)\s+(?P=kind)\s+[^()]*\(\s*\)\s*\)\s+0\s+"
+    rb"(?P<value>'-?[0-9]{1,39}'|[01])(?=[\s)])"
 )
 
 
@@ -143,30 +145,35 @@ def _intel_name_table(data: bytes) -> tuple[int, dict[str, set[int]]]:
     return table, definitions
 
 
-def _intel_integer_parameter(
+def _intel_scalar_parameter(
     data: bytes, offset: int, table: int, name: str
-) -> FortranIntegerParameter | None:
+) -> FortranIntegerParameter | FortranLogicalParameter | None:
     # Version 13 stores the declared type and constant type separately. A
-    # scalar INTEGER parameter has the same intrinsic type at both positions,
-    # followed by an eight-byte signed value. Arrays carry descriptor bits.
+    # scalar INTEGER or LOGICAL parameter has the same intrinsic type at both
+    # positions, followed by an eight-byte payload. Arrays have a descriptor.
     if offset + _INTEL_CONSTANT_RECORD_BYTES > table:
         return None
     declared = offset + _INTEL_DEFINITION_TYPE
     constant = offset + _INTEL_CONSTANT_TYPE
     type_code = data[declared]
-    kind = _INTEL_INTEGER_KINDS.get(type_code)
     if (
-        kind is None
-        or data[declared - 1] != _INTEL_PARAMETER_TAG
+        data[declared - 1] != _INTEL_PARAMETER_TAG
         or data[declared : declared + 4] != data[constant : constant + 4]
         or any(data[declared + 1 : declared + 4])
         or data[offset + 10] & _INTEL_ARRAY_DESCRIPTOR
     ):
         return None
     value = struct.unpack_from("<q", data, offset + _INTEL_CONSTANT_VALUE)[0]
-    if not -(1 << (kind * 8 - 1)) <= value < (1 << (kind * 8 - 1)):
-        return None
-    return FortranIntegerParameter(name, kind, value)
+    if (kind := _INTEL_INTEGER_KINDS.get(type_code)) is not None:
+        if -(1 << (kind * 8 - 1)) <= value < (1 << (kind * 8 - 1)):
+            return FortranIntegerParameter(name, kind, value)
+    elif (kind := _INTEL_LOGICAL_KINDS.get(type_code)) is not None and value in (
+        -1,
+        0,
+        1,
+    ):
+        return FortranLogicalParameter(name, kind, value != 0)
+    return None
 
 
 def _probe(
@@ -241,20 +248,19 @@ def read_intel_fortran_module(path: Path, includes: Sequence[Path]) -> FortranMo
                 _probe(command, source, module, candidates[start : start + _BATCH_SIZE])
             )
     imports = tuple(sorted(confirmed))
-    parameters = []
+    integers, logicals = [], []
     for name in imports:
         offsets = definitions[name]
-        if (
-            len(offsets) == 1
-            and (
-                parameter := _intel_integer_parameter(
-                    data, next(iter(offsets)), table, name
-                )
-            )
-            is not None
-        ):
-            parameters.append(parameter)
-    return FortranModule(module, imports, tuple(parameters))
+        if len(offsets) != 1:
+            continue
+        parameter = _intel_scalar_parameter(data, next(iter(offsets)), table, name)
+        if isinstance(parameter, FortranIntegerParameter):
+            integers.append(parameter)
+        elif isinstance(parameter, FortranLogicalParameter):
+            logicals.append(parameter)
+    return FortranModule(
+        module, imports, tuple(integers), logical_parameters=tuple(logicals)
+    )
 
 
 def _module_name(path: Path) -> str:
@@ -539,17 +545,25 @@ def _gnu_module_facts(module: str, data: bytes) -> FortranModule:
         if ref in spellings and owner and owner.isascii():
             qualified_names[ref] = f"{owner.decode('ascii').lower()}::{spellings[ref]}"
     parameters: list[FortranIntegerParameter] = []
+    logicals: list[FortranLogicalParameter] = []
     procedures: list[FortranProcedure] = []
     records: list[FortranRecord] = []
     for reference, aliases in public_ids.items():
         if reference not in declarations:
             continue
         _, _, start, end = declarations[reference]
-        if value := _GNU_INTEGER_PARAMETER.match(data, start, end):
-            parameters.extend(
-                FortranIntegerParameter(name, int(value["kind"]), int(value["value"]))
-                for name in aliases
-            )
+        if value := _GNU_SCALAR_PARAMETER.match(data, start, end):
+            kind, literal = int(value["kind"]), value["value"]
+            if value["type"] == b"INTEGER" and literal.startswith(b"'"):
+                parameters.extend(
+                    FortranIntegerParameter(name, kind, int(literal[1:-1]))
+                    for name in aliases
+                )
+            elif value["type"] == b"LOGICAL" and literal in (b"0", b"1"):
+                logicals.extend(
+                    FortranLogicalParameter(name, kind, literal == b"1")
+                    for name in aliases
+                )
         elif signature := _gnu_procedure(data, start, end, spellings):
             flavor, refs, result = signature
             # Reference zero denotes an alternate return, printed as * by gfortran.
@@ -579,6 +593,7 @@ def _gnu_module_facts(module: str, data: bytes) -> FortranModule:
         tuple(sorted(interfaces, key=lambda p: p.name)),
         tuple(sorted(records, key=lambda p: p.name)),
         _gnu_operator_interfaces(data, tables[:2], spellings),
+        tuple(sorted(logicals, key=lambda p: p.name)),
     )
 
 

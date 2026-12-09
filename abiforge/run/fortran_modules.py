@@ -17,11 +17,12 @@ module witness
   use provider, only: alias => original
   implicit none
   private
-  public :: alias, stable, stable_generic, {entry}
+  public :: alias, stable, stable_generic, enabled, unchanged, {entry}
 {procedure_exports}
 {callback_interfaces}
 {operator_interfaces}
   integer, parameter :: stable = {stable_value}, hidden = 2, {entry} = 3
+  logical(kind=4), parameter :: enabled = {enabled}, unchanged = .false.
   interface stable_generic
     module procedure implementation
 {generic_member}
@@ -167,6 +168,7 @@ _EXPECTED = {
     ("fortran_module_name_added", "witness::replacement"),
     ("constant_changed", "witness::alias"),
     ("constant_changed", "witness::stable"),
+    ("constant_changed", "witness::enabled"),
 }
 _GNU_EXPECTED = {
     ("fortran_module_procedure_changed", "witness::scale"),
@@ -227,6 +229,7 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                 entry=entry,
                 alias_kind=8 if changed else 4,
                 stable_value=19 if changed else -17,
+                enabled=".false." if changed else ".true.",
                 procedure_exports=(
                     "  public :: scale, measure, typed, shaped, omittable, passed, extend, add_optional\n"
                     "  public :: pointed, allocated, invoke_abstract, invoke_inline, invoke_with_interface"
@@ -287,13 +290,14 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                 compiler_command,
                 directory,
                 f"caller_{label}",
-                "program caller\nuse witness, only: alias, stable\n"
+                "program caller\nuse witness, only: alias, stable, enabled, unchanged\n"
                 f"integer, parameter :: assertion = 1 / merge(1, 0, {condition})\n"
                 "end program\n",
             )
             for label, condition in (
                 ("value", "stable == -17"),
                 ("kind", "kind(alias) == 4 .and. alias == 7"),
+                ("logical", "enabled .and. .not. unchanged"),
             )
         }
         if gnu:
@@ -330,7 +334,7 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
         snapshots.append(snapshot)
     result: dict[str, object] = {
         "caller_exit": witnesses,
-        "gnu_caller_exit" if gnu else "intel_integer_caller_exit": variant_callers,
+        "gnu_caller_exit" if gnu else "intel_parameter_caller_exit": variant_callers,
     }
     ok = witnesses["old"] == 0 and witnesses["new"] != 0
     ok &= all(code == 0 for code in variant_callers["old"].values()) and all(

@@ -19,6 +19,7 @@ from abicheck.model.fortran_module import (
     FortranComponent,
     FortranGeneric,
     FortranIntegerParameter,
+    FortranLogicalParameter,
     FortranModule,
     FortranProcedure,
     FortranRecord,
@@ -90,6 +91,24 @@ def test_old_gnu_snapshot_reads_without_parameter_evidence():
     before = AbiSnapshot(library="m.mod", version="old", fortran_module=previous)
     after = AbiSnapshot(library="m.mod", version="new", fortran_module=current)
     assert not compare(before, after).changes
+
+
+def test_scalar_module_parameter_type_changes_are_reported_when_observed():
+    old = FortranModule("m", ("flag",), (FortranIntegerParameter("flag", 4, 1),))
+    new = FortranModule(
+        "m", ("flag",), logical_parameters=(FortranLogicalParameter("flag", 4, True),)
+    )
+    assert FORTRAN_MODULE.decode(FORTRAN_MODULE.encode(new)) == new
+    findings = compare(
+        AbiSnapshot(library="m.mod", version="old", fortran_module=old),
+        AbiSnapshot(library="m.mod", version="new", fortran_module=new),
+    ).changes
+    assert [
+        (change.kind, change.symbol, change.old_value, change.new_value)
+        for change in findings
+    ] == [
+        (ChangeKind.CONSTANT_CHANGED, "m::flag", "1_4", ".true._4"),
+    ]
 
 
 def test_gnu_operator_interfaces_compare_only_when_observed_by_both_snapshots():
@@ -249,14 +268,20 @@ def test_fortran_module_comparison_live_and_stored(tmp_path):
     module = binary["extensions"]["abicheck.fortran_module"]
     assert module["imports"] == [
         "alias",
+        "enabled",
         "retired",
         "stable",
         "stable_generic",
+        "unchanged",
     ]
     assert module["integer_parameters"] == [
         {"name": "alias", "kind": 4, "value": 7},
         {"name": "retired", "kind": 4, "value": 3},
         {"name": "stable", "kind": 4, "value": -17},
+    ]
+    assert module["logical_parameters"] == [
+        {"name": "enabled", "kind": 4, "value": True},
+        {"name": "unchanged", "kind": 4, "value": False},
     ]
 
 

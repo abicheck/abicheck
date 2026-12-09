@@ -14,6 +14,13 @@ class FortranIntegerParameter:
 
 
 @dataclass(frozen=True, slots=True)
+class FortranLogicalParameter:
+    name: str
+    kind: int
+    value: bool
+
+
+@dataclass(frozen=True, slots=True)
 class FortranCallback:
     flavor: str
     arguments: tuple[FortranArgument | None, ...] = ()
@@ -74,3 +81,4 @@ class FortranModule:
     records: tuple[FortranRecord, ...] = ()
     # None denotes a compiler format or snapshot without operator evidence.
     operators: tuple[FortranGeneric, ...] | None = None
+    logical_parameters: tuple[FortranLogicalParameter, ...] = ()

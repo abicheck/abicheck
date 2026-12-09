@@ -37,24 +37,34 @@ def _diff_fortran_module(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         return names
     return (
         names
-        + _diff_integer_parameters(before, after)
+        + _diff_scalar_parameters(before, after)
         + _diff_interfaces(before, after)
         + _diff_records(before, after)
     )
 
 
-def _diff_integer_parameters(
+def _scalar_parameter_literals(module: FortranModule) -> dict[str, str]:
+    values = {
+        entry.name: f"{entry.value}_{entry.kind}" for entry in module.integer_parameters
+    }
+    values.update(
+        (entry.name, f".{str(entry.value).lower()}._{entry.kind}")
+        for entry in module.logical_parameters
+    )
+    return values
+
+
+def _diff_scalar_parameters(
     before: FortranModule, after: FortranModule
 ) -> list[Change]:
-    old = {parameter.name: parameter for parameter in before.integer_parameters}
-    new = {parameter.name: parameter for parameter in after.integer_parameters}
+    old, new = _scalar_parameter_literals(before), _scalar_parameter_literals(after)
     return [
         make_change(
             ChangeKind.CONSTANT_CHANGED,
             symbol=f"{before.name}::{name}",
             name=f"{before.name}::{name}",
-            old=f"{old[name].value}_{old[name].kind}",
-            new=f"{new[name].value}_{new[name].kind}",
+            old=old[name],
+            new=new[name],
         )
         for name in sorted(old.keys() & new.keys())
         if old[name] != new[name]

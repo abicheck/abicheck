@@ -11,6 +11,7 @@ from ..model.fortran_module import (
     FortranComponent,
     FortranGeneric,
     FortranIntegerParameter,
+    FortranLogicalParameter,
     FortranModule,
     FortranProcedure,
     FortranRecord,
@@ -190,6 +191,17 @@ def _decode(document: Any) -> FortranModule:
         if type(kind) is not int or kind < 1 or type(value) is not int:
             raise TypeError("invalid Fortran integer parameter declaration")
         integers.append(FortranIntegerParameter(parameter, kind, value))
+    integer_names = {integer.name for integer in integers}
+    logicals = []
+    for parameter, entry in _named_records(
+        document, "logical_parameters", import_names
+    ).items():
+        kind, value = entry.get("kind"), entry.get("value")
+        if type(kind) is not int or kind < 1 or type(value) is not bool:
+            raise TypeError("invalid Fortran logical parameter declaration")
+        if parameter in integer_names:
+            raise TypeError("conflicting Fortran parameter types")
+        logicals.append(FortranLogicalParameter(parameter, kind, value))
     procedures = []
     for procedure, entry in _named_records(
         document, "procedures", import_names
@@ -227,6 +239,7 @@ def _decode(document: Any) -> FortranModule:
             for name, entry in _named_records(document, "records", import_names).items()
         ),
         _decode_operators(document),
+        tuple(logicals),
     )
 
 
@@ -234,7 +247,13 @@ def _encode(module: FortranModule) -> dict[str, Any]:
     document = asdict(module)
     if document["operators"] is None:
         del document["operators"]
-    for field in ("integer_parameters", "procedures", "generics", "records"):
+    for field in (
+        "integer_parameters",
+        "logical_parameters",
+        "procedures",
+        "generics",
+        "records",
+    ):
         if not document[field]:
             del document[field]
     for procedure in document.get("procedures", ()):
