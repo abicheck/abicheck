@@ -24,6 +24,12 @@ severity, or a CLI flag is in the wrong layer.
 
 ## Modules
 
+- `surface_delta.py` — `surface_differences()` (ADR-096 D1/D4, slice S1):
+  the checker-independent structural diff of two serialized snapshots,
+  records matched by identity, noise dropped only by the reasoned
+  `NOISE_FIELDS`/`CODE_SYMBOL_NOISE_FIELDS` tables. Takes plain mappings, so
+  it imports nothing from `storage`. Report-free: only
+  `scripts/measure_surface_residual.py` calls it until ADR-096 is accepted.
 - `dedup_key.py` — `hashable_value()`, the shared rule for turning an
   arbitrary finding value into something a `set` can hold. A leaf: it
   imports nothing, so any layer may depend on it.
