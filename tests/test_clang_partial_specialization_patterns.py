@@ -426,6 +426,14 @@ def _assert_sibling_ownership(pattern, symbol, record, types):
             candidate["name"] == symbol.replace(", 1, void>", ", 2, void>")
             for candidate in types
         )
+    elif pattern.name == "partial-macro-bound-scalar":
+        assert (
+            symbol == "Node<svs::Box<type-parameter-0-0, non-type-parameter-0-1, void>>"
+        )
+        assert any(
+            r["name"] == symbol.replace("<type-parameter", "<const type-parameter")
+            for r in types
+        )
     elif pattern.name == "partial-forwarded-scalar-template-template":
         assert symbol == "Node<1, template-parameter-0-0<int>>"
         assert any(r["name"] == "Node<2, template-parameter-0-0<int>>" for r in types)
@@ -663,6 +671,8 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     symbol = removals[0]["symbol"]
     assert symbol.startswith("Node<")
     _assert_enable_if_owner(pattern, symbol)
+    if pattern.name == "partial-macro-bound-enum":
+        assert symbol == "Node<svs::Box<non-type-parameter-0-0>>"
     types = json.loads(snapshots[0].read_text())["sections"]["types"]["payload"][
         "types"
     ]

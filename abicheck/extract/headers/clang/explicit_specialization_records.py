@@ -153,7 +153,10 @@ class SpecializationContext:
                 )
                 if node.get("kind") != "NonTypeTemplateParmDecl":
                     continue
-                param = _scalar_partial_parameter(node)
+                param = _scalar_partial_parameter(
+                    node,
+                    is_enum_type=lambda info: self._enum_type((), info) is not None,
+                )
                 if param is not None:
                     key = node["id"]
                     parameters[key] = (
@@ -399,6 +402,7 @@ def _partial_specialization_spelling(
                 predicates,
                 type_parameter_names,
                 member_aliases,
+                macro_expansion="expansionLoc" in (node.get("loc") or {}),
             )
             if resolved is None:
                 return None

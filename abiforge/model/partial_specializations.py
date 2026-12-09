@@ -21,6 +21,7 @@ class Pattern:
     sibling_requirement: str = ""
     includes: tuple[str, ...] = ()
     deprecated: str = ""
+    macro: bool = False
 
     def header(self, *, has_field: bool) -> str:
         field = "int removed;" if has_field else ""
@@ -35,6 +36,11 @@ class Pattern:
             f"{'svs::' if self.qualified else ''}Node<{self.arguments}> "
             f"{{ int retained; {field} }};\n"
         )
+        if self.macro:
+            specialization = (
+                f"\n#define ABIFORGE_PATTERN {specialization.rstrip()}\n"
+                "ABIFORGE_PATTERN\n#undef ABIFORGE_PATTERN\n"
+            )
         sibling = (
             f"template<{self.sibling_params}> {sibling_requirement}struct Node<{self.sibling}> {{ int removed; }};"
             if self.sibling
@@ -67,6 +73,28 @@ class Pattern:
 
 
 PATTERNS = (
+    Pattern(
+        "partial-macro-bound-scalar",
+        "class T",
+        "class Tag, int Count",
+        "Box<Tag, Count>",
+        "svs::Box<int, 3>",
+        declarations="template<class T, int Size, class = void> struct Box {};",
+        sibling_params="class Tag, int Count",
+        sibling="Box<const Tag, Count>",
+        macro=True,
+    ),
+    Pattern(
+        "partial-macro-bound-enum",
+        "class T",
+        "Mode Choice",
+        "Box<Choice>",
+        "svs::Box<svs::Mode::first>",
+        declarations=(
+            "enum class Mode { first, second }; template<Mode Value> struct Box {};"
+        ),
+        macro=True,
+    ),
     Pattern(
         "partial-concrete-template-argument",
         "template<class> class Family, class T",

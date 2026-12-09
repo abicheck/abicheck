@@ -10,6 +10,7 @@ from typing import Any
 from ....model.qualified_name_split import skip_template_arguments
 from ...semantic_normalizer_template_args import split_template_arguments
 from .ast_inner import ast_inner
+from .macro_specialization_arguments import macro_nested_argument
 from .scalar_member_aliases import ScalarMemberAliases, resolve_member_scalar_alias
 from .specialization_arguments import _SAFE_NONTYPE_INT_TYPES
 
@@ -590,6 +591,7 @@ def resolve_partial_parameters(
     recovered_predicates: dict[int, str],
     type_parameter_names: dict[str, tuple[int, int]],
     member_aliases: Callable[[], ScalarMemberAliases],
+    macro_expansion: bool = False,
 ) -> dict[int, str] | None:
     """Match scalar references by AST declaration ID, then spell by parameter order."""
     if not bindings:
@@ -670,6 +672,21 @@ def resolve_partial_parameters(
                     return None
             elif bitint:
                 return None
+            elif (
+                macro_expansion
+                and (
+                    nested := macro_nested_argument(
+                        argument,
+                        bindings,
+                        array_bound_parameter,
+                        set(type_parameter_names.values()),
+                    )
+                )
+                is not None
+                and nested[1]
+            ):
+                resolved[index] = nested[0]
+                used.update(nested[1])
             continue
         if ref.get("kind") != "DeclRefExpr":
             continue

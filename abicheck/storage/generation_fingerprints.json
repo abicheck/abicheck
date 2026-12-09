@@ -171,7 +171,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "796d513a38cf868a709a266c69588f95fbefb5aacdb3ae4ff2d46efd89e049b4",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "d059059a520a7362f79e536fb789f66b9a272623d38f1e21a897897ae1a72964",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "0be38901f255f354d9fdfe80ac0380cae69b5887946bace3bd20138e612d4b99",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
       "abicheck/extract/headers/clang/friend_template_grants.py": "9a7db79eecdeb1e566d8b4a018d998f3508d7fbcb7c591e5832d5a7c25d3cf22",
@@ -188,12 +188,13 @@
       "abicheck/extract/headers/clang/literal_constant_probe.py": "ce1cc47d93ee0b2806e08162882418d353e30b8f74840844ca678839eecb34ec",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
+      "abicheck/extract/headers/clang/macro_specialization_arguments.py": "183b9163a98bb0caf424e1d28ffdd765c648726830a2df299cad1f409d99d94a",
       "abicheck/extract/headers/clang/member_pointer_references.py": "3f8d40d4351c59b145e1e5f7eded6dbd6a05085afc71bf0c3abbfd73350fc617",
       "abicheck/extract/headers/clang/module_exports.py": "b7b15ed1485ef32d4b9f0e288d119691d774ad5839eb89e0cf01a4a134f9896b",
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
       "abicheck/extract/headers/clang/nested_callable_aliases.py": "415c862d945e1fbf17c6facab20b8e4d4df14049c01349272dff509b555171b4",
-      "abicheck/extract/headers/clang/nested_partial_arguments.py": "6fdfda6298105f31b98847239ad171363a7bc8b00cce5348a8368623cdf7d624",
+      "abicheck/extract/headers/clang/nested_partial_arguments.py": "615f132f908ca53bef57b7bf2d19931da162680661bc07decdadef02f42a7cfa",
       "abicheck/extract/headers/clang/noexcept_observations.py": "ca02522ab6df7d8f6ffb3854d3afed0d32e23a0a6d4ccfca6cb2b0e408fa30c8",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
@@ -325,9 +326,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "0646fe4ee0da5b8f325669e87e523fcd70a3e57c5653aba6571f8cd102ca277a",
+    "fingerprint": "88fb94f203d5673f32f833838a08e145082c795060ec7b90ff649b9350f3b16d",
     "generation": 145,
-    "reason": "Retain namespace class-template friendship in C++ record evidence"
+    "reason": "Recover compiler-proven scalar binders in macro partial specializations"
   },
   "resolver": {
     "files": {
