@@ -143,3 +143,77 @@ def test_cli_cold_warm_and_no_write_reports_match(tmp_path, monkeypatch):
     monkeypatch.setattr(input_resolution, "run_dump", forbidden)
     monkeypatch.setattr(input_resolution, "finish_snapshot", forbidden)
     assert run() == expected
+
+
+@pytest.mark.parametrize(
+    ("context", "stderr", "expected_dumps"),
+    [
+        (
+            "host",
+            "icpx: error: '-x c' must not be used in conjunction with '-fsycl', "
+            "which expects C++ source",
+            1,
+        ),
+        ("host", "icpx: error: unable to execute command", 2),
+        (
+            "device",
+            "icpx: error: '-x c' must not be used in conjunction with '-fsycl', "
+            "which expects C++ source",
+            2,
+        ),
+    ],
+)
+def test_dpcpp_host_snapshot_reuse_preserves_facts_and_retries_transient_failures(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    context: str,
+    stderr: str,
+    expected_dumps: int,
+) -> None:
+    from subprocess import CompletedProcess
+
+    from abicheck.extract import builtin_abi, cache_dep_manifest
+    from abicheck.extract.binary_identity import stamp_binary_identity
+    from abicheck.extract.headers.clang.backend import _builtin_abi_for_context
+    from abicheck.serialization import snapshot_to_json
+
+    binary = tmp_path / "lib.so"
+    binary.write_bytes(b"fixture")
+    compiler = tmp_path / "icpx"
+    compiler.touch()
+    header = tmp_path / "api.h"
+    header.write_text("int api(void);")
+    monkeypatch.setattr(store, "_CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(api, "_cache_key_for", lambda _request: "dpcpp-fixture")
+    monkeypatch.setenv("ABICHECK_SNAPSHOT_CACHE_WRITE", "1")
+    monkeypatch.setattr(
+        builtin_abi, "_run", lambda argv: CompletedProcess(argv, 1, "", stderr)
+    )
+    calls = []
+
+    def extract(*args, **kwargs):
+        calls.append(binary)
+        deps = cache_dep_manifest.build_manifest([str(header)])
+        assert deps is not None
+        cache_dep_manifest.note(deps)
+        assert _builtin_abi_for_context(str(compiler), ("-fsycl",), context) is None
+        snapshot = AbiSnapshot(
+            library="lib.so",
+            version="1",
+            functions=[Function(name="api", mangled="api", return_type="int")],
+        )
+        stamp_binary_identity(snapshot, binary)
+        return snapshot
+
+    def resolve():
+        with offering(Finisher("headers", lambda snapshot: snapshot)):
+            return api.cached_run_dump(extract, binary, "elf")
+
+    first, second = resolve(), resolve()
+    assert snapshot_to_json(first) == snapshot_to_json(second)
+    fact = second.declarations.functions[0].return_type_abi_fact
+    assert fact is None or not fact.is_present
+    assert len(calls) == expected_dumps
+    header.write_text("long api(void);")
+    resolve()
+    assert len(calls) == expected_dumps + 1
