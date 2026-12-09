@@ -15,6 +15,7 @@ from abicheck.extract.fortran_module import _gnu_module_facts, _named_candidates
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.fortran_module import (
     FortranArgument,
+    FortranCallback,
     FortranGeneric,
     FortranIntegerParameter,
     FortranModule,
@@ -144,6 +145,39 @@ def test_gnu_interface_changes_keep_procedure_and_generic_findings_distinct():
         ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED,
         ChangeKind.FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED,
     }
+
+
+def test_legacy_gnu_procedure_argument_reads_without_callback_interface():
+    procedure = FortranProcedure(
+        "apply",
+        "subroutine",
+        ("fn",),
+        argument_details=(FortranArgument("PROCEDURE", None),),
+    )
+    before = FortranModule("m", ("apply",), procedures=(procedure,))
+    current = FortranModule(
+        "m",
+        ("apply",),
+        procedures=(
+            FortranProcedure(
+                "apply",
+                "subroutine",
+                ("fn",),
+                argument_details=(
+                    FortranArgument(
+                        "PROCEDURE", None, callback=FortranCallback("subroutine")
+                    ),
+                ),
+            ),
+        ),
+    )
+    previous = FORTRAN_MODULE.decode(FORTRAN_MODULE.encode(before))
+    decoded = FORTRAN_MODULE.decode(FORTRAN_MODULE.encode(current))
+    assert decoded == current
+    assert not compare(
+        AbiSnapshot(library="m.mod", version="old", fortran_module=previous),
+        AbiSnapshot(library="m.mod", version="new", fortran_module=decoded),
+    ).changes
 
 
 @pytest.mark.integration

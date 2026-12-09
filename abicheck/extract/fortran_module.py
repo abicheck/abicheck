@@ -11,6 +11,7 @@ import struct
 import subprocess
 import zlib
 from collections.abc import Iterator, Sequence
+from dataclasses import replace
 from itertools import islice
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -19,6 +20,7 @@ from ..deadline import run_bounded
 from ..errors import SnapshotError
 from ..model.fortran_module import (
     FortranArgument,
+    FortranCallback,
     FortranGeneric,
     FortranIntegerParameter,
     FortranModule,
@@ -36,6 +38,7 @@ _GNU_TOKEN = re.compile(rb"'(?:[^']|'')*'|[()]|[^()'\s]+")
 _GNU_PUBLIC_ENTRY = re.compile(rb"'([^']*)'\s+(\d+)\s+(\d+)\s*")
 _GNU_GENERIC_ENTRY = re.compile(rb"\(\s*'([^']*)'\s+'[^']*'((?:\s+\d+)*)\s*\)\s*")
 _GNU_PROCEDURE = re.compile(rb"\(\s*\(\s*PROCEDURE\s+([^()]*)\)")
+_GNU_INTERFACE_REFERENCE = re.compile(rb"\(\s*[A-Z-]+\s+\d+\s+([1-9]\d*)\s")
 _GNU_ARGUMENT_TYPE = re.compile(
     rb"\(\s*(INTEGER|REAL|COMPLEX|LOGICAL|CHARACTER|DERIVED|CLASS)\s+(\d+)\s"
 )
@@ -44,6 +47,7 @@ _GNU_ARGUMENT_ATTRIBUTES = frozenset(
     {b"ALLOCATABLE", b"OPTIONAL", b"POINTER", b"VALUE"}
 )
 _GNU_RESULT_TYPE = re.compile(rb"\(\s*(INTEGER|REAL|COMPLEX|LOGICAL)\s+([1-9]\d?)\s")
+_GnuDeclaration = tuple[bytes, bytes, int, int]
 # A PARAMETER declaration has attributes, components, typespec, namespace
 # references, formal arguments and then its value. Require a scalar integer
 # typespec and a scalar constant expression of the same integer kind.
@@ -337,6 +341,58 @@ def _gnu_procedure(
     return flavor, references, result_type
 
 
+def _gnu_callback(
+    data: bytes,
+    start: int,
+    end: int,
+    declarations: dict[bytes, _GnuDeclaration],
+    names: dict[bytes, str],
+) -> FortranCallback | None:
+    fields = tuple(islice(_gnu_fields(data, start + 1, end), 3))
+    attributes = set(fields[0][1:-1].split()[1:])
+    # PROCEDURE(iface) stores its interface reference in the typespec. Inline
+    # interfaces carry their own formal list directly in the dummy declaration.
+    if b"PROCEDURE" in attributes and (
+        reference := _GNU_INTERFACE_REFERENCE.match(fields[2])
+    ):
+        if reference[1] not in declarations:
+            return None
+        _, _, start, end = declarations[reference[1]]
+    elif b"EXTERNAL" in attributes and not attributes.intersection({b"BODY", b"DECL"}):
+        signature = _gnu_procedure(data, start, end, names)
+        return FortranCallback(
+            "implicit", result_type=signature[2] if signature else ""
+        )
+    signature = _gnu_procedure(data, start, end, names)
+    if signature is None:
+        return None
+    flavor, refs, result = signature
+    # Read the declared callback interface through its immediate formal list.
+    # A further procedure-valued formal retains its category without expansion.
+    arguments = tuple(
+        _gnu_argument(data, *declarations[ref][2:], names) if ref != b"0" else None
+        for ref in refs
+    )
+    return FortranCallback(flavor, arguments, result)
+
+
+def _gnu_formal(
+    data: bytes,
+    ref: bytes,
+    declarations: dict[bytes, _GnuDeclaration],
+    names: dict[bytes, str],
+) -> FortranArgument | None:
+    if ref == b"0":
+        return None
+    _, _, start, end = declarations[ref]
+    argument = _gnu_argument(data, start, end, names)
+    if argument is not None and argument.type_spec == "PROCEDURE":
+        return replace(
+            argument, callback=_gnu_callback(data, start, end, declarations, names)
+        )
+    return argument
+
+
 def _gnu_module_facts(module: str, data: bytes) -> FortranModule:
     tables = _gnu_tables(data)
     generics = {
@@ -378,10 +434,7 @@ def _gnu_module_facts(module: str, data: bytes) -> FortranModule:
             # Reference zero denotes an alternate return, printed as * by gfortran.
             arguments = tuple(spellings[ref] if ref != b"0" else "*" for ref in refs)
             details = tuple(
-                _gnu_argument(data, *declarations[ref][2:], qualified_names)
-                if ref != b"0"
-                else None
-                for ref in refs
+                _gnu_formal(data, ref, declarations, qualified_names) for ref in refs
             )
             procedures.extend(
                 FortranProcedure(name, flavor, arguments, result, details)

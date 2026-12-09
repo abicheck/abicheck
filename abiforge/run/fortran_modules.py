@@ -19,6 +19,7 @@ module witness
   private
   public :: alias, stable, stable_generic, {entry}
 {procedure_exports}
+{callback_interfaces}
   integer, parameter :: stable = {stable_value}, hidden = 2, {entry} = 3
   interface stable_generic
     module procedure implementation
@@ -68,6 +69,26 @@ _GNU_PROCEDURES = """
     integer :: x
 {extra_optional}
   end subroutine
+  subroutine invoke_abstract(action)
+    procedure(abstract_callback) :: action
+  end subroutine
+  subroutine invoke_inline(action)
+    interface
+      subroutine action(x)
+        integer{value} :: x
+      end subroutine
+    end interface
+  end subroutine
+  subroutine invoke_with_interface(action)
+{explicit_callback}
+  end subroutine
+"""
+_GNU_CALLBACK_INTERFACES = """
+  abstract interface
+    integer(kind={result_kind}) function abstract_callback(x)
+      integer :: x
+    end function
+  end interface
 """
 _GNU_INTERFACE_CALLERS = {
     "keyword": "use witness, only: scale\ncall scale(first=1)\n",
@@ -86,6 +107,18 @@ _GNU_INTERFACE_CALLERS = {
     "added_required": "use witness, only: extend\ncall extend(1)\n",
     "pointer": "use witness, only: pointed\ninteger :: member\ncall pointed(member)\n",
     "allocatable": "use witness, only: allocated\ninteger :: member\ncall allocated(member)\n",
+    "callback_result_kind": (
+        "use witness, only: invoke_abstract\ncall invoke_abstract(client)\ncontains\n"
+        "integer(kind=4) function client(x)\ninteger :: x\nclient = x\nend function\n"
+    ),
+    "callback_argument_value": (
+        "use witness, only: invoke_inline\ncall invoke_inline(client)\ncontains\n"
+        "subroutine client(x)\ninteger, value :: x\nend subroutine\n"
+    ),
+    "callback_explicit_empty": (
+        "use witness, only: invoke_with_interface\ncall invoke_with_interface(client)\ncontains\n"
+        "subroutine client(x)\ninteger :: x\nend subroutine\n"
+    ),
 }
 _EXPECTED = {
     ("fortran_module_name_removed", "witness::retired"),
@@ -104,6 +137,9 @@ _GNU_EXPECTED = {
     ("fortran_module_procedure_changed", "witness::extend"),
     ("fortran_module_procedure_changed", "witness::pointed"),
     ("fortran_module_procedure_changed", "witness::allocated"),
+    ("fortran_module_procedure_changed", "witness::invoke_abstract"),
+    ("fortran_module_procedure_changed", "witness::invoke_inline"),
+    ("fortran_module_procedure_changed", "witness::invoke_with_interface"),
 }
 
 
@@ -141,10 +177,15 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                 stable_value=19 if changed else -17,
                 procedure_exports=(
                     "  public :: scale, measure, typed, shaped, omittable, passed, extend, add_optional\n"
-                    "  public :: pointed, allocated"
+                    "  public :: pointed, allocated, invoke_abstract, invoke_inline, invoke_with_interface"
                     if gnu
                     else ""
                 ),
+                callback_interfaces=_GNU_CALLBACK_INTERFACES.format(
+                    result_kind=8 if changed else 4
+                )
+                if gnu
+                else "",
                 generic_member="    module procedure from_count"
                 if gnu and not changed
                 else "",
@@ -160,6 +201,11 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                     extra_arg=", y" if changed else "",
                     extra_required="    integer :: y" if changed else "",
                     extra_optional="    integer, optional :: y" if changed else "",
+                    explicit_callback=(
+                        "    interface\n      subroutine action()\n      end subroutine\n    end interface"
+                        if changed
+                        else "    external :: action"
+                    ),
                 )
                 if gnu
                 else "",

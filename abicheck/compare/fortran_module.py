@@ -5,7 +5,12 @@ from ..detector_registry import registry
 from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.fortran_module import FortranArgument, FortranModule, FortranProcedure
+from ..model.fortran_module import (
+    FortranArgument,
+    FortranCallback,
+    FortranModule,
+    FortranProcedure,
+)
 from ..model.snapshot import AbiSnapshot
 
 
@@ -66,11 +71,48 @@ def _procedure_shape(procedure: FortranProcedure) -> str:
 def _argument_shape(name: str, argument: FortranArgument | None) -> str:
     if argument is None:
         return name
+    detail = _argument_detail(argument)
+    return f"{name}: {detail}" if detail else name
+
+
+def _argument_detail(argument: FortranArgument) -> str:
     parts = [argument.type_spec, argument.array_shape, *argument.attributes]
     if argument.rank not in (0, None):
         parts.append(f"rank={argument.rank}")
-    detail = " ".join(part for part in parts if part)
-    return f"{name}: {detail}" if detail else name
+    if callback := argument.callback:
+        if callback.flavor == "implicit":
+            parts.append("(implicit interface)")
+        else:
+            formals = ", ".join(
+                (_argument_detail(item) or "?") if item is not None else "?"
+                for item in callback.arguments
+            )
+            parts.append(f"{callback.flavor}({formals})")
+        if callback.result_type:
+            parts.append(f"-> {callback.result_type}")
+    return " ".join(part for part in parts if part)
+
+
+def _callback_break(old: FortranCallback | None, new: FortranCallback | None) -> bool:
+    if old is None or new is None:
+        return False
+    return (
+        old.flavor != new.flavor
+        or len(old.arguments) != len(new.arguments)
+        or bool(
+            old.result_type and new.result_type and old.result_type != new.result_type
+        )
+        or any(
+            _argument_break(before, after)
+            or (
+                before is not None
+                and after is not None
+                and ("OPTIONAL" in before.attributes)
+                != ("OPTIONAL" in after.attributes)
+            )
+            for before, after in zip(old.arguments, new.arguments, strict=False)
+        )
+    )
 
 
 def _argument_break(old: FortranArgument | None, new: FortranArgument | None) -> bool:
@@ -85,6 +127,7 @@ def _argument_break(old: FortranArgument | None, new: FortranArgument | None) ->
         )
         or old_flags - {"OPTIONAL"} != new_flags - {"OPTIONAL"}
         or ("OPTIONAL" in old_flags and "OPTIONAL" not in new_flags)
+        or _callback_break(old.callback, new.callback)
         or (
             "VALUE" in old_flags
             and "OPTIONAL" not in old_flags

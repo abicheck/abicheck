@@ -359,8 +359,8 @@ Snapshots, custom policies, rendering, and the CLI/API parity table: [Python API
 Use `abicheck compare old/m.mod new/m.mod` to check named imports in Intel
 Fortran version 13 and GNU Fortran versions 14–16 module files. GNU module
 comparisons also check public scalar integer parameters, procedure argument
-names, types, ranks and selected calling attributes, intrinsic numeric and
-logical function result types, and membership in named generic interfaces.
+names, types, ranks and selected calling attributes, callback interfaces,
+intrinsic numeric and logical function result types, and membership in named generic interfaces.
 For Intel modules, set `ABICHECK_IFX` to select the verification compiler and
 pass dependency directories with `-I`.
 

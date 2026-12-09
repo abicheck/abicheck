@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Source declarations exposed by a Fortran compiler module."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 
@@ -12,11 +14,19 @@ class FortranIntegerParameter:
 
 
 @dataclass(frozen=True, slots=True)
+class FortranCallback:
+    flavor: str
+    arguments: tuple[FortranArgument | None, ...] = ()
+    result_type: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class FortranArgument:
     type_spec: str
     rank: int | None
     attributes: tuple[str, ...] = ()
     array_shape: str = ""
+    callback: FortranCallback | None = None
 
 
 @dataclass(frozen=True, slots=True)

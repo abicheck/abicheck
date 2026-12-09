@@ -6,6 +6,7 @@ from typing import Any
 
 from ..model.fortran_module import (
     FortranArgument,
+    FortranCallback,
     FortranGeneric,
     FortranIntegerParameter,
     FortranModule,
@@ -39,7 +40,33 @@ def _string_tuple(value: Any) -> tuple[str, ...]:
     return tuple(value)
 
 
-def _decode_argument(value: Any) -> FortranArgument | None:
+def _decode_callback(value: Any) -> FortranCallback | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise TypeError("invalid Fortran callback interface")
+    flavor, arguments, result = (
+        value.get("flavor"),
+        value.get("arguments"),
+        value.get("result_type", ""),
+    )
+    if (
+        flavor not in ("function", "subroutine", "implicit")
+        or not isinstance(result, str)
+        or not isinstance(arguments, (list, tuple))
+        or (flavor == "implicit" and arguments)
+    ):
+        raise TypeError("invalid Fortran callback signature")
+    return FortranCallback(
+        flavor,
+        tuple(_decode_argument(item, include_callback=False) for item in arguments),
+        result,
+    )
+
+
+def _decode_argument(
+    value: Any, *, include_callback: bool = True
+) -> FortranArgument | None:
     if value is None:
         return None
     if not isinstance(value, dict):
@@ -56,7 +83,11 @@ def _decode_argument(value: Any) -> FortranArgument | None:
     ):
         raise TypeError("invalid Fortran formal argument type or rank")
     return FortranArgument(
-        spec, rank, _string_tuple(value.get("attributes", ())), shape
+        spec,
+        rank,
+        _string_tuple(value.get("attributes", ())),
+        shape,
+        _decode_callback(value.get("callback")) if include_callback else None,
     )
 
 
@@ -113,8 +144,18 @@ def _encode(module: FortranModule) -> dict[str, Any]:
         if not document[field]:
             del document[field]
     for procedure in document.get("procedures", ()):
-        if not procedure["argument_details"]:
+        arguments = procedure["argument_details"]
+        if not arguments:
             del procedure["argument_details"]
+        for argument in arguments:
+            if argument is None:
+                continue
+            if argument["callback"] is None:
+                del argument["callback"]
+            else:
+                for item in argument["callback"]["arguments"]:
+                    if item is not None and item["callback"] is None:
+                        del item["callback"]
     return document
 
 
