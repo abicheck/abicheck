@@ -18,6 +18,7 @@ from .sycl_cuda_arguments import is_cuda_fatbinary, read_cuda_arguments
 from .sycl_image_payload import ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_offload_binary import read_offload_binaries as read_offload_binaries
 from .sycl_spirv_arguments import read_kernel_arguments
+from .sycl_spirv_linkage import read_kernel_linkage
 from .sycl_zebin_arguments import is_zebin_header, read_zebin_arguments
 
 if TYPE_CHECKING:
@@ -163,14 +164,20 @@ def _image(
 
 
 def standalone_spirv_entries(data: bytes) -> SpirvEntryPoints | None:
-    """Read the named kernel inventory of an OpenCL SPIR-V module."""
+    """Read the named kernel and function inventory of an OpenCL SPIR-V module."""
     target, fmt, kernels = _image(data, False)
     if fmt != "SPIR-V" or not target or kernels is None:
         return None
     arguments = read_kernel_arguments(data)
     if arguments is not None:
         arguments = {kernel: arguments.get(kernel) for kernel in sorted(kernels)}
-    return SpirvEntryPoints(target, tuple(sorted(kernels)), arguments)
+    linkage = read_kernel_linkage(data)
+    exports = (
+        {name: linkage.export_signatures.get(name) for name in linkage.exports}
+        if linkage is not None
+        else None
+    )
+    return SpirvEntryPoints(target, tuple(sorted(kernels)), arguments, exports)
 
 
 def _legacy_spirv_payloads(data: bytes, alignment: int) -> list[bytes] | None:

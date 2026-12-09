@@ -456,7 +456,18 @@ def _standalone_spirv_decode(value: Any) -> SpirvEntryPoints:
     shapes = arguments["arguments"]
     if shapes is not None and set(shapes) - set(kernels):
         raise ValueError("standalone SPIR-V arguments name an unknown kernel")
-    return SpirvEntryPoints(target, tuple(sorted(set(kernels))), shapes)
+    exports = value.get("function_exports")
+    if exports is not None and (
+        not isinstance(exports, dict)
+        or not all(
+            isinstance(name, str)
+            and bool(name)
+            and (signature is None or isinstance(signature, str))
+            for name, signature in exports.items()
+        )
+    ):
+        raise ValueError("invalid standalone SPIR-V function exports")
+    return SpirvEntryPoints(target, tuple(sorted(set(kernels))), shapes, exports)
 
 
 STANDALONE_SPIRV = ExtensionFact(
@@ -469,6 +480,7 @@ STANDALONE_SPIRV = ExtensionFact(
         "target": value.target,
         "kernels": list(value.kernels),
         "arguments": value.arguments,
+        "function_exports": value.function_exports,
     },
     decode=_standalone_spirv_decode,
 )

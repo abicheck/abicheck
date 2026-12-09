@@ -391,6 +391,8 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "runtime_requirements": frozenset({"sanitizer_runtime_required"}),
         "standalone_spirv": frozenset(
             {
+                "sycl_device_export_removed",
+                "sycl_device_function_abi_changed",
                 "sycl_image_target_removed",
                 "sycl_kernel_argument_abi_changed",
                 "sycl_kernel_removed",

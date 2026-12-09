@@ -55,11 +55,26 @@ def _entry_point(kernel: str, index: int, order: str) -> bytes:
     return struct.pack(order + "3I", ((len(name) // 4 + 3) << 16) | 15, 6, index) + name
 
 
-def spirv_scalar_argument(width: int, order: str, kernel: str = "scalar") -> bytes:
+def spirv_scalar_argument(
+    width: int, order: str, kernel: str = "scalar", *, exported: bool = False
+) -> bytes:
     def instruction(opcode: int, *operands: int) -> tuple[int, ...]:
         return (((len(operands) + 1) << 16) | opcode, *operands)
 
-    header = (0x07230203, 0x10000, 0, 7, 0, *instruction(14, 2, 2))
+    capabilities = [4, 6]  # Addresses, Kernel
+    if exported:
+        capabilities.append(5)  # Linkage
+    if width == 64:
+        capabilities.append(11)  # Int64
+    header = (
+        0x07230203,
+        0x10000,
+        0,
+        7,
+        0,
+        *(word for cap in capabilities for word in instruction(17, cap)),
+        *instruction(14, 2, 2),
+    )
     body = (
         *instruction(19, 2),  # void
         *instruction(21, 3, width, 0),
@@ -70,9 +85,17 @@ def spirv_scalar_argument(width: int, order: str, kernel: str = "scalar") -> byt
         *instruction(253),
         *instruction(56),
     )
+    if exported:
+        name = kernel.encode() + b"\0"
+        name += b"\0" * (-len(name) % 4)
+        words = struct.unpack(f"<{len(name) // 4}I", name)
+        decoration = instruction(71, 1, 41, *words, 0)
+        identity = struct.pack(f"{order}{len(decoration)}I", *decoration)
+    else:
+        identity = _entry_point(kernel, 1, order)
     return (
         struct.pack(f"{order}{len(header)}I", *header)
-        + _entry_point(kernel, 1, order)
+        + identity
         + struct.pack(f"{order}{len(body)}I", *body)
     )
 
@@ -136,6 +159,17 @@ def _compare(
     return {"expected": expected, "actual": actual, "matches": actual == expected}
 
 
+def _snapshot_spirv(module: Path) -> Path:
+    snapshot = module.with_suffix(".snapshot.json")
+    step = run_tool(
+        [*abicheck_cli.ABICHECK, "dump", str(module), "-o", str(snapshot)],
+        module.with_suffix(".dump.log"),
+    )
+    if step.exit != 0:
+        raise RuntimeError(step.stderr_tail)
+    return snapshot
+
+
 def _standalone_campaign(out: Path, removed: str) -> dict[str, dict[str, object]]:
     old, new, retired, retargeted, malformed = (
         out / f"standalone-{name}.spv"
@@ -165,18 +199,12 @@ def _standalone_campaign(out: Path, removed: str) -> dict[str, dict[str, object]
             [("sycl_image_target_removed", "spir64")],
         ),
     }
-    stored = []
-    for module in (old, new):
-        snapshot = module.with_suffix(".snapshot.json")
-        step = run_tool(
-            [*abicheck_cli.ABICHECK, "dump", str(module), "-o", str(snapshot)],
-            module.with_suffix(".dump.log"),
-        )
-        if step.exit != 0:
-            raise RuntimeError(step.stderr_tail)
-        stored.append(snapshot)
     rows["standalone-stored-removal"] = _compare(
-        out, "standalone-stored-removal", *stored, [("sycl_kernel_removed", removed)]
+        out,
+        "standalone-stored-removal",
+        _snapshot_spirv(old),
+        _snapshot_spirv(new),
+        [("sycl_kernel_removed", removed)],
     )
     scalar, reordered, widened = (
         out / f"standalone-{name}.spv" for name in ("scalar", "reordered", "widened")
@@ -193,6 +221,35 @@ def _standalone_campaign(out: Path, removed: str) -> dict[str, dict[str, object]
     )
     rows["standalone-argument-byte-order"] = _compare(
         out, "standalone-argument-byte-order", scalar, reordered, []
+    )
+    exported, expanded, renamed = (
+        out / f"standalone-export-{name}.spv"
+        for name in ("original", "widened", "renamed")
+    )
+    exported.write_bytes(spirv_scalar_argument(32, "<", "device_helper", exported=True))
+    expanded.write_bytes(spirv_scalar_argument(64, ">", "device_helper", exported=True))
+    renamed.write_bytes(spirv_scalar_argument(32, "<", "replacement", exported=True))
+    rows["standalone-export-removed"] = _compare(
+        out,
+        "standalone-export-removed",
+        exported,
+        renamed,
+        [("sycl_device_export_removed", "device_helper")],
+    )
+    expected_change = [("sycl_device_function_abi_changed", "device_helper")]
+    rows["standalone-export-signature-changed"] = _compare(
+        out,
+        "standalone-export-signature-changed",
+        exported,
+        expanded,
+        expected_change,
+    )
+    rows["standalone-stored-export-signature-changed"] = _compare(
+        out,
+        "standalone-stored-export-signature-changed",
+        _snapshot_spirv(exported),
+        _snapshot_spirv(expanded),
+        expected_change,
     )
     refusal = abicheck_cli.run(
         old, malformed, out, headers=None, stem="standalone-invalid"

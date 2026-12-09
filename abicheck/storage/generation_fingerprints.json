@@ -271,7 +271,7 @@
       "abicheck/extract/sycl_cuda_arguments.py": "777950f6076909f1673ba2d9b8e8184668dcec52269c473a2662d05434f023a0",
       "abicheck/extract/sycl_hcf.py": "e04dd70d90033121f550fa37a417d2cca2766d8750a05dc7caf0e6b97491bacc",
       "abicheck/extract/sycl_image_payload.py": "ed6ef6cb556d685c46c3b9fe03585775f1ed57361e9e37a0642a91dddd45845d",
-      "abicheck/extract/sycl_images.py": "57dcfb9aa6cadb10cc404f7bc366c1d7502256772f310d2785ac46e891552972",
+      "abicheck/extract/sycl_images.py": "5990be4400ab9a8664d9dcb80b3c4d132ef4e5599be1a7cffae07c474da084df",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "f53ed3f5f2c334e9a3bec7ba679ac0f7ae61153ef241ea96d7e3454243f9aebe",
       "abicheck/extract/sycl_properties.py": "e4f24c87b04e6406beca9891bf4aa501dd751a8e117d38a228c6c343ba26f9a4",
@@ -309,9 +309,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "036551f0619e817300f5d4e291ee9806937bbdd19374211e5495792d13e97226",
+    "fingerprint": "e86271848544597f9da0f7c3375939efd1060693302b107e79724d53c1afee62",
     "generation": 145,
-    "reason": "Capture regular COFF archives and unconstrained class-template partial specialization patterns in Clang dumps."
+    "reason": "Capture standalone SPIR-V function exports and their ABI signatures"
   },
   "resolver": {
     "files": {

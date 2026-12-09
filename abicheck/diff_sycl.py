@@ -321,6 +321,7 @@ def _diff_backend_driver_reqs(
 @registry.detector("standalone_spirv")
 def _diff_standalone_spirv(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     from .compare.sycl_kernels import compare_sycl_arguments
+    from .compare.sycl_linkage import compare_standalone_spirv_exports
 
     before, after = old.standalone_spirv, new.standalone_spirv
     if before is None or after is None:
@@ -353,7 +354,7 @@ def _diff_standalone_spirv(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             ],
         )
     )
-    return changes
+    return changes + compare_standalone_spirv_exports(before, after)
 
 
 @registry.detector(

@@ -10,6 +10,36 @@ from typing import Any
 from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.sycl_facts import SpirvEntryPoints
+
+
+def compare_standalone_spirv_exports(
+    before: SpirvEntryPoints, after: SpirvEntryPoints
+) -> list[Change]:
+    old, new = before.function_exports, after.function_exports
+    if before.target != after.target or old is None or new is None:
+        return []
+    target = before.target
+    changes = [
+        make_change(
+            ChangeKind.SYCL_DEVICE_EXPORT_REMOVED, symbol=name, field_name=target
+        )
+        for name in sorted(old.keys() - new.keys())
+    ]
+    for name in sorted(old.keys() & new.keys()):
+        previous, current = old[name], new[name]
+        if previous is not None and current is not None and previous != current:
+            changes.append(
+                make_change(
+                    ChangeKind.SYCL_DEVICE_FUNCTION_ABI_CHANGED,
+                    symbol=name,
+                    field_name=target,
+                    old=previous,
+                    new=current,
+                    description=f"SYCL device function {name} on {target} changed its signature.",
+                )
+            )
+    return changes
 
 
 @dataclass(frozen=True)

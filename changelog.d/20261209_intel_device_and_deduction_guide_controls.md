@@ -1,6 +1,7 @@
 ### Added
 
 - Compare standalone OpenCL SPIR-V modules for removed kernel entry points and targets and changes to known kernel argument ABI shapes.
+- Report removed standalone SPIR-V function exports and changes to their known signatures.
 
 ### Fixed
 

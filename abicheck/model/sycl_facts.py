@@ -77,8 +77,9 @@ class SyclMetadata:
 
 @dataclass(frozen=True)
 class SpirvEntryPoints:
-    """Observed OpenCL kernel entry points of a standalone SPIR-V module."""
+    """Observed OpenCL kernels and exported functions of a SPIR-V module."""
 
     target: str
     kernels: tuple[str, ...]
     arguments: dict[str, list[str] | None] | None = None
+    function_exports: dict[str, str | None] | None = None
