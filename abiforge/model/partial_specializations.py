@@ -15,6 +15,8 @@ class Pattern:
     concrete: str
     qualified: bool = False
     sibling: str = ""
+    declarations: str = ""
+    sibling_params: str = "class T"
 
     def header(self, *, has_field: bool) -> str:
         field = "int removed;" if has_field else ""
@@ -24,12 +26,13 @@ class Pattern:
             f"{{ int retained; {field} }};\n"
         )
         sibling = (
-            f"template<class T> struct Node<{self.sibling}> {{ int removed; }};"
+            f"template<{self.sibling_params}> struct Node<{self.sibling}> {{ int removed; }};"
             if self.sibling
             else ""
         )
         return (
-            f"namespace svs {{ template<{self.primary_params}> struct Node {{ int removed; }}; "
+            f"namespace svs {{ {self.declarations} "
+            f"template<{self.primary_params}> struct Node {{ int removed; }}; "
             f"{sibling} }}\n"
             + (
                 specialization
@@ -76,6 +79,29 @@ PATTERNS = (
         "long long Num, long long Den, int Count",
         "Num, Den, Count, false",
         "25, 11, 2, false",
+    ),
+    Pattern(
+        "partial-forwarded-size-alias",
+        "class T, Size Count",
+        "Size Extent",
+        "int, Extent",
+        "int, 3",
+        declarations="using Size = decltype(sizeof(0));",
+    ),
+    Pattern(
+        "partial-constrained-type",
+        "class T",
+        "Callable T",
+        "T",
+        "svs::CallableClient",
+        sibling="T",
+        declarations=(
+            "template<class T> concept Callable = requires { typename T::call_tag; }; "
+            "template<class T> concept Sized = requires { typename T::size_tag; }; "
+            "struct CallableClient { using call_tag = void; }; "
+            "struct SizedClient { using size_tag = void; };"
+        ),
+        sibling_params="Sized T",
     ),
     Pattern(
         "partial-qualified-integer",

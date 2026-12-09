@@ -99,7 +99,6 @@ from .extract.headers.clang import (
 # resolving, even though the real call site moved to
 # ``extract.headers.clang.functions``.
 from .extract.headers.clang.attributes import _clang_contract_attributes  # noqa: F401
-from .extract.headers.clang.constraints import FunctionConstraintIndex
 from .extract.headers.clang.deleted_comparisons import collect_generated_equality
 from .extract.headers.clang.embedded_aggregates import variable_embedded_aggregates
 from .extract.headers.clang.explicit_specialization_records import (
@@ -895,7 +894,7 @@ class _ClangAstParser:
             is_cxx=self._is_cxx,
             function_template_defaults=function_template_default_index(self._root),
             explicit_facts=self.explicit_instantiations,
-            function_constraints=FunctionConstraintIndex(self._root),
+            function_constraints=self._specialization_context.constraint_index(),
             va_list_decl_ids=_builtin_va_list_decl_ids(self._root),
             pack_index_aliases=PackIndexAliases(self._typedefs, self._root),
         )

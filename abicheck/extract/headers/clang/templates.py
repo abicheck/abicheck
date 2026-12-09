@@ -131,7 +131,7 @@ def _template_param_kinds(class_template_decl: dict[str, Any]) -> list[str | Non
     matching the order ``TemplateArgument`` children of one of its
     specializations are emitted in (confirmed with a real clang build).
 
-    Each entry is the parameter's own type spelling when it's a
+    Each entry is the parameter's desugared type spelling when it's a
     non-type parameter declared with one of :data:`_SAFE_NONTYPE_INT_TYPES`
     or with ``bool`` (used by the partial-specialization reader),
     or ``None`` for a type parameter (a type argument carries its own
@@ -148,7 +148,9 @@ def _template_param_kinds(class_template_decl: dict[str, Any]) -> list[str | Non
         if kind == "NonTypeTemplateParmDecl":
             type_obj = child.get("type")
             spelling = (
-                str(type_obj.get("qualType", "")) if isinstance(type_obj, dict) else ""
+                str(type_obj.get("desugaredQualType") or type_obj.get("qualType", ""))
+                if isinstance(type_obj, dict)
+                else ""
             )
             kinds.append(
                 spelling
@@ -564,6 +566,9 @@ def _specialization_spelling(
                     return None
                 args.append("true" if value == -1 else "false")
             elif safe not in _SAFE_NONTYPE_INT_TYPES:
+                return None
+            elif safe.startswith("unsigned") and type(value) is int and value < 0:
+                # Clang's JSON sign-extends integral arguments, including unsigned ones.
                 return None
             else:
                 args.append(str(value))

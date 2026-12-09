@@ -37,6 +37,7 @@ from typing import Any
 from ....model import RecordType
 from ....model.identity import ScopePath
 from .ast_inner import ast_inner
+from .constraints import FunctionConstraintIndex
 from .context import _Decl, is_builtin_file
 from .scope import scope_segment_for
 from .template_param_indexes import TemplateParamIndexes
@@ -50,6 +51,15 @@ class SpecializationContext:
         self._root = root
         self._indexes = indexes
         self._namespaces: dict[str, tuple[tuple[str, ...], ScopePath]] | None = None
+        self._constraints: FunctionConstraintIndex | None = None
+
+    def constraint_index(self) -> FunctionConstraintIndex:
+        if self._constraints is None:
+            self._constraints = FunctionConstraintIndex(self._root)
+        return self._constraints
+
+    def _concept_name(self, node: dict[str, Any]) -> str:
+        return self.constraint_index().concept_name(node)
 
     def resolve(
         self,
@@ -74,7 +84,9 @@ class SpecializationContext:
         param_kinds = self._indexes.kinds.get(template_name)
         if node.get("kind") == "ClassTemplatePartialSpecializationDecl":
             spelling = (
-                _partial_specialization_spelling(node, name, param_kinds)
+                _partial_specialization_spelling(
+                    node, name, param_kinds, self._concept_name
+                )
                 if scope_known
                 else None
             )
@@ -133,26 +145,33 @@ def is_explicit_specialization(node: dict[str, Any], *, in_template: bool) -> bo
 
 
 def _partial_specialization_spelling(
-    node: dict[str, Any], name: str, param_kinds: Sequence[str | None] | None
+    node: dict[str, Any],
+    name: str,
+    param_kinds: Sequence[str | None] | None,
+    concept_name: Callable[[dict[str, Any]], str],
 ) -> str | None:
-    """Name a complete, unconstrained pattern with resolved arguments."""
+    """Name a complete pattern with resolved arguments and type constraints."""
     if node.get("completeDefinition") is not True or node.get("isImplicit"):
         return None
     arguments: list[dict[str, Any]] = []
     bindings: dict[str, tuple[str, int, int]] = {}
+    constraints: list[str] = []
     for child in ast_inner(node):
         kind = child.get("kind")
         if kind == "CXXRecordDecl" and child.get("isImplicit"):
             resolved = _resolve_partial_parameters(arguments, param_kinds, bindings)
             if resolved is None:
                 return None
-            return _specialization_spelling(
+            spelling = _specialization_spelling(
                 {"inner": arguments},
                 name,
                 param_kinds,
                 allow_bool_literals=True,
                 resolved_arguments=resolved,
             )
+            if spelling is not None and constraints:
+                return f"{spelling} requires {' && '.join(constraints)}"
+            return spelling
         if kind == "TemplateArgument":
             if child.get("isPack"):
                 elements = ast_inner(child)
@@ -174,11 +193,55 @@ def _partial_specialization_spelling(
                 return None
             bindings[child["id"]] = binding
             continue
-        if kind != "TemplateTypeParmDecl" or ast_inner(child):
-            # A requires-clause, constrained parameter, or a parameter kind
-            # whose identity we do not capture can distinguish two patterns.
+        if kind != "TemplateTypeParmDecl":
+            # A requires-clause or unsupported parameter can distinguish patterns.
             return None
+        if ast_inner(child):
+            constraint = _unary_type_constraint(child, concept_name)
+            if constraint is None:
+                return None
+            constraints.append(constraint)
     return None
+
+
+def _unary_type_constraint(
+    parameter: dict[str, Any], concept_name: Callable[[dict[str, Any]], str]
+) -> str | None:
+    """Resolve a unary concept applied directly to this non-pack parameter."""
+    nodes = ast_inner(parameter)
+    depth, index = parameter.get("depth"), parameter.get("index")
+    if (
+        parameter.get("isParameterPack")
+        or not isinstance(parameter.get("id"), str)
+        or type(depth) is not int
+        or type(index) is not int
+        or len(nodes) != 1
+        or nodes[0].get("kind") != "ConceptSpecializationExpr"
+    ):
+        return None
+    expression = ast_inner(nodes[0])
+    if (
+        not expression
+        or expression[0].get("kind") != "ImplicitConceptSpecializationDecl"
+    ):
+        return None
+    canonical = ast_inner(expression[0])
+    argument = f"type-parameter-{depth}-{index}"
+    if len(canonical) != 1 or canonical[0].get("kind") != "TemplateArgument":
+        return None
+    types = ast_inner(canonical[0])
+    if len(types) != 1 or types[0].get("kind") != "TemplateTypeParmType":
+        return None
+    target = types[0]
+    if (target.get("depth"), target.get("index")) != (depth, index):
+        return None
+    # Clang 19 writes the canonical type, while 22 can retain the declaration.
+    if (target.get("type") or {}).get("qualType") != argument and (
+        target.get("decl") or {}
+    ).get("id") != parameter.get("id"):
+        return None
+    name = concept_name(expression[0])
+    return None if name == "?" else f"{name}<{argument}>"
 
 
 def _scalar_partial_parameter(node: dict[str, Any]) -> tuple[str, int, int] | None:

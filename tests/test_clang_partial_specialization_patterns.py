@@ -12,6 +12,43 @@ from abiforge.model.partial_specializations import PATTERNS
 
 
 @pytest.mark.integration
+def test_unsigned_template_argument_is_not_stored_as_negative(tmp_path):
+    clang = shutil.which("clang++")
+    if clang is None:
+        pytest.skip("requires clang++")
+    header = tmp_path / "unsigned.hpp"
+    header.write_text(
+        "using Size = decltype(sizeof(0));\n"
+        "template<class T, Size N> struct Node {};\n"
+        "template<class T> struct Node<T, Size(-1)> { int field; };\n"
+        "template<> struct Node<int, Size(-1)> { int field; };\n"
+    )
+    snapshot = tmp_path / "unsigned.json"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abicheck",
+            "dump",
+            "--depth",
+            "headers",
+            "-H",
+            str(header),
+            "--set",
+            "compile.frontend=clang",
+            "--set",
+            "compile.lang=c++",
+            "-o",
+            str(snapshot),
+        ],
+        check=True,
+    )
+    records = json.loads(snapshot.read_text())["sections"]["types"]["payload"]["types"]
+    assert any(record["name"] == "Node" for record in records)
+    assert not any("-1>" in record["name"] for record in records)
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("pattern", PATTERNS, ids=lambda pattern: pattern.name)
 def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     clang = shutil.which("clang++")
@@ -24,15 +61,28 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         declarations = pattern.header(has_field=side == "old")
         if pattern.name == "partial-forwarded-integer" and side == "new":
             declarations = declarations.replace("Extent", "Length")
+        if pattern.name == "partial-constrained-type" and side == "new":
+            declarations = "\n" + declarations.replace(
+                "Callable T> struct Node<T>", "Callable U> struct Node<U>"
+            )
         header.write_text(declarations)
+        client_source = f'#include "{header}"\n{pattern.client}'
         client = subprocess.run(
-            [clang, "-x", "c++", "-fsyntax-only", "-"],
-            input=f'#include "{header}"\n{pattern.client}',
+            [clang, "-std=c++20", "-x", "c++", "-fsyntax-only", "-"],
+            input=client_source,
             text=True,
             capture_output=True,
             check=False,
         )
         assert (client.returncode == 0) == (side == "old"), client.stderr
+        if pattern.name == "partial-constrained-type":
+            subprocess.run(
+                [clang, "-std=c++20", "-x", "c++", "-fsyntax-only", "-"],
+                input=client_source.replace("CallableClient", "SizedClient"),
+                text=True,
+                capture_output=True,
+                check=True,
+            )
         snapshot = tmp_path / f"{side}.json"
         subprocess.run(
             [
@@ -48,6 +98,8 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
                 "compile.frontend=clang",
                 "--set",
                 "compile.lang=c++",
+                "--set",
+                "compile.std=c++20",
                 "-o",
                 str(snapshot),
             ],
@@ -85,7 +137,19 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             "Node<non-type-parameter-0-0, non-type-parameter-0-1, "
             "non-type-parameter-0-2, false>"
         )
-    if pattern.sibling:
+    if pattern.name == "partial-forwarded-size-alias":
+        assert symbol == "Node<int, non-type-parameter-0-0>"
+    if pattern.name == "partial-constrained-type":
+        assert (
+            symbol
+            == "Node<type-parameter-0-0> requires svs::Callable<type-parameter-0-0>"
+        )
+        assert any(
+            record["name"]
+            == "Node<type-parameter-0-0> requires svs::Sized<type-parameter-0-0>"
+            for record in types
+        )
+    elif pattern.sibling:
         assert symbol.endswith(f", {pattern.arguments.rsplit(' ', 1)[-1]}>")
         sibling_value = pattern.sibling.rsplit(" ", 1)[-1]
         assert any(record["name"].endswith(f", {sibling_value}>") for record in types)
