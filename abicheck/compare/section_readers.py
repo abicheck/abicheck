@@ -203,7 +203,15 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     ),
     "pe": frozenset(["binary", "layout"]),
     "pointer_levels": frozenset(
-        ["binary", "debug", "declarations", "layout", "provenance", "semantic_ir", "types"]
+        [
+            "binary",
+            "debug",
+            "declarations",
+            "layout",
+            "provenance",
+            "semantic_ir",
+            "types",
+        ]
     ),
     "protected_visibility": frozenset(["binary"]),
     "python_api": frozenset(["declarations"]),
