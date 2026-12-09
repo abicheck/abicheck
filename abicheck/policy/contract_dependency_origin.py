@@ -128,6 +128,7 @@ _TYPE_PRESENCE_KINDS: dict[ChangeKind, ChangeOperation] = {
 #: Raised on a record by another finding about it (``caused_by_type``).
 _RECORD_DERIVED_KINDS = frozenset({ChangeKind.INTERNAL_TYPE_LEAKS_VIA_PUBLIC_API})
 _TYPEDEF_KINDS: dict[ChangeKind, ChangeOperation] = {
+    ChangeKind.TYPEDEF_ADDED: ChangeOperation.ADDED,
     ChangeKind.TYPEDEF_REMOVED: ChangeOperation.REMOVED,
     ChangeKind.TYPEDEF_BASE_CHANGED: ChangeOperation.MODIFIED,
 }

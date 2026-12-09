@@ -64,6 +64,7 @@ _DISTINGUISHING_PAIRS: dict[str, tuple[dict[str, object], dict[str, object]]] = 
 #: therefore not the same occurrence for these and is not asserted to collapse.
 _OCCURRENCE_AWARE_KINDS = frozenset(
     {
+        ChangeKind.TYPEDEF_ADDED,
         ChangeKind.TYPEDEF_REMOVED,
         ChangeKind.TYPEDEF_BASE_CHANGED,
         ChangeKind.TYPEDEF_VERSION_SENTINEL,
