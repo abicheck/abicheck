@@ -93,6 +93,7 @@ def _full_snapshot(version: str, *, pack: bool) -> AbiSnapshot:
     snap.class_template_min_args = {"Box": 1}
     snap.class_template_defined = {"Box": True}
     snap.cxx_template_defaults = {"class Box": (None, "int")}
+    snap.cxx_deduction_guides = {"Box": "Box(int) -> Box<int>"}
     snap.std_reexports = {"lib::abs": "std::abs"}
     snap.module_reexports = {"facade": ("base",)}
     decls = snap.declarations
