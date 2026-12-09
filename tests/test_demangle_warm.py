@@ -132,6 +132,34 @@ def test_warm_is_skipped_above_the_comparison_bound(spawns, monkeypatch):
     assert spawns == []
 
 
+@pytest.mark.parametrize("count", [4, 29])
+def test_compare_retains_the_batch_through_disposition(spawns, monkeypatch, count):
+    from abicheck.checker import compare
+    from abicheck.post_processing import DetectCppPatterns
+
+    old = _snapshot(count, "old", name_is_symbol=True)
+    new = _snapshot(count, "new", name_is_symbol=True)
+    names = comparison_mangled_names(old, new)
+    monkeypatch.setattr(demangle, "_BATCH_CACHE_MAX", 3)
+    run = DetectCppPatterns.run
+    observed = []
+
+    def inspect_batch(step, changes, context):
+        demangle._reset_demangle_batch_cache()
+        start = len(spawns)
+        assert all(demangle.demangle_one_batched(name) for name in names)
+        observed.append(len(spawns) - start)
+        return run(step, changes, context)
+
+    monkeypatch.setattr(DetectCppPatterns, "run", inspect_batch)
+    compare(old=old, new=new)
+    assert observed == [0]
+    demangle._reset_demangle_batch_cache()
+    start = len(spawns)
+    assert demangle.demangle_one_batched(names[0])
+    assert spawns[start:] == [1]
+
+
 def test_warm_is_skipped_in_reference_mode(spawns, monkeypatch):
     monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "1")
     with comparison_demangle_scope(_snapshot(5, "r", name_is_symbol=False)):

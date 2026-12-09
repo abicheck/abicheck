@@ -18,12 +18,16 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 __all__ = ["comparison_demangle_scope"]
 
 # Bound memory while allowing a full batch for large release pairs such as oneCCL.
 _COMPARISON_CACHE_MAX = 262_144
+_retain_batch: ContextVar[bool] = ContextVar(
+    "retain_comparison_demangle_batch", default=False
+)
 
 
 def comparison_mangled_names(*snapshots: Any) -> list[str]:
@@ -63,10 +67,26 @@ def comparison_demangle_scope(*snapshots: Any) -> Iterator[None]:
     if len(names) <= _BATCH_CACHE_MAX:
         demangle_batch(names)
     elif len(names) <= _COMPARISON_CACHE_MAX:
+        retain = _retain_batch.get() and _comparison_demangled.get() is None
         token = _comparison_demangled.set(demangle_batch(names))
         try:
             yield
         finally:
-            _comparison_demangled.reset(token)
+            if not retain:
+                _comparison_demangled.reset(token)
         return
     yield
+
+
+@contextmanager
+def retain_demangled_names() -> Iterator[None]:
+    """Keep the detector batch available to later stages of a comparison."""
+    from ..demangle import _comparison_demangled
+
+    batch_token = _comparison_demangled.set(None)
+    scope_token = _retain_batch.set(True)
+    try:
+        yield
+    finally:
+        _retain_batch.reset(scope_token)
+        _comparison_demangled.reset(batch_token)

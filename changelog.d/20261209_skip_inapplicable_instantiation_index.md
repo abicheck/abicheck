@@ -6,3 +6,5 @@
   declaration evidence.
 - Skip SYCL overload reconciliation when the baseline has no function
   parameter evidence.
+- Retain a comparison's batch-demangled names through finding disposition so
+  large C++ export inventories do not restart the demangler for each name.
