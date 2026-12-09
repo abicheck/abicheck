@@ -492,7 +492,9 @@ def _rename_enable_if_parameters(pattern, declarations, side):
     return declarations
 
 
-def _assert_enable_if_owner(pattern, symbol):
+def _assert_specialization_owner(pattern, symbol):
+    if pattern.name == "partial-macro-bound-enum":
+        assert symbol == "Node<svs::Box<non-type-parameter-0-0>>"
     predicates = {
         "partial-enable-if-nested-trait-member": (
             "Ready<Tile<type-parameter-0-0, non-type-parameter-0-1>, "
@@ -670,9 +672,7 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     assert len(removals) == 1
     symbol = removals[0]["symbol"]
     assert symbol.startswith("Node<")
-    _assert_enable_if_owner(pattern, symbol)
-    if pattern.name == "partial-macro-bound-enum":
-        assert symbol == "Node<svs::Box<non-type-parameter-0-0>>"
+    _assert_specialization_owner(pattern, symbol)
     types = json.loads(snapshots[0].read_text())["sections"]["types"]["payload"][
         "types"
     ]

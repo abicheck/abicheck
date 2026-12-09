@@ -51,6 +51,27 @@ def _scalar_value(
     return f"non-type-parameter-{depth}-{ordinal}", {key}
 
 
+def _type_leaf(
+    node: dict[str, Any], type_slots: set[tuple[int, int]]
+) -> tuple[str, set[str]] | None:
+    kind = node.get("kind")
+    if kind == "TemplateTypeParmType":
+        level, ordinal = node.get("depth"), node.get("index")
+        if (
+            type(level) is int
+            and type(ordinal) is int
+            and (level, ordinal) in type_slots
+            and not node.get("containsUnexpandedPack")
+        ):
+            return f"type-parameter-{level}-{ordinal}", set()
+    elif kind in ("BuiltinType", "EnumType", "RecordType"):
+        info = node.get("type") or {}
+        name = info.get("desugaredQualType") or info.get("qualType")
+        if isinstance(name, str) and name:
+            return name, set()
+    return None
+
+
 def macro_nested_argument(
     argument: dict[str, Any],
     bindings: dict[str, ScalarSlot],
@@ -68,23 +89,9 @@ def macro_nested_argument(
     kind = node.get("kind")
     if kind == "DeclRefExpr":
         return _scalar_value(node, bindings, canonical_slot)
-    if kind == "TemplateTypeParmType":
-        level, ordinal = node.get("depth"), node.get("index")
-        if (
-            type(level) is int
-            and type(ordinal) is int
-            and (level, ordinal) in type_slots
-            and not node.get("containsUnexpandedPack")
-        ):
-            return f"type-parameter-{level}-{ordinal}", set()
-        return None
-    if kind in ("BuiltinType", "EnumType", "RecordType"):
-        info = node.get("type") or {}
-        name = info.get("desugaredQualType") or info.get("qualType")
-        if isinstance(name, str) and name:
-            return name, set()
-        return None
-    if kind != "TemplateSpecializationType" or node.get("isAlias"):
+    if kind != "TemplateSpecializationType":
+        return _type_leaf(node, type_slots)
+    if node.get("isAlias"):
         return None
     template = node.get("templateName")
     children = ast_inner(node)
