@@ -3,6 +3,7 @@
 from .single_factor_edits import ParameterEdit
 
 PROJECT_CONTROLS = {
+    "partial-void-t-predicate": "static_assert(Category<Both>::value);",
     "using-overload": "void use(D d){d.f(1); d.B::f();}",
     "retarget-namespace-alias": "A::X item;",
     "remove-using-directive": "api::X item;",

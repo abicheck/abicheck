@@ -42,6 +42,7 @@ from .constraints import FunctionConstraintIndex
 from .context import _Decl, is_builtin_file
 from .nested_partial_arguments import (
     bitint_aliases,
+    recover_void_t_arguments,
     resolve_bitint_argument,
     resolve_nested_argument,
     structural_parameter_type,
@@ -291,6 +292,7 @@ def _partial_specialization_spelling(
     bindings: dict[str, tuple[str, int, int]] = {}
     binding_names: dict[str, str] = {}
     type_parameters: dict[tuple[int, int], bool] = {}
+    type_parameter_names: dict[str, tuple[int, int]] = {}
     constraints: list[str] = []
     for child in ast_inner(node):
         kind = child.get("kind")
@@ -310,6 +312,11 @@ def _partial_specialization_spelling(
                 return None
             resolved.update(
                 _typed_value_arguments(arguments, param_kinds, enum_parameter)
+            )
+            resolved.update(
+                recover_void_t_arguments(
+                    arguments, written_arguments, type_parameter_names
+                )
             )
             spelling = _specialization_spelling(
                 {"inner": arguments},
@@ -362,6 +369,8 @@ def _partial_specialization_spelling(
         depth, position = child.get("depth"), child.get("index")
         if type(depth) is int and type(position) is int:
             type_parameters[depth, position] = bool(child.get("isParameterPack"))
+            if isinstance(param_name := child.get("name"), str):
+                type_parameter_names[param_name] = (depth, position)
         if ast_inner(child):
             constraint = _bound_type_constraint(child, concept_name)
             if constraint is None:

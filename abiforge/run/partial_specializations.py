@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from abiforge.model.partial_specializations import PATTERNS
+from abiforge.model.partial_specializations import PATTERNS, void_t_predicate_edit
 from abiforge.run.single_factors import header_campaign
 
 
@@ -23,7 +23,28 @@ def replay(out: Path, cc: str) -> list[dict[str, Any]]:
             and checker["verdict"] == "BREAKING"
             and [kind for kind, _ in checker["findings"]] == ["TYPE_FIELD_REMOVED"]
         )
+    rows.append(replay_void_t_predicate(out, cc))
     return rows
+
+
+def replay_void_t_predicate(out: Path, cc: str) -> dict[str, Any]:
+    """Compare a failed frozen client and a preserved sibling with the checker."""
+    (predicate,) = header_campaign(
+        out, cc, "c++20", "clang", edits=(void_t_predicate_edit(),)
+    )
+    checker = predicate["checker"]
+    owner = "Category<type-parameter-0-0, std::void_t<typename type-parameter-0-0"
+    predicate["matches"] = (
+        not predicate["old_client_compiles"]
+        and predicate["preserving_client_compiles"]
+        and checker["verdict"] == "API_BREAK"
+        and {(kind, name) for kind, name in checker["findings"]}
+        == {
+            ("TYPE_REMOVED", owner + "::category>>"),
+            ("TYPE_ADDED", owner + "::concept_tag>>"),
+        }
+    )
+    return predicate
 
 
 def main() -> int:

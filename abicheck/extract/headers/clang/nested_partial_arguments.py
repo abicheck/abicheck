@@ -14,6 +14,54 @@ from .ast_inner import ast_inner
 _QUALIFIED_NAME = re.compile(r"(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*\Z", re.ASCII)
 _BINDINGS = dict[str, tuple[str, int, int]]
 _BITINT = re.compile(r"((?:unsigned )?_BitInt)\(([A-Za-z_]\w*)\)\Z", re.ASCII)
+_DEPENDENT_MEMBER = re.compile(
+    r"typename\s+((?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)"
+    r"(?:\s*<\s*([A-Za-z_]\w*)\s*>)?\s*::\s*([A-Za-z_]\w*)\Z",
+    re.ASCII,
+)
+
+
+def recover_void_t_arguments(
+    arguments: list[dict[str, Any]],
+    written: Callable[[], tuple[str, ...] | None],
+    parameters: dict[str, tuple[int, int]],
+) -> dict[int, str]:
+    """Recover direct dependent member types erased by std::void_t desugaring."""
+    void_slots = [
+        index
+        for index, argument in enumerate(arguments)
+        if (argument.get("type") or {}).get("qualType") == "void"
+    ]
+    if not void_slots or not parameters:
+        return {}
+    spelled = written()
+    if spelled is None or len(spelled) != len(arguments):
+        return {}
+    recovered = {}
+    for index in void_slots:
+        alias = _template_id(spelled[index])
+        if alias is None or alias[0].removeprefix("::") != "std::void_t":
+            continue
+        predicates = []
+        for operand in alias[1]:
+            member = _DEPENDENT_MEMBER.fullmatch(operand)
+            if member is None:
+                break
+            owner, template_parameter, field = member.groups()
+            slot = parameters.get(template_parameter or owner)
+            if slot is None:
+                break
+            depth, position = slot
+            parameter = f"type-parameter-{depth}-{position}"
+            qualifier = (
+                f"{owner.removeprefix('::')}<{parameter}>"
+                if template_parameter
+                else parameter
+            )
+            predicates.append(f"typename {qualifier}::{field}")
+        if predicates and len(predicates) == len(alias[1]):
+            recovered[index] = f"std::void_t<{', '.join(predicates)}>"
+    return recovered
 
 
 def bitint_aliases(root: dict[str, Any]) -> dict[str, set[str]]:

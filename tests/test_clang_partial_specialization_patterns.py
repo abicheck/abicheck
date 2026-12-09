@@ -10,6 +10,17 @@ import pytest
 
 from abiforge.model.partial_specializations import PATTERNS
 from abiforge.model.single_factors import HEADERS
+from abiforge.run.partial_specializations import replay_void_t_predicate
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="builds ELF libraries")
+def test_changed_void_t_member_predicate_breaks_the_old_client(tmp_path):
+    clang = shutil.which("clang++")
+    if clang is None:
+        pytest.skip("requires clang++")
+    result = replay_void_t_predicate(tmp_path, clang)
+    assert result["matches"], result
 
 
 @pytest.mark.integration
@@ -233,6 +244,11 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             )
         if pattern.name == "partial-bitint-width" and side == "new":
             declarations = declarations.replace("Count", "Width").replace("Size", "N")
+        if pattern.name == "partial-void-t-member" and side == "new":
+            declarations = declarations.replace(
+                "class T> struct Node<T, std::void_t<typename Traits<T>",
+                "class Input> struct Node<Input, ::std::void_t<typename Traits<Input>",
+            )
         if (
             pattern.name
             in {"partial-associated-concept-pack", "partial-variable-template-requires"}
@@ -265,6 +281,7 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             "partial-bitint-width": ("detail::Signed<9>", "detail::Unsigned<9>"),
             "partial-overloaded-predicate-requires": ("Node<int>", "Node<char>"),
             "partial-structural-value": ('"a", void>', '"a", int>'),
+            "partial-void-t-member": ("Node<svs::Client>", "Node<svs::Client, int>"),
         }.get(pattern.name)
         if sibling_client:
             subprocess.run(
@@ -408,6 +425,13 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         )
     elif pattern.name == "partial-nested-auto-value":
         assert symbol == "Node<svs::Const<auto-non-type-parameter-0-0>>"
+    elif pattern.name == "partial-void-t-member":
+        assert symbol == (
+            "Node<type-parameter-0-0, std::void_t<typename Traits<type-parameter-0-0>::member>>"
+        )
+        assert any(
+            record["name"] == "Node<type-parameter-0-0, int>" for record in types
+        )
     elif pattern.name == "partial-nested-value-default":
         assert (
             symbol == "Node<svs::Box<type-parameter-0-0, non-type-parameter-0-1>, void>"

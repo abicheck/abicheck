@@ -19,6 +19,7 @@ class Pattern:
     sibling_params: str = "class T"
     requirement: str = ""
     sibling_requirement: str = ""
+    includes: tuple[str, ...] = ()
 
     def header(self, *, has_field: bool) -> str:
         field = "int removed;" if has_field else ""
@@ -38,7 +39,8 @@ class Pattern:
             else ""
         )
         return (
-            f"namespace svs {{ {self.declarations} "
+            "".join(f"#include <{header}>\n" for header in self.includes)
+            + f"namespace svs {{ {self.declarations} "
             f"template<{self.primary_params}> struct Node {{ int removed; }}; "
             f"{sibling} }}\n"
             + (
@@ -63,6 +65,19 @@ class Pattern:
 
 
 PATTERNS = (
+    Pattern(
+        "partial-void-t-member",
+        "class T, class Enable = void",
+        "class T",
+        "T, std::void_t<typename Traits<T>::member>",
+        "svs::Client",
+        sibling="T, int",
+        declarations=(
+            "template<class T> struct Traits { using member = typename T::tag; }; "
+            "struct Client { using tag = int; };"
+        ),
+        includes=("type_traits",),
+    ),
     Pattern("partial-pointer", "class T", "class T", "T *", "int *"),
     Pattern("partial-reference", "class T", "class T", "T const &", "int const &"),
     Pattern(
@@ -302,3 +317,21 @@ PATTERNS = (
         sibling="T *, false",
     ),
 )
+
+
+def void_t_predicate_edit() -> HeaderEdit:
+    """Change which input type satisfies a dependent member predicate."""
+    header = """#include <type_traits>
+template<class T, class = void> struct Category : std::false_type {};
+template<class T> struct Category<T, std::void_t<typename T::category>> : std::true_type {};
+struct Iterator { using category = int; };
+struct Both { using category = int; using concept_tag = int; };
+"""
+    return HeaderEdit(
+        "partial-void-t-predicate",
+        "dependent-member-type",
+        header,
+        header.replace("typename T::category", "typename T::concept_tag"),
+        "static_assert(Category<Iterator>::value);",
+        since=2017,
+    )
