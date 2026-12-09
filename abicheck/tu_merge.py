@@ -83,6 +83,7 @@ from .tu_fragment import (
     TuFragment,
     entity_key,
     merge_ast_toolchain,
+    merge_instantiated_base_patterns,
     merge_public_tables,
     merged_module_reexports,
     merged_std_reexports,
@@ -543,7 +544,7 @@ def merge_fragments(
     return MergedTuFragments(
         functions=functions,
         variables=variables,
-        types=types,
+        types=merge_instantiated_base_patterns(types, ordered),
         enums=enums,
         typedefs=typedefs,
         typedefs_qualified=typedefs_qualified,

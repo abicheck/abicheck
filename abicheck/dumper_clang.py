@@ -125,6 +125,7 @@ from .extract.headers.clang.function_template_defaults import (
     FUNCTION_NODE_KINDS as _FUNCTION_NODE_KINDS,
     function_template_default_index,
 )
+from .extract.headers.clang.instantiated_bases import attach_instantiated_bases
 from .extract.headers.clang.pack_index_parameters import PackIndexAliases
 
 # Split out to keep this module under the 2000-line hard cap; imported (not
@@ -1101,10 +1102,17 @@ class _ClangAstParser:
             field_default_value=lambda p: _field_initializer_value(p, self._id_index),
             template_param_defaults=self._template_param_default_facts_by_qualname,
         )
-        return records + _explicit_spec_records(
+        records += _explicit_spec_records(
             self._explicit_specializations,
             {r.qualified_name or r.name for r in records},
             self._build_record,
+        )
+        return attach_instantiated_bases(
+            self._root,
+            self._records,
+            self._explicit_specializations,
+            self._base_lookup_index(),
+            records,
         )
 
     def _build_record(

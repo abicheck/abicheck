@@ -31,7 +31,7 @@ TuFragment`` call sites (tests included) keep working unchanged.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
 from .model import EnumType, Function, RecordType, Variable
@@ -277,3 +277,25 @@ def merge_ast_toolchain(ordered: Sequence[TuFragment]) -> dict[str, str]:
             "resolved_lang_mode": _HETEROGENEOUS_LANG_MODE,
         }
     return merged_ast_toolchain
+
+
+def merge_instantiated_base_patterns(
+    records: tuple[RecordType, ...], fragments: Iterable[TuFragment]
+) -> tuple[RecordType, ...]:
+    """Keep the base-pattern witnesses from every contributing translation unit."""
+    selected: dict[str, set[str]] = {}
+    for fragment in fragments:
+        for record in fragment.types:
+            if record.instantiated_base_patterns:
+                key = record.qualified_name or record.name
+                selected.setdefault(key, set()).update(
+                    record.instantiated_base_patterns
+                )
+    if not selected:
+        return records
+    return tuple(
+        replace(record, instantiated_base_patterns=tuple(sorted(targets)))
+        if (targets := selected.get(record.qualified_name or record.name))
+        else record
+        for record in records
+    )

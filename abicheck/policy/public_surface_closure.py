@@ -267,14 +267,13 @@ def _referenced_identifiers_for_variable(
 def _referenced_identifiers_for_record(
     refs: ReferencedIdentifiers, node_id: str, rec: RecordType
 ) -> set[str]:
-    """*rec*'s own referenced type identifiers (fields, bases, virtual
-    bases) -- see :func:`_referenced_identifiers_for_function`'s docstring
-    for the same collision-fallback rationale, applied to a record sharing
-    its approximate node id with a distinct sibling record/enum/typedef."""
+    """The record's referenced types, including exact witnessed base patterns."""
     cached = _node_identifiers_or_collision(refs, node_id)
     if cached is not None:
+        if rec.instantiated_base_patterns:
+            return cached.union(rec.instantiated_base_patterns)
         return cached
-    idents: set[str] = set()
+    idents = set(rec.instantiated_base_patterns or ())
     for f in rec.fields:
         idents |= _type_identifiers(f.type)
     for base in (*fact_list(rec.bases_fact), *fact_list(rec.virtual_bases_fact)):

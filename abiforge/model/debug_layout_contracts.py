@@ -106,3 +106,38 @@ PUBLIC_RECORD_REEXPORT_CLIENT = """
 #include "api.hpp"
 int field(sample::Record<int> value) { return value.tracked; }
 """
+
+
+def selected_template_base_header(*, remove: bool, use_default: bool) -> str:
+    """Force one public template instance to select a partial base pattern."""
+    tracked = "" if remove else "T tracked;"
+    flag = " = Mode<true>" if use_default else ""
+    base = "Base<T, N>" if use_default else "Base<T, N, Mode<true>>"
+    alias = "using BaseAlias = Base<T, N>;" if use_default else ""
+    return f"""
+namespace sample {{
+namespace detail {{
+template<bool Enabled> struct Mode {{}};
+template<class T, unsigned N, class Flag{flag}> struct Base;
+template<class T, unsigned N> struct Base<T, N, Mode<true>> {{
+    T retained[N];
+    {tracked}
+}};
+template<class T, unsigned N> struct Base<T, N, Mode<false>> {{
+    T retained[N];
+    {tracked}
+}};
+template<class T, unsigned N> struct Range : {base} {{
+    {alias}
+}};
+}}
+using detail::Range;
+}}
+static_assert(sizeof(sample::Range<int, 2>) > 0);
+"""
+
+
+SELECTED_TEMPLATE_BASE_CLIENT = """
+#include "api.hpp"
+static_assert(sizeof(sample::Range<int, 2>) == 3 * sizeof(int), "frozen base layout");
+"""

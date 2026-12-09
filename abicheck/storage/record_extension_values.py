@@ -222,9 +222,33 @@ def restore_variable_aggregates(
         raise SnapshotError("unreadable variable embedded aggregates")
 
 
+def _instantiated_base_patterns(value: Any) -> dict[str, tuple[str, ...]]:
+    if not isinstance(value, dict) or not all(
+        isinstance(name, str)
+        and isinstance(targets, (tuple, list))
+        and bool(targets)
+        and all(isinstance(target, str) and bool(target) for target in targets)
+        for name, targets in value.items()
+    ):
+        raise TypeError("expected record names mapped to selected base patterns")
+    return {name: tuple(sorted(set(targets))) for name, targets in value.items()}
+
+
+INSTANTIATED_BASE_PATTERNS: ExtensionFact[dict[str, tuple[str, ...]]] = ExtensionFact(
+    name="abicheck.instantiated_base_patterns",
+    section="declarations",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="no selected partial base patterns were recorded",
+    owner="ADR-062",
+    encode=_instantiated_base_patterns,
+    decode=_instantiated_base_patterns,
+)
+
+
 RECORD_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("trivial_for_calls", RECORD_CALL_TRAITS),
     ("cxx_designator_order", CXX_DESIGNATOR_ORDERS),
     ("cxx_direct_bases_fact", CXX_DIRECT_BASES),
     ("embedded_aggregates", EMBEDDED_AGGREGATES),
+    ("instantiated_base_patterns", INSTANTIATED_BASE_PATTERNS),
 )

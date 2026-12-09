@@ -4,7 +4,7 @@
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
       "abicheck/ctf_metadata.py": "97413edf3222a6c2355d3c7f8731859f759411a58876c211713c616a4fc3d689",
       "abicheck/dumper.py": "496a4f00cadb3618055e998afcfa7f7152cccf1563e50ad58ed0df1afde0407c",
-      "abicheck/dumper_clang.py": "d0f44d8d0ae6d298ffd4a40736b07f871e7e3163510c99b2a8a04ec06da8cfb9",
+      "abicheck/dumper_clang.py": "aa57edee04090680dcda5a6face316bdb439e7025d0c75e4987ea8081b2075a5",
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
       "abicheck/dwarf_metadata.py": "3fefe9d61665167cf9b4f2d622ad62e0c259fce6efc3f969a7f7b0ddd123a332",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
@@ -176,6 +176,7 @@
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
       "abicheck/extract/headers/clang/functions.py": "4ae8cf1371c91cd7660974fe1305e93c30ade3fc14f359660f5dbf08d8174694",
       "abicheck/extract/headers/clang/inline_semantics.py": "faab5c2149830789d7cc75d9ebf677f8cd1df4b9106457a828d776b442311a33",
+      "abicheck/extract/headers/clang/instantiated_bases.py": "b1fae550263a8db6da66d8f20016e6d282f0888a3268e99709e03900709c6731",
       "abicheck/extract/headers/clang/integer_literal_value.py": "83dc5fa11b58dd48fc3413ddfb67f817a00187a44fe2126f7de603b60791cf8b",
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
       "abicheck/extract/headers/clang/lambda_pack_folds.py": "0adf081158baa2d296fb7a8b29fc1ac55ff6e2e58be0456661cddcbd9373ddd8",
@@ -214,7 +215,7 @@
       "abicheck/extract/headers/clang/template_default_entries.py": "122246dd9bc8f420f658ebeab2a3a253cd532cb3aad76eb2084d3d27c00bed55",
       "abicheck/extract/headers/clang/template_default_spelling.py": "aee49f3bf9bf4a96a3cc062c8b56b5cb5033f29fe9f8b92c11f5421043ae14bd",
       "abicheck/extract/headers/clang/template_param_indexes.py": "71614be7ae4b648f718312c57a38c2c9b047e5cca9b78516089ef7cd324b43d5",
-      "abicheck/extract/headers/clang/templates.py": "04cfb8561ed789fa457ecb7c5195196209adbb6931c3b1301d2bd7b491c7c107",
+      "abicheck/extract/headers/clang/templates.py": "8277ab5af4aca2caf3fd36091f20acad2999a73557443a2cb2a6951afce72cad",
       "abicheck/extract/headers/clang/type_identity.py": "ae7f05487fe8cc0df0c7fb8d2b1030a5a2ec5ff14195633af2fb01aefcbb7abf",
       "abicheck/extract/headers/clang/typedefs.py": "553982735007f73cb36540244534e6fa26c8c93f9324e9680213c922e1d8e399",
       "abicheck/extract/headers/clang/var_alignment.py": "f313f0f9c2941929fa649c7944c182adbbe6522743cf5a1972e477c2a7cd8d71",
@@ -320,9 +321,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "f3c85e08b108d04d9ecea59e1902e4617fcf2d3ecde100b98e0f65b5b251e344",
+    "fingerprint": "1af713b39c9d1db7b5178c04a881cb693f32e8adf2654ad20dc5525e8be5a9fe",
     "generation": 145,
-    "reason": "Parse GNU Fortran operator slots with the existing token reader and flat decimal references."
+    "reason": "Preserve compiler-selected partial base patterns from concrete Clang instantiations."
   },
   "resolver": {
     "files": {

@@ -250,6 +250,11 @@ class RecordType:
     cxx_direct_bases_fact: Fact[tuple[DirectBase, ...]] = field(
         default_factory=Fact.not_collected, kw_only=True, metadata={"wire": False}
     )
+    # Partial base patterns selected by an observed concrete instantiation.
+    # These edges support reachability without replacing the declared bases.
+    instantiated_base_patterns: tuple[str, ...] | None = field(
+        default=None, kw_only=True, compare=False, metadata={"wire": False}
+    )
     embedded_aggregates: dict[str, EmbeddedAggregate] | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )

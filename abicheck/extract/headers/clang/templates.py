@@ -575,6 +575,9 @@ def build_specialization_index(
         if not isinstance(node, dict):
             return
         kind = node.get("kind")
+        if kind == "UsingShadowDecl":
+            # Clang can embed a copy of the target declaration here.
+            return
         name = str(node.get("name") or "")
         if kind == "ClassTemplateSpecializationDecl" and name:
             # *lookup_scope* -- deliberately the ORIGINAL, unextended scope

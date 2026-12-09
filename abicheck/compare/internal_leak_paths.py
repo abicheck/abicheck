@@ -309,6 +309,8 @@ def _enqueue_record_children(
     # mark it per-hop, like fields.
     # Every reference in the record is written in the record's own scope.
     scope = record_key(rec)
+    for pattern in rec.instantiated_base_patterns or ():
+        queue.append((pattern, new_path + [f"base:{pattern}"], None, ()))
     for base in rec.resolved_bases():
         for cand, via_ptr in _candidate_type_names_indirect(base):
             step = [f"base:{base}"]
