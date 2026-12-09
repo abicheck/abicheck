@@ -237,7 +237,7 @@
       "abicheck/extract/headers/using_enum.py": "9513d59d00cb288a4c980e3e522d145bab2594f47fff8cddaa425dcb2103d6eb",
       "abicheck/extract/library_export_facts.py": "02f4f9bdc8ed4ec7215c3f40e4d4183e695d304c44f0ccaa44ec4cd18b72a927",
       "abicheck/extract/llvm_bitcode.py": "709b9ab101f766c797d1e8cec2941787c8dda852fbbd2d8a3632dd5dba6d2b07",
-      "abicheck/extract/llvm_bitcode_reader.py": "1ce4813a443ce74bb3ae988d96ace6ffe8eb0fc9ac5591019e425db3efabeee2",
+      "abicheck/extract/llvm_bitcode_reader.py": "e21ae80ebe12251a9088091904ed197fba07db90cf0610a6d3787de77cd4f9dd",
       "abicheck/extract/macho_build_signals.py": "c277bfdd55f26aae61af66c8fa6c5cdc5fa45acc49a3ae513af5899417db88bb",
       "abicheck/extract/macho_debug.py": "b0dd120827d3a8f7e4b4add6a197a06df8efcecfa3b92d482c892954cd0b6256",
       "abicheck/extract/macho_dsym.py": "56c2ca93a16bdad453a524122078931b80b629ff5a2a835de6ff21139c78ac7f",
@@ -312,9 +312,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "6e7601d29f62fc4471b3e1ec417e39695321c5f3ec6c904478dda1a06e50537f",
+    "fingerprint": "94ea19278a590a68f44f97835683b50ba93e871815ac2eb5f7cc3b1710559918",
     "generation": 145,
-    "reason": "Read standalone LLVM bitcode function ABI"
+    "reason": "Preserve standalone LLVM global object ABI evidence"
   },
   "resolver": {
     "files": {

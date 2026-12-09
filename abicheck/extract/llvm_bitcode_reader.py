@@ -10,7 +10,12 @@ import re
 import sys
 from dataclasses import asdict
 
-from ..model.llvm_bitcode import LlvmBitcodeModule, LlvmFunctionAbi, LlvmValueAbi
+from ..model.llvm_bitcode import (
+    LlvmBitcodeModule,
+    LlvmFunctionAbi,
+    LlvmGlobalAbi,
+    LlvmValueAbi,
+)
 
 _CALL_ATTRIBUTES = (
     "align",
@@ -49,6 +54,13 @@ def _load_library(path: str) -> c.CDLL:
         "LLVMGetDataLayoutStr": (_STR, _PTR),
         "LLVMGetFirstFunction": (_PTR, _PTR),
         "LLVMGetNextFunction": (_PTR, _PTR),
+        "LLVMGetFirstGlobal": (_PTR, _PTR),
+        "LLVMGetNextGlobal": (_PTR, _PTR),
+        "LLVMIsGlobalConstant": (c.c_int, _PTR),
+        "LLVMGetAlignment": (_UINT, _PTR),
+        "LLVMGetThreadLocalMode": (_UINT, _PTR),
+        "LLVMTypeOf": (_PTR, _PTR),
+        "LLVMGetPointerAddressSpace": (_UINT, _PTR),
         "LLVMIsDeclaration": (c.c_int, _PTR),
         "LLVMGetValueName2": (_PTR, _PTR, c.POINTER(_SIZE)),
         "LLVMGlobalGetValueType": (_PTR, _PTR),
@@ -152,6 +164,29 @@ def _function(llvm: c.CDLL, fn: int, codes: dict[int, str]) -> LlvmFunctionAbi:
     )
 
 
+def _global_objects(llvm: c.CDLL, module: c.c_void_p) -> dict[str, LlvmGlobalAbi]:
+    objects = {}
+    length = _SIZE()
+    current = llvm.LLVMGetFirstGlobal(module)
+    while current:
+        if not llvm.LLVMIsDeclaration(current):
+            value = llvm.LLVMGetValueName2(current, c.byref(length))
+            name = _llvm_name(c.string_at(value, length.value))
+            if name in objects:
+                raise ValueError("LLVM module has a repeated global object name")
+            objects[name] = LlvmGlobalAbi(
+                _type_spelling(llvm, llvm.LLVMGlobalGetValueType(current)),
+                bool(llvm.LLVMIsGlobalConstant(current)),
+                llvm.LLVMGetAlignment(current),
+                llvm.LLVMGetPointerAddressSpace(llvm.LLVMTypeOf(current)),
+                llvm.LLVMGetThreadLocalMode(current),
+                llvm.LLVMGetLinkage(current),
+                llvm.LLVMGetVisibility(current),
+            )
+        current = llvm.LLVMGetNextGlobal(current)
+    return objects
+
+
 def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
     context = llvm.LLVMContextCreate()
     buffer, module, error = _PTR(), _PTR(), _PTR()
@@ -178,6 +213,7 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
             llvm.LLVMGetDataLayoutStr(module).decode("ascii"),
             definitions,
             _reader_version(llvm),
+            _global_objects(llvm, module),
         )
     finally:
         if module.value:

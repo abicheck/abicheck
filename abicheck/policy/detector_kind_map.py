@@ -398,6 +398,12 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "func_removed",
                 "func_return_changed",
                 "target_isa_changed",
+                "var_added",
+                "var_alignment_changed",
+                "var_became_const",
+                "var_lost_const",
+                "var_removed",
+                "var_type_changed",
             }
         ),
         "standalone_spirv": frozenset(

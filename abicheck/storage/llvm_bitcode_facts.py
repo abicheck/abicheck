@@ -6,7 +6,12 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any
 
-from ..model.llvm_bitcode import LlvmBitcodeModule, LlvmFunctionAbi, LlvmValueAbi
+from ..model.llvm_bitcode import (
+    LlvmBitcodeModule,
+    LlvmFunctionAbi,
+    LlvmGlobalAbi,
+    LlvmValueAbi,
+)
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
 
@@ -70,7 +75,29 @@ def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
         layout,
         functions,
         (version[0], version[1], version[2]) if version is not None else None,
+        _global_objects(document.get("globals")),
     )
+
+
+def _global_objects(data: Any) -> dict[str, LlvmGlobalAbi] | None:
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise TypeError("invalid LLVM global object inventory")
+    objects = {}
+    for name, row in data.items():
+        if (
+            not isinstance(name, str)
+            or not name
+            or not isinstance(row, (list, tuple))
+            or len(row) != 7
+            or not isinstance(row[0], str)
+            or type(row[1]) is not bool
+            or not all(type(value) is int and value >= 0 for value in row[2:])
+        ):
+            raise TypeError("invalid LLVM global object ABI record")
+        objects[name] = LlvmGlobalAbi(*row)
+    return objects
 
 
 LLVM_BITCODE: ExtensionFact[LlvmBitcodeModule] = ExtensionFact(

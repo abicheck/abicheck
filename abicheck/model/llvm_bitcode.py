@@ -6,6 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import NamedTuple
 
+_LINKABLE = frozenset({0, 2, 3, 4, 5, 6, 11, 12})
+
 
 class LlvmValueAbi(NamedTuple):
     spelling: str
@@ -24,7 +26,21 @@ class LlvmFunctionAbi(NamedTuple):
     def externally_linkable(self) -> bool:
         # Available-externally definitions are discarded and appending linkage
         # is for globals. Hidden visibility still permits module-level linkage.
-        return self.linkage in {0, 2, 3, 4, 5, 6, 11, 12, 16}
+        return self.linkage in _LINKABLE
+
+
+class LlvmGlobalAbi(NamedTuple):
+    spelling: str
+    constant: bool
+    alignment: int
+    address_space: int
+    thread_local_mode: int
+    linkage: int
+    visibility: int
+
+    @property
+    def externally_linkable(self) -> bool:
+        return self.linkage == 14 or self.linkage in _LINKABLE  # CommonLinkage
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,3 +49,4 @@ class LlvmBitcodeModule:
     data_layout: str
     definitions: dict[str, LlvmFunctionAbi]
     reader_version: tuple[int, int, int] | None = None
+    globals: dict[str, LlvmGlobalAbi] | None = None

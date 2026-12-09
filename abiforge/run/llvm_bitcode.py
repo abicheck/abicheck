@@ -13,6 +13,13 @@ from abiforge.checkers.tools import run_tool
 _OLD = """
 target triple = "x86_64-unknown-linux-gnu"
 
+@payload = global i8 0
+@gone_object = global i64 0
+@private_data = internal global i64 0
+@qualified = global i8 0
+@aligned = global i32 0, align 8
+@threaded = global i8 0
+
 define i8 @argument(i8 signext %value) { ret i8 %value }
 define signext i8 @result(i8 %value) { ret i8 %value }
 define fastcc void @convention() { ret void }
@@ -21,6 +28,12 @@ define internal void @local() { ret void }
 """
 _NEW = """
 target triple = "x86_64-unknown-linux-gnu"
+
+@payload = global i16 0
+@added_object = global i64 0
+@qualified = constant i8 0
+@aligned = global i32 0, align 4
+@threaded = thread_local global i8 0
 
 define i8 @argument(i8 zeroext %value) { ret i8 %value }
 define zeroext i8 @result(i8 %value) { ret i8 %value }
@@ -33,6 +46,12 @@ EXPECTED = {
     ("func_params_changed", "argument"),
     ("func_removed", "removed"),
     ("func_return_changed", "result"),
+    ("var_added", "added_object"),
+    ("var_alignment_changed", "aligned"),
+    ("var_became_const", "qualified"),
+    ("var_removed", "gone_object"),
+    ("var_type_changed", "payload"),
+    ("var_type_changed", "threaded"),
 }
 
 
