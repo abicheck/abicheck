@@ -14,6 +14,7 @@ from abiforge.run.partial_specializations import (
     replay_anonymous_union_split,
     replay_dependent_layout_growth,
     replay_enable_if_bindings,
+    replay_nested_anonymous_aggregate,
     replay_void_t_comparison,
     replay_void_t_predicate,
 )
@@ -86,6 +87,100 @@ def test_dependent_layout_growth_breaks_the_old_client(tmp_path):
         pytest.skip("requires clang++")
     result = replay_dependent_layout_growth(tmp_path, clang)
     assert result["matches"], result
+
+
+@pytest.mark.integration
+def test_nested_anonymous_membership_survives_snapshot_round_trip(tmp_path):
+    clang = shutil.which("clang++")
+    if clang is None:
+        pytest.skip("requires clang++")
+    result = replay_nested_anonymous_aggregate(tmp_path, clang)
+    assert result["matches"], result
+    snapshots = {}
+    flat_layouts = []
+    for side, paths in (
+        ("old", {"bytes": "union", "bytes/first": "struct"}),
+        (
+            "new",
+            {
+                "bytes": "union",
+                "bytes/first": "struct",
+                "bytes/first/first": "struct",
+                "bytes/first/second": "struct",
+            },
+        ),
+    ):
+        header = tmp_path / f"nested-anonymous-aggregate-{side}" / "api.hpp"
+        snapshot = tmp_path / f"{side}.json"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "abicheck",
+                "dump",
+                "--depth",
+                "headers",
+                "-H",
+                str(header),
+                "--set",
+                "compile.frontend=clang",
+                "-o",
+                str(snapshot),
+            ],
+            check=True,
+        )
+        snapshots[side] = snapshot
+        payload = json.loads(snapshot.read_text())
+        values = payload["sections"]["declarations"]["extensions"]
+        groups = values["abicheck.anonymous_aggregates"]["Storage"]
+        assert {path: group[0] for path, group in groups.items()} == paths
+        (record,) = payload["sections"]["types"]["payload"]["types"]
+        flat_layouts.append(
+            [
+                (item["name"], item["type"], item["offset_bits"])
+                for item in record["fields"]
+            ]
+        )
+    assert flat_layouts[0] == flat_layouts[1]
+    report = tmp_path / "comparison.json"
+    compared = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abicheck",
+            "compare",
+            *map(str, snapshots.values()),
+            "-o",
+            f"json={report}",
+        ],
+        check=False,
+    )
+    assert compared.returncode == 4
+    changes = json.loads(report.read_text())["changes"]
+    assert [(c["kind"], c["symbol"], c["field_name"]) for c in changes] == [
+        ("type_field_type_changed", "Storage", "first")
+    ]
+    legacy = json.loads(snapshots["old"].read_text())
+    legacy["sections"]["declarations"]["extensions"].pop(
+        "abicheck.anonymous_aggregates"
+    )
+    legacy_path = tmp_path / "legacy.json"
+    legacy_path.write_text(json.dumps(legacy))
+    baseline = tmp_path / "legacy-comparison.json"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abicheck",
+            "compare",
+            str(legacy_path),
+            str(snapshots["new"]),
+            "-o",
+            f"json={baseline}",
+        ],
+        check=True,
+    )
+    assert json.loads(baseline.read_text())["changes"] == []
 
 
 @pytest.mark.integration

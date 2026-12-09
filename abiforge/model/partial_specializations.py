@@ -517,6 +517,28 @@ template<class T> struct Storage<T, 1> {
     )
 
 
+def nested_anonymous_aggregate_edit() -> HeaderEdit:
+    before = """__extension__ struct Storage {
+    union {
+        struct { char first[2]; char second[2]; char third[2]; };
+        char bytes[8];
+    };
+};
+"""
+    return HeaderEdit(
+        "nested-anonymous-aggregate",
+        "anonymous-union-membership",
+        before,
+        before.replace(
+            "char first[2]; char second[2]; char third[2];",
+            "struct { char first[2]; }; struct { char second[2]; char third[2]; };",
+        ),
+        "constexpr Storage value = {{{{'a'}, {'b'}, {'c'}}}};\n"
+        "static_assert(value.third[0] == 'c');",
+        since=2017,
+    )
+
+
 def enable_if_binding_edits() -> tuple[HeaderEdit, HeaderEdit]:
     """Rename local type binders in a variable and a member predicate."""
     variable = """#include <type_traits>

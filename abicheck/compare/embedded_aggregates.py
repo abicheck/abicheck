@@ -64,19 +64,21 @@ def embedded_aggregate_changes(
 
 
 _Membership = tuple[str, tuple[str, ...]]
+_MembershipPath = tuple[_Membership, ...]
 
 
 def _membership_index(
     groups: dict[str, EmbeddedAggregate], shared: set[str]
-) -> dict[str, _Membership]:
-    index = {}
-    for group in groups.values():
+) -> dict[str, _MembershipPath]:
+    index: dict[str, list[_Membership]] = {}
+    for key in sorted(groups, key=lambda key: (key.count("/"), key)):
+        group = groups[key]
         members = tuple(
             sorted(member.name for member in group.members if member.name in shared)
         )
         for member in members:
-            index[member] = (group.kind, members)
-    return index
+            index.setdefault(member, []).append((group.kind, members))
+    return {name: tuple(path) for name, path in index.items()}
 
 
 def _anonymous_membership_changes(
@@ -91,12 +93,15 @@ def _anonymous_membership_changes(
     }
     old = _membership_index(old_groups, shared)
     new = _membership_index(new_groups, shared)
+    leaves_by_path: dict[_MembershipPath, list[str]] = {}
+    for member, path in old.items():
+        leaves_by_path.setdefault(path, []).append(member)
     changes = []
-    for prior in sorted(set(old.values())):
-        current = sorted({new[member] for member in prior[1]})
+    for prior, members in sorted(leaves_by_path.items()):
+        current = sorted({new[member] for member in members})
         if current == [prior]:
             continue
-        field = prior[1][0]
+        field = min(members)
         changes.append(
             make_change(
                 ChangeKind.TYPE_FIELD_TYPE_CHANGED,
@@ -112,9 +117,8 @@ def _anonymous_membership_changes(
     return changes
 
 
-def _membership_spelling(group: _Membership) -> str:
-    kind, members = group
-    return f"{kind} {{ {', '.join(members)} }}"
+def _membership_spelling(path: _MembershipPath) -> str:
+    return " > ".join(f"{kind} {{ {', '.join(members)} }}" for kind, members in path)
 
 
 def _compare_members(

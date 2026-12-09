@@ -258,6 +258,8 @@ class RecordType:
     embedded_aggregates: dict[str, EmbeddedAggregate] | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
+    # Injected aggregates are indexed by member-name paths. A nested group
+    # contributes its promoted fields to each ancestor's shape.
     anonymous_aggregates: dict[str, EmbeddedAggregate] | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )

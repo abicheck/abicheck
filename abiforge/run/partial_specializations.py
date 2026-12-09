@@ -11,6 +11,7 @@ from abiforge.model.partial_specializations import (
     anonymous_union_split_edit,
     dependent_layout_growth_edit,
     enable_if_binding_edits,
+    nested_anonymous_aggregate_edit,
     void_t_comparison_edit,
     void_t_predicate_edit,
 )
@@ -32,6 +33,7 @@ def replay(out: Path, cc: str) -> list[dict[str, Any]]:
         )
     rows.append(replay_dependent_layout_growth(out, cc))
     rows.append(replay_anonymous_union_split(out, cc))
+    rows.append(replay_nested_anonymous_aggregate(out, cc))
     rows.append(replay_void_t_predicate(out, cc))
     rows.extend(replay_enable_if_bindings(out, cc))
     rows.append(replay_void_t_comparison(out, cc))
@@ -68,6 +70,19 @@ def replay_anonymous_union_split(out: Path, cc: str) -> dict[str, Any]:
             "verdict": "BREAKING",
             "findings": [("TYPE_FIELD_TYPE_CHANGED", "Storage<type-parameter-0-0, 0>")],
         }
+    )
+    return row
+
+
+def replay_nested_anonymous_aggregate(out: Path, cc: str) -> dict[str, Any]:
+    (row,) = header_campaign(
+        out, cc, "c++17", "clang", edits=(nested_anonymous_aggregate_edit(),)
+    )
+    row["matches"] = (
+        not row["old_client_compiles"]
+        and row["preserving_client_compiles"]
+        and row["checker"]["verdict"] in {"API_BREAK", "BREAKING"}
+        and row["checker"]["findings"] == [("TYPE_FIELD_TYPE_CHANGED", "Storage")]
     )
     return row
 

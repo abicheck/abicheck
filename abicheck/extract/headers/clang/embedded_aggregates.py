@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
 from ....model.entities import EmbeddedAggregate, EmbeddedAggregateMember
@@ -32,38 +32,95 @@ def record_embedded_aggregates(
     injected: set[str] | None = None,
 ) -> dict[str, EmbeddedAggregate] | None:
     """Join fields to unnamed tags with the same declarator start."""
-    tags: dict[int, EmbeddedAggregate | None] = {}
     embedded: dict[str, EmbeddedAggregate] = {}
+    for field, tag in _fields_and_unnamed_tags(node):
+        if tag is None:
+            continue
+        name = field.get("name")
+        if injected is not None:
+            if not name and field.get("isImplicit"):
+                groups = _read_injected_groups(tag, bit_width)
+                if groups is not None:
+                    outer, nested = groups
+                    members = {member.name for member in outer.members}
+                    if members <= injected:
+                        embedded.update(_name_groups(outer, nested))
+            continue
+        spelling = (field.get("type") or {}).get("qualType") or ""
+        if name and (match := _DIRECT_AGGREGATE.fullmatch(spelling)):
+            shape = _read_members(tag, bit_width)
+            if shape is not None and match["tag"] == shape.kind:
+                embedded[name] = shape
+    return embedded or None
+
+
+def _fields_and_unnamed_tags(
+    node: dict[str, Any],
+) -> Iterator[tuple[dict[str, Any], dict[str, Any] | None]]:
+    tags: dict[int, dict[str, Any] | None] = {}
     for child in ast_inner(node):
         if not isinstance(child, dict):
             continue
         kind = child.get("kind")
-        name = child.get("name")
-        if kind in ("RecordDecl", "CXXRecordDecl") and not name:
+        if kind in ("RecordDecl", "CXXRecordDecl") and not child.get("name"):
             if (offset := _begin_offset(child)) is not None:
-                tags[offset] = (
-                    None if offset in tags else _read_members(child, bit_width)
-                )
-        elif kind == "FieldDecl" and tags:
+                tags[offset] = None if offset in tags else child
+        elif kind == "FieldDecl":
             offset = _begin_offset(child)
-            shape = tags.get(offset) if offset is not None else None
-            if shape is None:
-                continue
-            if injected is not None:
-                # Clang uses an implicit field at the tag's offset and injects
-                # the anonymous aggregate's visible names as sibling nodes.
-                members = {member.name for member in shape.members}
-                if not name and child.get("isImplicit") and members <= injected:
-                    embedded[min(members)] = shape
-                continue
-            spelling = (child.get("type") or {}).get("qualType") or ""
-            if (
-                name
-                and (match := _DIRECT_AGGREGATE.fullmatch(spelling))
-                and match["tag"] == shape.kind
-            ):
-                embedded[name] = shape
-    return embedded or None
+            yield child, tags.get(offset) if offset is not None else None
+
+
+def _name_groups(
+    outer: EmbeddedAggregate, nested: dict[str, EmbeddedAggregate]
+) -> dict[str, EmbeddedAggregate]:
+    # A member name anchors each group. The path distinguishes a nested
+    # group from an ancestor that injects all the same field names.
+    anchor = min(member.name for member in outer.members)
+    return {anchor: outer} | {f"{anchor}/{key}": shape for key, shape in nested.items()}
+
+
+def _read_injected_groups(
+    node: dict[str, Any], bit_width: Callable[[dict[str, Any]], int | None]
+) -> tuple[EmbeddedAggregate, dict[str, EmbeddedAggregate]] | None:
+    kind = node.get("tagUsed")
+    if kind not in ("struct", "union") or node.get("completeDefinition") is not True:
+        return None
+    members: list[EmbeddedAggregateMember] = []
+    nested: dict[str, EmbeddedAggregate] = {}
+    injected = {
+        child.get("name")
+        for child in ast_inner(node)
+        if isinstance(child, dict) and child.get("kind") == "IndirectFieldDecl"
+    }
+    for field, tag in _fields_and_unnamed_tags(node):
+        if field.get("isImplicit") and not field.get("name"):
+            groups = _read_injected_groups(tag, bit_width) if tag is not None else None
+            if groups is None:
+                return None
+            outer, children = groups
+            if not all(member.name in injected for member in outer.members):
+                return None
+            members.extend(outer.members)
+            nested.update(_name_groups(outer, children))
+        elif (member := _read_member(field, bit_width)) is not None:
+            members.append(member)
+        else:
+            return None
+    if not members or len({member.name for member in members}) != len(members):
+        return None
+    return EmbeddedAggregate(kind, tuple(members)), nested
+
+
+def _read_member(
+    field: dict[str, Any], bit_width: Callable[[dict[str, Any]], int | None]
+) -> EmbeddedAggregateMember | None:
+    name = field.get("name")
+    info = field.get("type") or {}
+    spelling = info.get("desugaredQualType") or info.get("qualType")
+    width = bit_width(field) if field.get("isBitfield") else None
+    if not name or not spelling or (field.get("isBitfield") and width is None):
+        return None
+    return EmbeddedAggregateMember(name, spelling, width)
 
 
 def _read_members(
@@ -80,15 +137,12 @@ def _read_members(
             or child.get("kind") == "FullComment"
         ):
             continue
-        if child.get("kind") != "FieldDecl":
+        if (
+            child.get("kind") != "FieldDecl"
+            or (member := _read_member(child, bit_width)) is None
+        ):
             return None
-        name = child.get("name")
-        info = child.get("type") or {}
-        spelling = info.get("desugaredQualType") or info.get("qualType")
-        width = bit_width(child) if child.get("isBitfield") else None
-        if not name or not spelling or (child.get("isBitfield") and width is None):
-            return None
-        members.append(EmbeddedAggregateMember(name, spelling, width))
+        members.append(member)
     return EmbeddedAggregate(kind, tuple(members)) if members else None
 
 

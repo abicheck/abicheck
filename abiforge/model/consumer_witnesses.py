@@ -4,6 +4,13 @@ from .single_factor_edits import ParameterEdit
 
 PROJECT_CONTROLS = {
     "partial-anonymous-union-split": "static_assert(sizeof(Storage<int, 1>) == 2 * sizeof(int));",
+    "nested-anonymous-aggregate": (
+        "static_assert(sizeof(Storage) == 8 && alignof(Storage) == 1); "
+        "static_assert(__builtin_offsetof(Storage, first) == 0); "
+        "static_assert(__builtin_offsetof(Storage, second) == 2); "
+        "static_assert(__builtin_offsetof(Storage, third) == 4); "
+        "static_assert(__builtin_offsetof(Storage, bytes) == 0);"
+    ),
     "partial-dependent-layout-growth": "static_assert(sizeof(Sequence<1, 3, 5>) == sizeof(int));",
     "partial-void-t-comparison": "static_assert(Probe<int, int>::value);",
     "partial-qualified-nested-type-pack": (
