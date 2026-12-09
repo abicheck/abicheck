@@ -78,6 +78,10 @@ def _drop_unobserved_odr_conflicts(d: dict[str, Any]) -> None:
     for key in ("function_signatures", "variable_signatures"):
         if dwarf.get(key) is None:
             dwarf.pop(key, None)
+    for signature in (dwarf.get("function_signatures") or {}).values():
+        for param in signature.get("params", ()):
+            if param.get("record_by_value") is None:
+                param.pop("record_by_value", None)
 
 
 #: Schema v54's per-slot resolved type identities, written only when a

@@ -725,7 +725,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
         owner="Param",
         field="type_identities",
         value_type="tuple[str, ...]",
-        producing_backends=("castxml",),
+        producing_backends=("castxml", "dwarf"),
         persisted=True,
         identity_relevant=False,
         comparable=False,
@@ -736,7 +736,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
             "abicheck.policy.captured_type_identities:captured_identity_seeds",
         ),
         notes=(
-            "Schema v54: the exact qualified names of the records/enums the header backend resolved this type slot to, through pointer/reference/cv/array/typedef layers -- the slot's own spelling is the bare source text and cannot say which of two same-leaf records it names. castxml only: clang's JSON qualType carries no declaration reference, so a clang/DWARF/pre-v54 slot is NOT_COLLECTED. Only PRESENT feeds the exact public-surface walk (policy/captured_type_identities.present_identities)."
+            "Schema v54: the exact qualified names of the records/enums the header backend resolved this type slot to, through pointer/reference/cv/array/typedef layers -- the slot's own spelling is the bare source text and cannot say which of two same-leaf records it names. CastXML records general identities, and DWARF follows by-value record parameters through qualifier and alias DIEs. Other slots may be NOT_COLLECTED. Only PRESENT feeds the exact public-surface walk (policy/captured_type_identities.present_identities)."
         ),
     ),
     _E(

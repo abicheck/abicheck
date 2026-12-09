@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Internal record layouts scored under explicit compatibility contracts."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from abicheck.cli import main
+from abicheck.model import AbiSnapshot, RecordType, ScopeOrigin
+from abicheck.serialization import load_snapshot, snapshot_to_json
+from abiforge.model.debug_layout_contracts import (
+    PUBLIC_TEMPLATE_PARAMETER_CLIENT,
+    PUBLIC_TEMPLATE_PARAMETER_PROVIDER,
+    public_template_parameter_header,
+)
+
+_CLANG = shutil.which("clang++")
+
+
+@pytest.mark.skipif(
+    sys.platform != "linux" or _CLANG is None, reason="requires Clang and ELF"
+)
+def test_hybrid_contract_keeps_by_value_record_from_public_using(
+    tmp_path: Path,
+) -> None:
+    assert _CLANG is not None
+    runner = CliRunner()
+    binaries: dict[str, Path] = {}
+    headers: dict[str, Path] = {}
+    snapshots: list[Path] = []
+    clang_options = [
+        "--set",
+        "compile.frontend=clang",
+        "--set",
+        "compile.lang=c++",
+        "--set",
+        "compile.std=c++17",
+    ]
+    for side in ("old", "new"):
+        directory = tmp_path / side
+        directory.mkdir()
+        header = directory / "api.hpp"
+        header.write_text(public_template_parameter_header(grow=side == "new"))
+        source = directory / "api.cpp"
+        source.write_text(PUBLIC_TEMPLATE_PARAMETER_PROVIDER)
+        client = directory / "client.cpp"
+        client.write_text(PUBLIC_TEMPLATE_PARAMETER_CLIENT)
+        compiled = subprocess.run(
+            [_CLANG, "-std=c++17", "-fsyntax-only", str(client)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if side == "old":
+            assert compiled.returncode == 0, compiled.stderr
+        else:
+            assert compiled.returncode != 0 and "frozen value layout" in compiled.stderr
+        library = directory / "libapi.so"
+        subprocess.run(
+            [
+                _CLANG,
+                "-std=c++17",
+                "-g",
+                "-O0",
+                "-shared",
+                "-fPIC",
+                str(source),
+                "-o",
+                str(library),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        binary_snapshot = directory / "snapshot.json"
+        dump = runner.invoke(
+            main,
+            [
+                "dump",
+                str(library),
+                "-H",
+                str(header),
+                *clang_options,
+                "-o",
+                str(binary_snapshot),
+            ],
+        )
+        assert dump.exit_code == 0, dump.output
+        debug = load_snapshot(binary_snapshot).declarations.debug_layout
+        assert debug is not None and debug.function_signatures is not None
+        slot = debug.function_signatures["value_size"].params[0]
+        assert slot.type_name == "Public"
+        assert slot.record_by_value is not None
+        assert slot.record_by_value.startswith("api::detail::Value<")
+        assert slot.record_by_value in debug.structs
+        assert (
+            debug.function_signatures["opaque_size"].params[0].record_by_value is None
+        )
+        binaries[side] = library
+        headers[side] = header
+        snapshots.append(binary_snapshot)
+
+    for label, inputs in (
+        (
+            "live",
+            [
+                str(binaries["old"]),
+                str(binaries["new"]),
+                "-H",
+                f"old={headers['old']}",
+                "-H",
+                f"new={headers['new']}",
+                *clang_options,
+            ],
+        ),
+        ("stored", [str(path) for path in snapshots]),
+    ):
+        report = tmp_path / f"{label}.json"
+        run = runner.invoke(
+            main,
+            ["compare", *inputs, "--contract", "public", "-o", f"json={report}"],
+        )
+        assert report.exists(), run.output
+        payload = json.loads(report.read_text())
+        assert payload["verdict"] == "BREAKING"
+        assert any(
+            change["kind"] == "struct_size_changed"
+            and "api::detail::Value<" in change["symbol"]
+            for change in payload["changes"]
+        )
+        assert not any(
+            change["kind"] == "struct_size_changed"
+            and "api::detail::Opaque<" in change["symbol"]
+            for change in payload["changes"]
+        )
+
+
+def test_all_contract_keeps_internal_layout_churn(tmp_path: Path) -> None:
+    old, new = (
+        AbiSnapshot(
+            library="libfoo.so",
+            version=version,
+            types=[
+                RecordType(
+                    name="ns::detail::Internal",
+                    kind="struct",
+                    size_bits=size,
+                    origin=ScopeOrigin.PUBLIC_HEADER,
+                )
+            ],
+        )
+        for version, size in (("old", 64), ("new", 128))
+    )
+    old_path, new_path = tmp_path / "old.json", tmp_path / "new.json"
+    old_path.write_text(snapshot_to_json(old))
+    new_path.write_text(snapshot_to_json(new))
+    runner = CliRunner()
+    for mode, verdict in (("public", "NO_CHANGE"), ("all", "BREAKING")):
+        report = tmp_path / f"{mode}.json"
+        run = runner.invoke(
+            main,
+            [
+                "compare",
+                str(old_path),
+                str(new_path),
+                "--contract",
+                mode,
+                "-o",
+                f"json={report}",
+            ],
+        )
+        assert report.exists(), run.output
+        payload = json.loads(report.read_text())
+        assert payload["verdict"] == verdict
+        if mode == "all":
+            assert any(
+                change["kind"] == "type_size_changed" for change in payload["changes"]
+            )

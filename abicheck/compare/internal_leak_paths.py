@@ -199,7 +199,17 @@ def _seed_queue_from_functions(
     """Enqueue type candidates derived from all public function signatures."""
     from .public_surface import public_functions
 
-    for func in public_functions(snap).values():
+    debug = snap.declarations.debug_layout
+    signatures = (debug.function_signatures or {}) if debug is not None else {}
+    for symbol, func in public_functions(snap).items():
+        # A public symbol's parameter DIE can directly name a concrete record
+        # even when the header names it through a namespace using and typedef.
+        # Use that independent path only for a record the layout channel saw.
+        if debug is not None and (signature := signatures.get(symbol)) is not None:
+            for param in signature.params:
+                name = param.record_by_value
+                if name is not None and name in debug.structs:
+                    queue.append((name, [f"fn:{func.name}"], None, ()))
         # (type-spelling, reached-through-pointer?) for the return + each param.
         # A type reached only through a pointer/reference in a public signature
         # (the opaque-handle pattern ``void use(ns::detail::Impl*)``) does not

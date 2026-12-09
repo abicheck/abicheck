@@ -62,6 +62,10 @@ from .extract import (
 )
 from .extract.dwarf_abi_fact import dwarf_type_abi_fact as _type_abi_fact
 from .extract.dwarf_decl_file import decl_header_location
+from .extract.dwarf_declaration_signatures import (
+    pointer_depth as _pointer_depth,
+    value_record_identity as _value_record_identity,
+)
 from .extract.dwarf_records import (
     access_from_dwarf as _access_from_dwarf,
     admit_subprogram as _admit_subprogram,
@@ -628,7 +632,7 @@ class _DwarfSnapshotBuilder:
         ret_type, ret_ptr_depth = "void", 0
         if "DW_AT_type" in typed.attributes:
             ret_type, _ = self._resolve_type(typed, CU)
-            ret_ptr_depth = self._count_pointer_depth(typed, CU)
+            ret_ptr_depth = _pointer_depth(typed, CU)
         self._referenced_type_names.add(ret_type)
 
         param_dies, is_variadic = _members.parameters_and_variadic(die, CU)
@@ -705,7 +709,7 @@ class _DwarfSnapshotBuilder:
         type_name, _ = self._resolve_type(die, CU)
         self._referenced_type_names.add(type_name)
 
-        ptr_depth = self._count_pointer_depth(die, CU)
+        ptr_depth = _pointer_depth(die, CU)
         kind = ParamKind.VALUE
         if ptr_depth > 0:
             kind = ParamKind.POINTER
@@ -725,6 +729,7 @@ class _DwarfSnapshotBuilder:
             pointer_depth=ptr_depth,
             is_va_list_fact=Fact.unsupported(),
             type_abi_fact=_type_abi_fact(die, CU),
+            type_identities_fact=_value_record_identity(die, CU),
         )
 
     # -------------------------------------------------------------------
@@ -1643,26 +1648,6 @@ class _DwarfSnapshotBuilder:
             return self._die_to_type_name(inner_die, CU, depth + 1)
         except Exception:  # noqa: BLE001
             return None
-
-    def _count_pointer_depth(self, die: Any, CU: Any, depth: int = 0) -> int:
-        """Count pointer nesting: T=0, T*=1, T**=2."""
-        if depth > 10:
-            return 0
-        type_die = _resolve_type_die(die, CU)
-        if type_die is None:
-            return 0
-        if type_die.tag == "DW_TAG_pointer_type":
-            return 1 + self._count_pointer_depth(type_die, CU, depth + 1)
-        if type_die.tag in (
-            "DW_TAG_const_type",
-            "DW_TAG_volatile_type",
-            # restrict is a qualifier of the pointer, not a level of indirection:
-            # `int *restrict` is depth 1 (castxml and clang agree).
-            "DW_TAG_restrict_type",
-            "DW_TAG_typedef",
-        ):
-            return self._count_pointer_depth(type_die, CU, depth + 1)
-        return 0
 
 
 # ---------------------------------------------------------------------------

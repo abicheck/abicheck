@@ -100,6 +100,8 @@ class DwarfParameterSignature:
     type_name: str
     pointer_depth: int
     type_abi_fact: Fact[AbiFundamental] | None = None
+    # Qualified layout key reached directly by the parameter DIE.
+    record_by_value: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

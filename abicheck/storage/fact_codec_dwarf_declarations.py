@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Decode optional subprogram and variable inventories in the debug section."""
 
+from __future__ import annotations
+
 from typing import Any
 
 from ..model.dwarf_facts import (
@@ -57,7 +59,18 @@ def decode_dwarf_function_signatures(
                 0,
                 value_decoder=abi_fundamental_from_json,
             )
-            slots.append(DwarfParameterSignature(label, spelling, pointer_depth, abi))
+            record = param.get("record_by_value")
+            slots.append(
+                DwarfParameterSignature(
+                    label,
+                    spelling,
+                    pointer_depth,
+                    abi,
+                    record
+                    if isinstance(record, str) and record and not pointer_depth
+                    else None,
+                )
+            )
         else:
             return_abi = decode_fact(
                 dwarf_function_signature.get("return_type_abi_fact"),

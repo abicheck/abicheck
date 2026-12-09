@@ -57,3 +57,34 @@ CASES = (
         "Packet::value",
     ),
 )
+
+
+def public_template_parameter_header(*, grow: bool) -> str:
+    """An exported value and an opaque pointer use distinct re-exported templates."""
+    member = "int extra;" if grow else ""
+    return f"""
+namespace api {{
+namespace detail {{
+template<unsigned N> struct Value {{ int payload[N]; {member} }};
+template<unsigned N> struct Opaque {{ int payload[N]; {member} }};
+}}
+using detail::Value;
+using detail::Opaque;
+}}
+using Public = api::Value<2>;
+using Indirect = api::Opaque<2>*;
+extern "C" unsigned value_size(Public value);
+extern "C" unsigned opaque_size(Indirect value);
+"""
+
+
+PUBLIC_TEMPLATE_PARAMETER_PROVIDER = """
+#include "api.hpp"
+unsigned value_size(Public value) { return sizeof(value); }
+unsigned opaque_size(Indirect value) { return sizeof(*value); }
+"""
+
+PUBLIC_TEMPLATE_PARAMETER_CLIENT = """
+#include "api.hpp"
+static_assert(sizeof(Public) == 2 * sizeof(int), "frozen value layout");
+"""
