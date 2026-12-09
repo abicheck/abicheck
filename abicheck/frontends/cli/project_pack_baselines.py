@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pack captured client baselines for the SDK comparison matrix."""
 
+from __future__ import annotations
+
 from pathlib import Path
 
 import click

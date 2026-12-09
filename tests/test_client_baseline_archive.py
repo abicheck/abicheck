@@ -19,15 +19,26 @@ from abicheck.storage.client_baseline_archive import (
 )
 
 
+def _snapshot(name: str, version: str) -> AbiSnapshot:
+    return AbiSnapshot(
+        library=name,
+        version=version,
+        variables=[Variable(name="setting", mangled="setting", type="int")],
+    )
+
+
+def _declarations_digest(snapshot: AbiSnapshot) -> str:
+    declarations = json.loads(snapshot_to_json(snapshot))["sections"]["declarations"]
+    return hashlib.sha256(
+        json.dumps(declarations, separators=(",", ":")).encode("ascii")
+    ).hexdigest()
+
+
 def _baseline(path: Path, names: tuple[str, ...], *, version: str) -> None:
     with BundleArchiveWriter(path) as writer:
         libraries = {}
         for name in names:
-            snapshot = AbiSnapshot(
-                library=name,
-                version=version,
-                variables=[Variable(name="setting", mangled="setting", type="int")],
-            )
+            snapshot = _snapshot(name, version)
             libraries[name] = writer.put_blob(snapshot_to_json(snapshot).encode())
         writer.write_manifest(
             {
@@ -56,14 +67,7 @@ def test_pack_shares_sections_and_stages_only_the_selected_profile(
         lhs = profiles[first.name]["library_blobs"]["libshared.so"]
         rhs = profiles[second.name]["library_blobs"]["libshared.so"]
         assert lhs != rhs
-        with BundleArchiveReader.open(first) as original:
-            raw = original.read_blob(
-                original.read_manifest()["library_blobs"]["libshared.so"]
-            )
-        declarations = json.loads(raw)["sections"]["declarations"]
-        shared = hashlib.sha256(
-            json.dumps(declarations, separators=(",", ":")).encode("ascii")
-        ).hexdigest()
+        shared = _declarations_digest(_snapshot("libshared.so", "1"))
         assert shared in set(recipes[lhs]) & set(recipes[rhs])
         assert sum(len(frames) for frames in recipes.values()) > len(
             {frame for frames in recipes.values() for frame in frames}

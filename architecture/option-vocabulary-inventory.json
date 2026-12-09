@@ -1335,6 +1335,19 @@
    "default": "False"
   },
   {
+   "id": "project pack-baselines --max-json-nodes",
+   "command": "project pack-baselines",
+   "option": "--max-json-nodes",
+   "aliases": [],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": false,
+   "type": "integer range",
+   "choices": null,
+   "default": "25000000"
+  },
+  {
    "id": "project plan --build-output",
    "command": "project plan",
    "option": "--build-output",
