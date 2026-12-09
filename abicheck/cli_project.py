@@ -73,6 +73,7 @@ from .cli_options import export_options, policy_option, verbose_option
 from .frontends.cli.options.export import ExportSet
 from .frontends.cli.options.label import history_label_option
 from .frontends.cli.project_capture_variants import capture_variants_cmd
+from .frontends.cli.project_pack_baselines import pack_baselines_cmd
 from .frontends.cli.runtime import _setup_verbosity, emit_export_set
 from .workflows.extraction import (
     BindingsFile,
@@ -97,6 +98,7 @@ def project_group() -> None:
       history          Derive lifecycle events + coverage from N stored snapshots.
       capture-variants Capture every declared bundle_variants: variant into
                        one ProjectSnapshot package.
+      pack-baselines   Share compressed sections across client baselines.
 
     Most libraries never need this group — it exists for projects that check
     several targets/build profiles/baseline channels together, wired through
@@ -765,3 +767,4 @@ def project_history_cmd(
 # ADR-062 A1.6: defined in frontends/cli/ (this module is near its line cap),
 # attached here so that module needs no import back into the CLI cycle.
 project_group.add_command(capture_variants_cmd)
+project_group.add_command(pack_baselines_cmd)

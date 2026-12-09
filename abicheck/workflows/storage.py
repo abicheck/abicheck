@@ -52,6 +52,10 @@ from ..snapshot_io import (
     resolve_write_compression,
     write_snapshot_text,
 )
+from ..storage.client_baseline_archive import (
+    DEFAULT_PACK_JSON_NODES,
+    pack_client_baselines,
+)
 from ..storage.project_package_archive import (
     is_project_package_archive,
     pack_project_package,
@@ -93,6 +97,7 @@ def sectioned_payload(payload: dict[str, Any], max_known_schema_version: int) ->
 
 __all__ = [
     "_COMPRESSED_SUFFIXES",
+    "DEFAULT_PACK_JSON_NODES",
     "SnapshotCompression",
     "attach_write_carriers",
     "bounded_decoded_prefix",
@@ -101,6 +106,7 @@ __all__ = [
     "is_project_package_archive",
     "is_project_snapshot_package_dir",
     "is_sectioned_document",
+    "pack_client_baselines",
     "pack_project_package",
     "read_legacy_snapshot_document",
     "resolve_write_compression",

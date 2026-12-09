@@ -52,6 +52,9 @@ from ..model.release_surface import ReleasePublicSurface
 from .acyclic_json import gc_paused
 from .bundle_facts_validation import (
     BUNDLE_ARCHIVE_ARTIFACT_TYPE,
+    BUNDLE_ARCHIVE_SCHEMA_VERSION as BUNDLE_ARCHIVE_SCHEMA_VERSION,
+    DEFAULT_MAX_BUNDLE_DECODED_BYTES as DEFAULT_MAX_BUNDLE_DECODED_BYTES,
+    DEFAULT_MAX_LIBRARY_COUNT as DEFAULT_MAX_LIBRARY_COUNT,
     load_bundle_facts_blob_json,
     require_degraded_marker_version,
     require_int_schema_version,
@@ -71,25 +74,6 @@ from .snapshot_codec import eager_section_decode
 if TYPE_CHECKING:
     from ..snapshot_io import SnapshotWriteResult
     from .bundle_facts_spool import BlobSpool, SpooledBlob
-
-#: Schema version for G40's content-addressed archive *container* --
-#: independent of `BUNDLE_FACTS_SCHEMA_VERSION` (the container's own
-#: manifest shape vs. the `BundleFacts` shape it encodes), for the same
-#: reason that field is independent of `AbiSnapshot.SCHEMA_VERSION`.
-BUNDLE_ARCHIVE_SCHEMA_VERSION = 1
-
-#: Aggregate decoded-size cap for a whole read_bundle_facts_archive() load
-#: -- same 1 GiB value as `snapshot_io.DEFAULT_MAX_DECODED_BYTES`. A crafted
-#: archive with many individually-valid blobs (or many library names
-#: referencing one large blob) could otherwise amplify past `read_blob`'s
-#: own per-call `max_decoded_bytes` across the whole load (Codex review).
-DEFAULT_MAX_BUNDLE_DECODED_BYTES = 1024 * 1024 * 1024
-
-#: Hard cap on the number of `library_blobs` entries one archive manifest
-#: may name -- independent of any byte-size cap (a shared blob's decoded
-#: bytes are charged once, but each name sharing it still materializes its
-#: own AbiSnapshot object graph). No real bundle approaches this.
-DEFAULT_MAX_LIBRARY_COUNT = 20_000
 
 
 def maybe_write_bundle_facts_archive(
@@ -460,9 +444,17 @@ def read_bundle_facts_archive(
 
     *max_json_object_nodes* overrides :data:`DEFAULT_MAX_JSON_OBJECT_NODES`
     for this call's per-blob budget -- see that constant's own docstring."""
+    import os
+
     from ..bundle_manifest import manifest_from_dict
     from ..errors import IncompatibleSnapshotSchemaError, SnapshotError
     from .bundle_archive import BundleArchiveReader
+    from .client_baseline_archive import (
+        CLIENT_BASELINE_ARCHIVE_TYPE,
+        CLIENT_BASELINE_PROFILE_ENV,
+        ClientBaselineProfile,
+    )
+    from .client_baseline_graph import restore_graph_reference
 
     def _load_blob_json(raw: bytes, description: str) -> Any:
         return load_bundle_facts_blob_json(
@@ -491,6 +483,17 @@ def read_bundle_facts_archive(
     )
     with reader_cm as reader:
         manifest = reader.read_manifest()
+        profile = None
+        if manifest.get("artifact_type") == CLIENT_BASELINE_ARCHIVE_TYPE:
+            member = os.environ.get(CLIENT_BASELINE_PROFILE_ENV)
+            if member is None:
+                raise SnapshotError(
+                    f"{path}: a client baseline profile must be selected"
+                )
+            profile = ClientBaselineProfile(reader, path, manifest, member)
+            manifest = profile.manifest
+        blob_reader = profile if profile is not None else reader
+        detached_graphs = profile is not None and profile.detached_graphs
         validate_bundle_archive_artifact_type(manifest, path=path)
         # The *container's* own schema_version (manifest/blob shape) is a
         # separate axis from bundle_facts_schema_version (the BundleFacts
@@ -569,7 +572,7 @@ def read_bundle_facts_archive(
                     "continue loading (possible decompression bomb, or a "
                     "genuinely oversized bundle)."
                 )
-            raw = reader.read_blob(h, max_decoded_bytes=remaining)
+            raw = blob_reader.read_blob(h, max_decoded_bytes=remaining)
             total_decoded += len(raw)
             if h in shared_blob_roles:
                 blob_cache[h] = raw
@@ -627,7 +630,7 @@ def read_bundle_facts_archive(
             )
             # Keep malformed declaration sections inside the archive's error
             # boundary even when the original JSON proves renumbering is a no-op.
-            with gc_paused(), marker_scope, eager_section_decode():
+            with gc_paused(), eager_section_decode():
                 blob = _load_blob_json(raw, f"blob for library {name!r}")
                 snapshot_blob_len[h] = len(raw)
                 del raw
@@ -639,7 +642,21 @@ def read_bundle_facts_archive(
                 require_sectioned_member_version(
                     {name: blob}, bundle_facts_schema_version, what=f"{path}"
                 )
-                snap = _load_snapshot_dict(blob, f"blob for library {name!r}")
+                if detached_graphs:
+                    graph_bytes = restore_graph_reference(
+                        blob,
+                        path,
+                        remaining_bytes=DEFAULT_MAX_BUNDLE_DECODED_BYTES
+                        - total_decoded,
+                        max_json_object_nodes=max_json_object_nodes,
+                    )
+                    total_decoded += graph_bytes
+                    snapshot_blob_len[h] += graph_bytes
+                    if graph_bytes:
+                        # The byte proof only covered the inline part.
+                        marker_scope = nullcontext()
+                with marker_scope:
+                    snap = _load_snapshot_dict(blob, f"blob for library {name!r}")
             snapshot_cache[h] = snap
             per_library_snapshots[name] = snap
         manifest_blob = manifest.get("manifest_blob")

@@ -613,6 +613,12 @@ RULINGS_BY_COMMAND: dict[str, dict[str, OptionRuling]] = {
     "project plan": PROJECT_PLAN_OPTION_RULINGS,
     "project history": PROJECT_HISTORY_OPTION_RULINGS,
     "project capture-variants": PROJECT_CAPTURE_VARIANTS_OPTION_RULINGS,
+    "project pack-baselines": {
+        "--max-json-nodes": _keep(
+            "A release job sets the JSON allocation budget for its input snapshots. "
+            "The limit controls resource use while packing and leaves the evidence unchanged."
+        ),
+    },
     "deps tree": DEPS_TREE_OPTION_RULINGS,
     "deps compare": DEPS_COMPARE_OPTION_RULINGS,
 }

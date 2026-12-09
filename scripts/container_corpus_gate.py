@@ -57,7 +57,7 @@ VERSION_SOURCES: dict[str, tuple[str, str]] = {
         r"^BUNDLE_FACTS_SCHEMA_VERSION\s*=\s*(\d+)",
     ),
     "bundle_archive_schema_version": (
-        "abicheck/storage/bundle_facts_archive.py",
+        "abicheck/storage/bundle_facts_validation.py",
         r"^BUNDLE_ARCHIVE_SCHEMA_VERSION\s*=\s*(\d+)",
     ),
     "package_format_version": (
