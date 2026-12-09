@@ -257,6 +257,23 @@ HEADERS = (
         since=2017,
     ),
     HeaderEdit(
+        "remove-deduction-guide",
+        "deduction-guide",
+        "template<class T>struct S{S(T);}; template<class U> S(U)->S<long>;",
+        "template<class T>struct S{S(T);};",
+        "S<long> use(){return S(1);}",
+        since=2017,
+    ),
+    HeaderEdit(
+        "rename-deduction-guide-parameter",
+        "deduction-guide",
+        "template<class T>struct S{S(T);}; template<class U> S(U)->S<U>;",
+        "template<class T>struct S{S(T);}; template<class V> S(V)->S<V>;",
+        "S<int> use(){return S(1);}",
+        True,
+        since=2017,
+    ),
+    HeaderEdit(
         "constraint",
         "requires-clause",
         "template<class T> requires(sizeof(T)>=1) void f(T);",

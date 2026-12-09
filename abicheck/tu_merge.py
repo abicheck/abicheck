@@ -576,10 +576,7 @@ def merge_fragments(
             **representative.ast_toolchain,
             "resolved_lang_mode": _HETEROGENEOUS_LANG_MODE,
         }
-    # Merge the complete form before projecting staticness. Two TUs could
-    # disagree between an implicit-object member and an explicit-object one.
-    # The legacy projection omits the explicit-object branch, so merging the
-    # projected booleans separately could hide that conflict.
+    # Merge complete forms before projecting staticness so conflicts stay visible.
     lambda_calls = merge_public_tables(t.lambda_call_kinds for t in ordered)
     return MergedTuFragments(
         functions=functions,
@@ -609,6 +606,9 @@ def merge_fragments(
         ),
         lambda_call_static=legacy_static_flags(lambda_calls),
         lambda_call_kinds=lambda_calls,
+        cxx_deduction_guides=merge_public_tables(
+            t.cxx_deduction_guides for t in ordered
+        ),
         enum_using_bindings=representative.enum_using_bindings
         if len(ordered) == 1
         else None,

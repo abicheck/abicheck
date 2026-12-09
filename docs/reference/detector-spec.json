@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 456,
+  "count": 457,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -585,6 +585,15 @@
       "severity": "warning",
       "min_evidence": "L5",
       "doc_slug": "declaration_renamed",
+      "examples": ""
+    },
+    {
+      "kind": "deduction_guide_set_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "deduction_guide_set_changed",
       "examples": ""
     },
     {

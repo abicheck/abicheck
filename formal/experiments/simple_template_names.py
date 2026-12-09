@@ -94,13 +94,24 @@ def compare(
     new: tuple[Path, ReturnTypes],
     *,
     types: Sequence[str] = TYPES,
+    with_deduction_guides: bool = True,
 ) -> dict[str, object]:
-    expected = sorted(
+    expected = [
         (kind, symbol, types[before], types[after])
         for symbol, before, after in zip(SYMBOLS, old[1], new[1], strict=True)
         if before != after
         for kind in ("func_return_changed", "template_return_type_changed")
-    )
+    ]
+    if expected and with_deduction_guides:
+
+        def guides(returns: ReturnTypes) -> str:
+            first, second = returns
+            return f"Box: auto (char) -> {types[second]}; Box: auto (int) -> {types[first]}"
+
+        expected.append(
+            ("deduction_guide_set_changed", "Box", guides(old[1]), guides(new[1]))
+        )
+    expected.sort()
     verdict = "BREAKING" if expected else "NO_CHANGE"
     diff = run_compare_request(
         CompareRequest(InputSpec(path=old[0]), InputSpec(path=new[0]), depth="headers")
@@ -159,7 +170,16 @@ def replay(
     selection = compact if reduced else reference
 
     def row(a: State, b: State) -> dict[str, object]:
-        return dict(old=a, new=b, **compare(releases[a], releases[b], types=names))
+        return dict(
+            old=a,
+            new=b,
+            **compare(
+                releases[a],
+                releases[b],
+                types=names,
+                with_deduction_guides=not template_arguments,
+            ),
+        )
 
     return dict(
         edition="c++26",

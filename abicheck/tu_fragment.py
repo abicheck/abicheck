@@ -93,6 +93,7 @@ class TuFragment:
     # The clang parse's concept/template-constraint table
     # (extract/headers/clang/concept_constraints.py); None = not modelled.
     cxx_concept_constraints: dict[str, str] | None = None
+    cxx_deduction_guides: dict[str, str] | None = None
     class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
     class_template_defined: dict[str, bool] | None = field(default=None, kw_only=True)
     pack_index_constant_values: dict[str, str] | None = field(
@@ -149,6 +150,7 @@ class MergedTuFragments:
     #: Single-TU only, like ``preprocessor_hidden``: None (not modelled, the
     #: concept gap stays named) after a multi-TU merge.
     cxx_concept_constraints: dict[str, str] | None = None
+    cxx_deduction_guides: dict[str, str] | None = None
     class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
     class_template_defined: dict[str, bool] | None = field(default=None, kw_only=True)
     pack_index_constant_values: dict[str, str] | None = field(

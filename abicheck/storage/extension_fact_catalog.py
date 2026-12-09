@@ -79,6 +79,7 @@ __all__ = [
     "CU_STACK_PROTECTOR",
     "PLAIN_CHAR_ENCODINGS",
     "CXX_CONCEPT_CONSTRAINTS",
+    "CXX_DEDUCTION_GUIDES",
     "CXX_DESIGNATOR_ORDERS",
     "CXX_DIRECT_BASES",
     "CXX_TEMPLATE_DEFAULTS",
@@ -309,8 +310,7 @@ CXX_CONCEPT_HEADER_SCAN: ExtensionFact[bool] = ExtensionFact(
 
 
 #: Public C++20 constraints collected by Clang, including an observed empty
-#: map. When absent, constraint coverage stays unknown. Older readers
-#: preserve that gap. Encoding is defined in model/concept_constraint.py.
+#: map. Absent tables leave constraint coverage unknown.
 CXX_CONCEPT_CONSTRAINTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     name="abicheck.cxx_concept_constraints",
     section="debug",
@@ -320,6 +320,17 @@ CXX_CONCEPT_CONSTRAINTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     encode=validated_str_map,
     decode=validated_str_map,
 )
+
+CXX_DEDUCTION_GUIDES: ExtensionFact[dict[str, str]] = ExtensionFact(
+    name="abicheck.cxx_deduction_guides",
+    section="debug",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="explicit deduction guide signatures were not observed",
+    owner="ADR-062",
+    encode=validated_str_map,
+    decode=validated_str_map,
+)
+
 
 PACK_INDEX_CONSTANT_VALUES: ExtensionFact[dict[str, str]] = ExtensionFact(
     name="abicheck.pack_index_constant_values",
@@ -759,6 +770,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         MODULE_REEXPORTS,
         CXX_CONCEPT_HEADER_SCAN,
         CXX_CONCEPT_CONSTRAINTS,
+        CXX_DEDUCTION_GUIDES,
         CXX_TEMPLATE_DEFAULTS,
         CLASS_TEMPLATE_MIN_ARGS,
         CLASS_TEMPLATE_DEFINED,
