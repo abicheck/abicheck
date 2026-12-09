@@ -345,6 +345,10 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             declarations = declarations.replace("Port", "Adapter")
         if pattern.name == "partial-forwarded-template-template-pack" and side == "new":
             declarations = declarations.replace("Checks", "Requirements")
+        if pattern.name == "partial-concrete-template-argument" and side == "new":
+            declarations = "\n" + declarations.replace(
+                "Node<left::Box,", "Node<::svs::left::Box,"
+            )
         if pattern.name == "partial-direct-integer-pack" and side == "new":
             declarations = declarations.replace("Items", "Values")
         if pattern.name == "partial-nested-enum-parameter" and side == "new":
@@ -600,6 +604,12 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         assert any(
             record["name"]
             == "Node<type-parameter-0-0, char, template-parameter-0-1...>"
+            for record in types
+        )
+    elif pattern.name == "partial-concrete-template-argument":
+        assert symbol == "Node<svs::left::Box, type-parameter-0-0>"
+        assert any(
+            record["name"] == "Node<svs::right::Box, type-parameter-0-0>"
             for record in types
         )
     elif pattern.name == "partial-unsigned-max":

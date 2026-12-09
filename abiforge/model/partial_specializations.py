@@ -66,6 +66,18 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-concrete-template-argument",
+        "template<class> class Family, class T",
+        "class T",
+        "left::Box, T",
+        "svs::left::Box, int",
+        declarations=(
+            "namespace left { template<class> struct Box {}; } "
+            "namespace right { template<class> struct Box {}; } "
+        ),
+        sibling="right::Box, T",
+    ),
+    Pattern(
         "partial-forwarded-template-template-pack",
         "class T, class Guard, template<class> class... Checks",
         "class T, template<class> class... Checks",

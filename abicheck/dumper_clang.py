@@ -288,6 +288,7 @@ class _ClangAstParser:
         is_cxx: bool = True,
         *,
         prune_dependency_decls: bool = False,
+        concrete_template_arguments: dict[int, str] | None = None,
     ) -> None:
         self._root = root
         # May be unavailable for synthetic/unit ASTs or an unprobeable
@@ -357,7 +358,9 @@ class _ClangAstParser:
         self.explicit_instantiations: dict[int, Fact[ExplicitInstantiation]] = {}
         # The walk and vtable recovery use the same read-only template indexes.
         indexes = _template_param_indexes_for(root)
-        self._specialization_context = SpecializationContext(root, indexes)
+        self._specialization_context = SpecializationContext(
+            root, indexes, concrete_template_arguments
+        )
         self._template_param_kinds_by_qualname = indexes.kinds
         self._template_param_defaults_by_qualname = indexes.defaults
         self._template_param_default_facts_by_qualname = indexes.fact_defaults

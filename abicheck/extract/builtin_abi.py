@@ -45,12 +45,42 @@ from ..model.execution_cache import memoized, path_witness
 from ..model.fact import Fact
 
 __all__ = [
+    "builtin_layout_options",
     "BUILTIN_ENCODING",
     "BuiltinAbi",
     "builtin_type_fact",
     "plain_char_is_unsigned",
     "probe_builtin_abi",
 ]
+
+
+_LANGUAGE_STANDARD_PREFIXES = ("-std=", "--std=")
+_FORCED_INCLUDE_SEPARATE = ("-include", "-imacros", "-include-pch")
+_FORCED_INCLUDE_JOINED = ("-include", "-imacros", "--include=", "--imacros=")
+
+
+def builtin_layout_options(tokens: tuple[str, ...]) -> tuple[str, ...]:
+    """Keep target flags while removing language modes and forced headers.
+
+    The layout probe compiles C. A C++ standard or forced C++ header would
+    make that translation unit fail before it can measure the target.
+    """
+    kept: list[str] = []
+    drop_next = False
+    for token in tokens:
+        if drop_next:
+            drop_next = False
+            continue
+        if token in _FORCED_INCLUDE_SEPARATE:
+            drop_next = True
+            continue
+        if token.startswith(_FORCED_INCLUDE_JOINED):
+            continue
+        if token.startswith(_LANGUAGE_STANDARD_PREFIXES):
+            continue
+        kept.append(token)
+    return tuple(kept)
+
 
 _SIGNED = FundamentalEncoding.SIGNED
 _UNSIGNED = FundamentalEncoding.UNSIGNED

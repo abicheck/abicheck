@@ -58,10 +58,16 @@ from .templates import _SAFE_NONTYPE_INT_TYPES, _register_all, _specialization_s
 class SpecializationContext:
     """Resolve a specialization's record and member scope together."""
 
-    def __init__(self, root: dict[str, Any], indexes: TemplateParamIndexes) -> None:
+    def __init__(
+        self,
+        root: dict[str, Any],
+        indexes: TemplateParamIndexes,
+        concrete_arguments: dict[int, str] | None = None,
+    ) -> None:
         self._root = root
         self._read_partial_source = source_span_reader()
         self._indexes = indexes
+        self._concrete_arguments = concrete_arguments or {}
         self._namespaces: dict[str, tuple[tuple[str, ...], ScopePath]] | None = None
         self._constraints: FunctionConstraintIndex | None = None
         self._constraint_declarations: tuple[dict[str, str], set[str]] | None = None
@@ -171,6 +177,7 @@ class SpecializationContext:
                     lambda index: self._enum_parameter(template_name, index),
                     self._bitint_alias_names,
                     lambda info: self._is_enum_type(lookup_scope, info),
+                    self._concrete_arguments.get,
                 )
                 if scope_known
                 else None
@@ -333,6 +340,7 @@ def _partial_specialization_spelling(
     enum_parameter: Callable[[int], str | None] = lambda _: None,
     bitint_alias_names: Callable[[str], set[str]] = lambda _: set(),
     is_enum_type: Callable[[dict[str, Any]], bool] = lambda _: False,
+    concrete_argument: Callable[[int], str | None] = lambda _: None,
 ) -> str | None:
     """Name a complete pattern with resolved arguments and type constraints."""
     if node.get("completeDefinition") is not True or node.get("isImplicit"):
@@ -360,6 +368,13 @@ def _partial_specialization_spelling(
             )
             if resolved is None:
                 return None
+            resolved.update(
+                {
+                    index: concrete
+                    for index, argument in enumerate(arguments)
+                    if (concrete := concrete_argument(id(argument))) is not None
+                }
+            )
             if template_binders:
                 slots = _forwarded_template_slots(
                     arguments, written_arguments(), template_binders
