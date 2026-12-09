@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Extract named imports from Intel and GNU compiler modules."""
+"""Extract public declarations from Intel and GNU compiler modules."""
 
 from __future__ import annotations
 
@@ -31,6 +31,13 @@ from ..model.fortran_module import (
 
 _IDENTIFIER = re.compile(rb"[A-Za-z][A-Za-z0-9_]{0,62}")
 _TABLE_ROW = struct.Struct("<4I")
+_INTEL_INTEGER_KINDS = {5: 1, 6: 2, 7: 4, 8: 8}
+_INTEL_PARAMETER_TAG = 0x12
+_INTEL_ARRAY_DESCRIPTOR = 0x20
+_INTEL_DEFINITION_TYPE = 64
+_INTEL_CONSTANT_TYPE = 85
+_INTEL_CONSTANT_VALUE = 104
+_INTEL_CONSTANT_RECORD_BYTES = 120
 _INVALID_IMPORT = re.compile(r"error #6580:.*?\[([A-Za-z0-9_]+)\]", re.IGNORECASE)
 _ERROR_CODE = re.compile(r"\berror #(\d+)")
 _MAX_MODULE_BYTES = 64 << 20
@@ -95,14 +102,14 @@ _GNU_INTEGER_PARAMETER = re.compile(
 )
 
 
-def _named_candidates(data: bytes) -> set[str]:
+def _intel_name_table(data: bytes) -> tuple[int, dict[str, set[int]]]:
     """Read the version 13 indexed-name table, including named generics and USE associations."""
     if len(data) < 12 or data[:4] != b"\x0d\x00\x01\x00":
         raise SnapshotError("Unsupported Intel Fortran module format")
     table, count = struct.unpack_from("<II", data, 4)
     if not 12 <= table <= len(data) or count > (len(data) - table) // 17:
         raise SnapshotError("Invalid Intel Fortran module name table")
-    names = set()
+    definitions: dict[str, set[int]] = {}
     cursor = table
     for _ in range(count):
         if cursor + _TABLE_ROW.size >= len(data):
@@ -117,6 +124,7 @@ def _named_candidates(data: bytes) -> set[str]:
         name = data[cursor + _TABLE_ROW.size : end]
         if not name.endswith(b"\0") or b"\0" in name[:-1]:
             raise SnapshotError("Unterminated Intel Fortran module name entry")
+        is_generic = name.startswith(b"gen@")
         spelling, sep, owner = name[:-1].removeprefix(b"gen@").partition(b"+")
         owner, renamed, original = owner.partition(b"=")
         if _IDENTIFIER.fullmatch(spelling) and (
@@ -126,11 +134,39 @@ def _named_candidates(data: bytes) -> set[str]:
                 and (not renamed or _IDENTIFIER.fullmatch(original))
             )
         ):
-            names.add(spelling.decode("ascii").lower())
+            offsets = definitions.setdefault(spelling.decode("ascii").lower(), set())
+            if not is_generic:
+                offsets.add(definition)
         cursor = end
     if cursor != len(data):
         raise SnapshotError("Unexpected bytes after Intel Fortran module name table")
-    return names
+    return table, definitions
+
+
+def _intel_integer_parameter(
+    data: bytes, offset: int, table: int, name: str
+) -> FortranIntegerParameter | None:
+    # Version 13 stores the declared type and constant type separately. A
+    # scalar INTEGER parameter has the same intrinsic type at both positions,
+    # followed by an eight-byte signed value. Arrays carry descriptor bits.
+    if offset + _INTEL_CONSTANT_RECORD_BYTES > table:
+        return None
+    declared = offset + _INTEL_DEFINITION_TYPE
+    constant = offset + _INTEL_CONSTANT_TYPE
+    type_code = data[declared]
+    kind = _INTEL_INTEGER_KINDS.get(type_code)
+    if (
+        kind is None
+        or data[declared - 1] != _INTEL_PARAMETER_TAG
+        or data[declared : declared + 4] != data[constant : constant + 4]
+        or any(data[declared + 1 : declared + 4])
+        or data[offset + 10] & _INTEL_ARRAY_DESCRIPTOR
+    ):
+        return None
+    value = struct.unpack_from("<q", data, offset + _INTEL_CONSTANT_VALUE)[0]
+    if not -(1 << (kind * 8 - 1)) <= value < (1 << (kind * 8 - 1)):
+        return None
+    return FortranIntegerParameter(name, kind, value)
 
 
 def _probe(
@@ -170,7 +206,7 @@ def _probe(
 
 
 def read_intel_fortran_module(path: Path, includes: Sequence[Path]) -> FortranModule:
-    """Confirm syntactically addressable module names using closed USE ONLY probes."""
+    """Extract facts for public names confirmed by closed USE ONLY probes."""
     module = _module_name(path)
     try:
         with path.open("rb") as stream:
@@ -179,7 +215,8 @@ def read_intel_fortran_module(path: Path, includes: Sequence[Path]) -> FortranMo
         raise SnapshotError(f"Cannot read Fortran module: {exc}") from exc
     if len(data) > _MAX_MODULE_BYTES:
         raise SnapshotError("Intel Fortran module exceeds the size limit")
-    candidates = sorted(_named_candidates(data))
+    table, definitions = _intel_name_table(data)
+    candidates = sorted(definitions)
     compiler = shutil.which(os.environ.get("ABICHECK_IFX", "ifx"))
     if compiler is None:
         raise SnapshotError(
@@ -203,7 +240,21 @@ def read_intel_fortran_module(path: Path, includes: Sequence[Path]) -> FortranMo
             confirmed.update(
                 _probe(command, source, module, candidates[start : start + _BATCH_SIZE])
             )
-    return FortranModule(module, tuple(sorted(confirmed)))
+    imports = tuple(sorted(confirmed))
+    parameters = []
+    for name in imports:
+        offsets = definitions[name]
+        if (
+            len(offsets) == 1
+            and (
+                parameter := _intel_integer_parameter(
+                    data, next(iter(offsets)), table, name
+                )
+            )
+            is not None
+        ):
+            parameters.append(parameter)
+    return FortranModule(module, imports, tuple(parameters))
 
 
 def _module_name(path: Path) -> str:

@@ -165,10 +165,10 @@ _GNU_INTERFACE_CALLERS = {
 _EXPECTED = {
     ("fortran_module_name_removed", "witness::retired"),
     ("fortran_module_name_added", "witness::replacement"),
-}
-_GNU_EXPECTED = {
     ("constant_changed", "witness::alias"),
     ("constant_changed", "witness::stable"),
+}
+_GNU_EXPECTED = {
     ("fortran_module_procedure_changed", "witness::scale"),
     ("fortran_module_procedure_changed", "witness::measure"),
     ("fortran_module_generic_members_changed", "witness::stable_generic"),
@@ -209,13 +209,19 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
     module_option = "-J" if gnu else "-module"
     syntax_option = "-fsyntax-only" if gnu else "-syntax-only"
     driver = [str(compiler), "-fno-use-linker-plugin"] if gnu else [str(compiler)]
-    modules, snapshots, witnesses, gnu_callers, optional_callers = [], [], {}, {}, {}
+    modules, snapshots, witnesses, variant_callers, optional_callers = (
+        [],
+        [],
+        {},
+        {},
+        {},
+    )
     operator_controls = {}
     for side, entry in (("old", "retired"), ("new", "replacement")):
         directory = out / side
         directory.mkdir(parents=True, exist_ok=True)
         source = directory / "source.f90"
-        changed = gnu and side == "new"
+        changed = side == "new"
         source.write_text(
             _SOURCE.format(
                 entry=entry,
@@ -276,22 +282,22 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
             "caller",
             "program caller\nuse witness, only: retired, alias, stable, stable_generic\nend program\n",
         )
+        variant_callers[side] = {
+            label: _check_caller(
+                compiler_command,
+                directory,
+                f"caller_{label}",
+                "program caller\nuse witness, only: alias, stable\n"
+                f"integer, parameter :: assertion = 1 / merge(1, 0, {condition})\n"
+                "end program\n",
+            )
+            for label, condition in (
+                ("value", "stable == -17"),
+                ("kind", "kind(alias) == 4 .and. alias == 7"),
+            )
+        }
         if gnu:
-            gnu_callers[side] = {
-                label: _check_caller(
-                    compiler_command,
-                    directory,
-                    f"caller_{label}",
-                    "program caller\nuse witness, only: alias, stable\n"
-                    f"integer, parameter :: assertion = 1 / merge(1, 0, {condition})\n"
-                    "end program\n",
-                )
-                for label, condition in (
-                    ("value", "stable == -17"),
-                    ("kind", "kind(alias) == 4"),
-                )
-            }
-            gnu_callers[side].update(
+            variant_callers[side].update(
                 {
                     label: _check_caller(
                         compiler_command,
@@ -322,17 +328,19 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
         )
         modules.append(module)
         snapshots.append(snapshot)
-    result: dict[str, object] = {"caller_exit": witnesses}
+    result: dict[str, object] = {
+        "caller_exit": witnesses,
+        "gnu_caller_exit" if gnu else "intel_integer_caller_exit": variant_callers,
+    }
     ok = witnesses["old"] == 0 and witnesses["new"] != 0
+    ok &= all(code == 0 for code in variant_callers["old"].values()) and all(
+        code != 0 for code in variant_callers["new"].values()
+    )
     if gnu:
-        result["gnu_caller_exit"] = gnu_callers
         result["added_optional_caller_exit"] = optional_callers
         result["stable_operator_caller_exit"] = operator_controls
         ok &= all(code == 0 for code in optional_callers.values())
         ok &= all(code == 0 for code in operator_controls.values())
-        ok &= all(code == 0 for code in gnu_callers["old"].values()) and all(
-            code != 0 for code in gnu_callers["new"].values()
-        )
     for mode, inputs in (("live", modules), ("stored", snapshots)):
         output = out / f"{mode}.json"
         compared = subprocess.run(

@@ -11,7 +11,7 @@ import pytest
 
 from abicheck.checker import compare
 from abicheck.errors import SnapshotError, ValidationError
-from abicheck.extract.fortran_module import _gnu_module_facts, _named_candidates
+from abicheck.extract.fortran_module import _gnu_module_facts, _intel_name_table
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.fortran_module import (
     FortranArgument,
@@ -36,9 +36,9 @@ def test_intel_module_names_handle_reexports_and_reject_truncation():
         struct.pack("<4I", 17 + len(name), 12, 0, 0) + name + b"\0" for name in records
     )
     module = struct.pack("<HHII", 13, 1, 16, len(records)) + b"\0" * 4 + table
-    assert _named_candidates(module) == {"action", "alias"}
+    assert _intel_name_table(module) == (16, {"action": set(), "alias": {12}})
     with pytest.raises(SnapshotError, match="Invalid Intel Fortran module name entry"):
-        _named_candidates(module[:-1])
+        _intel_name_table(module[:-1])
 
 
 def test_gnu_module_uses_only_the_public_symtree():
@@ -246,11 +246,17 @@ def test_fortran_module_comparison_live_and_stored(tmp_path):
     binary = json.loads((tmp_path / "old/witness.json").read_text())["sections"][
         "binary"
     ]
-    assert binary["extensions"]["abicheck.fortran_module"]["imports"] == [
+    module = binary["extensions"]["abicheck.fortran_module"]
+    assert module["imports"] == [
         "alias",
         "retired",
         "stable",
         "stable_generic",
+    ]
+    assert module["integer_parameters"] == [
+        {"name": "alias", "kind": 4, "value": 7},
+        {"name": "retired", "kind": 4, "value": 3},
+        {"name": "stable", "kind": 4, "value": -17},
     ]
 
 
