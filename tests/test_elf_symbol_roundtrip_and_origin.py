@@ -27,11 +27,11 @@ from pathlib import Path
 import pytest
 
 from abicheck.elf_metadata import _guess_symbol_origin
-from abicheck.extract.mangled_foreign_template_args import (
-    has_foreign_template_argument,
-)
 from abicheck.model import AbiSnapshot
 from abicheck.model.elf_facts import ElfImport, ElfMetadata, ElfSymbol
+from abicheck.model.name_decoration.itanium_template_origin import (
+    has_foreign_template_argument,
+)
 from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
 
 

@@ -99,7 +99,7 @@ SNAPSHOT_CACHE_VERSION: str = (
 # v33: ElfSymbol.origin_lib is now read back from a stored snapshot (it was
 # written but dropped on decode), and a std template instantiated over one of
 # the library's own types is no longer attributed to the C++ runtime
-# (extract/mangled_foreign_template_args.py). A v32 entry carries origins
+# (model/name_decoration/itanium_template_origin.py). A v32 entry carries origins
 # computed by the old heuristic, so it is invalidated rather than served.
 # v32: castxml's emulated compiler now receives the run's language standard,
 # sysroot, target and feature-macro flags (extract/castxml_compiler_emulation.py).

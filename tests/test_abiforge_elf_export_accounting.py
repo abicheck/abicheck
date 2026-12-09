@@ -19,7 +19,12 @@ def test_export_accounting_includes_parameter_changes_and_dependency_leaks(tmp_p
         pytest.skip("requires g++ and GNU readelf")
     images = []
     for side, argument, extra in (
-        ("old", "int", "template void std::vector<int>::reserve(size_t);"),
+        (
+            "old",
+            "int",
+            "template void std::vector<int>::reserve(size_t);\n"
+            "template void std::vector<sdk::Record>::reserve(size_t);",
+        ),
         ("new", "long", ""),
     ):
         library = tmp_path / f"{side}.so"
@@ -40,7 +45,8 @@ def test_export_accounting_includes_parameter_changes_and_dependency_leaks(tmp_p
             ],
             input=(
                 "#include <vector>\n#include <stddef.h>\n"
-                f"namespace sdk {{ long execute({argument} x) {{ return x; }} }}\n"
+                f"namespace sdk {{ struct Record {{ int value; }}; "
+                f"long execute({argument} x) {{ return x; }} }}\n"
                 f"{extra}\n"
             ),
             text=True,
@@ -54,6 +60,9 @@ def test_export_accounting_includes_parameter_changes_and_dependency_leaks(tmp_p
     assert attributed["_ZN3sdk7executeEi"] == ["func_params_changed"]
     assert attributed["_ZNSt6vectorIiSaIiEE7reserveEm"] == [
         "symbol_leaked_from_dependency_changed"
+    ]
+    assert attributed["_ZNSt6vectorIN3sdk6RecordESaIS1_EE7reserveEm"] == [
+        "func_removed"
     ]
 
 

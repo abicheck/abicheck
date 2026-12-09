@@ -9,3 +9,4 @@
 - Read complete legacy DPC++ sections containing aligned SPIR-V modules or a valid empty module.
 - Batch C++ demangling for large release comparisons without expanding the process-wide cache.
 - Preserve Itanium guard exports when filtering libmvec vector ABI symbols.
+- Preserve ELF exports for standard-library templates instantiated over application types.

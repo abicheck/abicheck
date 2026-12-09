@@ -28,7 +28,9 @@ import re
 from collections.abc import Callable
 
 from ..elf_symbol_filter import is_libmvec_vector_symbol
-from .mangled_foreign_template_args import has_foreign_template_argument
+from ..model.name_decoration.itanium_template_origin import (
+    has_foreign_template_argument,
+)
 from .stdlib_local_origin import (
     find_cxx_stdlib as _find_cxx_stdlib,
     find_libcxx as _find_libcxx,

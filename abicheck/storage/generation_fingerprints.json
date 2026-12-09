@@ -76,7 +76,7 @@
       "abicheck/extract/elf_string_table.py": "8348fa460902944419d2f9fe0918d05d232dc0a6ebce3d606e1b1fcb68c69337",
       "abicheck/extract/elf_symbol_classify.py": "3ae1b9f183d7f6a77e2f5be64f9a7ae0deb9da104d46d0f7b6eb631a103e073c",
       "abicheck/extract/elf_symbol_fastpath.py": "4bf3d98c345fc0df7af3c77b6de9018e6195204159ddc8ac6a91bec093ea711d",
-      "abicheck/extract/elf_symbol_origin.py": "595c9150fe0983d3f761d074b66fb9f98b86ec88ca24add08490fab178c53e7e",
+      "abicheck/extract/elf_symbol_origin.py": "76f60854630bb95db00f0dcccb24c0d14a847ee1b9f6816eadae1a8f1f692e2d",
       "abicheck/extract/elf_symbol_tables.py": "20aad46c8363b26b371f367dae054f96c92773551b1adec67628348613f4401f",
       "abicheck/extract/elf_symbol_versions.py": "cb0faae271276665b9e39e2c2c85f0ed731ac08304fa85b25439287b6ada2cc3",
       "abicheck/extract/elf_vtt_entries.py": "9fc193cfc2aa13bdbc473b75e549180e0ac2ed20910fb42cae26c99a5564692d",
@@ -240,7 +240,6 @@
       "abicheck/extract/macho_dsym.py": "56c2ca93a16bdad453a524122078931b80b629ff5a2a835de6ff21139c78ac7f",
       "abicheck/extract/macho_fixups.py": "20998c1289cce7edb7108da4eac609d3c7f6654f601a2c685ca175065a63940d",
       "abicheck/extract/macho_object_sizes.py": "389f2f7a510b4b490fb591f8aaa7cc01f72e00b0f4d0c00afe68aed69df35ef4",
-      "abicheck/extract/mangled_foreign_template_args.py": "0175f69f2f2aaf9ac86f8277422bccde1ad29dd7f2c8520c2e0329df65b21e7e",
       "abicheck/extract/manifest_semantic_ir.py": "618d95d4da3a60c3f60ffd9f22e59d0f51a7cc4bbca045daa8086e2fbe459211",
       "abicheck/extract/member_identity.py": "9045a480f6715aa8e3242b147c88eed503566487a49b7ecc6c57209aabbab102",
       "abicheck/extract/metadata_attach.py": "a4d2cba939ecf96036f0c974e723c15e68699d9f5ce847c8e9f8b04f0440fa6d",
@@ -265,7 +264,7 @@
       "abicheck/extract/semantic_normalizer.py": "726c22f3f091ce2667a253d5c2a7e941ba388ace7727da4201e3d465423f5321",
       "abicheck/extract/semantic_normalizer_dwarf.py": "d092c309a8e349f9b699e5931456188485670ef05a8048783496d915fe7a7a83",
       "abicheck/extract/semantic_normalizer_template_args.py": "9e07ae6b02395411ad22cbd02e2acbe3f9d70b5a33283b606a9296ba9d55b1b2",
-      "abicheck/extract/stdlib_local_origin.py": "c489a6ff7e3e66f09f9f50835d7a2e909bb77b8c86ea7571e15d1b15bee216a7",
+      "abicheck/extract/stdlib_local_origin.py": "dc46b509d597d92a95afad25740862bfe2da4174f57c4c4d0e5e37f731820d3a",
       "abicheck/extract/surface_fact_producers.py": "3a6c9b3a355342de1f4658a2154f9769dde9c1165dd7b90aba7d449f5f6b7cda",
       "abicheck/extract/sycl_aspect_provenance.py": "85bd1aca0b7ba22a64684aba2497326d505415ec6f13856f241751714b57e644",
       "abicheck/extract/sycl_cuda_arguments.py": "777950f6076909f1673ba2d9b8e8184668dcec52269c473a2662d05434f023a0",
@@ -309,9 +308,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "2cc5395f83089417372e9dceed57d6974144987accfb1a21b43b3734ab1dba8c",
+    "fingerprint": "f28ee203c17fabee3912560e74787d0e8b46b4df9e2a9f0585b12e216ceacf72",
     "generation": 145,
-    "reason": "Capture standalone SPIR-V export signatures including integer passing attributes and retain ELF guard exports"
+    "reason": "Preserve application-owned ELF template exports and standalone SPIR-V calling attributes"
   },
   "resolver": {
     "files": {

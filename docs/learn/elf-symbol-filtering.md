@@ -67,7 +67,9 @@ hand-copied prefix table here would drift the moment the filter changes:
   the *stdlib/runtime-namespaced* RTTI prefixes from the shared
   `STDLIB_RTTI_PREFIXES` table (`name_classification.py`) — **not** a
   blanket `_ZTI`/`_ZTS` match: a user type's own RTTI symbols are not
-  filtered by this rule, only the standard library's.
+  filtered by this rule, only the standard library's. A standard template
+  instantiation is eligible when its mangled name identifies a non-runtime
+  type, such as `std::vector<sdk::Record>`.
 - **Private C double-underscore separator** — any non-C++-mangled symbol
   (not starting with `_Z`) whose name contains `__` after the first two
   characters — matches `H5C__flush`/`MPI__send`-style internal naming. Only

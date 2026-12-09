@@ -734,3 +734,10 @@ def test_cpp_guard_variable_does_not_match_libmvec_filter():
     assert is_abi_relevant_elf_symbol("_ZGVN3sdk7factoryE")
     assert not is_abi_relevant_elf_symbol("_ZGVbN2v_sin")
     assert not is_abi_relevant_elf_symbol("_ZGVsMxv_sinf")
+
+
+def test_std_template_exports_with_library_types_survive_runtime_filter():
+    from abicheck.elf_symbol_filter import is_abi_relevant_elf_symbol
+
+    assert is_abi_relevant_elf_symbol("_ZNSt6vectorIN3sdk6RecordESaIS1_EE7reserveEm")
+    assert not is_abi_relevant_elf_symbol("_ZNSt6vectorIiSaIiEE7reserveEm")
