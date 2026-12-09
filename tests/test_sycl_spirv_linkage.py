@@ -315,6 +315,29 @@ def test_registered_export_signature_change_is_reported_once_for_callers():
 
 
 @pytest.mark.parametrize(
+    ("old_signature", "new_signature", "old_observed", "reported"),
+    [
+        ("i16 (i16 signext)", "i16 (i16 zeroext)", True, True),
+        ("i16 (i16)", "i16 (i16 zeroext)", False, False),
+        ("i16 (i16)", "i32 (i16 zeroext)", False, True),
+    ],
+    ids=["observed-change", "older-snapshot", "older-snapshot-type-change"],
+)
+def test_registered_integer_extension_comparison(
+    old_signature, new_signature, old_observed, reported
+):
+    before, after = _provider(old_signature), _provider(new_signature)
+    if old_observed:
+        before["kernel_linkage"]["parameter_extensions_observed"] = True
+    after["kernel_linkage"]["parameter_extensions_observed"] = True
+    for old, new in ((before, after), (after, before)):
+        changes = compare_sycl_linkage([old], [new], set())
+        assert [(c.kind, c.symbol) for c in changes] == (
+            [(ChangeKind.SYCL_DEVICE_FUNCTION_ABI_CHANGED, "twice")] if reported else []
+        )
+
+
+@pytest.mark.parametrize(
     ("alternates", "reported"),
     [
         ([], True),

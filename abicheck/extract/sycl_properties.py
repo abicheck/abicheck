@@ -401,7 +401,7 @@ def _read_spirv_evidence(
         row["kernel_execution_modes"] = {
             name: values for name, values in modes.items() if name in kernels
         }
-    linkage = read_kernel_linkage(payload)
+    linkage = read_kernel_linkage(payload, parameter_extensions=True)
     # The entry table can include a device export omitted by its properties.
     if linkage is not None and kernels <= linkage.entries.union(linkage.exports):
         facts: dict[str, Any] = {
@@ -410,6 +410,7 @@ def _read_spirv_evidence(
             if registered_entries is None
             else bool(registered_entries),
             "exports": linkage.exports,
+            "parameter_extensions_observed": True,
             "kernels": {
                 name: calls for name, calls in linkage.calls.items() if name in kernels
             },

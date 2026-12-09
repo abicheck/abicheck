@@ -215,6 +215,11 @@ def _kernel_linkage_codec(value: Any) -> list[dict[str, Any] | None]:
             return False
         if row.get("registered") is not None and type(row["registered"]) is not bool:
             return False
+        if (
+            "parameter_extensions_observed" in row
+            and type(row["parameter_extensions_observed"]) is not bool
+        ):
+            return False
         if row.get("declared_imports") is not None and not names(
             row["declared_imports"]
         ):

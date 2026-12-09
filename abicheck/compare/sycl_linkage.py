@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
@@ -64,7 +65,24 @@ class _LinkageInventory:
     )
 
 
-def _inventory(rows: list[dict[str, Any]]) -> _LinkageInventory:
+_PARAMETER_EXTENSION = re.compile(r" (?:zeroext|signext)(?=,|\))")
+
+
+def _image_signatures(
+    image: dict[str, Any], field: str, extensions_available: bool
+) -> dict[str, str]:
+    signatures: dict[str, str] = image.get(field, {})
+    if extensions_available:
+        return signatures
+    return {
+        name: _PARAMETER_EXTENSION.sub("", signature)
+        for name, signature in signatures.items()
+    }
+
+
+def _inventory(
+    rows: list[dict[str, Any]], unqualified_targets: set[str]
+) -> _LinkageInventory:
     inventory = _LinkageInventory()
     for row in rows:
         image = row.get("kernel_linkage")
@@ -76,7 +94,8 @@ def _inventory(rows: list[dict[str, Any]]) -> _LinkageInventory:
         if image.get("registered") is False:
             continue  # A wrapper with a known-empty registry cannot supply a function.
         target = image["target"]
-        exports = image.get("export_signatures", {})
+        extensions_available = target not in unqualified_targets
+        exports = _image_signatures(image, "export_signatures", extensions_available)
         declared = row.get("exported_symbols")
         if declared is None:
             inventory.unread_targets.add(target)
@@ -93,7 +112,7 @@ def _inventory(rows: list[dict[str, Any]]) -> _LinkageInventory:
             for name in set(image["exports"]).union(declared):
                 inventory.signatures[target, name].add(None)
         declared_imports = image.get("declared_imports")
-        imports = image.get("import_signatures", {})
+        imports = _image_signatures(image, "import_signatures", extensions_available)
         for kernel in row["kernels"]:
             calls = image["kernels"].get(kernel, {})
             required = frozenset(calls.get("required", ()))
@@ -141,7 +160,20 @@ def compare_sycl_linkage(
     new: list[dict[str, Any]],
     reported_exports: set[str],
 ) -> list[Change]:
-    before, after = _inventory(old), _inventory(new)
+    # Older ELF snapshots did not observe integer extension decorations.
+    # Compare only common facts when either side lacks evidence for a target.
+    unqualified_targets = {
+        image["target"]
+        for row in (*old, *new)
+        if (image := row.get("kernel_linkage"))
+        and image.get("registered") is not False
+        and (image.get("export_signatures") or image.get("import_signatures"))
+        and image.get("parameter_extensions_observed") is not True
+    }
+    before, after = (
+        _inventory(old, unqualified_targets),
+        _inventory(new, unqualified_targets),
+    )
     unread = before.unread_targets | after.unread_targets
     if None in unread:
         return []

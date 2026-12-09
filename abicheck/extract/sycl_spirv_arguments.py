@@ -155,7 +155,7 @@ class _Module:
             kind, _ = self.types.get(type_id, (0, ()))
             shape = self._parameter_shape(type_id)
             if (
-                kind != _INT
+                kind not in (_INT, _BOOL)
                 or len(extensions) != 1
                 or shape is None
                 or param_id in self.by_value_parameters

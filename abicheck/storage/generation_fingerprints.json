@@ -279,9 +279,9 @@
       "abicheck/extract/sycl_images.py": "eddfe4102c4c289922913b16acef6d970781ba79adc8eb709934d6eb58b38c1f",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "f53ed3f5f2c334e9a3bec7ba679ac0f7ae61153ef241ea96d7e3454243f9aebe",
-      "abicheck/extract/sycl_properties.py": "3ae690de105ee2823c8304752cdd7740325247c7cc77fb43b3839a3eff9e5b29",
+      "abicheck/extract/sycl_properties.py": "faaa1652674cc543beac8a12c15edc338fb7f4ff4e6f0a30412c6b414090f658",
       "abicheck/extract/sycl_runtime_versions.py": "33627d1269b241a9d55f9f177e501bd9ce066697202ab38ed8b4c0db2a3a89b2",
-      "abicheck/extract/sycl_spirv_arguments.py": "13b2195900c5617017ebf5e25226fafa77eec5c31aa9dc74266648e7d027b614",
+      "abicheck/extract/sycl_spirv_arguments.py": "b6b6fb8f228a7cc9e4d3654c6b59039a860362196f150a7ca7503cbeb9a0017a",
       "abicheck/extract/sycl_spirv_execution_modes.py": "215257f7409bfab503d661d7d6272d7ddcf4927129a68ce3a95a3c61550d3966",
       "abicheck/extract/sycl_spirv_linkage.py": "be61e95d7bd930f688cba9ecf57d0057411b92ff3031ae1148c8c725ea60304f",
       "abicheck/extract/sycl_spirv_local_memory.py": "1bfa74dd4e0e457d892322e3ef701e52f1a92ec5b145f3e3c3f7ebba465c233b",
@@ -315,9 +315,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "2554f953f495ad03aa49577528a1d81bd532a2285e71005bce493584b6c5a03d",
+    "fingerprint": "80c0d5362d50e0f122a98ab676e643344ee91c9ec40b92048b1a0128e036761d",
     "generation": 145,
-    "reason": "Recover enum arguments and unsigned maxima in explicit and partial specialization records"
+    "reason": "Preserve integer and Boolean parameter extensions in registered SPIR-V linkage"
   },
   "resolver": {
     "files": {

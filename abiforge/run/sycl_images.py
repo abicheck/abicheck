@@ -148,15 +148,30 @@ def build_indexed_images(library: Path, payloads: list[bytes]) -> None:
     )
 
 
-def build_manifest_registered_image(library: Path, kernel: str, width: int) -> None:
+def build_manifest_registered_image(
+    library: Path, kernel: str, width: int, *, extension: str | None = None
+) -> None:
     """Build a v2 DPC++ registration descriptor with the manifest fields."""
+    exported = extension is not None
     properties = sycl_property_sets(
-        kernels=(kernel,), globals_={}, spec={}, exports=(), wg=()
+        kernels=() if exported else (kernel,),
+        globals_={},
+        spec={},
+        exports=(kernel,) if exported else (),
+        wg=(),
     )
-    values = ",".join(map(str, spirv_scalar_argument(width, "<", kernel)))
+    values = ",".join(
+        map(
+            str,
+            spirv_scalar_argument(
+                width, "<", kernel, exported=exported, extension=extension
+            ),
+        )
+    )
     source = f"""
 {properties}
-static const unsigned char payload[] = {{{values}}};
+__attribute__((used, section("{SECTION}"), aligned(16)))
+static const unsigned char payload[] __asm__(".sycl_offloading.0.data") = {{{values}}};
 struct sy_entry {{ const void *address; const char *name; unsigned long size; int flags; int reserved; }};
 static const struct sy_entry entries[] = {{ {{ 0, {json.dumps(kernel)}, 0, 0, 0 }} }};
 struct sy_image_v2 {{
@@ -349,6 +364,24 @@ def _standalone_campaign(out: Path, removed: str) -> dict[str, dict[str, object]
         zero_extended,
         expected_change,
     )
+    plain_bool, extended_bool = (
+        out / f"standalone-export-boolean-{tag}.spv" for tag in ("plain", "extended")
+    )
+    plain_bool.write_bytes(
+        spirv_scalar_argument(None, "<", "device_helper", exported=True)
+    )
+    extended_bool.write_bytes(
+        spirv_scalar_argument(
+            None, "<", "device_helper", exported=True, extension="zeroext"
+        )
+    )
+    rows["standalone-export-boolean-extension-changed"] = _compare(
+        out,
+        "standalone-export-boolean-extension-changed",
+        plain_bool,
+        extended_bool,
+        expected_change,
+    )
     subgroup8, subgroup16 = (
         out / f"standalone-subgroup-{width}.spv" for width in (8, 16)
     )
@@ -455,6 +488,23 @@ def main() -> int:
         registered_old,
         registered_new,
         [("sycl_kernel_argument_abi_changed", "registered_kernel")],
+    )
+    signed, zero = (
+        out / f"registered-v2-export-{extension}.so"
+        for extension in ("signext", "zeroext")
+    )
+    build_manifest_registered_image(signed, "device_helper", 16, extension="signext")
+    build_manifest_registered_image(zero, "device_helper", 16, extension="zeroext")
+    expected = [("sycl_device_function_abi_changed", "device_helper")]
+    rows["registered-v2-parameter-extension-changed"] = _compare(
+        out, "registered-v2-parameter-extension-changed", signed, zero, expected
+    )
+    rows["registered-v2-stored-parameter-extension-changed"] = _compare(
+        out,
+        "registered-v2-stored-parameter-extension-changed",
+        _snapshot_spirv(signed),
+        _snapshot_spirv(zero),
+        expected,
     )
     legacy_old, legacy_new, legacy_bad, legacy_empty = (
         out / f"legacy-{tag}.so" for tag in ("old", "new", "bad", "empty")
