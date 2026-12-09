@@ -33,6 +33,7 @@ def test_all_concrete_dialects_and_ordered_pairs_have_representatives():
     assert active_dialect(("-std=c++2a",)) == active_dialect(("-std=c++20",))
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_gcc_dialect_reference_and_independent_rebuild_match(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not which(

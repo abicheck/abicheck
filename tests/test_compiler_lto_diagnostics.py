@@ -37,6 +37,7 @@ def test_lto_warning_promotion_enables_the_diagnostic_in_order():
     assert Profile(True, (NO_REPORT,), (REPORT_WPA,), (), ()).report_phases == ("WPA",)
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_lto_diagnostics_reference_matches_independent_compact_replay(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

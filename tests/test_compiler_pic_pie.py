@@ -31,6 +31,7 @@ def test_code_generation_and_link_selection_preserve_both_last_options():
     assert Profile((), ("-pie", "-shared")).mode == "-shared"
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_pic_pie_full_and_compact_replays_keep_artifacts_and_clients(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

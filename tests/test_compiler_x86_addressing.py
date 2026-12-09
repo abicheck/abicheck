@@ -34,6 +34,7 @@ def test_addressing_model_keeps_code_width_distinct_from_linker_emulation():
     assert artifacts[rejected] == artifacts[same_error]
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_x86_addressing_schedules_match_the_complete_grid(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

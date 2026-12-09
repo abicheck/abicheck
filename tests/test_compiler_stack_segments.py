@@ -49,6 +49,7 @@ def test_stack_segment_selectors_and_projections():
     assert Profile((symbol, REGISTER + "r14")).limit == "r14"
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_stack_segment_schedules_match_complete_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

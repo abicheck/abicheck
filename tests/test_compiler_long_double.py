@@ -35,6 +35,7 @@ def test_long_double_selection_distinguishes_precision_and_storage_order():
     assert FORMATS[80].mantissa != FORMATS[128].mantissa
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_long_double_compact_schedule_reproduces_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

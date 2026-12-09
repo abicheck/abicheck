@@ -36,6 +36,7 @@ def test_allocation_diagnostics_distinguish_level_and_specific_promotion():
     assert not sized.diagnostics
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_allocation_diagnostics_match_independent_compact_schedules(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

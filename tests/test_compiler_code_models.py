@@ -39,6 +39,7 @@ def test_code_model_projection_keeps_only_observable_threshold_differences():
     )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_code_model_schedules_match_the_complete_grid(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

@@ -59,8 +59,27 @@ def measure_schedule(
     controls: dict[str, Any],
     reference: dict[str, Any] | None,
     artifacts_only: bool,
+    sample: tuple[_ProfileT, ...] | None = None,
 ) -> dict[str, Any]:
-    """Rebuild one member of each observed class or measure its entire domain."""
+    """Measure the declared domain, replay its classes, or check selected profiles."""
+    if sample is not None:
+        if reference is not None or artifacts_only:
+            raise ValueError("a profile sample cannot certify a reference schedule")
+        names = {profile.name for profile in sample}
+        if (
+            not names
+            or len(names) != len(sample)
+            or not all(profile in profiles for profile in sample)
+        ):
+            raise ValueError("a profile sample must contain distinct declared profiles")
+        return {
+            "compiler": compiler,
+            "target": target,
+            "mode": "sample",
+            "controls": controls,
+            "rows": {profile.name: observe(profile) for profile in sample},
+        }
+
     if reference is None:
         if artifacts_only:
             raise ValueError(

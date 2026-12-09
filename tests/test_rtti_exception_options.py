@@ -31,6 +31,7 @@ def test_minimum_rtti_exception_cover_requires_all_four_runtime_outcomes():
     )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_rtti_exception_compact_replay_preserves_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):

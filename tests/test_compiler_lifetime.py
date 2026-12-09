@@ -34,6 +34,7 @@ def test_lifetime_model_preserves_guard_order_and_visibility_when_observable():
     assert cover[Profile(True, (), (), ())] != cover[Profile(False, (), (), ())]
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_lifetime_reference_matches_frozen_clients_and_compact_schedule(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

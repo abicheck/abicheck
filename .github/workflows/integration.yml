@@ -176,7 +176,7 @@ jobs:
           # The edit corpus's PR tier writes one coverage record per cell
           # (abiforge/coverage.py); the next step reports them.
           ABICHECK_EDIT_CORPUS_COVERAGE_DIR: edit-corpus-coverage
-          # Complete compiler profile grids can exceed the standard per-test
+          # Some native integration tests can exceed the standard per-test
           # budget under coverage.
           PYTEST_ADDOPTS: -n auto --dist worksteal --collect-partition=${{ matrix.shard }}/${{ strategy.job-total }} --shard-weights=tests/shard_weights_integration.json --cov=abicheck --cov-report=xml:coverage-integration.xml -v -o faulthandler_timeout=420 -o timeout=1200
           SHARD: ${{ matrix.shard }}

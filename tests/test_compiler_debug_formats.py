@@ -38,6 +38,7 @@ def test_debug_format_schedule_preserves_order_and_frontend_notes():
     assert artifacts[cpp_ctf] == artifacts[cpp_default]
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_debug_format_schedules_match_complete_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from abiforge.model.clang_ms_bitfields import MS, NO_MS, PACK_ONE, PROFILES, Profile
+from abiforge.run.clang_ms_bitfields import replay
 
 
 def test_clang_bitfield_model_distinguishes_storage_units_and_zero_width_barriers() -> (
@@ -33,10 +34,8 @@ def test_clang_bitfield_model_distinguishes_storage_units_and_zero_width_barrier
     assert Profile("c11", "-O2", (MS, PACK_ONE, NO_MS)).layouts() == packed
 
 
-@pytest.mark.integration
-def test_clang_bitfield_cli_rebuilds_the_minimum_observation_classes(
-    tmp_path: Path,
-) -> None:
+@pytest.fixture
+def clang19() -> str:
     compiler = which("clang-19")
     if (
         (platform.system(), platform.machine()) != ("Linux", "x86_64")
@@ -44,6 +43,15 @@ def test_clang_bitfield_cli_rebuilds_the_minimum_observation_classes(
         or not all(which(tool) for tool in ("nm", "strip"))
     ):
         pytest.skip("requires Linux x86-64, clang-19 and GNU binutils")
+    return compiler
+
+
+@pytest.mark.abiforge_full
+@pytest.mark.integration
+def test_clang_bitfield_cli_rebuilds_the_minimum_observation_classes(
+    tmp_path: Path,
+    clang19: str,
+) -> None:
 
     def run(mode: str, *args: str) -> dict[str, Any]:
         receipt = tmp_path / f"{mode}.json"
@@ -54,7 +62,7 @@ def test_clang_bitfield_cli_rebuilds_the_minimum_observation_classes(
                 "abiforge.run.clang_ms_bitfields",
                 str(receipt),
                 "--cc",
-                compiler,
+                clang19,
                 *args,
             ],
             check=True,
@@ -83,15 +91,31 @@ def test_clang_bitfield_cli_rebuilds_the_minimum_observation_classes(
         )
         for name, row in full["rows"].items():
             assert row[lens] == report["rows"][cover[name]][lens], name
+    _assert_bitfield_observations(full["rows"])
 
+
+@pytest.mark.integration
+def test_clang_bitfield_representative_profiles(tmp_path: Path, clang19: str) -> None:
+    profiles = tuple(
+        Profile(standard, "-O2", flags)
+        for standard in ("c11", "c++17")
+        for flags in ((), (MS,), (MS, NO_MS))
+    )
+    report = replay(tmp_path, clang19, sample=profiles)
+    _assert_bitfield_observations(report["rows"])
+
+
+def _assert_bitfield_observations(rows: dict[str, Any]) -> None:
     for standard in ("c11", "c++17"):
-        original = full["rows"][Profile(standard, "-O2", ()).name]["observation"]
-        control = full["rows"][Profile(standard, "-O2", (MS, NO_MS)).name][
-            "observation"
-        ]
+        original = rows[Profile(standard, "-O2", ()).name]["observation"]
+        control = rows[Profile(standard, "-O2", (MS, NO_MS)).name]["observation"]
         assert original == control
-        changed = full["rows"][Profile(standard, "-O2", (MS,)).name]["observation"]
+        changed = rows[Profile(standard, "-O2", (MS,)).name]["observation"]
         assert changed["frozen_client"]["Mixed"]["size"] == 12
-        assert changed["llvm_calls"]["Mixed"] == ["{ i64, i8 }", ["i64", "i8"], False]
+        assert tuple(changed["llvm_calls"]["Mixed"]) == (
+            "{ i64, i8 }",
+            ["i64", "i8"],
+            False,
+        )
         assert changed["l2_matched_flags"]["verdict"] == "BREAKING"
         assert changed["l2_default_flags"] == {"verdict": "NO_CHANGE", "findings": []}

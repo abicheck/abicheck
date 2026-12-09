@@ -43,6 +43,7 @@ def test_complete_bounded_domains_and_distinct_feature_states():
     )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_gcc_feature_schedules_reproduce_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not which(

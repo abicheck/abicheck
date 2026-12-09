@@ -41,6 +41,7 @@ def test_line_marker_model_keeps_warnings_outside_the_artifact_projection():
     assert not ordered.artifact_policy.inline
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_rebuild_line_marker_schedules_against_complete_domain(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

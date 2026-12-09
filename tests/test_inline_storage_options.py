@@ -39,6 +39,7 @@ def test_inline_storage_requires_nine_joint_and_three_loader_representatives():
     assert all(p.shares_storage() == rep.shares_storage() for p, rep in clients.items())
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_inline_storage_compact_matches_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != (

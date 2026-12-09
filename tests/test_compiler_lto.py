@@ -41,6 +41,7 @@ def test_lto_model_distinguishes_plain_enable_from_the_job_count():
     assert advertised_spelling("-flto=2", {"-flto=": ["common"]}) == "-flto="
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_lto_reference_matches_independent_compact_replay(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

@@ -55,6 +55,7 @@ def test_inventory_maps_executed_macro_spellings(flag, spelling):
     assert advertised_spelling(flag, options) == spelling
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_macro_reference_and_independent_replay_preserve_abi(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not which(

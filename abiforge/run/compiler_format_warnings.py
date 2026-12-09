@@ -316,6 +316,7 @@ def replay(
     *,
     reference: dict[str, Any] | None = None,
     artifacts_only: bool = False,
+    sample: tuple[Profile, ...] | None = None,
 ) -> dict[str, Any]:
     cc, compiler, target = native_gcc(cc)
     if reference is None and artifacts_only:
@@ -339,6 +340,7 @@ def replay(
         controls=controls,
         reference=reference,
         artifacts_only=artifacts_only,
+        sample=sample,
     )
 
 

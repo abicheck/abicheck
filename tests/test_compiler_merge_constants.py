@@ -31,6 +31,7 @@ def test_constant_merge_model_preserves_sections_and_literal_precedence():
     )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_constant_merge_full_reference_matches_both_independent_schedules(
     tmp_path: Path,

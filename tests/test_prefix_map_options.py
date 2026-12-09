@@ -41,6 +41,7 @@ def test_joint_path_cover_needs_six_profiles():
     assert projection(("file", "canon"), canonical=True) == ("original", "original")
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_compact_prefix_maps_preserve_client_and_dwarf_paths(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):

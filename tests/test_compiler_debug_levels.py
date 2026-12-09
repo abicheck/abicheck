@@ -30,6 +30,7 @@ def test_debug_levels_model_preserves_overrides_and_inactive_width():
     assert Profile(("-gdwarf-3", "-gdwarf"), ()).settings(5) == DebugSettings(3, 2, 32)
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 @pytest.mark.known_gap_canary
 def test_rebuild_debug_level_schedules_against_all_ordered_flags(tmp_path: Path):

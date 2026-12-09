@@ -49,6 +49,7 @@ def test_contraction_model_distinguishes_reported_policy_from_instructions() -> 
     assert Profile(isa=(NO_AVX, FMA)).vector_features == (True, True)
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_contraction_schedules_match_complete_reference(tmp_path: Path) -> None:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

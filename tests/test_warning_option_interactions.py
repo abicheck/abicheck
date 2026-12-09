@@ -25,6 +25,7 @@ def test_warning_model_covers_every_distinct_ordered_command():
     assert all(p.diagnostic() == rep.diagnostic() for p, rep in cover.items())
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_warning_compact_replay_preserves_diagnostic_and_artifact(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not which(

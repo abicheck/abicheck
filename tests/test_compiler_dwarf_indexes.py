@@ -32,6 +32,7 @@ def test_dwarf_index_model_distinguishes_selected_and_emitted_options():
     assert Profile(5, (), ("-gstrict-dwarf",), ()).macro_section == ".debug_macro"
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_rebuild_dwarf_index_schedules_against_complete_domain(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

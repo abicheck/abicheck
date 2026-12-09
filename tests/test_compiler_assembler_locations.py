@@ -44,6 +44,7 @@ def test_assembler_model_respects_both_support_flags_and_last_view_format():
     assert artifacts[restored_directives] != artifacts[generated_lines]
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_assembler_location_schedules_against_full_grid(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

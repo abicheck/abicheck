@@ -120,6 +120,7 @@ def _verify(work: Path, cc: str, *, lto: bool):
     return reference
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_native_cet_schedules_match_complete_reference(tmp_path: Path):
     reference = _verify(tmp_path, _gcc(), lto=False)
@@ -152,6 +153,7 @@ def test_native_cet_schedules_match_complete_reference(tmp_path: Path):
     )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_lto_cet_schedules_match_complete_reference(tmp_path: Path):
     reference = _verify(tmp_path, _gcc(), lto=True)

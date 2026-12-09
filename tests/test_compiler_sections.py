@@ -52,6 +52,7 @@ def test_section_model_keeps_rooted_sections_and_last_collection_switch():
     )
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_section_reference_matches_independent_compact_replay(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(

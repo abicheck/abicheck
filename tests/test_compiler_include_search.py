@@ -40,6 +40,7 @@ def test_selection_keeps_order_within_a_search_class_and_suppresses_duplicates()
     assert advertised_spelling(SYSTEM_AS_USER, {"-I": ["c++"]}) == "-I"
 
 
+@pytest.mark.abiforge_full
 @pytest.mark.integration
 def test_include_search_minimum_matches_every_observed_profile(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not which(
