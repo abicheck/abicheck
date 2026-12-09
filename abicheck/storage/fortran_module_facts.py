@@ -24,6 +24,7 @@ _OPERATOR_NAME = re.compile(
     r"operator\((?:[+*/<>=-]{1,2}|\.[a-z][a-z0-9_]{0,62}\.)\)|assignment\(=\)",
     re.ASCII,
 )
+_FORMAL_NAME = re.compile(r"[a-z][a-z0-9_]{0,62}", re.ASCII)
 
 
 def _named_records(
@@ -71,7 +72,24 @@ def _decode_machine_procedure(
         or any(not isinstance(argument, str) for argument in args)
     ):
         raise TypeError("invalid Fortran machine procedure")
-    return FortranMachineProcedure(name, function, result, tuple(args))
+    optionality = entry.get("formal_optionality", ())
+    if not isinstance(optionality, (tuple, list)) or len(optionality) > len(args):
+        raise TypeError("invalid Intel Fortran formal optionality")
+    flags: dict[str, bool] = {}
+    for item in optionality:
+        if (
+            not isinstance(item, (tuple, list))
+            or len(item) != 2
+            or not isinstance(item[0], str)
+            or not _FORMAL_NAME.fullmatch(item[0])
+            or type(item[1]) is not bool
+            or item[0] in flags
+        ):
+            raise TypeError("invalid Intel Fortran optional formal")
+        flags[item[0]] = item[1]
+    return FortranMachineProcedure(
+        name, function, result, tuple(args), tuple(sorted(flags.items()))
+    )
 
 
 def _decode_callback(value: Any) -> FortranCallback | None:
@@ -295,6 +313,9 @@ def _encode(module: FortranModule) -> dict[str, Any]:
                 for item in argument["callback"]["arguments"]:
                     if item is not None and item["callback"] is None:
                         del item["callback"]
+    for procedure in document.get("machine_procedures", ()):
+        if not procedure["formal_optionality"]:
+            del procedure["formal_optionality"]
     for record in document.get("records", ()):
         if record["layout"] is None:
             del record["layout"]

@@ -30,6 +30,7 @@ from ..model.fortran_module import (
     FortranRecord,
 )
 from .fortran_ifx_interfaces import (
+    intel_formal_optionality,
     intel_generics,
     intel_name_table as _intel_name_table,
     intel_operators,
@@ -239,7 +240,10 @@ def read_intel_fortran_module(path: Path, includes: Sequence[Path]) -> FortranMo
         imports,
         tuple(integers),
         logical_parameters=tuple(logicals),
-        machine_procedures=machine_procedures,
+        machine_procedures=tuple(
+            intel_formal_optionality(data, index, procedure)
+            for procedure in machine_procedures
+        ),
         generics=intel_generics(data, index, confirmed),
         operators=operators,
     )

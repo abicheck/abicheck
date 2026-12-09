@@ -119,6 +119,12 @@ _INTEL_PROCEDURES = (
   subroutine machine_stable(input)
     integer(kind=4), intent(in) :: input
   end subroutine
+  subroutine machine_optional(input)
+    integer(kind=4), intent(in){optional} :: input
+  end subroutine
+  subroutine machine_text(input)
+    character(len=*), intent(in){optional} :: input
+  end subroutine
   subroutine machine_array(input)
     integer(kind={kind}), intent(in) :: input(:)
   end subroutine
@@ -136,6 +142,8 @@ _INTEL_EXPECTED = {
     ("fortran_module_procedure_changed", "witness::machine_argument"),
     ("fortran_module_procedure_changed", "witness::machine_array"),
     ("fortran_module_procedure_changed", "witness::machine_callback"),
+    ("fortran_module_procedure_changed", "witness::machine_optional"),
+    ("fortran_module_procedure_changed", "witness::machine_text"),
     ("fortran_module_procedure_changed", "witness::machine_result"),
     ("fortran_module_name_removed", "witness::operator(==)"),
     ("fortran_module_name_removed", "witness::operator(.match.)"),
@@ -283,7 +291,7 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                     if gnu
                     else (
                         "  public :: machine_argument, machine_result, machine_stable\n"
-                        "  public :: machine_array, machine_callback"
+                        "  public :: machine_array, machine_callback, machine_optional, machine_text"
                     )
                 ),
                 callback_interfaces=_GNU_CALLBACK_INTERFACES.format(
@@ -317,7 +325,9 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                     ),
                 )
                 if gnu
-                else _INTEL_PROCEDURES.format(kind=8 if changed else 4),
+                else _INTEL_PROCEDURES.format(
+                    kind=8 if changed else 4, optional="" if changed else ", optional"
+                ),
             )
         )
         subprocess.run(
@@ -391,6 +401,8 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                             "call machine_callback(frozen_callback)\ncontains\n"
                             "subroutine frozen_callback(value)\ninteger(kind=4) :: value\nend subroutine",
                         ),
+                        ("machine_optional", "call machine_optional()"),
+                        ("machine_text", "call machine_text()"),
                         (
                             "generic_membership",
                             "integer :: input\ninput = 1\nprint *, stable_generic(input)",
@@ -402,7 +414,8 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                 compiler_command,
                 directory,
                 "caller_machine_stable",
-                "program caller\nuse witness, only: machine_stable\ncall machine_stable(1_4)\nend program\n",
+                "program caller\nuse witness, only: machine_stable, machine_optional\n"
+                "call machine_stable(1_4)\ncall machine_optional(1_4)\nend program\n",
             )
             variant_callers[side].update(
                 {

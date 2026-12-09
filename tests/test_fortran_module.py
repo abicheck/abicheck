@@ -20,6 +20,7 @@ from abicheck.model.fortran_module import (
     FortranGeneric,
     FortranIntegerParameter,
     FortranLogicalParameter,
+    FortranMachineProcedure,
     FortranModule,
     FortranProcedure,
     FortranRecord,
@@ -95,6 +96,39 @@ def test_old_gnu_snapshot_reads_without_parameter_evidence():
     before = AbiSnapshot(library="m.mod", version="old", fortran_module=previous)
     after = AbiSnapshot(library="m.mod", version="new", fortran_module=current)
     assert not compare(before, after).changes
+
+
+@pytest.mark.parametrize(
+    ("old_flags", "new_flags", "breaks"),
+    [
+        ((("value", True),), (("value", False),), True),
+        ((("value", False),), (("value", True),), False),
+        ((), (("value", False),), False),
+        ((("value", True),), (), False),
+    ],
+    ids=["became-required", "became-optional", "unknown-old", "unknown-new"],
+)
+def test_intel_formal_optionality_reports_only_newly_required_arguments(
+    old_flags, new_flags, breaks
+):
+    def snapshot(version, flags):
+        procedure = FortranMachineProcedure(
+            "apply", False, "", ("integer(4)",), formal_optionality=flags
+        )
+        module = FortranModule("m", ("apply",), machine_procedures=(procedure,))
+        stored = FORTRAN_MODULE.decode(FORTRAN_MODULE.encode(module))
+        assert stored == module
+        return AbiSnapshot(library="m.mod", version=version, fortran_module=stored)
+
+    findings = compare(snapshot("old", old_flags), snapshot("new", new_flags)).changes
+    if breaks:
+        (finding,) = findings
+        assert finding.kind == ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED
+        assert finding.symbol == "m::apply"
+        assert finding.old_value.endswith("(optional value)")
+        assert finding.new_value.endswith("(required value)")
+    else:
+        assert not findings
 
 
 def test_scalar_module_parameter_type_changes_are_reported_when_observed():
@@ -277,8 +311,10 @@ def test_fortran_module_comparison_live_and_stored(tmp_path):
         "machine_argument",
         "machine_array",
         "machine_callback",
+        "machine_optional",
         "machine_result",
         "machine_stable",
+        "machine_text",
         "retired",
         "stable",
         "stable_generic",
@@ -295,6 +331,8 @@ def test_fortran_module_comparison_live_and_stored(tmp_path):
     ]
     procedures = {entry["name"]: entry for entry in module["machine_procedures"]}
     assert len(procedures["machine_argument"]["arguments"]) == 1
+    assert procedures["machine_optional"]["formal_optionality"] == [["input", True]]
+    assert procedures["machine_text"]["formal_optionality"] == [["input", True]]
     assert procedures["machine_result"]["is_function"]
 
 

@@ -53,6 +53,7 @@ class FortranMachineProcedure:
     is_function: bool
     result_type: str
     arguments: tuple[str, ...]
+    formal_optionality: tuple[tuple[str, bool], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

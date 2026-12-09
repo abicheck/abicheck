@@ -73,16 +73,31 @@ def _diff_machine_procedures(
 ) -> list[Change]:
     old = {entry.name: entry for entry in before.machine_procedures}
     new = {entry.name: entry for entry in after.machine_procedures}
-    return [
-        make_change(
-            ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED,
-            symbol=f"{before.name}::{name}",
-            old=_machine_shape(old[name]),
-            new=_machine_shape(new[name]),
+    changes = []
+    for name in sorted(old.keys() & new.keys()):
+        previous, current = old[name], new[name]
+        new_flags = dict(current.formal_optionality)
+        required = [
+            formal
+            for formal, optional in previous.formal_optionality
+            if optional and new_flags.get(formal) is False
+        ]
+        if not required and not _machine_procedure_changed(previous, current):
+            continue
+        old_shape, new_shape = _machine_shape(previous), _machine_shape(current)
+        if required:
+            formals = ", ".join(required)
+            old_shape = f"{old_shape} (optional {formals})"
+            new_shape = f"{new_shape} (required {formals})"
+        changes.append(
+            make_change(
+                ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED,
+                symbol=f"{before.name}::{name}",
+                old=old_shape,
+                new=new_shape,
+            )
         )
-        for name in sorted(old.keys() & new.keys())
-        if _machine_procedure_changed(old[name], new[name])
-    ]
+    return changes
 
 
 def _scalar_parameter_literals(module: FortranModule) -> dict[str, str]:

@@ -8,12 +8,12 @@ import re
 import struct
 import subprocess
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..deadline import run_bounded
 from ..errors import SnapshotError
-from ..model.fortran_module import FortranGeneric
+from ..model.fortran_module import FortranGeneric, FortranMachineProcedure
 from .fortran_ifx_procedures import IFX_PROCEDURE_TAGS
 
 _IDENTIFIER = re.compile(rb"[A-Za-z][A-Za-z0-9_]{0,62}")
@@ -41,6 +41,8 @@ _OPERATOR_CODES = {
     0x11A: "operator(.or.)",
 }
 _OPERATOR_ERROR = re.compile(r"\((\d+)\): error #(\d+):")
+_FORMAL_RECORD_KINDS = frozenset({0, 2, 8, 10})
+_FORMAL_OPTIONAL_FLAG = 0x02
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +52,7 @@ class IntelNameIndex:
     generics: dict[str, set[int]]
     operators: dict[str, set[tuple[int, int]]]
     providers: frozenset[str]
+    formals: dict[str, dict[str, set[int]]]
 
 
 def _operator_label(name: bytes) -> tuple[str, int] | None:
@@ -73,6 +76,7 @@ def intel_name_table(data: bytes) -> IntelNameIndex:
     definitions: dict[str, set[int]] = {}
     generics: dict[str, set[int]] = {}
     operators: dict[str, set[tuple[int, int]]] = {}
+    formals: dict[str, dict[str, set[int]]] = {}
     providers = set()
     cursor = table
     for _ in range(count):
@@ -88,6 +92,12 @@ def intel_name_table(data: bytes) -> IntelNameIndex:
         name = data[cursor + _TABLE_ROW.size : end]
         if not name.endswith(b"\0") or b"\0" in name[:-1]:
             raise SnapshotError("Unterminated Intel Fortran module name entry")
+        procedure, sep, formal = name[:-1].partition(b"%")
+        if sep and _IDENTIFIER.fullmatch(procedure) and _IDENTIFIER.fullmatch(formal):
+            named = formals.setdefault(procedure.decode("ascii").lower(), {})
+            named.setdefault(formal.decode("ascii").lower(), set()).add(definition)
+            cursor = end
+            continue
         if operator := _operator_label(name[:-1]):
             operator_name, code = operator
             operators.setdefault(operator_name, set()).add((definition, code))
@@ -112,7 +122,64 @@ def intel_name_table(data: bytes) -> IntelNameIndex:
         cursor = end
     if cursor != len(data):
         raise SnapshotError("Unexpected bytes after Intel Fortran module name table")
-    return IntelNameIndex(table, definitions, generics, operators, frozenset(providers))
+    return IntelNameIndex(
+        table, definitions, generics, operators, frozenset(providers), formals
+    )
+
+
+def intel_formal_optionality(
+    data: bytes, index: IntelNameIndex, procedure: FortranMachineProcedure
+) -> FortranMachineProcedure:
+    """Attach named OPTIONAL facts from a complete Intel formal record table."""
+    formals = index.formals.get(procedure.name, {})
+    if not formals or len(formals) > len(procedure.arguments):
+        return procedure
+    flags = []
+    formal_ids: dict[str, int] = {}
+    for formal, offsets in sorted(formals.items()):
+        if len(offsets) != 1:
+            return procedure
+        (offset,) = offsets
+        if offset + 12 >= index.table or data[offset + 11] not in _FORMAL_RECORD_KINDS:
+            return procedure
+        flags.append((formal, bool(data[offset + 12] & _FORMAL_OPTIONAL_FLAG)))
+        if offset + 60 <= index.table:
+            formal_ids[formal] = struct.unpack_from("<I", data, offset + 56)[0]
+    if len(formals) != len(procedure.arguments) and (
+        len(formal_ids) != len(formals)
+        or not _indexed_source_formals(
+            data, index.table, index.definitions.get(procedure.name, set()), formal_ids
+        )
+    ):
+        return procedure
+    return replace(procedure, formal_optionality=tuple(flags))
+
+
+def _indexed_source_formals(
+    data: bytes, table: int, offsets: set[int], formal_ids: dict[str, int]
+) -> bool:
+    """Check each source formal ID before disregarding compiler-added parameters."""
+    if len(offsets) != 1:
+        return False
+    (definition,) = offsets
+    if definition + 80 > table or data[definition + 63] not in IFX_PROCEDURE_TAGS:
+        return False
+    count = struct.unpack_from("<I", data, definition + 76)[0]
+    if count != len(formal_ids):
+        return False
+    cursor = definition + 80 + (8 if data[definition + 63] == 8 else 0)
+    seen = set()
+    for _ in range(count):
+        formal = _INTEL_GENERIC_MEMBER.match(data, cursor, table)
+        if formal is None or formal.end() + 4 > table:
+            return False
+        name = formal[1].decode("ascii").lower()
+        symbol = struct.unpack_from("<I", data, formal.end())[0]
+        if name in seen or formal_ids.get(name) != symbol:
+            return False
+        seen.add(name)
+        cursor = formal.end() + 4
+    return True
 
 
 def _intel_interface_members(
