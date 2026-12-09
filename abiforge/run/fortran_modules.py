@@ -99,6 +99,10 @@ _GNU_PROCEDURES = """
   end subroutine
 """
 _INTEL_PROCEDURES = """
+  integer function from_count(count)
+    integer, intent(in) :: count
+    from_count = count
+  end function
   subroutine machine_argument(input)
     integer(kind={kind}), intent(in) :: input
   end subroutine
@@ -120,6 +124,7 @@ _INTEL_PROCEDURES = """
   end subroutine
 """
 _INTEL_EXPECTED = {
+    ("fortran_module_generic_members_changed", "witness::stable_generic"),
     ("fortran_module_procedure_changed", "witness::machine_argument"),
     ("fortran_module_procedure_changed", "witness::machine_array"),
     ("fortran_module_procedure_changed", "witness::machine_callback"),
@@ -280,9 +285,7 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                     if gnu
                     else ""
                 ),
-                generic_member="    module procedure from_count"
-                if gnu and not changed
-                else "",
+                generic_member="    module procedure from_count" if not changed else "",
                 extra_procedures=_GNU_PROCEDURES.format(
                     keyword="renamed" if changed else "first",
                     result_kind=8 if changed else 4,
@@ -383,6 +386,10 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                             "machine_callback",
                             "call machine_callback(frozen_callback)\ncontains\n"
                             "subroutine frozen_callback(value)\ninteger(kind=4) :: value\nend subroutine",
+                        ),
+                        (
+                            "generic_membership",
+                            "integer :: input\ninput = 1\nprint *, stable_generic(input)",
                         ),
                     )
                 }

@@ -17,7 +17,7 @@ from ..dwarf_utils import attr_int, attr_str, resolve_die_ref
 from ..model.fortran_module import FortranMachineProcedure
 
 _BATCH = 36
-_PROC_TAGS = frozenset((8, 9, 13, 14))
+IFX_PROCEDURE_TAGS = frozenset((8, 9, 13, 14))
 _POINTER_PREFIX = "abi_pointer_"
 _INDIRECT = {
     "DW_TAG_pointer_type": "pointer",
@@ -168,7 +168,7 @@ def read_ifx_procedures(
         name
         for name in confirmed
         if any(
-            offset + 63 < table and data[offset + 63] in _PROC_TAGS
+            offset + 63 < table and data[offset + 63] in IFX_PROCEDURE_TAGS
             for offset in definitions[name]
         )
     )
