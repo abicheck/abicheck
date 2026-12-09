@@ -1,11 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read unnamed records attached to named declarators."""
 
+from __future__ import annotations
+
+import re
+from collections import defaultdict
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ....model.entities import EmbeddedAggregate, EmbeddedAggregateMember
 from .ast_inner import ast_inner
+
+if TYPE_CHECKING:
+    from .context import _Decl
+
+_DIRECT_AGGREGATE = re.compile(
+    r"(?:(?:const|volatile) )*(struct|union) (?:[^()]+::)?"
+    r"\(unnamed (?:struct|union) at .+:\d+:(\d+)\)"
+)
 
 
 def _begin_offset(node: dict[str, Any]) -> int | None:
@@ -48,7 +60,11 @@ def _read_members(
         return None
     members: list[EmbeddedAggregateMember] = []
     for child in ast_inner(node):
-        if not isinstance(child, dict) or child.get("isImplicit"):
+        if (
+            not isinstance(child, dict)
+            or child.get("isImplicit")
+            or child.get("kind") == "FullComment"
+        ):
             continue
         if child.get("kind") != "FieldDecl":
             return None
@@ -60,3 +76,54 @@ def _read_members(
             return None
         members.append(EmbeddedAggregateMember(name, spelling, width))
     return EmbeddedAggregate(kind, tuple(members)) if members else None
+
+
+def variable_embedded_aggregates(
+    records: list[_Decl],
+    variables: list[_Decl],
+    bit_width: Callable[[dict[str, Any]], int | None],
+) -> dict[int, EmbeddedAggregate]:
+    """Match an inline record to its variable within the same declaration range."""
+    candidates = [
+        (entry, match.groups())
+        for entry in variables
+        if (
+            match := _DIRECT_AGGREGATE.fullmatch(
+                (entry.node.get("type") or {}).get("qualType", "")
+            )
+        )
+    ]
+    if not candidates:
+        return {}
+    tags: dict[tuple[str, str, int], list[tuple[int, dict[str, Any]]]] = defaultdict(
+        list
+    )
+    for entry in records:
+        node = entry.node
+        tag = node.get("tagUsed")
+        column = (node.get("loc") or {}).get("col")
+        if (
+            not node.get("name")
+            and tag in ("struct", "union")
+            and type(column) is int
+            and (offset := _begin_offset(node)) is not None
+        ):
+            tags[entry.file, tag, column].append((offset, node))
+
+    out = {}
+    for entry, (tag, column_text) in candidates:
+        start = _begin_offset(entry.node)
+        end = (entry.node.get("loc") or {}).get("offset")
+        if start is None or type(end) is not int:
+            continue
+        matches = [
+            node
+            for offset, node in tags.get((entry.file, tag, int(column_text)), ())
+            if start <= offset < end
+        ]
+        if (
+            len(matches) == 1
+            and (shape := _read_members(matches[0], bit_width)) is not None
+        ):
+            out[id(entry.node)] = shape
+    return out

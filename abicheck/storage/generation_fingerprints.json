@@ -4,7 +4,7 @@
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
       "abicheck/ctf_metadata.py": "97413edf3222a6c2355d3c7f8731859f759411a58876c211713c616a4fc3d689",
       "abicheck/dumper.py": "496a4f00cadb3618055e998afcfa7f7152cccf1563e50ad58ed0df1afde0407c",
-      "abicheck/dumper_clang.py": "5090fc516888b671c76984814224fd033c1fb15597e56dac90561177512bc550",
+      "abicheck/dumper_clang.py": "aff528ab1e20c5b11fcb316360ffb957bcb65a56cdf0c9852731ef6ad91f8c0c",
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
       "abicheck/dwarf_metadata.py": "3fefe9d61665167cf9b4f2d622ad62e0c259fce6efc3f969a7f7b0ddd123a332",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
@@ -116,7 +116,7 @@
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
       "abicheck/extract/headers/castxml/deduced_returns.py": "67c501d2a31ca6c8e7f6b387ef24e5fdc5b7fe71a3559dfdacefe43d5d2fe7ce",
       "abicheck/extract/headers/castxml/deleted_comparison_join.py": "33b7b8fa5927b0b5e4cb84c0244ea2e4651d3e89dd903a7ca55c4c499edb3aac",
-      "abicheck/extract/headers/castxml/dumper.py": "41007da33e9e1c68254a3068a2356528d1ce27249aa448c7b94a0d2aab0ab30c",
+      "abicheck/extract/headers/castxml/dumper.py": "a6b955e349ffd0bd4c0e70cfa16ef4f86df8dd4c3f900a2b7271274b761ad0d7",
       "abicheck/extract/headers/castxml/duplicate_declarations.py": "9cf305f79042933d13bb26b2a06a8249c5811249a8e2638ab7a7ab7fdf1cab1d",
       "abicheck/extract/headers/castxml/enums.py": "2f07976758fcba11974bf98a451c0121e2c3c820876da3d6b087cfe81aa945da",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "d4c178cb8eaa1bf7096ed661f1dfe299b54cd5db3c5cf9bf9dc883923679d3be",
@@ -132,7 +132,7 @@
       "abicheck/extract/headers/castxml/preprocessed_text.py": "d40631c22b1b179d9670bc28a30b10a074ab0444208b46552b87a1079ce57a1f",
       "abicheck/extract/headers/castxml/probe.py": "aa1cc5af4a398c365bf724bbe42dda0406001fbdb54183962559e8093aca8ac9",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
-      "abicheck/extract/headers/castxml/records.py": "e4c7312696d400b52aa56d90115c676cb33a16a6e68a1212744308f6debfac9b",
+      "abicheck/extract/headers/castxml/records.py": "f79fc1722b37c0d5d7e07271fcce70918b540bf837d92ed581885dcb90887f93",
       "abicheck/extract/headers/castxml/return_by_value.py": "ae971f623115ab52d426302bccff7a825b0dfea42578b3a54d571d46982e5c8c",
       "abicheck/extract/headers/castxml/scope.py": "41cecc8dd996c10a58c022e5dca4003cce9d7775adf674b339cc199fb59297c7",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
@@ -159,7 +159,7 @@
       "abicheck/extract/headers/clang/context.py": "a5eb094722649b2300865862fc52b16ec1ce3b58fdc6a082487e9b49f08ee95d",
       "abicheck/extract/headers/clang/deduction_guides.py": "f2ebce18a6c18c6c68a41b5abd7a35b56da8360d4d89ed0579d325a71432325b",
       "abicheck/extract/headers/clang/deleted_comparisons.py": "51ad9e5a9e293536269dc3fe320b2c38bf7a88497ceec2e6c3378e980e058766",
-      "abicheck/extract/headers/clang/embedded_aggregates.py": "8195fada47c48499dcbf7aee90da522ed8be90bb15528d4b6180aeb037703069",
+      "abicheck/extract/headers/clang/embedded_aggregates.py": "37c72e69c536404e92a9867f269c9836a0f2b040181f614a6ac00089cf08fe33",
       "abicheck/extract/headers/clang/enum_probe.py": "2a516cd700dfaa2395a79dbaaaf5292fc7c6e779a5765ea312c7c68033a1fb96",
       "abicheck/extract/headers/clang/enums.py": "31994b8716c30e28189bca06ab989ee296467ef632008a77f79bbd2b8968c84e",
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
@@ -312,9 +312,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "3b49a8d9786e5c422beb0b06074b64b5b2b2433ab115762f6dd24546591b63c9",
+    "fingerprint": "e5ace75dac7d4e4cf73fc21ac4ae0ff51d66c63e036c05c135d13cf9ef84386f",
     "generation": 145,
-    "reason": "Account for compiler-emitted standard template lambda calls in ELF and DWARF fallback"
+    "reason": "Read and preserve member declarations of unnamed aggregates defined by header variables"
   },
   "resolver": {
     "files": {

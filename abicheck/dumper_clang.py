@@ -101,6 +101,7 @@ from .extract.headers.clang import (
 from .extract.headers.clang.attributes import _clang_contract_attributes  # noqa: F401
 from .extract.headers.clang.constraints import FunctionConstraintIndex
 from .extract.headers.clang.deleted_comparisons import collect_generated_equality
+from .extract.headers.clang.embedded_aggregates import variable_embedded_aggregates
 from .extract.headers.clang.explicit_specialization_records import (
     SpecializationContext,
     collect_specialization_record as _collect_specialization,
@@ -902,6 +903,13 @@ class _ClangAstParser:
     def parse_variables(self) -> list[Variable]:
         self._ensure_header_evidence()
         variables: list[Variable] = []
+        aggregates = variable_embedded_aggregates(
+            self._records,
+            self._variables,
+            lambda field: _clang_records._bitfield_width(field, _evaluated_int_value)[
+                0
+            ],
+        )
         redeclared = RedeclarationIdentity()  # out-of-line static member def
         for entry in self._variables:
             node = entry.node
@@ -998,6 +1006,7 @@ class _ClangAstParser:
                     # `parse_functions`'s identical `storageClass ==
                     # "static"` read on the AST-JSON node.
                     is_static=node.get("storageClass") == "static",
+                    embedded_aggregate=aggregates.get(id(node)),
                     explicit_instantiation_fact=self.explicit_instantiations.get(
                         id(node)
                     ),
@@ -1244,35 +1253,11 @@ _default_record_access = _clang_context.default_record_access
 
 
 def _evaluated_int_value(node: dict[str, Any]) -> int | None:
-    """The integer value of an expression node, ``None`` when not constant-int.
+    """Read the folded integer on any node in a single-child wrapper chain.
 
-    clang records a fully-evaluated constant on the ``ConstantExpr`` *wrapper*
-    itself (``value``), so a folded expression like ``1 << 3`` or ``-1`` carries
-    its value there while its children (a ``BinaryOperator``/``UnaryOperator``)
-    do not. Read the wrapper's value first, then fall back to the unwrapped leaf
-    literal — otherwise such bitfield widths / enum values would be lost (Codex/
-    CodeRabbit review).
-
-    Checking only the *original* node and the *fully*-unwrapped leaf (what an
-    earlier revision did) misses a ``value`` folded onto an *intermediate*
-    wrapper: an enumerator initialized from a sibling enumerator (``tag_x =
-    tag_a``) wraps a ``ConstantExpr`` — carrying the real, evaluated ``value``
-    (e.g. ``"2"``) — around a ``DeclRefExpr`` naming ``tag_a``, and
-    ``_unwrap_expr`` keeps descending through ``ConstantExpr`` (a registered
-    wrapper kind) straight into that ``DeclRefExpr``, which has no ``value``
-    of its own. The fully-unwrapped leaf alone therefore reported ``None`` —
-    read as "implicit" — silently discarding the real value and mis-numbering
-    every enumerator after it. Walk the same single-child-wrapper chain
-    ``_unwrap_expr`` follows, but check every node passed through, not just
-    the endpoints.
-
-    Deliberately NOT delegated to ``extract.headers.clang.context``: this
-    walk depends on ``_WRAPPER_EXPR_KINDS`` (``dumper_clang_expr.py``),
-    which itself imports ``diff_cxx_rules`` (classified ``compare``) for
-    ``itanium_scope_components`` — moving this function into the
-    ``extract``-classified package would create a real ``extract -> compare``
-    edge. ``extract.headers.clang.enums.parse_enums`` instead takes this
-    function as an explicit parameter (see that module's own docstring).
+    The value may live on an intermediate ConstantExpr around a DeclRefExpr.
+    Checking only the outer node and unwrapped leaf loses that value and can
+    misnumber the following implicit enumerators or drop a bit-field width.
     """
     cur: Any = node
     while isinstance(cur, dict):

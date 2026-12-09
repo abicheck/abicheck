@@ -63,7 +63,10 @@ from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .module_reexports import MODULE_REEXPORTS
 from .record_extension_values import (
     RECORD_EXTENSION_FIELDS as _RECORD_FACTS,
+    VARIABLE_EMBEDDED_AGGREGATES,
     capture_record_values,
+    capture_variable_aggregates,
+    restore_variable_aggregates,
 )
 from .standalone_module_facts import apply_standalone_modules, sync_standalone_modules
 from .sycl_extension_facts import (
@@ -144,8 +147,7 @@ def write_extension_fact(
 
 
 def read_extension_fact(snap: Any, fact: ExtensionFact[T]) -> Fact[T]:
-    """The stored value of *fact* on *snap* as a `Fact` (see the module
-    docstring for the three outcomes)."""
+    """Read the stored, unavailable, or failed extension fact."""
     blocked = _blocked_reason(snap, fact.section)
     if blocked is not None:
         return Fact.failed(
@@ -424,11 +426,15 @@ def sync_model_extension_facts(snap: Any) -> None:
             write_extension_fact(snap, descriptor, traits)
         else:
             _drop_extension_fact(snap, descriptor)
+    if _blocked_reason(snap, VARIABLE_EMBEDDED_AGGREGATES.section) is None:
+        aggregates = capture_variable_aggregates(snap.declarations.variables)
+        if aggregates:
+            write_extension_fact(snap, VARIABLE_EMBEDDED_AGGREGATES, aggregates)
+        else:
+            _drop_extension_fact(snap, VARIABLE_EMBEDDED_AGGREGATES)
 
 
 def _sync_typedef_origins(snap: Any) -> None:
-    """Write ``typedef_origins`` (unknown entries omitted: absent reads as
-    unknown), or drop a stale one when nothing was classified."""
     if _blocked_reason(snap, TYPEDEF_ORIGINS.section) is not None:
         return
     origins = getattr(snap, "typedef_origins", None) or {}
@@ -440,8 +446,7 @@ def _sync_typedef_origins(snap: Any) -> None:
 
 
 def _sync_std_reexports(snap: Any) -> None:
-    """Write ``std_reexports`` -- an empty map too, which records "modelled,
-    none declared" -- or drop a stale fact when it was not modelled."""
+    """Persist std reexports, including an observed empty table."""
     if _blocked_reason(snap, STD_REEXPORTS.section) is not None:
         return
     table = getattr(snap, "std_reexports", None)
@@ -452,9 +457,7 @@ def _sync_std_reexports(snap: Any) -> None:
 
 
 def _apply_std_reexports(snap: Any) -> None:
-    """Restore ``std_reexports``. Missing or blocked leaves it ``None`` (not
-    modelled); a stored value that does not decode is refused rather than
-    read as that."""
+    """Restore std reexports, leaving missing or blocked evidence unknown."""
     fact = read_extension_fact(snap, STD_REEXPORTS)
     if fact.status is FactStatus.PRESENT and isinstance(fact.value, dict):
         snap.std_reexports = dict(fact.value)
@@ -629,9 +632,7 @@ def _apply_binary_purity(snap: Any) -> None:
 
 
 def _drop_extension_fact(snap: Any, fact: ExtensionFact[Any]) -> None:
-    """Remove *fact* from *snap*'s carried extensions (a model field reset to
-    ``None`` claims no value, so a stale stored one must not be re-saved).
-    Other facts and their ``must_understand`` entries are left alone."""
+    """Remove the stored fact and its own understanding requirements."""
     ext = extensions_of(snap)
     if ext is None:
         return
@@ -728,6 +729,11 @@ def apply_model_extension_facts(snap: Any) -> None:
         ):
             label = descriptor.name.removeprefix("abicheck.").replace("_", " ")
             raise SnapshotError(f"unreadable {label}: {traits.diagnostics}")
+    if _blocked_reason(snap, VARIABLE_EMBEDDED_AGGREGATES.section) is None:
+        restore_variable_aggregates(
+            snap.declarations.variables,
+            read_extension_fact(snap, VARIABLE_EMBEDDED_AGGREGATES),
+        )
     _apply_binary_purity(snap)
     _apply_typedef_origins(snap)
     _apply_std_reexports(snap)

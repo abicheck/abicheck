@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Extension values restored onto records by qualified name."""
+"""Extension values for C and C++ records and declarator-owned aggregates."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Any
 
+from ..errors import SnapshotError
+from ..model.availability import FactStatus
+from ..model.declarations import Variable
 from ..model.entities import (
     DirectBase,
     EmbeddedAggregate,
@@ -21,6 +24,10 @@ __all__ = [
     "EMBEDDED_AGGREGATES",
     "RECORD_EXTENSION_FIELDS",
     "RECORD_CALL_TRAITS",
+    "VARIABLE_EMBEDDED_AGGREGATES",
+    "capture_variable_aggregates",
+    "decode_embedded_aggregate",
+    "restore_variable_aggregates",
     "capture_record_values",
 ]
 
@@ -124,42 +131,44 @@ CXX_DIRECT_BASES: ExtensionFact[dict[str, tuple[DirectBase, ...]]] = ExtensionFa
 )
 
 
+def decode_embedded_aggregate(value: Any) -> EmbeddedAggregate:
+    if (
+        not isinstance(value, (tuple, list))
+        or len(value) != 2
+        or value[0] not in ("struct", "union")
+        or not isinstance(value[1], (tuple, list))
+    ):
+        raise TypeError("invalid embedded aggregate")
+    members = []
+    for row in value[1]:
+        if (
+            not isinstance(row, (tuple, list))
+            or len(row) != 3
+            or not isinstance(row[0], str)
+            or not row[0]
+            or not isinstance(row[1], str)
+            or not row[1]
+            or (row[2] is not None and (type(row[2]) is not int or row[2] < 0))
+        ):
+            raise TypeError("invalid embedded aggregate member")
+        members.append(EmbeddedAggregateMember(*row))
+    if not members or len({member.name for member in members}) != len(members):
+        raise TypeError("embedded aggregate members must be named and unique")
+    return EmbeddedAggregate(value[0], tuple(members))
+
+
+def _aggregate_map(value: Any) -> dict[str, EmbeddedAggregate]:
+    if not isinstance(value, dict) or any(
+        not isinstance(key, str) or not key for key in value
+    ):
+        raise TypeError("expected names mapped to embedded aggregates")
+    return {key: decode_embedded_aggregate(item) for key, item in value.items()}
+
+
 def _embedded_aggregates(value: Any) -> dict[str, dict[str, EmbeddedAggregate]]:
-    if not isinstance(value, dict):
+    if not isinstance(value, dict) or any(not isinstance(key, str) for key in value):
         raise TypeError("expected record names mapped to embedded aggregate fields")
-    records = {}
-    for record, fields in value.items():
-        if not isinstance(record, str) or not isinstance(fields, dict):
-            raise TypeError("invalid record with embedded aggregate fields")
-        decoded = {}
-        for field, aggregate in fields.items():
-            if (
-                not isinstance(field, str)
-                or not field
-                or not isinstance(aggregate, (tuple, list))
-                or len(aggregate) != 2
-                or aggregate[0] not in ("struct", "union")
-                or not isinstance(aggregate[1], (tuple, list))
-            ):
-                raise TypeError("invalid embedded aggregate field")
-            members = []
-            for row in aggregate[1]:
-                if (
-                    not isinstance(row, (tuple, list))
-                    or len(row) != 3
-                    or not isinstance(row[0], str)
-                    or not row[0]
-                    or not isinstance(row[1], str)
-                    or not row[1]
-                    or (row[2] is not None and (type(row[2]) is not int or row[2] < 0))
-                ):
-                    raise TypeError("invalid embedded aggregate member")
-                members.append(EmbeddedAggregateMember(*row))
-            if not members or len({member.name for member in members}) != len(members):
-                raise TypeError("embedded aggregate members must be named and unique")
-            decoded[field] = EmbeddedAggregate(aggregate[0], tuple(members))
-        records[record] = decoded
-    return records
+    return {key: _aggregate_map(item) for key, item in value.items()}
 
 
 EMBEDDED_AGGREGATES: ExtensionFact[dict[str, dict[str, EmbeddedAggregate]]] = (
@@ -173,6 +182,45 @@ EMBEDDED_AGGREGATES: ExtensionFact[dict[str, dict[str, EmbeddedAggregate]]] = (
         decode=_embedded_aggregates,
     )
 )
+
+VARIABLE_EMBEDDED_AGGREGATES: ExtensionFact[dict[str, EmbeddedAggregate]] = (
+    ExtensionFact(
+        name="abicheck.variable_embedded_aggregates",
+        section="declarations",
+        semantics=ReaderSemantics.OPTIONAL,
+        absent_reads_as="unnamed aggregate members were not recorded for variables",
+        owner="ADR-062",
+        encode=_aggregate_map,
+        decode=_aggregate_map,
+    )
+)
+
+
+def capture_variable_aggregates(
+    variables: Iterable[Variable],
+) -> dict[str, EmbeddedAggregate]:
+    """Omit ambiguous linker names shared by different variables."""
+    values: dict[str, EmbeddedAggregate] = {}
+    seen: set[str] = set()
+    for variable in variables:
+        name = variable.mangled
+        if name in seen:
+            values.pop(name, None)
+        elif variable.embedded_aggregate is not None:
+            values[name] = variable.embedded_aggregate
+        seen.add(name)
+    return values
+
+
+def restore_variable_aggregates(
+    variables: Iterable[Variable], fact: Fact[dict[str, EmbeddedAggregate]]
+) -> None:
+    if fact.is_present and fact.value is not None:
+        for variable in variables:
+            variable.embedded_aggregate = fact.value.get(variable.mangled)
+    elif fact.status is FactStatus.FAILED:
+        raise SnapshotError("unreadable variable embedded aggregates")
+
 
 RECORD_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("trivial_for_calls", RECORD_CALL_TRAITS),

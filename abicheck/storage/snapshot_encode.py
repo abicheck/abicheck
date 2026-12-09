@@ -483,13 +483,13 @@ def _snapshot_to_dict(
         strip_callback_specs_from_payload(snap.declarations.functions, d["functions"])
     # Runtime-only provenance qualifier — never persisted.
     d.pop("from_headers_inferred", None)
-    # Generation 82: an unread initializer is *absent*, not ``null``, so a
-    # snapshot that never read section bytes encodes exactly as it did before
-    # (the wire pins hold, and no section-version bump is owed). A read value
-    # is written; the reader treats a missing key as not-read.
+    # Omit unread initializers to preserve the pre-generation-82 wire shape.
     for var in d.get("variables", ()):
-        if isinstance(var, dict) and var.get("initializer_hex") is None:
-            var.pop("initializer_hex", None)
+        if isinstance(var, dict):
+            if var.get("initializer_hex") is None:
+                var.pop("initializer_hex", None)
+            if keys is not None or var.get("embedded_aggregate") is None:
+                var.pop("embedded_aggregate", None)  # declarations extension on disk
     d = _expand_stale_fact_families(d, snap)
     # Runtime-only source-read licence — never persisted, by design. Writing it
     # would let a stored snapshot grant itself permission to re-read whatever

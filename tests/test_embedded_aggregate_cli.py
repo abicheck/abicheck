@@ -8,9 +8,14 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
+from abicheck.checker import compare
 from abicheck.cli import main
+from abicheck.model import AbiSnapshot, Variable
+from abicheck.model.entities import EmbeddedAggregate, EmbeddedAggregateMember
+from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
 from abiforge.model.single_factors import HEADERS
 from abiforge.run.single_factors import header_campaign
+from abiforge.run.variable_aggregate import build
 
 EDIT_KINDS = {
     "embedded-union-member-type": "UNION_FIELD_TYPE_CHANGED",
@@ -65,3 +70,82 @@ def test_embedded_union_member_change(tmp_path: Path, backend: str, edit) -> Non
     assert [(c["kind"], c["symbol"], c["field_name"]) for c in changes] == [
         (kind.lower(), "Tensor", "layout.id"),
     ]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ("clang", "castxml"))
+@pytest.mark.parametrize("language", ("c", "c++"))
+@pytest.mark.parametrize("retyped", (True, False), ids=("changed", "moved"))
+def test_unnamed_union_of_header_variable(
+    tmp_path: Path, backend: str, language: str, retyped: bool
+) -> None:
+    compiler = "gcc" if language == "c" else "g++"
+    if not all(shutil.which(tool) for tool in (compiler, backend)):
+        pytest.skip(f"requires {compiler} and {backend}")
+    headers, client_exits = build(tmp_path, language=language, retyped=retyped)
+    assert client_exits == (0, int(retyped))
+    snapshots = []
+    cli = CliRunner()
+    for header, expected in zip(
+        headers, ("float", "double" if retyped else "float"), strict=True
+    ):
+        stored = header.with_suffix(".json")
+        dumped = cli.invoke(
+            main,
+            [
+                "dump",
+                "--depth",
+                "headers",
+                "-H",
+                str(header),
+                "--set",
+                f"compile.frontend={backend}",
+                "--set",
+                f"compile.lang={language}",
+                "-o",
+                str(stored),
+            ],
+        )
+        assert dumped.exit_code == 0, dumped.output
+        facts = json.loads(stored.read_text())["sections"]["declarations"]["extensions"]
+        shapes = facts["abicheck.variable_embedded_aggregates"]
+        (shape,) = shapes.values()
+        assert shape == [
+            "union",
+            [
+                ["bits", "unsigned int", None],
+                ["value", expected, None],
+                ["reserve", "double", None],
+            ],
+        ]
+        snapshots.append(str(stored))
+
+    report = tmp_path / "report.json"
+    compared = cli.invoke(main, ["compare", *snapshots, "-o", f"json={report}"])
+    assert compared.exit_code == (4 if retyped else 0), compared.output
+    changes = json.loads(report.read_text())["changes"]
+    assert [c["kind"] for c in changes] == (["var_type_changed"] if retyped else [])
+    if retyped:
+        assert "float value;" in changes[0]["old_value"]
+        assert "double value;" in changes[0]["new_value"]
+
+
+def test_missing_variable_aggregate_is_unknown_in_flat_snapshots() -> None:
+    variable = Variable(
+        "marker",
+        "marker",
+        "const union (unnamed union:api.h#1)",
+        embedded_aggregate=EmbeddedAggregate(
+            "union", (EmbeddedAggregateMember("value", "float", None),)
+        ),
+    )
+    original = AbiSnapshot(library="lib", version="1", variables=[variable])
+    document = snapshot_to_dict(original)
+    rich = snapshot_from_dict(document)
+    assert (
+        rich.declarations.variables[0].embedded_aggregate == variable.embedded_aggregate
+    )
+    document["variables"][0].pop("embedded_aggregate")
+    legacy = snapshot_from_dict(document)
+    assert legacy.declarations.variables[0].embedded_aggregate is None
+    assert not compare(rich, legacy).changes

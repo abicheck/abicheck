@@ -400,6 +400,9 @@ class _CastxmlParser:
                     # == "1"` read for the same XML attribute castxml emits
                     # on a Variable element too (confirmed empirically).
                     is_static=el.get("static") == "1",
+                    embedded_aggregate=_castxml_records.variable_embedded_aggregate(
+                        self._ctx, el
+                    ),
                     # Schema v54 -- see Param.type_identities_fact.
                     type_identities_fact=Fact.present(
                         _castxml_type_resolution.type_identities(

@@ -51,6 +51,7 @@ from .fact_codec import (
     decode_variable_facts,
 )
 from .fact_codec_function import decode_function_facts
+from .record_extension_values import decode_embedded_aggregate
 
 # One dict lookup per row instead of `Enum.__call__` (see `decode_memo`).
 _ParamKind = enum_decoder(ParamKind)
@@ -287,6 +288,11 @@ def decode_declaration_lists(
             # Generation 82. Missing on an older snapshot -> None (not read):
             # unknown, never a changed initializer.
             initializer_hex=v.get("initializer_hex"),
+            embedded_aggregate=(
+                decode_embedded_aggregate(shape)
+                if (shape := v.get("embedded_aggregate")) is not None
+                else None
+            ),
             **decode_variable_facts(v, schema_version),
         )
         for v in d.get("variables", [])

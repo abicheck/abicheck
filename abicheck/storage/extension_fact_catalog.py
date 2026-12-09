@@ -70,6 +70,7 @@ from .record_extension_values import (
     CXX_DIRECT_BASES,
     RECORD_CALL_TRAITS,
     RECORD_EXTENSION_FIELDS,
+    VARIABLE_EMBEDDED_AGGREGATES,
 )
 from .standalone_module_facts import STANDALONE_MODULE_FACTS
 from .sycl_extension_facts import ELF_SYCL_FACTS
@@ -740,9 +741,7 @@ VOLATILE_CAPTURE_FACTS = frozenset({BINARY_SHA256.name})
 def evidence_header_extras(
     header_extras: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, dict[str, Any]]:
-    """Section header extras without :data:`VOLATILE_CAPTURE_FACTS`: what the
-    evidence digest hashes. The writer still persists them; a section left
-    with nothing is dropped, so a capture-only fact alone changes nothing."""
+    """Return the section extras hashed by the evidence digest, omitting capture-only facts."""
     out: dict[str, dict[str, Any]] = {}
     for section, extras in header_extras.items():
         kept = dict(extras)
@@ -782,6 +781,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         EXPORT_READ,
         FINAL_MEMBER_FUNCTIONS,
         *(fact for _, fact in RECORD_EXTENSION_FIELDS),
+        VARIABLE_EMBEDDED_AGGREGATES,
         LEGACY_BITFIELD_UNITS,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,

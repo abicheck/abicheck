@@ -4,7 +4,48 @@
 from ..diff_helpers import _field_type_genuinely_changed, make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.declarations import Variable
 from ..model.entities import EmbeddedAggregate, RecordType
+
+
+def variable_aggregate_changes(
+    symbol: str, before: Variable, after: Variable
+) -> list[Change]:
+    old, new = before.embedded_aggregate, after.embedded_aggregate
+    if old is None or new is None or old == new:
+        return []
+    if (
+        old.kind == new.kind
+        and len(old.members) == len(new.members)
+        and all(
+            left.name == right.name
+            and left.bitfield_bits == right.bitfield_bits
+            and not _field_type_genuinely_changed(
+                left.type, right.type, cv_facts_reliable=True
+            )
+            for left, right in zip(old.members, new.members, strict=True)
+        )
+    ):
+        return []
+    return [
+        make_change(
+            ChangeKind.VAR_TYPE_CHANGED,
+            symbol=symbol,
+            entity_id=before.entity_id or after.entity_id,
+            old=_aggregate_spelling(old),
+            new=_aggregate_spelling(new),
+            description=f"Member declarations changed in the unnamed aggregate of {before.name}.",
+        )
+    ]
+
+
+def _aggregate_spelling(aggregate: EmbeddedAggregate) -> str:
+    members = [
+        f"{member.type} {member.name}"
+        + (f": {member.bitfield_bits}" if member.bitfield_bits is not None else "")
+        for member in aggregate.members
+    ]
+    return f"{aggregate.kind} {{ {'; '.join(members)}; }}"
 
 
 def embedded_aggregate_changes(

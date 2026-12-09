@@ -33,6 +33,7 @@ from .compare.detection_memo import memoized
 from .compare.elf_only_demangle import (
     elf_only_demangled_name as _elf_only_demangled_name,
 )
+from .compare.embedded_aggregates import variable_aggregate_changes
 from .compare.variable_names import qualified_variable_name
 from .compare.variables import (
     VariableTypeIndex,
@@ -252,7 +253,7 @@ def _check_variable(
     # says nothing about whether the symbol is still exported
     # (compare/export_transition.py).
     changes += _export_transition.check_variable(mangled, v_old, v_new)
-    return changes + variable_type_changes(
+    type_changes = variable_type_changes(
         mangled,
         v_old.name,
         (v_old.type, v_new.type),
@@ -261,6 +262,9 @@ def _check_variable(
         entity_id=entity_id,
         cv_facts_reliable=cv_facts_reliable,
     )
+    if not any(change.kind == ChangeKind.VAR_TYPE_CHANGED for change in type_changes):
+        type_changes += variable_aggregate_changes(mangled, v_old, v_new)
+    return changes + type_changes
 
 
 def variable_type_index_for(
