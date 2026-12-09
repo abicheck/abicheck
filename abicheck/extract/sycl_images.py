@@ -171,7 +171,7 @@ def standalone_spirv_entries(data: bytes) -> SpirvEntryPoints | None:
     arguments = read_kernel_arguments(data)
     if arguments is not None:
         arguments = {kernel: arguments.get(kernel) for kernel in sorted(kernels)}
-    linkage = read_kernel_linkage(data)
+    linkage = read_kernel_linkage(data, parameter_extensions=True)
     exports = (
         {name: linkage.export_signatures.get(name) for name in linkage.exports}
         if linkage is not None

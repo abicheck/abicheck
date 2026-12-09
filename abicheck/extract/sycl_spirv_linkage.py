@@ -116,12 +116,12 @@ def _reachable_linkage(
 @dataclass
 class _LinkageModule:
     bound: int
+    types: _Module
     entries: dict[str, int] = field(default_factory=dict)
     linkage: dict[int, tuple[str, int]] = field(default_factory=dict)
     functions: dict[int, tuple[int, int, list[tuple[int, int]]]] = field(
         default_factory=dict
     )
-    types: _Module = field(default_factory=lambda: _Module(typed_pointers=True))
     bodies: set[int] = field(default_factory=set)
     edges: dict[int, set[int]] = field(default_factory=lambda: defaultdict(set))
     current: int | None = None
@@ -226,12 +226,17 @@ class _LinkageModule:
         return exports, imports
 
 
-def read_kernel_linkage(data: bytes) -> KernelLinkage | None:
+def read_kernel_linkage(
+    data: bytes, *, parameter_extensions: bool = False
+) -> KernelLinkage | None:
     """Return image exports and the named functions reached by direct calls."""
     order = _spirv_order(data)
     if order is None:
         return None
-    module = _LinkageModule(struct.unpack_from(order + "I", data, 12)[0])
+    module = _LinkageModule(
+        struct.unpack_from(order + "I", data, 12)[0],
+        types=_Module(typed_pointers=True, parameter_extensions=parameter_extensions),
+    )
     try:
         for op, start, end in _instructions(data, order):
             module.observe(op, data, order, start, end)

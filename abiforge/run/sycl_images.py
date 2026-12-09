@@ -56,7 +56,12 @@ def _entry_point(kernel: str, index: int, order: str) -> bytes:
 
 
 def spirv_scalar_argument(
-    width: int, order: str, kernel: str = "scalar", *, exported: bool = False
+    width: int,
+    order: str,
+    kernel: str = "scalar",
+    *,
+    exported: bool = False,
+    extension: str | None = None,
 ) -> bytes:
     def instruction(opcode: int, *operands: int) -> tuple[int, ...]:
         return (((len(operands) + 1) << 16) | opcode, *operands)
@@ -66,6 +71,8 @@ def spirv_scalar_argument(
         capabilities.append(5)  # Linkage
     if width == 64:
         capabilities.append(11)  # Int64
+    if width == 16:
+        capabilities.append(22)  # Int16
     header = (
         0x07230203,
         0x10000,
@@ -93,6 +100,9 @@ def spirv_scalar_argument(
         identity = struct.pack(f"{order}{len(decoration)}I", *decoration)
     else:
         identity = _entry_point(kernel, 1, order)
+    if extension is not None:
+        decoration = instruction(71, 5, 38, {"zeroext": 0, "signext": 1}[extension])
+        identity += struct.pack(f"{order}{len(decoration)}I", *decoration)
     return (
         struct.pack(f"{order}{len(header)}I", *header)
         + identity
@@ -249,6 +259,23 @@ def _standalone_campaign(out: Path, removed: str) -> dict[str, dict[str, object]
         "standalone-stored-export-signature-changed",
         _snapshot_spirv(exported),
         _snapshot_spirv(expanded),
+        expected_change,
+    )
+    sign_extended, zero_extended = (
+        out / f"standalone-export-{extension}.spv"
+        for extension in ("signext", "zeroext")
+    )
+    for module, extension in ((sign_extended, "signext"), (zero_extended, "zeroext")):
+        module.write_bytes(
+            spirv_scalar_argument(
+                16, "<", "device_helper", exported=True, extension=extension
+            )
+        )
+    rows["standalone-export-parameter-extension-changed"] = _compare(
+        out,
+        "standalone-export-parameter-extension-changed",
+        sign_extended,
+        zero_extended,
         expected_change,
     )
     refusal = abicheck_cli.run(
