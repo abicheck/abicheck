@@ -41,6 +41,8 @@ from .ast_inner import ast_inner
 from .constraints import FunctionConstraintIndex
 from .context import _Decl, is_builtin_file
 from .nested_partial_arguments import (
+    bitint_aliases,
+    resolve_bitint_argument,
     resolve_nested_argument,
     uses_bound_scalar,
     written_partial_arguments,
@@ -63,6 +65,7 @@ class SpecializationContext:
         self._constraints: FunctionConstraintIndex | None = None
         self._constraint_declarations: tuple[dict[str, str], set[str]] | None = None
         self._enum_parameters: dict[str, list[str | None]] | None = None
+        self._bitint_aliases: dict[str, set[str]] | None = None
         self._scalar_parameters: dict[str, tuple[str, int, int] | None] | None = None
 
     def constraint_index(self) -> FunctionConstraintIndex:
@@ -113,6 +116,11 @@ class SpecializationContext:
             self._scalar_parameters = parameters
         return self._scalar_parameters.get(decl_id)
 
+    def _bitint_alias_names(self, type_id: str) -> set[str]:
+        if self._bitint_aliases is None:
+            self._bitint_aliases = bitint_aliases(self._root)
+        return self._bitint_aliases.get(type_id, set())
+
     def resolve(
         self,
         node: dict[str, Any],
@@ -152,6 +160,7 @@ class SpecializationContext:
                         else None
                     ),
                     lambda index: self._enum_parameter(template_name, index),
+                    self._bitint_alias_names,
                 )
                 if scope_known
                 else None
@@ -289,6 +298,7 @@ def _partial_specialization_spelling(
     array_bound_parameter: Callable[[str], tuple[str, int, int] | None],
     written_arguments: Callable[[], tuple[str, ...] | None] = lambda: None,
     enum_parameter: Callable[[int], str | None] = lambda _: None,
+    bitint_alias_names: Callable[[str], set[str]] = lambda _: set(),
 ) -> str | None:
     """Name a complete pattern with resolved arguments and type constraints."""
     if node.get("completeDefinition") is not True or node.get("isImplicit"):
@@ -310,6 +320,7 @@ def _partial_specialization_spelling(
                 array_bound_parameter,
                 binding_names,
                 written_arguments,
+                bitint_alias_names,
             )
             if resolved is None:
                 return None
@@ -570,6 +581,7 @@ def _resolve_partial_parameters(
     array_bound_parameter: Callable[[str], tuple[str, int, int] | None],
     binding_names: dict[str, str],
     written_arguments: Callable[[], tuple[str, ...] | None],
+    bitint_alias_names: Callable[[str], set[str]],
 ) -> dict[int, str] | None:
     """Match scalar references by AST declaration ID, then spell by parameter order."""
     if not bindings:
@@ -591,7 +603,8 @@ def _resolve_partial_parameters(
             element, ref = None, inner[0]
         else:
             spelling = (argument.get("type") or {}).get("qualType") or ""
-            if kind is not None or "<" not in spelling:
+            bitint = inner[0].get("kind") == "DependentBitIntType"
+            if kind is not None or (not bitint and "<" not in spelling):
                 continue
             if not read_written:
                 written = written_arguments()
@@ -604,6 +617,19 @@ def _resolve_partial_parameters(
                     for tail in arguments[len(written) :]
                 )
             ):
+                if bitint:
+                    width = resolve_bitint_argument(
+                        inner[0],
+                        written[index],
+                        bindings,
+                        binding_names,
+                        bitint_alias_names,
+                    )
+                    if width is None:
+                        return None
+                    resolved[index], width_declaration = width
+                    used.add(width_declaration)
+                    continue
                 nested = resolve_nested_argument(
                     argument, written[index], bindings, binding_names
                 )
@@ -612,6 +638,8 @@ def _resolve_partial_parameters(
                     used.update(nested[1])
                 elif uses_bound_scalar(written[index], binding_names):
                     return None
+            elif bitint:
+                return None
             continue
         if ref.get("kind") != "DeclRefExpr":
             continue

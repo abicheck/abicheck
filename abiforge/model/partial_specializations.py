@@ -220,6 +220,22 @@ PATTERNS = (
         declarations="template<class T, int Length> struct Box {};",
     ),
     Pattern(
+        "partial-bitint-width",
+        "class T, class Tag",
+        "int Count, class Tag",
+        "detail::Signed<Count>, Tag",
+        "svs::detail::Signed<9>, void",
+        sibling="detail::Unsigned<Count>, Tag",
+        sibling_params="int Count, class Tag",
+        declarations=(
+            "\n#pragma clang diagnostic push\n"
+            '#pragma clang diagnostic ignored "-Wbit-int-extension"\n'
+            "namespace detail { template<int Size> using Signed = _BitInt(Size); "
+            "template<int Size> using Unsigned = unsigned _BitInt(Size); }\n"
+            "#pragma clang diagnostic pop\n"
+        ),
+    ),
+    Pattern(
         "partial-unsigned-max",
         "class T, unsigned long N",
         "class T",

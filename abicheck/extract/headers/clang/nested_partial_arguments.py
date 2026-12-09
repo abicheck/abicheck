@@ -13,6 +13,79 @@ from .ast_inner import ast_inner
 
 _QUALIFIED_NAME = re.compile(r"(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*\Z", re.ASCII)
 _BINDINGS = dict[str, tuple[str, int, int]]
+_BITINT = re.compile(r"((?:unsigned )?_BitInt)\(([A-Za-z_]\w*)\)\Z", re.ASCII)
+
+
+def bitint_aliases(root: dict[str, Any]) -> dict[str, set[str]]:
+    """Index direct width-forwarding type aliases by Clang's canonical type ID."""
+    aliases: dict[str, set[str]] = {}
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        kind = node.get("kind")
+        if kind in ("TranslationUnitDecl", "NamespaceDecl", "LinkageSpecDecl"):
+            pending.extend(c for c in ast_inner(node) if isinstance(c, dict))
+        elif kind == "TypeAliasTemplateDecl":
+            children = ast_inner(node)
+            if len(children) != 2:
+                continue
+            width, alias = children
+            if (
+                width.get("kind") != "NonTypeTemplateParmDecl"
+                or width.get("isParameterPack")
+                or (width.get("type") or {}).get("qualType") != "int"
+                or alias.get("kind") != "TypeAliasDecl"
+            ):
+                continue
+            types = ast_inner(alias)
+            if len(types) != 1 or types[0].get("kind") != "DependentBitIntType":
+                continue
+            type_node = types[0]
+            match = _BITINT.fullmatch((type_node.get("type") or {}).get("qualType", ""))
+            key, name = type_node.get("id"), alias.get("name")
+            if (
+                match
+                and match[2] == width.get("name")
+                and isinstance(key, str)
+                and isinstance(name, str)
+            ):
+                aliases.setdefault(key, set()).add(name)
+    return aliases
+
+
+def resolve_bitint_argument(
+    node: dict[str, Any],
+    written: str,
+    bindings: _BINDINGS,
+    names: dict[str, str],
+    aliases: Callable[[str], set[str]],
+) -> tuple[str, str] | None:
+    """Check the written width against the local slot and the canonical AST type."""
+    match = _BITINT.fullmatch((node.get("type") or {}).get("qualType", ""))
+    if match is None:
+        return None
+    direct = _BITINT.fullmatch(" ".join(written.split()))
+    if direct:
+        if direct.groups() != match.groups():
+            return None
+        width = direct[2]
+    else:
+        parsed = _template_id(written)
+        node_id = node.get("id")
+        if (
+            parsed is None
+            or len(parsed[1]) != 1
+            or not isinstance(node_id, str)
+            or parsed[0].rsplit("::", 1)[-1] not in aliases(node_id)
+        ):
+            return None
+        (width,) = parsed[1]
+    if (key := names.get(width)) is None:
+        return None
+    kind, depth, position = bindings[key]
+    if kind != "int":
+        return None
+    return f"{match[1]}(non-type-parameter-{depth}-{position})", key
 
 
 def written_partial_arguments(

@@ -49,14 +49,24 @@ def test_unsigned_template_argument_is_not_stored_as_negative(tmp_path):
 
 
 @pytest.mark.integration
-def test_nested_scalar_expression_is_not_reported_as_a_forwarded_binding(tmp_path):
+@pytest.mark.parametrize(
+    ("helper", "type_argument"),
+    [
+        ("template<int N> struct Value {};", "Value<I + 1>"),
+        ("template<int Width> using Value = _BitInt(Width + 1);", "Value<I>"),
+    ],
+    ids=["nested-expression", "bitint-width-expression"],
+)
+def test_nested_scalar_expression_is_not_reported_as_a_forwarded_binding(
+    tmp_path, helper, type_argument
+):
     if shutil.which("clang++") is None:
         pytest.skip("requires clang++")
     header = tmp_path / "expression.hpp"
     header.write_text(
-        "template<int N> struct Value {};\n"
+        f"{helper}\n"
         "template<class T, int K> struct Node {};\n"
-        "template<int I> struct Node<Value<I + 1>, I> { int member; };\n"
+        f"template<int I> struct Node<{type_argument}, I> {{ int member; }};\n"
     )
     snapshot = tmp_path / "expression.json"
     subprocess.run(
@@ -113,6 +123,8 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             declarations = declarations.replace(
                 "Node<flags::First, T>", "Node<static_cast<flags::Choice>(1), T>"
             )
+        if pattern.name == "partial-bitint-width" and side == "new":
+            declarations = declarations.replace("Count", "Width").replace("Size", "N")
         if (
             pattern.name
             in {"partial-associated-concept-pack", "partial-variable-template-requires"}
@@ -142,6 +154,7 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
                 "Series<float>&, char>",
             ),
             "partial-enum-value": ("flags::First, int", "flags::Second, int"),
+            "partial-bitint-width": ("detail::Signed<9>", "detail::Unsigned<9>"),
         }.get(pattern.name)
         if sibling_client:
             subprocess.run(
@@ -257,6 +270,12 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         )
     elif pattern.name == "partial-nested-size-alias":
         assert "Buffer<type-parameter-0-0, non-type-parameter-0-1>" in symbol
+    elif pattern.name == "partial-bitint-width":
+        width = "(non-type-parameter-0-0), type-parameter-0-1>"
+        assert symbol == f"Node<_BitInt{width}"
+        assert any(
+            record["name"] == f"Node<unsigned _BitInt{width}" for record in types
+        )
     elif pattern.name == "partial-enum-value":
         assert symbol == "Node<svs::flags::Choice(1), type-parameter-0-0>"
         assert any(

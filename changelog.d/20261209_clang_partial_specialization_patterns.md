@@ -14,3 +14,5 @@
   nested template's own parameter order.
 - Preserve enum-valued and maximum unsigned arguments, nested `auto` bindings,
   and written nested arguments followed by compiler-supplied builtin defaults.
+- Compare signed and unsigned dependent `_BitInt` patterns, including alias
+  templates that forward the width.
