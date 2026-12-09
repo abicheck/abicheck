@@ -1050,17 +1050,8 @@ def detect_missing_instantiations(
     symbols present in *old* that vanished in *new* but whose enclosing
     template still exists.
 
-    Generalised from the library-family detector originally added in
-    PR #239; the heuristic (instantiation = function name contains
-    ``<`` at top level) is library-agnostic. Re-exported from
-    :mod:`abicheck.diff_cpp_patterns` for backwards compatibility.
-
-    Uses :func:`_qualified_function_name` (demangles when ``Function.name``
-    itself carries no ``<...>``) rather than the raw ``name`` field: the
-    header/castxml backend populates ``.name`` from the bare AST method name
-    only (e.g. ``threshold``, never ``descriptor<float>::threshold``), so
-    template args are never present there and this check could otherwise
-    never match a real instantiation (case79).
+    Use the qualified callable name because the header backend may record
+    only the bare method name, without its enclosing template arguments.
 
     Both the "still present" and "enclosing template survives" checks are
     scoped to promised *and* confirmed-exported functions
@@ -1075,7 +1066,17 @@ def detect_missing_instantiations(
 
     old.index()
     new.index()
-    new_mangled = {f.mangled for f in new.declarations.functions if is_public_export(f)}
+    new_exports = [fn for fn in new.declarations.functions if is_public_export(fn)]
+    if not new_exports:
+        return []
+    new_mangled = {fn.mangled for fn in new_exports}
+    removed = [
+        fn
+        for fn in old.declarations.functions
+        if fn.mangled not in new_mangled and is_public_export(fn)
+    ]
+    if not removed:
+        return []
     # An instantiation NEW still exports under another signature was replaced,
     # not dropped: `compare/instantiation_replacement.py` reports it.
     replaced = ir.uniquely_replaced_keys(old, new) & ir.instantiation_keys(new_mangled)
@@ -1083,16 +1084,12 @@ def detect_missing_instantiations(
     surviving_stems: set[str] = set()
     old_name_of = qualified_name_lookup(old)
     new_name_of = qualified_name_lookup(new)
-    for fn in new.declarations.functions:
-        if not is_public_export(fn):
-            continue
+    for fn in new_exports:
         full = new_name_of(fn)
         if _looks_like_template_instantiation(_strip_param_signature(full)):
             surviving_stems.add(function_overload_stem(full))
-    for fn in old.declarations.functions:
-        if not is_public_export(fn):
-            continue
-        if fn.mangled in new_mangled or ir.instantiation_keys([fn.mangled]) & replaced:
+    for fn in removed:
+        if replaced and ir.instantiation_keys([fn.mangled]) & replaced:
             continue
         full = old_name_of(fn)
         if not _looks_like_template_instantiation(_strip_param_signature(full)):
