@@ -66,6 +66,33 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-void-t-member-call",
+        "class T, class Enable = void",
+        "class T",
+        "T, std::void_t<decltype(std::declval<T>().size())>",
+        "svs::Client",
+        declarations="struct Client { int size() const; };",
+        includes=("utility",),
+    ),
+    Pattern(
+        "partial-void-t-subscript",
+        "class T, class Enable = void",
+        "class T",
+        "T, std::void_t<decltype(std::declval<T>().operator[](0))>",
+        "svs::Client",
+        declarations="struct Client { int operator[](int) const; };",
+        includes=("utility",),
+    ),
+    Pattern(
+        "partial-void-t-call-operator-address",
+        "class T, class Enable = void",
+        "class T",
+        "T, ::std::void_t<decltype(&T::operator())>",
+        "svs::Client",
+        declarations="struct Client { int operator()() const; };",
+        includes=("type_traits",),
+    ),
+    Pattern(
         "partial-qualified-nested-type-pack",
         "class T",
         "class... Items",
@@ -347,6 +374,27 @@ struct Both { using category = int; using concept_tag = int; };
         header.replace("typename T::category", "typename T::concept_tag"),
         "static_assert(Category<Iterator>::value);",
         since=2017,
+    )
+
+
+def void_t_comparison_edit() -> HeaderEdit:
+    """Require a different operator in a dependent two-operand expression."""
+    header = """#include <type_traits>
+#include <utility>
+template<class T, class U, class = void> struct Probe : std::false_type {};
+template<class T, class U>
+struct Probe<T, U, std::void_t<decltype(std::declval<T>() == std::declval<U>())>> : std::true_type {};
+struct EqualityOnly {};
+inline bool operator==(const EqualityOnly&, const EqualityOnly&) { return true; }
+"""
+    return HeaderEdit(
+        "partial-void-t-comparison",
+        "dependent-comparison-expression",
+        header,
+        header.replace(">() == ", ">() != "),
+        "static_assert(Probe<EqualityOnly, EqualityOnly>::value);",
+        since=2017,
+        through=2017,
     )
 
 

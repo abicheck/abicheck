@@ -12,6 +12,7 @@ from abiforge.model.partial_specializations import PATTERNS
 from abiforge.model.single_factors import HEADERS
 from abiforge.run.partial_specializations import (
     replay_enable_if_bindings,
+    replay_void_t_comparison,
     replay_void_t_predicate,
 )
 
@@ -34,6 +35,16 @@ def test_enable_if_binder_rename_keeps_the_partial_specialization_identity(tmp_p
         pytest.skip("requires clang++")
     results = replay_enable_if_bindings(tmp_path, clang)
     assert all(result["matches"] for result in results), results
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="builds ELF libraries")
+def test_changed_void_t_operator_breaks_the_old_client(tmp_path):
+    clang = shutil.which("clang++")
+    if clang is None:
+        pytest.skip("requires clang++")
+    result = replay_void_t_comparison(tmp_path, clang)
+    assert result["matches"], result
 
 
 @pytest.mark.integration
@@ -448,6 +459,20 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         )
         assert any(
             record["name"] == "Node<type-parameter-0-0, int>" for record in types
+        )
+    elif pattern.name in {
+        "partial-void-t-member-call",
+        "partial-void-t-subscript",
+        "partial-void-t-call-operator-address",
+    }:
+        expected = {
+            "partial-void-t-member-call": "std::declval<type-parameter-0-0>().size()",
+            "partial-void-t-subscript": "std::declval<type-parameter-0-0>().operator[](0)",
+            "partial-void-t-call-operator-address": "&type-parameter-0-0::operator()",
+        }
+        assert (
+            symbol
+            == f"Node<type-parameter-0-0, std::void_t<decltype({expected[pattern.name]})>>"
         )
     elif pattern.name == "partial-qualified-nested-type-pack":
         assert symbol == "Node<svs::left::Tuple<type-parameter-0-0...>>"

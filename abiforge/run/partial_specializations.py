@@ -9,6 +9,7 @@ from typing import Any
 from abiforge.model.partial_specializations import (
     PATTERNS,
     enable_if_binding_edits,
+    void_t_comparison_edit,
     void_t_predicate_edit,
 )
 from abiforge.run.single_factors import header_campaign
@@ -29,6 +30,7 @@ def replay(out: Path, cc: str) -> list[dict[str, Any]]:
         )
     rows.append(replay_void_t_predicate(out, cc))
     rows.extend(replay_enable_if_bindings(out, cc))
+    rows.append(replay_void_t_comparison(out, cc))
     return rows
 
 
@@ -71,6 +73,29 @@ def replay_enable_if_bindings(out: Path, cc: str) -> list[dict[str, Any]]:
         ],
     }
     return [variable, member]
+
+
+def replay_void_t_comparison(out: Path, cc: str) -> dict[str, Any]:
+    """Verify that a new operator requirement changes the selected pattern."""
+    (row,) = header_campaign(
+        out, cc, "c++17", "clang", edits=(void_t_comparison_edit(),)
+    )
+    checker = row["checker"]
+    expression = (
+        "std::declval<type-parameter-0-0>() {} std::declval<type-parameter-0-1>()"
+    )
+    owner = "Probe<type-parameter-0-0, type-parameter-0-1, std::void_t<decltype({})>>"
+    row["matches"] = (
+        not row["old_client_compiles"]
+        and row["preserving_client_compiles"]
+        and checker["verdict"] == "API_BREAK"
+        and set(checker["findings"])
+        == {
+            ("TYPE_REMOVED", owner.format(expression.format("=="))),
+            ("TYPE_ADDED", owner.format(expression.format("!="))),
+        }
+    )
+    return row
 
 
 def main() -> int:

@@ -190,7 +190,7 @@
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
       "abicheck/extract/headers/clang/nested_callable_aliases.py": "415c862d945e1fbf17c6facab20b8e4d4df14049c01349272dff509b555171b4",
-      "abicheck/extract/headers/clang/nested_partial_arguments.py": "de4aac5ea20051a7ab79df5af50cb5071c540e35f5a7c103b823f28dd9c530a5",
+      "abicheck/extract/headers/clang/nested_partial_arguments.py": "943a6fac87fcaf65d043640c725eaf99b896d671c488286743cc0915aee21c73",
       "abicheck/extract/headers/clang/noexcept_observations.py": "ca02522ab6df7d8f6ffb3854d3afed0d32e23a0a6d4ccfca6cb2b0e408fa30c8",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
@@ -319,9 +319,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "c9e759e994647b2725a0d724b507f58135da729b21bc943ad558125e4492fc81",
+    "fingerprint": "0e50f308a15d1f65255795832c6804f17b11c10bb3f2c58e53057c819967c7fb",
     "generation": 145,
-    "reason": "Canonicalize type bindings in compiler-resolved enable_if predicates from Clang 19 and 22"
+    "reason": "Preserve common dependent decltype operands erased by void_t"
   },
   "resolver": {
     "files": {

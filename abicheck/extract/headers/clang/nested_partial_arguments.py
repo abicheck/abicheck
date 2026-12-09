@@ -22,6 +22,21 @@ _DEPENDENT_MEMBER = re.compile(
 _ENABLE_IF_TYPE = re.compile(
     r"(?:typename\s+)?((?:::)?(?:std::)?enable_if<.*>)::type\Z"
 )
+_DECLVAL = r"(?:::)?std::declval\s*<\s*(?P<{}>[A-Za-z_]\w*)\s*>\s*\(\s*\)"
+_DECLTYPE = re.compile(r"decltype\s*\((.*)\)\Z", re.DOTALL)
+_DECLVAL_COMPARISON = re.compile(
+    rf"{_DECLVAL.format('left')}\s*(==|!=)\s*{_DECLVAL.format('right')}", re.ASCII
+)
+_DECLVAL_MEMBER_CALL = re.compile(
+    rf"{_DECLVAL.format('owner')}\s*\.\s*([A-Za-z_]\w*)\s*\(\s*\)", re.ASCII
+)
+_DECLVAL_SUBSCRIPT = re.compile(
+    rf"{_DECLVAL.format('owner')}\s*\.\s*operator\s*\[\s*\]\s*\(\s*(0|[1-9][0-9]*)\s*\)",
+    re.ASCII,
+)
+_ADDRESS_OF_CALL_OPERATOR = re.compile(
+    r"&\s*([A-Za-z_]\w*)\s*::\s*operator\s*\(\s*\)", re.ASCII
+)
 
 
 def recover_partial_alias_arguments(
@@ -66,6 +81,9 @@ def _void_t_argument(
 ) -> str | None:
     predicates = []
     for operand in operands:
+        if expression := _void_t_decltype(operand, parameters):
+            predicates.append(expression)
+            continue
         member = _DEPENDENT_MEMBER.fullmatch(operand)
         if member is None:
             return None
@@ -82,6 +100,34 @@ def _void_t_argument(
         )
         predicates.append(f"typename {qualifier}::{field}")
     return f"std::void_t<{', '.join(predicates)}>" if predicates else None
+
+
+def _void_t_decltype(
+    operand: str, parameters: dict[str, tuple[int, int]]
+) -> str | None:
+    """Keep simple type-dependent tests whose expression Clang erases entirely."""
+    if (decltype := _DECLTYPE.fullmatch(operand)) is None:
+        return None
+    expression = decltype[1].strip()
+    slots = {
+        name: f"type-parameter-{depth}-{index}"
+        for name, (depth, index) in parameters.items()
+    }
+    if comparison := _DECLVAL_COMPARISON.fullmatch(expression):
+        left, operator, right = comparison.groups()
+        if left in slots and right in slots:
+            return f"decltype(std::declval<{slots[left]}>() {operator} std::declval<{slots[right]}>())"
+    if (call := _DECLVAL_MEMBER_CALL.fullmatch(expression)) and call[1] in slots:
+        return f"decltype(std::declval<{slots[call[1]]}>().{call[2]}())"
+    if (subscript := _DECLVAL_SUBSCRIPT.fullmatch(expression)) and subscript[
+        1
+    ] in slots:
+        return f"decltype(std::declval<{slots[subscript[1]]}>().operator[]({subscript[2]}))"
+    if (address := _ADDRESS_OF_CALL_OPERATOR.fullmatch(expression)) and address[
+        1
+    ] in slots:
+        return f"decltype(&{slots[address[1]]}::operator())"
+    return None
 
 
 def _enable_if_argument(

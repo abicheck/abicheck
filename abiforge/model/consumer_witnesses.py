@@ -3,6 +3,7 @@
 from .single_factor_edits import ParameterEdit
 
 PROJECT_CONTROLS = {
+    "partial-void-t-comparison": "static_assert(Probe<int, int>::value);",
     "partial-qualified-nested-type-pack": (
         "int keep() { svs::Node<svs::right::Tuple<int, double>> n; return n.removed; }"
     ),
