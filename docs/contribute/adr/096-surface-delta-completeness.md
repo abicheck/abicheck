@@ -162,6 +162,43 @@ its vtable/thunk/RTTI symbols) and kind-to-field (ELF lists) explicitly;
 typedef addition and the ELF header fields are the candidate new kinds;
 the out-of-contract classes are the first users of D3.
 
+## S2 coverage rules (2026-12-09)
+
+`abicheck/compare/surface_coverage.py` replaces the measurement script's
+ad-hoc matching with three rules, recorded per difference: `named` (a
+finding names the entity), `owner` (a finding names the record that owns
+it: a member function, a constructor/destructor placeholder, or `_ZTV`/
+`_ZTI`/`_ZTS`/`_ZTT` metadata, read with `model`'s structural Itanium
+parsers) and `kind_field` (`KIND_FIELD_COVERAGE`, a declared kind-to-field
+table for name-less ELF lists). On the same 135 catalog pairs:
+
+| | S1 | S2 |
+|---|---|---|
+| explained | 1220 | 1252 (named 1141, owner 89, kind_field 22) |
+| unexplained | 466 in 37 pairs | 434 in 29 pairs |
+
+The `owner` rule took eight pairs to zero residual. What remains:
+
+- **typedef entries (338, 6 pairs)** and **out-of-contract type/enum
+  changes (19, 9 pairs)**: unchanged; they need D3 and a typedef-addition
+  kind, not more matching.
+- **`std::` template instantiations (25, 3 pairs)** — `shared_ptr`/
+  `unique_ptr` members emitted weak into the library when the pimpl holder
+  changed (`case80`, `case126`): a dependency's code, not this library's
+  surface; a candidate for a reasoned scope exclusion, not a finding.
+- **Thunks (15, 4 pairs)**: `_ZThn…`/`_ZTv…` have no structural owner in
+  `model`, so they are not credited; adding thunk support to
+  `owner_recovery` closes them.
+- **Members of class-template specializations (11, 5 pairs)**: the owner
+  the parser returns keeps the mangled template arguments
+  (`descriptorINS_…EE`), which no finding spells; matching needs the
+  demangled specialization.
+- **Derived extension facts (14)**, **ELF header fields (3)**, **declaration
+  fields whose finding the rules miss (9)**: as in S1.
+
+`KIND_FIELD_COVERAGE` stays in `compare/` until ADR-096 is accepted; then
+it moves onto `ChangeKindMeta` as each kind's declared coverage (D2).
+
 ## Alternatives considered
 
 - **Only add more detectors.** Never reaches a guarantee: without an

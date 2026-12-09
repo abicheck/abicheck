@@ -30,6 +30,11 @@ severity, or a CLI flag is in the wrong layer.
   `NOISE_FIELDS`/`CODE_SYMBOL_NOISE_FIELDS` tables. Takes plain mappings, so
   it imports nothing from `storage`. Report-free: only
   `scripts/measure_surface_residual.py` calls it until ADR-096 is accepted.
+- `surface_coverage.py` — `classify_coverage()` (ADR-096 D2, slice S2):
+  which rule (`named`, `owner`, `kind_field`) explains each
+  `surface_delta` difference, or `None` for the residual. Owners come only
+  from `model`'s structural parsers; `KIND_FIELD_COVERAGE` is the declared
+  kind-to-field table until it moves onto `ChangeKindMeta`. Report-free.
 - `dedup_key.py` — `hashable_value()`, the shared rule for turning an
   arbitrary finding value into something a `set` can hold. A leaf: it
   imports nothing, so any layer may depend on it.

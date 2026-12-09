@@ -37,7 +37,6 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -46,9 +45,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from abicheck.checker import compare  # noqa: E402
+from abicheck.compare.surface_coverage import classify_coverage  # noqa: E402
 from abicheck.compare.surface_delta import (  # noqa: E402
     SurfaceDifference,
-    entity_names,
     surface_differences,
 )
 from abicheck.serialization import load_snapshot  # noqa: E402
@@ -62,47 +61,9 @@ class PairResult:
     finding_kinds: list[str] = field(default_factory=list)
     differences: int = 0
     explained: int = 0
+    by_rule: Counter[str] = field(default_factory=Counter)
     unexplained: list[SurfaceDifference] = field(default_factory=list)
     error: str | None = None
-
-
-#: Provisional kind -> field coverage for differences that carry no entity
-#: name (a whole ``elf.needed`` list, a scalar). This is the first input to
-#: ADR-096 D2 (slice S2), kept here until kinds declare it themselves: a
-#: finding of the kind explains every difference in the section whose field
-#: path starts with one of the prefixes.
-KIND_FIELD_COVERAGE: dict[str, tuple[str, ...]] = {
-    "needed_added": ("binary:elf.needed",),
-    "needed_removed": ("binary:elf.needed",),
-    "needed_order_changed": ("binary:elf.needed",),
-    "symbol_version_required_added": ("binary:elf.versions_required",),
-    "symbol_version_required_added_compat": ("binary:elf.versions_required",),
-    "symbol_version_required_removed": ("binary:elf.versions_required",),
-    "runtime_floor_raised": ("binary:elf.versions_required",),
-    "imported_symbol_added": ("binary:elf.imports",),
-    "imported_symbol_removed": ("binary:elf.imports",),
-}
-
-
-def _kind_covers(kinds: set[str], d: SurfaceDifference) -> bool:
-    where = d.section + ":" + ".".join(p for p in (*d.entity[1:2], d.field_path) if p)
-    return any(
-        where.startswith(prefix)
-        for kind in kinds
-        for prefix in KIND_FIELD_COVERAGE.get(kind, ())
-    )
-
-
-def _finding_names(changes: Iterable[Any]) -> set[str]:
-    names: set[str] = set()
-    for c in changes:
-        for value in (c.symbol, getattr(c, "qualified_name", None), c.caused_by_type):
-            if value:
-                names.add(str(value))
-                names.add(str(value).rsplit("::", 1)[-1])
-        for sym in c.affected_symbols or ():
-            names.add(str(sym))
-    return names
 
 
 def measure(name: str, old_path: Path, new_path: Path) -> PairResult:
@@ -116,16 +77,16 @@ def measure(name: str, old_path: Path, new_path: Path) -> PairResult:
     result.verdict = diff.verdict.value
     result.findings = len(diff.changes)
     result.finding_kinds = sorted({c.kind.value for c in diff.changes})
-    named = _finding_names(diff.changes)
     diffs = surface_differences(
         json.loads(old_path.read_text()), json.loads(new_path.read_text())
     )
     result.differences = len(diffs)
-    for d in diffs:
-        if entity_names(d) & named or _kind_covers(set(result.finding_kinds), d):
+    for cov in classify_coverage(diffs, diff.changes):
+        if cov.explained:
             result.explained += 1
+            result.by_rule[cov.rule or ""] += 1
         else:
-            result.unexplained.append(d)
+            result.unexplained.append(cov.difference)
     return result
 
 
@@ -200,6 +161,7 @@ def _summary(results: list[PairResult], skipped: list[str]) -> dict[str, Any]:
         "pairs_skipped_layout": skipped,
         "differences": sum(r.differences for r in ok),
         "explained": sum(r.explained for r in ok),
+        "explained_by_rule": dict(sum((r.by_rule for r in ok), Counter())),
         "unexplained": sum(len(r.unexplained) for r in ok),
         "pairs_with_unexplained": sum(1 for r in ok if r.unexplained),
         "silent_pairs": [r.name for r in ok if r.findings == 0 and r.differences > 0],
@@ -262,6 +224,7 @@ def main(argv: list[str] | None = None) -> int:
         f"differences {summary['differences']}: explained {summary['explained']}, "
         f"unexplained {summary['unexplained']} in {summary['pairs_with_unexplained']} pairs"
     )
+    print(f"explained by rule: {summary['explained_by_rule']}")
     print(f"pairs with differences but zero findings: {len(summary['silent_pairs'])}")
     for name in summary["silent_pairs"]:
         print(f"  {name}")
