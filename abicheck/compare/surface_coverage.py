@@ -51,6 +51,7 @@ from typing import Any
 from abicheck.compare.surface_delta import SurfaceDifference, entity_names
 from abicheck.model.change_catalog.assembled import REGISTRY
 from abicheck.model.change_catalog.dimensions import ChangeEntity
+from abicheck.model.identity import EntityKind
 from abicheck.model.owner_recovery import itanium_class_metadata_owner
 from abicheck.model.symbol_ownership import owning_scope_components
 from abicheck.model.synthetic_key import is_synthetic_dtor_key, synthetic_ctor_owner
@@ -69,6 +70,9 @@ SCOPE_REASONS: Mapping[str, str] = {
         "use it, which carry their own findings"
     ),
 }
+
+#: The ``kind:`` prefixes ``surface_delta`` puts on an entity-id label.
+_ENTITY_KINDS = frozenset(kind.value for kind in EntityKind)
 
 #: ``declarations`` maps keyed by a typedef's (qualified) name.
 _TYPEDEF_NAME_MAPS = frozenset(
@@ -192,7 +196,7 @@ def scope_subject(diff: SurfaceDifference) -> str | None:
         # ``kind:scope::leaf`` (surface_delta's entity-id label) or a bare name.
         label = diff.entity[2]
         kind, sep, rest = label.partition(":")
-        return rest if sep and rest and not rest.startswith(":") else label
+        return rest if sep and rest and kind in _ENTITY_KINDS else label
     if diff.entity == ("declarations",) and diff.field_path:
         family, _, rest = diff.field_path.partition(".")
         if family in _TYPEDEF_NAME_MAPS and rest:
