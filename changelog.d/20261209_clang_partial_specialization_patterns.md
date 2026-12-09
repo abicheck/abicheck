@@ -9,3 +9,6 @@
   parameter pack expansions.
 - Recognize `requires` clauses that refer to a namespace variable template
   with type arguments, pack expansions, or enum constants.
+- Preserve direct scalar bindings inside nested template arguments of partial
+  specializations, including cases where argument order differs from the
+  nested template's own parameter order.

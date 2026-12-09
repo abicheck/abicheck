@@ -524,7 +524,7 @@ class _ClangAstParser:
         ):
             scope, scope_path, lookup_scope, spelling, semantic_scope_known = (
                 self._specialization_context.resolve(
-                    node, name, scope, scope_path, lookup_scope
+                    node, name, scope, scope_path, lookup_scope, file
                 )
             )
             child_scope = (*scope, spelling) if spelling else scope

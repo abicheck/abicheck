@@ -173,6 +173,28 @@ PATTERNS = (
         ),
     ),
     Pattern(
+        "partial-nested-permuted-values",
+        "class T, int Key",
+        "int A, int B",
+        "Cell<B, A>, A",
+        "svs::Cell<5, 3>, 3",
+        sibling="Cell<A, B>, A",
+        sibling_params="int A, int B",
+        declarations="template<int Left, int Right> struct Cell {};",
+    ),
+    Pattern(
+        "partial-nested-size-alias",
+        "class T",
+        "class T, Size Extent",
+        "Wrapper<Buffer<T, Extent>>",
+        "svs::Wrapper<svs::Buffer<int, 3>>",
+        declarations=(
+            "using Size = decltype(sizeof(0)); "
+            "template<class T, Size Count> struct Buffer {}; "
+            "template<class T> struct Wrapper {};"
+        ),
+    ),
+    Pattern(
         "partial-qualified-integer",
         "class T, int Rank",
         "class T",

@@ -40,7 +40,13 @@ from ....model.identity import ScopePath
 from .ast_inner import ast_inner
 from .constraints import FunctionConstraintIndex
 from .context import _Decl, is_builtin_file
+from .nested_partial_arguments import (
+    resolve_nested_argument,
+    uses_bound_scalar,
+    written_partial_arguments,
+)
 from .scope import scope_segment_for
+from .source_spans import source_span_reader
 from .template_param_indexes import TemplateParamIndexes
 from .templates import _SAFE_NONTYPE_INT_TYPES, _specialization_spelling
 
@@ -50,6 +56,7 @@ class SpecializationContext:
 
     def __init__(self, root: dict[str, Any], indexes: TemplateParamIndexes) -> None:
         self._root = root
+        self._read_partial_source = source_span_reader()
         self._indexes = indexes
         self._namespaces: dict[str, tuple[tuple[str, ...], ScopePath]] | None = None
         self._constraints: FunctionConstraintIndex | None = None
@@ -98,6 +105,7 @@ class SpecializationContext:
         scope: tuple[str, ...],
         scope_path: ScopePath,
         lookup_scope: tuple[str, ...],
+        file: str | None = None,
     ) -> tuple[tuple[str, ...], ScopePath, tuple[str, ...], str | None, bool]:
         parent = node.get("parentDeclContextId")
         scope_known = True
@@ -121,6 +129,13 @@ class SpecializationContext:
                     self._concept_name,
                     self._declaration_name,
                     self._array_bound_parameter,
+                    lambda: (
+                        written_partial_arguments(
+                            node, name, file, self._read_partial_source
+                        )
+                        if file
+                        else None
+                    ),
                 )
                 if scope_known
                 else None
@@ -215,12 +230,14 @@ def _partial_specialization_spelling(
     concept_name: Callable[[dict[str, Any]], str],
     declaration_name: Callable[[str], str | None],
     array_bound_parameter: Callable[[str], tuple[str, int, int] | None],
+    written_arguments: Callable[[], tuple[str, ...] | None] = lambda: None,
 ) -> str | None:
     """Name a complete pattern with resolved arguments and type constraints."""
     if node.get("completeDefinition") is not True or node.get("isImplicit"):
         return None
     arguments: list[dict[str, Any]] = []
     bindings: dict[str, tuple[str, int, int]] = {}
+    binding_names: dict[str, str] = {}
     type_parameters: dict[tuple[int, int], bool] = {}
     constraints: list[str] = []
     for child in ast_inner(node):
@@ -229,7 +246,12 @@ def _partial_specialization_spelling(
             continue
         if kind == "CXXRecordDecl" and child.get("isImplicit"):
             resolved = _resolve_partial_parameters(
-                arguments, param_kinds, bindings, array_bound_parameter
+                arguments,
+                param_kinds,
+                bindings,
+                array_bound_parameter,
+                binding_names,
+                written_arguments,
             )
             if resolved is None:
                 return None
@@ -263,6 +285,8 @@ def _partial_specialization_spelling(
             if binding is None:
                 return None
             bindings[child["id"]] = binding
+            if isinstance(param_name := child.get("name"), str):
+                binding_names[param_name] = child["id"]
             continue
         if kind in ("ConceptSpecializationExpr", "UnresolvedLookupExpr"):
             constraint = _associated_requirement(
@@ -470,6 +494,8 @@ def _resolve_partial_parameters(
     param_kinds: Sequence[str | None] | None,
     bindings: dict[str, tuple[str, int, int]],
     array_bound_parameter: Callable[[str], tuple[str, int, int] | None],
+    binding_names: dict[str, str],
+    written_arguments: Callable[[], tuple[str, ...] | None],
 ) -> dict[int, str] | None:
     """Match scalar references by AST declaration ID, then spell by parameter order."""
     if not bindings:
@@ -478,6 +504,8 @@ def _resolve_partial_parameters(
         return None
     resolved = {}
     used = set()
+    written: tuple[str, ...] | None = None
+    read_written = False
     for index, (argument, kind) in enumerate(zip(arguments, param_kinds)):
         inner = ast_inner(argument)
         if len(inner) != 1 or not isinstance(inner[0], dict):
@@ -488,6 +516,21 @@ def _resolve_partial_parameters(
         elif argument.get("isExpr"):
             element, ref = None, inner[0]
         else:
+            spelling = (argument.get("type") or {}).get("qualType") or ""
+            if kind is not None or "<" not in spelling:
+                continue
+            if not read_written:
+                written = written_arguments()
+                read_written = True
+            if written is not None and len(written) == len(arguments):
+                nested = resolve_nested_argument(
+                    argument, written[index], bindings, binding_names
+                )
+                if nested is not None and nested[1]:
+                    resolved[index] = nested[0]
+                    used.update(nested[1])
+                elif uses_bound_scalar(written[index], binding_names):
+                    return None
             continue
         if ref.get("kind") != "DeclRefExpr":
             continue

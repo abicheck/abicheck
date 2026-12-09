@@ -49,6 +49,41 @@ def test_unsigned_template_argument_is_not_stored_as_negative(tmp_path):
 
 
 @pytest.mark.integration
+def test_nested_scalar_expression_is_not_reported_as_a_forwarded_binding(tmp_path):
+    if shutil.which("clang++") is None:
+        pytest.skip("requires clang++")
+    header = tmp_path / "expression.hpp"
+    header.write_text(
+        "template<int N> struct Value {};\n"
+        "template<class T, int K> struct Node {};\n"
+        "template<int I> struct Node<Value<I + 1>, I> { int member; };\n"
+    )
+    snapshot = tmp_path / "expression.json"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abicheck",
+            "dump",
+            "--depth",
+            "headers",
+            "-H",
+            str(header),
+            "--set",
+            "compile.frontend=clang",
+            "--set",
+            "compile.lang=c++",
+            "-o",
+            str(snapshot),
+        ],
+        check=True,
+    )
+    records = json.loads(snapshot.read_text())["sections"]["types"]["payload"]["types"]
+    assert any(record["name"] == "Node" for record in records)
+    assert not any(record["name"].startswith("Node<") for record in records)
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("pattern", PATTERNS, ids=lambda pattern: pattern.name)
 def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     clang = shutil.which("clang++")
@@ -68,6 +103,8 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             declarations = "\n" + declarations.replace(
                 "Callable T> struct Node<T>", "Callable U> struct Node<U>"
             )
+        if pattern.name == "partial-nested-size-alias" and side == "new":
+            declarations = "\n" + declarations.replace("Extent", "Length")
         if (
             pattern.name
             in {"partial-associated-concept-pack", "partial-variable-template-requires"}
@@ -85,6 +122,7 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         )
         assert (client.returncode == 0) == (side == "old"), client.stderr
         sibling_client = {
+            "partial-nested-permuted-values": ("Cell<5, 3>, 3", "Cell<3, 5>, 3"),
             "partial-constrained-type": ("CallableClient", "SizedClient"),
             "partial-concept-type-pack": ("IntClient", "CharClient"),
             "partial-associated-concept-pack": (
@@ -202,6 +240,14 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             record["name"] == symbol.replace("Category(2)", "Category(3)")
             for record in types
         )
+    elif pattern.name == "partial-nested-permuted-values":
+        first, second = "non-type-parameter-0-0", "non-type-parameter-0-1"
+        assert f"Cell<{second}, {first}>, {first}>" in symbol
+        assert any(
+            f"Cell<{first}, {second}>, {first}>" in entry["name"] for entry in types
+        )
+    elif pattern.name == "partial-nested-size-alias":
+        assert "Buffer<type-parameter-0-0, non-type-parameter-0-1>" in symbol
     elif pattern.sibling:
         assert symbol.endswith(f", {pattern.arguments.rsplit(' ', 1)[-1]}>")
         sibling_value = pattern.sibling.rsplit(" ", 1)[-1]

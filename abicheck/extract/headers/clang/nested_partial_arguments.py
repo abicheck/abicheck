@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Resolve direct scalar parameters in nested partial-specialization arguments."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from typing import Any
+
+from ....model.qualified_name_split import skip_template_arguments
+from ...semantic_normalizer_template_args import split_template_arguments
+from .ast_inner import ast_inner
+
+_QUALIFIED_NAME = re.compile(r"(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*\Z", re.ASCII)
+_BINDINGS = dict[str, tuple[str, int, int]]
+
+
+def written_partial_arguments(
+    node: dict[str, Any],
+    name: str,
+    file: str,
+    span: Callable[[str, int, int], str | None],
+) -> tuple[str, ...] | None:
+    """Read the template-id at the declaration name, using Clang byte offsets."""
+    loc = node.get("loc") or {}
+    extent = node.get("range") or {}
+    begin, end = extent.get("begin") or {}, extent.get("end") or {}
+    if any(
+        k in point
+        for point in (begin, loc, end)
+        for k in ("expansionLoc", "spellingLoc")
+    ):
+        return None
+    if any(point.get("file", file) != file for point in (begin, loc, end)):
+        return None
+    origin, start, stop, length = (
+        begin.get("offset"),
+        loc.get("offset"),
+        end.get("offset"),
+        end.get("tokLen"),
+    )
+    if (
+        type(origin) is not int
+        or type(start) is not int
+        or type(stop) is not int
+        or type(length) is not int
+        or not 0 <= origin <= start < stop
+    ):
+        return None
+    if origin != start:
+        prefix = span(file, origin, start)
+        if prefix is None or "#" in prefix:
+            return None
+    written = span(file, start, min(stop + length, start + 4096))
+    if not written or not written.startswith(name):
+        return None
+    args = written[len(name) :].lstrip()
+    close = skip_template_arguments(args, 0)
+    if not close or args[close - 1] != ">" or "#" in args[:close]:
+        return None
+    return split_template_arguments(name + args[:close])
+
+
+def _template_id(text: str) -> tuple[str, tuple[str, ...]] | None:
+    prefix, sep, _ = text.partition("<")
+    name = prefix.strip()
+    if (
+        not sep
+        or not _QUALIFIED_NAME.fullmatch(name)
+        or skip_template_arguments(text, len(prefix)) != len(text)
+    ):
+        return None
+    if not text.endswith(">"):
+        return None
+    arguments = split_template_arguments(text)
+    return (name, arguments) if arguments is not None else None
+
+
+def _nested_template(argument: dict[str, Any]) -> dict[str, Any] | None:
+    nodes = ast_inner(argument)
+    while len(nodes) == 1 and isinstance(nodes[0], dict):
+        node = nodes[0]
+        if node.get("kind") == "TemplateSpecializationType":
+            return node
+        if node.get("kind") != "ElaboratedType":
+            break
+        nodes = ast_inner(node)
+    return None
+
+
+def _scalar_reference(
+    argument: dict[str, Any], written: str, bindings: _BINDINGS, names: dict[str, str]
+) -> tuple[str, str] | None:
+    nodes = ast_inner(argument)
+    if len(nodes) != 1 or nodes[0].get("kind") != "DeclRefExpr":
+        return None
+    ref = nodes[0]
+    decl = ref.get("referencedDecl") or {}
+    local = names.get(written)
+    if local is None or decl.get("kind") != "NonTypeTemplateParmDecl":
+        return None
+    info = ref.get("type") or {}
+    expected, depth, position = bindings[local]
+    if (info.get("desugaredQualType") or info.get("qualType")) != expected:
+        return None
+    # Clang can reuse the primary template's canonical parameter node. Use the
+    # actual identifier at this argument position and check its scalar type.
+    # A local AST reference, when present, must agree with the written binding.
+    if (key := decl.get("id")) in bindings and key != local:
+        return None
+    return f"non-type-parameter-{depth}-{position}", local
+
+
+def uses_bound_scalar(written: str, names: dict[str, str]) -> bool:
+    return bool(names.keys() & set(re.findall(r"\b[A-Za-z_]\w*\b", written)))
+
+
+def resolve_nested_argument(
+    argument: dict[str, Any],
+    written: str,
+    bindings: _BINDINGS,
+    names: dict[str, str],
+    *,
+    depth: int = 0,
+) -> tuple[str, set[str]] | None:
+    """Rebuild a template-id using its AST shape and source-level argument order."""
+    if depth >= 16:
+        return None
+    node = _nested_template(argument)
+    written_id = _template_id(written)
+    canonical_id = _template_id((argument.get("type") or {}).get("qualType") or "")
+    if node is None or written_id is None or canonical_id is None:
+        return None
+    spelled_name, spelled = written_id
+    canonical_name, canonical = canonical_id
+    if spelled_name.rsplit("::", 1)[-1] != canonical_name.rsplit("::", 1)[-1]:
+        return None
+    children = ast_inner(node)
+    if len(children) != len(canonical) or len(spelled) != len(canonical):
+        return None
+    arguments = []
+    used = set()
+    for child, spelling, original in zip(children, spelled, canonical, strict=True):
+        if (
+            not isinstance(child, dict)
+            or child.get("kind") != "TemplateArgument"
+            or child.get("isPack")
+        ):
+            return None
+        if child.get("isExpr"):
+            if (
+                resolved := _scalar_reference(child, spelling, bindings, names)
+            ) is None:
+                return None
+            argument_text, declaration = resolved
+            used.add(declaration)
+        elif nested := resolve_nested_argument(
+            child, spelling, bindings, names, depth=depth + 1
+        ):
+            argument_text, nested_used = nested
+            used.update(nested_used)
+        elif child.get("type") and not uses_bound_scalar(spelling, names):
+            argument_text = original
+        else:
+            return None
+        arguments.append(argument_text)
+    return f"{canonical_name}<{', '.join(arguments)}>", used
