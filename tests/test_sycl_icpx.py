@@ -205,6 +205,7 @@ def test_offline_linked_opencl_c_device_definition_removed(tmp_path, toolchain):
     [
         sycl_mixed_opencl.REGISTERED,
         sycl_mixed_opencl.INCOMPATIBLE_PROVIDER,
+        sycl_mixed_opencl.IMPORT_SIGNATURE_CHANGED,
         sycl_mixed_opencl.UNREGISTERED,
         sycl_mixed_opencl.PROPERTY_ONLY,
         sycl_mixed_opencl.REGISTRATION_REMOVED,
@@ -216,6 +217,7 @@ def test_offline_linked_opencl_c_device_definition_removed(tmp_path, toolchain):
     ids=[
         "registered",
         "incompatible_provider",
+        "import_signature_changed",
         "unregistered",
         "property_only",
         "registration_removed",

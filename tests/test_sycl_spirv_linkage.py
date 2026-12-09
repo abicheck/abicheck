@@ -315,6 +315,53 @@ def test_registered_export_signature_change_is_reported_once_for_callers():
 
 
 @pytest.mark.parametrize(
+    ("old_providers", "new_providers", "reported"),
+    [
+        (["i32 (i32)"], ["i32 (i32)"], True),
+        (["i32 (i32)"], ["i32 (i32)", "i32 (f32)"], False),
+        (["i32 (i32)"], ["i32 (i32)", None], False),
+        (["i32 (i32)", "i32 (f32)"], ["i32 (i32)"], False),
+        (["i32 (i16)"], ["i32 (i16)"], False),
+    ],
+    ids=[
+        "caller-only",
+        "matching-new-provider",
+        "unknown-new-provider",
+        "ambiguous-old-provider",
+        "already-incompatible",
+    ],
+)
+def test_kernel_import_signature_changes_against_unchanged_provider(
+    old_providers, new_providers, reported
+):
+    calls = {"kernel": {"defined": [], "required": ["twice"]}}
+    old = _row("spir64", ["kernel"], imports=("twice",), calls=calls)
+    new = _row("spir64", ["kernel"], imports=("twice",), calls=calls)
+    old["kernel_linkage"]["import_signatures"] = {"twice": "i32 (i32)"}
+    new["kernel_linkage"]["import_signatures"] = {"twice": "i32 (f32)"}
+    changes = compare_sycl_linkage(
+        [old, *map(_provider, old_providers)],
+        [new, *map(_provider, new_providers)],
+        set(),
+    )
+    assert [
+        (c.kind, c.symbol, c.field_name, c.old_value, c.new_value) for c in changes
+    ] == (
+        [
+            (
+                ChangeKind.SYCL_DEVICE_FUNCTION_ABI_CHANGED,
+                "twice",
+                "kernel on spir64",
+                "i32 (i32)",
+                "i32 (f32)",
+            )
+        ]
+        if reported
+        else []
+    )
+
+
+@pytest.mark.parametrize(
     ("old_signature", "new_signature", "old_observed", "reported"),
     [
         ("i16 (i16 signext)", "i16 (i16 zeroext)", True, True),

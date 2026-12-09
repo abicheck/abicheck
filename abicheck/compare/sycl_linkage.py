@@ -212,25 +212,46 @@ def compare_sycl_linkage(
         for name in sorted(available.intersection(current.announced or ())):
             signature = current.signatures.get(name)
             offered = after.signatures.get((target, name), set())
-            if not signature or not offered or None in offered or signature in offered:
+            if (
+                (target, name) in direct
+                or not signature
+                or not offered
+                or None in offered
+                or signature in offered
+            ):
                 continue
             old_signature = previous.signatures.get(name)
-            previously_provided = (
-                old_signature == signature
-                and name in (previous.announced or ())
-                and signature in before.signatures.get((target, name), set())
-            )
-            if (target, name) not in direct and (
-                previous.definitions.get(name) == signature or previously_provided
+            old_offered = before.signatures.get((target, name), set())
+            was_announced = name in (previous.announced or ())
+            offered_text = " | ".join(sorted(s for s in offered if s is not None))
+            if (
+                old_signature
+                and old_signature != signature
+                and was_announced
+                and old_offered == {old_signature}
             ):
-                changes.append(
-                    make_change(
-                        ChangeKind.SYCL_DEVICE_FUNCTION_ABI_CHANGED,
-                        symbol=name,
-                        field_name=f"{kernel} on {target}",
-                        old=signature,
-                        new=" | ".join(sorted(s for s in offered if s is not None)),
-                        description=f"SYCL kernel {kernel} on {target} requires a different signature for {name}.",
-                    )
+                old_value, new_value = old_signature, signature
+                description = (
+                    f"SYCL kernel {kernel} on {target} changed its import for {name} "
+                    f"to {signature}. Registered providers offer {offered_text}."
                 )
+            elif previous.definitions.get(name) == signature or (
+                was_announced
+                and old_signature == signature
+                and signature in old_offered
+            ):
+                old_value, new_value = signature, offered_text
+                description = f"SYCL kernel {kernel} on {target} requires a different signature for {name}."
+            else:
+                continue
+            changes.append(
+                make_change(
+                    ChangeKind.SYCL_DEVICE_FUNCTION_ABI_CHANGED,
+                    symbol=name,
+                    field_name=f"{kernel} on {target}",
+                    old=old_value,
+                    new=new_value,
+                    description=description,
+                )
+            )
     return changes
