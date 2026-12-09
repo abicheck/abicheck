@@ -217,25 +217,32 @@ class LlvmBitcodeAdapter:
         )
 
 
-class IntelFortranModuleAdapter:
-    """Standalone Intel Fortran compiler module."""
+@dataclass
+class FortranModuleAdapter:
+    """Standalone Fortran compiler module."""
 
-    format = "intel-fortran-module"
+    format: str
 
     def extract(self, request: NativeExtractRequest) -> AbiSnapshot:
         from ...errors import ValidationError
-        from ...extract.fortran_module import read_intel_fortran_module
+        from ...extract.fortran_module import (
+            read_gnu_fortran_module,
+            read_intel_fortran_module,
+        )
         from ...model import AbiSnapshot
 
         if request.headers or request.dump_manifest is not None or request.dwarf_only:
-            raise ValidationError(
-                "Intel Fortran modules do not accept host headers or DWARF"
-            )
+            raise ValidationError("Fortran modules do not accept host headers or DWARF")
+        evidence = (
+            read_gnu_fortran_module(request.path)
+            if self.format == "gnu-fortran-module"
+            else read_intel_fortran_module(request.path, request.includes)
+        )
         return AbiSnapshot(
             library=request.path.name,
             version=request.version,
             platform=self.format,
-            fortran_module=read_intel_fortran_module(request.path, request.includes),
+            fortran_module=evidence,
         )
 
 
@@ -247,5 +254,6 @@ DEFAULT_ADAPTERS: Mapping[str, BinaryFormatAdapter] = {
     "macho": MachoAdapter(),
     "spirv": SpirvAdapter(),
     "llvm-bitcode": LlvmBitcodeAdapter(),
-    "intel-fortran-module": IntelFortranModuleAdapter(),
+    "intel-fortran-module": FortranModuleAdapter("intel-fortran-module"),
+    "gnu-fortran-module": FortranModuleAdapter("gnu-fortran-module"),
 }

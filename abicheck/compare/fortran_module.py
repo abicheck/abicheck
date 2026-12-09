@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compare compiler-confirmed Fortran module names."""
+"""Compare named imports in Fortran compiler modules."""
 
 from ..detector_registry import registry
 from ..diff_helpers import make_change

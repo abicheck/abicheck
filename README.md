@@ -356,9 +356,10 @@ Snapshots, custom policies, rendering, and the CLI/API parity table: [Python API
 | Windows (PE/COFF) | ✅ | ✅ PDB (layout depth best-effort) | MinGW DLLs validated end-to-end; native MSVC+PDB verdicts experimental (non-blocking lane) |
 | macOS (Mach-O) | ✅ | — | Apple-clang dylibs validated end-to-end; no debug-info cross-check yet |
 
-For Intel Fortran version 13 `.mod` files, `abicheck compare old/m.mod new/m.mod`
-checks named imports confirmed by `ifx`. Set `ABICHECK_IFX` to select the compiler
-and pass dependency directories with `-I`. This check covers import names.
+Use `abicheck compare old/m.mod new/m.mod` to check named imports in Intel
+Fortran version 13 and GNU Fortran versions 14–16 module files. For Intel
+modules, set `ABICHECK_IFX` to select the verification compiler and pass
+dependency directories with `-I`.
 
 Details, including which toolchains each lane exercises: [Platform Support](https://abicheck.github.io/abicheck/reference/platforms/). What abicheck does *not* catch: [Limitations](https://abicheck.github.io/abicheck/learn/limitations/).
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compiler-confirmed named imports of a Fortran module."""
+"""Named imports exposed by a Fortran compiler module."""
 
 from dataclasses import dataclass
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Generate and compare a pair of Intel Fortran compiler modules."""
+"""Generate and compare a pair of Fortran compiler modules."""
 
 from __future__ import annotations
 
@@ -17,8 +17,15 @@ module witness
   use provider, only: alias => original
   implicit none
   private
-  public :: alias, stable, {entry}
+  public :: alias, stable, stable_generic, {entry}
   integer, parameter :: stable = 1, hidden = 2, {entry} = 3
+  interface stable_generic
+    module procedure implementation
+  end interface
+contains
+  integer function implementation()
+    implementation = stable
+  end function
 end module
 """
 _EXPECTED = {
@@ -27,10 +34,13 @@ _EXPECTED = {
 }
 
 
-def replay(out: Path, ifx: Path) -> dict[str, object]:
-    out, ifx = out.resolve(), ifx.resolve()
+def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]:
+    out, compiler = out.resolve(), compiler.resolve()
     command = [sys.executable, "-m", "abicheck"]
-    env = {**os.environ, "ABICHECK_IFX": str(ifx)}
+    env = dict(os.environ) if gnu else {**os.environ, "ABICHECK_IFX": str(compiler)}
+    module_option = "-J" if gnu else "-module"
+    syntax_option = "-fsyntax-only" if gnu else "-syntax-only"
+    driver = [str(compiler), "-fno-use-linker-plugin"] if gnu else [str(compiler)]
     modules, snapshots, witnesses = [], [], {}
     for side, entry in (("old", "retired"), ("new", "replacement")):
         directory = out / side
@@ -38,15 +48,15 @@ def replay(out: Path, ifx: Path) -> dict[str, object]:
         source = directory / "source.f90"
         source.write_text(_SOURCE.format(entry=entry))
         subprocess.run(
-            [str(ifx), "-syntax-only", "-module", str(directory), str(source)],
+            [*driver, syntax_option, module_option, str(directory), str(source)],
             check=True,
         )
         caller = directory / "caller.f90"
         caller.write_text(
-            "program caller\nuse witness, only: retired, alias, stable\nend program\n"
+            "program caller\nuse witness, only: retired, alias, stable, stable_generic\nend program\n"
         )
         witness = subprocess.run(
-            [str(ifx), "-syntax-only", "-I", str(directory), str(caller)],
+            [*driver, syntax_option, "-I", str(directory), str(caller)],
             capture_output=True,
             text=True,
             timeout=30,
@@ -85,9 +95,15 @@ def replay(out: Path, ifx: Path) -> dict[str, object]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--ifx", required=True, type=Path)
+    compilers = parser.add_mutually_exclusive_group(required=True)
+    compilers.add_argument("--ifx", type=Path)
+    compilers.add_argument("--gfortran", type=Path)
     args = parser.parse_args()
-    return int(not replay(args.out, args.ifx)["matches"])
+    return int(
+        not replay(args.out, args.gfortran or args.ifx, gnu=args.gfortran is not None)[
+            "matches"
+        ]
+    )
 
 
 if __name__ == "__main__":

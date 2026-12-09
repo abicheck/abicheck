@@ -1193,11 +1193,9 @@ def check_contracts_comparable(
     :func:`_unexplained_profile_fields`'s own docstring for the ordering
     itself).
 
-    **Common-root shift:** a header added outside, or every header removed
-    from one branch of, the declared tree moves the common root identities
-    are relative to (``"y/b.h"`` -> ``"b.h"``);
-    :func:`comparability_sequences.scope_header_delta` realigns the two
-    sides by directory prefix before attributing the change.
+    **Common-root shift:** when the header tree root changes,
+    :func:`comparability_sequences.scope_header_delta` realigns identities
+    by directory prefix before attributing the change.
 
     Profile drift is checked after extraction, when compiler and include facts are available.
     ``diagnostic=True`` returns a :class:`ComparabilityMismatch` instead of raising
@@ -1205,9 +1203,11 @@ def check_contracts_comparable(
     """
     if (old.platform == "spirv") != (new.platform == "spirv"):
         raise ValidationError("Standalone SPIR-V requires another standalone module")
-    fortran = "intel-fortran-module"
-    if (old.platform == fortran) != (new.platform == fortran):
-        raise ValidationError("Intel Fortran requires another Intel Fortran module")
+    fortran = {"intel-fortran-module", "gnu-fortran-module"}
+    if old.platform != new.platform and {old.platform, new.platform} & fortran:
+        raise ValidationError(
+            "Fortran module comparison requires the same compiler family"
+        )
     # Evaluate the checks in order so the first mismatch wins.
     checks: tuple[Callable[[], ComparabilityMismatch | None], ...] = (
         lambda: _check_dependency_scope_comparable(old, new),

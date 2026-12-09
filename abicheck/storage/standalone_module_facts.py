@@ -23,7 +23,7 @@ STANDALONE_MODULE_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
 _MODULE_LABELS = {
     "standalone_spirv": "Standalone SPIR-V",
     "llvm_bitcode": "LLVM bitcode",
-    "fortran_module": "Intel Fortran module",
+    "fortran_module": "Fortran module",
 }
 
 
