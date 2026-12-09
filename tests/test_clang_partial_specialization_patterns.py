@@ -411,6 +411,29 @@ def test_nested_scalar_expression_is_not_reported_as_a_forwarded_binding(
     assert not any(record["name"].startswith("Node<") for record in records)
 
 
+def _assert_sibling_ownership(pattern, symbol, record, types):
+    if pattern.name == "partial-forwarded-enum-parameter":
+        assert symbol == "Node<non-type-parameter-0-0, type-parameter-0-1 *>"
+        assert any(
+            record["name"] == "Node<non-type-parameter-0-0, const type-parameter-0-1 *>"
+            for record in types
+        )
+    elif pattern.name == "partial-deprecated-enum-parameter":
+        assert symbol.startswith("Node<non-type-parameter-0-0, ")
+        assert "Buffer<type-parameter-0-1, 1, void>" in symbol
+        assert record["deprecated"] == pattern.deprecated
+        assert any(
+            candidate["name"] == symbol.replace(", 1, void>", ", 2, void>")
+            for candidate in types
+        )
+    else:
+        assert symbol.endswith(f", {pattern.arguments.rsplit(' ', 1)[-1]}>")
+        sibling_value = pattern.sibling.rsplit(" ", 1)[-1]
+        assert any(
+            candidate["name"].endswith(f", {sibling_value}>") for candidate in types
+        )
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("pattern", PATTERNS, ids=lambda pattern: pattern.name)
 def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
@@ -584,20 +607,6 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             record["name"] == "Node<type-parameter-0-0[non-type-parameter-0-1]>"
             for record in types
         )
-    elif pattern.name == "partial-forwarded-enum-parameter":
-        assert symbol == "Node<non-type-parameter-0-0, type-parameter-0-1 *>"
-        assert any(
-            record["name"] == "Node<non-type-parameter-0-0, const type-parameter-0-1 *>"
-            for record in types
-        )
-    elif pattern.name == "partial-deprecated-enum-parameter":
-        assert symbol.startswith("Node<non-type-parameter-0-0, ")
-        assert "Buffer<type-parameter-0-1, 1, void>" in symbol
-        assert record["deprecated"] == pattern.deprecated
-        assert any(
-            candidate["name"] == symbol.replace(", 1, void>", ", 2, void>")
-            for candidate in types
-        )
     elif pattern.name == "partial-constrained-type":
         assert (
             symbol
@@ -745,7 +754,5 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     elif pattern.name == "partial-unsigned-max":
         assert symbol == "Node<type-parameter-0-0, static_cast<unsigned long>(-1)>"
     elif pattern.sibling:
-        assert symbol.endswith(f", {pattern.arguments.rsplit(' ', 1)[-1]}>")
-        sibling_value = pattern.sibling.rsplit(" ", 1)[-1]
-        assert any(record["name"].endswith(f", {sibling_value}>") for record in types)
+        _assert_sibling_ownership(pattern, symbol, record, types)
     assert "removed" in removals[0]["description"]
