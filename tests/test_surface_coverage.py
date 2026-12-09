@@ -155,3 +155,51 @@ def test_a_location_covers_whole_components_only() -> None:
         _rule(SurfaceDifference(("binary",), "elf.needed.0", 1, 2), change)
         == "kind_field"
     )
+
+
+def test_owner_rule_reads_only_record_findings() -> None:
+    # A function finding that happens to be named like a class explains nothing
+    # through ownership; a type finding with the same name does.
+    diff = _sym("_ZN6Widget7recolorEv")
+    assert _rule(diff, _change("func_removed", "Widget")) is None
+    assert _rule(diff, _change("type_vtable_changed", "Widget")) == "owner"
+
+
+class TestClassifyCoverageInvariants:
+    """Properties over a small exhaustive domain of differences and findings."""
+
+    DIFFS = (
+        _fn("_ZN6Widget7recolorEv"),
+        _sym("_ZN6Widget7recolorEv"),
+        _sym("_ZTV6Widget"),
+        _sym("free_fn"),
+        _sym("_ZThn16_N7Derived2f2Ev"),
+    )
+    CHANGES = (
+        _change("type_vtable_changed", "Widget"),
+        _change("func_removed", "Widget"),
+        _change("func_removed", "_ZN6Widget7recolorEv"),
+        _change("func_removed", "free_fn"),
+        _change("needed_added", "libz.so.1"),
+    )
+
+    @pytest.mark.parametrize("mask", range(1 << 5))
+    def test_order_length_and_finding_permutation(self, mask: int) -> None:
+        import itertools
+
+        changes = [c for i, c in enumerate(self.CHANGES) if mask >> i & 1]
+        base = classify_coverage(list(self.DIFFS), changes)
+        assert [c.difference for c in base] == list(self.DIFFS)
+        for perm in itertools.permutations(changes):
+            assert classify_coverage(list(self.DIFFS), list(perm)) == base
+
+    @pytest.mark.parametrize("mask", range(1 << 5))
+    def test_named_wins_over_owner(self, mask: int) -> None:
+        changes = [c for i, c in enumerate(self.CHANGES) if mask >> i & 1]
+        names = {c.symbol for c in changes}
+        for cov in classify_coverage(list(self.DIFFS), changes):
+            label = cov.difference.entity[-1]
+            if label in names:
+                assert cov.rule == "named"
+            if cov.rule is None:
+                assert label not in names

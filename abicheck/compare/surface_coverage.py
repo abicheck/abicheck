@@ -12,7 +12,8 @@ Rules, tried in order (the first that matches is recorded):
     A finding names an entity on the difference's identity chain (its
     mangled name, qualified name or leaf name).
 ``owner``
-    A finding names the record that *owns* the difference's entity: a
+    A finding *about a record* (catalog entity ``type``) names the record
+    that owns the difference's entity: a
     member function (``_ZN6Widget7recolorEv`` -> ``Widget``), a constructor
     or destructor placeholder, or class metadata (``_ZTV``/``_ZTI``/
     ``_ZTS``/``_ZTT``). A record finding (added, removed, layout, vtable)
@@ -35,6 +36,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from abicheck.compare.surface_delta import SurfaceDifference, entity_names
+from abicheck.model.change_catalog.assembled import REGISTRY
+from abicheck.model.change_catalog.dimensions import ChangeEntity
 from abicheck.model.owner_recovery import itanium_class_metadata_owner
 from abicheck.model.symbol_ownership import owning_scope_components
 from abicheck.model.synthetic_key import is_synthetic_dtor_key, synthetic_ctor_owner
@@ -65,6 +68,23 @@ class Coverage:
     @property
     def explained(self) -> bool:
         return self.rule is not None
+
+
+def record_finding_names(changes: Iterable[Any]) -> frozenset[str]:
+    """Names of the findings about a record (catalog entity ``type``).
+
+    Only these may explain a difference through the record that owns it: a
+    removed C function that happens to be called ``Widget`` says nothing
+    about ``api::Widget``'s members.
+    """
+    records = [
+        c for c in changes if REGISTRY.entity_for(_kind_value(c)) is ChangeEntity.TYPE
+    ]
+    return finding_names(records)
+
+
+def _kind_value(change: Any) -> str:
+    return str(getattr(change.kind, "value", change.kind))
 
 
 def finding_names(changes: Iterable[Any]) -> frozenset[str]:
@@ -129,12 +149,13 @@ def classify_coverage(
     """Each difference with the first rule that explains it (or ``None``)."""
     change_list = list(changes)
     named = finding_names(change_list)
-    kinds = frozenset(str(getattr(c.kind, "value", c.kind)) for c in change_list)
+    records = record_finding_names(change_list)
+    kinds = frozenset(_kind_value(c) for c in change_list)
     out: list[Coverage] = []
     for diff in differences:
         if entity_names(diff) & named:
             rule: str | None = "named"
-        elif owner_names(diff) & named:
+        elif owner_names(diff) & records:
             rule = "owner"
         elif _kind_covers(kinds, diff):
             rule = "kind_field"
@@ -150,4 +171,5 @@ __all__ = [
     "classify_coverage",
     "finding_names",
     "owner_names",
+    "record_finding_names",
 ]
