@@ -580,6 +580,23 @@ STEPS: tuple[Step, ...] = (
         description="DWARF/header parsing against real castxml + a C/C++ compiler",
     ),
     Step(
+        "standalone-module-coverage",
+        _py(
+            "pytest",
+            "tests/test_llvm_bitcode_cli.py",
+            "tests/test_fortran_module.py",
+            "-m",
+            "integration",
+            "--tb=short",
+            "-q",
+            "-rs",
+        ),
+        frozenset({FULL}),
+        env_defaults={"ABICHECK_MIN_EXECUTED": "5"},
+        precondition=_need_linux_and_all_bins("llvm-as", "gfortran"),
+        description="LLVM bitcode and GNU Fortran module CLI integrations",
+    ),
+    Step(
         "abiforge-matrices",
         _py(
             "pytest",
