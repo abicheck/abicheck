@@ -37,11 +37,11 @@ def test_intel_module_names_handle_reexports_and_reject_truncation():
         struct.pack("<4I", 17 + len(name), 12, 0, 0) + name + b"\0" for name in records
     )
     module = struct.pack("<HHII", 13, 1, 16, len(records)) + b"\0" * 4 + table
-    assert _intel_name_table(module) == (
-        16,
-        {"action": set(), "alias": {12}},
-        {"action": {12}},
-    )
+    index = _intel_name_table(module)
+    assert index.table == 16
+    assert index.definitions == {"action": set(), "alias": {12}}
+    assert index.generics == {"action": {12}}
+    assert index.providers == {"provider"}
     with pytest.raises(SnapshotError, match="Invalid Intel Fortran module name entry"):
         _intel_name_table(module[:-1])
 
@@ -272,6 +272,7 @@ def test_fortran_module_comparison_live_and_stored(tmp_path):
     module = binary["extensions"]["abicheck.fortran_module"]
     assert module["imports"] == [
         "alias",
+        "box",
         "enabled",
         "machine_argument",
         "machine_array",

@@ -86,8 +86,9 @@
       "abicheck/extract/export_table_read.py": "60fbf398e40df9cd48a9146ae1b79910cb7da865015a171405a727284848f7bd",
       "abicheck/extract/extraction_limitations.py": "c3fa55fc5bf7e22fcdb3c32df9165f8c4d4724395959f7e7f5446d3424066980",
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
+      "abicheck/extract/fortran_ifx_interfaces.py": "5db70226eafb26ebdb5f05b5b29e362aafc27635492b8e6c11607f1566ea9fce",
       "abicheck/extract/fortran_ifx_procedures.py": "3a579e85c21805ae869884565558359b9edc5bcd387dcfbbecf23c4112b961bd",
-      "abicheck/extract/fortran_module.py": "c0cd1dfaf53e4bf6df3203dacdbcf694c43a2dba1c84a5437586d4d5038e2302",
+      "abicheck/extract/fortran_module.py": "256e180052f1b8bd35cc5856cb98264306e3225f81facbef7669a53fa0eb9d9f",
       "abicheck/extract/fortran_record_layout.py": "c8380ea158c9e9986ac01874788df5beb3119f864f6598a4587baa9d4106b926",
       "abicheck/extract/header_ast_backend.py": "f4780958fa3781a21ea52af883047a2d175d3484d5b80b011ec7494029fb6696",
       "abicheck/extract/header_ast_cache_producers.py": "87cba35ec2efc3f933bb35c37d2f92080679d57d791d33e2417f637854e6fe81",
@@ -318,9 +319,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "da91d274d6c1d58037d1e2e0335d957daeeee4314eaf35307ddd5df390b82586",
+    "fingerprint": "211dbda435d182f3beaa645ae9ef61073d00b52e65797fbef0cf17bea2976705",
     "generation": 145,
-    "reason": "Verify named Intel Fortran generic member identifiers against version 13 procedure records"
+    "reason": "Observe Intel encoded operator interfaces and confirm their USE-associated imports"
   },
   "resolver": {
     "files": {

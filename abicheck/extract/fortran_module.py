@@ -29,11 +29,14 @@ from ..model.fortran_module import (
     FortranProcedure,
     FortranRecord,
 )
-from .fortran_ifx_procedures import IFX_PROCEDURE_TAGS, read_ifx_procedures
+from .fortran_ifx_interfaces import (
+    intel_generics,
+    intel_name_table as _intel_name_table,
+    intel_operators,
+)
+from .fortran_ifx_procedures import read_ifx_procedures
 
 _IDENTIFIER = re.compile(rb"[A-Za-z][A-Za-z0-9_]{0,62}")
-_INTEL_GENERIC_MEMBER = re.compile(rb"#([A-Za-z][A-Za-z0-9_]{0,62})\0")
-_TABLE_ROW = struct.Struct("<4I")
 _INTEL_INTEGER_KINDS = {5: 1, 6: 2, 7: 4, 8: 8}
 _INTEL_LOGICAL_KINDS = {0: 1, 1: 2, 2: 4, 3: 8}
 _INTEL_PARAMETER_TAG = 0x12
@@ -104,103 +107,6 @@ _GNU_SCALAR_PARAMETER = re.compile(
     rb"\(\s*(?P=type)\s+(?P=kind)\s+[^()]*\(\s*\)\s*\)\s+0\s+"
     rb"(?P<value>'-?[0-9]{1,39}'|[01])(?=[\s)])"
 )
-
-
-def _intel_name_table(
-    data: bytes,
-) -> tuple[int, dict[str, set[int]], dict[str, set[int]]]:
-    """Read the version 13 indexed-name table, including named generics and USE associations."""
-    if len(data) < 12 or data[:4] != b"\x0d\x00\x01\x00":
-        raise SnapshotError("Unsupported Intel Fortran module format")
-    table, count = struct.unpack_from("<II", data, 4)
-    if not 12 <= table <= len(data) or count > (len(data) - table) // 17:
-        raise SnapshotError("Invalid Intel Fortran module name table")
-    definitions: dict[str, set[int]] = {}
-    generics: dict[str, set[int]] = {}
-    cursor = table
-    for _ in range(count):
-        if cursor + _TABLE_ROW.size >= len(data):
-            raise SnapshotError("Truncated Intel Fortran module name entry")
-        size, definition, _, _ = _TABLE_ROW.unpack_from(data, cursor)
-        end = cursor + size
-        if (
-            not _TABLE_ROW.size < size <= len(data) - cursor
-            or not 12 <= definition < table
-        ):
-            raise SnapshotError("Invalid Intel Fortran module name entry")
-        name = data[cursor + _TABLE_ROW.size : end]
-        if not name.endswith(b"\0") or b"\0" in name[:-1]:
-            raise SnapshotError("Unterminated Intel Fortran module name entry")
-        is_generic = name.startswith(b"gen@")
-        spelling, sep, owner = name[:-1].removeprefix(b"gen@").partition(b"+")
-        owner, renamed, original = owner.partition(b"=")
-        if _IDENTIFIER.fullmatch(spelling) and (
-            not sep
-            or (
-                _IDENTIFIER.fullmatch(owner)
-                and (not renamed or _IDENTIFIER.fullmatch(original))
-            )
-        ):
-            key = spelling.decode("ascii").lower()
-            offsets = definitions.setdefault(key, set())
-            if is_generic:
-                generics.setdefault(key, set()).add(definition)
-            else:
-                offsets.add(definition)
-        cursor = end
-    if cursor != len(data):
-        raise SnapshotError("Unexpected bytes after Intel Fortran module name table")
-    return table, definitions, generics
-
-
-def _intel_generic_members(
-    data: bytes, table: int, offset: int, procedures: set[tuple[str, int]]
-) -> tuple[str, ...] | None:
-    # A v13 generic stores tag 15, a 32-bit member count, and ordered name/index pairs.
-    cursor = offset + 72
-    if cursor > table or data[offset + 63] != 15:
-        return None
-    count = struct.unpack_from("<I", data, offset + 64)[0]
-    if not 0 < count <= (table - cursor) // 7:
-        return None
-    members = set()
-    for _ in range(count):
-        target = _INTEL_GENERIC_MEMBER.match(data, cursor, table)
-        if target is None or target.end() + 4 > table:
-            return None
-        cursor = target.end()
-        name = target[1].decode("ascii").lower()
-        index = struct.unpack_from("<I", data, cursor)[0]
-        if (name, index) not in procedures or name in members:
-            return None
-        members.add(name)
-        cursor += 4
-    return tuple(sorted(members))
-
-
-def _intel_generics(
-    data: bytes,
-    table: int,
-    confirmed: set[str],
-    definitions: dict[str, set[int]],
-    generics: dict[str, set[int]],
-) -> tuple[FortranGeneric, ...]:
-    procedures = {
-        (name, struct.unpack_from("<I", data, offset + 56)[0])
-        for name, offsets in definitions.items()
-        for offset in offsets
-        if offset + 63 < table and data[offset + 63] in IFX_PROCEDURE_TAGS
-    }
-    result = []
-    for name in sorted(confirmed & generics.keys()):
-        alternatives = generics[name]
-        if len(alternatives) == 1:
-            members = _intel_generic_members(
-                data, table, next(iter(alternatives)), procedures
-            )
-            if members is not None:
-                result.append(FortranGeneric(name, members))
-    return tuple(result)
 
 
 def _intel_scalar_parameter(
@@ -280,7 +186,8 @@ def read_intel_fortran_module(path: Path, includes: Sequence[Path]) -> FortranMo
         raise SnapshotError(f"Cannot read Fortran module: {exc}") from exc
     if len(data) > _MAX_MODULE_BYTES:
         raise SnapshotError("Intel Fortran module exceeds the size limit")
-    table, definitions, generics = _intel_name_table(data)
+    index = _intel_name_table(data)
+    table, definitions = index.table, index.definitions
     candidates = sorted(definitions)
     compiler = shutil.which(os.environ.get("ABICHECK_IFX", "ifx"))
     if compiler is None:
@@ -310,6 +217,9 @@ def read_intel_fortran_module(path: Path, includes: Sequence[Path]) -> FortranMo
                     candidates[start : start + _BATCH_SIZE],
                 )
             )
+        operators = intel_operators(
+            syntax_command, source, path, includes, module, data, index
+        )
         machine_procedures = read_ifx_procedures(
             command, source, module, data, table, definitions, confirmed
         )
@@ -330,7 +240,8 @@ def read_intel_fortran_module(path: Path, includes: Sequence[Path]) -> FortranMo
         tuple(integers),
         logical_parameters=tuple(logicals),
         machine_procedures=machine_procedures,
-        generics=_intel_generics(data, table, confirmed, definitions, generics),
+        generics=intel_generics(data, index, confirmed),
+        operators=operators,
     )
 
 

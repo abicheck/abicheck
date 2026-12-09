@@ -34,7 +34,7 @@ contains
 {extra_procedures}
 end module
 """
-_GNU_PROCEDURES = """
+_OPERATOR_PROCEDURES = """
   logical function box_equal(left, right)
     type(box), intent(in) :: left, right
     box_equal = left%member == right%member
@@ -48,6 +48,10 @@ _GNU_PROCEDURES = """
     integer, intent(in) :: right
     left%member = right
   end subroutine
+"""
+_GNU_PROCEDURES = (
+    _OPERATOR_PROCEDURES
+    + """
   subroutine scale({keyword})
     integer, intent(in) :: {keyword}
   end subroutine
@@ -98,7 +102,10 @@ _GNU_PROCEDURES = """
 {explicit_callback}
   end subroutine
 """
-_INTEL_PROCEDURES = """
+)
+_INTEL_PROCEDURES = (
+    _OPERATOR_PROCEDURES
+    + """
   integer function from_count(count)
     integer, intent(in) :: count
     from_count = count
@@ -123,12 +130,16 @@ _INTEL_PROCEDURES = """
     end interface
   end subroutine
 """
+)
 _INTEL_EXPECTED = {
     ("fortran_module_generic_members_changed", "witness::stable_generic"),
     ("fortran_module_procedure_changed", "witness::machine_argument"),
     ("fortran_module_procedure_changed", "witness::machine_array"),
     ("fortran_module_procedure_changed", "witness::machine_callback"),
     ("fortran_module_procedure_changed", "witness::machine_result"),
+    ("fortran_module_name_removed", "witness::operator(==)"),
+    ("fortran_module_name_removed", "witness::operator(.match.)"),
+    ("fortran_module_name_removed", "witness::assignment(=)"),
 }
 _GNU_OPERATOR_INTERFACES = """
   public :: box, operator({not_equal})
@@ -162,16 +173,19 @@ _GNU_CALLBACK_INTERFACES = """
     end function
   end interface
 """
+_OPERATOR_CALLERS = {
+    "operator": _GNU_OPERATOR_CALLER.format(token="=="),
+    "defined_operator": _GNU_OPERATOR_CALLER.format(token=".match."),
+    "defined_assignment": "use witness, only: box, assignment(=)\ntype(box) :: item\nitem = 1\n",
+}
 _GNU_INTERFACE_CALLERS = {
+    **_OPERATOR_CALLERS,
     "keyword": "use witness, only: scale\ncall scale(first=1)\n",
     "result": (
         "use witness, only: measure\ncall accept(measure())\n"
         "contains\nsubroutine accept(value)\ninteger(kind=4) :: value\nend subroutine\n"
     ),
     "generic": "use witness, only: stable_generic\nprint *, stable_generic(1)\n",
-    "operator": _GNU_OPERATOR_CALLER.format(token="=="),
-    "defined_operator": _GNU_OPERATOR_CALLER.format(token=".match."),
-    "defined_assignment": "use witness, only: box, assignment(=)\ntype(box) :: item\nitem = 1\n",
     "arg_kind": "use witness, only: typed\ninteger :: member\ncall typed(member)\n",
     "rank": "use witness, only: shaped\nreal :: member(2)\ncall shaped(member)\n",
     "required": "use witness, only: omittable\ncall omittable()\n",
@@ -282,8 +296,6 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                         not_equal=".ne." if changed else "/="
                     )
                     + ("" if changed else _GNU_REMOVED_OPERATORS)
-                    if gnu
-                    else ""
                 ),
                 generic_member="    module procedure from_count" if not changed else "",
                 extra_procedures=_GNU_PROCEDURES.format(
@@ -352,14 +364,6 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                 "caller_added_optional",
                 "program caller\nuse witness, only: add_optional\ncall add_optional(1)\nend program\n",
             )
-            operator_controls[side] = _check_caller(
-                compiler_command,
-                directory,
-                "caller_stable_operator",
-                "program caller\n"
-                + _GNU_OPERATOR_CALLER.format(token="/=")
-                + "end program\n",
-            )
         else:
             variant_callers[side].update(
                 {
@@ -400,6 +404,25 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                 "caller_machine_stable",
                 "program caller\nuse witness, only: machine_stable\ncall machine_stable(1_4)\nend program\n",
             )
+            variant_callers[side].update(
+                {
+                    label: _check_caller(
+                        compiler_command,
+                        directory,
+                        f"caller_{label}",
+                        f"program caller\n{body}end program\n",
+                    )
+                    for label, body in _OPERATOR_CALLERS.items()
+                }
+            )
+        operator_controls[side] = _check_caller(
+            compiler_command,
+            directory,
+            "caller_stable_operator",
+            "program caller\n"
+            + _GNU_OPERATOR_CALLER.format(token="/=")
+            + "end program\n",
+        )
         module, snapshot = directory / "witness.mod", directory / "witness.json"
         subprocess.run(
             [*command, "dump", str(module), "-o", str(snapshot)], check=True, env=env
@@ -414,11 +437,11 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
     ok &= all(code == 0 for code in variant_callers["old"].values()) and all(
         code != 0 for code in variant_callers["new"].values()
     )
+    result["stable_operator_caller_exit"] = operator_controls
+    ok &= all(code == 0 for code in operator_controls.values())
     if gnu:
         result["added_optional_caller_exit"] = optional_callers
-        result["stable_operator_caller_exit"] = operator_controls
         ok &= all(code == 0 for code in optional_callers.values())
-        ok &= all(code == 0 for code in operator_controls.values())
     else:
         result["intel_stable_procedure_caller_exit"] = intel_procedure_controls
         ok &= all(code == 0 for code in intel_procedure_controls.values())

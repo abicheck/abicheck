@@ -89,7 +89,8 @@ class FortranModule:
     procedures: tuple[FortranProcedure, ...] = ()
     generics: tuple[FortranGeneric, ...] = ()
     records: tuple[FortranRecord, ...] = ()
-    # None denotes a compiler format or snapshot without operator evidence.
+    # None denotes missing operator evidence. A named operator with an empty
+    # specifics tuple has a confirmed import but an unresolved provider.
     operators: tuple[FortranGeneric, ...] | None = None
     logical_parameters: tuple[FortranLogicalParameter, ...] = ()
     machine_procedures: tuple[FortranMachineProcedure, ...] = ()

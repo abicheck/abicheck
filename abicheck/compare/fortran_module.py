@@ -285,8 +285,16 @@ def _diff_interfaces(before: FortranModule, after: FortranModule) -> list[Change
     old_generics = {entry.name: entry.specifics for entry in before.generics}
     new_generics = {entry.name: entry.specifics for entry in after.generics}
     if before.operators is not None and after.operators is not None:
-        old_generics.update((entry.name, entry.specifics) for entry in before.operators)
-        new_generics.update((entry.name, entry.specifics) for entry in after.operators)
+        old_generics.update(
+            (entry.name, entry.specifics)
+            for entry in before.operators
+            if entry.specifics
+        )
+        new_generics.update(
+            (entry.name, entry.specifics)
+            for entry in after.operators
+            if entry.specifics
+        )
     procedures = [
         make_change(
             ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED,
