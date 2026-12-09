@@ -601,8 +601,8 @@ def diff_embedded_build_source(
     new_surface = new_pack.source_abi if new_pack else None
     _src: list[Change] = []
     if old_surface is not None and new_surface is not None:
+        from ..compare.sycl_source_diff import diff_sycl_device_source
         from .source_diff import diff_source_abi
-        from .sycl_source_diff import diff_sycl_device_source
 
         _src = diff_source_abi(old_surface, new_surface)
         source_changes = _src + diff_sycl_device_source(old_surface, new_surface)

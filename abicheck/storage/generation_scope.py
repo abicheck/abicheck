@@ -129,10 +129,10 @@ RESOLVER_SEMANTIC_FILES: tuple[str, ...] = (
     "abicheck/model/fundamental_type.py",
 )
 
-#: The directory whose every module is in the source-tier scope: the L4 source
-#: extractors (ADR-030 D3). Derived from the tree, so a new backend is in scope
-#: without a list edit.
+#: L4 source extractors (ADR-030 D3). Both locations are scoped from the tree
+#: so a new source backend is in scope without a list edit.
 SOURCE_EXTRACTOR_DIR = "abicheck/buildsource/source_extractors"
+_SOURCE_OWNER_DIR = "abicheck/extract/source"
 
 #: The L4 replay/link producers and the L5 graph producers and folds that decide
 #: what the source tier records for a build tree (ADR-062 D2 amendment). These
@@ -149,7 +149,7 @@ SOURCE_TIER_FILES: tuple[str, ...] = (
     "abicheck/buildsource/source_replay.py",
     "abicheck/buildsource/source_replay_shared.py",
     "abicheck/buildsource/source_replay_pool.py",
-    "abicheck/buildsource/sycl_source_replay.py",
+    "abicheck/buildsource/sycl_source_inputs.py",
     "abicheck/buildsource/clang_ast_run.py",
     # L5: the shared clang AST pass and the graph families it folds
     "abicheck/buildsource/l5_ast_pass.py",
@@ -235,7 +235,12 @@ def _rel(path: Path) -> str:
 
 def _extractor_files() -> tuple[str, ...]:
     """Every extractor-scope file, repo-relative and sorted."""
-    found: set[Path] = set((PACKAGE_ROOT / "extract").rglob("*.py"))
+    source_owner = REPO_ROOT / _SOURCE_OWNER_DIR
+    found = {
+        path
+        for path in (PACKAGE_ROOT / "extract").rglob("*.py")
+        if not path.is_relative_to(source_owner)
+    }
     for pattern in EXTRACTOR_ROOT_GLOBS:
         found.update(PACKAGE_ROOT.glob(pattern))
     found.update(PACKAGE_ROOT / rel for rel in EXTRACTOR_EXTRA_FILES)
@@ -247,14 +252,14 @@ def _extractor_files() -> tuple[str, ...]:
 def _source_files() -> tuple[str, ...]:
     """Every source-tier file, repo-relative and sorted.
 
-    The ``source_extractors/`` directory is derived from the tree, so a new
-    backend is in scope without a list edit. :data:`SOURCE_TIER_FILES` is
-    explicit.
+    The source extractor directories are derived from the tree.
+    :data:`SOURCE_TIER_FILES` lists the other source-tier modules.
     """
     found: set[str] = set(SOURCE_TIER_FILES)
     found.update(
         _rel(p)
-        for p in (REPO_ROOT / SOURCE_EXTRACTOR_DIR).rglob("*.py")
+        for directory in (SOURCE_EXTRACTOR_DIR, _SOURCE_OWNER_DIR)
+        for p in (REPO_ROOT / directory).rglob("*.py")
         if p.is_file() and "__pycache__" not in p.parts
     )
     # A module that decides resolver semantics keeps its one owner: the
@@ -267,8 +272,8 @@ def scope_files(axis: str) -> tuple[str, ...]:
     """The repo-relative source files that define *axis*'s semantics, sorted.
 
     ``axis`` is ``"extractor"``, ``"resolver"`` or ``"source"``. The extractor
-    set is derived from the tree, so a new ``extract/`` module is in scope
-    without a list edit. The resolver set is the explicit
+    set is derived from the tree outside the source-tier directory. The
+    resolver set is the explicit
     :data:`RESOLVER_SEMANTIC_FILES`. The source set is
     :func:`_source_files`. The three sets are disjoint, so an L4/L5 edit does
     not move the extractor axis and an extractor edit does not move the source

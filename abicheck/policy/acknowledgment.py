@@ -223,6 +223,7 @@ class Acknowledgment:
             change_kind=self.change_kind,
             finding_id=self.finding_id,
             expires=self.expires,
+            match_sycl_device_symbol=False,
         )
 
     def is_expired(self, today: date | None = None) -> bool:
