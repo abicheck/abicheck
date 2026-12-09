@@ -4,7 +4,7 @@
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
       "abicheck/ctf_metadata.py": "97413edf3222a6c2355d3c7f8731859f759411a58876c211713c616a4fc3d689",
       "abicheck/dumper.py": "496a4f00cadb3618055e998afcfa7f7152cccf1563e50ad58ed0df1afde0407c",
-      "abicheck/dumper_clang.py": "4f7857e1774ab9e007078be7b793b7a899b624ca325a47f179653696c4310568",
+      "abicheck/dumper_clang.py": "df9e97783cd4037b1887461b983804db089bef52f257481c6c18b1aecd734a95",
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
       "abicheck/dwarf_metadata.py": "3fefe9d61665167cf9b4f2d622ad62e0c259fce6efc3f969a7f7b0ddd123a332",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
@@ -123,7 +123,7 @@
       "abicheck/extract/headers/castxml/deleted_comparison_join.py": "33b7b8fa5927b0b5e4cb84c0244ea2e4651d3e89dd903a7ca55c4c499edb3aac",
       "abicheck/extract/headers/castxml/dumper.py": "97c3f11cdcfe1a84bb5b6850f20bb0dc8b2eeb477137100eb7cad4722feb2d0e",
       "abicheck/extract/headers/castxml/duplicate_declarations.py": "9cf305f79042933d13bb26b2a06a8249c5811249a8e2638ab7a7ab7fdf1cab1d",
-      "abicheck/extract/headers/castxml/enums.py": "5e68d9869af3637e91d886703db9db2dba558878d176c3bb542c7377b256bf7e",
+      "abicheck/extract/headers/castxml/enums.py": "02b124d96df1a29e63969ad3e4ab7b9683ddb66cb1e9399ae1b79285c83d387e",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "d4c178cb8eaa1bf7096ed661f1dfe299b54cd5db3c5cf9bf9dc883923679d3be",
       "abicheck/extract/headers/castxml/function_type_cc.py": "629328f9a0e9c3842ef43c05e11ef3f781b9f5c351e3f14638ce54b91e36405a",
       "abicheck/extract/headers/castxml/functions.py": "99757ec9a88947f6706ca299b83b9d14f09fd0d0f9d18b37ef7c6f1f0d83dea2",
@@ -137,7 +137,7 @@
       "abicheck/extract/headers/castxml/preprocessed_text.py": "d40631c22b1b179d9670bc28a30b10a074ab0444208b46552b87a1079ce57a1f",
       "abicheck/extract/headers/castxml/probe.py": "aa1cc5af4a398c365bf724bbe42dda0406001fbdb54183962559e8093aca8ac9",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
-      "abicheck/extract/headers/castxml/records.py": "f79fc1722b37c0d5d7e07271fcce70918b540bf837d92ed581885dcb90887f93",
+      "abicheck/extract/headers/castxml/records.py": "c0b5be143fc9a29f265ee31a33a09281e858208f8b1be6c1dda4db3373cc5428",
       "abicheck/extract/headers/castxml/return_by_value.py": "ae971f623115ab52d426302bccff7a825b0dfea42578b3a54d571d46982e5c8c",
       "abicheck/extract/headers/castxml/scope.py": "41cecc8dd996c10a58c022e5dca4003cce9d7775adf674b339cc199fb59297c7",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
@@ -167,7 +167,7 @@
       "abicheck/extract/headers/clang/deleted_comparisons.py": "51ad9e5a9e293536269dc3fe320b2c38bf7a88497ceec2e6c3378e980e058766",
       "abicheck/extract/headers/clang/embedded_aggregates.py": "ee10f4bfd1c3d986b0730ca2417d90bd99da0e34435ad465b2782ee24cfb6adc",
       "abicheck/extract/headers/clang/enum_probe.py": "a18abf33db3df7608636b97e1ab70e702551cadbfbf1b3d7e273d7055056365c",
-      "abicheck/extract/headers/clang/enums.py": "2d6bb3f69ea7042958f42adca67d59ed6947c58ea61a9dc47becfee0d4c85ed5",
+      "abicheck/extract/headers/clang/enums.py": "e7686ec663d76873ca69b0b4bbb951fe4bfb14f865409b0dc532f7f1f8a03bde",
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "796d513a38cf868a709a266c69588f95fbefb5aacdb3ae4ff2d46efd89e049b4",
@@ -203,7 +203,7 @@
       "abicheck/extract/headers/clang/qualifiers.py": "5b4649c16b1b33739ba74f6e4b59711be56b8d4998192be1a79c070019dc3c8b",
       "abicheck/extract/headers/clang/record_layout_dump.py": "b13e605f68dcac20acfbe519f530608f05b4a7d83efde2c72e83cb4cde925eea",
       "abicheck/extract/headers/clang/record_reexports.py": "71829c9c9cb9a42b7620a679f578c1236ec1db0daac939103efc8461c10eed78",
-      "abicheck/extract/headers/clang/records.py": "0e479db941973f4f91036bb6117077fc365983790861ded9358eca3a1a5093e0",
+      "abicheck/extract/headers/clang/records.py": "2907e503771a12d6ef2a42cab3c3e38e56f897966d9d149bae4b44657ef98b7c",
       "abicheck/extract/headers/clang/redeclarations.py": "a721440b183b81c24d1faad4c75dbb2241d28bc29c64792d79f99863b56029c8",
       "abicheck/extract/headers/clang/restrict_spelling.py": "309efe53d934303354ef102e0b223363a099c164b2000727e4f591998afa2ec7",
       "abicheck/extract/headers/clang/return_type.py": "6d4388b022d03180f3fcf17dc4e01c2d8b97f00e92a1f38ec7e753abd8cc92bd",
@@ -323,9 +323,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "4f56c17f016be715188927e31767e89811a688a2d0b1f61f2a20eacc96d12965",
+    "fingerprint": "a54885033c61c9c261fd0b6a2119d2c2d0b7e031ef93755cebab9a05b2284d8d",
     "generation": 145,
-    "reason": "Measure unnamed enum widths in compiler-observed concrete instantiations"
+    "reason": "Retain reserved type spellings under declared header provenance"
   },
   "resolver": {
     "files": {

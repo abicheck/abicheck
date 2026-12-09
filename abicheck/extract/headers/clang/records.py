@@ -146,7 +146,12 @@ def parse_types(
         if is_builtin_file(entry.file):
             continue
         name = str(node.get("name", "")) or anon_names.get(str(node.get("id", "")), "")
-        if not name or name.startswith("__"):
+        if not name or (
+            name.startswith("__")
+            and not decl_is_public(
+                entry, pub_header_segs, pub_dir_segs, have_public_set
+            )
+        ):
             continue
         identity = "::".join([*entry.scope, name]) if entry.scope else name
         if (msg := clang_deprecated_message(node)) is not None:  # most recent wins

@@ -63,6 +63,7 @@ from .context import CastxmlParserContext
 from .data_size import data_size_bits
 from .location import (
     access_level,
+    decl_is_public,
     deprecation_marker as _deprecation_marker,
     is_builtin_element,
     optional_int_attr,
@@ -139,7 +140,7 @@ def is_public_record_type(ctx: CastxmlParserContext, el: Any) -> bool:
     name = el.get("name", "")
     if not name or el.get("artificial") == "1":
         return False
-    if name.startswith("__"):
+    if name.startswith("__") and not decl_is_public(ctx, el):
         return False
     # Skip compiler built-ins and command-line synthetic types
     if is_builtin_element(ctx, el):

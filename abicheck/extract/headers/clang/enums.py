@@ -58,6 +58,7 @@ def parse_enums(
     enums: list[_Decl],
     evaluate_int: IntEvaluator,
     underlying_types: dict[str, str] | None = None,
+    declared_header: Callable[[_Decl], bool] | None = None,
 ) -> list[EnumType]:
     result: list[EnumType] = []
     typedef_names_by_enum_id: dict[str, str] = {}
@@ -82,9 +83,10 @@ def parse_enums(
         name = str(node.get("name", "")) or typedef_names_by_enum_id.get(
             str(node.get("id", "")), ""
         )
-        if name.startswith("__") or (
-            not name and entry.access in ("private", "protected")
-        ):
+        if (
+            name.startswith("__")
+            and (declared_header is None or not declared_header(entry))
+        ) or (not name and entry.access in ("private", "protected")):
             continue
         members: list[EnumMember] = []
         # C/C++ enumerator values auto-increment from the previous one

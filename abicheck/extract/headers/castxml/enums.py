@@ -32,6 +32,7 @@ from ....name_classification import strip_anonymous_type_location
 from ..scope_segments import flat_names
 from .context import CastxmlParserContext
 from .location import (
+    decl_is_public,
     deprecation_marker as _deprecation_marker,
     is_builtin_element,
     source_location,
@@ -47,7 +48,7 @@ def parse_enums(ctx: CastxmlParserContext) -> list[EnumType]:
     enums = []
     for el in ctx.enum_els:
         name = strip_anonymous_type_location(el.get("name", ""))
-        if name.startswith("__") or (
+        if (name.startswith("__") and not decl_is_public(ctx, el)) or (
             not name and el.get("access") in ("private", "protected")
         ):
             continue

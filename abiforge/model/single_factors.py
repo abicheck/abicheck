@@ -256,6 +256,15 @@ HEADERS = (
         since=2017,
     ),
     HeaderEdit(
+        "declared-header-reserved-types",
+        "class-specifier",
+        "namespace vendor { enum class __Mask { output = 4 }; struct __State { int value; }; }",
+        "namespace vendor { enum class __Mask { output = 8 }; struct __State {}; }",
+        "static_assert(static_cast<int>(vendor::__Mask::output) == 4); "
+        "int read(vendor::__State state) { return state.value; }",
+        since=2017,
+    ),
+    HeaderEdit(
         "alignment",
         "alignment-specifier",
         "struct alignas(8) S{char x;};",

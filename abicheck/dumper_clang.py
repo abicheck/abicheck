@@ -1184,6 +1184,7 @@ class _ClangAstParser:
             self._enums,
             _evaluated_int_value,
             self.enum_underlying_types,
+            self._decl_is_public,
         )
 
     def parse_typedefs(self) -> dict[str, str]:
