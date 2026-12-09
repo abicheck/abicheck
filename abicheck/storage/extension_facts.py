@@ -34,23 +34,17 @@ from .dwarf_layout_facts import collect_bitfield_units, restore_bitfield_units
 from .extension_fact_catalog import (
     BINARY_PURITY,
     BINARY_SHA256,
-    CLASS_TEMPLATE_DEFINED,
-    CLASS_TEMPLATE_MIN_ARGS,
     CU_STACK_PROTECTOR,
-    CXX_CONCEPT_CONSTRAINTS,
     CXX_CONCEPT_HEADER_SCAN,
-    CXX_DEDUCTION_GUIDES,
     CXX_TEMPLATE_DEFAULTS,
     ELF_RTTI_ACCESS,
     ELF_VTT_ENTRIES,
-    ENUM_USING_BINDINGS,
     EXPORT_READ,
     EXTENSION_FACTS,
     FINAL_MEMBER_FUNCTIONS,
     LEGACY_BITFIELD_UNITS,
     MACHO_OBJECT_SIZES,
     NOEXCEPT_UNOBSERVED,
-    PACK_INDEX_CONSTANT_VALUES,
     PLAIN_CHAR_ENCODINGS,
     STD_REEXPORTS,
     TYPEDEF_ORIGINS,
@@ -59,8 +53,7 @@ from .extension_fact_catalog import (
     ReaderSemantics,
 )
 from .function_extension_facts import FUNCTION_FACTS
-from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
-from .module_reexports import MODULE_REEXPORTS
+from .header_extension_tables import HEADER_TABLES as _HEADER_TABLES
 from .record_extension_values import (
     RECORD_EXTENSION_FIELDS as _RECORD_FACTS,
     VARIABLE_EMBEDDED_AGGREGATES,
@@ -749,20 +742,6 @@ def apply_model_extension_facts(snap: Any) -> None:
         "snapshot's cxx_concept_header_scan extension fact is unreadable: "
         + "; ".join(str(d) for d in scan.diagnostics)
     )
-
-
-_HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
-    ("enum_using_bindings", ENUM_USING_BINDINGS),
-    ("module_reexports", MODULE_REEXPORTS),
-    ("pack_index_constant_values", PACK_INDEX_CONSTANT_VALUES),
-    ("lambda_call_static", LAMBDA_CALL_STATIC),
-    ("lambda_call_kinds", LAMBDA_CALL_KINDS),
-    ("cxx_concept_constraints", CXX_CONCEPT_CONSTRAINTS),
-    ("cxx_deduction_guides", CXX_DEDUCTION_GUIDES),
-    ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),
-    ("class_template_defined", CLASS_TEMPLATE_DEFINED),
-    ("cxx_template_defaults", CXX_TEMPLATE_DEFAULTS),
-)
 
 
 def _apply_header_tables(snap: Any) -> None:

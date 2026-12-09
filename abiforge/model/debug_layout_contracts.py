@@ -88,3 +88,21 @@ PUBLIC_TEMPLATE_PARAMETER_CLIENT = """
 #include "api.hpp"
 static_assert(sizeof(Public) == 2 * sizeof(int), "frozen value layout");
 """
+
+
+def public_record_reexport_header(*, remove: bool) -> str:
+    """Two same-leaf templates with only one publicly imported declaration."""
+    member = "" if remove else "T tracked;"
+    return f"""
+namespace sample {{
+namespace detail {{ template<class T> struct Record {{ T retained; {member} }}; }}
+namespace impl {{ template<class T> struct Record {{ T retained; {member} }}; }}
+using detail::Record;
+}}
+"""
+
+
+PUBLIC_RECORD_REEXPORT_CLIENT = """
+#include "api.hpp"
+int field(sample::Record<int> value) { return value.tracked; }
+"""

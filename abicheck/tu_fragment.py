@@ -30,7 +30,7 @@ TuFragment`` call sites (tests included) keep working unchanged.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
@@ -104,6 +104,7 @@ class TuFragment:
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
+    public_record_reexports: dict[str, str] | None = None
     std_reexports: dict[str, str] | None = None
     extraction_provenance: dict[str, Any] | None = field(default=None, kw_only=True)
 
@@ -161,6 +162,7 @@ class MergedTuFragments:
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
+    public_record_reexports: dict[str, str] | None = None
     #: Union of the TUs' tables (:func:`merged_std_reexports`): None when any TU
     #: is unmodelled or two TUs bind one name to different targets.
     std_reexports: dict[str, str] | None = None
@@ -227,3 +229,51 @@ def merge_public_tables(
             if merged.setdefault(declared, target) != target:
                 return None
     return dict(sorted(merged.items())) if seen else None
+
+
+#: Sentinel written into a merged manifest's ``ast_toolchain["resolved_lang_mode"]``
+#: (never a real ``"c"``/``"c++"`` tag) when the contributing TUs genuinely
+#: disagree on it -- an ordinary mixed-language manifest, not an error.
+#: ``dumper_toolchain._resolve_standard_provenance`` recognizes this exact
+#: value and returns ``None`` outright rather than falling back to a static
+#: re-derivation that can be confidently *wrong* (not just unknown) for a TU
+#: whose language mode came from something invisible to the manifest's
+#: combined public headers (Codex review, fresh evidence). See
+#: ``merge_ast_toolchain`` for the merge.
+_HETEROGENEOUS_LANG_MODE = "heterogeneous"
+
+
+def merge_ast_toolchain(ordered: Sequence[TuFragment]) -> dict[str, str]:
+    """Return shared toolchain provenance for a non-empty sequence of TUs."""
+    representative = ordered[0]
+    # A shared toolchain can resolve language mode separately for C and C++
+    # TUs. A representative TU would mislabel the rest of a mixed manifest.
+    #
+    # Merely *dropping* the key when it's not unanimous (an earlier version
+    # of this fix) is not safe either: dropping it makes
+    # ``_resolve_standard_provenance`` fall back to its static
+    # re-derivation (``_resolve_force_cpp`` over the manifest's combined,
+    # *public/declared* headers alone) -- which can be confidently *wrong*,
+    # not merely uninformed, for a TU whose C++-ness comes only from a
+    # private forced include invisible to those public headers (Codex
+    # review, fresh evidence). A merged manifest genuinely known to mix
+    # language modes must not let that static re-derivation guess at all.
+    # ``_HETEROGENEOUS_LANG_MODE`` is a sentinel value (never a real
+    # ``"c"``/``"c++"`` tag) that ``_resolve_standard_provenance`` (see its
+    # own docstring) recognizes and treats as "cannot determine this at
+    # all" -- skipping *both* the forced-``gnu11``-literal path and the
+    # probe-fallback path, returning ``None`` outright, the same honest
+    # "unknown" this field didn't exist to improve on before this PR, not
+    # a new failure mode and not a wrong guess either.
+    lang_modes = {
+        f.ast_toolchain["resolved_lang_mode"]
+        for f in ordered
+        if "resolved_lang_mode" in f.ast_toolchain
+    }
+    merged_ast_toolchain = representative.ast_toolchain
+    if len(lang_modes) > 1:
+        merged_ast_toolchain = {
+            **representative.ast_toolchain,
+            "resolved_lang_mode": _HETEROGENEOUS_LANG_MODE,
+        }
+    return merged_ast_toolchain

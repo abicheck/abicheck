@@ -60,6 +60,7 @@ _BELOW_HEADERS = _BELOW_BUILD | {
     "std_reexports",
     "cxx_deduction_guides",
     "module_reexports",
+    "public_record_reexports",
     "from_headers",
     "declarations.types",
     "declarations.enums",

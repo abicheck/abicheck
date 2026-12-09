@@ -16,8 +16,10 @@ from abicheck.cli import main
 from abicheck.model import AbiSnapshot, RecordType, ScopeOrigin
 from abicheck.serialization import load_snapshot, snapshot_to_json
 from abiforge.model.debug_layout_contracts import (
+    PUBLIC_RECORD_REEXPORT_CLIENT,
     PUBLIC_TEMPLATE_PARAMETER_CLIENT,
     PUBLIC_TEMPLATE_PARAMETER_PROVIDER,
+    public_record_reexport_header,
     public_template_parameter_header,
 )
 
@@ -182,3 +184,69 @@ def test_all_contract_keeps_internal_layout_churn(tmp_path: Path) -> None:
             assert any(
                 change["kind"] == "type_size_changed" for change in payload["changes"]
             )
+
+
+@pytest.mark.skipif(_CLANG is None, reason="requires Clang")
+def test_public_using_exposes_only_its_exact_template_target(tmp_path: Path) -> None:
+    assert _CLANG is not None
+    runner = CliRunner()
+    paths: list[str] = []
+    for side in ("old", "new"):
+        directory = tmp_path / side
+        directory.mkdir()
+        header = directory / "api.hpp"
+        header.write_text(public_record_reexport_header(remove=side == "new"))
+        client = directory / "client.cpp"
+        client.write_text(PUBLIC_RECORD_REEXPORT_CLIENT)
+        compiled = subprocess.run(
+            [_CLANG, "-std=c++17", "-fsyntax-only", str(client)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if side == "old":
+            assert compiled.returncode == 0, compiled.stderr
+        else:
+            assert compiled.returncode != 0 and "tracked" in compiled.stderr
+        path = directory / "snap.json"
+        run = runner.invoke(
+            main,
+            [
+                "dump",
+                "-H",
+                str(header),
+                "--set",
+                "compile.frontend=clang",
+                "--set",
+                "compile.lang=c++",
+                "--set",
+                "compile.std=c++17",
+                "-o",
+                str(path),
+            ],
+        )
+        assert run.exit_code == 0, run.output
+        assert load_snapshot(path).public_record_reexports == {
+            "sample::Record": "sample::detail::Record"
+        }
+        paths.append(str(path))
+
+    report = tmp_path / "compare.json"
+    run = runner.invoke(
+        main, ["compare", *paths, "--contract", "public", "-o", f"json={report}"]
+    )
+    assert report.exists(), run.output
+    payload = json.loads(report.read_text())
+    assert payload["verdict"] == "BREAKING"
+    kept = {
+        (change["symbol"], change["contract_relevance"])
+        for change in payload["changes"]
+        if change["kind"] == "type_field_removed"
+    }
+    assert kept == {("sample::detail::Record", "IN_CONTRACT")}
+    excluded = {
+        (change["symbol"], change["contract_relevance"])
+        for change in payload["surface_scope"]["out_of_surface_changes"]
+        if change["kind"] == "type_field_removed"
+    }
+    assert excluded == {("sample::impl::Record", "PROVEN_OUT_OF_CONTRACT")}

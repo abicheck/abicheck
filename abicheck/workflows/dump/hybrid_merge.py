@@ -676,6 +676,7 @@ def merge_snapshots(castxml_snap: AbiSnapshot, clang_snap: AbiSnapshot) -> AbiSn
         ),
         enum_using_bindings=castxml_snap.enum_using_bindings,
         module_reexports=clang_snap.module_reexports,
+        public_record_reexports=clang_snap.public_record_reexports,
         # Only clang models concepts; its table (None when not modelled) wins.
         cxx_concept_constraints=clang_snap.cxx_concept_constraints,
         cxx_deduction_guides=clang_snap.cxx_deduction_guides,

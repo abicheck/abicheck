@@ -72,6 +72,7 @@ from .record_extension_values import (
     RECORD_EXTENSION_FIELDS,
     VARIABLE_EMBEDDED_AGGREGATES,
 )
+from .record_reexports import ENUM_USING_BINDINGS, PUBLIC_RECORD_REEXPORTS
 from .standalone_module_facts import STANDALONE_MODULE_FACTS
 from .sycl_extension_facts import ELF_SYCL_FACTS
 
@@ -343,26 +344,6 @@ PACK_INDEX_CONSTANT_VALUES: ExtensionFact[dict[str, str]] = ExtensionFact(
     owner="ADR-062",
     encode=validated_str_map,
     decode=validated_str_map,
-)
-
-
-def _enum_using_bindings(value: Any) -> dict[str, dict[str, str] | None]:
-    if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
-        raise TypeError("expected a map from scope name to enumerator bindings")
-    return {
-        scope: None if row is None else validated_str_map(row)
-        for scope, row in sorted(value.items())
-    }
-
-
-ENUM_USING_BINDINGS: ExtensionFact[dict[str, dict[str, str] | None]] = ExtensionFact(
-    name="abicheck.enum_using_bindings",
-    section="debug",
-    semantics=ReaderSemantics.OPTIONAL,
-    absent_reads_as="enumerator imports were not observed",
-    owner="ADR-062",
-    encode=_enum_using_bindings,
-    decode=_enum_using_bindings,
 )
 
 
@@ -768,6 +749,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         LAMBDA_CALL_KINDS,
         ENUM_USING_BINDINGS,
         MODULE_REEXPORTS,
+        PUBLIC_RECORD_REEXPORTS,
         CXX_CONCEPT_HEADER_SCAN,
         CXX_CONCEPT_CONSTRAINTS,
         CXX_DEDUCTION_GUIDES,

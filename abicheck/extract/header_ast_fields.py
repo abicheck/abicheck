@@ -50,6 +50,7 @@ from .headers.clang.module_exports import stamp_module_exports
 from .headers.clang.nested_callable_aliases import (
     clang_nested_callable_alias_signatures,
 )
+from .headers.clang.record_reexports import record_reexports
 from .headers.clang.template_default_entries import (
     public_class_template_arities,
     public_defined_class_templates,
@@ -292,6 +293,29 @@ class PrenormalizedHeaderAst:
     normalized_fields: HeaderAstFields
 
 
+def _record_reexports(parser: object, producer: str) -> dict[str, str] | None:
+    root = getattr(parser, "_root", None)
+    if (
+        producer != "clang"
+        or not isinstance(root, dict)
+        or not getattr(parser, "_is_cxx", False)
+        or not getattr(parser, "_have_public_set", False)
+    ):
+        return None
+    headers = getattr(parser, "_pub_header_segs", [])
+    directories = getattr(parser, "_pub_dir_segs", [])
+    return (
+        record_reexports(
+            root,
+            lambda file: (
+                classify_origin(file, headers, directories, have_public_set=True)
+                is ScopeOrigin.PUBLIC_HEADER
+            ),
+        )
+        or None
+    )
+
+
 def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
     functions = tuple(parser.parse_functions())
     root = getattr(parser, "_root", None)
@@ -319,6 +343,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         lambda_call_static=legacy_static_flags(lambda_calls),
         lambda_call_kinds=lambda_calls,
         enum_using_bindings=_enum_using_bindings(parser, producer),
+        public_record_reexports=_record_reexports(parser, producer),
         module_reexports=getattr(parser, "_abicheck_module_reexports", None),
         typedef_entity_ids=typedef_entity_ids,
         callable_alias_targets=(

@@ -78,9 +78,11 @@ from .model.declaration_headers import HeaderAttributedMap, declaring_header_set
 from .model.evidence_merge import merged_capture_fact
 from .model.lambda_call_kinds import legacy_static_flags
 from .tu_fragment import (
+    _HETEROGENEOUS_LANG_MODE as _HETEROGENEOUS_LANG_MODE,
     MergedTuFragments,
     TuFragment,
     entity_key,
+    merge_ast_toolchain,
     merge_public_tables,
     merged_module_reexports,
     merged_std_reexports,
@@ -101,17 +103,6 @@ if TYPE_CHECKING:
 #: ManifestValidationError's/comparability's own string-code precedent.
 INCONSISTENT_DECLARATION = "INCONSISTENT_DECLARATION"
 HETEROGENEOUS_ABI_CONTEXT = "HETEROGENEOUS_ABI_CONTEXT"
-
-#: Sentinel written into a merged manifest's ``ast_toolchain["resolved_lang_mode"]``
-#: (never a real ``"c"``/``"c++"`` tag) when the contributing TUs genuinely
-#: disagree on it -- an ordinary mixed-language manifest, not an error.
-#: ``dumper_toolchain._resolve_standard_provenance`` recognizes this exact
-#: value and returns ``None`` outright rather than falling back to a static
-#: re-derivation that can be confidently *wrong* (not just unknown) for a TU
-#: whose language mode came from something invisible to the manifest's
-#: combined public headers (Codex review, fresh evidence). See
-#: ``merge_fragments``'s own inline comment for the full reasoning.
-_HETEROGENEOUS_LANG_MODE = "heterogeneous"
 
 
 class _Provenanced(Protocol):
@@ -546,36 +537,7 @@ def merge_fragments(
     # base-profile-only fields), so each fragment uses the same toolchain.
     # Use ordered[0] to keep the choice independent of input order.
     representative = ordered[0]
-    # A shared toolchain can resolve language mode separately for C and C++
-    # TUs. A representative TU would mislabel the rest of a mixed manifest.
-    #
-    # Merely *dropping* the key when it's not unanimous (an earlier version
-    # of this fix) is not safe either: dropping it makes
-    # ``_resolve_standard_provenance`` fall back to its static
-    # re-derivation (``_resolve_force_cpp`` over the manifest's combined,
-    # *public/declared* headers alone) -- which can be confidently *wrong*,
-    # not merely uninformed, for a TU whose C++-ness comes only from a
-    # private forced include invisible to those public headers (Codex
-    # review, fresh evidence). A merged manifest genuinely known to mix
-    # language modes must not let that static re-derivation guess at all.
-    # ``_HETEROGENEOUS_LANG_MODE`` is a sentinel value (never a real
-    # ``"c"``/``"c++"`` tag) that ``_resolve_standard_provenance`` (see its
-    # own docstring) recognizes and treats as "cannot determine this at
-    # all" -- skipping *both* the forced-``gnu11``-literal path and the
-    # probe-fallback path, returning ``None`` outright, the same honest
-    # "unknown" this field didn't exist to improve on before this PR, not
-    # a new failure mode and not a wrong guess either.
-    lang_modes = {
-        f.ast_toolchain["resolved_lang_mode"]
-        for f in ordered
-        if "resolved_lang_mode" in f.ast_toolchain
-    }
-    merged_ast_toolchain = representative.ast_toolchain
-    if len(lang_modes) > 1:
-        merged_ast_toolchain = {
-            **representative.ast_toolchain,
-            "resolved_lang_mode": _HETEROGENEOUS_LANG_MODE,
-        }
+    merged_ast_toolchain = merge_ast_toolchain(ordered)
     # Merge complete forms before projecting staticness so conflicts stay visible.
     lambda_calls = merge_public_tables(t.lambda_call_kinds for t in ordered)
     return MergedTuFragments(
@@ -613,6 +575,10 @@ def merge_fragments(
         if len(ordered) == 1
         else None,
         module_reexports=merged_module_reexports(ordered),
+        public_record_reexports=merge_public_tables(
+            fragment.public_record_reexports or {} for fragment in ordered
+        )
+        or None,
     )
 
 

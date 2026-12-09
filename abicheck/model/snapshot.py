@@ -180,6 +180,7 @@ class AbiSnapshot:
     enum_using_bindings: dict[str, dict[str, str] | None] | None = field(
         default=None, kw_only=True
     )
+    public_record_reexports: dict[str, str] | None = field(default=None, kw_only=True)
     module_reexports: dict[str, tuple[str, ...] | None] | None = field(
         default=None, kw_only=True
     )
@@ -795,6 +796,5 @@ install_lazy_graph_field(AbiSnapshot, "surface_graph")  # decoded on first read
 install_lazy_graph_field(
     AbiSnapshot, "semantic_ir"
 )  # ADR-062 D18 (model/lazy_declarations.py)
-
 
 install_removed_declaration_fields(AbiSnapshot)

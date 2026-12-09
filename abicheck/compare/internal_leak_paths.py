@@ -481,6 +481,12 @@ def compute_leak_paths(
         is_dwarf_fallback=is_dwarf_fallback,
     )
 
+    for alias, target in (snap.public_record_reexports or {}).items():
+        if target in type_map and not INTERNAL_NAMESPACE.matches(
+            alias, internal_namespaces=internal_set, qualified_index={}
+        ):
+            queue.append((target, [f"type:{alias}"], None, ()))
+
     paths = _dedup_paths(
         _bfs_collect_paths(
             queue,

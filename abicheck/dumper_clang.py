@@ -476,9 +476,9 @@ class _ClangAstParser:
                 template_type_param_names,
             )
 
-        # parse_functions reads parameters and defaults directly from the
-        # declaration. Keep block-scope locals out of the ABI surface.
-        if kind in _FUNCTION_NODE_KINDS:
+        # Function children are local scope. Clang 22 can embed a copy of
+        # the target declaration under UsingShadowDecl, in the wrong scope.
+        if kind in _FUNCTION_NODE_KINDS or kind == "UsingShadowDecl":
             return file
 
         # A record body's children inherit the tag's default access until an

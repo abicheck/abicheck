@@ -223,6 +223,7 @@ def run_tu_fragment(
         lambda_call_kinds=fields.lambda_call_kinds,
         enum_using_bindings=fields.enum_using_bindings,
         module_reexports=fields.module_reexports,
+        public_record_reexports=fields.public_record_reexports,
         std_reexports=fields.std_reexports,
         extraction_provenance=fields.extraction_provenance,
     )
@@ -722,6 +723,7 @@ def resolve_header_ast_result(
             lambda_call_kinds=fragment.lambda_call_kinds,
             enum_using_bindings=fragment.enum_using_bindings,
             module_reexports=fragment.module_reexports,
+            public_record_reexports=fragment.public_record_reexports,
             std_reexports=fragment.std_reexports,
             extraction_provenance=fragment.extraction_provenance,
         )
@@ -757,6 +759,7 @@ def resolve_header_ast_result(
         lambda_call_kinds=merged.lambda_call_kinds,
         enum_using_bindings=merged.enum_using_bindings,
         module_reexports=merged.module_reexports,
+        public_record_reexports=merged.public_record_reexports,
         std_reexports=merged.std_reexports,
         extraction_provenance=merged.extraction_provenance,
         semantic_ir=(

@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Snapshot attribute bindings for the optional header extension facts."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .extension_fact_catalog import (
+    CLASS_TEMPLATE_DEFINED,
+    CLASS_TEMPLATE_MIN_ARGS,
+    CXX_CONCEPT_CONSTRAINTS,
+    CXX_DEDUCTION_GUIDES,
+    CXX_TEMPLATE_DEFAULTS,
+    PACK_INDEX_CONSTANT_VALUES,
+)
+from .extension_fact_types import ExtensionFact
+from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
+from .module_reexports import MODULE_REEXPORTS
+from .record_reexports import ENUM_USING_BINDINGS, PUBLIC_RECORD_REEXPORTS
+
+HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
+    ("enum_using_bindings", ENUM_USING_BINDINGS),
+    ("module_reexports", MODULE_REEXPORTS),
+    ("public_record_reexports", PUBLIC_RECORD_REEXPORTS),
+    ("pack_index_constant_values", PACK_INDEX_CONSTANT_VALUES),
+    ("lambda_call_static", LAMBDA_CALL_STATIC),
+    ("lambda_call_kinds", LAMBDA_CALL_KINDS),
+    ("cxx_concept_constraints", CXX_CONCEPT_CONSTRAINTS),
+    ("cxx_deduction_guides", CXX_DEDUCTION_GUIDES),
+    ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),
+    ("class_template_defined", CLASS_TEMPLATE_DEFINED),
+    ("cxx_template_defaults", CXX_TEMPLATE_DEFAULTS),
+)
