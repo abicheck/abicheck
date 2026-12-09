@@ -47,7 +47,12 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "const_overloads": frozenset({"removed_const_overload"}),
         "constants": frozenset(
-            {"constant_added", "constant_changed", "constant_removed"}
+            {
+                "constant_added",
+                "constant_changed",
+                "constant_removed",
+                "var_value_changed",
+            }
         ),
         "ctor_overload_ambiguity": frozenset({"ctor_overload_ambiguity_risk"}),
         "dwarf": frozenset(

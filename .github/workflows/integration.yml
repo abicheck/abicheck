@@ -274,7 +274,8 @@ jobs:
   integration-native:
     name: integration (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 55
+    # The macOS suite alone took 54 minutes on PR #2284, leaving no time for setup and uploads.
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 70 || 55 }}
     strategy:
       fail-fast: false
       matrix:

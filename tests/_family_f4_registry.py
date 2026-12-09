@@ -169,6 +169,8 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
+    # A qualified C++ standard-library container type spelling.
+    "abicheck.compare.constant_initializers::<module>::re:'(?:const\\\\s+)?(?P<scope>std::(?:(?:__\\\\w+)::)?)?(?:unordered_)?(?:mu...": "spelling",
     # A kernel name a consumer cannot spell: an Itanium local entity (_ZTSZ)
     # or the DPC++ runtime's sycl::_V1::detail namespace (compare/sycl_kernels).
     "abicheck.compare.sycl_kernels::_nameable::affix.startswith:_UNNAMEABLE": "grammar",

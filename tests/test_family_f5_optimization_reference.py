@@ -74,9 +74,7 @@ from abicheck.serialization import snapshot_to_json
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import example_catalog  # noqa: E402
 
-from abicheck.workflows.dump.cache import (
-    api as dump_cache_api,
-)
+from abicheck.workflows.dump.cache import api as dump_cache_api
 from tests._abicheck_subprocess import abicheck_command
 
 # ── coverage table: every inventoried site -> the cell that bypasses it ─────
@@ -198,6 +196,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.comparability_fields::scoped_cache::_PATH_MEMO": H,
     "abicheck.buildsource.header_graph_ast_projection::scoped_cache::_BISECTION_SCOPE": _NEEDS_L5,
     "abicheck.buildsource.export_account_decision::scoped_cache::_CONTEXTS": H,
+    "abicheck.policy.admitted_templates::scoped_cache::_TEMPLATES": H,
     "abicheck.compare.detection_memo::scoped_cache::_MEMO": R,
     "abicheck.model.comparison_memo::scoped_cache::_MEMO": R,
     "abicheck.surface_graph::scoped_cache::_GRAPHS": "UNCOVERED: shared only under --pattern-verdicts plus --surface-metrics; tests/test_surface_graph_sharing.py states its contract",

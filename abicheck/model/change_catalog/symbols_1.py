@@ -151,7 +151,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
         "its name collides with an identifier a consumer already "
         "declares at the same scope — an ordinary redeclaration/"
         "ambiguity error, not a macro textual-substitution hazard.",
-        description_template="New preprocessor constant: {name}",
+        description_template="New header constant: {name}",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.ADDED,
@@ -177,7 +177,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
         "using its value, it reads the new value at load time "
         "(through the exported symbol) instead of keeping the old "
         "one until recompiled.",
-        description_template="Preprocessor constant value changed: {name} ({old} → {new})",
+        description_template="Header constant value changed: {name} ({old} → {new})",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -202,7 +202,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
         "symbol, whose removal breaks an already-linked consumer "
         "resolving that symbol at load time the same way a removed "
         "function or variable would.",
-        description_template="Preprocessor constant removed: {name}",
+        description_template="Header constant removed: {name}",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.REMOVED,

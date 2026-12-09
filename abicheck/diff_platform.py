@@ -194,7 +194,7 @@ def _diff_elf(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     o, n = old.elf, new.elf
     if o is None or n is None:
         return []
-    changes = compare_sycl(o, n)
+    changes = compare_sycl(old, new)
     changes.extend(_diff_elf_dynamic_section(o, n))
     # Emit version-node removals first so they win cross-detector deduplication.
     changes.extend(detect_version_node_changes(o, n))

@@ -27,6 +27,7 @@ from elftools.elf.relocation import RelocationSection, RelrRelocationSection
 
 from ..model.elf_facts import SyclSpecMemberDefault
 from .elf_bulk_entries import relocations_of
+from .sycl_aspect_provenance import image_aspect_layout
 from .sycl_cuda_arguments import CUDA_TARGET, is_cuda_fatbinary, read_cuda_arguments
 from .sycl_image_payload import MAX_IMAGE_BYTES, ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_opencl_cpu_arguments import is_opencl_cpu_header, read_opencl_cpu_arguments
@@ -348,6 +349,10 @@ def _read_image_evidence(
     )
     if compressed and payload is not None:
         payload = decompress_sycl_payload(payload)
+    if payload and row.get("aspects"):
+        stamped, layout = image_aspect_layout(payload)
+        if stamped:
+            row["aspect_layout"] = [int(layout)] if layout is not None else None
     decoded_header = (payload or header)[:20]
     if target == CUDA_TARGET:
         row["kernel_arguments"] = _cuda_image_arguments(payload, kernels)

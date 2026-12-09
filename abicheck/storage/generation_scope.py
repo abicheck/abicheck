@@ -97,6 +97,8 @@ EXTRACTOR_EXTRA_FILES: tuple[str, ...] = (
     "model/callback_noexcept.py",
     # Both header readers use this grammar to recover exact member-pointer types.
     "model/member_pointer_reference.py",
+    # The DPC++ producer stamp determines the per-image aspect layout fact.
+    "model/sycl_aspect_layout.py",
 )
 
 #: A module whose file stem contains one of these words is resolver-named and

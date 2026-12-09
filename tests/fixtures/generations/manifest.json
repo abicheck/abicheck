@@ -276,6 +276,12 @@
       "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
       "snapshot": "gen14/corpus.json.gz"
     },
+    "140": {
+      "castxml": "castxml version 0.8.0",
+      "commit": "32d4e497504f",
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "snapshot": "gen140/corpus.json.gz"
+    },
     "15": {
       "castxml": "castxml version 0.7.0",
       "commit": "ada15f0f33f7",

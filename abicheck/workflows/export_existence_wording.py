@@ -38,6 +38,7 @@ from collections.abc import Iterable
 
 from ..buildsource.export_account_decision import (
     ExportAccount,
+    ExportAccountingContext,
     account_export,
     accounting_context,
 )
@@ -161,21 +162,24 @@ def describe_export_existence(
     addition against NEW. A side whose export table was not captured keeps
     the detector's wording -- the detector would not have fired without one.
     """
-    exports: dict[int, frozenset[str] | None] = {}
+    contexts: dict[int, ExportAccountingContext | None] = {}
     for change in changes:
         if change.kind not in EXISTENCE_KINDS or not change.symbol:
             continue
         side = old if change.kind in _REMOVED else new
-        if id(side) not in exports:
+        if id(side) not in contexts:
             names = default_export_names(side)
-            exports[id(side)] = None if names is None else frozenset(names)
-        exported = exports[id(side)]
-        if exported is None:
+            contexts[id(side)] = (
+                None
+                if names is None
+                else accounting_context(
+                    side, frozenset(names), admitted_template_map(side)
+                )
+            )
+        context = contexts[id(side)]
+        if context is None:
             continue
-        decision = account_export(
-            change.symbol,
-            accounting_context(side, exported, admitted_template_map(side)),
-        )
+        decision = account_export(change.symbol, context)
         description = existence_description(
             change, decision, from_headers=side.from_headers
         )

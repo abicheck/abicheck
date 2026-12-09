@@ -257,3 +257,29 @@ class TestBaseClassChangesEvidenceGating:
         r = compare(_snap([t_old]), _snap([t_new]))
         assert ChangeKind.BASE_CLASS_VIRTUAL_CHANGED not in _kinds(r)
         assert ChangeKind.TYPE_BASE_CHANGED not in _kinds(r)
+
+
+@pytest.mark.parametrize("virtual, access", [(False, "public"), (True, "protected")])
+def test_stored_anonymous_base_survives_normalization(
+    tmp_path, virtual: bool, access: str
+) -> None:
+    from abicheck.serialization import load_snapshot, save_snapshot
+
+    location = "Owner::(unnamed struct at /checkout/include/base.h:12:3)"
+    record = RecordType(
+        name="Derived",
+        kind="class",
+        qualified_name=f"{location}::Derived",
+        bases=[location],
+        cxx_direct_bases_fact=Fact.present((DirectBase(location, virtual, access),)),
+    )
+    path = tmp_path / "snapshot.json"
+    save_snapshot(_snap([record]), path)
+    left, right = load_snapshot(path), load_snapshot(path)
+    bases = left.declarations.types[0].cxx_direct_bases_fact.value
+    assert bases
+    base = bases[0]
+    assert base.virtual is virtual
+    assert base.access == access
+    assert "/checkout/" not in base.identity
+    assert compare(left, right).verdict.value == "NO_CHANGE"

@@ -627,7 +627,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         "not an ABI break, and old binaries that inlined the old "
         "value via constant propagation keep using it until "
         "recompiled.",
-        description_template="Global data value changed: {name} ({old} → {new})",
+        description_template="Global data initializer changed: {name} ({old} → {new})",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
