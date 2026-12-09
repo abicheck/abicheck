@@ -421,7 +421,7 @@
     },
     {
       "path": "abicheck/diff_cpp_patterns.py",
-      "baseline_lines": 976,
+      "baseline_lines": 971,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",

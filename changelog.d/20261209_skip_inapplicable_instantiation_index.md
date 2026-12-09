@@ -4,3 +4,5 @@
   applicable public export removal or surviving public export. This avoids
   scanning large binary-only symbol tables for findings that require public
   declaration evidence.
+- Skip SYCL overload reconciliation when the baseline has no function
+  parameter evidence.

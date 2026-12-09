@@ -23,6 +23,8 @@ Pure Python, no external tools — part of the default fast lane.
 
 from __future__ import annotations
 
+import pytest
+
 from abicheck.checker_policy import ChangeKind
 from abicheck.compare.internal_leak_names import _split_top_level_commas
 from abicheck.compare.template_param_defaults import (
@@ -41,6 +43,7 @@ from abicheck.diff_cpp_patterns import (
     _parent_namespace,
     detect_bundle_soname_skew,
     detect_inline_body_renamed_member,
+    detect_sycl_overload_set_removal,
     detect_tag_type_renamed,
 )
 from abicheck.model import AbiSnapshot, AccessLevel, Function, RecordType, TypeField
@@ -80,6 +83,21 @@ def _snap(
         functions=functions or [],
         types=types or [],
     )
+
+
+@pytest.mark.parametrize("count", [0, 37])
+def test_sycl_overload_skips_reconciliation_without_old_parameters(monkeypatch, count):
+    from abicheck import diff_cpp_patterns
+
+    def unexpected_reconciliation(*args):
+        pytest.fail("No old function can have a SYCL queue parameter")
+
+    monkeypatch.setattr(
+        diff_cpp_patterns, "reconciled_abi_visible_functions", unexpected_reconciliation
+    )
+    old = _snap(functions=[_fn(f"old_{index}") for index in range(count)])
+    new = _snap(functions=[_fn("new")])
+    assert detect_sycl_overload_set_removal(old, new) == ([], set())
 
 
 # ---------------------------------------------------------------------------
