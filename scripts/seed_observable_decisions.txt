@@ -293,6 +293,7 @@ abi_relevant_build_flag_changed  DBD
 concept_constraint_changed       H
 concept_removed                 H
 concept_tightened               H
+deduction_guide_set_changed      H
 constexpr_value_changed          H
 default_argument_changed         H    # plan A2.4
 exported_not_public              BH

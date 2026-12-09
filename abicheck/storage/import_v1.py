@@ -127,9 +127,9 @@ from .dto import (
     SEMANTIC_IR_SECTION_KIND,
     TYPES_SECTION_KIND,
     SectionDTO,
+    _migrated_section_payload,
     legacy_section_from_dto,
     legacy_section_to_dto,
-    migrated_section_payload,
     semantic_ir_from_dto,
     semantic_ir_to_dto,
 )
@@ -581,7 +581,7 @@ def _graph_section_loader(
         else:
             dto = SectionDTO.from_dict(raw)
             _check_section_kind(dto, GRAPH_SECTION_KIND, artifact_id, locator)
-            graph = _owned_document(GraphSection, migrated_section_payload(dto))[
+            graph = _owned_document(GraphSection, _migrated_section_payload(dto))[
                 "surface_graph"
             ]
         if not isinstance(graph, dict):  # GraphSection guarantees a mapping
@@ -694,7 +694,7 @@ def export_legacy_sections(
             continue
         if document_codec is not None:
             document.update(
-                _owned_document(document_codec, migrated_section_payload(dto))
+                _owned_document(document_codec, _migrated_section_payload(dto))
             )
         else:
             payload = legacy_section_from_dto(dto)

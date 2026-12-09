@@ -633,7 +633,7 @@ def test_release_lazy_graph_renumber_matches_eager(
     monkeypatch.setattr(
         cgr,
         "_wrap",
-        lambda cell, make: PendingGraph.resolved(
+        lambda cell, _decoder, make: PendingGraph.resolved(
             cgr.renumber_graph(cell.resolve(), make)
         ),
     )
