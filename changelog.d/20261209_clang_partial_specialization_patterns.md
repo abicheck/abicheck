@@ -12,3 +12,5 @@
 - Preserve direct scalar bindings inside nested template arguments of partial
   specializations, including cases where argument order differs from the
   nested template's own parameter order.
+- Preserve enum-valued and maximum unsigned arguments, nested `auto` bindings,
+  and written nested arguments followed by compiler-supplied builtin defaults.

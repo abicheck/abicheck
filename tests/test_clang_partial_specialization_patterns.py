@@ -105,6 +105,14 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             )
         if pattern.name == "partial-nested-size-alias" and side == "new":
             declarations = "\n" + declarations.replace("Extent", "Length")
+        if pattern.name == "partial-unsigned-max" and side == "new":
+            declarations = declarations.replace(
+                "Node<T, Max>", "Node<T, static_cast<unsigned long>(-1)>"
+            )
+        if pattern.name == "partial-enum-value" and side == "new":
+            declarations = declarations.replace(
+                "Node<flags::First, T>", "Node<static_cast<flags::Choice>(1), T>"
+            )
         if (
             pattern.name
             in {"partial-associated-concept-pack", "partial-variable-template-requires"}
@@ -133,6 +141,7 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
                 "Series<float>&, int>",
                 "Series<float>&, char>",
             ),
+            "partial-enum-value": ("flags::First, int", "flags::Second, int"),
         }.get(pattern.name)
         if sibling_client:
             subprocess.run(
@@ -248,6 +257,20 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         )
     elif pattern.name == "partial-nested-size-alias":
         assert "Buffer<type-parameter-0-0, non-type-parameter-0-1>" in symbol
+    elif pattern.name == "partial-enum-value":
+        assert symbol == "Node<svs::flags::Choice(1), type-parameter-0-0>"
+        assert any(
+            record["name"] == symbol.replace("Choice(1)", "Choice(2)")
+            for record in types
+        )
+    elif pattern.name == "partial-nested-auto-value":
+        assert symbol == "Node<svs::Const<auto-non-type-parameter-0-0>>"
+    elif pattern.name == "partial-nested-value-default":
+        assert (
+            symbol == "Node<svs::Box<type-parameter-0-0, non-type-parameter-0-1>, void>"
+        )
+    elif pattern.name == "partial-unsigned-max":
+        assert symbol == "Node<type-parameter-0-0, static_cast<unsigned long>(-1)>"
     elif pattern.sibling:
         assert symbol.endswith(f", {pattern.arguments.rsplit(' ', 1)[-1]}>")
         sibling_value = pattern.sibling.rsplit(" ", 1)[-1]

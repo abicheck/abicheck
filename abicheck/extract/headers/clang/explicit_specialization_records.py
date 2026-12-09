@@ -47,8 +47,9 @@ from .nested_partial_arguments import (
 )
 from .scope import scope_segment_for
 from .source_spans import source_span_reader
+from .template_decl_walk import class_template_decls
 from .template_param_indexes import TemplateParamIndexes
-from .templates import _SAFE_NONTYPE_INT_TYPES, _specialization_spelling
+from .templates import _SAFE_NONTYPE_INT_TYPES, _register_all, _specialization_spelling
 
 
 class SpecializationContext:
@@ -60,7 +61,8 @@ class SpecializationContext:
         self._indexes = indexes
         self._namespaces: dict[str, tuple[tuple[str, ...], ScopePath]] | None = None
         self._constraints: FunctionConstraintIndex | None = None
-        self._constraint_declarations: dict[str, str] | None = None
+        self._constraint_declarations: tuple[dict[str, str], set[str]] | None = None
+        self._enum_parameters: dict[str, list[str | None]] | None = None
         self._scalar_parameters: dict[str, tuple[str, int, int] | None] | None = None
 
     def constraint_index(self) -> FunctionConstraintIndex:
@@ -71,12 +73,25 @@ class SpecializationContext:
     def _concept_name(self, node: dict[str, Any]) -> str:
         return self.constraint_index().concept_name(node)
 
-    def _declaration_name(self, decl_id: str) -> str | None:
+    def _declarations(self) -> tuple[dict[str, str], set[str]]:
         if self._constraint_declarations is None:
             self._constraint_declarations = _namespace_constraint_declarations(
                 self._root
             )
-        return self._constraint_declarations.get(decl_id)
+        return self._constraint_declarations
+
+    def _declaration_name(self, decl_id: str) -> str | None:
+        return self._declarations()[0].get(decl_id)
+
+    def _enum_parameter(self, template: str, index: int) -> str | None:
+        if self._enum_parameters is None:
+            _, enums = self._declarations()
+            self._enum_parameters = _register_all(
+                class_template_decls(self._root),
+                lambda qualified, node: _enum_parameter_types(qualified, node, enums),
+            )
+        types = self._enum_parameters.get(template)
+        return types[index] if types is not None and index < len(types) else None
 
     def _array_bound_parameter(self, decl_id: str) -> tuple[str, int, int] | None:
         if self._scalar_parameters is None:
@@ -136,6 +151,7 @@ class SpecializationContext:
                         if file
                         else None
                     ),
+                    lambda index: self._enum_parameter(template_name, index),
                 )
                 if scope_known
                 else None
@@ -194,8 +210,11 @@ def is_explicit_specialization(node: dict[str, Any], *, in_template: bool) -> bo
     )
 
 
-def _namespace_constraint_declarations(root: dict[str, Any]) -> dict[str, str]:
+def _namespace_constraint_declarations(
+    root: dict[str, Any],
+) -> tuple[dict[str, str], set[str]]:
     names = {}
+    enums = set()
     pending: list[tuple[dict[str, Any], tuple[str, ...]]] = [(root, ())]
     while pending:
         node, scope = pending.pop()
@@ -215,12 +234,50 @@ def _namespace_constraint_declarations(root: dict[str, Any]) -> dict[str, str]:
             if not isinstance(name, str) or not name:
                 continue
             scope = (*scope, name)
+            if kind == "EnumDecl":
+                enums.add("::".join(scope))
         elif kind not in ("TranslationUnitDecl", "LinkageSpecDecl", "ExportDecl"):
             continue
         pending.extend(
             (child, scope) for child in ast_inner(node) if isinstance(child, dict)
         )
-    return names
+    return names, enums
+
+
+def _enum_parameter_types(
+    template: str, node: dict[str, Any], enums: set[str]
+) -> list[str | None]:
+    types: list[str | None] = []
+    parameters: set[str] = set()
+    scope = template.rpartition("::")[0]
+    for child in ast_inner(node):
+        kind = child.get("kind")
+        if kind == "NonTypeTemplateParmDecl":
+            info = child.get("type") or {}
+            spelling = info.get("desugaredQualType") or info.get("qualType")
+            if (
+                not isinstance(spelling, str)
+                or spelling.split("::", 1)[0] in parameters
+            ):
+                types.append(None)
+            else:
+                qualified = f"{scope}::{spelling}" if scope else spelling
+                candidates = {spelling, qualified} & enums
+                if (
+                    info.get("desugaredQualType")
+                    and "::" in spelling
+                    and spelling in enums
+                ):
+                    types.append(spelling)
+                else:
+                    types.append(candidates.pop() if len(candidates) == 1 else None)
+        elif kind in ("TemplateTypeParmDecl", "TemplateTemplateParmDecl"):
+            types.append(None)
+        else:
+            break
+        if isinstance(name := child.get("name"), str):
+            parameters.add(name)
+    return types
 
 
 def _partial_specialization_spelling(
@@ -231,6 +288,7 @@ def _partial_specialization_spelling(
     declaration_name: Callable[[str], str | None],
     array_bound_parameter: Callable[[str], tuple[str, int, int] | None],
     written_arguments: Callable[[], tuple[str, ...] | None] = lambda: None,
+    enum_parameter: Callable[[int], str | None] = lambda _: None,
 ) -> str | None:
     """Name a complete pattern with resolved arguments and type constraints."""
     if node.get("completeDefinition") is not True or node.get("isImplicit"):
@@ -255,6 +313,22 @@ def _partial_specialization_spelling(
             )
             if resolved is None:
                 return None
+            for index, argument in enumerate(arguments):
+                value = argument.get("value")
+                if type(value) is not int:
+                    continue
+                kind = (
+                    param_kinds[index]
+                    if param_kinds and index < len(param_kinds)
+                    else None
+                )
+                if kind is None:
+                    if enum_type := enum_parameter(index):
+                        resolved[index] = f"{enum_type}({value})"
+                elif value == -1 and kind.startswith("unsigned "):
+                    # Clang serializes the unsigned maximum as signed -1. A
+                    # typed conversion preserves that value without guessing a width.
+                    resolved[index] = f"static_cast<{kind}>(-1)"
             spelling = _specialization_spelling(
                 {"inner": arguments},
                 name,
@@ -481,7 +555,7 @@ def _scalar_partial_parameter(node: dict[str, Any]) -> tuple[str, int, int] | No
         or node.get("isParameterPack")
         or ast_inner(node)
         or not isinstance(spelling, str)
-        or not (spelling == "bool" or spelling in _SAFE_NONTYPE_INT_TYPES)
+        or not (spelling in ("bool", "auto") or spelling in _SAFE_NONTYPE_INT_TYPES)
         or type(depth) is not int
         or type(index) is not int
     ):
@@ -522,7 +596,14 @@ def _resolve_partial_parameters(
             if not read_written:
                 written = written_arguments()
                 read_written = True
-            if written is not None and len(written) == len(arguments):
+            if (
+                written is not None
+                and index < len(written) <= len(arguments)
+                and all(
+                    _is_concrete_builtin_argument(tail)
+                    for tail in arguments[len(written) :]
+                )
+            ):
                 nested = resolve_nested_argument(
                     argument, written[index], bindings, binding_names
                 )
@@ -551,10 +632,16 @@ def _resolve_partial_parameters(
         spelling, depth, position = binding
         if element is None and kind != spelling:
             return None
-        slot = f"non-type-parameter-{depth}-{position}"
+        prefix = "auto-" if spelling == "auto" else ""
+        slot = f"{prefix}non-type-parameter-{depth}-{position}"
         resolved[index] = slot if element is None else f"{element}[{slot}]"
         used.add(declaration)
     return resolved if used == bindings.keys() else None
+
+
+def _is_concrete_builtin_argument(node: dict[str, Any]) -> bool:
+    types = ast_inner(node)
+    return len(types) == 1 and types[0].get("kind") == "BuiltinType"
 
 
 def _dependent_array_argument(

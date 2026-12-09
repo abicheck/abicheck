@@ -108,7 +108,8 @@ def _scalar_reference(
     # A local AST reference, when present, must agree with the written binding.
     if (key := decl.get("id")) in bindings and key != local:
         return None
-    return f"non-type-parameter-{depth}-{position}", local
+    prefix = "auto-" if expected == "auto" else ""
+    return f"{prefix}non-type-parameter-{depth}-{position}", local
 
 
 def uses_bound_scalar(written: str, names: dict[str, str]) -> bool:
@@ -135,6 +136,16 @@ def resolve_nested_argument(
     canonical_name, canonical = canonical_id
     if spelled_name.rsplit("::", 1)[-1] != canonical_name.rsplit("::", 1)[-1]:
         return None
+    # Clang can print a short name in qualType even when the AST has the
+    # qualified template name (Clang 19 versus 22 for the same declaration).
+    template_name = node.get("templateName")
+    if (
+        isinstance(template_name, str)
+        and _QUALIFIED_NAME.fullmatch(template_name)
+        and "::" in template_name
+        and template_name.rsplit("::", 1)[-1] == canonical_name.rsplit("::", 1)[-1]
+    ):
+        canonical_name = template_name.removeprefix("::")
     children = ast_inner(node)
     if len(children) != len(canonical) or len(spelled) != len(canonical):
         return None
