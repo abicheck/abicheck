@@ -443,5 +443,7 @@ class TestTypedefRemoved:
         new = _snap("1.1", typedefs={"offset_t": "long"})
         r = compare(old, new)
         assert r.verdict == Verdict.COMPATIBLE
-        assert [c.symbol for c in r.changes if c.kind == ChangeKind.TYPEDEF_ADDED] == ["offset_t"]
+        assert [c.symbol for c in r.changes if c.kind == ChangeKind.TYPEDEF_ADDED] == [
+            "offset_t"
+        ]
         assert not any(c.kind == ChangeKind.TYPEDEF_REMOVED for c in r.changes)
