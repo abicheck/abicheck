@@ -501,21 +501,38 @@ def _standalone_spirv_decode(value: Any) -> SpirvEntryPoints:
     shapes = arguments["arguments"]
     if shapes is not None and set(shapes) - set(kernels):
         raise ValueError("standalone SPIR-V arguments name an unknown kernel")
-    exports = value.get("function_exports")
-    if exports is not None and (
-        not isinstance(exports, dict)
+    exports = _standalone_signatures(value, "function_exports")
+    global_imports = _standalone_signatures(value, "global_imports")
+    global_exports = _standalone_signatures(value, "global_exports")
+    modes = _kernel_execution_modes_codec([value.get("execution_modes")])[0]
+    if modes is not None and set(modes) - set(kernels):
+        raise ValueError("standalone SPIR-V execution modes name an unknown kernel")
+    return SpirvEntryPoints(
+        target,
+        tuple(sorted(set(kernels))),
+        shapes,
+        exports,
+        modes,
+        global_imports=global_imports,
+        global_exports=global_exports,
+    )
+
+
+def _standalone_signatures(
+    document: dict[str, Any], field: str
+) -> dict[str, str | None] | None:
+    signatures = document.get(field)
+    if signatures is not None and (
+        not isinstance(signatures, dict)
         or not all(
             isinstance(name, str)
             and bool(name)
             and (signature is None or isinstance(signature, str))
-            for name, signature in exports.items()
+            for name, signature in signatures.items()
         )
     ):
-        raise ValueError("invalid standalone SPIR-V function exports")
-    modes = _kernel_execution_modes_codec([value.get("execution_modes")])[0]
-    if modes is not None and set(modes) - set(kernels):
-        raise ValueError("standalone SPIR-V execution modes name an unknown kernel")
-    return SpirvEntryPoints(target, tuple(sorted(set(kernels))), shapes, exports, modes)
+        raise ValueError(f"invalid standalone SPIR-V {field}")
+    return signatures
 
 
 STANDALONE_SPIRV = ExtensionFact(
@@ -530,6 +547,8 @@ STANDALONE_SPIRV = ExtensionFact(
         "arguments": value.arguments,
         "function_exports": value.function_exports,
         "execution_modes": value.execution_modes,
+        "global_imports": value.global_imports,
+        "global_exports": value.global_exports,
     },
     decode=_standalone_spirv_decode,
 )

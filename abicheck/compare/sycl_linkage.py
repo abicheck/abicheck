@@ -43,6 +43,44 @@ def compare_standalone_spirv_exports(
     return changes
 
 
+def compare_standalone_spirv_globals(
+    before: SpirvEntryPoints, after: SpirvEntryPoints
+) -> list[Change]:
+    if before.target != after.target:
+        return []
+    changes = []
+    for role, old, new in (
+        ("import", before.global_imports, after.global_imports),
+        ("export", before.global_exports, after.global_exports),
+    ):
+        if old is None or new is None:
+            continue
+        for name in sorted(old.keys() & new.keys()):
+            previous, current = old[name], new[name]
+            if previous is not None and current is not None and previous != current:
+                changes.append(
+                    make_change(
+                        ChangeKind.VAR_TYPE_CHANGED,
+                        symbol=name,
+                        field_name=before.target,
+                        old=previous,
+                        new=current,
+                        description=f"SPIR-V global {role} {name} changed its data ABI.",
+                    )
+                )
+        if role == "export":
+            changes.extend(
+                make_change(
+                    ChangeKind.SYCL_DEVICE_EXPORT_REMOVED,
+                    symbol=name,
+                    field_name=before.target,
+                    description=f"SPIR-V global export {name} was removed.",
+                )
+                for name in sorted(old.keys() - new.keys())
+            )
+    return changes
+
+
 @dataclass(frozen=True)
 class _Calls:
     defined: frozenset[str]

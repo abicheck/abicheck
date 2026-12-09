@@ -19,7 +19,7 @@ from .sycl_image_payload import ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_offload_binary import read_offload_binaries as read_offload_binaries
 from .sycl_spirv_arguments import read_kernel_arguments
 from .sycl_spirv_execution_modes import read_spirv_execution_modes
-from .sycl_spirv_linkage import read_kernel_linkage
+from .sycl_spirv_linkage import read_global_linkage, read_kernel_linkage
 from .sycl_zebin_arguments import is_zebin_header, read_zebin_arguments
 
 if TYPE_CHECKING:
@@ -173,13 +173,22 @@ def standalone_spirv_entries(data: bytes) -> SpirvEntryPoints | None:
     if arguments is not None:
         arguments = {kernel: arguments.get(kernel) for kernel in sorted(kernels)}
     linkage = read_kernel_linkage(data, parameter_extensions=True)
+    global_imports, global_exports = read_global_linkage(data) or (None, None)
     exports = (
         {name: linkage.export_signatures.get(name) for name in linkage.exports}
         if linkage is not None
         else None
     )
     modes = read_spirv_execution_modes(data) if kernels else {}
-    return SpirvEntryPoints(target, tuple(sorted(kernels)), arguments, exports, modes)
+    return SpirvEntryPoints(
+        target,
+        tuple(sorted(kernels)),
+        arguments,
+        exports,
+        modes,
+        global_imports=global_imports,
+        global_exports=global_exports,
+    )
 
 
 def _legacy_spirv_payloads(data: bytes, alignment: int) -> list[bytes] | None:

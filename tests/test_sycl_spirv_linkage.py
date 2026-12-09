@@ -3,7 +3,12 @@
 
 from __future__ import annotations
 
+import json
+import shutil
 import struct
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -12,6 +17,7 @@ from abicheck.compare.sycl_linkage import compare_sycl_linkage
 from abicheck.extract.sycl_spirv_linkage import read_kernel_linkage
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.elf_facts import ElfMetadata
+from abiforge.run.sycl_global_linkage import module
 
 
 def _instruction(op: int, *args: int) -> tuple[int, ...]:
@@ -22,6 +28,48 @@ def _name(value: str) -> tuple[int, ...]:
     data = value.encode("ascii") + b"\0"
     data += b"\0" * (-len(data) % 4)
     return struct.unpack(f"<{len(data) // 4}I", data)
+
+
+@pytest.mark.integration
+def test_standalone_global_linkage_live_and_stored(tmp_path: Path):
+    assembler = shutil.which("spirv-as")
+    if not assembler:
+        pytest.skip("requires spirv-as")
+    validator = shutil.which("spirv-val")
+    checker = [sys.executable, "-m", "abicheck"]
+    snapshots = []
+    modules = []
+    for side, bits, untyped in (("old", 32, False), ("new", 64, True)):
+        assembly = tmp_path / f"{side}.spvasm"
+        device = tmp_path / f"{side}.spv"
+        snapshot = tmp_path / f"{side}.json"
+        assembly.write_text(module(bits=bits, untyped=untyped))
+        subprocess.run([assembler, assembly, "-o", device], check=True)
+        if validator:
+            subprocess.run([validator, device], check=True)
+        subprocess.run([*checker, "dump", device, "-o", snapshot], check=True)
+        snapshots.append(snapshot)
+        modules.append(device)
+    for mode, pair in (("live", modules), ("stored", snapshots)):
+        output = tmp_path / f"{mode}.json"
+        result = subprocess.run(
+            [*checker, "compare", *pair, "-o", f"json={output}"], check=False
+        )
+        assert result.returncode == 4
+        findings = json.loads(output.read_text())["changes"]
+        assert [(c["kind"], c["symbol"]) for c in findings] == [
+            ("var_type_changed", "runtime_table")
+        ]
+    legacy = json.loads(snapshots[0].read_text())
+    binary = legacy["sections"]["binary"]["extensions"]["abicheck.standalone_spirv"]
+    assert binary.pop("global_imports") == {"runtime_table": "i32 storage=5"}
+    assert binary.pop("global_exports") == {}
+    no_global_evidence = tmp_path / "legacy.json"
+    no_global_evidence.write_text(json.dumps(legacy))
+    compare = subprocess.run(
+        [*checker, "compare", no_global_evidence, snapshots[1]], check=False
+    )
+    assert compare.returncode == 0
 
 
 def _spirv(order: str, *, linked: bool) -> bytes:
