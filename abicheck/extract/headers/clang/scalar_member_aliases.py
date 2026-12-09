@@ -41,6 +41,11 @@ class _MemberAlias:
 ScalarMemberAliases = dict[tuple[str, str], _MemberAlias | None]
 
 
+class _BoundScalar(NamedTuple):
+    reference: str
+    pack: bool
+
+
 def _canonical_type(node: dict[str, Any]) -> str | None:
     info = node.get("type") or {}
     spelling = info.get("desugaredQualType") or info.get("qualType")
@@ -67,12 +72,26 @@ def _arguments(node: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def _scalar_node(argument: dict[str, Any]) -> dict[str, Any] | None:
+    substitution = _child_type(argument, "SubstNonTypeTemplateParmExpr")
+    if substitution is None:
+        return _child_type(argument, "DeclRefExpr")
+    parts = ast_inner(substitution)
+    if (
+        len(parts) == 2
+        and parts[0].get("kind") == "NonTypeTemplateParmDecl"
+        and parts[1].get("kind") == "DeclRefExpr"
+    ):
+        return parts[1]
+    return None
+
+
 def _value_shape(argument: dict[str, Any]) -> _ValueShape | None:
     expansion = _child_type(argument, "PackExpansionType")
     wrapper = _child_type(expansion or argument, "TemplateSpecializationType")
     if wrapper is None or len(args := _arguments(wrapper)) != 2:
         return None
-    scalar = _child_type(args[1], "DeclRefExpr")
+    scalar = _scalar_node(args[1])
     template = wrapper.get("templateName")
     value_type = _canonical_type(args[0])
     if scalar is None or not isinstance(template, str) or not value_type:
@@ -190,21 +209,24 @@ def _bind_arguments(
     parameters: tuple[_Parameter, ...],
     names: dict[str, str],
     bindings: dict[str, tuple[str, int, int]],
-) -> dict[str, str] | None:
-    if len(written) != len(parameters):
+) -> dict[str, tuple[_BoundScalar, ...]] | None:
+    fixed = len(parameters) - int(parameters[-1].pack)
+    if len(written) < fixed or (len(written) > fixed and not parameters[-1].pack):
         return None
-    refs = {}
-    for operand, formal in zip(written, parameters, strict=True):
-        if formal.pack != operand.endswith("..."):
+    refs: dict[str, list[_BoundScalar]] = {p.reference: [] for p in parameters}
+    for ordinal, operand in enumerate(written):
+        formal = parameters[min(ordinal, fixed)]
+        pack = operand.endswith("...")
+        if pack and not formal.pack:
             return None
         local = names.get(operand.removesuffix("...").rstrip())
         if local is None:
             return None
-        expected = formal.value_type + ("..." if formal.pack else "")
+        expected = formal.value_type + ("..." if pack else "")
         if bindings[local][0] != expected:
             return None
-        refs[formal.reference] = local
-    return refs
+        refs[formal.reference].append(_BoundScalar(local, pack))
+    return {key: tuple(values) for key, values in refs.items()}
 
 
 def resolve_member_scalar_alias(
@@ -228,17 +250,24 @@ def resolve_member_scalar_alias(
     if (
         proof is None
         or not _matches_template(proof.shape.template, shape.template, scope)
-        or len(proof.shape.values) != len(shape.values)
         or (refs := _bind_arguments(operands, proof.parameters, names, bindings))
         is None
     ):
         return None
+    expanded = [
+        (expected, bound)
+        for expected in proof.shape.values
+        for bound in refs[expected.reference]
+    ]
+    if len(expanded) != len(shape.values):
+        return None
     rendered = [shape.owner]
-    for expected, value in zip(proof.shape.values, shape.values, strict=True):
-        local = refs[expected.reference]
+    used = set()
+    for (expected, bound), value in zip(expanded, shape.values, strict=True):
+        local = bound.reference
         if (
             expected.value_type != value.value_type
-            or expected.pack != value.pack
+            or bound.pack != value.pack
             or not _matches_template(expected.template, value.template, scope)
             or (value.reference in bindings and value.reference != local)
         ):
@@ -247,4 +276,5 @@ def resolve_member_scalar_alias(
         slot = f"non-type-parameter-{depth}-{ordinal}"
         suffix = "..." if value.pack else ""
         rendered.append(f"{value.template}<{value.value_type}, {slot}>{suffix}")
-    return f"{shape.template}<{', '.join(rendered)}>", set(refs.values())
+        used.add(local)
+    return f"{shape.template}<{', '.join(rendered)}>", used

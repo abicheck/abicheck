@@ -433,6 +433,7 @@ def _assert_sibling_ownership(pattern, symbol, record, types):
         suffixes = {
             "partial-member-scalar-alias": ((0, False),),
             "partial-member-scalar-alias-pack": ((0, False), (1, True)),
+            "partial-member-scalar-alias-pack-prefix": ((0, False), (1, True)),
             "partial-member-scalar-alias-permuted": ((1, False), (0, False)),
         }
         values = [

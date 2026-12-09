@@ -428,6 +428,23 @@ PATTERNS = (
         includes=("type_traits",),
     ),
     Pattern(
+        "partial-member-scalar-alias-pack-prefix",
+        "class T",
+        "unsigned First, unsigned... Rest",
+        "Key::Value<First, Rest...>",
+        "svs::Key::Value<3, 4, 5>",
+        declarations=(
+            "template<class Owner, class... Values> struct Box {}; "
+            "struct Key { template<unsigned... N> using Value = "
+            "Box<Key, std::integral_constant<unsigned, N>...>; }; "
+            "struct Other { template<unsigned... N> using Value = "
+            "Box<Other, std::integral_constant<unsigned, N>...>; }; "
+        ),
+        sibling_params="unsigned First, unsigned... Rest",
+        sibling="Other::Value<First, Rest...>",
+        includes=("type_traits",),
+    ),
+    Pattern(
         "partial-member-scalar-alias-permuted",
         "class T",
         "unsigned First, unsigned Second",
