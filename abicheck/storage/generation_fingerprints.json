@@ -207,7 +207,7 @@
       "abicheck/extract/headers/clang/redeclarations.py": "a721440b183b81c24d1faad4c75dbb2241d28bc29c64792d79f99863b56029c8",
       "abicheck/extract/headers/clang/restrict_spelling.py": "309efe53d934303354ef102e0b223363a099c164b2000727e4f591998afa2ec7",
       "abicheck/extract/headers/clang/return_type.py": "6d4388b022d03180f3fcf17dc4e01c2d8b97f00e92a1f38ec7e753abd8cc92bd",
-      "abicheck/extract/headers/clang/scalar_member_aliases.py": "2a26ca9519e91e706275d014c50d833e7fe50397a507ecb35c6afe5f6203ab86",
+      "abicheck/extract/headers/clang/scalar_member_aliases.py": "d04b8bbaff082f0b7a8cdbb43b21d4dfe80dcfb1d2d5e2f694ad86f2fa23e8e3",
       "abicheck/extract/headers/clang/scope.py": "5b7bf471b1e95184c97da44aed88c8f4b29b36f77699a44255c33a889ea3a4b3",
       "abicheck/extract/headers/clang/source_spans.py": "8615f8dd9cd3be5e1abe906b2996efea16829966030b53eadd163a9bdd94c643",
       "abicheck/extract/headers/clang/specialization_arguments.py": "43b7082d7ff68f7e685af28da0e90867830259eda81aae0b33defcd510e295c7",
@@ -324,9 +324,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "8406f71838e4ffe3728fa73232a80091b0e5fb1eb15a385bc5a15a50b891da67",
+    "fingerprint": "3b9eceb0737edfa282ea0ca2ed24aab48a2aa939c0479a0d43d1bff8d86bc9b9",
     "generation": 145,
-    "reason": "Expand a verified scalar alias pack over explicit and dependent operands"
+    "reason": "Resolve ancestor-qualified scalar aliases and preserve canonical enum binding identities"
   },
   "resolver": {
     "files": {

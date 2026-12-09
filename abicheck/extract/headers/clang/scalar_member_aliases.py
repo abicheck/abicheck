@@ -16,6 +16,7 @@ class _ValueShape:
     value_type: str
     reference: str
     pack: bool
+    enum_id: str | None
 
 
 @dataclass(frozen=True)
@@ -100,13 +101,23 @@ def _value_shape(argument: dict[str, Any]) -> _ValueShape | None:
         return None
     reference = scalar.get("referencedDecl") or {}
     reference_id = reference.get("id")
+    enum = _child_type(args[0], "EnumType")
+    decl_id = ((enum or {}).get("decl") or {}).get("id")
+    enum_id = decl_id if isinstance(decl_id, str) else None
+    scalar_type = _canonical_type(scalar)
     if (
         reference.get("kind") != "NonTypeTemplateParmDecl"
         or not isinstance(reference_id, str)
-        or _canonical_type(scalar) != value_type
+        or scalar_type is None
+        or (
+            scalar_type != value_type
+            and not (enum_id and value_type.endswith(f"::{scalar_type}"))
+        )
     ):
         return None
-    return _ValueShape(template, value_type, reference_id, expansion is not None)
+    return _ValueShape(
+        template, value_type, reference_id, expansion is not None, enum_id
+    )
 
 
 def _alias_shape(container: dict[str, Any]) -> _AliasShape | None:
@@ -201,8 +212,19 @@ def scalar_member_aliases(root: dict[str, Any]) -> ScalarMemberAliases:
 
 
 def _matches_template(written: str, canonical: str, scope: str) -> bool:
-    return canonical == written or (
-        "::" not in written and canonical == f"{scope}::{written}"
+    canonical = canonical.removeprefix("::")
+    if canonical == written.removeprefix("::"):
+        return True
+    if written.startswith("::"):
+        return False
+    # Clang prints the alias body's relative qualifier, but the use carries
+    # the canonical template name. Relative qualification can start at any
+    # enclosing scope of the alias declaration.
+    prefix, separator, rest = canonical.rpartition(f"::{written}")
+    return (
+        bool(separator)
+        and not rest
+        and (scope == prefix or scope.startswith(f"{prefix}::"))
     )
 
 
@@ -268,7 +290,8 @@ def resolve_member_scalar_alias(
     for (expected, bound), value in zip(expanded, shape.values, strict=True):
         local = bound.reference
         if (
-            expected.value_type != value.value_type
+            expected.enum_id != value.enum_id
+            or (expected.enum_id is None and expected.value_type != value.value_type)
             or bound.pack != value.pack
             or not _matches_template(expected.template, value.template, scope)
             or (value.reference in bindings and value.reference != local)

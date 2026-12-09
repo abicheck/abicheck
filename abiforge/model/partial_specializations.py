@@ -409,6 +409,26 @@ PATTERNS = (
         includes=("type_traits",),
     ),
     Pattern(
+        "partial-member-scalar-alias-ancestor-qualification",
+        "class T",
+        "Level Size",
+        "backend::Key::Value<Size>",
+        "svs::backend::Key::Value<svs::Level::three>",
+        declarations=(
+            "enum class Level : unsigned { three = 3 }; "
+            "namespace traits { template<class Owner, class Value> struct Box {}; } "
+            "namespace backend { "
+            "struct Key { template<Level N> using Value = "
+            "traits::Box<Key, std::integral_constant<Level, N>>; }; "
+            "struct Other { template<Level N> using Value = "
+            "traits::Box<Other, std::integral_constant<Level, N>>; }; "
+            "} "
+        ),
+        sibling_params="Level Size",
+        sibling="backend::Other::Value<Size>",
+        includes=("type_traits",),
+    ),
+    Pattern(
         "partial-member-scalar-alias-pack",
         "class T",
         "unsigned First, unsigned... Rest",

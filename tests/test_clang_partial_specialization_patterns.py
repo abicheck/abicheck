@@ -429,6 +429,12 @@ def _assert_sibling_ownership(pattern, symbol, record, types):
     elif pattern.name == "partial-forwarded-scalar-template-template":
         assert symbol == "Node<1, template-parameter-0-0<int>>"
         assert any(r["name"] == "Node<2, template-parameter-0-0<int>>" for r in types)
+    elif pattern.name == "partial-member-scalar-alias-ancestor-qualification":
+        assert symbol == (
+            "Node<svs::traits::Box<svs::backend::Key, "
+            "std::integral_constant<svs::Level, non-type-parameter-0-0>>>"
+        )
+        assert any(r["name"] == symbol.replace("::Key", "::Other") for r in types)
     elif pattern.name.startswith("partial-member-scalar-alias"):
         suffixes = {
             "partial-member-scalar-alias": ((0, False),),
