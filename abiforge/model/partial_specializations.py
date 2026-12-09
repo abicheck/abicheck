@@ -66,6 +66,15 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-direct-integer-pack",
+        "int N, int... Items",
+        "int... Items",
+        "0, Items...",
+        "0, 7, 9",
+        sibling_params="int... Items",
+        sibling="1, Items...",
+    ),
+    Pattern(
         "partial-forwarded-template-template",
         "template<class> class Port, class T",
         "template<class> class Port, class... Items",

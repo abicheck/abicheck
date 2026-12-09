@@ -358,7 +358,14 @@ def _partial_specialization_spelling(
         if kind == "TemplateArgument":
             if child.get("isPack"):
                 elements = ast_inner(child)
-                if any(
+                if (
+                    len(elements) == 1
+                    and elements[0].get("kind") == "TemplateArgument"
+                    and elements[0].get("isExpr")
+                ):
+                    # Keep the value pack in its primary template parameter slot.
+                    arguments.append(child)
+                elif any(
                     element.get("kind") != "TemplateArgument"
                     or element.get("isPack")
                     or not isinstance(element_type := element.get("type"), dict)
@@ -366,7 +373,8 @@ def _partial_specialization_spelling(
                     for element in elements
                 ):
                     return None
-                arguments.extend(elements)
+                else:
+                    arguments.extend(elements)
             else:
                 arguments.append(child)
             continue

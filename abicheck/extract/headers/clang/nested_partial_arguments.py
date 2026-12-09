@@ -529,8 +529,17 @@ def resolve_partial_parameters(
         inner = ast_inner(argument)
         if len(inner) != 1 or not isinstance(inner[0], dict):
             continue
+        pack = argument.get("isPack") is True
         array = _dependent_array_argument(argument, inner[0])
-        if array is not None:
+        if pack:
+            expansion = ast_inner(inner[0])
+            if len(expansion) != 1 or expansion[0].get("kind") != "PackExpansionExpr":
+                return None
+            operands = ast_inner(expansion[0])
+            if len(operands) != 1:
+                return None
+            element, ref = None, operands[0]
+        elif array is not None:
             element, ref = array
         elif argument.get("isExpr"):
             element, ref = None, inner[0]
@@ -591,10 +600,16 @@ def resolve_partial_parameters(
         if binding is None:
             continue
         spelling, depth, position = binding
+        if pack:
+            if not spelling.endswith("..."):
+                return None
+            spelling = spelling.removesuffix("...")
         if "<" in spelling or (element is None and kind != spelling):
             return None
         prefix = "auto-" if spelling == "auto" else ""
         slot = f"{prefix}non-type-parameter-{depth}-{position}"
+        if pack:
+            slot += "..."
         resolved[index] = slot if element is None else f"{element}[{slot}]"
         used.add(declaration)
     return resolved if used == bindings.keys() else None
