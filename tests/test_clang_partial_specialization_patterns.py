@@ -594,6 +594,32 @@ def _assert_specialization_owner(pattern, symbol):
         assert "static_cast<unsigned int>(non-type-parameter-0-1)" in symbol
 
 
+def _pattern_header(pattern, side):
+    declarations = pattern.header(has_field=side == "old")
+    if side == "old":
+        return declarations
+    if pattern.name in {"partial-forwarded-integer", "partial-array-bound"}:
+        return declarations.replace("Extent", "Length")
+    if pattern.name == "partial-constrained-type":
+        return "\n" + declarations.replace(
+            "Callable T> struct Node<T>", "Callable U> struct Node<U>"
+        )
+    if pattern.name == "partial-nested-size-alias":
+        return "\n" + declarations.replace("Extent", "Length")
+    replacements = {
+        "partial-nested-deduced-pointer": ("Function>", "Target>"),
+        "partial-nested-record-default": ("Box<T, N>", "Box<T, N, Properties<>>"),
+        "partial-nested-fixed-enum": ("Kind::image>", "::svs::Kind::image>"),
+        "partial-unsigned-max": (
+            "Node<T, Max>",
+            "Node<T, static_cast<unsigned long>(-1)>",
+        ),
+    }
+    if replacement := replacements.get(pattern.name):
+        return declarations.replace(*replacement)
+    return declarations
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("pattern", PATTERNS, ids=lambda pattern: pattern.name)
 def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
@@ -604,28 +630,7 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     snapshots = []
     for side in ("old", "new"):
         header = tmp_path / f"{side}.hpp"
-        declarations = pattern.header(has_field=side == "old")
-        if (
-            pattern.name in {"partial-forwarded-integer", "partial-array-bound"}
-            and side == "new"
-        ):
-            declarations = declarations.replace("Extent", "Length")
-        if pattern.name == "partial-constrained-type" and side == "new":
-            declarations = "\n" + declarations.replace(
-                "Callable T> struct Node<T>", "Callable U> struct Node<U>"
-            )
-        if pattern.name == "partial-nested-deduced-pointer" and side == "new":
-            declarations = declarations.replace("Function>", "Target>")
-        if pattern.name == "partial-nested-record-default" and side == "new":
-            declarations = declarations.replace("Box<T, N>", "Box<T, N, Properties<>>")
-        if pattern.name == "partial-nested-fixed-enum" and side == "new":
-            declarations = declarations.replace("Kind::image>", "::svs::Kind::image>")
-        if pattern.name == "partial-nested-size-alias" and side == "new":
-            declarations = "\n" + declarations.replace("Extent", "Length")
-        if pattern.name == "partial-unsigned-max" and side == "new":
-            declarations = declarations.replace(
-                "Node<T, Max>", "Node<T, static_cast<unsigned long>(-1)>"
-            )
+        declarations = _pattern_header(pattern, side)
         if pattern.name == "partial-structural-value" and side == "new":
             declarations = (
                 declarations.replace("class C,", "class Letter,")
