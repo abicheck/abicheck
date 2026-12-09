@@ -47,7 +47,7 @@ abicheck compare libfoo.so.1 libfoo.so.2 --header old=include/v1/ --header new=i
 - **Five layers of evidence, not one.** Binary, debug info, headers, build flags, sources. Each layer finds breaks the others miss and removes false positives the weaker ones raise.
 - **It says what it could not check.** Missing evidence is reported, never silently passed.
 - **Additions count.** A compatible release still lists every new function, variable, and enumerator, with a version-bump recommendation, so surface growth is reviewed rather than assumed.
-- **462 ABI/API change types**, and it keeps binary breaks (`BREAKING`) apart from source-only breaks (`API_BREAK`). It is the only tool in the [benchmark](#how-it-compares-to-other-tools) that reports `API_BREAK` as its own verdict; ABICC splits binary and source into separate reports without an equivalent verdict.
+- **463 ABI/API change types**, and it keeps binary breaks (`BREAKING`) apart from source-only breaks (`API_BREAK`). It is the only tool in the [benchmark](#how-it-compares-to-other-tools) that reports `API_BREAK` as its own verdict; ABICC splits binary and source into separate reports without an equivalent verdict.
 - **Zero false positives** on the benchmark catalog, at 95.9% accuracy with headers and 99.5% with full evidence, where `abidiff` scores 28.5% and ABICC 44.6%.
 - **Made for CI.** Deterministic exit codes, SARIF/JSON/Markdown/HTML/JUnit, baselines, policies, suppressions, a [GitHub Action](#github-action), and a typed [Python API](#python-api). Python-first, with CastXML installed by default, on Linux/Windows/macOS.
 
@@ -360,7 +360,11 @@ Use `abicheck compare old/m.mod new/m.mod` to check named imports in Intel
 Fortran version 13 and GNU Fortran versions 14–16 module files. GNU module
 comparisons also check public scalar integer parameters, procedure argument
 names, types, ranks and selected calling attributes, callback interfaces,
-intrinsic numeric and logical function result types, and membership in named generic interfaces.
+intrinsic numeric and logical function result types, membership in named
+generic interfaces, and components of named derived types. Set
+`ABICHECK_GFORTRAN` to a GNU Fortran compiler that can import the modules to
+also compare record sizes and field offsets in its ELF target. Use `-I` for
+imported module directories.
 For Intel modules, set `ABICHECK_IFX` to select the verification compiler and
 pass dependency directories with `-I`.
 

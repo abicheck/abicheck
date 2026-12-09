@@ -10,6 +10,7 @@ from ..model.fortran_module import (
     FortranCallback,
     FortranModule,
     FortranProcedure,
+    FortranRecord,
 )
 from ..model.snapshot import AbiSnapshot
 
@@ -35,6 +36,7 @@ def _diff_fortran_module(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         names
         + _diff_integer_parameters(before, after)
         + _diff_interfaces(before, after)
+        + _diff_records(before, after)
     )
 
 
@@ -54,6 +56,74 @@ def _diff_integer_parameters(
         for name in sorted(old.keys() & new.keys())
         if old[name] != new[name]
     ]
+
+
+def _record_components(record: FortranRecord) -> str:
+    return ", ".join(
+        f"{component.name}: {component.type_spec or '?'}"
+        for component in record.components
+    )
+
+
+def _components_changed(old: FortranRecord, new: FortranRecord) -> bool:
+    return len(old.components) != len(new.components) or any(
+        x.name != y.name
+        or bool(x.type_spec and y.type_spec and x.type_spec != y.type_spec)
+        for x, y in zip(old.components, new.components, strict=False)
+    )
+
+
+def _diff_record_layout(
+    symbol: str, before: FortranRecord, after: FortranRecord
+) -> list[Change]:
+    old, new = before.layout, after.layout
+    if old is None or new is None or old.target != new.target:
+        return []
+    changes = []
+    if old.byte_size != new.byte_size:
+        changes.append(
+            make_change(
+                ChangeKind.TYPE_SIZE_CHANGED,
+                symbol=symbol,
+                name=symbol,
+                old=str(8 * old.byte_size),
+                new=str(8 * new.byte_size),
+            )
+        )
+    old_offsets, new_offsets = dict(old.offsets), dict(new.offsets)
+    changes.extend(
+        make_change(
+            ChangeKind.TYPE_FIELD_OFFSET_CHANGED,
+            symbol=symbol,
+            name=symbol,
+            detail=field,
+            old=str(8 * old_offsets[field]),
+            new=str(8 * new_offsets[field]),
+            entity_discriminator=field,
+        )
+        for field in sorted(old_offsets.keys() & new_offsets.keys())
+        if old_offsets[field] != new_offsets[field]
+    )
+    return changes
+
+
+def _diff_records(before: FortranModule, after: FortranModule) -> list[Change]:
+    old = {record.name: record for record in before.records}
+    new = {record.name: record for record in after.records}
+    changes = []
+    for name in sorted(old.keys() & new.keys()):
+        symbol = f"{before.name}::{name}"
+        if _components_changed(old[name], new[name]):
+            changes.append(
+                make_change(
+                    ChangeKind.FORTRAN_MODULE_RECORD_COMPONENTS_CHANGED,
+                    symbol=symbol,
+                    old=_record_components(old[name]),
+                    new=_record_components(new[name]),
+                )
+            )
+        changes.extend(_diff_record_layout(symbol, old[name], new[name]))
+    return changes
 
 
 def _procedure_shape(procedure: FortranProcedure) -> str:

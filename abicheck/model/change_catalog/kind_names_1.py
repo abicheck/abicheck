@@ -629,4 +629,9 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "fortran_module_generic_members_changed",
         None,
     ),
+    (
+        "FORTRAN_MODULE_RECORD_COMPONENTS_CHANGED",
+        "fortran_module_record_components_changed",
+        None,
+    ),
 )

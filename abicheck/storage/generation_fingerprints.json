@@ -85,7 +85,8 @@
       "abicheck/extract/export_table_read.py": "60fbf398e40df9cd48a9146ae1b79910cb7da865015a171405a727284848f7bd",
       "abicheck/extract/extraction_limitations.py": "c3fa55fc5bf7e22fcdb3c32df9165f8c4d4724395959f7e7f5446d3424066980",
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
-      "abicheck/extract/fortran_module.py": "e3d90d3b27d5ad7dc147e2a216dd6d8a3f555248f7b18b1b2ca3f02483415599",
+      "abicheck/extract/fortran_module.py": "fa190d5f0ae1958a98e9faeb0307819de5bb3805b6d170f56102da9b439d38c3",
+      "abicheck/extract/fortran_record_layout.py": "c8380ea158c9e9986ac01874788df5beb3119f864f6598a4587baa9d4106b926",
       "abicheck/extract/header_ast_backend.py": "f4780958fa3781a21ea52af883047a2d175d3484d5b80b011ec7494029fb6696",
       "abicheck/extract/header_ast_cache_producers.py": "87cba35ec2efc3f933bb35c37d2f92080679d57d791d33e2417f637854e6fe81",
       "abicheck/extract/header_ast_fields.py": "4a756cdd289ecd865c9c929900fed6dcc8be7e0d13eb202ba0b9cb8ff7f1b057",
@@ -308,14 +309,14 @@
       "abicheck/symvers_metadata.py": "372737765cd132e6e87ed891dd465d2958e04debbef774e45212ceb3036871cb",
       "abicheck/type_metadata.py": "9997189de8dac522fd1db8be5ae491d811139503f83abaaded89038eb4aa9cdf",
       "abicheck/workflows/dump/elf_fallback.py": "31947cad933371a0d3863476ad34e1f9e3e60f8474b2eddbe161fdc1182eb2fa",
-      "abicheck/workflows/dump/formats.py": "59bb7a2599f7fc79e5671db191aecadd29dda6486447e8699075b1e7e7910202",
+      "abicheck/workflows/dump/formats.py": "db7ac49fe01ec9b6696ad4fa4aaeb2a41440bee4b7bc6b65c71a93b6df48e39d",
       "abicheck/workflows/dump/macho.py": "ee301926fd430c4eed3128e75b07fc494805ff76d0b2acbcd83fa7a8fc9f424e",
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "71192fca6b7229e849cbae2e2759bbe2d6b4addc9294d41fcfae6d95bc0805e9",
+    "fingerprint": "294744a33723b88ee11430125e5512a0f6107399d85986c416491f280cf25eda",
     "generation": 145,
-    "reason": "Record immediate GNU Fortran callback signatures and distinguish implicit interfaces"
+    "reason": "Read GNU Fortran derived type components and obtain optional compiler-confirmed ELF record layouts"
   },
   "resolver": {
     "files": {

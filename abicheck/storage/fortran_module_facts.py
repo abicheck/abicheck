@@ -7,10 +7,13 @@ from typing import Any
 from ..model.fortran_module import (
     FortranArgument,
     FortranCallback,
+    FortranComponent,
     FortranGeneric,
     FortranIntegerParameter,
     FortranModule,
     FortranProcedure,
+    FortranRecord,
+    FortranRecordLayout,
 )
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
@@ -91,6 +94,63 @@ def _decode_argument(
     )
 
 
+def _decode_record_layout(value: Any) -> FortranRecordLayout | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise TypeError("invalid Fortran record layout")
+    target, size, offsets = (
+        value.get("target"),
+        value.get("byte_size"),
+        value.get("offsets"),
+    )
+    if (
+        not isinstance(target, str)
+        or not target
+        or type(size) is not int
+        or size < 0
+        or not isinstance(offsets, (list, tuple))
+    ):
+        raise TypeError("invalid Fortran record size or target")
+    positions = {}
+    for field in offsets:
+        if not isinstance(field, (list, tuple)) or len(field) != 2:
+            raise TypeError("invalid Fortran record field offset")
+        name, offset = field
+        if (
+            not isinstance(name, str)
+            or not name
+            or name in positions
+            or type(offset) is not int
+            or not 0 <= offset <= size
+        ):
+            raise TypeError("invalid Fortran record field offset")
+        positions[name] = offset
+    return FortranRecordLayout(target, size, tuple(sorted(positions.items())))
+
+
+def _decode_record(name: str, document: dict[str, Any]) -> FortranRecord:
+    raw = document.get("components")
+    if not isinstance(raw, (list, tuple)):
+        raise TypeError("invalid Fortran record components")
+    components = {}
+    for item in raw:
+        if not isinstance(item, dict):
+            raise TypeError("invalid Fortran record component")
+        label, spec = item.get("name"), item.get("type_spec")
+        if (
+            not isinstance(label, str)
+            or not label
+            or label in components
+            or not isinstance(spec, str)
+        ):
+            raise TypeError("invalid Fortran record component")
+        components[label] = FortranComponent(label, spec)
+    return FortranRecord(
+        name, tuple(components.values()), _decode_record_layout(document.get("layout"))
+    )
+
+
 def _decode(document: Any) -> FortranModule:
     if not isinstance(document, dict):
         raise TypeError("invalid Fortran module inventory")
@@ -134,13 +194,21 @@ def _decode(document: Any) -> FortranModule:
         for generic, entry in _named_records(document, "generics", import_names).items()
     )
     return FortranModule(
-        name, tuple(sorted(import_names)), tuple(integers), tuple(procedures), generics
+        name,
+        tuple(sorted(import_names)),
+        tuple(integers),
+        tuple(procedures),
+        generics,
+        tuple(
+            _decode_record(name, entry)
+            for name, entry in _named_records(document, "records", import_names).items()
+        ),
     )
 
 
 def _encode(module: FortranModule) -> dict[str, Any]:
     document = asdict(module)
-    for field in ("integer_parameters", "procedures", "generics"):
+    for field in ("integer_parameters", "procedures", "generics", "records"):
         if not document[field]:
             del document[field]
     for procedure in document.get("procedures", ()):
@@ -156,6 +224,9 @@ def _encode(module: FortranModule) -> dict[str, Any]:
                 for item in argument["callback"]["arguments"]:
                     if item is not None and item["callback"] is None:
                         del item["callback"]
+    for record in document.get("records", ()):
+        if record["layout"] is None:
+            del record["layout"]
     return document
 
 

@@ -21,10 +21,12 @@ from ..errors import SnapshotError
 from ..model.fortran_module import (
     FortranArgument,
     FortranCallback,
+    FortranComponent,
     FortranGeneric,
     FortranIntegerParameter,
     FortranModule,
     FortranProcedure,
+    FortranRecord,
 )
 
 _IDENTIFIER = re.compile(rb"[A-Za-z][A-Za-z0-9_]{0,62}")
@@ -39,6 +41,7 @@ _GNU_PUBLIC_ENTRY = re.compile(rb"'([^']*)'\s+(\d+)\s+(\d+)\s*")
 _GNU_GENERIC_ENTRY = re.compile(rb"\(\s*'([^']*)'\s+'[^']*'((?:\s+\d+)*)\s*\)\s*")
 _GNU_PROCEDURE = re.compile(rb"\(\s*\(\s*PROCEDURE\s+([^()]*)\)")
 _GNU_INTERFACE_REFERENCE = re.compile(rb"\(\s*[A-Z-]+\s+\d+\s+([1-9]\d*)\s")
+_GNU_DERIVED_TYPE = re.compile(rb"\(\s*\(\s*DERIVED\s+[^()]*\)")
 _GNU_ARGUMENT_TYPE = re.compile(
     rb"\(\s*(INTEGER|REAL|COMPLEX|LOGICAL|CHARACTER|DERIVED|CLASS)\s+(\d+)\s"
 )
@@ -282,6 +285,18 @@ def _gnu_fields(module: bytes, start: int, end: int) -> Iterator[bytes]:
             yield value
 
 
+def _gnu_type_spec(field: bytes, qualified_names: dict[bytes, str]) -> str:
+    match = _GNU_ARGUMENT_TYPE.match(field)
+    if match is None:
+        return ""
+    family, kind_or_type = match.groups()
+    if family in (b"DERIVED", b"CLASS"):
+        if kind_or_type in qualified_names:
+            return f"{family.decode('ascii')} {qualified_names[kind_or_type]}"
+        return ""
+    return b" ".join(match.groups()).decode("ascii")
+
+
 def _gnu_argument(
     data: bytes, start: int, end: int, qualified_names: dict[bytes, str]
 ) -> FortranArgument | None:
@@ -299,14 +314,7 @@ def _gnu_argument(
         return FortranArgument("PROCEDURE", None, flags)
     if attributes[0] != b"VARIABLE":
         return None
-    type_spec = ""
-    if match := _GNU_ARGUMENT_TYPE.match(fields[2]):
-        family, kind_or_type = match.groups()
-        if family in (b"DERIVED", b"CLASS"):
-            if kind_or_type in qualified_names:
-                type_spec = f"{family.decode('ascii')} {qualified_names[kind_or_type]}"
-        else:
-            type_spec = b" ".join(match.groups()).decode("ascii")
+    type_spec = _gnu_type_spec(fields[2], qualified_names)
     if b"DIMENSION" not in attributes:
         return FortranArgument(type_spec, 0, flags)
     array = _GNU_ARRAY_SHAPE.match(fields[6])
@@ -393,6 +401,35 @@ def _gnu_formal(
     return argument
 
 
+def _gnu_components(
+    data: bytes, start: int, end: int, names: dict[bytes, str]
+) -> tuple[FortranComponent, ...] | None:
+    derived = _GNU_DERIVED_TYPE.match(data, start, end)
+    if derived is None:
+        return None
+    fields = next(_gnu_fields(data, derived.end(), end), b"")
+    if not fields.startswith(b"("):
+        return None
+    components = []
+    for field in _gnu_fields(fields, 1, len(fields)):
+        leading = tuple(islice(_gnu_fields(field, 1, len(field)), 3))
+        if (
+            len(leading) != 3
+            or not leading[1].startswith(b"'")
+            or not _IDENTIFIER.fullmatch(leading[1][1:-1])
+        ):
+            return None
+        components.append(
+            FortranComponent(
+                leading[1][1:-1].decode("ascii").lower(),
+                _gnu_type_spec(leading[2], names),
+            )
+        )
+    if len({item.name for item in components}) != len(components):
+        return None
+    return tuple(components)
+
+
 def _gnu_module_facts(module: str, data: bytes) -> FortranModule:
     tables = _gnu_tables(data)
     generics = {
@@ -420,6 +457,7 @@ def _gnu_module_facts(module: str, data: bytes) -> FortranModule:
             qualified_names[ref] = f"{owner.decode('ascii').lower()}::{spellings[ref]}"
     parameters: list[FortranIntegerParameter] = []
     procedures: list[FortranProcedure] = []
+    records: list[FortranRecord] = []
     for reference, aliases in public_ids.items():
         if reference not in declarations:
             continue
@@ -441,6 +479,10 @@ def _gnu_module_facts(module: str, data: bytes) -> FortranModule:
                 for name in aliases
                 if name not in generics
             )
+        elif (
+            components := _gnu_components(data, start, end, qualified_names)
+        ) is not None:
+            records.extend(FortranRecord(name, components) for name in aliases)
     interfaces = [
         FortranGeneric(name, tuple(sorted(spellings[ref] for ref in refs)))
         for name, refs in generics.items()
@@ -452,10 +494,11 @@ def _gnu_module_facts(module: str, data: bytes) -> FortranModule:
         tuple(sorted(parameters, key=lambda p: p.name)),
         tuple(sorted(procedures, key=lambda p: p.name)),
         tuple(sorted(interfaces, key=lambda p: p.name)),
+        tuple(sorted(records, key=lambda p: p.name)),
     )
 
 
-def read_gnu_fortran_module(path: Path) -> FortranModule:
+def read_gnu_fortran_module(path: Path, includes: Sequence[Path] = ()) -> FortranModule:
     module = _module_name(path)
     try:
         with gzip.open(path, "rb") as stream:
@@ -464,4 +507,11 @@ def read_gnu_fortran_module(path: Path) -> FortranModule:
         raise SnapshotError(f"Cannot decompress GNU Fortran module: {exc}") from exc
     if len(data) > _MAX_MODULE_BYTES:
         raise SnapshotError("GNU Fortran module exceeds the size limit")
-    return _gnu_module_facts(module, data)
+    facts = _gnu_module_facts(module, data)
+    if facts.records and (compiler := os.environ.get("ABICHECK_GFORTRAN")):
+        from .fortran_record_layout import read_record_layouts
+
+        return replace(
+            facts, records=read_record_layouts(compiler, path, includes, facts)
+        )
+    return facts

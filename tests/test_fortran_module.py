@@ -16,14 +16,18 @@ from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.fortran_module import (
     FortranArgument,
     FortranCallback,
+    FortranComponent,
     FortranGeneric,
     FortranIntegerParameter,
     FortranModule,
     FortranProcedure,
+    FortranRecord,
+    FortranRecordLayout,
 )
 from abicheck.model.snapshot import AbiSnapshot
 from abicheck.storage.fortran_module_facts import FORTRAN_MODULE
 from abiforge.run.fortran_modules import replay
+from abiforge.run.fortran_records import replay as replay_records
 
 
 def test_intel_module_names_handle_reexports_and_reject_truncation():
@@ -180,6 +184,29 @@ def test_legacy_gnu_procedure_argument_reads_without_callback_interface():
     ).changes
 
 
+def test_gnu_record_components_compare_when_layout_targets_differ():
+    left = FortranRecord(
+        "payload",
+        (FortranComponent("tag", "INTEGER 4"),),
+        FortranRecordLayout("a", 4, (("tag", 0),)),
+    )
+    right = FortranRecord(
+        "payload",
+        (FortranComponent("tag", "INTEGER 8"),),
+        FortranRecordLayout("b", 8, (("tag", 0),)),
+    )
+    before = FortranModule("m", ("payload",), records=(left,))
+    after = FortranModule("m", ("payload",), records=(right,))
+    assert FORTRAN_MODULE.decode(FORTRAN_MODULE.encode(after)) == after
+    findings = compare(
+        AbiSnapshot(library="m.mod", version="old", fortran_module=before),
+        AbiSnapshot(library="m.mod", version="new", fortran_module=after),
+    ).changes
+    assert [change.kind for change in findings] == [
+        ChangeKind.FORTRAN_MODULE_RECORD_COMPONENTS_CHANGED
+    ]
+
+
 @pytest.mark.integration
 def test_fortran_module_comparison_live_and_stored(tmp_path):
     ifx = shutil.which(os.environ.get("ABICHECK_IFX", "ifx"))
@@ -204,4 +231,13 @@ def test_gnu_fortran_module_comparison_live_and_stored(tmp_path):
     if compiler is None:
         pytest.skip("requires GNU Fortran")
     result = replay(tmp_path, Path(compiler), gnu=True)
+    assert result["matches"], result
+
+
+@pytest.mark.integration
+def test_gnu_fortran_record_layout_comparison_live_and_stored(tmp_path):
+    compiler = shutil.which(os.environ.get("ABICHECK_GFORTRAN", "gfortran"))
+    if compiler is None:
+        pytest.skip("requires GNU Fortran")
+    result = replay_records(tmp_path, Path(compiler))
     assert result["matches"], result

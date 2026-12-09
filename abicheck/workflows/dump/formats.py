@@ -234,7 +234,7 @@ class FortranModuleAdapter:
         if request.headers or request.dump_manifest is not None or request.dwarf_only:
             raise ValidationError("Fortran modules do not accept host headers or DWARF")
         evidence = (
-            read_gnu_fortran_module(request.path)
+            read_gnu_fortran_module(request.path, request.includes)
             if self.format == "gnu-fortran-module"
             else read_intel_fortran_module(request.path, request.includes)
         )

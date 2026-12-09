@@ -197,6 +197,7 @@ class ChangeKind(StrEnum):
     UNRESOLVED_EXPORT_RATIO_INCREASED = 'unresolved_export_ratio_increased'
     FORTRAN_MODULE_PROCEDURE_CHANGED = 'fortran_module_procedure_changed'
     FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED = 'fortran_module_generic_members_changed'
+    FORTRAN_MODULE_RECORD_COMPONENTS_CHANGED = 'fortran_module_record_components_changed'
     FUNC_BECAME_INLINE = 'func_became_inline'
     FUNC_LOST_INLINE = 'func_lost_inline'
     FUNC_DELETED_ELF_FALLBACK = 'func_deleted_elf_fallback'

@@ -135,6 +135,10 @@ def _dump_is_cacheable(req: DumpCacheRequest) -> bool:
     return (
         # Module readers and Fortran dependency modules can change independently.
         req.binary_fmt not in {"llvm-bitcode", "intel-fortran-module"}
+        and not (
+            req.binary_fmt == "gnu-fortran-module"
+            and os.environ.get("ABICHECK_GFORTRAN")
+        )
         and req.pdb_path is None
         and not req.dwarf_only
         and not req.debug_roots

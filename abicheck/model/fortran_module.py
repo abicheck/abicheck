@@ -45,9 +45,30 @@ class FortranGeneric:
 
 
 @dataclass(frozen=True, slots=True)
+class FortranComponent:
+    name: str
+    type_spec: str
+
+
+@dataclass(frozen=True, slots=True)
+class FortranRecordLayout:
+    target: str
+    byte_size: int
+    offsets: tuple[tuple[str, int], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class FortranRecord:
+    name: str
+    components: tuple[FortranComponent, ...]
+    layout: FortranRecordLayout | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class FortranModule:
     name: str
     imports: tuple[str, ...]
     integer_parameters: tuple[FortranIntegerParameter, ...] = ()
     procedures: tuple[FortranProcedure, ...] = ()
     generics: tuple[FortranGeneric, ...] = ()
+    records: tuple[FortranRecord, ...] = ()

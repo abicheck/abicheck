@@ -190,10 +190,11 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
     ScopeBucket(
         "gnu_fortran_interface_replay",
         False,
-        "requires GNU Fortran compiler modules and runs in abiforge.run.fortran_modules",
+        "requires GNU Fortran compiler modules and runs in abiforge.run.fortran_modules or fortran_records",
         names=frozenset(
             {
                 "fortran_module_procedure_changed",
+                "fortran_module_record_components_changed",
                 "fortran_module_generic_members_changed",
             }
         ),
