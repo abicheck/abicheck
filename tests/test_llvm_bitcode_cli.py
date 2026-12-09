@@ -3,6 +3,7 @@
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,7 @@ from click.testing import CliRunner
 from abicheck.cli import main
 from abicheck.extract.llvm_bitcode import _library_candidates
 from abicheck.storage.llvm_bitcode_facts import decode_llvm_bitcode
-from abiforge.run.llvm_bitcode import replay
+from abiforge.run.llvm_bitcode import SPIR_VISIBILITY, replay
 
 
 def test_llvm_global_layout_is_optional_in_stored_records() -> None:
@@ -54,3 +55,23 @@ def test_llvm_function_abi_live_and_stored(
         main, ["dump", str(tmp_path / "old.bc"), "-o", str(tmp_path / "invalid.json")]
     )
     assert failed.exit_code != 0 and "missing-libLLVM" in failed.output, failed.output
+
+
+@pytest.mark.integration
+def test_spir_hidden_visibility_retains_module_linkage(tmp_path: Path) -> None:
+    assembler = shutil.which("llvm-as")
+    if assembler is None or not _library_candidates():
+        pytest.skip("requires llvm-as and a matching libLLVM")
+    bitcode = []
+    for side, source in SPIR_VISIBILITY.items():
+        module = tmp_path / f"{side}.ll"
+        module.write_text(source)
+        compiled = module.with_suffix(".bc")
+        subprocess.run([assembler, str(module), "-o", str(compiled)], check=True)
+        bitcode.append(compiled)
+    output = tmp_path / "compare.json"
+    result = CliRunner().invoke(
+        main, ["compare", *map(str, bitcode), "-o", f"json={output}"]
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(output.read_text())["changes"] == []

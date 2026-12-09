@@ -22,6 +22,9 @@ _BINDING = {
     **dict.fromkeys((0, 11), "GLOBAL"),
     **dict.fromkeys((2, 3, 4, 5, 6), "WEAK"),
 }
+# These definitions are emitted even when the module does not reference them.
+_NATIVE_EXPORT_LINKAGES = frozenset({0, 5, 6})
+_VISIBILITY = {0: "DEFAULT", 1: "HIDDEN", 2: "PROTECTED"}
 
 
 def _slot_spelling(slot: LlvmValueAbi) -> str:
@@ -64,6 +67,30 @@ def _binding_change(name: str, before: int, after: int) -> Change | None:
         old=old,
         new=new,
         description=f"LLVM definition binding for {name} changed from {old} to {new}.",
+    )
+
+
+def _native_export_visibility_change(
+    name: str,
+    before: LlvmFunctionAbi | LlvmGlobalAbi,
+    after: LlvmFunctionAbi | LlvmGlobalAbi,
+    removed: ChangeKind,
+    added: ChangeKind,
+) -> Change | None:
+    if (
+        before.linkage not in _NATIVE_EXPORT_LINKAGES
+        or after.linkage not in _NATIVE_EXPORT_LINKAGES
+        or before.visibility not in _VISIBILITY
+        or after.visibility not in _VISIBILITY
+        or (before.visibility == 1) == (after.visibility == 1)
+    ):
+        return None
+    return make_change(
+        removed if after.visibility == 1 else added,
+        symbol=name,
+        old=_VISIBILITY[before.visibility],
+        new=_VISIBILITY[after.visibility],
+        description=f"LLVM visibility changed native ELF export eligibility for {name}.",
     )
 
 
@@ -178,7 +205,9 @@ def _matched_object_changes(
     return changes
 
 
-def _object_changes(old: LlvmBitcodeModule, new: LlvmBitcodeModule) -> list[Change]:
+def _object_changes(
+    old: LlvmBitcodeModule, new: LlvmBitcodeModule, native_elf_visibility: bool
+) -> list[Change]:
     if old.globals is None or new.globals is None:
         return []
     previous = {
@@ -215,6 +244,16 @@ def _object_changes(old: LlvmBitcodeModule, new: LlvmBitcodeModule) -> list[Chan
                 new_layouts.get(name),
             )
         )
+        if native_elf_visibility and (
+            visibility := _native_export_visibility_change(
+                name,
+                previous[name],
+                current[name],
+                ChangeKind.VAR_VISIBILITY_CHANGED,
+                ChangeKind.VAR_EXPORT_ADDED,
+            )
+        ):
+            changes.append(visibility)
     return changes
 
 
@@ -255,6 +294,20 @@ def _diff_llvm_bitcode(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         )
         for name in sorted(current.keys() - previous.keys())
     )
+    # The x86-64 Linux lowering exposes this boundary in .dynsym. The
+    # SPIR-V translator can keep LinkageAttributes Export on a hidden IR value.
+    target_parts = before.target.split("-")
+    native_elf_visibility = target_parts[0] == "x86_64" and "linux" in target_parts
     for name in sorted(previous.keys() & current.keys()):
         changes.extend(_type_changes(name, previous[name], current[name]))
-    return changes + _object_changes(before, after)
+        if native_elf_visibility and (
+            visibility := _native_export_visibility_change(
+                name,
+                previous[name],
+                current[name],
+                ChangeKind.FUNC_VISIBILITY_CHANGED,
+                ChangeKind.FUNC_EXPORT_ADDED,
+            )
+        ):
+            changes.append(visibility)
+    return changes + _object_changes(before, after, native_elf_visibility)

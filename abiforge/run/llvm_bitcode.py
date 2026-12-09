@@ -28,6 +28,8 @@ target triple = "x86_64-unknown-linux-gnu"
 @aligned = global i32 0, align 8
 @threaded = global i8 0
 @stronger = weak global i8 0
+@hidden_data = global i8 0
+@exported_data = hidden global i8 0
 
 define i8 @argument(i8 signext %value) { ret i8 %value }
 define signext i8 @result(i8 %value) { ret i8 %value }
@@ -39,6 +41,8 @@ define void @nested_byval(ptr byval(%outer) %value) { ret void }
 define void @nested_sret(ptr sret(%outer) %value) { ret void }
 define void @plain_pointer(ptr %value) { ret void }
 define void @weaker() { ret void }
+define void @hidden_function() { ret void }
+define hidden void @exported_function() { ret void }
 """
 _NEW = """
 target datalayout = "e-p:64:64-i64:64"
@@ -57,6 +61,8 @@ target triple = "x86_64-unknown-linux-gnu"
 @aligned = global i32 0, align 4
 @threaded = thread_local global i8 0
 @stronger = global i8 0
+@hidden_data = hidden global i8 0
+@exported_data = global i8 0
 
 define i8 @argument(i8 zeroext %value) { ret i8 %value }
 define zeroext i8 @result(i8 %value) { ret i8 %value }
@@ -67,6 +73,8 @@ define void @nested_byval(ptr byval(%outer) %value) { ret void }
 define void @nested_sret(ptr sret(%outer) %value) { ret void }
 define void @plain_pointer(ptr %value) { ret void }
 define weak void @weaker() { ret void }
+define hidden void @hidden_function() { ret void }
+define void @exported_function() { ret void }
 """
 EXPECTED = {
     ("calling_convention_changed", "convention"),
@@ -77,16 +85,29 @@ EXPECTED = {
     ("func_removed", "removed"),
     ("func_return_changed", "result"),
     ("func_return_changed", "nested_result"),
+    ("func_export_added", "exported_function"),
+    ("func_visibility_changed", "hidden_function"),
     ("symbol_binding_changed", "weaker"),
     ("symbol_binding_strengthened", "stronger"),
     ("var_added", "added_object"),
     ("var_alignment_changed", "aligned"),
     ("var_became_const", "qualified"),
+    ("var_export_added", "exported_data"),
     ("var_removed", "gone_object"),
     ("var_type_changed", "payload"),
     ("var_type_changed", "reordered"),
     ("var_type_changed", "storage"),
     ("var_type_changed", "threaded"),
+    ("var_visibility_changed", "hidden_data"),
+}
+
+SPIR_VISIBILITY = {
+    side: (
+        'target triple = "spir64-unknown-unknown"\n'
+        f"@data = {visibility}addrspace(1) global i32 0\n"
+        f"define {visibility}spir_func void @entry() {{ ret void }}\n"
+    )
+    for side, visibility in (("old", ""), ("new", "hidden "))
 }
 
 
