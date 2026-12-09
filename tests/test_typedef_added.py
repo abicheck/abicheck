@@ -196,3 +196,117 @@ def test_odr_duplicate_occurrences_stay_distinct_through_dedup() -> None:
     added = [c for c in changes if c.kind is ChangeKind.TYPEDEF_ADDED]
     assert sorted(c.disambiguator for c in added) == ["tu-a", "tu-b"]
     assert len(_dedup_exact(added)) == 2
+
+
+_STAMPS = (
+    "foo_version_1_2_3",
+    "foo_version_2_version_1_2_3",
+    "png_libpng_version_1_6_46",
+    "png_libpng_version_1_6_47",
+    "zlib_version_1_2_3",
+)
+
+
+@pytest.mark.parametrize(
+    ("gone", "came"),
+    [(g, c) for g in _STAMPS for c in _STAMPS if g != c],
+)
+def test_a_successor_is_hidden_exactly_when_the_rotation_is_reported(
+    gone: str, came: str
+) -> None:
+    """Every stamped (removed, added) pair: the addition is suppressed iff the
+    removal side reports TYPEDEF_VERSION_SENTINEL for the removed alias -- a
+    rotation is never shown twice nor half-hidden."""
+    changes = diff_typedefs(
+        _index({gone: "char *"}),
+        _index({came: "char *"}),
+        exclude_stdlib_namespaces=False,
+        suppress_removed=False,
+        is_non_abi_surface_type=_stdlib,
+    )
+    kinds = {c.kind for c in changes}
+    sentinel = ChangeKind.TYPEDEF_VERSION_SENTINEL in kinds
+    assert (ChangeKind.TYPEDEF_ADDED in kinds) is not sentinel
+    assert (ChangeKind.TYPEDEF_REMOVED in kinds) is not sentinel
+
+
+def test_a_colliding_new_group_gets_the_removal_paths_disambiguators() -> None:
+    """Two anonymous-scoped typedefs collide on one rendered alias with the
+    same target and no source disambiguator: the added findings are
+    disambiguated exactly as the mirror removal's, so their report ids differ."""
+    from abicheck.compare.finding_identity import report_finding_id
+    from abicheck.model.fact import Fact
+    from abicheck.model.identity import Anonymous, entity_id_for_typedef
+    from abicheck.model.occurrence import OccurrenceId
+    from abicheck.model.semantic_ir import CanonicalEntity, SemanticIR
+
+    ids = [
+        OccurrenceId(entity_id_for_typedef((Anonymous("namespace", n),), "Alias"))
+        for n in (0, 1)
+    ]
+    group = SemanticIRIndex(
+        SemanticIR(
+            occurrences={
+                oid: CanonicalEntity(canonical_spelling=Fact.present("int"))
+                for oid in ids
+            }
+        )
+    )
+
+    def run(old: SemanticIRIndex, new: SemanticIRIndex, kind: ChangeKind) -> list:
+        changes = diff_typedefs(
+            old,
+            new,
+            exclude_stdlib_namespaces=False,
+            suppress_removed=False,
+            is_non_abi_surface_type=_stdlib,
+        )
+        return [c for c in changes if c.kind is kind]
+
+    added = run(_index({}), group, ChangeKind.TYPEDEF_ADDED)
+    removed = run(group, _index({}), ChangeKind.TYPEDEF_REMOVED)
+    assert len(added) == len(ids)
+    assert sorted(c.disambiguator for c in added) == sorted(
+        c.disambiguator for c in removed
+    )
+    assert len({report_finding_id(c) for c in added}) == len(ids)
+
+
+def _exports(n: int) -> list:
+    from abicheck.model import Function
+
+    return [
+        Function(name=f"f{i}", mangled=f"f{i}", return_type="int") for i in range(n)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("old_n", "kept", "extra", "suppressed"),
+    [
+        (100, 100, 0, True),
+        (100, 100, 20, True),  # growth must not dilute retention
+        (11, 11, 9, True),
+        (100, 50, 0, False),  # most old exports gone: not a mere strip
+        (100, 50, 200, False),
+    ],
+)
+def test_addition_suppression_measures_retention_against_the_old_exports(
+    old_n: int, kept: int, extra: int, suppressed: bool
+) -> None:
+    from abicheck.diff_types import _diff_typedefs
+    from abicheck.model import Function
+
+    old_funcs = _exports(old_n)
+    new_funcs = old_funcs[:kept] + [
+        Function(name=f"g{i}", mangled=f"g{i}", return_type="int") for i in range(extra)
+    ]
+    stripped = AbiSnapshot(
+        library="libfoo.so.1", version="1", functions=old_funcs, elf_only_mode=True
+    )
+    rich = AbiSnapshot(
+        library="libfoo.so.1", version="2", functions=new_funcs, typedefs={"h_t": "int"}
+    )
+    added = [
+        c for c in _diff_typedefs(stripped, rich) if c.kind is ChangeKind.TYPEDEF_ADDED
+    ]
+    assert (added == []) is suppressed

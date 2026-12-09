@@ -27,10 +27,8 @@ from typing import TYPE_CHECKING
 
 from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.semantic_ir_legacy_adapter import (
-    producer_entity_id,
-    producer_occurrence_disambiguator,
-)
+from ..model.semantic_ir_legacy_adapter import producer_entity_id
+from .constants import _group_safe_disambiguator
 from .naming_conventions import TYPEDEF_VERSION_STAMP, is_version_stamped_typedef
 
 if TYPE_CHECKING:
@@ -64,9 +62,13 @@ def added_typedef_changes(
     for alias in sorted(set(new_aliases) - old_keys):
         if is_excluded(alias):
             continue
-        if TYPEDEF_VERSION_STAMP.confirmed(alias, (alias, rotated_out)):
-            # The successor of a version-sentinel rotation: the removal
-            # side already reports the rotation as TYPEDEF_VERSION_SENTINEL.
+        if any(
+            TYPEDEF_VERSION_STAMP.confirmed(gone, (gone, {alias}))
+            for gone in rotated_out
+        ):
+            # The successor of a version-sentinel rotation, asked in the
+            # removal side's own direction (removed alias -> this successor):
+            # exactly when that side emits TYPEDEF_VERSION_SENTINEL for it.
             continue
         bare_alias = alias.rsplit("::", 1)[-1]
         qualified_suffix = f" ({alias})" if alias != bare_alias else ""
@@ -79,7 +81,9 @@ def added_typedef_changes(
                     name=bare_alias,
                     new_value=underlying(occurrence),
                     entity_id=producer_entity_id(occurrence.entity_id),
-                    disambiguator=producer_occurrence_disambiguator(occurrence),
+                    disambiguator=_group_safe_disambiguator(
+                        occurrence, len(occurrences)
+                    ),
                     description=f"Typedef added: {bare_alias}{qualified_suffix}",
                 )
             )
