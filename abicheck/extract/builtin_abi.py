@@ -49,6 +49,7 @@ __all__ = [
     "BUILTIN_ENCODING",
     "BuiltinAbi",
     "builtin_type_fact",
+    "dpcpp_rejects_c_probe",
     "plain_char_is_unsigned",
     "probe_builtin_abi",
 ]
@@ -213,6 +214,29 @@ def _compiler_witness(cc_bin: str, option_tokens: tuple[str, ...]) -> object:
 
 
 @memoized(witness=_compiler_witness)
+def _plain_char_probe(
+    cc_bin: str, option_tokens: tuple[str, ...]
+) -> tuple[bool | None, bool]:
+    proc = _run([cc_bin, *option_tokens, "-dM", "-E", "-x", "c", os.devnull])
+    if proc is None:
+        return None, False
+    if proc.returncode != 0:
+        return None, any(
+            line.endswith(
+                "error: '-x c' must not be used in conjunction with '-fsycl', "
+                "which expects C++ source"
+            )
+            for line in proc.stderr.splitlines()
+        )
+    return "#define __CHAR_UNSIGNED__" in proc.stdout, False
+
+
+def dpcpp_rejects_c_probe(cc_bin: str, option_tokens: tuple[str, ...]) -> bool:
+    """Whether this toolchain rejected C mode specifically because it enables SYCL."""
+    return _plain_char_probe(cc_bin, option_tokens)[1]
+
+
+@memoized(witness=_compiler_witness)
 def plain_char_is_unsigned(cc_bin: str, option_tokens: tuple[str, ...]) -> bool | None:
     """Whether a plain ``char`` is unsigned under *cc_bin* with *option_tokens*.
 
@@ -220,10 +244,7 @@ def plain_char_is_unsigned(cc_bin: str, option_tokens: tuple[str, ...]) -> bool 
     Clang exactly when plain ``char`` is unsigned. ``None`` when the compiler
     does not run.
     """
-    proc = _run([cc_bin, *option_tokens, "-dM", "-E", "-x", "c", os.devnull])
-    if proc is None or proc.returncode != 0:
-        return None
-    return "#define __CHAR_UNSIGNED__" in proc.stdout
+    return _plain_char_probe(cc_bin, option_tokens)[0]
 
 
 @memoized(witness=_compiler_witness)

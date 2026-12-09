@@ -285,10 +285,11 @@ class TestCompatibleAdditions:
         assert r.verdict == Verdict.COMPATIBLE
         assert not evaluate(r).breaking
 
-    def test_new_typedef_no_change(self):
-        """Adding a new typedef is not even tracked as a change."""
+    def test_new_typedef_compatible(self):
+        """Adding a new typedef is a compatible addition, never a break."""
         r = compare(_snap(typedefs={}), _snap(typedefs={"NewAlias": "int"}))
-        assert r.verdict == Verdict.NO_CHANGE
+        assert r.verdict == Verdict.COMPATIBLE
+        assert not evaluate(r).breaking
 
     def test_new_constant_compatible(self):
         r = compare(_snap(constants={}), _snap(constants={"NEW_FLAG": "1"}))

@@ -333,7 +333,8 @@ class ParseDeps:
     depfile, so the last run's list is the one read); :meth:`manifest` then
     builds the entry's manifest -- or, when the frontend wrote no depfile
     (*enabled* false, or an injected runner that ignores the flags), the
-    full-content fallback over *search_dirs*.
+    full-content fallback over the project roots. With *require_depfile*, a
+    parse without a usable depfile cannot be cached.
     """
 
     def __init__(
@@ -359,8 +360,11 @@ class ParseDeps:
         *,
         search_dirs: Iterable[str],
         exclude: Callable[[str], bool],
+        require_depfile: bool = False,
     ) -> DepManifest | None:
         deps = read_depfile(self.depfile) if self.enabled else None
+        if require_depfile and not deps:
+            return None
         if deps is None:
             # A root that changed during the parse: unstable, store nothing.
             if project_root_trees(self.project_roots) != self.witness:

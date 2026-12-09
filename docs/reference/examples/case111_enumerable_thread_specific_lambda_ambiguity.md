@@ -8,7 +8,7 @@
 | **Classification** | Scenario — Ecosystem case study |
 | **Platforms** | Linux, macOS |
 | **Flags** | Bad practice |
-| **Detected `ChangeKind`s** | `overload_ambiguity_introduced` |
+| **Detected `ChangeKind`s** | `overload_ambiguity_introduced`, `typedef_added` |
 | **Source files** | `catalog/cases/case111_enumerable_thread_specific_lambda_ambiguity/` |
 | **Ecosystem** | [oneTBB](by-ecosystem/onetbb.md) |
 | **Related rules** | [`constructor-overload-ambiguity`](by-rule/constructor-overload-ambiguity.md) |

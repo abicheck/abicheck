@@ -257,6 +257,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.VECTOR_ABI_CHANGED,
     ChangeKind.TYPEDEF_BASE_CHANGED,
     ChangeKind.TYPEDEF_REMOVED,
+    ChangeKind.TYPEDEF_ADDED,
     ChangeKind.TOOLCHAIN_VERSION_CHANGED,
     ChangeKind.TYPE_ADDED,
     ChangeKind.TYPE_ALIGNMENT_CHANGED,

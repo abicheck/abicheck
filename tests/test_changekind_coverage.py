@@ -437,12 +437,13 @@ class TestTypedefRemoved:
         assert len(removed) == 1
         assert removed[0].symbol == "ptr_t"
 
-    def test_typedef_added_not_tracked(self) -> None:
-        """Adding a new typedef emits no change (checker only tracks removals/renames).
-        New aliases are backwards-compatible — callers that don't use the alias
-        are unaffected, so NO_CHANGE is the correct verdict."""
+    def test_typedef_added_is_reported_compatible(self) -> None:
+        """A new alias is a compatible surface addition (ADR-096): TYPEDEF_ADDED, COMPATIBLE."""
         old = _snap(typedefs={})
         new = _snap("1.1", typedefs={"offset_t": "long"})
         r = compare(old, new)
-        assert r.verdict == Verdict.NO_CHANGE
+        assert r.verdict == Verdict.COMPATIBLE
+        assert [c.symbol for c in r.changes if c.kind == ChangeKind.TYPEDEF_ADDED] == [
+            "offset_t"
+        ]
         assert not any(c.kind == ChangeKind.TYPEDEF_REMOVED for c in r.changes)

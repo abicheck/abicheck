@@ -510,7 +510,8 @@
   "operation": "compare",
   "ecosystem": "onetbb",
   "topics": [
-   "symbols"
+   "symbols",
+   "types"
   ],
   "languages": [
    "cpp"

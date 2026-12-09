@@ -92,6 +92,7 @@ CLANG_AST_OUTPUT_MODULES: tuple[str, ...] = (
     # Retries with failing headers removed; the stored entry then covers
     # fewer headers than were requested.
     "abicheck.extract.headers.clang.error_header_retry",
+    "abicheck.extract.headers.clang.concrete_template_arguments",
     # The sidecar stored beside the entry, recording what was excluded.
     "abicheck.storage.ast_parse_exclusions",
 )

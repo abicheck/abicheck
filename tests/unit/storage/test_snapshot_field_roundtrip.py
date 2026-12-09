@@ -267,6 +267,7 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
             if f.name in {
                 "rtti_access",
                 "sycl_entry_points",
+                "sycl_global_linkage",
                 "sycl_images",
                 "sycl_kernel_requirements",
             }:
@@ -308,6 +309,15 @@ def _nondefault_value(cls: type, fname: str) -> Any:
         return [{"section": "spir64", "target": "spir64", "format": "SPIR-V"}]
     if fname == "sycl_entry_points":
         return {"kernels": ["_ZTS1K"]}
+    if fname == "sycl_global_linkage":
+        return [
+            {
+                "target": "spir64",
+                "kernels": ["_ZTS1K"],
+                "imports": {"source": "i32 storage=5"},
+                "exports": {"destination": "i64 storage=5"},
+            }
+        ]
     if fname == "sycl_kernel_requirements":
         return [
             {

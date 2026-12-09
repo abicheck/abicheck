@@ -129,6 +129,11 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "sentinel changed",
     ),
     ("TYPEDEF_REMOVED", "typedef_removed", "placed here for logical grouping"),
+    (
+        "TYPEDEF_ADDED",
+        "typedef_added",
+        "a typedef alias only the new side declares → COMPATIBLE",
+    ),
     ("FUNC_STATIC_CHANGED", "func_static_changed", "Method qualifier changes"),
     ("FUNC_CV_CHANGED", "func_cv_changed", "const/volatile on this"),
     (

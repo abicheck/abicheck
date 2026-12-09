@@ -178,19 +178,19 @@ def _has_type_evidence(snap: AbiSnapshot) -> bool:
     return debug_info_evidence(snap).layout_content
 
 
-def _removals_are_unconfirmed(old: AbiSnapshot, new: AbiSnapshot) -> bool:
-    """True when type-level *removals* must be suppressed because the new side
-    has no type evidence to confirm them (RD2-5).
+def _removals_are_unconfirmed(
+    old: AbiSnapshot, new: AbiSnapshot, *, additions: bool = False
+) -> bool:
+    """True when type-level *removals* (with *additions*: additions, the old
+    side stripped) must be suppressed for lack of type evidence (RD2-5).
 
     When the old binary carries DWARF/header type info but the new one is
     *stripped, symbols-only* (``elf_only_mode``), every old type/typedef/enum
     appears "missing" — but that is absence of *evidence*, not evidence of
     *removal*. Reporting hundreds of phantom ``type_removed``/``typedef_removed``
     for types that obviously still exist (``_xmlNode``, ``_IO_FILE`` …) is a
-    false-positive avalanche on an otherwise compatible bump. The ``dwarf``
-    detector already emits ``DWARF_INFO_MISSING`` for this asymmetry, so the
-    coverage gap is still disclosed; here we simply decline to manufacture
-    removal findings from it.
+    false-positive avalanche on a compatible bump; ``DWARF_INFO_MISSING``
+    already discloses the gap, so we decline to manufacture removals from it.
 
     Detecting a genuinely *stripped* new side (vs. a build that really removed
     types) requires care: the dumper marks small DWARF libraries ``elf_only_mode``
@@ -200,15 +200,15 @@ def _removals_are_unconfirmed(old: AbiSnapshot, new: AbiSnapshot) -> bool:
     removed a class (e.g. examples/case107) also drops that class's exported
     methods, so symbol retention is low and the removal is still reported.
     """
-    new_stripped_of_types = (
-        getattr(new, "elf_only_mode", False)
-        and bool(new.declarations.functions or new.declarations.variables)
-        and not _has_type_evidence(new)
-        and _has_type_evidence(old)
-    )
-    if not new_stripped_of_types:
+    bare, other = (old, new) if additions else (new, old)
+    if not (
+        getattr(bare, "elf_only_mode", False)
+        and bool(bare.declarations.functions or bare.declarations.variables)
+        and not _has_type_evidence(bare)
+        and _has_type_evidence(other)
+    ):
         return False
-    # Corroborate with exported-symbol retention: a stripped-but-intact
+    # Corroborate with retention of the OLD side's exports: a stripped-but-intact
     # binary keeps (almost) all of the old side's exports; if most are gone,
     # removals are real. Only *exported* symbols (PUBLIC/ELF_ONLY) — a
     # DWARF-primary old snapshot also records internal/static subprograms the
@@ -1277,9 +1277,8 @@ def _diff_typedefs(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     ``compare.typedefs.diff_typedefs``, which reads only through
     :class:`~abicheck.model.semantic_ir_index.SemanticIrIndex` and is
     forbidden by ``scripts/semantic_ir_cutover.py`` from touching a legacy
-    typedef collection at all.
-    ``typedef_index_pair`` uses the IR when its display names reproduce both
-    alias maps. The legacy adapter covers other snapshots.
+    typedef collection at all. ``typedef_index_pair`` uses the IR when its
+    display names reproduce both alias maps; the legacy adapter covers others.
     """
     old_typedefs, new_typedefs = _typedef_diff_maps(old, new)
     old_index, new_index = typedef_index_pair(
@@ -1290,6 +1289,7 @@ def _diff_typedefs(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         new_index,
         exclude_stdlib_namespaces=_exclude_stdlib_namespaces(old, new),
         suppress_removed=_removals_are_unconfirmed(old, new),
+        suppress_added=_removals_are_unconfirmed(old, new, additions=True),
         is_non_abi_surface_type=_is_non_abi_surface_type,
         lambda_call_kinds=(
             observed_lambda_call_kinds(old),

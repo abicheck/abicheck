@@ -325,6 +325,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "type_visibility_changed": "L0",
     "type_removed": "L1",
     "typedef_base_changed": "L1",
+    "typedef_added": "L1",
     "typedef_removed": "L1",
     "union_field_removed": "L1",
     "field_bitfield_changed": "L1",

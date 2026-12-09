@@ -454,7 +454,12 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "type_visibility": frozenset({"type_visibility_changed"}),
         "typedefs": frozenset(
-            {"typedef_base_changed", "typedef_removed", "typedef_version_sentinel"}
+            {
+                "typedef_added",
+                "typedef_base_changed",
+                "typedef_removed",
+                "typedef_version_sentinel",
+            }
         ),
         "types": frozenset(
             {

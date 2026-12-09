@@ -228,6 +228,7 @@ ONLY_BINARY_DUMP: dict[str, str] = {
     "var_became_const": _DEBUG_DECLARATIONS,
     "var_lost_const": _DEBUG_DECLARATIONS,
     "typedef_base_changed": _DEBUG_DECLARATIONS,
+    "typedef_added": _DEBUG_DECLARATIONS,
     "typedef_removed": _DEBUG_DECLARATIONS,
     "integer_model_changed": _DEBUG_DECLARATIONS,
     # Since extractor generation 45 a binary-only dump records C++ member

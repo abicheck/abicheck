@@ -417,6 +417,7 @@ _TYPE_BEARING_DISCRIMINATOR_KINDS = frozenset(
         "struct_field_type_changed",
         "union_field_type_changed",
         "typedef_base_changed",
+        "typedef_added",
         "template_param_type_changed",
         "template_return_type_changed",
         # diff_atomic.py/diff_char8t.py/diff_bit_int.py: old_value/new_value

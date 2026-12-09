@@ -59,6 +59,7 @@ class ChangeKind(StrEnum):
     ENUM_MEMBER_VALUE_CHANGED = 'enum_member_value_changed'
     ENUM_LAST_MEMBER_VALUE_CHANGED = 'enum_last_member_value_changed'
     TYPEDEF_REMOVED = 'typedef_removed'
+    TYPEDEF_ADDED = 'typedef_added'
     FUNC_STATIC_CHANGED = 'func_static_changed'
     FUNC_CV_CHANGED = 'func_cv_changed'
     FUNC_VISIBILITY_CHANGED = 'func_visibility_changed'

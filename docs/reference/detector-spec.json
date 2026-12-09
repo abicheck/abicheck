@@ -3684,6 +3684,15 @@
       "examples": "case09_cpp_vtable,case38_virtual_methods,case72_covariant_return_changed"
     },
     {
+      "kind": "typedef_added",
+      "category": "addition",
+      "default_verdict": "COMPATIBLE",
+      "severity": "warning",
+      "min_evidence": "L1",
+      "doc_slug": "typedef_added",
+      "examples": "case108_task_class_removed,case109_flow_graph_policy_renames,case111_enumerable_thread_specific_lambda_ambiguity"
+    },
+    {
       "kind": "typedef_base_changed",
       "category": "breaking",
       "default_verdict": "BREAKING",

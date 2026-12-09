@@ -170,6 +170,7 @@ L2_ONLY_KINDS: frozenset[str] = frozenset(
         "SOURCE_LEVEL_KIND_CHANGED",
         "SYMBOL_RENAMED_BATCH",
         "TEMPLATE_PARAM_TYPE_CHANGED",
+        "TYPEDEF_ADDED",
         "TYPEDEF_VERSION_SENTINEL",
         "TYPE_ADDED",
         "TYPE_ALIGNMENT_CHANGED",

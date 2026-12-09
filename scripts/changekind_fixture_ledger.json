@@ -1,8 +1,8 @@
 {
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
-    "total_kinds": 457,
-    "backed": 336,
+    "total_kinds": 458,
+    "backed": 337,
     "unbacked": 121
   },
   "backed": {
@@ -1313,6 +1313,11 @@
       "catalog:case72_covariant_return_changed",
       "edit_corpus:nightly",
       "edit_corpus:pr"
+    ],
+    "typedef_added": [
+      "catalog:case108_task_class_removed",
+      "catalog:case109_flow_graph_policy_renames",
+      "catalog:case111_enumerable_thread_specific_lambda_ambiguity"
     ],
     "typedef_base_changed": [
       "catalog:case73_typedef_underlying_changed",

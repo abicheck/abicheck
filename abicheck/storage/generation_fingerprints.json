@@ -21,8 +21,8 @@
       "abicheck/extract/binary_format.py": "8e52ae9369fd96416daaf8ff612d733343141679f1d1b2a5711fba3935ef9653",
       "abicheck/extract/binary_identity.py": "6e4f7c0e55443ab906c75d67b5ca11629e2e6fcd59ea0f28976b8eb6651a392b",
       "abicheck/extract/build_mode_capture.py": "3240d14ece169053c94b532f1a15c23fb70f3b7d02f09af8080a57260d06e3be",
-      "abicheck/extract/builtin_abi.py": "1279c70c5ca04b58692d1fdeaef786ba997b983862522733f4a70eede36417c3",
-      "abicheck/extract/cache_dep_manifest.py": "860229af191efbc3150360cedd3d0d020aca8a9d696c015ed7e508d3266d65db",
+      "abicheck/extract/builtin_abi.py": "d1063c3adc5b9a6839bfd4ebb0457d6985b76b14ceaea82ebd6e2b87b9d2c078",
+      "abicheck/extract/cache_dep_manifest.py": "22293d4f231056252fa5792347eed2a5b9d68eb76be576d54bee066e56e6758a",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
       "abicheck/extract/cache_header_scan.py": "04fc927afed680495c7f8112c230cf4f5d93966dd398a7472533648657eff994",
       "abicheck/extract/cache_input_digest.py": "50b7233431670a80f9c31b887da0f45af30ca89fa25cc50cd786b10cde5d5289",
@@ -91,7 +91,7 @@
       "abicheck/extract/fortran_module.py": "9062308434b06597046f7ea3e31badde5267ca76350d97d31412116dd6e3f346",
       "abicheck/extract/fortran_record_layout.py": "2fdae2d5caaf3171f5d35c1f9818b158a7e1ff943d78b9d03d94539d83138422",
       "abicheck/extract/header_ast_backend.py": "f4780958fa3781a21ea52af883047a2d175d3484d5b80b011ec7494029fb6696",
-      "abicheck/extract/header_ast_cache_producers.py": "87cba35ec2efc3f933bb35c37d2f92080679d57d791d33e2417f637854e6fe81",
+      "abicheck/extract/header_ast_cache_producers.py": "684ab183334650f67781c530f8b5cb45adfe148222af254d2acaf4feadff5386",
       "abicheck/extract/header_ast_fields.py": "a8138513a21fa4285896b10fd1af704861da361b83dff12b0c4c7fb465f4a987",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_binding.py": "f3f1c4c6a0a37c359c39342e97cc170485930c248afc5910e57e18024a7fa4bb",
@@ -103,7 +103,7 @@
       "abicheck/extract/header_surface.py": "3f606ba8163aff977384a7a90ce9d1c4b9c0ad23d64941bc360fea91638725b2",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
-      "abicheck/extract/headers/ast_config.py": "b536e5a306e691c957bf1e171cb5e70daa3f11c4930917c1cc3bcb792b1a0cc9",
+      "abicheck/extract/headers/ast_config.py": "b785eb73e891737162ad056c12ef4a0a39af119f49300bcb4db696c3f6c3665c",
       "abicheck/extract/headers/ast_config_cpp20_chains.py": "d497a5723d7675b48ced9019b766da88bf6c1a26f6edacffa0580d004a5c81ec",
       "abicheck/extract/headers/backend_plan.py": "a0d7e72450a294d5fd89cf31abb2eddd80d6cb0e5c3da3c0e7e1eae0d59983a5",
       "abicheck/extract/headers/backend_protocol.py": "3564ff5b06e393006c7c3e27d3854c75dd9ecb757e4dd56075b2bd6484af7472",
@@ -155,7 +155,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
-      "abicheck/extract/headers/clang/backend.py": "a24cab21424b77955ee67437c72d26c08dc7e92ff302bf2734ccdcb0bc2282db",
+      "abicheck/extract/headers/clang/backend.py": "1629a8d08d8df3a90386160a2349a6c0b53f29489be6ee7dfde3378844647d67",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "acdcba8c1889acebc0e65f87c7557f00d1c1af51d502aeea3654984e052b89a5",
@@ -328,9 +328,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "aa0c1dd72ed7505a44b1d06d7dbd854f7b0e562181e5f4d3b4b75727d277ea99",
+    "fingerprint": "99f5cd2f4e496f98b0781f827b0d3678584f6ddde55ecaf30907c7563ad71b4d",
     "generation": 145,
-    "reason": "Record embedded SPIR-V global linkage and updated Intel extractor behavior on the unshipped extractor generation."
+    "reason": "Integrate DPC++ host cache validation and fingerprint concrete template argument recovery"
   },
   "resolver": {
     "files": {

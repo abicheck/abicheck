@@ -593,6 +593,10 @@ class TestTypedefIndexPair:
             suppress_removed=False,
             is_non_abi_surface_type=lambda name, *, exclude_stdlib_namespaces: False,
         )
+        # The reversed call also sees `Placeholder` as new: one addition.
+        added = [c for c in changes if c.kind is ChangeKind.TYPEDEF_ADDED]
+        assert [c.symbol for c in added] == ["Placeholder"]
+        changes = [c for c in changes if c.kind is not ChangeKind.TYPEDEF_ADDED]
         assert len(changes) == 2
         assert all(c.kind is ChangeKind.TYPEDEF_REMOVED for c in changes)
         # Codex review, PR #1078, nineteenth round: the disambiguator is now
@@ -643,6 +647,10 @@ class TestTypedefIndexPair:
             suppress_removed=False,
             is_non_abi_surface_type=lambda name, *, exclude_stdlib_namespaces: False,
         )
+        # The reversed call also sees `Placeholder` as new: one addition.
+        added = [c for c in changes if c.kind is ChangeKind.TYPEDEF_ADDED]
+        assert [c.symbol for c in added] == ["Placeholder"]
+        changes = [c for c in changes if c.kind is not ChangeKind.TYPEDEF_ADDED]
         assert len(changes) == 2
         assert all(c.kind is ChangeKind.TYPEDEF_REMOVED for c in changes)
         assert all(c.entity_id is None for c in changes)

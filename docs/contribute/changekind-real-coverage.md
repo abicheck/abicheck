@@ -15,15 +15,15 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **457**
-- Kinds with at least one real source: **253**
-- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **336**
-- Kinds per source: catalog 159, field_shapes 9, integration 157
+- Total kinds: **458**
+- Kinds with at least one real source: **254**
+- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **337**
+- Kinds per source: catalog 160, field_shapes 9, integration 157
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 143 | 58 |
-| L1 | 67 | 7 |
+| L1 | 68 | 7 |
 | L2 | 86 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
@@ -263,6 +263,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_removed` | API_BREAK | 5 | 1 | 3 |
 | `type_size_changed` | BREAKING | 19 | 1 | 7 |
 | `type_vtable_changed` | BREAKING | 3 | 0 | 1 |
+| `typedef_added` | COMPATIBLE | 3 | 0 | 0 |
 | `typedef_base_changed` | BREAKING | 1 | 0 | 10 |
 | `typedef_removed` | API_BREAK | 2 | 0 | 1 |
 | `union_field_added` | COMPATIBLE | 2 | 0 | 0 |
