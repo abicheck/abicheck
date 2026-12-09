@@ -357,20 +357,20 @@ class _ClangAstParser:
         # The walk and vtable recovery use the same read-only template indexes.
         indexes = _template_param_indexes_for(root)
         self._specialization_context = SpecializationContext(root, indexes)
+        self._template_param_kinds_by_qualname = indexes.kinds
+        self._template_param_defaults_by_qualname = indexes.defaults
         self._template_param_default_facts_by_qualname = indexes.fact_defaults
-        # Lazily-built, memoized record/specialization/vtable indices shared
-        # by record parsing (_build_record's base lookup) and function
-        # parsing (parse_functions' is_virtual override recovery). Built
-        # here over self._records/self._typedefs, still empty: its first
-        # read comes after _walk below fills both. See RecordVtableIndex's
-        # own docstring for the full "why" of each cache.
+        self._template_param_names_by_qualname = indexes.names
+        # Record and function parsing share the same lazy vtable index.
+        # Its first read comes after the walk fills the record and typedef lists.
+        # See RecordVtableIndex for how its caches are populated.
         self._record_vtable_index = _clang_context.RecordVtableIndex(
             root,
             self._records,
             self._typedefs,
-            indexes.kinds,
-            indexes.defaults,
-            indexes.names,
+            self._template_param_kinds_by_qualname,
+            self._template_param_defaults_by_qualname,
+            self._template_param_names_by_qualname,
         )
         self._walk(
             root,
