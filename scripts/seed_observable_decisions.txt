@@ -164,6 +164,7 @@ removed_const_overload           H
 source_level_kind_changed        H
 std_reexport_removed             H
 template_param_default_changed   H
+deduction_guide_set_changed      H  # source_3.py: public-header deduction guides, declaration-only fact
 type_became_abstract             H
 type_became_final                H
 type_became_opaque               H
