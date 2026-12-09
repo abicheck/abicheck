@@ -64,6 +64,7 @@ class DispositionRules:
     collapse_versioned_symbols: bool = False
     public_surface_allowlist: frozenset[str] | None = None
     contract_evaluation: bool = False
+    contract_mode: str | None = None
 
     @classmethod
     def from_policy_file(
@@ -76,6 +77,7 @@ class DispositionRules:
         collapse_versioned_symbols: bool = False,
         public_surface_allowlist: set[str] | frozenset[str] | None = None,
         contract_evaluation: bool = False,
+        contract_mode: str | None = None,
     ) -> DispositionRules:
         """The rules ``compare()`` applies: the policy file's namespace
         conventions plus the run's own suppression and scope switches."""
@@ -93,6 +95,7 @@ class DispositionRules:
             experimental_namespaces=experimental_namespaces(policy_file) or None,
             scope_to_public_surface=scope_to_public_surface,
             contract_evaluation=contract_evaluation,
+            contract_mode=contract_mode,
             force_public_symbols=frozenset(force_public_symbols or ()),
             collapse_versioned_symbols=collapse_versioned_symbols,
             public_surface_allowlist=frozenset(public_surface_allowlist)
@@ -208,6 +211,7 @@ class PipelineContext:
     #: long as the pipeline does; see ``compare.identity_memo.IdentityMemo``.
     identity_memo: IdentityMemo = field(default_factory=IdentityMemo)
     contract_evaluation: bool = False
+    contract_mode: str | None = None
 
     @property
     def scope_resolved(self) -> bool:
@@ -275,6 +279,7 @@ class PipelineContext:
             experimental_namespaces=rules.experimental_namespaces,
             scope_to_public_surface=rules.scope_to_public_surface,
             contract_evaluation=rules.contract_evaluation,
+            contract_mode=rules.contract_mode,
             force_public_symbols=set(rules.force_public_symbols),
             collapse_versioned_symbols=rules.collapse_versioned_symbols,
             public_surface_allowlist=set(rules.public_surface_allowlist)

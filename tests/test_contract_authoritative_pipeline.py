@@ -1571,3 +1571,34 @@ class TestForcedPublicSymbolsWidenTheCommittedRootAllowlist:
             c for c in result.changes if c.kind is ChangeKind.TYPE_SIZE_CHANGED
         )
         assert change.contract_relevance is ContractRelevance.UNKNOWN_UNRESOLVED
+
+
+def test_all_contract_keeps_internal_layout_churn(tmp_path: Path) -> None:
+    old, new = _unreached_public_type_pair()
+    for snap in (old, new):
+        snap.declarations.types[0].name = "ns::detail::Internal"
+    old_path, new_path = tmp_path / "old.json", tmp_path / "new.json"
+    old_path.write_text(snapshot_to_json(old))
+    new_path.write_text(snapshot_to_json(new))
+    runner = CliRunner()
+    for mode, verdict in (("public", "NO_CHANGE"), ("all", "BREAKING")):
+        report = tmp_path / f"{mode}.json"
+        run = runner.invoke(
+            main,
+            [
+                "compare",
+                str(old_path),
+                str(new_path),
+                "--contract",
+                mode,
+                "-o",
+                f"json={report}",
+            ],
+        )
+        assert report.exists(), run.output
+        payload = json.loads(report.read_text())
+        assert payload["verdict"] == verdict
+        if mode == "all":
+            assert any(
+                change["kind"] == "type_size_changed" for change in payload["changes"]
+            )

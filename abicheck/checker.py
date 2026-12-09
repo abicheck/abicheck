@@ -984,6 +984,7 @@ def compare(
             collapse_versioned_symbols=collapse_versioned_symbols,
             public_surface_allowlist=public_surface_allowlist,
             contract_evaluation=contract_evaluation,
+            contract_mode=contract_mode,
         ),
         ledger=ledger,
         absent_baseline=absent_baseline(new.library) if old is None else None,

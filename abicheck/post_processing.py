@@ -1075,6 +1075,10 @@ class DemoteUnreachableInternalChurn:
         self._namespaces = namespaces
 
     def run(self, changes: list[Change], ctx: PipelineContext) -> list[Change]:
+        # The explicit all-entity contract admits internal types without a
+        # public reachability proof. Leave the findings for contract evaluation.
+        if ctx.contract_evaluation and ctx.contract_mode == "all":
+            return changes
         # An evolution step: no baseline, no OLD->NEW delta to read
         # (see PipelineContext.baseline_present for why not a self-compare).
         if ctx.old is None:
