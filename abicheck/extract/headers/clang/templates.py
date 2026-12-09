@@ -109,19 +109,11 @@ from .template_decl_walk import (
 #: Decl contexts we descend into, tracking the enclosing scope name so a
 #: namespace/class-qualified constant key is built (``ns::C::kLimit``).
 
-#: Non-type template parameter types whose Clang JSON ``value`` (an
-#: evaluated integer, e.g. ``3``) is CONFIRMED to print identically to how a
-#: base reference spells the same argument (``"A<3>"``) -- verified against
-#: a real clang build. Deliberately narrow: ``bool``'s own encoding does
-#: NOT round-trip this way (``template <bool B> struct A; ... A<true>``
-#: reports ``value: -1``, not ``1``, and the base reference still spells it
-#: ``"A<true>"`` -- confirmed empirically, Codex review, fresh evidence), and
-#: neither an enum (spelled by its enumerator name, e.g. ``"A<Color::Red>"``,
-#: never its integer value) nor a pointer/floating-point/structural
-#: (C++20) non-type argument has any reason to share this property. Only a
-#: parameter whose declared type is exactly one of these plain builtin
-#: integer spellings is trusted; every other non-type parameter makes the
-#: whole specialization unindexable (see :func:`_specialization_spelling`).
+#: Plain integer parameter types whose Clang JSON ``value`` matches the
+#: argument in base references (e.g. ``A<3>``). Clang serializes ``true``
+#: as ``-1``, so the partial-pattern reader decodes that case explicitly.
+#: Enumeration values lose the enumerator spelling (e.g. ``Color::Red``).
+#: Pointer, floating-point and structural arguments need separate evidence.
 _SAFE_NONTYPE_INT_TYPES = frozenset(
     {
         "int",
@@ -137,16 +129,17 @@ _SAFE_NONTYPE_INT_TYPES = frozenset(
 
 
 def _template_param_kinds(class_template_decl: dict[str, Any]) -> list[str | None]:
-    """Per-position "trusted plain-integer non-type parameter" marker for a
+    """Per-position supported non-type parameter marker for a
     ``ClassTemplateDecl``'s own parameter list, in declaration order --
     matching the order ``TemplateArgument`` children of one of its
     specializations are emitted in (confirmed with a real clang build).
 
     Each entry is the parameter's own type spelling when it's a
-    non-type parameter declared with one of :data:`_SAFE_NONTYPE_INT_TYPES`,
+    non-type parameter declared with one of :data:`_SAFE_NONTYPE_INT_TYPES`
+    or with ``bool`` (used by the partial-specialization reader),
     or ``None`` for a type parameter (a type argument carries its own
     ``type.qualType`` directly -- this list is never consulted for it) or an
-    untrusted non-type parameter (``bool``, an enum, a pointer, ...). Stops
+    untrusted non-type parameter (an enum, a pointer, ...). Stops
     at the first non-parameter child: the parameter list always precedes
     the pattern's own body/specializations in ``inner`` order.
     """
@@ -160,7 +153,11 @@ def _template_param_kinds(class_template_decl: dict[str, Any]) -> list[str | Non
             spelling = (
                 str(type_obj.get("qualType", "")) if isinstance(type_obj, dict) else ""
             )
-            kinds.append(spelling if spelling in _SAFE_NONTYPE_INT_TYPES else None)
+            kinds.append(
+                spelling
+                if spelling == "bool" or spelling in _SAFE_NONTYPE_INT_TYPES
+                else None
+            )
         elif kind in ("TemplateTypeParmDecl", "TemplateTemplateParmDecl"):
             kinds.append(None)
         else:
@@ -481,6 +478,8 @@ def _specialization_spelling(
     param_kinds: Sequence[str | None] | None,
     param_defaults: Sequence[str | None] | None = None,
     param_names: Sequence[str | None] | None = None,
+    *,
+    allow_bool_literals: bool = False,
 ) -> str | None:
     """A ``ClassTemplateSpecializationDecl``'s own ``Name<Arg1, Arg2>``
     spelling, reconstructed from its direct ``TemplateArgument`` children --
@@ -495,8 +494,10 @@ def _specialization_spelling(
     (by position) that the corresponding template parameter is one of
     :data:`_SAFE_NONTYPE_INT_TYPES` -- a ``bool``/enum/pointer/other
     non-type argument's ``value`` does not reliably print the same way the
-    referring site spells it (see that set's own docstring), so the whole
-    specialization is left unindexed rather than guessed at. Also ``None``
+    referring site spells it (see that set's own docstring). The partial
+    specialization reader opts in to explicitly decoding bool values. A
+    specialization with any other unsupported argument stays
+    unindexed rather than guessed at. Also ``None``
     for a template-template argument or a pack expansion (no ``type`` or
     ``value`` field on that argument at all) or when there are no arguments
     at all. The caller skips indexing entirely in every ``None`` case,
@@ -553,9 +554,19 @@ def _specialization_spelling(
             continue
         if "value" in child:
             safe = param_kinds[idx] if param_kinds and idx < len(param_kinds) else None
-            if safe is None:
+            value = child["value"]
+            if safe == "bool":
+                if (
+                    not allow_bool_literals
+                    or type(value) is not int
+                    or value not in (0, -1)
+                ):
+                    return None
+                args.append("true" if value == -1 else "false")
+            elif safe not in _SAFE_NONTYPE_INT_TYPES:
                 return None
-            args.append(str(child["value"]))
+            else:
+                args.append(str(value))
             idx += 1
             continue
         return None

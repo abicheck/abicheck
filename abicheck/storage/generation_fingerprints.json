@@ -164,7 +164,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "4610e5d6e0646418a95297e009ca3ac0aee45d4b5843a3b3e76e8440c591d1f7",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "89b93e302cc9a260d312a7c110ea7acff323af502d0c6c34b5b719faf34710d3",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "1807a9653a73ce358bf17bbc55ffded94dc2059f0220c34ca531a91a3f078e86",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "da2554d914f005f8525e0a411b36e93e3dd3dc80957cc7597245c9257b875994",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
@@ -205,7 +205,7 @@
       "abicheck/extract/headers/clang/template_default_entries.py": "122246dd9bc8f420f658ebeab2a3a253cd532cb3aad76eb2084d3d27c00bed55",
       "abicheck/extract/headers/clang/template_default_spelling.py": "aee49f3bf9bf4a96a3cc062c8b56b5cb5033f29fe9f8b92c11f5421043ae14bd",
       "abicheck/extract/headers/clang/template_param_indexes.py": "a7b76d155a317d117d417ffec40907ac6ca549fbc037c33bfa705894c743438e",
-      "abicheck/extract/headers/clang/templates.py": "ee85de87a4180b5bed93d501237f153d1132fd325504c1fdf52fab87c7c95efe",
+      "abicheck/extract/headers/clang/templates.py": "16cd47bb0bee1569ddb19c0c2c6acadcd638625271074130dde2135fa9ef20b2",
       "abicheck/extract/headers/clang/type_identity.py": "ae7f05487fe8cc0df0c7fb8d2b1030a5a2ec5ff14195633af2fb01aefcbb7abf",
       "abicheck/extract/headers/clang/typedefs.py": "553982735007f73cb36540244534e6fa26c8c93f9324e9680213c922e1d8e399",
       "abicheck/extract/headers/clang/var_alignment.py": "f313f0f9c2941929fa649c7944c182adbbe6522743cf5a1972e477c2a7cd8d71",
@@ -309,9 +309,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "06f7b0b9fec1e27eeba56eac76aa3a1c58ed6738d35b6b07c2b6fe78dfb364c2",
+    "fingerprint": "30c0075717b06b75a1428525fc24656cbc5db4dc5d52ce8b5f73e8c2890d2e9e",
     "generation": 145,
-    "reason": "Resolve qualified template patterns and match legacy SYCL image evidence to registrations"
+    "reason": "Decode fixed boolean arguments in partial specialization patterns"
   },
   "resolver": {
     "files": {

@@ -142,7 +142,9 @@ def _partial_specialization_spelling(
     for child in ast_inner(node):
         kind = child.get("kind")
         if kind == "CXXRecordDecl" and child.get("isImplicit"):
-            return _specialization_spelling({"inner": arguments}, name, param_kinds)
+            return _specialization_spelling(
+                {"inner": arguments}, name, param_kinds, allow_bool_literals=True
+            )
         if kind == "TemplateArgument":
             if child.get("isPack"):
                 elements = ast_inner(child)

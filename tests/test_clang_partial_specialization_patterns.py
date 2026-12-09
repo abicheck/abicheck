@@ -8,45 +8,23 @@ import sys
 
 import pytest
 
+from abiforge.model.partial_specializations import PATTERNS
+
 
 @pytest.mark.integration
-@pytest.mark.parametrize(
-    ("primary_params", "partial_params", "pattern", "concrete", "qualified"),
-    [
-        ("class T", "class T", "T *", "int *", False),
-        ("class T", "class T", "T const &", "int const &", False),
-        (
-            "class... T",
-            "class T, class... Tail",
-            "T *, Tail...",
-            "int *, double",
-            False,
-        ),
-        ("class T, int Rank", "class T", "T *, 1", "int *, 1", False),
-        ("class T, int Rank", "class T", "T *, 1", "int *, 1", True),
-    ],
-)
-def test_partial_specialization_field_loss_is_reported(
-    tmp_path, primary_params, partial_params, pattern, concrete, qualified
-):
+@pytest.mark.parametrize("pattern", PATTERNS, ids=lambda pattern: pattern.name)
+def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     clang = shutil.which("clang++")
     if clang is None:
         pytest.skip("requires clang++")
 
     snapshots = []
-    for side, field in (("old", "int removed;"), ("new", "")):
+    for side in ("old", "new"):
         header = tmp_path / f"{side}.hpp"
-        specialization = (
-            f"template<{partial_params}> struct "
-            f"{'svs::' if qualified else ''}Node<{pattern}> {{ int retained; {field} }};"
-        )
-        header.write_text(
-            f"namespace svs {{ template<{primary_params}> struct Node {{ int removed; }}; }}\n"
-            + (specialization if qualified else f"namespace svs {{ {specialization} }}")
-        )
+        header.write_text(pattern.header(has_field=side == "old"))
         client = subprocess.run(
             [clang, "-x", "c++", "-fsyntax-only", "-"],
-            input=f'#include "{header}"\nint main() {{ svs::Node<{concrete}> n; return n.removed; }}',
+            input=f'#include "{header}"\n{pattern.client}',
             text=True,
             capture_output=True,
             check=False,
@@ -97,4 +75,8 @@ def test_partial_specialization_field_loss_is_reported(
     ]
     record = next(record for record in types if record["name"] == symbol)
     assert record["entity_id"]["scope"] == [{"kind": "namespace", "name": "svs"}]
+    if pattern.sibling:
+        assert symbol.endswith(f", {pattern.arguments.rsplit(' ', 1)[-1]}>")
+        sibling_value = pattern.sibling.rsplit(" ", 1)[-1]
+        assert any(record["name"].endswith(f", {sibling_value}>") for record in types)
     assert "removed" in removals[0]["description"]
