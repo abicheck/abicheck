@@ -44,6 +44,7 @@ original declaration carried no inline documentation for that member.
 from __future__ import annotations
 
 KIND_NAMES_3: tuple[tuple[str, str, str | None], ...] = (
+    ("CLASS_TEMPLATE_FRIEND_REMOVED", "class_template_friend_removed", None),
     (
         "DECLARATION_MOVED",
         "declaration_moved",

@@ -97,6 +97,7 @@ from .context import (
     source_location,
 )
 from .embedded_aggregates import record_embedded_aggregates
+from .friend_template_grants import FriendTemplateGrants
 from .owned_tag import owned_tag_decl
 from .qualifiers import (
     clang_record_is_abstract,
@@ -135,6 +136,7 @@ def parse_types(
     template_param_defaults: Mapping[str, Sequence[str | None]] | None = None,
     builtin_abi: BuiltinAbi | None = None,
     type_identities: TypeIdentityIndex | None = None,
+    friend_templates: FriendTemplateGrants | None = None,
 ) -> list[RecordType]:
     anon_names = _anon_typedef_names(typedefs)
     best: dict[str, tuple[_Decl, str]] = {}
@@ -195,6 +197,7 @@ def parse_types(
                 override_kind=reduce_opaque_kind_set(opaque_kind_sets.get(identity)),
                 template_param_defaults=row if rec[0].in_template else None,
                 builtin_abi=builtin_abi,
+                friend_templates=friend_templates,
             )
         )
         if type_identities is not None:
@@ -250,6 +253,7 @@ def _build_record(
     override_kind: str | None = None,
     template_param_defaults: Sequence[str | None] | None = None,
     builtin_abi: BuiltinAbi | None = None,
+    friend_templates: FriendTemplateGrants | None = None,
 ) -> RecordType:
     node = entry.node
     kind = override_kind if is_opaque and override_kind else record_kind(node)
@@ -392,6 +396,7 @@ def _build_record(
         is_standard_layout=is_standard_layout,
         is_trivially_copyable=is_trivially_copyable,
         trivial_for_calls=record_call_trait(node) if not entry.in_template else None,
+        cxx_friend_templates=friend_templates(node) if friend_templates else None,
         cxx_designator_order=(
             designator_order(node)
             if not entry.in_template

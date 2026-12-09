@@ -171,6 +171,11 @@ class SpecializationContext:
     def _scalar_member_aliases(self) -> ScalarMemberAliases:
         return scalar_member_aliases(self._root)
 
+    def namespace_scope(self, decl_id: str) -> tuple[tuple[str, ...], ScopePath] | None:
+        if self._namespaces is None:
+            self._namespaces = _specialization_namespace_scopes(self._root)
+        return self._namespaces.get(decl_id)
+
     def resolve(
         self,
         node: dict[str, Any],
@@ -183,9 +188,7 @@ class SpecializationContext:
         parent = node.get("parentDeclContextId")
         scope_known = True
         if isinstance(parent, str):
-            if self._namespaces is None:
-                self._namespaces = _specialization_namespace_scopes(self._root)
-            semantic = self._namespaces.get(parent)
+            semantic = self.namespace_scope(parent)
             scope_known = semantic is not None
             if semantic is not None:
                 scope, scope_path = semantic

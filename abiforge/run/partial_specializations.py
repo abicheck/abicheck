@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from abiforge.model.friend_template_grants import friend_template_grant_edit
 from abiforge.model.partial_specializations import (
     PATTERNS,
     anonymous_union_split_edit,
@@ -37,7 +38,23 @@ def replay(out: Path, cc: str) -> list[dict[str, Any]]:
     rows.append(replay_void_t_predicate(out, cc))
     rows.extend(replay_enable_if_bindings(out, cc))
     rows.append(replay_void_t_comparison(out, cc))
+    rows.append(replay_friend_template_grant(out, cc))
     return rows
+
+
+def replay_friend_template_grant(out: Path, cc: str) -> dict[str, Any]:
+    (row,) = header_campaign(
+        out, cc, "c++20", "clang", edits=(friend_template_grant_edit(),)
+    )
+    checker = row["checker"]
+    row["matches"] = (
+        not row["old_client_compiles"]
+        and row["preserving_client_compiles"]
+        and checker["verdict"] == "API_BREAK"
+        and [kind for kind, _ in checker["findings"]]
+        == ["CLASS_TEMPLATE_FRIEND_REMOVED"]
+    )
+    return row
 
 
 def replay_dependent_layout_growth(out: Path, cc: str) -> dict[str, Any]:

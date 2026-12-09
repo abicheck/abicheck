@@ -4,7 +4,7 @@
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
       "abicheck/ctf_metadata.py": "97413edf3222a6c2355d3c7f8731859f759411a58876c211713c616a4fc3d689",
       "abicheck/dumper.py": "496a4f00cadb3618055e998afcfa7f7152cccf1563e50ad58ed0df1afde0407c",
-      "abicheck/dumper_clang.py": "df9e97783cd4037b1887461b983804db089bef52f257481c6c18b1aecd734a95",
+      "abicheck/dumper_clang.py": "900b6d5f8bb1686ac25b0ca6e4c5bc6a4b8a99d76e7b61d1deedb746cdc669b1",
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
       "abicheck/dwarf_metadata.py": "3fefe9d61665167cf9b4f2d622ad62e0c259fce6efc3f969a7f7b0ddd123a332",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
@@ -171,9 +171,10 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "796d513a38cf868a709a266c69588f95fbefb5aacdb3ae4ff2d46efd89e049b4",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "f909726e2e6edf6833631fb39081d602a1c5a5568553cf25bde170fd7d1e186d",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "d059059a520a7362f79e536fb789f66b9a272623d38f1e21a897897ae1a72964",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
+      "abicheck/extract/headers/clang/friend_template_grants.py": "17137f836d117929dcc2f0271426c9b9a5ed08fae0454e728e42caf47baa28bc",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
       "abicheck/extract/headers/clang/functions.py": "4ae8cf1371c91cd7660974fe1305e93c30ade3fc14f359660f5dbf08d8174694",
       "abicheck/extract/headers/clang/inline_semantics.py": "faab5c2149830789d7cc75d9ebf677f8cd1df4b9106457a828d776b442311a33",
@@ -203,7 +204,7 @@
       "abicheck/extract/headers/clang/qualifiers.py": "5b4649c16b1b33739ba74f6e4b59711be56b8d4998192be1a79c070019dc3c8b",
       "abicheck/extract/headers/clang/record_layout_dump.py": "59752bd281d8f646019ab6fc5f026d1d82d0670e8d5cf53ce5e268877223a58c",
       "abicheck/extract/headers/clang/record_reexports.py": "71829c9c9cb9a42b7620a679f578c1236ec1db0daac939103efc8461c10eed78",
-      "abicheck/extract/headers/clang/records.py": "2907e503771a12d6ef2a42cab3c3e38e56f897966d9d149bae4b44657ef98b7c",
+      "abicheck/extract/headers/clang/records.py": "026aa734c264f271063e768fb2b333d2f09ea9d51aa32b35f3bfe123e5ef15c9",
       "abicheck/extract/headers/clang/redeclarations.py": "a721440b183b81c24d1faad4c75dbb2241d28bc29c64792d79f99863b56029c8",
       "abicheck/extract/headers/clang/restrict_spelling.py": "309efe53d934303354ef102e0b223363a099c164b2000727e4f591998afa2ec7",
       "abicheck/extract/headers/clang/return_type.py": "6d4388b022d03180f3fcf17dc4e01c2d8b97f00e92a1f38ec7e753abd8cc92bd",
@@ -324,9 +325,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "520dd3a812bdf8c3a54c234df775c8c19bc815109fdcbc3f64668d824b22ca08",
+    "fingerprint": "a42cb8bebf4773d69b39ab9b29a416ae6546bcd76414163321812e4f0ac24fac",
     "generation": 145,
-    "reason": "Preserve scalar boolean predicates in dependent SFINAE specialization arguments"
+    "reason": "Retain namespace class-template friendship in C++ record evidence"
   },
   "resolver": {
     "files": {

@@ -276,9 +276,32 @@ CXX_WITNESSED_BASE_MEMBERS: ExtensionFact[dict[str, tuple[str, ...]]] = Extensio
     decode=_instantiated_base_patterns,
 )
 
+
+def _friend_template_values(value: Any) -> dict[str, tuple[str, ...]]:
+    if not isinstance(value, dict) or not all(
+        isinstance(owner, str)
+        and isinstance(friends, (list, tuple))
+        and all(isinstance(friend, str) and friend for friend in friends)
+        for owner, friends in value.items()
+    ):
+        raise TypeError("expected record names mapped to class-template friends")
+    return {owner: tuple(sorted(set(friends))) for owner, friends in value.items()}
+
+
+CXX_FRIEND_TEMPLATES: ExtensionFact[dict[str, tuple[str, ...]]] = ExtensionFact(
+    name="abicheck.cxx_friend_templates",
+    section="declarations",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="class-template friendship was not established",
+    owner="ADR-062",
+    encode=_friend_template_values,
+    decode=_friend_template_values,
+)
+
 RECORD_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("trivial_for_calls", RECORD_CALL_TRAITS),
     ("cxx_designator_order", CXX_DESIGNATOR_ORDERS),
+    ("cxx_friend_templates", CXX_FRIEND_TEMPLATES),
     ("cxx_direct_bases_fact", CXX_DIRECT_BASES),
     ("embedded_aggregates", EMBEDDED_AGGREGATES),
     ("anonymous_aggregates", ANONYMOUS_AGGREGATES),

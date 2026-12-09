@@ -240,6 +240,11 @@ class RecordType:
     trivial_for_calls: bool | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
+    # Namespace class templates granted access by this defined record.
+    # None means the header backend did not establish the grant set.
+    cxx_friend_templates: tuple[str, ...] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
     # Compiler-confirmed direct aggregate members, in declaration order.
     # Optional declarations extension; absence leaves this contract unknown.
     cxx_designator_order: tuple[str, ...] | None = field(

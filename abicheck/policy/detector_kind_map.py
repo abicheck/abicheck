@@ -459,6 +459,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "types": frozenset(
             {
                 "aggregate_designator_order_changed",
+                "class_template_friend_removed",
                 "base_class_access_narrowed",
                 "base_class_position_changed",
                 "base_class_virtual_changed",

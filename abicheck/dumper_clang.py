@@ -156,6 +156,7 @@ from .extract.headers.clang.template_param_indexes import (
     TemplateParamIndexes,
     build_template_param_indexes,
 )
+from .extract.headers.clang.friend_template_grants import friend_template_grants
 from .extract.headers.clang.type_identity import TypeIdentityIndex
 from .extract.headers.clang.typedefs import (
     declared_typedef_facts as _declared_typedef_facts,
@@ -461,6 +462,15 @@ class _ClangAstParser:
         file = _node_file(node, current_file)
         kind = node.get("kind")
         name = node.get("name") or ""
+
+        # Clang embeds a namespace template redeclaration under FriendDecl.
+        # Its lexical record grants access; it does not own a nested class.
+        if (
+            in_friend
+            and kind == "ClassTemplateDecl"
+            and node.get("parentDeclContextId")
+        ):
+            return file
 
         if not node.get("isImplicit") or collect_generated_equality(
             node, access, in_template, scope_path, in_friend=in_friend
@@ -1089,6 +1099,15 @@ class _ClangAstParser:
             entry, self._pub_header_segs, self._pub_dir_segs, self._have_public_set
         )
 
+    def _friend_template_grants(self, node: dict[str, Any]) -> tuple[str, ...] | None:
+        def namespace(parent: str) -> tuple[str, ...] | None:
+            if parent == self._root.get("id"):
+                return ()
+            scope = self._specialization_context.namespace_scope(parent)
+            return scope[0] if scope is not None else None
+
+        return friend_template_grants(node, namespace)
+
     def parse_types(self) -> list[RecordType]:
         """Pass expression evaluators across the header extraction boundary."""
         self._ensure_header_evidence()
@@ -1104,6 +1123,7 @@ class _ClangAstParser:
             evaluate_bitfield_int=_evaluated_int_value,
             field_default_value=lambda p: _field_initializer_value(p, self._id_index),
             template_param_defaults=self._template_param_default_facts_by_qualname,
+            friend_templates=self._friend_template_grants,
         )
         records += _explicit_spec_records(
             self._explicit_specializations,
@@ -1137,6 +1157,7 @@ class _ClangAstParser:
             is_opaque=is_opaque,
             dep_msg=dep_msg,
             override_kind=override_kind,
+            friend_templates=self._friend_template_grants,
         )
 
     def _parse_fields(self, node: dict[str, Any]) -> list[TypeField]:

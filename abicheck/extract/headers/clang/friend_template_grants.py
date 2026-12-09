@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Class-template friendship facts from direct Clang record children."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from .ast_inner import ast_inner
+
+
+FriendTemplateGrants = Callable[[dict[str, Any]], tuple[str, ...] | None]
+
+
+def friend_template_grants(
+    record: dict[str, Any], namespace: Callable[[str], tuple[str, ...] | None]
+) -> tuple[str, ...] | None:
+    """Identify each friend by its semantic namespace, not its lexical record."""
+    if record.get("kind") not in (
+        "CXXRecordDecl",
+        "ClassTemplateSpecializationDecl",
+        "ClassTemplatePartialSpecializationDecl",
+    ):
+        return None
+    targets = set()
+    for child in ast_inner(record):
+        if child.get("kind") != "FriendDecl":
+            continue
+        for declaration in ast_inner(child):
+            if declaration.get("kind") != "ClassTemplateDecl":
+                continue
+            name = declaration.get("name")
+            parent = declaration.get("parentDeclContextId")
+            if not isinstance(name, str) or not name or not isinstance(parent, str):
+                return None
+            scope = namespace(parent)
+            if scope is None:
+                return None
+            targets.add("::".join((*scope, name)))
+    return tuple(sorted(targets))

@@ -409,6 +409,7 @@ _EQUIVALENT_CHANGE_CATEGORIES = {
 # verification.
 _TYPE_BEARING_DISCRIMINATOR_KINDS = frozenset(
     {
+        "class_template_friend_removed",
         "func_return_changed",
         "public_api_internal_type_renamed",
         "var_type_changed",
