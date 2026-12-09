@@ -70,13 +70,17 @@ def decode_dwarf_variable_signatures(
     if not isinstance(raw, dict):
         return None
     signatures = {}
-    for symbol, entry in raw.items():
-        if not isinstance(symbol, str) or not symbol or not isinstance(entry, dict):
+    for symbol, dwarf_variable_signature in raw.items():
+        if (
+            not isinstance(symbol, str)
+            or not symbol
+            or not isinstance(dwarf_variable_signature, dict)
+        ):
             continue
         name, type_name, is_const = (
-            entry.get("name"),
-            entry.get("type_name"),
-            entry.get("is_const"),
+            dwarf_variable_signature.get("name"),
+            dwarf_variable_signature.get("type_name"),
+            dwarf_variable_signature.get("is_const"),
         )
         if (
             not isinstance(name, str)
@@ -86,10 +90,14 @@ def decode_dwarf_variable_signatures(
             continue
         try:
             alignment = decode_fact(
-                entry.get("alignment_bits_fact"), 0, value_decoder=_alignment_bits
+                dwarf_variable_signature.get("alignment_bits_fact"),
+                0,
+                value_decoder=_alignment_bits,
             )
             abi = decode_fact(
-                entry.get("type_abi_fact"), 0, value_decoder=abi_fundamental_from_json
+                dwarf_variable_signature.get("type_abi_fact"),
+                0,
+                value_decoder=abi_fundamental_from_json,
             )
         except (KeyError, TypeError, ValueError):
             continue

@@ -569,13 +569,12 @@ def _call_receiver_name(node: ast.expr) -> str | None:
 #: its decode-side receiver (``decode_record_facts``'s own parameter name)
 #: is needed here.
 #:
-#: A new owner's wiring must be added here, reviewed, alongside its own
-#: real call sites — the identical discipline ``_TYPE_FACT_KEYS`` already
-#: requires for a new ``RecordType``-owned fact. An owner absent from the
-#: relevant table cannot satisfy Direction 4 through that path at all,
-#: which is the point: an unrecognized receiver name is unresolved
-#: evidence, not silently-accepted evidence.
-_OWNER_ENCODE_RECEIVER: dict[str, str] = {"Param": "param_dict", "AbiSnapshot": "d"}
+#: Register each new owner's receiver alongside its codec call sites.
+_OWNER_ENCODE_RECEIVER: dict[str, str] = {
+    "Param": "param_dict",
+    "AbiSnapshot": "d",
+    "DwarfVariableSignature": "dwarf_variable_signature",
+}
 _OWNER_DECODE_RECEIVER: dict[str, str] = {
     "RecordType": "t",
     "Param": "p",
@@ -583,6 +582,7 @@ _OWNER_DECODE_RECEIVER: dict[str, str] = {
     "Variable": "v",
     "Function": "f",
     "AbiSnapshot": "d",
+    "DwarfVariableSignature": "dwarf_variable_signature",
     # ADR-063 Phase 5 (seventh batch): the three binary-format dataclasses'
     # own snapshot_platform_blocks.py receivers -- deliberately not "e"/"d"
     # (elf_from_dict/pe_from_dict/macho_from_dict were renamed off their

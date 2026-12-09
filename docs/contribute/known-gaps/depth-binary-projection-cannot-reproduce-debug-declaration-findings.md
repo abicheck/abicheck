@@ -32,4 +32,4 @@ The report lists evidence that remains unavailable at binary depth and grades th
   `type_added`. The projection does not, because debug info lists the types
   the compiled code uses, not the types a library declares.
 
-The remaining work is to retain the variable and type records, expand the exported-callable attributes supported by the projection, and extend the reachability rules to the debug graph. `tests/test_depth_projection_declaration_gap.py` checks the verdict and the scope of the assurance report.
+The remaining work is to retain the type relations and typedefs, expand the exported-callable attributes supported by the projection, and extend the reachability rules to the debug graph. `tests/test_depth_projection_declaration_gap.py` checks the verdict and the scope of the assurance report.

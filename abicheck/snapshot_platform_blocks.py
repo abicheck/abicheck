@@ -259,11 +259,11 @@ def macho_from_dict(macho: dict[str, Any], schema_version: int) -> Any:
 
 def dwarf_from_dict(d: dict[str, Any]) -> Any:
     from .model.dwarf_facts import DwarfMetadata, EnumInfo, FieldInfo, StructLayout
-    from .storage.dwarf_declaration_signatures import (
+    from .storage.dwarf_layout_facts import decode_dwarf_member_abi
+    from .storage.fact_codec_dwarf_declarations import (
         decode_dwarf_function_signatures,
         decode_dwarf_variable_signatures,
     )
-    from .storage.dwarf_layout_facts import decode_dwarf_member_abi
 
     def _struct(name: str, s: dict[str, Any]) -> StructLayout:
         return StructLayout(

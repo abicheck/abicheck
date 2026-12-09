@@ -551,9 +551,7 @@ class _DwarfSnapshotBuilder:
         ):
             return
 
-        # DWARF5 DW_AT_deleted: function marked as = delete by the compiler.
-        # Currently only emitted by very recent compilers (not yet in GCC/Clang mainline).
-        # Future-proofing: check for the attribute and set is_deleted on the Function.
+        # DWARF 5 can mark an explicitly deleted function without an ELF symbol.
         is_deleted = _attr_bool(die, "DW_AT_deleted")
 
         # Skip declarations without definitions (DW_AT_declaration=True), BUT keep a deleted
@@ -563,6 +561,8 @@ class _DwarfSnapshotBuilder:
             return
 
         exported = self._export_match(mangled, name)
+        if _members.is_unemitted_structor(die, mangled, exported, self._exported_names):
+            return
         visibility = _admit_subprogram(
             is_deleted=is_deleted,
             is_exported=exported is not ExportMatch.ABSENT,
