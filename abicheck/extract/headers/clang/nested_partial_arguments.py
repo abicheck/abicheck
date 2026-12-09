@@ -10,6 +10,7 @@ from typing import Any
 from ....model.qualified_name_split import skip_template_arguments
 from ...semantic_normalizer_template_args import split_template_arguments
 from .ast_inner import ast_inner
+from .scalar_member_aliases import ScalarMemberAliases, resolve_member_scalar_alias
 from .specialization_arguments import _SAFE_NONTYPE_INT_TYPES
 
 _QUALIFIED_NAME = re.compile(r"(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*\Z", re.ASCII)
@@ -587,6 +588,7 @@ def resolve_partial_parameters(
     enum_parameter: Callable[[int], str | None],
     enum_type: Callable[[dict[str, Any]], str | None],
     recovered_predicates: dict[int, str],
+    member_aliases: Callable[[], ScalarMemberAliases],
 ) -> dict[int, str] | None:
     """Match scalar references by AST declaration ID, then spell by parameter order."""
     if not bindings:
@@ -651,6 +653,10 @@ def resolve_partial_parameters(
                 nested = resolve_nested_argument(
                     argument, written[index], bindings, binding_names
                 )
+                if nested is None and (member := _template_id(written[index])):
+                    nested = resolve_member_scalar_alias(
+                        argument, member, binding_names, bindings, member_aliases
+                    )
                 if nested is not None and nested[1]:
                     resolved[index] = nested[0]
                     used.update(nested[1])

@@ -171,7 +171,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "796d513a38cf868a709a266c69588f95fbefb5aacdb3ae4ff2d46efd89e049b4",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "86167701ddff651f8fda4cc549e518cc56f8cfe5aa6dcc4bf37a3e239725c12c",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "f4b21e652d8dd042731149f8e0717fdeefb60cdbb18a8229819ae6934574acde",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
@@ -192,7 +192,7 @@
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
       "abicheck/extract/headers/clang/nested_callable_aliases.py": "415c862d945e1fbf17c6facab20b8e4d4df14049c01349272dff509b555171b4",
-      "abicheck/extract/headers/clang/nested_partial_arguments.py": "ad02bcd837b7e30e35f3f479165a23cf8fcdd61621cbde2fcd7920b4aaeec2d5",
+      "abicheck/extract/headers/clang/nested_partial_arguments.py": "e5f147676206ded71ef59f2a688c5d9f4427bf8072b42fbb1e6f084757265589",
       "abicheck/extract/headers/clang/noexcept_observations.py": "ca02522ab6df7d8f6ffb3854d3afed0d32e23a0a6d4ccfca6cb2b0e408fa30c8",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
@@ -207,6 +207,7 @@
       "abicheck/extract/headers/clang/redeclarations.py": "a721440b183b81c24d1faad4c75dbb2241d28bc29c64792d79f99863b56029c8",
       "abicheck/extract/headers/clang/restrict_spelling.py": "309efe53d934303354ef102e0b223363a099c164b2000727e4f591998afa2ec7",
       "abicheck/extract/headers/clang/return_type.py": "6d4388b022d03180f3fcf17dc4e01c2d8b97f00e92a1f38ec7e753abd8cc92bd",
+      "abicheck/extract/headers/clang/scalar_member_aliases.py": "9bedf686870c460c5266e95749f1a06bb2dfc303d94c0ef2fe6b8a272d10975e",
       "abicheck/extract/headers/clang/scope.py": "5b7bf471b1e95184c97da44aed88c8f4b29b36f77699a44255c33a889ea3a4b3",
       "abicheck/extract/headers/clang/source_spans.py": "8615f8dd9cd3be5e1abe906b2996efea16829966030b53eadd163a9bdd94c643",
       "abicheck/extract/headers/clang/specialization_arguments.py": "43b7082d7ff68f7e685af28da0e90867830259eda81aae0b33defcd510e295c7",
@@ -323,9 +324,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "9e8d813e2eedce7acb8302c0277412fd990a6b9dcefdcd7b6ae1ef475288e7c6",
+    "fingerprint": "16beb812d03a35c76de233e0e75b208c79739cc4717b43e4f3b92930d833a9b0",
     "generation": 145,
-    "reason": "Recognize typename-qualified standard alias predicates"
+    "reason": "Recover verified scalar and pack bindings in member-alias specialization types"
   },
   "resolver": {
     "files": {

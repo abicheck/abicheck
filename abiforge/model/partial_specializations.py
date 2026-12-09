@@ -392,6 +392,61 @@ PATTERNS = (
         declarations="template<auto Entry> struct Const {};",
     ),
     Pattern(
+        "partial-member-scalar-alias",
+        "class T",
+        "unsigned Size",
+        "Key::Value<Size>",
+        "svs::Key::Value<3>",
+        declarations=(
+            "template<class Owner, class Value> struct Box {}; "
+            "struct Key { template<unsigned N> using Value = "
+            "Box<Key, std::integral_constant<unsigned, N>>; }; "
+            "struct Other { template<unsigned N> using Value = "
+            "Box<Other, std::integral_constant<unsigned, N>>; }; "
+        ),
+        sibling_params="unsigned Size",
+        sibling="Other::Value<Size>",
+        includes=("type_traits",),
+    ),
+    Pattern(
+        "partial-member-scalar-alias-pack",
+        "class T",
+        "unsigned First, unsigned... Rest",
+        "Key::Value<First, Rest...>",
+        "svs::Key::Value<3, 4, 5>",
+        declarations=(
+            "template<class Owner, class... Values> struct Box {}; "
+            "struct Key { template<unsigned N, unsigned... R> using Value = "
+            "Box<Key, std::integral_constant<unsigned, N>, "
+            "std::integral_constant<unsigned, R>...>; }; "
+            "struct Other { template<unsigned N, unsigned... R> using Value = "
+            "Box<Other, std::integral_constant<unsigned, N>, "
+            "std::integral_constant<unsigned, R>...>; }; "
+        ),
+        sibling_params="unsigned First, unsigned... Rest",
+        sibling="Other::Value<First, Rest...>",
+        includes=("type_traits",),
+    ),
+    Pattern(
+        "partial-member-scalar-alias-permuted",
+        "class T",
+        "unsigned First, unsigned Second",
+        "Key::Value<First, Second>",
+        "svs::Key::Value<3, 4>",
+        declarations=(
+            "template<class Owner, class... Values> struct Box {}; "
+            "struct Key { template<unsigned A, unsigned B> using Value = "
+            "Box<Key, std::integral_constant<unsigned, B>, "
+            "std::integral_constant<unsigned, A>>; }; "
+            "struct Other { template<unsigned A, unsigned B> using Value = "
+            "Box<Other, std::integral_constant<unsigned, B>, "
+            "std::integral_constant<unsigned, A>>; }; "
+        ),
+        sibling_params="unsigned First, unsigned Second",
+        sibling="Other::Value<First, Second>",
+        includes=("type_traits",),
+    ),
+    Pattern(
         "partial-nested-trailing-type-default",
         "class T",
         "class T, int Count",

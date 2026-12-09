@@ -429,6 +429,19 @@ def _assert_sibling_ownership(pattern, symbol, record, types):
     elif pattern.name == "partial-forwarded-scalar-template-template":
         assert symbol == "Node<1, template-parameter-0-0<int>>"
         assert any(r["name"] == "Node<2, template-parameter-0-0<int>>" for r in types)
+    elif pattern.name.startswith("partial-member-scalar-alias"):
+        suffixes = {
+            "partial-member-scalar-alias": ((0, False),),
+            "partial-member-scalar-alias-pack": ((0, False), (1, True)),
+            "partial-member-scalar-alias-permuted": ((1, False), (0, False)),
+        }
+        values = [
+            f"std::integral_constant<unsigned int, non-type-parameter-0-{slot}>"
+            + ("..." if pack else "")
+            for slot, pack in suffixes[pattern.name]
+        ]
+        assert symbol == f"Node<svs::Box<svs::Key, {', '.join(values)}>>"
+        assert any(r["name"] == symbol.replace("svs::Key", "svs::Other") for r in types)
     elif pattern.name == "partial-nested-trailing-type-default":
         assert (
             symbol == "Node<svs::Box<type-parameter-0-0, non-type-parameter-0-1, void>>"

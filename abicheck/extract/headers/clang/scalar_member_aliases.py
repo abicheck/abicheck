@@ -1,0 +1,250 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Recover direct scalar arguments of canonicalized member alias templates."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, NamedTuple
+
+from .ast_inner import ast_inner
+
+
+@dataclass(frozen=True)
+class _ValueShape:
+    template: str
+    value_type: str
+    reference: str
+    pack: bool
+
+
+@dataclass(frozen=True)
+class _AliasShape:
+    template: str
+    owner: str
+    owner_id: str
+    values: tuple[_ValueShape, ...]
+
+
+class _Parameter(NamedTuple):
+    reference: str
+    value_type: str
+    pack: bool
+
+
+@dataclass(frozen=True)
+class _MemberAlias:
+    shape: _AliasShape
+    parameters: tuple[_Parameter, ...]
+
+
+ScalarMemberAliases = dict[tuple[str, str], _MemberAlias | None]
+
+
+def _canonical_type(node: dict[str, Any]) -> str | None:
+    info = node.get("type") or {}
+    spelling = info.get("desugaredQualType") or info.get("qualType")
+    return spelling if isinstance(spelling, str) and spelling else None
+
+
+def _child_type(node: dict[str, Any], kind: str) -> dict[str, Any] | None:
+    children = ast_inner(node)
+    while len(children) == 1 and isinstance(child := children[0], dict):
+        if child.get("kind") == kind:
+            return child
+        if child.get("kind") != "ElaboratedType":
+            break
+        children = ast_inner(child)
+    return None
+
+
+def _arguments(node: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        item
+        for child in ast_inner(node)
+        if child.get("kind") == "TemplateArgument"
+        for item in (ast_inner(child) if child.get("isPack") else (child,))
+    ]
+
+
+def _value_shape(argument: dict[str, Any]) -> _ValueShape | None:
+    expansion = _child_type(argument, "PackExpansionType")
+    wrapper = _child_type(expansion or argument, "TemplateSpecializationType")
+    if wrapper is None or len(args := _arguments(wrapper)) != 2:
+        return None
+    scalar = _child_type(args[1], "DeclRefExpr")
+    template = wrapper.get("templateName")
+    value_type = _canonical_type(args[0])
+    if scalar is None or not isinstance(template, str) or not value_type:
+        return None
+    reference = scalar.get("referencedDecl") or {}
+    reference_id = reference.get("id")
+    if (
+        reference.get("kind") != "NonTypeTemplateParmDecl"
+        or not isinstance(reference_id, str)
+        or _canonical_type(scalar) != value_type
+    ):
+        return None
+    return _ValueShape(template, value_type, reference_id, expansion is not None)
+
+
+def _alias_shape(container: dict[str, Any]) -> _AliasShape | None:
+    """Read a record-keyed type wrapping direct dependent scalar references."""
+    outer = _child_type(container, "TemplateSpecializationType")
+    if outer is None or len(args := _arguments(outer)) < 2:
+        return None
+    record = _child_type(args[0], "RecordType")
+    template = outer.get("templateName")
+    if (
+        not isinstance(template, str)
+        or record is None
+        or not (owner := _canonical_type(record))
+    ):
+        return None
+    owner_id = (record.get("decl") or {}).get("id")
+    if not isinstance(owner_id, str):
+        return None
+    values = []
+    for arg in args[1:]:
+        if (value := _value_shape(arg)) is None:
+            return None
+        values.append(value)
+    return _AliasShape(template, owner, owner_id, tuple(values))
+
+
+def _definitions(nodes: list[dict[str, Any]]) -> tuple[_Parameter, ...] | None:
+    parameters = []
+    for node in nodes:
+        reference, value_type = node.get("id"), _canonical_type(node)
+        if (
+            node.get("kind") != "NonTypeTemplateParmDecl"
+            or ast_inner(node)
+            or not isinstance(reference, str)
+            or not value_type
+        ):
+            return None
+        parameters.append(
+            _Parameter(reference, value_type, bool(node.get("isParameterPack")))
+        )
+    return tuple(parameters) if not any(p.pack for p in parameters[:-1]) else None
+
+
+def _register_alias(
+    index: ScalarMemberAliases, node: dict[str, Any], owner_id: str
+) -> None:
+    children = ast_inner(node)
+    name = node.get("name")
+    if (
+        len(children) < 2
+        or not isinstance(name, str)
+        or children[-1].get("kind") != "TypeAliasDecl"
+    ):
+        return
+    parameters = _definitions(children[:-1])
+    shape = _alias_shape(children[-1])
+    if shape is None or shape.owner_id != owner_id or not parameters:
+        return
+    if {_Parameter(v.reference, v.value_type, v.pack) for v in shape.values} != set(
+        parameters
+    ):
+        return
+    alias = _MemberAlias(shape, parameters)
+    key = shape.owner_id, name
+    if index.setdefault(key, alias) != alias:
+        index[key] = None
+
+
+def scalar_member_aliases(root: dict[str, Any]) -> ScalarMemberAliases:
+    """Index direct scalar aliases declared in non-template records."""
+    aliases: ScalarMemberAliases = {}
+    pending: list[tuple[dict[str, Any], str | None]] = [(root, None)]
+    while pending:
+        node, owner_id = pending.pop()
+        kind = node.get("kind")
+        if kind == "TypeAliasTemplateDecl" and owner_id is not None:
+            _register_alias(aliases, node, owner_id)
+            continue
+        if kind in ("NamespaceDecl", "CXXRecordDecl", "RecordDecl"):
+            if not node.get("name") or node.get("isImplicit"):
+                continue
+            decl_id = node.get("id")
+            owner_id = (
+                decl_id
+                if kind != "NamespaceDecl" and isinstance(decl_id, str)
+                else None
+            )
+        elif kind not in ("TranslationUnitDecl", "LinkageSpecDecl", "ExportDecl"):
+            continue
+        pending.extend((child, owner_id) for child in ast_inner(node))
+    return aliases
+
+
+def _matches_template(written: str, canonical: str, scope: str) -> bool:
+    return canonical == written or (
+        "::" not in written and canonical == f"{scope}::{written}"
+    )
+
+
+def _bind_arguments(
+    written: tuple[str, ...],
+    parameters: tuple[_Parameter, ...],
+    names: dict[str, str],
+    bindings: dict[str, tuple[str, int, int]],
+) -> dict[str, str] | None:
+    if len(written) != len(parameters):
+        return None
+    refs = {}
+    for operand, formal in zip(written, parameters, strict=True):
+        if formal.pack != operand.endswith("..."):
+            return None
+        local = names.get(operand.removesuffix("...").rstrip())
+        if local is None:
+            return None
+        expected = formal.value_type + ("..." if formal.pack else "")
+        if bindings[local][0] != expected:
+            return None
+        refs[formal.reference] = local
+    return refs
+
+
+def resolve_member_scalar_alias(
+    argument: dict[str, Any],
+    written: tuple[str, tuple[str, ...]],
+    names: dict[str, str],
+    bindings: dict[str, tuple[str, int, int]],
+    aliases: Callable[[], ScalarMemberAliases],
+) -> tuple[str, set[str]] | None:
+    """Bind the expanded type only when the selected alias's shape agrees."""
+    full_name, operands = written
+    owner, _, alias = full_name.removeprefix("::").rpartition("::")
+    if not owner or (shape := _alias_shape(argument)) is None:
+        return None
+    if owner != shape.owner and (
+        full_name.startswith("::") or not shape.owner.endswith(f"::{owner}")
+    ):
+        return None
+    proof = aliases().get((shape.owner_id, alias))
+    scope = shape.owner.rpartition("::")[0]
+    if (
+        proof is None
+        or not _matches_template(proof.shape.template, shape.template, scope)
+        or len(proof.shape.values) != len(shape.values)
+        or (refs := _bind_arguments(operands, proof.parameters, names, bindings))
+        is None
+    ):
+        return None
+    rendered = [shape.owner]
+    for expected, value in zip(proof.shape.values, shape.values, strict=True):
+        local = refs[expected.reference]
+        if (
+            expected.value_type != value.value_type
+            or expected.pack != value.pack
+            or not _matches_template(expected.template, value.template, scope)
+            or (value.reference in bindings and value.reference != local)
+        ):
+            return None
+        _, depth, ordinal = bindings[local]
+        slot = f"non-type-parameter-{depth}-{ordinal}"
+        suffix = "..." if value.pack else ""
+        rendered.append(f"{value.template}<{value.value_type}, {slot}>{suffix}")
+    return f"{shape.template}<{', '.join(rendered)}>", set(refs.values())

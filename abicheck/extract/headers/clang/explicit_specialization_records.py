@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Sequence
+from functools import cached_property
 from typing import Any
 
 from ....model import RecordType
@@ -48,6 +49,7 @@ from .nested_partial_arguments import (
     structural_parameter_type,
     written_partial_arguments,
 )
+from .scalar_member_aliases import ScalarMemberAliases, scalar_member_aliases
 from .scope import scope_segment_for
 from .source_spans import source_span_reader
 from .template_decl_walk import class_template_decls
@@ -165,6 +167,10 @@ class SpecializationContext:
             self._bitint_aliases = bitint_aliases(self._root)
         return self._bitint_aliases.get(type_id, set())
 
+    @cached_property
+    def _scalar_member_aliases(self) -> ScalarMemberAliases:
+        return scalar_member_aliases(self._root)
+
     def resolve(
         self,
         node: dict[str, Any],
@@ -207,6 +213,7 @@ class SpecializationContext:
                     self._bitint_alias_names,
                     lambda info: self._enum_type(lookup_scope, info),
                     self._concrete_arguments.get,
+                    lambda: self._scalar_member_aliases,
                 )
                 if scope_known
                 else None
@@ -350,6 +357,7 @@ def _partial_specialization_spelling(
     bitint_alias_names: Callable[[str], set[str]] = lambda _: set(),
     enum_type: Callable[[dict[str, Any]], str | None] = lambda _: None,
     concrete_argument: Callable[[int], str | None] = lambda _: None,
+    member_aliases: Callable[[], ScalarMemberAliases] = dict,
 ) -> str | None:
     """Name a complete pattern with resolved arguments and type constraints."""
     if node.get("completeDefinition") is not True or node.get("isImplicit"):
@@ -386,6 +394,7 @@ def _partial_specialization_spelling(
                 enum_parameter,
                 enum_type,
                 predicates,
+                member_aliases,
             )
             if resolved is None:
                 return None
