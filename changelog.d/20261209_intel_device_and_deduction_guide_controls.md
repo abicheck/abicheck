@@ -10,3 +10,4 @@
 - Batch C++ demangling for large release comparisons without expanding the process-wide cache.
 - Preserve Itanium guard exports when filtering libmvec vector ABI symbols.
 - Preserve ELF exports for standard-library templates instantiated over application types.
+- Resolve pure virtual slots in their relocatable ELF sections without rereading symbol tables for each relocation section.

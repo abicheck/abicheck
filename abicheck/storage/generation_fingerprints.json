@@ -70,7 +70,7 @@
       "abicheck/extract/elf_data_initializer.py": "bdfc8704e158a5d3f7c0581d44b4f4460e3d94a8bc27034cd4018106add80567",
       "abicheck/extract/elf_loader_view.py": "8222fbd3a329cd2c1227d14674350ddcf65dd1e7da11b552847e1f5d175ee4db",
       "abicheck/extract/elf_notes.py": "25ccf019332d620f847414e3b56149ef52e0d8f5d088b3d34a03a897a3940ecf",
-      "abicheck/extract/elf_pure_virtual_slots.py": "08582426ff489fb15b99a2921b6f3588d26be7ca48760d3f29b033f4adf6f6c3",
+      "abicheck/extract/elf_pure_virtual_slots.py": "e41491d1f42851934b62d518fbbe49c6ad5c60a42475eb510b889b9c1bcae15f",
       "abicheck/extract/elf_rtti_access.py": "fd55979d6699644e28b2c8255f8295614abfec5341c2324d0bad77cd407af656",
       "abicheck/extract/elf_static_tls.py": "218380a7e5cfc14f9dbc068b175f154d34d79866aba26309604d61eed971ef9f",
       "abicheck/extract/elf_string_table.py": "8348fa460902944419d2f9fe0918d05d232dc0a6ebce3d606e1b1fcb68c69337",
@@ -308,9 +308,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "f28ee203c17fabee3912560e74787d0e8b46b4df9e2a9f0585b12e216ceacf72",
+    "fingerprint": "61eb7e8b329787aee7df82d91d54899c265828c8a5f0ce4bf796763e24d2d989",
     "generation": 145,
-    "reason": "Preserve application-owned ELF template exports and standalone SPIR-V calling attributes"
+    "reason": "Resolve pure-virtual relocations per ELF target section and reuse symbol tables"
   },
   "resolver": {
     "files": {

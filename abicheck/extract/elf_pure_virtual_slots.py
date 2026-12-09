@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from ..model.elf_facts import ElfMetadata
-from .elf_bulk_entries import relocations_of, symbol_at, symbols_of
+from .elf_bulk_entries import relocations_of, symbols_of
 
 PURE_VIRTUAL_SYMBOL = "__cxa_pure_virtual"
 #: Offset-to-top and typeinfo pointer precede the first virtual function.
@@ -75,26 +75,52 @@ def read_pure_virtual_slots(
             )
             if not isinstance(symtab, SymbolTableSection):
                 return None
-            vtables = [
-                (s.name, s["st_value"], s["st_size"])
-                for s in symbols_of(symtab)
-                if s.name.startswith("_ZTV")
-                and s["st_size"]
-                and s["st_shndx"] != "SHN_UNDEF"
-            ]
+            relocatable = elf["e_type"] == "ET_REL"
+            vtables: dict[int, list[tuple[str, int, int]]] = {}
+            for symbol in symbols_of(symtab):
+                section_index = symbol["st_shndx"]
+                target_section = section_index if relocatable else 0
+                if (
+                    symbol.name.startswith("_ZTV")
+                    and symbol["st_size"]
+                    and section_index != "SHN_UNDEF"
+                    and isinstance(target_section, int)
+                ):
+                    vtables.setdefault(target_section, []).append(
+                        (symbol.name, symbol["st_value"], symbol["st_size"])
+                    )
+            if not vtables:
+                return {}
+            pure_indexes: dict[int, set[int]] = {}
             slots: dict[str, set[int]] = {}
             for section in elf.iter_sections():
                 if not isinstance(section, RelocationSection):
                     continue
-                link = elf.get_section(section["sh_link"])
-                if not isinstance(link, SymbolTableSection):
+                # Relocatable offsets are relative to the target section.
+                # Debug relocations cannot belong to a vtable section.
+                targets = vtables.get(section["sh_info"] if relocatable else 0)
+                if not targets:
+                    continue
+                table_index = section["sh_link"]
+                if table_index not in pure_indexes:
+                    link = elf.get_section(table_index)
+                    pure_indexes[table_index] = (
+                        {
+                            index
+                            for index, symbol in enumerate(symbols_of(link))
+                            if index and symbol.name == PURE_VIRTUAL_SYMBOL
+                        }
+                        if isinstance(link, SymbolTableSection)
+                        else set()
+                    )
+                indexes = pure_indexes[table_index]
+                if not indexes:
                     continue
                 for rel in relocations_of(section):
-                    idx = rel["r_info_sym"]
-                    if not idx or symbol_at(link, idx).name != PURE_VIRTUAL_SYMBOL:
+                    if rel["r_info_sym"] not in indexes:
                         continue
                     off = rel["r_offset"]
-                    for name, start, size in vtables:
+                    for name, start, size in targets:
                         if start <= off < start + size:
                             slot = (off - start) // word - _HEADER_WORDS
                             if slot >= 0:
