@@ -64,7 +64,6 @@ _GCC_INTERNAL_PREFIXES = (
     "x86_64_",
     "__cpu_model",
     "__cpu_features",
-    "_ZGV",  # GCC SIMD vector variants (e.g. _ZGVbN2v_sin)
     "__svml_",  # Intel Short Vector Math Library
     "__libm_sse2_",
     "__libm_avx_",
@@ -155,6 +154,11 @@ def is_linker_reserved_symbol(name: str) -> bool:
     return name in _ELF_LINKER_ARTIFACTS
 
 
+def is_libmvec_vector_symbol(name: str) -> bool:
+    """Match a libmvec vector ABI prefix without matching Itanium guard variables."""
+    return name.startswith(("_ZGVb", "_ZGVc", "_ZGVd", "_ZGVe", "_ZGVn", "_ZGVs"))
+
+
 @memoized(maxsize=1 << 18)
 def is_abi_relevant_elf_symbol(
     name: str,
@@ -187,7 +191,7 @@ def is_abi_relevant_elf_symbol(
     if name.startswith(("_ZTh", "_ZTv", "_ZTc")):
         return False
 
-    if name.startswith(_GCC_INTERNAL_PREFIXES):
+    if name.startswith(_GCC_INTERNAL_PREFIXES) or is_libmvec_vector_symbol(name):
         return False
 
     # One tuple-argument ``startswith`` per group: ``str.startswith`` scans a

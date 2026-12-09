@@ -8,3 +8,4 @@
 - Detect changes to C++ deduction guide constraints and explicitness through the Clang and CastXML header frontends.
 - Read complete legacy DPC++ sections containing aligned SPIR-V modules or a valid empty module.
 - Batch C++ demangling for large release comparisons without expanding the process-wide cache.
+- Preserve Itanium guard exports when filtering libmvec vector ABI symbols.

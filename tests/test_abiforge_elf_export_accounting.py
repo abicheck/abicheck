@@ -59,6 +59,39 @@ def test_export_accounting_includes_parameter_changes_and_dependency_leaks(tmp_p
 
 @pytest.mark.integration
 @pytest.mark.skipif(sys.platform != "linux", reason="requires GNU ELF tools")
+def test_export_accounting_includes_compiler_emitted_guard(tmp_path):
+    if not shutil.which("g++") or not shutil.which("readelf"):
+        pytest.skip("requires g++ and GNU readelf")
+    images = []
+    for side, source in (
+        (
+            "old",
+            """
+         extern int initial();
+         inline int &counter() { static int value = initial(); return value; }
+         extern "C" int read_counter() { return counter(); }
+         """,
+        ),
+        ("new", 'extern "C" int read_counter() { return 0; }'),
+    ):
+        library = tmp_path / f"{side}.so"
+        subprocess.run(
+            ["g++", "-shared", "-fPIC", "-O0", "-x", "c++", "-", "-o", str(library)],
+            input=source,
+            text=True,
+            check=True,
+        )
+        images.append(library)
+
+    result = account(*images, tmp_path / "report", 60)
+    assert result["status"] == "measured"
+    assert result["expected"] == 3
+    assert result["attributed"]["_ZGVZ7countervE5value"] == ["var_removed_elf_only"]
+    assert result["missing"] == []
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="requires GNU ELF tools")
 def test_archive_pair_accounts_for_removed_index_names(tmp_path):
     if any(shutil.which(tool) is None for tool in ("cc", "ar", "readelf")):
         pytest.skip("requires cc, ar and GNU readelf")
