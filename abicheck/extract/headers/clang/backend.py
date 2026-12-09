@@ -397,6 +397,7 @@ def clang_header_dump(
                         command,
                         run_ast,
                         ordinary_manifest,
+                        include_roots=tuple(map(str, extra_includes)),
                     )
 
     _memoize = resolve_request_memoization(memoize)

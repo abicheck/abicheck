@@ -300,8 +300,7 @@ def _class_artifact_exports(snap: AbiSnapshot, surface: PublicSurface) -> set[st
 def admitted_template_exports(
     snap: AbiSnapshot, surface: PublicSurface
 ) -> dict[str, str]:
-    """Each export the amendment admits, with the public template it
-    instantiates.
+    """Each admitted export and the public template that exposes it.
 
     Examined: the exports the surface already proved undeclared
     (``undeclared_export_symbols``, set only with header provenance), and
@@ -311,16 +310,27 @@ def admitted_template_exports(
     """
     if not surface.resolvable:
         return {}
+    witnessed = {
+        member: owner
+        for rec in snap.declarations.types
+        if rec.witnessed_base_members
+        and (owner := rec.qualified_name or rec.name) in surface.exact_type_identities
+        for member in rec.witnessed_base_members
+    }
+    # A default-argument witness records exact linker names for a selected
+    # base. Even an internal base becomes accessible through that particular
+    # public template; other specializations do not acquire the same evidence.
+    exported = (default_export_names(snap) or set()) if witnessed else set()
+    admitted = {name: owner for name, owner in witnessed.items() if name in exported}
     candidates = surface.undeclared_export_symbols | _class_artifact_exports(
         snap, surface
     )
     if not candidates:
-        return {}
+        return admitted
     templates = public_template_names(snap)
     if not templates:
-        return {}
+        return admitted
     public_types = _qualified_public_types(surface.public_types, _global_records(snap))
-    admitted: dict[str, str] = {}
     for sym in candidates:
         subject = artifact_subject(sym)
         scope = (
@@ -329,7 +339,7 @@ def admitted_template_exports(
             else None
         )
         if scope is not None:
-            admitted[sym] = scope
+            admitted.setdefault(sym, scope)
     return admitted
 
 

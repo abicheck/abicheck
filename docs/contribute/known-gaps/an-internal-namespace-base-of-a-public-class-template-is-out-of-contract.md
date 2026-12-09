@@ -11,7 +11,7 @@ generated: false
 
 Index: [Known gaps](../known-gaps.md)
 
-**Status (2026-12-09): OPEN.** `false-clean`.
+**Status (2026-12-09): PARTIAL.** `false-clean` on the CastXML-only canary.
 
 ## Shape
 
@@ -38,7 +38,7 @@ The library exports only the explicit instantiation
 k-means alone). Every consumer that calls `descriptor<>::set_cluster_count`
 references that exported symbol, so it is ABI.
 
-## What abicheck answers
+## CastXML-only result
 
 `dump` reports `Export resolution: N exports — 0 in contract, N internal`, and
 the snapshot holds none of these members. In a `compare`, retyping
@@ -48,6 +48,17 @@ the snapshot holds none of these members. In a `compare`, retyping
 with `symbol lookup error: undefined symbol: ...descriptor_base<...>::set_count_impl(long)`.
 The disposition audit keeps the finding visible ("1 scope-excluded"); the
 verdict is wrong.
+
+## Clang result
+
+Clang with Itanium mangling can instantiate the default arguments of a public
+template named by a using declaration. The snapshot records exact accessible
+member names of the selected concrete public base. A stored comparison can
+then include those names when the binary exports them and the derived template
+is reachable. The oneDAL k-means control covers the constructor, count getter,
+and count setter imported by the default descriptor's client. The separate
+test asserts that an unrelated specialization and a private method stay out
+of the public contract.
 
 ## Root cause
 

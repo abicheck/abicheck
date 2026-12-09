@@ -255,6 +255,11 @@ class RecordType:
     instantiated_base_patterns: tuple[str, ...] | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
+    # Exact linker names observed for accessible members of a concrete
+    # public base selected by compiling the template's default arguments.
+    witnessed_base_members: tuple[str, ...] | None = field(
+        default=None, kw_only=True, compare=False, metadata={"wire": False}
+    )
     embedded_aggregates: dict[str, EmbeddedAggregate] | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )

@@ -132,7 +132,7 @@ dependency walk and debug roots to every member. No open gap remains.
 
 #### An exported instantiation of a `detail::` base of a public class template is out of contract (2026-12-09)
 
-**Status (2026-12-09): OPEN.** `false-clean`. A public class template whose inline members call an out-of-line member of a `detail::` base template (oneDAL's `kmeans::descriptor<...>` over `detail::v1::descriptor_base<Task>`) exports only the base's explicit instantiation. The `detail` segment classifies those exports as internal, and no public signature reaches them because the uninstantiated public template is not recorded, so retyping one reads `NO_CHANGE` (exit 0) while a consumer fails with `undefined symbol`. The same shape outside `detail::` exits 4. Owner: `policy/public_surface_closure.py`, `extract/headers/`. [Full write-up](known-gaps/an-internal-namespace-base-of-a-public-class-template-is-out-of-contract.md)
+**Status (2026-12-09): PARTIAL.** For a supported default specialization, Clang with Itanium mangling records exact accessible methods of its public base. The public contract includes the recorded methods when they are exported and their derived template is reachable. The CastXML-only canary still returns `NO_CHANGE` (exit 0) on the retype while the frozen consumer fails with `undefined symbol`. Owner: `policy/public_template_instantiations.py`, `extract/headers/clang/template_base_probe.py`. [Full write-up](known-gaps/an-internal-namespace-base-of-a-public-class-template-is-out-of-contract.md)
 <!-- canary: tests/test_internal_namespace_template_base_gap_integration.py::test_detail_namespace_template_base_retype_reads_clean -->
 
 

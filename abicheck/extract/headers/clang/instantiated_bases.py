@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from .context import _Decl
 
 WITNESSED_PATTERNS = "_abicheck_template_base_witnesses"
+WITNESSED_BASE_MEMBERS = "_abicheck_default_base_members"
 
 
 _Site = tuple[str, int]
@@ -101,6 +102,9 @@ def attach_instantiated_bases(
             observed = tuple(target for target in targets if target in records_by_name)
             if observed:
                 records_by_name[name].instantiated_base_patterns = observed
+    for name, members in root.get(WITNESSED_BASE_MEMBERS, {}).items():
+        if name in records_by_name:
+            records_by_name[name].witnessed_base_members = tuple(members)
     partials = _pattern_sites(specializations, records_by_name)
     if not partials:
         return records

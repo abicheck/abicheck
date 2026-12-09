@@ -338,6 +338,8 @@ def _merge_record_type(
     if clang_t is not None:
         if clang_t.instantiated_base_patterns:
             updates["instantiated_base_patterns"] = clang_t.instantiated_base_patterns
+        if clang_t.witnessed_base_members:
+            updates["witnessed_base_members"] = clang_t.witnessed_base_members
         for attr in _LAYOUT_SCALAR_ATTRS:
             if getattr(t, attr) is None and getattr(clang_t, attr) is not None:
                 updates[attr] = getattr(clang_t, attr)
