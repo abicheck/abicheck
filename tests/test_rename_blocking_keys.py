@@ -100,3 +100,10 @@ def test_vacuity_some_generated_pairs_really_match() -> None:
     assert [(c.old_name, c.new_name) for c in got] == [
         ("ns::process_batch(int)", "ns::v1::process_batch(int)")
     ]
+
+
+def test_same_signature_without_an_affix_does_not_share_a_key() -> None:
+    old = set(_plausible_rename_keys("ns::select_job(int)"))
+    assert old.isdisjoint(_plausible_rename_keys("ns::clone_task(int)"))
+    assert old.intersection(_plausible_rename_keys("ns::select_task(int)"))
+    assert old.intersection(_plausible_rename_keys("ns::schedule_job(int)"))

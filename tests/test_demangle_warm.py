@@ -17,8 +17,8 @@ import pytest
 
 from abicheck import demangle
 from abicheck.compare.demangle_warm import (
+    comparison_demangle_scope,
     comparison_mangled_names,
-    warm_demangle_cache,
 )
 from abicheck.compare.template_surface import qualified_name_table
 from abicheck.model import AbiSnapshot, Function, Variable, Visibility
@@ -96,11 +96,11 @@ def test_qualified_name_table_demangles_in_one_batch(spawns, n, name_is_symbol):
 def test_after_the_warm_no_single_name_lookup_starts_a_process(spawns, n):
     old = _snapshot(n, f"o{n}", name_is_symbol=False)
     new = _snapshot(n, f"n{n}", name_is_symbol=True)
-    warm_demangle_cache(old, new)
-    assert len(spawns) == 1
-    for name in comparison_mangled_names(old, new):
-        assert demangle.demangle(name) is not None
-        assert demangle.demangle_one_batched(name) is not None
+    with comparison_demangle_scope(old, new):
+        assert len(spawns) == 1
+        for name in comparison_mangled_names(old, new):
+            assert demangle.demangle(name) is not None
+            assert demangle.demangle_one_batched(name) is not None
     assert len(spawns) == 1
 
 
@@ -110,15 +110,32 @@ def test_warm_collects_declarations_and_exports_once(spawns):
     assert len(names) == len(set(names)) == 6  # 5 functions + 1 variable
 
 
-def test_warm_is_skipped_when_names_outnumber_the_cache(spawns, monkeypatch):
+def test_oversized_batch_stays_available_only_during_comparison(spawns, monkeypatch):
     monkeypatch.setattr(demangle, "_BATCH_CACHE_MAX", 3)
-    warm_demangle_cache(_snapshot(5, "s", name_is_symbol=False))
+    snap = _snapshot(5, "s", name_is_symbol=False)
+    names = comparison_mangled_names(snap)
+    with comparison_demangle_scope(snap):
+        demangle._reset_demangle_batch_cache()  # simulate process-cache eviction
+        assert len(demangle.demangle_batch(names)) == len(names)
+        assert all(demangle.demangle_one_batched(name) for name in names)
+        assert all(demangle.demangle(name) for name in names)
+        assert spawns == [len(names)]
+    assert demangle.demangle_one_batched(names[0])
+    assert spawns == [len(names), 1]
+
+
+def test_warm_is_skipped_above_the_comparison_bound(spawns, monkeypatch):
+    monkeypatch.setattr(demangle, "_BATCH_CACHE_MAX", 3)
+    monkeypatch.setattr("abicheck.compare.demangle_warm._COMPARISON_CACHE_MAX", 4)
+    with comparison_demangle_scope(_snapshot(5, "s", name_is_symbol=False)):
+        pass
     assert spawns == []
 
 
 def test_warm_is_skipped_in_reference_mode(spawns, monkeypatch):
     monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "1")
-    warm_demangle_cache(_snapshot(5, "r", name_is_symbol=False))
+    with comparison_demangle_scope(_snapshot(5, "r", name_is_symbol=False)):
+        pass
     assert spawns == []
 
 
