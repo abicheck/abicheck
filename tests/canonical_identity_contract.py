@@ -531,6 +531,7 @@ UNVERIFIED = frozenset(
         "type_removed",
         "type_visibility_changed",
         "type_vtable_changed",
+        "typedef_added",
         "typedef_removed",
         "typedef_version_sentinel",
         "undocumented_export_ratio_increased",

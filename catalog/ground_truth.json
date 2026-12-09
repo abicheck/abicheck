@@ -390,7 +390,8 @@
    "expected": "BREAKING",
    "expected_kinds": [
     "func_removed",
-    "type_removed"
+    "type_removed",
+    "typedef_added"
    ],
    "min_evidence": "L1",
    "platforms": [
@@ -418,7 +419,8 @@
    "expected": "API_BREAK",
    "expected_kinds": [
     "typedef_removed",
-    "type_removed"
+    "type_removed",
+    "typedef_added"
    ],
    "known_gap": "macOS/Homebrew castxml currently drops the header-only typedef/type-removal signal for this fixture, so the macOS nightly observes NO_CHANGE even with L2 headers. Linux remains the blocking detector lane.",
    "known_gap_platforms": [
@@ -481,7 +483,8 @@
    "description": "A second constructor overload, enumerable_thread_specific(int_factory_t), joins the existing explicit enumerable_thread_specific(int). Built binaries are unaffected and `ets(42)` still resolves to the int form, but both parameters are scalars, so an empty braced argument converts to either by the identity conversion: `mylib::enumerable_thread_specific ets({});` compiles against v1 and is ambiguous against v2 (this case's source_smoke). abicheck reports it as overload_ambiguity_introduced with the witness call `mylib::enumerable_thread_specific({})`. Only consumers that write such a call break, so the default gate is a conditional risk (COMPATIBLE_WITH_RISK) and the proven source break is recorded in conditional_breaks -- the same fact/gate split as case186. Mirrors a oneTBB pain point (adding factory-accepting constructor overloads to handle types); a function-pointer factory stands in for std::function<int()> because libstdc++ 13's <functional> trips castxml.",
    "expected": "COMPATIBLE_WITH_RISK",
    "expected_kinds": [
-    "overload_ambiguity_introduced"
+    "overload_ambiguity_introduced",
+    "typedef_added"
    ],
    "min_evidence": "L2",
    "platforms": [

@@ -216,9 +216,15 @@ class TestSameNamedTypedefsInSiblingNamespaces:
         )
         r = compare(old, new)
         typedef_changes = [c for c in r.changes if c.kind.value.startswith("typedef_")]
-        assert [c.kind for c in typedef_changes] == [ChangeKind.TYPEDEF_REMOVED]
-        assert "ns1::Alias" in typedef_changes[0].description
-        assert "ns2" not in typedef_changes[0].description
+        kinds = sorted(c.kind.value for c in typedef_changes)
+        assert kinds == ["typedef_added", "typedef_removed"]
+        removed = next(
+            c for c in typedef_changes if c.kind is ChangeKind.TYPEDEF_REMOVED
+        )
+        added = next(c for c in typedef_changes if c.kind is ChangeKind.TYPEDEF_ADDED)
+        assert "ns1::Alias" in removed.description
+        assert "ns2" not in removed.description
+        assert "ns2::Alias" in added.description
 
     def test_old_snapshot_without_qualified_field_falls_back_to_bare_keys(self):
         """A stored pre-v25 snapshot carries only the bare ``typedefs`` map.

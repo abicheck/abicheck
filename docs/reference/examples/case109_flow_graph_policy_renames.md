@@ -8,7 +8,7 @@
 | **Classification** | Scenario — Ecosystem case study |
 | **Platforms** | Linux, macOS, Windows |
 | **Flags** | API break |
-| **Detected `ChangeKind`s** | `typedef_removed`, `type_removed` |
+| **Detected `ChangeKind`s** | `typedef_removed`, `type_removed`, `typedef_added` |
 | **Source files** | `catalog/cases/case109_flow_graph_policy_renames/` |
 | **Ecosystem** | [oneTBB](by-ecosystem/onetbb.md) |
 | **Related rules** | [`compatible-type-added`](by-rule/compatible-type-added.md), [`public-typedef-removed`](by-rule/public-typedef-removed.md), [`tag-struct-renamed`](by-rule/tag-struct-renamed.md) |

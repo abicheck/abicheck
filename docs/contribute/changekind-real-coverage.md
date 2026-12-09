@@ -15,10 +15,10 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **457**
-- Kinds with at least one real source: **253**
-- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **336**
-- Kinds per source: catalog 159, field_shapes 9, integration 157
+- Total kinds: **458**
+- Kinds with at least one real source: **254**
+- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **337**
+- Kinds per source: catalog 160, field_shapes 9, integration 157
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -28,7 +28,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 120 | 91 |
+| unmapped | 121 | 91 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -531,6 +531,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_added` | COMPATIBLE | 0 | 1 | 2 |
 | `type_field_removed` | BREAKING | 0 | 0 | 0 |
 | `type_lost_final` | RISK | 0 | 0 | 0 |
+| `typedef_added` | COMPATIBLE | 3 | 0 | 0 |
 | `typedef_version_sentinel` | COMPATIBLE | 0 | 0 | 0 |
 | `undocumented_export_ratio_increased` | COMPATIBLE | 0 | 0 | 2 |
 | `uninstantiated_template_removed` | API_BREAK | 0 | 0 | 0 |

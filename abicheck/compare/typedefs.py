@@ -49,6 +49,7 @@ about a typedef.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING, Protocol
 
 from ..diff_helpers import (
@@ -85,6 +86,7 @@ from .naming_conventions import (
     _has_version_family_successor as _has_version_family_successor,
     is_version_stamped_typedef as is_version_stamped_typedef,
 )
+from .typedef_additions import added_typedef_changes
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -240,8 +242,8 @@ def diff_typedefs(
         None,
     ),
 ) -> list[Change]:
-    """Detect typedef removals, base-type changes, and version-sentinel
-    rotations, reading only through the two indexes.
+    """Detect typedef removals, additions, base-type changes and version-
+    sentinel rotations, reading only through the two indexes.
 
     *exclude_stdlib_namespaces* / *suppress_removed* are the comparison-level
     decisions the caller already made (``model.stdlib_namespaces_excluded``
@@ -270,19 +272,11 @@ def diff_typedefs(
     bare-name key collision already accepts, just without this fix's
     additional failure mode of silently declaring "unchanged".
 
-    **That sorted-list comparison itself had three further gaps**, mirroring
-    ``compare.constants.diff_constants``'s identical, more fully-documented
-    history (Codex review, PR #1078, tenth/eleventh rounds; see that
-    function's own docstring for the full account): a colliding group that
-    grew or shrank by an already-present value read as a spurious
-    ``TYPEDEF_BASE_CHANGED`` instead of a pure (untracked, for typedefs)
-    addition or a ``TYPEDEF_REMOVED``; a mixed group could lose an
-    independently provable residual removal; and converting a value
-    difference to a ``set`` for iteration made both which colliding value
-    became the representative pair and repeated-value multiplicity itself
-    depend on ``PYTHONHASHSEED``/silently collapse. All three are closed by
-    the identical occurrence-level (``old_by_value``/``new_by_value``,
-    plain ``dict``s, not ``Counter``/``set``) bookkeeping used there.
+    **The sorted-list comparison's three further gaps** (spurious
+    ``TYPEDEF_BASE_CHANGED`` on a grown/shrunk group, a lost residual removal,
+    hash-seed-dependent pairing) are closed by the occurrence-level
+    bookkeeping ``compare.constants.diff_constants`` documents in full.
+    A wholly new alias is ``TYPEDEF_ADDED`` (``compare.typedef_additions``).
     """
     changes: list[Change] = []
     old_aliases = _aliases(old_index)
@@ -539,10 +533,18 @@ def diff_typedefs(
                     description=f"Typedef removed: {bare_alias}{qualified_suffix}",
                 )
             )
-        # `added_occurrences`' own leftovers are a pure addition --
-        # deliberately unreported, the same as a brand-new alias in
-        # `new_aliases` that never appears in `old_aliases` at all: typedef
-        # additions carry no `ChangeKind` and are always compatible.
+
+    def excluded(alias: str) -> bool:
+        return is_non_abi_surface_type(
+            alias, exclude_stdlib_namespaces=exclude_stdlib_namespaces
+        )
+
+    underlying = partial(_underlying, new_index)
+    changes.extend(
+        added_typedef_changes(
+            old_aliases, new_aliases, underlying=underlying, is_excluded=excluded
+        )
+    )
     return changes
 
 

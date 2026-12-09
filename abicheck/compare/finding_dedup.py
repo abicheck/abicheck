@@ -186,6 +186,7 @@ def canonicalize_enum_symbol(symbol: str, enum_names: dict[str, str]) -> str | N
 #: key never had.
 _OCCURRENCE_AWARE_KINDS = frozenset(
     {
+        ChangeKind.TYPEDEF_ADDED,
         ChangeKind.TYPEDEF_REMOVED,
         ChangeKind.TYPEDEF_BASE_CHANGED,
         ChangeKind.TYPEDEF_VERSION_SENTINEL,
