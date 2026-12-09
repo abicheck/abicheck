@@ -272,6 +272,13 @@ def test_unsigned_template_argument_is_not_stored_as_negative(tmp_path):
             {"S<ns::Tag, ns::Tag(0)>", "S<ns::Other, ns::Other(0)>"},
         ),
         (
+            "explicit-macro-inline-enum",
+            "ns::Tag::first",
+            ("ns::Tag::second",),
+            "S<ns::v1::Tag(0)>",
+            {"S<ns::v1::Tag(0)>", "S<ns::v1::Tag(1)>"},
+        ),
+        (
             "explicit-bool-argument",
             "S<true>",
             ("S<false>",),

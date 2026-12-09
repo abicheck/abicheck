@@ -28,6 +28,9 @@ PROJECT_CONTROLS = {
     "explicit-dependent-enum-value": (
         "int sibling(S<ns::Other, ns::Other::first> value) { return value.removed; }"
     ),
+    "explicit-macro-inline-enum": (
+        "int sibling(S<ns::Tag::second> value) { return value.removed; }"
+    ),
     "explicit-enum-layout-growth": (
         'static_assert(sizeof(S<ns::Other, ns::Other::first>) == 1, "sibling size");'
         'static_assert(sizeof(Native<signed char>) == 1, "aliased specialization size");'

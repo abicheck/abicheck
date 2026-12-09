@@ -51,7 +51,11 @@ from .nested_partial_arguments import (
 from .scope import scope_segment_for
 from .source_spans import source_span_reader
 from .template_decl_walk import class_template_decls
-from .template_param_indexes import TemplateParamIndexes, enum_parameter_types
+from .template_param_indexes import (
+    TemplateParamIndexes,
+    enum_parameter_types,
+    namespace_constraint_declarations,
+)
 from .templates import _SAFE_NONTYPE_INT_TYPES, _register_all, _specialization_spelling
 
 
@@ -70,7 +74,9 @@ class SpecializationContext:
         self._concrete_arguments = concrete_arguments or {}
         self._namespaces: dict[str, tuple[tuple[str, ...], ScopePath]] | None = None
         self._constraints: FunctionConstraintIndex | None = None
-        self._constraint_declarations: tuple[dict[str, str], set[str]] | None = None
+        self._constraint_declarations: (
+            tuple[dict[str, str], dict[str, str | None]] | None
+        ) = None
         self._enum_parameters: dict[str, list[str | None]] | None = None
         self._bitint_aliases: dict[str, set[str]] | None = None
         self._scalar_parameters: dict[str, tuple[str, int, int] | None] | None = None
@@ -83,9 +89,9 @@ class SpecializationContext:
     def _concept_name(self, node: dict[str, Any]) -> str:
         return self.constraint_index().concept_name(node)
 
-    def _declarations(self) -> tuple[dict[str, str], set[str]]:
+    def _declarations(self) -> tuple[dict[str, str], dict[str, str | None]]:
         if self._constraint_declarations is None:
-            self._constraint_declarations = _namespace_constraint_declarations(
+            self._constraint_declarations = namespace_constraint_declarations(
                 self._root
             )
         return self._constraint_declarations
@@ -97,10 +103,10 @@ class SpecializationContext:
         _, enums = self._declarations()
         canonical = info.get("desugaredQualType")
         if isinstance(canonical, str):
-            return canonical if canonical in enums else None
+            return enums.get(canonical)
         # Newer Clang versions can leave a local enum name unqualified.
         written = "::".join((*scope, info.get("qualType", "")))
-        return written if written in enums else None
+        return enums.get(written)
 
     def _enum_parameter(
         self, template: str, index: int, arguments: Sequence[dict[str, Any]] = ()
@@ -123,7 +129,7 @@ class SpecializationContext:
             "qualType"
         )
         _, enums = self._declarations()
-        return canonical if isinstance(canonical, str) and canonical in enums else None
+        return enums.get(canonical) if isinstance(canonical, str) else None
 
     def _array_bound_parameter(self, decl_id: str) -> tuple[str, int, int] | None:
         if self._scalar_parameters is None:
@@ -257,49 +263,6 @@ def is_explicit_specialization(node: dict[str, Any], *, in_template: bool) -> bo
         # which only withholds the record (never asserts a fact).
         and node.get("completeDefinition") is True
         and not node.get("isImplicit")
-    )
-
-
-def _namespace_constraint_declarations(
-    root: dict[str, Any],
-) -> tuple[dict[str, str], set[str]]:
-    names = {}
-    enums = set()
-    pending: list[tuple[dict[str, Any], tuple[str, ...]]] = [(root, ())]
-    while pending:
-        node, scope = pending.pop()
-        kind = node.get("kind")
-        if kind in (
-            "VarTemplateDecl",
-            "RecordDecl",
-            "CXXRecordDecl",
-            "EnumConstantDecl",
-        ) or (kind == "FunctionTemplateDecl" and _is_constexpr_predicate(node)):
-            name, key = node.get("name"), node.get("id")
-            if isinstance(name, str) and name and isinstance(key, str):
-                names[key] = "::".join((*scope, name))
-            continue
-        if kind in ("NamespaceDecl", "EnumDecl"):
-            name = node.get("name")
-            if not isinstance(name, str) or not name:
-                continue
-            scope = (*scope, name)
-            if kind == "EnumDecl":
-                enums.add("::".join(scope))
-        elif kind not in ("TranslationUnitDecl", "LinkageSpecDecl", "ExportDecl"):
-            continue
-        pending.extend(
-            (child, scope) for child in ast_inner(node) if isinstance(child, dict)
-        )
-    return names, enums
-
-
-def _is_constexpr_predicate(node: dict[str, Any]) -> bool:
-    return any(
-        child.get("kind") == "FunctionDecl"
-        and child.get("constexpr") is True
-        and (child.get("type") or {}).get("qualType") in ("bool ()", "bool () noexcept")
-        for child in ast_inner(node)
     )
 
 

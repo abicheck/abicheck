@@ -264,6 +264,19 @@ HEADERS += (
         "int use(S<ns::Tag, ns::Tag::first> value) { return value.removed; }",
     ),
     HeaderEdit(
+        "explicit-macro-inline-enum",
+        "explicit-specialization",
+        "namespace ns { inline namespace v1 { enum class Tag { first, second }; } }\n"
+        "template<ns::Tag A> struct S;\n"
+        "#define TRAIT(Name, Field) template<> struct S<ns::Tag::Name> { int keep; Field };\n"
+        "TRAIT(first, int removed;)\nTRAIT(second, int removed;)\n#undef TRAIT\n",
+        "namespace ns { inline namespace v1 { enum class Tag { first, second }; } }\n"
+        "template<ns::Tag A> struct S;\n"
+        "#define TRAIT(Name, Field) template<> struct S<ns::Tag::Name> { int keep; Field };\n"
+        "TRAIT(first, )\nTRAIT(second, int removed;)\n#undef TRAIT\n",
+        "int use(S<ns::Tag::first> value) { return value.removed; }",
+    ),
+    HeaderEdit(
         "explicit-enum-layout-growth",
         "explicit-specialization",
         "namespace ns { enum class Tag { first }; enum class Other { first }; } "
