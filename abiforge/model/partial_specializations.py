@@ -66,6 +66,20 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-nested-enum-parameter",
+        "class T, class Range",
+        "class T, class U, Mode Position",
+        "T, Set<U, Position>",
+        "int, svs::Set<char, svs::Mode::local>",
+        declarations=(
+            "enum class Mode { indexed, local }; "
+            "template<class T, Mode Position> struct Set {}; "
+            "template<class T, Mode Position> struct OtherSet {}; "
+        ),
+        sibling_params="class T, class U, Mode Position",
+        sibling="T, OtherSet<U, Position>",
+    ),
+    Pattern(
         "partial-direct-integer-pack",
         "int N, int... Items",
         "int... Items",

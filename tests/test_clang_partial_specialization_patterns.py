@@ -345,6 +345,8 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             declarations = declarations.replace("Port", "Adapter")
         if pattern.name == "partial-direct-integer-pack" and side == "new":
             declarations = declarations.replace("Items", "Values")
+        if pattern.name == "partial-nested-enum-parameter" and side == "new":
+            declarations = declarations.replace("Position", "Selected")
         if pattern.name == "partial-void-t-member" and side == "new":
             declarations = declarations.replace(
                 "class T> struct Node<T, std::void_t<typename Traits<T>",
@@ -578,6 +580,13 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         assert any(
             record["name"] == symbol.replace("::Tuple", "::OtherTuple")
             for record in types
+        )
+    elif pattern.name == "partial-nested-enum-parameter":
+        assert symbol == (
+            "Node<type-parameter-0-0, svs::Set<type-parameter-0-1, non-type-parameter-0-2>>"
+        )
+        assert any(
+            record["name"] == symbol.replace("::Set", "::OtherSet") for record in types
         )
     elif pattern.name == "partial-unsigned-max":
         assert symbol == "Node<type-parameter-0-0, static_cast<unsigned long>(-1)>"

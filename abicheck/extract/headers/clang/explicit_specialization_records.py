@@ -87,6 +87,14 @@ class SpecializationContext:
     def _declaration_name(self, decl_id: str) -> str | None:
         return self._declarations()[0].get(decl_id)
 
+    def _is_enum_type(self, scope: tuple[str, ...], info: dict[str, Any]) -> bool:
+        _, enums = self._declarations()
+        canonical = info.get("desugaredQualType")
+        if isinstance(canonical, str):
+            return canonical in enums
+        # Newer Clang versions can leave a local enum name unqualified.
+        return "::".join((*scope, info["qualType"])) in enums
+
     def _enum_parameter(self, template: str, index: int) -> str | None:
         if self._enum_parameters is None:
             _, enums = self._declarations()
@@ -162,6 +170,7 @@ class SpecializationContext:
                     ),
                     lambda index: self._enum_parameter(template_name, index),
                     self._bitint_alias_names,
+                    lambda info: self._is_enum_type(lookup_scope, info),
                 )
                 if scope_known
                 else None
@@ -300,6 +309,7 @@ def _partial_specialization_spelling(
     written_arguments: Callable[[], tuple[str, ...] | None] = lambda: None,
     enum_parameter: Callable[[int], str | None] = lambda _: None,
     bitint_alias_names: Callable[[str], set[str]] = lambda _: set(),
+    is_enum_type: Callable[[dict[str, Any]], bool] = lambda _: False,
 ) -> str | None:
     """Name a complete pattern with resolved arguments and type constraints."""
     if node.get("completeDefinition") is not True or node.get("isImplicit"):
@@ -380,7 +390,10 @@ def _partial_specialization_spelling(
             continue
         if kind == "NonTypeTemplateParmDecl":
             binding = _scalar_partial_parameter(
-                child, allow_structural=True, allow_pack=True
+                child,
+                allow_structural=True,
+                allow_pack=True,
+                is_enum_type=is_enum_type,
             )
             if binding is None:
                 return None
@@ -659,7 +672,11 @@ def _concept_builtin_arguments(arguments: Sequence[dict[str, Any]]) -> list[str]
 
 
 def _scalar_partial_parameter(
-    node: dict[str, Any], *, allow_structural: bool = False, allow_pack: bool = False
+    node: dict[str, Any],
+    *,
+    allow_structural: bool = False,
+    allow_pack: bool = False,
+    is_enum_type: Callable[[dict[str, Any]], bool] = lambda _: False,
 ) -> tuple[str, int, int] | None:
     info = node.get("type") or {}
     spelling = info.get("desugaredQualType") or info.get("qualType")
@@ -673,7 +690,9 @@ def _scalar_partial_parameter(
     ):
         return None
     if isinstance(spelling, str) and (
-        spelling in ("bool", "auto") or spelling in _SAFE_NONTYPE_INT_TYPES
+        spelling in ("bool", "auto")
+        or spelling in _SAFE_NONTYPE_INT_TYPES
+        or is_enum_type(info)
     ):
         return spelling + ("..." if node.get("isParameterPack") else ""), depth, index
     if allow_structural and (structural := structural_parameter_type(node)):
