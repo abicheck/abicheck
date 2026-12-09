@@ -172,7 +172,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "796d513a38cf868a709a266c69588f95fbefb5aacdb3ae4ff2d46efd89e049b4",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "92b5cc3edf50b6a732e63691bb8814bd4558e9c050dfd91e91d610de494f85d4",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "73f080a2e62eefaf836b2d31f8cd46699a7982baf62f13c24922f5fbc652eec0",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
       "abicheck/extract/headers/clang/friend_template_grants.py": "9a7db79eecdeb1e566d8b4a018d998f3508d7fbcb7c591e5832d5a7c25d3cf22",
@@ -195,7 +195,7 @@
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
       "abicheck/extract/headers/clang/nested_callable_aliases.py": "415c862d945e1fbf17c6facab20b8e4d4df14049c01349272dff509b555171b4",
-      "abicheck/extract/headers/clang/nested_partial_arguments.py": "4f6490dc14eb66fcb92369b69014dce625c5e275b43dab9a803089ae113bbc02",
+      "abicheck/extract/headers/clang/nested_partial_arguments.py": "a38b02ada659f47dc0cf35025a673a04f5e3d1d1c2710d2c30c12d651490e802",
       "abicheck/extract/headers/clang/noexcept_observations.py": "ca02522ab6df7d8f6ffb3854d3afed0d32e23a0a6d4ccfca6cb2b0e408fa30c8",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
@@ -328,9 +328,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "fad8a6cfe5464d1452c58c37f309a9de5f244a49520fd71c35d7bb93cf00b96e",
+    "fingerprint": "68aaee1328126999c3d191b89add797fbabac87c709b0a84908cccd0106bea35",
     "generation": 145,
-    "reason": "Retain complete supported parameter signatures of forwarded template binders"
+    "reason": "Keep Clang-proven local template binders when they are applied inside dependent arguments"
   },
   "resolver": {
     "files": {

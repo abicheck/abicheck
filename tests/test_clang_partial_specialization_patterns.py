@@ -459,6 +459,8 @@ def _assert_sibling_ownership(pattern, symbol, record, types):
             "type-parameter-0-1>>"
         )
         assert any(r["name"] == symbol.replace("::Key", "::Other") for r in types)
+    elif pattern.name == "partial-applied-template-binder":
+        assert any(r["name"] == symbol.replace("<void>", "<int>") for r in types)
     elif pattern.name == "partial-mixed-character-packs":
         assert symbol == (
             "Node<svs::Values<0, non-type-parameter-0-0...>, "
@@ -534,6 +536,18 @@ def _assert_specialization_owner(pattern, symbol):
             symbol
             == "Node<void, template-parameter-0-0<auto...>, auto-non-type-parameter-0-1...>"
         )
+    applied = {
+        "partial-applied-template-binder": "Node<template-parameter-0-0<void>>",
+        "partial-applied-template-scalar-binder": (
+            "Node<template-parameter-0-0<std::integral_constant<int, non-type-parameter-0-1>>>"
+        ),
+        "partial-applied-variadic-template-binder": (
+            "Node<template-parameter-0-0<auto-non-type-parameter-0-1...>, "
+            "template-parameter-0-0<auto-non-type-parameter-0-2...>>"
+        ),
+    }
+    if pattern.name in applied:
+        assert symbol == applied[pattern.name]
     if pattern.name == "partial-macro-bound-enum":
         assert symbol == "Node<svs::Box<non-type-parameter-0-0>>"
     predicates = {

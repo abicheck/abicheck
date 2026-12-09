@@ -74,6 +74,33 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-applied-template-binder",
+        "class T",
+        "template<class> class Wrap",
+        "Wrap<void>",
+        "svs::Holder<void>",
+        declarations="template<class> struct Holder {};",
+        sibling_params="template<class> class Wrap",
+        sibling="Wrap<int>",
+    ),
+    Pattern(
+        "partial-applied-template-scalar-binder",
+        "class T",
+        "template<class> class Wrap, int N",
+        "Wrap<std::integral_constant<int, N>>",
+        "svs::Holder<std::integral_constant<int, 3>>",
+        declarations="template<class> struct Holder {};",
+        includes=("type_traits",),
+    ),
+    Pattern(
+        "partial-applied-variadic-template-binder",
+        "class A, class B",
+        "template<auto...> class Wrap, auto... A, auto... B",
+        "Wrap<A...>, Wrap<B...>",
+        "svs::Options<1>, svs::Options<2, 3>",
+        declarations="template<auto...> struct Options {};",
+    ),
+    Pattern(
         "partial-forwarded-binary-template",
         "class Data, template<class, class> class Flatten, class... Args",
         "class Data, template<class, class> class Flatten, class First, class... Rest",

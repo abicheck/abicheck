@@ -24,6 +24,7 @@ from .scalar_member_aliases import ScalarMemberAliases, resolve_member_scalar_al
 from .specialization_arguments import _SAFE_NONTYPE_INT_TYPES
 
 _QUALIFIED_NAME = re.compile(r"(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*\Z", re.ASCII)
+_TEMPLATE_SLOT = re.compile(r"template-parameter-[0-9]+-[0-9]+\Z", re.ASCII)
 _BINDINGS = dict[str, tuple[str, int, int]]
 _BITINT = re.compile(r"((?:unsigned )?_BitInt)\(([A-Za-z_]\w*)\)\Z", re.ASCII)
 _DEPENDENT_MEMBER = re.compile(
@@ -307,12 +308,17 @@ def resolve_bitint_argument(
     return f"{match[1]}(non-type-parameter-{depth}-{position})", key
 
 
-def _template_id(text: str) -> tuple[str, tuple[str, ...]] | None:
+def _template_id(
+    text: str, *, allow_template_slot: bool = False
+) -> tuple[str, tuple[str, ...]] | None:
     prefix, sep, _ = text.partition("<")
     name = prefix.strip()
     if (
         not sep
-        or not _QUALIFIED_NAME.fullmatch(name)
+        or not (
+            _QUALIFIED_NAME.fullmatch(name)
+            or (allow_template_slot and _TEMPLATE_SLOT.fullmatch(name))
+        )
         or skip_template_arguments(text, len(prefix)) != len(text)
     ):
         return None
@@ -488,7 +494,9 @@ def resolve_nested_argument(
         return None
     node = _nested_template(argument)
     written_id = _template_id(written)
-    canonical_id = _template_id((argument.get("type") or {}).get("qualType") or "")
+    canonical_id = _template_id(
+        (argument.get("type") or {}).get("qualType") or "", allow_template_slot=True
+    )
     if node is None or written_id is None or canonical_id is None:
         return None
     spelled_name, spelled = written_id
@@ -503,7 +511,11 @@ def resolve_nested_argument(
     ):
         # std::index_sequence supplies the element type of std::integer_sequence.
         spelled = (canonical[0], *spelled)
-    elif spelled_leaf != canonical_leaf:
+    elif spelled_leaf != canonical_leaf and not (
+        template_name == canonical_name
+        and _TEMPLATE_SLOT.fullmatch(canonical_name)
+        and spelled_name == spelled_leaf
+    ):
         return None
     # Clang can print a short name in qualType even when the AST has the
     # qualified template name (Clang 19 versus 22 for the same declaration).

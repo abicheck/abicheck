@@ -297,6 +297,7 @@ def _forwarded_template_slots(
     if written is None or len(written) != len(arguments):
         return None
     slots = {}
+    nested_binders = set()
     for index, (argument, phrase) in enumerate(zip(arguments, written, strict=True)):
         if (
             phrase in binders
@@ -314,12 +315,15 @@ def _forwarded_template_slots(
             # type printer's canonical parameter slots when it already
             # identifies every local binder mentioned in the written phrase.
             shown = (argument.get("type") or {}).get("qualType") or ""
-            for word in re.findall(r"\b[A-Za-z_]\w*\b", phrase):
-                if word in binders and not re.search(
-                    rf"\b{re.escape(binders[word].removesuffix('...'))}\b", shown
-                ):
+            for word in set(re.findall(r"\b[A-Za-z_]\w*\b", phrase)) & binders.keys():
+                binder = binders[word]
+                base = binder.removesuffix("...").partition("<")[0]
+                if not re.search(rf"\b{re.escape(base)}\b", shown):
                     return None
-    return slots if set(slots.values()) == set(binders.values()) else None
+                nested_binders.add(binder)
+    return (
+        slots if set(slots.values()) | nested_binders == set(binders.values()) else None
+    )
 
 
 def _forwarded_template_binder(node: dict[str, Any]) -> str | None:
