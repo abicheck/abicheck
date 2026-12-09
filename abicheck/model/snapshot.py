@@ -145,14 +145,8 @@ class AbiSnapshot:
     # for non-header snapshots (DWARF/symbols-only) and for snapshots
     # predating this field.
     #
-    # "hybrid" (G28 Phase 3, ``--ast-frontend hybrid``, ``dumper_hybrid.
-    # merge_snapshots()``) means this snapshot was built by running BOTH
-    # castxml and clang over the same headers and merging them field-by-field
-    # — see ``fact_provenance`` below for which specific facts were actually
-    # castxml-sourced on this merged snapshot, since a whole-snapshot producer
-    # tag alone can't tell a caller that.
-    # Keyword-only (Codex review, PR #582): positional fields follow, so a
-    # positional caller would bind "elf" here instead of to platform.
+    # Hybrid snapshots merge both header ASTs. Individual producers are
+    # recorded in ``fact_provenance``. Keep this field keyword-only.
     ast_producer: str | None = field(default=None, kw_only=True)
 
     # Resolved L2 executable/compiler identity used to create the header AST.
@@ -192,6 +186,10 @@ class AbiSnapshot:
     class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
     class_template_defined: dict[str, bool] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = field(
+        default=None, kw_only=True
+    )
+    # Exact base member names indexed by a public template the XML does not model.
+    cxx_witnessed_base_members: dict[str, tuple[str, ...]] | None = field(
         default=None, kw_only=True
     )
     cu_stack_protector: dict[str, int] | None = field(default=None, kw_only=True)

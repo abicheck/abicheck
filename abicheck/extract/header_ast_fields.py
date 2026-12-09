@@ -316,6 +316,21 @@ def _record_reexports(parser: object, producer: str) -> dict[str, str] | None:
     )
 
 
+def _castxml_witnessed_base_members(
+    root: object, producer: str, public_templates: dict[str, bool] | None
+) -> dict[str, tuple[str, ...]] | None:
+    from xml.etree.ElementTree import Element
+
+    from .headers.castxml.clang_semantics import load_clang_semantics
+
+    if producer != "castxml" or not isinstance(root, Element) or not public_templates:
+        return None
+    rows = load_clang_semantics(root).witnessed_base_members or {}
+    return {
+        owner: names for owner, names in rows.items() if public_templates.get(owner)
+    } or None
+
+
 def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
     functions = tuple(parser.parse_functions())
     root = getattr(parser, "_root", None)
@@ -395,6 +410,9 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         cxx_template_defaults=defaults,
         class_template_min_args=arities,
         class_template_defined=defined,
+        cxx_witnessed_base_members=_castxml_witnessed_base_members(
+            root, producer, defined
+        ),
         std_reexports=_std_reexports(parser, producer),
         # What the parse could not read stays visible (ADR-063/064): its own
         # failed optional passes, and type spellings it left unresolved.

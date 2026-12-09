@@ -101,6 +101,7 @@ class TuFragment:
     )
     lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
     lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
+    cxx_witnessed_base_members: dict[str, tuple[str, ...]] | None = None
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
@@ -159,6 +160,7 @@ class MergedTuFragments:
     )
     lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
     lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
+    cxx_witnessed_base_members: dict[str, tuple[str, ...]] | None = None
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
@@ -212,7 +214,7 @@ def merged_module_reexports(
     return merged or None
 
 
-_Value = TypeVar("_Value", bound=str | int)
+_Value = TypeVar("_Value", bound=str | int | tuple[str, ...])
 
 
 def merge_public_tables(

@@ -75,11 +75,20 @@ from abicheck.model import (
 )
 from abicheck.model.availability import FactStatus
 from abicheck.model.declaration_store import Declarations
-from abicheck.model.dwarf_facts import AdvancedDwarfMetadata, AdvancedExtractionStatus
-from abicheck.model.entities import DirectBase
+from abicheck.model.dwarf_facts import (
+    AdvancedDwarfMetadata,
+    AdvancedExtractionStatus,
+    DwarfParameterSignature,
+)
+from abicheck.model.entities import (
+    DirectBase,
+    EmbeddedAggregate,
+    EmbeddedAggregateMember,
+)
 from abicheck.model.extraction_scope import EntityOwnership, ExtractionScope
 from abicheck.model.fact import Fact
 from abicheck.model.header_exclusion_record import KNOWN_MATCHING_RULES
+from abicheck.model.llvm_bitcode import LlvmBitcodeModule, LlvmFunctionAbi, LlvmValueAbi
 from abicheck.model.snapshot_reliability import FACT_FAMILIES
 from abicheck.serialization import snapshot_from_dict, snapshot_to_json
 from abicheck.storage.generation_ledger import (
@@ -227,6 +236,10 @@ def _synth(hint: Any, avoid: Any = _NO_AVOID, depth: int = 0) -> Any:
     if origin in (dict, collections.abc.Mapping):
         key = _hashable(_synth(args[0], _NO_AVOID, depth + 1))
         return {key: _synth(args[1], _NO_AVOID, depth + 1)}
+    if hint is EmbeddedAggregate:
+        return EmbeddedAggregate(
+            "union", (EmbeddedAggregateMember("bits", "unsigned", 7),)
+        )
     if isinstance(hint, type):
         if issubclass(hint, enum.Enum):
             for member in hint:
@@ -306,6 +319,12 @@ def _nondefault_value(cls: type, fname: str) -> Any:
                 "spec_defaults": {"_ZL1s": "0100000000000000"},
             }
         ]
+    if fname == "llvm_bitcode":
+        return LlvmBitcodeModule(
+            "x86_64-unknown-linux-gnu",
+            "e-p:64:64",
+            {"api": LlvmFunctionAbi(LlvmValueAbi("i32", ()), (), False, 0, 0, 0)},
+        )
     if fname == "rtti_access":
         return {"_ZTI7Derived": {"_ZTI4Base": True}}
     if cls is RecordType and fname == "cxx_designator_order":
@@ -474,6 +493,8 @@ def _build_case(
     if value is _NO_AVOID:
         value = _nondefault_value(cls, fname)
     leaf = _construct(cls, {fname: value})
+    if cls is DwarfParameterSignature and fname == "record_by_value":
+        leaf = dataclasses.replace(leaf, pointer_depth=0)
     if cls is Function and fname in {"module_export", "resolved_pack_index_return"}:
         leaf.is_extern_c = True
     if cls.__name__ == "FieldInfo" and fname == "legacy_unit_bytes":

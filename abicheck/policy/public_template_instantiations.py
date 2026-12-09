@@ -317,6 +317,10 @@ def admitted_template_exports(
         and (owner := rec.qualified_name or rec.name) in surface.exact_type_identities
         for member in rec.witnessed_base_members
     }
+    for owner, members in (snap.cxx_witnessed_base_members or {}).items():
+        if (snap.class_template_defined or {}).get(owner):
+            for member in members:
+                witnessed.setdefault(member, owner)
     # A default-argument witness records exact linker names for a selected
     # base. Even an internal base becomes accessible through that particular
     # public template; other specializations do not acquire the same evidence.

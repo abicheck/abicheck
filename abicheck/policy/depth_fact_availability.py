@@ -55,6 +55,7 @@ _BELOW_HEADERS = _BELOW_BUILD | {
     "contract",
     "cxx_concept_constraints",
     "cxx_template_defaults",
+    "cxx_witnessed_base_members",
     "class_template_min_args",
     "class_template_defined",
     "std_reexports",

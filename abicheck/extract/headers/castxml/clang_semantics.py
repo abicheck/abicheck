@@ -72,6 +72,7 @@ class CastxmlClangSemantics:
         "template_defaults",
         "class_template_arities",
         "variable_alignment",
+        "witnessed_base_members",
     )
 
     def __init__(
@@ -95,7 +96,9 @@ class CastxmlClangSemantics:
         nested_callable_alias_signatures: dict[str, str] | None = None,
         callback_noexcept: dict[str, CallableQualifier] | None = None,
         deduction_guides: list[tuple[str, str, str]] | None = None,
+        witnessed_base_members: dict[str, tuple[str, ...]] | None = None,
     ) -> None:
+        self.witnessed_base_members = witnessed_base_members
         self.callable_alias_suffixes = callable_alias_suffixes or {}
         self.nested_callable_alias_signatures = nested_callable_alias_signatures or {}
         self.callback_noexcept = callback_noexcept or {}
@@ -197,6 +200,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
     concepts = loaded.get("concepts")
     alignment = loaded.get("variable_alignment")
     return CastxmlClangSemantics(
+        witnessed_base_members=_base_member_rows(loaded.get("witnessed_base_members")),
         callback_noexcept=loaded.get("callback_noexcept"),
         deduction_guides=_signature_entries(loaded.get("deduction_guides")),
         constexpr=loaded.get("constexpr"),
@@ -304,7 +308,21 @@ _Sidecar = tuple[
     CallableAliasEvidence,
     dict[str, CallableQualifier],
     list[tuple[str, str, str]] | None,
+    dict[str, tuple[str, ...]],
 ]
+
+
+def _base_member_rows(value: Any) -> dict[str, tuple[str, ...]] | None:
+    if not isinstance(value, dict) or not all(
+        isinstance(owner, str)
+        and owner
+        and isinstance(names, list)
+        and names
+        and all(isinstance(name, str) and name for name in names)
+        for owner, names in value.items()
+    ):
+        return None
+    return {owner: tuple(names) for owner, names in value.items()}
 
 
 def _signature_entries(value: Any) -> list[tuple[str, str, str]] | None:
@@ -318,6 +336,9 @@ def _signature_entries(value: Any) -> list[tuple[str, str, str]] | None:
 
 def valid_semantics_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
+        return None
+    base_members = _base_member_rows(payload.get("witnessed_base_members", {}))
+    if base_members is None:
         return None
     callback_noexcept = payload.get("callback_noexcept")
     if not isinstance(callback_noexcept, dict) or not all(
@@ -427,4 +448,5 @@ def valid_semantics_sidecar(payload: Any) -> _Sidecar | None:
         alias_evidence,
         callback_noexcept,
         _signature_entries(payload.get("deduction_guides")),
+        base_members,
     )

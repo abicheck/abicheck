@@ -561,6 +561,10 @@ def merge_fragments(
         class_template_min_args=merge_public_tables(
             t.class_template_min_args for t in ordered
         ),
+        cxx_witnessed_base_members=merge_public_tables(
+            t.cxx_witnessed_base_members or {} for t in ordered
+        )
+        or None,
         class_template_defined=merge_public_tables(
             t.class_template_defined for t in ordered
         ),

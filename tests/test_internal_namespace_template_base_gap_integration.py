@@ -107,16 +107,6 @@ def _compare_exit(old: Path, new: Path) -> int:
     return result.exit_code
 
 
-@pytest.mark.known_gap_canary
-def test_detail_namespace_template_base_retype_reads_clean(tmp_path: Path) -> None:
-    """Canary: the retype breaks a real consumer, yet compare exits 0."""
-    _need_toolchain()
-    old = _build(tmp_path / "v1", "detail", "std::int64_t")
-    new = _build(tmp_path / "v2", "detail", "std::int32_t")
-    _assert_consumer_breaks(old, new)
-    assert _compare_exit(old, new) == 0
-
-
 def test_public_namespace_template_base_retype_is_an_abi_break(tmp_path: Path) -> None:
     """Control: the same shape outside ``detail::`` is reported as a break,
     so the gap is the internal-namespace rule, not template handling."""
@@ -127,7 +117,8 @@ def test_public_namespace_template_base_retype_is_an_abi_break(tmp_path: Path) -
     assert _compare_exit(old, new) == 4
 
 
-def test_clang_compiles_default_public_base_witness(tmp_path: Path) -> None:
+@pytest.mark.parametrize("frontend", ["clang", "castxml"])
+def test_compiles_default_public_base_witness(tmp_path: Path, frontend: str) -> None:
     from abicheck.compare.export_names import default_export_names
     from abicheck.policy.public_surface_closure import resolve_public_surface
     from abicheck.serialization import load_snapshot
@@ -154,7 +145,7 @@ def test_clang_compiles_default_public_base_witness(tmp_path: Path) -> None:
                 "-I",
                 str(side),
                 "--set",
-                "compile.frontend=clang",
+                f"compile.frontend={frontend}",
                 "--set",
                 "compile.std=c++14",
                 "--set",
@@ -166,6 +157,7 @@ def test_clang_compiles_default_public_base_witness(tmp_path: Path) -> None:
         assert dumped.exit_code == 0, dumped.output
         snapshots.append(snapshot)
     baseline = load_snapshot(snapshots[0])
+    assert baseline.ast_producer == frontend
     exported = default_export_names(baseline) or set()
     public = resolve_public_surface(baseline).public_symbols & exported
     assert any("clustering" in s and "set_count_impl" in s for s in public)
@@ -173,9 +165,12 @@ def test_clang_compiles_default_public_base_witness(tmp_path: Path) -> None:
     assert any("private_hook" in s for s in exported)
     assert not any("private_hook" in s for s in public)
     legacy = json.loads(snapshots[0].read_text())
-    legacy["sections"]["declarations"]["extensions"].pop(
-        "abicheck.witnessed_base_members"
+    fact = (
+        "abicheck.cxx_witnessed_base_members"
+        if frontend == "castxml"
+        else "abicheck.witnessed_base_members"
     )
+    legacy["sections"]["declarations"]["extensions"].pop(fact)
     legacy_path = old / "legacy.json"
     legacy_path.write_text(json.dumps(legacy))
     legacy_public = resolve_public_surface(load_snapshot(legacy_path)).public_symbols

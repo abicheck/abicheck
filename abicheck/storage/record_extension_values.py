@@ -266,6 +266,16 @@ WITNESSED_BASE_MEMBERS: ExtensionFact[dict[str, tuple[str, ...]]] = ExtensionFac
     decode=_instantiated_base_patterns,
 )
 
+CXX_WITNESSED_BASE_MEMBERS: ExtensionFact[dict[str, tuple[str, ...]]] = ExtensionFact(
+    name="abicheck.cxx_witnessed_base_members",
+    section="declarations",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="no concrete base members were witnessed for public class templates",
+    owner="ADR-062",
+    encode=_instantiated_base_patterns,
+    decode=_instantiated_base_patterns,
+)
+
 RECORD_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("trivial_for_calls", RECORD_CALL_TRAITS),
     ("cxx_designator_order", CXX_DESIGNATOR_ORDERS),
