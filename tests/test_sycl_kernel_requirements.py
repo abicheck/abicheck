@@ -26,11 +26,29 @@ from abiforge.model.seeds import (
     SYCL_SPEC_CONSTANTS,
     sycl_property_sets,
 )
+from abiforge.run.sycl_images import build_manifest_registered_image
 
 needs_cc = pytest.mark.skipif(
     not sys.platform.startswith("linux") or shutil.which("cc") is None,
     reason="needs a host C compiler producing x86-64 ELF",
 )
+
+
+@needs_cc
+@pytest.mark.integration
+def test_v2_descriptor_connects_kernel_arguments_to_registration(tmp_path):
+    rows = []
+    for width in (32, 64):
+        library = tmp_path / f"libv2-{width}.so"
+        build_manifest_registered_image(library, "_ZTSv2", width)
+        with library.open("rb") as stream:
+            (row,) = read_sycl_kernel_requirements(ELFFile(stream))
+        assert row["registered_kernel_count"] == [1]
+        assert row["kernel_arguments"]["arguments"] == {"_ZTSv2": [f"i{width}"]}
+        rows.append(row)
+    (change,) = _changes([rows[0]], [rows[1]])
+    assert change.symbol == "_ZTSv2"
+    assert change.kind.value == "sycl_kernel_argument_abi_changed"
 
 
 def _rows(tmp_path, name, **props):

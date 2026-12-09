@@ -64,8 +64,9 @@ _SIZED = {
     _WG_WIDE: 8,
 }
 _SCALAR = ("reqd_sub_group_size", _WG_DIM)
-# DPC++ sycl/source/detail/compiler.hpp, ELF64 layout.
-_IMAGE_VERSION_AND_KIND = b"\x03\x00\x04"
+# DPC++ ELF64 layouts. Version 2 carries two manifest pointers before
+# the binary range. Version 3 removed them.
+_IMAGE_LAYOUTS = ((64, b"\x03\x00\x04"), (80, b"\x02\x00\x04"))
 _NEW_ENTRY_HEADER = struct.pack("<QHHI", 0, 1, 8, 0)
 _SPIRV_MAGICS = (b"\x03\x02\x23\x07", b"\x07\x23\x02\x03")
 _OPENCL_CPU_TARGET = "spir64_x86_64"
@@ -295,13 +296,20 @@ class _DeviceImage:
 def _entry_tables(
     image: _Image, property_starts: set[int]
 ) -> dict[tuple[int, int], _DeviceImage]:
-    """Locate v3 image descriptors by their relocated property-set bounds."""
+    """Locate device-image descriptors by their relocated property-set bounds."""
     tables = {}
     for slot, start in image.rel.items():
         if start not in property_starts:
             continue
         end = image.pointer(slot + 8)
-        if end is None or image.read(slot - 64, 3) != _IMAGE_VERSION_AND_KIND:
+        if end is None or end <= start:
+            continue
+        descriptor_offsets = [
+            offset
+            for offset, header in _IMAGE_LAYOUTS
+            if image.read(slot - offset, 3) == header
+        ]
+        if len(descriptor_offsets) != 1:
             continue
         binary_begin, binary_end = image.pointer(slot - 32), image.pointer(slot - 24)
         if binary_begin is None or binary_end is None or binary_end <= binary_begin:
@@ -313,7 +321,7 @@ def _entry_tables(
             if image.read(slot - 16, 16) == b"\0" * 16:
                 entry_begin = entry_end = 0
         tables[start, end] = _DeviceImage(
-            image.pointer(slot - 56),
+            image.pointer(slot - descriptor_offsets[0] + 8),
             (binary_begin, binary_end),
             (entry_begin, entry_end),
         )

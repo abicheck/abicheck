@@ -17,6 +17,7 @@ import zstandard
 
 from abiforge.checkers import abicheck_cli
 from abiforge.checkers.tools import run_tool
+from abiforge.model.seeds import sycl_property_sets
 
 SECTION = "__CLANG_OFFLOAD_BUNDLE__sycl-spir64"
 
@@ -142,6 +143,40 @@ def build_indexed_images(library: Path, payloads: list[bytes]) -> None:
     subprocess.run(
         ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", str(library)],
         input="\n".join(source),
+        text=True,
+        check=True,
+    )
+
+
+def build_manifest_registered_image(library: Path, kernel: str, width: int) -> None:
+    """Build a v2 DPC++ registration descriptor with the manifest fields."""
+    properties = sycl_property_sets(
+        kernels=(kernel,), globals_={}, spec={}, exports=(), wg=()
+    )
+    values = ",".join(map(str, spirv_scalar_argument(width, "<", kernel)))
+    source = f"""
+{properties}
+static const unsigned char payload[] = {{{values}}};
+struct sy_entry {{ const void *address; const char *name; unsigned long size; int flags; int reserved; }};
+static const struct sy_entry entries[] = {{ {{ 0, {json.dumps(kernel)}, 0, 0, 0 }} }};
+struct sy_image_v2 {{
+    unsigned short version;
+    unsigned char kind, format;
+    const char *target, *compile, *link;
+    const unsigned char *manifest_begin, *manifest_end;
+    const unsigned char *binary_begin, *binary_end;
+    const struct sy_entry *entries_begin, *entries_end;
+    const struct sy_set *sets_begin, *sets_end;
+}};
+__attribute__((used)) static const struct sy_image_v2 image = {{
+    2, 4, 0, "spir64", "", "", 0, 0,
+    payload, payload + sizeof payload, entries, entries + 1,
+    sy_sets, sy_sets + sizeof sy_sets / sizeof sy_sets[0],
+}};
+"""
+    subprocess.run(
+        ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", str(library)],
+        input=source,
         text=True,
         check=True,
     )
@@ -400,6 +435,18 @@ def main() -> int:
             [("sycl_image_coverage_unknown", "sycl::images")],
         )
     rows.update(_standalone_campaign(out, name))
+    registered_old, registered_new = (
+        out / f"registered-v2-{width}.so" for width in (32, 64)
+    )
+    build_manifest_registered_image(registered_old, "registered_kernel", 32)
+    build_manifest_registered_image(registered_new, "registered_kernel", 64)
+    rows["registered-v2-argument-changed"] = _compare(
+        out,
+        "registered-v2-argument-changed",
+        registered_old,
+        registered_new,
+        [("sycl_kernel_argument_abi_changed", "registered_kernel")],
+    )
     legacy_old, legacy_new, legacy_bad, legacy_empty = (
         out / f"legacy-{tag}.so" for tag in ("old", "new", "bad", "empty")
     )

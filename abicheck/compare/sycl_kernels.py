@@ -150,7 +150,7 @@ def _changed_launch_sizes(
             before[_SG] = list(old_subgroup)
         after[_SG] = list(new_subgroup)
     o_size, n_size = old.get(_WG, ()), new.get(_WG)
-    if o_size is not None and n_size is not None:
+    if o_size is not None and n_size:
         o_dim, n_dim = old.get(_WG_DIM), new.get(_WG_DIM)
         # Older snapshots only carry the raw sizes. Padding with unit axes
         # compares their extents without guessing the original launch rank.
