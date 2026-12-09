@@ -83,7 +83,12 @@ class _Runner:
 
 
 def _dump(
-    fx: dict[str, Path], mp: pytest.MonkeyPatch, cache: Path, runner: _Runner
+    fx: dict[str, Path],
+    mp: pytest.MonkeyPatch,
+    cache: Path,
+    runner: _Runner,
+    *,
+    options: tuple[str, ...] = (),
 ) -> list[tuple[str, str]] | type[SnapshotError]:
     mp.setenv("XDG_CACHE_HOME", str(cache))
     mp.setenv("LOCALAPPDATA", str(cache))  # the Windows cache base
@@ -94,7 +99,12 @@ def _dump(
     )
     try:
         root, _kind, _cpp = clang_header_dump(
-            [fx["header"]], [], "cc", lang="c", run_ast=runner
+            [fx["header"]],
+            [],
+            "cc",
+            lang="c",
+            run_ast=runner,
+            gcc_option_tokens=options,
         )
     except SnapshotError:
         return SnapshotError
@@ -160,11 +170,13 @@ def test_warm_hit_iff_a_read_system_header_is_unchanged(
         assert got != first
 
 
-@pytest.mark.parametrize("mode", ["direct", "missing", "multi"])
+@pytest.mark.parametrize("mode", ["direct", "direct-mmd", "missing", "multi"])
 def test_dpcpp_host_needs_a_depfile_for_snapshot_reuse(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
     fx = _tree(tmp_path / "w")
+    options = ("-MMD",) if mode == "direct-mmd" else ()
+    cacheable = mode.startswith("direct")
     monkeypatch.setattr(
         clang_backend,
         "resolve_dpcpp_acquisition",
@@ -188,22 +200,22 @@ def test_dpcpp_host_needs_a_depfile_for_snapshot_reuse(
     cache = tmp_path / "cache"
     cold = HostRunner()
     with cache_dep_manifest.recording() as parses:
-        first = _dump(fx, monkeypatch, cache, cold)
+        first = _dump(fx, monkeypatch, cache, cold, options=options)
     manifest = parses.manifest()
     assert cold.calls == 1 and first != SnapshotError
-    if mode == "direct":
+    if cacheable:
         assert manifest is not None and str(fx["transitive"]) in manifest.files
     else:
         assert manifest is None
 
     unchanged = HostRunner()
-    assert _dump(fx, monkeypatch, cache, unchanged) == first
-    assert unchanged.calls == (0 if mode == "direct" else 1)
+    assert _dump(fx, monkeypatch, cache, unchanged, options=options) == first
+    assert unchanged.calls == (0 if cacheable else 1)
 
     _edit(fx["transitive"])
     warm = HostRunner()
-    got = _dump(fx, monkeypatch, cache, warm)
-    fresh = _dump(fx, monkeypatch, tmp_path / "fresh", HostRunner())
+    got = _dump(fx, monkeypatch, cache, warm, options=options)
+    fresh = _dump(fx, monkeypatch, tmp_path / "fresh", HostRunner(), options=options)
     assert warm.calls == 1
     assert got == fresh and got != first
 

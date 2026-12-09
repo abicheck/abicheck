@@ -98,7 +98,7 @@
       "abicheck/extract/header_surface.py": "3f606ba8163aff977384a7a90ce9d1c4b9c0ad23d64941bc360fea91638725b2",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
-      "abicheck/extract/headers/ast_config.py": "33b9ba8c22cd3e5d0c90a9e5de6dc266c5061595c24abf11ee914d0e0f181e92",
+      "abicheck/extract/headers/ast_config.py": "dd00988f11ebced80f62e23b1585d4478f772c5f23f34700822334a2f0a3859a",
       "abicheck/extract/headers/ast_config_cpp20_chains.py": "d497a5723d7675b48ced9019b766da88bf6c1a26f6edacffa0580d004a5c81ec",
       "abicheck/extract/headers/backend_plan.py": "a0d7e72450a294d5fd89cf31abb2eddd80d6cb0e5c3da3c0e7e1eae0d59983a5",
       "abicheck/extract/headers/backend_protocol.py": "3564ff5b06e393006c7c3e27d3854c75dd9ecb757e4dd56075b2bd6484af7472",
@@ -150,7 +150,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
-      "abicheck/extract/headers/clang/backend.py": "328e2cbe574fce92b7afeee7240d66a426888e7dc36edc95cd7d98fc9a0b4206",
+      "abicheck/extract/headers/clang/backend.py": "0e2b1de1989750c0d739c5a296a71a7c787fa5e418d607e975508b4ebd292af8",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "acdcba8c1889acebc0e65f87c7557f00d1c1af51d502aeea3654984e052b89a5",
@@ -309,9 +309,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a5da4d22b73b46b1a23a63e6ce1c709ddb366a73099ed66921f587f4d8aee300",
+    "fingerprint": "1f33600fe4149bc010d36573ee420d617be1404569c6866fa3803aea6ea9f561",
     "generation": 142,
-    "reason": "Require complete DPC++ host parse dependencies before admitting snapshots to the cache. Fresh extraction output is unchanged, and entries with incomplete dependency coverage are discarded."
+    "reason": "Capture DPC++ host system dependencies with forwarded -MMD flags. The dependency output is used only to validate cache entries and does not alter extraction evidence."
   },
   "resolver": {
     "files": {

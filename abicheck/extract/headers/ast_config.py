@@ -61,7 +61,8 @@ from .source_identifiers import identifier_tokens
 #: (`extract.cache_dep_manifest`): an older entry has no manifest.
 #: Version 6 selects the host pass using the configured SYCL offload driver.
 #: Version 7 requires the host DPC++ depfile to cover system headers.
-_CLANG_CACHE_SCHEMA_VERSION = 7
+#: Version 8 collects system headers even with a forwarded -MMD option.
+_CLANG_CACHE_SCHEMA_VERSION = 8
 
 #: Salts every castxml header-parse cache key. Bumped to 2 when castxml's
 #: emulated compiler started receiving the run's standard/sysroot/target
