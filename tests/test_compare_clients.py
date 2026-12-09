@@ -16,6 +16,10 @@ from click.testing import CliRunner
 
 from abicheck import process_resources
 from abicheck.frontends.cli.commands.compare_clients import compare_clients
+from abicheck.frontends.cli.project_pack_baselines import pack_baselines_cmd
+from abicheck.model import AbiSnapshot
+from abicheck.model.bundle_facts import BundleFacts
+from abicheck.serialization import load_bundle_facts, save_bundle_facts
 from abicheck.workflows import client_matrix
 from tests._abicheck_subprocess import abicheck_command
 
@@ -165,14 +169,25 @@ def test_shared_matrix_rejects_invalid_client(tmp_path, client_overrides, messag
     assert message in result.output
 
 
+@pytest.mark.parametrize("packed", [False, True])
 def test_matrix_reports_other_clients_when_archive_member_is_missing(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, packed
 ):
     config = tmp_path / "sdk.yml"
     config.touch()
     baseline = tmp_path / "base.zip"
-    with ZipFile(baseline, "w") as archive:
-        archive.writestr("gcc.bundlefacts.zip", b"stored baseline")
+    if packed:
+        profile = tmp_path / "gcc.bundlefacts.zip"
+        save_bundle_facts(
+            BundleFacts(per_library_snapshots={"lib.so": AbiSnapshot("lib.so", "1")}),
+            profile,
+            format="archive",
+        )
+        result = CliRunner().invoke(pack_baselines_cmd, [str(baseline), str(profile)])
+        assert result.exit_code == 0, result.output
+    else:
+        with ZipFile(baseline, "w") as archive:
+            archive.writestr("gcc.bundlefacts.zip", b"stored baseline")
     matrix = tmp_path / "clients.yml"
     matrix.write_text(
         yaml.safe_dump(
@@ -199,7 +214,11 @@ def test_matrix_reports_other_clients_when_archive_member_is_missing(
     monkeypatch.setattr(client_matrix, "mem_cap", lambda memory: 1)
 
     def compare(args, *, env, timeout):
-        assert Path(args[5]).read_bytes() == b"stored baseline"
+        staged = Path(args[5])
+        if packed:
+            assert list(load_bundle_facts(staged).per_library_snapshots) == ["lib.so"]
+        else:
+            assert staged.read_bytes() == b"stored baseline"
         assert args[args.index("--config") + 1] == str(config)
         assert args[-4:] == ["--policy", "strict", "--label", "new=revision"]
         selection = Path(args[args.index("--bundle-facts-library-manifest") + 1])
@@ -238,7 +257,8 @@ def test_matrix_reports_other_clients_when_archive_member_is_missing(
     )
     assert result.exit_code == 125, result.exception
     assert "with 1 worker(s)" in result.output
-    assert "Expected a single file named 'absent.bundlefacts.zip'" in result.output
+    missing = "no baseline profile named" if packed else "Expected a single file named"
+    assert f"{missing} 'absent.bundlefacts.zip'" in result.output
     assert not stale.exists()
     rendered = summary.read_text(encoding="utf-8")
     assert "| gcc | 1/1 | complete | BREAKING | 4 (abi_break) |" in rendered
