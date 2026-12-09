@@ -465,6 +465,24 @@ PATTERNS = (
         includes=("type_traits",),
     ),
     Pattern(
+        "partial-member-scalar-alias-type-argument",
+        "class T",
+        "Level Size, class Hint",
+        "Key::Value<Size, Hint>",
+        "svs::Key::Value<svs::Level::three, void>",
+        declarations=(
+            "enum class Level : unsigned { three = 3 }; "
+            "template<class Owner, class Value, class Tag> struct Box {}; "
+            "struct Key { template<Level N, class U> using Value = "
+            "Box<Key, std::integral_constant<Level, N>, U>; }; "
+            "struct Other { template<Level N, class U> using Value = "
+            "Box<Other, std::integral_constant<Level, N>, U>; }; "
+        ),
+        sibling_params="Level Size, class Hint",
+        sibling="Other::Value<Size, Hint>",
+        includes=("type_traits",),
+    ),
+    Pattern(
         "partial-member-scalar-alias-permuted",
         "class T",
         "unsigned First, unsigned Second",

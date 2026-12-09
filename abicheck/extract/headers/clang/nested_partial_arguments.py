@@ -588,6 +588,7 @@ def resolve_partial_parameters(
     enum_parameter: Callable[[int], str | None],
     enum_type: Callable[[dict[str, Any]], str | None],
     recovered_predicates: dict[int, str],
+    type_parameter_names: dict[str, tuple[int, int]],
     member_aliases: Callable[[], ScalarMemberAliases],
 ) -> dict[int, str] | None:
     """Match scalar references by AST declaration ID, then spell by parameter order."""
@@ -655,7 +656,12 @@ def resolve_partial_parameters(
                 )
                 if nested is None and (member := _template_id(written[index])):
                     nested = resolve_member_scalar_alias(
-                        argument, member, binding_names, bindings, member_aliases
+                        argument,
+                        member,
+                        binding_names,
+                        bindings,
+                        type_parameter_names,
+                        member_aliases,
                     )
                 if nested is not None and nested[1]:
                     resolved[index] = nested[0]

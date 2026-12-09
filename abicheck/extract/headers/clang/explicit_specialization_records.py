@@ -394,6 +394,7 @@ def _partial_specialization_spelling(
                 enum_parameter,
                 enum_type,
                 predicates,
+                type_parameter_names,
                 member_aliases,
             )
             if resolved is None:

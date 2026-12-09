@@ -19,17 +19,22 @@ class _ValueShape:
     enum_id: str | None
 
 
+class _TypeShape(NamedTuple):
+    reference: str
+    slot: tuple[int, int]
+
+
 @dataclass(frozen=True)
 class _AliasShape:
     template: str
     owner: str
     owner_id: str
-    values: tuple[_ValueShape, ...]
+    values: tuple[_ValueShape | _TypeShape, ...]
 
 
 class _Parameter(NamedTuple):
     reference: str
-    value_type: str
+    value_type: str | None
     pack: bool
 
 
@@ -45,6 +50,10 @@ ScalarMemberAliases = dict[tuple[str, str], _MemberAlias | None]
 class _BoundScalar(NamedTuple):
     reference: str
     pack: bool
+
+
+class _BoundType(NamedTuple):
+    slot: tuple[int, int]
 
 
 def _canonical_type(node: dict[str, Any]) -> str | None:
@@ -120,8 +129,23 @@ def _value_shape(argument: dict[str, Any]) -> _ValueShape | None:
     )
 
 
+def _type_shape(argument: dict[str, Any]) -> _TypeShape | None:
+    parameter = _child_type(argument, "TemplateTypeParmType")
+    if parameter is None or parameter.get("containsUnexpandedPack"):
+        return None
+    reference = (parameter.get("decl") or {}).get("id")
+    depth, index = parameter.get("depth"), parameter.get("index")
+    if (
+        not isinstance(reference, str)
+        or type(depth) is not int
+        or type(index) is not int
+    ):
+        return None
+    return _TypeShape(reference, (depth, index))
+
+
 def _alias_shape(container: dict[str, Any]) -> _AliasShape | None:
-    """Read a record-keyed type wrapping direct dependent scalar references."""
+    """Read a record-keyed type with wrapped values and forwarded types."""
     outer = _child_type(container, "TemplateSpecializationType")
     if outer is None or len(args := _arguments(outer)) < 2:
         return None
@@ -138,7 +162,7 @@ def _alias_shape(container: dict[str, Any]) -> _AliasShape | None:
         return None
     values = []
     for arg in args[1:]:
-        if (value := _value_shape(arg)) is None:
+        if (value := _type_shape(arg) or _value_shape(arg)) is None:
             return None
         values.append(value)
     return _AliasShape(template, owner, owner_id, tuple(values))
@@ -148,16 +172,15 @@ def _definitions(nodes: list[dict[str, Any]]) -> tuple[_Parameter, ...] | None:
     parameters = []
     for node in nodes:
         reference, value_type = node.get("id"), _canonical_type(node)
-        if (
-            node.get("kind") != "NonTypeTemplateParmDecl"
-            or ast_inner(node)
-            or not isinstance(reference, str)
-            or not value_type
-        ):
+        if ast_inner(node) or not isinstance(reference, str):
             return None
-        parameters.append(
-            _Parameter(reference, value_type, bool(node.get("isParameterPack")))
-        )
+        kind, pack = node.get("kind"), bool(node.get("isParameterPack"))
+        if kind == "TemplateTypeParmDecl" and not pack:
+            parameters.append(_Parameter(reference, None, False))
+        elif kind == "NonTypeTemplateParmDecl" and value_type:
+            parameters.append(_Parameter(reference, value_type, pack))
+        else:
+            return None
     return tuple(parameters) if not any(p.pack for p in parameters[:-1]) else None
 
 
@@ -173,12 +196,18 @@ def _register_alias(
     ):
         return
     parameters = _definitions(children[:-1])
-    shape = _alias_shape(children[-1])
-    if shape is None or shape.owner_id != owner_id or not parameters:
+    if not parameters or all(parameter.value_type is None for parameter in parameters):
         return
-    if {_Parameter(v.reference, v.value_type, v.pack) for v in shape.values} != set(
-        parameters
-    ):
+    shape = _alias_shape(children[-1])
+    if shape is None or shape.owner_id != owner_id:
+        return
+    forwarded = {
+        _Parameter(v.reference, v.value_type, v.pack)
+        if isinstance(v, _ValueShape)
+        else _Parameter(v.reference, None, False)
+        for v in shape.values
+    }
+    if forwarded != set(parameters):
         return
     alias = _MemberAlias(shape, parameters)
     key = shape.owner_id, name
@@ -233,13 +262,21 @@ def _bind_arguments(
     parameters: tuple[_Parameter, ...],
     names: dict[str, str],
     bindings: dict[str, tuple[str, int, int]],
-) -> dict[str, tuple[_BoundScalar, ...]] | None:
+    types: dict[str, tuple[int, int]],
+) -> dict[str, list[_BoundScalar | _BoundType]] | None:
     fixed = len(parameters) - int(parameters[-1].pack)
     if len(written) < fixed or (len(written) > fixed and not parameters[-1].pack):
         return None
-    refs: dict[str, list[_BoundScalar]] = {p.reference: [] for p in parameters}
+    refs: dict[str, list[_BoundScalar | _BoundType]] = {
+        p.reference: [] for p in parameters
+    }
     for ordinal, operand in enumerate(written):
         formal = parameters[min(ordinal, fixed)]
+        if formal.value_type is None:
+            if (slot := types.get(operand)) is None:
+                return None
+            refs[formal.reference].append(_BoundType(slot))
+            continue
         pack = operand.endswith("...")
         if pack and not formal.pack:
             return None
@@ -250,7 +287,37 @@ def _bind_arguments(
         if bindings[local][0] != expected:
             return None
         refs[formal.reference].append(_BoundScalar(local, pack))
-    return {key: tuple(values) for key, values in refs.items()}
+    return refs
+
+
+def _render_value(
+    expected: _ValueShape | _TypeShape,
+    value: _ValueShape | _TypeShape,
+    bound: _BoundScalar | _BoundType,
+    bindings: dict[str, tuple[str, int, int]],
+    scope: str,
+) -> str | None:
+    if isinstance(expected, _TypeShape):
+        if not isinstance(value, _TypeShape) or not isinstance(bound, _BoundType):
+            return None
+        if value.slot != bound.slot:
+            return None
+        depth, ordinal = bound.slot
+        return f"type-parameter-{depth}-{ordinal}"
+    if not isinstance(value, _ValueShape) or not isinstance(bound, _BoundScalar):
+        return None
+    if (
+        expected.enum_id != value.enum_id
+        or (expected.enum_id is None and expected.value_type != value.value_type)
+        or bound.pack != value.pack
+        or not _matches_template(expected.template, value.template, scope)
+        or (value.reference in bindings and value.reference != bound.reference)
+    ):
+        return None
+    _, depth, ordinal = bindings[bound.reference]
+    slot = f"non-type-parameter-{depth}-{ordinal}"
+    suffix = "..." if value.pack else ""
+    return f"{value.template}<{value.value_type}, {slot}>{suffix}"
 
 
 def resolve_member_scalar_alias(
@@ -258,6 +325,7 @@ def resolve_member_scalar_alias(
     written: tuple[str, tuple[str, ...]],
     names: dict[str, str],
     bindings: dict[str, tuple[str, int, int]],
+    types: dict[str, tuple[int, int]],
     aliases: Callable[[], ScalarMemberAliases],
 ) -> tuple[str, set[str]] | None:
     """Bind the expanded type only when the selected alias's shape agrees."""
@@ -274,7 +342,7 @@ def resolve_member_scalar_alias(
     if (
         proof is None
         or not _matches_template(proof.shape.template, shape.template, scope)
-        or (refs := _bind_arguments(operands, proof.parameters, names, bindings))
+        or (refs := _bind_arguments(operands, proof.parameters, names, bindings, types))
         is None
     ):
         return None
@@ -288,18 +356,9 @@ def resolve_member_scalar_alias(
     rendered = [shape.owner]
     used = set()
     for (expected, bound), value in zip(expanded, shape.values, strict=True):
-        local = bound.reference
-        if (
-            expected.enum_id != value.enum_id
-            or (expected.enum_id is None and expected.value_type != value.value_type)
-            or bound.pack != value.pack
-            or not _matches_template(expected.template, value.template, scope)
-            or (value.reference in bindings and value.reference != local)
-        ):
+        if (text := _render_value(expected, value, bound, bindings, scope)) is None:
             return None
-        _, depth, ordinal = bindings[local]
-        slot = f"non-type-parameter-{depth}-{ordinal}"
-        suffix = "..." if value.pack else ""
-        rendered.append(f"{value.template}<{value.value_type}, {slot}>{suffix}")
-        used.add(local)
+        rendered.append(text)
+        if isinstance(bound, _BoundScalar):
+            used.add(bound.reference)
     return f"{shape.template}<{', '.join(rendered)}>", used
