@@ -65,7 +65,8 @@ def recover_partial_alias_arguments(
         return {}
     recovered = {}
     for index, canonical in candidates.items():
-        source = _template_id(spelled[index])
+        spelling = re.sub(r"^typename\s+", "", spelled[index], count=1)
+        source = _template_id(spelling)
         if canonical == "void":
             if (
                 source is not None
@@ -73,7 +74,7 @@ def recover_partial_alias_arguments(
                 and (predicate := _void_t_argument(source[1], parameters))
             ):
                 recovered[index] = predicate
-        elif _written_std_enable_if(spelled[index], source) and (
+        elif _written_std_enable_if(spelling, source) and (
             predicate := _enable_if_argument(canonical, parameters, scalar_slots)
         ):
             recovered[index] = predicate

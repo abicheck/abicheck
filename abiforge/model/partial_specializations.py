@@ -405,7 +405,7 @@ PATTERNS = (
         "partial-enable-if-nested-trait-member",
         "class T, class = void",
         "class T, int Size",
-        "Tile<T, Size>, std::enable_if_t<Ready<Tile<T, Size>, T>::value>",
+        "Tile<T, Size>, typename std::enable_if_t<Ready<Tile<T, Size>, T>::value>",
         "svs::Tile<int, 3>",
         declarations=(
             "template<class T, int Size> struct Tile {}; "
