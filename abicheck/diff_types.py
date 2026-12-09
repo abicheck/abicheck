@@ -20,6 +20,7 @@ import re
 from collections.abc import Collection, Mapping
 
 from .compare.base_class_diff import diff_bases as _diff_bases
+from .compare.embedded_aggregates import embedded_aggregate_changes
 from .compare.embedded_growth_shift import stamp_embedded_growth_shifts
 from .compare.enum_additions import added_enum_changes
 from .compare.enum_members import enum_renames
@@ -448,7 +449,6 @@ def _diff_type_pair(
 ) -> list[Change]:
     changes: list[Change] = []
 
-    # TYPE_BECAME_OPAQUE: was complete, now forward-decl only
     if not t_old.is_opaque and t_new.is_opaque:
         changes.append(
             make_change(
@@ -460,9 +460,9 @@ def _diff_type_pair(
                 entity_id=t_old.entity_id or t_new.entity_id,
             )
         )
-        return changes  # no further checks meaningful for opaque type
-
+        return changes
     record_layout_changes(changes, name, t_old, t_new, *layout_indexes)
+    changes.extend(embedded_aggregate_changes(name, t_old, t_new))
     if not t_old.is_union:
         changes.extend(
             _diff_type_fields(name, t_old, t_new, cv_facts_reliable=cv_facts_reliable)

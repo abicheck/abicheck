@@ -141,6 +141,21 @@ class DirectBase(NamedTuple):
     access: str
 
 
+class EmbeddedAggregateMember(NamedTuple):
+    """A member of an unnamed record declared with a named field."""
+
+    name: str
+    type: str
+    bitfield_bits: int | None
+
+
+class EmbeddedAggregate(NamedTuple):
+    """Declarator-owned aggregate whose members retain their own scope."""
+
+    kind: str
+    members: tuple[EmbeddedAggregateMember, ...]
+
+
 @dataclass(slots=True)
 class RecordType:
     """struct / class / union."""
@@ -234,6 +249,9 @@ class RecordType:
     # compare their identities while older snapshots retain spelling facts.
     cxx_direct_bases_fact: Fact[tuple[DirectBase, ...]] = field(
         default_factory=Fact.not_collected, kw_only=True, metadata={"wire": False}
+    )
+    embedded_aggregates: dict[str, EmbeddedAggregate] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
     )
     # Bit offset of the vtable pointer within the object (0 for a simple
     # polymorphic class; nonzero with virtual bases). None when the type is

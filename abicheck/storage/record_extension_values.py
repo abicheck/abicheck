@@ -6,13 +6,20 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from ..model.entities import DirectBase, RecordType
+from ..model.entities import (
+    DirectBase,
+    EmbeddedAggregate,
+    EmbeddedAggregateMember,
+    RecordType,
+)
 from ..model.fact import Fact
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
 __all__ = [
     "CXX_DESIGNATOR_ORDERS",
     "CXX_DIRECT_BASES",
+    "EMBEDDED_AGGREGATES",
+    "RECORD_EXTENSION_FIELDS",
     "RECORD_CALL_TRAITS",
     "capture_record_values",
 ]
@@ -114,4 +121,62 @@ CXX_DIRECT_BASES: ExtensionFact[dict[str, tuple[DirectBase, ...]]] = ExtensionFa
     owner="ADR-062",
     encode=_direct_bases,
     decode=_direct_bases,
+)
+
+
+def _embedded_aggregates(value: Any) -> dict[str, dict[str, EmbeddedAggregate]]:
+    if not isinstance(value, dict):
+        raise TypeError("expected record names mapped to embedded aggregate fields")
+    records = {}
+    for record, fields in value.items():
+        if not isinstance(record, str) or not isinstance(fields, dict):
+            raise TypeError("invalid record with embedded aggregate fields")
+        decoded = {}
+        for field, aggregate in fields.items():
+            if (
+                not isinstance(field, str)
+                or not field
+                or not isinstance(aggregate, (tuple, list))
+                or len(aggregate) != 2
+                or aggregate[0] not in ("struct", "union")
+                or not isinstance(aggregate[1], (tuple, list))
+            ):
+                raise TypeError("invalid embedded aggregate field")
+            members = []
+            for row in aggregate[1]:
+                if (
+                    not isinstance(row, (tuple, list))
+                    or len(row) != 3
+                    or not isinstance(row[0], str)
+                    or not row[0]
+                    or not isinstance(row[1], str)
+                    or not row[1]
+                    or (row[2] is not None and (type(row[2]) is not int or row[2] < 0))
+                ):
+                    raise TypeError("invalid embedded aggregate member")
+                members.append(EmbeddedAggregateMember(*row))
+            if not members or len({member.name for member in members}) != len(members):
+                raise TypeError("embedded aggregate members must be named and unique")
+            decoded[field] = EmbeddedAggregate(aggregate[0], tuple(members))
+        records[record] = decoded
+    return records
+
+
+EMBEDDED_AGGREGATES: ExtensionFact[dict[str, dict[str, EmbeddedAggregate]]] = (
+    ExtensionFact(
+        name="abicheck.embedded_aggregates",
+        section="declarations",
+        semantics=ReaderSemantics.OPTIONAL,
+        absent_reads_as="declarator-owned aggregate members were not recorded",
+        owner="ADR-062",
+        encode=_embedded_aggregates,
+        decode=_embedded_aggregates,
+    )
+)
+
+RECORD_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
+    ("trivial_for_calls", RECORD_CALL_TRAITS),
+    ("cxx_designator_order", CXX_DESIGNATOR_ORDERS),
+    ("cxx_direct_bases_fact", CXX_DIRECT_BASES),
+    ("embedded_aggregates", EMBEDDED_AGGREGATES),
 )

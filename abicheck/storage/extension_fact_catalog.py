@@ -69,6 +69,7 @@ from .record_extension_values import (
     CXX_DESIGNATOR_ORDERS,
     CXX_DIRECT_BASES,
     RECORD_CALL_TRAITS,
+    RECORD_EXTENSION_FIELDS,
 )
 from .sycl_extension_facts import ELF_SYCL_FACTS, STANDALONE_SPIRV
 
@@ -779,9 +780,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         ELF_VTT_ENTRIES,
         EXPORT_READ,
         FINAL_MEMBER_FUNCTIONS,
-        RECORD_CALL_TRAITS,
-        CXX_DESIGNATOR_ORDERS,
-        CXX_DIRECT_BASES,
+        *(fact for _, fact in RECORD_EXTENSION_FIELDS),
         LEGACY_BITFIELD_UNITS,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,

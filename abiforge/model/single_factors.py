@@ -360,6 +360,35 @@ HEADERS = (
         "S s{.x=1,.y=2};",
         since=2020,
     ),
+    HeaderEdit(
+        "embedded-union-member-type",
+        "member-declaration",
+        "struct Tensor { union { unsigned long long id; double spare[4]; } layout; };",
+        "struct Tensor { union { double id; double spare[4]; } layout; };",
+        'static_assert(__is_same(decltype(Tensor{}.layout.id), unsigned long long), "id type");',
+    ),
+    HeaderEdit(
+        "embedded-union-remove-member",
+        "member-declaration",
+        "struct Tensor { union { int id; double spare[4]; } layout; };",
+        "struct Tensor { union { double spare[4]; } layout; };",
+        "int use(Tensor t) { return t.layout.id; }",
+    ),
+    HeaderEdit(
+        "embedded-union-add-member",
+        "member-declaration",
+        "struct Tensor { union { double spare[4]; } layout; };",
+        "struct Tensor { union { int id; double spare[4]; } layout; };",
+        "double use(Tensor t) { return t.layout.spare[0]; }",
+        compatible=True,
+    ),
+    HeaderEdit(
+        "embedded-union-bitfield-width",
+        "member-declaration",
+        "struct Tensor { union { unsigned id : 7; double spare[4]; } layout; };",
+        "struct Tensor { union { unsigned id : 3; double spare[4]; } layout; };",
+        'constexpr Tensor t{{99}}; static_assert(t.layout.id == 99, "id value");',
+    ),
 )
 
 # Distinct client contexts for one library edit. The runtime-only client

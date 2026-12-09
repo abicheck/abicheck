@@ -132,7 +132,7 @@
       "abicheck/extract/headers/castxml/preprocessed_text.py": "d40631c22b1b179d9670bc28a30b10a074ab0444208b46552b87a1079ce57a1f",
       "abicheck/extract/headers/castxml/probe.py": "aa1cc5af4a398c365bf724bbe42dda0406001fbdb54183962559e8093aca8ac9",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
-      "abicheck/extract/headers/castxml/records.py": "0e28b8c3d34d2a15f173b79dc7456926f302880b45ca9d699df8d3012536ecbb",
+      "abicheck/extract/headers/castxml/records.py": "e4c7312696d400b52aa56d90115c676cb33a16a6e68a1212744308f6debfac9b",
       "abicheck/extract/headers/castxml/return_by_value.py": "ae971f623115ab52d426302bccff7a825b0dfea42578b3a54d571d46982e5c8c",
       "abicheck/extract/headers/castxml/scope.py": "41cecc8dd996c10a58c022e5dca4003cce9d7775adf674b339cc199fb59297c7",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
@@ -159,6 +159,7 @@
       "abicheck/extract/headers/clang/context.py": "a5eb094722649b2300865862fc52b16ec1ce3b58fdc6a082487e9b49f08ee95d",
       "abicheck/extract/headers/clang/deduction_guides.py": "f2ebce18a6c18c6c68a41b5abd7a35b56da8360d4d89ed0579d325a71432325b",
       "abicheck/extract/headers/clang/deleted_comparisons.py": "51ad9e5a9e293536269dc3fe320b2c38bf7a88497ceec2e6c3378e980e058766",
+      "abicheck/extract/headers/clang/embedded_aggregates.py": "8195fada47c48499dcbf7aee90da522ed8be90bb15528d4b6180aeb037703069",
       "abicheck/extract/headers/clang/enum_probe.py": "2a516cd700dfaa2395a79dbaaaf5292fc7c6e779a5765ea312c7c68033a1fb96",
       "abicheck/extract/headers/clang/enums.py": "31994b8716c30e28189bca06ab989ee296467ef632008a77f79bbd2b8968c84e",
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
@@ -193,7 +194,7 @@
       "abicheck/extract/headers/clang/pointer_depth.py": "65354d97df0eb34314be714d4fa66f28e0d8087cd2d9403f14413ba7febd461c",
       "abicheck/extract/headers/clang/qualifiers.py": "5b4649c16b1b33739ba74f6e4b59711be56b8d4998192be1a79c070019dc3c8b",
       "abicheck/extract/headers/clang/record_layout_dump.py": "b13e605f68dcac20acfbe519f530608f05b4a7d83efde2c72e83cb4cde925eea",
-      "abicheck/extract/headers/clang/records.py": "c8c1bd7624cbc50ec4f1c2b67243e5ae47dfbbe7010ad1d9925c0dc531a3e6b1",
+      "abicheck/extract/headers/clang/records.py": "3f00d591936f345111c82b38f9d78e5ed8327b66e57c5a3ee1a9ca0c06e7f5f7",
       "abicheck/extract/headers/clang/redeclarations.py": "a721440b183b81c24d1faad4c75dbb2241d28bc29c64792d79f99863b56029c8",
       "abicheck/extract/headers/clang/restrict_spelling.py": "309efe53d934303354ef102e0b223363a099c164b2000727e4f591998afa2ec7",
       "abicheck/extract/headers/clang/return_type.py": "6d4388b022d03180f3fcf17dc4e01c2d8b97f00e92a1f38ec7e753abd8cc92bd",
@@ -309,9 +310,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "3b50f90fda8a8ff7d55827c4d901c84d6cde0c2880ebf9cd1decf6b7807e049f",
+    "fingerprint": "6f1bdb8e647dadb5eaaa138b7c42a91e4504b17b87c73fee78062fa278ee432f",
     "generation": 145,
-    "reason": "Probe Clang-spelled SYCL driver plans for host and device support"
+    "reason": "Capture named fields backed by unnamed C and C++ aggregates"
   },
   "resolver": {
     "files": {

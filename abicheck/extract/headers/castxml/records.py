@@ -53,7 +53,7 @@ from __future__ import annotations
 from typing import Any
 
 from ....model import Fact, RecordType, TypeField
-from ....model.entities import DirectBase
+from ....model.entities import DirectBase, EmbeddedAggregate, EmbeddedAggregateMember
 from ....model.identity import Anonymous, entity_id_for_type
 from ....model.specialization_spelling import split_top_level
 from ....name_classification import strip_anonymous_type_location
@@ -265,6 +265,7 @@ def build_record_type(
         size_bits=optional_int_attr(el, "size"),
         alignment_bits=optional_int_attr(el, "align"),
         fields=[] if is_opaque else parse_record_fields(ctx, el),
+        embedded_aggregates=None if is_opaque else _embedded_aggregates(ctx, el),
         bases=bases,
         virtual_bases=virtual_bases,
         cxx_direct_bases_fact=Fact.not_collected()
@@ -323,29 +324,56 @@ def build_record_type(
     )
 
 
+def _record_field_elements(ctx: CastxmlParserContext, el: Any) -> list[Any]:
+    """Read fields given as child elements or member IDs."""
+    inline = [child for child in el if child.tag == "Field"]
+    if inline:
+        return inline
+    return [
+        member
+        for mid in el.get("members", "").split()
+        if (member := ctx.id_map.get(mid)) is not None and member.tag == "Field"
+    ]
+
+
+def _embedded_aggregates(
+    ctx: CastxmlParserContext, el: Any
+) -> dict[str, EmbeddedAggregate] | None:
+    result: dict[str, EmbeddedAggregate] = {}
+    for child in _record_field_elements(ctx, el):
+        name = child.get("name")
+        tag = ctx.id_map.get(child.get("type", ""))
+        if tag is not None and tag.tag == "ElaboratedType":
+            tag = ctx.id_map.get(tag.get("type", ""))
+        if (
+            not name
+            or tag is None
+            or tag.tag not in ("Struct", "Union")
+            or tag.get("name")
+            or tag.get("incomplete") == "1"
+            or tag.get("context") != el.get("id")
+        ):
+            continue
+        fields = _record_field_elements(ctx, tag)
+        if not fields or any(not item.get("name") for item in fields):
+            continue
+        members = tuple(
+            EmbeddedAggregateMember(
+                item.get("name"),
+                type_name(ctx, item.get("type", "")),
+                parse_bitfield_bits(item.get("bits"))[0],
+            )
+            for item in fields
+        )
+        if all(member.type and "?" not in member.type for member in members):
+            result[name] = EmbeddedAggregate(tag.tag.lower(), members)
+    return result or None
+
+
 def parse_record_fields(ctx: CastxmlParserContext, el: Any) -> list[TypeField]:
-    """Parse struct/class/union fields.
-
-    castxml uses two layouts depending on version / output mode:
-    - Inline children: ``<Struct><Field .../></Struct>``
-    - Members attribute: ``<Struct members="_14 _15 _16 ..."/>`` (IDs resolved via id_map)
-
-    We support both: first scan inline children, then fall back to the
-    ``members`` attribute so we never miss fields in either format.
-    """
+    """Parse struct/class/union fields."""
     fields: list[TypeField] = []
-
-    # Collect Field elements: inline children first
-    field_elements: list[Any] = [c for c in el if c.tag == "Field"]
-
-    # Fallback: resolve via space-separated "members" attribute
-    if not field_elements:
-        for mid in el.get("members", "").split():
-            member_el = ctx.id_map.get(mid)
-            if member_el is not None and member_el.tag == "Field":
-                field_elements.append(member_el)
-
-    for child in field_elements:
+    for child in _record_field_elements(ctx, el):
         child_name = child.get("name", "")
         if not child_name:
             # Anonymous struct/union member — flatten its fields into parent

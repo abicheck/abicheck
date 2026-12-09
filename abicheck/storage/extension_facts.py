@@ -40,8 +40,6 @@ from .extension_fact_catalog import (
     CXX_CONCEPT_CONSTRAINTS,
     CXX_CONCEPT_HEADER_SCAN,
     CXX_DEDUCTION_GUIDES,
-    CXX_DESIGNATOR_ORDERS,
-    CXX_DIRECT_BASES,
     CXX_TEMPLATE_DEFAULTS,
     ELF_RTTI_ACCESS,
     ELF_VTT_ENTRIES,
@@ -54,7 +52,6 @@ from .extension_fact_catalog import (
     NOEXCEPT_UNOBSERVED,
     PACK_INDEX_CONSTANT_VALUES,
     PLAIN_CHAR_ENCODINGS,
-    RECORD_CALL_TRAITS,
     STD_REEXPORTS,
     TYPEDEF_ORIGINS,
     ExtensionFact,
@@ -64,7 +61,10 @@ from .extension_fact_catalog import (
 from .function_extension_facts import FUNCTION_FACTS
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .module_reexports import MODULE_REEXPORTS
-from .record_extension_values import capture_record_values
+from .record_extension_values import (
+    RECORD_EXTENSION_FIELDS as _RECORD_FACTS,
+    capture_record_values,
+)
 from .sycl_extension_facts import (
     STANDALONE_SPIRV,
     apply_sycl_elf_facts,
@@ -746,11 +746,6 @@ def apply_model_extension_facts(snap: Any) -> None:
     )
 
 
-_RECORD_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
-    ("trivial_for_calls", RECORD_CALL_TRAITS),
-    ("cxx_designator_order", CXX_DESIGNATOR_ORDERS),
-    ("cxx_direct_bases_fact", CXX_DIRECT_BASES),
-)
 _HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("enum_using_bindings", ENUM_USING_BINDINGS),
     ("module_reexports", MODULE_REEXPORTS),

@@ -15,3 +15,4 @@
 - Resolve pure virtual slots in their relocatable ELF sections without rereading symbol tables for each relocation section.
 - Compare class-template partial specialization patterns containing type packs or fixed integer and boolean arguments whose parameter type is known, including patterns declared with a qualified namespace.
 - Select SYCL host and device header contexts for Clang-spelled drivers whose job plans expose both frontends.
+- Detect changes to members of unnamed C and C++ aggregates attached to named record fields.

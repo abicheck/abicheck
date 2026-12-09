@@ -467,6 +467,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "type_removed",
                 "type_size_changed",
                 "type_vtable_changed",
+                "union_field_added",
+                "union_field_removed",
+                "union_field_type_changed",
                 "used_reserved_field",
             }
         ),

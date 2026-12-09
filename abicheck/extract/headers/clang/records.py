@@ -96,6 +96,7 @@ from .context import (
     qualtype,
     source_location,
 )
+from .embedded_aggregates import record_embedded_aggregates
 from .owned_tag import owned_tag_decl
 from .qualifiers import (
     clang_record_is_abstract,
@@ -393,6 +394,9 @@ def _build_record(
                 isinstance(p, (Namespace, InlineNamespace)) for p in entry.scope_path
             )
             else None
+        ),
+        embedded_aggregates=record_embedded_aggregates(
+            node, lambda field: _bitfield_width(field, evaluate_bitfield_int)[0]
         ),
         is_template_pattern=entry.in_template,
         # ADR-085 D1: the spelled defaults when the caller resolved them (a
