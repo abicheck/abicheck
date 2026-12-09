@@ -358,3 +358,24 @@ def test_gnu_fortran_record_layout_comparison_live_and_stored(tmp_path):
         pytest.skip("requires GNU Fortran")
     result = replay_records(tmp_path, Path(compiler))
     assert result["matches"], result
+
+
+@pytest.mark.parametrize(
+    ("operator_row", "extra_slot", "expected"),
+    [
+        (b"( \t2\n  3 \t )", b"", (FortranGeneric("operator(+)", ("add", "sum")),)),
+        (b"(2? 3)", b"", None),
+        (b"((2) 3)", b"", None),
+        (b"(2 3)", b" ()", None),
+    ],
+)
+def test_gnu_operator_rows_validate_flat_decimal_references(
+    operator_row, extra_slot, expected
+):
+    data = (
+        b"GFORTRAN module version '16' created from m.f90\n"
+        b"(() () " + operator_row + b" ()" * 24 + extra_slot + b")\n"
+        b"()\n()\n()\n()\n()\n"
+        b"(2 'add' 'm' '' 1 ((PROCEDURE)) 3 'sum' 'm' '' 1 ((PROCEDURE)))\n()"
+    )
+    assert _gnu_module_facts("m", data).operators == expected

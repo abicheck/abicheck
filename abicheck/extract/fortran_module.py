@@ -54,7 +54,6 @@ _GNU_HEADER = re.compile(rb"GFORTRAN module version '(?:14|15|16)' created from 
 _GNU_TOKEN = re.compile(rb"'(?:[^']|'')*'|[()]|[^()'\s]+")
 _GNU_PUBLIC_ENTRY = re.compile(rb"'([^']*)'\s+(\d+)\s+(\d+)\s*")
 _GNU_GENERIC_ENTRY = re.compile(rb"\(\s*'([^']*)'\s+'[^']*'((?:\s+\d+)*)\s*\)\s*")
-_GNU_OPERATOR_ROW = re.compile(rb"\s*\(\s*((?:\d+\s*)*)\)")
 # GNU module versions 14–16 store symbolic and dotted comparison operators
 # in separate slots. Both spellings select the same public generic.
 _GNU_INTRINSIC_OPERATORS = (
@@ -586,19 +585,18 @@ def _gnu_module_facts(module: str, data: bytes) -> FortranModule:
 def _gnu_operator_interfaces(
     data: bytes, tables: Sequence[tuple[int, int]], spellings: dict[bytes, str]
 ) -> tuple[FortranGeneric, ...] | None:
-    start, end = tables[0]
-    rows = []
-    cursor = start
-    while row := _GNU_OPERATOR_ROW.match(data, cursor, end):
-        rows.append(row[1].split())
-        cursor = row.end()
-    if len(rows) != len(_GNU_INTRINSIC_OPERATORS) or data[cursor:end].strip():
+    slots = len(_GNU_INTRINSIC_OPERATORS)
+    rows = tuple(islice(_gnu_fields(data, *tables[0]), slots + 1))
+    if len(rows) != slots:
         return None
     references: dict[str, set[bytes]] = {}
-    for name, ids in zip(_GNU_INTRINSIC_OPERATORS, rows, strict=True):
+    for name, row in zip(_GNU_INTRINSIC_OPERATORS, rows, strict=True):
+        if not (row.startswith(b"(") and row.endswith(b")")):
+            return None
+        ids = row[1:-1].split()
         if not ids:
             continue
-        if name is None:
+        if name is None or not all(ref.isdigit() for ref in ids):
             return None
         label = "assignment(=)" if name == "=" else f"operator({name})"
         references.setdefault(label, set()).update(ids)
