@@ -19,49 +19,113 @@ _DEPENDENT_MEMBER = re.compile(
     r"(?:\s*<\s*([A-Za-z_]\w*)\s*>)?\s*::\s*([A-Za-z_]\w*)\Z",
     re.ASCII,
 )
+_ENABLE_IF_TYPE = re.compile(
+    r"(?:typename\s+)?((?:::)?(?:std::)?enable_if<.*>)::type\Z"
+)
 
 
-def recover_void_t_arguments(
+def recover_partial_alias_arguments(
     arguments: list[dict[str, Any]],
     written: Callable[[], tuple[str, ...] | None],
     parameters: dict[str, tuple[int, int]],
 ) -> dict[int, str]:
-    """Recover direct dependent member types erased by std::void_t desugaring."""
-    void_slots = [
-        index
+    """Recover substitution predicates from supported dependent alias arguments."""
+    if not parameters:
+        return {}
+    candidates = {
+        index: spelling
         for index, argument in enumerate(arguments)
-        if (argument.get("type") or {}).get("qualType") == "void"
-    ]
-    if not void_slots or not parameters:
+        if isinstance(spelling := (argument.get("type") or {}).get("qualType"), str)
+        and (spelling == "void" or _ENABLE_IF_TYPE.fullmatch(spelling))
+    }
+    if not candidates:
         return {}
     spelled = written()
     if spelled is None or len(spelled) != len(arguments):
         return {}
     recovered = {}
-    for index in void_slots:
-        alias = _template_id(spelled[index])
-        if alias is None or alias[0].removeprefix("::") != "std::void_t":
-            continue
-        predicates = []
-        for operand in alias[1]:
-            member = _DEPENDENT_MEMBER.fullmatch(operand)
-            if member is None:
-                break
-            owner, template_parameter, field = member.groups()
-            slot = parameters.get(template_parameter or owner)
-            if slot is None:
-                break
-            depth, position = slot
-            parameter = f"type-parameter-{depth}-{position}"
-            qualifier = (
-                f"{owner.removeprefix('::')}<{parameter}>"
-                if template_parameter
-                else parameter
-            )
-            predicates.append(f"typename {qualifier}::{field}")
-        if predicates and len(predicates) == len(alias[1]):
-            recovered[index] = f"std::void_t<{', '.join(predicates)}>"
+    for index, canonical in candidates.items():
+        source = _template_id(spelled[index])
+        if canonical == "void":
+            if (
+                source is not None
+                and source[0].removeprefix("::") == "std::void_t"
+                and (predicate := _void_t_argument(source[1], parameters))
+            ):
+                recovered[index] = predicate
+        elif _written_std_enable_if(spelled[index], source) and (
+            predicate := _enable_if_argument(canonical, parameters)
+        ):
+            recovered[index] = predicate
     return recovered
+
+
+def _void_t_argument(
+    operands: tuple[str, ...],
+    parameters: dict[str, tuple[int, int]],
+) -> str | None:
+    predicates = []
+    for operand in operands:
+        member = _DEPENDENT_MEMBER.fullmatch(operand)
+        if member is None:
+            return None
+        owner, template_parameter, field = member.groups()
+        slot = parameters.get(template_parameter or owner)
+        if slot is None:
+            return None
+        depth, position = slot
+        parameter = f"type-parameter-{depth}-{position}"
+        qualifier = (
+            f"{owner.removeprefix('::')}<{parameter}>"
+            if template_parameter
+            else parameter
+        )
+        predicates.append(f"typename {qualifier}::{field}")
+    return f"std::void_t<{', '.join(predicates)}>" if predicates else None
+
+
+def _enable_if_argument(
+    argument: str, parameters: dict[str, tuple[int, int]]
+) -> str | None:
+    match = _ENABLE_IF_TYPE.fullmatch(argument)
+    if match is None or (canonical := _template_id(match[1])) is None:
+        return None
+    if len(canonical[1]) != 2 or canonical[1][1] != "void":
+        return None
+    predicate = _bound_enable_if_predicate(canonical[1][0], parameters)
+    return f"std::enable_if_t<{predicate}>" if predicate else None
+
+
+def _written_std_enable_if(
+    spelling: str, source: tuple[str, tuple[str, ...]] | None
+) -> bool:
+    if source is not None:
+        return source[0].removeprefix("::") == "std::enable_if_t"
+    match = _ENABLE_IF_TYPE.fullmatch(spelling)
+    return bool(
+        match
+        and (direct := _template_id(match[1]))
+        and direct[0].removeprefix("::") == "std::enable_if"
+    )
+
+
+def _bound_enable_if_predicate(
+    condition: str, parameters: dict[str, tuple[int, int]]
+) -> str | None:
+    slots = {
+        name: f"type-parameter-{depth}-{index}"
+        for name, (depth, index) in parameters.items()
+    }
+    # Older Clang uses the written identifier; Clang 22 already uses slots.
+    slots.update({slot: slot for slot in tuple(slots.values())})
+    parameter, _, member = condition.partition("::")
+    if parameter in slots and _QUALIFIED_NAME.fullmatch(member):
+        return f"{slots[parameter]}::{member}"
+    if (parsed := _template_id(condition)) is not None:
+        name, arguments = parsed
+        if arguments and all(argument in slots for argument in arguments):
+            return f"{name}<{', '.join(slots[argument] for argument in arguments)}>"
+    return None
 
 
 def bitint_aliases(root: dict[str, Any]) -> dict[str, set[str]]:

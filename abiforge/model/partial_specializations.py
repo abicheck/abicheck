@@ -348,3 +348,39 @@ struct Both { using category = int; using concept_tag = int; };
         "static_assert(Category<Iterator>::value);",
         since=2017,
     )
+
+
+def enable_if_binding_edits() -> tuple[HeaderEdit, HeaderEdit]:
+    """Rename local type binders in a variable and a member predicate."""
+    variable = """#include <type_traits>
+namespace traits { template<class T> constexpr bool integral = std::is_integral_v<T>; }
+template<class T, class = void> struct Node : std::false_type {};
+template<class Input> struct Node<Input, std::enable_if_t<traits::integral<Input>>> : std::true_type {};
+"""
+    member = """#include <type_traits>
+struct Ready { static constexpr bool flag = true; };
+template<class T, class = void> struct Node {};
+template<class Input> struct Node<Input, std::enable_if_t<Input::flag>> { int field; };
+"""
+    return (
+        HeaderEdit(
+            "partial-enable-if-variable-binding",
+            "dependent-variable-template-predicate",
+            variable,
+            variable.replace("Input", "Argument").replace(
+                "std::enable_if_t<traits::integral<Argument>>",
+                "typename ::std::enable_if<traits::integral<Argument>>::type",
+            ),
+            "static_assert(Node<int>::value && !Node<double>::value);",
+            compatible=True,
+            since=2017,
+        ),
+        HeaderEdit(
+            "partial-enable-if-member-binding",
+            "dependent-member-predicate",
+            member,
+            member.replace("Input", "Argument").replace(" int field;", ""),
+            "int use() { return Node<Ready>{}.field; }",
+            since=2017,
+        ),
+    )

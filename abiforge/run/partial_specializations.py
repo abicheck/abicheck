@@ -6,7 +6,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from abiforge.model.partial_specializations import PATTERNS, void_t_predicate_edit
+from abiforge.model.partial_specializations import (
+    PATTERNS,
+    enable_if_binding_edits,
+    void_t_predicate_edit,
+)
 from abiforge.run.single_factors import header_campaign
 
 
@@ -24,6 +28,7 @@ def replay(out: Path, cc: str) -> list[dict[str, Any]]:
             and [kind for kind, _ in checker["findings"]] == ["TYPE_FIELD_REMOVED"]
         )
     rows.append(replay_void_t_predicate(out, cc))
+    rows.extend(replay_enable_if_bindings(out, cc))
     return rows
 
 
@@ -45,6 +50,27 @@ def replay_void_t_predicate(out: Path, cc: str) -> dict[str, Any]:
         }
     )
     return predicate
+
+
+def replay_enable_if_bindings(out: Path, cc: str) -> list[dict[str, Any]]:
+    """Confirm binder renames preserve identity and a field loss still gates."""
+    variable, member = header_campaign(
+        out, cc, "c++20", "clang", edits=enable_if_binding_edits()
+    )
+    variable["matches"] = variable["old_client_compiles"] and variable["checker"] == {
+        "verdict": "NO_CHANGE",
+        "findings": [],
+    }
+    member["matches"] = not member["old_client_compiles"] and member["checker"] == {
+        "verdict": "BREAKING",
+        "findings": [
+            (
+                "TYPE_FIELD_REMOVED",
+                "Node<type-parameter-0-0, std::enable_if_t<type-parameter-0-0::flag>>",
+            )
+        ],
+    }
+    return [variable, member]
 
 
 def main() -> int:

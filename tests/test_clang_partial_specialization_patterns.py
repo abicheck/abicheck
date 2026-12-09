@@ -10,7 +10,10 @@ import pytest
 
 from abiforge.model.partial_specializations import PATTERNS
 from abiforge.model.single_factors import HEADERS
-from abiforge.run.partial_specializations import replay_void_t_predicate
+from abiforge.run.partial_specializations import (
+    replay_enable_if_bindings,
+    replay_void_t_predicate,
+)
 
 
 @pytest.mark.integration
@@ -21,6 +24,16 @@ def test_changed_void_t_member_predicate_breaks_the_old_client(tmp_path):
         pytest.skip("requires clang++")
     result = replay_void_t_predicate(tmp_path, clang)
     assert result["matches"], result
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="builds ELF libraries")
+def test_enable_if_binder_rename_keeps_the_partial_specialization_identity(tmp_path):
+    clang = shutil.which("clang++")
+    if clang is None:
+        pytest.skip("requires clang++")
+    results = replay_enable_if_bindings(tmp_path, clang)
+    assert all(result["matches"] for result in results), results
 
 
 @pytest.mark.integration

@@ -43,7 +43,7 @@ from .context import _Decl, is_builtin_file
 from .nested_partial_arguments import (
     bitint_aliases,
     qualify_nested_type_arguments,
-    recover_void_t_arguments,
+    recover_partial_alias_arguments,
     resolve_bitint_argument,
     resolve_nested_argument,
     structural_parameter_type,
@@ -319,7 +319,7 @@ def _partial_specialization_spelling(
                 _typed_value_arguments(arguments, param_kinds, enum_parameter)
             )
             resolved.update(
-                recover_void_t_arguments(
+                recover_partial_alias_arguments(
                     arguments, written_arguments, type_parameter_names
                 )
             )
