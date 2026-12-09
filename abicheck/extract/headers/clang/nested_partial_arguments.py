@@ -450,7 +450,7 @@ def _scalar_reference(
     else:
         if (info.get("desugaredQualType") or info.get("qualType")) != expected:
             return None
-        prefix = "auto-" if expected == "auto" else ""
+        prefix = {"auto": "auto-", "auto *": "auto-pointer-"}.get(expected, "")
     # Clang can reuse the primary template's canonical parameter node. Use the
     # actual identifier at this argument position and check its scalar type.
     # A local AST reference, when present, must agree with the written binding.
@@ -767,7 +767,7 @@ def resolve_partial_parameters(
             expected = enum_parameter(index)
             if expected is None or enum_type(ref.get("type") or {}) != expected:
                 return None
-        prefix = "auto-" if spelling == "auto" else ""
+        prefix = {"auto": "auto-", "auto *": "auto-pointer-"}.get(spelling, "")
         slot = f"{prefix}non-type-parameter-{depth}-{position}"
         if pack:
             slot += "..."

@@ -734,7 +734,7 @@ def _scalar_partial_parameter(
     ):
         return None
     if isinstance(spelling, str) and (
-        spelling in ("bool", "auto", "char")
+        spelling in ("bool", "auto", "auto *", "char")
         or spelling in _SAFE_NONTYPE_INT_TYPES
         or is_enum_type(info)
     ):

@@ -74,6 +74,20 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "partial-nested-deduced-pointer",
+        "class T",
+        "auto *Function",
+        "FunctionTag<Function>",
+        "svs::FunctionTag<&svs::kernel>",
+        declarations=(
+            "inline int kernel(int n) { return n; }\n"
+            "template<auto *Function> struct FunctionTag {};\n"
+            "template<auto Value> struct ValueTag {};"
+        ),
+        sibling_params="auto Value",
+        sibling="ValueTag<Value>",
+    ),
+    Pattern(
         "partial-nested-record-default",
         "class T",
         "class T, int N",

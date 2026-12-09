@@ -470,6 +470,12 @@ def _assert_sibling_ownership(pattern, symbol, record, types):
     elif pattern.name == "partial-nested-fixed-enum":
         assert symbol.endswith(", svs::Kind::image>>")
         assert any(r["name"] == symbol.replace("::image", "::device") for r in types)
+    elif pattern.name == "partial-nested-deduced-pointer":
+        assert symbol == "Node<svs::FunctionTag<auto-pointer-non-type-parameter-0-0>>"
+        assert any(
+            r["name"] == "Node<svs::ValueTag<auto-non-type-parameter-0-0>>"
+            for r in types
+        )
     elif pattern.name == "partial-mixed-character-packs":
         assert symbol == (
             "Node<svs::Values<0, non-type-parameter-0-0...>, "
@@ -602,6 +608,8 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             declarations = "\n" + declarations.replace(
                 "Callable T> struct Node<T>", "Callable U> struct Node<U>"
             )
+        if pattern.name == "partial-nested-deduced-pointer" and side == "new":
+            declarations = declarations.replace("Function>", "Target>")
         if pattern.name == "partial-nested-record-default" and side == "new":
             declarations = declarations.replace("Box<T, N>", "Box<T, N, Properties<>>")
         if pattern.name == "partial-nested-fixed-enum" and side == "new":
