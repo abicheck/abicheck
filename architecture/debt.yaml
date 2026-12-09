@@ -542,7 +542,7 @@
     },
     {
       "path": "abicheck/dumper_clang.py",
-      "baseline_lines": 1324,
+      "baseline_lines": 1323,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

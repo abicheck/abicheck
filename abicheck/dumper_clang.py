@@ -102,8 +102,9 @@ from .extract.headers.clang.attributes import _clang_contract_attributes  # noqa
 from .extract.headers.clang.constraints import FunctionConstraintIndex
 from .extract.headers.clang.deleted_comparisons import collect_generated_equality
 from .extract.headers.clang.explicit_specialization_records import (
-    collect_explicit_specialization as _collect_explicit_spec,
+    collect_specialization_record as _collect_specialization,
     explicit_specialization_records as _explicit_spec_records,
+    partial_specialization_spelling,
 )
 from .extract.headers.clang.expr import (  # noqa: F401  (some re-exported for tests)
     _SCOPE_NODE_KINDS,
@@ -530,33 +531,28 @@ class _ClangAstParser:
         if kind in _SCOPE_NODE_KINDS and name:
             child_scope = (*scope, name)
             child_lookup_scope = (*lookup_scope, name)
-        elif kind == "ClassTemplateSpecializationDecl" and name:
-            # A specialization's members are scoped under its own spelled
-            # `A<int>` (it is not in `_SCOPE_NODE_KINDS`), built with the same
-            # param kinds/defaults/names the base-lookup index uses so both
-            # agree (e.g. a defaulted argument trims to `A<double>`); falls
-            # back to the unscoped name when the spelling cannot be rebuilt.
-            # Rationale: extract.headers.clang.templates.build_specialization_index.
-            template_qualname = (
-                "::".join((*lookup_scope, name)) if lookup_scope else name
-            )
-            spelling = _specialization_spelling(
-                node,
-                name,
-                self._template_param_kinds_by_qualname.get(template_qualname),
-                self._template_param_defaults_by_qualname.get(template_qualname),
-                self._template_param_names_by_qualname.get(template_qualname),
-            )
+        elif name and kind in (
+            "ClassTemplateSpecializationDecl",
+            "ClassTemplatePartialSpecializationDecl",
+        ):
+            # A specialization's record and members share the same spelling.
+            if kind == "ClassTemplatePartialSpecializationDecl":
+                spelling = partial_specialization_spelling(node, name)
+            else:
+                template_qualname = "::".join((*lookup_scope, name))
+                spelling = _specialization_spelling(
+                    node,
+                    name,
+                    self._template_param_kinds_by_qualname.get(template_qualname),
+                    self._template_param_defaults_by_qualname.get(template_qualname),
+                    self._template_param_names_by_qualname.get(template_qualname),
+                )
             child_scope = (*scope, spelling) if spelling else scope
             child_lookup_scope = lookup_scope
-            # A specialization's scope spelling is this branch's own
-            # reconstruction; `scope_segment_for` returns None for this node
-            # kind precisely so it cannot form a second, differently-trimmed
-            # opinion about it.
             if spelling:
                 segment = _record_scope_segment(spelling, access=access)
                 if not self._skips_dependency_decl("CXXRecordDecl", name, file):
-                    _collect_explicit_spec(
+                    _collect_specialization(
                         self._explicit_specializations, node, spelling, in_template,
                         (scope, file, access, extern_c, in_friend, scope_path), self._root,
                     )  # fmt: skip
@@ -567,6 +563,9 @@ class _ClangAstParser:
         running = (
             _default_record_access(node)
             if kind in ("CXXRecordDecl", "RecordDecl")
+            or (
+                kind == "ClassTemplatePartialSpecializationDecl" and segment is not None
+            )
             else "public"
         )
         # A ``friend`` declaration injects its function into the enclosing

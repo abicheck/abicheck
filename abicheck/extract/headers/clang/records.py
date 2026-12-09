@@ -333,6 +333,9 @@ def _build_record(
         if unresolved_bases
         else Fact.present(vtable)
     )
+    if node.get("kind") == "ClassTemplatePartialSpecializationDecl":
+        # The vtable index is for concrete specializations and resolved bases.
+        vtable_fact = Fact.not_collected(producer="clang")
     return RecordType(
         name=own_name,
         kind=kind,

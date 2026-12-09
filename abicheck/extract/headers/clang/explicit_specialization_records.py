@@ -20,8 +20,8 @@
 implicit instantiation's complete node lives only inside it, so it is
 ``in_template`` during the walk). Such a specialization has one fixed layout,
 so the clang backend records it under its spelled ``Buffer<int>`` name, the
-name castxml gives it, and the layout pass can then size it (known-gaps
-2026-11-04: case17/case77 had no sized record to compare).
+name castxml gives it, and the layout pass can then size it. A supported
+partial specialization is a dependent pattern with fields and no fixed layout.
 
 A specialization's members are scoped by ``dumper_clang._walk``'s
 ``ClassTemplateSpecializationDecl`` branch, which builds *spelling* with
@@ -39,6 +39,7 @@ from ....model.identity import ScopePath
 from .ast_inner import ast_inner
 from .context import _Decl, is_builtin_file
 from .scope import scope_segment_for
+from .templates import _specialization_spelling
 
 
 def _namespace_scopes(
@@ -84,7 +85,28 @@ def is_explicit_specialization(node: dict[str, Any], *, in_template: bool) -> bo
     )
 
 
-def collect_explicit_specialization(
+def partial_specialization_spelling(node: dict[str, Any], name: str) -> str | None:
+    """Name a complete, unconstrained pattern with type parameters and arguments."""
+    if (
+        node.get("completeDefinition") is not True
+        or node.get("isImplicit")
+        or node.get("parentDeclContextId")
+    ):
+        return None
+    for child in ast_inner(node):
+        kind = child.get("kind")
+        if kind == "CXXRecordDecl" and child.get("isImplicit"):
+            return _specialization_spelling(node, name, None)
+        if kind == "TemplateArgument":
+            continue
+        if kind != "TemplateTypeParmDecl" or ast_inner(child):
+            # A requires-clause, constrained parameter, or a parameter kind
+            # whose identity we do not capture can distinguish two patterns.
+            return None
+    return None
+
+
+def collect_specialization_record(
     out: list[tuple[_Decl, str]],
     node: dict[str, Any],
     spelling: str,
@@ -92,14 +114,14 @@ def collect_explicit_specialization(
     decl_args: tuple[Any, ...],
     root: dict[str, Any],
 ) -> None:
-    """Append *node* (with its walk context *decl_args*: scope, file, access,
-    extern_c, in_friend, scope_path) when it is an explicit specialization.
+    """Append a supported explicit specialization or partial pattern with its scope.
 
     ``extern template class detail::B<int>;`` written in ``namespace lib``
     sits lexically in ``lib`` but belongs to ``lib::detail``; clang names the
     semantic parent in ``parentDeclContextId``, and that scope is used.
     """
-    if not is_explicit_specialization(node, in_template=in_template):
+    partial = node.get("kind") == "ClassTemplatePartialSpecializationDecl"
+    if not partial and not is_explicit_specialization(node, in_template=in_template):
         return
     scope, file, access, extern_c, in_friend, scope_path = decl_args
     parent = node.get("parentDeclContextId")
@@ -115,7 +137,7 @@ def collect_explicit_specialization(
         access,
         extern_c=extern_c,
         in_friend=in_friend,
-        in_template=False,
+        in_template=partial,
         scope_path=scope_path,
     )
     out.append((entry, spelling))
