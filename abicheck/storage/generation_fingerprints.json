@@ -150,7 +150,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
-      "abicheck/extract/headers/clang/backend.py": "0e2b1de1989750c0d739c5a296a71a7c787fa5e418d607e975508b4ebd292af8",
+      "abicheck/extract/headers/clang/backend.py": "ee480efab27119c6270e5c1e0c8a678f8c4716dfab02be9f8a580099324cf037",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "acdcba8c1889acebc0e65f87c7557f00d1c1af51d502aeea3654984e052b89a5",
@@ -309,9 +309,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "1f33600fe4149bc010d36573ee420d617be1404569c6866fa3803aea6ea9f561",
+    "fingerprint": "e7ffd54bb98abd825c2d4b1bc7789aeb303dfd1946ebdfbefd0483be02fa3dd4",
     "generation": 142,
-    "reason": "Capture DPC++ host system dependencies with forwarded -MMD flags. The dependency output is used only to validate cache entries and does not alter extraction evidence."
+    "reason": "Capture DPC++ host system dependencies with forwarded -MMD flags. The dependency output only validates cache entries and leaves extraction evidence unchanged."
   },
   "resolver": {
     "files": {

@@ -478,8 +478,7 @@ def clang_header_dump(
         cmd = _command(module_input or agg_path, fcpp, fcpp20, sysinc)
         dep_args = parse_deps.args()
         if dpcpp_host_context and dep_args:
-            # The driver prefers a forwarded -MMD over -MD. Require system
-            # dependencies explicitly in the frontend's dependency output.
+            # A forwarded -MMD wins in the driver, so ask the frontend directly.
             dep_args += ["-Xclang", "-sys-header-deps"]
         cmd[-1:-1] = dep_args  # the aggregate header stays last
         if _probe_only and "-ast-dump=json" in cmd:  # and its `-Xclang`
