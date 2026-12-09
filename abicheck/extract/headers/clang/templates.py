@@ -106,9 +106,6 @@ from .template_decl_walk import (
     class_template_decls as class_template_decls,
 )
 
-#: Decl contexts we descend into, tracking the enclosing scope name so a
-#: namespace/class-qualified constant key is built (``ns::C::kLimit``).
-
 #: Plain integer parameter types whose Clang JSON ``value`` matches the
 #: argument in base references (e.g. ``A<3>``). Clang serializes ``true``
 #: as ``-1``, so the partial-pattern reader decodes that case explicitly.
@@ -480,6 +477,7 @@ def _specialization_spelling(
     param_names: Sequence[str | None] | None = None,
     *,
     allow_bool_literals: bool = False,
+    resolved_arguments: Mapping[int, str] | None = None,
 ) -> str | None:
     """A ``ClassTemplateSpecializationDecl``'s own ``Name<Arg1, Arg2>``
     spelling, reconstructed from its direct ``TemplateArgument`` children --
@@ -536,16 +534,18 @@ def _specialization_spelling(
     comparing -- always safe (a dependent default can only name an
     earlier parameter, never itself or a later one, so the substitution
     source is always already resolved in *args* by the time it's needed).
-    Anything more complex (a default that only partially depends on an
-    earlier parameter, e.g. ``std::vector<T>``) is conservatively left
-    unsubstituted ("false negative over false positive"): it just won't
-    compare equal, so that trailing argument stays rather than risking a wrong drop.
+    Complex dependent defaults stay unsubstituted. The partial-pattern reader
+    can supply an argument already resolved from a bound parameter reference.
     """
     from ....name_classification import strip_anonymous_type_location as strip_loc
 
     args, idx = [], 0  # type args drop a lambda's checkout dir, like `_qualtype`
     for child in ast_inner(node):
         if not isinstance(child, dict) or child.get("kind") != "TemplateArgument":
+            continue
+        if resolved_arguments and idx in resolved_arguments:
+            args.append(resolved_arguments[idx])
+            idx += 1
             continue
         type_obj = child.get("type")
         if isinstance(type_obj, dict) and type_obj.get("qualType"):

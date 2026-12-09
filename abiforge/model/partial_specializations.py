@@ -64,6 +64,13 @@ PATTERNS = (
     ),
     Pattern("partial-integer", "class T, int Rank", "class T", "T *, 1", "int *, 1"),
     Pattern(
+        "partial-forwarded-integer",
+        "class T, int Count, bool Direct",
+        "class T, int Extent",
+        "T *, Extent, false",
+        "int *, 3, false",
+    ),
+    Pattern(
         "partial-qualified-integer",
         "class T, int Rank",
         "class T",

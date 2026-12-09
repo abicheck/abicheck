@@ -40,7 +40,7 @@ from .ast_inner import ast_inner
 from .context import _Decl, is_builtin_file
 from .scope import scope_segment_for
 from .template_param_indexes import TemplateParamIndexes
-from .templates import _specialization_spelling
+from .templates import _SAFE_NONTYPE_INT_TYPES, _specialization_spelling
 
 
 class SpecializationContext:
@@ -135,15 +135,23 @@ def is_explicit_specialization(node: dict[str, Any], *, in_template: bool) -> bo
 def _partial_specialization_spelling(
     node: dict[str, Any], name: str, param_kinds: Sequence[str | None] | None
 ) -> str | None:
-    """Name a complete, unconstrained pattern over type parameters."""
+    """Name a complete, unconstrained pattern with resolved arguments."""
     if node.get("completeDefinition") is not True or node.get("isImplicit"):
         return None
     arguments: list[dict[str, Any]] = []
+    bindings: dict[str, tuple[str, int, int]] = {}
     for child in ast_inner(node):
         kind = child.get("kind")
         if kind == "CXXRecordDecl" and child.get("isImplicit"):
+            resolved = _resolve_partial_parameters(arguments, param_kinds, bindings)
+            if resolved is None:
+                return None
             return _specialization_spelling(
-                {"inner": arguments}, name, param_kinds, allow_bool_literals=True
+                {"inner": arguments},
+                name,
+                param_kinds,
+                allow_bool_literals=True,
+                resolved_arguments=resolved,
             )
         if kind == "TemplateArgument":
             if child.get("isPack"):
@@ -160,11 +168,64 @@ def _partial_specialization_spelling(
             else:
                 arguments.append(child)
             continue
+        if kind == "NonTypeTemplateParmDecl":
+            binding = _scalar_partial_parameter(child)
+            if binding is None:
+                return None
+            bindings[child["id"]] = binding
+            continue
         if kind != "TemplateTypeParmDecl" or ast_inner(child):
             # A requires-clause, constrained parameter, or a parameter kind
             # whose identity we do not capture can distinguish two patterns.
             return None
     return None
+
+
+def _scalar_partial_parameter(node: dict[str, Any]) -> tuple[str, int, int] | None:
+    info = node.get("type") or {}
+    spelling = info.get("desugaredQualType") or info.get("qualType")
+    depth, index = node.get("depth"), node.get("index")
+    if (
+        not isinstance(node.get("id"), str)
+        or node.get("isParameterPack")
+        or ast_inner(node)
+        or not isinstance(spelling, str)
+        or not (spelling == "bool" or spelling in _SAFE_NONTYPE_INT_TYPES)
+        or type(depth) is not int
+        or type(index) is not int
+    ):
+        return None
+    return spelling, depth, index
+
+
+def _resolve_partial_parameters(
+    arguments: list[dict[str, Any]],
+    param_kinds: Sequence[str | None] | None,
+    bindings: dict[str, tuple[str, int, int]],
+) -> dict[int, str] | None:
+    """Match direct scalar references by AST declaration ID, then use parameter order."""
+    if not bindings:
+        return {}
+    if param_kinds is None:
+        return None
+    resolved = {}
+    used = set()
+    for index, (argument, kind) in enumerate(zip(arguments, param_kinds)):
+        inner = ast_inner(argument)
+        if not argument.get("isExpr") or len(inner) != 1:
+            continue
+        ref = inner[0]
+        if not isinstance(ref, dict) or ref.get("kind") != "DeclRefExpr":
+            continue
+        declaration = (ref.get("referencedDecl") or {}).get("id")
+        if declaration not in bindings:
+            continue
+        spelling, depth, position = bindings[declaration]
+        if kind != spelling:
+            return None
+        resolved[index] = f"non-type-parameter-{depth}-{position}"
+        used.add(declaration)
+    return resolved if used == bindings.keys() else None
 
 
 def collect_specialization_record(

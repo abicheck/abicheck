@@ -21,7 +21,10 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     snapshots = []
     for side in ("old", "new"):
         header = tmp_path / f"{side}.hpp"
-        header.write_text(pattern.header(has_field=side == "old"))
+        declarations = pattern.header(has_field=side == "old")
+        if pattern.name == "partial-forwarded-integer" and side == "new":
+            declarations = declarations.replace("Extent", "Length")
+        header.write_text(declarations)
         client = subprocess.run(
             [clang, "-x", "c++", "-fsyntax-only", "-"],
             input=f'#include "{header}"\n{pattern.client}',
@@ -75,6 +78,8 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     ]
     record = next(record for record in types if record["name"] == symbol)
     assert record["entity_id"]["scope"] == [{"kind": "namespace", "name": "svs"}]
+    if pattern.name == "partial-forwarded-integer":
+        assert symbol.endswith(", non-type-parameter-0-1, false>")
     if pattern.sibling:
         assert symbol.endswith(f", {pattern.arguments.rsplit(' ', 1)[-1]}>")
         sibling_value = pattern.sibling.rsplit(" ", 1)[-1]
