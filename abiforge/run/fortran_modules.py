@@ -42,6 +42,32 @@ _GNU_PROCEDURES = """
     integer, intent(in) :: count
     from_count = count
   end function
+  subroutine typed(x)
+    integer(kind={arg_kind}) :: x
+  end subroutine
+  subroutine shaped(x)
+    real :: x({dimensions})
+  end subroutine
+  subroutine omittable(x)
+    integer{optional} :: x
+  end subroutine
+  subroutine passed(x)
+    integer{value} :: x
+  end subroutine
+  subroutine pointed(x)
+    integer{pointer} :: x
+  end subroutine
+  subroutine allocated(x)
+    integer{allocatable} :: x
+  end subroutine
+  subroutine extend(x{extra_arg})
+    integer :: x
+{extra_required}
+  end subroutine
+  subroutine add_optional(x{extra_arg})
+    integer :: x
+{extra_optional}
+  end subroutine
 """
 _GNU_INTERFACE_CALLERS = {
     "keyword": "use witness, only: scale\ncall scale(first=1)\n",
@@ -50,6 +76,16 @@ _GNU_INTERFACE_CALLERS = {
         "contains\nsubroutine accept(value)\ninteger(kind=4) :: value\nend subroutine\n"
     ),
     "generic": "use witness, only: stable_generic\nprint *, stable_generic(1)\n",
+    "arg_kind": "use witness, only: typed\ninteger :: member\ncall typed(member)\n",
+    "rank": "use witness, only: shaped\nreal :: member(2)\ncall shaped(member)\n",
+    "required": "use witness, only: omittable\ncall omittable()\n",
+    "value_attribute": (
+        "use witness, only: passed\ninterface\nsubroutine expected(x)\ninteger, value :: x\n"
+        "end subroutine\nend interface\nprocedure(expected), pointer :: client\nclient => passed\n"
+    ),
+    "added_required": "use witness, only: extend\ncall extend(1)\n",
+    "pointer": "use witness, only: pointed\ninteger :: member\ncall pointed(member)\n",
+    "allocatable": "use witness, only: allocated\ninteger :: member\ncall allocated(member)\n",
 }
 _EXPECTED = {
     ("fortran_module_name_removed", "witness::retired"),
@@ -61,6 +97,13 @@ _GNU_EXPECTED = {
     ("fortran_module_procedure_changed", "witness::scale"),
     ("fortran_module_procedure_changed", "witness::measure"),
     ("fortran_module_generic_members_changed", "witness::stable_generic"),
+    ("fortran_module_procedure_changed", "witness::typed"),
+    ("fortran_module_procedure_changed", "witness::shaped"),
+    ("fortran_module_procedure_changed", "witness::omittable"),
+    ("fortran_module_procedure_changed", "witness::passed"),
+    ("fortran_module_procedure_changed", "witness::extend"),
+    ("fortran_module_procedure_changed", "witness::pointed"),
+    ("fortran_module_procedure_changed", "witness::allocated"),
 }
 
 
@@ -85,7 +128,7 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
     module_option = "-J" if gnu else "-module"
     syntax_option = "-fsyntax-only" if gnu else "-syntax-only"
     driver = [str(compiler), "-fno-use-linker-plugin"] if gnu else [str(compiler)]
-    modules, snapshots, witnesses, gnu_callers = [], [], {}, {}
+    modules, snapshots, witnesses, gnu_callers, optional_callers = [], [], {}, {}, {}
     for side, entry in (("old", "retired"), ("new", "replacement")):
         directory = out / side
         directory.mkdir(parents=True, exist_ok=True)
@@ -96,13 +139,27 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                 entry=entry,
                 alias_kind=8 if changed else 4,
                 stable_value=19 if changed else -17,
-                procedure_exports="  public :: scale, measure" if gnu else "",
+                procedure_exports=(
+                    "  public :: scale, measure, typed, shaped, omittable, passed, extend, add_optional\n"
+                    "  public :: pointed, allocated"
+                    if gnu
+                    else ""
+                ),
                 generic_member="    module procedure from_count"
                 if gnu and not changed
                 else "",
                 extra_procedures=_GNU_PROCEDURES.format(
                     keyword="renamed" if changed else "first",
                     result_kind=8 if changed else 4,
+                    arg_kind=8 if changed else 4,
+                    dimensions=":,:" if changed else ":",
+                    optional="" if changed else ", optional",
+                    value="" if changed else ", value",
+                    pointer=", pointer" if changed else "",
+                    allocatable=", allocatable" if changed else "",
+                    extra_arg=", y" if changed else "",
+                    extra_required="    integer :: y" if changed else "",
+                    extra_optional="    integer, optional :: y" if changed else "",
                 )
                 if gnu
                 else "",
@@ -145,6 +202,12 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                     for label, body in _GNU_INTERFACE_CALLERS.items()
                 }
             )
+            optional_callers[side] = _check_caller(
+                compiler_command,
+                directory,
+                "caller_added_optional",
+                "program caller\nuse witness, only: add_optional\ncall add_optional(1)\nend program\n",
+            )
         module, snapshot = directory / "witness.mod", directory / "witness.json"
         subprocess.run(
             [*command, "dump", str(module), "-o", str(snapshot)], check=True, env=env
@@ -155,6 +218,8 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
     ok = witnesses["old"] == 0 and witnesses["new"] != 0
     if gnu:
         result["gnu_caller_exit"] = gnu_callers
+        result["added_optional_caller_exit"] = optional_callers
+        ok &= all(code == 0 for code in optional_callers.values())
         ok &= all(code == 0 for code in gnu_callers["old"].values()) and all(
             code != 0 for code in gnu_callers["new"].values()
         )

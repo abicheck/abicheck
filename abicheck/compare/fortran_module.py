@@ -5,7 +5,7 @@ from ..detector_registry import registry
 from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.fortran_module import FortranModule, FortranProcedure
+from ..model.fortran_module import FortranArgument, FortranModule, FortranProcedure
 from ..model.snapshot import AbiSnapshot
 
 
@@ -52,9 +52,45 @@ def _diff_integer_parameters(
 
 
 def _procedure_shape(procedure: FortranProcedure) -> str:
-    args = ", ".join(procedure.arguments)
+    args = ", ".join(
+        _argument_shape(
+            name,
+            procedure.argument_details[index] if procedure.argument_details else None,
+        )
+        for index, name in enumerate(procedure.arguments)
+    )
     result = f" -> {procedure.result_type}" if procedure.result_type else ""
     return f"{procedure.flavor}({args}){result}"
+
+
+def _argument_shape(name: str, argument: FortranArgument | None) -> str:
+    if argument is None:
+        return name
+    parts = [argument.type_spec, argument.array_shape, *argument.attributes]
+    if argument.rank not in (0, None):
+        parts.append(f"rank={argument.rank}")
+    detail = " ".join(part for part in parts if part)
+    return f"{name}: {detail}" if detail else name
+
+
+def _argument_break(old: FortranArgument | None, new: FortranArgument | None) -> bool:
+    if old is None or new is None:
+        return False
+    old_flags, new_flags = set(old.attributes), set(new.attributes)
+    return (
+        bool(old.type_spec and new.type_spec and old.type_spec != new.type_spec)
+        or (old.rank is not None and new.rank is not None and old.rank != new.rank)
+        or bool(
+            old.array_shape and new.array_shape and old.array_shape != new.array_shape
+        )
+        or old_flags - {"OPTIONAL"} != new_flags - {"OPTIONAL"}
+        or ("OPTIONAL" in old_flags and "OPTIONAL" not in new_flags)
+        or (
+            "VALUE" in old_flags
+            and "OPTIONAL" not in old_flags
+            and "OPTIONAL" in new_flags
+        )
+    )
 
 
 def _procedure_break(old: FortranProcedure, new: FortranProcedure) -> bool:
@@ -63,6 +99,14 @@ def _procedure_break(old: FortranProcedure, new: FortranProcedure) -> bool:
         or old.arguments != new.arguments[: len(old.arguments)]
         or bool(
             old.result_type and new.result_type and old.result_type != new.result_type
+        )
+        or any(
+            _argument_break(x, y)
+            for x, y in zip(old.argument_details, new.argument_details, strict=False)
+        )
+        or any(
+            fact is not None and "OPTIONAL" not in fact.attributes
+            for fact in new.argument_details[len(old.arguments) :]
         )
     )
 

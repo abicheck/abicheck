@@ -12,11 +12,20 @@ class FortranIntegerParameter:
 
 
 @dataclass(frozen=True, slots=True)
+class FortranArgument:
+    type_spec: str
+    rank: int | None
+    attributes: tuple[str, ...] = ()
+    array_shape: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class FortranProcedure:
     name: str
     flavor: str
     arguments: tuple[str, ...]
     result_type: str = ""
+    argument_details: tuple[FortranArgument | None, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -14,6 +14,7 @@ from abicheck.errors import SnapshotError, ValidationError
 from abicheck.extract.fortran_module import _gnu_module_facts, _named_candidates
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.fortran_module import (
+    FortranArgument,
     FortranGeneric,
     FortranIntegerParameter,
     FortranModule,
@@ -81,6 +82,33 @@ def test_intel_module_cannot_compare_as_a_host_binary():
 def test_old_gnu_snapshot_reads_without_parameter_evidence():
     previous = FORTRAN_MODULE.decode({"name": "m", "imports": ["limit"]})
     current = FortranModule("m", ("limit",), (FortranIntegerParameter("limit", 8, 17),))
+    before = AbiSnapshot(library="m.mod", version="old", fortran_module=previous)
+    after = AbiSnapshot(library="m.mod", version="new", fortran_module=current)
+    assert not compare(before, after).changes
+
+
+def test_old_gnu_procedure_snapshot_reads_without_argument_details():
+    previous = FORTRAN_MODULE.decode(
+        {
+            "name": "m",
+            "imports": ["apply"],
+            "procedures": [
+                {"name": "apply", "flavor": "subroutine", "arguments": ["n"]}
+            ],
+        }
+    )
+    current = FortranModule(
+        "m",
+        ("apply",),
+        procedures=(
+            FortranProcedure(
+                "apply",
+                "subroutine",
+                ("n",),
+                argument_details=(FortranArgument("INTEGER 8", 0),),
+            ),
+        ),
+    )
     before = AbiSnapshot(library="m.mod", version="old", fortran_module=previous)
     after = AbiSnapshot(library="m.mod", version="new", fortran_module=current)
     assert not compare(before, after).changes

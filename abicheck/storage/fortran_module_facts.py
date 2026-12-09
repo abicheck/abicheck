@@ -5,6 +5,7 @@ from dataclasses import asdict
 from typing import Any
 
 from ..model.fortran_module import (
+    FortranArgument,
     FortranGeneric,
     FortranIntegerParameter,
     FortranModule,
@@ -38,6 +39,27 @@ def _string_tuple(value: Any) -> tuple[str, ...]:
     return tuple(value)
 
 
+def _decode_argument(value: Any) -> FortranArgument | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise TypeError("invalid Fortran formal argument")
+    spec, rank, shape = (
+        value.get("type_spec"),
+        value.get("rank"),
+        value.get("array_shape", ""),
+    )
+    if (
+        not isinstance(spec, str)
+        or not isinstance(shape, str)
+        or (rank is not None and type(rank) is not int)
+    ):
+        raise TypeError("invalid Fortran formal argument type or rank")
+    return FortranArgument(
+        spec, rank, _string_tuple(value.get("attributes", ())), shape
+    )
+
+
 def _decode(document: Any) -> FortranModule:
     if not isinstance(document, dict):
         raise TypeError("invalid Fortran module inventory")
@@ -61,9 +83,19 @@ def _decode(document: Any) -> FortranModule:
         flavor, result = entry.get("flavor"), entry.get("result_type", "")
         if flavor not in ("function", "subroutine") or not isinstance(result, str):
             raise TypeError("invalid Fortran procedure declaration")
+        arguments = _string_tuple(entry.get("arguments"))
+        details = entry.get("argument_details", ())
+        if not isinstance(details, (list, tuple)) or (
+            details and len(details) != len(arguments)
+        ):
+            raise TypeError("invalid Fortran procedure argument details")
         procedures.append(
             FortranProcedure(
-                procedure, flavor, _string_tuple(entry.get("arguments")), result
+                procedure,
+                flavor,
+                arguments,
+                result,
+                tuple(map(_decode_argument, details)),
             )
         )
     generics = tuple(
@@ -80,6 +112,9 @@ def _encode(module: FortranModule) -> dict[str, Any]:
     for field in ("integer_parameters", "procedures", "generics"):
         if not document[field]:
             del document[field]
+    for procedure in document.get("procedures", ()):
+        if not procedure["argument_details"]:
+            del procedure["argument_details"]
     return document
 
 
