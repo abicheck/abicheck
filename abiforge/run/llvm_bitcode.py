@@ -27,6 +27,7 @@ target triple = "x86_64-unknown-linux-gnu"
 @qualified = global i8 0
 @aligned = global i32 0, align 8
 @threaded = global i8 0
+@stronger = weak global i8 0
 
 define i8 @argument(i8 signext %value) { ret i8 %value }
 define signext i8 @result(i8 %value) { ret i8 %value }
@@ -37,6 +38,7 @@ define %outer @nested_result() { ret %outer zeroinitializer }
 define void @nested_byval(ptr byval(%outer) %value) { ret void }
 define void @nested_sret(ptr sret(%outer) %value) { ret void }
 define void @plain_pointer(ptr %value) { ret void }
+define void @weaker() { ret void }
 """
 _NEW = """
 target datalayout = "e-p:64:64-i64:64"
@@ -54,6 +56,7 @@ target triple = "x86_64-unknown-linux-gnu"
 @qualified = constant i8 0
 @aligned = global i32 0, align 4
 @threaded = thread_local global i8 0
+@stronger = global i8 0
 
 define i8 @argument(i8 zeroext %value) { ret i8 %value }
 define zeroext i8 @result(i8 %value) { ret i8 %value }
@@ -63,6 +66,7 @@ define %outer @nested_result() { ret %outer zeroinitializer }
 define void @nested_byval(ptr byval(%outer) %value) { ret void }
 define void @nested_sret(ptr sret(%outer) %value) { ret void }
 define void @plain_pointer(ptr %value) { ret void }
+define weak void @weaker() { ret void }
 """
 EXPECTED = {
     ("calling_convention_changed", "convention"),
@@ -73,6 +77,8 @@ EXPECTED = {
     ("func_removed", "removed"),
     ("func_return_changed", "result"),
     ("func_return_changed", "nested_result"),
+    ("symbol_binding_changed", "weaker"),
+    ("symbol_binding_strengthened", "stronger"),
     ("var_added", "added_object"),
     ("var_alignment_changed", "aligned"),
     ("var_became_const", "qualified"),

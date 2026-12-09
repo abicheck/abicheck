@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compare the callable ABI of standalone LLVM module definitions."""
+"""Compare the ABI and binding of standalone LLVM module definitions."""
 
 from __future__ import annotations
 
@@ -15,6 +15,13 @@ from ..model.llvm_bitcode import (
     LlvmValueAbi,
 )
 from ..model.snapshot import AbiSnapshot
+
+# LLVMLinkage values for external/DLL-export, and the linkonce/weak families.
+# Common and external-weak declarations have different linker semantics.
+_BINDING = {
+    **dict.fromkeys((0, 11), "GLOBAL"),
+    **dict.fromkeys((2, 3, 4, 5, 6), "WEAK"),
+}
 
 
 def _slot_spelling(slot: LlvmValueAbi) -> str:
@@ -40,6 +47,24 @@ def _parameters(function: LlvmFunctionAbi) -> str:
     if function.variadic:
         slots.append("...")
     return "(" + ", ".join(slots) + ")"
+
+
+def _binding_change(name: str, before: int, after: int) -> Change | None:
+    old, new = _BINDING.get(before), _BINDING.get(after)
+    if old is None or new is None or old == new:
+        return None
+    kind = (
+        ChangeKind.SYMBOL_BINDING_STRENGTHENED
+        if new == "GLOBAL"
+        else ChangeKind.SYMBOL_BINDING_CHANGED
+    )
+    return make_change(
+        kind,
+        symbol=name,
+        old=old,
+        new=new,
+        description=f"LLVM definition binding for {name} changed from {old} to {new}.",
+    )
 
 
 def _type_changes(
@@ -81,6 +106,8 @@ def _type_changes(
                 description=f"LLVM calling convention changed for {name}.",
             )
         )
+    if binding := _binding_change(name, before.linkage, after.linkage):
+        changes.append(binding)
     return changes
 
 
@@ -146,6 +173,8 @@ def _matched_object_changes(
                 description=f"Declared LLVM global alignment changed for {name}.",
             )
         )
+    if binding := _binding_change(name, before.linkage, after.linkage):
+        changes.append(binding)
     return changes
 
 
