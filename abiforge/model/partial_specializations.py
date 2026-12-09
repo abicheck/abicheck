@@ -71,6 +71,13 @@ PATTERNS = (
         "int *, 3, false",
     ),
     Pattern(
+        "partial-forwarded-integers",
+        "long long Num, long long Den, int Count, bool Enabled",
+        "long long Num, long long Den, int Count",
+        "Num, Den, Count, false",
+        "25, 11, 2, false",
+    ),
+    Pattern(
         "partial-qualified-integer",
         "class T, int Rank",
         "class T",

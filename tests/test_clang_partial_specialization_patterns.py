@@ -80,6 +80,11 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     assert record["entity_id"]["scope"] == [{"kind": "namespace", "name": "svs"}]
     if pattern.name == "partial-forwarded-integer":
         assert symbol.endswith(", non-type-parameter-0-1, false>")
+    if pattern.name == "partial-forwarded-integers":
+        assert symbol == (
+            "Node<non-type-parameter-0-0, non-type-parameter-0-1, "
+            "non-type-parameter-0-2, false>"
+        )
     if pattern.sibling:
         assert symbol.endswith(f", {pattern.arguments.rsplit(' ', 1)[-1]}>")
         sibling_value = pattern.sibling.rsplit(" ", 1)[-1]
