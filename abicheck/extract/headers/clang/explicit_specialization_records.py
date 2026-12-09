@@ -31,6 +31,7 @@ context its base lookup uses, so the record name and its members' owner agree.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -52,6 +53,7 @@ class SpecializationContext:
         self._indexes = indexes
         self._namespaces: dict[str, tuple[tuple[str, ...], ScopePath]] | None = None
         self._constraints: FunctionConstraintIndex | None = None
+        self._constraint_declarations: dict[str, str] | None = None
         self._scalar_parameters: dict[str, tuple[str, int, int] | None] | None = None
 
     def constraint_index(self) -> FunctionConstraintIndex:
@@ -61,6 +63,13 @@ class SpecializationContext:
 
     def _concept_name(self, node: dict[str, Any]) -> str:
         return self.constraint_index().concept_name(node)
+
+    def _declaration_name(self, decl_id: str) -> str | None:
+        if self._constraint_declarations is None:
+            self._constraint_declarations = _namespace_constraint_declarations(
+                self._root
+            )
+        return self._constraint_declarations.get(decl_id)
 
     def _array_bound_parameter(self, decl_id: str) -> tuple[str, int, int] | None:
         if self._scalar_parameters is None:
@@ -110,6 +119,7 @@ class SpecializationContext:
                     name,
                     param_kinds,
                     self._concept_name,
+                    self._declaration_name,
                     self._array_bound_parameter,
                 )
                 if scope_known
@@ -169,11 +179,41 @@ def is_explicit_specialization(node: dict[str, Any], *, in_template: bool) -> bo
     )
 
 
+def _namespace_constraint_declarations(root: dict[str, Any]) -> dict[str, str]:
+    names = {}
+    pending: list[tuple[dict[str, Any], tuple[str, ...]]] = [(root, ())]
+    while pending:
+        node, scope = pending.pop()
+        kind = node.get("kind")
+        if kind in (
+            "VarTemplateDecl",
+            "RecordDecl",
+            "CXXRecordDecl",
+            "EnumConstantDecl",
+        ):
+            name, key = node.get("name"), node.get("id")
+            if isinstance(name, str) and name and isinstance(key, str):
+                names[key] = "::".join((*scope, name))
+            continue
+        if kind in ("NamespaceDecl", "EnumDecl"):
+            name = node.get("name")
+            if not isinstance(name, str) or not name:
+                continue
+            scope = (*scope, name)
+        elif kind not in ("TranslationUnitDecl", "LinkageSpecDecl", "ExportDecl"):
+            continue
+        pending.extend(
+            (child, scope) for child in ast_inner(node) if isinstance(child, dict)
+        )
+    return names
+
+
 def _partial_specialization_spelling(
     node: dict[str, Any],
     name: str,
     param_kinds: Sequence[str | None] | None,
     concept_name: Callable[[dict[str, Any]], str],
+    declaration_name: Callable[[str], str | None],
     array_bound_parameter: Callable[[str], tuple[str, int, int] | None],
 ) -> str | None:
     """Name a complete pattern with resolved arguments and type constraints."""
@@ -181,6 +221,7 @@ def _partial_specialization_spelling(
         return None
     arguments: list[dict[str, Any]] = []
     bindings: dict[str, tuple[str, int, int]] = {}
+    type_parameters: dict[tuple[int, int], bool] = {}
     constraints: list[str] = []
     for child in ast_inner(node):
         kind = child.get("kind")
@@ -221,15 +262,120 @@ def _partial_specialization_spelling(
                 return None
             bindings[child["id"]] = binding
             continue
+        if kind in ("ConceptSpecializationExpr", "UnresolvedLookupExpr"):
+            constraint = _associated_requirement(
+                child, concept_name, declaration_name, type_parameters
+            )
+            if constraint is None:
+                return None
+            constraints.append(f"({constraint})")
+            continue
         if kind != "TemplateTypeParmDecl":
             # A requires-clause or unsupported parameter can distinguish patterns.
             return None
+        depth, position = child.get("depth"), child.get("index")
+        if type(depth) is int and type(position) is int:
+            type_parameters[depth, position] = bool(child.get("isParameterPack"))
         if ast_inner(child):
             constraint = _bound_type_constraint(child, concept_name)
             if constraint is None:
                 return None
             constraints.append(constraint)
     return None
+
+
+def _associated_requirement(
+    expression: dict[str, Any],
+    concept_name: Callable[[dict[str, Any]], str],
+    declaration_name: Callable[[str], str | None],
+    parameters: dict[tuple[int, int], bool],
+) -> str | None:
+    name: str | None
+    if expression.get("kind") == "ConceptSpecializationExpr":
+        children = ast_inner(expression)
+        if (
+            not children
+            or children[0].get("kind") != "ImplicitConceptSpecializationDecl"
+        ):
+            return None
+        use = children[0]
+        name = concept_name(use)
+    else:
+        lookups = expression.get("lookups")
+        if (
+            expression.get("usesADL") is not False
+            or not isinstance(lookups, list)
+            or len(lookups) != 1
+            or not isinstance(lookups[0], dict)
+            or lookups[0].get("kind") != "VarTemplateDecl"
+        ):
+            return None
+        use = expression
+        name = declaration_name(lookups[0].get("id", ""))
+    if not name or name == "?":
+        return None
+    arguments = []
+    for argument in ast_inner(use):
+        if argument.get("kind") != "TemplateArgument":
+            return None
+        elements = ast_inner(argument) if argument.get("isPack") else (argument,)
+        for element in elements:
+            if element.get("kind") != "TemplateArgument" or element.get("isPack"):
+                return None
+            nodes = ast_inner(element)
+            if len(nodes) != 1:
+                return None
+            spelling = _associated_argument(nodes[0], parameters, declaration_name)
+            if spelling is None:
+                return None
+            arguments.append(spelling)
+    return f"{name}<{', '.join(arguments)}>"
+
+
+def _associated_argument(
+    node: dict[str, Any],
+    parameters: dict[tuple[int, int], bool],
+    declaration_name: Callable[[str], str | None],
+) -> str | None:
+    kind = node.get("kind")
+    spelling = (node.get("type") or {}).get("qualType")
+    if kind == "ConstantExpr":
+        children = ast_inner(node)
+        declaration = (
+            children[0].get("referencedDecl") or {}
+            if len(children) == 1 and children[0].get("kind") == "DeclRefExpr"
+            else {}
+        )
+        value = node.get("value")
+        if (
+            declaration.get("kind") == "EnumConstantDecl"
+            and isinstance(value, str)
+            and re.fullmatch(r"-?[0-9]+", value)
+        ):
+            enumerator = declaration_name(declaration.get("id", ""))
+            if enumerator and "::" in enumerator:
+                return f"{enumerator.rpartition('::')[0]}({value})"
+        return None
+    if kind == "BuiltinType":
+        return spelling if isinstance(spelling, str) and spelling else None
+    if kind == "RecordType":
+        return declaration_name((node.get("decl") or {}).get("id", ""))
+    expansion = kind == "PackExpansionType"
+    if expansion:
+        children = ast_inner(node)
+        if len(children) != 1:
+            return None
+        node = children[0]
+    if node.get("kind") != "TemplateTypeParmType":
+        return None
+    depth, index = node.get("depth"), node.get("index")
+    if (
+        type(depth) is not int
+        or type(index) is not int
+        or parameters.get((depth, index)) is not expansion
+    ):
+        return None
+    return f"type-parameter-{depth}-{index}" + ("..." if expansion else "")
 
 
 def _bound_type_constraint(

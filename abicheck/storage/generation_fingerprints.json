@@ -167,7 +167,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "4610e5d6e0646418a95297e009ca3ac0aee45d4b5843a3b3e76e8440c591d1f7",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "318f9b33095ef73b4d735b3a7f2e51723eaaa5c3bf40b7b85dd5ceb02905bd85",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "610a7e62b52a4b50ce3556f168d48c94ecf6bda7491e07d68538a87afda40466",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
@@ -314,9 +314,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "294744a33723b88ee11430125e5512a0f6107399d85986c416491f280cf25eda",
+    "fingerprint": "5b47f5ca5d63d8af2001b9c38341c9df43087e4e7d645bf8f89835bc80a6ffed",
     "generation": 145,
-    "reason": "Read GNU Fortran derived type components and obtain optional compiler-confirmed ELF record layouts"
+    "reason": "Preserve class-template partial specialization constraints using bound concept and predicate arguments"
   },
   "resolver": {
     "files": {

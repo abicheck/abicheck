@@ -68,6 +68,12 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             declarations = "\n" + declarations.replace(
                 "Callable T> struct Node<T>", "Callable U> struct Node<U>"
             )
+        if (
+            pattern.name
+            in {"partial-associated-concept-pack", "partial-variable-template-requires"}
+            and side == "new"
+        ):
+            declarations = "\n" + declarations.replace("Items", "Elements")
         header.write_text(declarations)
         client_source = f'#include "{header}"\n{pattern.client}'
         client = subprocess.run(
@@ -81,6 +87,14 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         sibling_client = {
             "partial-constrained-type": ("CallableClient", "SizedClient"),
             "partial-concept-type-pack": ("IntClient", "CharClient"),
+            "partial-associated-concept-pack": (
+                "Series<float>&, int>",
+                "Series<float>&, char>",
+            ),
+            "partial-variable-template-requires": (
+                "Series<float>&, int>",
+                "Series<float>&, char>",
+            ),
         }.get(pattern.name)
         if sibling_client:
             subprocess.run(
@@ -170,6 +184,22 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         assert any(
             record["name"]
             == "Node<type-parameter-0-0> requires svs::Accepts<type-parameter-0-0, char>"
+            for record in types
+        )
+    elif pattern.name == "partial-associated-concept-pack":
+        args = "type-parameter-0-0, type-parameter-0-1..."
+        assert symbol.endswith(f" requires (svs::Ready<svs::tags::Value, {args}>)")
+        assert any(
+            record["name"] == symbol.replace("svs::tags::Value", "svs::tags::Reference")
+            for record in types
+        )
+    elif pattern.name == "partial-variable-template-requires":
+        args = "type-parameter-0-0, type-parameter-0-1..."
+        assert symbol.endswith(
+            f" requires (svs::tags::applicable<svs::tags::Category(2), {args}>)"
+        )
+        assert any(
+            record["name"] == symbol.replace("Category(2)", "Category(3)")
             for record in types
         )
     elif pattern.sibling:

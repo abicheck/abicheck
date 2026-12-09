@@ -17,16 +17,22 @@ class Pattern:
     sibling: str = ""
     declarations: str = ""
     sibling_params: str = "class T"
+    requirement: str = ""
+    sibling_requirement: str = ""
 
     def header(self, *, has_field: bool) -> str:
         field = "int removed;" if has_field else ""
+        requirement = f"requires {self.requirement} " if self.requirement else ""
+        sibling_requirement = (
+            f"requires {self.sibling_requirement} " if self.sibling_requirement else ""
+        )
         specialization = (
-            f"template<{self.partial_params}> struct "
+            f"template<{self.partial_params}> {requirement}struct "
             f"{'svs::' if self.qualified else ''}Node<{self.arguments}> "
             f"{{ int retained; {field} }};\n"
         )
         sibling = (
-            f"template<{self.sibling_params}> struct Node<{self.sibling}> {{ int removed; }};"
+            f"template<{self.sibling_params}> {sibling_requirement}struct Node<{self.sibling}> {{ int removed; }};"
             if self.sibling
             else ""
         )
@@ -129,6 +135,41 @@ PATTERNS = (
             "using argument = void; };"
         ),
         sibling_params="Accepts<char> T",
+    ),
+    Pattern(
+        "partial-associated-concept-pack",
+        "class From, class To",
+        "class To, class... Items",
+        "const Series<Items...>&, To",
+        "const svs::Series<float>&, int",
+        sibling="const Series<Items...>&, To",
+        sibling_params="class To, class... Items",
+        requirement="Ready<tags::Value, To, Items...>",
+        sibling_requirement="Ready<tags::Reference, To, Items...>",
+        declarations=(
+            "namespace tags { struct Value {}; struct Reference {}; } "
+            "template<class... Ts> struct Series {}; "
+            "template<class Tag, class To, class... Ts> concept Ready = "
+            "(__is_same(Tag, tags::Value) && __is_same(To, int)) || "
+            "(__is_same(Tag, tags::Reference) && __is_same(To, char));"
+        ),
+    ),
+    Pattern(
+        "partial-variable-template-requires",
+        "class From, class To",
+        "class To, class... Items",
+        "const Series<Items...>&, To",
+        "const svs::Series<float>&, int",
+        sibling="const Series<Items...>&, To",
+        sibling_params="class To, class... Items",
+        requirement="tags::applicable<tags::Value, To, Items...>",
+        sibling_requirement="tags::applicable<tags::Reference, To, Items...>",
+        declarations=(
+            "template<class... Ts> struct Series {}; "
+            "namespace tags { enum Category { Value = 2, Reference = 3 }; "
+            "template<Category Tag, class To, class... Ts> inline constexpr bool applicable = "
+            "(Tag == Value && __is_same(To, int)) || (Tag == Reference && __is_same(To, char)); }"
+        ),
     ),
     Pattern(
         "partial-qualified-integer",
