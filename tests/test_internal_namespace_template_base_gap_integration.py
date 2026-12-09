@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -68,6 +69,8 @@ int main() { lib::algo::descriptor<> d(5); return d.get_count() == 5 ? 0 : 1; }
 
 
 def _need_toolchain() -> None:
+    if sys.platform != "linux":
+        pytest.skip("ELF fixtures need Linux")
     if shutil.which("g++") is None or shutil.which("castxml") is None:
         pytest.skip("needs g++ and castxml")
 
@@ -92,7 +95,8 @@ def _build(root: Path, ns: str, param: str) -> Path:
 
 
 def _consumer_breaks(old: Path, new: Path) -> bool:
-    """Build the consumer against *old*, run it against *new*."""
+    """Build the consumer against *old*; it must run on *old* and fail to
+    load on *new* with an undefined symbol."""
     (old / "app.cpp").write_text(_APP)
     subprocess.run(
         [
@@ -106,13 +110,15 @@ def _consumer_breaks(old: Path, new: Path) -> bool:
         ],
         check=True,
     )
-    run = subprocess.run(
-        [str(old / "app")],
-        env={"LD_LIBRARY_PATH": str(new)},
-        capture_output=True,
-        text=True,
+    app = str(old / "app")
+    before = subprocess.run(
+        [app], env={"LD_LIBRARY_PATH": str(old)}, capture_output=True, text=True
     )
-    return run.returncode != 0
+    assert before.returncode == 0, before.stderr
+    after = subprocess.run(
+        [app], env={"LD_LIBRARY_PATH": str(new)}, capture_output=True, text=True
+    )
+    return after.returncode != 0 and "undefined symbol" in after.stderr
 
 
 def _compare_exit(old: Path, new: Path) -> int:
