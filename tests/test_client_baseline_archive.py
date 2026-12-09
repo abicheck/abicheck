@@ -126,7 +126,7 @@ def test_direct_read_rejects_a_reordered_recipe(tmp_path, monkeypatch):
                 archive.writestr(item, original.read(item))
         archive.writestr("manifest.json", json.dumps(index))
     monkeypatch.setenv(CLIENT_BASELINE_PROFILE_ENV, source.name)
-    with pytest.raises(SnapshotError):
+    with pytest.raises(SnapshotError, match="hashing"):
         load_bundle_facts(wrong)
 
 
