@@ -89,6 +89,16 @@ PATTERNS = (
         declarations="using Size = decltype(sizeof(0));",
     ),
     Pattern(
+        "partial-array-bound",
+        "class T",
+        "class T, Size Extent",
+        "const T[Extent]",
+        "const char[3]",
+        sibling="T[Extent]",
+        declarations="using Size = decltype(sizeof(0));",
+        sibling_params="class T, Size Extent",
+    ),
+    Pattern(
         "partial-constrained-type",
         "class T",
         "Callable T",

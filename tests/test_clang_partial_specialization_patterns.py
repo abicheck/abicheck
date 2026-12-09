@@ -59,7 +59,10 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
     for side in ("old", "new"):
         header = tmp_path / f"{side}.hpp"
         declarations = pattern.header(has_field=side == "old")
-        if pattern.name == "partial-forwarded-integer" and side == "new":
+        if (
+            pattern.name in {"partial-forwarded-integer", "partial-array-bound"}
+            and side == "new"
+        ):
             declarations = declarations.replace("Extent", "Length")
         if pattern.name == "partial-constrained-type" and side == "new":
             declarations = "\n" + declarations.replace(
@@ -139,7 +142,13 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         )
     if pattern.name == "partial-forwarded-size-alias":
         assert symbol == "Node<int, non-type-parameter-0-0>"
-    if pattern.name == "partial-constrained-type":
+    if pattern.name == "partial-array-bound":
+        assert symbol == "Node<const type-parameter-0-0[non-type-parameter-0-1]>"
+        assert any(
+            record["name"] == "Node<type-parameter-0-0[non-type-parameter-0-1]>"
+            for record in types
+        )
+    elif pattern.name == "partial-constrained-type":
         assert (
             symbol
             == "Node<type-parameter-0-0> requires svs::Callable<type-parameter-0-0>"

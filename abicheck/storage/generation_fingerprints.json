@@ -165,7 +165,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "4610e5d6e0646418a95297e009ca3ac0aee45d4b5843a3b3e76e8440c591d1f7",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "b234b6fa6882c407e82c63bc0af60c413a90e7ee9b538fc724c860ee73c19904",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "374389411fc6c2ea4efb0a9de62cd8e33f67d6caed9425458d1680e90cfe0a9e",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
@@ -312,9 +312,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "d7b6e806339ced724c9e74fe4875893ef67a2608ec62cb6c8b57c53a7c6925a8",
+    "fingerprint": "56e7286254de5b875f6cf1df8f0004252f4e64d26560e2057a81f07881990070",
     "generation": 145,
-    "reason": "Record constrained class partial specializations and direct forwarding through scalar aliases"
+    "reason": "Record constrained partial specializations and direct scalar parameters in template arguments and array bounds"
   },
   "resolver": {
     "files": {

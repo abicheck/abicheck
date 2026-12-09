@@ -52,6 +52,7 @@ class SpecializationContext:
         self._indexes = indexes
         self._namespaces: dict[str, tuple[tuple[str, ...], ScopePath]] | None = None
         self._constraints: FunctionConstraintIndex | None = None
+        self._scalar_parameters: dict[str, tuple[str, int, int] | None] | None = None
 
     def constraint_index(self) -> FunctionConstraintIndex:
         if self._constraints is None:
@@ -60,6 +61,26 @@ class SpecializationContext:
 
     def _concept_name(self, node: dict[str, Any]) -> str:
         return self.constraint_index().concept_name(node)
+
+    def _array_bound_parameter(self, decl_id: str) -> tuple[str, int, int] | None:
+        if self._scalar_parameters is None:
+            parameters: dict[str, tuple[str, int, int] | None] = {}
+            pending = [self._root]
+            while pending:
+                node = pending.pop()
+                pending.extend(
+                    child for child in ast_inner(node) if isinstance(child, dict)
+                )
+                if node.get("kind") != "NonTypeTemplateParmDecl":
+                    continue
+                param = _scalar_partial_parameter(node)
+                if param is not None:
+                    key = node["id"]
+                    parameters[key] = (
+                        param if parameters.get(key, param) == param else None
+                    )
+            self._scalar_parameters = parameters
+        return self._scalar_parameters.get(decl_id)
 
     def resolve(
         self,
@@ -85,7 +106,11 @@ class SpecializationContext:
         if node.get("kind") == "ClassTemplatePartialSpecializationDecl":
             spelling = (
                 _partial_specialization_spelling(
-                    node, name, param_kinds, self._concept_name
+                    node,
+                    name,
+                    param_kinds,
+                    self._concept_name,
+                    self._array_bound_parameter,
                 )
                 if scope_known
                 else None
@@ -149,6 +174,7 @@ def _partial_specialization_spelling(
     name: str,
     param_kinds: Sequence[str | None] | None,
     concept_name: Callable[[dict[str, Any]], str],
+    array_bound_parameter: Callable[[str], tuple[str, int, int] | None],
 ) -> str | None:
     """Name a complete pattern with resolved arguments and type constraints."""
     if node.get("completeDefinition") is not True or node.get("isImplicit"):
@@ -159,7 +185,9 @@ def _partial_specialization_spelling(
     for child in ast_inner(node):
         kind = child.get("kind")
         if kind == "CXXRecordDecl" and child.get("isImplicit"):
-            resolved = _resolve_partial_parameters(arguments, param_kinds, bindings)
+            resolved = _resolve_partial_parameters(
+                arguments, param_kinds, bindings, array_bound_parameter
+            )
             if resolved is None:
                 return None
             spelling = _specialization_spelling(
@@ -265,8 +293,9 @@ def _resolve_partial_parameters(
     arguments: list[dict[str, Any]],
     param_kinds: Sequence[str | None] | None,
     bindings: dict[str, tuple[str, int, int]],
+    array_bound_parameter: Callable[[str], tuple[str, int, int] | None],
 ) -> dict[int, str] | None:
-    """Match direct scalar references by AST declaration ID, then use parameter order."""
+    """Match scalar references by AST declaration ID, then spell by parameter order."""
     if not bindings:
         return {}
     if param_kinds is None:
@@ -275,20 +304,61 @@ def _resolve_partial_parameters(
     used = set()
     for index, (argument, kind) in enumerate(zip(arguments, param_kinds)):
         inner = ast_inner(argument)
-        if not argument.get("isExpr") or len(inner) != 1:
+        if len(inner) != 1 or not isinstance(inner[0], dict):
             continue
-        ref = inner[0]
-        if not isinstance(ref, dict) or ref.get("kind") != "DeclRefExpr":
+        array = _dependent_array_argument(argument, inner[0])
+        if array is not None:
+            element, ref = array
+        elif argument.get("isExpr"):
+            element, ref = None, inner[0]
+        else:
+            continue
+        if ref.get("kind") != "DeclRefExpr":
             continue
         declaration = (ref.get("referencedDecl") or {}).get("id")
-        if declaration not in bindings:
+        binding = bindings.get(declaration)
+        if binding is None and element is not None and isinstance(declaration, str):
+            # Canonical array types can retain a bound from an earlier pattern.
+            # Its scalar type and depth/index must still identify a local slot.
+            canonical = array_bound_parameter(declaration)
+            candidates = [key for key, value in bindings.items() if value == canonical]
+            if len(candidates) == 1:
+                declaration = candidates[0]
+                binding = canonical
+        if binding is None:
             continue
-        spelling, depth, position = bindings[declaration]
-        if kind != spelling:
+        spelling, depth, position = binding
+        if element is None and kind != spelling:
             return None
-        resolved[index] = f"non-type-parameter-{depth}-{position}"
+        slot = f"non-type-parameter-{depth}-{position}"
+        resolved[index] = slot if element is None else f"{element}[{slot}]"
         used.add(declaration)
     return resolved if used == bindings.keys() else None
+
+
+def _dependent_array_argument(
+    argument: dict[str, Any], node: dict[str, Any]
+) -> tuple[str, dict[str, Any]] | None:
+    """Recognize a simple array whose bound is a direct parameter reference."""
+    if node.get("kind") == "QualType":
+        qualified = ast_inner(node)
+        if len(qualified) != 1 or not isinstance(qualified[0], dict):
+            return None
+        node = qualified[0]
+    if node.get("kind") != "DependentSizedArrayType":
+        return None
+    children = ast_inner(node)
+    if len(children) != 2 or any(not isinstance(c, dict) for c in children):
+        return None
+    element_type, ref = children
+    if element_type.get("kind") not in ("BuiltinType", "TemplateTypeParmType"):
+        return None
+    bound = (ref.get("referencedDecl") or {}).get("name")
+    spelled = (argument.get("type") or {}).get("qualType")
+    suffix = f"[{bound}]"
+    if not bound or not isinstance(spelled, str) or not spelled.endswith(suffix):
+        return None
+    return spelled.removesuffix(suffix), ref
 
 
 def collect_specialization_record(
