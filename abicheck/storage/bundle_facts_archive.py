@@ -52,6 +52,9 @@ from ..model.release_surface import ReleasePublicSurface
 from .acyclic_json import gc_paused
 from .bundle_facts_validation import (
     BUNDLE_ARCHIVE_ARTIFACT_TYPE,
+    BUNDLE_ARCHIVE_SCHEMA_VERSION,
+    DEFAULT_MAX_BUNDLE_DECODED_BYTES,
+    DEFAULT_MAX_LIBRARY_COUNT,
     load_bundle_facts_blob_json,
     require_degraded_marker_version,
     require_int_schema_version,
@@ -71,26 +74,6 @@ from .snapshot_codec import eager_section_decode
 if TYPE_CHECKING:
     from ..snapshot_io import SnapshotWriteResult
     from .bundle_facts_spool import BlobSpool, SpooledBlob
-
-#: Schema version for G40's content-addressed archive *container* --
-#: independent of `BUNDLE_FACTS_SCHEMA_VERSION` (the container's own
-#: manifest shape vs. the `BundleFacts` shape it encodes), for the same
-#: reason that field is independent of `AbiSnapshot.SCHEMA_VERSION`.
-BUNDLE_ARCHIVE_SCHEMA_VERSION = 1
-
-#: Aggregate decoded-size cap for a whole read_bundle_facts_archive() load
-#: -- same 1 GiB value as `snapshot_io.DEFAULT_MAX_DECODED_BYTES`. A crafted
-#: archive with many individually-valid blobs (or many library names
-#: referencing one large blob) could otherwise amplify past `read_blob`'s
-#: own per-call `max_decoded_bytes` across the whole load (Codex review).
-DEFAULT_MAX_BUNDLE_DECODED_BYTES = 1024 * 1024 * 1024
-
-#: Hard cap on the number of `library_blobs` entries one archive manifest
-#: may name -- independent of any byte-size cap (a shared blob's decoded
-#: bytes are charged once, but each name sharing it still materializes its
-#: own AbiSnapshot object graph). No real bundle approaches this.
-DEFAULT_MAX_LIBRARY_COUNT = 20_000
-
 
 def maybe_write_bundle_facts_archive(
     facts: BundleFacts,

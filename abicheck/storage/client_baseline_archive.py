@@ -26,12 +26,10 @@ from .bundle_archive import (
     BundleArchiveWriter,
 )
 from .bundle_archive_json_guard import bounded_encode_utf8
-from .bundle_facts_archive import (
+from .bundle_facts_validation import (
     BUNDLE_ARCHIVE_SCHEMA_VERSION,
     DEFAULT_MAX_BUNDLE_DECODED_BYTES,
     DEFAULT_MAX_LIBRARY_COUNT,
-)
-from .bundle_facts_validation import (
     check_bundle_facts_json_budget,
     load_bundle_facts_blob_json,
     require_int_schema_version,
