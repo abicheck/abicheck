@@ -17,7 +17,8 @@ def decode_dwarf_function_signatures(
     if not isinstance(raw, dict):
         return None
     signatures = {}
-    for symbol, entry in raw.items():
+    for symbol, dwarf_function_signature in raw.items():
+        entry = dwarf_function_signature
         if not isinstance(symbol, str) or not symbol or not isinstance(entry, dict):
             continue
         name, return_type = entry.get("name"), entry.get("return_type")
@@ -35,7 +36,8 @@ def decode_dwarf_function_signatures(
         ):
             continue
         slots = []
-        for param in parameters:
+        for dwarf_parameter_signature in parameters:
+            param = dwarf_parameter_signature
             if not isinstance(param, dict):
                 break
             label, spelling, pointer_depth = (
@@ -50,10 +52,20 @@ def decode_dwarf_function_signatures(
                 or pointer_depth < 0
             ):
                 break
-            slots.append(DwarfParameterSignature(label, spelling, pointer_depth))
+            abi = decode_fact(
+                dwarf_parameter_signature.get("type_abi_fact"),
+                0,
+                value_decoder=abi_fundamental_from_json,
+            )
+            slots.append(DwarfParameterSignature(label, spelling, pointer_depth, abi))
         else:
+            return_abi = decode_fact(
+                dwarf_function_signature.get("return_type_abi_fact"),
+                0,
+                value_decoder=abi_fundamental_from_json,
+            )
             signatures[symbol] = DwarfFunctionSignature(
-                name, return_type, depth, tuple(slots), variadic, virtual
+                name, return_type, depth, tuple(slots), variadic, virtual, return_abi
             )
     return signatures
 

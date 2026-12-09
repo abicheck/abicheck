@@ -22,12 +22,16 @@ def capture_dwarf_function_signatures(
             function.return_pointer_depth,
             tuple(
                 DwarfParameterSignature(
-                    parameter.name, parameter.type, parameter.pointer_depth
+                    parameter.name,
+                    parameter.type,
+                    parameter.pointer_depth,
+                    parameter.type_abi_fact,
                 )
                 for parameter in function.params
             ),
             function.is_variadic,
             function.is_virtual,
+            function.return_type_abi_fact,
         )
         for function in functions
         if is_binary_exported(function)

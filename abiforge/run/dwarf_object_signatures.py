@@ -16,18 +16,29 @@ from .single_factors import run
 _DECLARATIONS = """extern int stable;
 extern {spelling} payload;
 _Alignas({alignment}) extern int aligned;
+typedef unsigned int equivalent_t;
+equivalent_t equivalent_control(void);
+{result} equivalent_value(void);
+void equivalent_argument({result} input);
 """
 _DEFINITIONS = """#include "api.h"
 {neighbor}
 int stable = 1;
 {spelling} payload = 2;
 _Alignas({alignment}) int aligned = 3;
+equivalent_t equivalent_control(void) {{ return 5; }}
+{result} equivalent_value(void) {{ return 7; }}
+void equivalent_argument({result} input) {{ (void)input; }}
 """
 _CLIENT = """#include "api.h"
 _Static_assert(sizeof(payload) == sizeof(int), "frozen object type");
 _Static_assert(__alignof__(aligned) == 16, "frozen object alignment");
 """
-_UNCHANGED = '#include "api.h"\n_Static_assert(sizeof(stable) == sizeof(int), "stable object type");\n'
+_UNCHANGED = """#include "api.h"
+_Static_assert(sizeof(stable) == sizeof(int), "stable object type");
+_Static_assert(_Generic(equivalent_value(), unsigned int: 1, default: 0), "stable result type");
+void (*unchanged_argument)(unsigned int) = equivalent_argument;
+"""
 
 
 def replay(out: Path, compiler: str) -> dict[str, object]:
@@ -45,11 +56,18 @@ def replay(out: Path, compiler: str) -> dict[str, object]:
         root.mkdir(exist_ok=True)
         header, library = root / "api.h", root / "libprobe.so"
         additions = "extern int neighbor;\n" if neighbor else ""
+        result_type = "equivalent_t" if side == "old" else "unsigned int"
         header.write_text(
-            additions + _DECLARATIONS.format(spelling=spelling, alignment=alignment)
+            additions
+            + _DECLARATIONS.format(
+                spelling=spelling, alignment=alignment, result=result_type
+            )
         )
         provider = _DEFINITIONS.format(
-            spelling=spelling, alignment=alignment, neighbor=neighbor
+            spelling=spelling,
+            alignment=alignment,
+            neighbor=neighbor,
+            result=result_type,
         )
         run(
             [
@@ -105,7 +123,12 @@ def replay(out: Path, compiler: str) -> dict[str, object]:
     save_snapshot(legacy, legacy_path)
 
     comparisons = {}
-    required = {("var_type_changed", "payload"), ("var_alignment_changed", "aligned")}
+    required = {
+        ("var_type_changed", "payload"),
+        ("var_alignment_changed", "aligned"),
+        ("abi_equivalent_type_changed", "equivalent_value"),
+        ("abi_equivalent_type_changed", "equivalent_argument"),
+    }
     for label, paths in (
         *snapshots.items(),
         ("mixed", [snapshots["binary"][0], snapshots["headers"][1]]),
@@ -129,7 +152,11 @@ def replay(out: Path, compiler: str) -> dict[str, object]:
         )
         report = json.loads(path.read_text())
         findings = {(row["kind"], row["symbol"]) for row in report["changes"]}
-        if any(symbol == "stable" for _, symbol in findings):
+        unexpected = {
+            ("func_return_changed", "equivalent_value"),
+            ("func_params_changed", "equivalent_argument"),
+        }
+        if findings & unexpected or any(symbol == "stable" for _, symbol in findings):
             raise ValueError((label, findings, result.returncode, result.stderr))
         if label == "legacy":
             if findings or result.returncode != 0:

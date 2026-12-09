@@ -207,8 +207,14 @@ def _apply_dwarf_function_signature(
     function.name = signature.name
     function.return_type = signature.return_type
     function.return_pointer_depth = signature.return_pointer_depth
+    function.return_type_abi_fact = signature.return_type_abi_fact
     function.params = [
-        Param(p.name, p.type_name, pointer_depth=p.pointer_depth)
+        Param(
+            p.name,
+            p.type_name,
+            pointer_depth=p.pointer_depth,
+            type_abi_fact=p.type_abi_fact,
+        )
         for p in signature.params
     ]
     function.is_variadic = signature.is_variadic

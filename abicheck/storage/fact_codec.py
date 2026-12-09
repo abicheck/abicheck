@@ -250,6 +250,10 @@ def encode_fact_fields(d: dict[str, Any]) -> None:
     for dwarf_variable_signature in (dwarf.get("variable_signatures") or {}).values():
         _encode_one(dwarf_variable_signature.get("alignment_bits_fact"))
         _encode_one(dwarf_variable_signature.get("type_abi_fact"))
+    for dwarf_function_signature in (dwarf.get("function_signatures") or {}).values():
+        _encode_one(dwarf_function_signature.get("return_type_abi_fact"))
+        for dwarf_parameter_signature in dwarf_function_signature.get("params", ()):
+            _encode_one(dwarf_parameter_signature.get("type_abi_fact"))
     for func_dict in d.get("functions", []):
         # Side-table fact (extension_facts.encode_noexcept_unobserved).
         func_dict.pop("is_noexcept_fact", None)

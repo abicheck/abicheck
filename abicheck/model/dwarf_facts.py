@@ -99,6 +99,7 @@ class DwarfParameterSignature:
     name: str
     type_name: str
     pointer_depth: int
+    type_abi_fact: Fact[AbiFundamental] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +112,7 @@ class DwarfFunctionSignature:
     params: tuple[DwarfParameterSignature, ...]
     is_variadic: bool | None
     is_virtual: bool
+    return_type_abi_fact: Fact[AbiFundamental] | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -451,7 +451,7 @@ def _fingerprint_renames_support(
     names the one that actually failed:
 
     - real ELF symbol-table facts on *both* sides (``.elf``), and
-    - at least one side dumped in ``elf_only_mode`` (stripped, symbol-only).
+    - at least one side relying on symbols alone for its callable inventory.
 
     The second is the one a field report hit: two ELF ``.so`` files dumped
     with headers or debug info have real ``.elf`` on both sides, so the old
@@ -464,13 +464,17 @@ def _fingerprint_renames_support(
         ]
         where = "both sides" if len(missing) == 2 else f"the {missing[0]} side"
         return False, f"missing ELF metadata on {where}"
-    if not (old.elf_only_mode or new.elf_only_mode):
+    if not (_uses_symbol_only_fingerprints(old) or _uses_symbol_only_fingerprints(new)):
         return False, (
-            "neither side was dumped in elf_only_mode (both carry headers or "
-            "debug info); fingerprint rename matching runs only on stripped, "
-            "symbol-only dumps"
+            "both sides carry callable declaration evidence; fingerprint "
+            "rename matching requires a symbol-only side"
         )
     return True, None
+
+
+def _uses_symbol_only_fingerprints(snap: AbiSnapshot) -> bool:
+    debug = snap.declarations.debug_layout
+    return snap.elf_only_mode and (debug is None or not debug.function_signatures)
 
 
 @registry.detector("fingerprint_renames", requires_support=_fingerprint_renames_support)

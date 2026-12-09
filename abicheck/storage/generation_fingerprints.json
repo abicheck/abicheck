@@ -47,7 +47,7 @@
       "abicheck/extract/dump_manifest_roots.py": "b616e45b7eafdd2dd4c69c1031f9a5c8b54973633aa3e9057edc60525ea0d15a",
       "abicheck/extract/dwarf_abi_fact.py": "b169fadd8bb32ee4e67f9c70d46e5392215f648fac55d0c782aeabe51bc58495",
       "abicheck/extract/dwarf_decl_file.py": "a585b6e38dc879b04db4b3d70a8b7131774a8b735df1068e6baafcaac934af42",
-      "abicheck/extract/dwarf_declaration_signatures.py": "6a744ded345a22e6bdd3f9206b320e7cb41e6d2f4a957d101ebcf9be5de08122",
+      "abicheck/extract/dwarf_declaration_signatures.py": "304f17c47fc30def0945fe0664ec13b73557281a7888c84239bd3bdf11a6aee7",
       "abicheck/extract/dwarf_export_gaps.py": "1df26393d9ecb1e50c2244efbe3bce0129efa1687af1a6feacf40b598de6df15",
       "abicheck/extract/dwarf_layout_backfill.py": "04e51e77d004ca9a383d207764ebeb5c71805d5c997574b8c93a6bd3b72a3dd5",
       "abicheck/extract/dwarf_member_functions.py": "83a4aa03e0b993aeecf765cf47495f4025226fe5115f409e829d01d17cfd63e0",
@@ -317,9 +317,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "66f6495f8efa28cf0c87683d0ccccec2601fadbda4be813288c18d540f3973d1",
+    "fingerprint": "c2cfbb56eeb63dc795b6350a703e731428bf9dd215228da462d89e560475ac89",
     "generation": 145,
-    "reason": "Exclude abstract-only Itanium constructor and destructor variants from DWARF exports"
+    "reason": "Keep scalar return and formal-argument ABI facts through binary-depth projection"
   },
   "resolver": {
     "files": {
