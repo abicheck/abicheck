@@ -18,6 +18,9 @@ from .fortran_ifx_procedures import IFX_PROCEDURE_TAGS
 
 _IDENTIFIER = re.compile(rb"[A-Za-z][A-Za-z0-9_]{0,62}")
 _INTEL_GENERIC_MEMBER = re.compile(rb"#([A-Za-z][A-Za-z0-9_]{0,62})\0")
+_INTEL_SCOPED_FORMAL_LINK = re.compile(
+    rb"#([A-Za-z][A-Za-z0-9_]{0,62})(?:%[A-Za-z][A-Za-z0-9_]{0,62})+\0"
+)
 _TABLE_ROW = struct.Struct("<4I")
 _MAX_PROVIDER_MODULE_BYTES = 64 << 20
 _OPERATOR_CODES = {
@@ -77,6 +80,8 @@ def intel_name_table(data: bytes) -> IntelNameIndex:
     generics: dict[str, set[int]] = {}
     operators: dict[str, set[tuple[int, int]]] = {}
     formals: dict[str, dict[str, set[int]]] = {}
+    imported_formals: dict[tuple[str, str], dict[str, set[int]]] = {}
+    origins: dict[str, set[str]] = {}
     providers = set()
     cursor = table
     for _ in range(count):
@@ -92,25 +97,35 @@ def intel_name_table(data: bytes) -> IntelNameIndex:
         name = data[cursor + _TABLE_ROW.size : end]
         if not name.endswith(b"\0") or b"\0" in name[:-1]:
             raise SnapshotError("Unterminated Intel Fortran module name entry")
-        procedure, sep, formal = name[:-1].partition(b"%")
-        if sep and _IDENTIFIER.fullmatch(procedure) and _IDENTIFIER.fullmatch(formal):
-            named = formals.setdefault(procedure.decode("ascii").lower(), {})
-            named.setdefault(formal.decode("ascii").lower(), set()).add(definition)
-            cursor = end
-            continue
         if operator := _operator_label(name[:-1]):
             operator_name, code = operator
             operators.setdefault(operator_name, set()).add((definition, code))
         is_generic = name.startswith(b"gen@")
         spelling, sep, owner = name[:-1].removeprefix(b"gen@").partition(b"+")
         owner, renamed, original = owner.partition(b"=")
-        if _IDENTIFIER.fullmatch(spelling) and (
-            not sep
-            or (
-                _IDENTIFIER.fullmatch(owner)
-                and (not renamed or _IDENTIFIER.fullmatch(original))
-            )
+        valid_origin = not sep or (
+            _IDENTIFIER.fullmatch(owner)
+            and (not renamed or _IDENTIFIER.fullmatch(original))
+        )
+        procedure, member, formal = spelling.partition(b"%")
+        if (
+            not is_generic
+            and member
+            and valid_origin
+            and _IDENTIFIER.fullmatch(procedure)
+            and _IDENTIFIER.fullmatch(formal)
         ):
+            procedure_name, formal_name = (
+                part.decode("ascii").lower() for part in (procedure, formal)
+            )
+            if sep:
+                named = imported_formals.setdefault(
+                    (procedure_name, owner.decode("ascii").lower()), {}
+                )
+            else:
+                named = formals.setdefault(procedure_name, {})
+            named.setdefault(formal_name, set()).add(definition)
+        if _IDENTIFIER.fullmatch(spelling) and valid_origin:
             key = spelling.decode("ascii").lower()
             offsets = definitions.setdefault(key, set())
             if sep:
@@ -119,9 +134,17 @@ def intel_name_table(data: bytes) -> IntelNameIndex:
                 generics.setdefault(key, set()).add(definition)
             else:
                 offsets.add(definition)
+                if sep:
+                    origins.setdefault(key, set()).add(owner.decode("ascii").lower())
         cursor = end
     if cursor != len(data):
         raise SnapshotError("Unexpected bytes after Intel Fortran module name table")
+    for (procedure_name, provider), named in imported_formals.items():
+        if (
+            origins.get(procedure_name) == {provider}
+            and len(definitions.get(procedure_name, ())) == 1
+        ):
+            formals.setdefault(procedure_name, named)
     return IntelNameIndex(
         table, definitions, generics, operators, frozenset(providers), formals
     )
@@ -148,7 +171,11 @@ def intel_formal_optionality(
     if len(formals) != len(procedure.arguments) and (
         len(formal_ids) != len(formals)
         or not _indexed_source_formals(
-            data, index.table, index.definitions.get(procedure.name, set()), formal_ids
+            data,
+            index.table,
+            procedure.name,
+            index.definitions.get(procedure.name, set()),
+            formal_ids,
         )
     ):
         return procedure
@@ -156,7 +183,11 @@ def intel_formal_optionality(
 
 
 def _indexed_source_formals(
-    data: bytes, table: int, offsets: set[int], formal_ids: dict[str, int]
+    data: bytes,
+    table: int,
+    procedure: str,
+    offsets: set[int],
+    formal_ids: dict[str, int],
 ) -> bool:
     """Check each source formal ID before disregarding compiler-added parameters."""
     if len(offsets) != 1:
@@ -164,10 +195,19 @@ def _indexed_source_formals(
     (definition,) = offsets
     if definition + 80 > table or data[definition + 63] not in IFX_PROCEDURE_TAGS:
         return False
-    count = struct.unpack_from("<I", data, definition + 76)[0]
+    dependency_count, _, count = struct.unpack_from("<III", data, definition + 68)
     if count != len(formal_ids):
         return False
-    cursor = definition + 80 + (8 if data[definition + 63] == 8 else 0)
+    cursor = definition + 80 + (8 if data[definition + 63] in (8, 13) else 0)
+    for _ in range(dependency_count):
+        link = _INTEL_SCOPED_FORMAL_LINK.match(data, cursor, min(table, cursor + 257))
+        if (
+            link is None
+            or link.end() + 4 > table
+            or link[1].decode("ascii").lower() != procedure
+        ):
+            return False
+        cursor = link.end() + 4
     seen = set()
     for _ in range(count):
         formal = _INTEL_GENERIC_MEMBER.match(data, cursor, table)

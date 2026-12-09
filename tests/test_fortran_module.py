@@ -315,6 +315,8 @@ def test_fortran_module_comparison_live_and_stored(tmp_path):
         "machine_result",
         "machine_stable",
         "machine_text",
+        "provider_box",
+        "reexported_optional",
         "retired",
         "stable",
         "stable_generic",
@@ -333,6 +335,10 @@ def test_fortran_module_comparison_live_and_stored(tmp_path):
     assert len(procedures["machine_argument"]["arguments"]) == 1
     assert procedures["machine_optional"]["formal_optionality"] == [["input", True]]
     assert procedures["machine_text"]["formal_optionality"] == [["input", True]]
+    assert procedures["reexported_optional"]["formal_optionality"] == [
+        ["box", False],
+        ["text", True],
+    ]
     assert procedures["machine_result"]["is_function"]
 
 

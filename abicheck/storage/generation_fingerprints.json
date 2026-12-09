@@ -86,7 +86,7 @@
       "abicheck/extract/export_table_read.py": "60fbf398e40df9cd48a9146ae1b79910cb7da865015a171405a727284848f7bd",
       "abicheck/extract/extraction_limitations.py": "c3fa55fc5bf7e22fcdb3c32df9165f8c4d4724395959f7e7f5446d3424066980",
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
-      "abicheck/extract/fortran_ifx_interfaces.py": "a99667d79874ca593b5befc302beb41eab3e34416d30f5e0f0dd10292952fce8",
+      "abicheck/extract/fortran_ifx_interfaces.py": "ae021d479bb7179e234c7cddb319de054bdd4221b640c5df1692c7bf6392b900",
       "abicheck/extract/fortran_ifx_procedures.py": "3a579e85c21805ae869884565558359b9edc5bcd387dcfbbecf23c4112b961bd",
       "abicheck/extract/fortran_module.py": "da65a22327069512350b2694ad51f1b1206fd0b83f218b6ff33f8a0eb52d3a7f",
       "abicheck/extract/fortran_record_layout.py": "c8380ea158c9e9986ac01874788df5beb3119f864f6598a4587baa9d4106b926",
@@ -319,9 +319,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "ea3767ca92bfc1a83097833ce2bce3801a8003be5dfa81a9b1b28077ef1ae755",
+    "fingerprint": "d346ff5cff4c6a4b0d4cc8341a5b8c3df60dd694fdbc8fe647eafdc738ca3218",
     "generation": 145,
-    "reason": "Capture Intel Fortran OPTIONAL flags with verified names and formal IDs independently of hidden machine slots"
+    "reason": "Read Intel Fortran OPTIONAL flags for uniquely bound reexports and account for scoped type records before explicit formals"
   },
   "resolver": {
     "files": {

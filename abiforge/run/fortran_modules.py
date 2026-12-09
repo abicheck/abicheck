@@ -12,9 +12,11 @@ from pathlib import Path
 
 _SOURCE = """module provider
   integer(kind={alias_kind}), parameter :: original = 7
+{provider_procedures}
 end module
 module witness
   use provider, only: alias => original
+{provider_imports}
   implicit none
   private
   public :: alias, stable, stable_generic, enabled, unchanged, {entry}
@@ -33,6 +35,16 @@ contains
   end function
 {extra_procedures}
 end module
+"""
+_INTEL_PROVIDER_PROCEDURES = """
+  type :: provider_box
+    integer :: value
+  end type
+contains
+  subroutine provider_optional(box, text)
+    type(provider_box), intent(in) :: box
+    character(len=*), intent(in){optional} :: text
+  end subroutine
 """
 _OPERATOR_PROCEDURES = """
   logical function box_equal(left, right)
@@ -144,6 +156,7 @@ _INTEL_EXPECTED = {
     ("fortran_module_procedure_changed", "witness::machine_callback"),
     ("fortran_module_procedure_changed", "witness::machine_optional"),
     ("fortran_module_procedure_changed", "witness::machine_text"),
+    ("fortran_module_procedure_changed", "witness::reexported_optional"),
     ("fortran_module_procedure_changed", "witness::machine_result"),
     ("fortran_module_name_removed", "witness::operator(==)"),
     ("fortran_module_name_removed", "witness::operator(.match.)"),
@@ -283,6 +296,18 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
             _SOURCE.format(
                 entry=entry,
                 alias_kind=8 if changed else 4,
+                provider_procedures=(
+                    ""
+                    if gnu
+                    else _INTEL_PROVIDER_PROCEDURES.format(
+                        optional="" if changed else ", optional"
+                    )
+                ),
+                provider_imports=(
+                    ""
+                    if gnu
+                    else "  use provider, only: provider_box, reexported_optional => provider_optional"
+                ),
                 stable_value=19 if changed else -17,
                 enabled=".false." if changed else ".true.",
                 procedure_exports=(
@@ -291,7 +316,8 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                     if gnu
                     else (
                         "  public :: machine_argument, machine_result, machine_stable\n"
-                        "  public :: machine_array, machine_callback, machine_optional, machine_text"
+                        "  public :: machine_array, machine_callback, machine_optional, machine_text\n"
+                        "  public :: provider_box, reexported_optional"
                     )
                 ),
                 callback_interfaces=_GNU_CALLBACK_INTERFACES.format(
@@ -403,6 +429,10 @@ def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]
                         ),
                         ("machine_optional", "call machine_optional()"),
                         ("machine_text", "call machine_text()"),
+                        (
+                            "reexported_optional",
+                            "type(provider_box) :: payload\ncall reexported_optional(payload)",
+                        ),
                         (
                             "generic_membership",
                             "integer :: input\ninput = 1\nprint *, stable_generic(input)",
