@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Keep exported callable types independently of the header declaration view."""
+"""Keep exported DWARF types independently of the header declaration view."""
 
 from collections.abc import Iterable
 
-from ..model import Function
-from ..model.dwarf_facts import DwarfFunctionSignature, DwarfParameterSignature
+from ..model import Function, Variable
+from ..model.dwarf_facts import (
+    DwarfFunctionSignature,
+    DwarfParameterSignature,
+    DwarfVariableSignature,
+)
 from ..model.surface_facts import is_binary_exported
 
 
@@ -27,4 +31,20 @@ def capture_dwarf_function_signatures(
         )
         for function in functions
         if is_binary_exported(function)
+    }
+
+
+def capture_dwarf_variable_signatures(
+    variables: Iterable[Variable],
+) -> dict[str, DwarfVariableSignature]:
+    return {
+        variable.mangled: DwarfVariableSignature(
+            variable.name,
+            variable.type,
+            variable.is_const,
+            variable.alignment_bits_fact,
+            variable.type_abi_fact,
+        )
+        for variable in variables
+        if is_binary_exported(variable)
     }

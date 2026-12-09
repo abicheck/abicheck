@@ -25,7 +25,7 @@ from abicheck.extract.dwarf_layout_backfill import (
     backfill_dwarf_layout,
     dwarf_layout_types_or_empty,
 )
-from abicheck.model import Fact, Function, Param, RecordType, TypeField
+from abicheck.model import Fact, Function, Param, RecordType, TypeField, Variable
 from abicheck.model.availability import FactStatus
 
 
@@ -105,6 +105,7 @@ class TestDwarfLayoutTypesOrEmpty:
         class _FakeSnap:
             types = expected
             functions = [Function("point", "point", "void", params=[Param("n", "int")])]
+            variables = [Variable("offset", "offset", "int", alignment_bits=128)]
             declarations = property(lambda self: self)
 
         calls = []
@@ -129,6 +130,9 @@ class TestDwarfLayoutTypesOrEmpty:
         assert result == (expected if is_clang else [])
         assert calls == [("libfoo.so", None)]
         assert meta.function_signatures["point"].params[0].type_name == "int"
+        assert meta.variable_signatures["offset"].alignment_bits_fact == Fact.present(
+            128
+        )
 
     def test_extracts_dwarf_types_when_debug_format_is_dwarf(
         self,
@@ -143,6 +147,7 @@ class TestDwarfLayoutTypesOrEmpty:
         class _FakeSnap:
             types = expected
             functions = ()
+            variables = ()
             declarations = property(lambda self: self)
 
         monkeypatch.setattr(

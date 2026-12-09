@@ -35,7 +35,10 @@ from ..model import RecordType, TypeField, replace_with_fact_sync
 from ..model.debug_type_match import DebugRecordFacts, match_header_records
 from ..model.fact import legacy_view
 from ..model.graph_join import JoinState
-from .dwarf_function_signatures import capture_dwarf_function_signatures
+from .dwarf_declaration_signatures import (
+    capture_dwarf_function_signatures,
+    capture_dwarf_variable_signatures,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -88,7 +91,7 @@ def dwarf_layout_types_or_empty(
 ) -> list[RecordType]:
     """DWARF-derived ``RecordType``\\ s of *so_path*, for ``backfill_dwarf_layout``.
 
-    The shared DWARF session supplies callable signatures for either header
+    The shared DWARF session supplies callable and variable signatures for either header
     frontend. Only the layout-blind Clang backend uses the returned records.
     *is_clang_backend* must reflect the backend the header parser actually
     used, not a static guess from the requested ``--ast-frontend``: on the
@@ -122,6 +125,9 @@ def dwarf_layout_types_or_empty(
     declarations = extract_dwarf_declarations(so_path, elf_meta, session=session)
     dwarf_meta.function_signatures = capture_dwarf_function_signatures(
         declarations.functions
+    )
+    dwarf_meta.variable_signatures = capture_dwarf_variable_signatures(
+        declarations.variables
     )
     return list(declarations.types) if is_clang_backend else []
 

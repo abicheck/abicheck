@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from .abi_fundamental import AbiFundamental
+from .fact import Fact
 
 
 @dataclass
@@ -112,6 +113,17 @@ class DwarfFunctionSignature:
     is_virtual: bool
 
 
+@dataclass(frozen=True, slots=True)
+class DwarfVariableSignature:
+    """Type and alignment evidence from an exported variable's DIE."""
+
+    name: str
+    type_name: str
+    is_const: bool
+    alignment_bits_fact: Fact[int | None] | None
+    type_abi_fact: Fact[AbiFundamental] | None
+
+
 @dataclass
 class DwarfMetadata:
     """All DWARF-derived ABI-relevant type information from one .so.
@@ -145,6 +157,7 @@ class DwarfMetadata:
     odr_conflicts_observed: bool = False
     # None means that no independent callable inventory was captured.
     function_signatures: dict[str, DwarfFunctionSignature] | None = None
+    variable_signatures: dict[str, DwarfVariableSignature] | None = None
 
 
 @dataclass

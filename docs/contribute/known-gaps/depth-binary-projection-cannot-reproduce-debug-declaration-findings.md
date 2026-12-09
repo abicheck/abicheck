@@ -17,7 +17,7 @@ Fresh ELF snapshots with headers retain return and parameter types for exported 
 
 The report lists evidence that remains unavailable at binary depth and grades the comparison `partial`. A fresh snapshot can still lack the matching subprogram record for a particular export. Legacy snapshots can lack the exported-callable inventory entirely. The legacy canary verifies that absent evidence does not become a fabricated signature change.
 
-- **Debug-info variables and type declarations.** Variable signatures, typedefs, template arguments and some function-specific attributes remain outside the header snapshot's binary projection. A binary-only dump reads those records from debug info where available.
+- **Debug-info object types and alignment.** Fresh ELF snapshots preserve types and alignment for exported objects with matching DWARF records. The ABIForge object replay checks the comparison against an independent compiler witness and a binary-only dump. Typedefs, template arguments and some function-specific attributes still depend on a binary-only dump.
 - **Record relations.** The persisted debug layout (`DwarfMetadata.structs`)
   carries size, alignment and field offsets. It does not carry bases,
   vtable slots, member access or field cv-qualifiers. So `type_vtable_changed`,

@@ -71,6 +71,32 @@ SYMBOL_FACTS: list[FactDefinition] = [
             "type identity or typedef evidence. Older dumps can lack this fact."
         ),
     ),
+    _E(
+        owner="DwarfVariableSignature",
+        field="alignment_bits",
+        value_type="int | None",
+        producing_backends=("dwarf",),
+        persisted=True,
+        identity_relevant=False,
+        comparable=True,
+        suppressible=False,
+        reportable=False,
+        lifecycle=FactLifecycle.PERSISTED,
+        notes="Supplies Variable.alignment_bits_fact at binary depth.",
+    ),
+    _E(
+        owner="DwarfVariableSignature",
+        field="type_abi",
+        value_type="AbiFundamental",
+        producing_backends=("dwarf",),
+        persisted=True,
+        identity_relevant=False,
+        comparable=True,
+        suppressible=False,
+        reportable=False,
+        lifecycle=FactLifecycle.PERSISTED,
+        notes="Supplies Variable.type_abi_fact at binary depth.",
+    ),
     # ── Phase 5's fourth batch: Variable's own case-(b) fields ─────────
     _E(
         owner="Variable",

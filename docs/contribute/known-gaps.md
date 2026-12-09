@@ -327,7 +327,7 @@ and exception-handler behavior with identical export names.
 
 #### `--depth binary` on a header-built snapshot misses debug-only declaration findings (2026-10-25)
 
-**Status (2026-12-09): PARTIAL, narrowed.** Fresh ELF header snapshots preserve exported DWARF return types, parameter types, and pointer depths for binary-depth comparison. The checker compares these signatures when both sides carry matching DWARF evidence. Legacy snapshots still lack that evidence. Variable signatures, typedefs, and full record relations remain outside this projection. The report lists unassessed evidence under `partial` assurance (`policy/depth_projection_gaps.py`).
+**Status (2026-12-09): PARTIAL, narrowed.** Fresh ELF header snapshots preserve exported DWARF return types, parameter types, pointer depths, and object types and alignment for binary-depth comparison. The checker compares these declarations when both sides carry matching DWARF evidence. Legacy snapshots still lack that evidence. Typedefs and full record relations remain outside this projection. The report lists unassessed evidence under `partial` assurance (`policy/depth_projection_gaps.py`).
 
 `false-clean` — A comparison of legacy header snapshots can read `NO_CHANGE` with `partial` assurance while a direct binary comparison reports a return-type change. [Full write-up](known-gaps/depth-binary-projection-cannot-reproduce-debug-declaration-findings.md)
 <!-- canary: tests/test_known_gap_canaries_extraction.py::test_depth_binary_projection_of_header_snapshots_misses_a_return_change -->

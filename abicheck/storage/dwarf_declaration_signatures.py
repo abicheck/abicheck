@@ -1,9 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Decode an optional subprogram signature inventory in the debug section."""
+"""Decode optional subprogram and variable inventories in the debug section."""
 
 from typing import Any
 
-from ..model.dwarf_facts import DwarfFunctionSignature, DwarfParameterSignature
+from ..model.dwarf_facts import (
+    DwarfFunctionSignature,
+    DwarfParameterSignature,
+    DwarfVariableSignature,
+)
+from .fact_decode import abi_fundamental_from_json, decode_fact
 
 
 def decode_dwarf_function_signatures(
@@ -50,4 +55,45 @@ def decode_dwarf_function_signatures(
             signatures[symbol] = DwarfFunctionSignature(
                 name, return_type, depth, tuple(slots), variadic, virtual
             )
+    return signatures
+
+
+def _alignment_bits(value: Any) -> int:
+    if type(value) is not int or value <= 0:
+        raise ValueError("invalid declared alignment")
+    return value
+
+
+def decode_dwarf_variable_signatures(
+    raw: Any,
+) -> dict[str, DwarfVariableSignature] | None:
+    if not isinstance(raw, dict):
+        return None
+    signatures = {}
+    for symbol, entry in raw.items():
+        if not isinstance(symbol, str) or not symbol or not isinstance(entry, dict):
+            continue
+        name, type_name, is_const = (
+            entry.get("name"),
+            entry.get("type_name"),
+            entry.get("is_const"),
+        )
+        if (
+            not isinstance(name, str)
+            or not isinstance(type_name, str)
+            or type(is_const) is not bool
+        ):
+            continue
+        try:
+            alignment = decode_fact(
+                entry.get("alignment_bits_fact"), 0, value_decoder=_alignment_bits
+            )
+            abi = decode_fact(
+                entry.get("type_abi_fact"), 0, value_decoder=abi_fundamental_from_json
+            )
+        except (KeyError, TypeError, ValueError):
+            continue
+        signatures[symbol] = DwarfVariableSignature(
+            name, type_name, is_const, alignment, abi
+        )
     return signatures

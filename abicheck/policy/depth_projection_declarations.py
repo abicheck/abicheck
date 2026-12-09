@@ -64,7 +64,7 @@ from ..model.surface_facts import (
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
-    from ..model.dwarf_facts import DwarfFunctionSignature
+    from ..model.dwarf_facts import DwarfFunctionSignature, DwarfVariableSignature
     from ..model.elf_facts import ElfSymbol
 
 __all__ = [
@@ -165,15 +165,40 @@ def binary_level_declarations(
     for function in projected_functions:
         if (signature := signatures.get(function.mangled)) is not None:
             _apply_dwarf_function_signature(function, signature)
+    variable_signatures = _dwarf_variable_signatures(snap)
     return projected_functions, [
-        *map(binary_level_variable, variables),
-        *extra_variables,
+        _with_dwarf_variable_signature(variable, variable_signatures[variable.mangled])
+        if variable.mangled in variable_signatures
+        else variable
+        for variable in [*map(binary_level_variable, variables), *extra_variables]
     ]
 
 
 def _dwarf_function_signatures(snap: AbiSnapshot) -> dict[str, DwarfFunctionSignature]:
     dwarf = snap.declarations.debug_layout
     return (dwarf.function_signatures or {}) if dwarf is not None else {}
+
+
+def _dwarf_variable_signatures(snap: AbiSnapshot) -> dict[str, DwarfVariableSignature]:
+    dwarf = snap.declarations.debug_layout
+    return (dwarf.variable_signatures or {}) if dwarf is not None else {}
+
+
+def _with_dwarf_variable_signature(
+    variable: Variable, signature: DwarfVariableSignature
+) -> Variable:
+    return Variable(
+        name=signature.name,
+        mangled=variable.mangled,
+        type=signature.type_name,
+        is_const=signature.is_const,
+        alignment_bits_fact=signature.alignment_bits_fact,
+        type_abi_fact=signature.type_abi_fact,
+        elf_binding=variable.elf_binding,
+        elf_visibility=variable.elf_visibility,
+        binary_exported_fact=variable.binary_exported_fact,
+        **_discarded_surface_facts(),
+    )
 
 
 def _apply_dwarf_function_signature(
@@ -197,23 +222,38 @@ def align_projected_dwarf_signatures(
     """An export with a typed DIE on only one side stays an untyped shared symbol."""
     if enabled and (left.elf_only_mode or right.elf_only_mode):
         for snap, peer in ((left, right), (right, left)):
-            signatures = _dwarf_function_signatures(snap)
-            if not signatures:
-                continue
-            other_exports = {
-                function.mangled for function in peer.declarations.functions
-            }
-            missing = (signatures.keys() & other_exports) - _dwarf_function_signatures(
-                peer
-            ).keys()
-            if missing:
+            functions_missing = (
+                _dwarf_function_signatures(snap).keys()
+                - _dwarf_function_signatures(peer).keys()
+            )
+            variables_missing = (
+                _dwarf_variable_signatures(snap).keys()
+                - _dwarf_variable_signatures(peer).keys()
+            )
+            if functions_missing:
+                functions_missing.intersection_update(
+                    function.mangled for function in peer.declarations.functions
+                )
+            if variables_missing:
+                variables_missing.intersection_update(
+                    variable.mangled for variable in peer.declarations.variables
+                )
+            if functions_missing:
                 snap.declarations.functions = [
                     binary_level_function(function)
-                    if function.mangled in missing
+                    if function.mangled in functions_missing
                     else function
                     for function in snap.declarations.functions
                 ]
                 binary_purity_functions(snap, snap.declarations.functions)
+            if variables_missing:
+                snap.declarations.variables = [
+                    binary_level_variable(variable)
+                    if variable.mangled in variables_missing
+                    else variable
+                    for variable in snap.declarations.variables
+                ]
+            if functions_missing or variables_missing:
                 snap.invalidate_indexes()
     return left, right
 

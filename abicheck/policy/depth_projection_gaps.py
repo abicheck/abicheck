@@ -63,6 +63,15 @@ def binary_projection_gaps(snap: AbiSnapshot, dwarf_sourced: bool) -> tuple[str,
     if not debug_info_evidence(snap).basic:
         return ()
     debug = snap.declarations.debug_layout
+    if (
+        debug is not None
+        and debug.variable_signatures is not None
+        and debug.function_signatures is not None
+    ):
+        return (
+            "debug-info typedefs and exported declarations without matching DWARF",
+            DEBUG_DECLARATION_GAPS[1],
+        )
     if debug is not None and debug.function_signatures is not None:
         return (
             "debug-info variable signatures and typedefs, and callable signatures without matching DWARF",
