@@ -720,28 +720,28 @@ class BundleArchiveReader:
             )
         return value
 
-    def read_blob(
-        self, content_hash_hex: str, *, max_decoded_bytes: int = DEFAULT_MAX_BLOB_BYTES
+    def read_stored_blob(
+        self, content_hash_hex: str, *, max_bytes: int = DEFAULT_MAX_STORED_BLOB_BYTES
     ) -> bytes:
-        """Decompress and return exactly the one blob named by
-        *content_hash_hex* -- no other archive member is read.
-
-        Streams the decompression in bounded chunks against
-        *max_decoded_bytes* (a bare ``ZstdDecompressor.decompress(data)``
-        call would allocate the full output regardless). Re-hashes the
-        decoded payload against *content_hash_hex*. The outer, still-
-        compressed read is bounded by `DEFAULT_MAX_STORED_BLOB_BYTES`
-        (independent of *max_decoded_bytes* -- see its own docstring)."""
+        """Read the compressed member with its ZIP CRC and stored-size check."""
         member = _blob_member_name(content_hash_hex)
         try:
-            compressed = self._read_stored_member(
-                member, max_bytes=DEFAULT_MAX_STORED_BLOB_BYTES
-            )
+            return self._read_stored_member(member, max_bytes=max_bytes)
         except KeyError as exc:
             raise SnapshotError(
                 f"{self._path}: manifest references blob {content_hash_hex!r} "
                 f"with no corresponding archive member"
             ) from exc
+
+    def read_blob(
+        self, content_hash_hex: str, *, max_decoded_bytes: int = DEFAULT_MAX_BLOB_BYTES
+    ) -> bytes:
+        """Decompress one blob within the decoded-size budget and verify its hash.
+
+        The stored read has its own size limit. The decoded limit is
+        enforced during streaming, before the frame completeness check."""
+        member = _blob_member_name(content_hash_hex)
+        compressed = self.read_stored_blob(content_hash_hex)
         zstandard = _zstd_module()
         decompressor = zstandard.ZstdDecompressor(
             max_window_size=1 << _ZSTD_MAX_WINDOW_LOG

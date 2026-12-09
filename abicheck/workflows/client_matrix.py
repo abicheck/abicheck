@@ -18,8 +18,14 @@ from zipfile import BadZipFile, ZipFile
 from ..deadline import run_bounded
 from ..errors import SnapshotError
 from ..process_resources import BudgetedExecutor, mem_cap
-from ..storage.bundle_archive import DEFAULT_MAX_BLOB_BYTES, MAX_ARCHIVE_MEMBERS
+from ..storage.bundle_archive import (
+    DEFAULT_MAX_BLOB_BYTES,
+    MANIFEST_MEMBER,
+    MAX_ARCHIVE_MEMBERS,
+    BundleArchiveReader,
+)
 from ..storage.bundle_archive_cd_guard import reject_absurd_central_directory
+from ..storage.client_baseline_archive import stage_client_baseline
 from .bundle_facts_library_overrides import RELEASE_PROFILE_SELECTION_SCHEMA
 
 
@@ -80,6 +86,13 @@ def _baseline_file(client: ClientProfile, cache: Path) -> Path:
         )
         with ZipFile(stream) as archive:
             entries = [item for item in archive.infolist() if item.filename == member]
+            if not entries and MANIFEST_MEMBER in archive.namelist():
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with BundleArchiveReader.from_open_file(
+                    stream, client.baseline
+                ) as reader:
+                    stage_client_baseline(reader, client.baseline, member, destination)
+                return destination
             if len(entries) != 1 or entries[0].is_dir():
                 raise ValueError(
                     f"Expected a single file named {member!r} in {client.baseline}"

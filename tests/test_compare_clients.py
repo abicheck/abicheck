@@ -21,7 +21,8 @@ from tests._abicheck_subprocess import abicheck_command
 
 
 @pytest.mark.integration
-def test_two_clients_share_capture_and_both_report_a_break(tmp_path):
+@pytest.mark.parametrize("packed", [False, True])
+def test_two_clients_share_capture_and_both_report_a_break(tmp_path, packed):
     if (
         sys.platform != "linux"
         or not shutil.which("g++")
@@ -64,9 +65,19 @@ def test_two_clients_share_capture_and_both_report_a_break(tmp_path):
                 env=env,
             )
     release = tmp_path / "release.zip"
-    with ZipFile(release, "w") as archive:
-        archive.write(baseline, "first.bundlefacts.zip")
-        archive.write(baseline, "second.bundlefacts.zip")
+    if packed:
+        profiles = [
+            tmp_path / f"{name}.bundlefacts.zip" for name in ("first", "second")
+        ]
+        for profile in profiles:
+            shutil.copyfile(baseline, profile)
+        subprocess.run(
+            [*cli, "project", "pack-baselines", release, *profiles], check=True, env=env
+        )
+    else:
+        with ZipFile(release, "w") as archive:
+            archive.write(baseline, "first.bundlefacts.zip")
+            archive.write(baseline, "second.bundlefacts.zip")
     spec = {"baseline": release.name, "config": config.name}
     matrix = tmp_path / "clients.yml"
     matrix.write_text(
