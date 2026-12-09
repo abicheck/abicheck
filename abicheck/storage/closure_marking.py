@@ -58,13 +58,14 @@ _SOURCE_MARKER_PREFIXES = ("(lambda", "(unnamed", "(anonymous")
 #: A JSON ``\\u00XX`` escape of an ASCII character: the one way a JSON
 #: document can spell a marker prefix without its literal characters.
 _JSON_ASCII_ESCAPE_RE = re.compile(r"\\u00[0-7]")
+_JSON_BYTE_MARKER_RE = re.compile(rb"\((?:lambda|unnamed|anonymous)|\\u00[0-7]")
 
 _MARKERS_ABSENT_FROM_SOURCE: ContextVar[bool] = ContextVar(
     "abicheck_closure_markers_absent_from_source", default=False
 )
 
 
-def json_text_may_hold_marker(text: str) -> bool:
+def json_text_may_hold_marker(text: str | bytes) -> bool:
     """Whether the snapshot decoded from JSON document *text* could carry
     any closure/anonymous marker at all.
 
@@ -76,6 +77,10 @@ def json_text_may_hold_marker(text: str) -> bool:
     produce a snapshot with one. ~0.5 s on a 238 MB document, where the
     walk it lets the load skip took several seconds.
     """
+    if isinstance(text, bytes):
+        # json.loads also accepts UTF-16/32, where an ASCII prefix is
+        # interleaved with NULs. Only prove absence for the UTF-8 case.
+        return b"\0" in text or _JSON_BYTE_MARKER_RE.search(text) is not None
     return (
         any(prefix in text for prefix in _SOURCE_MARKER_PREFIXES)
         or _JSON_ASCII_ESCAPE_RE.search(text) is not None
@@ -87,8 +92,8 @@ def markers_absent_from_source() -> Iterator[None]:
     """Declare that the document being decoded inside this block was proven
     marker-free by :func:`json_text_may_hold_marker`, so the load-time
     normalization and renumbering -- both no-ops on such a snapshot -- may
-    be skipped without walking it. Opened only by
-    ``serialization.load_snapshot``, the one reader holding the text."""
+    be skipped without walking it. Only readers holding the original JSON
+    may open this scope."""
     token = _MARKERS_ABSENT_FROM_SOURCE.set(True)
     try:
         yield

@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import pytest
 from hypothesis import HealthCheck, given, settings, strategies as st
 
 from abicheck.model import AbiSnapshot, Function
@@ -158,3 +159,20 @@ def test_load_path_renumbers_on_first_decode_as_eager_does(case: dict) -> None:
     eager_source = SourceGraphSummary.from_dict(snap.surface_graph.to_dict())
     eager = renumber_graph(eager_source, graph_rewrite_factory(flat_ordinals))
     assert lazy.to_dict() == eager.to_dict()
+
+
+def test_stored_ordinal_graph_never_round_trips_to_a_document(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    snap = renumber_anonymous_closure_identities(
+        _snapshot([{"header": "a.h", "line": 2, "col": 1, "flat": True, "raw": False}])
+    )
+    document = json.loads(snapshot_to_json(snap))
+
+    def unexpected_encode(_graph: SourceGraphSummary) -> dict:
+        pytest.fail("an already-numbered graph was re-encoded on load")
+
+    monkeypatch.setattr(SourceGraphSummary, "to_dict", unexpected_encode)
+    loaded = snapshot_from_dict(document)
+    assert not is_graph_decoded(loaded, "surface_graph")
+    assert [n.id for n in loaded.surface_graph.nodes] == ["decl://f<(lambda:a.h#1)>"]

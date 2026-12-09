@@ -407,6 +407,12 @@ def migrate_section_dto(dto: SectionDTO) -> SectionDTO:
         # time (the frozen tree takes `canonical_form`'s slow generic
         # `Mapping`/`Sequence` branches), on every section of every load.
         return dto
+    payload = _migrated_payload(dto, current)
+    # replace() keeps every header field (must_understand, extensions) of *dto*.
+    return replace(dto, section_schema_version=current, payload=payload)
+
+
+def _migrated_payload(dto: SectionDTO, current: int) -> Mapping[str, Any]:
     chain = _MIGRATIONS.get(dto.section_kind, {})
     payload: Mapping[str, Any] = dto.payload
     version = dto.section_schema_version
@@ -431,8 +437,7 @@ def migrate_section_dto(dto: SectionDTO) -> SectionDTO:
             )
         payload = step(payload)
         version += 1
-    # replace() keeps every header field (must_understand, extensions) of *dto*.
-    return replace(dto, section_schema_version=current, payload=payload)
+    return payload
 
 
 def semantic_ir_to_dto(
@@ -632,45 +637,22 @@ class _SectionCodec(Protocol[_S]):
 
 
 def _decode_current(dto: SectionDTO, kind: str, codec: _SectionCodec[_S]) -> _S:
-    """The shared body of every typed ``*_from_dto`` decoder below: check the
-    kind, migrate to current, and decode ``current.to_dict()["payload"]``.
-
-    Reads `to_dict()["payload"]`, never `current.payload` directly: the
-    payload is recursively frozen, so a section's nested lists would
-    otherwise round-trip as tuples while a freshly-dumped comparison side
-    holds plain lists (a spurious ``('Base',) != ['Base']`` change). That
-    unfrozen copy is fresh, exclusively owned and already canonical, so the
-    codec runs under `canonical_input_trusted` and does not canonicalize it
-    a second time.
-    """
+    """Decode a migrated section from a detached, canonical dict/list tree."""
     if dto.section_kind != kind:
         raise ValueError(f"expected section kind {kind!r}, got {dto.section_kind!r}")
-    current = migrate_section_dto(dto)
-    payload = current.to_dict()["payload"]
+    migrated = _migrated_payload(dto, SECTION_SCHEMA_VERSIONS[kind])
+    # A validating migration returns the original canonical, frozen payload.
+    # A migration that adds data must still pass canonical validation.
+    payload = (
+        _unfreeze(migrated) if migrated is dto.payload else canonical_form(migrated)
+    )
     assert isinstance(payload, dict)
     with canonical_input_trusted():
         return codec.from_document(payload)
 
 
 def types_from_dto(dto: SectionDTO) -> TypesSection:
-    """The inverse of `types_to_dto` — migrates *dto* to the current version
-    first, then decodes via `TypesSection.from_document`.
-
-    Reads `current.to_dict()["payload"]`, never `current.payload` directly
-    (Codex review, fresh evidence): `SectionDTO.payload` is *recursively*
-    frozen (`_freeze` turns every nested mapping into a `MappingProxyType`
-    and every nested list into a `tuple`, all the way down -- see that
-    function's own docstring), so a `types` entry's own nested lists (e.g. a
-    `RecordType`'s `bases`) would otherwise stay tuples after a round trip
-    through this DTO while a freshly-dumped comparison side holds plain
-    lists -- silently producing a `('Base',) != ['Base']` mismatch a
-    downstream detector reads as a real change, and leaving the
-    `MappingProxyType`s unable to `json.dumps`. `to_dict()`'s own
-    `_unfreeze` is the one place this DTO already reverses that recursively;
-    `legacy_section_from_dto` already reads through it for the identical
-    reason, so this mirrors that rather than introducing a second,
-    shallower unwrap.
-    """
+    """Decode types with list-valued facts such as base classes kept as lists."""
     return _decode_current(dto, TYPES_SECTION_KIND, TypesSection)
 
 

@@ -29,10 +29,12 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
-from ..model.lazy_graph import PendingGraph, set_pending_graph
+from ..model.lazy_graph import PendingGraph, pending_decoder, set_pending_graph
+from .graph_table_codec import is_graph_table
+from .surface_graph_codec import GraphPayloadDecoder
 
 __all__ = ["renumber_graph", "renumber_snapshot_graphs"]
 
@@ -145,7 +147,38 @@ def renumber_graph(graph: Any, make_rewrite: RewriteFactory) -> Any:
     return type(graph).from_dict(rewritten)
 
 
-def _wrap(cell: PendingGraph, make_rewrite: RewriteFactory) -> PendingGraph:
+def _wire_markers(value: Any) -> Iterator[str]:
+    if isinstance(value, str):
+        if _hinted(value):
+            yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if isinstance(key, str) and _hinted(key):
+                yield key
+            yield from _wire_markers(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _wire_markers(item)
+
+
+def _wrap(
+    cell: PendingGraph, decoder: Any, make_rewrite: RewriteFactory
+) -> PendingGraph:
+    if type(decoder) is GraphPayloadDecoder and decoder.normalize is None:
+
+        def normalize(payload: dict[str, Any], graph: Any) -> Any:
+            # The compact table interns identities and labels. Include the
+            # remaining fields too: nested fact values and alias keys may
+            # carry a spelling absent from the string table.
+            if (
+                is_graph_table(payload)
+                and make_rewrite(list(dict.fromkeys(_wire_markers(payload)))) is None
+            ):
+                return graph
+            return renumber_graph(graph, make_rewrite)
+
+        return PendingGraph(GraphPayloadDecoder(decoder.load_payload, normalize))
+
     def decode() -> Any:
         return renumber_graph(cell.resolve(), make_rewrite)
 
@@ -168,7 +201,7 @@ def renumber_snapshot_graphs(snapshot: Any, make_rewrite: RewriteFactory) -> Non
         key = id(raw)
         if key not in replaced:
             if type(raw) is PendingGraph and not raw.decoded:
-                replaced[key] = _wrap(raw, make_rewrite)
+                replaced[key] = _wrap(raw, pending_decoder(owner, name), make_rewrite)
             else:
                 value = raw.resolve() if type(raw) is PendingGraph else raw
                 replaced[key] = renumber_graph(value, make_rewrite)

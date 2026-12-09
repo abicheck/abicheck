@@ -106,6 +106,18 @@ def test_identical_content_still_gets_both_digests() -> None:
     assert same_persisted_content(_snap(), _snap())
 
 
+def test_a_persisted_reliability_difference_skips_serialization(monkeypatch) -> None:
+    from abicheck.storage import snapshot_encode
+
+    old, new = _snap(), _snap()
+    new.stale_fact_families = frozenset({"inline"})
+    assert digest(old) != digest(new)
+    monkeypatch.setattr(
+        snapshot_encode, "snapshot_content_digest", lambda _: pytest.fail("serialized")
+    )
+    assert not same_persisted_content(old, new)
+
+
 @pytest.mark.parametrize("field", _VERBATIM_STR_FIELDS)
 def test_a_differing_field_skips_both_digests(field: str) -> None:
     # `same_persisted_content` (publication role) is unchanged: any differing

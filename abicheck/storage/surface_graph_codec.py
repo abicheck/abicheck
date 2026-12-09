@@ -164,7 +164,7 @@ def decode_surface_graph(d: dict[str, Any], snap: AbiSnapshot) -> None:
         load_payload = _constant(copy.deepcopy(raw))
     else:
         return
-    cell = PendingGraph(_graph_decoder(load_payload))
+    cell = PendingGraph(GraphPayloadDecoder(load_payload))
     set_pending_graph(snap, "surface_graph", cell)
     bs_dict = d.get("build_source")
     nested_source_graph_present = (
@@ -178,8 +178,18 @@ def _constant(value: Any) -> Callable[[], Any]:
     return lambda: value
 
 
-def _graph_decoder(load_payload: Callable[[], Any]) -> Callable[[], Any]:
-    def decode() -> Any:
+class GraphPayloadDecoder:
+    """Stored graph decoder that can inspect the compact table before rewriting."""
+
+    def __init__(
+        self,
+        load_payload: Callable[[], Any],
+        normalize: Callable[[dict[str, Any], Any], Any] | None = None,
+    ) -> None:
+        self.load_payload = load_payload
+        self.normalize = normalize
+
+    def __call__(self) -> Any:
         from ..model.graph_identity import identity_normalization_memo
         from ..model.source_graph import SourceGraphSummary
         from .malformed_document import malformed_document_errors
@@ -187,10 +197,10 @@ def _graph_decoder(load_payload: Callable[[], Any]) -> Callable[[], Any]:
         # Decoded on first graph access, outside the snapshot load's own
         # boundary: a malformed graph is a typed error here too.
         with malformed_document_errors("surface graph"):
-            payload = load_payload()
+            payload = self.load_payload()
             if is_graph_table(payload):
-                return decode_graph_table(payload)
-            with identity_normalization_memo():
-                return SourceGraphSummary.from_dict(payload)  # pre-v49 document
-
-    return decode
+                graph = decode_graph_table(payload)
+            else:
+                with identity_normalization_memo():
+                    graph = SourceGraphSummary.from_dict(payload)
+        return graph if self.normalize is None else self.normalize(payload, graph)
