@@ -41,13 +41,17 @@ def cross_check(
     *,
     clang: str = "clang",
     llvm_link: str = "llvm-link",
+    llvm_dis: str | None = None,
     timeout: float = 60,
 ) -> dict[str, Any]:
     """Return agreement, disagreement, or a per-tool refusal for one module."""
     path = path.resolve()
+    reader = "llvm_dis" if llvm_dis else "llvm_link"
     tools = {
         "clang": (clang, ["-S", "-emit-llvm", "-x", "ir", "-o", "-", str(path)]),
-        "llvm_link": (llvm_link, ["-S", str(path), "-o", "-"]),
+        reader: (llvm_dis, [str(path), "-o", "-"])
+        if llvm_dis
+        else (llvm_link, ["-S", str(path), "-o", "-"]),
     }
     observations: dict[str, dict[str, Any]] = {}
     inventories = {}
@@ -66,6 +70,12 @@ def cross_check(
             }
             continue
         ir = output.read_text(encoding="utf-8")
+        if not ir.strip():
+            observations[name] = {
+                "status": "unparsed",
+                "reason": "decoder emitted no LLVM IR",
+            }
+            continue
         try:
             functions, kernels = _inventory(ir)
         except ValueError as error:
@@ -78,7 +88,7 @@ def cross_check(
             "kernels": len(kernels),
             "step": step.to_json(),
         }
-        if name == "llvm_link" and (match := _TRIPLE.search(ir)) is not None:
+        if name == reader and (match := _TRIPLE.search(ir)) is not None:
             target = match[1]
 
     result: dict[str, Any] = {
@@ -90,21 +100,21 @@ def cross_check(
         return result
 
     clang_functions, clang_kernels = inventories["clang"]
-    link_functions, link_kernels = inventories["llvm_link"]
-    if (clang_functions, clang_kernels) == (link_functions, link_kernels):
+    reader_functions, reader_kernels = inventories[reader]
+    if (clang_functions, clang_kernels) == (reader_functions, reader_kernels):
         result.update(
             status="agreed",
-            functions=sorted(link_functions),
-            kernels=sorted(link_kernels),
+            functions=sorted(reader_functions),
+            kernels=sorted(reader_kernels),
         )
     else:
         result.update(
             status="disagreed",
-            clang_only_functions=sorted(clang_functions - link_functions),
-            llvm_link_only_functions=sorted(link_functions - clang_functions),
-            clang_only_kernels=sorted(clang_kernels - link_kernels),
-            llvm_link_only_kernels=sorted(link_kernels - clang_kernels),
+            clang_only_functions=sorted(clang_functions - reader_functions),
+            clang_only_kernels=sorted(clang_kernels - reader_kernels),
         )
+        result[f"{reader}_only_functions"] = sorted(reader_functions - clang_functions)
+        result[f"{reader}_only_kernels"] = sorted(reader_kernels - clang_kernels)
     return result
 
 
@@ -113,7 +123,11 @@ def main() -> int:
     parser.add_argument("bitcode", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--clang", default="clang")
-    parser.add_argument("--llvm-link", default="llvm-link")
+    reader = parser.add_mutually_exclusive_group()
+    reader.add_argument("--llvm-link", default="llvm-link")
+    reader.add_argument(
+        "--llvm-dis", help="Use a disassembler for the second inventory"
+    )
     parser.add_argument("--timeout", type=float, default=60)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -122,6 +136,7 @@ def main() -> int:
         args.out,
         clang=args.clang,
         llvm_link=args.llvm_link,
+        llvm_dis=args.llvm_dis,
         timeout=args.timeout,
     )
     (args.out / "receipt.json").write_text(

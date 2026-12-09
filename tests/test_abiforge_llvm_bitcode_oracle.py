@@ -10,9 +10,13 @@ from abiforge.run.llvm_bitcode_oracle import cross_check
 
 
 @pytest.mark.integration
-def test_bitcode_oracle_names_device_kernel_and_distinguishes_invalid_input(tmp_path):
-    if any(shutil.which(tool) is None for tool in ("clang", "llvm-link")):
-        pytest.skip("requires clang and llvm-link")
+@pytest.mark.parametrize("reader", ["llvm-link", "llvm-dis"])
+def test_bitcode_oracle_names_device_kernel_and_distinguishes_invalid_input(
+    tmp_path, reader
+):
+    if any(shutil.which(tool) is None for tool in ("clang", reader)):
+        pytest.skip(f"requires clang and {reader}")
+    options = {"llvm_dis": reader} if reader == "llvm-dis" else {}
     bitcode = tmp_path / "kernel.bc"
     subprocess.run(
         [
@@ -31,14 +35,18 @@ def test_bitcode_oracle_names_device_kernel_and_distinguishes_invalid_input(tmp_
         text=True,
         check=True,
     )
-    result = cross_check(bitcode, tmp_path / "valid")
+    result = cross_check(bitcode, tmp_path / "valid", **options)
     assert result["status"] == "agreed"
     assert result["kernels"] == ["advance"]
     assert "advance" in result["functions"]
     assert result["target"] == "spir64-unknown-unknown"
 
     bitcode.write_bytes(b"BC\xc0\xde")
-    invalid = cross_check(bitcode, tmp_path / "invalid")
+    invalid = cross_check(bitcode, tmp_path / "invalid", **options)
     assert invalid["status"] == "incomplete"
-    assert all(tool["status"] == "refused" for tool in invalid["tools"].values())
+    assert invalid["tools"]["clang"]["status"] == "refused"
+    assert invalid["tools"][reader.replace("-", "_")]["status"] in {
+        "refused",
+        "unparsed",
+    }
     assert "functions" not in invalid

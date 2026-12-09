@@ -2736,10 +2736,10 @@ python -m abiforge.run.elf_export_accounting OLD.so NEW.so --out RESULTS
 ```
 
 For LLVM bitcode, compare the function-definition and direct kernel names
-printed by Clang and llvm-link. Use binaries compatible with the bitcode
-producer. The receipt preserves each tool's status and the target triple
-reported by llvm-link. The two tools share LLVM's reader. Their agreement
-covers names only.
+printed by Clang and llvm-link. Use `--llvm-dis` with a compatible disassembler
+to inventory bitcode that can be disassembled but fails the linker's verification.
+The receipt preserves each tool's status and the target triple reported by the
+second tool. Both tools share LLVM's reader. Their agreement covers names only.
 
 ```sh
 python -m abiforge.run.llvm_bitcode_oracle MODULE.bc --out RESULTS
