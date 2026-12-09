@@ -390,6 +390,16 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "reserved_fields": frozenset({"used_reserved_field"}),
         "runtime_requirements": frozenset({"sanitizer_runtime_required"}),
+        "llvm_bitcode": frozenset(
+            {
+                "calling_convention_changed",
+                "func_added",
+                "func_params_changed",
+                "func_removed",
+                "func_return_changed",
+                "target_isa_changed",
+            }
+        ),
         "standalone_spirv": frozenset(
             {
                 "sycl_device_export_removed",

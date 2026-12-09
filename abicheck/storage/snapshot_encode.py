@@ -415,6 +415,8 @@ def snapshot_to_dict(snap: AbiSnapshot) -> dict[str, Any]:
     refuse_lossy_flattening(snap)
     if snap.standalone_spirv is not None:
         raise SnapshotError("Standalone SPIR-V requires a sectioned snapshot")
+    if snap.llvm_bitcode is not None:
+        raise SnapshotError("LLVM bitcode requires a sectioned snapshot")
     _refuse_macho_object_sizes(snap)
     return _snapshot_to_dict(snap, _encode_value)
 

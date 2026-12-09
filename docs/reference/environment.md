@@ -135,6 +135,12 @@ when both are set.
 
 ---
 
+## LLVM bitcode
+
+| Variable | Values | Default | Effect | Module |
+|----------|--------|---------|--------|--------|
+| `ABICHECK_LLVM_LIBRARY` | path to a libLLVM shared library | installed LLVM libraries tried by version | Selects the reader for standalone LLVM bitcode. Use the version compatible with the bitcode producer. | `extract/llvm_bitcode.py` |
+
 ## Progress output
 
 | Variable | Values | Default | Effect | Module |

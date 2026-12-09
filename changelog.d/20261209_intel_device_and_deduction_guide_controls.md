@@ -4,6 +4,7 @@
 - Report removed standalone SPIR-V function exports and changes to their known signatures, including signed and unsigned parameter extension.
 - Compare explicit OpenCL SPIR-V sub-group widths and report increases in shared local memory size or named barrier count.
 - Compare kernel arguments and execution requirements from fully readable legacy DPC++ images without host registration properties.
+- Extract and compare standalone LLVM bitcode function ABI with a compatible libLLVM.
 
 ### Fixed
 

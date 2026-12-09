@@ -1,0 +1,203 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Read LLVM function ABI with a version-matched libLLVM in a child process."""
+
+from __future__ import annotations
+
+import ctypes as c
+import json
+import os
+import re
+import sys
+from dataclasses import asdict
+
+from ..model.llvm_bitcode import LlvmBitcodeModule, LlvmFunctionAbi, LlvmValueAbi
+
+_CALL_ATTRIBUTES = (
+    "align",
+    "allocalign",
+    "allocptr",
+    "byref",
+    "byval",
+    "inalloca",
+    "inreg",
+    "nest",
+    "noundef",
+    "preallocated",
+    "returned",
+    "signext",
+    "sret",
+    "swiftasync",
+    "swifterror",
+    "swiftself",
+    "zeroext",
+)
+_PTR, _UINT, _STR, _SIZE = c.c_void_p, c.c_uint, c.c_char_p, c.c_size_t
+_UNQUOTED_NAME = re.compile(rb"[-A-Za-z0-9$._]+")
+
+
+def _load_library(path: str) -> c.CDLL:
+    llvm = c.CDLL(path)
+    ptr_out = c.POINTER(_PTR)
+    signatures = {
+        "LLVMContextCreate": (_PTR,),
+        "LLVMContextDispose": (None, _PTR),
+        "LLVMCreateMemoryBufferWithContentsOfFile": (c.c_int, _STR, ptr_out, ptr_out),
+        "LLVMDisposeMemoryBuffer": (None, _PTR),
+        "LLVMParseBitcodeInContext2": (c.c_int, _PTR, _PTR, ptr_out),
+        "LLVMDisposeModule": (None, _PTR),
+        "LLVMGetTarget": (_STR, _PTR),
+        "LLVMGetDataLayoutStr": (_STR, _PTR),
+        "LLVMGetFirstFunction": (_PTR, _PTR),
+        "LLVMGetNextFunction": (_PTR, _PTR),
+        "LLVMIsDeclaration": (c.c_int, _PTR),
+        "LLVMGetValueName2": (_PTR, _PTR, c.POINTER(_SIZE)),
+        "LLVMGlobalGetValueType": (_PTR, _PTR),
+        "LLVMGetReturnType": (_PTR, _PTR),
+        "LLVMCountParamTypes": (_UINT, _PTR),
+        "LLVMGetParamTypes": (None, _PTR, ptr_out),
+        "LLVMIsFunctionVarArg": (c.c_int, _PTR),
+        "LLVMPrintTypeToString": (_PTR, _PTR),
+        "LLVMDisposeMessage": (None, _PTR),
+        "LLVMGetFunctionCallConv": (_UINT, _PTR),
+        "LLVMGetLinkage": (_UINT, _PTR),
+        "LLVMGetVisibility": (_UINT, _PTR),
+        "LLVMGetAttributeCountAtIndex": (_UINT, _PTR, _UINT),
+        "LLVMGetAttributesAtIndex": (None, _PTR, _UINT, ptr_out),
+        "LLVMGetEnumAttributeKindForName": (_UINT, _STR, _SIZE),
+        "LLVMIsEnumAttribute": (c.c_int, _PTR),
+        "LLVMIsTypeAttribute": (c.c_int, _PTR),
+        "LLVMGetEnumAttributeKind": (_UINT, _PTR),
+        "LLVMGetEnumAttributeValue": (c.c_uint64, _PTR),
+        "LLVMGetTypeAttributeValue": (_PTR, _PTR),
+    }
+    for name, (result, *parameters) in signatures.items():
+        fn = getattr(llvm, name)
+        fn.restype = result
+        fn.argtypes = parameters
+    return llvm
+
+
+def _type_spelling(llvm: c.CDLL, value: int) -> str:
+    text = llvm.LLVMPrintTypeToString(value)
+    try:
+        return c.string_at(text).decode("utf-8", "backslashreplace")
+    finally:
+        llvm.LLVMDisposeMessage(text)
+
+
+def _attribute_codes(llvm: c.CDLL) -> dict[int, str]:
+    codes = {
+        llvm.LLVMGetEnumAttributeKindForName(name.encode("ascii"), len(name)): name
+        for name in _CALL_ATTRIBUTES
+    }
+    codes.pop(0, None)
+    return codes
+
+
+def _llvm_name(name: bytes) -> str:
+    if _UNQUOTED_NAME.fullmatch(name):
+        return name.decode("ascii")
+    escaped = "".join(
+        chr(byte) if 32 <= byte < 127 and byte not in (34, 92) else f"\\{byte:02X}"
+        for byte in name
+    )
+    return f'"{escaped}"'
+
+
+def _reader_version(llvm: c.CDLL) -> tuple[int, int, int] | None:
+    version = getattr(llvm, "LLVMGetVersion", None)
+    if version is None:
+        return None
+    version.argtypes = [c.POINTER(_UINT)] * 3
+    version.restype = None
+    major, minor, patch = _UINT(), _UINT(), _UINT()
+    version(c.byref(major), c.byref(minor), c.byref(patch))
+    return major.value, minor.value, patch.value
+
+
+def _slot(
+    llvm: c.CDLL, fn: int, slot: int, value: int, codes: dict[int, str]
+) -> LlvmValueAbi:
+    size = llvm.LLVMGetAttributeCountAtIndex(fn, slot)
+    attributes = {}
+    entries = (_PTR * size)()
+    if size:
+        llvm.LLVMGetAttributesAtIndex(fn, slot, entries)
+    for attribute in entries:
+        typed = llvm.LLVMIsTypeAttribute(attribute)
+        if not typed and not llvm.LLVMIsEnumAttribute(attribute):
+            continue
+        name = codes.get(llvm.LLVMGetEnumAttributeKind(attribute))
+        if name is not None:
+            attributes[name] = (
+                _type_spelling(llvm, llvm.LLVMGetTypeAttributeValue(attribute))
+                if typed
+                else llvm.LLVMGetEnumAttributeValue(attribute)
+            )
+    return LlvmValueAbi(_type_spelling(llvm, value), tuple(sorted(attributes.items())))
+
+
+def _function(llvm: c.CDLL, fn: int, codes: dict[int, str]) -> LlvmFunctionAbi:
+    signature = llvm.LLVMGlobalGetValueType(fn)
+    params = (_PTR * llvm.LLVMCountParamTypes(signature))()
+    if params:
+        llvm.LLVMGetParamTypes(signature, params)
+    return LlvmFunctionAbi(
+        _slot(llvm, fn, 0, llvm.LLVMGetReturnType(signature), codes),
+        tuple(_slot(llvm, fn, i, value, codes) for i, value in enumerate(params, 1)),
+        bool(llvm.LLVMIsFunctionVarArg(signature)),
+        llvm.LLVMGetFunctionCallConv(fn),
+        llvm.LLVMGetLinkage(fn),
+        llvm.LLVMGetVisibility(fn),
+    )
+
+
+def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
+    context = llvm.LLVMContextCreate()
+    buffer, module, error = _PTR(), _PTR(), _PTR()
+    try:
+        if llvm.LLVMCreateMemoryBufferWithContentsOfFile(
+            os.fsencode(path), c.byref(buffer), c.byref(error)
+        ):
+            raise ValueError(c.string_at(error).decode("utf-8", "replace"))
+        if llvm.LLVMParseBitcodeInContext2(context, buffer, c.byref(module)):
+            raise ValueError("LLVM could not decode the bitcode module")
+        definitions = {}
+        codes, length = _attribute_codes(llvm), _SIZE()
+        fn = llvm.LLVMGetFirstFunction(module)
+        while fn:
+            if not llvm.LLVMIsDeclaration(fn):
+                value = llvm.LLVMGetValueName2(fn, c.byref(length))
+                name = _llvm_name(c.string_at(value, length.value))
+                if name in definitions:
+                    raise ValueError("LLVM module has a repeated function name")
+                definitions[name] = _function(llvm, fn, codes)
+            fn = llvm.LLVMGetNextFunction(fn)
+        return LlvmBitcodeModule(
+            llvm.LLVMGetTarget(module).decode("ascii"),
+            llvm.LLVMGetDataLayoutStr(module).decode("ascii"),
+            definitions,
+            _reader_version(llvm),
+        )
+    finally:
+        if module.value:
+            llvm.LLVMDisposeModule(module)
+        if buffer.value:
+            llvm.LLVMDisposeMemoryBuffer(buffer)
+        if error.value:
+            llvm.LLVMDisposeMessage(error)
+        llvm.LLVMContextDispose(context)
+
+
+def main() -> int:
+    try:
+        library, path = sys.argv[1:]
+        sys.stdout.write(json.dumps(asdict(_read(_load_library(library), path))))
+    except (AttributeError, OSError, ValueError) as exc:
+        sys.stderr.write(f"{exc}\n")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

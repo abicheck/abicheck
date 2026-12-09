@@ -54,6 +54,7 @@ if TYPE_CHECKING:
     from .extraction_scope import ExtractionScope
     from .identity import EntityId
     from .kabi_facts import KabiMetadata
+    from .llvm_bitcode import LlvmBitcodeModule
     from .macho_facts import MachoMetadata
     from .pe_facts import PeMetadata
     from .python_facts import (
@@ -326,9 +327,9 @@ class AbiSnapshot:
     # their historical position, so the wire format is unchanged.
     stale_fact_families: frozenset[str] = field(default=frozenset(), kw_only=True)
 
-    # Set by the dumper or detected from format-specific metadata.
     platform: str | None = None
     standalone_spirv: SpirvEntryPoints | None = field(default=None, kw_only=True)
+    llvm_bitcode: LlvmBitcodeModule | None = field(default=None, kw_only=True)
 
     # Phase 4: language profile — detected from symbol mangling / extern "C" annotations.
     # None = unknown / mixed / not yet detected.

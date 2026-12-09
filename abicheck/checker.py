@@ -28,6 +28,7 @@ from . import (
 )
 from .checker_types import DiffResult
 from .comparability import check_contracts_comparable, comparability_outcome
+from .compare import llvm_bitcode  # noqa: F401
 from .compare.debug_layout_view import (
     advanced_dwarf_support,
     debug_layout_view as _debug_layout_view,
@@ -309,15 +310,9 @@ def _apply_surface_metrics(
     if not visible:
         return kept, current_verdict
     kept.extend(visible)
-    # These roll-ups are COMPATIBLE, never breaking, but they are still
-    # changes: appending them after `verdict` was computed above would leave
-    # a NO_CHANGE verdict alongside e.g. a `public_surface_grew` finding,
-    # making the CLI/JSON summary inconsistent with the finding set. Recompute
-    # so NO_CHANGE flips to COMPATIBLE when the only findings are these
-    # roll-ups (ADR-027 review). ADR-068 plan F-9 (Codex review, PR #1172,
-    # round 13): must exclude a RESOLVED cross-source finding the same way
-    # the first `all_unsuppressed` computation in `compare()` does -- see
-    # `_verdict_scored_population`'s own docstring.
+    # These roll-ups can turn NO_CHANGE into COMPATIBLE. Rescore the same
+    # eligible population as the first verdict, excluding resolved cross-source
+    # findings (ADR-027 and ADR-068 F-9).
     return kept, _compute_verdict_for(
         _verdict_scored_population(kept, verdict_redundant),
         policy,

@@ -236,6 +236,8 @@
       "abicheck/extract/headers/toolchain.py": "9dfc6f0e091a65d53b62a37c59a68394331f7901b469a30253ae6c0be37ebe3a",
       "abicheck/extract/headers/using_enum.py": "9513d59d00cb288a4c980e3e522d145bab2594f47fff8cddaa425dcb2103d6eb",
       "abicheck/extract/library_export_facts.py": "02f4f9bdc8ed4ec7215c3f40e4d4183e695d304c44f0ccaa44ec4cd18b72a927",
+      "abicheck/extract/llvm_bitcode.py": "709b9ab101f766c797d1e8cec2941787c8dda852fbbd2d8a3632dd5dba6d2b07",
+      "abicheck/extract/llvm_bitcode_reader.py": "1ce4813a443ce74bb3ae988d96ace6ffe8eb0fc9ac5591019e425db3efabeee2",
       "abicheck/extract/macho_build_signals.py": "c277bfdd55f26aae61af66c8fa6c5cdc5fa45acc49a3ae513af5899417db88bb",
       "abicheck/extract/macho_debug.py": "b0dd120827d3a8f7e4b4add6a197a06df8efcecfa3b92d482c892954cd0b6256",
       "abicheck/extract/macho_dsym.py": "56c2ca93a16bdad453a524122078931b80b629ff5a2a835de6ff21139c78ac7f",
@@ -305,14 +307,14 @@
       "abicheck/symvers_metadata.py": "372737765cd132e6e87ed891dd465d2958e04debbef774e45212ceb3036871cb",
       "abicheck/type_metadata.py": "9997189de8dac522fd1db8be5ae491d811139503f83abaaded89038eb4aa9cdf",
       "abicheck/workflows/dump/elf_fallback.py": "31947cad933371a0d3863476ad34e1f9e3e60f8474b2eddbe161fdc1182eb2fa",
-      "abicheck/workflows/dump/formats.py": "9696392be10f2cd75581f3421d3965d2ecdb7c173e0cb681fe882be6153f95cd",
+      "abicheck/workflows/dump/formats.py": "bbe204ee6a87dfb1b589d9bbc9a21ac5f9c475f5133678685f46e09f22ae2d3a",
       "abicheck/workflows/dump/macho.py": "ee301926fd430c4eed3128e75b07fc494805ff76d0b2acbcd83fa7a8fc9f424e",
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "6f1bdb8e647dadb5eaaa138b7c42a91e4504b17b87c73fee78062fa278ee432f",
+    "fingerprint": "6e7601d29f62fc4471b3e1ec417e39695321c5f3ec6c904478dda1a06e50537f",
     "generation": 145,
-    "reason": "Capture named fields backed by unnamed C and C++ aggregates"
+    "reason": "Read standalone LLVM bitcode function ABI"
   },
   "resolver": {
     "files": {

@@ -65,8 +65,8 @@ from .record_extension_values import (
     RECORD_EXTENSION_FIELDS as _RECORD_FACTS,
     capture_record_values,
 )
+from .standalone_module_facts import apply_standalone_modules, sync_standalone_modules
 from .sycl_extension_facts import (
-    STANDALONE_SPIRV,
     apply_sycl_elf_facts,
     sync_sycl_elf_facts,
 )
@@ -362,8 +362,7 @@ def sync_model_extension_facts(snap: Any) -> None:
     """Record model extension facts before writing or digesting the snapshot."""
     sync_export_read_fact(snap)
     sync_macho_sizes_fact(snap)
-    if snap.standalone_spirv is not None:
-        write_extension_fact(snap, STANDALONE_SPIRV, snap.standalone_spirv)
+    sync_standalone_modules(snap, write_extension_fact)
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
         if elf.rtti_access is None:
@@ -668,11 +667,11 @@ def apply_model_extension_facts(snap: Any) -> None:
     _apply_bitfield_units(snap)
     apply_export_read_fact(snap)
     apply_macho_sizes_fact(snap)
-    spirv = read_extension_fact(snap, STANDALONE_SPIRV)
-    if spirv.status is FactStatus.PRESENT:
-        snap.standalone_spirv = spirv.value
-    elif spirv.status is FactStatus.FAILED and _blocked_reason(snap, "binary") is None:
-        raise SnapshotError("snapshot's standalone SPIR-V inventory is unreadable")
+    apply_standalone_modules(
+        snap,
+        read_extension_fact,
+        binary_blocked=_blocked_reason(snap, "binary") is not None,
+    )
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
         access = read_extension_fact(snap, ELF_RTTI_ACCESS)

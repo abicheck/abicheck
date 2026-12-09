@@ -57,6 +57,19 @@ for why those last two are independent axes, not one.
 
 ---
 
+## Standalone LLVM bitcode
+
+Use `abicheck dump` or `abicheck compare` on standalone bitcode files. The
+reader needs a [compatible libLLVM](environment.md#llvm-bitcode). Snapshots
+include function definitions, calling conventions, target triples, data
+layouts, and selected return and parameter passing attributes. Comparing
+modules with a common target and data layout checks changes to linkable
+function definitions. Saved snapshots carry the extracted facts.
+
+```bash
+abicheck compare old.bc new.bc
+```
+
 ## Validation status (what is actually exercised in CI)
 
 The matrices above describe *intended* capability. The depth of **automated

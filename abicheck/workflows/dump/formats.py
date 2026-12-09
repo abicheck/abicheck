@@ -197,6 +197,26 @@ class SpirvAdapter:
         )
 
 
+class LlvmBitcodeAdapter:
+    """Standalone LLVM bitcode with its own target and calling conventions."""
+
+    format = "llvm-bitcode"
+
+    def extract(self, request: NativeExtractRequest) -> AbiSnapshot:
+        from ...errors import ValidationError
+        from ...extract.llvm_bitcode import read_llvm_bitcode
+        from ...model import AbiSnapshot
+
+        if request.headers or request.dump_manifest is not None or request.dwarf_only:
+            raise ValidationError("LLVM bitcode does not accept host headers or DWARF")
+        return AbiSnapshot(
+            library=request.path.name,
+            version=request.version,
+            platform=self.format,
+            llvm_bitcode=read_llvm_bitcode(request.path),
+        )
+
+
 #: PE and Mach-O. The ELF adapter lives with its extractor in
 #: ``workflows.dump.native``, which composes the full registry
 #: (``workflows.dump.native.FORMAT_ADAPTERS``).
@@ -204,4 +224,5 @@ DEFAULT_ADAPTERS: Mapping[str, BinaryFormatAdapter] = {
     "pe": PeAdapter(),
     "macho": MachoAdapter(),
     "spirv": SpirvAdapter(),
+    "llvm-bitcode": LlvmBitcodeAdapter(),
 }

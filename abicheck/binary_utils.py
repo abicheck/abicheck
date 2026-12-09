@@ -68,7 +68,7 @@ _MAX_LINKER_SCRIPT_HOPS = 32
 def classify_magic(magic: bytes) -> str | None:
     """Classify binary format from the first 4 (or more) magic bytes.
 
-    Returns ``'elf'``, ``'pe'``, ``'macho'``, ``'spirv'``, or ``None``.
+    Returns ``'elf'``, ``'pe'``, ``'macho'``, ``'spirv'``, ``'llvm-bitcode'`` or ``None``.
     """
     if len(magic) >= 4 and magic[:4] == b"\x7fELF":
         return "elf"
@@ -78,6 +78,8 @@ def classify_magic(magic: bytes) -> str | None:
         return "macho"
     if magic[:4] in (b"\x03\x02\x23\x07", b"\x07\x23\x02\x03"):
         return "spirv"
+    if magic[:4] in (b"BC\xc0\xde", b"\xde\xc0\x17\x0b"):
+        return "llvm-bitcode"
     return None
 
 

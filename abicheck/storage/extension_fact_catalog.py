@@ -71,7 +71,8 @@ from .record_extension_values import (
     RECORD_CALL_TRAITS,
     RECORD_EXTENSION_FIELDS,
 )
-from .sycl_extension_facts import ELF_SYCL_FACTS, STANDALONE_SPIRV
+from .standalone_module_facts import STANDALONE_MODULE_FACTS
+from .sycl_extension_facts import ELF_SYCL_FACTS
 
 __all__ = [
     "BINARY_PURITY",
@@ -776,7 +777,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CLASS_TEMPLATE_DEFINED,
         ELF_RTTI_ACCESS,
         *ELF_SYCL_FACTS,
-        STANDALONE_SPIRV,
+        *(fact for _, fact in STANDALONE_MODULE_FACTS),
         ELF_VTT_ENTRIES,
         EXPORT_READ,
         FINAL_MEMBER_FUNCTIONS,
