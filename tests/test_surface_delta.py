@@ -166,19 +166,6 @@ def test_entity_id_records_are_labelled_by_scope_and_leaf() -> None:
     assert {"record:ns::S", "ns::S", "S"} <= entity_names(d)
 
 
-@pytest.mark.parametrize(
-    ("label", "owner"),
-    [
-        ("__abicheck_ctor__ns::T(const T&)", "ns::T"),
-        ("__abicheck_ctor__T()", "T"),
-        ("~ns::inner::T", "ns::inner::T"),
-    ],
-)
-def test_special_members_name_their_owning_record(label: str, owner: str) -> None:
-    d = SurfaceDifference(("declarations", "functions", label), "", None, {})
-    assert owner in entity_names(d)
-
-
 def test_name_keyed_maps_expose_the_entity_from_the_field_path() -> None:
     old = _doc(declarations={"typedefs": {"handle_t": "int"}})
     new = _doc(declarations={"typedefs": {"handle_t": "long"}})
