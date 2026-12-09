@@ -11,7 +11,15 @@ from typing import Any
 from abiforge.checkers.tools import run_tool
 
 _OLD = """
+target datalayout = "e-p:64:64-i64:64"
 target triple = "x86_64-unknown-linux-gnu"
+
+%inner = type { i32 }
+%outer = type { [2 x %inner], i32 }
+@storage = global %outer zeroinitializer
+%fields = type { i64, i32 }
+@reordered = global [1 x %fields] zeroinitializer
+@opaque_pointer = global ptr null
 
 @payload = global i8 0
 @gone_object = global i64 0
@@ -27,7 +35,15 @@ define weak void @removed() { ret void }
 define internal void @local() { ret void }
 """
 _NEW = """
+target datalayout = "e-p:64:64-i64:64"
 target triple = "x86_64-unknown-linux-gnu"
+
+%inner = type { i64 }
+%outer = type { [2 x %inner], i32 }
+@storage = global %outer zeroinitializer
+%fields = type { i32, i64 }
+@reordered = global [1 x %fields] zeroinitializer
+@opaque_pointer = global ptr null
 
 @payload = global i16 0
 @added_object = global i64 0
@@ -51,6 +67,8 @@ EXPECTED = {
     ("var_became_const", "qualified"),
     ("var_removed", "gone_object"),
     ("var_type_changed", "payload"),
+    ("var_type_changed", "reordered"),
+    ("var_type_changed", "storage"),
     ("var_type_changed", "threaded"),
 }
 

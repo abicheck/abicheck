@@ -9,7 +9,24 @@ from click.testing import CliRunner
 
 from abicheck.cli import main
 from abicheck.extract.llvm_bitcode import _library_candidates
+from abicheck.storage.llvm_bitcode_facts import decode_llvm_bitcode
 from abiforge.run.llvm_bitcode import replay
+
+
+def test_llvm_global_layout_is_optional_in_stored_records() -> None:
+    stored = {
+        "target": "x86_64-unknown-linux-gnu",
+        "data_layout": "e-p:64:64-i64:64",
+        "definitions": {},
+        "globals": {"storage": ["i64", False, 0, 0, 0, 0, 0]},
+    }
+    legacy = decode_llvm_bitcode(stored)
+    current = decode_llvm_bitcode(
+        {**stored, "global_layouts": {"storage": [8, 8, "i64"]}}
+    )
+    assert legacy.globals == current.globals
+    assert legacy.global_layouts is None
+    assert current.global_layouts == {"storage": (8, 8, "i64")}
 
 
 @pytest.mark.integration

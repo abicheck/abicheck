@@ -43,6 +43,12 @@ class LlvmGlobalAbi(NamedTuple):
         return self.linkage == 14 or self.linkage in _LINKABLE  # CommonLinkage
 
 
+class LlvmObjectLayout(NamedTuple):
+    size_bytes: int
+    alignment_bytes: int
+    members: str
+
+
 @dataclass(frozen=True, slots=True)
 class LlvmBitcodeModule:
     target: str
@@ -50,3 +56,4 @@ class LlvmBitcodeModule:
     definitions: dict[str, LlvmFunctionAbi]
     reader_version: tuple[int, int, int] | None = None
     globals: dict[str, LlvmGlobalAbi] | None = None
+    global_layouts: dict[str, LlvmObjectLayout] | None = None

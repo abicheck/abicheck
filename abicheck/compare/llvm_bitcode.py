@@ -7,7 +7,13 @@ from ..detector_registry import registry
 from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.llvm_bitcode import LlvmFunctionAbi, LlvmGlobalAbi, LlvmValueAbi
+from ..model.llvm_bitcode import (
+    LlvmBitcodeModule,
+    LlvmFunctionAbi,
+    LlvmGlobalAbi,
+    LlvmObjectLayout,
+    LlvmValueAbi,
+)
 from ..model.snapshot import AbiSnapshot
 
 
@@ -64,24 +70,37 @@ def _object_type(value: LlvmGlobalAbi) -> tuple[str, int, int]:
     return value.spelling, value.address_space, value.thread_local_mode
 
 
-def _object_spelling(value: LlvmGlobalAbi) -> str:
-    return (
+def _object_spelling(value: LlvmGlobalAbi, layout: LlvmObjectLayout | None) -> str:
+    spelling = (
         f"{value.spelling} addrspace({value.address_space}) "
         f"thread_local_mode({value.thread_local_mode})"
     )
+    if layout is not None:
+        return (
+            f"{spelling}, size {layout.size_bytes} bytes, "
+            f"ABI alignment {layout.alignment_bytes}, layout {layout.members}"
+        )
+    return spelling
 
 
 def _matched_object_changes(
-    name: str, before: LlvmGlobalAbi, after: LlvmGlobalAbi
+    name: str,
+    before: LlvmGlobalAbi,
+    after: LlvmGlobalAbi,
+    old_layout: LlvmObjectLayout | None,
+    new_layout: LlvmObjectLayout | None,
 ) -> list[Change]:
     changes = []
-    if _object_type(before) != _object_type(after):
+    layout_changed = (
+        old_layout is not None and new_layout is not None and old_layout != new_layout
+    )
+    if _object_type(before) != _object_type(after) or layout_changed:
         changes.append(
             make_change(
                 ChangeKind.VAR_TYPE_CHANGED,
                 symbol=name,
-                old=_object_spelling(before),
-                new=_object_spelling(after),
+                old=_object_spelling(before, old_layout),
+                new=_object_spelling(after, new_layout),
             )
         )
     if before.constant != after.constant:
@@ -108,13 +127,17 @@ def _matched_object_changes(
     return changes
 
 
-def _object_changes(
-    old: dict[str, LlvmGlobalAbi] | None, new: dict[str, LlvmGlobalAbi] | None
-) -> list[Change]:
-    if old is None or new is None:
+def _object_changes(old: LlvmBitcodeModule, new: LlvmBitcodeModule) -> list[Change]:
+    if old.globals is None or new.globals is None:
         return []
-    previous = {name: item for name, item in old.items() if item.externally_linkable}
-    current = {name: item for name, item in new.items() if item.externally_linkable}
+    previous = {
+        name: item for name, item in old.globals.items() if item.externally_linkable
+    }
+    current = {
+        name: item for name, item in new.globals.items() if item.externally_linkable
+    }
+    old_layouts = old.global_layouts or {}
+    new_layouts = new.global_layouts or {}
     changes = [
         make_change(
             ChangeKind.VAR_REMOVED,
@@ -132,7 +155,15 @@ def _object_changes(
         for name in sorted(current.keys() - previous.keys())
     )
     for name in sorted(previous.keys() & current.keys()):
-        changes.extend(_matched_object_changes(name, previous[name], current[name]))
+        changes.extend(
+            _matched_object_changes(
+                name,
+                previous[name],
+                current[name],
+                old_layouts.get(name),
+                new_layouts.get(name),
+            )
+        )
     return changes
 
 
@@ -175,4 +206,4 @@ def _diff_llvm_bitcode(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     )
     for name in sorted(previous.keys() & current.keys()):
         changes.extend(_type_changes(name, previous[name], current[name]))
-    return changes + _object_changes(before.globals, after.globals)
+    return changes + _object_changes(before, after)

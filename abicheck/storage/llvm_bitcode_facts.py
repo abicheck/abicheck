@@ -10,6 +10,7 @@ from ..model.llvm_bitcode import (
     LlvmBitcodeModule,
     LlvmFunctionAbi,
     LlvmGlobalAbi,
+    LlvmObjectLayout,
     LlvmValueAbi,
 )
 from .extension_fact_types import ExtensionFact, ReaderSemantics
@@ -70,12 +71,14 @@ def decode_llvm_bitcode(document: Any) -> LlvmBitcodeModule:
         functions[name] = LlvmFunctionAbi(
             _value_abi(row[0]), tuple(map(_value_abi, row[1])), *row[2:]
         )
+    globals_by_name = _global_objects(document.get("globals"))
     return LlvmBitcodeModule(
         target,
         layout,
         functions,
         (version[0], version[1], version[2]) if version is not None else None,
-        _global_objects(document.get("globals")),
+        globals_by_name,
+        _object_layouts(document.get("global_layouts"), globals_by_name),
     )
 
 
@@ -98,6 +101,32 @@ def _global_objects(data: Any) -> dict[str, LlvmGlobalAbi] | None:
             raise TypeError("invalid LLVM global object ABI record")
         objects[name] = LlvmGlobalAbi(*row)
     return objects
+
+
+def _object_layouts(
+    data: Any,
+    globals_by_name: dict[str, LlvmGlobalAbi] | None,
+) -> dict[str, LlvmObjectLayout] | None:
+    if data is None:
+        return None
+    if not isinstance(data, dict) or globals_by_name is None:
+        raise TypeError("invalid LLVM global object layout inventory")
+    layouts = {}
+    for name, row in data.items():
+        if (
+            name not in globals_by_name
+            or not isinstance(row, (list, tuple))
+            or len(row) != 3
+            or type(row[0]) is not int
+            or row[0] < 0
+            or type(row[1]) is not int
+            or row[1] < 1
+            or not isinstance(row[2], str)
+            or not row[2]
+        ):
+            raise TypeError("invalid LLVM global object layout record")
+        layouts[name] = LlvmObjectLayout(*row)
+    return layouts
 
 
 LLVM_BITCODE: ExtensionFact[LlvmBitcodeModule] = ExtensionFact(

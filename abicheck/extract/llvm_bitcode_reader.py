@@ -14,6 +14,7 @@ from ..model.llvm_bitcode import (
     LlvmBitcodeModule,
     LlvmFunctionAbi,
     LlvmGlobalAbi,
+    LlvmObjectLayout,
     LlvmValueAbi,
 )
 
@@ -38,6 +39,10 @@ _CALL_ATTRIBUTES = (
 )
 _PTR, _UINT, _STR, _SIZE = c.c_void_p, c.c_uint, c.c_char_p, c.c_size_t
 _UNQUOTED_NAME = re.compile(rb"[-A-Za-z0-9$._]+")
+# LLVMTypeKind values from llvm-c/Core.h. Scalable vectors and target
+# extension types have no portable fixed layout available through this API.
+_STRUCT, _ARRAY = 10, 11
+_FIXED_LEAVES = frozenset({1, 2, 3, 4, 5, 6, 8, 12, 13, 18})
 
 
 def _load_library(path: str) -> c.CDLL:
@@ -52,6 +57,7 @@ def _load_library(path: str) -> c.CDLL:
         "LLVMDisposeModule": (None, _PTR),
         "LLVMGetTarget": (_STR, _PTR),
         "LLVMGetDataLayoutStr": (_STR, _PTR),
+        "LLVMGetModuleDataLayout": (_PTR, _PTR),
         "LLVMGetFirstFunction": (_PTR, _PTR),
         "LLVMGetNextFunction": (_PTR, _PTR),
         "LLVMGetFirstGlobal": (_PTR, _PTR),
@@ -61,6 +67,15 @@ def _load_library(path: str) -> c.CDLL:
         "LLVMGetThreadLocalMode": (_UINT, _PTR),
         "LLVMTypeOf": (_PTR, _PTR),
         "LLVMGetPointerAddressSpace": (_UINT, _PTR),
+        "LLVMGetTypeKind": (_UINT, _PTR),
+        "LLVMTypeIsSized": (c.c_int, _PTR),
+        "LLVMGetNumContainedTypes": (_UINT, _PTR),
+        "LLVMGetSubtypes": (None, _PTR, ptr_out),
+        "LLVMIsPackedStruct": (c.c_int, _PTR),
+        "LLVMGetArrayLength2": (c.c_uint64, _PTR),
+        "LLVMABISizeOfType": (c.c_uint64, _PTR, _PTR),
+        "LLVMABIAlignmentOfType": (_UINT, _PTR, _PTR),
+        "LLVMOffsetOfElement": (c.c_uint64, _PTR, _PTR, _UINT),
         "LLVMIsDeclaration": (c.c_int, _PTR),
         "LLVMGetValueName2": (_PTR, _PTR, c.POINTER(_SIZE)),
         "LLVMGlobalGetValueType": (_PTR, _PTR),
@@ -164,8 +179,61 @@ def _function(llvm: c.CDLL, fn: int, codes: dict[int, str]) -> LlvmFunctionAbi:
     )
 
 
-def _global_objects(llvm: c.CDLL, module: c.c_void_p) -> dict[str, LlvmGlobalAbi]:
+def _fixed_layout(
+    llvm: c.CDLL,
+    target: int,
+    typ: int,
+    cache: dict[int, LlvmObjectLayout | None],
+) -> LlvmObjectLayout | None:
+    if typ in cache:
+        return cache[typ]
+    cache[typ] = None
+    kind = llvm.LLVMGetTypeKind(typ)
+    if kind in _FIXED_LEAVES:
+        shape = _type_spelling(llvm, typ)
+    elif kind in (_STRUCT, _ARRAY) and llvm.LLVMTypeIsSized(typ):
+        members = (_PTR * llvm.LLVMGetNumContainedTypes(typ))()
+        if members:
+            llvm.LLVMGetSubtypes(typ, members)
+        shapes = []
+        for member in members:
+            child = _fixed_layout(llvm, target, member, cache)
+            if child is None:
+                return None
+            shapes.append(child.members)
+        if kind == _STRUCT:
+            fields = ", ".join(
+                f"{llvm.LLVMOffsetOfElement(target, typ, index)}: {member}"
+                for index, member in enumerate(shapes)
+            )
+            shape = (
+                f"packed {{{fields}}}"
+                if llvm.LLVMIsPackedStruct(typ)
+                else f"{{{fields}}}"
+            )
+        else:
+            shape = f"[{llvm.LLVMGetArrayLength2(typ)} x {shapes[0]}]"
+    else:
+        return None
+    layout = LlvmObjectLayout(
+        llvm.LLVMABISizeOfType(target, typ),
+        llvm.LLVMABIAlignmentOfType(target, typ),
+        shape,
+    )
+    cache[typ] = layout
+    return layout
+
+
+def _global_objects(
+    llvm: c.CDLL,
+    module: c.c_void_p,
+    *,
+    has_layout: bool,
+) -> tuple[dict[str, LlvmGlobalAbi], dict[str, LlvmObjectLayout] | None]:
     objects = {}
+    layouts: dict[str, LlvmObjectLayout] | None = {} if has_layout else None
+    cache: dict[int, LlvmObjectLayout | None] = {}
+    target = llvm.LLVMGetModuleDataLayout(module) if has_layout else None
     length = _SIZE()
     current = llvm.LLVMGetFirstGlobal(module)
     while current:
@@ -174,8 +242,9 @@ def _global_objects(llvm: c.CDLL, module: c.c_void_p) -> dict[str, LlvmGlobalAbi
             name = _llvm_name(c.string_at(value, length.value))
             if name in objects:
                 raise ValueError("LLVM module has a repeated global object name")
+            typ = llvm.LLVMGlobalGetValueType(current)
             objects[name] = LlvmGlobalAbi(
-                _type_spelling(llvm, llvm.LLVMGlobalGetValueType(current)),
+                _type_spelling(llvm, typ),
                 bool(llvm.LLVMIsGlobalConstant(current)),
                 llvm.LLVMGetAlignment(current),
                 llvm.LLVMGetPointerAddressSpace(llvm.LLVMTypeOf(current)),
@@ -183,8 +252,14 @@ def _global_objects(llvm: c.CDLL, module: c.c_void_p) -> dict[str, LlvmGlobalAbi
                 llvm.LLVMGetLinkage(current),
                 llvm.LLVMGetVisibility(current),
             )
+            if (
+                layouts is not None
+                and target is not None
+                and (layout := _fixed_layout(llvm, target, typ, cache))
+            ):
+                layouts[name] = layout
         current = llvm.LLVMGetNextGlobal(current)
-    return objects
+    return objects, layouts
 
 
 def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
@@ -208,12 +283,15 @@ def _read(llvm: c.CDLL, path: str) -> LlvmBitcodeModule:
                     raise ValueError("LLVM module has a repeated function name")
                 definitions[name] = _function(llvm, fn, codes)
             fn = llvm.LLVMGetNextFunction(fn)
+        layout = llvm.LLVMGetDataLayoutStr(module).decode("ascii")
+        objects, object_layouts = _global_objects(llvm, module, has_layout=bool(layout))
         return LlvmBitcodeModule(
             llvm.LLVMGetTarget(module).decode("ascii"),
-            llvm.LLVMGetDataLayoutStr(module).decode("ascii"),
+            layout,
             definitions,
             _reader_version(llvm),
-            _global_objects(llvm, module),
+            objects,
+            object_layouts,
         )
     finally:
         if module.value:
