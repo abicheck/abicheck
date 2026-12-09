@@ -79,10 +79,12 @@ def _scalar_node(argument: dict[str, Any]) -> dict[str, Any] | None:
     parts = ast_inner(substitution)
     if (
         len(parts) == 2
+        and isinstance(parts[0], dict)
         and parts[0].get("kind") == "NonTypeTemplateParmDecl"
-        and parts[1].get("kind") == "DeclRefExpr"
+        and isinstance(operand := parts[1], dict)
+        and operand.get("kind") == "DeclRefExpr"
     ):
-        return parts[1]
+        return operand
     return None
 
 
