@@ -236,6 +236,7 @@ def diff_typedefs(
     *,
     exclude_stdlib_namespaces: bool,
     suppress_removed: bool,
+    suppress_added: bool = False,
     is_non_abi_surface_type: _SurfacePredicate,
     lambda_call_kinds: tuple[dict[str, str] | None, dict[str, str] | None] = (
         None,
@@ -245,7 +246,7 @@ def diff_typedefs(
     """Detect typedef removals, additions, base-type changes and version-
     sentinel rotations, reading only through the two indexes.
 
-    *exclude_stdlib_namespaces* / *suppress_removed* are the comparison-level
+    *exclude_stdlib_namespaces* / *suppress_removed* / *suppress_added* are the comparison-level
     decisions the caller already made (``model.stdlib_namespaces_excluded``
     and ``diff_types._removals_are_unconfirmed``); *is_non_abi_surface_type*
     is injected rather than imported so this module states no opinion about
@@ -264,13 +265,7 @@ def diff_typedefs(
     anonymous-scoped typedefs can share one leaf name. Picking an arbitrary
     representative per side (as an earlier version of this function did)
     could miss a real value change on whichever occurrence didn't become
-    the representative, silently reporting no change at all. Comparing the
-    sorted list of values under the alias on each side instead means a
-    real difference is always detected, even though *which* specific
-    occurrence changed remains genuinely ambiguous when more than one
-    shares the alias -- the same ambiguity a flat legacy map's own
-    bare-name key collision already accepts, just without this fix's
-    additional failure mode of silently declaring "unchanged".
+    the representative, silently reporting no change at all.
 
     **The sorted-list comparison's three further gaps** (spurious
     ``TYPEDEF_BASE_CHANGED`` on a grown/shrunk group, a lost residual removal,
@@ -534,17 +529,18 @@ def diff_typedefs(
                 )
             )
 
-    def excluded(alias: str) -> bool:
-        return is_non_abi_surface_type(
-            alias, exclude_stdlib_namespaces=exclude_stdlib_namespaces
+    if not suppress_added:
+        changes.extend(
+            added_typedef_changes(
+                old_aliases,
+                new_aliases,
+                underlying=partial(_underlying, new_index),
+                is_excluded=partial(
+                    is_non_abi_surface_type,
+                    exclude_stdlib_namespaces=exclude_stdlib_namespaces,
+                ),
+            )
         )
-
-    underlying = partial(_underlying, new_index)
-    changes.extend(
-        added_typedef_changes(
-            old_aliases, new_aliases, underlying=underlying, is_excluded=excluded
-        )
-    )
     return changes
 
 

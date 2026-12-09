@@ -29,12 +29,19 @@ def _stdlib(name: str, *, exclude_stdlib_namespaces: bool) -> bool:
     return exclude_stdlib_namespaces and name.startswith("std::")
 
 
-def _added(old: dict[str, str], new: dict[str, str], *, excl: bool = False) -> list:
+def _added(
+    old: dict[str, str],
+    new: dict[str, str],
+    *,
+    excl: bool = False,
+    suppress: bool = False,
+) -> list:
     changes = diff_typedefs(
         _index(old),
         _index(new),
         exclude_stdlib_namespaces=excl,
         suppress_removed=False,
+        suppress_added=suppress,
         is_non_abi_surface_type=_stdlib,
     )
     return [c for c in changes if c.kind is ChangeKind.TYPEDEF_ADDED]
@@ -104,3 +111,76 @@ def test_version_sentinel_successor(
 ) -> None:
     found = _added(dict.fromkeys(old, "char *"), dict.fromkeys(new, "char *"))
     assert [c.symbol for c in found] == added
+
+
+@pytest.mark.parametrize("new", _SUBSETS)
+def test_an_unconfirmable_old_side_reports_no_addition(new: frozenset[str]) -> None:
+    assert _added({}, dict.fromkeys(new, "int"), suppress=True) == []
+
+
+def test_the_caller_suppresses_additions_against_a_stripped_old_side() -> None:
+    """Through the real entry point: a symbols-only old build that still
+    exports the new build's functions has no type evidence, so its missing
+    typedefs prove nothing -- the mirror of RD2-5 for removals."""
+    from abicheck.diff_types import _diff_typedefs
+    from abicheck.model import Function
+
+    funcs = [Function(name="f", mangled="f", return_type="int")]
+    stripped = AbiSnapshot(
+        library="libfoo.so.1", version="1", functions=funcs, elf_only_mode=True
+    )
+    rich = AbiSnapshot(
+        library="libfoo.so.1",
+        version="2",
+        functions=funcs,
+        typedefs={"handle_t": "int"},
+    )
+    kinds = [c.kind for c in _diff_typedefs(stripped, rich)]
+    assert ChangeKind.TYPEDEF_ADDED not in kinds
+    # The same pair with a real old typedef surface reports the addition.
+    with_types = AbiSnapshot(
+        library="libfoo.so.1", version="1", functions=funcs, typedefs={"other_t": "int"}
+    )
+    rich2 = AbiSnapshot(
+        library="libfoo.so.1",
+        version="2",
+        functions=funcs,
+        typedefs={"other_t": "int", "handle_t": "int"},
+    )
+    assert [
+        c.symbol
+        for c in _diff_typedefs(with_types, rich2)
+        if c.kind is ChangeKind.TYPEDEF_ADDED
+    ] == ["handle_t"]
+
+
+def test_odr_duplicate_occurrences_stay_distinct_through_dedup() -> None:
+    """Two occurrences of one new alias (same entity, same target, different
+    TU) are two findings, and exact dedup keeps both."""
+    from abicheck.compare.finding_dedup import _dedup_exact
+    from abicheck.model.fact import Fact
+    from abicheck.model.identity import Namespace, entity_id_for_typedef
+    from abicheck.model.occurrence import OccurrenceId
+    from abicheck.model.semantic_ir import CanonicalEntity, SemanticIR
+
+    eid = entity_id_for_typedef((Namespace("ns"),), "Alias")
+    new = SemanticIRIndex(
+        SemanticIR(
+            occurrences={
+                OccurrenceId(eid, tu): CanonicalEntity(
+                    canonical_spelling=Fact.present("int")
+                )
+                for tu in ("tu-a", "tu-b")
+            }
+        )
+    )
+    changes = diff_typedefs(
+        _index({}),
+        new,
+        exclude_stdlib_namespaces=False,
+        suppress_removed=False,
+        is_non_abi_surface_type=_stdlib,
+    )
+    added = [c for c in changes if c.kind is ChangeKind.TYPEDEF_ADDED]
+    assert sorted(c.disambiguator for c in added) == ["tu-a", "tu-b"]
+    assert len(_dedup_exact(added)) == 2

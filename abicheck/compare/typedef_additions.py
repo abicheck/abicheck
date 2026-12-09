@@ -12,7 +12,9 @@ removal direction applies. ADR-096's S1 measurement found these as the
 largest single class of unexplained surface differences.
 
 A version-stamped alias whose family the old side already had is the
-successor half of a sentinel rotation and is not reported. Only a wholly new
+successor half of a sentinel rotation, when an old stamped alias of that
+family is gone, and is not reported. The caller suppresses the whole
+direction when the old side carries no type evidence to confirm absence. Only a wholly new
 alias is reported here. A new occurrence inside an alias
 both sides already have (a colliding group that grew) stays unreported: it
 names nothing source could not already name.
@@ -25,8 +27,11 @@ from typing import TYPE_CHECKING
 
 from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.semantic_ir_legacy_adapter import producer_entity_id
-from .naming_conventions import TYPEDEF_VERSION_STAMP
+from ..model.semantic_ir_legacy_adapter import (
+    producer_entity_id,
+    producer_occurrence_disambiguator,
+)
+from .naming_conventions import TYPEDEF_VERSION_STAMP, is_version_stamped_typedef
 
 if TYPE_CHECKING:
     from ..model.change import Change
@@ -50,10 +55,16 @@ def added_typedef_changes(
     """
     changes: list[Change] = []
     old_keys = frozenset(old_aliases)
+    # Only an old version-stamped alias the new side no longer has can be a
+    # rotation's other half: that is exactly when the removal side emits
+    # TYPEDEF_VERSION_SENTINEL.
+    rotated_out = frozenset(
+        k for k in old_keys - set(new_aliases) if is_version_stamped_typedef(k)
+    )
     for alias in sorted(set(new_aliases) - old_keys):
         if is_excluded(alias):
             continue
-        if TYPEDEF_VERSION_STAMP.confirmed(alias, (alias, old_keys)):
+        if TYPEDEF_VERSION_STAMP.confirmed(alias, (alias, rotated_out)):
             # The successor of a version-sentinel rotation: the removal
             # side already reports the rotation as TYPEDEF_VERSION_SENTINEL.
             continue
@@ -68,6 +79,7 @@ def added_typedef_changes(
                     name=bare_alias,
                     new_value=underlying(occurrence),
                     entity_id=producer_entity_id(occurrence.entity_id),
+                    disambiguator=producer_occurrence_disambiguator(occurrence),
                     description=f"Typedef added: {bare_alias}{qualified_suffix}",
                 )
             )
