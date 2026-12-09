@@ -130,6 +130,12 @@ dependency walk and debug roots to every member. No open gap remains.
 
 ### Report and detector coverage
 
+#### An exported instantiation of a `detail::` base of a public class template is out of contract (2026-12-09)
+
+**Status (2026-12-09): OPEN.** `false-clean`. A public class template whose inline members call an out-of-line member of a `detail::` base template (oneDAL's `kmeans::descriptor<...>` over `detail::v1::descriptor_base<Task>`) exports only the base's explicit instantiation. The `detail` segment classifies those exports as internal, and no public signature reaches them because the uninstantiated public template is not recorded, so retyping one reads `NO_CHANGE` (exit 0) while a consumer fails with `undefined symbol`. The same shape outside `detail::` exits 4. Owner: `policy/public_surface_closure.py`, `extract/headers/`. [Full write-up](known-gaps/an-internal-namespace-base-of-a-public-class-template-is-out-of-contract.md)
+<!-- canary: tests/test_internal_namespace_template_base_gap_integration.py::test_detail_namespace_template_base_retype_reads_clean -->
+
+
 #### castxml records no `volatile` qualifier on a member function (2026-11-08)
 
 **Status (2026-11-08): OPEN.** `int touch() volatile;` mangles as `_ZNV...` and DWARF (generation 45) records `is_volatile=True`, but the castxml header lane records `is_volatile=False`, so a dropped or added `volatile` on a method is seen only through the mangled-name change (`func_removed` + `func_added`), not `func_cv_changed`. Owner: `extract/headers/castxml/functions.py`.
