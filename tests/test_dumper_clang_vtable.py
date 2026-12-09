@@ -885,16 +885,8 @@ def test_specialization_forward_declaration_does_not_shadow_complete_definition(
     assert types["D"].vptr_offset_bits == 0
 
 
-def test_bool_nontype_specialization_argument_is_not_indexed() -> None:
-    """Codex review, fresh evidence (P1): a non-type template argument's
-    JSON ``value`` does not reliably print the same way a base reference
-    spells it -- `template <bool B> struct A; ... A<true>` reports
-    `value: -1` (confirmed empirically), never `"true"`, so a naively
-    reconstructed `"A<-1>"` spelling never matches the real base reference
-    `"A<true>"`. Must degrade to the same "unresolvable base" false
-    negative every other unresolvable-base shape in this module already
-    degrades to -- NOT fabricate a mismatched key that could actively
-    collide with, or fail to find, the right specialization."""
+def test_bool_nontype_specialization_argument_resolves_its_base() -> None:
+    """Clang’s signed payload for true resolves as the boolean type argument."""
     root = _tu(
         {
             "kind": "ClassTemplateDecl",
@@ -928,11 +920,8 @@ def test_bool_nontype_specialization_argument_is_not_indexed() -> None:
     spec["inner"].insert(0, {"kind": "TemplateArgument", "value": -1})
 
     types = _types(root)
-    # Unresolvable: D's base "A<true>" can't be matched against anything
-    # this module would index it under, so D stays non-polymorphic rather
-    # than risking a wrong match.
-    assert types["D"].vtable == []
-    assert types["D"].vptr_offset_bits is None
+    assert types["D"].vtable == ["_ZN1AILb1EE1fEv"]
+    assert types["D"].vptr_offset_bits == 0
 
 
 def test_int_nontype_specialization_argument_still_resolves() -> None:
@@ -1129,18 +1118,7 @@ def test_default_template_argument_explicitly_repeated_still_resolves() -> None:
 
 
 def test_explicit_override_on_unresolvable_base_does_not_fabricate_a_slot() -> None:
-    """Codex review, fresh evidence (P1): an unresolvable specialization
-    base (a `bool` non-type argument, deliberately left unindexed --
-    see the bool test above) used to leave `D`'s own EXPLICITLY-marked
-    override as an apparent brand-new slot, since nothing recognized it as
-    an override of anything. Confirmed end-to-end: an old `D : A<true> {}`
-    (empty vtable, unresolvable base) and a new `D` adding only `void f()
-    override;` produced a real `VPTR_INTRODUCED`/`TYPE_VTABLE_CHANGED`
-    false positive. A class with an unresolved base must not add ANY new
-    own slot (explicit or not) -- ambiguous whether it's a genuine
-    addition or an invisible override -- degrading to the same accepted
-    false negative this module's unresolvable-base handling already uses
-    elsewhere."""
+    """A raw enum value cannot resolve this base or establish a new slot."""
     root = _tu(
         {
             "kind": "ClassTemplateDecl",
@@ -1148,8 +1126,8 @@ def test_explicit_override_on_unresolvable_base_does_not_fabricate_a_slot() -> N
             "inner": [
                 {
                     "kind": "NonTypeTemplateParmDecl",
-                    "name": "B",
-                    "type": {"qualType": "bool"},
+                    "name": "Tag",
+                    "type": {"qualType": "EnumTag"},
                 },
                 _record("A"),
                 _specialization(
@@ -1157,7 +1135,7 @@ def test_explicit_override_on_unresolvable_base_does_not_fabricate_a_slot() -> N
                     {
                         "kind": "CXXMethodDecl",
                         "name": "f",
-                        "mangledName": "_ZN1AILb1EE1fEv",
+                        "mangledName": "_ZN1AIL7EnumTag0EE1fEv",
                         "type": {"qualType": "void ()"},
                         "virtual": True,
                     },
@@ -1168,15 +1146,13 @@ def test_explicit_override_on_unresolvable_base_does_not_fabricate_a_slot() -> N
         _record(
             "D",
             _method("f", "_ZN1D1fEv", override_attr=True),  # explicit override
-            bases=[_base("A<true>")],
+            bases=[_base("A<EnumTag::first>")],
         ),
     )
     spec = root["inner"][0]["inner"][2]
-    spec["inner"].insert(0, {"kind": "TemplateArgument", "value": -1})
+    spec["inner"].insert(0, {"kind": "TemplateArgument", "value": 0})
 
     types = _types(root)
-    # The base stays unresolvable (same as the plain bool test), and D's
-    # own explicit override must NOT be fabricated as a new slot either.
     assert types["D"].vtable == []
     assert types["D"].vptr_offset_bits is None
 

@@ -50,25 +50,58 @@ def test_unsigned_template_argument_is_not_stored_as_negative(tmp_path):
 
 
 @pytest.mark.integration
-def test_explicit_enum_specialization_field_loss_has_one_owner(tmp_path):
+@pytest.mark.parametrize(
+    ("edit_name", "client_target", "stable_clients", "removed_owner", "owners"),
+    [
+        (
+            "explicit-enum-argument",
+            "::red",
+            ("::blue",),
+            "S<ns::Tag(0), static_cast<unsigned long>(-1)>",
+            {
+                "S<ns::Tag(0), static_cast<unsigned long>(-1)>",
+                "S<ns::Tag(1), static_cast<unsigned long>(-1)>",
+            },
+        ),
+        (
+            "explicit-bool-argument",
+            "S<true>",
+            ("S<false>",),
+            "S<true>",
+            {"S<true>", "S<false>"},
+        ),
+        (
+            "explicit-type-pack",
+            "S<int, char>",
+            ("S<>", "S<char, int>"),
+            "S<int, char>",
+            {"S<int, char>", "S<>", "S<char, int>"},
+        ),
+    ],
+)
+def test_explicit_specialization_field_loss_has_one_owner(
+    tmp_path, edit_name, client_target, stable_clients, removed_owner, owners
+):
     clang = shutil.which("clang++")
     if clang is None:
         pytest.skip("requires clang++")
-    edit = next(edit for edit in HEADERS if edit.name == "explicit-enum-argument")
+    edit = next(edit for edit in HEADERS if edit.name == edit_name)
     snapshots = []
     for side, declarations in (("old", edit.before), ("new", edit.after)):
         header = tmp_path / f"{side}.hpp"
         header.write_text(declarations)
-        for tag in ("red", "blue"):
+        for target in (client_target, *stable_clients):
             client = subprocess.run(
                 [clang, "-std=c++17", "-x", "c++", "-fsyntax-only", "-"],
                 input=f'#include "{header}"\n'
-                + edit.client.replace("::red", f"::{tag}"),
+                + edit.client.replace(client_target, target),
                 text=True,
                 capture_output=True,
                 check=False,
             )
-            assert (client.returncode == 0) == (side == "old" or tag == "blue")
+            assert (client.returncode == 0) == (
+                side == "old" or target != client_target
+            )
         snapshot = tmp_path / f"{side}.json"
         subprocess.run(
             [
@@ -93,10 +126,7 @@ def test_explicit_enum_specialization_field_loss_has_one_owner(tmp_path):
         types = json.loads(snapshot.read_text())["sections"]["types"]["payload"][
             "types"
         ]
-        assert {r["name"] for r in types if r["name"].startswith("S<")} == {
-            "S<ns::Tag(0), static_cast<unsigned long>(-1)>",
-            "S<ns::Tag(1), static_cast<unsigned long>(-1)>",
-        }
+        assert {r["name"] for r in types if r["name"].startswith("S<")} == owners
     output = tmp_path / "compare.json"
     subprocess.run(
         [
@@ -115,7 +145,7 @@ def test_explicit_enum_specialization_field_loss_has_one_owner(tmp_path):
         (row["kind"], row["symbol"])
         for row in payload["changes"]
         if row["kind"] == "type_field_removed"
-    ] == [("type_field_removed", "S<ns::Tag(0), static_cast<unsigned long>(-1)>")]
+    ] == [("type_field_removed", removed_owner)]
 
 
 @pytest.mark.integration

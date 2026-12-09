@@ -315,7 +315,6 @@ def _partial_specialization_spelling(
                 {"inner": arguments},
                 name,
                 param_kinds,
-                allow_bool_literals=True,
                 resolved_arguments=resolved,
             )
             if spelling is not None and constraints:

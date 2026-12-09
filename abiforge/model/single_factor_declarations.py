@@ -250,6 +250,30 @@ HEADERS += (
         "int use(S<ns::Tag::red, Max> value) { return value.removed; }",
     ),
     HeaderEdit(
+        "explicit-bool-argument",
+        "explicit-specialization",
+        "template<bool B> struct S; "
+        "template<> struct S<true> { int keep; int removed; }; "
+        "template<> struct S<false> { int keep; int removed; };",
+        "template<bool B> struct S; "
+        "template<> struct S<(1 != 0)> { int keep; }; "
+        "template<> struct S<false> { int keep; int removed; };",
+        "int use(S<true> value) { return value.removed; }",
+    ),
+    HeaderEdit(
+        "explicit-type-pack",
+        "explicit-specialization",
+        "template<class... Ts> struct S; "
+        "template<> struct S<int, char> { int keep; int removed; }; "
+        "template<> struct S<> { int keep; int removed; }; "
+        "template<> struct S<char, int> { int keep; int removed; };",
+        "template<class... Ts> struct S; "
+        "using Int = int; template<> struct S<Int, char> { int keep; }; "
+        "template<> struct S<> { int keep; int removed; }; "
+        "template<> struct S<char, int> { int keep; int removed; };",
+        "int use(S<int, char> value) { return value.removed; }",
+    ),
+    HeaderEdit(
         "instantiate-in-header",
         "explicit-instantiation",
         "template<class> struct S {}; extern template struct S<int>;",

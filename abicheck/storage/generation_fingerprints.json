@@ -167,7 +167,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
       "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "4610e5d6e0646418a95297e009ca3ac0aee45d4b5843a3b3e76e8440c591d1f7",
-      "abicheck/extract/headers/clang/explicit_specialization_records.py": "36a9e2df79e27466c37982c4916ce3525f0cc9b6ba34f21f1ecf422ce78c419d",
+      "abicheck/extract/headers/clang/explicit_specialization_records.py": "0a4921c03daaacb2209ea191b022e56c05fae58ba6bfdda9e0df26324eec42a6",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
@@ -203,13 +203,14 @@
       "abicheck/extract/headers/clang/return_type.py": "6d4388b022d03180f3fcf17dc4e01c2d8b97f00e92a1f38ec7e753abd8cc92bd",
       "abicheck/extract/headers/clang/scope.py": "5b7bf471b1e95184c97da44aed88c8f4b29b36f77699a44255c33a889ea3a4b3",
       "abicheck/extract/headers/clang/source_spans.py": "8615f8dd9cd3be5e1abe906b2996efea16829966030b53eadd163a9bdd94c643",
+      "abicheck/extract/headers/clang/specialization_arguments.py": "43b7082d7ff68f7e685af28da0e90867830259eda81aae0b33defcd510e295c7",
       "abicheck/extract/headers/clang/streaming.py": "21db95a9e99e3dd51bef00492f9b4eb046d0d3e9d32f3b511391dfdf704dbfff",
       "abicheck/extract/headers/clang/string_literal_bytes.py": "2b49f622c6efb0545c42e41bc96ff455e56c3a8ef404292614055ae51ac69ee4",
       "abicheck/extract/headers/clang/template_decl_walk.py": "ea3d022f01c86057a69229a5ecaba9d5a7b8a476445678c438dc6662bedfada0",
       "abicheck/extract/headers/clang/template_default_entries.py": "122246dd9bc8f420f658ebeab2a3a253cd532cb3aad76eb2084d3d27c00bed55",
       "abicheck/extract/headers/clang/template_default_spelling.py": "aee49f3bf9bf4a96a3cc062c8b56b5cb5033f29fe9f8b92c11f5421043ae14bd",
       "abicheck/extract/headers/clang/template_param_indexes.py": "71614be7ae4b648f718312c57a38c2c9b047e5cca9b78516089ef7cd324b43d5",
-      "abicheck/extract/headers/clang/templates.py": "9054134679ba667959117980f53e0b44df5ec85676314fbe8ddec4e848d4e878",
+      "abicheck/extract/headers/clang/templates.py": "04cfb8561ed789fa457ecb7c5195196209adbb6931c3b1301d2bd7b491c7c107",
       "abicheck/extract/headers/clang/type_identity.py": "ae7f05487fe8cc0df0c7fb8d2b1030a5a2ec5ff14195633af2fb01aefcbb7abf",
       "abicheck/extract/headers/clang/typedefs.py": "553982735007f73cb36540244534e6fa26c8c93f9324e9680213c922e1d8e399",
       "abicheck/extract/headers/clang/var_alignment.py": "f313f0f9c2941929fa649c7944c182adbbe6522743cf5a1972e477c2a7cd8d71",
@@ -315,9 +316,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "010b8b269da3bfbd6865c8aea6c9052156e9aff9237263ccfbf7f5445d47dbb6",
+    "fingerprint": "70090e8b7c239e248ebfb5dc702d382ed19183c138b92382d4dfde2487276b4d",
     "generation": 145,
-    "reason": "Record scalar logical parameter values from Intel and GNU module files"
+    "reason": "Preserve bool and trailing concrete class-template type packs across record and base extraction"
   },
   "resolver": {
     "files": {
