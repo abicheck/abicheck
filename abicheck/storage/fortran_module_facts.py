@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Storage codec for Fortran module source declarations."""
 
+import re
 from dataclasses import asdict
 from typing import Any
 
@@ -17,9 +18,14 @@ from ..model.fortran_module import (
 )
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
+_OPERATOR_NAME = re.compile(
+    r"operator\((?:[+*/<>=-]{1,2}|\.[a-z][a-z0-9_]{0,62}\.)\)|assignment\(=\)",
+    re.ASCII,
+)
+
 
 def _named_records(
-    document: dict[str, Any], key: str, imports: set[str]
+    document: dict[str, Any], key: str, imports: set[str] | None
 ) -> dict[str, dict[str, Any]]:
     records = document.get(key, ())
     if not isinstance(records, (list, tuple)):
@@ -29,7 +35,12 @@ def _named_records(
         if not isinstance(entry, dict):
             raise TypeError(f"invalid Fortran module {key} entry")
         name = entry.get("name")
-        if not isinstance(name, str) or name not in imports or name in observed:
+        if (
+            not isinstance(name, str)
+            or not name
+            or (imports is not None and name not in imports)
+            or name in observed
+        ):
             raise TypeError(f"invalid Fortran module {key} name")
         observed[name] = entry
     return dict(sorted(observed.items()))
@@ -151,6 +162,18 @@ def _decode_record(name: str, document: dict[str, Any]) -> FortranRecord:
     )
 
 
+def _decode_operators(document: dict[str, Any]) -> tuple[FortranGeneric, ...] | None:
+    if document.get("operators") is None:
+        return None
+    operators = []
+    for name, entry in _named_records(document, "operators", None).items():
+        specifics = _string_tuple(entry.get("specifics"))
+        if not _OPERATOR_NAME.fullmatch(name) or not specifics:
+            raise TypeError("invalid Fortran operator interface")
+        operators.append(FortranGeneric(name, tuple(sorted(specifics))))
+    return tuple(operators)
+
+
 def _decode(document: Any) -> FortranModule:
     if not isinstance(document, dict):
         raise TypeError("invalid Fortran module inventory")
@@ -203,11 +226,14 @@ def _decode(document: Any) -> FortranModule:
             _decode_record(name, entry)
             for name, entry in _named_records(document, "records", import_names).items()
         ),
+        _decode_operators(document),
     )
 
 
 def _encode(module: FortranModule) -> dict[str, Any]:
     document = asdict(module)
+    if document["operators"] is None:
+        del document["operators"]
     for field in ("integer_parameters", "procedures", "generics", "records"):
         if not document[field]:
             del document[field]

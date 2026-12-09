@@ -22,6 +22,9 @@ def _diff_fortran_module(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         return []
     old_imports = {f"{before.name}::{name}" for name in before.imports}
     new_imports = {f"{after.name}::{name}" for name in after.imports}
+    if before.operators is not None and after.operators is not None:
+        old_imports.update(f"{before.name}::{entry.name}" for entry in before.operators)
+        new_imports.update(f"{after.name}::{entry.name}" for entry in after.operators)
     names = [
         make_change(kind, symbol=name)
         for kind, names in (
@@ -229,6 +232,9 @@ def _diff_interfaces(before: FortranModule, after: FortranModule) -> list[Change
     new_procedures = {entry.name: entry for entry in after.procedures}
     old_generics = {entry.name: entry.specifics for entry in before.generics}
     new_generics = {entry.name: entry.specifics for entry in after.generics}
+    if before.operators is not None and after.operators is not None:
+        old_generics.update((entry.name, entry.specifics) for entry in before.operators)
+        new_generics.update((entry.name, entry.specifics) for entry in after.operators)
     procedures = [
         make_change(
             ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED,

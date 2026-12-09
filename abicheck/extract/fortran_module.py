@@ -39,6 +39,38 @@ _GNU_HEADER = re.compile(rb"GFORTRAN module version '(?:14|15|16)' created from 
 _GNU_TOKEN = re.compile(rb"'(?:[^']|'')*'|[()]|[^()'\s]+")
 _GNU_PUBLIC_ENTRY = re.compile(rb"'([^']*)'\s+(\d+)\s+(\d+)\s*")
 _GNU_GENERIC_ENTRY = re.compile(rb"\(\s*'([^']*)'\s+'[^']*'((?:\s+\d+)*)\s*\)\s*")
+_GNU_OPERATOR_ROW = re.compile(rb"\s*\(\s*((?:\d+\s*)*)\)")
+# GNU module versions 14–16 store symbolic and dotted comparison operators
+# in separate slots. Both spellings select the same public generic.
+_GNU_INTRINSIC_OPERATORS = (
+    None,
+    None,
+    "+",
+    "-",
+    "*",
+    "/",
+    "**",
+    "//",
+    ".and.",
+    ".or.",
+    ".eqv.",
+    ".neqv.",
+    "==",
+    "/=",
+    ">",
+    ">=",
+    "<",
+    "<=",
+    "==",
+    "/=",
+    ">",
+    ">=",
+    "<",
+    "<=",
+    ".not.",
+    "=",
+    None,
+)
 _GNU_PROCEDURE = re.compile(rb"\(\s*\(\s*PROCEDURE\s+([^()]*)\)")
 _GNU_INTERFACE_REFERENCE = re.compile(rb"\(\s*[A-Z-]+\s+\d+\s+([1-9]\d*)\s")
 _GNU_DERIVED_TYPE = re.compile(rb"\(\s*\(\s*DERIVED\s+[^()]*\)")
@@ -495,6 +527,37 @@ def _gnu_module_facts(module: str, data: bytes) -> FortranModule:
         tuple(sorted(procedures, key=lambda p: p.name)),
         tuple(sorted(interfaces, key=lambda p: p.name)),
         tuple(sorted(records, key=lambda p: p.name)),
+        _gnu_operator_interfaces(data, tables[:2], spellings),
+    )
+
+
+def _gnu_operator_interfaces(
+    data: bytes, tables: Sequence[tuple[int, int]], spellings: dict[bytes, str]
+) -> tuple[FortranGeneric, ...] | None:
+    start, end = tables[0]
+    rows = []
+    cursor = start
+    while row := _GNU_OPERATOR_ROW.match(data, cursor, end):
+        rows.append(row[1].split())
+        cursor = row.end()
+    if len(rows) != len(_GNU_INTRINSIC_OPERATORS) or data[cursor:end].strip():
+        return None
+    references: dict[str, set[bytes]] = {}
+    for name, ids in zip(_GNU_INTRINSIC_OPERATORS, rows, strict=True):
+        if not ids:
+            continue
+        if name is None:
+            return None
+        label = "assignment(=)" if name == "=" else f"operator({name})"
+        references.setdefault(label, set()).update(ids)
+    for name, row in _gnu_name_entries(data, *tables[1], _GNU_GENERIC_ENTRY):
+        references.setdefault(f"operator(.{name}.)", set()).update(row[2].split())
+    if any(ref not in spellings for ids in references.values() for ref in ids):
+        return None
+    return tuple(
+        FortranGeneric(name, tuple(sorted({spellings[ref] for ref in ids})))
+        for name, ids in sorted(references.items())
+        if ids
     )
 
 

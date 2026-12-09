@@ -92,6 +92,35 @@ def test_old_gnu_snapshot_reads_without_parameter_evidence():
     assert not compare(before, after).changes
 
 
+def test_gnu_operator_interfaces_compare_only_when_observed_by_both_snapshots():
+    previous = FORTRAN_MODULE.decode({"name": "m", "imports": []})
+    operators = (
+        FortranGeneric("assignment(=)", ("assign",)),
+        FortranGeneric("operator(.mix.)", ("mix_int", "mix_real")),
+        FortranGeneric("operator(==)", ("equal",)),
+    )
+    current = FortranModule("m", (), operators=operators)
+    changed = FortranModule(
+        "m",
+        (),
+        operators=(operators[0], FortranGeneric("operator(.mix.)", ("mix_int",))),
+    )
+    assert FORTRAN_MODULE.decode(FORTRAN_MODULE.encode(current)) == current
+    empty = FortranModule("m", (), operators=())
+    assert FORTRAN_MODULE.decode(FORTRAN_MODULE.encode(empty)) == empty
+    before = AbiSnapshot(library="m.mod", version="old", fortran_module=current)
+    unknown = AbiSnapshot(library="m.mod", version="new", fortran_module=previous)
+    after = AbiSnapshot(library="m.mod", version="new", fortran_module=changed)
+    assert not compare(before, unknown).changes
+    assert not compare(unknown, before).changes
+    assert {
+        (change.kind, change.symbol) for change in compare(before, after).changes
+    } == {
+        (ChangeKind.FORTRAN_MODULE_NAME_REMOVED, "m::operator(==)"),
+        (ChangeKind.FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED, "m::operator(.mix.)"),
+    }
+
+
 def test_old_gnu_procedure_snapshot_reads_without_argument_details():
     previous = FORTRAN_MODULE.decode(
         {

@@ -72,3 +72,5 @@ class FortranModule:
     procedures: tuple[FortranProcedure, ...] = ()
     generics: tuple[FortranGeneric, ...] = ()
     records: tuple[FortranRecord, ...] = ()
+    # None denotes a compiler format or snapshot without operator evidence.
+    operators: tuple[FortranGeneric, ...] | None = None
