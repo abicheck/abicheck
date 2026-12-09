@@ -20,3 +20,5 @@
   calls in class template partial specialization constraints.
 - Keep direct C++20 class-valued parameter bindings in nested partial
   specialization arguments.
+- Preserve Clang's folded Boolean values in enum initializers and implicit
+  successor values.

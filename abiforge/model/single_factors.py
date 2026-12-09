@@ -221,6 +221,14 @@ HEADERS = (
         since=2017,
     ),
     HeaderEdit(
+        "unnamed-enum-folded-bool",
+        "enumerator-definition",
+        "namespace api { enum { enabled = \"ab\"[1] == 'b', next, reset = false }; }",
+        "namespace api { enum { enabled = \"ab\"[1] == 'a', next, reset = false }; }",
+        "static_assert(api::enabled == 1 && api::next == 2 && api::reset == 0);",
+        since=2017,
+    ),
+    HeaderEdit(
         "unnamed-enum-regroup",
         "enum-specifier",
         "namespace api { enum { first = 2, second = 4 }; }",

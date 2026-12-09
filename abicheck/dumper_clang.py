@@ -1261,6 +1261,10 @@ def _evaluated_int_value(node: dict[str, Any]) -> int | None:
     cur: Any = node
     while isinstance(cur, dict):
         val = cur.get("value")
+        if val in ("true", "false") or type(val) is bool:
+            info = cur.get("type")
+            if isinstance(info, dict) and info.get("qualType") == "bool":
+                return int(val is True or val == "true")
         if val is not None:
             try:
                 return int(str(val), 0)

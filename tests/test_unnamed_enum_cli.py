@@ -16,6 +16,7 @@ from abiforge.model.single_factors import HEADERS
 CASES = (
     ("unnamed-enum-constant", {"omp_unassigned_thread"}),
     ("unnamed-enum-implicit-value", {"initial", "next"}),
+    ("unnamed-enum-folded-bool", {"enabled", "next"}),
     ("unnamed-enum-regroup", set()),
 )
 
