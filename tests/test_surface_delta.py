@@ -171,3 +171,48 @@ def test_name_keyed_maps_expose_the_entity_from_the_field_path() -> None:
     new = _doc(declarations={"typedefs": {"handle_t": "long"}})
     [d] = surface_differences(old, new)
     assert "handle_t" in entity_names(d)
+
+
+def _stored_type(scope: tuple, leaf: str, size: int) -> dict:
+    from abicheck.model.identity import entity_id_for_type
+    from abicheck.storage.entity_ids import domain_entity_id_to_dto
+
+    return {
+        "entity_id": domain_entity_id_to_dto(entity_id_for_type(scope, leaf)),
+        "size_bits": size,
+    }
+
+
+def test_stored_entity_id_scopes_are_labelled_as_cxx_spells_them() -> None:
+    """The real stored scope shape (one tagged dict per segment) renders as
+    ``ns::(anonymous namespace #0)::S`` -- never the dicts' ``repr`` -- so a
+    finding naming the qualified type matches the difference."""
+    from abicheck.model.identity import Anonymous, InlineNamespace, Namespace, Record
+
+    cases = [
+        ((Namespace("ns"),), "type:ns::S"),
+        ((Namespace("ns"), Record("Outer")), "type:ns::Outer::S"),
+        ((InlineNamespace("v1", "x"),), "type:v1::S"),
+        (
+            (Namespace("ns"), Anonymous("namespace", 0)),
+            "type:ns::(anonymous namespace #0)::S",
+        ),
+        ((), "type:S"),
+    ]
+    for scope, label in cases:
+        [d] = surface_differences(
+            _doc(types={"types": [_stored_type(scope, "S", 8)]}),
+            _doc(types={"types": [_stored_type(scope, "S", 16)]}),
+        )
+        assert d.entity == ("types", "types", label)
+        assert {label.split(":", 1)[1], "S"} <= entity_names(d)
+        assert "{" not in d.entity[2]
+
+
+def test_two_anonymous_scopes_keep_distinct_labels() -> None:
+    from abicheck.model.identity import Anonymous
+
+    old = [_stored_type((Anonymous("namespace", i),), "S", 8) for i in (0, 1)]
+    new = [_stored_type((Anonymous("namespace", i),), "S", 16) for i in (0, 1)]
+    diffs = surface_differences(_doc(types={"types": old}), _doc(types={"types": new}))
+    assert len({d.entity for d in diffs}) == 2

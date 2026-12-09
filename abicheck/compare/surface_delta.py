@@ -159,10 +159,21 @@ def _strip_noise(value: Any) -> Any:
     return value
 
 
+def _scope_segment_text(segment: Any) -> str:
+    """A stored scope segment as C++ spells it (``mylib``, ``(anonymous
+    namespace #0)``); any other shape as canonical JSON, never ``repr``."""
+    if isinstance(segment, Mapping):
+        if segment.get("name"):
+            return str(segment["name"])
+        if segment.get("kind") == "anonymous":
+            return f"(anonymous {segment.get('scope_kind', '')} #{segment.get('ordinal', '')})"
+    return _identity_text(segment)
+
+
 def _record_label(record: Mapping[str, Any], key: str) -> str:
     value = record[key]
     if key == "entity_id" and isinstance(value, Mapping):
-        scope = "::".join(str(s) for s in value.get("scope") or ())
+        scope = "::".join(_scope_segment_text(s) for s in value.get("scope") or ())
         leaf = str(value.get("leaf_name", ""))
         label = f"{scope}::{leaf}" if scope else leaf
         return f"{value.get('kind', '')}:{label}" if value.get("kind") else label
