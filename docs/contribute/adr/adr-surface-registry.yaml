@@ -794,3 +794,9 @@ adrs:
     use_cases: []
     surfaces: []
     reason: Internal extractor architecture; no CLI flag, Action input, API symbol or report field changes.
+  - id: ADR-098
+    file: 098-witnessed-compatibility-knowledge-pack.md
+    disposition: gap
+    use_cases: []
+    surfaces: []
+    missing: Proposed, design only; no knowledge pack, exporter, or compare_report.knowledge field exists yet.
