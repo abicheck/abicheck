@@ -350,6 +350,7 @@ UNVERIFIED = frozenset(
         "overload_added",
         "overload_set_rerouted",
         "param_became_va_list",
+        "param_default_value_added",
         "param_default_value_changed",
         "param_default_value_removed",
         "param_lost_va_list",

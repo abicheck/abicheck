@@ -185,7 +185,7 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         "old value, recompiled callers that omit the argument compile and get "
         "the new one. It is the replay reading of param_default_value_changed "
         "and carries its verdict; a removed default is "
-        "param_default_value_removed, an added one is not a change.",
+        "param_default_value_removed, an added one param_default_value_added.",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

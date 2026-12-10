@@ -304,6 +304,31 @@ differences; named 1210, owner 74), so no catalog pair relied on a false
 leaf match; the rule closes the class for libraries that reuse a name
 across namespaces.
 
+**2026-12-10, matching rules and dispositions.** Of the 34, 23 closed as
+matching gaps or deliberate dispositions:
+- a symbol-keyed difference matches the declared name a finding uses
+  (`case124`, `case66`);
+- a name-keyed path entry has an owner (`case72`);
+- a finding about a type explains a parameter type spelled with it
+  (`case95`);
+- a template member's owner keeps its template arguments (`case86`,
+  `case87`);
+- `inline_namespace_moved` covers qualified spellings (`case71`), and a
+  constructor finding explains its record's call traits (`case111`);
+- dispositions `benign_elf_osabi` (`case178`, `case80`) and
+  `specialization_not_instantiated` (`case87`, `case109`).
+
+One was a missing kind: an added parameter default had no finding at all,
+so `param_default_value_added` now reports it (`case32`).
+
+Catalog: **11 unexplained in 5 pairs** (named 1218, owner 82, kind_field
+24). They are:
+- implicit special members of a new template specialization (`case229`);
+- moved-namespace and changed-default spellings inside copy/move
+  constructor parameters (`case71`, `case87`);
+- a vtable slot now resolving to a new override (`case185`);
+- `has_stack_canary` (`case116`).
+
 ## Alternatives considered
 
 - **Only add more detectors.** Never reaches a guarantee: without an

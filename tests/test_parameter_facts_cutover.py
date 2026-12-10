@@ -95,6 +95,8 @@ def _oracle(o, n, o_ovr, n_ovr) -> list[ChangeKind]:
     for (_, _, d1, _, _), (_, _, d2, _, _) in pairs:
         if d1 is not None and d2 is None:
             out.append(ChangeKind.PARAM_DEFAULT_VALUE_REMOVED)
+        elif d1 is None and d2 is not None:
+            out.append(ChangeKind.PARAM_DEFAULT_VALUE_ADDED)
         elif d1 is not None and d2 is not None and d1 != d2:
             out.append(ChangeKind.PARAM_DEFAULT_VALUE_CHANGED)
     for (n1, t1, _, _, _), (n2, t2, _, _, _) in pairs:

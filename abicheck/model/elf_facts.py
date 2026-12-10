@@ -34,6 +34,21 @@ from .execution_cache import memoized_property
 from .export_read import ExportReadState
 from .fact import Fact, bridge_legacy_and_fact
 
+#: OS-ABI values that are interchangeable on Linux. The GNU toolchain stamps a
+#: binary ELFOSABI_GNU/LINUX (3) instead of ELFOSABI_SYSV/NONE (0) as a side
+#: effect of using any GNU extension (IFUNC, STB_GNU_UNIQUE, …), so a SYSV↔GNU
+#: transition is benign and must not be flagged (it routinely rides along with a
+#: compatible change like adding an ifunc). Genuinely different OS ABIs
+#: (FreeBSD, Solaris, …) still report.
+BENIGN_OSABI = frozenset(
+    {
+        "ELFOSABI_SYSV",
+        "ELFOSABI_NONE",
+        "ELFOSABI_GNU",
+        "ELFOSABI_LINUX",
+    }
+)
+
 
 class SyclSpecMemberDefault(TypedDict):
     """A scalar specialization default at its byte offset in the aggregate."""

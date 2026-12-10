@@ -513,6 +513,7 @@ Aggregate roll-up signals computed from the [API surface metrics](../use/api-sur
 
 | Kind | Description |
 |------|-------------|
+| `param_default_value_added` | A parameter gained a default argument. Call sites may now omit it; existing source and compiled consumers are unaffected. |
 | `param_default_value_changed` | A default argument value changed. Existing compiled call sites are unaffected (the default is encoded at the call site, not in the library). Informational only. |
 | `param_restrict_changed` | A `restrict` qualifier was added or removed from a parameter. `restrict` is an optimization hint — no ABI impact. |
 | `param_became_va_list` | A fixed parameter was replaced with a `va_list`. Informational — the actual parameter change is caught separately by `func_params_changed`. |

@@ -476,7 +476,7 @@
     },
     {
       "path": "abicheck/diff_platform_elf_dynamic.py",
-      "baseline_lines": 1012,
+      "baseline_lines": 997,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",

@@ -2649,9 +2649,10 @@
    "api_break": true,
    "bad_practice": false,
    "category": "api_break",
-   "description": "Parameter default-value changes: connect() default 30->60 (changed), configure()'s verbose loses its default (removed -> source break), disconnect() gains a default (compatible). The mangled symbols are unchanged so binaries keep running; the break is source-only and detectable only in header mode (castxml Argument `default` attribute). Previously a documented gap (NO_CHANGE) until default-arg extraction was wired up.",
+   "description": "Parameter default-value changes: connect() default 30->60 (changed), configure()'s verbose loses its default (removed -> source break), disconnect() gains a default (compatible, param_default_value_added). The mangled symbols are unchanged so binaries keep running; the break is source-only and detectable only in header mode (castxml Argument `default` attribute). Previously a documented gap (NO_CHANGE) until default-arg extraction was wired up.",
    "expected": "API_BREAK",
    "expected_kinds": [
+    "param_default_value_added",
     "param_default_value_changed",
     "param_default_value_removed"
    ],

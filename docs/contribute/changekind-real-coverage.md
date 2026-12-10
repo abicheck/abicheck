@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **461**
-- Kinds with at least one real source: **257**
-- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **337**
-- Kinds per source: catalog 160, field_shapes 9, integration 160
+- Total kinds: **462**
+- Kinds with at least one real source: **258**
+- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
+- Kinds per source: catalog 161, field_shapes 9, integration 160
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 143 | 58 |
 | L1 | 68 | 7 |
-| L2 | 89 | 36 |
+| L2 | 90 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
@@ -331,6 +331,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `module_reexport_added` | RISK | 0 | 0 | 2 |
 | `module_reexport_removed` | RISK | 0 | 0 | 3 |
 | `overload_ambiguity_introduced` | RISK | 1 | 0 | 0 |
+| `param_default_value_added` | COMPATIBLE | 1 | 0 | 0 |
 | `param_default_value_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `param_default_value_removed` | API_BREAK | 2 | 0 | 0 |
 | `param_pointee_qualifier_added` | RISK | 1 | 0 | 1 |

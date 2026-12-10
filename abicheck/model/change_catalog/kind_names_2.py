@@ -622,4 +622,9 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
         "vtt_entry_target_changed",
         "an entry of a same-size Itanium VTT (_ZTT) points at a different address point (another vtable or construction vtable, or another offset in it): construction-time virtual dispatch of old clients changes -> BREAKING",
     ),
+    (
+        "PARAM_DEFAULT_VALUE_ADDED",
+        "param_default_value_added",
+        "a parameter gained a default argument: call sites may now omit it; existing source and binaries are unaffected -> COMPATIBLE",
+    ),
 )

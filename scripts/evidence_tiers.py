@@ -399,6 +399,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "internal_template_leaks_via_public_api": "L2",
     "inline_body_references_renamed_member": "L2",
     "constant_changed": "L2",
+    "param_default_value_added": "L2",
     "param_default_value_changed": "L2",
     "param_default_value_removed": "L2",
     "template_param_default_changed": "L2",
