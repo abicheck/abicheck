@@ -251,8 +251,8 @@ any `std::` symbol of a C++ runtime library stay in scope:
   dotted (`abicheck.record_call_traits`), so the structural diff used to
   treat one present on one side only as a single opaque value. Each
   extension is now a family of its own and, below it, every entity-keyed
-  map opens at any depth. An empty table and an absent one hold the same
-  (no) entities and are equal: producers omit empty tables.
+  map opens at any depth. Outside extensions, an empty table and an absent
+  one hold the same (no) entities and are equal: producers omit empty tables.
 - *`entity_names` split `mylib::task_group` at its first colon*, producing
   `:task_group`, so a finding about `mylib::task_group` never matched.
   Only a `kind:` prefix is stripped now; a `~ns::T` destructor placeholder
@@ -291,6 +291,18 @@ present empty one means "observed: none" (`final_member_functions`' empty
 disposes of it as `evidence_collection_changed`, visible and apart from the
 residual. Outside extensions producers omit an empty table, and empty and
 absent stay the same.
+
+**2026-12-10, scope-aware name matching.** A finding name used to match
+any entity sharing its leaf (`a::Widget` explained `b::Widget`'s members,
+and a leaf cut at a `::` inside template arguments matched `c>`). Matching
+now compares top-level scope components with template arguments kept
+(`compare/surface_names.py`): a finding's name matches an entity when it is
+a scope suffix of the entity's name, and a member composes with its record
+(`enum:Color` / `BLUE` is `Color::BLUE`). Only an unqualified finding still
+matches by leaf. On the catalog the residual is unchanged (the same 34
+differences; named 1210, owner 74), so no catalog pair relied on a false
+leaf match; the rule closes the class for libraries that reuse a name
+across namespaces.
 
 ## Alternatives considered
 
