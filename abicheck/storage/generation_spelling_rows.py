@@ -44,8 +44,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     8: GenerationSpellingChange("#1712 dependent-member defaults moved to gen 9."),
     9: GenerationSpellingChange(
         "c23a9ad57 (#1712): class-template parameter defaults recorded as a "
-        "new template_param_defaults fact (clang records, castxml header "
-        "scan) -- previously absent, not respelled"
+        "new template_param_defaults fact (clang records, castxml header scan) -- previously absent, not respelled"
     ),
     10: GenerationSpellingChange(
         "1fc6c46c5 (#1720): ElfSymbol.origin_lib attributes std template "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     140: GenerationSpellingChange("SYCL kernel facts and AdaptiveCpp header ASTs."),
     141: GenerationSpellingChange("Capture DPC++ image aspect numbering."),
     142: GenerationSpellingChange("Re-dump for C++ deduction guides."),
+    143: GenerationSpellingChange("CastXML native template and exception facts."),
 }

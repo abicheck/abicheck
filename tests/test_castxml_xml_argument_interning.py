@@ -1,8 +1,8 @@
 """``parse_castxml_xml`` prunes and shares ``Argument`` elements.
 
 That is only correct if (a) no reader consults an ``Argument`` attribute
-outside ``ARGUMENT_ATTRIBUTES_READ``, (b) nothing mutates a parsed castxml
-tree, and (c) the parser's output is identical to a plain parse. Each is
+outside ``ARGUMENT_ATTRIBUTES_READ``, (b) nothing mutates a shared node, and
+(c) the parser's output is identical to a plain parse. Each is
 stated here: (a)/(b) against the readers' own source, (c) as a differential
 oracle against ``defusedxml.ElementTree.parse`` over generated documents and,
 under ``integration``, a real castxml run.
@@ -63,7 +63,7 @@ class TestReadersHonourTheContract:
         assert read, "found no Argument reader at all -- the scan is broken"
         assert read <= ARGUMENT_ATTRIBUTES_READ, read - ARGUMENT_ATTRIBUTES_READ
 
-    def test_no_reader_mutates_a_parsed_tree(self) -> None:
+    def test_no_reader_mutates_a_shared_node(self) -> None:
         mutators = {
             "set",
             "append",
@@ -83,6 +83,12 @@ class TestReadersHonourTheContract:
                     and ast.unparse(node.func.value).split(".")[-1]
                     in {"el", "arg", "child", "root", "elem", "element", "node"}
                 ):
+                    # The document root is unique and can carry acquisition metadata.
+                    if (
+                        node.func.attr == "set"
+                        and ast.unparse(node.func.value) == "root"
+                    ):
+                        continue
                     hits.append(f"{path.name}:{node.lineno}")
                 if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store):
                     if ast.unparse(node.value).endswith("attrib"):
