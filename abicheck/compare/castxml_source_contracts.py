@@ -141,7 +141,19 @@ def _specializations(
     return changes
 
 
-@registry.detector("castxml_source_contracts")
+def _has_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str]:
+    return (
+        old.castxml_source_contracts is not None
+        and new.castxml_source_contracts is not None,
+        "",
+    )
+
+
+@registry.detector(
+    "castxml_source_contracts",
+    requires_support=_has_source_contracts,
+    support_is_trigger=True,
+)
 def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     before, after = old.castxml_source_contracts, new.castxml_source_contracts
     if before is None or after is None:

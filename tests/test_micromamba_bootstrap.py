@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from _workflow_exec import bash_executable
 
 _SCRIPT = Path(__file__).resolve().parents[1] / "scripts/download_micromamba_linux64.sh"
 
@@ -40,7 +41,7 @@ def test_pinned_bootstrap_rejects_corrupt_download(tmp_path: Path) -> None:
     destination = tmp_path / "micromamba"
 
     result = subprocess.run(
-        ["bash", str(_SCRIPT), str(destination)],
+        [bash_executable(), str(_SCRIPT), str(destination)],
         capture_output=True,
         text=True,
         env={

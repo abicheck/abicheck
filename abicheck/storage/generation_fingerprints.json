@@ -129,7 +129,7 @@
       "abicheck/extract/headers/castxml/native_contracts.py": "38d504f07ce89a2e000ebbc8d87f4d78b76064025e16733dd81aa8e2ef214476",
       "abicheck/extract/headers/castxml/native_type_spelling.py": "20b8f6b2feae76d9d71ba6e7290e6692573cf4648c4e1df114ea8c39e47b1ad7",
       "abicheck/extract/headers/castxml/out_of_line_inline.py": "5d147378a8af0c49c94f470493fcedce7925d651525b013e65d07b769d00f69f",
-      "abicheck/extract/headers/castxml/pack_index_parameters.py": "bd03aaa20486e880d25fb40dc889a7d371f81c5e23bd5e5fa19fa6c22244a223",
+      "abicheck/extract/headers/castxml/pack_index_parameters.py": "df89b3dcf24e0b7c5bb5ecadc8ff52c18b0454d7e1240c15cbe73ab5051074c2",
       "abicheck/extract/headers/castxml/policy.py": "b27a307ee46d795782c19935581f69cda9f092e89225e2a2582043147967daa5",
       "abicheck/extract/headers/castxml/preprocessed_text.py": "a682017a07e4a6fcd7e7a3e6f4956e071959e6aec586bf617d0694ba89ccc164",
       "abicheck/extract/headers/castxml/probe.py": "c9e8cdf4d4e20a6bf715dfd25fae75eccf17609f0282c19adcdce9371131a181",
@@ -313,9 +313,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "38959744a20666e806ae74968d306bab9186e09379ff2c59e4d9448a0f2f6528",
+    "fingerprint": "bb6df0d3eb4355ca51bbda05c80b1da24cb46faeb4a75d9418710fbeecc1d8ba",
     "generation": 144,
-    "reason": "The unshipped CastXML extraction reads native types, adjusted callable types, resolved interface facts and tagged evaluated literals."
+    "reason": "Preserve the published legacy callback alias behavior while accepting concrete native PackIndexingType nodes."
   },
   "resolver": {
     "files": {
@@ -386,7 +386,7 @@
       "abicheck/buildsource/source_extractors/launcher_env.py": "a84547b10b80a8d02c07c5f2a1949fdf661afc0abeaf7dae486e3a1d7762b470",
       "abicheck/buildsource/source_extractors/launcher_env_path.py": "9f746dd8170e1c6d2ff7289998e0e8738fe0bdc4c35edb06c39db2a5ebd5c16d",
       "abicheck/buildsource/source_graph.py": "28cb2b485ffcf276e9c751b99261cc2d3f4ab2ad440612ddb3111bc307372652",
-      "abicheck/buildsource/source_graph_build_source_abi.py": "cc418bad71d551a4f03fcbaa9077bbf1e0fad98111b4ac0180df6da5078003ee",
+      "abicheck/buildsource/source_graph_build_source_abi.py": "8c478c729902fd04cf2fd4e458409761377c7b4c4d1f3ee46094779cf98522b4",
       "abicheck/buildsource/source_link.py": "7e8227a77fac469c7f518cddec0743204f820c5b39f6fb16160a71b7ca480276",
       "abicheck/buildsource/source_replay.py": "608245a5b23e455eac9a1d4d9bb84fefdd863b96088d729e289060db2e11abeb",
       "abicheck/buildsource/source_replay_pool.py": "9073d72dfb693fac045dc94dd8d03fb9ad3a6f653ddca15c712609a77302ece2",
@@ -402,8 +402,8 @@
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "9624b841821d84a23892a227e4c154fbc38d165cd2de58a1a96ca2c8fb317e17",
+    "fingerprint": "ef7f8e3a2f618aac6bc0d7a778d966b20585ac72765656d3d3e887b8de5ea7f3",
     "generation": 24,
-    "reason": "Native CastXML replay preserves module units and distinct written bodies of overloaded templates."
+    "reason": "Move the native callback-dispatch join to an acyclic graph-only module without changing recorded edges."
   }
 }

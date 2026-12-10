@@ -288,6 +288,12 @@
       "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
       "snapshot": "gen141/corpus.json.gz"
     },
+    "142": {
+      "castxml": "castxml version 0.8.0",
+      "commit": "7f066823ecfa",
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "snapshot": "gen142/corpus.json.gz"
+    },
     "15": {
       "castxml": "castxml version 0.7.0",
       "commit": "ada15f0f33f7",
@@ -776,6 +782,7 @@
     }
   },
   "skipped": {
+    "143": "Intermediate generation of the unmerged CastXML PR. Generation 144 includes those observations.",
     "16": "generation 16 (castxml function-type declarators) and 17 (clang unspellable template defaults) land together in one PR; main goes from 15 straight to 17, so no main commit ever ran generation 16",
     "46": "generation 46 (castxml noexcept and C++20 constraints from the clang AST) and 47 (template-parameter defaults from the clang AST, #1966) land together in PR #1961; main goes from 45 straight to 47, so no main commit ever ran generation 46",
     "48": "generation 48 (#1960's toolchain-rebuild DWARF facts) and 49 (per-unit stack-protector census and DW_AT_alignment, #1971) land together in PR #1971, which carries #1960's branch; main goes from 47 straight to 49, so 48 never ships on main",

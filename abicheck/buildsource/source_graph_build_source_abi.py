@@ -348,7 +348,7 @@ def _augment_with_source_abi(
         for row in surface.source_edges
         if isinstance(row, dict)
     ):
-        from .callback_graph import augment_graph_with_callback_invocations
+        from .callback_dispatch import augment_graph_with_callback_invocations
 
         augment_graph_with_callback_invocations(graph)
 

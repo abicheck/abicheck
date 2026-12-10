@@ -51,7 +51,7 @@ def _pack_target(
         alias = ctx.resolve(alias.get("type", ""))
     if alias is None:
         return None
-    if is_pack_index_node(alias):
+    if alias.tag == "PackIndexingType":
         target_id = alias.get("id", type_id)
     elif alias.tag == "Typedef":
         target_id = alias.get("type", "")
