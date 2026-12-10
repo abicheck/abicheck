@@ -147,6 +147,24 @@ jobs:
           sudo apt-get install -y --no-install-recommends "gcc-${major}-plugin-dev"
           python -m abicheck.extract.headers.gcc.build --compiler g++
 
+      - name: Measure native CLI integration coverage
+        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 4
+        # These ABIForge cases invoke the CLI in fresh Python processes.
+        # Keep their coverage separate so tracing stays out of corpus subprocesses.
+        env:
+          COVERAGE_FILE: .coverage-standalone-modules
+          PYTEST_ADDOPTS: -n 3 --dist worksteal --cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-standalone-modules.xml
+        run: python scripts/verify.py --profile full --only standalone-module-coverage --require-complete
+      - name: Upload native CLI coverage to Codecov
+        if: ${{ always() && matrix.shard == 4 && hashFiles('coverage-standalone-modules.xml') != '' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
+        with:
+          use_oidc: true
+          files: coverage-standalone-modules.xml
+          disable_search: true
+          flags: integration
+          fail_ci_if_error: false
+
       # Every step below runs whatever an earlier *test* step concluded
       # (`success() || failure()` is "not cancelled"): they are independent
       # lanes that used to be independent jobs, and one red lane must not hide
@@ -268,23 +286,6 @@ jobs:
         with:
           use_oidc: true
           files: coverage-integration.xml
-          flags: integration
-          fail_ci_if_error: false
-      - name: Measure standalone module CLI integration coverage
-        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 4
-        # ABIForge drives the LLVM and GNU Fortran CLI in fresh Python processes.
-        # Keep their coverage separate so tracing stays out of corpus subprocesses.
-        env:
-          COVERAGE_FILE: .coverage-standalone-modules
-          PYTEST_ADDOPTS: --cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-standalone-modules.xml
-        run: python scripts/verify.py --profile full --only standalone-module-coverage --require-complete
-      - name: Upload standalone module coverage to Codecov
-        if: ${{ always() && matrix.shard == 4 && hashFiles('coverage-standalone-modules.xml') != '' }}
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
-        with:
-          use_oidc: true
-          files: coverage-standalone-modules.xml
-          disable_search: true
           flags: integration
           fail_ci_if_error: false
 

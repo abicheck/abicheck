@@ -1123,10 +1123,7 @@ def test_integration_linux_leg_is_sharded_without_dropping_a_lane() -> None:
     weights = re.search(r"--shard-weights=(\S+)", addopts)
     assert weights and (ROOT / weights.group(1)).is_file(), addopts
     for name, lane in (
-        (
-            "Measure standalone module CLI integration coverage",
-            "standalone-module-coverage",
-        ),
+        ("Measure native CLI integration coverage", "standalone-module-coverage"),
         ("libabigail parity", "libabigail-parity"),
         ("ABICC parity", "abicc-parity"),
         ("End-to-end demo (libz)", "demo-libz"),

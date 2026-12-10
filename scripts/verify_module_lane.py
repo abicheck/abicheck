@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Verification steps for standalone binary modules."""
+"""Focused verification for integration tests that invoke the CLI."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ def module_lane_steps(
                 "pytest",
                 "tests/test_llvm_bitcode_cli.py",
                 "tests/test_fortran_module.py",
+                "tests/test_clang_partial_specialization_patterns.py",
                 "-m",
                 "integration",
                 "--tb=short",
@@ -29,7 +30,9 @@ def module_lane_steps(
             ),
             profiles,
             env_defaults={"ABICHECK_MIN_EXECUTED": "5"},
-            precondition=_need_linux_and_all_bins("llvm-as", "gfortran"),
-            description="LLVM bitcode and GNU Fortran module CLI integrations",
+            precondition=_need_linux_and_all_bins(
+                "llvm-as", "gfortran", "clang++", "g++"
+            ),
+            description="Standalone modules and Clang partial specialization CLI tests",
         ),
     )
