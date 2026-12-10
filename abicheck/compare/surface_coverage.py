@@ -35,7 +35,9 @@ typedef surface (the fact table is recorded unfiltered; such an alias is
 observable only through declarations that use it, which have their own
 findings). A weak ELF symbol of a stdlib/runtime class template
 instantiated over the library's types (``std::shared_ptr<impl>``) is out of
-scope for the same reason: vague linkage, re-emitted by every consumer. That is a disposition, not an explanation: it is
+scope for the same reason: vague linkage, re-emitted by every consumer. A
+header-extension fact collected on one side only and empty there is an
+evidence-state change, not an entity change. Each is a disposition, not an explanation: it is
 counted apart from both the explained and the residual, so a deliberate
 exclusion stays visible and never masks a coverage gap (ADR-067's
 record-before-disposing; ADR-096 D3 turns it into a finding later).
@@ -85,6 +87,11 @@ SCOPE_REASONS: Mapping[str, str] = {
         "std::shared_ptr<impl>; "
         "every consumer that uses the template emits its own copy, so the "
         "symbol is the dependency's code, not this library's surface"
+    ),
+    "evidence_collection_changed": (
+        "a header-extension fact is collected on one side only, with no "
+        "entries on the side that holds it; the producer started or stopped "
+        "observing the fact, and no entity's value changed"
     ),
 }
 
@@ -303,6 +310,16 @@ def _is_weak_dependency_instantiation(
     )
 
 
+def _is_evidence_collection_change(diff: SurfaceDifference) -> bool:
+    """Absent ("not collected") against present-but-empty below an extension."""
+    if diff.field_path.split(".", 1)[0] != "extensions":
+        return False
+    if (diff.old is None) == (diff.new is None):
+        return False
+    present = diff.new if diff.old is None else diff.old
+    return isinstance(present, (Mapping, list)) and not present
+
+
 def _scope_reason(
     diff: SurfaceDifference,
     *,
@@ -314,6 +331,8 @@ def _scope_reason(
         diff, exclude_stdlib_namespaces=exclude_stdlib_namespaces
     ):
         return "dependency_template_instantiation"
+    if _is_evidence_collection_change(diff):
+        return "evidence_collection_changed"
     subject = scope_subject(diff)
     if subject is None:
         return None

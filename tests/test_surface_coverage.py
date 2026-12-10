@@ -303,6 +303,7 @@ def test_every_scope_reason_is_documented() -> None:
         "non_abi_type",
         "undeclared_typedef_fact",
         "dependency_template_instantiation",
+        "evidence_collection_changed",
     }
     assert all(text.strip() for text in SCOPE_REASONS.values())
 
@@ -440,3 +441,30 @@ def test_a_type_the_public_closure_does_not_reach_is_out_of_scope(
 def test_a_typedef_entry_is_never_judged_by_the_type_closure() -> None:
     diff = _decl("typedefs.InternalStats", None, "int")
     assert _cov(diff, nonpublic_types={"InternalStats"}).residual
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "reason"),
+    [
+        (None, [], "evidence_collection_changed"),
+        ({}, None, "evidence_collection_changed"),
+        # a value appearing is an entity change, never an evidence state
+        (None, ["_Z1fv"], None),
+        (None, False, None),
+    ],
+)
+def test_an_extension_collected_on_one_side_only_is_an_evidence_change(
+    old: object, new: object, reason: str | None
+) -> None:
+    diff = SurfaceDifference(
+        ("declarations",), "extensions.abicheck.final_member_functions.final", old, new
+    )
+    [cov] = classify_coverage([diff], [])
+    assert cov.scope_reason == reason
+    assert cov.residual is (reason is None)
+
+
+def test_an_empty_payload_value_is_never_an_evidence_change() -> None:
+    diff = SurfaceDifference(("declarations",), "typedefs", None, {})
+    [cov] = classify_coverage([diff], [])
+    assert cov.scope_reason != "evidence_collection_changed"

@@ -69,6 +69,23 @@ class PairResult:
     error: str | None = None
 
 
+def nonpublic_type_identities(snaps: Any, surfaces: Any) -> set[str]:
+    """Records and enums the public-surface closure reaches on neither side.
+
+    Each is named by its canonical identity (``qualified_name or name``), the
+    spelling coverage subjects and record-keyed extensions use; castxml's
+    bare ``name`` is what ``all_types`` holds. ``public_types`` holds both
+    spellings, and a record public under either is public.
+    """
+    public: set[str] = set().union(*(s.public_types for s in surfaces))
+    return {
+        rec.qualified_name or rec.name
+        for snap in snaps
+        for rec in (*snap.declarations.types, *snap.declarations.enums)
+        if (rec.qualified_name or rec.name) not in public and rec.name not in public
+    }
+
+
 def measure(name: str, old_path: Path, new_path: Path) -> PairResult:
     result = PairResult(name)
     try:
@@ -93,8 +110,7 @@ def measure(name: str, old_path: Path, new_path: Path) -> PairResult:
     }
     surfaces = [resolve_public_surface(snap) for snap in (old, new)]
     nonpublic_types = (
-        set().union(*(s.all_types for s in surfaces))
-        - set().union(*(s.public_types for s in surfaces))
+        nonpublic_type_identities((old, new), surfaces)
         if all(s.resolvable for s in surfaces)
         else None
     )
