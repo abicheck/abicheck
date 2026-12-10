@@ -35,7 +35,9 @@ typedef surface (the fact table is recorded unfiltered; such an alias is
 observable only through declarations that use it, which have their own
 findings). A weak ELF symbol of a stdlib/runtime class template
 instantiated over the library's types (``std::shared_ptr<impl>``) is out of
-scope for the same reason: vague linkage, re-emitted by every consumer. That is a disposition, not an explanation: it is
+scope for the same reason: vague linkage, re-emitted by every consumer. A
+header-extension fact collected on one side only and empty there is an
+evidence-state change, not an entity change. Each is a disposition, not an explanation: it is
 counted apart from both the explained and the residual, so a deliberate
 exclusion stays visible and never masks a coverage gap (ADR-067's
 record-before-disposing; ADR-096 D3 turns it into a finding later).
@@ -63,13 +65,19 @@ from abicheck.name_classification import is_non_abi_surface_type
 
 #: Why a ``scope`` difference is not a coverage gap, by cause.
 SCOPE_REASONS: Mapping[str, str] = {
+    "outside_public_surface": (
+        "type or enum the policy layer's public-surface closure does not reach "
+        "on either side (declared in a header but taken, returned or embedded "
+        "by no public declaration); public-surface scoping excludes it"
+    ),
     "non_abi_type": (
         "type outside the library's own ABI surface (stdlib/runtime namespace, "
         "compiler-internal or anonymous name); the type and typedef detectors "
         "exclude it with the same predicate"
     ),
     "undeclared_typedef_fact": (
-        "ABI fact recorded for a typedef neither side declares in its typedef "
+        "ABI fact or header origin recorded for a typedef neither side "
+        "declares in its typedef "
         "surface; the alias is reachable only through the declarations that "
         "use it, which carry their own findings"
     ),
@@ -80,15 +88,59 @@ SCOPE_REASONS: Mapping[str, str] = {
         "every consumer that uses the template emits its own copy, so the "
         "symbol is the dependency's code, not this library's surface"
     ),
+    "evidence_collection_changed": (
+        "a header-extension fact is collected on one side only, with no "
+        "entries on the side that holds it; the producer started or stopped "
+        "observing the fact, and no entity's value changed"
+    ),
 }
 
 #: The ``kind:`` prefixes ``surface_delta`` puts on an entity-id label.
 _ENTITY_KINDS = frozenset(kind.value for kind in EntityKind)
 
-#: ``declarations`` maps keyed by a typedef's (qualified) name.
-_TYPEDEF_NAME_MAPS = frozenset(
-    {"typedefs", "typedefs_qualified", "typedef_abi_facts", "typedef_entity_ids"}
+#: ``declarations`` maps keyed by a typedef's (qualified) name, as the field
+#: path prefix that precedes the name.
+_TYPEDEF_NAME_MAPS = (
+    "typedefs",
+    "typedefs_qualified",
+    "typedef_abi_facts",
+    "typedef_entity_ids",
+    "extensions.abicheck.typedef_origins",
 )
+
+#: Typedef indexes recorded for every alias the extractor saw, unfiltered
+#: by the library's declared typedef surface.
+_UNFILTERED_TYPEDEF_INDEXES = frozenset(
+    {"typedef_abi_facts", "extensions.abicheck.typedef_origins"}
+)
+
+
+#: Header-extension maps keyed by a record's qualified name.
+_RECORD_NAME_MAPS = (
+    "extensions.abicheck.record_call_traits",
+    "extensions.abicheck.binary_purity.records",
+    "extensions.abicheck.binary_purity.unobserved",
+)
+
+
+def _name_map_entry(
+    diff: SurfaceDifference, families: tuple[str, ...]
+) -> tuple[str, str] | None:
+    """``(map, entity name)`` when *diff* is an entry of one of *families*."""
+    if diff.entity != ("declarations",) or not diff.field_path:
+        return None
+    for family in families:
+        prefix = family + "."
+        if diff.field_path[: len(prefix)] == prefix:
+            name = diff.field_path[len(prefix) :].split(".", 1)[0]
+            return (family, name) if name else None
+    return None
+
+
+def _typedef_map_entry(diff: SurfaceDifference) -> tuple[str, str] | None:
+    """``(map, typedef name)`` when *diff* is an entry of a typedef-name map."""
+    return _name_map_entry(diff, _TYPEDEF_NAME_MAPS)
+
 
 #: Kind -> the ``(section, field path)`` locations it explains, for
 #: differences that carry no entity name. A location covers itself and every
@@ -230,11 +282,11 @@ def scope_subject(diff: SurfaceDifference) -> str | None:
         label = diff.entity[2]
         kind, sep, rest = label.partition(":")
         return rest if sep and rest and kind in _ENTITY_KINDS else label
-    if diff.entity == ("declarations",) and diff.field_path:
-        family, _, rest = diff.field_path.partition(".")
-        if family in _TYPEDEF_NAME_MAPS and rest:
-            return rest.split(".", 1)[0]
-    return None
+    if diff.entity[:2] == ("declarations", "enums") and len(diff.entity) > 2:
+        kind, sep, rest = diff.entity[2].partition(":")
+        return rest if sep and rest and kind in _ENTITY_KINDS else diff.entity[2]
+    entry = _typedef_map_entry(diff) or _name_map_entry(diff, _RECORD_NAME_MAPS)
+    return entry[1] if entry else None
 
 
 def _is_weak_dependency_instantiation(
@@ -258,16 +310,29 @@ def _is_weak_dependency_instantiation(
     )
 
 
+def _is_evidence_collection_change(diff: SurfaceDifference) -> bool:
+    """Absent ("not collected") against present-but-empty below an extension."""
+    if diff.field_path.split(".", 1)[0] != "extensions":
+        return False
+    if (diff.old is None) == (diff.new is None):
+        return False
+    present = diff.new if diff.old is None else diff.old
+    return isinstance(present, (Mapping, list)) and not present
+
+
 def _scope_reason(
     diff: SurfaceDifference,
     *,
     exclude_stdlib_namespaces: bool,
     typedef_surface: Collection[str] | None,
+    nonpublic_types: Collection[str] | None = None,
 ) -> str | None:
     if _is_weak_dependency_instantiation(
         diff, exclude_stdlib_namespaces=exclude_stdlib_namespaces
     ):
         return "dependency_template_instantiation"
+    if _is_evidence_collection_change(diff):
+        return "evidence_collection_changed"
     subject = scope_subject(diff)
     if subject is None:
         return None
@@ -277,10 +342,17 @@ def _scope_reason(
         return "non_abi_type"
     if (
         typedef_surface is not None
-        and diff.field_path.partition(".")[0] == "typedef_abi_facts"
+        and (entry := _typedef_map_entry(diff)) is not None
+        and entry[0] in _UNFILTERED_TYPEDEF_INDEXES
         and subject not in typedef_surface
     ):
         return "undeclared_typedef_fact"
+    if (
+        nonpublic_types is not None
+        and _typedef_map_entry(diff) is None
+        and subject in nonpublic_types
+    ):
+        return "outside_public_surface"
     return None
 
 
@@ -290,6 +362,7 @@ def classify_coverage(
     *,
     exclude_stdlib_namespaces: bool = True,
     typedef_surface: Collection[str] | None = None,
+    nonpublic_types: Collection[str] | None = None,
 ) -> list[Coverage]:
     """Each difference with the first rule that explains it, else ``scope``
     when the detectors exclude its type, else ``None`` (residual).
@@ -297,7 +370,12 @@ def classify_coverage(
     *exclude_stdlib_namespaces* is the detectors' own switch: ``False`` when
     the library is the C++ runtime, whose ``std::`` types are its surface.
     *typedef_surface* is every alias either side declares (``typedefs`` and
-    ``typedefs_qualified`` keys); ``None`` skips the fact-table rule."""
+    ``typedefs_qualified`` keys); ``None`` skips the fact-table rule.
+    *nonpublic_types* is every type name the policy layer's public-surface
+    closure knows on some side (``all_types``) and reaches on neither
+    (``public_types``); a name it does not know is never presumed private.
+    ``None`` -- a surface was not resolvable -- skips the public-surface
+    rule."""
     change_list = list(changes)
     named = finding_names(change_list)
     records = record_finding_names(change_list)
@@ -315,6 +393,7 @@ def classify_coverage(
                 diff,
                 exclude_stdlib_namespaces=exclude_stdlib_namespaces,
                 typedef_surface=typedef_surface,
+                nonpublic_types=nonpublic_types,
             )
             out.append(Coverage(diff, "scope" if reason else None, reason))
             continue

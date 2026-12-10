@@ -11,6 +11,7 @@ from abicheck.compare.surface_coverage import (
     KIND_FIELD_COVERAGE,
     classify_coverage,
     owner_names,
+    scope_subject,
 )
 from abicheck.compare.surface_delta import SurfaceDifference
 
@@ -298,9 +299,11 @@ def test_every_scope_reason_is_documented() -> None:
     from abicheck.compare.surface_coverage import SCOPE_REASONS
 
     assert set(SCOPE_REASONS) == {
+        "outside_public_surface",
         "non_abi_type",
         "undeclared_typedef_fact",
         "dependency_template_instantiation",
+        "evidence_collection_changed",
     }
     assert all(text.strip() for text in SCOPE_REASONS.values())
 
@@ -375,3 +378,93 @@ def test_a_binding_change_to_strong_keeps_the_instantiation_in_scope() -> None:
         {"name": symbol, "binding": "global"},
     )
     assert _cov(diff).residual
+
+
+def _decl(path: str, old: object = None, new: object = True) -> SurfaceDifference:
+    return SurfaceDifference(("declarations",), path, old, new)
+
+
+@pytest.mark.parametrize(
+    ("path", "subject"),
+    [
+        ("extensions.abicheck.typedef_origins.mylib::handle_t", "mylib::handle_t"),
+        ("extensions.abicheck.record_call_traits.mylib::Widget", "mylib::Widget"),
+        ("extensions.abicheck.binary_purity.records.mylib::Widget", "mylib::Widget"),
+        (
+            "extensions.abicheck.binary_purity.unobserved.std::exception",
+            "std::exception",
+        ),
+        ("typedefs.handle_t", "handle_t"),
+        # not a name-keyed map: no subject
+        ("extensions.abicheck.binary_purity.functions._Z1fv", None),
+        ("extensions.abicheck.typedef_origins", None),
+    ],
+)
+def test_name_keyed_extension_entries_have_their_entity_as_subject(
+    path: str, subject: str | None
+) -> None:
+    assert scope_subject(_decl(path)) == subject
+
+
+def test_typedef_origins_follow_the_unfiltered_index_rule() -> None:
+    surface = {"mylib::handle_t"}
+    origin = "extensions.abicheck.typedef_origins."
+    assert _cov(_decl(origin + "mylib::handle_t"), typedef_surface=surface).residual
+    undeclared = _cov(_decl(origin + "_Atomic_word"), typedef_surface=surface)
+    assert undeclared.scope_reason == "undeclared_typedef_fact"
+    stdlib = _cov(_decl(origin + "std::size_t"), typedef_surface=surface)
+    assert stdlib.scope_reason == "non_abi_type"
+
+
+@pytest.mark.parametrize(
+    "diff",
+    [
+        _type_diff("type:InternalStats"),
+        SurfaceDifference(
+            ("declarations", "enums", "enum:InternalMode"), "value", 1, 9
+        ),
+        _decl("extensions.abicheck.record_call_traits.InternalStats"),
+    ],
+)
+def test_a_type_the_public_closure_does_not_reach_is_out_of_scope(
+    diff: SurfaceDifference,
+) -> None:
+    private = {"InternalStats", "InternalMode"}
+    assert _cov(diff, nonpublic_types=private).scope_reason == "outside_public_surface"
+    # Unknown to the closure (e.g. a label spelled without an inline
+    # namespace): never presumed private.
+    assert _cov(diff, nonpublic_types={"Other"}).residual
+    # No resolvable surface: rule skipped.
+    assert _cov(diff).residual
+
+
+def test_a_typedef_entry_is_never_judged_by_the_type_closure() -> None:
+    diff = _decl("typedefs.InternalStats", None, "int")
+    assert _cov(diff, nonpublic_types={"InternalStats"}).residual
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "reason"),
+    [
+        (None, [], "evidence_collection_changed"),
+        ({}, None, "evidence_collection_changed"),
+        # a value appearing is an entity change, never an evidence state
+        (None, ["_Z1fv"], None),
+        (None, False, None),
+    ],
+)
+def test_an_extension_collected_on_one_side_only_is_an_evidence_change(
+    old: object, new: object, reason: str | None
+) -> None:
+    diff = SurfaceDifference(
+        ("declarations",), "extensions.abicheck.final_member_functions.final", old, new
+    )
+    [cov] = classify_coverage([diff], [])
+    assert cov.scope_reason == reason
+    assert cov.residual is (reason is None)
+
+
+def test_an_empty_payload_value_is_never_an_evidence_change() -> None:
+    diff = SurfaceDifference(("declarations",), "typedefs", None, {})
+    [cov] = classify_coverage([diff], [])
+    assert cov.scope_reason != "evidence_collection_changed"

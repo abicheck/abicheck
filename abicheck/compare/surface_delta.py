@@ -24,6 +24,8 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from abicheck.model.synthetic_key import is_synthetic_dtor_key
+
 #: Snapshot sections that carry the public surface. Everything else
 #: (provenance, debug/toolchain context, build pack, layout scope, the
 #: derived surface graph and semantic IR) describes *how* a snapshot was
@@ -216,16 +218,36 @@ def _join(path: str, key: str) -> str:
 
 
 def _diff_values(
-    old: Any, new: Any, entity: tuple[str, ...], path: str, *, record: bool = False
+    old: Any,
+    new: Any,
+    entity: tuple[str, ...],
+    path: str,
+    *,
+    record: bool = False,
+    family: bool | None = None,
 ) -> Iterator[SurfaceDifference]:
     if old is None and new is None:
         return
     if old is None or new is None:
         present = new if old is None else old
-        # A section or a declaration family present on one side only is
-        # opened up, so each record or named entry it holds shows on its
-        # own; a record or named entry stays one added/removed difference.
-        if not record and "." not in path and isinstance(present, (Mapping, list)):
+        if isinstance(present, (Mapping, list)) and not present:
+            # Below a header extension, present-but-empty is evidence (the
+            # producer looked and found none: ``final_member_functions``'
+            # empty ``final`` list) and absent is "not collected", so the
+            # two states differ. Elsewhere producers omit an empty table,
+            # and an empty container and nothing hold the same entities.
+            if path.split(".", 1)[0] == "extensions":
+                yield SurfaceDifference(entity, path, old, new)
+            return
+        # A section, a declaration family or a header extension present on
+        # one side only is opened up, so each record or named entry it holds
+        # shows on its own; a record or named entry stays one added/removed
+        # difference.
+        if family is None:
+            # Below a header extension every map is keyed by entity, so it
+            # opens at any depth.
+            family = "." not in path or path.split(".", 1)[0] == "extensions"
+        if not record and family and isinstance(present, (Mapping, list)):
             empty: Any = {} if isinstance(present, Mapping) else []
             yield from _diff_values(
                 empty if old is None else old,
@@ -272,12 +294,23 @@ def surface_differences(
         new_section = new_sections.get(name) or {}
         # Header extensions carry surface facts too (ADR-062 D19), so they
         # are compared alongside the payload, not skipped.
-        for part in ("payload", "extensions"):
-            old_part = _strip_noise(old_section.get(part) or {})
-            new_part = _strip_noise(new_section.get(part) or {})
+        old_payload = _strip_noise(old_section.get("payload") or {})
+        new_payload = _strip_noise(new_section.get("payload") or {})
+        out.extend(_diff_values(old_payload, new_payload, (name,), ""))
+        # An extension's name is dotted (``abicheck.record_call_traits``), so
+        # each extension is a family of its own, opened like a payload one.
+        old_ext = _strip_noise(old_section.get("extensions") or {})
+        new_ext = _strip_noise(new_section.get("extensions") or {})
+        for ext in sorted(old_ext.keys() | new_ext.keys(), key=str):
+            if _noise_key(ext) is not None:
+                continue
             out.extend(
                 _diff_values(
-                    old_part, new_part, (name,), part if part != "payload" else ""
+                    old_ext.get(ext),
+                    new_ext.get(ext),
+                    (name,),
+                    f"extensions.{ext}",
+                    family=True,
                 )
             )
     return out
@@ -297,11 +330,13 @@ def entity_names(diff: SurfaceDifference) -> frozenset[str]:
     path_parts = [p for p in diff.field_path.split(".") if p] if diff.field_path else []
     for label in (*diff.entity[2:], *path_parts):
         names.add(label)
-        bare = (
-            label.split(":", 1)[1]
-            if ":" in label and "::" not in label.split(":", 1)[0]
-            else label
-        )
+        if is_synthetic_dtor_key(label):
+            # ``~ns::T`` names the destructor, never the record ``T``.
+            names.add("~" + label.rsplit("::", 1)[-1].lstrip("~"))
+            continue
+        # Strip a ``kind:`` label prefix, never the first ``:`` of a ``::``.
+        kind, sep, rest = label.partition(":")
+        bare = rest if sep and kind and rest and rest[0] != ":" else label
         names.add(bare)
         names.add(bare.rsplit("::", 1)[-1])
     return frozenset(n for n in names if n)
