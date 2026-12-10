@@ -90,6 +90,9 @@ D = "same_content.memo"
 L = "capture_source.memo"  # tests/test_checkout_stable_hashing.py
 _NEEDS_L5 = "UNCOVERED: L3-L5 build-source graph extraction (needs a compile database + clang); no in-process fixture reaches it"
 COVERAGE: dict[str, str] = {
+    "abicheck.model.knowledge.rules::memoized::load_pack": "UNCOVERED: reads the packaged pack.json once per process; the file is immutable package data. Pinned by tests/test_knowledge_pack_layout.py (LAYOUT_SWITCHES equals the pre-migration set) and tests/test_knowledge_pack.py (committed pack validates)",
+    "abicheck.model.knowledge.rules::memoized::parse_config": "UNCOVERED: a pure parse of one '{B,H}' string into an atom set. Pinned by tests/test_knowledge_pack.py (exhaustive 1-3 atom configurations against set arithmetic)",
+    "abicheck.model.knowledge.rules::memoized::parse_version": "UNCOVERED: a pure parse of one dotted version string. Pinned by tests/test_knowledge_pack.py (range check vs toolchain_scope over a version grid, malformed-version refusals)",
     "abicheck.compare.instantiation_replacement::memoized::_parsed": "UNCOVERED: one mangled name's entity-name parse shared by the signature and name-key reads; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
     "abicheck.compare.instantiation_replacement::memoized::_name_key": "UNCOVERED: a pure parse of one mangled name's name encoding, counted once per symbol by pairing and by diff_templates; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
     "abicheck.compare.instantiation_replacement::memoized::instantiation_signature": "UNCOVERED: a pure parse of one mangled name, the same symbol read by pairing and by diff_templates; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",

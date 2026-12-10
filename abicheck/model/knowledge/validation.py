@@ -42,17 +42,6 @@ def _applicable(
     return out
 
 
-def _cells(rule: Rule) -> list[tuple[Platform | None, Arch | None]]:
-    """Every platform x arch the rule names; an unnamed axis is one ``None`` cell."""
-    platforms: list[Platform | None] = [
-        Platform(p) for p in rule.conditions.get("platform", ())
-    ] or [None]
-    arches: list[Arch | None] = [Arch(a) for a in rule.conditions.get("arch", ())] or [
-        None
-    ]
-    return [(p, a) for p in platforms for a in arches]
-
-
 def _rule_problems(rule: Rule) -> list[str]:
     where = f"rule {rule.id}"
     problems: list[str] = []
@@ -64,6 +53,14 @@ def _rule_problems(rule: Rule) -> list[str]:
                 problems.append(f"{where}: unknown {axis} {value!r}")
     if problems:
         return problems
+    # Every platform x arch the rule names; an unnamed axis is one ``None`` cell.
+    platforms: list[Platform | None] = [
+        Platform(p) for p in rule.conditions.get("platform", ())
+    ] or [None]
+    arches: list[Arch | None] = [Arch(a) for a in rule.conditions.get("arch", ())] or [
+        None
+    ]
+    cells = [(p, a) for p in platforms for a in arches]
     for name in rule.predicts:
         try:
             kind = ChangeKind[name]
@@ -78,7 +75,7 @@ def _rule_problems(rule: Rule) -> list[str]:
         if not isinstance(declared, tuple):
             problems.append(f"{where}: {name} has no declared observable_at")
             continue
-        for platform, arch in _cells(rule):
+        for platform, arch in cells:
             cell = "/".join(v.value for v in (platform, arch) if v is not None)
             on = f" on {cell}" if cell else ""
             entries = _applicable(platform, arch, declared)
