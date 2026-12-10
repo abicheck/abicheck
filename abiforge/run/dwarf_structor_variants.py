@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-from abicheck.serialization import load_snapshot
+from abiforge.checkers.abicheck_readers import snapshot_function_symbols
 
 from .single_factors import run
 
@@ -71,7 +71,7 @@ def replay(out: Path, compiler: str) -> dict[str, object]:
             [*command, "dump", str(library), "--depth", "binary", "-o", str(snapshot)],
             out,
         )
-        captured = {fn.mangled for fn in load_snapshot(snapshot).declarations.functions}
+        captured = snapshot_function_symbols(snapshot)
         observed = {
             "dynamic_symbol": _BASE_VARIANT in elf,
             "dwarf_low_pc": "DW_AT_low_pc" in die[1],

@@ -1053,15 +1053,9 @@ def detect_missing_instantiations(
     Use the qualified callable name because the header backend may record
     only the bare method name, without its enclosing template arguments.
 
-    Both the "still present" and "enclosing template survives" checks are
-    scoped to promised *and* confirmed-exported functions
-    (:func:`~abicheck.model.is_public_export`, the intersection — *not*
-    ``in_public_surface``, whose union of the same facts admits the stale
-    declaration below and suppresses the finding; Codex review, P2): a header
-    can still *declare* a now-absent instantiation (e.g. via a stale
-    ``extern template class``), which the merge keeps for cross-reference —
-    counting that declaration-only entry as "surviving" would silently mask
-    the exact removal this detector exists to catch.
+    Both sides require promised functions with confirmed exports. A stale
+    ``extern template class`` declaration can survive the header merge after
+    its export disappears, so declarations alone cannot prove survival.
     """
 
     old.index()
@@ -1079,7 +1073,14 @@ def detect_missing_instantiations(
         return []
     # An instantiation NEW still exports under another signature was replaced,
     # not dropped: `compare/instantiation_replacement.py` reports it.
-    replaced = ir.uniquely_replaced_keys(old, new) & ir.instantiation_keys(new_mangled)
+    candidate_keys = ir.instantiation_keys(fn.mangled for fn in removed)
+    if candidate_keys:
+        candidate_keys &= ir.instantiation_keys(new_mangled)
+    replaced = (
+        candidate_keys & ir.uniquely_replaced_keys(old, new)
+        if candidate_keys
+        else set()
+    )
     findings: list[Change] = []
     surviving_stems: set[str] = set()
     old_name_of = qualified_name_lookup(old)

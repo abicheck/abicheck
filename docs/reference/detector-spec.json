@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 458,
+  "count": 465,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -370,6 +370,15 @@
       "min_evidence": "L3",
       "doc_slug": "char_signedness_changed",
       "examples": "case155_char_signedness_flip"
+    },
+    {
+      "kind": "class_template_friend_removed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "class_template_friend_removed",
+      "examples": ""
     },
     {
       "kind": "common_symbol_risk",
@@ -1026,6 +1035,51 @@
       "severity": "warning",
       "min_evidence": "unspecified",
       "doc_slug": "fortify_source_weakened",
+      "examples": ""
+    },
+    {
+      "kind": "fortran_module_generic_members_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L0",
+      "doc_slug": "fortran_module_generic_members_changed",
+      "examples": ""
+    },
+    {
+      "kind": "fortran_module_name_added",
+      "category": "quality",
+      "default_verdict": "COMPATIBLE",
+      "severity": "warning",
+      "min_evidence": "L0",
+      "doc_slug": "fortran_module_name_added",
+      "examples": ""
+    },
+    {
+      "kind": "fortran_module_name_removed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L0",
+      "doc_slug": "fortran_module_name_removed",
+      "examples": ""
+    },
+    {
+      "kind": "fortran_module_procedure_changed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L0",
+      "doc_slug": "fortran_module_procedure_changed",
+      "examples": ""
+    },
+    {
+      "kind": "fortran_module_record_components_changed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L0",
+      "doc_slug": "fortran_module_record_components_changed",
       "examples": ""
     },
     {

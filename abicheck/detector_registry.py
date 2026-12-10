@@ -121,6 +121,8 @@ DETECTOR_MODULE_ORDER: tuple[str, ...] = (
     "abicheck.compare.function_final",
     "abicheck.compare.vtt_entries",
     "abicheck.compare.layout_build_config",
+    "abicheck.compare.fortran_module",
+    "abicheck.compare.llvm_bitcode",
 )
 
 _MODULE_RANK = {name: rank for rank, name in enumerate(DETECTOR_MODULE_ORDER)}

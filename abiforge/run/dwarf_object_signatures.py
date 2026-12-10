@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from abicheck.serialization import load_snapshot, save_snapshot
+from abiforge.checkers.abicheck_readers import write_legacy_dwarf_snapshot
 
 from .single_factors import run
 
@@ -114,13 +114,10 @@ def replay(out: Path, compiler: str) -> dict[str, object]:
             run([*command, "dump", str(library), *context, "-o", str(snapshot)], root)
             snapshots[mode].append(snapshot)
 
-    legacy = load_snapshot(snapshots["headers"][0])
-    metadata = legacy.declarations.debug_layout
-    if metadata is None:
-        raise ValueError("the fixture requires DWARF")
-    metadata.variable_signatures = None
     legacy_path = out / "legacy-snapshot.json"
-    save_snapshot(legacy, legacy_path)
+    write_legacy_dwarf_snapshot(
+        snapshots["headers"][0], legacy_path, "variable_signatures"
+    )
 
     comparisons = {}
     required = {
