@@ -101,6 +101,13 @@ PROVENANCE_PER_FINDING: frozenset[str] = frozenset()
 #: any kind yet). See the module docstring.
 PROVENANCE_UNVERIFIED = frozenset(
     {
+        "class_template_friend_removed",
+        "fortran_module_generic_members_changed",
+        "fortran_module_name_added",
+        "fortran_module_name_removed",
+        "fortran_module_procedure_changed",
+        "fortran_module_record_components_changed",
+        "sycl_kernel_device_resources_increased",
         "abi_equivalent_type_changed",
         "aggregate_designator_order_changed",
         "module_reexport_added",

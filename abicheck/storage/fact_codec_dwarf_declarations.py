@@ -12,6 +12,8 @@ from ..model.dwarf_facts import (
 )
 from .fact_decode import abi_fundamental_from_json, decode_fact
 
+__all__ = ["decode_dwarf_function_signatures", "decode_dwarf_variable_signatures"]
+
 
 def decode_dwarf_function_signatures(
     raw: Any,

@@ -20,6 +20,8 @@ from ..model.fortran_module import (
 )
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
+__all__ = ["FORTRAN_MODULE"]
+
 _OPERATOR_NAME = re.compile(
     r"operator\((?:[+*/<>=-]{1,2}|\.[a-z][a-z0-9_]{0,62}\.)\)|assignment\(=\)",
     re.ASCII,

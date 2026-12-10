@@ -33,10 +33,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Sequence
-from functools import cached_property, partial
+from functools import partial
 from typing import Any
 
 from ....model import RecordType
+from ....model.execution_cache import memoized_property
 from ....model.identity import ScopePath
 from .ast_inner import ast_inner
 from .constraints import FunctionConstraintIndex
@@ -170,7 +171,7 @@ class SpecializationContext:
             self._bitint_aliases = bitint_aliases(self._root)
         return self._bitint_aliases.get(type_id, set())
 
-    @cached_property
+    @memoized_property
     def _scalar_member_aliases(self) -> ScalarMemberAliases:
         return scalar_member_aliases(self._root)
 

@@ -83,12 +83,12 @@ def dump_static_archive_snapshot(
     )
     from ..extract.ar_archive_format import ArchiveFormatError
     from ..header_only_dump import build_header_only_snapshot
-    from ..model import AbiSnapshot
     from .snapshot_factory import (
         DependencyScopeInputs,
         ProvenanceInputs,
         SnapshotFinish,
         finish_snapshot,
+        new_snapshot,
     )
 
     try:
@@ -124,7 +124,7 @@ def dump_static_archive_snapshot(
             public_header_dirs=list(public_header_dirs or []),
         )
         if resolved_headers
-        else AbiSnapshot(library=path.name, version=version, language_profile=lang)
+        else new_snapshot(library=path.name, version=version, language_profile=lang)
     )
     snap = finish_snapshot(
         snap,

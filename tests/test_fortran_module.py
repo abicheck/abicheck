@@ -350,6 +350,13 @@ def test_gnu_fortran_module_comparison_live_and_stored(tmp_path):
         pytest.skip("requires GNU Fortran")
     result = replay(tmp_path, Path(compiler), gnu=True)
     assert result["matches"], result
+    for mode in ("live", "stored"):
+        assert {
+            ("fortran_module_name_added", "witness::replacement"),
+            ("fortran_module_name_removed", "witness::retired"),
+            ("fortran_module_procedure_changed", "witness::scale"),
+            ("fortran_module_generic_members_changed", "witness::stable_generic"),
+        } <= set(result[mode]["findings"])
 
 
 @pytest.mark.integration
@@ -362,6 +369,10 @@ def test_gnu_fortran_record_layout_comparison_live_and_stored(tmp_path):
         pytest.skip("requires GNU Fortran")
     result = replay_records(tmp_path, Path(compiler))
     assert result["matches"], result
+    for mode in ("live", "stored"):
+        assert "fortran_module_record_components_changed" in {
+            row[0] for row in result[mode]["findings"]
+        }
 
 
 @pytest.mark.parametrize(

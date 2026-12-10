@@ -21,7 +21,7 @@ _EMPTY_ARGUMENT = {"kind": "TemplateArgument"}
 _PARTIAL = "ClassTemplatePartialSpecializationDecl"
 _TEXT_PARTIAL = re.compile(
     rf"^{_PARTIAL} 0x[0-9a-f]+(?: (?:parent|prev) 0x[0-9a-f]+)* "
-    r"<([^:<>\n]+):(\d+):(\d+)(?:, [^>]+)?> "
+    r"<((?:[A-Za-z]:)?[^:<>\n]+):(\d+):(\d+)(?:, [^>]+)?> "
     r"(?:line:(\d+):|col:)(\d+) (?:class|struct|union) (\w+) definition\b"
 )
 _TEXT_ARGUMENT = re.compile(r"^(?:\|-|`-)TemplateArgument\s+(.*)$")
@@ -66,7 +66,7 @@ def _candidates(root: dict[str, Any]) -> dict[_Site, dict[int, int]]:
         ):
             continue
         args = [child for child in children if child.get("kind") == "TemplateArgument"]
-        found[os.path.normpath(file), line, column, name].append(
+        found[os.path.normcase(os.path.normpath(file)), line, column, name].append(
             {
                 index: id(child)
                 for index, child in enumerate(args)
@@ -89,7 +89,7 @@ def _text_arguments(lines: Iterable[str]) -> Iterable[tuple[_Site, dict[int, str
         elif match := _TEXT_PARTIAL.match(line):
             file, begin_line, _, decl_line, column, name = match.groups()
             site = (
-                os.path.normpath(file),
+                os.path.normcase(os.path.normpath(file)),
                 int(decl_line or begin_line),
                 int(column),
                 name,

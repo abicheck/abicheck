@@ -28,6 +28,7 @@ FIXTURES = {
     "runtime type identity": "exception_client exception_provider",
     "symbol binding": "export_lookup release_client",
     "virtual dispatch": "header_slots serialization_slots",
+    "template base member lookup": "descriptor_base_client",
     "calling convention": "modern_returns status_member_templates status_return value_arguments",
 }
 KINDS = {

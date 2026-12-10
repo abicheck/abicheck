@@ -364,6 +364,10 @@ jobs:
       - name: Integration tests (macOS/Windows)
         if: (success() || failure()) && runner.os != 'Linux'
         env:
+          # CMake's GNU-style Clang driver path passes /MANIFEST:NO as an
+          # input file on Windows. Build the catalog with the MSVC driver.
+          CC: ${{ runner.os == 'Windows' && 'cl' || '' }}
+          CXX: ${{ runner.os == 'Windows' && 'cl' || '' }}
           # Only PRs use the representative default-corpus matrix.
           ABICHECK_EDIT_CORPUS_SAMPLE: ${{ github.event_name == 'pull_request' }}
           ABICHECK_DURATIONS_JSON: integration-durations-platform.json

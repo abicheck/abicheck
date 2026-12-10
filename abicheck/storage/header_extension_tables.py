@@ -19,6 +19,8 @@ from .module_reexports import MODULE_REEXPORTS
 from .record_extension_values import CXX_WITNESSED_BASE_MEMBERS
 from .record_reexports import ENUM_USING_BINDINGS, PUBLIC_RECORD_REEXPORTS
 
+__all__ = ["HEADER_TABLES"]
+
 HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("enum_using_bindings", ENUM_USING_BINDINGS),
     ("module_reexports", MODULE_REEXPORTS),

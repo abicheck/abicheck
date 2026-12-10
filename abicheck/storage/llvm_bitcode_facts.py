@@ -16,6 +16,8 @@ from ..model.llvm_bitcode import (
 )
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
+__all__ = ["LLVM_BITCODE", "decode_llvm_bitcode", "encode_llvm_bitcode"]
+
 
 def _value_abi(row: Any, layout_entries: Any = ()) -> LlvmValueAbi:
     if (

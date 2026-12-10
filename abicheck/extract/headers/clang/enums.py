@@ -37,7 +37,7 @@ from typing import Any
 
 from ....model import EnumMember, EnumType, Fact
 from ....model.identity import entity_id_for_enum
-from ....model.unnamed_enums import unnamed_enumerators
+from ..unnamed_enums import unnamed_enumerators
 from .ast_inner import ast_inner
 from .context import (
     _Decl,

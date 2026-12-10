@@ -8,6 +8,8 @@ from typing import Any
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 from .fact_payload_validation import validated_str_map
 
+__all__ = ["ENUM_USING_BINDINGS", "PUBLIC_RECORD_REEXPORTS"]
+
 PUBLIC_RECORD_REEXPORTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     name="abicheck.public_record_reexports",
     section="debug",

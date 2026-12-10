@@ -57,4 +57,7 @@ def test_sycl_device_image_mutations(tmp_path: Path) -> None:
         pytest.skip("needs a C compiler")
     rows = _run("sycl_images", tmp_path)
     assert len(rows) == 31
+    assert rows["standalone-device-resources-increased"]["actual"] == [
+        ["sycl_kernel_device_resources_increased", "scalar"]
+    ]
     assert all(row["matches"] for row in rows.values())

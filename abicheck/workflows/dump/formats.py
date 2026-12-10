@@ -172,7 +172,7 @@ class SpirvAdapter:
         from ...errors import SnapshotError, ValidationError
         from ...extract.sycl_images import standalone_spirv_entries
         from ...extract.sycl_spirv_arguments import MAX_SPIRV_IMAGE_BYTES
-        from ...model import AbiSnapshot
+        from ..snapshot_factory import new_snapshot
 
         if request.headers or request.dump_manifest is not None or request.dwarf_only:
             raise ValidationError(
@@ -188,7 +188,7 @@ class SpirvAdapter:
         entries = standalone_spirv_entries(data)
         if entries is None:
             raise SnapshotError("Invalid or unsupported OpenCL SPIR-V module")
-        return AbiSnapshot(
+        return new_snapshot(
             library=request.path.name,
             version=request.version,
             platform=self.format,
@@ -205,11 +205,11 @@ class LlvmBitcodeAdapter:
     def extract(self, request: NativeExtractRequest) -> AbiSnapshot:
         from ...errors import ValidationError
         from ...extract.llvm_bitcode import read_llvm_bitcode
-        from ...model import AbiSnapshot
+        from ..snapshot_factory import new_snapshot
 
         if request.headers or request.dump_manifest is not None or request.dwarf_only:
             raise ValidationError("LLVM bitcode does not accept host headers or DWARF")
-        return AbiSnapshot(
+        return new_snapshot(
             library=request.path.name,
             version=request.version,
             platform=self.format,
@@ -229,7 +229,7 @@ class FortranModuleAdapter:
             read_gnu_fortran_module,
             read_intel_fortran_module,
         )
-        from ...model import AbiSnapshot
+        from ..snapshot_factory import new_snapshot
 
         if request.headers or request.dump_manifest is not None or request.dwarf_only:
             raise ValidationError("Fortran modules do not accept host headers or DWARF")
@@ -238,7 +238,7 @@ class FortranModuleAdapter:
             if self.format == "gnu-fortran-module"
             else read_intel_fortran_module(request.path, request.includes)
         )
-        return AbiSnapshot(
+        return new_snapshot(
             library=request.path.name,
             version=request.version,
             platform=self.format,

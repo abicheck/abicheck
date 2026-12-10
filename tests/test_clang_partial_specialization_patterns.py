@@ -8,6 +8,7 @@ import sys
 
 import pytest
 
+from abicheck.extract.headers.clang.concrete_template_arguments import _text_arguments
 from abiforge.model.partial_specializations import PATTERNS
 from abiforge.model.single_factors import HEADERS
 from abiforge.run.partial_specializations import (
@@ -19,6 +20,20 @@ from abiforge.run.partial_specializations import (
     replay_void_t_predicate,
 )
 from tests._abicheck_subprocess import abicheck_command
+
+
+def test_concrete_template_witness_preserves_windows_drive_letter():
+    entries = _text_arguments(
+        [
+            "Dumping svs::Node:",
+            "ClassTemplatePartialSpecializationDecl 0x1 "
+            "<C:/work/api.hpp:12:1, line:14:1> line:13:8 struct Node definition",
+            "|-TemplateArgument template 'svs::left::Box'",
+        ]
+    )
+    (file, line, column, name), arguments = next(iter(entries))
+    assert file.replace("\\", "/").casefold() == "c:/work/api.hpp"
+    assert (line, column, name, arguments) == (13, 8, "Node", {0: "svs::left::Box"})
 
 
 @pytest.mark.integration

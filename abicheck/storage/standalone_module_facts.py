@@ -14,6 +14,13 @@ from .fortran_module_facts import FORTRAN_MODULE
 from .llvm_bitcode_facts import LLVM_BITCODE
 from .sycl_extension_facts import STANDALONE_SPIRV
 
+__all__ = [
+    "STANDALONE_MODULE_FACTS",
+    "apply_standalone_modules",
+    "refuse_flat_module_snapshot",
+    "sync_standalone_modules",
+]
+
 STANDALONE_MODULE_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("standalone_spirv", STANDALONE_SPIRV),
     ("llvm_bitcode", LLVM_BITCODE),

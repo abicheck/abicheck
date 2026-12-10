@@ -27,9 +27,9 @@ from __future__ import annotations
 
 from ....model import EnumMember, EnumType, Fact
 from ....model.identity import entity_id_for_enum
-from ....model.unnamed_enums import unnamed_enumerators
 from ....name_classification import strip_anonymous_type_location
 from ..scope_segments import flat_names
+from ..unnamed_enums import unnamed_enumerators
 from .context import CastxmlParserContext
 from .location import (
     decl_is_public,

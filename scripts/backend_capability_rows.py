@@ -443,6 +443,13 @@ LEADING_ROWS: tuple[FactRow, ...] = (
     FactRow("Variable", "name", _FULL, _FULL),
     FactRow(
         "Variable",
+        "embedded_aggregate",
+        _PARTIAL,
+        _PARTIAL,
+        note="Both parsers preserve members of supported unnamed aggregate variable types.",
+    ),
+    FactRow(
+        "Variable",
         "explicit_instantiation_fact",
         _NONE,
         _PARTIAL,
