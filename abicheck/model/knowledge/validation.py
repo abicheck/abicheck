@@ -22,21 +22,35 @@ def _spell(cfg: EvidenceConfig) -> str:
     return "{" + ",".join(sorted(s.value for s in cfg)) + "}"
 
 
-def _applicable(rule: Rule, entries: tuple[Observability, ...]) -> list[Observability]:
-    platforms = frozenset(Platform(p) for p in rule.conditions.get("platform", ()))
-    arches = frozenset(Arch(a) for a in rule.conditions.get("arch", ()))
+def _applicable(
+    platform: Platform | None, arch: Arch | None, entries: tuple[Observability, ...]
+) -> list[Observability]:
+    """Declared alternatives that hold on one named (platform, arch) cell."""
     out = []
     for obs in entries:
         cond = obs.condition
-        if cond is None:
-            out.append(obs)
-            continue
-        if platforms and cond.platform is not None and not (platforms & cond.platform):
-            continue
-        if arches and cond.arch is not None and not (arches & cond.arch):
-            continue
+        if cond is not None:
+            if (
+                platform is not None
+                and cond.platform is not None
+                and platform not in cond.platform
+            ):
+                continue
+            if arch is not None and cond.arch is not None and arch not in cond.arch:
+                continue
         out.append(obs)
     return out
+
+
+def _cells(rule: Rule) -> list[tuple[Platform | None, Arch | None]]:
+    """Every platform x arch the rule names; an unnamed axis is one ``None`` cell."""
+    platforms: list[Platform | None] = [
+        Platform(p) for p in rule.conditions.get("platform", ())
+    ] or [None]
+    arches: list[Arch | None] = [Arch(a) for a in rule.conditions.get("arch", ())] or [
+        None
+    ]
+    return [(p, a) for p in platforms for a in arches]
 
 
 def _rule_problems(rule: Rule) -> list[str]:
@@ -64,18 +78,21 @@ def _rule_problems(rule: Rule) -> list[str]:
         if not isinstance(declared, tuple):
             problems.append(f"{where}: {name} has no declared observable_at")
             continue
-        entries = _applicable(rule, declared)
-        if not entries:
-            problems.append(
-                f"{where}: {name} is not observable under the rule's conditions"
-            )
-            continue
-        for cfg in rule.observable_at:
-            if not any(obs.observes(cfg) for obs in entries):
+        for platform, arch in _cells(rule):
+            cell = "/".join(v.value for v in (platform, arch) if v is not None)
+            on = f" on {cell}" if cell else ""
+            entries = _applicable(platform, arch, declared)
+            if not entries:
                 problems.append(
-                    f"{where}: {_spell(cfg)} widens {name}'s observable_at; "
-                    "each configuration must contain a declared alternative"
+                    f"{where}: {name} is not observable under the rule's conditions{on}"
                 )
+                continue
+            for cfg in rule.observable_at:
+                if not any(obs.observes(cfg) for obs in entries):
+                    problems.append(
+                        f"{where}: {_spell(cfg)} widens {name}'s observable_at{on}; "
+                        "each configuration must contain a declared alternative"
+                    )
     return problems
 
 

@@ -8,7 +8,6 @@ Whether a rule agrees with the ChangeKind catalog is :mod:`.validation`'s job.
 
 from __future__ import annotations
 
-import functools
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
@@ -20,6 +19,7 @@ from abicheck.model.change_catalog.observability import (
     EvidenceConfig,
     EvidenceSource,
 )
+from abicheck.model.execution_cache import memoized
 
 SCHEMA_VERSION: Final = 1
 
@@ -114,13 +114,17 @@ class KnowledgePack:
         raise KeyError(rule_id)
 
 
+@memoized
 def parse_version(text: str) -> tuple[int, ...]:
+    if not isinstance(text, str):
+        raise KnowledgePackError(f"version must be a string: {text!r}")
     parts = text.strip().split(".")
     if not text.strip() or not all(p.isdigit() for p in parts):
         raise KnowledgePackError(f"not a dotted numeric version: {text!r}")
     return tuple(int(p) for p in parts)
 
 
+@memoized
 def parse_config(text: str) -> EvidenceConfig:
     """``"{B,H}"`` -> frozenset of atoms; level aliases such as ``L3`` are refused."""
     body = text.strip()
@@ -150,6 +154,16 @@ def _str_tuple(value: Any, where: str) -> tuple[str, ...]:
     return tuple(value)
 
 
+def _reversed(lo: tuple[int, ...], hi: tuple[int, ...]) -> bool:
+    """True when no version satisfies both bounds.
+
+    Each bound is compared at its own precision (see ``toolchain_scope``), so
+    ``min 12.3, max 12`` is a non-empty range; compare at the shared precision.
+    """
+    n = min(len(lo), len(hi))
+    return lo[:n] > hi[:n]
+
+
 def _compilers(value: Any, where: str) -> tuple[CompilerRange, ...]:
     if not isinstance(value, list):
         raise KnowledgePackError(f"{where}: expected a list")
@@ -162,7 +176,7 @@ def _compilers(value: Any, where: str) -> tuple[CompilerRange, ...]:
             raise KnowledgePackError(f"{where}: family is required")
         lo = parse_version(item["min"]) if "min" in item else None
         hi = parse_version(item["max"]) if "max" in item else None
-        if lo is not None and hi is not None and lo > hi:
+        if lo is not None and hi is not None and _reversed(lo, hi):
             raise KnowledgePackError(f"{where}: min above max for {family}")
         out.append(CompilerRange(family, lo, hi))
     return tuple(out)
@@ -178,12 +192,17 @@ def _witnesses(value: Any, where: str) -> tuple[Witness, ...]:
             raise KnowledgePackError(
                 f"{where}: entries take receipt/family/version[/probe]"
             )
+        for key in ("receipt", "family", "version"):
+            if not isinstance(item[key], str) or not item[key]:
+                raise KnowledgePackError(
+                    f"{where}: witness {key} must be a non-empty string"
+                )
+        probe = item.get("probe", "")
+        if not isinstance(probe, str):
+            raise KnowledgePackError(f"{where}: witness probe must be a string")
         out.append(
             Witness(
-                str(item["receipt"]),
-                str(item["family"]),
-                parse_version(str(item["version"])),
-                str(item.get("probe", "")),
+                item["receipt"], item["family"], parse_version(item["version"]), probe
             )
         )
     return tuple(out)
@@ -233,7 +252,7 @@ def parse_rule(raw: Any) -> Rule:
             f"{where}: oracle takes consumer_outcome and witnesses"
         )
     outcome = oracle["consumer_outcome"]
-    if outcome not in CONSUMER_OUTCOMES:
+    if not isinstance(outcome, str) or outcome not in CONSUMER_OUTCOMES:
         raise KnowledgePackError(
             f"{where}: consumer_outcome must be one of {sorted(CONSUMER_OUTCOMES)}"
         )
@@ -294,7 +313,7 @@ def parse_pack(raw: Any) -> KnowledgePack:
     return KnowledgePack(SCHEMA_VERSION, raw["pack_digest"], rules)
 
 
-@functools.cache
+@memoized
 def load_pack() -> KnowledgePack:
     """Load the committed pack shipped inside the package (read once per process)."""
     text = (

@@ -75,7 +75,7 @@ trigger:                                  # exactly one of:
   # finding_signature: {kinds: [...], shape: <named matcher>}
   # surface: {}   # single operand: no delta, no prior finding; fires on conditions.surface_has alone
 conditions:                               # all must hold on the compared pair
-  compiler: [gcc]
+  compiler: [{family: gcc, min: "12", max: "14"}]   # declared range; min/max optional
   platform: [elf]
   arch: [x86_64]
   surface_has: [vector_types]             # a named surface predicate
@@ -83,10 +83,16 @@ predicts: [FUNC_REMOVED, FUNC_ADDED]      # ChangeKind names; checked against th
 observable_at: ["{B,H}", "{B,D}"]         # ADR-093 configurations over atoms B, D, H, BD, S, G
 oracle:
   consumer_outcome: link_failure          # none | link_failure | load_failure | runtime_divergence
-  witnesses: [<receipt-id>, ...]
-  toolchains: ["gcc 13.3.0"]
+  witnesses:                              # written by the exporter, never by hand
+    - {receipt: knowledge, family: gcc, version: "13.3.0", probe: fshort-enums}
 remedy: "<text>"                          # optional
 ```
+
+This is the shape of a rule in the generated `pack.json`, which the loader
+accepts. The source rule in `abiforge/knowledge/rules.json` names each witness
+as `{receipt, toolchain, probe}`; the exporter resolves `toolchain` to `family`
+and `version` from the receipt's own banner and refuses the rule if the probe
+did not observe a change on that toolchain.
 
 `predicts` and `observable_at` must agree with each kind's own `ChangeKindMeta`.
 A rule may only narrow the kind's `observable_at`, never widen it: every
@@ -207,7 +213,8 @@ slice 6.
 
 ## Worked rules from existing abiforge models
 
-These examples show the schema against real witnesses. The receipt ids are left
+These examples show the schema against real witnesses; their `oracle.witnesses`
+are omitted because the exporter fills them. The receipt ids are left
 blank until `knowledge_export` exists.
 
 ```yaml
@@ -215,7 +222,7 @@ blank until `knowledge_export` exists.
   # abiforge/model/compiler_option_interactions.py — VECTOR_SYMBOLS, minimum_cover()
   trigger: {flag_delta: {flag: "-fabi-version", from: "3", to: ">=4",
                           unless: "-fabi-compat-version=3"}}
-  conditions: {compiler: [gcc], platform: [elf], surface_has: [exported_vector_type_param]}
+  conditions: {compiler: [{family: gcc}], platform: [elf], surface_has: [exported_vector_type_param]}
   predicts: [FUNC_REMOVED, FUNC_ADDED]          # _Z5probeU8__vectori -> _Z5probeDv4_i
   observable_at: ["{B,H}", "{B,D}"]              # FUNC_REMOVED's ELF floor
   oracle: {consumer_outcome: link_failure}
@@ -225,7 +232,7 @@ blank until `knowledge_export` exists.
   # same model, Profile(4, 3): the alias keeps the old export, the new name is added
   trigger: {flag_delta: {flag: "-fabi-version", from: "3", to: ">=4",
                           with: "-fabi-compat-version=3"}}
-  conditions: {compiler: [gcc], platform: [elf], surface_has: [exported_vector_type_param]}
+  conditions: {compiler: [{family: gcc}], platform: [elf], surface_has: [exported_vector_type_param]}
   predicts: [FUNC_ADDED]
   observable_at: ["{B}"]
   oracle: {consumer_outcome: none}
@@ -233,7 +240,7 @@ blank until `knowledge_export` exists.
 - id: gcc.mabi.sysv-to-ms
   # abiforge/model/machine_abi_options.py — register_result() 1234 vs 4356
   trigger: {flag_delta: {flag: "-mabi", from: "sysv", to: "ms"}}
-  conditions: {compiler: [gcc], arch: [x86_64]}
+  conditions: {compiler: [{family: gcc}], arch: [x86_64]}
   predicts: [CALLING_CONVENTION_CHANGED]
   observable_at: ["{B,D}", "{B,H,BD}"]          # {B,H} alone cannot see the flip; build data can
   oracle: {consumer_outcome: runtime_divergence}
@@ -267,8 +274,8 @@ into a build failure, not a silent no-op.
 * A new artefact to keep fresh: CI fails when the pack and the receipts
   disagree. Regeneration needs the abiforge toolchains, so it runs in the
   nightly or weekly tier, and PR CI only validates the committed pack.
-* Risk: rules generalise beyond their witnessed toolchains. `oracle.toolchains`
-  plus `conditions.compiler` keep each rule scoped. A rule outside its witnessed
+* Risk: rules generalise beyond their witnessed toolchains. The witnesses'
+  `family`/`version` plus `conditions.compiler` keep each rule scoped. A rule outside its witnessed
   range reports with `confidence: extrapolated`, never as witnessed.
 
 ## Alternatives considered

@@ -401,6 +401,7 @@ def test_rule_outside_every_catalog_condition_is_unobservable(axis, universe):
     )
     assert validate_pack(parse_pack(_pack(rule))) == [
         f"rule t.rule: {name} is not observable under the rule's conditions"
+        f" on {outside[0]}"
     ]
     inside = _rule(
         predicts=[name],
@@ -432,3 +433,93 @@ def test_kind_without_catalog_entry_or_observability(monkeypatch):
     assert validate_pack(pack) == [
         "rule t.rule: FUNC_ADDED has no declared observable_at"
     ]
+
+
+# --- review round 3: per-cell validation and strict field types -------------
+
+
+def test_every_named_platform_must_observe_the_configuration():
+    """A rule naming several platforms is checked on each, not on any one.
+
+    Oracle: the catalog's own conditional entries, read directly; a kind
+    restricted to a platform subset must be refused when the rule also names
+    a platform outside that subset.
+    """
+    universe = {"elf", "pe", "macho"}
+    name, allowed = _conditional("platform", universe)
+    outside = sorted(universe - allowed)[0]
+    inside = sorted(allowed)[0]
+    rule = _rule(
+        predicts=[name],
+        observable_at=["{B,D,H,BD,S,G}"],
+        conditions={"platform": [inside, outside]},
+    )
+    problems = validate_pack(parse_pack(_pack(rule)))
+    assert problems == [
+        f"rule t.rule: {name} is not observable under the rule's conditions"
+        f" on {outside}"
+    ]
+
+
+@pytest.mark.parametrize(
+    "witness",
+    [
+        {"receipt": None, "family": "gcc", "version": "13"},
+        {"receipt": "r", "family": None, "version": "13"},
+        {"receipt": "r", "family": "gcc", "version": 13},
+        {"receipt": "", "family": "gcc", "version": "13"},
+        {"receipt": "r", "family": "gcc", "version": "13", "probe": 1},
+    ],
+)
+def test_witness_fields_must_be_strings(witness):
+    raw = _rule()
+    raw["oracle"]["witnesses"] = [witness]
+    with pytest.raises(KnowledgePackError):
+        parse_rule(raw)
+
+
+@pytest.mark.parametrize(
+    "compiler",
+    [{"family": "gcc", "min": 13}, {"family": "gcc", "max": 14.0}],
+)
+def test_compiler_bounds_must_be_strings(compiler):
+    raw = _rule()
+    raw.setdefault("conditions", {})["compiler"] = [compiler]
+    with pytest.raises(KnowledgePackError):
+        parse_rule(raw)
+
+
+@pytest.mark.parametrize("outcome", [[], {}, 1, None])
+def test_unhashable_or_non_string_outcome_is_refused(outcome):
+    raw = _rule()
+    raw["oracle"]["consumer_outcome"] = outcome
+    with pytest.raises(KnowledgePackError):
+        parse_rule(raw)
+
+
+@pytest.mark.parametrize(
+    ("lo", "hi", "reversed_"),
+    [
+        ("12.3", "12", False),
+        ("12", "12.3", False),
+        ("12", "12", False),
+        ("12.5", "12.3", True),
+        ("14", "12", True),
+        ("14", "12.9", True),
+    ],
+)
+def test_range_check_matches_scope_semantics(lo, hi, reversed_):
+    """Oracle: a range is empty iff no version in a dense grid is in scope."""
+    raw = _rule()
+    raw.setdefault("conditions", {})["compiler"] = [
+        {"family": "gcc", "min": lo, "max": hi}
+    ]
+    grid = [(a, b, c) for a in range(10, 16) for b in range(10) for c in range(3)]
+    if reversed_:
+        with pytest.raises(KnowledgePackError):
+            parse_rule(raw)
+        return
+    rule = parse_rule(raw)
+    assert any(
+        toolchain_scope(rule, "gcc", v) is not ToolchainScope.OUT_OF_SCOPE for v in grid
+    )
