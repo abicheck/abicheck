@@ -342,6 +342,8 @@ _INSTANTIATIONS = [
         True,
     ),
     ("_ZNKSt6vectorIiSaIiEE4sizeEv", True),  # std::vector<int>::size
+    ("_ZNSt9exceptionD1Ev", False),  # std::exception: a stdlib class, no template
+    ("_ZTISt9exception", False),
     ("_ZN5mylib6detail4implD1Ev", False),  # the library's own class
     ("_ZN5mylib3fooEv", False),
     ("_Z12parse_configPKc", False),  # free function, no class scope

@@ -74,8 +74,9 @@ SCOPE_REASONS: Mapping[str, str] = {
         "use it, which carry their own findings"
     ),
     "dependency_template_instantiation": (
-        "weak (vague-linkage) ELF symbol of a stdlib/runtime class template "
-        "instantiated over this library's types, e.g. std::shared_ptr<impl>; "
+        "added or removed weak (vague-linkage) ELF symbol whose owning class "
+        "is a stdlib/runtime class template instantiation, e.g. "
+        "std::shared_ptr<impl>; "
         "every consumer that uses the template emits its own copy, so the "
         "symbol is the dependency's code, not this library's surface"
     ),
@@ -246,7 +247,10 @@ def _is_weak_dependency_instantiation(
     if not sides or any(side.get("binding") != "weak" for side in sides):
         return False
     name = entity_name_components(diff.entity[2])
-    if name is None or len(name.components) < 2:
+    # The owning class is the second component (``std::shared_ptr``) and must
+    # carry a template-argument list: a non-template stdlib class such as
+    # ``std::exception`` is not an instantiation.
+    if name is None or len(name.components) < 2 or 1 not in name.template_positions:
         return False
     owner = "::".join(name.components[:2])
     return is_non_abi_surface_type(

@@ -50,7 +50,7 @@ from abicheck.compare.surface_delta import (  # noqa: E402
     SurfaceDifference,
     surface_differences,
 )
-from abicheck.name_classification import is_cxx_runtime_library  # noqa: E402
+from abicheck.model.stdlib_surface import stdlib_namespaces_excluded  # noqa: E402
 from abicheck.serialization import load_snapshot  # noqa: E402
 
 
@@ -83,7 +83,7 @@ def measure(name: str, old_path: Path, new_path: Path) -> PairResult:
         json.loads(old_path.read_text()), json.loads(new_path.read_text())
     )
     result.differences = len(diffs)
-    excl = not is_cxx_runtime_library(old.library)
+    excl = stdlib_namespaces_excluded(old, new)
     aliases = {
         alias
         for snap in (old, new)
