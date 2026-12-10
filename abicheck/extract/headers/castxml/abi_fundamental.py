@@ -25,10 +25,9 @@ set of builtin names. The one name that depends on the target is a plain
 ``char`` (signed on x86-64, unsigned on AArch64); its signedness is probed from
 the same compiler and options the header parse used (``__CHAR_UNSIGNED__``).
 
-A vector is ``Unimplemented``; its spelling ``T __attribute__((vector_size(N)))``
-is joined from the clang AST (:mod:`.vector_spellings`), so its byte size is the
-``N`` that spelling states and its element is the builtin the spelling names.
-Complex and bit-precise types are not joined, so they carry no fact.
+Native vector nodes carry element type, lane count, storage size and alignment.
+Legacy XML uses the Clang-derived vector spelling where available. Complex
+and bit-precise integers have no lossless encoding in this ABI fact.
 """
 
 from __future__ import annotations
@@ -127,7 +126,7 @@ def _fact_of(ctx: Any, type_id: str, depth: int) -> AbiFundamental | None:
         )
     # ElaboratedType is the `enum E` / `struct S` keyword wrapper castxml puts
     # around a named enum reference; it changes no passing convention.
-    if tag in ("CvQualifiedType", "Typedef", "ElaboratedType"):
+    if tag in ("CvQualifiedType", "Typedef", "ElaboratedType", "PackIndexingType"):
         return _fact_of(ctx, el.get("type", ""), depth + 1)
     if tag == "Enumeration":
         under = _fact_of(ctx, el.get("type", ""), depth + 1)
@@ -149,7 +148,24 @@ def _fact_of(ctx: Any, type_id: str, depth: int) -> AbiFundamental | None:
             align_bits=el.get("align"),
             indirection=Indirection.POINTER,
         )
-    if tag == "Unimplemented" and el.get("type_class") == "Vector":
+    if tag == "VectorType":
+        element = _fact_of(ctx, el.get("type", ""), depth + 1)
+        lanes = el.get("count", "")
+        size, align = _bytes(el.get("size")), _bytes(el.get("align"))
+        if (
+            element is not None
+            and not element.lanes
+            and element.encoding is not FundamentalEncoding.BOOLEAN
+            and lanes.isdecimal()
+            and len(lanes) <= 10
+            and int(lanes) > 0
+            and size is not None
+            and align is not None
+            and size >= element.size * int(lanes)
+        ):
+            return AbiFundamental(element.encoding, size, align, int(lanes))
+        return None
+    if tag == "Unimplemented" and el.get("type_class") in {"Vector", "ExtVector"}:
         return _vector_fact(ctx.vector_spellings.get(type_id), plain_char)
     return None
 
@@ -168,6 +184,9 @@ def _vector_fact(
     encoding = _builtin_encoding(element, plain_char_unsigned)
     element_bytes = _ELEMENT_BYTES.get(element)
     if encoding is None or not element_bytes or size % element_bytes or size <= 0:
+        return None
+    # Legacy spelling cannot represent padding on a vector with three lanes.
+    if size & (size - 1):
         return None
     # A GCC/Clang vector is aligned to its own size, as in extract/dwarf_abi_fact.
     return AbiFundamental(encoding, size, size, size // element_bytes)

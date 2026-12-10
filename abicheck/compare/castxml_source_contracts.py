@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json
+import re
+from collections import Counter
 from typing import TYPE_CHECKING
 
 from ..detector_registry import registry
@@ -26,8 +28,14 @@ def _family(table: dict[str, str], prefix: str) -> dict[str, str]:
 
 
 def _structural_subject(key: str) -> str:
-    _, name = split_table_key(key)
-    return name.partition("(")[0].removesuffix(":").strip()
+    kind, name = split_table_key(key)
+    return f"{kind} {name.partition('(')[0].removesuffix(':').strip()}"
+
+
+def _constraint_identity(key: str) -> str:
+    # CastXML prints Clang's canonical template parameter indices. The JSON
+    # consumer canonicalizes the named parameters to shorter placeholders.
+    return re.sub(r"\btype-parameter-0-(\d+)\b", r"type-param-\1", key)
 
 
 def _written_changes(
@@ -49,15 +57,24 @@ def _written_changes(
             NATIVE_TEXT_CONSTRAINTS not in old_structured
             and NATIVE_TEXT_CONSTRAINTS not in new_structured
         ):
-            covered = {_structural_subject(key) for key in old_structured} & {
-                _structural_subject(key) for key in new_structured
+            covered = {_constraint_identity(key) for key in old_structured} & {
+                _constraint_identity(key) for key in new_structured
             }
+            inventories = [
+                Counter(map(_structural_subject, table))
+                for table in (old_structured, new_structured, before, after)
+            ]
 
             def unmodelled(key: str) -> bool:
                 kind, _ = split_table_key(key)
                 if kind == "concept":
                     return key not in old_structured and key not in new_structured
-                return _structural_subject(key) not in covered
+                if _constraint_identity(key) in covered:
+                    return False
+                # The printers may spell a type alias differently. Match by
+                # name only if each observation describes a unique overload.
+                subject = _structural_subject(key)
+                return not all(inventory[subject] == 1 for inventory in inventories)
 
             before = {k: v for k, v in before.items() if unmodelled(k)}
             after = {k: v for k, v in after.items() if unmodelled(k)}

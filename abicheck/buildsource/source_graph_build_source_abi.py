@@ -452,6 +452,7 @@ def fold_source_edges(
         native = row.get("provenance") == "castxml-native-graph"
         if native and kind in {
             "CXX_MODULE_IMPORT",
+            "COMPILE_UNIT_DEFINES_MODULE",
             "FILE_INCLUDES_FILE",
             "WRITTEN_FUNCTION_BODY",
         }:

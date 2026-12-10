@@ -149,6 +149,7 @@ EDGE_KINDS: frozenset[str] = frozenset(
         "COMPILE_UNIT_INCLUDES_FILE",
         "FILE_INCLUDES_FILE",
         "CXX_MODULE_IMPORT",
+        "COMPILE_UNIT_DEFINES_MODULE",
         "FILE_GENERATED_FROM",
         "SOURCE_DECLARES",
         "SOURCE_DEFINES",

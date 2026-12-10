@@ -47,10 +47,14 @@ def source_contracts_observed(root: Element) -> bool:
 def evaluated_literal(el: Element) -> int | str | list[int] | None:
     integer = el.get("initialized_value")
     if integer is not None:
+        kind = el.get("initialized_value_kind", "integer")
+        if kind not in {"integer", "enum", "bool"}:
+            return None
         try:
-            return int(integer)
+            value = int(integer)
         except ValueError:
             return None
+        return value if kind != "bool" or value in {0, 1} else None
     array = el.get("initialized_bytes")
     if array is not None:
         try:

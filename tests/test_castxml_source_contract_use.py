@@ -208,3 +208,60 @@ def test_written_graph_keeps_include_parents_and_connects_callback_slots() -> No
     assert caller.resolved["written_body"]["unresolved_parameters"] == {
         "dependent": ["1"]
     }
+
+
+def test_native_constraint_for_unmatched_overload_is_compared() -> None:
+    marker = {"constraint castxml:written-constraints": "1"}
+    int_overload = "template probe(int (int))"
+    float_overload = "template probe(int (float))"
+    old = AbiSnapshot(
+        library="libapi.so",
+        version="old",
+        cxx_concept_constraints={int_overload: "conj:a"},
+        castxml_source_contracts={
+            **marker,
+            f"constraint {int_overload}": "[]",
+            f"constraint {float_overload}": '[["trailing","sizeof(float) > 1"]]',
+        },
+    )
+    new = AbiSnapshot(
+        library="libapi.so",
+        version="new",
+        cxx_concept_constraints={int_overload: "conj:a"},
+        castxml_source_contracts={
+            **(old.castxml_source_contracts or {}),
+            f"constraint {float_overload}": '[["trailing","sizeof(float) > 2"]]',
+        },
+    )
+    assert [
+        (change.kind, change.symbol)
+        for change in diff_castxml_source_contracts(old, new)
+    ] == [
+        (ChangeKind.CONCEPT_CONSTRAINT_CHANGED, "probe(int (float))"),
+    ]
+
+
+def test_import_free_partition_and_overloaded_written_bodies() -> None:
+    root = parse_castxml_text("""
+      <CastXML header_graph="1">
+        <Namespace id="_0" name="::"/>
+        <File id="file" name="part.cppm"/>
+        <ModuleUnit name="facade:part" kind="interface-partition"/>
+        <FunctionTemplate id="int" name="run" context="_0" canonical_type="void (int)"/>
+        <FunctionTemplate id="float" name="run" context="_0" canonical_type="void (float)"/>
+        <FunctionBody function="int" file="file" line="1"/>
+        <FunctionBody function="float" file="file" line="2"/>
+      </CastXML>""")
+    graph = SourceGraphSummary()
+    graph.add_node(GraphNode(id="cu://part", kind="compile_unit"))
+    fold_source_edges(graph, source_edges(root, "cu://part", "/workspace/example"))
+    assert any(
+        edge.kind == "COMPILE_UNIT_DEFINES_MODULE"
+        and edge.dst == "cxx-module://facade:part"
+        and edge.resolved["unit_kind"] == "interface-partition"
+        for edge in graph.edges
+    )
+    assert {node.label for node in graph.nodes if "written_body" in node.resolved} == {
+        "run(void (int))",
+        "run(void (float))",
+    }

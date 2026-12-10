@@ -34,6 +34,7 @@ from .function_type_cc import (
 )
 from .vector_spellings import (
     has_vector_nodes,
+    is_pack_index_node,
     resolve_vector_spellings,
     with_vector_spellings,
 )
@@ -41,7 +42,7 @@ from .vector_spellings import (
 log = logging.getLogger(__name__)
 
 #: The AST-cache namespace of the sidecar, distinct from the castxml XML entry.
-VECTOR_SIDECAR_BACKEND = "castxml-vectors-v4"
+VECTOR_SIDECAR_BACKEND = "castxml-vectors-v5"
 
 #: The limitation a failed join leaves on the castxml root.
 VECTOR_JOIN_GAP = (
@@ -160,9 +161,7 @@ def join_vector_spellings(
     conventions = resolve_function_type_cc(root, clang_root)
     callback_returns = (
         clang_pack_callback_returns(clang_root)
-        if any(
-            el.get("type_class") == "PackIndexing" for el in root.iter("Unimplemented")
-        )
+        if any(is_pack_index_node(el) for el in root)
         else {}
     )
     deps = clang_parse.manifest()

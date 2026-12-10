@@ -80,7 +80,7 @@ from .launcher_env import effective_directory
 #: ``SourceAbiTu``/linked surface than before, so a warm cache entry from
 #: before this fix would keep replaying the old, phantom-member-inclusive
 #: surface instead of picking up the fix.
-CASTXML_EXTRACTOR_VERSION = "0.6"
+CASTXML_EXTRACTOR_VERSION = "0.7"
 
 #: Backwards-compatible aliases — the compile-context → argv helpers now live in
 #: the shared ``_argv`` module (reused by the clang backend, phase 5) but are

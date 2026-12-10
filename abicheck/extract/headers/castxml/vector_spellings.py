@@ -62,7 +62,7 @@ VECTOR_SPELLINGS_ATTR = "abicheck-vector-spellings"
 #: left as the literal ``Unimplemented``. Pack indexing uses a qualified
 #: alias anchor and a concrete target supplied by the Clang AST.
 UNEXPRESSIBLE_TYPE_CLASSES: frozenset[str] = frozenset(
-    {"Vector", "Complex", "BitInt", "PackIndexing"}
+    {"Vector", "ExtVector", "Complex", "BitInt", "PackIndexing"}
 )
 
 #: Byte size of each element type a vector may carry (LP64 / common ABIs). An
@@ -100,6 +100,11 @@ _EXT_VECTOR_RE = re.compile(
 )
 
 
+_EXT_VECTOR_SUFFIX_RE = re.compile(
+    r"(?P<type>[^*&()\[\]]+?)\s+__attribute__\(\(ext_vector_type\((?P<lanes>\d+)\)\)\)$"
+)
+
+
 def parse_vector_qualtype(qual_type: str) -> str | None:
     """The ``T __attribute__((vector_size(N)))`` spelling of a clang vector type.
 
@@ -122,7 +127,7 @@ def parse_vector_qualtype(qual_type: str) -> str | None:
             if elem not in _ELEMENT_BYTES:
                 return None
         return f"{elem} __attribute__((vector_size({total})))"
-    match = _EXT_VECTOR_RE.match(text)
+    match = _EXT_VECTOR_RE.match(text) or _EXT_VECTOR_SUFFIX_RE.fullmatch(text)
     if match:
         elem = match.group("type").strip()
         element = _ELEMENT_BYTES.get(elem)
@@ -364,10 +369,7 @@ def castxml_declaration_keys(root: Element) -> dict[str, list[str]]:
     """
     index: dict[str, Element] = {el.get("id", ""): el for el in root.iter()}
     unexpressible = frozenset(
-        el.get("id", "")
-        for el in root.iter()
-        if el.tag == "Unimplemented"
-        and el.get("type_class") in UNEXPRESSIBLE_TYPE_CLASSES
+        el.get("id", "") for el in root.iter() if needs_type_spelling(el)
     )
     keys: dict[str, list[str]] = {}
 
@@ -375,7 +377,7 @@ def castxml_declaration_keys(root: Element) -> dict[str, list[str]]:
         node = _unexpressible_under(type_id, index, unexpressible)
         if node is None:
             return
-        if index[node].get("type_class") == "PackIndexing":
+        if is_pack_index_node(index[node]):
             if pack_key is None:
                 return
             key = pack_key
@@ -444,12 +446,30 @@ def with_vector_spellings(root: Element, spellings: dict[str, str]) -> Element:
     return carried
 
 
-def has_vector_nodes(root: Element) -> bool:
-    """Whether castxml emitted any vector ``Unimplemented`` node in *root*."""
-    return any(
-        el.tag == "Unimplemented" and el.get("type_class") in UNEXPRESSIBLE_TYPE_CLASSES
-        for el in root.iter()
+def is_pack_index_node(el: Element) -> bool:
+    return el.tag == "PackIndexingType" or (
+        el.tag == "Unimplemented" and el.get("type_class") == "PackIndexing"
     )
+
+
+def needs_type_spelling(el: Element) -> bool:
+    if el.tag == "PackIndexingType":
+        return not el.get("type")
+    return (
+        el.tag == "Unimplemented" and el.get("type_class") in UNEXPRESSIBLE_TYPE_CLASSES
+    )
+
+
+def has_vector_nodes(root: Element) -> bool:
+    """Whether CastXML emitted any type that needs a spelling fallback."""
+    dependent_pack = False
+    for element in root:
+        if not needs_type_spelling(element):
+            continue
+        if element.tag == "Unimplemented":
+            return True
+        dependent_pack = True
+    return dependent_pack and bool(castxml_declaration_keys(root))
 
 
 def load_vector_spellings(ctx: CastxmlParserContext) -> dict[str, str]:

@@ -36,7 +36,9 @@ from ....name_classification import (
     strip_anonymous_type_location as _strip_anonymous_type_location,
 )
 from ...castxml_header_compat import FLOAT128_SPELLING, FLOAT128_STANDIN
+from .calling_convention import native_calling_convention
 from .context import CastxmlParserContext
+from .native_type_spelling import native_type_spelling
 from .specialization_names import clang_record_spelling, complete_specialization_leaf
 from .vector_spellings import UNEXPRESSIBLE_TYPE_CLASSES
 
@@ -98,6 +100,8 @@ def type_name_uncached(ctx: CastxmlParserContext, id_: str, depth: int = 0) -> s
         return el.get("name", "?")
     if tag == "ArrayType":
         return _array_spelling(ctx, el, depth)
+    if tag in {"VectorType", "ComplexType", "BitIntType", "PackIndexingType"}:
+        return native_type_spelling(ctx, el, lambda tid: type_name(ctx, tid, depth + 1))
     if tag == "Unimplemented" and el.get("type_class") in UNEXPRESSIBLE_TYPE_CLASSES:
         # castxml drops a vector's element and lane count, and a complex or
         # bit-precise integer's spelling; the clang join (``vector_spellings``)
@@ -222,6 +226,24 @@ _DECLARATOR_TAGS = frozenset(
 )
 
 
+def adjusted_parameter_type_id(ctx: CastxmlParserContext, argument: Element) -> str:
+    """Compiler-adjusted signature type, falling back to the old XML type."""
+    adjusted = argument.get("adjusted_type")
+    if adjusted and ctx.resolve(adjusted) is not None:
+        return adjusted
+    original = argument.get("type", "")
+    node = ctx.resolve(original)
+    seen: set[Element] = set()
+    while node is not None and node not in seen:
+        if node.tag == "CvQualifiedType":
+            return node.get("type", original)
+        if node.tag not in {"Typedef", "ElaboratedType"}:
+            break
+        seen.add(node)
+        node = ctx.resolve(node.get("type", ""))
+    return original
+
+
 def _function_declarator_spelling(
     ctx: CastxmlParserContext, el: Any, depth: int
 ) -> str | None:
@@ -284,7 +306,7 @@ def _function_declarator_spelling(
         )
     ret = type_name(ctx, node.get("returns", ""), depth + 1)
     args = [
-        type_name(ctx, child.get("type", ""), depth + 1)
+        type_name(ctx, adjusted_parameter_type_id(ctx, child), depth + 1)
         for child in node
         if child.tag == "Argument"
     ]
@@ -293,8 +315,10 @@ def _function_declarator_spelling(
     params = ", ".join(args) if args else "void"
     # castxml's own ``attributes`` (x86-32 conventions) wins; a convention it
     # dropped (GNU ``ms_abi``/``sysv_abi`` on x86-64) is joined from clang.
-    attrs = (node.get("attributes") or "").strip() or ctx.function_type_cc.get(
-        node.get("id", ""), ""
+    attrs = (
+        native_calling_convention(node)
+        or (node.get("attributes") or "").strip()
+        or ctx.function_type_cc.get(node.get("id", ""), "")
     )
     suffix = method_cv + (f" __attribute__(({attrs}))" if attrs else "")
     if not declarator:
@@ -315,6 +339,7 @@ _IDENTITY_TRANSPARENT_TAGS = frozenset(
         "ArrayType",
         "Typedef",
         "AtomicType",
+        "PackIndexingType",
     }
 )
 

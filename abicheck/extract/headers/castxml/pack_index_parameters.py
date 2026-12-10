@@ -13,6 +13,8 @@ from ..pack_index_returns import (
     wrap_pack_index_return,
 )
 from .context import CastxmlParserContext
+from .type_resolution import type_name
+from .vector_spellings import is_pack_index_node
 
 _RETURN_INDIRECTION: dict[str, ReturnIndirection] = {
     "PointerType": "*",
@@ -47,9 +49,14 @@ def _pack_target(
     alias = ctx.resolve(type_id)
     if alias is not None and alias.tag == "ElaboratedType":
         alias = ctx.resolve(alias.get("type", ""))
-    if alias is None or alias.tag != "Typedef":
+    if alias is None:
         return None
-    target_id = alias.get("type", "")
+    if is_pack_index_node(alias):
+        target_id = alias.get("id", type_id)
+    elif alias.tag == "Typedef":
+        target_id = alias.get("type", "")
+    else:
+        return None
     target = ctx.resolve(target_id)
     modifiers: list[AliasReturnModifier] = []
     if follow_chain:
@@ -67,12 +74,13 @@ def _pack_target(
             seen.add(target_id)
             target_id = target.get("type", "")
             target = ctx.resolve(target_id)
-    if (
-        target is not None
-        and target.tag == "Unimplemented"
-        and target.get("type_class") == "PackIndexing"
-    ):
-        spelling = ctx.vector_spellings.get(target_id)
+    if target is not None and is_pack_index_node(target):
+        selected = target.get("type") if target.tag == "PackIndexingType" else None
+        spelling = (
+            type_name(ctx, selected)
+            if selected
+            else ctx.vector_spellings.get(target_id)
+        )
         if spelling is not None:
             return PackIndexReturn(spelling, tuple(reversed(modifiers)))
     return None
@@ -85,7 +93,7 @@ def _target(ctx: CastxmlParserContext, type_id: str) -> str | None:
 
 
 def pack_index_parameter_type(ctx: CastxmlParserContext, type_id: str) -> str | None:
-    if not ctx.vector_spellings:
+    if not ctx.has_pack_index_types:
         return None
     if direct := _target(ctx, type_id):
         return direct
@@ -121,7 +129,7 @@ def pack_index_return_type(
     ctx: CastxmlParserContext, type_id: str, *, symbol: str = ""
 ) -> str | None:
     """Resolve a pack-selected return or a callback with a pack-indexed slot."""
-    if not ctx.vector_spellings:
+    if not ctx.has_pack_index_types:
         return None
     node = ctx.resolve(type_id)
     if node is None:

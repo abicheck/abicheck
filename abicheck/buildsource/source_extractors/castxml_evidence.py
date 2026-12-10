@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from os.path import abspath
 from pathlib import Path
 from typing import Any, Protocol
@@ -77,7 +78,14 @@ def source_edges(root: Element, unit_id: str, directory: str) -> list[dict[str, 
             )
 
     def identity(node: Element) -> str:
-        return node.get("mangled") or node.get("symbol") or qualified_name(ctx, node)
+        symbol = node.get("mangled") or node.get("symbol")
+        if symbol:
+            return symbol
+        name = qualified_name(ctx, node)
+        signature = (
+            node.get("canonical_type") if node.tag == "FunctionTemplate" else None
+        )
+        return f"{name}({signature})" if signature else name
 
     def declaration_file(node: Element) -> str:
         location = source_location(ctx, node)
@@ -94,6 +102,13 @@ def source_edges(root: Element, unit_id: str, directory: str) -> list[dict[str, 
 
     unit = root.find("ModuleUnit")
     module_name = unit.get("name", "") if unit is not None else ""
+    if unit is not None and module_name:
+        add(
+            "COMPILE_UNIT_DEFINES_MODULE",
+            unit_id,
+            module_name,
+            unit_kind=unit.get("kind", ""),
+        )
     for entry in root.iterfind("ModuleImport"):
         target_name = entry.get("target", "")
         import_kind = entry.get("kind", "")
@@ -122,7 +137,7 @@ def source_edges(root: Element, unit_id: str, directory: str) -> list[dict[str, 
         location = source_location(ctx, body) or ""
         for entry in body:
             if entry.tag == "CallbackBinding":
-                _binding(ctx, entry, add)
+                _binding(ctx, entry, add, identity)
                 continue
             target = ctx.id_map.get(entry.get("target") or entry.get("type") or "")
             if target is None:
@@ -173,7 +188,13 @@ def source_edges(root: Element, unit_id: str, directory: str) -> list[dict[str, 
                                 source_location=location,
                             )
             elif entry.tag == "Reference":
-                add("DECL_REFERENCES_DECL", caller, identity(target), dst_file=dst_file)
+                add(
+                    "DECL_REFERENCES_DECL",
+                    caller,
+                    identity(target),
+                    dst_file=dst_file,
+                    source_location=location,
+                )
             elif entry.tag == "TypeUse":
                 visited: set[Element] = set()
                 while target not in visited and target.tag in {
@@ -194,6 +215,7 @@ def source_edges(root: Element, unit_id: str, directory: str) -> list[dict[str, 
                         caller,
                         identity(target),
                         dst_file=declaration_file(target),
+                        source_location=location,
                         role="local",
                     )
         add(
@@ -207,7 +229,7 @@ def source_edges(root: Element, unit_id: str, directory: str) -> list[dict[str, 
             },
         )
     for binding in root.iterfind("CallbackBinding"):
-        _binding(ctx, binding, add)
+        _binding(ctx, binding, add, identity)
     return [rows[key] for key in sorted(rows)]
 
 
@@ -227,12 +249,17 @@ def _parameter(owner: str, index: str) -> str:
     return f"{owner}#param{index}" if owner else ""
 
 
-def _binding(ctx: CastxmlParserContext, row: Element, add: _AddEdge) -> None:
+def _binding(
+    ctx: CastxmlParserContext,
+    row: Element,
+    add: _AddEdge,
+    identity: Callable[[Element], str],
+) -> None:
     slot = ctx.id_map.get(row.get("slot", ""))
     function = ctx.id_map.get(row.get("function", ""))
     if slot is not None and function is not None:
         add(
             "DECL_TAKES_ADDRESS_OF",
-            function.get("mangled") or qualified_name(ctx, function),
-            slot.get("mangled") or qualified_name(ctx, slot),
+            identity(function),
+            identity(slot),
         )

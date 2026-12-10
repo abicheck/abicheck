@@ -52,9 +52,17 @@ def fold_native_observation(
 ) -> int:
     raw = row.get("attrs")
     attrs = raw if isinstance(raw, dict) else {}
-    if kind in {"FILE_INCLUDES_FILE", "CXX_MODULE_IMPORT"}:
+    if kind in {
+        "FILE_INCLUDES_FILE",
+        "CXX_MODULE_IMPORT",
+        "COMPILE_UNIT_DEFINES_MODULE",
+    }:
         if kind == "FILE_INCLUDES_FILE":
             src, dst = _file_node(graph, source), _file_node(graph, target)
+        elif kind == "COMPILE_UNIT_DEFINES_MODULE":
+            if not graph.has_node(source):
+                return 0
+            src, dst = source, _module_node(graph, target)
         else:
             src = (
                 source

@@ -35,6 +35,40 @@ from abicheck.storage.castxml_xml import parse_castxml_text
 
 def test_literal_encodings_preserve_signed_zero_bytes_and_wide_precision() -> None:
     assert evaluated_literal(Element("Variable", {"initialized_value": "-19"})) == -19
+    assert (
+        evaluated_literal(
+            Element(
+                "Variable", {"initialized_value": "1", "initialized_value_kind": "bool"}
+            )
+        )
+        == 1
+    )
+    assert (
+        evaluated_literal(
+            Element(
+                "Variable",
+                {"initialized_value": "-1", "initialized_value_kind": "enum"},
+            )
+        )
+        == -1
+    )
+    assert (
+        evaluated_literal(
+            Element(
+                "Variable", {"initialized_value": "2", "initialized_value_kind": "bool"}
+            )
+        )
+        is None
+    )
+    assert (
+        evaluated_literal(
+            Element(
+                "Variable",
+                {"initialized_value": "1", "initialized_value_kind": "unknown"},
+            )
+        )
+        is None
+    )
     assert evaluated_literal(
         Element("Variable", {"initialized_bytes": "41004200"})
     ) == [65, 0, 66, 0]

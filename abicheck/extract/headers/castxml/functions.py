@@ -76,6 +76,7 @@ from .pack_index_parameters import pack_index_parameter_type, pack_index_return_
 from .return_by_value import castxml_return_by_value_fact, parameter_call_trait
 from .scope import scope_path
 from .type_resolution import (
+    adjusted_parameter_type_id,
     is_global_scope,
     member_pointer_owner,
     param_is_va_list,
@@ -217,12 +218,7 @@ def parse_function_params(
         if arg.tag == "Argument":
             p_name = arg.get("name", "")
             p_type_id = arg.get("type", "")
-            adjusted = arg.get("adjusted_type")
-            abi_type_id = (
-                adjusted
-                if adjusted and ctx.resolve(adjusted) is not None
-                else p_type_id
-            )
+            abi_type_id = adjusted_parameter_type_id(ctx, arg)
             p_type = type_name(ctx, p_type_id)
             callback_spec = (
                 ctx.clang_semantics.callback_noexcept.get(
@@ -389,7 +385,7 @@ def function_ref_qualifier(el: Element, mangled: str) -> str:
     # but released versions (≤0.6.x) omit the attribute entirely, so
     # fall back to the Itanium mangling — the qualifier is encoded as
     # R (&) / O (&&) right after the CV-qualifiers in <nested-name>.
-    refqual_raw = el.get("refqual", "")
+    refqual_raw = el.get("ref_qualifier") or el.get("refqual") or ""
     return {"lvalue": "&", "rvalue": "&&"}.get(
         refqual_raw, ""
     ) or _ref_qualifier_from_mangled(mangled)
@@ -515,14 +511,17 @@ def parse_function_element(
 
     is_virtual = el.get("virtual") == "1"
     noexcept_re = re.search(r"noexcept", el.get("attributes", ""))
-    effective_noexcept = el.get("effective_noexcept") if el.get("template") else None
+    effective_noexcept = el.get("effective_noexcept")
     vtable_index = _parse_vtable_index(el.get("vtable_index")) if is_virtual else None
 
     # Detect extern "C": explicit extern attribute OR no mangled name (C
     # linkage); the bare-name spelling below is extern "C" too.
-    base_extern_c = el.get("extern") == "1" or (
-        not raw_mangled and el.tag == "Function"
-    )  # C functions have no mangled name
+    linkage = el.get("language_linkage")
+    base_extern_c = (
+        linkage == "C"
+        if linkage in {"C", "C++"}
+        else el.get("extern") == "1" or (not raw_mangled and el.tag == "Function")
+    )
 
     source_loc, loc_el = function_source_location(ctx, el)
     decl_key = function_decl_key(
@@ -558,7 +557,7 @@ def parse_function_element(
             resolved_pack_index_return=pack_index_return_type(
                 ctx, ret_id, symbol=name if is_extern_c and spelling == name else ""
             )
-            if ctx.vector_spellings
+            if ctx.has_pack_index_types
             and (
                 (is_extern_c and is_global_scope(ctx, el))
                 or (
@@ -571,7 +570,7 @@ def parse_function_element(
                 for arg in el
                 if arg.tag == "Argument"
             )
-            if is_extern_c and ctx.vector_spellings
+            if is_extern_c and ctx.has_pack_index_types
             else None,
             # ADR-063 Phase 2. castxml ALWAYS emits a pseudo-Itanium `mangled`
             # attribute, even for a plain C function, so a genuine mangling
