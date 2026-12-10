@@ -43,11 +43,10 @@ _TYPEDEFS = (
         "typedef_added",
         "td.added",
         lambda r: {"td.added": ("typedef int TdNew;", "")},
-        # abicheck records no kind for a typedef addition by design
-        # (compare/typedefs.py): a new name for an existing type adds no
-        # entity, so the truth is only that nothing breaks.
-        "a new typedef is declared: nothing existing changes",
-        verdict_min="NO_CHANGE",
+        "a new typedef is declared: nothing existing changes, and the new "
+        "public name is reported as compatible API growth",
+        expected=frozenset({"TYPEDEF_ADDED"}),
+        verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE",
         edit_classes=("typedef/typedef_added",),
     ),
@@ -68,6 +67,10 @@ _TEMPLATES = (
         "template_added",
         "tp.add",
         lambda r: {"tp.add": ("template <class T> struct TpNew { T v; };", "")},
+        # The clang header backend reports type_added for the new template;
+        # castxml records class templates only as instantiations and reports
+        # nothing (known gap: a new class template is invisible to the castxml
+        # header backend), so the bound stays NO_CHANGE..COMPATIBLE.
         "a new class template is declared: nothing is instantiated or exported, "
         "nothing existing changes",
         verdict_min="NO_CHANGE",

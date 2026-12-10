@@ -739,6 +739,11 @@ A GCC 14 MinGW cross-build confirmed that a client linked to the old DLL's expor
 **Status: NARROWED** (2026-10-25). An explicitly dropped function or static member is a removal on the clang header backend; castxml and two-instances-in-one-TU cases still take the export-loss or unsupported path. [Full write-up](known-gaps/explicit-function-and-variable-instances-removal-is-castxml-blind.md)
 <!-- canary: tests/test_known_gap_canaries_extraction.py::test_castxml_dropped_explicit_function_instance_is_not_a_removal -->
 
+#### A new class template is invisible to the castxml header backend (2026-12-10)
+
+**Status: OPEN** (2026-12-10). An uninstantiated class template a header gains reports `type_added` on the clang header backend and nothing on castxml, which records class templates only as instantiations. [Full write-up](known-gaps/a-new-class-template-is-invisible-to-the-castxml-header-backend.md)
+<!-- no-canary: reproduced by the abiforge template_added operator once its bound is tightened; a strict xfail needs maintainer sign-off for known.py growth -->
+
 #### MinGW toolchain headers are not classified as dependencies (2026-09-23)
 
 **Status (re-verified 2026-10-09 at `456989f`): OPEN.** abicheck/extract/declaration_provenance.py:270 _is_toolchain_compiler_include_dir still recognises only lib/gcc/<triple>/<ver>/include, lib/clang, and castxml layouts. provenance.py has no handling for MinGW's <prefix>/<triple>/include.  
