@@ -47,6 +47,7 @@ on:
       # The Linux leg's demo-libz step (formerly ci.yml's `e2e` job).
       - 'scripts/demo_libz.py'
       # The sycl-dpcpp job's toolchain installers.
+      - 'scripts/download_micromamba_linux64.sh'
       - 'scripts/install_dpcpp.sh'
       - 'scripts/install_adaptivecpp.sh'
       - 'scripts/install_intel_sycl_aot.sh'

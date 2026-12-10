@@ -89,14 +89,6 @@ done
 # shellcheck source=castxml_pin.env
 source "${REPO_ROOT}/scripts/castxml_pin.env"
 
-# Pinned micromamba release (mamba-org/micromamba-releases), verified
-# against its published sha256 before it is ever executed -- this
-# bootstrap binary itself runs unsandboxed, so "latest" + no verification
-# would be an unpinned, unverified code-execution step ahead of castxml's
-# own pin.
-readonly MICROMAMBA_VERSION="2.9.0-0"
-readonly MICROMAMBA_SHA256="366cd9cd8be14df1ab8ed50352a82111082a36686b2d389fdb79a92c3fafb3e3"
-
 if command -v castxml >/dev/null 2>&1; then
   echo "==> castxml already on PATH: $(command -v castxml)"
 elif [ -x "${CASTXML_PREFIX}/bin/castxml" ]; then
@@ -118,13 +110,10 @@ else
     exit 1
   fi
 
-  echo "==> Fetching micromamba ${MICROMAMBA_VERSION} (verifying sha256)"
+  echo "==> Fetching pinned micromamba (verifying sha256)"
   WORK_DIR="$(mktemp -d)"
   trap 'rm -rf "${WORK_DIR}"' EXIT
-  curl -Ls -o "${WORK_DIR}/micromamba" \
-    "https://github.com/mamba-org/micromamba-releases/releases/download/${MICROMAMBA_VERSION}/micromamba-linux-64"
-  echo "${MICROMAMBA_SHA256}  ${WORK_DIR}/micromamba" | sha256sum -c -
-  chmod +x "${WORK_DIR}/micromamba"
+  "${REPO_ROOT}/scripts/download_micromamba_linux64.sh" "${WORK_DIR}/micromamba"
 
   echo "==> Installing ${CASTXML_BUILD} (full locked closure) from conda-forge via micromamba"
   "${WORK_DIR}/micromamba" create -y \
