@@ -4,6 +4,7 @@ qualified name, written out by hand for each spelling."""
 from __future__ import annotations
 
 import pytest
+from hypothesis import given, strategies as st
 
 from abicheck.compare.surface_names import key_matches, name_key
 
@@ -21,6 +22,8 @@ from abicheck.compare.surface_names import key_matches, name_key
         ("ns::T::operator<", ("ns", "T", "operator<")),
         ("ns::T::operator()(int)", ("ns", "T", "operator()")),
         ("ns::(anonymous namespace)::S", ("ns", "(anonymous namespace)", "S")),
+        ("operators::Foo", ("operators", "Foo")),
+        ("operator_x::y", ("operator_x", "y")),
         ("", ()),
     ],
 )
@@ -42,3 +45,40 @@ def test_any_scope_suffix_matches(finding: str) -> None:
 )
 def test_a_different_or_longer_scope_never_matches(finding: str) -> None:
     assert not _matches("a::b::Widget", finding)
+
+
+_IDENT = st.from_regex(r"[A-Za-z_][A-Za-z0-9_]{0,6}", fullmatch=True)
+_TEMPLATE = st.builds(
+    lambda head, args: f"{head}<{','.join(args)}>",
+    _IDENT,
+    st.lists(_IDENT, min_size=1, max_size=3),
+)
+_COMPONENT = st.one_of(_IDENT, _TEMPLATE)
+_SCOPES = st.lists(_COMPONENT, min_size=1, max_size=5)
+
+
+class TestNameKeyMatchingContract:
+    """Invariants of ``name_key``/``key_matches``, against a generated
+    component list as the oracle (independent of the parser)."""
+
+    @given(_SCOPES)
+    def test_key_is_the_component_list(self, parts: list[str]) -> None:
+        assert name_key("::".join(parts)) == tuple(parts)
+
+    @given(_SCOPES, st.data())
+    def test_every_scope_suffix_matches(
+        self, parts: list[str], data: st.DataObject
+    ) -> None:
+        cut = data.draw(st.integers(0, len(parts) - 1))
+        assert _matches("::".join(parts), "::".join(parts[cut:]))
+
+    @given(_SCOPES, _IDENT)
+    def test_a_sibling_scope_never_matches(self, parts: list[str], other: str) -> None:
+        if len(parts) < 2 or other == parts[-2]:
+            return
+        sibling = [*parts[:-2], other, parts[-1]]
+        assert not _matches("::".join(parts), "::".join(sibling))
+
+    @given(_SCOPES, _IDENT)
+    def test_a_longer_name_never_matches(self, parts: list[str], extra: str) -> None:
+        assert not _matches("::".join(parts), "::".join([extra, *parts]))

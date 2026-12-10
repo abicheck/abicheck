@@ -53,6 +53,14 @@ def _normalize(component: str) -> str:
     return "".join(out)
 
 
+def _is_operator_at(name: str, i: int) -> bool:
+    """``operator`` starts a complete keyword at *i*, not ``operators``."""
+    if name[i : i + len(_OPERATOR)] != _OPERATOR:
+        return False
+    nxt = name[i + len(_OPERATOR) : i + len(_OPERATOR) + 1]
+    return not (nxt.isalnum() or nxt == "_")
+
+
 def name_key(name: str) -> NameKey:
     """Top-level ``::`` components of *name*, template arguments kept.
 
@@ -68,7 +76,7 @@ def name_key(name: str) -> NameKey:
     n = len(name)
     while i < n:
         ch = name[i]
-        if depth == 0 and not current and name[i : i + len(_OPERATOR)] == _OPERATOR:
+        if depth == 0 and not current and _is_operator_at(name, i):
             end = name.find("(", i + len(_OPERATOR) + 1)
             current.append(name[i : end if end >= 0 else n])
             break
