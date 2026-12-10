@@ -22,6 +22,8 @@ def module_lane_steps(
                 "tests/test_llvm_bitcode_cli.py",
                 "tests/test_fortran_module.py",
                 "tests/test_clang_partial_specialization_patterns.py",
+                "tests/test_sycl_device_images.py",
+                "tests/test_sycl_spirv_linkage.py",
                 "-m",
                 "integration",
                 "--tb=short",
@@ -31,8 +33,8 @@ def module_lane_steps(
             profiles,
             env_defaults={"ABICHECK_MIN_EXECUTED": "5"},
             precondition=_need_linux_and_all_bins(
-                "llvm-as", "gfortran", "clang++", "g++"
+                "llvm-as", "gfortran", "clang++", "g++", "spirv-as", "spirv-val"
             ),
-            description="Standalone modules and Clang partial specialization CLI tests",
+            description="Standalone modules, SYCL images and Clang specialization CLI tests",
         ),
     )

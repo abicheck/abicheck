@@ -46,6 +46,7 @@ on:
       - 'scripts/verify.py'
       # The Linux leg's demo-libz step (formerly ci.yml's `e2e` job).
       - 'scripts/demo_libz.py'
+      - 'scripts/verify_module_lane.py'
       # The sycl-dpcpp job's toolchain installers.
       - 'scripts/install_dpcpp.sh'
       - 'scripts/install_adaptivecpp.sh'
@@ -147,6 +148,19 @@ jobs:
           sudo apt-get install -y --no-install-recommends "gcc-${major}-plugin-dev"
           python -m abicheck.extract.headers.gcc.build --compiler g++
 
+      - name: Set up SPIR-V assembler and validator (Linux)
+        if: runner.os == 'Linux' && matrix.shard == 4
+        # This release assembles SPV_KHR_untyped_pointers test modules.
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error --retry 3 --output "$work/spirv-tools.deb" \
+            'https://deb.debian.org/debian/pool/main/s/spirv-tools/spirv-tools_2025.1~rc1-1_amd64.deb'
+          echo "2cc272ef1340cf0b47de6c5fcccaf91574d7a8f4061abb718d6c639463e85aab  $work/spirv-tools.deb" | sha256sum -c -
+          dpkg-deb -x "$work/spirv-tools.deb" "$work/tools"
+          "$work/tools/usr/bin/spirv-as" --version
+          "$work/tools/usr/bin/spirv-val" --version
+          echo "$work/tools/usr/bin" >> "$GITHUB_PATH"
       - name: Measure native CLI integration coverage
         if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 4
         # These ABIForge cases invoke the CLI in fresh Python processes.
