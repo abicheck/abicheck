@@ -216,8 +216,6 @@ def _template_tables(
 ]:
     from xml.etree.ElementTree import Element
 
-    from .headers.castxml.clang_semantics import load_clang_semantics
-
     root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
     headers = getattr(parser, "_pub_header_segs", [])
     directories = getattr(parser, "_pub_dir_segs", [])
@@ -232,10 +230,12 @@ def _template_tables(
         )
         if arities is None:
             return defaults, None, None
+        defined = public_defined_class_templates(arities, headers, directories)
+        normalize_defined = getattr(parser, "defined_class_templates", None)
         return (
             defaults,
             public_class_template_arities(arities, headers, directories),
-            public_defined_class_templates(arities, headers, directories),
+            normalize_defined(defined) if normalize_defined is not None else defined,
         )
     if not isinstance(root, dict) or not getattr(parser, "_is_cxx", False):
         return None, None, None
@@ -270,7 +270,12 @@ def _deduction_guides(parser: object, producer: str) -> dict[str, str] | None:
 
     root = getattr(parser, "_root", None)
     if producer == "castxml" and isinstance(root, Element):
-        entries = load_clang_semantics(root).deduction_guides
+        native_entries = getattr(parser, "deduction_guide_entries", None)
+        entries = (
+            native_entries()
+            if native_entries is not None
+            else load_clang_semantics(root).deduction_guides
+        )
     elif producer == "clang" and isinstance(root, dict):
         entries = deduction_guide_entries(root)
     else:

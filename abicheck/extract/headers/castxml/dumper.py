@@ -105,6 +105,7 @@ from . import (
     location as _castxml_location,
     records as _castxml_records,
     scope as _castxml_scope,
+    template_evidence,
     type_resolution as _castxml_type_resolution,
     typedef_parsing as _typedefs_helpers,
 )
@@ -276,6 +277,14 @@ class _CastxmlParser:
     def cxx_file_evidence(self) -> CxxFileEvidence:
         """Which files the header text alone proves C++ (ADR-097 step 3)."""
         return cxx_file_evidence(self._ctx)
+
+    def deduction_guide_entries(self) -> list[tuple[str, str, str]] | None:
+        return template_evidence.deduction_guide_entries(self._ctx)
+
+    def defined_class_templates(
+        self, public_definitions: dict[str, bool] | None
+    ) -> dict[str, bool] | None:
+        return template_evidence.defined_class_templates(self._ctx, public_definitions)
 
     def parse_functions(self) -> list[Function]:
         return _castxml_functions.parse_functions(self._ctx)

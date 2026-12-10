@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree.ElementTree import (
     Element,  # type annotation only; parsing uses defusedxml
+    ParseError,
 )
 
 import abicheck.deadline as deadline
@@ -49,7 +50,7 @@ from ....errors import (
     UnsupportedCastxmlVersionError,
 )
 from ....model.execution_cache import memoized, path_witness
-from ....storage.castxml_xml import parse_castxml_xml
+from ....storage.castxml_xml import parse_castxml_text, parse_castxml_xml
 from ..ast_config import _CPP_ONLY_PATTERNS, _detect_cpp_headers
 from .policy import (
     parse_castxml_version_output as _parse_castxml_version,
@@ -89,6 +90,43 @@ def castxml_supports_templates(castxml_bin: str) -> bool:
     except (OSError, subprocess.SubprocessError):
         return False
     return returncode == 0 and "--castxml-templates=1" in stdout
+
+
+@memoized(maxsize=8, witness=lambda castxml_bin: path_witness(castxml_bin))
+def castxml_supports_native_template_evidence(castxml_bin: str) -> bool:
+    """Probe the capabilities that an empty XML guide set cannot advertise."""
+    try:
+        result = deadline.run_bounded(
+            [
+                castxml_bin,
+                "--castxml-output=1",
+                "--castxml-templates=1",
+                "--castxml-interface=1",
+                "-std=c++17",
+                "-x",
+                "c++",
+                "-",
+                "-o",
+                "-",
+            ],
+            input="template<class T> struct Probe { Probe(T); };"
+            "Probe(int) -> Probe<int>;",
+            capture_output=True,
+            text=True,
+            timeout=deadline.PROBE_HANG_TIMEOUT_S,
+        )
+        if result.returncode != 0 or not result.stdout:
+            return False
+        root = parse_castxml_text(result.stdout)
+        return (
+            root.find("./DeductionGuide") is not None
+            and root.find('./ClassTemplate[@defined="1"]') is not None
+        )
+    except deadline.DeadlineExceeded:
+        deadline.check()
+        return False
+    except (OSError, subprocess.SubprocessError, SnapshotError, ParseError):
+        return False
 
 
 def _castxml_version_note(castxml_bin: str = "castxml") -> str:

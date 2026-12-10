@@ -498,6 +498,7 @@ def parse_function_element(
 
     is_virtual = el.get("virtual") == "1"
     noexcept_re = re.search(r"noexcept", el.get("attributes", ""))
+    effective_noexcept = el.get("effective_noexcept") if el.get("template") else None
     vtable_index = _parse_vtable_index(el.get("vtable_index")) if is_virtual else None
 
     # Detect extern "C": explicit extern attribute OR no mangled name (C
@@ -516,16 +517,20 @@ def parse_function_element(
 
     def spelled(spelling: str, is_extern_c: bool) -> FunctionSpelling:
         """The fields that follow from the recorded spelling."""
-        noexcept = ctx.clang_semantics.function_noexcept(
-            (
-                raw_mangled,
-                spelling,
-                special_member_key(el.tag, qualified_scope, params),
-                decl_key,
-            ),
-            file_name,
-            bool(noexcept_re),
-            artificial=el.get("artificial") == "1",
+        noexcept = (
+            effective_noexcept == "1"
+            if effective_noexcept in {"0", "1"}
+            else ctx.clang_semantics.function_noexcept(
+                (
+                    raw_mangled,
+                    spelling,
+                    special_member_key(el.tag, qualified_scope, params),
+                    decl_key,
+                ),
+                file_name,
+                bool(noexcept_re),
+                artificial=el.get("artificial") == "1",
+            )
         )
         ref_qualifier = function_ref_qualifier(el, spelling)
         return FunctionSpelling(

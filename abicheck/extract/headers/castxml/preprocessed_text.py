@@ -81,7 +81,8 @@ def preprocess_command(castxml_cmd: list[str], out_path: Path) -> list[str] | No
     cmd = [
         tok
         for tok in castxml_cmd
-        if tok not in {"--castxml-output=1", "--castxml-templates=1"}
+        if tok
+        not in {"--castxml-output=1", "--castxml-templates=1", "--castxml-interface=1"}
     ]
     o_at = len(cmd) - 1 - cmd[::-1].index("-o")
     if o_at + 1 >= len(cmd):

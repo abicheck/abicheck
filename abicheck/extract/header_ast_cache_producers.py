@@ -126,6 +126,7 @@ NON_SHAPING_MODULES: dict[str, str] = {
     "abicheck.header_utils": "command-line helpers of that keyed builder",
     # castxml path (CASTXML_AST_OUTPUT_MODULES' trace).
     "abicheck.model.execution_cache": "memo bookkeeping around the parsed tree",
+    "abicheck.extract.headers.castxml.template_evidence": "marks native evidence on the in-memory tree after cache IO",
     "abicheck.extract.headers.toolchain": "reads the tool identities the key already folds, to detect a toolchain change mid-run",
     "abicheck.storage.atomic_file": "byte-faithful atomic publish of the text the backend already shaped",
 }

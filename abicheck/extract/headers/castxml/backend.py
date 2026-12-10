@@ -90,11 +90,13 @@ from .probe import (
     _castxml_cpp_retry_allowed,
     _validate_castxml_output,
     castxml_dump_excluding_unparseable,
+    castxml_supports_native_template_evidence,
     castxml_supports_templates,
     check_scan_deadline,
     record_unparseable_headers,
     run_castxml,
 )
+from .template_evidence import NATIVE_TEMPLATE_EVIDENCE
 from .variable_template_join import join_variable_templates
 from .vector_join import join_vector_spellings
 
@@ -270,6 +272,11 @@ def castxml_dump(
     # The key, coordinated producer and parse must share the same probe result.
     if _template_capability is None and force_cpp:
         _template_capability = castxml_supports_templates(castxml_bin)
+    native_template_evidence = (
+        not _probe_only
+        and bool(_template_capability)
+        and castxml_supports_native_template_evidence(castxml_bin)
+    )
     force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
     resolved_compiler = compiler
     if not force_cpp and not gcc_path and not gcc_prefix:
@@ -308,6 +315,7 @@ def castxml_dump(
             force_cpp20=force_cpp20,
             invocation_tool=(cc_bin, cc_id, castxml_bin),
             castxml_templates=bool(_template_capability),
+            castxml_interface=native_template_evidence,
         )
 
     # A probe needs no cache key or supplementary Clang parse.
@@ -336,6 +344,8 @@ def castxml_dump(
     joined_key = _joined_ast_key(key, force_cpp, clang_tokens)
 
     def _with_clang_facts(root: Element, parsed_cpp: bool) -> Element:
+        if parsed_cpp and native_template_evidence:
+            root.set(NATIVE_TEMPLATE_EVIDENCE, "1")
         sidecar_key = _joined_ast_key(key, parsed_cpp, clang_tokens)
         clang_inputs: dict[str, Any] = {
             "headers": headers,
@@ -450,6 +460,7 @@ def castxml_dump(
                 gcc_option_tokens=gcc_option_tokens,
                 force_cpp=force_cpp,
                 castxml_templates=bool(_template_capability),
+                castxml_interface=native_template_evidence,
                 castxml_bin=castxml_bin,
                 run=run,
                 dep_args=parse_deps.args,
@@ -467,6 +478,12 @@ def castxml_dump(
                 "select this directly and silence this warning."
             )
             try:
+                retry_templates = castxml_supports_templates(castxml_bin)
+                retry_native_evidence = (
+                    not _probe_only
+                    and retry_templates
+                    and castxml_supports_native_template_evidence(castxml_bin)
+                )
                 root = _run_castxml_attempt(
                     cc_bin,
                     cc_id,
@@ -478,13 +495,15 @@ def castxml_dump(
                     gcc_options=gcc_options,
                     gcc_option_tokens=gcc_option_tokens,
                     force_cpp=True,
-                    castxml_templates=castxml_supports_templates(castxml_bin),
+                    castxml_templates=retry_templates,
+                    castxml_interface=retry_native_evidence,
                     castxml_bin=castxml_bin,
                     run=run,
                     dep_args=parse_deps.args,
                     outcome_only=_probe_only,
                 )
                 final_force_cpp = True
+                native_template_evidence = retry_native_evidence
             except SnapshotError as retry_exc:
                 # Both modes failed — surface the originally requested C-mode
                 # error (and its hint), not the fallback's, so the diagnostic
@@ -554,30 +573,18 @@ def _run_castxml_attempt(
     gcc_option_tokens: tuple[str, ...] = (),
     force_cpp: bool,
     castxml_templates: bool = False,
+    castxml_interface: bool = False,
     castxml_bin: str = "castxml",
     run: CastxmlRunner = run_castxml,
     dep_args: Callable[[], list[str]] = list,
     outcome_only: bool = False,
 ) -> Element:
-    """Run one castxml invocation in a fixed language mode and parse its output.
+    """Parse an aggregate header in one language mode and retain its cache XML.
 
-    *outcome_only* (an unparseable-header probe) keeps the failure checks but
-    neither parses the XML nor replays the preprocessor for calling
-    conventions: a probe discards its root, and those two steps were most of
-    a cold oneDAL probe's Python time. A probe that exits 0 with unreadable
-    XML would only fail with a non-header-specific error, which the search
-    ignores anyway.
-
-    Writes the aggregate ``#include`` header (``.h`` for C, ``.hpp`` for C++),
-    builds and runs the castxml command, and validates the result. Raises
-    :class:`SnapshotError` on a non-zero exit, a timeout, or empty/invalid XML —
-    leaving *out_xml* in place on success so the caller can cache it. The agg
-    header is always cleaned up. Factored out of :func:`_castxml_dump` so the
-    C→C++ fallback (G16/A3) can re-run with a different mode without duplicating
-    the run/validate plumbing.
+    Outcome-only probes validate command success and nonempty output, skipping
+    XML loading and calling-convention preprocessing because the root is discarded.
+    C-to-C++ retries use this same path with freshly selected capabilities.
     """
-    # Detect C++20 concept / requires syntax — castxml's default standard
-    # (typically C++17) rejects these, so we override it. Only in C++ mode.
     force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
     agg_ext = ".hpp" if force_cpp else ".h"
 
@@ -596,6 +603,7 @@ def _run_castxml_attempt(
         force_cpp=force_cpp,
         force_cpp20=force_cpp20,
         castxml_templates=castxml_templates,
+        castxml_interface=castxml_interface,
         castxml_bin=castxml_bin,
     )
     # The depfile request rides only on the parse run, not on the
