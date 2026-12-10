@@ -14,6 +14,7 @@ from abicheck.model.knowledge.rules import (
     KnowledgePackError,
     Rule,
     Witness,
+    flag_spellings,
     load_pack,
     parse_pack,
 )
@@ -26,6 +27,7 @@ __all__ = [
     "Rule",
     "ToolchainScope",
     "Witness",
+    "flag_spellings",
     "load_pack",
     "parse_pack",
     "toolchain_scope",

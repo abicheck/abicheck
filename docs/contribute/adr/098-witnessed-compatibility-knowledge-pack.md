@@ -1,8 +1,9 @@
 # ADR-098: Witnessed Compatibility Knowledge — abiforge Results Ship to abicheck as Data
 
 **Date:** 2026-12-10
-**Status:** Proposed — slice 1 implemented (pack shape, loader, catalog validation,
-toolchain scope, exporter; the pack ships empty and nothing in `compare` reads it).
+**Status:** Proposed — slices 1 and 2 implemented. Slice 1 added the pack shape, the
+loader, catalog validation, toolchain scope and the exporter. Slice 2 added the witness
+campaign, four witnessed rules, and ADR-095's layout switches read from the pack.
 Verdicts, exit codes and reports are unchanged.
 
 ## Context
@@ -141,19 +142,37 @@ follows normal gating.
 
 ### D7 — Migration of the existing hand-written knowledge
 
-`GLIBCXX_DUAL_ABI_CHANGED`'s detection signature becomes the first
-`finding_signature` rule, and the code that restates it is deleted.
+**ADR-095's layout switches (done, slice 2).**
+`compare/layout_build_config.py`'s `LAYOUT_SWITCHES` is now built from two
+parts. The first is every spelling of a `flag_delta` rule in the pack that
+predicts a layout kind (`TYPE_SIZE_CHANGED`, `ENUM_UNDERLYING_SIZE_CHANGED`).
+The second is an explicit, commented residue of switches that no witness
+backs yet: `-malign-double` and its negation, which have no effect on x86-64.
 
-ADR-095 moves in part. Its detector fires on a pair where *both* sides lack
-build-flag evidence. That is an evidence gap with no flag delta, so no trigger
-form covers it. The detector therefore keeps its own logic outside the rule
-mechanism. Only its list of layout-affecting flags (`-fpack-struct`,
-`-fshort-enums`) is read from the pack, from the `flag_delta` rules that name
-those flags.
+The witnesses come from `abiforge/run/knowledge_witness.py`, which builds a
+probe with and without each option on real compilers. Its receipt is
+`abiforge/receipts/knowledge/receipt.json`. The exporter accepts a witness
+only when the named probe recorded `changed: true` on that toolchain.
 
-Emitted kinds and verdicts stay byte-identical. The golden tests prove this. `buildsource/abi_flags.py`'s prefix list is then generated from the union
-of `flag_delta.flag` over loaded rules plus its current residue, with any flag
-outside a rule listed explicitly.
+The derived set equals the pre-migration list exactly, so every finding and
+golden stays byte-identical. A test pins this.
+
+ADR-095's detector itself stays outside the rule mechanism. It fires on a
+pair where both sides lack build-flag evidence, which is an evidence gap with
+no flag delta, so no trigger form covers it.
+
+**`GLIBCXX_DUAL_ABI_CHANGED` (witnessed rule, slice 2; detector unchanged).**
+The rule `cxx.glibcxx-dual-abi.remangle` carries the witness
+(`_GLIBCXX_USE_CXX11_ABI=0` remangles `std::string` parameters on gcc and
+clang), the consumer outcome (`link_failure`) and the remedy. Its trigger is
+`finding_signature: {shape: glibcxx_dual_abi}`. The shape is a named matcher:
+detecting a remangled export family is code in `compare/glibcxx_dual_abi.py`
+and stays there, because a data table cannot express it. The rule gains a
+consumer in slice 3, through `probable_causes`.
+
+**`buildsource/abi_flags.py` (later).** Generating its ABI-relevant prefix
+list from the pack waits until the pack's flag rules cover that list's
+families. Until then each uncovered flag would be residue.
 
 ### D8 — Compiler versions are an axis, and a rule's reach is what was witnessed
 
@@ -267,7 +286,8 @@ into a build failure, not a silent no-op.
 
 1. Pack schema, validator (D3 checks against the catalog and ADR-093), and an
    empty committed pack, plus the `knowledge_export` skeleton.
-2. Migrate dual-ABI and ADR-095 (D7). Byte-identical goldens.
+2. Migrate dual-ABI and ADR-095 (D7). Byte-identical goldens. *Done; see D7 for
+   what moved and what stays code.*
 3. Blind spots (report-only).
 4. Prediction check from build-data (`BD`) flag deltas and toolchain deltas.
 5. Single-version hazard lint under `--no-baseline`.

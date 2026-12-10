@@ -8,6 +8,7 @@ Whether a rule agrees with the ChangeKind catalog is :mod:`.validation`'s job.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
@@ -39,6 +40,25 @@ RULE_KEYS: Final = frozenset(
 )
 
 
+_WITNESS_KEYS: Final = frozenset({"receipt", "family", "version", "probe"})
+
+
+def _check_flag_delta(body: Mapping[str, Any], where: str) -> None:
+    """A flag_delta names its option and, optionally, every spelling of it."""
+    flag = body.get("flag")
+    if not isinstance(flag, str) or not flag.startswith("-"):
+        raise KnowledgePackError(f"{where}: flag_delta needs a flag starting with '-'")
+    spellings = body.get("spellings", [flag])
+    if (
+        not isinstance(spellings, list)
+        or not all(isinstance(s, str) and s.startswith("-") for s in spellings)
+        or flag not in spellings
+    ):
+        raise KnowledgePackError(
+            f"{where}: flag_delta spellings must be options and include the flag"
+        )
+
+
 class KnowledgePackError(ValueError):
     """The pack or one of its rules is malformed."""
 
@@ -64,6 +84,7 @@ class Witness:
     receipt: str
     family: str
     version: tuple[int, ...]
+    probe: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,13 +173,17 @@ def _witnesses(value: Any, where: str) -> tuple[Witness, ...]:
         raise KnowledgePackError(f"{where}: expected a list")
     out = []
     for item in value:
-        if not isinstance(item, dict) or set(item) != {"receipt", "family", "version"}:
-            raise KnowledgePackError(f"{where}: entries take receipt/family/version")
+        keys = set(item) if isinstance(item, dict) else set()
+        if not {"receipt", "family", "version"} <= keys <= _WITNESS_KEYS:
+            raise KnowledgePackError(
+                f"{where}: entries take receipt/family/version[/probe]"
+            )
         out.append(
             Witness(
                 str(item["receipt"]),
                 str(item["family"]),
                 parse_version(str(item["version"])),
+                str(item.get("probe", "")),
             )
         )
     return tuple(out)
@@ -185,6 +210,8 @@ def parse_rule(raw: Any) -> Rule:
     ((form, body),) = trigger.items()
     if not isinstance(body, dict):
         raise KnowledgePackError(f"{where}: trigger body must be an object")
+    if form == "flag_delta":
+        _check_flag_delta(body, where)
     conditions = raw.get("conditions", {})
     if not isinstance(conditions, dict) or set(conditions) - CONDITION_KEYS:
         raise KnowledgePackError(f"{where}: conditions take {sorted(CONDITION_KEYS)}")
@@ -230,6 +257,19 @@ def parse_rule(raw: Any) -> Rule:
     )
 
 
+def flag_spellings(pack: KnowledgePack, predicting: frozenset[str]) -> frozenset[str]:
+    """Every spelling of a flag_delta option whose rule predicts a kind in *predicting*.
+
+    ``predicting`` holds ``ChangeKind`` names. A rule that predicts nothing
+    (a witnessed non-effect) contributes no spelling.
+    """
+    out: set[str] = set()
+    for rule in pack.rules:
+        if rule.trigger_form == "flag_delta" and predicting & set(rule.predicts):
+            out.update(rule.trigger.get("spellings", [rule.trigger["flag"]]))
+    return frozenset(out)
+
+
 def parse_pack(raw: Any) -> KnowledgePack:
     if not isinstance(raw, dict) or set(raw) != {
         "schema_version",
@@ -254,8 +294,9 @@ def parse_pack(raw: Any) -> KnowledgePack:
     return KnowledgePack(SCHEMA_VERSION, raw["pack_digest"], rules)
 
 
+@functools.cache
 def load_pack() -> KnowledgePack:
-    """Load the committed pack shipped inside the package."""
+    """Load the committed pack shipped inside the package (read once per process)."""
     text = (
         resources.files(__package__).joinpath("pack.json").read_text(encoding="utf-8")
     )

@@ -1,5 +1,197 @@
 {
-  "pack_digest": "4f53cda18c2baa0c",
-  "rules": [],
+  "pack_digest": "025ffcc1b5f650d8",
+  "rules": [
+    {
+      "conditions": {
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ],
+        "platform": [
+          "elf"
+        ]
+      },
+      "id": "cxx.glibcxx-dual-abi.remangle",
+      "observable_at": [
+        "{B}"
+      ],
+      "oracle": {
+        "consumer_outcome": "link_failure",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "glibcxx-dual-abi",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-dual-abi",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "GLIBCXX_DUAL_ABI_CHANGED"
+      ],
+      "remedy": "Build every release with the same _GLIBCXX_USE_CXX11_ABI value; consumers must match it.",
+      "trigger": {
+        "finding_signature": {
+          "shape": "glibcxx_dual_abi"
+        }
+      }
+    },
+    {
+      "conditions": {
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ]
+      },
+      "id": "layout.fpack-struct.record-size",
+      "observable_at": [
+        "{B,D}",
+        "{B,H,BD}"
+      ],
+      "oracle": {
+        "consumer_outcome": "runtime_divergence",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "fpack-struct",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "gcc",
+            "probe": "fpack-struct",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "TYPE_SIZE_CHANGED"
+      ],
+      "remedy": "Use #pragma pack or __attribute__((packed)) on the records that need it instead of a global -fpack-struct, or keep the flag identical across releases.",
+      "trigger": {
+        "flag_delta": {
+          "flag": "-fpack-struct",
+          "spellings": [
+            "-fpack-struct"
+          ]
+        }
+      }
+    },
+    {
+      "conditions": {
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ],
+        "surface_has": [
+          "unfixed_enum_in_layout"
+        ]
+      },
+      "id": "layout.fshort-enums.enum-width",
+      "observable_at": [
+        "{B,D}"
+      ],
+      "oracle": {
+        "consumer_outcome": "runtime_divergence",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "fshort-enums",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-enums",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "ENUM_UNDERLYING_SIZE_CHANGED",
+        "TYPE_SIZE_CHANGED"
+      ],
+      "remedy": "Give public enums a fixed underlying type, or keep -fshort-enums identical across releases.",
+      "trigger": {
+        "flag_delta": {
+          "flag": "-fshort-enums",
+          "spellings": [
+            "-fshort-enums",
+            "-fno-short-enums"
+          ]
+        }
+      }
+    },
+    {
+      "conditions": {
+        "arch": [
+          "x86_64"
+        ],
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ]
+      },
+      "id": "layout.mms-bitfields.record-size",
+      "observable_at": [
+        "{B,D}",
+        "{B,H,BD}"
+      ],
+      "oracle": {
+        "consumer_outcome": "runtime_divergence",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "mms-bitfields",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "gcc",
+            "probe": "mms-bitfields",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "TYPE_SIZE_CHANGED"
+      ],
+      "remedy": "Keep the bit-field layout option identical across releases, or avoid bit-fields of mixed declared types in public records.",
+      "trigger": {
+        "flag_delta": {
+          "flag": "-mms-bitfields",
+          "spellings": [
+            "-mms-bitfields",
+            "-mno-ms-bitfields"
+          ]
+        }
+      }
+    }
+  ],
   "schema_version": 1
 }

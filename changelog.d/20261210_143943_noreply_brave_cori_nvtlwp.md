@@ -8,3 +8,11 @@
   generates the committed `pack.json` from abiforge receipts. The pack ships
   empty. Nothing reads it in `compare` yet, so verdicts, exit codes and
   reports are unchanged.
+- **Knowledge pack, second slice (ADR-098)**: `python -m
+  abiforge.run.knowledge_witness` builds probes with real compilers and
+  records which options change layout or mangling. The committed pack now
+  carries four rules witnessed on gcc 13 and clang 18: `-fpack-struct`,
+  `-fshort-enums`, `-mms-bitfields` and `_GLIBCXX_USE_CXX11_ABI`.
+  ADR-095's list of layout-affecting compile switches is now read from the
+  pack, plus an explicit unwitnessed residue (`-malign-double`). The set is
+  unchanged, so findings are identical.

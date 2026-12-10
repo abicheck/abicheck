@@ -1,1 +1,185 @@
-[]
+[
+  {
+    "id": "layout.fpack-struct.record-size",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-fpack-struct",
+        "spellings": [
+          "-fpack-struct"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ]
+    },
+    "predicts": [
+      "TYPE_SIZE_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}",
+      "{B,H,BD}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "fpack-struct"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "fpack-struct"
+        }
+      ]
+    },
+    "remedy": "Use #pragma pack or __attribute__((packed)) on the records that need it instead of a global -fpack-struct, or keep the flag identical across releases."
+  },
+  {
+    "id": "layout.fshort-enums.enum-width",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-fshort-enums",
+        "spellings": [
+          "-fshort-enums",
+          "-fno-short-enums"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "surface_has": [
+        "unfixed_enum_in_layout"
+      ]
+    },
+    "predicts": [
+      "ENUM_UNDERLYING_SIZE_CHANGED",
+      "TYPE_SIZE_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "fshort-enums"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "fshort-enums"
+        }
+      ]
+    },
+    "remedy": "Give public enums a fixed underlying type, or keep -fshort-enums identical across releases."
+  },
+  {
+    "id": "layout.mms-bitfields.record-size",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-mms-bitfields",
+        "spellings": [
+          "-mms-bitfields",
+          "-mno-ms-bitfields"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "arch": [
+        "x86_64"
+      ]
+    },
+    "predicts": [
+      "TYPE_SIZE_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}",
+      "{B,H,BD}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "mms-bitfields"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "mms-bitfields"
+        }
+      ]
+    },
+    "remedy": "Keep the bit-field layout option identical across releases, or avoid bit-fields of mixed declared types in public records."
+  },
+  {
+    "id": "cxx.glibcxx-dual-abi.remangle",
+    "trigger": {
+      "finding_signature": {
+        "shape": "glibcxx_dual_abi"
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "platform": [
+        "elf"
+      ]
+    },
+    "predicts": [
+      "GLIBCXX_DUAL_ABI_CHANGED"
+    ],
+    "observable_at": [
+      "{B}"
+    ],
+    "oracle": {
+      "consumer_outcome": "link_failure",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-dual-abi"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-dual-abi"
+        }
+      ]
+    },
+    "remedy": "Build every release with the same _GLIBCXX_USE_CXX11_ABI value; consumers must match it."
+  }
+]

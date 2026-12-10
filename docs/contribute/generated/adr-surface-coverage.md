@@ -114,7 +114,7 @@ Which public surface reaches each ADR, which use cases it serves, and whether a 
 | [ADR-095](../adr/095-header-layout-without-build-flag-evidence.md) | surfaced | — | `cli: compare` | — |
 | [ADR-096](../adr/096-surface-delta-completeness.md) | gap | — | — | Proposed, not yet implemented; no structural surface diff, residual kind or surface_delta report field exists yet. |
 | [ADR-097](../adr/097-header-surface-parsed-once-bound-per-binary.md) | internal | — | — | Internal extractor architecture; no CLI flag, Action input, API symbol or report field changes. |
-| [ADR-098](../adr/098-witnessed-compatibility-knowledge-pack.md) | gap | — | — | Slice 1 only (abicheck.model.knowledge and abiforge.run.knowledge_export); no compare consumer and no compare_report.knowledge field exists yet. |
+| [ADR-098](../adr/098-witnessed-compatibility-knowledge-pack.md) | gap | — | — | Slices 1-2 only (abicheck.model.knowledge, the witness campaign and exporter, ADR-095's layout switches read from the pack); no compare_report.knowledge field or prediction, blind-spot or probable-cause consumer exists yet. |
 
 ## Use cases by user task
 

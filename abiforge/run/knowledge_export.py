@@ -7,7 +7,10 @@ that receipt's ``toolchains`` map, e.g. ``{"receipt": "fragments",
 version from the receipt itself, so a rule's witnessed version span is read
 from what actually ran, never typed by hand.
 
-A rule whose witness does not resolve is dropped and reported; a rule with
+A witness may also name a ``probe``: the receipt must then hold an
+observation of that probe on that toolchain with ``changed: true``
+(``abiforge/run/knowledge_witness.py`` writes such receipts). A rule whose
+witness does not resolve is dropped and reported; a rule with
 ``"status": "candidate"`` is never exported. The output is the committed
 ``abicheck/model/knowledge/pack.json``:
 
@@ -62,13 +65,32 @@ def resolve_toolchain(receipts: Path, receipt: str, key: str) -> tuple[str, str]
     return family.group(1), versions[-1]
 
 
+def check_observation(receipts: Path, receipt: str, toolchain: str, probe: str) -> None:
+    """Refuse a witness unless *receipt* saw *probe* change something on *toolchain*."""
+    data = json.loads((receipts / receipt / "receipt.json").read_text(encoding="utf-8"))
+    for obs in data.get("observations", []):
+        if obs.get("toolchain") == toolchain and obs.get("probe") == probe:
+            if obs.get("changed") is True:
+                return
+            raise LookupError(
+                f"receipt {receipt!r} saw no effect of {probe!r} on {toolchain!r}"
+            )
+    raise LookupError(
+        f"receipt {receipt!r} has no {probe!r} observation for {toolchain!r}"
+    )
+
+
 def _export_rule(raw: dict[str, Any], receipts: Path) -> dict[str, Any]:
     rule = {k: v for k, v in raw.items() if k != "status"}
     oracle = dict(rule.get("oracle", {}))
     resolved = []
     for w in oracle.get("witnesses", []):
         family, version = resolve_toolchain(receipts, w["receipt"], w["toolchain"])
-        resolved.append({"receipt": w["receipt"], "family": family, "version": version})
+        entry = {"receipt": w["receipt"], "family": family, "version": version}
+        if "probe" in w:
+            check_observation(receipts, w["receipt"], w["toolchain"], w["probe"])
+            entry["probe"] = w["probe"]
+        resolved.append(entry)
     if not resolved:
         raise LookupError("no witnesses")
     oracle["witnesses"] = sorted(

@@ -799,4 +799,4 @@ adrs:
     disposition: gap
     use_cases: []
     surfaces: []
-    missing: Slice 1 only (abicheck.model.knowledge and abiforge.run.knowledge_export); no compare consumer and no compare_report.knowledge field exists yet.
+    missing: Slices 1-2 only (abicheck.model.knowledge, the witness campaign and exporter, ADR-095's layout switches read from the pack); no compare_report.knowledge field or prediction, blind-spot or probable-cause consumer exists yet.
