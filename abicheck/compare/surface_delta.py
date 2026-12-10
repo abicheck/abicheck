@@ -231,9 +231,14 @@ def _diff_values(
         return
     if old is None or new is None:
         present = new if old is None else old
-        # An empty container on one side and nothing on the other hold the
-        # same entities (none): producers omit an empty fact table.
         if isinstance(present, (Mapping, list)) and not present:
+            # Below a header extension, present-but-empty is evidence (the
+            # producer looked and found none: ``final_member_functions``'
+            # empty ``final`` list) and absent is "not collected", so the
+            # two states differ. Elsewhere producers omit an empty table,
+            # and an empty container and nothing hold the same entities.
+            if path.split(".", 1)[0] == "extensions":
+                yield SurfaceDifference(entity, path, old, new)
             return
         # A section, a declaration family or a header extension present on
         # one side only is opened up, so each record or named entry it holds

@@ -271,9 +271,9 @@ any `std::` symbol of a C++ runtime library stay in scope:
 
 | | + thunks, instantiations | + extensions, closure |
 |---|---|---|
-| differences | 1686 | 2240 (extensions opened) |
+| differences | 1686 | 2251 (extensions opened) |
 | explained | 1277 | 1306 (named 1167, owner 117, kind_field 22) |
-| out of scope | 296 | 900 (`non_abi_type` 537, `undeclared_typedef_fact` 329, `dependency_template_instantiation` 23, `outside_public_surface` 11) |
+| out of scope | 296 | 911 (`non_abi_type` 537, `undeclared_typedef_fact` 329, `dependency_template_instantiation` 23, `outside_public_surface` 11, `evidence_collection_changed` 11) |
 | unexplained | 113 in 25 pairs | **34 in 15 pairs** |
 
 The 34 are candidate detector or matching gaps, not noise: an
@@ -284,6 +284,13 @@ parameters, `case95` typedef-to-builtin parameter type), header constant
 values (`case124`), parameter defaults (`case32`), vtable slot contents
 (`case185`), ELF header fields (`osabi`, `has_stack_canary`), RTTI base
 access (`case72`) and a template-specialization record (`case109`).
+
+Below a header extension, an absent fact means "not collected" and a
+present empty one means "observed: none" (`final_member_functions`' empty
+`final` list), so the structural diff keeps that difference; coverage
+disposes of it as `evidence_collection_changed`, visible and apart from the
+residual. Outside extensions producers omit an empty table, and empty and
+absent stay the same.
 
 **2026-12-10, scope-aware name matching.** A finding name used to match
 any entity sharing its leaf (`a::Widget` explained `b::Widget`'s members,

@@ -241,9 +241,16 @@ def _ext_doc(section: str, **extensions: object) -> dict:
                 "extensions.abicheck.record_call_traits.records.R",
             ],
         ),
-        # an empty table and an absent one hold the same (no) entities
-        ({"final": [], "unobserved": []}, []),
-        ({}, []),
+        # present-but-empty is evidence ("observed: none"), absent is "not
+        # collected": the evidence state differs, so each empty table shows
+        (
+            {"final": [], "unobserved": []},
+            [
+                "extensions.abicheck.record_call_traits.final",
+                "extensions.abicheck.record_call_traits.unobserved",
+            ],
+        ),
+        ({}, ["extensions.abicheck.record_call_traits"]),
     ],
 )
 @pytest.mark.parametrize("side", ["old", "new"])
@@ -278,3 +285,12 @@ def test_entity_names_split_only_a_kind_prefix(
     )
     assert present <= names
     assert not (absent & names)
+
+
+@pytest.mark.parametrize("empty", [{}, []])
+def test_an_empty_payload_table_and_an_absent_one_are_the_same(empty: object) -> None:
+    # Outside extensions producers omit an empty table: no difference.
+    present = {"sections": {"declarations": {"payload": {"typedefs": empty}}}}
+    absent = {"sections": {"declarations": {"payload": {}}}}
+    assert list(surface_differences(present, absent)) == []
+    assert list(surface_differences(absent, present)) == []
