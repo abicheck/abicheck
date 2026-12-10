@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Join clang's const variable templates onto a castxml root, cached as a sidecar.
+"""Project const variable templates onto the existing constant representation.
 
-castxml's XML has no element for a variable template (``template <class T>
-inline constexpr int vt = 1;``), instantiated or not, so the castxml header tier
-never sees its initializer. The clang AST of the same header does. Following
+Older CastXML builds omit variable templates. The Clang AST carries their
+initializers. Following
 :mod:`.vector_join`, the clang pass runs only when a public header's text can
 declare one, its result is a sidecar under the castxml cache key, and a
 missing or malformed sidecar is a miss, never "no variable templates".
@@ -231,7 +230,7 @@ class _Builder:
         self._types: dict[str, str] = {}
         self._consts: set[tuple[str, ...]] = set()
         for el in root.iter("Variable"):
-            if el.get("name") and el.get("context"):
+            if el.get("name") and el.get("context") and not el.get("template"):
                 self._consts.add((el.get("context", ""), el.get("name", "")))
 
     def _new_id(self, prefix: str) -> str:
@@ -306,8 +305,69 @@ class _Builder:
                 "context": context,
                 "file": self._file(entry["file"]),
                 "line": str(entry["line"]),
+                **entry.get("evaluated", {}),
             },
         )
+
+
+def attach_native_variable_templates(root: Element) -> Element:
+    """Project native primary templates using the legacy constant carrier."""
+    from .context import CastxmlParserContext
+    from .location import qualified_name, source_location
+    from .source_contracts import evaluated_literal
+    from .type_resolution import type_name
+
+    templates = root.findall("VarTemplate")
+    if not templates:
+        return root
+    ctx = CastxmlParserContext(root, set(), set())
+    ctx.id_map = {ident: el for el in root if (ident := el.get("id"))}
+    builder = _Builder(root)
+    legacy = {
+        qualified_name(ctx, el): el
+        for el in root.iterfind("Variable")
+        if el.get("id", "").startswith("_v")
+    }
+    for template in templates:
+        header = source_location(ctx, template)
+        name = template.get("name")
+        spelling = template.get("canonical_type") or type_name(
+            ctx, template.get("type", "")
+        )
+        const = template.get("constexpr") == "1" or bool(
+            re.search(r"\bconst\b", spelling)
+        )
+        if not header or not name or not const or not is_arithmetic_spelling(spelling):
+            continue
+        loc, _, line = header.rpartition(":")
+        qualified = qualified_name(ctx, template)
+        scope = qualified.split("::")[:-1]
+        if (context := ctx.id_map.get(template.get("context", ""))) is not None:
+            if context.tag != "Namespace":
+                continue
+        init = template.get("init")
+        if init and line.isdecimal() and evaluated_literal(template) is not None:
+            evaluated = {
+                key: value
+                for key, value in template.attrib.items()
+                if key.startswith("initialized_")
+            }
+            existing = legacy.get(qualified)
+            if existing is not None:
+                existing.attrib.update(evaluated)
+                continue
+            builder.add(
+                {
+                    "scope": scope,
+                    "name": name,
+                    "type": re.sub(r"\b(?:const|volatile)\b", "", spelling).strip(),
+                    "init": init,
+                    "file": loc,
+                    "line": int(line),
+                    "evaluated": evaluated,
+                }
+            )
+    return root
 
 
 def join_variable_templates(

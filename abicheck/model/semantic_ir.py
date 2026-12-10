@@ -361,7 +361,12 @@ class CanonicalEntity:
             return "integer", str(self.resolved_integer_value.value)
         floating = self.resolved_floating_value
         if floating.is_present and floating.value is not None:
-            return "floating", floating.value
+            value = floating.value
+            if value.startswith("bits:"):
+                format_name, _, bits = value[5:].partition(":")
+                if format_name and bits:
+                    return f"floating-{format_name}", bits
+            return "floating", value
         string = self.resolved_string_bytes
         if string.is_present and string.value is not None:
             return "string_array", "0x" + string.value

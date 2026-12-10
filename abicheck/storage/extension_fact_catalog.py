@@ -39,12 +39,10 @@ need it (ADR-079's ``complete`` export read needs no understanding; a
 
 This build *understands* exactly the names in :data:`EXTENSION_FACTS`
 (`wire_extensions.UNDERSTOOD_EXTENSIONS` is derived from it). The catalog
-is a static tuple in this module, never filled by registration calls from
-elsewhere: what a reader understands must not depend on import order.
+is static, so what a reader understands is independent of import order.
 
 Writing and reading a fact on a snapshot is `extension_facts.py`. The
-global-bump side of the rule is `snapshot_schema_versions.SCHEMA_BUMP_REASONS`,
-which `scripts/schema_bump_gate.py` checks.
+global schema bump gate uses `snapshot_schema_versions.SCHEMA_BUMP_REASONS`.
 """
 
 from __future__ import annotations
@@ -56,6 +54,7 @@ from typing import Any
 from ..model.vocabulary import ScopeOrigin
 from . import callable_alias_parameters
 from .callback_noexcept_specs import CALLBACK_NOEXCEPT_SPECS, MEMBER_POINTER_SPECS
+from .castxml_source_contracts import CASTXML_SOURCE_CONTRACTS
 from .debug_extension_values import (
     char_encodings as _char_encodings,
     stack_protector_census as _stack_protector_census,
@@ -769,6 +768,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         ENUM_USING_BINDINGS,
         MODULE_REEXPORTS,
         CXX_CONCEPT_HEADER_SCAN,
+        CASTXML_SOURCE_CONTRACTS,
         CXX_CONCEPT_CONSTRAINTS,
         CXX_DEDUCTION_GUIDES,
         CXX_TEMPLATE_DEFAULTS,

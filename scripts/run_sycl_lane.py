@@ -60,8 +60,11 @@ def main(argv: list[str]) -> int:
     for line in (report.stdout + report.stderr).splitlines():
         if line.startswith("::error::"):
             print(line, file=sys.stderr)
-    floor = report.returncode
-    return tests or floor
+    if report.returncode and report.stderr:
+        for line in report.stderr.splitlines():
+            if not line.startswith("::error::"):
+                print(line, file=sys.stderr)
+    return tests or report.returncode
 
 
 if __name__ == "__main__":

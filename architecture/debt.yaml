@@ -58,7 +58,7 @@
     },
     {
       "path": "abicheck/buildsource/callback_graph.py",
-      "baseline_lines": 988,
+      "baseline_lines": 918,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

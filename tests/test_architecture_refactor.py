@@ -954,7 +954,7 @@ class TestDetectorRegistry:
     def test_all_detectors_registered(self):
         """All built-in detectors are registered via decorators."""
         registry = _get_populated_registry()
-        assert len(registry) == 83
+        assert len(registry) == 84
 
     def test_detector_names_unique(self):
         """No duplicate detector names."""

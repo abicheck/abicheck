@@ -1417,6 +1417,7 @@ satisfies for the one domain type it actually sections today
 | `abicheck/storage/extension_fact_types.py` | `ExtensionFact`, `ExtensionFactRegistry`, `ReaderSemantics` define and validate section extension declarations. |
 | `abicheck/storage/lambda_extension_facts.py` | `LAMBDA_CALL_KINDS`, `LAMBDA_CALL_STATIC` — Optional debug-section facts for the call form and staticness of direct lambda aliases. |
 | `abicheck/storage/module_function_exports.py` | `MODULE_FUNCTION_EXPORTS`, `ModuleExports`, `capture_module_exports`, `restore_module_exports` — Optional declarations-section fact for direct C-linkage module export visibility. |
+| `abicheck/storage/castxml_source_contracts.py` | `CASTXML_SOURCE_CONTRACTS` — optional debug-section fact for native CastXML source observations. |
 | `abicheck/storage/module_reexports.py` | `MODULE_REEXPORTS` — Optional debug-section fact for direct named module re-exports. |
 | `abicheck/storage/pack_index_parameters.py` | `PackIndexTable`, `capture_pack_index_types`, `restore_pack_index_types`, `capture_pack_index_returns`, `restore_pack_index_returns` — Capture and restore resolved pack-index parameters by C-linkage symbol and position, and resolved return types by function symbol. |
 | `abicheck/storage/record_extension_values.py` | `CXX_DESIGNATOR_ORDERS`, `CXX_DIRECT_BASES`, `RECORD_CALL_TRAITS`, `capture_record_values` — Optional aggregate designator order, resolved direct base declarations, call-triviality traits, and capture of per-record extension values. |

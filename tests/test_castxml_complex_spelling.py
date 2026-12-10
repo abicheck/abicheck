@@ -68,7 +68,13 @@ def _first_keys(root):
 
 
 def test_castxml_unimplemented_classes_recovered_by_the_clang_join() -> None:
-    assert {"Vector", "Complex", "BitInt", "PackIndexing"} == UNEXPRESSIBLE_TYPE_CLASSES
+    assert {
+        "Vector",
+        "ExtVector",
+        "Complex",
+        "BitInt",
+        "PackIndexing",
+    } == UNEXPRESSIBLE_TYPE_CLASSES
 
 
 _CASTXML_COMPLEX = """\

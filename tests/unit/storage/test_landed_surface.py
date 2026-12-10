@@ -117,6 +117,7 @@ _INTERNAL_MODULES = (
     "abicheck.storage.sycl_extension_facts",
     "abicheck.storage.module_function_exports",
     "abicheck.storage.module_reexports",
+    "abicheck.storage.castxml_source_contracts",
     "abicheck.storage.pack_index_parameters",
     "abicheck.storage.record_extension_values",
     "abicheck.storage.extension_fact_types",

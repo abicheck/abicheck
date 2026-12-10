@@ -40,6 +40,7 @@ Predicate = Callable[[AbiSnapshot, AbiSnapshot], bool]
 # refusal is judged against both an absent and a present counterpart.
 _FORMATS: dict[str, Callable[[], dict[str, object]]] = {
     "bare_headers": lambda: {},
+    "castxml_contracts": lambda: {"castxml_source_contracts": {}},
     "elf": lambda: {"elf": ElfMetadata()},
     "elf_only": lambda: {"elf": ElfMetadata(), "elf_only_mode": True},
     "elf_with_types": lambda: {
@@ -79,6 +80,12 @@ def _debug(snap: AbiSnapshot) -> bool:
 # reason that contains the fragment is only honest when the predicate holds.
 _PRECONDITIONS: tuple[tuple[str, Predicate], ...] = (
     ("missing ELF metadata", lambda o, n: o.elf is None or n.elf is None),
+    (
+        "requires native CastXML source contracts on both sides",
+        lambda o, n: (
+            o.castxml_source_contracts is None or n.castxml_source_contracts is None
+        ),
+    ),
     (
         # No ELF or Mach-O symbol metadata on a side, or two different formats:
         # the layout detector cannot read both sides as one format.

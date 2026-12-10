@@ -50,6 +50,9 @@ constant_added                   H
 constant_changed                 H
 constant_removed                 H
 ctor_explicit_added              H
+ctor_explicit_condition_changed  H
+module_declaration_visibility_changed H
+variable_template_pattern_changed H
 ctor_explicit_removed            H
 ctor_overload_ambiguity_risk     H
 field_access_changed             BH_BD_ACCESS

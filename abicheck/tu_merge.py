@@ -561,10 +561,9 @@ def merge_fragments(
     # ``_HETEROGENEOUS_LANG_MODE`` is a sentinel value (never a real
     # ``"c"``/``"c++"`` tag) that ``_resolve_standard_provenance`` (see its
     # own docstring) recognizes and treats as "cannot determine this at
-    # all" -- skipping *both* the forced-``gnu11``-literal path and the
-    # probe-fallback path, returning ``None`` outright, the same honest
-    # "unknown" this field didn't exist to improve on before this PR, not
-    # a new failure mode and not a wrong guess either.
+    # all", so it leaves the manifest's language provenance unknown.
+    # Keep the known language modes from actual frontend invocations.
+    # Inputs that did not report a language contribute no mode.
     lang_modes = {
         f.ast_toolchain["resolved_lang_mode"]
         for f in ordered
@@ -576,8 +575,8 @@ def merge_fragments(
             **representative.ast_toolchain,
             "resolved_lang_mode": _HETEROGENEOUS_LANG_MODE,
         }
-    # Merge complete forms before projecting staticness so conflicts stay visible.
     lambda_calls = merge_public_tables(t.lambda_call_kinds for t in ordered)
+    enum_bindings = representative.enum_using_bindings if len(ordered) == 1 else None
     return MergedTuFragments(
         functions=functions,
         variables=variables,
@@ -609,9 +608,10 @@ def merge_fragments(
         cxx_deduction_guides=merge_public_tables(
             t.cxx_deduction_guides for t in ordered
         ),
-        enum_using_bindings=representative.enum_using_bindings
-        if len(ordered) == 1
-        else None,
+        enum_using_bindings=enum_bindings,
+        castxml_source_contracts=merge_public_tables(
+            t.castxml_source_contracts for t in ordered
+        ),
         module_reexports=merged_module_reexports(ordered),
     )
 

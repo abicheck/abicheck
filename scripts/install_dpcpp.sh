@@ -14,9 +14,8 @@ if [ -x "$PREFIX/bin/icpx" ] && "$PREFIX/bin/icpx" --version | grep -q "$VERSION
 fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-curl -fsSL --retry 4 https://micro.mamba.pm/api/micromamba/linux-64/latest -o "$work/mm.tar.bz2"
-tar xjf "$work/mm.tar.bz2" -C "$work" bin/micromamba
-"$work/bin/micromamba" create -y -q -r "$work/root" -p "$PREFIX" -c conda-forge \
+"$(dirname "${BASH_SOURCE[0]}")/download_micromamba_linux64.sh" "$work/micromamba"
+"$work/micromamba" create -y -q -r "$work/root" -p "$PREFIX" -c conda-forge \
   "dpcpp_linux-64=$VERSION" "intel-opencl-rt=$VERSION" >&2
 "$PREFIX/bin/icpx" --version >&2
 echo "$PREFIX/bin"

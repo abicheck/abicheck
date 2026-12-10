@@ -190,7 +190,6 @@ def macros_from_preprocessor(
     would otherwise pass cache validation and reuse stale facts (Codex review
     #339, P2; P1 covered only the public ones).
     """
-    ctx = _ClassifyContext(public_header_roots)
     current = ""
     defs: dict[str, tuple[str, str, str]] = {}  # name -> (value, form, file)
     # Every real file named by a `#` line marker — the complete set the
@@ -212,6 +211,14 @@ def macros_from_preprocessor(
         elif line.startswith("#undef "):
             defs.pop(line[len("#undef ") :].strip(), None)
 
+    return macro_entities(defs, public_header_roots), sorted(touched)
+
+
+def macro_entities(
+    defs: dict[str, tuple[str, str, str]], public_header_roots: list[str]
+) -> list[SourceEntity]:
+    """Project observed macro definitions onto the public source surface."""
+    ctx = _ClassifyContext(public_header_roots)
     entities: list[SourceEntity] = []
     for name, (value, form, file) in sorted(defs.items()):
         visibility, origin, public = ctx.classify(file)
@@ -234,4 +241,4 @@ def macros_from_preprocessor(
                 confidence=LayerConfidence.HIGH,
             )
         )
-    return entities, sorted(touched)
+    return entities

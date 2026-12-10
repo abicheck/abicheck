@@ -103,6 +103,9 @@ PROVENANCE_UNVERIFIED = frozenset(
     {
         "abi_equivalent_type_changed",
         "aggregate_designator_order_changed",
+        "module_declaration_visibility_changed",
+        "variable_template_pattern_changed",
+        "ctor_explicit_condition_changed",
         "module_reexport_added",
         "module_reexport_removed",
         "func_return_covariant_narrowed",
