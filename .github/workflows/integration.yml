@@ -107,7 +107,7 @@ jobs:
         # and Mach-O from the same sources as its ELF oracle. Routed through the shared action, which owns
         # the "tolerate a flaky pre-baked third-party apt repo" rule.
         # clang-19 compiles explicit-object lambda address witnesses correctly.
-        # The distro Clang remains the header extractor for this lane.
+        # It also provides the specialization AST needed by the CLI witnesses.
         # The 32-bit, x32 and libc++ packages make the edit corpus's
         # rebuild_m32, rebuild_x32, time_bits_64 and rebuild_against_libcxx
         # cells available here: without them they are capability gaps, and the
@@ -120,6 +120,11 @@ jobs:
         uses: ./.github/actions/install-system-deps
         with:
           packages: gcc g++ cmake clang clang-19 lld llvm zlib1g-dev curl ca-certificates gcc-multilib g++-multilib libc6-dev-i386 libc6-x32 libx32gcc-13-dev libx32stdc++-13-dev gcc-14-multilib g++-14-multilib lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev ${{ matrix.shard == 4 && 'abi-compliance-checker abi-dumper gfortran' || '' }}
+      - name: Select Clang 19 for specialization checks
+        if: runner.os == 'Linux' && matrix.shard == 4
+        run: |
+          /usr/lib/llvm-19/bin/clang++ --version
+          echo '/usr/lib/llvm-19/bin' >> "$GITHUB_PATH"
       - name: Install abidiff (Linux)
         if: matrix.shard == 4
         # Spelled `abigail-tools` on some releases, `libabigail-tools` on
@@ -476,7 +481,8 @@ jobs:
     # test skipped.
     name: sycl (DPC++ icpx, AdaptiveCpp)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # The compiler and its child CLI processes all run under coverage.
+    timeout-minutes: 50
     permissions:
       contents: read
       id-token: write  # Codecov OIDC upload
@@ -491,6 +497,9 @@ jobs:
       - name: Install package
         run: pip install -e ".[dev]"
       - name: Install pinned DPC++
+        id: intel-toolchain
+        env:
+          ABICHECK_INSTALL_IFX: '1'
         run: scripts/install_dpcpp.sh "$RUNNER_TEMP/dpcpp" >> "$GITHUB_PATH"
       - name: Install pinned AdaptiveCpp
         run: scripts/install_adaptivecpp.sh "$RUNNER_TEMP/acpp" >> "$GITHUB_PATH"
@@ -506,13 +515,19 @@ jobs:
       - name: Real-compiler SYCL tests
         env:
           ABIFORGE_SYCL_RELEASE_FIXTURES: ${{ runner.temp }}/sycl-release-fixtures
-          PYTEST_ADDOPTS: -rs --cov=abicheck --cov-report=xml:coverage-sycl.xml
+          PYTEST_ADDOPTS: -rs --cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-sycl.xml
         run: python scripts/verify.py --profile full --only sycl --require-complete
-      - name: Upload SYCL coverage to Codecov
-        if: ${{ always() && hashFiles('coverage-sycl.xml') != '' }}
+      - name: Intel Fortran module replay
+        if: ${{ !cancelled() && steps.intel-toolchain.outcome == 'success' }}
+        env:
+          COVERAGE_FILE: .coverage-ifx
+          PYTEST_ADDOPTS: --cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-ifx.xml
+        run: python scripts/verify.py --profile full --only intel-fortran-module --require-complete
+      - name: Upload SYCL and Fortran coverage to Codecov
+        if: ${{ always() && hashFiles('coverage-sycl.xml', 'coverage-ifx.xml') != '' }}
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
         with:
           use_oidc: true
-          files: coverage-sycl.xml
+          files: coverage-sycl.xml,coverage-ifx.xml
           flags: integration
           fail_ci_if_error: false

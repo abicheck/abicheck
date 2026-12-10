@@ -225,8 +225,12 @@ def _apply_dwarf_function_signature(
 def align_projected_dwarf_signatures(
     left: AbiSnapshot, right: AbiSnapshot, *, enabled: bool
 ) -> tuple[AbiSnapshot, AbiSnapshot]:
-    """An export with a typed DIE on only one side stays an untyped shared symbol."""
+    """Use matching DWARF signatures for shared exports at binary depth."""
     if enabled and (left.elf_only_mode or right.elf_only_mode):
+        shared_signatures = (
+            _dwarf_function_signatures(left).keys()
+            & _dwarf_function_signatures(right).keys()
+        )
         for snap, peer in ((left, right), (right, left)):
             functions_missing = (
                 _dwarf_function_signatures(snap).keys()
@@ -244,13 +248,21 @@ def align_projected_dwarf_signatures(
                 variables_missing.intersection_update(
                     variable.mangled for variable in peer.declarations.variables
                 )
+            if shared_signatures or functions_missing:
+                projected_functions = []
+                for function in snap.declarations.functions:
+                    if function.mangled in functions_missing:
+                        function = binary_level_function(function)
+                    elif (
+                        function.visibility is Visibility.ELF_ONLY
+                        and function.mangled in shared_signatures
+                    ):
+                        # This is a typed declaration on both sides, so the
+                        # ordinary signature detectors can compare it.
+                        function.visibility = Visibility.PUBLIC
+                    projected_functions.append(function)
+                snap.declarations.functions = projected_functions
             if functions_missing:
-                snap.declarations.functions = [
-                    binary_level_function(function)
-                    if function.mangled in functions_missing
-                    else function
-                    for function in snap.declarations.functions
-                ]
                 binary_purity_functions(snap, snap.declarations.functions)
             if variables_missing:
                 snap.declarations.variables = [
@@ -259,7 +271,7 @@ def align_projected_dwarf_signatures(
                     else variable
                     for variable in snap.declarations.variables
                 ]
-            if functions_missing or variables_missing:
+            if shared_signatures or functions_missing or variables_missing:
                 snap.invalidate_indexes()
     return left, right
 

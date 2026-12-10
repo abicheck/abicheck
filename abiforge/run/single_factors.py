@@ -541,8 +541,27 @@ def header_campaign(root, cc, std, backend, *, reference=False, edits=HEADERS):
             )
             header.write_text(declarations + '\nextern "C" int anchor();\n')
             lib = path / "libprobe.so"
+            # Both variants have the same install name on Mach-O. The
+            # default would bake in their different output directories.
+            link_flags = (
+                ("-install_name", f"@rpath/{lib.name}")
+                if platform.system() == "Darwin"
+                else ()
+            )
             run(
-                [cc, *flags, "-shared", "-fPIC", "-s", "-x", "c++", "-", "-o", lib],
+                [
+                    cc,
+                    *flags,
+                    "-shared",
+                    "-fPIC",
+                    *link_flags,
+                    "-s",
+                    "-x",
+                    "c++",
+                    "-",
+                    "-o",
+                    lib,
+                ],
                 path,
                 '#include "api.hpp"\nint anchor(){return 0;}',
             )

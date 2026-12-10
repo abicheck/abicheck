@@ -223,8 +223,8 @@ def _cache_key(
                 )
             ).encode()
         )
-    if probe_header_roots:
-        # Scope-dependent AST observations must not be reused across roots.
+    if probe_header_roots and set(probe_header_roots) != set(map(str, headers)):
+        # The input headers are the implicit probe scope. Key any other scope.
         h.update(json.dumps(sorted(set(probe_header_roots))).encode())
     if backend == "clang":
         h.update(f"output_code={clang_ast_output_fingerprint()}".encode())

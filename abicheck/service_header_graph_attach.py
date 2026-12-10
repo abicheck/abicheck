@@ -139,7 +139,7 @@ def _attach_header_graph(
                 str(path)
                 for path in (*(public_headers or ()), *(public_header_dirs or ()))
             )
-            if snap.ast_producer == "clang"
+            if snap.ast_producer in ("clang", "hybrid")
             else None,
         )
     assert acquired is not None  # prefetch_needs_reacquire(None, ...) is True

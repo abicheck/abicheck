@@ -26,7 +26,7 @@ from abicheck.comparability import (
 )
 from abicheck.dumper_contract import _attach_extraction_contract
 from abicheck.elf_metadata import ElfMetadata
-from abicheck.errors import ProfileMismatchError
+from abicheck.errors import ProfileMismatchError, SnapshotError
 from abicheck.extract import target_platform_probe
 from abicheck.extract.target_platform import (
     contract_platform_fields,
@@ -261,6 +261,83 @@ def test_selected_sycl_device_platform_precedes_explicit_host(monkeypatch):
     )
     assert result["target_triple_effective"] == "spir64-unknown-unknown"
     assert result["target_pointer_width"] == "64"
+
+
+@pytest.mark.parametrize("probe", ("ok", "failed", "timed_out"))
+def test_device_target_predefines_use_the_selected_job(monkeypatch, tmp_path, probe):
+    driver = str(tmp_path / "icpx")
+    triple = "spir64-unknown-unknown"
+
+    def replay(command, scratch, context):
+        assert context == "device"
+        return [
+            [
+                driver,
+                "-cc1",
+                "-triple",
+                triple,
+                "-fsyntax-only",
+                "-ast-dump=json",
+                command[-1],
+            ]
+        ]
+
+    def preprocess(command, **kwargs):
+        assert command[:-1] == [driver, "-cc1", "-triple", triple, "-E", "-dM"]
+        assert Path(command[-1]).is_file()
+        if probe == "timed_out":
+            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+        return subprocess.CompletedProcess(
+            command,
+            int(probe == "failed"),
+            "#define __SIZEOF_POINTER__ 8\n#define __BYTE_ORDER__ __ORDER_LITTLE_ENDIAN__\n",
+        )
+
+    monkeypatch.setattr(target_platform_probe, "sycl_context_replay_jobs", replay)
+    monkeypatch.setattr(target_platform_probe, "run_bounded", preprocess)
+    expected = {"target_triple_effective": triple, "target_frontend_context": "device"}
+    if probe == "ok":
+        expected.update(target_pointer_width="64", target_endianness="little")
+    assert (
+        target_platform_probe.recorded_target_platform(
+            {},
+            "clang",
+            driver,
+            "gnu",
+            None,
+            ("-fsycl",),
+            None,
+            True,
+            frontend_context="device",
+        )
+        == expected
+    )
+
+
+@pytest.mark.parametrize("job", ("missing", "no_triple", "unavailable"))
+def test_incomplete_device_job_leaves_target_unknown(monkeypatch, tmp_path, job):
+    driver = str(tmp_path / "icpx")
+
+    def replay(command, scratch, context):
+        if job == "unavailable":
+            raise SnapshotError("device job unavailable")
+        return [[driver, "-cc1", command[-1]]] if job == "no_triple" else []
+
+    monkeypatch.setattr(target_platform_probe, "sycl_context_replay_jobs", replay)
+    assert (
+        target_platform_probe.recorded_target_platform(
+            {},
+            "clang",
+            driver,
+            "gnu",
+            None,
+            ("-fsycl",),
+            "x86_64-linux-gnu",
+            False,
+            frontend_context="device",
+        )
+        == {}
+    )
 
 
 def test_legacy_sycl_device_platform_requires_the_same_driver_and_options():

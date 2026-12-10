@@ -103,7 +103,7 @@
       "abicheck/extract/header_surface.py": "3f606ba8163aff977384a7a90ce9d1c4b9c0ad23d64941bc360fea91638725b2",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
-      "abicheck/extract/headers/ast_config.py": "0475192d3f1ae11aa48572e83ea9ad86cb7c519fa5e0205f1b6b560854085e4b",
+      "abicheck/extract/headers/ast_config.py": "a938ef4a2e3e7cfc928a9c20c38487f53fe269e95e8e3250b7958d47cedd22cd",
       "abicheck/extract/headers/ast_config_cpp20_chains.py": "d497a5723d7675b48ced9019b766da88bf6c1a26f6edacffa0580d004a5c81ec",
       "abicheck/extract/headers/backend_plan.py": "a0d7e72450a294d5fd89cf31abb2eddd80d6cb0e5c3da3c0e7e1eae0d59983a5",
       "abicheck/extract/headers/backend_protocol.py": "3564ff5b06e393006c7c3e27d3854c75dd9ecb757e4dd56075b2bd6484af7472",
@@ -329,9 +329,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a4d0a9c3f79a5ef12b215a351e9b9c4dfb54e423441ffc23dec04d96a9e796c8",
+    "fingerprint": "0c95f3b5670d74fbf42d147e9914fc912b430cd0c68c6fbc06fddb1bdc63f404",
     "generation": 145,
-    "reason": "Align Clang probe scope and Windows specialization witnesses with the header acquisition being checked"
+    "reason": "Share the Clang AST cache entry when implicit and explicit witness scopes name the same input headers"
   },
   "resolver": {
     "files": {

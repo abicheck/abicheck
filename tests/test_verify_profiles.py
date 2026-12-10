@@ -1068,6 +1068,7 @@ class TestUnitTestJobLogVolume:
 _INTEGRATION_WORKFLOW_STEPS = {
     "integration",
     "standalone-module-coverage",
+    "intel-fortran-module",
     "native-compare",
     "msvc",
     "libabigail-parity",

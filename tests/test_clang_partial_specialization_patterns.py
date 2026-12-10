@@ -891,11 +891,12 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
             record["name"] == symbol.replace("::Set", "::OtherSet") for record in types
         )
     elif pattern.name == "partial-forwarded-template-template-pack":
+        # Apple Clang can omit `typename` in the unqualified spelling.
         assert symbol in {
             f"Node<type-parameter-0-0, {guard}<"
             "template-parameter-0-1<type-parameter-0-0>...>::type, "
             "template-parameter-0-1...>"
-            for guard in ("typename VoidImpl", "svs::VoidImpl")
+            for guard in ("typename VoidImpl", "VoidImpl", "svs::VoidImpl")
         }
         assert any(
             record["name"]
