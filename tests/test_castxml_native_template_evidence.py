@@ -9,6 +9,7 @@ from xml.etree.ElementTree import Element, SubElement
 
 import pytest
 
+from abicheck.extract.header_ast_fields import read_header_ast
 from abicheck.extract.headers.castxml import probe
 from abicheck.extract.headers.castxml.clang_semantics import SEMANTICS_ATTR
 from abicheck.extract.headers.castxml.dumper import _CastxmlParser
@@ -75,6 +76,27 @@ def test_defined_does_not_promote_a_public_forward_with_private_definition() -> 
     ) == {"Complete": True, "Legacy": True}
 
 
+def test_header_observation_uses_public_definition_scope() -> None:
+    root = Element("CastXML")
+    root.set(
+        SEMANTICS_ATTR,
+        json.dumps(
+            {
+                "class_template_arities": [
+                    ["Forward", 1, PUBLIC_GUIDE[2], True],
+                    ["Complete", 2, PUBLIC_GUIDE[2], True],
+                ]
+            }
+        ),
+    )
+    SubElement(root, "File", id="f1", name=PUBLIC_GUIDE[2])
+    SubElement(root, "ClassTemplate", name="Forward", defined="0", file="f1", line="1")
+    SubElement(root, "ClassTemplate", name="Complete", defined="1", file="f1", line="2")
+    observation = read_header_ast(_parser(root), "castxml")
+    assert observation.class_template_min_args == {"Forward": 1, "Complete": 2}
+    assert observation.class_template_defined == {"Complete": True}
+
+
 @pytest.mark.parametrize(
     ("effective", "joined", "expected"),
     [("1", False, True), ("0", True, False), (None, True, True), (None, False, False)],
@@ -136,3 +158,31 @@ def test_native_probe_memo_rechecks_after_executable_replacement(
     monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "1")
     assert supports(str(executable)) is True
     assert calls == 3
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        CompletedProcess([], 1, "unsupported option"),
+        CompletedProcess([], 0, "<CastXML"),
+        FileNotFoundError("castxml"),
+        probe.deadline.DeadlineExceeded(-1),
+    ],
+)
+def test_unavailable_native_probe_preserves_the_legacy_path(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    failure: CompletedProcess[str] | Exception,
+) -> None:
+    executable = tmp_path / "castxml"
+    executable.touch()
+
+    def run(_arguments: list[str], **_kwargs: object) -> CompletedProcess[str]:
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+
+    monkeypatch.setattr(probe.deadline, "run_bounded", run)
+    assert not probe.castxml_supports_native_template_evidence(str(executable))
+    if isinstance(failure, Exception):
+        assert not probe.castxml_source_options(str(executable))

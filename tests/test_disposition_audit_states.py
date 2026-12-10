@@ -610,9 +610,10 @@ class TestSupportPredicateSemantics:
         """
         from abicheck.detector_registry import registry
 
-        #: Predicates whose `False` means "the evidence is present and says
-        #: there is nothing here", not "the evidence is missing".
-        conclusive_triggers = {"dwarf_layout_coherence"}
+        #: Predicates whose `False` means no applicable check. Native CastXML
+        #: contracts supplement normal detectors only when both snapshots
+        #: carry the optional producer extension.
+        conclusive_triggers = {"dwarf_layout_coherence", "castxml_source_contracts"}
 
         gated = {
             entry.name: entry.support_is_trigger

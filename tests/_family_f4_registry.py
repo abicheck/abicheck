@@ -169,11 +169,6 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
-    "abicheck.compare.castxml_source_contracts::_constraint_identity::re:'\\\\btype-parameter-0-(\\\\d+)\\\\b'": "spelling",
-    "abicheck.compare.castxml_source_contracts::_family::affix.startswith:prefix": "own_format",
-    "abicheck.compare.castxml_source_contracts::_specializations::affix.removeprefix:'constant_'": "own_format",
-    "abicheck.compare.castxml_source_contracts::_structural_subject::affix.removesuffix:':'": "own_format",
-    "abicheck.compare.castxml_source_contracts::diff_castxml_source_contracts::affix.startswith:'explicit('": "spelling",
     # A qualified C++ standard-library container type spelling.
     "abicheck.compare.constant_initializers::<module>::re:'(?:const\\\\s+)?(?P<scope>std::(?:(?:__\\\\w+)::)?)?(?:unordered_)?(?:mu...": "spelling",
     # A kernel name a consumer cannot spell: an Itanium local entity (_ZTSZ)

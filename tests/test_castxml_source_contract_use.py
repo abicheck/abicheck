@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import sys
@@ -10,9 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from abicheck.buildsource.callback_graph import augment_graph_with_callback_invocations
+from abicheck.buildsource.source_abi import SourceAbiSurface
 from abicheck.buildsource.source_extractors.castxml_evidence import source_edges
-from abicheck.buildsource.source_graph_build_source_abi import fold_source_edges
+from abicheck.buildsource.source_graph_build_source_abi import (
+    _augment_with_source_abi,
+    fold_source_edges,
+)
 from abicheck.checker import compare
 from abicheck.compare.castxml_source_contracts import diff_castxml_source_contracts
 from abicheck.dumper import dump
@@ -34,6 +38,7 @@ from abicheck.storage.snapshot_codec import save_snapshot
 def test_saved_native_facts_are_used_and_missing_is_unknown(tmp_path: Path) -> None:
     shared = {
         "constraint castxml:written-constraints": "1",
+        "future namespace row": "old producer data",
         "explicit Factory<T>::Factory(T)": "explicit(sizeof(T) > 1)",
         "receiver Object::access(int)": "",
         "specialization value<int>": '["value", 2]',
@@ -42,6 +47,7 @@ def test_saved_native_facts_are_used_and_missing_is_unknown(tmp_path: Path) -> N
     }
     modified = {
         **shared,
+        "future namespace row": "new producer data",
         "explicit Factory<T>::Factory(T)": "explicit(sizeof(T) > 2)",
         "receiver Object::access(int)": "const Object &",
         "specialization value<int>": '["value", 3]',
@@ -74,6 +80,120 @@ def test_saved_native_facts_are_used_and_missing_is_unknown(tmp_path: Path) -> N
     }
     assert diff_castxml_source_contracts(legacy, after) == []
     assert diff_castxml_source_contracts(after, legacy) == []
+
+
+def test_native_template_contracts_preserve_patterns_and_receiver(
+    tmp_path: Path,
+) -> None:
+    header = tmp_path / "api.hpp"
+    root = parse_castxml_text(f"""
+      <CastXML>
+        <Namespace id="_0" name="::"/>
+        <File id="api" name="{header}"/>
+        <File id="private" name="{tmp_path}/private.hpp"/>
+        <FundamentalType id="int" name="int"/>
+        <Concept id="scalar" name="Scalar" context="_0" file="api" line="1"/>
+        <FunctionTemplate name="probe" canonical_type="int (T)" context="_0" file="api" line="2" requires="sizeof(T) > 1">
+          <TemplateParameter kind="type" name="T" concept="scalar" declaration="Scalar T"/>
+          <Argument type_spelling="T"/><Ellipsis/>
+        </FunctionTemplate>
+        <ClassTemplate name="Box" context="_0" file="api" line="3">
+          <TemplateParameter kind="type" name="T"/>
+          <Method kind="constructor" name="Box" type_spelling="void (T)" explicit_condition="sizeof(T) > 1">
+            <Argument type_spelling="T"/>
+          </Method>
+          <Method name="get" type_spelling="int (Box&amp;)" const="1" refqual="lvalue">
+            <Argument explicit_object="1" type_spelling="Box&amp;"/>
+            <Argument type="int"/>
+          </Method>
+          <Method name="hidden" access="private" type_spelling="void ()"/>
+        </ClassTemplate>
+        <VarTemplate id="value" name="value" context="_0" file="api" line="4" constexpr="1" init="T(2)">
+          <TemplateParameter kind="type" name="T"/>
+        </VarTemplate>
+        <VarTemplate name="runtime" context="_0" file="api" line="5" init="2"/>
+        <Variable id="pattern" name="value" context="_0" file="api" line="6" template="value" partial="1" init="sizeof(U)">
+          <TemplateParameter kind="type" name="U"/>
+          <TemplateArgument spelling="U *"/>
+        </Variable>
+        <Variable name="value" context="_0" file="api" line="7" template="value"
+            canonical_name="value&lt;int *&gt;" selected_partial="pattern" initialized_value="4"/>
+        <Variable name="value" context="_0" file="api" line="8" template="value"
+            canonical_name="value&lt;long&gt;" instantiation="explicit-specialization" initialized_value="5"/>
+        <Variable name="value" context="_0" file="api" line="9" template="value" partial="1"/>
+        <VarTemplate name="hidden_template" context="_0" file="private" line="1" constexpr="1" init="1"/>
+        <FunctionTemplate name="conflict" context="_0" file="api" line="10" requires="false"/>
+        <FunctionTemplate name="conflict" context="_0" file="api" line="11" requires="true"/>
+      </CastXML>""")
+    mark_source_contracts(root, (SOURCE_CONTRACTS,))
+    parser = _CastxmlParser(root, set(), set(), [str(header)])
+    rows = parser.parse_castxml_source_contracts()
+    assert rows is not None
+    assert (
+        rows["explicit Box::Box(type-param-0)"] == "explicit(sizeof(type-param-0) > 1)"
+    )
+    assert rows["receiver Box::get(int)"] == "Box&"
+    assert json.loads(rows["constraint template probe(int (type-param-0))"]) == [
+        ["parameter-0:Scalar", "Scalar type-param-0"],
+        ["trailing", "sizeof(type-param-0) > 1"],
+    ]
+    assert json.loads(rows["constraint template probe(type-param-0, ...)"]) == [
+        ["trailing", "sizeof(type-param-0) > 1"],
+    ]
+    assert rows["selected pattern value<int *>"] == "value<U *>"
+    assert json.loads(rows["instantiation value<int *>"]) == ["value", 4]
+    assert json.loads(rows["specialization value<long>"]) == ["value", 5]
+    assert json.loads(rows["primary template value"]) == [
+        "expression",
+        "type-param-0(2)",
+    ]
+    assert json.loads(rows["specialization value<U *>"]) == [
+        "expression",
+        "sizeof(type-param-0)",
+    ]
+    assert "primary template runtime" not in rows
+    assert not [key for key in rows if "hidden" in key]
+    assert "constraint template conflict()" not in rows
+    assert rows["receiver conflict()"] == ""
+
+
+@pytest.mark.parametrize(
+    ("old_rows", "new_rows", "expected"),
+    [
+        ({}, {"specialization score<int>": '["value", 2]'}, ChangeKind.CONSTANT_ADDED),
+        (
+            {"specialization score<int>": '["value", 2]'},
+            {},
+            ChangeKind.CONSTANT_REMOVED,
+        ),
+        ({"specialization score<int>": "invalid"}, {}, None),
+        ({"specialization score<int>": "[]"}, {}, None),
+        (
+            {"specialization score<int>": '["expression", "N"]'},
+            {"specialization score<int>": '["value", 2]'},
+            None,
+        ),
+        ({"instantiation score<int>": '["value", 2]'}, {}, None),
+        (
+            {"explicit Box::Box()": "explicit"},
+            {"explicit Box::Box()": "implicit"},
+            None,
+        ),
+    ],
+)
+def test_source_comparison_distinguishes_declarations_and_observations(
+    old_rows: dict[str, str], new_rows: dict[str, str], expected: ChangeKind | None
+) -> None:
+    before = AbiSnapshot(
+        library="test", version="old", castxml_source_contracts=old_rows
+    )
+    after = AbiSnapshot(
+        library="test", version="new", castxml_source_contracts=new_rows
+    )
+    changes = diff_castxml_source_contracts(before, after)
+    assert [change.kind for change in changes] == (
+        [] if expected is None else [expected]
+    )
 
 
 @pytest.mark.integration
@@ -136,8 +256,18 @@ def test_header_unit_reexport_is_distinct_from_named_module(tmp_path: Path) -> N
         <Namespace id="_0" name="::"/>
         <File id="module" name="{module}"/>
         <Struct id="record" name="Widget" context="_0" file="module" line="1"/>
+        <Struct id="hidden" name="Hidden" context="_0" file="module" line="2"/>
+        <Struct id="nested" name="Nested" context="record" file="module" line="3"/>
+        <Function id="c" name="api" returns="unknown" language_linkage="C"
+          context="_0" file="module" line="4"/>
         <ModuleUnit name="facade" kind="interface"/>
         <ModuleMember target="record" module="facade" exported="1"/>
+        <ModuleMember target="record" module="facade" exported="0"/>
+        <ModuleMember target="hidden" module="facade" exported="0"/>
+        <ModuleMember target="nested" module="facade" exported="1"/>
+        <ModuleMember target="c" module="facade" exported="1"/>
+        <ModuleMember target="unknown" module="facade"/>
+        <ModuleMember target="ignored" module="facade" fragment="global"/>
         <ModuleImport target="facade:part" kind="partition" module="facade" exported="1"/>
         <ModuleImport target="{tmp_path}/detail.hpp" kind="header-unit" module="facade" exported="1"/>
         <ModuleImport target="private_dependency" kind="named" module="facade"/>
@@ -146,6 +276,10 @@ def test_header_unit_reexport_is_distinct_from_named_module(tmp_path: Path) -> N
     parser = _CastxmlParser(root, set(), set(), [str(module)], module_input=module)
     table = parser.parse_castxml_source_contracts()
     assert table is not None and table["module member facade::Widget"] == "exported"
+    assert table["module member facade::Hidden"] == "module-local"
+    assert "module member facade::Widget::Nested" not in table
+    (function,) = parser.parse_functions()
+    assert function.module_export == ("facade", True)
     assert parser._abicheck_module_reexports == {
         "facade": ("facade:part", "header-unit:detail.hpp"),
     }
@@ -184,8 +318,7 @@ def test_written_graph_keeps_include_parents_and_connects_callback_slots() -> No
     graph = SourceGraphSummary()
     graph.add_node(GraphNode(id="cu://main", kind="compile_unit"))
     rows = source_edges(root, "cu://main", "/workspace/example")
-    fold_source_edges(graph, rows)
-    augment_graph_with_callback_invocations(graph)
+    _augment_with_source_abi(graph, SourceAbiSurface(source_edges=rows))
     assert any(
         e.kind == "FILE_INCLUDES_FILE"
         and e.src.endswith("/mid.hpp")
@@ -239,6 +372,33 @@ def test_native_constraint_for_unmatched_overload_is_compared() -> None:
     ] == [
         (ChangeKind.CONCEPT_CONSTRAINT_CHANGED, "probe(int (float))"),
     ]
+
+
+@pytest.mark.parametrize("written", [False, True])
+def test_constraint_already_read_by_the_main_detector_is_not_reported_twice(
+    written: bool,
+) -> None:
+    key = "concept Sized"
+    before_row = '[["trailing","sizeof(T) > 1"]]'
+    after_row = '[["trailing","sizeof(T) > 2"]]'
+    marker = {"castxml:written-constraints": "1"}
+    before = AbiSnapshot(
+        library="libapi.so",
+        version="old",
+        cxx_concept_constraints=(
+            {**marker, key: before_row} if written else {key: "conj:a"}
+        ),
+        castxml_source_contracts={"constraint " + key: before_row},
+    )
+    after = AbiSnapshot(
+        library="libapi.so",
+        version="new",
+        cxx_concept_constraints=(
+            {**marker, key: after_row} if written else {key: "conj:a,b"}
+        ),
+        castxml_source_contracts={"constraint " + key: after_row},
+    )
+    assert diff_castxml_source_contracts(before, after) == []
 
 
 def test_import_free_partition_and_overloaded_written_bodies() -> None:

@@ -10,18 +10,17 @@ import sys
 from pathlib import Path
 
 import pytest
-from _workflow_exec import bash_executable
+from _workflow_exec import bash_executable, require_bash
 
 _SCRIPT = Path(__file__).resolve().parents[1] / "scripts/download_micromamba_linux64.sh"
 
 
 @pytest.mark.skipif(
-    sys.platform != "linux"
-    or not shutil.which("bash")
-    or not shutil.which("sha256sum"),
+    sys.platform != "linux" or not shutil.which("sha256sum"),
     reason="requires the Linux bootstrap's shell utilities",
 )
 def test_pinned_bootstrap_rejects_corrupt_download(tmp_path: Path) -> None:
+    require_bash()
     mock_bin = tmp_path / "bin"
     mock_bin.mkdir()
     curl = mock_bin / "curl"

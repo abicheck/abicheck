@@ -14,6 +14,7 @@ from abicheck.extract.headers.castxml.dumper import _CastxmlParser
 from abicheck.extract.headers.castxml.probe import castxml_source_options
 from abicheck.extract.headers.castxml.vector_spellings import has_vector_nodes
 from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
+from abicheck.storage.castxml_xml import parse_castxml_text
 
 _TYPES = """
 typedef int Vec4 __attribute__((vector_size(16)));
@@ -30,6 +31,55 @@ def _tools() -> tuple[str, str]:
     if not castxml or not clang:
         pytest.skip("requires CastXML and Clang")
     return castxml, clang
+
+
+def test_native_type_nodes_keep_spelling_separate_from_abi_facts(
+    tmp_path: Path,
+) -> None:
+    header = tmp_path / "api.hpp"
+    root = parse_castxml_text(f"""
+      <CastXML>
+        <Namespace id="_0" name="::"/>
+        <File id="api" name="{header}"/>
+        <FundamentalType id="int" name="int" size="32" align="32"/>
+        <FundamentalType id="float" name="float" size="32" align="32"/>
+        <FundamentalType id="bool" name="bool" size="8" align="8"/>
+        <VectorType id="vector" type="int" count="3" size="128" align="128"/>
+        <VectorType id="unclassified" type="bool" count="8" size="64" align="64"/>
+        <ComplexType id="complex" type="float"/>
+        <BitIntType id="wide" precision="19" signed="0"/>
+        <BitIntType id="unreadable" precision="bad" signed="1"/>
+        <PackIndexingType id="chosen" type="int"/>
+        <PackIndexingType id="dependent"/>
+        <Typedef id="v" name="Vec" type="vector" context="_0" file="api" line="1"/>
+        <Typedef id="mv" name="Mask" type="unclassified" context="_0" file="api" line="2"/>
+        <Typedef id="c" name="Complex" type="complex" context="_0" file="api" line="3"/>
+        <Typedef id="b" name="Wide" type="wide" context="_0" file="api" line="4"/>
+        <Typedef id="b0" name="Unreadable" type="unreadable" context="_0" file="api" line="5"/>
+        <Typedef id="p0" name="Dependent" type="dependent" context="_0" file="api" line="6"/>
+        <Function name="select" returns="chosen" language_linkage="C" context="_0" file="api" line="7">
+          <Argument type="chosen"/>
+        </Function>
+      </CastXML>""")
+    fields = read_header_ast(
+        _CastxmlParser(root, set(), set(), [str(header)], no_binary_evidence=True),
+        "castxml",
+    )
+    assert fields.typedefs_qualified == {
+        "Vec": "int __attribute__((vector_size(12)))",
+        "Mask": "bool __attribute__((vector_size(8)))",
+        "Complex": "_Complex float",
+        "Wide": "unsigned _BitInt(19)",
+        "Unreadable": "Unimplemented",
+        "Dependent": "Unimplemented",
+    }
+    assert fields.typedef_abi_facts["Vec"].value == AbiFundamental(
+        FundamentalEncoding.SIGNED, size=16, align=16, lanes=3
+    )
+    assert "Mask" not in fields.typedef_abi_facts
+    (function,) = fields.functions
+    assert function.resolved_pack_index_return == "int"
+    assert function.params[0].resolved_pack_index_type == "int"
 
 
 @pytest.mark.integration
@@ -118,8 +168,6 @@ def test_native_noexcept_for_special_members_without_clang_join(tmp_path: Path) 
         text=True,
         check=True,
     )
-    from abicheck.storage.castxml_xml import parse_castxml_text
-
     xml = parse_castxml_text(output.stdout)
     fields = read_header_ast(
         _CastxmlParser(xml, set(), set(), [str(path)], no_binary_evidence=True),
@@ -135,8 +183,6 @@ def test_native_noexcept_for_special_members_without_clang_join(tmp_path: Path) 
 
 
 def test_native_calling_convention_without_spelled_attribute(tmp_path: Path) -> None:
-    from abicheck.storage.castxml_xml import parse_castxml_text
-
     header = tmp_path / "api.hpp"
     root = parse_castxml_text(f"""
       <CastXML>

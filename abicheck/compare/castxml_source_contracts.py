@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import re
 from collections import Counter
 from typing import TYPE_CHECKING
 
@@ -12,30 +11,16 @@ from ..detector_registry import registry
 from ..model import castxml_source_contract as keys
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.concept_constraint import NATIVE_TEXT_CONSTRAINTS, split_table_key
+from ..model.concept_constraint import (
+    NATIVE_TEXT_CONSTRAINTS,
+    constraint_declaration_name,
+    normalize_written_constraint_key,
+    split_table_key,
+)
 from .concept_constraints import diff_concept_constraint_tables
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
-
-
-def _family(table: dict[str, str], prefix: str) -> dict[str, str]:
-    return {
-        key[len(prefix) :]: value
-        for key, value in table.items()
-        if key.startswith(prefix)
-    }
-
-
-def _structural_subject(key: str) -> str:
-    kind, name = split_table_key(key)
-    return f"{kind} {name.partition('(')[0].removesuffix(':').strip()}"
-
-
-def _constraint_identity(key: str) -> str:
-    # CastXML prints Clang's canonical template parameter indices. The JSON
-    # consumer canonicalizes the named parameters to shorter placeholders.
-    return re.sub(r"\btype-parameter-0-(\d+)\b", r"type-param-\1", key)
 
 
 def _written_changes(
@@ -57,11 +42,11 @@ def _written_changes(
             NATIVE_TEXT_CONSTRAINTS not in old_structured
             and NATIVE_TEXT_CONSTRAINTS not in new_structured
         ):
-            covered = {_constraint_identity(key) for key in old_structured} & {
-                _constraint_identity(key) for key in new_structured
-            }
+            covered = {
+                normalize_written_constraint_key(key) for key in old_structured
+            } & {normalize_written_constraint_key(key) for key in new_structured}
             inventories = [
-                Counter(map(_structural_subject, table))
+                Counter(map(constraint_declaration_name, table))
                 for table in (old_structured, new_structured, before, after)
             ]
 
@@ -69,11 +54,11 @@ def _written_changes(
                 kind, _ = split_table_key(key)
                 if kind == "concept":
                     return key not in old_structured and key not in new_structured
-                if _constraint_identity(key) in covered:
+                if normalize_written_constraint_key(key) in covered:
                     return False
                 # The printers may spell a type alias differently. Match by
                 # name only if each observation describes a unique overload.
-                subject = _structural_subject(key)
+                subject = constraint_declaration_name(key)
                 return not all(inventory[subject] == 1 for inventory in inventories)
 
             before = {k: v for k, v in before.items() if unmodelled(k)}
@@ -122,18 +107,18 @@ def _specializations(
             continue
         if prior is not None and current is not None and old_kind != new_kind:
             continue
-        kind = (
-            ChangeKind.CONSTANT_ADDED
+        kind, action = (
+            (ChangeKind.CONSTANT_ADDED, "added")
             if prior is None
-            else ChangeKind.CONSTANT_REMOVED
+            else (ChangeKind.CONSTANT_REMOVED, "removed")
             if current is None
-            else ChangeKind.CONSTANT_CHANGED
+            else (ChangeKind.CONSTANT_CHANGED, "changed")
         )
         changes.append(
             Change(
                 kind=kind,
                 symbol=name,
-                description=f"{subject} {name} {kind.value.removeprefix('constant_')}",
+                description=f"{subject} {name} {action}",
                 old_value=None if prior is None else str(old_value),
                 new_value=None if current is None else str(new_value),
             )
@@ -141,12 +126,12 @@ def _specializations(
     return changes
 
 
-def _has_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str]:
-    return (
-        old.castxml_source_contracts is not None
-        and new.castxml_source_contracts is not None,
-        "",
-    )
+def _has_source_contracts(
+    old: AbiSnapshot, new: AbiSnapshot
+) -> tuple[bool, str | None]:
+    if old.castxml_source_contracts is None or new.castxml_source_contracts is None:
+        return False, "requires native CastXML source contracts on both sides"
+    return True, None
 
 
 @registry.detector(
@@ -158,25 +143,26 @@ def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
     before, after = old.castxml_source_contracts, new.castxml_source_contracts
     if before is None or after is None:
         return []
+    old_families, new_families = keys.group_rows(before), keys.group_rows(after)
     changes = _written_changes(
-        old, new, _family(before, keys.CONSTRAINT), _family(after, keys.CONSTRAINT)
+        old, new, old_families[keys.CONSTRAINT], new_families[keys.CONSTRAINT]
     )
     changes.extend(
         _specializations(
-            _family(before, keys.SPECIALIZATION), _family(after, keys.SPECIALIZATION)
+            old_families[keys.SPECIALIZATION], new_families[keys.SPECIALIZATION]
         )
     )
     changes.extend(
         _specializations(
-            _family(before, keys.INSTANTIATION),
-            _family(after, keys.INSTANTIATION),
+            old_families[keys.INSTANTIATION],
+            new_families[keys.INSTANTIATION],
             known_inventory=False,
         )
     )
     changes.extend(
         _specializations(
-            _family(before, keys.PRIMARY_TEMPLATE),
-            _family(after, keys.PRIMARY_TEMPLATE),
+            old_families[keys.PRIMARY_TEMPLATE],
+            new_families[keys.PRIMARY_TEMPLATE],
             known_inventory=False,
             subject="Variable template initializer",
         )
@@ -203,13 +189,14 @@ def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
             "Selected variable template pattern changed",
         ),
     ):
-        old_rows, new_rows = _family(before, prefix), _family(after, prefix)
+        old_rows, new_rows = old_families[prefix], new_families[prefix]
         for name in sorted(old_rows.keys() & new_rows.keys()):
             prior, current = old_rows[name], new_rows[name]
             if prior == current:
                 continue
             if prefix == keys.EXPLICIT and not any(
-                expression.startswith("explicit(") for expression in (prior, current)
+                keys.is_conditional_explicit(expression)
+                for expression in (prior, current)
             ):
                 continue
             changes.append(

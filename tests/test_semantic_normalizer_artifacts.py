@@ -578,6 +578,34 @@ def test_normalize_header_ast_expr_prefixed_qualified_name_is_not_a_fingerprint(
     assert entity.canonical_spelling.value == "expr::NAMESPACE_VALUE"
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (
+            "bits:ieee-binary128:0x3fff0000000000000000000000000001",
+            ("floating-ieee-binary128", "0x3fff0000000000000000000000000001"),
+        ),
+        ("-0.0", ("floating", "-0.0")),
+        ([65, 0, 66, 0], ("string_array", "0x41004200")),
+    ],
+)
+def test_castxml_literal_representation_keeps_precision_and_embedded_zeroes(
+    value: str | list[int], expected: tuple[str, str]
+) -> None:
+    ir = normalize_header_ast(
+        types=[],
+        enums=[],
+        typedefs_qualified={},
+        typedef_entity_ids={},
+        producer="castxml",
+        constants={"value": "initializer"},
+        constant_entity_ids={"value": entity_id_for_constant((), "value")},
+        resolved_literal_constants={"value": value},
+    )
+    (entity,) = ir.occurrences.values()
+    assert entity.resolved_literal_value() == expected
+
+
 def test_normalize_header_ast_clang_python_bool_literal_constant_is_unsupported() -> (
     None
 ):

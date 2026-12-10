@@ -33,6 +33,7 @@ subsumption, so it is not reported as safe either.
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Iterable
 
 from .change_catalog.kinds import ChangeKind
@@ -44,11 +45,13 @@ __all__ = [
     "REF_ATOM_PREFIX",
     "TEMPLATE_KEY_PREFIX",
     "classify_constraint_change",
-    "constraint_digest",
     "conjunctive_atoms",
+    "constraint_declaration_name",
+    "constraint_digest",
     "encode_conjunctive",
     "encode_fold_atom",
     "fold_atom_base",
+    "normalize_written_constraint_key",
     "ref_atom_body",
     "split_table_key",
 ]
@@ -80,6 +83,17 @@ def split_table_key(key: str) -> tuple[str | None, str]:
     ):
         return kind, name
     return None, key
+
+
+def constraint_declaration_name(key: str) -> tuple[str | None, str]:
+    """Read the declaration name from a key with an optional signature."""
+    kind, name = split_table_key(key)
+    return kind, name.partition("(")[0].removesuffix(":").strip()
+
+
+def normalize_written_constraint_key(key: str) -> str:
+    """Use the shared indexed spelling for Clang's outer template parameters."""
+    return re.sub(r"\btype-parameter-0-(\d+)\b", r"type-param-\1", key)
 
 
 def ref_atom_body(atom: str) -> str | None:
