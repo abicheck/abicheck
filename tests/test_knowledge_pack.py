@@ -97,9 +97,8 @@ def test_negative_rule_and_surface_trigger_accepted():
     )
     pack = parse_pack(_pack(negative, surface))
     assert validate_pack(pack) == []
-    assert (
-        pack.by_id("t.surf").single_operand and not pack.by_id("t.neg").single_operand
-    )
+    assert pack.by_id("t.surf").trigger_form == "surface"
+    assert pack.by_id("t.neg").predicts == ()
 
 
 def test_unknown_kind_is_a_problem():

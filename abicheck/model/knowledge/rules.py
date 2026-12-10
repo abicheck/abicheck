@@ -79,10 +79,6 @@ class Rule:
     witnesses: tuple[Witness, ...]
     remedy: str = ""
 
-    @property
-    def single_operand(self) -> bool:
-        return self.trigger_form in SINGLE_OPERAND_FORMS
-
 
 @dataclass(frozen=True, slots=True)
 class KnowledgePack:
