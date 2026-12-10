@@ -62,7 +62,7 @@ def _specialization_spelling(
     argument's raw ``value`` is trusted ONLY when *param_kinds* confirms
     (by position) that the corresponding template parameter is one of
     :data:`_SAFE_NONTYPE_INT_TYPES` or ``bool``. Clang stores ``true`` as
-    signed ``-1`` and ``false`` as ``0``. A trailing pack of concrete type
+    ``-1`` or ``1`` depending on the target, and ``false`` as ``0``. A trailing pack of concrete type
     arguments preserves its element order, including an explicitly empty
     pack. Unresolved expressions and unsupported pack elements return
     ``None`` so the caller can leave the specialization unindexed.
@@ -128,9 +128,9 @@ def _specialization_spelling(
             safe = param_kinds[idx] if param_kinds and idx < len(param_kinds) else None
             value = child["value"]
             if safe == "bool":
-                if type(value) is not int or value not in (0, -1):
+                if type(value) is not int or value not in (0, -1, 1):
                     return None
-                args.append("true" if value == -1 else "false")
+                args.append("true" if value else "false")
             elif safe not in _SAFE_NONTYPE_INT_TYPES:
                 return None
             elif safe.startswith("unsigned") and type(value) is int and value < 0:

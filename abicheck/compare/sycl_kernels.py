@@ -610,8 +610,11 @@ def _removed_kernels(
     if "kernels" in old_entries and "kernels" in new_entries:
         before, after = old_entries["kernels"], new_entries["kernels"]
         if before is not None and after is not None:
-            return set(before) - set(after)
-        if not _has_complete_registration(new.sycl_kernel_requirements or []):
+            if before or after:
+                return set(before) - set(after)
+            # Both executable inventories can consist only of placeholders.
+            # Their emptiness does not override named host properties.
+        elif not _has_complete_registration(new.sycl_kernel_requirements or []):
             return set()
     old_props, new_props = old.sycl_kernel_requirements, new.sycl_kernel_requirements
     if old_props is None or new_props is None:

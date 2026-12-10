@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import struct
+import sys
 from pathlib import Path
 
 import pytest
@@ -352,6 +353,9 @@ def test_gnu_fortran_module_comparison_live_and_stored(tmp_path):
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="record layout probe reads ELF DWARF"
+)
 def test_gnu_fortran_record_layout_comparison_live_and_stored(tmp_path):
     compiler = shutil.which(os.environ.get("ABICHECK_GFORTRAN", "gfortran"))
     if compiler is None:

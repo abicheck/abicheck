@@ -311,6 +311,28 @@ jobs:
         # step below needs the same.
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756  # v1
+      - name: Install Clang compatible with the MSVC STL
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = '22.1.8'
+          $installer = Join-Path $env:RUNNER_TEMP "LLVM-$version-win64.exe"
+          $prefix = Join-Path $env:RUNNER_TEMP "llvm-$version"
+          $sha256 = '16e5709785fef73c854646241c4a92c5cd574318d1b33c63330dd7721903e55c'
+          curl.exe --fail --location --silent --show-error --retry 3 --output "$installer" "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/LLVM-$version-win64.exe"
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $installer -Algorithm SHA256).Hash -ne $sha256) {
+            throw 'Could not download and verify LLVM'
+          }
+          $process = Start-Process -FilePath $installer -ArgumentList '/S', "/D=$prefix" -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            throw "LLVM installer exited with code $($process.ExitCode)"
+          }
+          $bin = Join-Path $prefix 'bin'
+          '#include <type_traits>' | & (Join-Path $bin 'clang++.exe') -std=c++20 -fsyntax-only -x c++ -
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Clang cannot compile against the runner MSVC STL'
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: '3.14'

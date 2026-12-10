@@ -4,6 +4,7 @@
 import json
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -16,6 +17,7 @@ from tests._abicheck_subprocess import abicheck_command
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="checks unchanged ELF exports")
 @pytest.mark.parametrize("backend", ("clang", "castxml"))
 @pytest.mark.parametrize(
     "scenario",

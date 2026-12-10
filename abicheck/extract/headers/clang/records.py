@@ -346,6 +346,18 @@ def _build_record(
     if node.get("kind") == "ClassTemplatePartialSpecializationDecl":
         # The vtable index is for concrete specializations and resolved bases.
         vtable_fact = Fact.not_collected(producer="clang")
+        # A partial specialization's own parameter list cannot have defaults.
+        template_param_defaults = [
+            None
+            for child in ast_inner(node)
+            if isinstance(child, dict)
+            and child.get("kind")
+            in {
+                "TemplateTypeParmDecl",
+                "NonTypeTemplateParmDecl",
+                "TemplateTemplateParmDecl",
+            }
+        ]
     return RecordType(
         name=own_name,
         kind=kind,

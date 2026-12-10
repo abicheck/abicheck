@@ -89,46 +89,14 @@ def _attach_header_graph(
 ) -> AbiSnapshot:
     """Build and embed the header-only (L2) semantic graph (ADR-041 addendum).
 
-    A no-op when ``header_graph`` was not requested or no headers were parsed.
-    Calls the same ``extract.headers.clang.backend.clang_header_dump`` the main clang-frontend
-    snapshot pass already used — reused directly (private only by
-    convention; ``dumper.py`` sits at its 2000-line hard cap, so a public
-    wrapper is not added there) rather than threading the parser's
-    already-consumed AST back out through three format-specific builders.
-    When the main snapshot pass ran under ``--ast-frontend clang`` with the
-    identical resolved headers/includes, this is no longer a second
-    *independent* parse: ``dumper_cache``'s in-process AST memo (G31 Phase C)
-    returns the already-parsed dict straight away, skipping a second disk
-    read/JSON re-parse. It stays a genuine second ``clang`` invocation only
-    when the main pass used ``castxml`` (the default backend), which never
-    calls ``clang_header_dump`` at all. Mirrors ``_dump_elf``'s own header-expansion
-    (``expand_header_inputs`` — a ``headers`` entry may be a directory) and
-    inferred-include-root derivation (``resolve_inferred_header_roots`` — an
-    umbrella header's relative ``#include``s need the same auto-added ``-I``/
-    ``-isystem`` search dirs the main dump computes) so this second pass sees
-    the identical resolved input the main dump already parsed successfully,
-    rather than the raw, unexpanded arguments (Codex review: without this, a
-    header *directory* input made ``clang_header_dump`` write an invalid
-    ``#include`` of the directory path itself and raise, and even a single
-    umbrella header with relative includes into a sibling directory could
-    fail to resolve, both silently degrading to the declaration-only graph).
-    Degrades to a graph with declaration-visibility nodes only (no type/call
-    edges) when clang is unavailable or the header parse fails — never aborts
-    the dump itself (ADR-028 D3).
+    An equivalent Clang declaration pass supplies the AST through its memo.
+    Match its expanded headers, inferred include roots and public probe scope.
+    A CastXML declaration pass needs a separate Clang AST. If acquisition fails,
+    the graph retains the declaration-visibility nodes (ADR-028 D3).
 
-    ``header_graph_includes`` additionally folds a per-header include graph
-    (:class:`~abicheck.buildsource.header_graph.ClangHeaderIncludeExtractor`) —
-    a separate opt-in since it costs one extra ``clang -M`` invocation per
-    top-level header, not just the one aggregate pass ``header_graph`` alone
-    needs.
-
-    ``include_search_dirs`` is forwarded to
-    :func:`build_header_only_graph`'s own parameter of the same name —
-    each caller's raw, explicit ``-I`` list (never an auto-derived one),
-    matching what ``apply_provenance`` already widened *snap*'s own
-    per-declaration ``origin`` with, so the graph's header-level nodes
-    agree with the flat snapshot instead of independently reclassifying
-    the same header ``private_header`` (Codex review, fresh evidence).
+    ``header_graph_includes`` adds a ``clang -M`` pass per top-level header.
+    The explicit ``include_search_dirs`` keep graph provenance aligned with
+    the snapshot's per-declaration origins.
     """
     # Boundary, not a stage of this function: everything the primary dump did
     # (binary + debug + the castxml/clang header parse + metadata attach) is
@@ -167,6 +135,12 @@ def _attach_header_graph(
             compile,
             resolved_lang_mode=primary_mode,
             abi_exported=abi,
+            public_probe_roots=tuple(
+                str(path)
+                for path in (*(public_headers or ()), *(public_header_dirs or ()))
+            )
+            if snap.ast_producer == "clang"
+            else None,
         )
     assert acquired is not None  # prefetch_needs_reacquire(None, ...) is True
     projection = acquired.projection
@@ -320,6 +294,8 @@ def acquire_header_graph_ast(
     compile: CompileContext | None,
     resolved_lang_mode: str | None = None,
     abi_exported: frozenset[str] = frozenset(),
+    *,
+    public_probe_roots: tuple[str, ...] | None = None,
 ) -> HeaderGraphAst:
     """The header graph's own clang parse, projected; independent of the snapshot.
 
@@ -333,7 +309,14 @@ def acquire_header_graph_ast(
     """
     with ExitStack() as lock:
         return _acquire_header_graph_ast(
-            headers, includes, lang, compile, resolved_lang_mode, lock, abi_exported
+            headers,
+            includes,
+            lang,
+            compile,
+            resolved_lang_mode,
+            lock,
+            abi_exported,
+            public_probe_roots,
         )
 
 
@@ -345,6 +328,7 @@ def _acquire_header_graph_ast(
     resolved_lang_mode: str | None,
     projection_lock: ExitStack,
     abi_exported: frozenset[str] = frozenset(),
+    public_probe_roots: tuple[str, ...] | None = None,
 ) -> HeaderGraphAst:
     from .buildsource.header_graph_ast_projection import (
         HeaderGraphAstProjection,
@@ -607,6 +591,13 @@ def _acquire_header_graph_ast(
                 extra_hash_dirs=deferred_dirs,
                 frontend_context=cc.frontend_context,
                 resolved_lang_mode=resolved_lang_mode,
+                # Use the same witness scope as the declaration pass so its
+                # AST and this graph's projection share one cache entry.
+                pruning_header_roots=(
+                    (*map(str, resolved_headers), *public_probe_roots)
+                    if public_probe_roots is not None
+                    else None
+                ),
                 # This is the *final* consumer of this AST -- writing it into
                 # the in-process memo here would have no further same-process
                 # reader to hand off to (Codex review). A memo entry the

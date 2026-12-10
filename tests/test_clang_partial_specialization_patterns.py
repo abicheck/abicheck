@@ -85,6 +85,7 @@ def test_dependent_layout_growth_breaks_the_old_client(tmp_path):
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="replay builds ELF libraries")
 def test_nested_anonymous_membership_survives_snapshot_round_trip(tmp_path):
     clang = shutil.which("clang++")
     if clang is None:

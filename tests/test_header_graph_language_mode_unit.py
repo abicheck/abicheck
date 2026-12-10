@@ -122,6 +122,7 @@ def _attach_with(
         compile_,
         resolved_lang_mode=None,
         abi_exported=frozenset(),
+        public_probe_roots=None,
     ):  # noqa: ANN001
         calls.append(resolved_lang_mode)
         return _acquired(True, "re-acquired")
@@ -248,7 +249,7 @@ def test_recorded_lang_mode_reads_a_plain_or_hybrid_toolchain(
 def test_no_prefetch_acquires_once_with_the_primary_decision(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    calls: list[str | None] = []
+    calls: list[tuple[str | None, tuple[str, ...] | None]] = []
 
     def _acquire(
         headers,
@@ -257,21 +258,23 @@ def test_no_prefetch_acquires_once_with_the_primary_decision(
         compile_,
         resolved_lang_mode=None,
         abi_exported=frozenset(),
+        public_probe_roots=None,
     ):  # noqa: ANN001
-        calls.append(resolved_lang_mode)
+        calls.append((resolved_lang_mode, public_probe_roots))
         return _acquired(True, "acquired")
 
     monkeypatch.setattr(attach, "acquire_header_graph_ast", _acquire)
     header = tmp_path / "api.h"
     header.write_text(C_LOOKING_CXX, encoding="utf-8")
     snap = AbiSnapshot(library="l", version="1")
+    snap.ast_producer = "clang"
     snap.ast_toolchain = {"resolved_lang_mode": "c++"}
     attach._attach_header_graph(
         snap, header_graph=True, header_graph_includes=False, headers=[header],
         includes=[], lang=None, compile=None, public_headers=None,
-        public_header_dirs=None,
+        public_header_dirs=[tmp_path],
     )  # fmt: skip
-    assert calls == ["c++"]
+    assert calls == [("c++", (str(tmp_path),))]
 
 
 @pytest.mark.parametrize(

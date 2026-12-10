@@ -103,7 +103,7 @@
       "abicheck/extract/header_surface.py": "3f606ba8163aff977384a7a90ce9d1c4b9c0ad23d64941bc360fea91638725b2",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
-      "abicheck/extract/headers/ast_config.py": "b785eb73e891737162ad056c12ef4a0a39af119f49300bcb4db696c3f6c3665c",
+      "abicheck/extract/headers/ast_config.py": "0475192d3f1ae11aa48572e83ea9ad86cb7c519fa5e0205f1b6b560854085e4b",
       "abicheck/extract/headers/ast_config_cpp20_chains.py": "d497a5723d7675b48ced9019b766da88bf6c1a26f6edacffa0580d004a5c81ec",
       "abicheck/extract/headers/backend_plan.py": "a0d7e72450a294d5fd89cf31abb2eddd80d6cb0e5c3da3c0e7e1eae0d59983a5",
       "abicheck/extract/headers/backend_protocol.py": "3564ff5b06e393006c7c3e27d3854c75dd9ecb757e4dd56075b2bd6484af7472",
@@ -207,14 +207,14 @@
       "abicheck/extract/headers/clang/qualifiers.py": "5b4649c16b1b33739ba74f6e4b59711be56b8d4998192be1a79c070019dc3c8b",
       "abicheck/extract/headers/clang/record_layout_dump.py": "59752bd281d8f646019ab6fc5f026d1d82d0670e8d5cf53ce5e268877223a58c",
       "abicheck/extract/headers/clang/record_reexports.py": "71829c9c9cb9a42b7620a679f578c1236ec1db0daac939103efc8461c10eed78",
-      "abicheck/extract/headers/clang/records.py": "026aa734c264f271063e768fb2b333d2f09ea9d51aa32b35f3bfe123e5ef15c9",
+      "abicheck/extract/headers/clang/records.py": "cb893659365a2eb35158db124bc2dff539f63885d2b83581be07aba19a508ea1",
       "abicheck/extract/headers/clang/redeclarations.py": "a721440b183b81c24d1faad4c75dbb2241d28bc29c64792d79f99863b56029c8",
       "abicheck/extract/headers/clang/restrict_spelling.py": "309efe53d934303354ef102e0b223363a099c164b2000727e4f591998afa2ec7",
       "abicheck/extract/headers/clang/return_type.py": "6d4388b022d03180f3fcf17dc4e01c2d8b97f00e92a1f38ec7e753abd8cc92bd",
       "abicheck/extract/headers/clang/scalar_member_aliases.py": "2bb037efc18c8a46c8bb016777acb9433a2f43b0d8fd58e3399f5227339879de",
       "abicheck/extract/headers/clang/scope.py": "5b7bf471b1e95184c97da44aed88c8f4b29b36f77699a44255c33a889ea3a4b3",
       "abicheck/extract/headers/clang/source_spans.py": "7a40b08411a26babd0eca83c6325a3631df7bac84cd76c0ab9f0f5690abd08e7",
-      "abicheck/extract/headers/clang/specialization_arguments.py": "43b7082d7ff68f7e685af28da0e90867830259eda81aae0b33defcd510e295c7",
+      "abicheck/extract/headers/clang/specialization_arguments.py": "5686b4c7d695ac5338957b975a95eb9313f4bc21ec40cec1911db0c50cbd702f",
       "abicheck/extract/headers/clang/streaming.py": "21db95a9e99e3dd51bef00492f9b4eb046d0d3e9d32f3b511391dfdf704dbfff",
       "abicheck/extract/headers/clang/string_literal_bytes.py": "2b49f622c6efb0545c42e41bc96ff455e56c3a8ef404292614055ae51ac69ee4",
       "abicheck/extract/headers/clang/template_base_probe.py": "a5b497b2c29f558162a4354bd1feb09420b82bba276f6d01646b0b80a62edc27",
@@ -328,9 +328,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "99f5cd2f4e496f98b0781f827b0d3678584f6ddde55ecaf30907c7563ad71b4d",
+    "fingerprint": "1c79c2589db38735427a72f3ec077b43e017368301c419cd119845f80f71b468",
     "generation": 145,
-    "reason": "Integrate DPC++ host cache validation and fingerprint concrete template argument recovery"
+    "reason": "Integrate DPC++ host cache validation and Clang specialization facts, including MSVC bool arguments and absent partial-specialization defaults"
   },
   "resolver": {
     "files": {

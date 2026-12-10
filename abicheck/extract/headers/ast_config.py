@@ -225,7 +225,7 @@ def _cache_key(
         )
     if probe_header_roots:
         # Scope-dependent AST observations must not be reused across roots.
-        h.update(json.dumps(sorted(probe_header_roots)).encode())
+        h.update(json.dumps(sorted(set(probe_header_roots))).encode())
     if backend == "clang":
         h.update(f"output_code={clang_ast_output_fingerprint()}".encode())
     return h.hexdigest()
