@@ -69,13 +69,17 @@ def test_full_suite_runs_the_newest_interpreter_and_not_the_floor() -> None:
 
 
 def test_free_threading_job_runs_a_free_threaded_interpreter_on_path() -> None:
-    text = _run_text(_COMPAT["jobs"]["free-threading"])
-    assert "_cp315t" in text
-    assert "GITHUB_PATH" in text  # tests that shell out to python3 need it
+    job = _COMPAT["jobs"]["free-threading"]
+    (setup,) = [
+        step
+        for step in job["steps"]
+        if step.get("uses", "").startswith("actions/setup-python@")
+    ]
+    assert setup["with"]["python-version"] == "3.15t"
+    assert setup["with"].get("update-environment", True) is True
+    assert "sys._is_gil_enabled()" in _run_text(job)
     full_step = next(
-        s
-        for s in _COMPAT["jobs"]["free-threading"]["steps"]
-        if "--collect-partition" in str(s.get("run", ""))
+        s for s in job["steps"] if "--collect-partition" in str(s.get("run", ""))
     )
     assert full_step.get("env", {}).get("PYTHON_GIL") == "0"
 
