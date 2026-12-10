@@ -33,7 +33,9 @@ scope and is **out of scope** (rule ``scope``, with its
 ``typedef_abi_facts`` entry for an alias neither side declares in its
 typedef surface (the fact table is recorded unfiltered; such an alias is
 observable only through declarations that use it, which have their own
-findings). That is a disposition, not an explanation: it is
+findings). A weak ELF symbol of a stdlib/runtime class template
+instantiated over the library's types (``std::shared_ptr<impl>``) is out of
+scope for the same reason: vague linkage, re-emitted by every consumer. That is a disposition, not an explanation: it is
 counted apart from both the explained and the residual, so a deliberate
 exclusion stays visible and never masks a coverage gap (ADR-067's
 record-before-disposing; ADR-096 D3 turns it into a finding later).
@@ -70,6 +72,13 @@ SCOPE_REASONS: Mapping[str, str] = {
         "ABI fact recorded for a typedef neither side declares in its typedef "
         "surface; the alias is reachable only through the declarations that "
         "use it, which carry their own findings"
+    ),
+    "dependency_template_instantiation": (
+        "added or removed weak (vague-linkage) ELF symbol whose owning class "
+        "is a stdlib/runtime class template instantiation, e.g. "
+        "std::shared_ptr<impl>; "
+        "every consumer that uses the template emits its own copy, so the "
+        "symbol is the dependency's code, not this library's surface"
     ),
 }
 
@@ -228,12 +237,37 @@ def scope_subject(diff: SurfaceDifference) -> str | None:
     return None
 
 
+def _is_weak_dependency_instantiation(
+    diff: SurfaceDifference, *, exclude_stdlib_namespaces: bool
+) -> bool:
+    """A weak ELF symbol whose owning class template is a non-ABI type."""
+    if diff.entity[:2] != ("binary", "elf.symbols") or len(diff.entity) < 3:
+        return False
+    sides = [side for side in (diff.old, diff.new) if isinstance(side, Mapping)]
+    if not sides or any(side.get("binding") != "weak" for side in sides):
+        return False
+    name = entity_name_components(diff.entity[2])
+    # The owning class is the second component (``std::shared_ptr``) and must
+    # carry a template-argument list: a non-template stdlib class such as
+    # ``std::exception`` is not an instantiation.
+    if name is None or len(name.components) < 2 or 1 not in name.template_positions:
+        return False
+    owner = "::".join(name.components[:2])
+    return is_non_abi_surface_type(
+        owner, exclude_stdlib_namespaces=exclude_stdlib_namespaces
+    )
+
+
 def _scope_reason(
     diff: SurfaceDifference,
     *,
     exclude_stdlib_namespaces: bool,
     typedef_surface: Collection[str] | None,
 ) -> str | None:
+    if _is_weak_dependency_instantiation(
+        diff, exclude_stdlib_namespaces=exclude_stdlib_namespaces
+    ):
+        return "dependency_template_instantiation"
     subject = scope_subject(diff)
     if subject is None:
         return None
