@@ -88,8 +88,9 @@ def _operator_name(text: str) -> str:
     function-pointer types stay distinct.
     """
     first = len(_OPERATOR)
-    if text[first:].lstrip().startswith("()"):
-        first = text.index("()", first) + 2
+    rest = text[first:].lstrip()
+    if rest[:2] == "()":
+        first = len(text) - len(rest) + 2
     groups = _top_level_groups(text, first)
     if not groups:
         return text
@@ -108,7 +109,12 @@ def strip_return_type(text: str) -> str:
     cut = -1
     for j, ch in enumerate(text):
         if ch in "<(":
-            if ch == "(" and depth == 0 and not text[:j].rstrip().endswith(_OPERATOR):
+            head = text[:j].rstrip()
+            if (
+                ch == "("
+                and depth == 0
+                and head[max(0, len(head) - len(_OPERATOR)) :] != _OPERATOR
+            ):
                 break
             depth += 1
         elif ch in ">)" and depth:
