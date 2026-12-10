@@ -18,6 +18,7 @@ from abicheck.extract.sycl_spirv_specialization import read_specialization_uses
 from abicheck.model.elf_facts import ElfMetadata
 from abicheck.model.snapshot import AbiSnapshot
 from abicheck.serialization import load_snapshot, save_snapshot
+from abiforge.run.sycl_images import spirv_scalar_argument
 
 KERNEL = "_ZTS1K"
 KIND = "sycl_kernel_argument_abi_changed"
@@ -86,6 +87,16 @@ def test_unknown_argument_is_preserved_in_the_inventory():
     assert read_kernel_arguments(_module()[:-2]) is None
     assert read_kernel_arguments(_module()[:-4] + b"\0" * 4) is None
     assert read_kernel_arguments(_module()[:-4]) == {KERNEL: None}
+
+
+@pytest.mark.parametrize("order", ["<", ">"])
+def test_kernel_boolean_argument_is_distinct_from_integer(order):
+    boolean = read_kernel_arguments(spirv_scalar_argument(None, order, KERNEL))
+    integer = read_kernel_arguments(spirv_scalar_argument(32, order, KERNEL))
+    assert boolean == {KERNEL: ["bool"]}
+    assert integer == {KERNEL: ["i32"]}
+    (change,) = compare_sycl_kernels(_metadata(_row(boolean)), _metadata(_row(integer)))
+    assert change.kind.value == KIND
 
 
 def test_no_alias_decoration_preserves_the_by_value_argument_layout():

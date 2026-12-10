@@ -7,6 +7,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import ElfMetadata
 from ..model.snapshot import AbiSnapshot
 from ..model.sycl_aspect_layout import AspectLayout, producer_aspect_layout
+from .sycl_linkage import compare_image_global_linkage
 
 _LEGACY_FORMAT = {
     "Zstd+ELF": "ELF",
@@ -83,9 +84,16 @@ def compare_sycl(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     from .sycl_kernels import compare_sycl_kernels
 
     assert old.elf is not None and new.elf is not None
-    return compare_sycl_images(old.elf, new.elf) + compare_sycl_kernels(
-        old.elf,
-        new.elf,
-        old_layout=_container_aspect_layout(old),
-        new_layout=_container_aspect_layout(new),
+    globals_changed = compare_image_global_linkage(
+        old.elf.sycl_global_linkage or [], new.elf.sycl_global_linkage or []
+    )
+    return (
+        compare_sycl_images(old.elf, new.elf)
+        + globals_changed
+        + compare_sycl_kernels(
+            old.elf,
+            new.elf,
+            old_layout=_container_aspect_layout(old),
+            new_layout=_container_aspect_layout(new),
+        )
     )

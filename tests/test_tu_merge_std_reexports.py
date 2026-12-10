@@ -13,6 +13,7 @@ import itertools
 
 import pytest
 
+from abicheck.model.entities import RecordType
 from abicheck.tu_fragment import TuFragment
 from abicheck.tu_merge import merge_fragments
 
@@ -66,3 +67,20 @@ def test_manifest_retains_known_class_template_arities(tables, expected):
             for i in order
         ]
         assert merge_fragments(fragments).class_template_min_args == expected
+
+
+def test_manifest_retains_both_translation_units_selected_base_patterns() -> None:
+    observed = ["lib::detail::Base<1>", "lib::detail::Base<2>"]
+    records = [
+        RecordType(name="Range", kind="struct", instantiated_base_patterns=(base,))
+        for base in observed
+    ]
+    fragments = [
+        TuFragment(tu_name=f"tu{i}", types=(record,))
+        for i, record in enumerate(records)
+    ]
+    merged = merge_fragments(fragments)
+    assert merged.types[0].instantiated_base_patterns == tuple(observed)
+    assert [record.instantiated_base_patterns for record in records] == [
+        (base,) for base in observed
+    ]

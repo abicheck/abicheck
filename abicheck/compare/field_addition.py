@@ -15,8 +15,9 @@
 
 """Which ``ChangeKind`` an added record field gets.
 
-An appended field is ``TYPE_FIELD_ADDED_COMPATIBLE`` only for a struct known
-to own no vtable and no virtual base; anything polymorphic is
+An appended field is ``TYPE_FIELD_ADDED_COMPATIBLE`` only for a concrete
+struct known to own no vtable and no virtual base. A dependent template
+pattern has no fixed layout, so record the addition as
 ``TYPE_FIELD_ADDED`` (breaking). The compatible kind also lets
 ``diff_filtering`` drop the struct's accompanying size change, so claiming it
 on evidence that could not see polymorphism turns a real break into a pass.
@@ -46,8 +47,8 @@ _UNSEEN = frozenset({FactStatus.UNSUPPORTED, FactStatus.FAILED})
 
 
 def new_field_change_kind(t_new: RecordType) -> ChangeKind:
-    """``TYPE_FIELD_ADDED_COMPATIBLE`` only for a struct proven non-polymorphic."""
-    if t_new.kind != "struct":
+    """Reserve the compatible kind for concrete, non-polymorphic structs."""
+    if t_new.kind != "struct" or t_new.is_template_pattern:
         return ChangeKind.TYPE_FIELD_ADDED
     facts = (t_new.vtable_fact, t_new.virtual_bases_fact)
     if any(resolved_fact_value(f, []) for f in facts):

@@ -19,6 +19,8 @@ existing runtime attribution rather than being reclassified on a guess.
 
 from __future__ import annotations
 
+import re
+
 #: Source-names that open a runtime-owned scope as a nested-name's first part.
 _RUNTIME_SCOPES = frozenset(
     {
@@ -38,6 +40,9 @@ _RUNTIME_SCOPES = frozenset(
 #: Two-letter standard substitutions (``St`` = ``::std::``; the rest name
 #: std types). All of them are runtime-owned.
 _STD_SUBSTITUTIONS = frozenset({"St", "Sa", "Sb", "Ss", "Si", "So", "Sd"})
+_STD_NESTED_NAME = re.compile(r"Nr?V?K?[RO]?S[tabsiod]")
+_LAMBDA_NAME = re.compile(r"ENr?V?K?[RO]?Ul")
+_LAMBDA_CALL = re.compile(r"E[0-9]*_cl(?=[IE])")
 
 #: Single-letter ``<builtin-type>`` codes and type qualifiers/prefixes that
 #: carry no name and are simply skipped.
@@ -62,9 +67,9 @@ def _type_done(stack: list[tuple[str, bool]]) -> None:
 def has_foreign_template_argument(name: str) -> bool:
     """True when a std-prefixed *name* names a non-runtime ``<source-name>``.
 
-    Only meaningful for names whose outer scope is ``std`` (``_ZNSt``,
-    ``_ZNKSt``, ``_ZSt``, and the ``_ZTV``/``_ZTT``/``_ZTI``/``_ZTS`` special
-    names of a std type); anything else returns ``False``.
+    Only meaningful for names whose outer scope is ``std``, including
+    cv/ref-qualified members, standard substitutions such as ``Sa`` for
+    ``std::allocator``, supported local lambdas, and RTTI or vtable names.
     """
     return _scan(name) is True
 
@@ -84,14 +89,16 @@ def _scan(name: str) -> bool | None:
     """Whether *name* names a non-runtime ``<source-name>``; ``None`` when
     *name* is not std-prefixed or uses a construct the scanner does not model.
     """
+    if name.startswith("_ZZ"):
+        return _scan_local_lambda(name[3:])
     # vtable / VTT / typeinfo / typeinfo-name of a std type: the rest of the
     # name is that type's encoding, scanned exactly like a function's.
     body = name[4:] if name.startswith(("_ZTV", "_ZTT", "_ZTI", "_ZTS")) else name[2:]
     if not name.startswith("_Z"):
         return None
     stack: list[tuple[str, bool]]
-    if body.startswith(("NSt", "NKSt")):
-        i = len(name) - len(body) + body.index("St") + 2
+    if nested := _STD_NESTED_NAME.match(body):
+        i = len(name) - len(body) + nested.end()
         # Outer nested-name chain is std-scoped.
         stack = [("N", True)]
     elif body.startswith("St"):
@@ -222,6 +229,9 @@ def _scan(name: str) -> bool | None:
                 prev_std = False
                 continue
             return None
+        if stack and stack[-1][0] == "N" and name.startswith(("aSE", "aSI"), i):
+            i += 2  # operator=, followed by the end of the name or template arguments.
+            continue
         if c in _SKIP_CHARS:
             i += 1
             if c not in "PRKVO":
@@ -236,6 +246,26 @@ def _scan(name: str) -> bool | None:
     if stack:
         return None
     return found
+
+
+def _scan_local_lambda(body: str) -> bool | None:
+    """Scan the owner, closure signature and call of a GCC Itanium lambda."""
+    local = _LAMBDA_NAME.search(body)
+    if local is None:
+        return None
+    call = _LAMBDA_CALL.search(body, local.end())
+    if call is None or call.start() == local.end():
+        return None
+    # Use standard-owned placeholder names for fragments that are not full
+    # encodings. Backreferences can name a component from an earlier fragment,
+    # whose ownership was already examined there.
+    components = (
+        "_Z" + body[: local.start()],
+        "_ZSt1f" + body[local.end() : call.start()],
+        "_ZNSt2cl" + body[call.end() :],
+    )
+    ownership = tuple(_scan(component) for component in components)
+    return None if None in ownership else any(ownership)
 
 
 def _strip_local_entity(name: str) -> str | None:

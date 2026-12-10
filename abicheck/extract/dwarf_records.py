@@ -187,7 +187,7 @@ def variable_is_const(type_die: Any, CU: Any) -> bool:
     "keep going" silently lost the known ``const`` behind a `restrict`
     wrapper the same way the first round lost it behind `volatile`.
     Bounded to 10 wrapper levels -- the same defensive limit
-    ``dwarf_snapshot._DwarfSnapshotBuilder._count_pointer_depth`` already
+    ``dwarf_declaration_signatures.pointer_depth`` already
     uses for an analogous DIE-chain walk -- so a malformed or (in
     principle) cyclic DWARF chain can't loop forever; no real C++
     declaration nests cv-qualifiers anywhere near that deep.

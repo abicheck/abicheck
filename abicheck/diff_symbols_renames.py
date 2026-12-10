@@ -39,6 +39,7 @@ from collections.abc import Mapping
 from .binary_fingerprint import (
     _MIN_SYMBOL_SIZE,
     FunctionFingerprint,
+    PartitionedRenameKey,
     match_renamed_functions,
 )
 from .compare.namespace_move import (  # noqa: F401  (public-surface re-exports)
@@ -305,10 +306,10 @@ def _return_type_of(s: str) -> str:
 
 
 @memoized(maxsize=65536)
-def _rename_name_parse(name: str) -> tuple[str | None, str, str, str]:
+def _rename_name_parse(name: str) -> tuple[str | None, str, str, str, str]:
     """Per-name pieces used by :func:`_plausible_rename`, demangled once.
 
-    Returns ``(ctor_dtor_variant, leaf, param_signature, return_type)``. The
+    Returns the structor variant, leaf, signature, return type and base. The
     name-similarity gate compares every removed symbol against every size-
     eligible added one, so the same name is parsed many times; caching the
     per-name derivation keeps that gate from re-demangling and re-parsing the
@@ -318,11 +319,13 @@ def _rename_name_parse(name: str) -> tuple[str | None, str, str, str]:
 
     d = demangle(name) or name
     structor = itanium_structors.decode(name)
+    leaf = _unqualified_name_of(d)
     return (
         structor.code if structor is not None else None,
-        _unqualified_name_of(d),
+        leaf,
         _param_signature_of(d),
         _return_type_of(d),
+        _strip_template_args(leaf),
     )
 
 
@@ -351,8 +354,8 @@ def _plausible_rename(old_name: str, new_name: str) -> bool:
     # ``B::A()`` both reduce to leaf ``A()``), since a constructor ABI symbol
     # cannot be satisfied by an ordinary member. (Checked on the raw mangled
     # name, so it catches the case the demangler collapses to an identical leaf.)
-    ov, a, pa, ra = _rename_name_parse(old_name)
-    nv, b, pb, rb = _rename_name_parse(new_name)
+    ov, a, pa, ra, base_a = _rename_name_parse(old_name)
+    nv, b, pb, rb, base_b = _rename_name_parse(new_name)
     if (ov is not None or nv is not None) and ov != nv:
         return False
     # Undemangleable mangled names: when no demangler is available the leaf is
@@ -380,8 +383,6 @@ def _plausible_rename(old_name: str, new_name: str) -> bool:
         # Same unqualified name + template args: a rename only if the signature
         # also matches (else it is a signature change).
         return sig_match
-    base_a = _strip_template_args(a)
-    base_b = _strip_template_args(b)
     # Same base name but different leaves means the template arguments differ:
     # distinct specializations are distinct ABI symbols, not a rename — a
     # consumer of foo<int> still fails to link against foo<long>.
@@ -390,20 +391,25 @@ def _plausible_rename(old_name: str, new_name: str) -> bool:
     return sig_match and _shared_affix_len(base_a, base_b) >= _RENAME_MIN_SHARED_AFFIX
 
 
-def _plausible_rename_keys(name: str) -> tuple[tuple[object, ...], ...]:
+def _plausible_rename_keys(
+    name: str,
+) -> tuple[tuple[object, ...] | PartitionedRenameKey, ...]:
     """Blocking keys for :func:`_plausible_rename`: it accepts a pair only
     when their key sets intersect (``match_renamed_functions``' contract).
 
     Every accepting path of ``_plausible_rename`` either has equal names, or
     passes the ctor/dtor gate -- which means both names have the *same*
     structor variant (``None`` included) -- and then needs either an equal
-    leaf (the ``_Z``/operator/destructor exact-leaf paths and the same-leaf
-    path) or an equal parameter signature *and* return type (the affix
-    path's ``sig_match``). So: the name itself, ``(variant, leaf)`` and
-    ``(variant, params, return)``.
+    leaf or a shared affix with an equal parameter signature and return type.
     """
-    variant, leaf, params, ret = _rename_name_parse(name)
-    return (("name", name), ("leaf", variant, leaf), ("sig", variant, params, ret))
+    variant, leaf, params, ret, base = _rename_name_parse(name)
+    length = _RENAME_MIN_SHARED_AFFIX
+    return (
+        ("name", name),
+        ("leaf", variant, leaf),
+        PartitionedRenameKey(("prefix", variant, params, ret, base[:length]), base),
+        PartitionedRenameKey(("suffix", variant, params, ret, base[-length:]), base),
+    )
 
 
 def _fingerprints_from_elf(snap: AbiSnapshot) -> dict[str, FunctionFingerprint]:
@@ -445,7 +451,7 @@ def _fingerprint_renames_support(
     names the one that actually failed:
 
     - real ELF symbol-table facts on *both* sides (``.elf``), and
-    - at least one side dumped in ``elf_only_mode`` (stripped, symbol-only).
+    - at least one side relying on symbols alone for its callable inventory.
 
     The second is the one a field report hit: two ELF ``.so`` files dumped
     with headers or debug info have real ``.elf`` on both sides, so the old
@@ -464,7 +470,19 @@ def _fingerprint_renames_support(
             "debug info); fingerprint rename matching runs only on stripped, "
             "symbol-only dumps"
         )
+    if not (_uses_symbol_only_fingerprints(old) or _uses_symbol_only_fingerprints(new)):
+        return False, (
+            "both sides carry callable declaration evidence; fingerprint "
+            "rename matching requires a symbol-only side"
+        )
     return True, None
+
+
+def _uses_symbol_only_fingerprints(snap: AbiSnapshot) -> bool:
+    if not snap.elf_only_mode:
+        return False
+    debug = snap.declarations.debug_layout
+    return debug is None or not debug.function_signatures
 
 
 @registry.detector("fingerprint_renames", requires_support=_fingerprint_renames_support)

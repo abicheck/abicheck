@@ -35,6 +35,21 @@ def test_pack_index_expression_survives_saved_compare(
     macros = run(["clang++", flag, "-dM", "-E", "-x", "c++", "-"], tmp_path, "").stdout
     if "#define __cpp_pack_indexing " not in macros:
         pytest.skip("clang++ lacks C++26 pack indexing")
+    if backend == "castxml":
+        # castxml emulates the host GNU compiler, which must accept the flag too.
+        probe = (
+            None
+            if shutil.which("g++") is None
+            else subprocess.run(
+                ["g++", flag, "-fsyntax-only", "-x", "c++", "-"],
+                input="",
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        )
+        if probe is None or probe.returncode != 0:
+            pytest.skip(f"castxml's emulated g++ cannot select {flag}")
 
     reference = replay(tmp_path, "clang++", backend)
     compact_root = tmp_path / "compact"

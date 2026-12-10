@@ -5,17 +5,21 @@ from __future__ import annotations
 
 import re
 import struct
-from collections import defaultdict
-from typing import TYPE_CHECKING
+from collections import Counter, defaultdict
+from typing import TYPE_CHECKING, Any
 
 from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import SymbolTableSection
 
+from ..model.sycl_facts import SpirvEntryPoints
 from .elf_string_table import buffered_string_table, string_table_of
 from .elf_symbol_fastpath import iter_local_object_spans
 from .sycl_cuda_arguments import is_cuda_fatbinary, read_cuda_arguments
 from .sycl_image_payload import ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_offload_binary import read_offload_binaries as read_offload_binaries
+from .sycl_spirv_arguments import read_kernel_arguments
+from .sycl_spirv_execution_modes import read_spirv_execution_modes
+from .sycl_spirv_linkage import read_global_linkage, read_kernel_linkage
 from .sycl_zebin_arguments import is_zebin_header, read_zebin_arguments
 
 if TYPE_CHECKING:
@@ -136,9 +140,19 @@ def _aot_target(header: bytes) -> str:
 def _image(
     data: bytes, known_section: bool, *, indexed: bool = False
 ) -> tuple[str, str, set[str] | None]:
-    compressed = known_section and data.startswith(ZSTD_MAGIC)
-    if compressed:
-        data = decompress_sycl_payload(data) or b""
+    payload, compressed = _image_payload(data, known_section)
+    return _decoded_image(payload, known_section, indexed, compressed)
+
+
+def _image_payload(data: bytes, known_section: bool) -> tuple[bytes, bool]:
+    if known_section and data.startswith(ZSTD_MAGIC):
+        return decompress_sycl_payload(data) or b"", True
+    return data, False
+
+
+def _decoded_image(
+    data: bytes, known_section: bool, indexed: bool, compressed: bool
+) -> tuple[str, str, set[str] | None]:
     if len(data) < 20:
         return "", "unknown", None
     if known_section and is_cuda_fatbinary(data):
@@ -160,8 +174,76 @@ def _image(
     return "", "unknown", None
 
 
+def standalone_spirv_entries(data: bytes) -> SpirvEntryPoints | None:
+    """Read the named kernel and function inventory of an OpenCL SPIR-V module."""
+    target, fmt, kernels = _image(data, False)
+    if fmt != "SPIR-V" or not target or kernels is None:
+        return None
+    arguments = read_kernel_arguments(data)
+    if arguments is not None:
+        arguments = {kernel: arguments.get(kernel) for kernel in sorted(kernels)}
+    linkage = read_kernel_linkage(data, parameter_extensions=True)
+    global_imports, global_exports = read_global_linkage(data) or (None, None)
+    exports = (
+        {name: linkage.export_signatures.get(name) for name in linkage.exports}
+        if linkage is not None
+        else None
+    )
+    modes = read_spirv_execution_modes(data) if kernels else {}
+    return SpirvEntryPoints(
+        target,
+        tuple(sorted(kernels)),
+        arguments,
+        exports,
+        modes,
+        global_imports=global_imports,
+        global_exports=global_exports,
+    )
+
+
+def _legacy_spirv_payloads(data: bytes, alignment: int) -> list[bytes] | None:
+    """Split a fully readable legacy section containing aligned raw modules."""
+    # DPC++ also emits a complete, unpadded placeholder with no functions.
+    if _image(data, True)[2] == set():
+        return [data]
+    payloads = []
+    start = 0
+    while start < len(data):
+        order = _SPIRV_ORDER.get(data[start : start + 4])
+        if order is None or len(data) - start < 20:
+            return None
+        pos = start + 20
+        last = None
+        while pos + 4 <= len(data):
+            word = struct.unpack_from(order + "I", data, pos)[0]
+            size, opcode = (word >> 16) * 4, word & 0xFFFF
+            at_next_header = data[pos : pos + 4] in _SPIRV_ORDER
+            if not size or (last == 56 and at_next_header):
+                break
+            if pos + size > len(data):
+                return None
+            last = opcode
+            pos += size
+        if last != 56:  # OpFunctionEnd, not an arbitrary cut inside a module
+            return None
+        payload = data[start:pos]
+        if _image(payload, True)[2] is None:
+            return None
+        payloads.append(payload)
+        if pos == len(data) or data[pos : pos + 4] in _SPIRV_ORDER:
+            start = pos
+            continue
+        start = pos + (-pos % alignment)
+        if start == pos or start > len(data) or any(data[pos:start]):
+            return None
+    return payloads
+
+
 def _inventory(
     elf: ELFFile,
+    *,
+    legacy_properties: list[dict[str, Any]] | None = None,
+    global_linkage: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, str]], bool, set[str] | None]:
     sections = list(elf.iter_sections())
     names = {i for i, sec in enumerate(sections) if _section_candidate(sec.name)}
@@ -169,6 +251,7 @@ def _inventory(
     images = []
     kernels: set[str] = set()
     complete = True
+    framed = bool(spans)
     for index, sec in enumerate(sections):
         known = index in names
         size = sec["sh_size"]
@@ -198,26 +281,86 @@ def _inventory(
         data = elf.stream.read(size)
         indexed = spans.get(index)
         payloads = None
+        legacy = False
         if len(data) == size:
-            payloads = (
-                _indexed_payloads(data, sec["sh_addr"], indexed) if indexed else [data]
-            )
+            if indexed:
+                payloads = _indexed_payloads(data, sec["sh_addr"], indexed)
+            else:
+                payloads = [data]
+                align = sec["sh_addralign"]
+                if sec.name.startswith(_PREFIX) and align in (4, 8, 16):
+                    legacy_payloads = _legacy_spirv_payloads(data, align)
+                    if legacy_payloads is not None:
+                        payloads = legacy_payloads
+                        legacy = framed = True
+                    elif data[:4] in _SPIRV_ORDER and _image(data, True)[2] is None:
+                        payloads = None
+                        framed = True
         if payloads is None:
             images.append({"section": sec.name, "target": "", "format": "unknown"})
             complete = False
             continue
         for payload in payloads:
-            target, fmt, entries = _image(payload, known, indexed=bool(indexed))
+            code, compressed = _image_payload(payload, known)
+            target, fmt, entries = _decoded_image(
+                code, known, bool(indexed), compressed
+            )
             if known or target:
                 row = {"section": sec.name, "target": target, "format": fmt}
                 if indexed:
                     row["image_indexed"] = "yes"
                 images.append(row)
-                if not indexed or entries is None:
+                if global_linkage is not None and entries is not None:
+                    imports, exports = read_global_linkage(code) or (None, None)
+                    global_linkage.append(
+                        {
+                            "target": target,
+                            "kernels": sorted(entries),
+                            "imports": imports,
+                            "exports": exports,
+                        }
+                    )
+                if (not indexed and not legacy) or entries is None:
                     complete = False
                 else:
                     kernels.update(entries)
-    return images, bool(spans), kernels if complete else None
+                    if legacy and entries and legacy_properties is not None:
+                        requirement: dict[str, Any] = {
+                            "kernels": sorted(entries),
+                            "aspects": None,
+                            "kernel_arguments": {
+                                "target": target,
+                                "format": "spirv-legacy",
+                                "registered": False,
+                                "arguments": read_kernel_arguments(payload),
+                            },
+                        }
+                        if (modes := read_spirv_execution_modes(payload)) is not None:
+                            requirement["kernel_execution_modes"] = modes
+                        legacy_properties.append(requirement)
+    return images, framed, kernels if complete else None
+
+
+def _enrich_legacy_properties(
+    registered: list[dict[str, Any]], legacy: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Join an old registration row to a single image with the same kernels."""
+    image_by_names: dict[frozenset[str], dict[str, Any] | None] = {}
+    for raw_image in legacy:
+        names = frozenset(raw_image["kernels"])
+        image_by_names[names] = None if names in image_by_names else raw_image
+    registration_count = Counter(frozenset(row["kernels"]) for row in registered)
+    for row in registered:
+        if "kernel_arguments" in row:
+            continue
+        names = frozenset(row["kernels"])
+        image = image_by_names.get(names)
+        if image is None or registration_count[names] != 1:
+            continue
+        row["kernel_arguments"] = {**image["kernel_arguments"], "registered": True}
+        if "kernel_execution_modes" in image:
+            row["kernel_execution_modes"] = image["kernel_execution_modes"]
+    return registered
 
 
 def attach_sycl_evidence(elf: ELFFile, metadata: ElfMetadata) -> None:
@@ -225,16 +368,27 @@ def attach_sycl_evidence(elf: ELFFile, metadata: ElfMetadata) -> None:
     from .sycl_hcf import read_hcf
     from .sycl_properties import read_sycl_kernel_requirements
 
-    images, indexed, kernels = _inventory(elf)
     properties = read_sycl_kernel_requirements(elf)
+    legacy_properties: list[dict[str, Any]] = []
+    global_linkage: list[dict[str, Any]] = []
+    images, framed, kernels = _inventory(
+        elf, legacy_properties=legacy_properties, global_linkage=global_linkage
+    )
+    if legacy_properties and kernels is not None:
+        properties = (
+            _enrich_legacy_properties(properties, legacy_properties)
+            if properties
+            else legacy_properties
+        )
     hcf_images, hcf_properties = read_hcf(elf)
     if hcf_images:
         images += hcf_images
         properties = (properties or []) + hcf_properties
         kernels = None  # the SPIR-V inventory excludes HCF code objects
     metadata.sycl_images = images
+    metadata.sycl_global_linkage = global_linkage or None
     metadata.sycl_kernel_requirements = properties
-    if indexed:
+    if framed:
         metadata.sycl_entry_points = {
             "kernels": None if kernels is None else sorted(kernels)
         }

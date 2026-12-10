@@ -68,7 +68,7 @@ _MAX_LINKER_SCRIPT_HOPS = 32
 def classify_magic(magic: bytes) -> str | None:
     """Classify binary format from the first 4 (or more) magic bytes.
 
-    Returns ``'elf'``, ``'pe'``, ``'macho'``, or ``None``.
+    Returns ``'elf'``, ``'pe'``, ``'macho'``, ``'spirv'``, ``'llvm-bitcode'`` or ``None``.
     """
     if len(magic) >= 4 and magic[:4] == b"\x7fELF":
         return "elf"
@@ -76,13 +76,17 @@ def classify_magic(magic: bytes) -> str | None:
         return "pe"
     if len(magic) >= 4 and magic[:4] in _MACHO_MAGICS:
         return "macho"
+    if magic[:4] in (b"\x03\x02\x23\x07", b"\x07\x23\x02\x03"):
+        return "spirv"
+    if magic[:4] in (b"BC\xc0\xde", b"\xde\xc0\x17\x0b"):
+        return "llvm-bitcode"
     return None
 
 
 def detect_binary_format(path: str | Path) -> str | None:
     """Detect binary format from file magic bytes.
 
-    Returns ``'elf'``, ``'pe'``, ``'macho'``, or ``None`` for unknown/unreadable.
+    Returns the format name, or ``None`` for unknown/unreadable inputs.
     Uses a single file open and reads only 4 bytes.
     """
     try:
@@ -90,6 +94,11 @@ def detect_binary_format(path: str | Path) -> str | None:
             magic = f.read(4)
     except OSError:
         return None
+    if Path(path).suffix.lower() == ".mod":
+        if magic == b"\x0d\x00\x01\x00":
+            return "intel-fortran-module"
+        if magic.startswith(b"\x1f\x8b\x08"):
+            return "gnu-fortran-module"
     return classify_magic(magic)
 
 

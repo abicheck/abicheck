@@ -25,6 +25,9 @@ from .compare import export_transition as _export_transition
 from .compare.callable_parameter_spellings import member_pointer_qualifier_spellings
 from .compare.constant_initializers import classify_associative_initializers
 from .compare.constants import constant_index_pair, diff_constants
+from .compare.debug_function_surface import (
+    is_stripped_symbols_only as _is_stripped_symbols_only,
+)
 from .compare.declaration_facts import (
     access_changes,
     deprecation_changes,
@@ -177,30 +180,6 @@ from .model.snapshot_reliability import both_header_aware, family_reliable
 # or header info. Diffing a known type against "?" yields a phantom change
 # ("void → ?"), so type-bearing comparisons must treat "?" as "no evidence".
 _UNKNOWN_TYPE = "?"
-
-
-def _is_stripped_symbols_only(snap: AbiSnapshot) -> bool:
-    """True when *snap* is a stripped, symbols-only dump: it exports symbols but
-    carries no type-level evidence (no records/enums/typedefs, no DWARF content)
-    and was flagged ``elf_only_mode`` by the dumper.
-
-    Used to gate *parameter* comparison (RD2-5; Codex reviews on PR #275). The
-    bare ``"?"`` sentinel is **not** a reliable per-function signal — castxml and
-    dwarf_snapshot also emit ``"?"`` for an individually unresolved return/param
-    while resolving the rest — so an empty parameter list only means "unknown
-    params" when the whole snapshot is a symbols-only stub. In a real
-    DWARF/header snapshot an empty list means "takes no arguments", and changes
-    like ``f(void)`` → ``f(int)`` must still be diffed.
-    """
-    if not getattr(snap, "elf_only_mode", False):
-        return False
-    if snap.declarations.types or snap.declarations.enums or snap.declarations.typedefs:
-        return False
-    from .model.debug_evidence import debug_info_evidence
-
-    if debug_info_evidence(snap).layout_content:
-        return False
-    return bool(snap.declarations.functions or snap.declarations.variables)
 
 
 # diff_platform.py still imports these two privates from here. Its split on

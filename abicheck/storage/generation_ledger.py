@@ -99,16 +99,14 @@ class GenerationStep:
 
 _RESOLVER_HEAD = GenerationStep(
     GenerationAxis.RESOLVER,
-    7,
-    "Declaration reconciliation requires structural evidence beyond inbound "
-    "references alone.",
+    9,
+    "Reject mixed-format archive pairs and compare two COFF linker indexes.",
 )
 
 _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
-    24,
-    "CastXML source replay records native macro definitions, include and module links, "
-    "written bodies and callback relationships when supported.",
+    25,
+    "Normalize Clang's unnamed type locations when the compiler omits the tag kind.",
 )
 
 #: Every declared generation step, all axes. Extractor steps come from the

@@ -168,17 +168,12 @@ def detect_sycl_overload_set_removal(
     finding.
     """
 
+    # A symbols-only capture cannot establish a first-parameter type.
+    if not any(fn.params for fn in old.declarations.functions):
+        return [], set()
     old.index()
     new.index()
-    # Scoped to the public surface (PUBLIC + ELF_ONLY, same set diff_symbols
-    # uses): a snapshot can retain HIDDEN functions for cross-reference (both
-    # the header/castxml backend and, since the case06 fix, the DWARF-only
-    # backend), and a purely-internal helper disappearing between versions is
-    # not a real ABI event — including it here could group non-exported churn
-    # into a user-facing SYCL_OVERLOAD_SET_REMOVED finding. ELF_ONLY stays
-    # included for consistency with the sibling ISA-dropped detector, though
-    # a param-type check can't fire in symbols-only mode anyway (no header
-    # info means Function.params is always empty there).
+    # Use the reconciled ABI-visible surface to avoid grouping internal churn.
     old_funcs, new_funcs = reconciled_abi_visible_functions(old, new)
     new_mangled = {f.mangled for f in new_funcs}
     # Bare-name -> {distinct qualified_names}, merged from both sides, so a

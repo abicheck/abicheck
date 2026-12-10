@@ -263,6 +263,10 @@ def header_ast_parser(
     forwarded unchanged to the selected backend.
     """
     effective = _resolve_effective_ast_backend(backend, frontend_context)
+    if pruning_header_roots is None:
+        # Share the declared scope with the graph's Clang acquisition. The
+        # include-root expansion below is for declaration membership.
+        pruning_header_roots = (*public_header_paths, *public_dir_paths)
     # The parse-time public set must match the one apply_provenance uses:
     # an -I root owning a declared public header is a public directory.
     public_dir_paths = [

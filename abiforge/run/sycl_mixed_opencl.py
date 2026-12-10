@@ -29,10 +29,10 @@ _MISSING_HELPER = "Symbols not found: [ twice ]"
 _UNREGISTERED_HELPER = "No device image found for external symbol twice"
 _DEVICE_REQUIREMENTS = "[SYCL/device requirements]\n"
 _DEVICE_SOURCE = """#include <sycl/sycl.hpp>
-extern "C" SYCL_EXTERNAL int twice(int);
+extern "C" SYCL_EXTERNAL int twice(IMPORT_TYPE);
 class MixedOpenCL;
 void launch(sycl::queue &q, int *out, SCALAR seed) {
-  q.single_task<MixedOpenCL>([=] { *out = twice(static_cast<int>(seed)); }).wait();
+  q.single_task<MixedOpenCL>([=] { *out = twice(static_cast<IMPORT_TYPE>(seed)); }).wait();
 }
 """
 _CONSUMER = """#include <sycl/sycl.hpp>
@@ -91,11 +91,12 @@ class Case:
     scalar: str
     verdict: str
     finding: tuple[str, str, str, str, str] | None
-    rejection: str = ""
+    rejection: str | tuple[str, ...] = ""
     link_helper: bool = False
     provider: Provider | None = None
     previous_provider: Provider | None = None
     declares_import: bool = True
+    import_type: str = "int"
 
     @property
     def kinds(self) -> tuple[str, ...]:
@@ -151,6 +152,16 @@ INCOMPATIBLE_PROVIDER = Case(
     (FUNCTION_KIND, "twice", f"{_KERNEL} on spir64", "i32 (i32)", "i32 (f32)"),
     rejection="different signature",
     provider=Provider("twice\n", parameter_type="float"),
+)
+IMPORT_SIGNATURE_CHANGED = Case(
+    "offline_opencl_c_caller_changes_import_signature",
+    "int",
+    "BREAKING",
+    (FUNCTION_KIND, "twice", f"{_KERNEL} on spir64", "i32 (i32)", "i32 (f32)"),
+    rejection=("different signature", "UR_RESULT_ERROR_PROGRAM_LINK_FAILURE"),
+    provider=_REGISTERED_PROVIDER,
+    previous_provider=_REGISTERED_PROVIDER,
+    import_type="float",
 )
 _PROVIDER_REMOVED_FINDING = (
     LOST_HELPER_KIND,
@@ -246,9 +257,12 @@ def _build_library(
     *,
     companion: tuple[Path, Provider] | None = None,
     declares_import: bool = True,
+    import_type: str = "int",
 ) -> Path:
     side.mkdir()
-    (side / "kernel.cpp").write_text(_DEVICE_SOURCE.replace("SCALAR", scalar))
+    (side / "kernel.cpp").write_text(
+        _DEVICE_SOURCE.replace("SCALAR", scalar).replace("IMPORT_TYPE", import_type)
+    )
     (side / "api.h").write_text('extern "C" int mixed_anchor();\n')
     (side / "anchor.cpp").write_text(
         '#include "api.h"\nextern "C" int mixed_anchor() { return 17; }\n'
@@ -461,6 +475,7 @@ def judge(root: Path, toolchain: SyclToolchain, *, case: Case = WIDTH) -> list[s
             scalar,
             companion=companion,
             declares_import=declares_import,
+            import_type=case.import_type if version == "new" else "int",
         )
         libraries.append(library)
     problems, kinds, verdict = _compare_libraries(

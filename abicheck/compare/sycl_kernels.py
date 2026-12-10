@@ -23,6 +23,11 @@ from .sycl_aspects import (
     describe_added_aspects,
     stamp_default_layout,
 )
+from .sycl_execution_modes import (
+    compare_spirv_execution_modes,
+    launch_size_change,
+    sycl_image_target,
+)
 from .sycl_linkage import compare_sycl_linkage
 from .sycl_specialization_defaults import aggregate_default_changes, default_change
 
@@ -70,6 +75,12 @@ def _by_kernel(
 def _launch_requirements(rows: list[dict[str, Any]]) -> dict[str, Any]:
     req: dict[str, Any] = {"aspects": set(), "aspect_layouts": set()}
     for row in rows:
+        arguments = row.get("kernel_arguments") or {}
+        if (
+            arguments.get("format") == "spirv-legacy"
+            and arguments.get("registered") is False
+        ):
+            req[_WG] = req[_WG_DIM] = req[_SG] = None
         aspects = row.get("aspects", [])
         if aspects is None:
             req["aspects"] = None
@@ -87,24 +98,12 @@ def _launch_requirements(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return req
 
 
-def _launch_target(row: dict[str, Any]) -> str | None:
-    image = row.get("kernel_arguments")
-    if image is None:
-        return None
-    target = image.get("target")
-    if not isinstance(target, str) or target in ("", "unknown"):
-        return None
-    if image.get("format") in ("zebin", "cubin") and "@" not in target:
-        return None  # Do not pair unqualified native GPU targets.
-    return target
-
-
 def _target_requirements(
     rows: list[dict[str, Any]],
 ) -> dict[str, dict[str, Any] | None]:
     targets: dict[str, dict[str, Any] | None] = {}
     for row in rows:
-        target = _launch_target(row)
+        target = sycl_image_target(row)
         if target is None:
             return {}
         req = _launch_requirements([row])
@@ -151,7 +150,7 @@ def _changed_launch_sizes(
             before[_SG] = list(old_subgroup)
         after[_SG] = list(new_subgroup)
     o_size, n_size = old.get(_WG, ()), new.get(_WG)
-    if o_size is not None and n_size is not None:
+    if o_size is not None and n_size:
         o_dim, n_dim = old.get(_WG_DIM), new.get(_WG_DIM)
         # Older snapshots only carry the raw sizes. Padding with unit axes
         # compares their extents without guessing the original launch rank.
@@ -197,7 +196,7 @@ def compare_sycl_kernels(
         return changes
     for kernel in sorted(before.keys() & after.keys()):
         changes.extend(
-            _compare_launch_requirements(kernel, before[kernel], after[kernel])
+            compare_sycl_kernel_launch(kernel, before[kernel], after[kernel])
         )
     changes.extend(_compare_sizes(old_props, new_props))
     # Unregistered or unreadable images could still supply an imported function.
@@ -217,14 +216,14 @@ def compare_sycl_kernels(
         )
     changes.extend(_compare_kernel_spec_removals(before, after, new_props))
     changes.extend(_compare_defaults(old_props, new_props))
-    changes.extend(_compare_arguments(old_props, new_props))
+    changes.extend(compare_sycl_arguments(old_props, new_props))
     return changes
 
 
-def _compare_launch_requirements(
+def compare_sycl_kernel_launch(
     kernel: str, old: list[dict[str, Any]], new: list[dict[str, Any]]
 ) -> list[Change]:
-    changes = []
+    subgroups, changes = compare_spirv_execution_modes(kernel, old, new)
     for target, o, n in _launch_pairs(old, new):
         target_detail = f" on {target}" if target else ""
         if aspects := describe_added_aspects(
@@ -241,17 +240,23 @@ def _compare_launch_requirements(
                 )
             )
         previous, added = _changed_launch_sizes(o, n)
+        if raw_subgroups := subgroups.pop(target, None):
+            raw_before, raw_after = raw_subgroups
+            if _SG not in added:
+                if raw_before:
+                    previous[_SG] = [raw_before]
+                added[_SG] = [raw_after]
         if added:
-            changes.append(
-                make_change(
-                    ChangeKind.SYCL_KERNEL_LAUNCH_SIZE_REQUIRED,
-                    symbol=kernel,
-                    detail=target_detail,
-                    field_name=target,
-                    old=str(previous),
-                    new=str(added),
-                )
+            changes.append(launch_size_change(kernel, target, previous, added))
+    for target, (previous_size, required_size) in subgroups.items():
+        changes.append(
+            launch_size_change(
+                kernel,
+                target,
+                {_SG: [previous_size]} if previous_size else {},
+                {_SG: [required_size]},
             )
+        )
     return changes
 
 
@@ -284,7 +289,7 @@ def _argument_shapes(
     }
 
 
-def _compare_arguments(
+def compare_sycl_arguments(
     old: list[dict[str, Any]], new: list[dict[str, Any]]
 ) -> list[Change]:
     before, after = _argument_shapes(old), _argument_shapes(new)
@@ -317,7 +322,7 @@ def _defaults(
     out: dict[str, dict[str | None, str | None]] = {}
     for row in rows:
         if values := row.get("spec_defaults"):
-            target = _launch_target(row)
+            target = sycl_image_target(row)
             for name, value in values.items():
                 defaults = out.setdefault(name, {})
                 defaults[target] = (
@@ -362,7 +367,7 @@ def _image_defaults(
     out: dict[tuple[str, str], _DefaultImages] = {}
     unread_targets: set[str | None] = set()
     for row in rows:
-        target = _launch_target(row)
+        target = sycl_image_target(row)
         if "spec_constant_count" in row and row["spec_constant_count"] is None:
             unread_targets.add(target)
         if target is None or not (values := row.get("spec_defaults")):
@@ -498,7 +503,7 @@ def _default_rows(
         row
         for row in rows
         if name in (row.get("spec_defaults") or {})
-        and (target is None or _launch_target(row) == target)
+        and (target is None or sycl_image_target(row) == target)
     )
 
 
@@ -548,7 +553,7 @@ def _spec_constants_by_target(
     """Constants reachable through a named kernel's input images per target."""
     out: dict[str, set[str] | None] = {}
     for row in rows:
-        target = _launch_target(row)
+        target = sycl_image_target(row)
         if target is None:
             return {}
         if row["kernel_arguments"].get("format", "spirv") != "spirv":
@@ -605,8 +610,11 @@ def _removed_kernels(
     if "kernels" in old_entries and "kernels" in new_entries:
         before, after = old_entries["kernels"], new_entries["kernels"]
         if before is not None and after is not None:
-            return set(before) - set(after)
-        if not _has_complete_registration(new.sycl_kernel_requirements or []):
+            if before or after:
+                return set(before) - set(after)
+            # Both executable inventories can consist only of placeholders.
+            # Their emptiness does not override named host properties.
+        elif not _has_complete_registration(new.sycl_kernel_requirements or []):
             return set()
     old_props, new_props = old.sycl_kernel_requirements, new.sycl_kernel_requirements
     if old_props is None or new_props is None:
@@ -638,7 +646,7 @@ def _kernel_spec_sizes(
 ) -> dict[tuple[str, str, str], int]:
     """Read widths for a named kernel registered once on a known target."""
     unread_targets = {
-        _launch_target(row)
+        sycl_image_target(row)
         for row in rows
         if row.get("registered_kernel_count") != [len(row.get("kernels", ()))]
         or row.get("spec_constant_count") is None
@@ -649,11 +657,11 @@ def _kernel_spec_sizes(
     for kernel, images in _by_kernel(rows, terminated=False).items():
         if not _nameable(kernel):
             continue
-        targets = Counter(map(_launch_target, images))
+        targets = Counter(map(sycl_image_target, images))
         if None in targets:
             continue
         for row in images:
-            target = _launch_target(row)
+            target = sycl_image_target(row)
             if target is None or target in unread_targets or targets[target] != 1:
                 continue
             inventory = row.get("spec_constants") or {}

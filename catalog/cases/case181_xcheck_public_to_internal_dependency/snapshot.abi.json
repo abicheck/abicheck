@@ -174,9 +174,9 @@
   "excluded_header_matching": "glob",
   "excluded_header_patterns": [],
   "fact_generations": {
-    "extractor": 144,
-    "resolver": 7,
-    "source": 24
+    "extractor": 147,
+    "resolver": 9,
+    "source": 25
   },
   "fact_provenance": {},
   "from_headers": true,

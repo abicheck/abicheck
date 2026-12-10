@@ -37,6 +37,7 @@ from typing import Any
 
 from ....model import EnumMember, EnumType, Fact
 from ....model.identity import entity_id_for_enum
+from ..unnamed_enums import unnamed_enumerators
 from .ast_inner import ast_inner
 from .context import (
     _Decl,
@@ -57,6 +58,7 @@ def parse_enums(
     enums: list[_Decl],
     evaluate_int: IntEvaluator,
     underlying_types: dict[str, str] | None = None,
+    declared_header: Callable[[_Decl], bool] | None = None,
 ) -> list[EnumType]:
     result: list[EnumType] = []
     typedef_names_by_enum_id: dict[str, str] = {}
@@ -81,7 +83,10 @@ def parse_enums(
         name = str(node.get("name", "")) or typedef_names_by_enum_id.get(
             str(node.get("id", "")), ""
         )
-        if not name or name.startswith("__"):
+        if (
+            name.startswith("__")
+            and (declared_header is None or not declared_header(entry))
+        ) or (not name and entry.access in ("private", "protected")):
             continue
         members: list[EnumMember] = []
         # C/C++ enumerator values auto-increment from the previous one
@@ -96,6 +101,20 @@ def parse_enums(
             value = explicit if explicit is not None else next_value
             members.append(EnumMember(name=str(child.get("name", "")), value=value))
             next_value = value + 1
+        underlying_type = (underlying_types or {}).get(
+            str(node.get("id", "")), _enum_underlying(node)
+        )
+        if not name:
+            result.extend(
+                unnamed_enumerators(
+                    members,
+                    entry.scope_path,
+                    entry.scope,
+                    _source_location(entry),
+                    underlying_type=underlying_type,
+                )
+            )
+            continue
         # See RecordType.qualified_name (_build_record) for why this is
         # only set when it differs from the bare name; entry.scope is a
         # clean structural fact from clang's tree-shaped AST, so an empty
@@ -106,9 +125,7 @@ def parse_enums(
             EnumType(
                 name=name,
                 members=members,
-                underlying_type=(underlying_types or {}).get(
-                    str(node.get("id", "")), _enum_underlying(node)
-                ),
+                underlying_type=underlying_type,
                 source_location=_source_location(entry),
                 qualified_name=enum_qualified_name,
                 qualified_name_fact=Fact.present(enum_qualified_name),

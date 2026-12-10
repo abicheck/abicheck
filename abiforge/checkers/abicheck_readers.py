@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from pathlib import Path
+from typing import Literal
 
 
 def elf_export_names(path: Path) -> tuple[str, set[str]]:
@@ -59,3 +60,26 @@ def snapshot_record_layouts(
         if (record := snapshot.type_by_name(name)) is not None:
             layouts[name] = (record.size_bits, record.alignment_bits)
     return snapshot.frontend_context_kind, layouts
+
+
+def snapshot_function_symbols(path: Path) -> set[str]:
+    """Read the stored function inventory through abicheck's snapshot API."""
+    from abicheck.serialization import load_snapshot
+
+    return {function.mangled for function in load_snapshot(path).declarations.functions}
+
+
+def write_legacy_dwarf_snapshot(
+    source: Path,
+    destination: Path,
+    signature_field: Literal["function_signatures", "variable_signatures"],
+) -> None:
+    """Write a control snapshot with one DWARF signature table absent."""
+    from abicheck.serialization import load_snapshot, save_snapshot
+
+    snapshot = load_snapshot(source)
+    layout = snapshot.declarations.debug_layout
+    if layout is None:
+        raise ValueError("the fixture requires DWARF")
+    setattr(layout, signature_field, None)
+    save_snapshot(snapshot, destination)

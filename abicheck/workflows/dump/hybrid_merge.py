@@ -336,6 +336,10 @@ def _merge_record_type(
 
     # G28 Phase 4 (optional ABICHECK_CLANG_LAYOUT_TOOL): clang_t may carry REAL ASTRecordLayout facts the companion tool already backfilled onto clang_snap BEFORE this merge (attach_clang_layout runs on clang_snap's own recursive dump). Without this, a type present on BOTH backends -- the common case -- lost every one of these facts in a hybrid merge even with the layout tool enabled, while a clang-ONLY type (appended verbatim below) kept them (Codex review). Never overrides an existing castxml value -- castxml's own real layout, when present, always wins.
     if clang_t is not None:
+        if clang_t.instantiated_base_patterns:
+            updates["instantiated_base_patterns"] = clang_t.instantiated_base_patterns
+        if clang_t.witnessed_base_members:
+            updates["witnessed_base_members"] = clang_t.witnessed_base_members
         for attr in _LAYOUT_SCALAR_ATTRS:
             if getattr(t, attr) is None and getattr(clang_t, attr) is not None:
                 updates[attr] = getattr(clang_t, attr)
@@ -679,6 +683,7 @@ def merge_snapshots(castxml_snap: AbiSnapshot, clang_snap: AbiSnapshot) -> AbiSn
         module_reexports=castxml_snap.module_reexports
         if castxml_snap.module_reexports is not None
         else clang_snap.module_reexports,
+        public_record_reexports=clang_snap.public_record_reexports,
         # Only clang models concepts; its table (None when not modelled) wins.
         cxx_concept_constraints=clang_snap.cxx_concept_constraints,
         cxx_deduction_guides=clang_snap.cxx_deduction_guides,

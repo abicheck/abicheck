@@ -174,8 +174,11 @@ def _dpcpp_edit_expectations() -> dict[str, frozenset[str]]:
                 if replacement.signature
                 else frozenset()
             )
-    provider = sycl_mixed_opencl.INCOMPATIBLE_PROVIDER
-    expected[provider.name] = frozenset(provider.kinds)
+    for case in (
+        sycl_mixed_opencl.INCOMPATIBLE_PROVIDER,
+        sycl_mixed_opencl.IMPORT_SIGNATURE_CHANGED,
+    ):
+        expected[case.name] = frozenset(case.kinds)
     expected["device_static_constant_values_changed"] = frozenset(
         {"CONSTEXPR_VALUE_CHANGED"}
     )

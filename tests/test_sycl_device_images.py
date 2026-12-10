@@ -49,6 +49,28 @@ def _indexed_sections(payload, spans):
     return [(LEGACY, 1, payload), (".symtab", 2, symbols), (".strtab", 3, names)]
 
 
+def test_legacy_image_evidence_joins_a_unique_registration_kernel_set():
+    from abicheck.extract.sycl_images import _enrich_legacy_properties
+
+    image = {
+        "kernels": ["kernel"],
+        "kernel_arguments": {
+            "target": "spir64",
+            "format": "spirv-legacy",
+            "arguments": {"kernel": []},
+        },
+        "kernel_execution_modes": {"kernel": {"subgroup_size": 8}},
+    }
+    registration = {"kernels": ["kernel"], "reqd_work_group_size": [64]}
+    (merged,) = _enrich_legacy_properties([registration.copy()], [image])
+    assert merged["reqd_work_group_size"] == [64]
+    assert merged["kernel_arguments"]["registered"] is True
+    assert merged["kernel_execution_modes"] == image["kernel_execution_modes"]
+    assert _enrich_legacy_properties([registration.copy()], [image, image]) == [
+        registration
+    ]
+
+
 @pytest.mark.parametrize("compressed", [False, True])
 def test_indexed_elf_recovers_names_and_rejects_unreadable_payloads(
     tmp_path, compressed
@@ -389,6 +411,49 @@ def _indexed_library(tmp_path, name, payloads):
     path = tmp_path / (name + ".json")
     save_snapshot(snapshot, path)
     return load_snapshot(path)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("packaging", ["indexed", "compressed", "legacy"])
+def test_embedded_globals_survive_snapshot_and_compare(tmp_path, packaging):
+    import shutil
+    import subprocess
+
+    from abiforge.run.sycl_global_linkage import module
+
+    assembler = shutil.which("spirv-as")
+    if assembler is None:
+        pytest.skip("requires spirv-as")
+    validator = shutil.which("spirv-val")
+    snapshots = []
+    for side, bits in (("old", 32), ("new", 64)):
+        output = tmp_path / f"{side}.spv"
+        subprocess.run(
+            [assembler, "-", "-o", output],
+            input=module(bits=bits, untyped=packaging == "compressed", kernel=True),
+            text=True,
+            check=True,
+        )
+        if validator:
+            subprocess.run([validator, output], check=True)
+        payload = output.read_bytes()
+        if packaging == "compressed":
+            payload = zstandard.ZstdCompressor().compress(payload)
+        if packaging == "legacy":
+            library = write_elf_sections(tmp_path / side, [(LEGACY, 1, payload)])
+            snapshot = AbiSnapshot(library="libdevice.so", version=side)
+            snapshot.elf = parse_elf_metadata(library)
+            saved = tmp_path / f"{side}.json"
+            save_snapshot(snapshot, saved)
+            snapshots.append(load_snapshot(saved))
+        else:
+            snapshots.append(_indexed_library(tmp_path, side, [payload]))
+    changes = compare(*snapshots).changes
+    assert [
+        (change.symbol, change.old_value, change.new_value)
+        for change in changes
+        if change.kind.value == "var_type_changed"
+    ] == [("runtime_table", "i32 storage=5", "i64 storage=5")]
 
 
 @pytest.mark.integration

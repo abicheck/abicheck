@@ -72,7 +72,7 @@ def name_segments(name: str) -> list[str]:
     """
     if not name:
         return []
-    stripped = strip_template_args(name)
+    stripped = strip_template_args(name.partition(" requires ")[0])
     return [seg.strip() for seg in stripped.split("::") if seg.strip()]
 
 

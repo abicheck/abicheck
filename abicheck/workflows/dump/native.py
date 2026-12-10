@@ -332,6 +332,8 @@ def _extract_and_finish(
     adapter = FORMAT_ADAPTERS.get(binary_fmt)
     if adapter is None:
         raise UnsupportedArtifactError(f"Unsupported binary format: {binary_fmt}")
+    if binary_fmt == "spirv":
+        return adapter.extract(request)
     path = request.path
     _headers = request.headers
     _includes = request.includes

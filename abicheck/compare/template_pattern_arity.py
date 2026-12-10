@@ -138,7 +138,8 @@ def collect_arity_observations(
         obs.add(stem, ArityEvidence.EXACT_PATTERN, arity, "type")
         obs.is_public.confirm(stem)
     for t in snap.declarations.types:
-        ident = _record_identity(t)
+        # A partial pattern can carry a constraint after its template-id.
+        ident = _record_identity(t).partition(" requires ")[0]
         arity = pattern_mandatory_arity(t)
         kind = ArityEvidence.PATTERN
         if arity is None:

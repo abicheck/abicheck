@@ -1050,49 +1050,47 @@ def detect_missing_instantiations(
     symbols present in *old* that vanished in *new* but whose enclosing
     template still exists.
 
-    Generalised from the library-family detector originally added in
-    PR #239; the heuristic (instantiation = function name contains
-    ``<`` at top level) is library-agnostic. Re-exported from
-    :mod:`abicheck.diff_cpp_patterns` for backwards compatibility.
+    Use the qualified callable name because the header backend may record
+    only the bare method name, without its enclosing template arguments.
 
-    Uses :func:`_qualified_function_name` (demangles when ``Function.name``
-    itself carries no ``<...>``) rather than the raw ``name`` field: the
-    header/castxml backend populates ``.name`` from the bare AST method name
-    only (e.g. ``threshold``, never ``descriptor<float>::threshold``), so
-    template args are never present there and this check could otherwise
-    never match a real instantiation (case79).
-
-    Both the "still present" and "enclosing template survives" checks are
-    scoped to promised *and* confirmed-exported functions
-    (:func:`~abicheck.model.is_public_export`, the intersection — *not*
-    ``in_public_surface``, whose union of the same facts admits the stale
-    declaration below and suppresses the finding; Codex review, P2): a header
-    can still *declare* a now-absent instantiation (e.g. via a stale
-    ``extern template class``), which the merge keeps for cross-reference —
-    counting that declaration-only entry as "surviving" would silently mask
-    the exact removal this detector exists to catch.
+    Both sides require promised functions with confirmed exports. A stale
+    ``extern template class`` declaration can survive the header merge after
+    its export disappears, so declarations alone cannot prove survival.
     """
 
     old.index()
     new.index()
-    new_mangled = {f.mangled for f in new.declarations.functions if is_public_export(f)}
+    new_exports = [fn for fn in new.declarations.functions if is_public_export(fn)]
+    if not new_exports:
+        return []
+    new_mangled = {fn.mangled for fn in new_exports}
+    removed = [
+        fn
+        for fn in old.declarations.functions
+        if fn.mangled not in new_mangled and is_public_export(fn)
+    ]
+    if not removed:
+        return []
     # An instantiation NEW still exports under another signature was replaced,
     # not dropped: `compare/instantiation_replacement.py` reports it.
-    replaced = ir.uniquely_replaced_keys(old, new) & ir.instantiation_keys(new_mangled)
+    candidate_keys = ir.instantiation_keys(fn.mangled for fn in removed)
+    if candidate_keys:
+        candidate_keys &= ir.instantiation_keys(new_mangled)
+    replaced = (
+        candidate_keys & ir.uniquely_replaced_keys(old, new)
+        if candidate_keys
+        else set()
+    )
     findings: list[Change] = []
     surviving_stems: set[str] = set()
     old_name_of = qualified_name_lookup(old)
     new_name_of = qualified_name_lookup(new)
-    for fn in new.declarations.functions:
-        if not is_public_export(fn):
-            continue
+    for fn in new_exports:
         full = new_name_of(fn)
         if _looks_like_template_instantiation(_strip_param_signature(full)):
             surviving_stems.add(function_overload_stem(full))
-    for fn in old.declarations.functions:
-        if not is_public_export(fn):
-            continue
-        if fn.mangled in new_mangled or ir.instantiation_keys([fn.mangled]) & replaced:
+    for fn in removed:
+        if replaced and ir.instantiation_keys([fn.mangled]) & replaced:
             continue
         full = old_name_of(fn)
         if not _looks_like_template_instantiation(_strip_param_signature(full)):

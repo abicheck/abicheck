@@ -199,7 +199,17 @@ def _seed_queue_from_functions(
     """Enqueue type candidates derived from all public function signatures."""
     from .public_surface import public_functions
 
-    for func in public_functions(snap).values():
+    debug = snap.declarations.debug_layout
+    signatures = (debug.function_signatures or {}) if debug is not None else {}
+    for symbol, func in public_functions(snap).items():
+        # A public symbol's parameter DIE can directly name a concrete record
+        # even when the header names it through a namespace using and typedef.
+        # Use that independent path only for a record the layout channel saw.
+        if debug is not None and (signature := signatures.get(symbol)) is not None:
+            for param in signature.params:
+                name = param.record_by_value
+                if name is not None and name in debug.structs:
+                    queue.append((name, [f"fn:{func.name}"], None, ()))
         # (type-spelling, reached-through-pointer?) for the return + each param.
         # A type reached only through a pointer/reference in a public signature
         # (the opaque-handle pattern ``void use(ns::detail::Impl*)``) does not
@@ -299,6 +309,8 @@ def _enqueue_record_children(
     # mark it per-hop, like fields.
     # Every reference in the record is written in the record's own scope.
     scope = record_key(rec)
+    for pattern in rec.instantiated_base_patterns or ():
+        queue.append((pattern, new_path + [f"base:{pattern}"], None, ()))
     for base in rec.resolved_bases():
         for cand, via_ptr in _candidate_type_names_indirect(base):
             step = [f"base:{base}"]
@@ -470,6 +482,12 @@ def compute_leak_paths(
         queue,
         is_dwarf_fallback=is_dwarf_fallback,
     )
+
+    for alias, target in (snap.public_record_reexports or {}).items():
+        if target in type_map and not INTERNAL_NAMESPACE.matches(
+            alias, internal_namespaces=internal_set, qualified_index={}
+        ):
+            queue.append((target, [f"type:{alias}"], None, ()))
 
     paths = _dedup_paths(
         _bfs_collect_paths(

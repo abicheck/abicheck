@@ -1,9 +1,9 @@
 {
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
-    "total_kinds": 461,
+    "total_kinds": 468,
     "backed": 337,
-    "unbacked": 124
+    "unbacked": 131
   },
   "backed": {
     "abi_equivalent_type_changed": [
@@ -1522,6 +1522,7 @@
     "bundle_manifest_entry_unsatisfied",
     "bundle_manifest_instantiation_added",
     "bundle_unresolved_intra_dependency",
+    "class_template_friend_removed",
     "common_symbol_risk",
     "compat_version_changed",
     "compile_context_conflict",
@@ -1539,6 +1540,11 @@
     "elf_osabi_changed",
     "evidence_required_missing",
     "float_abi_changed",
+    "fortran_module_generic_members_changed",
+    "fortran_module_name_added",
+    "fortran_module_name_removed",
+    "fortran_module_procedure_changed",
+    "fortran_module_record_components_changed",
     "func_became_final",
     "func_constexpr_removed",
     "func_lost_final",
@@ -1620,6 +1626,7 @@
     "support_promise_component_retired",
     "suppression_reachability_unknown",
     "suppression_would_hide_public_break",
+    "sycl_kernel_device_resources_increased",
     "symbol_elf_visibility_changed",
     "toolchain_version_changed",
     "unresolved_export_ratio_increased",

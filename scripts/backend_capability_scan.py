@@ -266,6 +266,8 @@ def clang_evidence() -> dict[str, dict[str, Evidence]]:
     for module, owner, field in (
         ("module_exports.py", "Function", "module_export"),
         ("records.py", "RecordType", "cxx_direct_bases_fact"),
+        ("instantiated_bases.py", "RecordType", "instantiated_base_patterns"),
+        ("instantiated_bases.py", "RecordType", "witnessed_base_members"),
     ):
         if _has_field_assignment(directory / module, field):
             evidence[owner][field] = Evidence.EXTRACTED

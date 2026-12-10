@@ -802,6 +802,15 @@ def test_build_command_collapses_sycl_to_host_only_pass() -> None:
     assert "-fsycl-host-only" in macro_cmd
 
 
+@pytest.fixture
+def single_pass_stock_clang(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exercise the stock driver's single-pass SYCL contract on any test host."""
+    from abicheck.extract import dpcpp_jobs
+
+    monkeypatch.setattr(dpcpp_jobs, "host_and_device_are_available", lambda *_: False)
+
+
+@pytest.mark.usefixtures("single_pass_stock_clang")
 def test_build_command_sycl_host_only_skipped_for_non_intel_driver() -> None:
     """Stock upstream clang hard-rejects ``-fsycl-host-only`` ("unknown
     argument") -- appending it unconditionally for any clang-family binary
@@ -827,6 +836,7 @@ def test_build_command_sycl_host_only_skipped_when_already_pinned() -> None:
     assert cmd.count("-fsycl-device-only") == 1
 
 
+@pytest.mark.usefixtures("single_pass_stock_clang")
 def test_build_command_sycl_host_only_gated_on_invoked_binary_not_recorded_argv() -> (
     None
 ):
@@ -854,19 +864,9 @@ def test_build_command_sycl_host_only_gated_on_invoked_binary_not_recorded_argv(
     assert "-fsycl-host-only" not in macro_cmd
 
 
+@pytest.mark.usefixtures("single_pass_stock_clang")
 class TestSyclHostOnlyGatedOnInvokedBinary:
-    """Generalized regression matrix for the Codex-flagged P1 above: a
-    binary-capability-gated flag (``-fsycl-host-only``) must depend ONLY on
-    the binary a command will actually be RUN with (``clang_bin``), never on
-    ``pick_compiler_binary``'s *emulated* compiler (``cc_bin``, which falls
-    back to the compile unit's own recorded ``argv[0]`` absent an explicit
-    override -- see ``compile_invocation.pick_compiler_binary``'s own docstring for why
-    the two must never be conflated). The individual example tests above
-    pin the specific reported scenario; this class sweeps a matrix so the
-    SAME class of bug (a future binary-specific flag gated on the wrong one
-    of the two binaries) is caught for any invoked/recorded combination, not
-    just the one pair a hand-picked example happened to cover.
-    """
+    """The replay driver's capabilities govern SYCL flags for every recorded compiler."""
 
     #: Clang-family binaries `is_intel_sycl_driver` recognizes as
     #: DPC++-capable -- the flag must be appended for every one of these when

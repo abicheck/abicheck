@@ -100,11 +100,25 @@ def _is_expression(node: Any) -> bool:
     return kind.endswith(("Expr", "Operator"))
 
 
+def _constraint_children(node: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        child
+        for child in ast_inner(node)
+        if isinstance(child, dict) and child.get("kind") != "FullComment"
+    ]
+
+
 class FunctionConstraintIndex:
     """``id(function node) -> constraint nodes`` plus the concept-name index,
     built in one pass over *root*; :meth:`signature` serializes on demand."""
 
-    def __init__(self, root: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        root: dict[str, Any],
+        *,
+        declaration_kinds: frozenset[str] = FUNCTION_NODE_KINDS,
+    ) -> None:
+        self._declaration_kinds = declaration_kinds
         self._concepts: dict[tuple[Any, ...], Any] = {}
         self._by_function: dict[int, list[tuple[str, dict[str, Any]]]] = {}
         stack: list[tuple[Any, tuple[str, ...]]] = [(root, ())]
@@ -119,7 +133,7 @@ class FunctionConstraintIndex:
                 continue
             if kind == "FunctionTemplateDecl":
                 self._record_template(children)
-            elif kind in FUNCTION_NODE_KINDS:
+            elif kind in self._declaration_kinds:
                 trailing = [("trailing", c) for c in children if _is_expression(c)]
                 if trailing:
                     self._by_function.setdefault(id(node), []).extend(trailing)
@@ -159,7 +173,7 @@ class FunctionConstraintIndex:
         if not found:
             return
         for child in children:
-            if isinstance(child, dict) and child.get("kind") in FUNCTION_NODE_KINDS:
+            if isinstance(child, dict) and child.get("kind") in self._declaration_kinds:
                 # Template-level constraints precede the trailing ones the
                 # function node itself records when the walk reaches it.
                 self._by_function.setdefault(id(child), [])[:0] = found
@@ -190,7 +204,7 @@ class FunctionConstraintIndex:
         if not isinstance(node, dict):
             return ""
         kind = str(node.get("kind", ""))
-        inner = [c for c in ast_inner(node) if isinstance(c, dict)]
+        inner = _constraint_children(node)
         if kind == "ParenExpr" and len(inner) == 1:
             return self._serialize(inner[0], names)
         if kind == "TemplateTypeParmType":
@@ -200,7 +214,9 @@ class FunctionConstraintIndex:
                 if child.get("kind") == "ImplicitConceptSpecializationDecl":
                     # Its arguments are written in canonical
                     # `type-parameter-D-I` form, independent of renames.
-                    args = ",".join(self._serialize(a, names) for a in ast_inner(child))
+                    args = ",".join(
+                        self._serialize(a, names) for a in _constraint_children(child)
+                    )
                     return f"concept {self._concept_name(child)}<{args}>"
         parts = [kind]
         for key, value in node.items():

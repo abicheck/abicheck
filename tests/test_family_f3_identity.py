@@ -580,6 +580,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.workflows.release_member_pairing:pair_path_maps_by_identity": "every OLD x NEW storage form against the live/live run (tests/test_release_member_identity_integration.py)",
     "abicheck.workflows.release_member_pairing:facts_paired_by_identity": "stored/stored pairing and the never-moves rule (tests/test_release_member_identity.py)",
     "abicheck.extract.binary_identity:stamp_binary_identity": "symlink x rename transforms (test_snapshot_hit_binary_identity)",
+    "abicheck.extract.dwarf_declaration_signatures:value_record_identity": "by-value public record aliases (test_public_internal_layout_contracts)",
     "abicheck.name_classification:strip_anonymous_type_location": "string probe x path transforms",
     "abicheck.model.owner_recovery:is_mangled_identity": "moved verbatim from contract_evaluation; exercised by tests/test_contract_replay.py (mangled type-level symbols)",
     "abicheck.name_classification:canonicalize_type_name": "string probe x path transforms",
@@ -674,6 +675,7 @@ def test_covered_rows_are_really_registered_in_the_catalogue() -> None:
             # Exercised by the symlink and rename cells in
             # tests/test_snapshot_hit_binary_identity.py, not a catalogue transform.
             "abicheck.extract.binary_identity:stamp_binary_identity",
+            "abicheck.extract.dwarf_declaration_signatures:value_record_identity",
             "abicheck.model.special_member_identity:special_member_variant_aliases",
             # The mangled-spelling predicate contract_replay's type-level branch
             # reads; exercised by tests/test_contract_replay.py.

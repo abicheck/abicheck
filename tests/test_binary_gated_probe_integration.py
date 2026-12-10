@@ -42,6 +42,7 @@ from abicheck.policy.binary_gated_contract import (
     HEADER_OR_SOURCE_GATED,
     OUT_OF_AXIS,
 )
+from abiforge.model.friend_template_grants import friend_template_grant_edit
 from tests._abicheck_subprocess import abicheck_command
 from tests._integration_platform import LINUX_ONLY
 
@@ -114,6 +115,9 @@ def _inline(
         header_reaches=header_reaches,
         **rich,
     )
+
+
+_FRIEND_GRANT = friend_template_grant_edit()
 
 
 #: Fixture table keyed by ``ChangeKind`` value.
@@ -240,6 +244,12 @@ PROBES: dict[str, Probe] = {
         "namespace lib { constexpr int kMax = 8;\nint use(int); }",
         "namespace lib { int use(int); }",
         "namespace lib { int use(int n) { return n * 8; } }",
+    ),
+    "class_template_friend_removed": _inline(
+        _FRIEND_GRANT.before + "\nint use(const api::Node<int, false>&);",
+        _FRIEND_GRANT.after + "\nint use(const api::Node<int, false>&);",
+        "int use(const api::Node<int, false>& node) { return node.stable(); }",
+        header_flags=("--set", "compile.frontend=clang", "--set", "compile.std=c++20"),
     ),
     # castxml reads the specification from its clang join (generation 46);
     # DWARF records no exception specification at all.
@@ -551,6 +561,8 @@ def _probe_outcome(kind: str, root: Path) -> Outcome:
     if shutil.which("g++") is None or shutil.which("castxml") is None:
         pytest.skip("g++ and castxml are required")
     probe = PROBES[kind]
+    if "compile.frontend=clang" in probe.header_flags and not shutil.which("clang++"):
+        pytest.skip("the selected header backend requires clang++")
     old, new, old_h, new_h = _materialize(kind, probe, root)
     return Outcome(
         binary_only=_compare(old, new, root / kind / "b.json", None),

@@ -221,22 +221,15 @@ def _diff_pe(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     o: PeMetadata = getattr(old, "pe", None) or PeMetadata()
     n: PeMetadata = getattr(new, "pe", None) or PeMetadata()
     changes: list[Change] = []
+    export_surface = (
+        "COFF archive index" if old.static_archive and new.static_archive else "DLL"
+    )
 
-    # Export deltas from PE metadata can overlap with _diff_functions() when
-    # the same symbols are present in snapshot.functions. Keep PE signal, but
-    # deduplicate per symbol so we don't double-report while still preserving
-    # metadata-only changes that function model may miss.
+    # Deduplicate against declared functions while keeping PE-only findings.
     old_ids = {(e.name if e.name else f"ordinal:{e.ordinal}") for e in o.exports}
     new_ids = {(e.name if e.name else f"ordinal:{e.ordinal}") for e in n.exports}
-    # A raw PE export id may match either the demangled display name (a plain
-    # ``extern "C"``/__cdecl export, e.g. ``_bar``) or the link-time mangled
-    # symbol (a real C++-mangled export, e.g. ``?bar@foo@@YAHXZ``) -- neither
-    # alone is enough: matching only ``name`` misses every mangled C++ symbol
-    # (a demangled bare name can never equal its own decorated export string),
-    # and matching only ``mangled`` misses the plain-C case some platforms
-    # decorate differently on ``name``/``mangled`` than on the export table.
-    # Union both so this "already represented by the function model" guard
-    # actually fires for either shape (Codex review, case83 investigation).
+    # Raw names may correspond to either the declared name or the decorated
+    # linker spelling. Match both before suppressing duplicates.
     old_fn_names = _declared_export_names(old)
     new_fn_names = _declared_export_names(new)
     if not _both_export_tables_read(old, new, "pe"):
@@ -256,7 +249,7 @@ def _diff_pe(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             make_change(
                 removed_kind,
                 symbol=eid,
-                description=f"export removed from DLL: {eid}",
+                description=f"export removed from {export_surface}: {eid}",
             )
         )
 
@@ -267,7 +260,7 @@ def _diff_pe(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             make_change(
                 ChangeKind.FUNC_ADDED,
                 symbol=eid,
-                description=f"new export in DLL: {eid}",
+                description=f"new export in {export_surface}: {eid}",
             )
         )
 
@@ -321,7 +314,6 @@ def _diff_pe(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             )
         )
 
-    # Detect changed import dependencies
     old_deps = set(o.imports.keys())
     new_deps = set(n.imports.keys())
     for dep in sorted(old_deps - new_deps):

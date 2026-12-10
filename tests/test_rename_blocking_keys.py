@@ -100,3 +100,24 @@ def test_vacuity_some_generated_pairs_really_match() -> None:
     assert [(c.old_name, c.new_name) for c in got] == [
         ("ns::process_batch(int)", "ns::v1::process_batch(int)")
     ]
+
+
+def test_same_signature_without_an_affix_does_not_share_a_key() -> None:
+    old = set(_plausible_rename_keys("ns::select_job(int)"))
+    assert old.isdisjoint(_plausible_rename_keys("ns::clone_task(int)"))
+    assert old.intersection(_plausible_rename_keys("ns::select_task(int)"))
+    assert old.intersection(_plausible_rename_keys("ns::schedule_job(int)"))
+
+
+def test_different_instantiations_of_one_base_skip_rename_predicate() -> None:
+    old = _fps(["int ns::process_batch<T0>(int)"], [64])
+    additions = [f"int ns::process_batch<T{i}>(int)" for i in range(1, 401)]
+    new = _fps(additions, [64] * len(additions))
+    checked = []
+
+    def count(old_name: str, new_name: str) -> bool:
+        checked.append(new_name)
+        return _plausible_rename(old_name, new_name)
+
+    assert match_renamed_functions(old, new, count, _plausible_rename_keys) == []
+    assert checked == []

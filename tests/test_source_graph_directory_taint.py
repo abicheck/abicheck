@@ -57,6 +57,13 @@ def test_type_node_id_strips_checkout_directory_from_parenthesized_lambda_marker
     assert old == new
 
 
+def test_type_node_id_strips_checkout_from_unnamed_clang_22_marker() -> None:
+    for fmt in ("unnamed at {}", "union (unnamed at {})"):
+        old = _type_node_id(fmt.format("/old/checkout/api.h:12:5"))
+        assert old == _type_node_id(fmt.format("/new/checkout/api.h:12:5"))
+        assert old != _type_node_id(fmt.format("/new/checkout/api.h:13:5"))
+
+
 def test_type_node_id_strips_checkout_directory_from_bare_lambda_marker() -> None:
     # Observed directly in real L5 graphs (oneDNN/oneDPL): a bare "lambda at
     # <path>:<line>:<col>" identity with no wrapping parens at all -- a shape

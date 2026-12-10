@@ -27,7 +27,10 @@ import os
 import re
 from collections.abc import Callable
 
-from .mangled_foreign_template_args import has_foreign_template_argument
+from ..elf_symbol_filter import is_libmvec_vector_symbol
+from ..model.name_decoration.itanium_template_origin import (
+    has_foreign_template_argument,
+)
 from .stdlib_local_origin import (
     find_cxx_stdlib as _find_cxx_stdlib,
     find_libcxx as _find_libcxx,
@@ -46,15 +49,6 @@ def _find_fundamental_cxx_rtti_runtime(needed_libs: list[str]) -> str | None:
         if os.path.basename(lib).startswith("libc++."):
             return lib
     return None
-
-
-def _is_libmvec_vector_symbol(name: str) -> bool:
-    """Return true for glibc libmvec vector ABI symbols, not C++ guard vars."""
-    if not name.startswith("_ZGV"):
-        return False
-    if name.startswith("_ZGVZ"):
-        return False
-    return len(name) > 4 and name[4] in {"b", "c", "d", "e", "n", "s"}
 
 
 # Lookup table: (prefix_tuple, finder_fn_or_None, default_if_no_finder_match)
@@ -204,7 +198,7 @@ def guess_symbol_origin(name: str, needed_libs: list[str]) -> str | None:
     if _is_fundamental_cxx_rtti_symbol(name):
         return _find_fundamental_cxx_rtti_runtime(needed_libs) or "libstdc++.so.6"
 
-    if _is_libmvec_vector_symbol(name):
+    if is_libmvec_vector_symbol(name):
         return "libmvec.so.1"
 
     # A std template instantiated over one of this library's own types

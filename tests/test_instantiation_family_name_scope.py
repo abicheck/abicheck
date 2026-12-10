@@ -10,7 +10,7 @@ from abicheck.diff_templates import (
     _strip_template_args,
     detect_missing_instantiations,
 )
-from abicheck.model import AbiSnapshot, Function
+from abicheck.model import AbiSnapshot, Function, Visibility
 
 # Itanium symbols for the detector fixtures, written out from the ABI grammar.
 # _Z 5scale 3vec I f 3abi I Li8E 2t8 E E f  -> lib::scale(vec<float, abi<8,t8>>, float)
@@ -114,6 +114,39 @@ def _replaced_scale_pair() -> tuple[AbiSnapshot, AbiSnapshot]:
 def test_non_template_parameter_change_is_not_missing_instantiation() -> None:
     old, new = _replaced_scale_pair()
     assert detect_missing_instantiations(old, new) == []
+
+
+@pytest.mark.parametrize(
+    ("old_visibility", "new_visibility", "same_symbol"),
+    [
+        (Visibility.ELF_ONLY, Visibility.ELF_ONLY, False),
+        (Visibility.PUBLIC, Visibility.ELF_ONLY, False),
+        (Visibility.PUBLIC, Visibility.PUBLIC, True),
+    ],
+)
+def test_skips_replacement_index_without_public_export_transition(
+    monkeypatch: pytest.MonkeyPatch,
+    old_visibility: Visibility,
+    new_visibility: Visibility,
+    same_symbol: bool,
+) -> None:
+    from abicheck.compare import instantiation_replacement
+
+    def unexpected_index(*args: object) -> set[str]:
+        pytest.fail("No applicable public removal can be paired")
+
+    monkeypatch.setattr(
+        instantiation_replacement, "uniquely_replaced_keys", unexpected_index
+    )
+    old_fn = _fn("descriptor<float>::descriptor", "_ZN10descriptorIfEC1Ev")
+    old_fn.visibility = old_visibility
+    new_fn = (
+        _fn("descriptor<float>::descriptor", "_ZN10descriptorIfEC1Ev")
+        if same_symbol
+        else _fn("descriptor<double>::descriptor", "_ZN10descriptorIdEC1Ev")
+    )
+    new_fn.visibility = new_visibility
+    assert detect_missing_instantiations(_snap([old_fn]), _snap([new_fn])) == []
 
 
 def test_real_function_template_instantiation_still_missing() -> None:

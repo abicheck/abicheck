@@ -9,6 +9,8 @@ import subprocess
 
 import pytest
 
+from abicheck.compare.deduction_guides import diff_deduction_guides
+from abicheck.model.snapshot import AbiSnapshot
 from abiforge.model.consumer_witnesses import PROJECT_CONTROLS
 from abiforge.model.single_factors import HEADERS
 from tests._abicheck_subprocess import abicheck_command
@@ -17,7 +19,29 @@ CASES = (
     ("deduction-guide", True),
     ("remove-deduction-guide", True),
     ("rename-deduction-guide-parameter", False),
+    ("tighten-deduction-guide-constraint", True),
+    ("make-deduction-guide-explicit", True),
+    ("rename-constrained-deduction-guide-parameter", False),
+    ("document-deduction-guide-concept", False),
+    ("make-deduction-guide-conditionally-implicit", False),
 )
+
+
+def test_old_guide_snapshot_still_compares_observed_signatures():
+    old = AbiSnapshot(
+        "lib.so",
+        "1",
+        cxx_deduction_guides={"S: auto () -> S<int>": "S"},
+        fact_generations=(142, 7, 0),
+    )
+    new = AbiSnapshot(
+        "lib.so",
+        "2",
+        cxx_deduction_guides={"S: auto () -> S<int>\n  explicit": "S"},
+    )
+    assert diff_deduction_guides(old, new) == []
+    new.cxx_deduction_guides = {"S: auto () -> S<long>\n  explicit": "S"}
+    assert [change.symbol for change in diff_deduction_guides(old, new)] == ["S"]
 
 
 @pytest.mark.integration
@@ -29,6 +53,7 @@ def test_deduction_guides_from_saved_headers(tmp_path, backend, case, changes):
         pytest.skip(f"requires clang++ and the {backend} header backend")
 
     edit = next(edit for edit in HEADERS if edit.name == case)
+    standard = "c++20" if edit.since >= 2020 else "c++17"
     paths = []
     for side, source in (("old", edit.before), ("new", edit.after)):
         root = tmp_path / side
@@ -42,7 +67,7 @@ def test_deduction_guides_from_saved_headers(tmp_path, backend, case, changes):
             build = subprocess.run(
                 [
                     compiler,
-                    "-std=c++17",
+                    f"-std={standard}",
                     "-pedantic-errors",
                     "-fsyntax-only",
                     "-x",
@@ -67,7 +92,7 @@ def test_deduction_guides_from_saved_headers(tmp_path, backend, case, changes):
                 "--set",
                 "compile.lang=c++",
                 "--set",
-                "compile.std=c++17",
+                f"compile.std={standard}",
                 "-o",
                 str(snapshot),
             ),

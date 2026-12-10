@@ -128,11 +128,8 @@ jobs:
     # CPU count here -- so this is the lane where a real data race, or a
     # dependency that silently re-enables the GIL, would show up.
     #
-    # 3.15t is the base free-threaded interpreter this project tests; 3.14t is
-    # deliberately not covered. Taken from conda-forge (its `python_rc` label
-    # while 3.15 is a release candidate) via the same pinned, sha256-verified
-    # micromamba `scripts/setup_dev_env.sh` uses. Required, like the 3.15
-    # smoke leg above.
+    # setup-python publishes free-threaded builds of 3.15 for this runner.
+    # The t suffix selects that build, and the import check verifies the GIL.
     name: free-threading (py3.15t, shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -140,46 +137,25 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-    env:
-      MICROMAMBA_VERSION: '2.9.0-0'
-      MICROMAMBA_SHA256: '366cd9cd8be14df1ab8ed50352a82111082a36686b2d389fdb79a92c3fafb3e3'
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
           persist-credentials: false
-      - name: Install free-threaded CPython 3.15 from conda-forge
-        run: |
-          # Retry both failed HTTP downloads and successful responses with invalid bytes.
-          for attempt in 1 2 3; do
-            if curl --fail --silent --show-error --location --max-time 120 \
-              --output "$RUNNER_TEMP/micromamba" \
-              "https://github.com/mamba-org/micromamba-releases/releases/download/${MICROMAMBA_VERSION}/micromamba-linux-64" &&
-              echo "${MICROMAMBA_SHA256}  $RUNNER_TEMP/micromamba" | sha256sum -c -; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then exit 1; fi
-            sleep "$((attempt * 2))"
-          done
-          chmod +x "$RUNNER_TEMP/micromamba"
-          export MAMBA_ROOT_PREFIX="$RUNNER_TEMP/mamba"
-          "$RUNNER_TEMP/micromamba" create -y -q -p "$RUNNER_TEMP/py315t" \
-            -c conda-forge/label/python_rc -c conda-forge \
-            "python=3.15=*_cp315t" pip
-          "$RUNNER_TEMP/py315t/bin/python" -VV
-          echo "PY=$RUNNER_TEMP/py315t/bin/python" >> "$GITHUB_ENV"
-          # Action-lane tests shell out to `python3` on PATH; it must be the
-          # interpreter abicheck is installed into, not the runner's system one.
-          echo "$RUNNER_TEMP/py315t/bin" >> "$GITHUB_PATH"
+      - name: Install free-threaded CPython 3.15
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.15t'
+          allow-prereleases: true
+          cache: 'pip'
       - name: Install abicheck
-        run: |
-          "$PY" -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev]"
       - name: Every module imports with the GIL still disabled
         # No PYTHON_GIL here on purpose: an extension module that does not
         # declare free-threading support re-enables the GIL on import, and
         # that is exactly what this step exists to notice.
         working-directory: ${{ runner.temp }}
         run: |
-          "$PY" - <<'EOF'
+          python - <<'EOF'
           import importlib, pkgutil, sys
           import abicheck
           assert not sys._is_gil_enabled(), "interpreter is not free-threaded"
@@ -205,7 +181,7 @@ jobs:
         run: |
           set -o pipefail
           timeout --signal=ABRT --kill-after=60 30m \
-          "$PY" -m pytest tests/ -q --tb=short -r fE -n auto --dist worksteal \
+            python -m pytest tests/ -q --tb=short -r fE -n auto --dist worksteal \
             -m "not integration and not libabigail and not abicc and not slow and not repo_scan" \
             --collect-partition=${{ matrix.shard }}/3 --shard-weights=tests/shard_weights.json \
             -o timeout_method=thread -o faulthandler_timeout=540 \

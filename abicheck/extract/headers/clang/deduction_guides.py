@@ -10,6 +10,8 @@ from ....model.vocabulary import ScopeOrigin
 from ...declaration_provenance import classify_origin
 from ..std_reexports import _loc_file
 from .ast_inner import ast_inner
+from .constraints import FunctionConstraintIndex
+from .explicit_specifier import explicit_specifier_fact
 
 _TEMPLATE_PARAMETERS = {
     "TemplateTypeParmDecl",
@@ -22,11 +24,13 @@ _SCOPES = {"NamespaceDecl", "CXXRecordDecl", "ClassTemplateDecl"}
 def deduction_guide_entries(root: dict[str, Any]) -> list[tuple[str, str, str]]:
     entries: list[tuple[str, str, str]] = []
     file = ""
+    constraint_index: FunctionConstraintIndex | None = None
+    source_cache: dict[str, bytes | None] = {}
 
     def walk(
         node: dict[str, Any], scope: tuple[str, ...], parameters: tuple[str, ...]
     ) -> None:
-        nonlocal file
+        nonlocal file, constraint_index
         file = _loc_file(node, file)
         kind = node.get("kind")
         name = node.get("name")
@@ -55,6 +59,21 @@ def deduction_guide_entries(root: dict[str, Any]) -> list[tuple[str, str, str]]:
             if isinstance(spelling, str) and target != name and file:
                 subject = "::".join((*scope, target))
                 signature = canonicalize_type_param_references(spelling, parameters)
+                if (
+                    explicit_specifier_fact(
+                        node, file_cache=source_cache, default_file=file
+                    ).value
+                    is True
+                ):
+                    signature += "\n  explicit"
+                if parameters:
+                    if constraint_index is None:
+                        constraint_index = FunctionConstraintIndex(
+                            root, declaration_kinds=frozenset({"CXXDeductionGuideDecl"})
+                        )
+                    constraints = constraint_index.signature(node, parameters)
+                    if constraints:
+                        signature += "\n  constrained " + ", ".join(constraints)
                 entries.append((f"{subject}: {signature}", subject, file))
         for child in children:
             walk(child, scope, parameters)

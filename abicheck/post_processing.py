@@ -1075,9 +1075,9 @@ class DemoteUnreachableInternalChurn:
         self._namespaces = namespaces
 
     def run(self, changes: list[Change], ctx: PipelineContext) -> list[Change]:
-        # An evolution step: no baseline, no OLD->NEW delta to read
-        # (see PipelineContext.baseline_present for why not a self-compare).
-        if ctx.old is None:
+        # Evolution without a baseline has no delta. The explicit all-entity
+        # contract needs no public reachability proof.
+        if ctx.old is None or (ctx.contract_evaluation and ctx.contract_mode == "all"):
             return changes
 
         from .compare import internal_leak_names as _names

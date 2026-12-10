@@ -25,6 +25,7 @@ The oracle is the tree a scope-free producer builds.
 
 from __future__ import annotations
 
+import shutil
 import sys
 import threading
 from collections.abc import Callable
@@ -35,6 +36,7 @@ from typing import Any
 
 import pytest
 
+from abicheck.extract.headers.clang.backend import clang_header_dump
 from abicheck.storage.derived_ast import (
     DerivedAstArtifact,
     derived_ast_scope,
@@ -70,6 +72,35 @@ def _loader(path: Path, *, tree_in_hand: bool = False) -> str:
     """A final consumer with a stored projection: it takes the offer whether
     or not a tree is already in hand (a sidecar beats projecting one)."""
     return _PROJECTION
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(shutil.which("clang++") is None, reason="requires clang++")
+@pytest.mark.parametrize("warm", [False, True], ids=["fresh", "cached"])
+def test_cpp_projection_bypasses_ast_probes(tmp_path: Path, warm: bool) -> None:
+    header = tmp_path / "api.hpp"
+    header.write_text("template<class T> struct value { T x; };\n")
+    if warm:
+        clang_header_dump([header], [], "clang++", lang="c++", memoize=False)
+
+    offers: list[Path] = []
+
+    def load_existing(path: Path, *, tree_in_hand: bool) -> str | None:
+        if not path.is_file():
+            return None
+        offers.append(path)
+        return _loader(path, tree_in_hand=tree_in_hand)
+
+    with derived_ast_scope(load_existing) as artifact:
+        clang_header_dump([header], [], "clang++", lang="c++", memoize=False)
+
+    assert (artifact.used, artifact.value) == (True, _PROJECTION)
+    assert artifact.cache_path is not None and artifact.cache_path.is_file()
+    (offered,) = offers
+    assert (offered == artifact.cache_path) is warm
+    cached, _, _ = clang_header_dump([header], [], "clang++", lang="c++", memoize=False)
+    assert cached["kind"] == "TranslationUnitDecl"
+    assert any(node.get("name") == "value" for node in cached["inner"])
 
 
 def _derived(entry: Path, runs: list[str]) -> tuple[Acquired, DerivedAstArtifact]:

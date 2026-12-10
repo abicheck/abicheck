@@ -10,20 +10,28 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.snapshot import AbiSnapshot
 
+# Generation 142 stored signatures without explicitness or constraints.
+_QUALIFIED_GUIDE_GENERATION = 143
 
-def _group(guides: dict[str, str]) -> dict[str, list[str]]:
-    grouped: dict[str, list[str]] = defaultdict(list)
-    for signature, subject in sorted(guides.items()):
-        grouped[subject].append(signature)
-    return grouped
+
+def _group(guides: dict[str, str], *, qualified: bool) -> dict[str, list[str]]:
+    grouped: dict[str, set[str]] = defaultdict(set)
+    for signature, subject in guides.items():
+        grouped[subject].add(signature if qualified else signature.partition("\n")[0])
+    return {subject: sorted(signatures) for subject, signatures in grouped.items()}
 
 
 @registry.detector("deduction_guides")
 def diff_deduction_guides(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     if old.cxx_deduction_guides is None or new.cxx_deduction_guides is None:
         return []
-    before = _group(old.cxx_deduction_guides)
-    after = _group(new.cxx_deduction_guides)
+    qualified = all(
+        snapshot.fact_generations is None
+        or snapshot.fact_generations[0] >= _QUALIFIED_GUIDE_GENERATION
+        for snapshot in (old, new)
+    )
+    before = _group(old.cxx_deduction_guides, qualified=qualified)
+    after = _group(new.cxx_deduction_guides, qualified=qualified)
     return [
         Change(
             kind=ChangeKind.DEDUCTION_GUIDE_SET_CHANGED,

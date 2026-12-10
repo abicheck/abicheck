@@ -21,8 +21,9 @@ no longer reaches back into the legacy root module. Behaviour is unchanged.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, cast
+from collections.abc import Callable, Sequence
+from functools import wraps
+from typing import TYPE_CHECKING, Any, Concatenate, ParamSpec, TypeVar, cast
 
 if TYPE_CHECKING:
     from datetime import date
@@ -556,7 +557,7 @@ def resolve_demangled_symbol(c: Any) -> str | None:
     return demangled if demangled and demangled != symbol else None
 
 
-def prewarm_change_demangling(result: Any) -> None:
+def prewarm_change_demangling(result: Any) -> dict[str, str]:
     """Batch-demangle every finding's symbol once, ahead of serialization.
 
     Plan slice 7o makes every finding's dict resolve a ``demangled_symbol``
@@ -590,5 +591,28 @@ def prewarm_change_demangling(result: Any) -> None:
         "reconciled_changes",
     ):
         changes += list(getattr(result, attr, ()) or ())
-    if changes:
-        prewarm_demangle_batch(changes, attrs=("symbol",))
+    return prewarm_demangle_batch(changes, attrs=("symbol",)) if changes else {}
+
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def with_report_demangling(
+    build: Callable[Concatenate[DiffResult, _P], _R],
+) -> Callable[Concatenate[DiffResult, _P], _R]:
+    """Give one report build access to its full, already-demangled batch."""
+
+    @wraps(build)
+    def render(result: DiffResult, *args: _P.args, **kwargs: _P.kwargs) -> _R:
+        from ..demangle import _comparison_demangled
+
+        names = prewarm_change_demangling(result)
+        previous = _comparison_demangled.get()
+        token = _comparison_demangled.set(previous | names if previous else names)
+        try:
+            return build(result, *args, **kwargs)
+        finally:
+            _comparison_demangled.reset(token)
+
+    return cast("Callable[Concatenate[DiffResult, _P], _R]", render)
