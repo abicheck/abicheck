@@ -526,6 +526,40 @@ def test_an_empty_payload_value_is_never_an_evidence_change() -> None:
 
 # --- Declared-name, path-owner and type-spelling matching -------------------
 
+# Recorded demangler spellings, so the matching tests below do not depend
+# on a native demangler (cxxfilt / c++filt) being installed.
+_DEMANGLED = {
+    "_ZN5audioL12kMaxChannelsE": "audio::kMaxChannels",
+    "_Z12parse_configPKc": "parse_config(char const*)",
+    "_ZN1a5parseEv": "a::parse()",
+    "_ZTI6Circle": "typeinfo for Circle",
+    "_ZN2ns1C1fIiEEvT_": "void ns::C::f<int>(int)",
+    "_ZN2ns1C1gIiEESsT_": (
+        "std::basic_string<char, std::char_traits<char>, std::allocator<char> > "
+        "ns::C::g<int>(int)"
+    ),
+    "_ZN2ns3boxIfE4sizeEv": "ns::box<float>::size()",
+}
+
+
+@pytest.fixture
+def recorded_demangler(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("abicheck.compare.surface_coverage.demangle", _DEMANGLED.get)
+
+
+def _no_demangler() -> bool:
+    from abicheck.demangle import demangle
+
+    return demangle("_ZN6WidgetC1Ev") is None
+
+
+@pytest.mark.skipif(_no_demangler(), reason="no C++ demangler backend")
+@pytest.mark.parametrize(("symbol", "text"), sorted(_DEMANGLED.items()))
+def test_recorded_spellings_match_the_real_demangler(symbol: str, text: str) -> None:
+    from abicheck.demangle import demangle
+
+    assert demangle(symbol) == text
+
 
 @pytest.mark.parametrize(
     ("diff", "change", "rule"),
@@ -558,7 +592,10 @@ def test_an_empty_payload_value_is_never_an_evidence_change() -> None:
     ],
 )
 def test_a_symbol_label_matches_its_declared_name(
-    diff: SurfaceDifference, change: SimpleNamespace, rule: str | None
+    diff: SurfaceDifference,
+    change: SimpleNamespace,
+    rule: str | None,
+    recorded_demangler: None,
 ) -> None:
     assert _rule(diff, change) == rule
 
@@ -669,7 +706,9 @@ def test_inline_namespace_move_needs_a_scope_respelling(
         ("_ZN2ns3boxIfE4sizeEv", "ns::box<float>"),
     ],
 )
-def test_template_function_owner_drops_the_return_type(symbol: str, owner: str) -> None:
+def test_template_function_owner_drops_the_return_type(
+    symbol: str, owner: str, recorded_demangler: None
+) -> None:
     assert owner in owner_names(_sym(symbol))
 
 

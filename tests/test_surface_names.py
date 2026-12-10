@@ -104,3 +104,39 @@ class TestNameKeyMatchingContract:
 )
 def test_strip_return_type(text: str, name: str) -> None:
     assert strip_return_type(text) == name
+
+
+_RETURN = st.one_of(
+    _IDENT,
+    st.builds(lambda c: f"{c} const*", _IDENT),
+    st.builds(lambda a, b: f"{a}::{b}", _IDENT, _IDENT),
+    st.builds(lambda h, a: f"{h}<{a}, {a}>", _IDENT, _IDENT),
+)
+_PARAMS = st.lists(_IDENT, max_size=3).map(lambda ps: f"({', '.join(ps)})")
+
+
+class TestStripReturnTypeContract:
+    """Invariants of ``strip_return_type`` against a generated declared name
+    (scopes, template arguments, parameters) as the oracle. Operator
+    spellings are covered by the fixed examples above, not generated."""
+
+    @given(_SCOPES, _PARAMS)
+    def test_a_name_without_a_return_type_is_unchanged(
+        self, parts: list[str], params: str
+    ) -> None:
+        name = "::".join(parts) + params
+        assert strip_return_type(name) == name
+
+    @given(_RETURN, _SCOPES, _PARAMS)
+    def test_a_return_type_prefix_is_removed(
+        self, ret: str, parts: list[str], params: str
+    ) -> None:
+        name = "::".join(parts) + params
+        assert strip_return_type(f"{ret} {name}") == name
+
+    @given(_RETURN, _SCOPES, _PARAMS)
+    def test_the_key_keeps_scopes_and_template_arguments(
+        self, ret: str, parts: list[str], params: str
+    ) -> None:
+        stripped = strip_return_type(f"{ret} {'::'.join(parts)}{params}")
+        assert name_key(stripped) == tuple(parts)
