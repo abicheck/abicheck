@@ -25,16 +25,15 @@ about a third; the pool lives only for the parse.
 
 ``Argument`` elements are the bulk of what is left: on the same dump they
 are 256k of 285k elements, and every one is a distinct object carrying its
-own ``file``/``line``/``location``. No reader consults those -- a parameter
-is read for its ``name``, ``type``, ``default`` and ``original_type`` (the
-written type of a decayed parameter, read for ``va_list``) only
-(:data:`ARGUMENT_ATTRIBUTES_READ`) -- and with only those kept, the same
+own ``file``/``line``/``location``. Readers only consult the semantic
+attributes in :data:`ARGUMENT_ATTRIBUTES_READ`, including native adjusted
+types and explicit object parameter metadata. With only those kept, the same
 parameter spelling recurs across thousands of signatures. So each
 ``Argument`` is reduced to those attributes and, as its parent closes,
 replaced by one shared element per distinct attribute set; the fresh copy is
-freed immediately, which lowers the peak and not only what stays resident
-(116 -> 26 MiB live on that dump). Sharing is sound because nothing mutates
-a parsed castxml tree; ``tests/test_castxml_xml_argument_interning.py``
+freed immediately, which lowers both peak and resident memory
+(116 -> 26 MiB live on that dump). Sharing is sound because readers leave
+shared nodes untouched. ``tests/test_castxml_xml_argument_interning.py``
 pins both halves of that claim against the parser's own source.
 
 Parsing still goes through defusedxml's parser, so its entity/DTD
@@ -57,7 +56,15 @@ __all__ = ["ARGUMENT_ATTRIBUTES_READ", "parse_castxml_text", "parse_castxml_xml"
 #: ``type_resolution.param_is_va_list``). Adding a reader of another one
 #: means adding it here, or it reads ``None``.
 ARGUMENT_ATTRIBUTES_READ: frozenset[str] = frozenset(
-    {"name", "type", "default", "original_type"}
+    {
+        "name",
+        "type",
+        "default",
+        "original_type",
+        "adjusted_type",
+        "explicit_object",
+        "type_spelling",
+    }
 )
 
 

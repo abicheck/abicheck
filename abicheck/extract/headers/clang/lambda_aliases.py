@@ -75,6 +75,11 @@ def _deduced_object_kind(record: dict[str, Any]) -> LambdaCallKind | None:
     spelling = (params[0].get("type") or {}).get("qualType")
     if not isinstance(receiver, str) or not receiver or not isinstance(spelling, str):
         return None
+    return deduced_receiver_kind(receiver, spelling)
+
+
+def deduced_receiver_kind(receiver: str, spelling: str) -> LambdaCallKind | None:
+    """Classify the cv/ref spelling of the explicit object template parameter."""
     spelling = spelling.strip()
     if spelling.endswith("&&"):
         reference = "&&"

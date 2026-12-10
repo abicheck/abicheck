@@ -92,6 +92,23 @@ def castxml_supports_templates(castxml_bin: str) -> bool:
     return returncode == 0 and "--castxml-templates=1" in stdout
 
 
+def castxml_source_options(
+    castxml_bin: str, *, header_graph: bool = False
+) -> tuple[str, ...]:
+    """Native source options advertised by this executable."""
+    try:
+        returncode, stdout = _castxml_help(castxml_bin)
+    except deadline.DeadlineExceeded:
+        deadline.check()
+        return ()
+    except (OSError, subprocess.SubprocessError):
+        return ()
+    candidates: tuple[str, ...] = ("--castxml-source-contracts=1",)
+    if header_graph:
+        candidates += ("--castxml-header-graph=1",)
+    return tuple(flag for flag in candidates if returncode == 0 and flag in stdout)
+
+
 @memoized(maxsize=8, witness=lambda castxml_bin: path_witness(castxml_bin))
 def castxml_supports_native_template_evidence(castxml_bin: str) -> bool:
     """Probe the capabilities that an empty XML guide set cannot advertise."""

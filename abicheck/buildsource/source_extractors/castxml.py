@@ -20,10 +20,9 @@ normalized :class:`SourceAbiTu`. It reuses abicheck's existing castxml XML
 parser (``_CastxmlParser``) — the same dependency the L2 header tier already
 needs — so no new tool is introduced (ADR-001 lightweight-core constraint).
 
-castxml is good for declarations, types, and public const/constexpr values but
-weak for function bodies and macro expansions (ADR-030 D3 table); inline/template
-*body* fingerprints are left to the Clang backend (phase 5). The
-context→argv builder is pure and unit-testable; only :meth:`extract` shells out.
+CastXML provides declarations, types and public constants. Builds with native
+source options also report macro definitions and written dependencies.
+The Clang backend provides inline/template body fingerprints (ADR-030 D3).
 """
 
 from __future__ import annotations
@@ -81,7 +80,7 @@ from .launcher_env import effective_directory
 #: ``SourceAbiTu``/linked surface than before, so a warm cache entry from
 #: before this fix would keep replaying the old, phantom-member-inclusive
 #: surface instead of picking up the fix.
-CASTXML_EXTRACTOR_VERSION = "0.4"
+CASTXML_EXTRACTOR_VERSION = "0.5"
 
 #: Backwards-compatible aliases — the compile-context → argv helpers now live in
 #: the shared ``_argv`` module (reused by the clang backend, phase 5) but are
@@ -415,6 +414,10 @@ class CastxmlSourceExtractor:
             # in a value) is left intact; the rare user-authored literal `-DDIR=~/x`
             # being expanded is the accepted tradeoff for replaying redacted
             # home-path macros correctly.
+            from ...extract.headers.castxml.probe import castxml_source_options
+
+            options = castxml_source_options(self.castxml_bin, header_graph=True)
+            cmd[2:2] = options
             cmd = [_unredact_home(tok) for tok in cmd]
             # Run in the compile unit's EFFECTIVE directory so relative
             # -I/-isystem and forced-include paths resolve exactly as the
@@ -488,7 +491,9 @@ class CastxmlSourceExtractor:
                 f"scan deadline exceeded after parsing castxml output for "
                 f"{compile_unit.source}"
             ) from exc
-        return self._parse_root(root, compile_unit, public_header_roots, target_id)
+        return self._parse_root(
+            root, compile_unit, public_header_roots, target_id, options=options
+        )
 
     def _parse_root(
         self,
@@ -496,6 +501,8 @@ class CastxmlSourceExtractor:
         compile_unit: CompileUnit,
         public_header_roots: list[str],
         target_id: str,
+        *,
+        options: tuple[str, ...] = (),
     ) -> SourceAbiTu:
         """Run the shared castxml parser over a parsed XML root and normalize it.
 
@@ -626,12 +633,34 @@ class CastxmlSourceExtractor:
         # subprocess actually read (`<build_dir>/include/api.h`) is omitted
         # from the cache fingerprint entirely -- a stale cache hit risk after
         # the real header changes, since the fingerprint would never see it.
+        from .castxml_evidence import (
+            HEADER_GRAPH,
+            SOURCE_CONTRACTS,
+            macro_inventory,
+            source_edges,
+        )
+
+        directory = (
+            effective_directory(compile_unit.argv, compile_unit.directory)
+            or compile_unit.directory
+        )
         tu.read_files = resolve_read_files(
             {name for el in root.findall(".//File") if (name := el.get("name"))},
-            effective_directory(compile_unit.argv, compile_unit.directory)
-            or compile_unit.directory,
+            directory,
         )
+        if SOURCE_CONTRACTS in options:
+            tu.macros = macro_inventory(root, public_header_roots, directory)
+        if HEADER_GRAPH in options and root.get("header_graph") == "1":
+            tu.source_edges = source_edges(root, tu.tu_id, directory)
         self._stamp_fact_set_and_coverage(tu, compile_unit)
+        if SOURCE_CONTRACTS in options:
+            tu.coverage["macros"] = coverage_state_for_family(
+                entities_present=bool(tu.macros), family_diagnostics_seen=False
+            )
+        if HEADER_GRAPH in options and root.get("header_graph") == "1":
+            # Native XML records entered includes and written body dependencies.
+            # The full source-edge family also includes declaration/type edges.
+            tu.coverage["source_edges"] = "partial"
         return tu
 
     def _stamp_fact_set_and_coverage(
@@ -667,11 +696,8 @@ class CastxmlSourceExtractor:
                 ("read_files", tu.read_files),
             )
         }
-        # castxml is good for declarations/types/public const-constexpr values
-        # but weak for function bodies and macro expansions (module docstring,
-        # ADR-030 D3 table) -- this extractor genuinely never attempts these
-        # three families, a permanent producer limitation, not a collection
-        # failure (coverage_state_for_family's `unsupported` state).
+        # Optional XML capabilities refine macro and source-edge coverage
+        # after replay. Inline/template body fingerprints are still unavailable.
         for family in ("macros", "templates", "inline_bodies", "source_edges"):
             coverage[family] = coverage_state_for_family(
                 entities_present=False, family_diagnostics_seen=False, unsupported=True

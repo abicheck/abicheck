@@ -65,6 +65,9 @@ REF_ATOM_PREFIX = "ref:"
 _FOLD_ATOM_PREFIX = "fold-op:"
 
 
+NATIVE_TEXT_CONSTRAINTS = "castxml:written-constraints"
+
+
 def split_table_key(key: str) -> tuple[str | None, str]:
     """Decode a ``cxx_concept_constraints`` key into ``(kind, name)``:
     kind ``"concept"``, ``"template"``, or ``"lambda"``, or ``None`` for any other key.

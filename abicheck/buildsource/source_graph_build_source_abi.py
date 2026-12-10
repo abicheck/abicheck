@@ -431,6 +431,15 @@ def fold_source_edges(
         # silently fall through to the decl/decl default mapping below.
         if not kind or not src_ident or not dst_ident:
             continue
+        if (
+            kind == "COMPILE_UNIT_INCLUDES_FILE"
+            and row.get("provenance") == "castxml-native-graph"
+            and graph.has_node(src_ident)
+        ):
+            from .include_graph import augment_graph_with_includes
+
+            added += augment_graph_with_includes(graph, {src_ident: [dst_ident]})
+            continue
         if kind not in DEPENDENCY_EDGE_KINDS:
             continue
         src_id, src_kind, dst_id, dst_kind = _source_edge_endpoint_ids(

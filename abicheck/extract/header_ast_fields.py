@@ -134,11 +134,12 @@ def _resolved_literal_constants(
 ) -> dict[str, int | str | list[int]]:
     from xml.etree.ElementTree import Element
 
-    from .headers.castxml.clang_semantics import load_clang_semantics
     from .headers.clang.literal_constant_probe import VALUES_KEY
 
     root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
     if producer == "castxml" and isinstance(root, Element):
+        if callable(reader := getattr(parser, "resolved_literal_constants", None)):
+            return cast("dict[str, int | str | list[int]]", reader())
         return load_clang_semantics(root).literal_values
     if producer == "clang" and isinstance(root, dict):
         return cast("dict[str, int | str | list[int]]", root.get(VALUES_KEY, {}))
@@ -158,6 +159,10 @@ def _lambda_call_kinds(
     root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
     if producer == "castxml" and isinstance(root, Element):
         rows = load_clang_semantics(root).lambda_aliases
+        if rows is None and callable(
+            reader := getattr(parser, "native_lambda_aliases", None)
+        ):
+            rows = cast("dict[str, tuple[str, str]] | None", reader())
     elif (
         producer == "clang"
         and isinstance(root, dict)
@@ -259,7 +264,12 @@ def _concept_constraints(parser: object, producer: str) -> dict[str, str] | None
     dirs = getattr(parser, "_pub_dir_segs", [])
     have_public_set = bool(getattr(parser, "_have_public_set", False))
     if producer == "castxml":
-        return castxml_concept_constraints(root, segs, dirs, have_public_set)
+        constraints = castxml_concept_constraints(root, segs, dirs, have_public_set)
+        if constraints is None and callable(
+            reader := getattr(parser, "printed_constraints", None)
+        ):
+            return cast("dict[str, str] | None", reader())
+        return constraints
     if not getattr(parser, "_is_cxx", False):
         return None
     return collect_cxx_concept_constraints(root, segs, dirs, have_public_set)

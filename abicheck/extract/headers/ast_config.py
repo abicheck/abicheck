@@ -119,7 +119,7 @@ def _cache_key(
     frontend_context: str = "host",
     invocation_tool: tuple[str, ...] = (),
     castxml_templates: bool = False,
-    castxml_interface: bool = False,
+    castxml_features: tuple[str, ...] = (),
 ) -> str:
     if backend == "castxml":
         return _castxml_store_key(
@@ -141,7 +141,7 @@ def _cache_key(
             force_cpp20=force_cpp20,
             invocation_tool=invocation_tool,
             castxml_templates=castxml_templates,
-            castxml_interface=castxml_interface,
+            castxml_features=castxml_features,
         )
     h = hashlib.sha256()
     h.update(f"backend={backend}".encode())
@@ -258,7 +258,7 @@ def _castxml_store_key(
     force_cpp20: bool,
     invocation_tool: tuple[str, ...],
     castxml_templates: bool,
-    castxml_interface: bool,
+    castxml_features: tuple[str, ...],
 ) -> str:
     """The castxml entry key: a content-addressed parse-store key (Phase 6).
 
@@ -312,7 +312,7 @@ def _castxml_store_key(
                 force_cpp20=force_cpp20,
                 system_includes=system_includes,
                 castxml_templates=castxml_templates,
-                castxml_interface=castxml_interface,
+                castxml_features=castxml_features,
             )
         )
     return content_key(parts)
@@ -353,7 +353,7 @@ def _invocation_digest(
     force_cpp20: bool,
     system_includes: tuple[str, ...],
     castxml_templates: bool = False,
-    castxml_interface: bool = False,
+    castxml_features: tuple[str, ...] = (),
 ) -> str:
     """Hash the aggregate header and command line a run would use.
 
@@ -384,13 +384,18 @@ def _invocation_digest(
     else:
         cc_bin, cc_id, castxml_bin = tool
         preamble = Path("<abicheck-preamble>") / PREAMBLE_FILENAME
-        text = castxml_aggregate_text(headers, preamble) + CASTXML_HEADER_PREAMBLE
+        module = clang_module_input(headers) if force_cpp else None
+        text = (
+            ""
+            if module
+            else castxml_aggregate_text(headers, preamble) + CASTXML_HEADER_PREAMBLE
+        )
         argv = _build_castxml_command(
             cc_bin,
             cc_id,
             list(extra_includes),
             Path("<abicheck-out.xml>"),
-            agg,
+            module or agg,
             sysroot=sysroot,
             nostdinc=nostdinc,
             gcc_options=gcc_options,
@@ -399,7 +404,7 @@ def _invocation_digest(
             force_cpp20=force_cpp20,
             castxml_bin=castxml_bin,
             castxml_templates=castxml_templates,
-            castxml_interface=castxml_interface,
+            castxml_features=castxml_features,
         )
     h = hashlib.sha256(text.encode())
     h.update("\0".join(argv).encode())
@@ -695,7 +700,7 @@ def _build_castxml_command(
     force_cpp20: bool = False,
     castxml_bin: str = "castxml",
     castxml_templates: bool = False,
-    castxml_interface: bool = False,
+    castxml_features: tuple[str, ...] = (),
 ) -> list[str]:
     """Build the castxml command line."""
     # CastXML needs its language-specific compiler-emulation id in C mode.
@@ -745,11 +750,7 @@ def _build_castxml_command(
         castxml_bin,
         "--castxml-output=1",
         *(["--castxml-templates=1"] if force_cpp and castxml_templates else []),
-        *(
-            ["--castxml-interface=1"]
-            if force_cpp and castxml_interface and "--castxml-interface=1" not in cmd
-            else []
-        ),
+        *(flag for flag in castxml_features if flag not in cmd),
         f"--castxml-cc-{castxml_cc_id}",
         *emulated_compiler_command(cc_bin, castxml_cc_id, cmd),
         *cmd,

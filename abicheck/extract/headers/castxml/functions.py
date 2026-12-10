@@ -217,6 +217,12 @@ def parse_function_params(
         if arg.tag == "Argument":
             p_name = arg.get("name", "")
             p_type_id = arg.get("type", "")
+            adjusted = arg.get("adjusted_type")
+            abi_type_id = (
+                adjusted
+                if adjusted and ctx.resolve(adjusted) is not None
+                else p_type_id
+            )
             p_type = type_name(ctx, p_type_id)
             callback_spec = (
                 ctx.clang_semantics.callback_noexcept.get(
@@ -261,10 +267,10 @@ def parse_function_params(
                     trivial_for_calls_fact=parameter_call_trait(
                         ctx, p_type_id, identities
                     ),
-                    type_abi_fact=castxml_type_abi_fact(ctx, p_type_id),
+                    type_abi_fact=castxml_type_abi_fact(ctx, abi_type_id),
                 )
             )
-            ctor_identity_types.append(ctor_param_identity_type(ctx, p_type_id))
+            ctor_identity_types.append(ctor_param_identity_type(ctx, abi_type_id))
         elif arg.tag == "Ellipsis":
             # Trailing C ellipsis (...) — the function is variadic.
             is_variadic = True
@@ -355,6 +361,13 @@ def function_explicit_fact(
     """CastXML records evaluated constructor explicitness, but may omit it for converters."""
     if el.tag not in ("Constructor", "Converter"):
         return Fact.not_applicable()
+    if el.get("explicit_condition") is not None and el.get("explicit") is None:
+        # CastXML omits explicit=1 for a dependent or false condition.
+        # Constructors used to treat this as an unconditional false.
+        condition = el.get("explicit_condition", "").strip().strip("()").strip()
+        if condition in {"true", "1", "false", "0"}:
+            return Fact.present(condition in {"true", "1"})
+        return Fact.not_collected("conditional explicitness has no resolved value")
     if el.tag == "Constructor" or el.get("explicit") is not None:
         return Fact.present(el.get("explicit") == "1")
     value = source_line_has_explicit(ctx, loc_el, el)

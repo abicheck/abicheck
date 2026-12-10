@@ -63,6 +63,7 @@ included) that still reads ``_CastxmlParser``'s private surface directly.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any
 from xml.etree.ElementTree import (
     Element,  # type annotation only; parsing uses defusedxml
@@ -105,6 +106,7 @@ from . import (
     location as _castxml_location,
     records as _castxml_records,
     scope as _castxml_scope,
+    source_contracts,
     template_evidence,
     type_resolution as _castxml_type_resolution,
     typedef_parsing as _typedefs_helpers,
@@ -149,6 +151,7 @@ class _CastxmlParser:
         no_binary_evidence: bool = False,
         plain_char_unsigned: bool | None = None,
         target_triple: str | None = None,
+        module_input: Path | None = None,
     ):
         # All parser state now lives on a shared context object (ADR-061 D9
         # "context.py") so entity-parsing modules under
@@ -165,6 +168,12 @@ class _CastxmlParser:
             no_binary_evidence=no_binary_evidence,
         )
         self._ctx.build_id_map()
+        self._module_input = module_input
+        self._abicheck_module_reexports = (
+            source_contracts.module_reexports(self._ctx, module_input)
+            if module_input is not None
+            else None
+        )
         self._ctx.plain_char_unsigned = plain_char_unsigned
         self._ctx.target_triple = target_triple
         self._ctx.vector_spellings = load_vector_spellings(self._ctx)
@@ -286,13 +295,31 @@ class _CastxmlParser:
     ) -> dict[str, bool] | None:
         return template_evidence.defined_class_templates(self._ctx, public_definitions)
 
+    def printed_constraints(self) -> dict[str, str] | None:
+        return source_contracts.printed_constraints(self._ctx)
+
+    def resolved_literal_constants(self) -> dict[str, int | str | list[int]]:
+        return source_contracts.resolved_literal_constants(self._ctx)
+
+    def native_lambda_aliases(self) -> dict[str, tuple[str, str]] | None:
+        return source_contracts.native_lambda_aliases(self._ctx)
+
     def parse_functions(self) -> list[Function]:
-        return _castxml_functions.parse_functions(self._ctx)
+        functions = _castxml_functions.parse_functions(self._ctx)
+        if self._module_input is not None:
+            source_contracts.stamp_module_exports(
+                self._ctx, self._module_input, functions
+            )
+        return functions
 
     def parse_variables(self) -> list[Variable]:
         variables = []
         for el in self._variable_els:
             name = el.get("name", "")
+            if el.get("template") and not el.get("mangled"):
+                # A specialization without a linker spelling cannot use the
+                # primary template's bare name as its symbol identity.
+                continue
             # C-mode castxml does not emit a mangled attribute for C-linkage variables
             # (C has no name mangling); fall back to plain name as the symbol key,
             # mirroring the same pattern in parse_functions(). Deliberately NOT
@@ -502,7 +529,7 @@ class _CastxmlParser:
         out: list[tuple[Any, str, str, str]] = []
         for el in self._variable_els:
             init = el.get("init")
-            if not init:
+            if not init or el.get("template"):
                 continue
             if self._is_builtin_element(el):
                 continue
