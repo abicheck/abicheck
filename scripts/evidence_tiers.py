@@ -393,6 +393,9 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # ── L2: needs the public-header AST (source-only API, scoping, decls) ──
     "class_template_friend_removed": "L2",
     "ctor_explicit_added": "L2",
+    "ctor_explicit_condition_changed": "L2",
+    "variable_template_pattern_changed": "L2",
+    "module_declaration_visibility_changed": "L2",
     "type_became_final": "L2",
     "base_class_access_narrowed": "L2",
     "hidden_friend_removed": "L2",

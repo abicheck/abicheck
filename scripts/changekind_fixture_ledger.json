@@ -4,6 +4,9 @@
     "total_kinds": 465,
     "backed": 337,
     "unbacked": 128
+    "total_kinds": 461,
+    "backed": 337,
+    "unbacked": 124
   },
   "backed": {
     "abi_equivalent_type_changed": [
@@ -1529,6 +1532,7 @@
     "concept_removed",
     "consumer_probe_rejected",
     "consumer_required_symbol_removed",
+    "ctor_explicit_condition_changed",
     "cxx_standard_floor_raised",
     "declaration_identity_reconciled",
     "declaration_identity_unchanged",
@@ -1571,6 +1575,7 @@
     "macho_linkage_flags_changed",
     "macho_reexport_changed",
     "macos_deployment_target_raised",
+    "module_declaration_visibility_changed",
     "module_reexport_added",
     "module_reexport_removed",
     "musllinux_glibc_dependency_detected",
@@ -1628,6 +1633,7 @@
     "symbol_elf_visibility_changed",
     "toolchain_version_changed",
     "unresolved_export_ratio_increased",
+    "variable_template_pattern_changed",
     "virtual_method_added",
     "vtt_entry_target_changed",
     "wheel_closure_dependency_violation",

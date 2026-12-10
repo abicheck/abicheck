@@ -76,6 +76,7 @@ from .pack_index_parameters import pack_index_parameter_type, pack_index_return_
 from .return_by_value import castxml_return_by_value_fact, parameter_call_trait
 from .scope import scope_path
 from .type_resolution import (
+    adjusted_parameter_type_id,
     is_global_scope,
     member_pointer_owner,
     param_is_va_list,
@@ -217,6 +218,7 @@ def parse_function_params(
         if arg.tag == "Argument":
             p_name = arg.get("name", "")
             p_type_id = arg.get("type", "")
+            abi_type_id = adjusted_parameter_type_id(ctx, arg)
             p_type = type_name(ctx, p_type_id)
             callback_spec = (
                 ctx.clang_semantics.callback_noexcept.get(
@@ -228,10 +230,10 @@ def parse_function_params(
             suffix, observed, alias, reference, member_value = (
                 callback_parameter_evidence(callback_spec)
             )
-            p_depth = pointer_depth(ctx, p_type_id)
+            p_depth = pointer_depth(ctx, abi_type_id)
             _, _, p_restrict = resolve_cv_restrict(ctx, p_type_id)
             # CastXML preserves a default expression when the declaration has one.
-            identities = type_identities(ctx, p_type_id)
+            identities = type_identities(ctx, abi_type_id)
             params.append(
                 Param(
                     name=p_name,
@@ -240,14 +242,14 @@ def parse_function_params(
                     resolved_callable_type=alias,
                     resolved_member_pointer_reference=reference,
                     resolved_member_pointer_type=member_value,
-                    member_pointer_owner=member_pointer_owner(ctx, p_type_id),
+                    member_pointer_owner=member_pointer_owner(ctx, abi_type_id),
                     # See top_level_param_kind's own docstring: real,
                     # structural evidence from castxml's type graph, not a
                     # spelling heuristic. Previously never set at all, so
                     # every parameter read the dataclass's own resting
                     # ParamKind.VALUE regardless of its real spelling (see
                     # the stale 'param_kind' fact family (model.snapshot_reliability)).
-                    kind=top_level_param_kind(ctx, p_type_id),
+                    kind=top_level_param_kind(ctx, abi_type_id),
                     pointer_depth=p_depth,
                     default=arg.get("default"),
                     # restrict has no ABI/mangling effect (unlike
@@ -259,12 +261,12 @@ def parse_function_params(
                     is_va_list_fact=Fact.present(param_is_va_list(ctx, arg)),
                     type_identities_fact=Fact.present(identities),
                     trivial_for_calls_fact=parameter_call_trait(
-                        ctx, p_type_id, identities
+                        ctx, abi_type_id, identities
                     ),
-                    type_abi_fact=castxml_type_abi_fact(ctx, p_type_id),
+                    type_abi_fact=castxml_type_abi_fact(ctx, abi_type_id),
                 )
             )
-            ctor_identity_types.append(ctor_param_identity_type(ctx, p_type_id))
+            ctor_identity_types.append(ctor_param_identity_type(ctx, abi_type_id))
         elif arg.tag == "Ellipsis":
             # Trailing C ellipsis (...) — the function is variadic.
             is_variadic = True
@@ -355,6 +357,17 @@ def function_explicit_fact(
     """CastXML records evaluated constructor explicitness, but may omit it for converters."""
     if el.tag not in ("Constructor", "Converter"):
         return Fact.not_applicable()
+    if el.get("explicit_condition") is not None and el.get("explicit") is None:
+        # CastXML omits explicit=1 for a dependent or false condition.
+        # Constructors used to treat this as an unconditional false.
+        condition = el.get("explicit_condition", "").strip().strip("()").strip()
+        if condition in {"true", "1", "false", "0"}:
+            return Fact.present(condition in {"true", "1"})
+        if el.get("mangled") or el.get("symbol"):
+            # CastXML emits a symbol for a concrete declaration. Its resolved
+            # false specifier has no explicit="1" attribute.
+            return Fact.present(False)
+        return Fact.not_collected("conditional explicitness has no resolved value")
     if el.tag == "Constructor" or el.get("explicit") is not None:
         return Fact.present(el.get("explicit") == "1")
     value = source_line_has_explicit(ctx, loc_el, el)
@@ -372,7 +385,7 @@ def function_ref_qualifier(el: Element, mangled: str) -> str:
     # but released versions (≤0.6.x) omit the attribute entirely, so
     # fall back to the Itanium mangling — the qualifier is encoded as
     # R (&) / O (&&) right after the CV-qualifiers in <nested-name>.
-    refqual_raw = el.get("refqual", "")
+    refqual_raw = el.get("ref_qualifier") or el.get("refqual") or ""
     return {"lvalue": "&", "rvalue": "&&"}.get(
         refqual_raw, ""
     ) or _ref_qualifier_from_mangled(mangled)
@@ -498,13 +511,17 @@ def parse_function_element(
 
     is_virtual = el.get("virtual") == "1"
     noexcept_re = re.search(r"noexcept", el.get("attributes", ""))
+    effective_noexcept = el.get("effective_noexcept")
     vtable_index = _parse_vtable_index(el.get("vtable_index")) if is_virtual else None
 
     # Detect extern "C": explicit extern attribute OR no mangled name (C
     # linkage); the bare-name spelling below is extern "C" too.
-    base_extern_c = el.get("extern") == "1" or (
-        not raw_mangled and el.tag == "Function"
-    )  # C functions have no mangled name
+    linkage = el.get("language_linkage")
+    base_extern_c = (
+        linkage == "C"
+        if linkage in {"C", "C++"}
+        else el.get("extern") == "1" or (not raw_mangled and el.tag == "Function")
+    )
 
     source_loc, loc_el = function_source_location(ctx, el)
     decl_key = function_decl_key(
@@ -516,16 +533,20 @@ def parse_function_element(
 
     def spelled(spelling: str, is_extern_c: bool) -> FunctionSpelling:
         """The fields that follow from the recorded spelling."""
-        noexcept = ctx.clang_semantics.function_noexcept(
-            (
-                raw_mangled,
-                spelling,
-                special_member_key(el.tag, qualified_scope, params),
-                decl_key,
-            ),
-            file_name,
-            bool(noexcept_re),
-            artificial=el.get("artificial") == "1",
+        noexcept = (
+            effective_noexcept == "1"
+            if effective_noexcept in {"0", "1"}
+            else ctx.clang_semantics.function_noexcept(
+                (
+                    raw_mangled,
+                    spelling,
+                    special_member_key(el.tag, qualified_scope, params),
+                    decl_key,
+                ),
+                file_name,
+                bool(noexcept_re),
+                artificial=el.get("artificial") == "1",
+            )
         )
         ref_qualifier = function_ref_qualifier(el, spelling)
         return FunctionSpelling(
@@ -536,7 +557,7 @@ def parse_function_element(
             resolved_pack_index_return=pack_index_return_type(
                 ctx, ret_id, symbol=name if is_extern_c and spelling == name else ""
             )
-            if ctx.vector_spellings
+            if ctx.has_pack_index_types
             and (
                 (is_extern_c and is_global_scope(ctx, el))
                 or (
@@ -549,7 +570,7 @@ def parse_function_element(
                 for arg in el
                 if arg.tag == "Argument"
             )
-            if is_extern_c and ctx.vector_spellings
+            if is_extern_c and ctx.has_pack_index_types
             else None,
             # ADR-063 Phase 2. castxml ALWAYS emits a pseudo-Itanium `mangled`
             # attribute, even for a plain C function, so a genuine mangling

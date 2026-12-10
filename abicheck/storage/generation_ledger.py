@@ -105,7 +105,7 @@ _RESOLVER_HEAD = GenerationStep(
 
 _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
-    24,
+    25,
     "Normalize Clang's unnamed type locations when the compiler omits the tag kind.",
 )
 

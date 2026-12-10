@@ -135,11 +135,12 @@ def _resolved_literal_constants(
 ) -> dict[str, int | str | list[int]]:
     from xml.etree.ElementTree import Element
 
-    from .headers.castxml.clang_semantics import load_clang_semantics
     from .headers.clang.literal_constant_probe import VALUES_KEY
 
     root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
     if producer == "castxml" and isinstance(root, Element):
+        if callable(reader := getattr(parser, "resolved_literal_constants", None)):
+            return cast("dict[str, int | str | list[int]]", reader())
         return load_clang_semantics(root).literal_values
     if producer == "clang" and isinstance(root, dict):
         return cast("dict[str, int | str | list[int]]", root.get(VALUES_KEY, {}))
@@ -159,6 +160,10 @@ def _lambda_call_kinds(
     root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
     if producer == "castxml" and isinstance(root, Element):
         rows = load_clang_semantics(root).lambda_aliases
+        if rows is None and callable(
+            reader := getattr(parser, "native_lambda_aliases", None)
+        ):
+            rows = cast("dict[str, tuple[str, str]] | None", reader())
     elif (
         producer == "clang"
         and isinstance(root, dict)
@@ -217,8 +222,6 @@ def _template_tables(
 ]:
     from xml.etree.ElementTree import Element
 
-    from .headers.castxml.clang_semantics import load_clang_semantics
-
     root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
     headers = getattr(parser, "_pub_header_segs", [])
     directories = getattr(parser, "_pub_dir_segs", [])
@@ -233,10 +236,12 @@ def _template_tables(
         )
         if arities is None:
             return defaults, None, None
+        defined = public_defined_class_templates(arities, headers, directories)
+        normalize_defined = getattr(parser, "defined_class_templates", None)
         return (
             defaults,
             public_class_template_arities(arities, headers, directories),
-            public_defined_class_templates(arities, headers, directories),
+            normalize_defined(defined) if normalize_defined is not None else defined,
         )
     if not isinstance(root, dict) or not getattr(parser, "_is_cxx", False):
         return None, None, None
@@ -251,6 +256,11 @@ def _template_tables(
     )
 
 
+def parser_castxml_source_contracts(parser: object) -> dict[str, str] | None:
+    reader = getattr(parser, "parse_castxml_source_contracts", None)
+    return cast("dict[str, str] | None", reader()) if callable(reader) else None
+
+
 def _concept_constraints(parser: object, producer: str) -> dict[str, str] | None:
     """The concept table of a C++ parse (``None``: not modelled). The clang
     parser reads it from its own AST; the castxml parser's XML root carries
@@ -260,7 +270,12 @@ def _concept_constraints(parser: object, producer: str) -> dict[str, str] | None
     dirs = getattr(parser, "_pub_dir_segs", [])
     have_public_set = bool(getattr(parser, "_have_public_set", False))
     if producer == "castxml":
-        return castxml_concept_constraints(root, segs, dirs, have_public_set)
+        constraints = castxml_concept_constraints(root, segs, dirs, have_public_set)
+        if constraints is None and callable(
+            reader := getattr(parser, "printed_constraints", None)
+        ):
+            return cast("dict[str, str] | None", reader())
+        return constraints
     if not getattr(parser, "_is_cxx", False):
         return None
     return collect_cxx_concept_constraints(root, segs, dirs, have_public_set)
@@ -271,7 +286,12 @@ def _deduction_guides(parser: object, producer: str) -> dict[str, str] | None:
 
     root = getattr(parser, "_root", None)
     if producer == "castxml" and isinstance(root, Element):
-        entries = load_clang_semantics(root).deduction_guides
+        native_entries = getattr(parser, "deduction_guide_entries", None)
+        entries = (
+            native_entries()
+            if native_entries is not None
+            else load_clang_semantics(root).deduction_guides
+        )
     elif producer == "clang" and isinstance(root, dict):
         entries = deduction_guide_entries(root)
     else:
@@ -359,6 +379,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         lambda_call_kinds=lambda_calls,
         enum_using_bindings=_enum_using_bindings(parser, producer),
         public_record_reexports=_record_reexports(parser, producer),
+        castxml_source_contracts=parser_castxml_source_contracts(parser),
         module_reexports=getattr(parser, "_abicheck_module_reexports", None),
         typedef_entity_ids=typedef_entity_ids,
         callable_alias_targets=(

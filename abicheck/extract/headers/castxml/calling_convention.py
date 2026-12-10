@@ -351,6 +351,14 @@ def source_null_contracts(
     return found
 
 
+def native_calling_convention(el: Element) -> str | None:
+    """A non-default convention reported by the compiled function type."""
+    convention = el.get("calling_convention", "")
+    if convention != "cdecl" and is_cc_attribute(convention):
+        return convention
+    return None
+
+
 def contract_attributes_with_source(
     ctx: CastxmlParserContext, el: Element, name: str
 ) -> list[str]:
@@ -373,5 +381,7 @@ def contract_attributes_with_source(
         attrs = sorted(set(attrs) | additional)
     if any(is_cc_attribute(a) for a in attrs):
         return attrs
+    if convention := native_calling_convention(el):
+        return sorted({*attrs, convention})
     extra = source_calling_conventions(ctx, el, name)
     return sorted(set(attrs) | extra) if extra else attrs

@@ -42,6 +42,20 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "atomic_qualifier": frozenset({"atomic_qualifier_changed"}),
         "bit_int_width": frozenset({"bit_int_width_changed"}),
         "char8t_migration": frozenset({"char8t_migration"}),
+        "castxml_source_contracts": frozenset(
+            {
+                "concept_constraint_changed",
+                "concept_removed",
+                "concept_tightened",
+                "constant_added",
+                "constant_changed",
+                "constant_removed",
+                "ctor_explicit_condition_changed",
+                "func_params_changed",
+                "variable_template_pattern_changed",
+                "module_declaration_visibility_changed",
+            }
+        ),
         "concept_constraints": frozenset(
             {"concept_constraint_changed", "concept_removed", "concept_tightened"}
         ),

@@ -297,7 +297,11 @@ def test_an_explained_difference_is_never_reported_out_of_scope() -> None:
 def test_every_scope_reason_is_documented() -> None:
     from abicheck.compare.surface_coverage import SCOPE_REASONS
 
-    assert set(SCOPE_REASONS) == {"non_abi_type", "undeclared_typedef_fact"}
+    assert set(SCOPE_REASONS) == {
+        "non_abi_type",
+        "undeclared_typedef_fact",
+        "dependency_template_instantiation",
+    }
     assert all(text.strip() for text in SCOPE_REASONS.values())
 
 
@@ -322,3 +326,52 @@ def test_scope_subject_reads_only_type_and_typedef_entities(
     from abicheck.compare.surface_coverage import scope_subject
 
     assert scope_subject(diff) == subject
+
+
+def _elf(symbol: str, binding: str, side: str = "new") -> SurfaceDifference:
+    entry = {"name": symbol, "binding": binding}
+    old, new = (None, entry) if side == "new" else (entry, None)
+    return SurfaceDifference(("binary", "elf.symbols", symbol), "", old, new)
+
+
+#: Hand-written: (symbol, is its owning class a stdlib/runtime template).
+_INSTANTIATIONS = [
+    ("_ZNSt10shared_ptrIN5mylib4implEED1Ev", True),  # std::shared_ptr<impl>::~
+    (
+        "_ZTISt23_Sp_counted_ptr_inplaceIN5mylib4implESaIvELN9__gnu_cxx12_Lock_policyE2EE",
+        True,
+    ),
+    ("_ZNKSt6vectorIiSaIiEE4sizeEv", True),  # std::vector<int>::size
+    ("_ZNSt9exceptionD1Ev", False),  # std::exception: a stdlib class, no template
+    ("_ZTISt9exception", False),
+    ("_ZN5mylib6detail4implD1Ev", False),  # the library's own class
+    ("_ZN5mylib3fooEv", False),
+    ("_Z12parse_configPKc", False),  # free function, no class scope
+]
+
+
+@pytest.mark.parametrize(("symbol", "stdlib"), _INSTANTIATIONS)
+@pytest.mark.parametrize("side", ["old", "new"])
+def test_a_weak_stdlib_instantiation_is_out_of_scope(
+    symbol: str, stdlib: bool, side: str
+) -> None:
+    weak = _cov(_elf(symbol, "weak", side))
+    assert weak.out_of_scope is stdlib
+    assert weak.scope_reason == (
+        "dependency_template_instantiation" if stdlib else None
+    )
+    # A strong (explicitly instantiated, exported) copy is the library's surface.
+    assert _cov(_elf(symbol, "global", side)).residual
+    # For the C++ runtime library itself, std:: is its own surface.
+    assert _cov(_elf(symbol, "weak", side), exclude_stdlib_namespaces=False).residual
+
+
+def test_a_binding_change_to_strong_keeps_the_instantiation_in_scope() -> None:
+    symbol = "_ZNSt10shared_ptrIN5mylib4implEED1Ev"
+    diff = SurfaceDifference(
+        ("binary", "elf.symbols", symbol),
+        "binding",
+        {"name": symbol, "binding": "weak"},
+        {"name": symbol, "binding": "global"},
+    )
+    assert _cov(diff).residual

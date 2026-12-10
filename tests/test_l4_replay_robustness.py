@@ -127,9 +127,11 @@ def test_malformed_castxml_output_is_a_per_unit_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, payload: str
 ) -> None:
     from abicheck.buildsource.source_extractors import castxml as castxml_mod
+    from abicheck.extract.headers.castxml import probe
 
     extractor = CastxmlSourceExtractor()
     monkeypatch.setattr(extractor, "available", lambda: True)
+    monkeypatch.setattr(probe, "_castxml_help", lambda _: (0, ""))
 
     def _castxml_writes_payload(argv: tuple[str, ...]) -> bool:
         # The one castxml call writes its XML to the -o path; the payload is

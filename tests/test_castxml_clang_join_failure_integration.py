@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """castxml with a failed clang join: the public compare reads ``partial``.
 
-castxml writes a vector, ``_Complex`` or ``_BitInt`` type as one literal
+Legacy CastXML writes a vector, ``_Complex`` or ``_BitInt`` type as one literal
 ``Unimplemented`` node; the clang join supplies its spelling. When that join
 failed (no clang, a clang parse error) both sides spelled every such type
 ``Unimplemented``, and a real ABI break -- ``float _Complex`` ->
@@ -25,6 +25,7 @@ from click.testing import CliRunner
 
 from abicheck.cli import main
 from abicheck.errors import SnapshotError
+from abicheck.storage.castxml_xml import parse_castxml_text
 
 pytestmark = [
     pytest.mark.integration,
@@ -45,6 +46,28 @@ _CASES = [
     ),
     ("bitint", "_BitInt(8)", "_BitInt(16)"),
 ]
+
+
+def _has_native_type(tmp_path: Path, declaration: str) -> bool:
+    header = tmp_path / "native-probe.h"
+    header.write_text(f"typedef {declaration} Argument;\n")
+    result = subprocess.run(
+        [
+            "castxml",
+            "--castxml-output=1",
+            "-x",
+            "c",
+            "-std=c2x",
+            str(header),
+            "-o",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    root = parse_castxml_text(result.stdout)
+    return any(node.tag in {"ComplexType", "BitIntType", "VectorType"} for node in root)
 
 
 def _build(root: Path, side: str, ptype: str) -> tuple[Path, Path]:
@@ -105,6 +128,11 @@ def test_failed_clang_join_never_reads_clean(
     monkeypatch.setattr(vj, "clang_header_dump", clang_fails)
     exit_code, report = _compare(tmp_path, old_t, new_t)
     assurance = report["analysis_assurance"]
+    if _has_native_type(tmp_path, old_t):
+        assert report["verdict"] == "BREAKING", report.get("changes")
+        assert assurance["status"] == "complete"
+        assert exit_code == 4
+        return
     # The break itself is unobservable here (another detector may still see a
     # side effect); what must not happen is a ``complete`` claim.
     assert report["verdict"] != "BREAKING"
@@ -137,6 +165,8 @@ def test_failed_join_snapshot_is_not_served_to_a_later_working_run(
     import abicheck.extract.headers.castxml.vector_join as vj
 
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    if _has_native_type(tmp_path, _CASES[0][1]):
+        pytest.skip("native XML spells complex types without the Clang join")
     real = vj.clang_header_dump
 
     def clang_fails(*args: object, **kwargs: object) -> None:

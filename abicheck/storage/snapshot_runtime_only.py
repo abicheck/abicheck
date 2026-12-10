@@ -95,6 +95,7 @@ RUNTIME_ONLY_SNAPSHOT_FIELDS: Final[Mapping[str, str]] = MappingProxyType(
         "enum_using_bindings": "persisted in the debug section extension fact abicheck.enum_using_bindings",
         "cxx_witnessed_base_members": "persisted in the declarations extension fact abicheck.cxx_witnessed_base_members",
         "public_record_reexports": "persisted in the debug section extension fact abicheck.public_record_reexports",
+        "castxml_source_contracts": "persisted in the debug section extension fact abicheck.castxml_source_contracts",
         "module_reexports": "persisted in the debug section extension fact abicheck.module_reexports",
         "cxx_template_defaults": (
             "never a document key: the writer stores it as the debug section's "

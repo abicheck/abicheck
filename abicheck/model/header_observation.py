@@ -55,6 +55,7 @@ class ClangAstTables:
 
     extraction_provenance: dict[str, Any] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
+    castxml_source_contracts: dict[str, str] | None = None
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
     public_record_reexports: dict[str, str] | None = None
 
@@ -77,6 +78,7 @@ class ClangAstTables:
             "lambda_call_static": self.lambda_call_static,
             "lambda_call_kinds": self.lambda_call_kinds,
             "enum_using_bindings": self.enum_using_bindings,
+            "castxml_source_contracts": self.castxml_source_contracts,
             "module_reexports": self.module_reexports,
             "public_record_reexports": self.public_record_reexports,
         }

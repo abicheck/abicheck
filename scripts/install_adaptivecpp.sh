@@ -13,11 +13,7 @@ if [ -x "$PREFIX/bin/acpp" ] && [ -e "${installed[0]}" ]; then
 fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-# Match the pinned bootstrap in install_dpcpp.sh.
-curl --proto '=https' --proto-redir '=https' -fsSL --retry 4 \
-  https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-linux-64 -o "$work/micromamba"
-printf '%s  %s\n' 701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd "$work/micromamba" | sha256sum -c - >&2
-chmod +x "$work/micromamba"
+"$(dirname "${BASH_SOURCE[0]}")/download_micromamba_linux64.sh" "$work/micromamba"
 "$work/micromamba" create -y -q -r "$work/root" -p "$PREFIX" -c conda-forge \
   "adaptivecpp=$VERSION=cpu_llvm19*" >&2
 echo "$PREFIX/bin"

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .castxml_source_contracts import CASTXML_SOURCE_CONTRACTS
 from .extension_fact_catalog import (
     CLASS_TEMPLATE_DEFINED,
     CLASS_TEMPLATE_MIN_ARGS,
@@ -29,6 +30,7 @@ HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("lambda_call_static", LAMBDA_CALL_STATIC),
     ("lambda_call_kinds", LAMBDA_CALL_KINDS),
     ("cxx_concept_constraints", CXX_CONCEPT_CONSTRAINTS),
+    ("castxml_source_contracts", CASTXML_SOURCE_CONTRACTS),
     ("cxx_deduction_guides", CXX_DEDUCTION_GUIDES),
     ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),
     ("class_template_defined", CLASS_TEMPLATE_DEFINED),

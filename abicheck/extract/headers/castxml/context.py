@@ -118,6 +118,7 @@ class CastxmlParserContext:
         #: Vector ``Unimplemented`` node id -> clang-derived spelling
         #: (``vector_spellings``); empty when no vector node was resolved.
         self.vector_spellings: dict[str, str] = {}
+        self.native_pack_index_types = False
         self.pack_callback_returns = _pack_callback_returns(root)
         #: Schema v69: whether a plain ``char`` is unsigned under the compiler
         #: the header parse used (``abi_fundamental.probe_plain_char_unsigned``);
@@ -198,6 +199,10 @@ class CastxmlParserContext:
         # one of these, not just the primary -- see collect_virtual_methods.
         self.vtable_slot_extra_roots: dict[str, list[int | str]] = {}
 
+    @property
+    def has_pack_index_types(self) -> bool:
+        return self.native_pack_index_types or bool(self.vector_spellings)
+
     def build_id_map(self) -> None:
         """Build the id map, the virtual-method index, and the tag-grouped
         element lists ``parse_functions()``/``parse_types()``/etc. use.
@@ -214,6 +219,7 @@ class CastxmlParserContext:
         colliding with a real ``q::V`` and disagreeing with ``SemanticIR``,
         which rejects the whole dump.
         """
+        self.native_pack_index_types = self.root.find("PackIndexingType") is not None
         for el in self.root:
             eid = el.get("id")
             if eid:

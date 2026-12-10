@@ -541,6 +541,7 @@ def merge_fragments(
     merged_ast_toolchain = merge_ast_toolchain(ordered)
     # Merge complete forms before projecting staticness so conflicts stay visible.
     lambda_calls = merge_public_tables(t.lambda_call_kinds for t in ordered)
+    enum_bindings = representative.enum_using_bindings if len(ordered) == 1 else None
     return MergedTuFragments(
         functions=functions,
         variables=variables,
@@ -576,9 +577,10 @@ def merge_fragments(
         cxx_deduction_guides=merge_public_tables(
             t.cxx_deduction_guides for t in ordered
         ),
-        enum_using_bindings=representative.enum_using_bindings
-        if len(ordered) == 1
-        else None,
+        enum_using_bindings=enum_bindings,
+        castxml_source_contracts=merge_public_tables(
+            t.castxml_source_contracts for t in ordered
+        ),
         module_reexports=merged_module_reexports(ordered),
         public_record_reexports=merge_public_tables(
             fragment.public_record_reexports or {} for fragment in ordered

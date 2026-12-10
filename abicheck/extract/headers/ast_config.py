@@ -45,14 +45,11 @@ from ..header_ast_cache_producers import (
 from .clang_header_argv import HeaderCompileContext, render_clang_header_argv
 from .source_identifiers import identifier_tokens
 
-#: Bumped once (Codex review, fresh evidence, P2): a pre-existing on-disk
-#: entry an OLDER binary wrote for a self-healed C-to-C++ dump was stored
-#: under the pre-retry (C-mode) key -- exactly the key this hash still
-#: computes for the identical input -- so it would otherwise stay silently
-#: reachable and reintroduce the stale `resolved_force_cpp=False` bug the
-#: write-side key fix (see `extract.headers.clang.backend.clang_header_dump`) closes only for
-#: entries written from here on. Bump again if the clang cache format ever
-#: changes in some other incompatible way.
+#: Bumped once (Codex review, P2): an OLDER binary stored self-healed C-to-C++
+#: dumps under the pre-retry (C-mode) key this hash still computes, which would
+#: keep the stale `resolved_force_cpp=False` bug reachable after the write-side
+#: key fix in `extract.headers.clang.backend.clang_header_dump`. Bump again if
+#: the clang cache format changes incompatibly.
 #: Bumped to 4 when every clang AST pass started receiving
 #: `CLANG_GCC_HEADER_COMPAT_DEFINES`: an entry written before could hold an
 #: AST clang only partially recovered from GCC's `omp.h`.
@@ -120,6 +117,7 @@ def _cache_key(
     invocation_tool: tuple[str, ...] = (),
     castxml_templates: bool = False,
     probe_header_roots: tuple[str, ...] = (),
+    castxml_features: tuple[str, ...] = (),
 ) -> str:
     if backend == "castxml":
         return _castxml_store_key(
@@ -141,6 +139,7 @@ def _cache_key(
             force_cpp20=force_cpp20,
             invocation_tool=invocation_tool,
             castxml_templates=castxml_templates,
+            castxml_features=castxml_features,
         )
     h = hashlib.sha256()
     h.update(f"backend={backend}".encode())
@@ -260,6 +259,7 @@ def _castxml_store_key(
     force_cpp20: bool,
     invocation_tool: tuple[str, ...],
     castxml_templates: bool,
+    castxml_features: tuple[str, ...],
 ) -> str:
     """The castxml entry key: a content-addressed parse-store key (Phase 6).
 
@@ -313,6 +313,7 @@ def _castxml_store_key(
                 force_cpp20=force_cpp20,
                 system_includes=system_includes,
                 castxml_templates=castxml_templates,
+                castxml_features=castxml_features,
             )
         )
     return content_key(parts)
@@ -353,6 +354,7 @@ def _invocation_digest(
     force_cpp20: bool,
     system_includes: tuple[str, ...],
     castxml_templates: bool = False,
+    castxml_features: tuple[str, ...] = (),
 ) -> str:
     """Hash the aggregate header and command line a run would use.
 
@@ -383,13 +385,18 @@ def _invocation_digest(
     else:
         cc_bin, cc_id, castxml_bin = tool
         preamble = Path("<abicheck-preamble>") / PREAMBLE_FILENAME
-        text = castxml_aggregate_text(headers, preamble) + CASTXML_HEADER_PREAMBLE
+        module = clang_module_input(headers) if force_cpp else None
+        text = (
+            ""
+            if module
+            else castxml_aggregate_text(headers, preamble) + CASTXML_HEADER_PREAMBLE
+        )
         argv = _build_castxml_command(
             cc_bin,
             cc_id,
             list(extra_includes),
             Path("<abicheck-out.xml>"),
-            agg,
+            module or agg,
             sysroot=sysroot,
             nostdinc=nostdinc,
             gcc_options=gcc_options,
@@ -398,6 +405,7 @@ def _invocation_digest(
             force_cpp20=force_cpp20,
             castxml_bin=castxml_bin,
             castxml_templates=castxml_templates,
+            castxml_features=castxml_features,
         )
     h = hashlib.sha256(text.encode())
     h.update("\0".join(argv).encode())
@@ -693,15 +701,15 @@ def _build_castxml_command(
     force_cpp20: bool = False,
     castxml_bin: str = "castxml",
     castxml_templates: bool = False,
+    castxml_features: tuple[str, ...] = (),
 ) -> list[str]:
     """Build the castxml command line."""
     # CastXML needs its language-specific compiler-emulation id in C mode.
     # ``gnu`` + ``-x c`` can inject C++ _Float* approximations into C;
     # ``gnu-c`` avoids that. Parentheses preserve an explicit g++ path/prefix.
     castxml_cc_id = "gnu-c" if not force_cpp and cc_id == "gnu" else cc_id
-    # Built as the arguments castxml's own parser sees; the emulated compiler
-    # gets the subset that changes its predefined macros or system search
-    # path (`extract.castxml_compiler_emulation`), so the two agree on the
+    # The emulated compiler receives the subset affecting macros and include
+    # paths, so it agrees with CastXML's parser on the
     # language standard, sysroot and target. For C this always includes
     # `-x c`, which is what the `gnu-c` group has always carried.
     cmd: list[str] = []
@@ -714,12 +722,8 @@ def _build_castxml_command(
         cmd += ["-nostdinc"]
     if gcc_options:
         cmd += split_gcc_options(gcc_options)
-    # Repeatable --compiler-option: each value is one literal compiler argument,
-    # appended verbatim (no shlex split) so a flag whose value contains
-    # whitespace survives intact and identically on POSIX and Windows.
-    # Dropped when an entry duplicates a directory already emitted above via
-    # `extra_includes` — see `drop_include_tokens_duplicating_paths`'s own
-    # docstring for why this can otherwise happen and what it broke.
+    # Preserve each --compiler-option argument verbatim on POSIX and Windows,
+    # dropping include paths already supplied through extra_includes.
     cmd += drop_include_tokens_duplicating_paths(gcc_option_tokens, cmd)
 
     explicit_std = has_explicit_std(gcc_options, gcc_option_tokens)
@@ -747,6 +751,7 @@ def _build_castxml_command(
         castxml_bin,
         "--castxml-output=1",
         *(["--castxml-templates=1"] if force_cpp and castxml_templates else []),
+        *(flag for flag in castxml_features if flag not in cmd),
         f"--castxml-cc-{castxml_cc_id}",
         *emulated_compiler_command(cc_bin, castxml_cc_id, cmd),
         *cmd,

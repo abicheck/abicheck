@@ -67,6 +67,7 @@ from ..ast_config import (
     _build_castxml_command,
     _cache_key,
     _resolve_compiler_binary,
+    clang_module_input,
 )
 from ..backend_protocol import HeaderParseRequest
 from ..clang.abi_target import compile_binary_abi_tokens, exported_cxx_abi
@@ -90,12 +91,19 @@ from .probe import (
     _castxml_cpp_retry_allowed,
     _validate_castxml_output,
     castxml_dump_excluding_unparseable,
+    castxml_source_options,
+    castxml_supports_native_template_evidence,
     castxml_supports_templates,
     check_scan_deadline,
     record_unparseable_headers,
     run_castxml,
 )
-from .variable_template_join import join_variable_templates
+from .source_contracts import mark_source_contracts, native_options as _native_options
+from .template_evidence import NATIVE_TEMPLATE_EVIDENCE
+from .variable_template_join import (
+    attach_native_variable_templates,
+    join_variable_templates,
+)
 from .vector_join import join_vector_spellings
 
 # The orchestrator's logger name, kept from before the move.
@@ -257,8 +265,7 @@ def castxml_dump(
     check between attempts. Both are injected, not patched:
     :class:`CastxmlBackend` passes its own.
     """
-    # One ``-I`` spelling per root for the acquisition key; see
-    # ``clang_header_dump``.
+    # One ``-I`` spelling per root for the acquisition key (``clang_header_dump``).
     extra_includes = absolutize_include_roots(list(extra_includes))
     castxml_bin = _resolve_gated_castxml_bin(castxml_bin)
     if _selected_tool_out is not None:
@@ -270,6 +277,16 @@ def castxml_dump(
     # The key, coordinated producer and parse must share the same probe result.
     if _template_capability is None and force_cpp:
         _template_capability = castxml_supports_templates(castxml_bin)
+    native_template_evidence = (
+        not _probe_only
+        and bool(_template_capability)
+        and castxml_supports_native_template_evidence(castxml_bin)
+    )
+    source_options = (
+        ()
+        if _probe_only
+        else castxml_source_options(castxml_bin, interface=not force_cpp)
+    )
     force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
     resolved_compiler = compiler
     if not force_cpp and not gcc_path and not gcc_prefix:
@@ -308,13 +325,13 @@ def castxml_dump(
             force_cpp20=force_cpp20,
             invocation_tool=(cc_bin, cc_id, castxml_bin),
             castxml_templates=bool(_template_capability),
+            castxml_features=_native_options(source_options, native_template_evidence),
         )
 
     # A probe needs no cache key or supplementary Clang parse.
     key = "" if _probe_only else _make_key()
 
-    # CastXML's own driver is unchanged. The joined AST and the Clang
-    # sidecars must also distinguish the effective target of the side passes.
+    # The Clang sidecars key on the effective target of their passes.
     clang_tokens = (
         gcc_option_tokens
         if _probe_only
@@ -336,6 +353,9 @@ def castxml_dump(
     joined_key = _joined_ast_key(key, force_cpp, clang_tokens)
 
     def _with_clang_facts(root: Element, parsed_cpp: bool) -> Element:
+        mark_source_contracts(root, source_options)
+        if parsed_cpp and native_template_evidence:
+            root.set(NATIVE_TEMPLATE_EVIDENCE, "1")
         sidecar_key = _joined_ast_key(key, parsed_cpp, clang_tokens)
         clang_inputs: dict[str, Any] = {
             "headers": headers,
@@ -353,7 +373,9 @@ def castxml_dump(
         }
         joined = join_vector_spellings(root, sidecar_key, **clang_inputs)
         joined = join_variable_templates(joined, sidecar_key, **clang_inputs)
-        return join_clang_semantics(joined, sidecar_key, **clang_inputs)
+        return join_clang_semantics(
+            attach_native_variable_templates(joined), sidecar_key, **clang_inputs
+        )
 
     if (
         _expected_acquisition_key is not None
@@ -362,9 +384,7 @@ def castxml_dump(
         raise SnapshotError("header inputs changed before CastXML acquisition started")
     store = ast_cache_store(key, "castxml")
     if not _probe_only and not _coordinated and ast_acquisition_active():
-        # Same ordering rule (and reason) as the clang backend above; waiters
-        # also get the producer's `(resolved_compiler, force_cpp)` selection.
-
+        # Waiters also get the producer's resolved compiler and language.
         def _produce() -> tuple[Element, tuple[str, bool], tuple[str, CxxAbiTarget]]:
             produced_meta: list[tuple[str, bool]] = []
             produced_key: list[tuple[str, CxxAbiTarget]] = []
@@ -450,6 +470,9 @@ def castxml_dump(
                 gcc_option_tokens=gcc_option_tokens,
                 force_cpp=force_cpp,
                 castxml_templates=bool(_template_capability),
+                castxml_features=_native_options(
+                    source_options, native_template_evidence
+                ),
                 castxml_bin=castxml_bin,
                 run=run,
                 dep_args=parse_deps.args,
@@ -467,6 +490,12 @@ def castxml_dump(
                 "select this directly and silence this warning."
             )
             try:
+                retry_templates = castxml_supports_templates(castxml_bin)
+                retry_native_evidence = (
+                    not _probe_only
+                    and retry_templates
+                    and castxml_supports_native_template_evidence(castxml_bin)
+                )
                 root = _run_castxml_attempt(
                     cc_bin,
                     cc_id,
@@ -478,20 +507,19 @@ def castxml_dump(
                     gcc_options=gcc_options,
                     gcc_option_tokens=gcc_option_tokens,
                     force_cpp=True,
-                    castxml_templates=castxml_supports_templates(castxml_bin),
+                    castxml_templates=retry_templates,
+                    castxml_features=_native_options(
+                        source_options, retry_native_evidence
+                    ),
                     castxml_bin=castxml_bin,
                     run=run,
                     dep_args=parse_deps.args,
                     outcome_only=_probe_only,
                 )
                 final_force_cpp = True
+                native_template_evidence = retry_native_evidence
             except SnapshotError as retry_exc:
-                # Both modes failed — surface the originally requested C-mode
-                # error (and its hint), not the fallback's, so the diagnostic
-                # matches what the user asked for. Mark it as a failed
-                # language-mode retry and carry the retry's diagnostics, so
-                # the unparseable-header fallback can still attribute it to
-                # a header instead of treating it as a toolchain failure.
+                # Keep the original C error and its fallback attribution.
                 primary.language_retry_failed = True
                 primary.attribution_stderr = getattr(retry_exc, "stderr", None) or str(
                     retry_exc
@@ -554,41 +582,25 @@ def _run_castxml_attempt(
     gcc_option_tokens: tuple[str, ...] = (),
     force_cpp: bool,
     castxml_templates: bool = False,
+    castxml_features: tuple[str, ...] = (),
     castxml_bin: str = "castxml",
     run: CastxmlRunner = run_castxml,
     dep_args: Callable[[], list[str]] = list,
     outcome_only: bool = False,
 ) -> Element:
-    """Run one castxml invocation in a fixed language mode and parse its output.
-
-    *outcome_only* (an unparseable-header probe) keeps the failure checks but
-    neither parses the XML nor replays the preprocessor for calling
-    conventions: a probe discards its root, and those two steps were most of
-    a cold oneDAL probe's Python time. A probe that exits 0 with unreadable
-    XML would only fail with a non-header-specific error, which the search
-    ignores anyway.
-
-    Writes the aggregate ``#include`` header (``.h`` for C, ``.hpp`` for C++),
-    builds and runs the castxml command, and validates the result. Raises
-    :class:`SnapshotError` on a non-zero exit, a timeout, or empty/invalid XML —
-    leaving *out_xml* in place on success so the caller can cache it. The agg
-    header is always cleaned up. Factored out of :func:`_castxml_dump` so the
-    C→C++ fallback (G16/A3) can re-run with a different mode without duplicating
-    the run/validate plumbing.
-    """
-    # Detect C++20 concept / requires syntax — castxml's default standard
-    # (typically C++17) rejects these, so we override it. Only in C++ mode.
+    """Parse one language mode, skipping XML and preprocessing for probes."""
     force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
     agg_ext = ".hpp" if force_cpp else ".h"
 
-    agg_path = write_castxml_aggregate(headers, agg_ext)  # rmtree'd in `finally`
+    module = clang_module_input(headers) if force_cpp else None
+    aggregate = write_castxml_aggregate(headers, agg_ext)
 
     cmd = _build_castxml_command(
         cc_bin,
         cc_id,
         extra_includes,
         out_xml,
-        agg_path,
+        module or aggregate,
         sysroot=sysroot,
         nostdinc=nostdinc,
         gcc_options=gcc_options,
@@ -596,10 +608,10 @@ def _run_castxml_attempt(
         force_cpp=force_cpp,
         force_cpp20=force_cpp20,
         castxml_templates=castxml_templates,
+        castxml_features=castxml_features,
         castxml_bin=castxml_bin,
     )
-    # The depfile request rides only on the parse run, not on the
-    # preprocessed-text replays derived from *cmd* below.
+    # Only the parse requests a depfile.
     parse_cmd = [*cmd[:-1], *dep_args(), cmd[-1]]
 
     try:
@@ -631,11 +643,11 @@ def _run_castxml_attempt(
             result, out_xml, headers, force_cpp, castxml_bin=castxml_bin
         )
         _record_calling_convention_macros(
-            root, cmd, out_xml, agg_path.parent, run, headers
+            root, cmd, out_xml, aggregate.parent, run, headers
         )
         return root
     finally:
-        shutil.rmtree(agg_path.parent, ignore_errors=True)
+        shutil.rmtree(aggregate.parent, ignore_errors=True)
 
 
 def _record_calling_convention_macros(
@@ -646,12 +658,7 @@ def _record_calling_convention_macros(
     run: CastxmlRunner,
     headers: Sequence[Path] = (),
 ) -> None:
-    """Attach the preprocessed text of the declarations spelling a calling
-    convention to *root* and to *out_xml* (so the cached AST keeps it); see
-    :mod:`.preprocessed_text`. The same run's surviving lines also decide
-    which public-header declarations the configuration excluded
-    (:mod:`..preprocessor_branches`). A failed preprocess run leaves both
-    untouched."""
+    """Store calling conventions and excluded declarations from preprocessing."""
     present: dict[str, set[int]] = {}
     defined: set[str] = set()
     table = resolve_preprocessed_text(
@@ -751,6 +758,7 @@ class CastxmlBackend:
             plain_char_unsigned=plain_char,
             target_triple=triple,
             is_cxx=bool(selected_meta and selected_meta[-1][1]),
+            module_input=clang_module_input(r.headers),
         )
         for gap in join_gaps(xml_root):
             note_parser_limitation(parser, gap)

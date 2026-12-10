@@ -36,6 +36,10 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED,
     ChangeKind.FORTRAN_MODULE_RECORD_COMPONENTS_CHANGED,
     ChangeKind.FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED,
+    # Exercised by test_castxml_source_contract_use.py.
+    ChangeKind.CTOR_EXPLICIT_CONDITION_CHANGED,
+    ChangeKind.VARIABLE_TEMPLATE_PATTERN_CHANGED,
+    ChangeKind.MODULE_DECLARATION_VISIBILITY_CHANGED,
     # tests/test_runtime_requirements.py
     ChangeKind.SANITIZER_RUNTIME_REQUIRED,
     ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,

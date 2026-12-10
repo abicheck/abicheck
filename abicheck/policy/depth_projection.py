@@ -444,6 +444,7 @@ def _strip_header_and_above_evidence(
     snap.class_template_defined = None
     snap.cxx_witnessed_base_members = None
     snap.module_reexports = snap.public_record_reexports = None
+    snap.castxml_source_contracts = None
     snap.cxx_concept_header_scan = None
     snap.scope_fallback = None
     snap.cxx_deduction_guides = None

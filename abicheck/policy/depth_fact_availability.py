@@ -62,6 +62,7 @@ _BELOW_HEADERS = _BELOW_BUILD | {
     "cxx_deduction_guides",
     "module_reexports",
     "public_record_reexports",
+    "castxml_source_contracts",
     "from_headers",
     "declarations.types",
     "declarations.enums",

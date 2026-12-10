@@ -74,7 +74,6 @@ from abicheck.workflows.dump.cache import api as dump_cache_api
 from tests._abicheck_subprocess import abicheck_command
 
 # ── coverage table: every inventoried site -> the cell that bypasses it ─────
-#
 # A value naming a cell is a *checked* claim: that cell asserts the site's
 # bypass was actually called during its reference run. ``UNCOVERED: ...``
 # records why no cell reaches the site today.
@@ -134,6 +133,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.extract.headers.toolchain::memoized::_executable_sha256": H,
     "abicheck.extract.headers.toolchain::memoized::_probe_default_language_standard": H,
     "abicheck.extract.headers.castxml.probe::memoized::_castxml_help": H,
+    "abicheck.extract.headers.castxml.probe::memoized::castxml_supports_native_template_evidence": "UNCOVERED: the H5 header cell uses C; tests/test_castxml_native_template_evidence.py checks the C++ probe with reference mode and binary replacement",
     "abicheck.extract.headers.toolchain::memoized::_tool_target_triple": H,
     "abicheck.extract.headers.toolchain::memoized::_tool_version_output": H,
     "abicheck.elf_symbol_filter::memoized::is_abi_relevant_elf_symbol": B,

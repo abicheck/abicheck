@@ -46,6 +46,7 @@ from ..detector_registry import registry
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.concept_constraint import (
+    NATIVE_TEXT_CONSTRAINTS,
     classify_constraint_change,
     conjunctive_atoms,
     constraint_digest,
@@ -102,6 +103,9 @@ def diff_concept_constraint_tables(
     """The concept-constraint findings between two recorded tables."""
     if old is None or new is None:
         return []
+    written = NATIVE_TEXT_CONSTRAINTS in old
+    if written != (NATIVE_TEXT_CONSTRAINTS in new):
+        return []
     old_concepts, new_concepts = _concept_atoms(old), _concept_atoms(new)
     changes: list[Change] = []
     for key in sorted(old.keys() - new.keys()):
@@ -122,7 +126,11 @@ def diff_concept_constraint_tables(
             # A template naming the same concept-ids is unchanged here even
             # when a concept body changed: that concept's finding reports it.
             continue
-        old_atoms, new_atoms = conjunctive_atoms(before), conjunctive_atoms(after)
+        old_atoms, new_atoms = (
+            (None, None)
+            if written
+            else (conjunctive_atoms(before), conjunctive_atoms(after))
+        )
         kind_, subject = split_table_key(key)
         if kind_ in {"template", "lambda"}:
             if old_atoms is not None and new_atoms is not None:

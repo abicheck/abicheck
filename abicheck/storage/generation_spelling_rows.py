@@ -42,8 +42,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     8: GenerationSpellingChange("#1712 dependent-member defaults moved to gen 9."),
     9: GenerationSpellingChange(
         "c23a9ad57 (#1712): class-template parameter defaults recorded as a "
-        "new template_param_defaults fact (clang records, castxml header "
-        "scan) -- previously absent, not respelled"
+        "new template_param_defaults fact (clang records, castxml header scan) -- previously absent, not respelled"
     ),
     10: GenerationSpellingChange(
         "1fc6c46c5 (#1720): ElfSymbol.origin_lib attributes std template "
@@ -51,8 +50,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     11: GenerationSpellingChange(
         "34c66d618 (#1745): clang records non-type and template-template "
-        "parameter defaults (template_default_spelling.py) where the fact "
-        "was absent before -- new values, not respelled ones"
+        "parameter defaults (template_default_spelling.py) where the fact was absent before -- new values, not respelled ones"
     ),
     12: GenerationSpellingChange(
         "2be210ea9 (#1754): clang records function-template default "
@@ -794,7 +792,9 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     140: GenerationSpellingChange("SYCL kernel facts and AdaptiveCpp header ASTs."),
     141: GenerationSpellingChange("Capture DPC++ image aspect numbering."),
     142: GenerationSpellingChange("Re-dump for C++ deduction guides."),
-    143: GenerationSpellingChange("Deduction guide details and standalone SPIR-V."),
-    144: GenerationSpellingChange("Record constants from unnamed public enums."),
-    145: GenerationSpellingChange("Read link names from regular COFF archives."),
+    143: GenerationSpellingChange("CastXML native template and exception facts."),
+    144: GenerationSpellingChange("Native CastXML source and constant facts."),
+    145: GenerationSpellingChange("Deduction guide details and standalone SPIR-V."),
+    146: GenerationSpellingChange("Record constants from unnamed public enums."),
+    147: GenerationSpellingChange("Read link names from regular COFF archives."),
 }

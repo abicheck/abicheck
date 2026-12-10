@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (465 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (468 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -63,6 +63,7 @@ One row per `ChangeKind` (465 total). Columns fuse the verdict partition (`check
 | `cpo_kind_changed` | breaking | `BREAKING` | `error` | L2 | `cpo_kind_changed` | [case88](examples/case88_cpo_kind_changed.md) |
 | `cpu_dispatch_isa_dropped` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `cpu_dispatch_isa_dropped` | [case83](examples/case83_cpu_dispatch_isa_dropped.md) |
 | `ctor_explicit_added` | api_break | `API_BREAK` | `warning` | L2 | `ctor_explicit_added` | [case106](examples/case106_ctor_became_explicit.md) |
+| `ctor_explicit_condition_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `ctor_explicit_condition_changed` | — |
 | `ctor_explicit_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `ctor_explicit_removed` | — |
 | `ctor_overload_ambiguity_risk` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `ctor_overload_ambiguity_risk` | — |
 | `cxx_standard_floor_raised` | api_break | `API_BREAK` | `warning` | unspecified | `cxx_standard_floor_raised` | — |
@@ -220,6 +221,7 @@ One row per `ChangeKind` (465 total). Columns fuse the verdict partition (`check
 | `macos_deployment_target_raised` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `macos_deployment_target_raised` | — |
 | `mandatory_template_param_added` | api_break | `API_BREAK` | `warning` | unspecified | `mandatory_template_param_added` | — |
 | `method_access_changed` | api_break | `API_BREAK` | `warning` | L2 | `method_access_changed` | [case34](examples/case34_access_level.md) |
+| `module_declaration_visibility_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_declaration_visibility_changed` | — |
 | `module_reexport_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_reexport_added` | — |
 | `module_reexport_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_reexport_removed` | — |
 | `musllinux_glibc_dependency_detected` | breaking | `BREAKING` | `error` | L0 | `musllinux_glibc_dependency_detected` | — |
@@ -451,6 +453,7 @@ One row per `ChangeKind` (465 total). Columns fuse the verdict partition (`check
 | `var_type_changed` | breaking | `BREAKING` | `error` | L1 | `var_type_changed` | [case11](examples/case11_global_var_type.md) |
 | `var_value_changed` | quality | `COMPATIBLE` | `warning` | unspecified | `var_value_changed` | — |
 | `var_visibility_changed` | breaking | `BREAKING` | `error` | L0 | `var_visibility_changed` | — |
+| `variable_template_pattern_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `variable_template_pattern_changed` | — |
 | `vector_abi_changed` | breaking | `BREAKING` | `error` | unspecified | `vector_abi_changed` | — |
 | `version_script_missing` | quality | `COMPATIBLE` | `warning` | unspecified | `version_script_missing` | — |
 | `versioned_symbol_scheme_detected` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `versioned_symbol_scheme_detected` | [case141](examples/case141_versioned_symbol_scheme.md) |
