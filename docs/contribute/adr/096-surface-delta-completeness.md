@@ -285,6 +285,18 @@ values (`case124`), parameter defaults (`case32`), vtable slot contents
 (`case185`), ELF header fields (`osabi`, `has_stack_canary`), RTTI base
 access (`case72`) and a template-specialization record (`case109`).
 
+**2026-12-10, scope-aware name matching.** A finding name used to match
+any entity sharing its leaf (`a::Widget` explained `b::Widget`'s members,
+and a leaf cut at a `::` inside template arguments matched `c>`). Matching
+now compares top-level scope components with template arguments kept
+(`compare/surface_names.py`): a finding's name matches an entity when it is
+a scope suffix of the entity's name, and a member composes with its record
+(`enum:Color` / `BLUE` is `Color::BLUE`). Only an unqualified finding still
+matches by leaf. On the catalog the residual is unchanged (the same 34
+differences; named 1210, owner 74), so no catalog pair relied on a false
+leaf match; the rule closes the class for libraries that reuse a name
+across namespaces.
+
 ## Alternatives considered
 
 - **Only add more detectors.** Never reaches a guarantee: without an

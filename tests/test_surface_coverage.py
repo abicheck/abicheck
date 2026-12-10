@@ -218,7 +218,7 @@ _THUNKS = [
 
 @pytest.mark.parametrize(("symbol", "owner"), _THUNKS)
 def test_a_thunk_belongs_to_the_class_it_adjusts_into(symbol: str, owner: str) -> None:
-    assert owner_names(_sym(symbol)) == {owner, owner.rsplit("::", 1)[-1]}
+    assert owner_names(_sym(symbol)) == {owner}
     record = _change("type_size_changed", owner.rsplit("::", 1)[-1])
     assert _rule(_sym(symbol), record) == "owner"
 
@@ -440,3 +440,55 @@ def test_a_type_the_public_closure_does_not_reach_is_out_of_scope(
 def test_a_typedef_entry_is_never_judged_by_the_type_closure() -> None:
     diff = _decl("typedefs.InternalStats", None, "int")
     assert _cov(diff, nonpublic_types={"InternalStats"}).residual
+
+
+# --- Scope-aware name matching (surface_names) -----------------------------
+
+_FIELD = SurfaceDifference(
+    ("declarations", "enums", "enum:b::Color", "members", "BLUE"), "value", 1, 2
+)
+
+
+@pytest.mark.parametrize(
+    ("diff", "change", "rule"),
+    [
+        # a qualified finding names only its own scope
+        (_fn("_ZN1b6Widget1fEv"), _change("type_added", "a::Widget"), None),
+        (_fn("_ZN1b6Widget1fEv"), _change("type_added", "b::Widget"), "owner"),
+        # an unqualified finding carries no scope to tell entities apart
+        (_fn("_ZN1b6Widget1fEv"), _change("type_added", "Widget"), "owner"),
+        # a member named relative to its record composes with the chain
+        (_FIELD, _change("enum_member_value_changed", "Color::BLUE"), "named"),
+        (_FIELD, _change("enum_member_value_changed", "b::Color::BLUE"), "named"),
+        (_FIELD, _change("enum_member_value_changed", "a::Color::BLUE"), None),
+        (_FIELD, _change("enum_member_value_changed", "Color::GREEN"), None),
+    ],
+)
+def test_a_qualified_finding_never_explains_another_scope(
+    diff: SurfaceDifference, change: SimpleNamespace, rule: str | None
+) -> None:
+    assert _rule(diff, change) == rule
+
+
+def _tmpl(args: str) -> SurfaceDifference:
+    return SurfaceDifference(("types", "types", f"type:ns::desc<{args}>"), "", None, {})
+
+
+@pytest.mark.parametrize(
+    ("args", "finding", "rule"),
+    [
+        # a bare template-id finding names its specialization in any scope ...
+        ("m::a, t::c", "desc<m::a, t::c>", "named"),
+        ("m::a, t::c", "ns::desc<m::a,t::c>", "named"),
+        ("f, d<f>", "ns::desc<f, d<f> >", "named"),
+        # ... never a sibling specialization of the same template
+        ("m::a, t::c", "desc<m::b, t::c>", None),
+        ("f, d<f>", "desc<f, d<double> >", None),
+        # the ``::`` inside an argument is not a scope boundary
+        ("m::a, t::c", "c>", None),
+    ],
+)
+def test_template_arguments_are_part_of_the_name(
+    args: str, finding: str, rule: str | None
+) -> None:
+    assert _rule(_tmpl(args), _change("type_added", finding)) == rule

@@ -24,6 +24,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from abicheck.compare.surface_names import name_key
 from abicheck.model.synthetic_key import is_synthetic_dtor_key
 
 #: Snapshot sections that carry the public surface. Everything else
@@ -327,13 +328,17 @@ def entity_names(diff: SurfaceDifference) -> frozenset[str]:
         names.add(label)
         if is_synthetic_dtor_key(label):
             # ``~ns::T`` names the destructor, never the record ``T``.
-            names.add("~" + label.rsplit("::", 1)[-1].lstrip("~"))
+            key = name_key(label[1:])
+            if key:
+                names.add("~" + key[-1])
             continue
         # Strip a ``kind:`` label prefix, never the first ``:`` of a ``::``.
         kind, sep, rest = label.partition(":")
         bare = rest if sep and kind and rest and rest[0] != ":" else label
         names.add(bare)
-        names.add(bare.rsplit("::", 1)[-1])
+        key = name_key(bare)
+        if key:
+            names.add(key[-1])
     return frozenset(n for n in names if n)
 
 

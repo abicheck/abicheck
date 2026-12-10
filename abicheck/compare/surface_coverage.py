@@ -51,6 +51,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from abicheck.compare.surface_delta import SurfaceDifference, entity_names
+from abicheck.compare.surface_names import NameKey, key_matches, keys_of, name_key
 from abicheck.model.change_catalog.assembled import REGISTRY
 from abicheck.model.change_catalog.dimensions import ChangeEntity
 from abicheck.model.cxx_artifact_symbols import cxx_class_artifact_kind
@@ -190,13 +191,18 @@ def _kind_value(change: Any) -> str:
 
 
 def finding_names(changes: Iterable[Any]) -> frozenset[str]:
-    """Every name a set of findings refers to an entity by."""
+    """Every name a set of findings refers to an entity by.
+
+    A qualified name is kept as spelled: ``a::Widget`` must not explain a
+    difference in ``b::Widget``. Only a name the finding itself gives
+    without scope matches any entity of that leaf name, because the
+    finding carries nothing to tell those entities apart.
+    """
     names: set[str] = set()
     for c in changes:
         for value in (c.symbol, getattr(c, "qualified_name", None), c.caused_by_type):
             if value:
                 names.add(str(value))
-                names.add(str(value).rsplit("::", 1)[-1])
         for sym in c.affected_symbols or ():
             names.add(str(sym))
     return frozenset(names)
@@ -239,14 +245,47 @@ def _thunk_owner(label: str) -> str | None:
 
 
 def owner_names(diff: SurfaceDifference) -> frozenset[str]:
-    """Qualified and leaf names of the records owning *diff*'s entities."""
-    names: set[str] = set()
-    for label in diff.entity[2:]:
-        owner = _owner_of(label)
-        if owner:
-            names.add(owner)
-            names.add(owner.rsplit("::", 1)[-1])
-    return frozenset(names)
+    """Names of the records owning *diff*'s entities, as spelled."""
+    return frozenset(o for o in (_owner_of(label) for label in diff.entity[2:]) if o)
+
+
+def _bare_label(label: str) -> str:
+    kind, sep, rest = label.partition(":")
+    return rest if sep and kind and rest and rest[0] != ":" else label
+
+
+def _label_key(label: str) -> NameKey:
+    if is_synthetic_dtor_key(label):
+        key = name_key(label[1:])
+        return (*key[:-1], "~" + key[-1]) if key else ()
+    return name_key(_bare_label(label))
+
+
+def entity_keys(diff: SurfaceDifference) -> frozenset[NameKey]:
+    """Name keys of *diff*'s entity chain and name-keyed path entries.
+
+    A member below a record composes with it (``enum:Color`` / ``members``
+    / ``BLUE`` gives ``Color::BLUE``), so a finding that names the member
+    relative to its record matches it.
+    """
+    keys: set[NameKey] = set()
+    chain: NameKey = ()
+    # entity = (section, family, label, family, label, ...)
+    for label in diff.entity[2::2]:
+        key = _label_key(label)
+        if not key:
+            continue
+        keys.add(key)
+        chain = (*chain, key[-1]) if chain and len(key) == 1 else key
+        keys.add(chain)
+    path_parts = [p for p in diff.field_path.split(".") if p] if diff.field_path else []
+    keys.update(k for k in (_label_key(p) for p in path_parts) if k)
+    return frozenset(keys)
+
+
+def finding_keys(changes: Iterable[Any]) -> frozenset[NameKey]:
+    """Name keys of every name a set of findings uses (see ``surface_names``)."""
+    return keys_of(finding_names(changes))
 
 
 def _field_components(diff: SurfaceDifference) -> list[str]:
@@ -359,13 +398,16 @@ def classify_coverage(
     rule."""
     change_list = list(changes)
     named = finding_names(change_list)
-    records = record_finding_names(change_list)
+    named_keys = keys_of(named)
+    record_keys = keys_of(record_finding_names(change_list))
     kinds = frozenset(_kind_value(c) for c in change_list)
     out: list[Coverage] = []
     for diff in differences:
-        if entity_names(diff) & named:
+        if entity_names(diff) & named or any(
+            key_matches(k, named_keys) for k in entity_keys(diff)
+        ):
             rule: str | None = "named"
-        elif owner_names(diff) & records:
+        elif any(key_matches(name_key(o), record_keys) for o in owner_names(diff)):
             rule = "owner"
         elif _kind_covers(kinds, diff):
             rule = "kind_field"
@@ -387,6 +429,8 @@ __all__ = [
     "SCOPE_REASONS",
     "Coverage",
     "classify_coverage",
+    "entity_keys",
+    "finding_keys",
     "finding_names",
     "owner_names",
     "record_finding_names",
