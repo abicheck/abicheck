@@ -4,6 +4,8 @@
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 from .fact_payload_validation import validated_str_map
 
+__all__ = ["CASTXML_SOURCE_CONTRACTS"]
+
 CASTXML_SOURCE_CONTRACTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     name="abicheck.castxml_source_contracts",
     section="debug",
