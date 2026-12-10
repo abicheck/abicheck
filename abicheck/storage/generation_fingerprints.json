@@ -412,13 +412,13 @@
       "abicheck/buildsource/template_graph_fold.py": "630006aa35ad1a6dc2e3797b662e857aee790e94acee759331478993f5ffad03",
       "abicheck/buildsource/template_graph_value_decls.py": "d50b5cd979744d4ecb4ae2ad859faf99689d6af50d0e0d0a24d867f99a83931c",
       "abicheck/buildsource/type_graph.py": "7f9b20e7762f67eeedd598989d0cfd7abce20763526cf2246b5d9068083985d9",
-      "abicheck/buildsource/type_graph_index.py": "95d0406943cb946b3366b6112e0c3e601dfdfc2711d2e8d60d6f063d44e3b3f7",
+      "abicheck/buildsource/type_graph_index.py": "c4e0f9493fe1da27d1da1fe13fdaa638c258c5c88942927058b00af407d60369",
       "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342",
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "1a57f1fb51cd6456cf3062405891d8dd5b1d01df3276cfac506d037b10a3b023",
+    "fingerprint": "e4b6891f6df8ddb69dd73bf10930c41b1dfe8aa370664776283a0d9e6adb2732",
     "generation": 24,
-    "reason": "Normalize unnamed Clang locations without a repeated tag in source graph and source fingerprints"
+    "reason": "Recognize Clang unnamed type locations with omitted tag kinds, including MSVC anonymous enum dependency edges"
   }
 }
