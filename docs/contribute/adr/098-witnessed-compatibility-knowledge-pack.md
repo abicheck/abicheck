@@ -70,13 +70,14 @@ trigger:                                  # exactly one of:
   flag_delta: {flag: "-fabi-version", from: "3", to: ">=4"}
   # toolchain_delta: {family: gcc, from: "<12", to: ">=12"}
   # finding_signature: {kinds: [...], shape: <named matcher>}
+  # surface: {}   # single operand: no delta, no prior finding; fires on conditions.surface_has alone
 conditions:                               # all must hold on the compared pair
   compiler: [gcc]
   platform: [elf]
   arch: [x86_64]
   surface_has: [vector_types]             # a named surface predicate
-predicts: [SYMBOL_REMOVED, SYMBOL_ADDED]  # ChangeKind names; checked against the catalog
-observable_at: ["{B}"]                    # ADR-093 configurations
+predicts: [FUNC_REMOVED, FUNC_ADDED]      # ChangeKind names; checked against the catalog
+observable_at: ["{B,H}", "{B,D}"]         # ADR-093 configurations over atoms B, D, H, BD, S, G
 oracle:
   consumer_outcome: link_failure          # none | link_failure | load_failure | runtime_divergence
   witnesses: [<receipt-id>, ...]
@@ -85,8 +86,17 @@ remedy: "<text>"                          # optional
 ```
 
 `predicts` and `observable_at` must agree with each kind's own `ChangeKindMeta`.
-A rule may only narrow the kind's `observable_at`, never widen it. The pack
-validator enforces this.
+A rule may only narrow the kind's `observable_at`, never widen it: every
+configuration the rule lists must contain some alternative the kind's
+`ChangeKindMeta` declares, for each predicted kind. Configurations are written
+in evidence atoms (`B`, `D`, `H`, `BD`, `S`, `G`), never in level aliases such
+as `L3`. The pack validator enforces this.
+
+The `surface` trigger is the only single-operand form. It reads one snapshot
+(`compare --no-baseline`) and fires when every `conditions` entry, including
+`surface_has`, holds on that snapshot. Its `predicts` names what a later
+release would show if the hazard were realised. It may feed only the hazard
+lint consumer, never `predictions` or `probable_causes`, which need a pair.
 
 ### D4 — Knowledge explains and qualifies; it never makes facts
 
@@ -110,9 +120,9 @@ disposing" from `AGENTS.md`.
 | Consumer | Trigger | Output | Owner |
 |---|---|---|---|
 | Cause attribution | `finding_signature` | `probable_causes[]`: rule id, the finding ids it explains, remedy | `compare/` (generalises `glibcxx_dual_abi`) |
-| Prediction check | `flag_delta` / `toolchain_delta` from L3 build data, `.comment`, `DW_AT_producer` | `predictions[]`: rule id, each predicted kind with outcome `confirmed` / `refuted` / `unobservable_here` | `policy/` |
+| Prediction check | `flag_delta` / `toolchain_delta` from build data (`BD`), `.comment`, `DW_AT_producer` | `predictions[]`: rule id, each predicted kind with outcome `confirmed` / `refuted` / `unobservable_here` | `policy/` |
 | Blind spots | `observable_at` vs the run's evidence configuration | `blind_spots[]`: kind family, the evidence that would observe it | `policy/` |
-| Single-version hazard lint | `surface_has` alone, under `compare --no-baseline` | `RISK_KINDS` findings citing rule ids | `policy/` |
+| Single-version hazard lint | `surface` (with `conditions.surface_has`), under `compare --no-baseline` | `RISK_KINDS` findings citing rule ids | `policy/` |
 
 `unobservable_here` is the prediction-side form of "Weaker evidence narrows
 conclusions". The checker reports that it expected a break it cannot see. It
@@ -147,7 +157,7 @@ blank until `knowledge_export` exists.
   trigger: {flag_delta: {flag: "-fabi-version", from: "3", to: ">=4"}}
   conditions: {compiler: [gcc], platform: [elf], surface_has: [exported_vector_type_param]}
   predicts: [FUNC_REMOVED, FUNC_ADDED]          # _Z5probeU8__vectori -> _Z5probeDv4_i
-  observable_at: ["{B}"]
+  observable_at: ["{B,H}", "{B,D}"]              # FUNC_REMOVED's ELF floor
   oracle: {consumer_outcome: link_failure}
   remedy: "-fabi-compat-version=3 keeps the old mangled name as a strong alias (ELF)."
 
@@ -156,7 +166,7 @@ blank until `knowledge_export` exists.
   trigger: {flag_delta: {flag: "-mabi", from: "sysv", to: "ms"}}
   conditions: {compiler: [gcc], arch: [x86_64]}
   predicts: [CALLING_CONVENTION_CHANGED]
-  observable_at: ["{B,D}", "{B,L3}"]            # not visible from a stripped binary + headers
+  observable_at: ["{B,D}", "{B,H,BD}"]          # {B,H} alone cannot see the flip; build data can
   oracle: {consumer_outcome: runtime_divergence}
   # -maccumulate-outgoing-args is witnessed as not ABI-affecting: it is recorded
   # as a negative rule (predicts: []), so the prediction check stays quiet on it.
@@ -166,7 +176,7 @@ blank until `knowledge_export` exists.
   trigger: {flag_delta: {flag: "-fshort-enums"}}
   conditions: {surface_has: [unfixed_enum_in_layout]}
   predicts: [ENUM_UNDERLYING_SIZE_CHANGED, TYPE_SIZE_CHANGED]
-  observable_at: ["{B,D}", "{B,H,L3}"]
+  observable_at: ["{B,D}"]                       # ENUM_UNDERLYING_SIZE_CHANGED needs D
   oracle: {consumer_outcome: runtime_divergence}
   remedy: "Give the enum a fixed underlying type, or keep the flag identical across releases."
 ```
@@ -175,9 +185,9 @@ The `-mabi` rule shows the value of `unobservable_here`. A `{B,H}` run whose
 build data shows the flag flip reports a predicted calling-convention break it
 cannot confirm. Today the same run reads clean.
 
-Before the first slice, each predicted kind name above must be checked against
-the catalog and replaced by the nearest real kind. D3's validator makes a wrong
-name a build failure, not a silent no-op.
+The predicted kinds and configurations above were checked against the current
+catalog (`ChangeKindMeta.observable_at`). D3's validator turns any later drift
+into a build failure, not a silent no-op.
 
 ## Consequences
 
@@ -209,7 +219,7 @@ name a build failure, not a silent no-op.
    empty committed pack, plus the `knowledge_export` skeleton.
 2. Migrate dual-ABI and ADR-095 (D7). Byte-identical goldens.
 3. Blind spots (report-only).
-4. Prediction check from L3 flag deltas and toolchain deltas.
+4. Prediction check from build-data (`BD`) flag deltas and toolchain deltas.
 5. Single-version hazard lint under `--no-baseline`.
 
 Each slice follows "Finish the workflow": it is wired through `compare` and the
