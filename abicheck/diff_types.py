@@ -270,9 +270,6 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # vtable_slot_is_override_reuse() (as diff_symbols._diff_functions does).
     old_types = _build_type_map(t for t in od.types)
     new_types = _build_type_map(t for t in nd.types)
-    cv_facts_reliable = family_reliable(old, "header_cv") and family_reliable(
-        new, "header_cv"
-    )
     vtable_facts_reliable = family_reliable(old, "clang_vtable") and family_reliable(
         new, "clang_vtable"
     )
@@ -335,7 +332,6 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                     old, new, type_fact_key(name, "is_abstract")
                 )
                 or not (old.from_headers or new.from_headers),
-                cv_facts_reliable=cv_facts_reliable,
                 vtable_facts_reliable=vtable_facts_reliable,
                 layout_indexes=layout_indexes,
             )
@@ -442,9 +438,8 @@ def _diff_type_pair(
     old_types: Mapping[str, RecordType],
     new_types: Mapping[str, RecordType],
     *,
-    castxml_backed: bool = False,
-    cv_facts_reliable: bool = True,
-    vtable_facts_reliable: bool = True,
+    castxml_backed: bool,
+    vtable_facts_reliable: bool,
     layout_indexes: tuple[RecordLayoutIndex, RecordLayoutIndex],
 ) -> list[Change]:
     changes: list[Change] = []
@@ -464,9 +459,7 @@ def _diff_type_pair(
     record_layout_changes(changes, name, t_old, t_new, *layout_indexes)
     changes.extend(embedded_aggregate_changes(name, t_old, t_new))
     if not t_old.is_union:
-        changes.extend(
-            _diff_type_fields(name, t_old, t_new, cv_facts_reliable=cv_facts_reliable)
-        )
+        changes.extend(_diff_type_fields(name, t_old, t_new))
     changes.extend(_diff_type_bases(name, t_old, t_new))
     changes.extend(
         _diff_type_vtable(
