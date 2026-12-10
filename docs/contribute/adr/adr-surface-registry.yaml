@@ -799,4 +799,4 @@ adrs:
     disposition: gap
     use_cases: []
     surfaces: []
-    missing: Proposed, design only; no knowledge pack, exporter, or compare_report.knowledge field exists yet.
+    missing: Slice 1 only (abicheck.model.knowledge and abiforge.run.knowledge_export); no compare consumer and no compare_report.knowledge field exists yet.

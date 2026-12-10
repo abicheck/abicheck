@@ -1,8 +1,9 @@
 # ADR-098: Witnessed Compatibility Knowledge — abiforge Results Ship to abicheck as Data
 
 **Date:** 2026-12-10
-**Status:** Proposed — design only. Nothing changes in behaviour until this ADR is accepted
-and its first slice lands.
+**Status:** Proposed — slice 1 implemented (pack shape, loader, catalog validation,
+toolchain scope, exporter; the pack ships empty and nothing in `compare` reads it).
+Verdicts, exit codes and reports are unchanged.
 
 ## Context
 
@@ -48,8 +49,9 @@ a real differentiator, but only if every rule stays tied to its witness.
 ### D1 — Knowledge is a generated data pack, not hand-written heuristics
 
 abiforge exports a **compatibility knowledge pack**: a versioned, schema-checked
-data file (proposed home `abicheck/model/knowledge/pack.json`, with its schema in
-`abicheck/schemas/`) that abicheck reads. Code that consumes a rule reads the
+data file (`abicheck/model/knowledge/pack.json`) that abicheck reads. Its schema
+is the strict typed loader in `abicheck/model/knowledge/rules.py`. A published
+JSON Schema waits for D6, when part of the pack first reaches a report. Code that consumes a rule reads the
 pack. It does not restate the rule. abiforge (`abiforge/run/knowledge_export.py`,
 new) generates the pack from receipts. Hand edits to it are rejected by a
 freshness check, just as `kinds.pyi` is regenerated, never edited.
@@ -139,12 +141,50 @@ follows normal gating.
 
 ### D7 — Migration of the existing hand-written knowledge
 
-`GLIBCXX_DUAL_ABI_CHANGED`'s detection signature and ADR-095's flag list become
-the first two rules in the pack, and the code that restates them is deleted.
-Their emitted kinds and verdicts stay byte-identical. The golden tests prove
-this. `buildsource/abi_flags.py`'s prefix list is then generated from the union
+`GLIBCXX_DUAL_ABI_CHANGED`'s detection signature becomes the first
+`finding_signature` rule, and the code that restates it is deleted.
+
+ADR-095 moves in part. Its detector fires on a pair where *both* sides lack
+build-flag evidence. That is an evidence gap with no flag delta, so no trigger
+form covers it. The detector therefore keeps its own logic outside the rule
+mechanism. Only its list of layout-affecting flags (`-fpack-struct`,
+`-fshort-enums`) is read from the pack, from the `flag_delta` rules that name
+those flags.
+
+Emitted kinds and verdicts stay byte-identical. The golden tests prove this. `buildsource/abi_flags.py`'s prefix list is then generated from the union
 of `flag_delta.flag` over loaded rules plus its current residue, with any flag
 outside a rule listed explicitly.
+
+### D8 — Compiler versions are an axis, and a rule's reach is what was witnessed
+
+Compiler behaviour changes between releases: GCC's `-fabi-version` defaults,
+Clang's `-fclang-abi-compat`, `_GLIBCXX_USE_CXX11_ABI` defaults, and how
+empty and packed records are passed. A rule therefore carries two separate
+things:
+
+* `conditions.compiler`: a list of `{family, min?, max?}` entries, the range
+  the rule is *declared* for;
+* `oracle.witnesses[]`: `{receipt, family, version}` entries, which the
+  exporter reads from the receipt's own `toolchains` map, never by hand.
+
+`toolchain_scope(rule, family, version)` returns one of:
+
+* `witnessed`: inside the span of witnessed versions;
+* `extrapolated`: inside the declared range, outside the witnessed span;
+* `out_of_scope`: anywhere else;
+* `unknown`: the run did not establish its toolchain.
+
+A rule with no compiler condition is toolchain-independent. The consumers in
+D5 must show `extrapolated` as such and must never present it as witnessed.
+
+Widening a rule's reach is therefore a campaign question, not an editing
+question. The same abiforge operators are re-run under a matrix of compiler
+versions (for example GCC 9–15 and Clang 14–19 in pinned containers), and
+each run adds a receipt. The exporter widens the witnessed span on its own.
+A behaviour that differs between versions shows up as two rules with
+disjoint ranges, or as a refuted witness that drops a rule (D2). A refuted
+witness never silently changes a rule. The version-matrix campaign is
+slice 6.
 
 ## Worked rules from existing abiforge models
 
@@ -154,12 +194,22 @@ blank until `knowledge_export` exists.
 ```yaml
 - id: gcc.fabi-version.vector-mangling
   # abiforge/model/compiler_option_interactions.py — VECTOR_SYMBOLS, minimum_cover()
-  trigger: {flag_delta: {flag: "-fabi-version", from: "3", to: ">=4"}}
+  trigger: {flag_delta: {flag: "-fabi-version", from: "3", to: ">=4",
+                          unless: "-fabi-compat-version=3"}}
   conditions: {compiler: [gcc], platform: [elf], surface_has: [exported_vector_type_param]}
   predicts: [FUNC_REMOVED, FUNC_ADDED]          # _Z5probeU8__vectori -> _Z5probeDv4_i
   observable_at: ["{B,H}", "{B,D}"]              # FUNC_REMOVED's ELF floor
   oracle: {consumer_outcome: link_failure}
   remedy: "-fabi-compat-version=3 keeps the old mangled name as a strong alias (ELF)."
+
+- id: gcc.fabi-version.vector-mangling-with-alias
+  # same model, Profile(4, 3): the alias keeps the old export, the new name is added
+  trigger: {flag_delta: {flag: "-fabi-version", from: "3", to: ">=4",
+                          with: "-fabi-compat-version=3"}}
+  conditions: {compiler: [gcc], platform: [elf], surface_has: [exported_vector_type_param]}
+  predicts: [FUNC_ADDED]
+  observable_at: ["{B}"]
+  oracle: {consumer_outcome: none}
 
 - id: gcc.mabi.sysv-to-ms
   # abiforge/model/machine_abi_options.py — register_result() 1234 vs 4356
@@ -221,6 +271,9 @@ into a build failure, not a silent no-op.
 3. Blind spots (report-only).
 4. Prediction check from build-data (`BD`) flag deltas and toolchain deltas.
 5. Single-version hazard lint under `--no-baseline`.
+6. Compiler-version matrix campaign in abiforge (D8): pinned toolchain
+   containers per family and version, receipts per run, witnessed spans widened
+   by the exporter.
 
 Each slice follows "Finish the workflow": it is wired through `compare` and the
 rendered report, with stored-snapshot operands, before it is claimed.

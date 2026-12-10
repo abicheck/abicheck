@@ -1,0 +1,266 @@
+# Copyright 2026 Nikolay Petrov
+# SPDX-License-Identifier: Apache-2.0
+"""The knowledge-pack rule shape and its strict loader (ADR-098 D1, D3, D8).
+
+The loader checks structure only: field names, types, closed vocabularies.
+Whether a rule agrees with the ChangeKind catalog is :mod:`.validation`'s job.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from importlib import resources
+from typing import Any, Final
+
+from abicheck.model.change_catalog.observability import (
+    EvidenceConfig,
+    EvidenceSource,
+)
+
+SCHEMA_VERSION: Final = 1
+
+#: Exactly one of these keys forms a rule's trigger (ADR-098 D3).
+TRIGGER_FORMS: Final = frozenset(
+    {"flag_delta", "toolchain_delta", "finding_signature", "surface"}
+)
+#: The only single-operand form; it may feed the hazard lint alone.
+SINGLE_OPERAND_FORMS: Final = frozenset({"surface"})
+CONSUMER_OUTCOMES: Final = frozenset(
+    {"none", "link_failure", "load_failure", "runtime_divergence"}
+)
+CONDITION_KEYS: Final = frozenset(
+    {"compiler", "platform", "arch", "language", "surface_has"}
+)
+RULE_KEYS: Final = frozenset(
+    {"id", "trigger", "conditions", "predicts", "observable_at", "oracle", "remedy"}
+)
+
+
+class KnowledgePackError(ValueError):
+    """The pack or one of its rules is malformed."""
+
+
+@dataclass(frozen=True, slots=True)
+class CompilerRange:
+    """A compiler family and the version range a rule is declared for.
+
+    ``None`` bounds are open. The declared range may be wider than what the
+    witnesses cover; the gap is reported as extrapolation (D8), never as
+    witnessed.
+    """
+
+    family: str
+    min_version: tuple[int, ...] | None = None
+    max_version: tuple[int, ...] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Witness:
+    """One abiforge observation backing a rule (D2): receipt id + toolchain."""
+
+    receipt: str
+    family: str
+    version: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Rule:
+    id: str
+    trigger_form: str
+    trigger: Mapping[str, Any]
+    compilers: tuple[CompilerRange, ...]
+    conditions: Mapping[str, tuple[str, ...]]
+    predicts: tuple[str, ...]
+    observable_at: tuple[EvidenceConfig, ...]
+    consumer_outcome: str
+    witnesses: tuple[Witness, ...]
+    remedy: str = ""
+
+    @property
+    def single_operand(self) -> bool:
+        return self.trigger_form in SINGLE_OPERAND_FORMS
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgePack:
+    schema_version: int
+    pack_digest: str
+    rules: tuple[Rule, ...]
+
+    def by_id(self, rule_id: str) -> Rule:
+        for rule in self.rules:
+            if rule.id == rule_id:
+                return rule
+        raise KeyError(rule_id)
+
+
+def parse_version(text: str) -> tuple[int, ...]:
+    parts = text.strip().split(".")
+    if not text.strip() or not all(p.isdigit() for p in parts):
+        raise KnowledgePackError(f"not a dotted numeric version: {text!r}")
+    return tuple(int(p) for p in parts)
+
+
+def parse_config(text: str) -> EvidenceConfig:
+    """``"{B,H}"`` -> frozenset of atoms; level aliases such as ``L3`` are refused."""
+    body = text.strip()
+    if not (body.startswith("{") and body.endswith("}")):
+        raise KnowledgePackError(f"evidence configuration must be '{{...}}': {text!r}")
+    atoms = [a.strip() for a in body[1:-1].split(",") if a.strip()]
+    if not atoms:
+        raise KnowledgePackError(f"empty evidence configuration: {text!r}")
+    try:
+        return frozenset(EvidenceSource(a) for a in atoms)
+    except ValueError:
+        raise KnowledgePackError(
+            f"{text!r}: use evidence atoms {sorted(s.value for s in EvidenceSource)}, "
+            "not level aliases"
+        ) from None
+
+
+def rules_digest(rules: Sequence[Mapping[str, Any]]) -> str:
+    """Content digest of the rule list; the committed pack must carry it."""
+    canonical = json.dumps(list(rules), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()[:16]
+
+
+def _str_tuple(value: Any, where: str) -> tuple[str, ...]:
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise KnowledgePackError(f"{where}: expected a list of strings")
+    return tuple(value)
+
+
+def _compilers(value: Any, where: str) -> tuple[CompilerRange, ...]:
+    if not isinstance(value, list):
+        raise KnowledgePackError(f"{where}: expected a list")
+    out = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) - {"family", "min", "max"}:
+            raise KnowledgePackError(f"{where}: entries take family/min/max")
+        family = item.get("family")
+        if not isinstance(family, str) or not family:
+            raise KnowledgePackError(f"{where}: family is required")
+        lo = parse_version(item["min"]) if "min" in item else None
+        hi = parse_version(item["max"]) if "max" in item else None
+        if lo is not None and hi is not None and lo > hi:
+            raise KnowledgePackError(f"{where}: min above max for {family}")
+        out.append(CompilerRange(family, lo, hi))
+    return tuple(out)
+
+
+def _witnesses(value: Any, where: str) -> tuple[Witness, ...]:
+    if not isinstance(value, list):
+        raise KnowledgePackError(f"{where}: expected a list")
+    out = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) != {"receipt", "family", "version"}:
+            raise KnowledgePackError(f"{where}: entries take receipt/family/version")
+        out.append(
+            Witness(
+                str(item["receipt"]),
+                str(item["family"]),
+                parse_version(str(item["version"])),
+            )
+        )
+    return tuple(out)
+
+
+def parse_rule(raw: Any) -> Rule:
+    if not isinstance(raw, dict):
+        raise KnowledgePackError("a rule must be an object")
+    rid = raw.get("id")
+    if not isinstance(rid, str) or not rid:
+        raise KnowledgePackError("a rule needs a non-empty id")
+    where = f"rule {rid}"
+    if unknown := set(raw) - RULE_KEYS:
+        raise KnowledgePackError(f"{where}: unknown keys {sorted(unknown)}")
+    trigger = raw.get("trigger")
+    if (
+        not isinstance(trigger, dict)
+        or len(trigger) != 1
+        or not set(trigger) <= TRIGGER_FORMS
+    ):
+        raise KnowledgePackError(
+            f"{where}: trigger takes exactly one of {sorted(TRIGGER_FORMS)}"
+        )
+    ((form, body),) = trigger.items()
+    if not isinstance(body, dict):
+        raise KnowledgePackError(f"{where}: trigger body must be an object")
+    conditions = raw.get("conditions", {})
+    if not isinstance(conditions, dict) or set(conditions) - CONDITION_KEYS:
+        raise KnowledgePackError(f"{where}: conditions take {sorted(CONDITION_KEYS)}")
+    compilers = _compilers(
+        conditions.get("compiler", []), f"{where}.conditions.compiler"
+    )
+    plain = {
+        k: _str_tuple(v, f"{where}.conditions.{k}")
+        for k, v in conditions.items()
+        if k != "compiler"
+    }
+    if form in SINGLE_OPERAND_FORMS and not plain.get("surface_has"):
+        raise KnowledgePackError(
+            f"{where}: a surface trigger needs conditions.surface_has"
+        )
+    oracle = raw.get("oracle")
+    if not isinstance(oracle, dict) or set(oracle) != {"consumer_outcome", "witnesses"}:
+        raise KnowledgePackError(
+            f"{where}: oracle takes consumer_outcome and witnesses"
+        )
+    outcome = oracle["consumer_outcome"]
+    if outcome not in CONSUMER_OUTCOMES:
+        raise KnowledgePackError(
+            f"{where}: consumer_outcome must be one of {sorted(CONSUMER_OUTCOMES)}"
+        )
+    witnesses = _witnesses(oracle["witnesses"], f"{where}.oracle.witnesses")
+    if not witnesses:
+        raise KnowledgePackError(f"{where}: no rule ships without a witness")
+    predicts = _str_tuple(raw.get("predicts"), f"{where}.predicts")
+    configs = tuple(
+        parse_config(c)
+        for c in _str_tuple(raw.get("observable_at", []), f"{where}.observable_at")
+    )
+    if predicts and not configs:
+        raise KnowledgePackError(
+            f"{where}: a rule that predicts kinds needs observable_at"
+        )
+    remedy = raw.get("remedy", "")
+    if not isinstance(remedy, str):
+        raise KnowledgePackError(f"{where}: remedy must be a string")
+    return Rule(
+        rid, form, body, compilers, plain, predicts, configs, outcome, witnesses, remedy
+    )
+
+
+def parse_pack(raw: Any) -> KnowledgePack:
+    if not isinstance(raw, dict) or set(raw) != {
+        "schema_version",
+        "pack_digest",
+        "rules",
+    }:
+        raise KnowledgePackError("pack takes schema_version, pack_digest and rules")
+    if raw["schema_version"] != SCHEMA_VERSION:
+        raise KnowledgePackError(
+            f"unsupported pack schema_version {raw['schema_version']!r}"
+        )
+    if not isinstance(raw["rules"], list):
+        raise KnowledgePackError("rules must be a list")
+    if raw["pack_digest"] != rules_digest(raw["rules"]):
+        raise KnowledgePackError(
+            "pack_digest does not match the rules; regenerate the pack"
+        )
+    rules = tuple(parse_rule(r) for r in raw["rules"])
+    ids = [r.id for r in rules]
+    if len(ids) != len(set(ids)):
+        raise KnowledgePackError("duplicate rule ids")
+    return KnowledgePack(SCHEMA_VERSION, raw["pack_digest"], rules)
+
+
+def load_pack() -> KnowledgePack:
+    """Load the committed pack shipped inside the package."""
+    text = (
+        resources.files(__package__).joinpath("pack.json").read_text(encoding="utf-8")
+    )
+    return parse_pack(json.loads(text))
