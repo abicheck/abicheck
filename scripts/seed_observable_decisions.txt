@@ -76,6 +76,7 @@ hidden_friend_removed            H
 method_access_changed            H
 overload_ambiguity_introduced    H
 param_became_va_list             H
+param_default_value_added        H
 param_default_value_changed      H   # plan A2.4
 param_default_value_removed      H
 param_lost_va_list               H

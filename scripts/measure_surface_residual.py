@@ -83,6 +83,17 @@ def uninstantiated_specializations(old: Any, new: Any) -> set[str]:
     }
 
 
+def reachability_scoping_available(surfaces: Any) -> bool:
+    """Whether "unreached" may mean "not public" on these surfaces.
+
+    Only with real typed roots on every side, as the policy layer requires
+    (``surface._demote_by_reachability``): an export-table-only surface (a PE
+    whose header scoping fell back to the export table) reaches nothing, so
+    every record would look private.
+    """
+    return all(s.resolvable and s.has_typed_roots for s in surfaces)
+
+
 def nonpublic_type_identities(snaps: Any, surfaces: Any) -> set[str]:
     """Records and enums the public-surface closure reaches on neither side.
 
@@ -125,7 +136,7 @@ def measure(name: str, old_path: Path, new_path: Path) -> PairResult:
     surfaces = [resolve_public_surface(snap) for snap in (old, new)]
     nonpublic_types = (
         nonpublic_type_identities((old, new), surfaces)
-        if all(s.resolvable for s in surfaces)
+        if reachability_scoping_available(surfaces)
         else None
     )
     for cov in classify_coverage(
