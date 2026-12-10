@@ -251,8 +251,8 @@ any `std::` symbol of a C++ runtime library stay in scope:
   dotted (`abicheck.record_call_traits`), so the structural diff used to
   treat one present on one side only as a single opaque value. Each
   extension is now a family of its own and, below it, every entity-keyed
-  map opens at any depth. An empty table and an absent one hold the same
-  (no) entities and are equal: producers omit empty tables.
+  map opens at any depth. Outside extensions, an empty table and an absent
+  one hold the same (no) entities and are equal: producers omit empty tables.
 - *`entity_names` split `mylib::task_group` at its first colon*, producing
   `:task_group`, so a finding about `mylib::task_group` never matched.
   Only a `kind:` prefix is stripped now; a `~ns::T` destructor placeholder
