@@ -12,9 +12,8 @@ this module imports nothing from ``storage`` (ADR-061: ``compare -> model``
 only). Lists of records are matched by entity identity, not by position,
 so reordering a header never reads as a change.
 
-Slice S1 is report-free: nothing here is wired into ``compare()``, the
-report, or an exit code. ``scripts/measure_surface_residual.py`` uses it to
-measure the residual before ADR-096 is accepted.
+The comparison workflow exposes this to the standalone residual audit and
+ABIForge diagnostics (ADR-096).
 """
 
 from __future__ import annotations

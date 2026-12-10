@@ -10,11 +10,24 @@ own types. ``checkers/abicheck.py`` implements it for abicheck.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol, TypeVar, runtime_checkable
+from typing import Literal, Protocol, TypedDict, TypeVar, runtime_checkable
 
 from abiforge.model.finding import Finding
 
 S = TypeVar("S", contravariant=True)
+SurfaceDiagnostic = Literal["edit", "no-op"]
+
+
+class SurfaceResidual(TypedDict, total=False):
+    """Diagnostic receipt. A failed measurement carries an error instead of counts."""
+
+    differences: int
+    explained: int
+    out_of_scope: int
+    unexplained: int
+    out_of_scope_by_reason: dict[str, int]
+    details: list[dict[str, object]]
+    error: str
 
 
 @dataclass(frozen=True)
@@ -35,6 +48,7 @@ class Judgement:
     #: The exports the checker could not place in either side's public
     #: contract (the larger side's count); None when it states no such count.
     unresolved_exports: int | None = None
+    surface_residual: SurfaceResidual | None = None
 
 
 @runtime_checkable

@@ -2,23 +2,14 @@
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-TOOL = (
-    Path(__file__).resolve().parent.parent / "scripts" / "measure_surface_residual.py"
+from abicheck.workflows.surface_residual import (
+    nonpublic_type_identities,
+    reachability_scoping_available,
 )
-
-
-def _tool():
-    spec = importlib.util.spec_from_file_location("measure_surface_residual", TOOL)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+from abiforge import coverage as cov
 
 
 def _rec(name: str, qualified: str | None = None) -> SimpleNamespace:
@@ -34,7 +25,7 @@ def test_a_namespaced_record_is_named_by_its_qualified_identity() -> None:
     # the coverage subject say ``ns::Internal``, so that must be in the set.
     snap = _snap(_rec("Internal", "ns::Internal"), _rec("Api", "ns::Api"))
     surface = SimpleNamespace(public_types={"Api", "ns::Api"})
-    assert _tool().nonpublic_type_identities([snap], [surface]) == {"ns::Internal"}
+    assert nonpublic_type_identities([snap], [surface]) == {"ns::Internal"}
 
 
 def test_a_record_public_on_either_side_or_spelling_is_public() -> None:
@@ -45,26 +36,79 @@ def test_a_record_public_on_either_side_or_spelling_is_public() -> None:
             SimpleNamespace(public_types=set()),
             SimpleNamespace(public_types=public),
         ]
-        assert _tool().nonpublic_type_identities([old, new], surfaces) == set()
+        assert nonpublic_type_identities([old, new], surfaces) == set()
 
 
 def test_a_dwarf_record_is_named_by_its_name() -> None:
     snap = _snap(_rec("ns::Impl"))
     surface = SimpleNamespace(public_types=set())
-    assert _tool().nonpublic_type_identities([snap], [surface]) == {"ns::Impl"}
+    assert nonpublic_type_identities([snap], [surface]) == {"ns::Impl"}
 
 
 def test_reachability_scoping_needs_typed_roots_on_every_side() -> None:
-    tool = _tool()
-
     def surface(resolvable: bool, roots: bool) -> SimpleNamespace:
         return SimpleNamespace(resolvable=resolvable, has_typed_roots=roots)
 
-    assert tool.reachability_scoping_available([surface(True, True)] * 2)
+    assert reachability_scoping_available([surface(True, True)] * 2)
     # an export-table-only side reaches nothing: no record may look private
-    assert not tool.reachability_scoping_available(
+    assert not reachability_scoping_available(
         [surface(True, True), surface(True, False)]
     )
-    assert not tool.reachability_scoping_available(
+    assert not reachability_scoping_available(
         [surface(False, True), surface(True, True)]
     )
+
+
+def test_surface_residual_control_is_reported_without_affecting_the_floor(
+    tmp_path: Path,
+) -> None:
+    edit = cov.CellRecord(
+        tier="pr",
+        seed="c_core",
+        config="gcc-headers",
+        op="append_function",
+        status="ran",
+        cls="agree",
+        cell="edited",
+        expected=("FUNC_ADDED",),
+        produced=("FUNC_ADDED",),
+        surface_residual={
+            "differences": 2,
+            "explained": 1,
+            "out_of_scope": 0,
+            "unexplained": 1,
+            "details": [
+                {"entity": ["declarations", "functions", "f"], "field": "params"}
+            ],
+        },
+    )
+    control = cov.CellRecord(
+        tier="pr",
+        seed="c_core",
+        config="gcc-headers",
+        cell="no-op",
+        op="no-op",
+        status="control",
+        surface_residual={
+            "differences": 1,
+            "explained": 0,
+            "out_of_scope": 1,
+            "unexplained": 0,
+            "out_of_scope_by_reason": {"evidence_collection_changed": 1},
+            "details": [{"entity": ["declarations"], "field": "extensions.example"}],
+        },
+    )
+    for record in (edit, control):
+        cov.write_record(record, tmp_path)
+    records = cov.load_records([tmp_path])
+    by_cell = {record.cell: record.surface_residual for record in records}
+    assert by_cell == {
+        "edited": edit.surface_residual,
+        "no-op": control.surface_residual,
+    }
+    ledger = {"verified_floor": {"pr": ["FUNC_ADDED"]}}
+    rep = cov.report(records, ledger, ["pr"])
+    regular = cov.report([edit], ledger, ["pr"])
+    assert rep["tiers"] == regular["tiers"]
+    assert rep["floor_problems"] == regular["floor_problems"] == {"pr": []}
+    assert "**1 surface difference** (expected 0)" in cov.summary_markdown(rep)

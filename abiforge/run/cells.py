@@ -23,6 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from abiforge.checkers.protocol import SurfaceResidual
 from abiforge.known import Known
 from abiforge.model.config import (
     Config,
@@ -63,15 +64,19 @@ class CellContext:
     new_cache: NewBuildCache
     oracle: ExecutionOracle
     execute: bool = True
+    diagnose_surface: bool = False
 
     @classmethod
-    def at(cls, root: Path, execute: bool = True) -> CellContext:
+    def at(
+        cls, root: Path, execute: bool = True, *, diagnose_surface: bool = False
+    ) -> CellContext:
         return cls(
             root=root,
             cache=BaselineCache(root / "old"),
             new_cache=NewBuildCache(root / "new"),
             oracle=ExecutionOracle(root / "exec"),
             execute=execute,
+            diagnose_surface=diagnose_surface,
         )
 
 
@@ -91,6 +96,7 @@ class CellResult:
     findings: tuple[Finding, ...] = ()
     # The recorded gap covering this mismatch's exact signature, if any.
     known: Known | None = None
+    surface_residual: SurfaceResidual | None = None
 
     @property
     def cls(self) -> str:
@@ -292,7 +298,11 @@ def run_cell(op: EditOp, seed: Seed, config: Config, ctx: CellContext) -> CellRe
     old = ctx.cache.get(seed, config)
     new = ctx.new_cache.get(op, seed, config)
     # The verdict depends on the library pair alone, never on the consumers.
-    judgement = abicheck_judgement(old, new, op.contract)
+    judgement = (
+        abicheck_judgement(old, new, op.contract, surface_diagnostic="edit")
+        if ctx.diagnose_surface
+        else abicheck_judgement(old, new, op.contract)
+    )
     if ctx.execute:
 
         def truth() -> ExecTruth:
@@ -324,6 +334,7 @@ def run_cell(op: EditOp, seed: Seed, config: Config, ctx: CellContext) -> CellRe
         reconciled=judged.reconciled,
         findings=judgement.findings,
         known=judged.known,
+        surface_residual=judgement.surface_residual,
     )
 
 

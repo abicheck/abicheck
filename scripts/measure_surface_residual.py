@@ -45,14 +45,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from abicheck.checker import compare  # noqa: E402
-from abicheck.compare.surface_coverage import classify_coverage  # noqa: E402
-from abicheck.compare.surface_delta import (  # noqa: E402
-    SurfaceDifference,
-    surface_differences,
-)
-from abicheck.model.stdlib_surface import stdlib_namespaces_excluded  # noqa: E402
-from abicheck.policy.public_surface_closure import resolve_public_surface  # noqa: E402
+from abicheck.compare.surface_delta import SurfaceDifference  # noqa: E402
 from abicheck.serialization import load_snapshot  # noqa: E402
+from abicheck.workflows.surface_residual import classify_surface_residual  # noqa: E402
 
 
 @dataclass
@@ -69,34 +64,6 @@ class PairResult:
     error: str | None = None
 
 
-def reachability_scoping_available(surfaces: Any) -> bool:
-    """Whether "unreached" may mean "not public" on these surfaces.
-
-    Only with real typed roots on every side, as the policy layer requires
-    (``surface._demote_by_reachability``): an export-table-only surface (a PE
-    whose header scoping fell back to the export table) reaches nothing, so
-    every record would look private.
-    """
-    return all(s.resolvable and s.has_typed_roots for s in surfaces)
-
-
-def nonpublic_type_identities(snaps: Any, surfaces: Any) -> set[str]:
-    """Records and enums the public-surface closure reaches on neither side.
-
-    Each is named by its canonical identity (``qualified_name or name``), the
-    spelling coverage subjects and record-keyed extensions use; castxml's
-    bare ``name`` is what ``all_types`` holds. ``public_types`` holds both
-    spellings, and a record public under either is public.
-    """
-    public: set[str] = set().union(*(s.public_types for s in surfaces))
-    return {
-        rec.qualified_name or rec.name
-        for snap in snaps
-        for rec in (*snap.declarations.types, *snap.declarations.enums)
-        if (rec.qualified_name or rec.name) not in public and rec.name not in public
-    }
-
-
 def measure(name: str, old_path: Path, new_path: Path) -> PairResult:
     result = PairResult(name)
     try:
@@ -108,30 +75,15 @@ def measure(name: str, old_path: Path, new_path: Path) -> PairResult:
     result.verdict = diff.verdict.value
     result.findings = len(diff.changes)
     result.finding_kinds = sorted({c.kind.value for c in diff.changes})
-    diffs = surface_differences(
-        json.loads(old_path.read_text()), json.loads(new_path.read_text())
-    )
-    result.differences = len(diffs)
-    excl = stdlib_namespaces_excluded(old, new)
-    aliases = {
-        alias
-        for snap in (old, new)
-        for table in (snap.declarations.typedefs, snap.declarations.typedefs_qualified)
-        for alias in (table or {})
-    }
-    surfaces = [resolve_public_surface(snap) for snap in (old, new)]
-    nonpublic_types = (
-        nonpublic_type_identities((old, new), surfaces)
-        if reachability_scoping_available(surfaces)
-        else None
-    )
-    for cov in classify_coverage(
-        diffs,
+    coverage = classify_surface_residual(
+        old,
+        new,
+        json.loads(old_path.read_text()),
+        json.loads(new_path.read_text()),
         diff.changes,
-        exclude_stdlib_namespaces=excl,
-        typedef_surface=aliases,
-        nonpublic_types=nonpublic_types,
-    ):
+    )
+    result.differences = len(coverage)
+    for cov in coverage:
         if cov.explained:
             result.explained += 1
             result.by_rule[cov.rule or ""] += 1

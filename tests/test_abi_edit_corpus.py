@@ -27,7 +27,7 @@ from unittest.mock import patch
 import pytest
 
 from abicheck.model.change_catalog.kinds import ChangeKind
-from abiforge.coverage import make_record, write_record
+from abiforge.coverage import COVERAGE_DIR_ENV, CellRecord, make_record, write_record
 from abiforge.known import KNOWN, known_mismatch
 from abiforge.model.config import (
     EVIDENCE,
@@ -42,6 +42,8 @@ from abiforge.run.harness import (
     COMPILERS,
     BaselineCache,
     _as_config,
+    abicheck_judgement,
+    build,
     label_toolchain,
     run_operator,
 )
@@ -420,7 +422,14 @@ def _assert_edit_ground_truth(
         else nullcontext()
     )
     with replay:
-        outcome = run_operator(op, seed, config, baseline_cache, corpus_root)
+        outcome = run_operator(
+            op,
+            seed,
+            config,
+            baseline_cache,
+            corpus_root,
+            surface_diagnostic="edit" if os.environ.get(COVERAGE_DIR_ENV) else None,
+        )
     known = known_mismatch(op.name, seed.name, config)
     write_record(
         make_record(
@@ -437,6 +446,7 @@ def _assert_edit_ground_truth(
             verdict=outcome.verdict,
             produced=outcome.kinds,
             source="default",
+            surface_residual=outcome.surface_residual,
         )
     )
     if known is not None:
@@ -461,6 +471,44 @@ def test_edit_produces_declared_ground_truth(
     op, seed, compiler, backend, baseline_cache: BaselineCache, corpus_root: Path
 ) -> None:
     _assert_edit_ground_truth(op, seed, compiler, backend, baseline_cache, corpus_root)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux ELF diagnostic control")
+def test_surface_residual_noop_control(
+    baseline_cache: BaselineCache, tmp_path: Path, record_property
+) -> None:
+    seed = SEED_BY_NAME["c_core"]
+    _skip_without_driver(seed, "gcc")
+    gap = header_backend_unavailable("castxml", seed.lang)
+    if gap:
+        pytest.skip(gap)
+    config = _as_config(seed, "gcc")
+    try:
+        old = baseline_cache.get(seed, config)
+        new = build(seed, config, tmp_path / "unchanged")
+        judgement = abicheck_judgement(old, new, surface_diagnostic="no-op")
+        residual = judgement.surface_residual
+        if residual is None:
+            residual = {
+                "error": f"{judgement.verdict}: {', '.join(sorted(judgement.kinds))}"
+            }
+    except Exception as exc:
+        residual = {"error": f"{type(exc).__name__}: {exc}"}
+    record_property(
+        "surface_residual_noop", residual.get("error", residual.get("differences"))
+    )
+    write_record(
+        CellRecord(
+            tier="pr",
+            cell=f"no-op-{seed.name}-{config.id}",
+            op="no-op",
+            seed=seed.name,
+            config=config.id,
+            status="control",
+            surface_residual=residual,
+        )
+    )
 
 
 @pytest.mark.integration

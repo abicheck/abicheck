@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The abicheck Authors
+"""Classify structural differences against findings for coverage diagnostics."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from itertools import chain
+from typing import Any
+
+from abicheck.compare.surface_coverage import Coverage, classify_coverage
+from abicheck.compare.surface_delta import surface_differences
+from abicheck.model.entities import EnumType, RecordType
+from abicheck.model.snapshot import AbiSnapshot
+from abicheck.model.stdlib_surface import stdlib_namespaces_excluded
+from abicheck.policy.public_surface_closure import resolve_public_surface
+from abicheck.policy.public_surface_index import PublicSurface
+
+
+def reachability_scoping_available(surfaces: Sequence[PublicSurface]) -> bool:
+    """Whether "unreached" may mean "not public" on these surfaces.
+
+    Only with real typed roots on every side, as the policy layer requires
+    (``surface._demote_by_reachability``): an export-table-only surface (a PE
+    whose header scoping fell back to the export table) reaches nothing, so
+    every record would look private.
+    """
+    return all(s.resolvable and s.has_typed_roots for s in surfaces)
+
+
+def nonpublic_type_identities(
+    snaps: Sequence[AbiSnapshot], surfaces: Sequence[PublicSurface]
+) -> set[str]:
+    """Records and enums the public-surface closure reaches on neither side.
+
+    Each is named by its canonical identity (``qualified_name or name``), the
+    spelling coverage subjects and record-keyed extensions use; castxml's
+    bare ``name`` is what ``all_types`` holds. ``public_types`` holds both
+    spellings, and a record public under either is public.
+    """
+    public: set[str] = set().union(*(s.public_types for s in surfaces))
+    declarations: Iterable[RecordType | EnumType] = chain.from_iterable(
+        table
+        for snap in snaps
+        for table in (snap.declarations.types, snap.declarations.enums)
+    )
+    return {
+        rec.qualified_name or rec.name
+        for rec in declarations
+        if (rec.qualified_name or rec.name) not in public and rec.name not in public
+    }
+
+
+def classify_surface_residual(
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    old_document: Mapping[str, Any],
+    new_document: Mapping[str, Any],
+    changes: Iterable[Any],
+) -> list[Coverage]:
+    """Compare the recorded surface using the scope of the supplied snapshots."""
+    diffs = surface_differences(old_document, new_document)
+    if not diffs:
+        return []
+    snaps = (old, new)
+    aliases = {
+        alias
+        for snap in snaps
+        for table in (snap.declarations.typedefs, snap.declarations.typedefs_qualified)
+        for alias in (table or {})
+    }
+    surfaces = [resolve_public_surface(snap) for snap in snaps]
+    return classify_coverage(
+        diffs,
+        changes,
+        exclude_stdlib_namespaces=stdlib_namespaces_excluded(old, new),
+        typedef_surface=aliases,
+        nonpublic_types=(
+            nonpublic_type_identities(snaps, surfaces)
+            if reachability_scoping_available(surfaces)
+            else None
+        ),
+    )

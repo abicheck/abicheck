@@ -34,7 +34,7 @@ from pathlib import Path
 import pytest
 
 from abicheck.model.change_catalog.kinds import ChangeKind
-from abiforge.coverage import make_record, ran_consumers, write_record
+from abiforge.coverage import COVERAGE_DIR_ENV, make_record, ran_consumers, write_record
 from abiforge.known import KNOWN, known_mismatch
 from abiforge.model.config import (
     EVIDENCE,
@@ -931,7 +931,10 @@ def test_discovery_rejects_a_c_and_cxx_driver_pair_of_different_versions(
 
 @pytest.fixture(scope="session")
 def cell_ctx(tmp_path_factory: pytest.TempPathFactory) -> CellContext:
-    return CellContext.at(tmp_path_factory.mktemp("edit_corpus_v2"))
+    return CellContext.at(
+        tmp_path_factory.mktemp("edit_corpus_v2"),
+        diagnose_surface=bool(os.environ.get(COVERAGE_DIR_ENV)),
+    )
 
 
 def _minimize_enabled() -> bool:
@@ -965,6 +968,7 @@ def _check_cell(cell: Cell, ctx: CellContext, tier: str) -> None:
             source="matrix",
             ran_consumers=ran_consumers(result.exec_truth),
             reason=result.reason,
+            surface_residual=result.surface_residual,
         )
     )
     if result.status != "ran":
