@@ -66,6 +66,15 @@ _OBS_BHS = observable(
 
 SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
+        "module_declaration_visibility_changed",
+        _R,
+        impact="A declaration changed direct export status in its C++ module. Importers may see a different declaration set during name lookup.",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "module_reexport_removed",
         _R,
         impact="A public C++ module lost a direct re-export of another named "

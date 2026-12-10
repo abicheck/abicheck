@@ -255,6 +255,11 @@ def _template_tables(
     )
 
 
+def parser_castxml_source_contracts(parser: object) -> dict[str, str] | None:
+    reader = getattr(parser, "parse_castxml_source_contracts", None)
+    return cast("dict[str, str] | None", reader()) if callable(reader) else None
+
+
 def _concept_constraints(parser: object, producer: str) -> dict[str, str] | None:
     """The concept table of a C++ parse (``None``: not modelled). The clang
     parser reads it from its own AST; the castxml parser's XML root carries
@@ -334,6 +339,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         lambda_call_static=legacy_static_flags(lambda_calls),
         lambda_call_kinds=lambda_calls,
         enum_using_bindings=_enum_using_bindings(parser, producer),
+        castxml_source_contracts=parser_castxml_source_contracts(parser),
         module_reexports=getattr(parser, "_abicheck_module_reexports", None),
         typedef_entity_ids=typedef_entity_ids,
         callable_alias_targets=(

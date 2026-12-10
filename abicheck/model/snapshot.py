@@ -171,13 +171,13 @@ class AbiSnapshot:
     # generation 18). None: no scan ran (any other producer, a clang snapshot
     # before generation 18, and every snapshot predating schema v63).
     template_default_header_scan: bool | None = field(default=None, kw_only=True)
-    # Whether public constraints were declared but not observed (None: no scan).
     cxx_concept_header_scan: bool | None = field(default=None, kw_only=True)
     cxx_concept_constraints: dict[str, str] | None = field(default=None, kw_only=True)
     cxx_deduction_guides: dict[str, str] | None = field(default=None, kw_only=True)
     enum_using_bindings: dict[str, dict[str, str] | None] | None = field(
         default=None, kw_only=True
     )
+    castxml_source_contracts: dict[str, str] | None = field(default=None, kw_only=True)
     module_reexports: dict[str, tuple[str, ...] | None] | None = field(
         default=None, kw_only=True
     )

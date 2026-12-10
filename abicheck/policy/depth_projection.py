@@ -445,7 +445,7 @@ def _strip_header_and_above_evidence(
     # headers this projection excludes, so no gap they name applies below it.
     snap.class_template_min_args = None
     snap.class_template_defined = None
-    snap.module_reexports = None
+    snap.module_reexports = snap.castxml_source_contracts = None
     snap.cxx_concept_header_scan = None
     snap.scope_fallback = None
     snap.cxx_deduction_guides = None

@@ -93,7 +93,7 @@ def castxml_supports_templates(castxml_bin: str) -> bool:
 
 
 def castxml_source_options(
-    castxml_bin: str, *, header_graph: bool = False
+    castxml_bin: str, *, header_graph: bool = False, interface: bool = False
 ) -> tuple[str, ...]:
     """Native source options advertised by this executable."""
     try:
@@ -106,6 +106,8 @@ def castxml_source_options(
     candidates: tuple[str, ...] = ("--castxml-source-contracts=1",)
     if header_graph:
         candidates += ("--castxml-header-graph=1",)
+    if interface:
+        candidates += ("--castxml-interface=1",)
     return tuple(flag for flag in candidates if returncode == 0 and flag in stdout)
 
 

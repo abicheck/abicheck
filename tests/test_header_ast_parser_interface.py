@@ -67,6 +67,7 @@ BACKEND_SPECIFIC = {
         "castxml re-runs its own command with -E -dD and scans the excluded "
         "branches; the clang frontend has no such run, so it reads as no scan"
     ),
+    "parse_castxml_source_contracts": "CastXML collects native source contracts",
     "printed_constraints": "CastXML can fall back to the written XML representation",
     "native_lambda_aliases": "CastXML decodes linked lambda operators when its sidecar is unavailable",
     "resolved_literal_constants": "CastXML normalizes evaluated native literals, with the Clang sidecar as fallback",

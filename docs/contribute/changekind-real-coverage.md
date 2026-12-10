@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **458**
-- Kinds with at least one real source: **254**
+- Total kinds: **461**
+- Kinds with at least one real source: **257**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **337**
-- Kinds per source: catalog 160, field_shapes 9, integration 157
+- Kinds per source: catalog 160, field_shapes 9, integration 160
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 143 | 58 |
 | L1 | 68 | 7 |
-| L2 | 86 | 36 |
+| L2 | 89 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
@@ -283,10 +283,11 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `aggregate_designator_order_changed` | API_BREAK | 0 | 0 | 1 |
 | `base_class_access_narrowed` | API_BREAK | 0 | 0 | 2 |
 | `concept_removed` | API_BREAK | 0 | 0 | 2 |
-| `constant_changed` | API_BREAK | 1 | 0 | 8 |
+| `constant_changed` | API_BREAK | 1 | 0 | 9 |
 | `cpo_kind_changed` | BREAKING | 1 | 0 | 1 |
 | `cpu_dispatch_isa_dropped` | RISK | 1 | 0 | 1 |
 | `ctor_explicit_added` | API_BREAK | 1 | 0 | 0 |
+| `ctor_explicit_condition_changed` | RISK | 0 | 0 | 1 |
 | `ctor_overload_ambiguity_risk` | RISK | 0 | 0 | 0 |
 | `deduction_guide_set_changed` | RISK | 0 | 0 | 1 |
 | `default_template_arg_changed` | BREAKING | 2 | 0 | 0 |
@@ -326,6 +327,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `internal_template_leaks_via_public_api` | BREAKING | 1 | 0 | 1 |
 | `internal_type_leaks_via_public_api` | BREAKING | 3 | 0 | 0 |
 | `method_access_changed` | API_BREAK | 1 | 0 | 1 |
+| `module_declaration_visibility_changed` | RISK | 0 | 0 | 1 |
 | `module_reexport_added` | RISK | 0 | 0 | 2 |
 | `module_reexport_removed` | RISK | 0 | 0 | 3 |
 | `overload_ambiguity_introduced` | RISK | 1 | 0 | 0 |
@@ -366,6 +368,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `var_alignment_changed` | BREAKING | 0 | 0 | 3 |
 | `var_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `var_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
+| `variable_template_pattern_changed` | RISK | 0 | 0 | 1 |
 
 ## Tier L3
 

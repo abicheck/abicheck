@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from os.path import abspath
 from pathlib import Path
 from typing import Any, Protocol
@@ -12,6 +13,7 @@ from xml.etree.ElementTree import Element
 
 from ...extract.headers.castxml.context import CastxmlParserContext
 from ...extract.headers.castxml.location import qualified_name, source_location
+from ...model.graph_vocabulary import CALL_KIND_FUNCTION_POINTER
 from ..source_abi import SourceEntity
 from .clang_macros import macro_entities
 
@@ -56,14 +58,14 @@ def macro_inventory(
 def source_edges(root: Element, unit_id: str, directory: str) -> list[dict[str, Any]]:
     ctx = CastxmlParserContext(root, set(), set())
     ctx.build_id_map()
-    rows: dict[tuple[str, str, str], dict[str, Any]] = {}
+    rows: dict[tuple[str, str, str, str], dict[str, Any]] = {}
 
     def add(
         kind: str, src: str, dst: str, *, confidence: str = "high", **attrs: object
     ) -> None:
         if src and dst:
             rows.setdefault(
-                (kind, src, dst),
+                (kind, src, dst, str(attrs.get("role", ""))),
                 {
                     "edge": kind,
                     "src": src,
@@ -85,24 +87,65 @@ def source_edges(root: Element, unit_id: str, directory: str) -> list[dict[str, 
         parent = ctx.id_map.get(edge.get("source", ""))
         target = ctx.id_map.get(edge.get("target", ""))
         if parent is not None and target is not None:
-            add(
-                "COMPILE_UNIT_INCLUDES_FILE",
-                unit_id,
-                _absolute(target.get("name", ""), directory),
-                included_from=_absolute(parent.get("name", ""), directory),
-            )
+            source = _absolute(parent.get("name", ""), directory)
+            destination = _absolute(target.get("name", ""), directory)
+            add("COMPILE_UNIT_INCLUDES_FILE", unit_id, destination)
+            add("FILE_INCLUDES_FILE", source, destination)
+
+    unit = root.find("ModuleUnit")
+    module_name = unit.get("name", "") if unit is not None else ""
+    for entry in root.iterfind("ModuleImport"):
+        target_name = entry.get("target", "")
+        import_kind = entry.get("kind", "")
+        fragment = entry.get("fragment", "")
+        if import_kind == "header-unit":
+            target_name = _absolute(target_name, directory)
+        add(
+            "CXX_MODULE_IMPORT",
+            module_name or unit_id,
+            target_name,
+            import_kind=import_kind,
+            exported=entry.get("exported") == "1",
+            fragment=fragment,
+            unit_kind=unit.get("kind", "") if unit is not None else "",
+            source_location=source_location(ctx, entry) or "",
+            role=fragment,
+        )
 
     for body in root.iterfind("FunctionBody"):
         owner = ctx.id_map.get(body.get("function", ""))
         if owner is None:
             continue
         caller = identity(owner)
+        unresolved: Counter[str] = Counter()
+        unresolved_parameters: dict[str, set[str]] = {}
+        location = source_location(ctx, body) or ""
         for entry in body:
             if entry.tag == "CallbackBinding":
                 _binding(ctx, entry, add)
                 continue
             target = ctx.id_map.get(entry.get("target") or entry.get("type") or "")
             if target is None:
+                if entry.tag != "Call":
+                    continue
+                call_kind = entry.get("kind", "")
+                parameter = entry.get("parameter", "")
+                if call_kind == "indirect" and parameter.isdecimal():
+                    add(
+                        "DECL_CALLS_DECL",
+                        caller,
+                        _parameter(caller, parameter),
+                        confidence="reduced",
+                        call_kind=CALL_KIND_FUNCTION_POINTER,
+                        resolution="unknown",
+                        source_location=location,
+                    )
+                elif call_kind in {"indirect", "dependent"}:
+                    unresolved[call_kind] += 1
+                    if parameter.isdecimal():
+                        unresolved_parameters.setdefault(call_kind, set()).add(
+                            parameter
+                        )
                 continue
             dst_file = declaration_file(target)
             if entry.tag == "Call":
@@ -114,21 +157,21 @@ def source_edges(root: Element, unit_id: str, directory: str) -> list[dict[str, 
                         identity(target),
                         confidence="reduced" if call_kind == "virtual" else "high",
                         dst_file=dst_file,
+                        source_location=location,
                         call_kind=call_kind,
                         resolution="exact" if call_kind != "virtual" else "overapprox",
                     )
                 for callback in entry.iterfind("CallbackArgument"):
                     function = ctx.id_map.get(callback.get("function", ""))
                     if function is not None:
-                        add(
-                            "DECL_REFERENCES_DECL",
-                            caller,
-                            identity(function),
-                            dst_file=declaration_file(function),
-                            role="callback-argument",
-                            parameter=callback.get("index", ""),
-                            callee=identity(target),
-                        )
+                        parameter = callback.get("index", "")
+                        if parameter.isdecimal():
+                            add(
+                                "DECL_REGISTERS_CALLBACK",
+                                identity(function),
+                                _parameter(identity(target), parameter),
+                                source_location=location,
+                            )
             elif entry.tag == "Reference":
                 add("DECL_REFERENCES_DECL", caller, identity(target), dst_file=dst_file)
             elif entry.tag == "TypeUse":
@@ -153,6 +196,16 @@ def source_edges(root: Element, unit_id: str, directory: str) -> list[dict[str, 
                         dst_file=declaration_file(target),
                         role="local",
                     )
+        add(
+            "WRITTEN_FUNCTION_BODY",
+            caller,
+            caller,
+            source_location=location,
+            unresolved_calls=dict(unresolved),
+            unresolved_parameters={
+                k: sorted(v) for k, v in unresolved_parameters.items()
+            },
+        )
     for binding in root.iterfind("CallbackBinding"):
         _binding(ctx, binding, add)
     return [rows[key] for key in sorted(rows)]
@@ -170,13 +223,16 @@ class _AddEdge(Protocol):
     ) -> None: ...
 
 
+def _parameter(owner: str, index: str) -> str:
+    return f"{owner}#param{index}" if owner else ""
+
+
 def _binding(ctx: CastxmlParserContext, row: Element, add: _AddEdge) -> None:
     slot = ctx.id_map.get(row.get("slot", ""))
     function = ctx.id_map.get(row.get("function", ""))
     if slot is not None and function is not None:
         add(
-            "DECL_REFERENCES_DECL",
-            slot.get("mangled") or qualified_name(ctx, slot),
+            "DECL_TAKES_ADDRESS_OF",
             function.get("mangled") or qualified_name(ctx, function),
-            role="callback-binding",
+            slot.get("mangled") or qualified_name(ctx, slot),
         )

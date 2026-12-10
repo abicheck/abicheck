@@ -30,12 +30,18 @@ _SOURCE_CONTRACTS_OBSERVED = "abicheck-source-contracts"
 
 
 def native_options(source_options: tuple[str, ...], interface: bool) -> tuple[str, ...]:
-    return (*source_options, "--castxml-interface=1") if interface else source_options
+    if interface and "--castxml-interface=1" not in source_options:
+        return (*source_options, "--castxml-interface=1")
+    return source_options
 
 
 def mark_source_contracts(root: Element, source_options: tuple[str, ...]) -> None:
     if SOURCE_CONTRACTS in source_options:
         root.set(_SOURCE_CONTRACTS_OBSERVED, "1")
+
+
+def source_contracts_observed(root: Element) -> bool:
+    return root.get(_SOURCE_CONTRACTS_OBSERVED) == "1"
 
 
 def evaluated_literal(el: Element) -> int | str | list[int] | None:
@@ -84,10 +90,11 @@ def resolved_literal_constants(
     return values
 
 
-def _public_interface(ctx: CastxmlParserContext, path: Path) -> str | None:
-    unit = ctx.root.find("./ModuleUnit[@kind='interface']")
+def public_module_interface(ctx: CastxmlParserContext, path: Path) -> str | None:
+    unit = ctx.root.find("ModuleUnit")
     if (
         unit is not None
+        and unit.get("kind") in {"interface", "interface-partition"}
         and classify_origin(
             str(path),
             ctx.pub_header_segs,
@@ -103,7 +110,7 @@ def _public_interface(ctx: CastxmlParserContext, path: Path) -> str | None:
 def module_reexports(
     ctx: CastxmlParserContext, path: Path
 ) -> dict[str, tuple[str, ...] | None] | None:
-    name = _public_interface(ctx, path)
+    name = public_module_interface(ctx, path)
     if name is None:
         return None
     targets: set[str] = set()
@@ -111,8 +118,13 @@ def module_reexports(
         if entry.get("exported") != "1" or entry.get("module") != name:
             continue
         target = entry.get("target")
-        if not target or entry.get("kind") == "header-unit":
+        if not target:
             return {name: None}
+        if entry.get("kind") == "header-unit":
+            header = Path(target)
+            if header.is_absolute() and header.is_relative_to(path.parent):
+                header = header.relative_to(path.parent)
+            target = f"header-unit:{header.as_posix()}"
         targets.add(target)
     return {name: tuple(sorted(targets))}
 
@@ -120,7 +132,7 @@ def module_reexports(
 def stamp_module_exports(
     ctx: CastxmlParserContext, path: Path, functions: list[Function]
 ) -> None:
-    module = _public_interface(ctx, path)
+    module = public_module_interface(ctx, path)
     if module is None:
         return
     stamps: dict[str, bool] = {}
@@ -128,19 +140,21 @@ def stamp_module_exports(
         if member.get("module") != module or member.get("fragment"):
             continue
         decl = ctx.id_map.get(member.get("target", ""))
-        if decl is None or decl.get("language_linkage") != "C":
+        if decl is None:
             continue
-        symbol = decl.get("symbol") or decl.get("mangled") or decl.get("name")
+        symbol = decl.get("symbol") or decl.get("mangled")
+        if not symbol and decl.get("language_linkage") == "C":
+            symbol = decl.get("name")
         if symbol:
             stamps[symbol] = stamps.get(symbol, False) or member.get("exported") == "1"
     for fn in functions:
-        if fn.is_extern_c and fn.mangled in stamps:
+        if fn.mangled in stamps:
             fn.module_export = module, stamps[fn.mangled]
 
 
 def printed_constraints(ctx: CastxmlParserContext) -> dict[str, str] | None:
     """Written constraints, used when the structural Clang table is unavailable."""
-    if not ctx.have_public_set or ctx.root.get(_SOURCE_CONTRACTS_OBSERVED) != "1":
+    if not ctx.have_public_set or not source_contracts_observed(ctx.root):
         return None
     result: dict[str, str] = {}
     ambiguous: set[str] = set()
@@ -225,7 +239,7 @@ def _constraint_spelling(
 
 
 def native_lambda_aliases(ctx: CastxmlParserContext) -> LambdaAliasRows | None:
-    if ctx.root.get(_SOURCE_CONTRACTS_OBSERVED) != "1":
+    if not source_contracts_observed(ctx.root):
         return None
     return {
         qualified_name(ctx, alias): (file, kind)

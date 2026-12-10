@@ -58,6 +58,24 @@ _OBS_DH = observable(
 
 SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
+        "ctor_explicit_condition_changed",
+        _R,
+        impact="A conditional explicit specifier changed. Implicit conversion or deduction may select a different overload for some arguments.",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "variable_template_pattern_changed",
+        _R,
+        impact="A variable template specialization now selects a different partial specialization. Its initializer or type may behave differently for that template argument list.",
+        entity=_ENT.VARIABLE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "param_lost_va_list",
         _C,
         impact="A parameter that was previously typed va_list now has a "

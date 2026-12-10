@@ -1119,7 +1119,7 @@ def _is_public(entity: SourceEntity) -> bool:
     return bool(loc and loc.origin in ("PUBLIC_HEADER", "GENERATED"))
 
 
-def _valid_source_edge(edge: Any) -> tuple[str, str, str] | None:
+def _valid_source_edge(edge: Any) -> tuple[str, str, str, str] | None:
     """``(edge, src, dst)`` for a well-formed source-edge record, else ``None``."""
     if not isinstance(edge, dict):
         return None
@@ -1133,7 +1133,9 @@ def _valid_source_edge(edge: Any) -> tuple[str, str, str] | None:
         and dst
     ):
         return None
-    return (name, src, dst)
+    attrs = edge.get("attrs")
+    role = attrs.get("role", "") if isinstance(attrs, dict) else ""
+    return (name, src, dst, str(role))
 
 
 def _merge_dst_file(existing: dict[str, Any], edge: dict[str, Any]) -> None:
@@ -1161,13 +1163,11 @@ def _merge_dst_file(existing: dict[str, Any], edge: dict[str, Any]) -> None:
 
 
 def _fold_tu_source_edges(tus: list[SourceAbiTu]) -> list[dict[str, Any]]:
-    """Every TU's graph-edge facts, deduplicated on ``(edge, src, dst)``.
+    """Every TU's graph-edge facts, deduplicated on ``(edge, src, dst, role)``.
 
-    ADR-038 C.9 / PR1: folded up to the surface so ``build_source_graph()`` can
-    consume them directly instead of them being serialized-but-unused dead data.
     TUs that share a public header re-emit the same edges, hence the dedup.
     """
-    edge_by_key: dict[tuple[str, str, str], dict[str, Any]] = {}
+    edge_by_key: dict[tuple[str, str, str, str], dict[str, Any]] = {}
     source_edges: list[dict[str, Any]] = []
     for tu in tus:
         for edge in tu.source_edges:

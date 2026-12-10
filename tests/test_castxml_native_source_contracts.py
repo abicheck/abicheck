@@ -13,6 +13,7 @@ import pytest
 from abicheck.buildsource.build_evidence import CompileUnit
 from abicheck.buildsource.source_extractors.castxml import CastxmlSourceExtractor
 from abicheck.buildsource.source_graph_build_source_abi import fold_source_edges
+from abicheck.compare.castxml_source_contracts import diff_castxml_source_contracts
 from abicheck.compare.concept_constraints import diff_concept_constraint_tables
 from abicheck.extract.header_ast_fields import read_header_ast
 from abicheck.extract.headers.castxml.backend import castxml_dump
@@ -24,6 +25,8 @@ from abicheck.extract.headers.castxml.source_contracts import (
     evaluated_literal,
     mark_source_contracts,
 )
+from abicheck.model import AbiSnapshot
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.concept_constraint import NATIVE_TEXT_CONSTRAINTS
 from abicheck.model.graph_facts import GraphNode
 from abicheck.model.source_graph import SourceGraphSummary
@@ -243,6 +246,7 @@ def test_native_primary_module_reexports_and_c_linkage(tmp_path: Path) -> None:
     facade.write_text(
         "export module facade;\nexport import base;\n"
         'export extern "C" int public_c();\nextern "C" int private_c();\n'
+        "export struct Widget {};\nstruct Hidden {};\n"
     )
     root = castxml_dump(
         [facade],
@@ -266,7 +270,40 @@ def test_native_primary_module_reexports_and_c_linkage(tmp_path: Path) -> None:
     if root.find("ModuleUnit") is None:
         pytest.skip("CastXML linked against Clang without ModuleUnit support")
     assert facts.module_reexports == {"facade": ("base",)}
+    assert facts.castxml_source_contracts is not None
+    assert facts.castxml_source_contracts["module member facade::Widget"] == "exported"
+    assert (
+        facts.castxml_source_contracts["module member facade::Hidden"] == "module-local"
+    )
     assert {f.name: f.module_export for f in facts.functions if f.is_extern_c} == {
         "public_c": ("facade", True),
         "private_c": ("facade", False),
     }
+
+    facade.write_text(
+        facade.read_text().replace("export struct Widget", "struct Widget")
+    )
+    edited = castxml_dump(
+        [facade],
+        [],
+        compiler=clang,
+        lang="c++",
+        gcc_option_tokens=("-std=c++20", f"-fmodule-file=base={pcm}"),
+        castxml_bin=castxml,
+    )
+    later = _CastxmlParser(edited, set(), set(), [str(facade)], module_input=facade)
+    changes = diff_castxml_source_contracts(
+        AbiSnapshot(
+            library="facade",
+            version="1",
+            castxml_source_contracts=facts.castxml_source_contracts,
+        ),
+        AbiSnapshot(
+            library="facade",
+            version="1",
+            castxml_source_contracts=later.parse_castxml_source_contracts(),
+        ),
+    )
+    assert [(change.kind, change.symbol) for change in changes] == [
+        (ChangeKind.MODULE_DECLARATION_VISIBILITY_CHANGED, "facade::Widget"),
+    ]

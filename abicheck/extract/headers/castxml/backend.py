@@ -283,7 +283,11 @@ def castxml_dump(
         and bool(_template_capability)
         and castxml_supports_native_template_evidence(castxml_bin)
     )
-    source_options = () if _probe_only else castxml_source_options(castxml_bin)
+    source_options = (
+        ()
+        if _probe_only
+        else castxml_source_options(castxml_bin, interface=not force_cpp)
+    )
     force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
     resolved_compiler = compiler
     if not force_cpp and not gcc_path and not gcc_prefix:
@@ -382,7 +386,6 @@ def castxml_dump(
     store = ast_cache_store(key, "castxml")
     if not _probe_only and not _coordinated and ast_acquisition_active():
         # Waiters also get the producer's resolved compiler and language.
-
         def _produce() -> tuple[Element, tuple[str, bool], tuple[str, CxxAbiTarget]]:
             produced_meta: list[tuple[str, bool]] = []
             produced_key: list[tuple[str, CxxAbiTarget]] = []

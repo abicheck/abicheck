@@ -48,8 +48,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     10: GenerationSpellingChange(
         "1fc6c46c5 (#1720): ElfSymbol.origin_lib attributes std template "
-        "local statics to the C++ runtime -- a symbol attribute, no stored "
-        "type spelling changed"
+        "local statics to the C++ runtime -- a symbol attribute, no stored type spelling changed"
     ),
     11: GenerationSpellingChange(
         "34c66d618 (#1745): clang records non-type and template-template "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     141: GenerationSpellingChange("Capture DPC++ image aspect numbering."),
     142: GenerationSpellingChange("Re-dump for C++ deduction guides."),
     143: GenerationSpellingChange("CastXML native template and exception facts."),
+    144: GenerationSpellingChange("Native CastXML source and constant facts."),
 }

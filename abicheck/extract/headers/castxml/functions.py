@@ -234,10 +234,10 @@ def parse_function_params(
             suffix, observed, alias, reference, member_value = (
                 callback_parameter_evidence(callback_spec)
             )
-            p_depth = pointer_depth(ctx, p_type_id)
+            p_depth = pointer_depth(ctx, abi_type_id)
             _, _, p_restrict = resolve_cv_restrict(ctx, p_type_id)
             # CastXML preserves a default expression when the declaration has one.
-            identities = type_identities(ctx, p_type_id)
+            identities = type_identities(ctx, abi_type_id)
             params.append(
                 Param(
                     name=p_name,
@@ -246,14 +246,14 @@ def parse_function_params(
                     resolved_callable_type=alias,
                     resolved_member_pointer_reference=reference,
                     resolved_member_pointer_type=member_value,
-                    member_pointer_owner=member_pointer_owner(ctx, p_type_id),
+                    member_pointer_owner=member_pointer_owner(ctx, abi_type_id),
                     # See top_level_param_kind's own docstring: real,
                     # structural evidence from castxml's type graph, not a
                     # spelling heuristic. Previously never set at all, so
                     # every parameter read the dataclass's own resting
                     # ParamKind.VALUE regardless of its real spelling (see
                     # the stale 'param_kind' fact family (model.snapshot_reliability)).
-                    kind=top_level_param_kind(ctx, p_type_id),
+                    kind=top_level_param_kind(ctx, abi_type_id),
                     pointer_depth=p_depth,
                     default=arg.get("default"),
                     # restrict has no ABI/mangling effect (unlike
@@ -265,7 +265,7 @@ def parse_function_params(
                     is_va_list_fact=Fact.present(param_is_va_list(ctx, arg)),
                     type_identities_fact=Fact.present(identities),
                     trivial_for_calls_fact=parameter_call_trait(
-                        ctx, p_type_id, identities
+                        ctx, abi_type_id, identities
                     ),
                     type_abi_fact=castxml_type_abi_fact(ctx, abi_type_id),
                 )
@@ -367,6 +367,10 @@ def function_explicit_fact(
         condition = el.get("explicit_condition", "").strip().strip("()").strip()
         if condition in {"true", "1", "false", "0"}:
             return Fact.present(condition in {"true", "1"})
+        if el.get("mangled") or el.get("symbol"):
+            # CastXML emits a symbol for a concrete declaration. Its resolved
+            # false specifier has no explicit="1" attribute.
+            return Fact.present(False)
         return Fact.not_collected("conditional explicitness has no resolved value")
     if el.tag == "Constructor" or el.get("explicit") is not None:
         return Fact.present(el.get("explicit") == "1")

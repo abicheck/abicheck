@@ -342,6 +342,15 @@ def _augment_with_source_abi(
         header_declares(ent, mid, conf)
 
     fold_source_edges(graph, surface.source_edges, project_files)
+    if any(
+        row.get("provenance") == "castxml-native-graph"
+        and row.get("edge") in {"DECL_REGISTERS_CALLBACK", "DECL_TAKES_ADDRESS_OF"}
+        for row in surface.source_edges
+        if isinstance(row, dict)
+    ):
+        from .callback_graph import augment_graph_with_callback_invocations
+
+        augment_graph_with_callback_invocations(graph)
 
 
 def _source_edge_endpoint_ids(
@@ -440,7 +449,21 @@ def fold_source_edges(
 
             added += augment_graph_with_includes(graph, {src_ident: [dst_ident]})
             continue
-        if kind not in DEPENDENCY_EDGE_KINDS:
+        native = row.get("provenance") == "castxml-native-graph"
+        if native and kind in {
+            "CXX_MODULE_IMPORT",
+            "FILE_INCLUDES_FILE",
+            "WRITTEN_FUNCTION_BODY",
+        }:
+            from .castxml_graph import fold_native_observation
+
+            added += fold_native_observation(
+                graph, node_by_id, kind, src_ident, dst_ident, row
+            )
+            continue
+        if kind not in DEPENDENCY_EDGE_KINDS and not (
+            native and kind in {"DECL_REGISTERS_CALLBACK", "DECL_TAKES_ADDRESS_OF"}
+        ):
             continue
         src_id, src_kind, dst_id, dst_kind = _source_edge_endpoint_ids(
             kind, src_ident, dst_ident

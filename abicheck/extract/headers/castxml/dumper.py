@@ -301,6 +301,11 @@ class _CastxmlParser:
     def resolved_literal_constants(self) -> dict[str, int | str | list[int]]:
         return source_contracts.resolved_literal_constants(self._ctx)
 
+    def parse_castxml_source_contracts(self) -> dict[str, str] | None:
+        from .native_contracts import collect_source_contracts
+
+        return collect_source_contracts(self._ctx, self._module_input)
+
     def native_lambda_aliases(self) -> dict[str, tuple[str, str]] | None:
         return source_contracts.native_lambda_aliases(self._ctx)
 

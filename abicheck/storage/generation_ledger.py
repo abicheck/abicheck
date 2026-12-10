@@ -106,9 +106,9 @@ _RESOLVER_HEAD = GenerationStep(
 
 _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
-    23,
-    "DPC++ source replay keeps the host and each supported device target separate. "
-    "AdaptiveCpp replay preserves the recorded backend and uses the matched installed driver.",
+    24,
+    "CastXML source replay records native macro definitions, include and module links, "
+    "written bodies and callback relationships when supported.",
 )
 
 #: Every declared generation step, all axes. Extractor steps come from the
