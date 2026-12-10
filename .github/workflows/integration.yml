@@ -524,7 +524,7 @@ jobs:
           PYTEST_ADDOPTS: --cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-ifx.xml
         run: python scripts/verify.py --profile full --only intel-fortran-module --require-complete
       - name: Upload SYCL and Fortran coverage to Codecov
-        if: ${{ always() && hashFiles('coverage-sycl.xml', 'coverage-ifx.xml') != '' }}
+        if: ${{ always() && (hashFiles('coverage-sycl.xml') != '' || hashFiles('coverage-ifx.xml') != '') }}
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
         with:
           use_oidc: true
