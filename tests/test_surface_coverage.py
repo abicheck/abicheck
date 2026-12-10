@@ -93,8 +93,8 @@ def test_each_rule_explains_its_shape(
             SurfaceDifference(("binary",), "elf.osabi", "gnu", "sysv"),
             _change("needed_added", "x"),
         ),
-        # a thunk has no structural owner, so it is not credited by guess
-        (_sym("_ZThn16_N7Derived2f2Ev"), _change("type_vtable_changed", "Derived")),
+        # a thunk into a template specialization has no bare owner to credit
+        (_sym("_ZThn16_N2ns1BIiE2f2Ev"), _change("type_vtable_changed", "B")),
         # no findings at all
         (_fn("_Z3fooi"), None),
     ],
@@ -203,6 +203,33 @@ class TestClassifyCoverageInvariants:
                 assert cov.rule == "named"
             if cov.rule is None:
                 assert label not in names
+
+
+# Hand-written oracle: each thunk's target member and the class it adjusts
+# into, read off the Itanium grammar (h/v/c call-offset, then the encoding).
+_THUNKS = [
+    ("_ZThn8_N6Circle4drawEv", "Circle"),  # non-virtual this-adjust
+    ("_ZTv0_n24_N6StreamD0Ev", "Stream"),  # virtual this-adjust, dtor
+    ("_ZTchn16_h16_N1D1fEv", "D"),  # covariant return
+    ("_ZThn8_N2ns5Outer5Inner1fEv", "ns::Outer::Inner"),  # nested scopes
+]
+
+
+@pytest.mark.parametrize(("symbol", "owner"), _THUNKS)
+def test_a_thunk_belongs_to_the_class_it_adjusts_into(symbol: str, owner: str) -> None:
+    assert owner_names(_sym(symbol)) == {owner, owner.rsplit("::", 1)[-1]}
+    record = _change("type_size_changed", owner.rsplit("::", 1)[-1])
+    assert _rule(_sym(symbol), record) == "owner"
+
+
+def test_a_thunk_into_a_template_specialization_has_no_bare_owner() -> None:
+    # ns::B<int>::f: no finding names the specialization as "ns::B".
+    assert owner_names(_sym("_ZThn8_N2ns1BIiE1fEv")) == frozenset()
+
+
+def test_a_thunk_without_a_class_scope_has_no_owner() -> None:
+    # Malformed / unscoped operand: nothing to credit.
+    assert owner_names(_sym("_ZThn8_1fv")) == frozenset()
 
 
 def _type_diff(label: str) -> SurfaceDifference:
