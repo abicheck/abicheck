@@ -96,6 +96,8 @@ from .context import (
     qualtype,
     source_location,
 )
+from .embedded_aggregates import record_embedded_aggregates
+from .friend_template_grants import FriendTemplateGrants
 from .owned_tag import owned_tag_decl
 from .qualifiers import (
     clang_record_is_abstract,
@@ -134,6 +136,7 @@ def parse_types(
     template_param_defaults: Mapping[str, Sequence[str | None]] | None = None,
     builtin_abi: BuiltinAbi | None = None,
     type_identities: TypeIdentityIndex | None = None,
+    friend_templates: FriendTemplateGrants | None = None,
 ) -> list[RecordType]:
     anon_names = _anon_typedef_names(typedefs)
     best: dict[str, tuple[_Decl, str]] = {}
@@ -145,7 +148,12 @@ def parse_types(
         if is_builtin_file(entry.file):
             continue
         name = str(node.get("name", "")) or anon_names.get(str(node.get("id", "")), "")
-        if not name or name.startswith("__"):
+        if not name or (
+            name.startswith("__")
+            and not decl_is_public(
+                entry, pub_header_segs, pub_dir_segs, have_public_set
+            )
+        ):
             continue
         identity = "::".join([*entry.scope, name]) if entry.scope else name
         if (msg := clang_deprecated_message(node)) is not None:  # most recent wins
@@ -189,6 +197,7 @@ def parse_types(
                 override_kind=reduce_opaque_kind_set(opaque_kind_sets.get(identity)),
                 template_param_defaults=row if rec[0].in_template else None,
                 builtin_abi=builtin_abi,
+                friend_templates=friend_templates,
             )
         )
         if type_identities is not None:
@@ -244,6 +253,7 @@ def _build_record(
     override_kind: str | None = None,
     template_param_defaults: Sequence[str | None] | None = None,
     builtin_abi: BuiltinAbi | None = None,
+    friend_templates: FriendTemplateGrants | None = None,
 ) -> RecordType:
     node = entry.node
     kind = override_kind if is_opaque and override_kind else record_kind(node)
@@ -333,6 +343,21 @@ def _build_record(
         if unresolved_bases
         else Fact.present(vtable)
     )
+    if node.get("kind") == "ClassTemplatePartialSpecializationDecl":
+        # The vtable index is for concrete specializations and resolved bases.
+        vtable_fact = Fact.not_collected(producer="clang")
+        # A partial specialization's own parameter list cannot have defaults.
+        template_param_defaults = [
+            None
+            for child in ast_inner(node)
+            if isinstance(child, dict)
+            and child.get("kind")
+            in {
+                "TemplateTypeParmDecl",
+                "NonTypeTemplateParmDecl",
+                "TemplateTemplateParmDecl",
+            }
+        ]
     return RecordType(
         name=own_name,
         kind=kind,
@@ -383,12 +408,25 @@ def _build_record(
         is_standard_layout=is_standard_layout,
         is_trivially_copyable=is_trivially_copyable,
         trivial_for_calls=record_call_trait(node) if not entry.in_template else None,
+        cxx_friend_templates=friend_templates(node) if friend_templates else None,
         cxx_designator_order=(
             designator_order(node)
             if not entry.in_template
             and all(
                 isinstance(p, (Namespace, InlineNamespace)) for p in entry.scope_path
             )
+            else None
+        ),
+        embedded_aggregates=record_embedded_aggregates(
+            node, lambda field: _bitfield_width(field, evaluate_bitfield_int)[0]
+        ),
+        anonymous_aggregates=(
+            record_embedded_aggregates(
+                node,
+                lambda field: _bitfield_width(field, evaluate_bitfield_int)[0],
+                injected=injected,
+            )
+            if injected
             else None
         ),
         is_template_pattern=entry.in_template,

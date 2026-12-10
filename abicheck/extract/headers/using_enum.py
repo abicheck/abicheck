@@ -9,13 +9,21 @@ from ...model.enum_using_bindings import MEMBER_ACCESS, RECORD_KEY, RECORD_VALUE
 from ...model.vocabulary import ScopeOrigin
 from ..declaration_provenance import classify_origin
 from .clang.ast_inner import ast_inner
+from .clang.explicit_specialization_records import (
+    SpecializationContext,
+    is_explicit_specialization,
+)
+from .clang.template_param_indexes import build_template_param_indexes
 from .std_reexports import _loc_file
 
-EnumUsingRows = dict[str, list[tuple[str, str, str]] | None]
+EnumUsingRow = tuple[str, str, str]
+EnumUsingRows = dict[str, list[EnumUsingRow] | None]
 EnumUsingTable = dict[str, dict[str, str] | None]
 
 
-def enum_using_rows(root: dict[str, Any]) -> EnumUsingRows:
+def enum_using_rows(
+    root: dict[str, Any], specializations: SpecializationContext | None = None
+) -> EnumUsingRows:
     """Keep imports and alternate direct bindings under their lexical scope.
 
     None marks a scope where another qualified lookup path could exist.
@@ -55,17 +63,21 @@ def enum_using_rows(root: dict[str, Any]) -> EnumUsingRows:
             return
         tag = node.get("tagUsed")
         members = [child for child in ast_inner(node) if isinstance(child, dict)]
-        if (
-            tag not in {"class", "struct"}
-            or node.get("bases")
-            or any(
-                child.get("kind") in {"FinalAttr", "IndirectFieldDecl"}
-                for child in members
-            )
+        if tag not in {"class", "struct"} or any(
+            child.get("kind") in {"FinalAttr", "IndirectFieldDecl"} for child in members
         ):
             rows[scope] = None
             return
-        rows[scope] = [(RECORD_KEY, RECORD_VALUE, _loc_file(node, ""))]
+        inherited: list[EnumUsingRow] = []
+        for base in node.get("bases") or ():
+            type_spec = base.get("type", {})
+            name = type_spec.get("desugaredQualType") or type_spec.get("qualType")
+            bindings = rows.get(name) if isinstance(name, str) else None
+            if not bindings or bindings[0][:2] != (RECORD_KEY, RECORD_VALUE):
+                rows[scope] = None
+                return
+            inherited.extend((member, "", path) for member, _, path in bindings[1:])
+        rows[scope] = [(RECORD_KEY, RECORD_VALUE, _loc_file(node, "")), *inherited]
         access = "private" if tag == "class" else "public"
         for child in members:
             if child.get("kind") == "AccessSpecDecl":
@@ -80,6 +92,21 @@ def enum_using_rows(root: dict[str, Any]) -> EnumUsingRows:
             elif not child.get("isImplicit") or child.get("kind") == "UsingShadowDecl":
                 mark(scope, child, access)
                 unscoped_enumerators(scope, child)
+
+    def specialized_record(scope: str, name: str, node: dict[str, Any]) -> None:
+        if not is_explicit_specialization(node, in_template=False):
+            return
+        nonlocal specializations
+        if specializations is None:
+            specializations = SpecializationContext(
+                root, build_template_param_indexes(root)
+            )
+        namespace = tuple(scope.split("::")) if scope else ()
+        owner, _, _, spelling, scope_known = specializations.resolve(
+            node, name, namespace, (), namespace
+        )
+        if scope_known and spelling is not None:
+            record("::".join((*owner, spelling)), node)
 
     def walk(node: dict[str, Any], scope: str = "") -> None:
         for child in ast_inner(node):
@@ -101,6 +128,8 @@ def enum_using_rows(root: dict[str, Any]) -> EnumUsingRows:
                 rows[scope] = None
             elif kind == "NamespaceAliasDecl" and isinstance(name, str):
                 rows[f"{scope}::{name}" if scope else name] = None
+            elif kind == "ClassTemplateSpecializationDecl" and isinstance(name, str):
+                specialized_record(scope, name, child)
             elif kind in {
                 "UsingShadowDecl",
                 "VarDecl",

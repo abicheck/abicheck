@@ -48,6 +48,7 @@ import logging
 import re
 import subprocess
 from collections.abc import Callable
+from contextvars import ContextVar
 from typing import Any, cast
 
 from .deadline import PROBE_HANG_TIMEOUT_S, run_bounded
@@ -287,9 +288,11 @@ _BATCH_CACHE_FAIL: MemoryCache[bool] = MemoryCache(
     "abicheck.demangle.batch_fail", max_entries=_BATCH_CACHE_MAX, field="mangled"
 )
 _UNCACHED: Any = object()
+_comparison_demangled: ContextVar[dict[str, str] | None] = ContextVar(
+    "comparison_demangled", default=None
+)
 
 
-# Read on every demangle of a comparison (~10^5 per run): the stats-free reader.
 def _never_cached(_mangled: str) -> None:
     return None
 
@@ -305,6 +308,8 @@ def _batch_cached(mangled: str) -> str | None:
         _BATCH_CACHE_OK.stats.bypasses += 1
         _BATCH_CACHE_FAIL.stats.bypasses += 1
         return cast("str | None", _UNCACHED)
+    if (batch := _comparison_demangled.get()) is not None and mangled in batch:
+        return batch[mangled]
     hit = _ok_get(mangled)
     if hit is not None:
         return cast("str", hit[0])
@@ -324,16 +329,8 @@ def _batch_cache_record_fail(mangled: str) -> None:
 def _batch_phase1_cache(cpp_syms: list[str]) -> tuple[dict[str, str], list[str]]:
     """Return (already-resolved, uncached) from the process-wide cache.
 
-    The *uncached* list is **deduplicated**, first-occurrence order kept.
-    Without that, a caller passing one symbol N times in a single call paid
-    for it N times: phase 2 loops over this list and does not re-consult
-    the cache it just populated, and phase 3 feeds it straight to
-    ``c++filt``'s stdin. Measured on a real 1,500-export DSO whose names
-    were passed 24 times in one batch: 36,000 names submitted to
-    ``c++filt`` instead of 1,500, 0.0794s vs 0.0116s, identical output
-    mapping. Deduplicating here rather than in ``demangle_batch`` keeps it
-    in the one place that already decides what still needs resolving, so
-    every phase downstream inherits it.
+    Deduplicate misses in first-occurrence order so later phases only
+    demangle each symbol once, even when the caller passes duplicates.
     """
     result: dict[str, str] = {}
     uncached: list[str] = []
@@ -345,10 +342,15 @@ def _batch_phase1_cache(cpp_syms: list[str]) -> tuple[dict[str, str], list[str]]
         _BATCH_CACHE_FAIL.stats.bypasses += 1
         ok_get: Callable[[str], Any] = _never_cached
         fail_get: Callable[[str], Any] = _never_cached
+        batch = None
     else:
         ok_get, fail_get = _ok_get, _fail_get
+        batch = _comparison_demangled.get()
     for s in cpp_syms:
         if s in seen:
+            continue
+        if batch is not None and s in batch:
+            result[s] = batch[s]
             continue
         hit = ok_get(s)
         if hit is not None:
@@ -497,12 +499,10 @@ def demangle_batch(
     if not cpp_syms:
         return {}
 
-    # Phase 1 — serve from the process-wide cache (both hit and miss).
     result, uncached = _batch_phase1_cache(cpp_syms)
     if not uncached:
         return result
 
-    # Phase 2 — try cxxfilt (in-process, fastest) for the uncached set.
     remaining = _batch_phase2_cxxfilt(uncached, result)
 
     # Phase 3 — fall back to a single batched c++filt call.
@@ -525,9 +525,9 @@ def demangle_one_batched(symbol: str) -> str | None:
     """
     if not symbol or not _is_itanium_mangled(symbol):
         return None
-    # ``_batch_cached`` inlined: this runs once per name per comparison
-    # (~10^5), and the extra call was measurable in the scaling benchmark.
     if not reference_mode():
+        if (batch := _comparison_demangled.get()) is not None and symbol in batch:
+            return batch[symbol]
         hit = _ok_get(symbol)
         if hit is not None:
             return cast("str", hit[0])
@@ -627,7 +627,7 @@ def extract_mangled_tokens(text: str) -> set[str]:
 
 def prewarm_demangle_batch(
     objs: list[object], attrs: tuple[str, ...] = ("symbol", "description")
-) -> None:
+) -> dict[str, str]:
     """Pre-warm :func:`demangle_batch`'s process-wide cache from *attrs* of
     every object in *objs* (e.g. one HTML report's whole change list).
 
@@ -646,8 +646,7 @@ def prewarm_demangle_batch(
     for obj in objs:
         for attr in attrs:
             tokens |= extract_mangled_tokens(str(getattr(obj, attr, "") or ""))
-    if tokens:
-        demangle_batch(sorted(tokens), accept_macho_prefix=True)
+    return demangle_batch(sorted(tokens), accept_macho_prefix=True) if tokens else {}
 
 
 def prewarm_demangle_from_json_value(value: object) -> None:

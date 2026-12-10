@@ -122,6 +122,8 @@ DETECTOR_MODULE_ORDER: tuple[str, ...] = (
     "abicheck.compare.function_final",
     "abicheck.compare.vtt_entries",
     "abicheck.compare.layout_build_config",
+    "abicheck.compare.fortran_module",
+    "abicheck.compare.llvm_bitcode",
 )
 
 _MODULE_RANK = {name: rank for rank, name in enumerate(DETECTOR_MODULE_ORDER)}
@@ -344,11 +346,10 @@ class DetectorRegistry:
         Returns:
             (changes, detector_results) — aggregated changes and per-detector metadata.
         """
-        from .compare.demangle_warm import warm_demangle_cache
+        from .compare.demangle_warm import comparison_demangle_scope
         from .compare.detection_memo import detection_memo_scope
 
-        warm_demangle_cache(old, new)
-        with detection_memo_scope():
+        with comparison_demangle_scope(old, new), detection_memo_scope():
             changes, results = self._run_all(old, new)
         # Schema v69: a retype between ABI-identical fundamental types is re-kinded
         # from the slot facts both sides carry, once every detector has emitted
@@ -375,11 +376,10 @@ class DetectorRegistry:
         ``policy.no_baseline_findings`` reports it as candidate-side
         evidence rather than an impossible comparison finding.
         """
-        from .compare.demangle_warm import warm_demangle_cache
+        from .compare.demangle_warm import comparison_demangle_scope
         from .compare.detection_memo import detection_memo_scope
 
-        warm_demangle_cache(subject)
-        with detection_memo_scope():
+        with comparison_demangle_scope(subject), detection_memo_scope():
             changes, results = self._run_all(
                 subject, subject, only=lambda e: e.one_sided
             )

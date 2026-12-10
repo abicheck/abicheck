@@ -256,7 +256,7 @@
     },
     {
       "path": "abicheck/checker.py",
-      "baseline_lines": 1368,
+      "baseline_lines": 1364,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -322,7 +322,7 @@
     },
     {
       "path": "abicheck/comparability.py",
-      "baseline_lines": 1305,
+      "baseline_lines": 1303,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -421,7 +421,7 @@
     },
     {
       "path": "abicheck/diff_cpp_patterns.py",
-      "baseline_lines": 976,
+      "baseline_lines": 971,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -465,7 +465,7 @@
     },
     {
       "path": "abicheck/diff_platform.py",
-      "baseline_lines": 1609,
+      "baseline_lines": 1602,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -487,7 +487,7 @@
     },
     {
       "path": "abicheck/diff_symbols.py",
-      "baseline_lines": 1285,
+      "baseline_lines": 1264,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -498,7 +498,7 @@
     },
     {
       "path": "abicheck/diff_templates.py",
-      "baseline_lines": 1334,
+      "baseline_lines": 1331,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -509,7 +509,7 @@
     },
     {
       "path": "abicheck/diff_types.py",
-      "baseline_lines": 1297,
+      "baseline_lines": 1291,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -542,7 +542,7 @@
     },
     {
       "path": "abicheck/dumper_clang.py",
-      "baseline_lines": 1324,
+      "baseline_lines": 1289,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -564,7 +564,7 @@
     },
     {
       "path": "abicheck/dwarf_snapshot.py",
-      "baseline_lines": 1670,
+      "baseline_lines": 1655,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -762,7 +762,7 @@
     },
     {
       "path": "abicheck/tu_merge.py",
-      "baseline_lines": 1429,
+      "baseline_lines": 1394,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -1301,7 +1301,7 @@
     },
     {
       "path": "tests/test_dumper_clang_vtable.py",
-      "baseline_lines": 1447,
+      "baseline_lines": 1423,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",

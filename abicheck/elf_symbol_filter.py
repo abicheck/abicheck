@@ -28,6 +28,10 @@ from .model.elf_facts import SymbolType
 # name; combined below with _STDLIB_PREFIXES to drop transitive runtime symbols.
 from .model.execution_cache import memoized, request_key
 from .model.execution_cache_scoped import InstanceMemo
+from .model.name_decoration.itanium_template_origin import (
+    has_foreign_template_argument,
+    names_only_runtime_types,
+)
 from .name_classification import STDLIB_RTTI_PREFIXES as _STDLIB_RTTI_PREFIXES
 
 # ELF symbol types (STT_*) that represent a callable function surface and a
@@ -64,7 +68,6 @@ _GCC_INTERNAL_PREFIXES = (
     "x86_64_",
     "__cpu_model",
     "__cpu_features",
-    "_ZGV",  # GCC SIMD vector variants (e.g. _ZGVbN2v_sin)
     "__svml_",  # Intel Short Vector Math Library
     "__libm_sse2_",
     "__libm_avx_",
@@ -155,6 +158,11 @@ def is_linker_reserved_symbol(name: str) -> bool:
     return name in _ELF_LINKER_ARTIFACTS
 
 
+def is_libmvec_vector_symbol(name: str) -> bool:
+    """Match a libmvec vector ABI prefix without matching Itanium guard variables."""
+    return name.startswith(("_ZGVb", "_ZGVc", "_ZGVd", "_ZGVe", "_ZGVn", "_ZGVs"))
+
+
 @memoized(maxsize=1 << 18)
 def is_abi_relevant_elf_symbol(
     name: str,
@@ -187,18 +195,21 @@ def is_abi_relevant_elf_symbol(
     if name.startswith(("_ZTh", "_ZTv", "_ZTc")):
         return False
 
-    if name.startswith(_GCC_INTERNAL_PREFIXES):
+    if name.startswith(_GCC_INTERNAL_PREFIXES) or is_libmvec_vector_symbol(name):
         return False
 
     # One tuple-argument ``startswith`` per group: ``str.startswith`` scans a
     # tuple in C, where the earlier per-prefix Python loops cost ~48 calls per
     # symbol (169M calls on a 65k-export libmkl_rt scan).
-    if filter_transitive_runtime_symbols and (
-        name.startswith(_TRANSITIVE_RUNTIME_PREFIXES)
-        or _MANGLED_RUNTIME_NAMESPACE.match(name) is not None
-        or is_global_allocation_function(name)
-    ):
-        return False
+    if filter_transitive_runtime_symbols:
+        if (
+            name.startswith(_TRANSITIVE_RUNTIME_PREFIXES)
+            or _MANGLED_RUNTIME_NAMESPACE.match(name) is not None
+            or is_global_allocation_function(name)
+        ):
+            return has_foreign_template_argument(name)
+        if name.startswith(("_ZN", "_ZZ")) and names_only_runtime_types(name):
+            return False
 
     # Private C symbols with __ as a namespace separator
     # (e.g. H5C__flush_marked_entries, MPI__send). C++ mangled names start

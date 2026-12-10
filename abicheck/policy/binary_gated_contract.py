@@ -127,6 +127,7 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.AGGREGATE_DESIGNATOR_ORDER_CHANGED: (
         "compiler-confirmed header aggregate declaration order"
     ),
+    ChangeKind.CLASS_TEMPLATE_FRIEND_REMOVED: "class-template friend grants declared in the header",
     ChangeKind.BASE_CLASS_ACCESS_NARROWED: (
         "header base-class access specifiers (compare/base_class_diff)"
     ),
@@ -166,6 +167,9 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
 #: break claim. The reason names the axis.
 OUT_OF_AXIS_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.EVIDENCE_REQUIRED_MISSING: "missing-evidence sentinel, not a break claim",
+    ChangeKind.FORTRAN_MODULE_NAME_REMOVED: "standalone Fortran compiler module declarations",
+    ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED: "standalone Fortran compiler module declarations",
+    ChangeKind.FORTRAN_MODULE_RECORD_COMPONENTS_CHANGED: "standalone Fortran compiler module declarations",
     ChangeKind.KABI_EXPORT_TYPE_CHANGED: "Linux kABI symbol-file axis (diff_kabi)",
     ChangeKind.PYTHON_API_CALLABLE_KIND_CHANGED: "Python .pyi surface axis",
     ChangeKind.PYTHON_API_CLASS_REMOVED: "Python .pyi surface axis",

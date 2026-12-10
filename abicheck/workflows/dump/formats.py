@@ -163,10 +163,97 @@ class MachoAdapter:
         return snap
 
 
+class SpirvAdapter:
+    """Standalone OpenCL device module, with no host ABI to extract."""
+
+    format = "spirv"
+
+    def extract(self, request: NativeExtractRequest) -> AbiSnapshot:
+        from ...errors import SnapshotError, ValidationError
+        from ...extract.sycl_images import standalone_spirv_entries
+        from ...extract.sycl_spirv_arguments import MAX_SPIRV_IMAGE_BYTES
+        from ..snapshot_factory import new_snapshot
+
+        if request.headers or request.dump_manifest is not None or request.dwarf_only:
+            raise ValidationError(
+                "Standalone SPIR-V does not accept host headers or DWARF"
+            )
+        try:
+            with request.path.open("rb") as stream:
+                data = stream.read(MAX_SPIRV_IMAGE_BYTES + 1)
+        except OSError as exc:
+            raise SnapshotError(f"Cannot read SPIR-V module: {exc}") from exc
+        if len(data) > MAX_SPIRV_IMAGE_BYTES:
+            raise SnapshotError("Standalone SPIR-V exceeds the device image size limit")
+        entries = standalone_spirv_entries(data)
+        if entries is None:
+            raise SnapshotError("Invalid or unsupported OpenCL SPIR-V module")
+        return new_snapshot(
+            library=request.path.name,
+            version=request.version,
+            platform=self.format,
+            language_profile="sycl",
+            standalone_spirv=entries,
+        )
+
+
+class LlvmBitcodeAdapter:
+    """Standalone LLVM bitcode with its own target and calling conventions."""
+
+    format = "llvm-bitcode"
+
+    def extract(self, request: NativeExtractRequest) -> AbiSnapshot:
+        from ...errors import ValidationError
+        from ...extract.llvm_bitcode import read_llvm_bitcode
+        from ..snapshot_factory import new_snapshot
+
+        if request.headers or request.dump_manifest is not None or request.dwarf_only:
+            raise ValidationError("LLVM bitcode does not accept host headers or DWARF")
+        return new_snapshot(
+            library=request.path.name,
+            version=request.version,
+            platform=self.format,
+            llvm_bitcode=read_llvm_bitcode(request.path),
+        )
+
+
+@dataclass
+class FortranModuleAdapter:
+    """Standalone Fortran compiler module."""
+
+    format: str
+
+    def extract(self, request: NativeExtractRequest) -> AbiSnapshot:
+        from ...errors import ValidationError
+        from ...extract.fortran_module import (
+            read_gnu_fortran_module,
+            read_intel_fortran_module,
+        )
+        from ..snapshot_factory import new_snapshot
+
+        if request.headers or request.dump_manifest is not None or request.dwarf_only:
+            raise ValidationError("Fortran modules do not accept host headers or DWARF")
+        evidence = (
+            read_gnu_fortran_module(request.path, request.includes)
+            if self.format == "gnu-fortran-module"
+            else read_intel_fortran_module(request.path, request.includes)
+        )
+        return new_snapshot(
+            library=request.path.name,
+            version=request.version,
+            platform=self.format,
+            fortran_module=evidence,
+        )
+
+
 #: PE and Mach-O. The ELF adapter lives with its extractor in
 #: ``workflows.dump.native``, which composes the full registry
 #: (``workflows.dump.native.FORMAT_ADAPTERS``).
 DEFAULT_ADAPTERS: Mapping[str, BinaryFormatAdapter] = {
     "pe": PeAdapter(),
     "macho": MachoAdapter(),
+    "spirv": SpirvAdapter(),
+    "llvm-bitcode": LlvmBitcodeAdapter(),
+    "intel-fortran-module": FortranModuleAdapter("intel-fortran-module"),
+    "gnu-fortran-module": FortranModuleAdapter("gnu-fortran-module"),
 }

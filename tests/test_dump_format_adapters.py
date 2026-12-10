@@ -145,9 +145,15 @@ def test_fake_helper_restores_the_real_adapter_when_the_block_raises() -> None:
     assert FORMAT_ADAPTERS["pe"] is real
 
 
-def test_registry_is_exactly_the_three_native_formats() -> None:
-    assert sorted(FORMAT_ADAPTERS) == ["elf", "macho", "pe"]
-    for fmt in ("pe", "macho"):
+def test_registry_contains_native_and_standalone_formats() -> None:
+    assert set(FORMAT_ADAPTERS) == {
+        *FORMATS,
+        "gnu-fortran-module",
+        "intel-fortran-module",
+        "llvm-bitcode",
+        "spirv",
+    }
+    for fmt in set(FORMAT_ADAPTERS) - {"elf"}:
         assert FORMAT_ADAPTERS[fmt] is DEFAULT_ADAPTERS[fmt]
 
 

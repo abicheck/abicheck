@@ -157,7 +157,12 @@ from .comparability_sequences import (
 from .compare.manifest_tu_scope import (
     manifest_tu_scope_field as manifest_tu_scope_field,
 )
-from .errors import AbicheckError, ProfileMismatchError, ScopeMismatchError
+from .errors import (
+    AbicheckError,
+    ProfileMismatchError,
+    ScopeMismatchError,
+    ValidationError,
+)
 from .model import AbiSnapshot, ExtractionContract
 from .model.extraction_scope import extraction_scope_refusal
 
@@ -1188,29 +1193,22 @@ def check_contracts_comparable(
     :func:`_unexplained_profile_fields`'s own docstring for the ordering
     itself).
 
-    **Common-root shift:** a header added outside, or every header removed
-    from one branch of, the declared tree moves the common root identities
-    are relative to (``"y/b.h"`` -> ``"b.h"``);
-    :func:`comparability_sequences.scope_header_delta` realigns the two
-    sides by directory prefix before attributing the change.
+    **Common-root shift:** when the header tree root changes,
+    :func:`comparability_sequences.scope_header_delta` realigns identities
+    by directory prefix before attributing the change.
 
-    **Why this runs after extraction, not before:** a header-set change --
-    the one input known before parsing -- no longer refuses. What still
-    refuses (profile drift) is computed from facts the parse itself produces:
-    the probed compiler identity and the depfile's resolved external-include
-    content. A stored-snapshot pair is gated without any parse.
-
-    ``diagnostic=True`` (ADR-050's ``--diagnostic-comparison`` escape hatch)
-    downgrades a hard-fail into a :class:`ComparabilityMismatch` descriptor
-    returned to the caller instead of raised — the one sanctioned way to
-    force a tentative diff through a genuine contract mismatch. ``None`` is
-    returned (in either mode) when the pair is comparable.
+    Profile drift is checked after extraction, when compiler and include facts are available.
+    ``diagnostic=True`` returns a :class:`ComparabilityMismatch` instead of raising
+    for a contract mismatch. Comparable inputs return ``None``.
     """
-    # Deferred as thunks rather than evaluated into a tuple up front: the three
-    # axes are checked in a fixed order and the first mismatch wins (scope
-    # shadows a co-occurring profile one, as ComparabilityMismatch's own
-    # docstring states), so a later check must not run once an earlier one
-    # already answered.
+    if (old.platform == "spirv") != (new.platform == "spirv"):
+        raise ValidationError("Standalone SPIR-V requires another standalone module")
+    fortran = {"intel-fortran-module", "gnu-fortran-module"}
+    if old.platform != new.platform and {old.platform, new.platform} & fortran:
+        raise ValidationError(
+            "Fortran module comparison requires the same compiler family"
+        )
+    # Evaluate the checks in order so the first mismatch wins.
     checks: tuple[Callable[[], ComparabilityMismatch | None], ...] = (
         lambda: _check_dependency_scope_comparable(old, new),
         lambda: _check_header_exclusions_comparable(old, new),

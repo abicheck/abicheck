@@ -272,18 +272,28 @@ _UNWRAP_NAMES = frozenset(
 )
 
 
+def _reads_section_map(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Subscript)
+        and isinstance(node.slice, ast.Constant)
+        and node.slice.value == "sections"
+    )
+
+
 def _moved_key_receivers(node: ast.AST) -> set[tuple[str, str]]:
     """``(receiver, key)`` for each formerly-top-level key *node* indexes.
 
     The *receiver* is what is being indexed, which is the half that matters:
-    the question is not whether an unwrap happens somewhere in the function
-    but whether *this* access reads an unwrapped document. A receiver that
-    is not a plain name is reported as ``"<expr>"`` so it can never be
-    matched against the set of unwrapped names — conservative by design.
+    the question is whether this access reads an unwrapped document. Follow
+    chained subscripts to the base name and skip explicit section paths.
     """
     found: set[tuple[str, str]] = set()
 
-    def receiver(value: ast.expr) -> str:
+    def receiver(value: ast.expr) -> str | None:
+        while isinstance(value, ast.Subscript):
+            if _reads_section_map(value):
+                return None
+            value = value.value
         return value.id if isinstance(value, ast.Name) else "<expr>"
 
     for child in ast.walk(node):
@@ -292,7 +302,8 @@ def _moved_key_receivers(node: ast.AST) -> set[tuple[str, str]]:
             and isinstance(child.slice, ast.Constant)
             and child.slice.value in _MOVED_KEYS
         ):
-            found.add((receiver(child.value), str(child.slice.value)))
+            if (name := receiver(child.value)) is not None:
+                found.add((name, str(child.slice.value)))
         if (
             isinstance(child, ast.Call)
             and isinstance(child.func, ast.Attribute)
@@ -301,12 +312,26 @@ def _moved_key_receivers(node: ast.AST) -> set[tuple[str, str]]:
             and isinstance(child.args[0], ast.Constant)
             and child.args[0].value in _MOVED_KEYS
         ):
-            found.add((receiver(child.func.value), str(child.args[0].value)))
+            if (name := receiver(child.func.value)) is not None:
+                found.add((name, str(child.args[0].value)))
     return found
+
+
+def test_moved_key_scan_distinguishes_section_payload_from_raw_snapshot() -> None:
+    tree = ast.parse(
+        'sections = raw["sections"]\n'
+        'record = sections["types"]["payload"]["types"]\n'
+        'inline = raw["sections"]["types"]["payload"]["types"]\n'
+        'invalid = raw["types"]["payload"]["types"]\n'
+    )
+    assert _unwrapped_names(tree) == {"sections"}
+    assert _moved_key_receivers(tree) == {("sections", "types"), ("raw", "types")}
 
 
 def _calls_unwrap(node: ast.AST) -> bool:
     """Whether evaluating *node* runs an unwrap."""
+    if _reads_section_map(node):
+        return True
     for child in ast.walk(node):
         if isinstance(child, ast.Call):
             func = child.func

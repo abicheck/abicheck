@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import bisect
 from collections.abc import Callable, Hashable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # ---------------------------------------------------------------------------
 # Data models
@@ -203,13 +203,21 @@ def match_renamed_functions(
     return candidates
 
 
+@dataclass(frozen=True, slots=True)
+class PartitionedRenameKey:
+    """A shared blocking key that matches only across distinct partitions."""
+
+    key: tuple[Hashable, ...]
+    partition: str = field(compare=False)
+
+
 class _KeyedBuckets:
     """Each size bucket's entries, indexed by ``name_keys``, built lazily per
     size: ``partners(size, old_name)`` is the subset of the bucket sharing a
     key with *old_name*, in bucket order -- every entry the name predicate
     could accept, and usually far fewer than the bucket."""
 
-    __slots__ = ("_by_size", "_index", "_keys")
+    __slots__ = ("_by_size", "_index", "_keys", "_split")
 
     def __init__(
         self,
@@ -218,7 +226,32 @@ class _KeyedBuckets:
     ) -> None:
         self._by_size = by_size
         self._keys = name_keys
-        self._index: dict[int, dict[Hashable, list[int]]] = {}
+        # Per size: plain keys map straight to positions; partitioned keys are
+        # indexed by their inner tuple (hashed in C, not by the dataclass) and
+        # then by partition, so a lookup can skip its own partition.
+        self._index: dict[
+            int,
+            tuple[
+                dict[Hashable, list[int]],
+                dict[tuple[Hashable, ...], dict[str, list[int]]],
+            ],
+        ] = {}
+        # A name is looked up once per size bucket; split its keys once.
+        self._split: dict[
+            str, tuple[tuple[Hashable, ...], tuple[PartitionedRenameKey, ...]]
+        ] = {}
+
+    def _split_keys(
+        self, name: str
+    ) -> tuple[tuple[Hashable, ...], tuple[PartitionedRenameKey, ...]]:
+        split = self._split.get(name)
+        if split is None:
+            keys = set(self._keys(name))
+            split = self._split[name] = (
+                tuple(k for k in keys if not isinstance(k, PartitionedRenameKey)),
+                tuple(k for k in keys if isinstance(k, PartitionedRenameKey)),
+            )
+        return split
 
     def partners(
         self, size: int, old_name: str
@@ -228,13 +261,31 @@ class _KeyedBuckets:
             return []
         index = self._index.get(size)
         if index is None:
-            index = self._index[size] = {}
+            plain: dict[Hashable, list[int]] = {}
+            parted: dict[tuple[Hashable, ...], dict[str, list[int]]] = {}
             for pos, (name, _fp) in enumerate(bucket):
-                for key in set(self._keys(name)):
-                    index.setdefault(key, []).append(pos)
+                plain_keys, parted_keys = self._split_keys(name)
+                for key in plain_keys:
+                    plain.setdefault(key, []).append(pos)
+                for pkey in parted_keys:
+                    parted.setdefault(pkey.key, {}).setdefault(
+                        pkey.partition, []
+                    ).append(pos)
+            index = self._index[size] = (plain, parted)
+        plain, parted = index
         positions: set[int] = set()
-        for key in self._keys(old_name):
-            positions.update(index.get(key, ()))
+        plain_keys, parted_keys = self._split_keys(old_name)
+        for key in plain_keys:
+            entries = plain.get(key)
+            if entries:
+                positions.update(entries)
+        for pkey in parted_keys:
+            groups = parted.get(pkey.key)
+            if groups:
+                blocked = pkey.partition
+                for group, entries in groups.items():
+                    if group != blocked:
+                        positions.update(entries)
         return [bucket[pos] for pos in sorted(positions)]
 
 

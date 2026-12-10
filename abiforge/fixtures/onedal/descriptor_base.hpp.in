@@ -1,0 +1,27 @@
+#pragma once
+#include <cstdint>
+namespace lib { namespace algo {
+namespace task { namespace v1 { struct clustering {}; struct isolated {}; }
+using v1::clustering; using v1::isolated; }
+namespace NS { namespace v1 {
+template <typename Task = task::clustering>
+class descriptor_base {
+public:
+  descriptor_base();
+  std::int64_t get_count() const;
+protected:
+  void set_count_impl(PARAM);
+private:
+  void private_hook();
+  std::int64_t count_;
+};
+} using v1::descriptor_base; }
+namespace v1 {
+template <typename Task = task::clustering>
+class descriptor : public NS::descriptor_base<Task> {
+  using base_t = NS::descriptor_base<Task>;
+public:
+  explicit descriptor(std::int64_t c = 2) { this->set_count_impl(c); }
+};
+} using v1::descriptor;
+}}

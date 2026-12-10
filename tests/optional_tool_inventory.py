@@ -120,6 +120,24 @@ _N = Role.NO_FACT_EFFECT
 
 INVENTORY: tuple[ToolLookup, ...] = (
     ToolLookup(
+        id="fortran-module-compilers",
+        role=Role.INPUT_ACQUISITION,
+        sites=(
+            "env:ABICHECK_GFORTRAN",
+            "env:ABICHECK_IFX",
+            "which:abicheck/extract/fortran_module.py:os.environ.get('ABICHECK_IFX', 'ifx')",
+            "which:abicheck/extract/fortran_record_layout.py:compiler",
+        ),
+        binaries=("gfortran", "ifx"),
+        without="Compiler-specific Fortran module probes report unavailable evidence.",
+    ),
+    ToolLookup(
+        id="llvm-bitcode-reader",
+        role=Role.INPUT_ACQUISITION,
+        sites=("env:ABICHECK_LLVM_LIBRARY",),
+        without="The bitcode reader looks for a system libLLVM and refuses the input if none can decode it.",
+    ),
+    ToolLookup(
         id="control-object-linker",
         role=Role.INPUT_ACQUISITION,
         sites=("which:abicheck/workflows/control_link.py:'ld'",),

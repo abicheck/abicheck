@@ -141,6 +141,21 @@ class DirectBase(NamedTuple):
     access: str
 
 
+class EmbeddedAggregateMember(NamedTuple):
+    """A member of an unnamed record declared with a named field."""
+
+    name: str
+    type: str
+    bitfield_bits: int | None
+
+
+class EmbeddedAggregate(NamedTuple):
+    """Declarator-owned aggregate whose members retain their own scope."""
+
+    kind: str
+    members: tuple[EmbeddedAggregateMember, ...]
+
+
 @dataclass(slots=True)
 class RecordType:
     """struct / class / union."""
@@ -225,6 +240,11 @@ class RecordType:
     trivial_for_calls: bool | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
+    # Namespace class templates granted access by this defined record.
+    # None means the header backend did not establish the grant set.
+    cxx_friend_templates: tuple[str, ...] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
     # Compiler-confirmed direct aggregate members, in declaration order.
     # Optional declarations extension; absence leaves this contract unknown.
     cxx_designator_order: tuple[str, ...] | None = field(
@@ -234,6 +254,24 @@ class RecordType:
     # compare their identities while older snapshots retain spelling facts.
     cxx_direct_bases_fact: Fact[tuple[DirectBase, ...]] = field(
         default_factory=Fact.not_collected, kw_only=True, metadata={"wire": False}
+    )
+    # Partial base patterns selected by an observed concrete instantiation.
+    # These edges support reachability without replacing the declared bases.
+    instantiated_base_patterns: tuple[str, ...] | None = field(
+        default=None, kw_only=True, compare=False, metadata={"wire": False}
+    )
+    # Exact linker names observed for accessible members of a concrete
+    # public base selected by compiling the template's default arguments.
+    witnessed_base_members: tuple[str, ...] | None = field(
+        default=None, kw_only=True, compare=False, metadata={"wire": False}
+    )
+    embedded_aggregates: dict[str, EmbeddedAggregate] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+    # Injected aggregates are indexed by member-name paths. A nested group
+    # contributes its promoted fields to each ancestor's shape.
+    anonymous_aggregates: dict[str, EmbeddedAggregate] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
     )
     # Bit offset of the vtable pointer within the object (0 for a simple
     # polymorphic class; nonzero with virtual bases). None when the type is

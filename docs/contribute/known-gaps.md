@@ -132,8 +132,8 @@ dependency walk and debug roots to every member. No open gap remains.
 
 #### An exported instantiation of a `detail::` base of a public class template is out of contract (2026-12-09)
 
-**Status (2026-12-09): OPEN.** `false-clean`. A public class template whose inline members call an out-of-line member of a `detail::` base template (oneDAL's `kmeans::descriptor<...>` over `detail::v1::descriptor_base<Task>`) exports only the base's explicit instantiation. The `detail` segment classifies those exports as internal, and no public signature reaches them because the uninstantiated public template is not recorded, so retyping one reads `NO_CHANGE` (exit 0) while a consumer fails with `undefined symbol`. The same shape outside `detail::` exits 4. Owner: `policy/public_surface_closure.py`, `extract/headers/`. [Full write-up](known-gaps/an-internal-namespace-base-of-a-public-class-template-is-out-of-contract.md)
-<!-- canary: tests/test_internal_namespace_template_base_gap_integration.py::test_detail_namespace_template_base_retype_reads_clean -->
+**Status (2026-12-09): PARTIAL.** Clang and CastXML use the compiler witness for the exact accessible members of a selected public base with Itanium mangling. Both report the default-specialization retype as breaking, matching the frozen consumer. Coverage still depends on the compiler being able to instantiate a supported default specialization and selecting it within the bounded probe. Owner: `policy/public_template_instantiations.py`, `extract/headers/clang/template_base_probe.py`. [Full write-up](known-gaps/an-internal-namespace-base-of-a-public-class-template-is-out-of-contract.md)
+<!-- no-canary: tests/test_internal_namespace_template_base_gap_integration.py verifies the witnessed default specialization on both frontends -->
 
 
 #### castxml records no `volatile` qualifier on a member function (2026-11-08)
@@ -327,8 +327,9 @@ and exception-handler behavior with identical export names.
 
 #### `--depth binary` on a header-built snapshot misses debug-only declaration findings (2026-10-25)
 
-**Status (2026-10-25): PARTIAL — no longer a false clean; the findings themselves are still missing.** A header snapshot does not persist debug-info subprogram/variable records or record relations, so its `--depth binary` projection cannot report the signature, typedef, vtable or base findings a binary-only dump reports. Fixed 2026-10-25: such a projection (header-built side with debug info) now reads `analysis_assurance` `partial` and names both missing evidence families (`policy/depth_projection_gaps.py`, `policy/analysis_assurance/_depth_projection.py`; `tests/test_depth_projection_declaration_gap.py`). Residual: the findings are not reported; each is named in `tests/test_depth_projection_matches_shallow_dump.py`. Since extractor generation 45 (2026-11-09) a binary-only dump also reads C++ member and namespace-scope functions from debug info, so their qualifier, access, virtuality and template findings (`func_cv_changed`, `method_access_changed`, `default_template_arg_changed`, …) join that residual.
-`false-clean` — `compare old.json new.json --depth binary` on two header snapshots can read `NO_CHANGE` (with `partial` assurance naming the missing evidence) where a binary-only dump of the same libraries reads `BREAKING` (a return or parameter type change). [Full write-up](known-gaps/depth-binary-projection-cannot-reproduce-debug-declaration-findings.md)
+**Status (2026-12-09): PARTIAL, narrowed.** Fresh ELF header snapshots preserve exported DWARF return types, parameter types, pointer depths, and object types and alignment for binary-depth comparison. The checker compares these declarations when both sides carry matching DWARF evidence. Legacy snapshots still lack that evidence. Typedefs and full record relations remain outside this projection. The report lists unassessed evidence under `partial` assurance (`policy/depth_projection_gaps.py`).
+
+`false-clean` — A comparison of legacy header snapshots can read `NO_CHANGE` with `partial` assurance while a direct binary comparison reports a return-type change. [Full write-up](known-gaps/depth-binary-projection-cannot-reproduce-debug-declaration-findings.md)
 <!-- canary: tests/test_known_gap_canaries_extraction.py::test_depth_binary_projection_of_header_snapshots_misses_a_return_change -->
 
 #### A removed class-metadata export of a templated or destructor-only class is not confirmed by its header (2026-10-22)

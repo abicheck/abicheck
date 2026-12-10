@@ -20,6 +20,7 @@ from .sycl_spirv_arguments import (
     _MEMBER_DECORATE,
     _MEMORY_MODEL,
     _PARAMETER,
+    _POINTER,
     _TYPES,
     _instructions,
     _kernel_entry,
@@ -31,6 +32,8 @@ from .sycl_spirv_arguments import (
 _LINKAGE_ATTRIBUTES = 41
 _CALL, _LABEL = 57, 248
 _EXPORT, _IMPORT, _LINK_ONCE_ODR = 0, 1, 2
+_VARIABLE, _UNTYPED_POINTER, _UNTYPED_VARIABLE = 59, 4417, 4418
+_WEAK_AMD = 3
 _SIGNATURE_TYPES = _TYPES | {_CONSTANT, _FORWARD_POINTER, _MEMBER_DECORATE}
 
 
@@ -116,16 +119,18 @@ def _reachable_linkage(
 @dataclass
 class _LinkageModule:
     bound: int
+    types: _Module
     entries: dict[str, int] = field(default_factory=dict)
     linkage: dict[int, tuple[str, int]] = field(default_factory=dict)
     functions: dict[int, tuple[int, int, list[tuple[int, int]]]] = field(
         default_factory=dict
     )
-    types: _Module = field(default_factory=lambda: _Module(typed_pointers=True))
     bodies: set[int] = field(default_factory=set)
     edges: dict[int, set[int]] = field(default_factory=lambda: defaultdict(set))
     current: int | None = None
     opencl: bool = False
+    globals: dict[int, tuple[int, int, int, int | None]] = field(default_factory=dict)
+    untyped_pointers: dict[int, int] = field(default_factory=dict)
 
     def observe(self, op: int, data: bytes, order: str, start: int, end: int) -> None:
         if op in _SIGNATURE_TYPES:
@@ -149,6 +154,49 @@ class _LinkageModule:
         elif op in (_FUNCTION, _PARAMETER, _LABEL, _CALL, _FUNCTION_END):
             function_end = min(start + 12, end) if op == _CALL else end
             self._observe_function(op, self._operands(data, order, start, function_end))
+
+    def _observe_global(
+        self, op: int, data: bytes, order: str, start: int, end: int
+    ) -> None:
+        if op == _UNTYPED_POINTER:
+            operands = self._operands(data, order, start, end)
+            if len(operands) == 2:
+                self.untyped_pointers[operands[0]] = operands[1]
+        elif op in (_VARIABLE, _UNTYPED_VARIABLE):
+            operands = self._operands(data, order, start, end)
+            if len(operands) < 3 or len(operands) > (4 if op == _VARIABLE else 5):
+                return
+            pointer, identifier, storage, *extra = operands
+            if 0 < identifier < self.bound and storage != 7:  # Function
+                data_type = extra[0] if op == _UNTYPED_VARIABLE and extra else None
+                self.globals[identifier] = op, pointer, storage, data_type
+
+    def global_symbols(self) -> tuple[dict[str, str | None], dict[str, str | None]]:
+        imports: dict[str, str | None] = {}
+        exports: dict[str, str | None] = {}
+        for identifier in self.linkage.keys() & self.globals.keys():
+            name, kind = self.linkage[identifier]
+            if kind not in (_IMPORT, _EXPORT, _LINK_ONCE_ODR, _WEAK_AMD):
+                continue
+            op, pointer, storage, data_type = self.globals[identifier]
+            pointer_kind, operands = self.types.types.get(pointer, (0, ()))
+            if op == _VARIABLE:
+                data_type = (
+                    operands[1]
+                    if pointer_kind == _POINTER
+                    and len(operands) == 2
+                    and operands[0] == storage
+                    else None
+                )
+            elif self.untyped_pointers.get(pointer) != storage:
+                data_type = None
+            shape = self.types.shape(data_type) if data_type is not None else None
+            signature = f"{shape} storage={storage}" if shape is not None else None
+            result = imports if kind == _IMPORT else exports
+            result[name] = (
+                signature if result.get(name, signature) == signature else None
+            )
+        return imports, exports
 
     @staticmethod
     def _operands(data: bytes, order: str, start: int, end: int) -> tuple[int, ...]:
@@ -226,12 +274,17 @@ class _LinkageModule:
         return exports, imports
 
 
-def read_kernel_linkage(data: bytes) -> KernelLinkage | None:
+def read_kernel_linkage(
+    data: bytes, *, parameter_extensions: bool = False
+) -> KernelLinkage | None:
     """Return image exports and the named functions reached by direct calls."""
     order = _spirv_order(data)
     if order is None:
         return None
-    module = _LinkageModule(struct.unpack_from(order + "I", data, 12)[0])
+    module = _LinkageModule(
+        struct.unpack_from(order + "I", data, 12)[0],
+        types=_Module(typed_pointers=True, parameter_extensions=parameter_extensions),
+    )
     try:
         for op, start, end in _instructions(data, order):
             module.observe(op, data, order, start, end)
@@ -263,3 +316,31 @@ def read_kernel_linkage(data: bytes) -> KernelLinkage | None:
         _function_signatures(exports, module.functions, module.types),
         _function_signatures(imports, module.functions, module.types),
     )
+
+
+def read_global_linkage(
+    data: bytes,
+) -> tuple[dict[str, str | None], dict[str, str | None]] | None:
+    """Read program-scope linkage from an image with validated instruction bounds."""
+    order = _spirv_order(data)
+    if order is None:
+        return None
+    module = _LinkageModule(
+        struct.unpack_from(order + "I", data, 12)[0], types=_Module(typed_pointers=True)
+    )
+    try:
+        for op, start, end in _instructions(data, order):
+            if op == _FUNCTION:
+                break  # Module-scope variables and their annotations precede functions.
+            if op in (_VARIABLE, _UNTYPED_POINTER, _UNTYPED_VARIABLE):
+                module._observe_global(op, data, order, start, end)
+            elif op in _SIGNATURE_TYPES or op in (
+                _MEMORY_MODEL,
+                _DECORATE,
+                _GROUP_DECORATE,
+                _GROUP_MEMBER_DECORATE,
+            ):
+                module.observe(op, data, order, start, end)
+    except ValueError:
+        return None
+    return module.global_symbols() if module.opencl else None

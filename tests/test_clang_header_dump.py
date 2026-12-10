@@ -747,6 +747,9 @@ def test_clang_header_dump_non_host_on_plain_frontend_raises_immediately(
     monkeypatch.setattr(
         clang_backend, "resolve_clang_bin", lambda *a, **k: "/usr/bin/clang++"
     )
+    monkeypatch.setattr(
+        compiler_driver, "is_dpcpp_family_binary", lambda *a, **k: False
+    )
     calls = {"n": 0}
 
     def _run(cmd, **kwargs):

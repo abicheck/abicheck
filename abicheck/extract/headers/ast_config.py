@@ -45,14 +45,11 @@ from ..header_ast_cache_producers import (
 from .clang_header_argv import HeaderCompileContext, render_clang_header_argv
 from .source_identifiers import identifier_tokens
 
-#: Bumped once (Codex review, fresh evidence, P2): a pre-existing on-disk
-#: entry an OLDER binary wrote for a self-healed C-to-C++ dump was stored
-#: under the pre-retry (C-mode) key -- exactly the key this hash still
-#: computes for the identical input -- so it would otherwise stay silently
-#: reachable and reintroduce the stale `resolved_force_cpp=False` bug the
-#: write-side key fix (see `extract.headers.clang.backend.clang_header_dump`) closes only for
-#: entries written from here on. Bump again if the clang cache format ever
-#: changes in some other incompatible way.
+#: Bumped once (Codex review, P2): an OLDER binary stored self-healed C-to-C++
+#: dumps under the pre-retry (C-mode) key this hash still computes, which would
+#: keep the stale `resolved_force_cpp=False` bug reachable after the write-side
+#: key fix in `extract.headers.clang.backend.clang_header_dump`. Bump again if
+#: the clang cache format changes incompatibly.
 #: Bumped to 4 when every clang AST pass started receiving
 #: `CLANG_GCC_HEADER_COMPAT_DEFINES`: an entry written before could hold an
 #: AST clang only partially recovered from GCC's `omp.h`.
@@ -119,6 +116,7 @@ def _cache_key(
     frontend_context: str = "host",
     invocation_tool: tuple[str, ...] = (),
     castxml_templates: bool = False,
+    probe_header_roots: tuple[str, ...] = (),
     castxml_features: tuple[str, ...] = (),
 ) -> str:
     if backend == "castxml":
@@ -224,6 +222,9 @@ def _cache_key(
                 )
             ).encode()
         )
+    if probe_header_roots and set(probe_header_roots) != set(map(str, headers)):
+        # The input headers are the implicit probe scope. Key any other scope.
+        h.update(json.dumps(sorted(set(probe_header_roots))).encode())
     if backend == "clang":
         h.update(f"output_code={clang_ast_output_fingerprint()}".encode())
     return h.hexdigest()

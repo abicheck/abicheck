@@ -481,6 +481,16 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         observable_at=(_OBS_DH,),
     ),
     _E(
+        "class_template_friend_removed",
+        _A,
+        impact="A class template that relied on friendship can no longer access the record's private or protected members.",
+        description_template="Class-template friendship removed from {name}: {old}",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "aggregate_designator_order_changed",
         _A,
         impact="An initializer naming multiple aggregate members in their old declaration order can no longer compile.",

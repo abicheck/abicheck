@@ -57,15 +57,19 @@ hand-copied prefix table here would drift the moment the filter changes:
   vtable artifacts whose churn mirrors the owning class's vtable; owned by a
   separate detector, not reported as their own symbol here.
 - **GCC/compiler-internal prefixes** (`ix86_`, `x86_64_`, `__cpu_model`,
-  `__cpu_features`, `_ZGV*`, `__svml_*`, `__libm_sse2_*`, `__libm_avx_*`) —
-  statically-linked compiler runtime (libgcc, SVML) leaking into `.dynsym`.
+  `__cpu_features`, `__svml_*`, `__libm_sse2_*`, `__libm_avx_*`, and libmvec
+  vector ABI prefixes such as `_ZGVb`) — compiler and math runtime names
+  leaking into `.dynsym`. Itanium C++ guard variables such as `_ZGVZ...`
+  remain eligible for comparison.
 - **C++ standard-library prefixes** — `std::`/`__gnu_cxx::`/`__cxxabiv1::`
   and their mangled equivalents (`_ZNSt`, `_ZNKSt`, and the volatile/
   ref-qualified variants, `_ZdlPv`/`_ZnwSt`/etc. for `new`/`delete`), plus
   the *stdlib/runtime-namespaced* RTTI prefixes from the shared
   `STDLIB_RTTI_PREFIXES` table (`name_classification.py`) — **not** a
   blanket `_ZTI`/`_ZTS` match: a user type's own RTTI symbols are not
-  filtered by this rule, only the standard library's.
+  filtered by this rule, only the standard library's. A standard template
+  instantiation is eligible when its mangled name identifies a non-runtime
+  type, such as `std::vector<sdk::Record>`.
 - **Private C double-underscore separator** — any non-C++-mangled symbol
   (not starting with `_Z`) whose name contains `__` after the first two
   characters — matches `H5C__flush`/`MPI__send`-style internal naming. Only

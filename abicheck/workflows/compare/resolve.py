@@ -34,6 +34,7 @@ import functools
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ...binary_utils import detect_archive
 from ...buildsource.header_graph_ast_projection import header_graph_bisection_scope
 from ...compile_context import CompileContext
 from ...dependency_info import populate_pair_dependency_info
@@ -346,8 +347,16 @@ def _resolve_compare_request_once(
     # `validate()` above already rejected a `None` path on either side of a
     # comparison (`_path_required_errors(..., source_only_allowed=False)`);
     # `required_path` is the one place that narrowing is spelled.
-    old_fmt = detect_binary_format(required_path(request.old, "old"))
-    new_fmt = detect_binary_format(required_path(request.new, "new"))
+    old_path, new_path = (
+        required_path(request.old, "old"),
+        required_path(request.new, "new"),
+    )
+    old_fmt, new_fmt = detect_binary_format(old_path), detect_binary_format(new_path)
+    archive_pair = (
+        old_fmt is new_fmt is None
+        and detect_archive(old_path)
+        and detect_archive(new_path)
+    )
     debug_format = _sce.normalized_debug_format(request)
     reject_debug_format_for_non_elf(debug_format, old_fmt, new_fmt)
 
@@ -410,6 +419,7 @@ def _resolve_compare_request_once(
             compile_db_matched=compile_db.matched,
             seed_collect_mode=options.seed_collect_mode,
             source_frontend_from_folded_context=options.source_frontend_from_folded_context,
+            static_archive="compare" if archive_pair else False,
         )
 
     def _resolve_old_side() -> SideResolution:
@@ -487,6 +497,8 @@ def _resolve_compare_request_once(
                 old_res = old_future.result()
                 new_res = new_future.result()
     old, new = old_res.snapshot, new_res.snapshot
+    if archive_pair and old.platform != new.platform:
+        raise ValidationError("Cannot compare ELF and COFF archive indexes")
 
     # ADR-055 D1: `--follow-deps`'s transitive DependencyInfo. After both sides
     # resolve, not inside `_resolve_side`: it reads the on-disk ELF, so it

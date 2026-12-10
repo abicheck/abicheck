@@ -50,6 +50,7 @@ from .headers.clang.module_exports import stamp_module_exports
 from .headers.clang.nested_callable_aliases import (
     clang_nested_callable_alias_signatures,
 )
+from .headers.clang.record_reexports import record_reexports
 from .headers.clang.template_default_entries import (
     public_class_template_arities,
     public_defined_class_templates,
@@ -202,7 +203,7 @@ def _enum_using_bindings(
         and isinstance(root, dict)
         and getattr(parser, "_is_cxx", False)
     ):
-        rows = enum_using_rows(root)
+        rows = enum_using_rows(root, getattr(parser, "_specialization_context", None))
     else:
         return None
     if rows is None:
@@ -312,6 +313,44 @@ class PrenormalizedHeaderAst:
     normalized_fields: HeaderAstFields
 
 
+def _record_reexports(parser: object, producer: str) -> dict[str, str] | None:
+    root = getattr(parser, "_root", None)
+    if (
+        producer != "clang"
+        or not isinstance(root, dict)
+        or not getattr(parser, "_is_cxx", False)
+        or not getattr(parser, "_have_public_set", False)
+    ):
+        return None
+    headers = getattr(parser, "_pub_header_segs", [])
+    directories = getattr(parser, "_pub_dir_segs", [])
+    return (
+        record_reexports(
+            root,
+            lambda file: (
+                classify_origin(file, headers, directories, have_public_set=True)
+                is ScopeOrigin.PUBLIC_HEADER
+            ),
+        )
+        or None
+    )
+
+
+def _castxml_witnessed_base_members(
+    root: object, producer: str, public_templates: dict[str, bool] | None
+) -> dict[str, tuple[str, ...]] | None:
+    from xml.etree.ElementTree import Element
+
+    from .headers.castxml.clang_semantics import load_clang_semantics
+
+    if producer != "castxml" or not isinstance(root, Element) or not public_templates:
+        return None
+    rows = load_clang_semantics(root).witnessed_base_members or {}
+    return {
+        owner: names for owner, names in rows.items() if public_templates.get(owner)
+    } or None
+
+
 def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
     functions = tuple(parser.parse_functions())
     root = getattr(parser, "_root", None)
@@ -339,6 +378,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         lambda_call_static=legacy_static_flags(lambda_calls),
         lambda_call_kinds=lambda_calls,
         enum_using_bindings=_enum_using_bindings(parser, producer),
+        public_record_reexports=_record_reexports(parser, producer),
         castxml_source_contracts=parser_castxml_source_contracts(parser),
         module_reexports=getattr(parser, "_abicheck_module_reexports", None),
         typedef_entity_ids=typedef_entity_ids,
@@ -391,6 +431,9 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         cxx_template_defaults=defaults,
         class_template_min_args=arities,
         class_template_defined=defined,
+        cxx_witnessed_base_members=_castxml_witnessed_base_members(
+            root, producer, defined
+        ),
         std_reexports=_std_reexports(parser, producer),
         # What the parse could not read stays visible (ADR-063/064): its own
         # failed optional passes, and type spellings it left unresolved.

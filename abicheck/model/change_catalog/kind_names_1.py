@@ -624,8 +624,24 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     ("MODULE_REEXPORT_ADDED", "module_reexport_added", None),
     ("SYCL_KERNEL_ARGUMENT_ABI_CHANGED", "sycl_kernel_argument_abi_changed", None),
     (
+        "SYCL_KERNEL_DEVICE_RESOURCES_INCREASED",
+        "sycl_kernel_device_resources_increased",
+        None,
+    ),
+    (
         "UNRESOLVED_EXPORT_RATIO_INCREASED",
         "unresolved_export_ratio_increased",
         "share of exports the parsed public headers do not let the contract place rose (export_resolution)",
+    ),
+    ("FORTRAN_MODULE_PROCEDURE_CHANGED", "fortran_module_procedure_changed", None),
+    (
+        "FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED",
+        "fortran_module_generic_members_changed",
+        None,
+    ),
+    (
+        "FORTRAN_MODULE_RECORD_COMPONENTS_CHANGED",
+        "fortran_module_record_components_changed",
+        None,
     ),
 )

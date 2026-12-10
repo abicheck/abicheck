@@ -7,6 +7,7 @@ against ``sizeof``/``offsetof`` from a real compile when a compiler exists
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,8 @@ from abicheck.extract.headers.clang.record_layout_dump import (
 )
 from abicheck.extract.headers.clang.records import alias_template_target
 from abicheck.serialization import load_snapshot
+from abiforge.model.consumer_witnesses import PROJECT_CONTROLS
+from abiforge.model.single_factors import HEADERS
 from tests._abicheck_subprocess import abicheck_command, abicheck_env
 
 _DERIVED_DUMP = """
@@ -86,6 +89,93 @@ def test_parse_bitfields_and_nested_by_value() -> None:
         {"name": "c", "offset_bits": 8},
         {"name": "inner", "offset_bits": 64},
     ]
+
+
+def test_template_probe_requires_layout_of_an_unambiguous_member() -> None:
+    raw = "ns::Storage<Mode::one>"
+    canonical = "ns::Storage<ns::Mode(1)>"
+    record = f"""
+*** Dumping AST Record Layout
+         0 | struct {raw}
+         0 |   unsigned int n
+           | [sizeof=4, dsize=4, align=4,
+           |  nvsize=4, nvalign=4]
+"""
+    wrapper = f"""
+*** Dumping AST Record Layout
+         0 | struct __abicheck_layout_probe::__abicheck_record_0
+         0 |   struct {raw} __abicheck_target
+         0 |     unsigned int n
+           | [sizeof=4, dsize=4, align=4,
+           |  nvsize=4, nvalign=4]
+"""
+    (facts,) = parse_record_layout_dump(record + wrapper, [canonical])
+    assert facts["qualified_name"] == raw
+    assert facts["probe_aliases"] == [canonical]
+    assert parse_record_layout_dump(wrapper, [canonical]) == []
+    conflict = record.replace("sizeof=4", "sizeof=8")
+    (ambiguous,) = parse_record_layout_dump(record + conflict + wrapper, [canonical])
+    assert "probe_aliases" not in ambiguous
+
+
+@pytest.mark.integration
+def test_enum_probe_links_layout_to_exact_specialization(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clang = shutil.which("clang++")
+    if clang is None:
+        pytest.skip("requires clang++")
+    monkeypatch.setenv("ABICHECK_AST_FRONTEND", "clang")
+    monkeypatch.delenv("ABICHECK_CLANG_LAYOUT_TOOL", raising=False)
+    edit = next(e for e in HEADERS if e.name == "explicit-enum-layout-growth")
+    target = "S<ns::Tag, ns::Tag(0)>"
+    sibling = "S<ns::Other, ns::Other(0)>"
+    snaps = []
+    for side, contents, layout in (
+        ("old", edit.before, (8, 8)),
+        ("new", edit.after, (32, 32)),
+    ):
+        header = tmp_path / f"{side}.hpp"
+        header.write_text(contents)
+        for witness, should_compile in (
+            (edit.client, side == "old"),
+            (PROJECT_CONTROLS[edit.name], True),
+        ):
+            result = subprocess.run(
+                [clang, "-std=c++17", "-x", "c++", "-fsyntax-only", "-"],
+                input=f'#include "{header}"\n{witness}',
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            assert (result.returncode == 0) == should_compile, result.stderr
+        snap = tmp_path / f"{side}.json"
+        subprocess.run(
+            abicheck_command("dump", "--depth", "headers", "-H", header, "-o", snap),
+            check=True,
+            env=abicheck_env(),
+        )
+        snaps.append(snap)
+        records = {t.name: t for t in load_snapshot(snap).declarations.types}
+        assert (records[target].size_bits, records[target].alignment_bits) == layout
+        assert (records[sibling].size_bits, records[sibling].alignment_bits) == (8, 8)
+        assert records["Native<signed char>"].size_bits == 8
+    report = tmp_path / "compare.json"
+    result = subprocess.run(
+        abicheck_command(
+            "compare", *snaps, "--contract", "all", "-o", f"json={report}"
+        ),
+        check=False,
+        env=abicheck_env(),
+    )
+    assert result.returncode == 4
+    changes = json.loads(report.read_text())["changes"]
+    assert {c["symbol"] for c in changes} == {target}
+    assert {
+        "type_size_changed",
+        "type_alignment_changed",
+        "type_field_added_compatible",
+    } == {c["kind"] for c in changes}
 
 
 #: Shapes the parser dropped before generation 39, as clang 18 prints them.

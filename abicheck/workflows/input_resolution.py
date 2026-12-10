@@ -73,6 +73,7 @@ from .snapshot_factory import (
     finish_snapshot,
     new_snapshot,
 )
+from .static_archive_snapshot import StaticArchiveMode
 from .storage import is_project_package_archive
 
 if TYPE_CHECKING:
@@ -111,7 +112,7 @@ _SNIFF_BYTES = 256
 def detect_binary_format(path: Path) -> str | None:
     """Detect binary format from magic bytes.
 
-    Returns ``'elf'``, ``'pe'``, ``'macho'``, or *None* for non-binary / unknown.
+    Returns the format name, or *None* for non-binary / unknown.
     """
     from ..binary_utils import detect_binary_format as _detect
 
@@ -477,7 +478,7 @@ def _resolve_input_impl(
     # `False` matches the CLI flag, `InputSpec.include_dependencies`, `run_dump`.
     include_dependencies: bool = False,
     public_include_search_dirs: list[Path] | None = None,
-    static_archive: bool = False,
+    static_archive: StaticArchiveMode = False,
 ) -> AbiSnapshot:
     """Auto-detect input type and return an ABI snapshot.
 
@@ -688,16 +689,16 @@ def _resolve_input_impl(
                 "shared library named in its INPUT(...) directive directly."
             )
 
-    # Static/import libraries (`.a`, `.lib`) are member archives, not single
-    # linkable images. Only the single-build `compare --no-baseline` audit
-    # reads one (ADR-086: *static_archive*), and only its symbol index as the
-    # export table; every other command fails with actionable guidance.
     from ..binary_utils import detect_archive
 
     if detect_archive(path):
         if static_archive:
             from .static_archive_snapshot import dump_static_archive_snapshot
 
+            if dwarf_only or dump_manifest is not None:
+                raise ValidationError(
+                    "Archive comparison reads the index and public headers"
+                )
             return dump_static_archive_snapshot(
                 path,
                 _headers,
@@ -710,14 +711,12 @@ def _resolve_input_impl(
                 header_backend=header_backend,
                 compile=compile,
                 include_dependencies=include_dependencies,
+                mode=static_archive,
             )
         raise ValidationError(
-            f"'{path}' is a static/import library archive (.a/.lib). Only "
-            "`compare --no-baseline LIB.a -H include/` reads one (the "
-            "declared-vs-defined audit, ELF archives only); other commands "
-            "compare single linkable images (shared libraries and objects). "
-            "Extract the members (e.g. `ar x lib.a`) and compare the resulting "
-            "object files or the shared library built from them instead."
+            f"'{path}' is a static/import library archive (.a/.lib). "
+            "Use `compare OLD NEW` with two regular ELF or two COFF archives, "
+            "or `compare --no-baseline LIB.a -H include/` for the single-build ELF audit."
         )
 
     # A zip/tar-shaped operand no format accepted is corrupt, not unknown.
@@ -732,7 +731,7 @@ def _resolve_input_impl(
         raise ValidationError(str(exc)) from exc
     raise ValidationError(
         f"Cannot detect format of '{path}'. "
-        "Expected: ELF (.so), PE (.dll), Mach-O (.dylib), or JSON snapshot."
+        "Expected: ELF (.so), PE (.dll), Mach-O (.dylib), SPIR-V (.spv), or JSON snapshot."
     )
 
 

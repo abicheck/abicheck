@@ -62,6 +62,10 @@ from .extract import (
 )
 from .extract.dwarf_abi_fact import dwarf_type_abi_fact as _type_abi_fact
 from .extract.dwarf_decl_file import decl_header_location
+from .extract.dwarf_declaration_signatures import (
+    pointer_depth as _pointer_depth,
+    value_record_identity as _value_record_identity,
+)
 from .extract.dwarf_records import (
     access_from_dwarf as _access_from_dwarf,
     admit_subprogram as _admit_subprogram,
@@ -113,6 +117,7 @@ from .model.identity import (
     entity_id_for_type,
     entity_id_for_typedef,
 )
+from .model.name_decoration.itanium_template_origin import has_foreign_template_argument
 
 if TYPE_CHECKING:
     from .dwarf_unified import DwarfSession
@@ -542,18 +547,15 @@ class _DwarfSnapshotBuilder:
         mangled = _members.chained_linkage_name(die, CU) or name
         qualified_name = f"{scope}::{name}" if scope else name
 
-        # Deleted functions intentionally bypass the exported-symbol check so a
-        # `= delete`d public API stays observable -- but that bypass must not
-        # re-admit transitive stdlib/runtime subprograms into a non-runtime
-        # library's public surface.
-        if not self._is_abi_relevant_export(
-            mangled
-        ) or not self._is_abi_relevant_export(qualified_name):
+        # The linkage name can prove that a std template uses an application
+        # type even when the qualified DWARF spelling loses that distinction.
+        if not self._is_abi_relevant_export(mangled) or not (
+            self._is_abi_relevant_export(qualified_name)
+            or has_foreign_template_argument(mangled)
+        ):
             return
 
-        # DWARF5 DW_AT_deleted: function marked as = delete by the compiler.
-        # Currently only emitted by very recent compilers (not yet in GCC/Clang mainline).
-        # Future-proofing: check for the attribute and set is_deleted on the Function.
+        # DWARF 5 can mark an explicitly deleted function without an ELF symbol.
         is_deleted = _attr_bool(die, "DW_AT_deleted")
 
         # Skip declarations without definitions (DW_AT_declaration=True), BUT keep a deleted
@@ -563,6 +565,8 @@ class _DwarfSnapshotBuilder:
             return
 
         exported = self._export_match(mangled, name)
+        if _members.is_unemitted_structor(die, mangled, exported, self._exported_names):
+            return
         visibility = _admit_subprogram(
             is_deleted=is_deleted,
             is_exported=exported is not ExportMatch.ABSENT,
@@ -628,7 +632,7 @@ class _DwarfSnapshotBuilder:
         ret_type, ret_ptr_depth = "void", 0
         if "DW_AT_type" in typed.attributes:
             ret_type, _ = self._resolve_type(typed, CU)
-            ret_ptr_depth = self._count_pointer_depth(typed, CU)
+            ret_ptr_depth = _pointer_depth(typed, CU)
         self._referenced_type_names.add(ret_type)
 
         param_dies, is_variadic = _members.parameters_and_variadic(die, CU)
@@ -705,7 +709,7 @@ class _DwarfSnapshotBuilder:
         type_name, _ = self._resolve_type(die, CU)
         self._referenced_type_names.add(type_name)
 
-        ptr_depth = self._count_pointer_depth(die, CU)
+        ptr_depth = _pointer_depth(die, CU)
         kind = ParamKind.VALUE
         if ptr_depth > 0:
             kind = ParamKind.POINTER
@@ -725,6 +729,7 @@ class _DwarfSnapshotBuilder:
             pointer_depth=ptr_depth,
             is_va_list_fact=Fact.unsupported(),
             type_abi_fact=_type_abi_fact(die, CU),
+            type_identities_fact=_value_record_identity(die, CU),
         )
 
     # -------------------------------------------------------------------
@@ -1643,26 +1648,6 @@ class _DwarfSnapshotBuilder:
             return self._die_to_type_name(inner_die, CU, depth + 1)
         except Exception:  # noqa: BLE001
             return None
-
-    def _count_pointer_depth(self, die: Any, CU: Any, depth: int = 0) -> int:
-        """Count pointer nesting: T=0, T*=1, T**=2."""
-        if depth > 10:
-            return 0
-        type_die = _resolve_type_die(die, CU)
-        if type_die is None:
-            return 0
-        if type_die.tag == "DW_TAG_pointer_type":
-            return 1 + self._count_pointer_depth(type_die, CU, depth + 1)
-        if type_die.tag in (
-            "DW_TAG_const_type",
-            "DW_TAG_volatile_type",
-            # restrict is a qualifier of the pointer, not a level of indirection:
-            # `int *restrict` is depth 1 (castxml and clang agree).
-            "DW_TAG_restrict_type",
-            "DW_TAG_typedef",
-        ):
-            return self._count_pointer_depth(type_die, CU, depth + 1)
-        return 0
 
 
 # ---------------------------------------------------------------------------

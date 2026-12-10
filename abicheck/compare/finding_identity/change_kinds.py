@@ -297,6 +297,11 @@ def _is_batch_shaped_change(change: Change, kind_value: str) -> bool:
 #: rather than assuming every current and future producer of these kinds
 #: populates old/new consistently.
 _EQUIVALENT_CHANGE_CATEGORIES = {
+    "fortran_module_name_added": "fortran_module_name_added",
+    "fortran_module_name_removed": "fortran_module_name_removed",
+    "fortran_module_procedure_changed": "fortran_module_procedure_changed",
+    "fortran_module_record_components_changed": "fortran_module_record_components_changed",
+    "fortran_module_generic_members_changed": "fortran_module_generic_members_changed",
     # One finding represents the entire guide set for each class template.
     "deduction_guide_set_changed": "deduction_guide_set_changed",
     "func_removed": "func_removal",
@@ -404,6 +409,7 @@ _EQUIVALENT_CHANGE_CATEGORIES = {
 # verification.
 _TYPE_BEARING_DISCRIMINATOR_KINDS = frozenset(
     {
+        "class_template_friend_removed",
         "func_return_changed",
         "public_api_internal_type_renamed",
         "var_type_changed",

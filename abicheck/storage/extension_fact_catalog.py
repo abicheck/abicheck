@@ -67,8 +67,13 @@ from .module_reexports import MODULE_REEXPORTS
 from .record_extension_values import (
     CXX_DESIGNATOR_ORDERS,
     CXX_DIRECT_BASES,
+    CXX_WITNESSED_BASE_MEMBERS,
     RECORD_CALL_TRAITS,
+    RECORD_EXTENSION_FIELDS,
+    VARIABLE_EMBEDDED_AGGREGATES,
 )
+from .record_reexports import ENUM_USING_BINDINGS, PUBLIC_RECORD_REEXPORTS
+from .standalone_module_facts import STANDALONE_MODULE_FACTS
 from .sycl_extension_facts import ELF_SYCL_FACTS
 
 __all__ = [
@@ -339,26 +344,6 @@ PACK_INDEX_CONSTANT_VALUES: ExtensionFact[dict[str, str]] = ExtensionFact(
     owner="ADR-062",
     encode=validated_str_map,
     decode=validated_str_map,
-)
-
-
-def _enum_using_bindings(value: Any) -> dict[str, dict[str, str] | None]:
-    if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
-        raise TypeError("expected a map from scope name to enumerator bindings")
-    return {
-        scope: None if row is None else validated_str_map(row)
-        for scope, row in sorted(value.items())
-    }
-
-
-ENUM_USING_BINDINGS: ExtensionFact[dict[str, dict[str, str] | None]] = ExtensionFact(
-    name="abicheck.enum_using_bindings",
-    section="debug",
-    semantics=ReaderSemantics.OPTIONAL,
-    absent_reads_as="enumerator imports were not observed",
-    owner="ADR-062",
-    encode=_enum_using_bindings,
-    decode=_enum_using_bindings,
 )
 
 
@@ -737,9 +722,7 @@ VOLATILE_CAPTURE_FACTS = frozenset({BINARY_SHA256.name})
 def evidence_header_extras(
     header_extras: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, dict[str, Any]]:
-    """Section header extras without :data:`VOLATILE_CAPTURE_FACTS`: what the
-    evidence digest hashes. The writer still persists them; a section left
-    with nothing is dropped, so a capture-only fact alone changes nothing."""
+    """Return the section extras hashed by the evidence digest, omitting capture-only facts."""
     out: dict[str, dict[str, Any]] = {}
     for section, extras in header_extras.items():
         kept = dict(extras)
@@ -755,7 +738,6 @@ def evidence_header_extras(
     return out
 
 
-#: Optional extension facts supplied by this build (ADR-062 D19).
 EXTENSION_FACTS = ExtensionFactRegistry(
     (
         BINARY_PURITY,
@@ -767,21 +749,23 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         LAMBDA_CALL_KINDS,
         ENUM_USING_BINDINGS,
         MODULE_REEXPORTS,
+        PUBLIC_RECORD_REEXPORTS,
         CXX_CONCEPT_HEADER_SCAN,
         CASTXML_SOURCE_CONTRACTS,
         CXX_CONCEPT_CONSTRAINTS,
         CXX_DEDUCTION_GUIDES,
         CXX_TEMPLATE_DEFAULTS,
+        CXX_WITNESSED_BASE_MEMBERS,
         CLASS_TEMPLATE_MIN_ARGS,
         CLASS_TEMPLATE_DEFINED,
         ELF_RTTI_ACCESS,
         *ELF_SYCL_FACTS,
+        *(fact for _, fact in STANDALONE_MODULE_FACTS),
         ELF_VTT_ENTRIES,
         EXPORT_READ,
         FINAL_MEMBER_FUNCTIONS,
-        RECORD_CALL_TRAITS,
-        CXX_DESIGNATOR_ORDERS,
-        CXX_DIRECT_BASES,
+        *(fact for _, fact in RECORD_EXTENSION_FIELDS),
+        VARIABLE_EMBEDDED_AGGREGATES,
         LEGACY_BITFIELD_UNITS,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,

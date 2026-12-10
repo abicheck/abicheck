@@ -52,8 +52,10 @@ if TYPE_CHECKING:
     from .dwarf_facts import AdvancedDwarfMetadata, DwarfMetadata
     from .elf_facts import ElfMetadata
     from .extraction_scope import ExtractionScope
+    from .fortran_module import FortranModule
     from .identity import EntityId
     from .kabi_facts import KabiMetadata
+    from .llvm_bitcode import LlvmBitcodeModule
     from .macho_facts import MachoMetadata
     from .pe_facts import PeMetadata
     from .python_facts import (
@@ -62,7 +64,7 @@ if TYPE_CHECKING:
         PythonExtMetadata,
     )
     from .semantic_ir import SemanticIR
-    from .sycl_facts import SyclMetadata
+    from .sycl_facts import SpirvEntryPoints, SyclMetadata
 
 
 def _empty_ir() -> SemanticIR:
@@ -143,14 +145,8 @@ class AbiSnapshot:
     # for non-header snapshots (DWARF/symbols-only) and for snapshots
     # predating this field.
     #
-    # "hybrid" (G28 Phase 3, ``--ast-frontend hybrid``, ``dumper_hybrid.
-    # merge_snapshots()``) means this snapshot was built by running BOTH
-    # castxml and clang over the same headers and merging them field-by-field
-    # — see ``fact_provenance`` below for which specific facts were actually
-    # castxml-sourced on this merged snapshot, since a whole-snapshot producer
-    # tag alone can't tell a caller that.
-    # Keyword-only (Codex review, PR #582): positional fields follow, so a
-    # positional caller would bind "elf" here instead of to platform.
+    # Hybrid snapshots merge both header ASTs. Individual producers are
+    # recorded in ``fact_provenance``. Keep this field keyword-only.
     ast_producer: str | None = field(default=None, kw_only=True)
 
     # Resolved L2 executable/compiler identity used to create the header AST.
@@ -177,6 +173,7 @@ class AbiSnapshot:
     enum_using_bindings: dict[str, dict[str, str] | None] | None = field(
         default=None, kw_only=True
     )
+    public_record_reexports: dict[str, str] | None = field(default=None, kw_only=True)
     castxml_source_contracts: dict[str, str] | None = field(default=None, kw_only=True)
     module_reexports: dict[str, tuple[str, ...] | None] | None = field(
         default=None, kw_only=True
@@ -189,6 +186,10 @@ class AbiSnapshot:
     class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
     class_template_defined: dict[str, bool] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = field(
+        default=None, kw_only=True
+    )
+    # Exact base member names indexed by a public template the XML does not model.
+    cxx_witnessed_base_members: dict[str, tuple[str, ...]] | None = field(
         default=None, kw_only=True
     )
     cu_stack_protector: dict[str, int] | None = field(default=None, kw_only=True)
@@ -326,14 +327,12 @@ class AbiSnapshot:
     # their historical position, so the wire format is unchanged.
     stale_fact_families: frozenset[str] = field(default=frozenset(), kw_only=True)
 
-    # Phase 3: binary format platform — detected from ELF/PE/MachO metadata.
-    # None = unknown / not yet detected.
-    # Populated by detect_platform() in pipeline or by the dumper.
-    platform: str | None = None  # "elf" | "pe" | "macho" | None
+    platform: str | None = None
+    standalone_spirv: SpirvEntryPoints | None = field(default=None, kw_only=True)
+    llvm_bitcode: LlvmBitcodeModule | None = field(default=None, kw_only=True)
+    fortran_module: FortranModule | None = field(default=None, kw_only=True)
 
-    # Phase 4: language profile — detected from symbol mangling / extern "C" annotations.
-    # None = unknown / mixed / not yet detected.
-    # Populated by detect_profile() in pipeline or by the dumper.
+    # Language profile inferred from mangling or explicit linkage. None is unknown.
     language_profile: str | None = None  # "c" | "cpp" | "sycl" | None
 
     # ADR-024 §D5.3 — structured confidence signal for header-scope resolution.
@@ -795,6 +794,5 @@ install_lazy_graph_field(AbiSnapshot, "surface_graph")  # decoded on first read
 install_lazy_graph_field(
     AbiSnapshot, "semantic_ir"
 )  # ADR-062 D18 (model/lazy_declarations.py)
-
 
 install_removed_declaration_fields(AbiSnapshot)

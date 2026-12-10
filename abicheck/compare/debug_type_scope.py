@@ -27,17 +27,25 @@ instantiated specialization incomplete and a clang/gcc backend records only
 the template pattern, so neither joins the debug type that carries the
 layout; without this a field added to such a specialization read
 ``NO_CHANGE``. The template is matched by its exact qualified spelling. A
-template the headers only declare admits nothing. ``policy/depth_projection.py`` pre-scopes a
-projected pair's raw debug pool through this same function, so the two can
-never disagree.
+template the headers only declare admits nothing by name alone. When they
+define a partial pattern, a public by-value parameter can identify a concrete
+layout by its exact header spelling and corresponding debug parameter.
+``policy/depth_projection.py`` uses the same scope for the projected pair's
+raw debug pool.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..model.specialization_spelling import specialized_template
+from ..model.specialization_spelling import (
+    canonical_specialization_spelling,
+    specialized_template,
+)
+from ..model.surface_facts import declared_in_headers
+from ..model.type_spelling_resolve import record_key
 from .debug_type_join import join_debug_types
+from .public_surface import public_functions
 
 if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
@@ -54,13 +62,55 @@ def debug_layout_scope(old: AbiSnapshot, new: AbiSnapshot) -> DebugLayoutScope:
     """The debug struct/enum names ``_diff_dwarf`` compares for *old*/*new*."""
     old_named, new_named = _named_by_header(old), _named_by_header(new)
     return (
-        _scope(old_named, new_named, "record") | _defined_specializations(old, new)
+        _scope(old_named, new_named, "record")
+        | _defined_specializations(old, new)
+        | _public_partial_specializations(old)
+        | _public_partial_specializations(new)
         if old.declarations.types or new.declarations.types
         else None,
         _scope(old_named, new_named, "enum")
         if old.declarations.enums or new.declarations.enums
         else None,
     )
+
+
+def _public_partial_specializations(snap: AbiSnapshot) -> set[str]:
+    """Keep layouts witnessed by an exact public by-value declaration and DIE."""
+    layout = snap.declarations.debug_layout
+    if layout is None or not layout.function_signatures:
+        return set()
+    partial_owners = {
+        specialized_template(record_key(record))
+        for record in snap.declarations.types
+        if record.is_template_pattern and not record.is_opaque
+    } - {None}
+    if not partial_owners:
+        return set()
+    aliases = snap.declarations.typedefs_qualified
+    names = set()
+    for symbol, function in public_functions(snap).items():
+        signature = layout.function_signatures.get(symbol)
+        if (
+            declared_in_headers(function).value is not True
+            or signature is None
+            or len(signature.params) != len(function.params)
+        ):
+            continue
+        for header, compiled in zip(function.params, signature.params, strict=True):
+            name = compiled.record_by_value
+            if (
+                not name
+                or name not in layout.structs
+                or specialized_template(name) not in partial_owners
+                or header.pointer_depth
+            ):
+                continue
+            written = aliases.get(header.type, header.type)
+            if canonical_specialization_spelling(
+                written.removeprefix("::")
+            ) == canonical_specialization_spelling(name):
+                names.add(name)
+    return names
 
 
 def _defined_specializations(old: AbiSnapshot, new: AbiSnapshot) -> frozenset[str]:

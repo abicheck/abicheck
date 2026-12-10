@@ -42,6 +42,8 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 from ..model.elf_facts import ElfMetadata, ElfSymbol, SymbolType
+from ..model.export_read import ExportReadState
+from ..model.pe_facts import PeExport, PeMetadata, PeSymbolType
 from .ar_archive_format import (
     _BSD_INDEX_PREFIX,
     _GNU_INDEX_NAMES,
@@ -475,7 +477,7 @@ class ArchiveExportRead:
     """What a static archive's own symbol index says it *defines*.
 
     ``status`` is :data:`ARCHIVE_EXPORTS_READ` only when the archive carries
-    a symbol index and every regular member is an ELF object of one target;
+    a symbol index and every regular member belongs to one ELF or COFF target;
     then ``names`` is the exact index (global and weak definitions alike --
     the linker's own "this archive can satisfy that reference" set) and the
     ``machine``/``elf_class``/``ei_data``/``osabi`` fields are the members'
@@ -493,6 +495,7 @@ class ArchiveExportRead:
     elf_class: int = 0
     ei_data: str = ""
     osabi: str = ""
+    object_format: str = "elf"
 
 
 def _enum_name(table: Mapping[str, int], value: int, prefix: str) -> str:
@@ -530,6 +533,41 @@ def _elf_identity(ident: bytes) -> tuple[str, int, str, str] | None:
     )
 
 
+_COFF_MACHINES = {
+    0x014C: "IMAGE_FILE_MACHINE_I386",
+    0x01C4: "IMAGE_FILE_MACHINE_ARMNT",
+    0x8664: "IMAGE_FILE_MACHINE_AMD64",
+    0xAA64: "IMAGE_FILE_MACHINE_ARM64",
+}
+
+
+def _coff_machine(header: bytes, size: int) -> str | None:
+    if len(header) != 20:
+        return None
+    if header[:4] == b"\x00\x00\xff\xff":
+        # IMPORT_OBJECT_HEADER. BigObj also uses the signature, but uses
+        # version >= 2 and has a separate, longer header.
+        _, _, version, machine, _, data_size, _, flags = struct.unpack(
+            "<HHHHIIHH", header
+        )
+        if version != 0 or data_size < 4 or data_size != size - 20:
+            return None
+        if flags & ~0x1F or flags & 3 == 3 or (flags >> 2) > 4:
+            return None
+    else:
+        machine, sections, _, symbols_offset, symbols, optional, _ = struct.unpack(
+            "<HHIIIHH", header
+        )
+        section_end = 20 + sections * 40
+        if optional or not sections or section_end > size:
+            return None
+        if symbols and (
+            symbols_offset < section_end or symbols_offset + symbols * 18 > size
+        ):
+            return None
+    return _COFF_MACHINES.get(machine)
+
+
 def read_archive_exports(path: Path) -> ArchiveExportRead:
     """Read *path*'s symbol index as an export set (ADR-086).
 
@@ -540,12 +578,14 @@ def read_archive_exports(path: Path) -> ArchiveExportRead:
     with FileReader(path) as reader:
         contents = parse_ar_archive(reader)
         thin = contents.flavor == FLAVOR_THIN
-        idents = [
-            None
+        prefixes = (
+            []
             if thin
-            else _elf_identity(reader.read(m.data_offset, _ELF_IDENT_BYTES))
-            for m in contents.members
-        ]
+            else [
+                (reader.read(m.data_offset, min(m.size, _ELF_IDENT_BYTES)), m.size)
+                for m in contents.members
+            ]
+        )
     count, kind = len(contents.members), contents.index_kind
     if thin:
         return ArchiveExportRead(
@@ -555,22 +595,24 @@ def read_archive_exports(path: Path) -> ArchiveExportRead:
             member_count=count,
             index_kind=kind,
         )
+    idents = [_elf_identity(header) for header, _ in prefixes]
+    coff_targets = {_coff_machine(header, size) for header, size in prefixes}
+    is_coff = len(coff_targets) == 1 and None not in coff_targets
     distinct = {i for i in idents if i is not None}
     targets = {i[:3] for i in distinct}
     osabis = {i[3] for i in distinct}
     # GNU OSABI marks e.g. STB_GNU_UNIQUE in a relocatable object. GNU
     # linkers resolve these members alongside unmarked System V objects.
     gnu_compatible = {_elf_osabi(0), _elf_osabi(3)}
-    if (
+    if not is_coff and (
         len(targets) != 1
         or None in idents
         or (len(osabis) > 1 and not osabis <= gnu_compatible)
     ):
         return ArchiveExportRead(
             ARCHIVE_EXPORTS_UNSUPPORTED,
-            "only archives whose members are all ELF objects for one target "
-            "are supported (Mach-O, COFF/.lib, LLVM-bitcode or mixed-target "
-            "members are not)",
+            "archive members must all be ELF objects or all be recognized "
+            "COFF objects or import records for one target",
             member_count=count,
             index_kind=kind,
         )
@@ -582,11 +624,23 @@ def read_archive_exports(path: Path) -> ArchiveExportRead:
             "(or `ar s <archive>`) and retry",
             member_count=count,
         )
+    names = frozenset(s.symbol for s in contents.symbols if s.symbol)
+    if is_coff:
+        (coff_machine,) = coff_targets
+        assert coff_machine is not None
+        return ArchiveExportRead(
+            ARCHIVE_EXPORTS_READ,
+            names=names,
+            member_count=count,
+            index_kind=kind,
+            machine=coff_machine,
+            object_format="coff",
+        )
     machine, elf_class, data = next(iter(targets))
     osabi = _elf_osabi(3) if len(osabis) > 1 else next(iter(osabis))
     return ArchiveExportRead(
         ARCHIVE_EXPORTS_READ,
-        names=frozenset(s.symbol for s in contents.symbols if s.symbol),
+        names=names,
         member_count=count,
         index_kind=kind,
         machine=machine,
@@ -609,7 +663,7 @@ def archive_elf_metadata(read: ArchiveExportRead) -> ElfMetadata:
     dynamic section, and :attr:`AbiSnapshot.static_archive` tells readers
     so.
     """
-    if read.status != ARCHIVE_EXPORTS_READ:
+    if read.status != ARCHIVE_EXPORTS_READ or read.object_format != "elf":
         raise ValueError(f"archive exports were not read: {read.reason}")
     return ElfMetadata(
         symbols=[
@@ -620,4 +674,18 @@ def archive_elf_metadata(read: ArchiveExportRead) -> ElfMetadata:
         pointer_size=read.elf_class // 8,
         ei_data=read.ei_data,
         osabi=read.osabi,
+    )
+
+
+def archive_coff_metadata(read: ArchiveExportRead) -> PeMetadata:
+    """Project indexed link names without claiming DLL export properties."""
+    if read.status != ARCHIVE_EXPORTS_READ or read.object_format != "coff":
+        raise ValueError("expected a COFF archive index")
+    return PeMetadata(
+        machine=read.machine,
+        exports=[
+            PeExport(name=name, sym_type=PeSymbolType.OTHER)
+            for name in sorted(read.names)
+        ],
+        export_read=ExportReadState.COMPLETE,
     )

@@ -99,10 +99,11 @@ from .extract.headers.clang import (
 # resolving, even though the real call site moved to
 # ``extract.headers.clang.functions``.
 from .extract.headers.clang.attributes import _clang_contract_attributes  # noqa: F401
-from .extract.headers.clang.constraints import FunctionConstraintIndex
 from .extract.headers.clang.deleted_comparisons import collect_generated_equality
+from .extract.headers.clang.embedded_aggregates import variable_embedded_aggregates
 from .extract.headers.clang.explicit_specialization_records import (
-    collect_explicit_specialization as _collect_explicit_spec,
+    SpecializationContext,
+    collect_specialization_record as _collect_specialization,
     explicit_specialization_records as _explicit_spec_records,
 )
 from .extract.headers.clang.expr import (  # noqa: F401  (some re-exported for tests)
@@ -120,10 +121,12 @@ from .extract.headers.clang.expr import (  # noqa: F401  (some re-exported for t
     is_const_variable,
     non_const_variable_value,
 )
+from .extract.headers.clang.friend_template_grants import friend_template_grant_reader
 from .extract.headers.clang.function_template_defaults import (
     FUNCTION_NODE_KINDS as _FUNCTION_NODE_KINDS,
     function_template_default_index,
 )
+from .extract.headers.clang.instantiated_bases import attach_instantiated_bases
 from .extract.headers.clang.pack_index_parameters import PackIndexAliases
 
 # Split out to keep this module under the 2000-line hard cap; imported (not
@@ -154,7 +157,6 @@ from .extract.headers.clang.template_param_indexes import (
     TemplateParamIndexes,
     build_template_param_indexes,
 )
-from .extract.headers.clang.templates import _specialization_spelling
 from .extract.headers.clang.type_identity import TypeIdentityIndex
 from .extract.headers.clang.typedefs import (
     declared_typedef_facts as _declared_typedef_facts,
@@ -287,6 +289,7 @@ class _ClangAstParser:
         is_cxx: bool = True,
         *,
         prune_dependency_decls: bool = False,
+        concrete_template_arguments: dict[int, str] | None = None,
     ) -> None:
         self._root = root
         # May be unavailable for synthetic/unit ASTs or an unprobeable
@@ -354,28 +357,18 @@ class _ClangAstParser:
         # backend when its text pass ran (``extract/headers/clang/
         # explicit_instantiation.py``); empty means not collected.
         self.explicit_instantiations: dict[int, Fact[ExplicitInstantiation]] = {}
-        # Computed eagerly (not lazily like the id-qualified-names cache
-        # above) because `_walk` itself -- run immediately below, during
-        # __init__ -- needs these to correctly scope a specialization's own
-        # members (see the `ClassTemplateSpecializationDecl` branch below);
-        # a per-call lazy build wouldn't help since the first call IS during
-        # this walk.
-        #
-        # Shared per raw AST rather than rebuilt per parser: see
-        # `_template_param_indexes_for` below. The three bundled indexes are
-        # read-only (`TemplateParamIndexes`), so nothing downstream may write
-        # through them into another member's view.
+        # The walk and vtable recovery use the same read-only template indexes.
         indexes = _template_param_indexes_for(root)
+        self._specialization_context = SpecializationContext(
+            root, indexes, concrete_template_arguments
+        )
         self._template_param_kinds_by_qualname = indexes.kinds
         self._template_param_defaults_by_qualname = indexes.defaults
         self._template_param_default_facts_by_qualname = indexes.fact_defaults
         self._template_param_names_by_qualname = indexes.names
-        # Lazily-built, memoized record/specialization/vtable indices shared
-        # by record parsing (_build_record's base lookup) and function
-        # parsing (parse_functions' is_virtual override recovery). Built
-        # here over self._records/self._typedefs, still empty: its first
-        # read comes after _walk below fills both. See RecordVtableIndex's
-        # own docstring for the full "why" of each cache.
+        # Record and function parsing share the same lazy vtable index.
+        # Its first read comes after the walk fills the record and typedef lists.
+        # See RecordVtableIndex for how its caches are populated.
         self._record_vtable_index = _clang_context.RecordVtableIndex(
             root,
             self._records,
@@ -395,6 +388,9 @@ class _ClangAstParser:
             in_friend=False,
         )
 
+        self._friend_template_grants = friend_template_grant_reader(
+            self._root.get("id"), self._specialization_context.namespace_scope
+        )
         self._type_identities = TypeIdentityIndex(
             root, self._records, self._enums, self._typedefs
         )
@@ -470,6 +466,14 @@ class _ClangAstParser:
         kind = node.get("kind")
         name = node.get("name") or ""
 
+        # Namespace friends are grants, not lexical nested record declarations.
+        if (
+            in_friend
+            and kind == "ClassTemplateDecl"
+            and node.get("parentDeclContextId")
+        ):
+            return file
+
         if not node.get("isImplicit") or collect_generated_equality(
             node, access, in_template, scope_path, in_friend=in_friend
         ):
@@ -488,9 +492,9 @@ class _ClangAstParser:
                 template_type_param_names,
             )
 
-        # parse_functions reads parameters and defaults directly from the
-        # declaration. Keep block-scope locals out of the ABI surface.
-        if kind in _FUNCTION_NODE_KINDS:
+        # Function children are local scope. Clang 22 can embed a copy of
+        # the target declaration under UsingShadowDecl, in the wrong scope.
+        if kind in _FUNCTION_NODE_KINDS or kind == "UsingShadowDecl":
             return file
 
         # A record body's children inherit the tag's default access until an
@@ -530,35 +534,25 @@ class _ClangAstParser:
         if kind in _SCOPE_NODE_KINDS and name:
             child_scope = (*scope, name)
             child_lookup_scope = (*lookup_scope, name)
-        elif kind == "ClassTemplateSpecializationDecl" and name:
-            # A specialization's members are scoped under its own spelled
-            # `A<int>` (it is not in `_SCOPE_NODE_KINDS`), built with the same
-            # param kinds/defaults/names the base-lookup index uses so both
-            # agree (e.g. a defaulted argument trims to `A<double>`); falls
-            # back to the unscoped name when the spelling cannot be rebuilt.
-            # Rationale: extract.headers.clang.templates.build_specialization_index.
-            template_qualname = (
-                "::".join((*lookup_scope, name)) if lookup_scope else name
-            )
-            spelling = _specialization_spelling(
-                node,
-                name,
-                self._template_param_kinds_by_qualname.get(template_qualname),
-                self._template_param_defaults_by_qualname.get(template_qualname),
-                self._template_param_names_by_qualname.get(template_qualname),
+        elif name and kind in (
+            "ClassTemplateSpecializationDecl",
+            "ClassTemplatePartialSpecializationDecl",
+        ):
+            scope, scope_path, lookup_scope, spelling, semantic_scope_known = (
+                self._specialization_context.resolve(
+                    node, name, scope, scope_path, lookup_scope, file
+                )
             )
             child_scope = (*scope, spelling) if spelling else scope
             child_lookup_scope = lookup_scope
-            # A specialization's scope spelling is this branch's own
-            # reconstruction; `scope_segment_for` returns None for this node
-            # kind precisely so it cannot form a second, differently-trimmed
-            # opinion about it.
             if spelling:
                 segment = _record_scope_segment(spelling, access=access)
-                if not self._skips_dependency_decl("CXXRecordDecl", name, file):
-                    _collect_explicit_spec(
+                if semantic_scope_known and not self._skips_dependency_decl(
+                    "CXXRecordDecl", name, file
+                ):
+                    _collect_specialization(
                         self._explicit_specializations, node, spelling, in_template,
-                        (scope, file, access, extern_c, in_friend, scope_path), self._root,
+                        (scope, file, access, extern_c, in_friend, scope_path),
                     )  # fmt: skip
         else:
             child_scope = scope
@@ -567,6 +561,9 @@ class _ClangAstParser:
         running = (
             _default_record_access(node)
             if kind in ("CXXRecordDecl", "RecordDecl")
+            or (
+                kind == "ClassTemplatePartialSpecializationDecl" and segment is not None
+            )
             else "public"
         )
         # A ``friend`` declaration injects its function into the enclosing
@@ -913,7 +910,7 @@ class _ClangAstParser:
             is_cxx=self._is_cxx,
             function_template_defaults=function_template_default_index(self._root),
             explicit_facts=self.explicit_instantiations,
-            function_constraints=FunctionConstraintIndex(self._root),
+            function_constraints=self._specialization_context.constraint_index(),
             va_list_decl_ids=_builtin_va_list_decl_ids(self._root),
             pack_index_aliases=PackIndexAliases(self._typedefs, self._root),
         )
@@ -921,6 +918,13 @@ class _ClangAstParser:
     def parse_variables(self) -> list[Variable]:
         self._ensure_header_evidence()
         variables: list[Variable] = []
+        aggregates = variable_embedded_aggregates(
+            self._records,
+            self._variables,
+            lambda field: _clang_records._bitfield_width(field, _evaluated_int_value)[
+                0
+            ],
+        )
         redeclared = RedeclarationIdentity()  # out-of-line static member def
         for entry in self._variables:
             node = entry.node
@@ -1017,6 +1021,7 @@ class _ClangAstParser:
                     # `parse_functions`'s identical `storageClass ==
                     # "static"` read on the AST-JSON node.
                     is_static=node.get("storageClass") == "static",
+                    embedded_aggregate=aggregates.get(id(node)),
                     explicit_instantiation_fact=self.explicit_instantiations.get(
                         id(node)
                     ),
@@ -1111,11 +1116,19 @@ class _ClangAstParser:
             evaluate_bitfield_int=_evaluated_int_value,
             field_default_value=lambda p: _field_initializer_value(p, self._id_index),
             template_param_defaults=self._template_param_default_facts_by_qualname,
+            friend_templates=self._friend_template_grants,
         )
-        return records + _explicit_spec_records(
+        records += _explicit_spec_records(
             self._explicit_specializations,
             {r.qualified_name or r.name for r in records},
             self._build_record,
+        )
+        return attach_instantiated_bases(
+            self._root,
+            self._records,
+            self._explicit_specializations,
+            self._base_lookup_index(),
+            records,
         )
 
     def _build_record(
@@ -1126,8 +1139,7 @@ class _ClangAstParser:
         dep_msg: str | None = None,
         override_kind: str | None = None,
     ) -> RecordType:
-        """See ``extract.headers.clang.records._build_record`` (the
-        canonical implementation this delegates to) for the full contract."""
+        """Build a specialization with the same record facts as the primary."""
         return _clang_records._build_record(
             entry,
             self._base_lookup_index(),
@@ -1137,6 +1149,7 @@ class _ClangAstParser:
             is_opaque=is_opaque,
             dep_msg=dep_msg,
             override_kind=override_kind,
+            friend_templates=self._friend_template_grants,
         )
 
     def _parse_fields(self, node: dict[str, Any]) -> list[TypeField]:
@@ -1184,6 +1197,7 @@ class _ClangAstParser:
             self._enums,
             _evaluated_int_value,
             self.enum_underlying_types,
+            self._decl_is_public,
         )
 
     def parse_typedefs(self) -> dict[str, str]:
@@ -1263,39 +1277,19 @@ _default_record_access = _clang_context.default_record_access
 
 
 def _evaluated_int_value(node: dict[str, Any]) -> int | None:
-    """The integer value of an expression node, ``None`` when not constant-int.
+    """Read the folded integer on any node in a single-child wrapper chain.
 
-    clang records a fully-evaluated constant on the ``ConstantExpr`` *wrapper*
-    itself (``value``), so a folded expression like ``1 << 3`` or ``-1`` carries
-    its value there while its children (a ``BinaryOperator``/``UnaryOperator``)
-    do not. Read the wrapper's value first, then fall back to the unwrapped leaf
-    literal — otherwise such bitfield widths / enum values would be lost (Codex/
-    CodeRabbit review).
-
-    Checking only the *original* node and the *fully*-unwrapped leaf (what an
-    earlier revision did) misses a ``value`` folded onto an *intermediate*
-    wrapper: an enumerator initialized from a sibling enumerator (``tag_x =
-    tag_a``) wraps a ``ConstantExpr`` — carrying the real, evaluated ``value``
-    (e.g. ``"2"``) — around a ``DeclRefExpr`` naming ``tag_a``, and
-    ``_unwrap_expr`` keeps descending through ``ConstantExpr`` (a registered
-    wrapper kind) straight into that ``DeclRefExpr``, which has no ``value``
-    of its own. The fully-unwrapped leaf alone therefore reported ``None`` —
-    read as "implicit" — silently discarding the real value and mis-numbering
-    every enumerator after it. Walk the same single-child-wrapper chain
-    ``_unwrap_expr`` follows, but check every node passed through, not just
-    the endpoints.
-
-    Deliberately NOT delegated to ``extract.headers.clang.context``: this
-    walk depends on ``_WRAPPER_EXPR_KINDS`` (``dumper_clang_expr.py``),
-    which itself imports ``diff_cxx_rules`` (classified ``compare``) for
-    ``itanium_scope_components`` — moving this function into the
-    ``extract``-classified package would create a real ``extract -> compare``
-    edge. ``extract.headers.clang.enums.parse_enums`` instead takes this
-    function as an explicit parameter (see that module's own docstring).
+    The value may live on an intermediate ConstantExpr around a DeclRefExpr.
+    Checking only the outer node and unwrapped leaf loses that value and can
+    misnumber the following implicit enumerators or drop a bit-field width.
     """
     cur: Any = node
     while isinstance(cur, dict):
         val = cur.get("value")
+        if val in ("true", "false") or type(val) is bool:
+            info = cur.get("type")
+            if isinstance(info, dict) and info.get("qualType") == "bool":
+                return int(val is True or val == "true")
         if val is not None:
             try:
                 return int(str(val), 0)

@@ -265,8 +265,7 @@ def castxml_dump(
     check between attempts. Both are injected, not patched:
     :class:`CastxmlBackend` passes its own.
     """
-    # One ``-I`` spelling per root for the acquisition key; see
-    # ``clang_header_dump``.
+    # One ``-I`` spelling per root for the acquisition key (``clang_header_dump``).
     extra_includes = absolutize_include_roots(list(extra_includes))
     castxml_bin = _resolve_gated_castxml_bin(castxml_bin)
     if _selected_tool_out is not None:
@@ -758,6 +757,7 @@ class CastxmlBackend:
             public_dir_paths=r.public_dir_paths,
             plain_char_unsigned=plain_char,
             target_triple=triple,
+            is_cxx=bool(selected_meta and selected_meta[-1][1]),
             module_input=clang_module_input(r.headers),
         )
         for gap in join_gaps(xml_root):

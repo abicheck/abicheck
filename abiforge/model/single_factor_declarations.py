@@ -235,6 +235,114 @@ HEADERS += (
         "S<int>::T item;",
     ),
     HeaderEdit(
+        "explicit-enum-argument",
+        "explicit-specialization",
+        "namespace ns { enum class Tag { red, blue }; } "
+        "inline constexpr unsigned long Max = static_cast<unsigned long>(-1); "
+        "template<ns::Tag T, unsigned long N> struct S; "
+        "template<> struct S<ns::Tag::red, Max> { int keep; int removed; }; "
+        "template<> struct S<ns::Tag::blue, Max> { int keep; int removed; };",
+        "namespace ns { enum class Tag { red, blue }; } "
+        "inline constexpr unsigned long Max = static_cast<unsigned long>(-1); "
+        "template<ns::Tag T, unsigned long N> struct S; "
+        "template<> struct S<static_cast<ns::Tag>(0), static_cast<unsigned long>(-1)> { int keep; }; "
+        "template<> struct S<ns::Tag::blue, Max> { int keep; int removed; };",
+        "int use(S<ns::Tag::red, Max> value) { return value.removed; }",
+    ),
+    HeaderEdit(
+        "explicit-dependent-enum-value",
+        "explicit-specialization",
+        "namespace ns { enum class Tag { first }; enum class Other { first }; } "
+        "template<class T, T Value> struct S; "
+        "template<> struct S<ns::Tag, ns::Tag::first> { int keep; int removed; }; "
+        "template<> struct S<ns::Other, ns::Other::first> { int keep; int removed; };",
+        "namespace ns { enum class Tag { first }; enum class Other { first }; } "
+        "template<class E, E Key> struct S; "
+        "using Alias = ns::Tag; "
+        "template<> struct S<Alias, static_cast<Alias>(0)> { int keep; }; "
+        "template<> struct S<ns::Other, ns::Other::first> { int keep; int removed; };",
+        "int use(S<ns::Tag, ns::Tag::first> value) { return value.removed; }",
+    ),
+    HeaderEdit(
+        "explicit-macro-inline-enum",
+        "explicit-specialization",
+        "namespace ns { inline namespace v1 { enum class Tag { first, second }; } }\n"
+        "template<ns::Tag A> struct S;\n"
+        "#define TRAIT(Name, Field) template<> struct S<ns::Tag::Name> { int keep; Field };\n"
+        "TRAIT(first, int removed;)\nTRAIT(second, int removed;)\n#undef TRAIT\n",
+        "namespace ns { inline namespace v1 { enum class Tag { first, second }; } }\n"
+        "template<ns::Tag A> struct S;\n"
+        "#define TRAIT(Name, Field) template<> struct S<ns::Tag::Name> { int keep; Field };\n"
+        "TRAIT(first, )\nTRAIT(second, int removed;)\n#undef TRAIT\n",
+        "int use(S<ns::Tag::first> value) { return value.removed; }",
+    ),
+    HeaderEdit(
+        "explicit-enum-layout-growth",
+        "explicit-specialization",
+        "namespace ns { enum class Tag { first }; enum class Other { first }; } "
+        "template<class T, T Value> struct S; "
+        "template<> struct S<ns::Tag, ns::Tag::first> {}; "
+        "template<> struct S<ns::Other, ns::Other::first> { char unchanged; }; "
+        "using Octet = signed char; template<class> struct Native; "
+        "template<> struct Native<Octet> { Octet byte; };",
+        "namespace ns { enum class Tag { first }; enum class Other { first }; } "
+        "template<class T, T Value> struct S; "
+        "template<> struct S<ns::Tag, ns::Tag::first> { unsigned payload; }; "
+        "template<> struct S<ns::Other, ns::Other::first> { char unchanged; }; "
+        "using Octet = signed char; template<class> struct Native; "
+        "template<> struct Native<Octet> { Octet byte; };",
+        'static_assert(sizeof(S<ns::Tag, ns::Tag::first>) == 1, "published size");',
+    ),
+    HeaderEdit(
+        "explicit-bool-argument",
+        "explicit-specialization",
+        "template<bool B> struct S; "
+        "template<> struct S<true> { int keep; int removed; }; "
+        "template<> struct S<false> { int keep; int removed; };",
+        "template<bool B> struct S; "
+        "template<> struct S<(1 != 0)> { int keep; }; "
+        "template<> struct S<false> { int keep; int removed; };",
+        "int use(S<true> value) { return value.removed; }",
+    ),
+    HeaderEdit(
+        "explicit-type-pack",
+        "explicit-specialization",
+        "template<class... Ts> struct S; "
+        "template<> struct S<int, char> { int keep; int removed; }; "
+        "template<> struct S<> { int keep; int removed; }; "
+        "template<> struct S<char, int> { int keep; int removed; };",
+        "template<class... Ts> struct S; "
+        "using Int = int; template<> struct S<Int, char> { int keep; }; "
+        "template<> struct S<> { int keep; int removed; }; "
+        "template<> struct S<char, int> { int keep; int removed; };",
+        "int use(S<int, char> value) { return value.removed; }",
+    ),
+    HeaderEdit(
+        "remove-enum-import-from-explicit-specialization",
+        "using-enum-declaration",
+        "enum class Mode { active, idle }; struct Base {}; "
+        "namespace api { inline namespace v1 { template<class> struct Renderer; "
+        "template<> struct Renderer<Mode> : Base { using enum Mode; }; }}",
+        "enum class Mode { active, idle }; struct Base {}; "
+        "namespace api { inline namespace v1 { template<class> struct Renderer; "
+        "template<> struct Renderer<Mode> : Base { using Mode::idle; }; }}",
+        "static_assert(api::Renderer<Mode>::active == Mode::active);",
+        since=2020,
+    ),
+    HeaderEdit(
+        "preserve-inherited-enum-import-in-explicit-specialization",
+        "using-enum-declaration",
+        "enum class Mode { active, idle }; struct Base { using Mode::active; }; "
+        "namespace api { inline namespace v1 { template<class> struct Renderer; "
+        "template<> struct Renderer<Mode> : Base { using enum Mode; }; }}",
+        "enum class Mode { active, idle }; struct Base { using Mode::active; }; "
+        "namespace api { inline namespace v1 { template<class> struct Renderer; "
+        "template<> struct Renderer<Mode> : Base { using Mode::idle; }; }}",
+        "static_assert(api::Renderer<Mode>::active == Mode::active);",
+        since=2020,
+        compatible=True,
+    ),
+    HeaderEdit(
         "instantiate-in-header",
         "explicit-instantiation",
         "template<class> struct S {}; extern template struct S<int>;",

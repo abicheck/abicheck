@@ -31,6 +31,7 @@ from ..model.execution_cache import memoized
 
 __all__ = [
     "executable_revision",
+    "host_and_device_are_available",
     "host_only_request_usable",
     "sycl_device_replay_job",
     "sycl_host_replay_jobs",
@@ -60,6 +61,14 @@ def executable_revision(clang_bin: str) -> str:
     except OSError:
         return f"{path}:unavailable"
     return f"{path}:{st.st_size}:{st.st_ino}:{st.st_mtime_ns}"
+
+
+@memoized(maxsize=64)
+def host_and_device_are_available(clang_bin: str, identity: str) -> bool:
+    """Probe whether this executable schedules separate SYCL frontends."""
+    del identity  # used in the memo key
+    jobs = _driver_jobs([clang_bin, "-fsycl", "-fsyntax-only", "-x", "c++", "-"])
+    return bool(jobs and _split_device_host(_frontend_jobs(jobs)))
 
 
 def host_only_request_usable(

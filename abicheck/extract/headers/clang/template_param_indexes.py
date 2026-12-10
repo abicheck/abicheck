@@ -39,6 +39,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
 
+from .ast_inner import ast_inner
 from .source_spans import source_span_reader
 from .template_decl_walk import ClassTemplateDecls
 from .template_default_spelling import _template_param_default_spellings
@@ -108,6 +109,116 @@ class TemplateParamIndexes:
     # defaults are all spelled (a non-type or template-template default is
     # spelled too). A template with an unspelled default has no row.
     fact_defaults: TemplateParamIndex
+
+
+def namespace_constraint_declarations(
+    root: dict[str, Any],
+) -> tuple[dict[str, str], dict[str, str | None]]:
+    """Identify namespace declarations and Clang spellings of enum types."""
+    names = {}
+    enums: dict[str, str | None] = {}
+    pending: list[tuple[dict[str, Any], tuple[str, ...], tuple[str, ...]]] = [
+        (root, (), ())
+    ]
+    while pending:
+        node, scope, elided = pending.pop()
+        kind = node.get("kind")
+        if kind in (
+            "VarTemplateDecl",
+            "RecordDecl",
+            "CXXRecordDecl",
+            "EnumConstantDecl",
+        ) or (kind == "FunctionTemplateDecl" and _is_constexpr_predicate(node)):
+            name, key = node.get("name"), node.get("id")
+            if isinstance(name, str) and name and isinstance(key, str):
+                names[key] = "::".join((*scope, name))
+            continue
+        if kind in ("NamespaceDecl", "EnumDecl"):
+            name = node.get("name")
+            if not isinstance(name, str) or not name:
+                continue
+            scope = (*scope, name)
+            if kind != "NamespaceDecl" or not node.get("isInline"):
+                elided = (*elided, name)
+            if kind == "EnumDecl":
+                canonical = "::".join(scope)
+                for spelling in {canonical, "::".join(elided)}:
+                    if enums.setdefault(spelling, canonical) != canonical:
+                        enums[spelling] = None
+        elif kind not in ("TranslationUnitDecl", "LinkageSpecDecl", "ExportDecl"):
+            continue
+        pending.extend(
+            (child, scope, elided)
+            for child in ast_inner(node)
+            if isinstance(child, dict)
+        )
+    return names, enums
+
+
+def _is_constexpr_predicate(node: dict[str, Any]) -> bool:
+    return any(
+        child.get("kind") == "FunctionDecl"
+        and child.get("constexpr") is True
+        and (child.get("type") or {}).get("qualType") in ("bool ()", "bool () noexcept")
+        for child in ast_inner(node)
+    )
+
+
+def enum_parameter_types(
+    template: str, node: dict[str, Any], enums: Mapping[str, str | None]
+) -> list[str | None]:
+    """Index enum names and references to earlier direct type parameters.
+
+    A row entry like "#0" defers type resolution to the concrete argument at
+    that position. The prefix cannot be part of a C++ qualified enum name.
+    """
+    types: list[str | None] = []
+    parameters: set[str] = set()
+    type_parameters: dict[str, int] = {}
+    scope = template.rpartition("::")[0]
+    for child in ast_inner(node):
+        kind = child.get("kind")
+        if kind == "NonTypeTemplateParmDecl":
+            info = child.get("type") or {}
+            spelling = info.get("desugaredQualType") or info.get("qualType")
+            written = info.get("qualType")
+            if (
+                isinstance(written, str)
+                and written in type_parameters
+                and not child.get("isParameterPack")
+            ):
+                types.append(f"#{type_parameters[written]}")
+            elif (
+                not isinstance(spelling, str)
+                or spelling.split("::", 1)[0] in parameters
+            ):
+                types.append(None)
+            else:
+                qualified = f"{scope}::{spelling}" if scope else spelling
+                candidates = {
+                    enums[key] for key in (spelling, qualified) if key in enums
+                }
+                if (
+                    info.get("desugaredQualType")
+                    and "::" in spelling
+                    and spelling in enums
+                ):
+                    types.append(enums[spelling])
+                else:
+                    types.append(candidates.pop() if len(candidates) == 1 else None)
+        elif kind in ("TemplateTypeParmDecl", "TemplateTemplateParmDecl"):
+            if (
+                kind == "TemplateTypeParmDecl"
+                and not child.get("isParameterPack")
+                and isinstance(name := child.get("name"), str)
+            ):
+                type_parameters[name] = len(types)
+            types.append(None)
+        else:
+            break
+        if isinstance(name := child.get("name"), str):
+            parameters.add(name)
+    return types
 
 
 def _freeze_template_param_index(
