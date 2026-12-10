@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from itertools import combinations
 from pathlib import Path
 
@@ -301,3 +302,133 @@ def test_export_is_deterministic(receipts):
         knowledge_export.export(list(reversed(source)), receipts).pack
     )
     assert a == b
+
+
+# --- malformed input, one refusal per structural rule ---------------------------
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        ("not a rule", "must be an object"),
+        (_rule(id=""), "non-empty id"),
+        (_rule(trigger={"flag_delta": "x"}), "trigger body"),
+        (_rule(conditions={"color": ["x"]}), "conditions take"),
+        (_rule(conditions={"platform": "elf"}), "list of strings"),
+        (_rule(conditions={"compiler": "gcc"}), "expected a list"),
+        (_rule(conditions={"compiler": [{"family": "gcc", "x": 1}]}), "family/min/max"),
+        (_rule(conditions={"compiler": [{"min": "1"}]}), "family is required"),
+        (
+            _rule(conditions={"compiler": [{"family": "gcc", "min": "13.x"}]}),
+            "dotted numeric",
+        ),
+        (
+            _rule(oracle={"consumer_outcome": "none", "witnesses": "w"}),
+            "expected a list",
+        ),
+        (
+            _rule(oracle={"consumer_outcome": "none", "witnesses": [{"receipt": "r"}]}),
+            "receipt/family/version",
+        ),
+        (_rule(oracle={"consumer_outcome": "none"}), "oracle takes"),
+        (_rule(predicts="FUNC_ADDED"), "list of strings"),
+        (_rule(observable_at=["{}"]), "empty evidence"),
+        (_rule(remedy=3), "remedy must be a string"),
+    ],
+)
+def test_loader_refuses_each_structural_violation(raw, message):
+    with pytest.raises(KnowledgePackError, match=re.escape(message)):
+        parse_rule(raw)
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        ([], "pack takes"),
+        ({"schema_version": 1, "rules": []}, "pack takes"),
+        (
+            {"schema_version": 2, "pack_digest": rules_digest([]), "rules": []},
+            "schema_version",
+        ),
+        (
+            {"schema_version": 1, "pack_digest": "x", "rules": {}},
+            "rules must be a list",
+        ),
+    ],
+)
+def test_pack_level_refusals(raw, message):
+    with pytest.raises(KnowledgePackError, match=message):
+        parse_pack(raw)
+
+
+def test_by_id_unknown_raises():
+    with pytest.raises(KeyError):
+        parse_pack(_pack(_rule())).by_id("absent")
+
+
+# --- condition filtering against conditional catalog entries -------------------
+
+
+def _conditional(axis, universe):
+    """A kind whose observability entries all restrict *axis* to a strict subset of *universe*."""
+    for kind in ChangeKind:
+        obs = getattr(REGISTRY.get(kind), "observable_at", None)
+        if (
+            isinstance(obs, tuple)
+            and obs
+            and all(
+                o.condition is not None and getattr(o.condition, axis) is not None
+                for o in obs
+            )
+        ):
+            allowed = {v.value for o in obs for v in getattr(o.condition, axis)}
+            if allowed < universe:
+                return kind.name, allowed
+    pytest.skip(f"no catalog kind restricted on {axis}")
+
+
+@pytest.mark.parametrize(
+    ("axis", "universe"),
+    [("platform", {"elf", "pe", "macho"}), ("arch", {"x86_64", "aarch64"})],
+)
+def test_rule_outside_every_catalog_condition_is_unobservable(axis, universe):
+    name, allowed = _conditional(axis, universe)
+    outside = sorted(universe - allowed)
+    rule = _rule(
+        predicts=[name],
+        observable_at=["{B,D,H,BD,S,G}"],
+        conditions={axis: [outside[0]]},
+    )
+    assert validate_pack(parse_pack(_pack(rule))) == [
+        f"rule t.rule: {name} is not observable under the rule's conditions"
+    ]
+    inside = _rule(
+        predicts=[name],
+        observable_at=["{B,D,H,BD,S,G}"],
+        conditions={axis: [sorted(allowed)[0]]},
+    )
+    assert validate_pack(parse_pack(_pack(inside))) == []
+
+
+@pytest.mark.parametrize("axis", ["platform", "arch"])
+def test_unknown_condition_value_is_a_problem(axis):
+    rule = _rule(conditions={axis: ["vax"]})
+    assert validate_pack(parse_pack(_pack(rule))) == [
+        f"rule t.rule: unknown {axis} 'vax'"
+    ]
+
+
+def test_kind_without_catalog_entry_or_observability(monkeypatch):
+    from abicheck.model.change_catalog.observability import UNCLASSIFIED
+    from abicheck.model.knowledge import validation
+
+    class _Meta:
+        observable_at = UNCLASSIFIED
+
+    pack = parse_pack(_pack(_rule()))
+    monkeypatch.setattr(validation.REGISTRY, "get", lambda kind: None)
+    assert validate_pack(pack) == ["rule t.rule: FUNC_ADDED has no catalog entry"]
+    monkeypatch.setattr(validation.REGISTRY, "get", lambda kind: _Meta())
+    assert validate_pack(pack) == [
+        "rule t.rule: FUNC_ADDED has no declared observable_at"
+    ]
