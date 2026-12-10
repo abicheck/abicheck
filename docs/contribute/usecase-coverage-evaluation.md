@@ -20,7 +20,7 @@ map across all three.
 ## Headline
 
 abicheck is **exceptionally deep on the change-taxonomy axis and comparatively
-thin on the breadth axes.** The "what changed" dimension — **468 `ChangeKind`s**
+thin on the breadth axes.** The "what changed" dimension — **469 `ChangeKind`s**
 in a 5-tier policy model, **193 calibrated example cases** (159 binary shared-library competitor lanes plus 34 dedicated fixture/source lanes), ABICC + libabigail
 parity — is essentially complete and has diminishing returns.
 
