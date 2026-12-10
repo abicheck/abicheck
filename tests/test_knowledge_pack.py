@@ -480,7 +480,12 @@ def test_witness_fields_must_be_strings(witness):
 
 @pytest.mark.parametrize(
     "compiler",
-    [{"family": "gcc", "min": 13}, {"family": "gcc", "max": 14.0}],
+    [
+        {"family": "gcc", "min": 13},
+        {"family": "gcc", "max": 14.0},
+        {"family": "gcc", "min": ["13"]},
+        {"family": "gcc", "max": {"v": "14"}},
+    ],
 )
 def test_compiler_bounds_must_be_strings(compiler):
     raw = _rule()
@@ -523,3 +528,10 @@ def test_range_check_matches_scope_semantics(lo, hi, reversed_):
     assert any(
         toolchain_scope(rule, "gcc", v) is not ToolchainScope.OUT_OF_SCOPE for v in grid
     )
+
+
+def test_parse_version_refuses_hashable_non_strings():
+    from abicheck.model.knowledge.rules import parse_version
+
+    with pytest.raises(KnowledgePackError):
+        parse_version(13)  # type: ignore[arg-type]

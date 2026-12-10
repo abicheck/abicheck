@@ -116,6 +116,7 @@ class KnowledgePack:
 
 @memoized
 def parse_version(text: str) -> tuple[int, ...]:
+    """Dotted numeric version. Callers pass a ``str`` (the memo needs a hashable key)."""
     if not isinstance(text, str):
         raise KnowledgePackError(f"version must be a string: {text!r}")
     parts = text.strip().split(".")
@@ -174,6 +175,9 @@ def _compilers(value: Any, where: str) -> tuple[CompilerRange, ...]:
         family = item.get("family")
         if not isinstance(family, str) or not family:
             raise KnowledgePackError(f"{where}: family is required")
+        for bound in ("min", "max"):
+            if bound in item and not isinstance(item[bound], str):
+                raise KnowledgePackError(f"{where}: {bound} must be a version string")
         lo = parse_version(item["min"]) if "min" in item else None
         hi = parse_version(item["max"]) if "max" in item else None
         if lo is not None and hi is not None and _reversed(lo, hi):
