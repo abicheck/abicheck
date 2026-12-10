@@ -19,7 +19,7 @@ castxml writes a class template only as its instantiations. A template that no h
 
 ## Reproduction
 
-abiforge operator `template_added` on seed `cxx_more` (`abiforge/operators/aliases.py`). With `expected={"TYPE_ADDED"}` and a COMPATIBLE bound, the `hb_clang` cell passes and every castxml cell (gcc and clang producers) reads verdict `NO_CHANGE`, issues `missing:TYPE_ADDED`, `weaker-than:COMPATIBLE`. The operator keeps its `NO_CHANGE..COMPATIBLE` bound until castxml reports the addition, because a strict-xfail entry in `abiforge/known.py` is growth the no-growth ratchet refuses without maintainer sign-off.
+abiforge operator `template_added` on seed `cxx_more` (`abiforge/operators/aliases.py`). With `expected={"TYPE_ADDED"}` and a COMPATIBLE bound, the `hb_clang` cell passes and every castxml cell (gcc and clang producers) reads verdict `NO_CHANGE`, issues `missing:TYPE_ADDED`, `weaker-than:COMPATIBLE`. The operator keeps its `NO_CHANGE..COMPATIBLE` bound until castxml reports the addition (a strict-xfail entry in `abiforge/known.py` is growth the no-growth ratchet refuses without maintainer sign-off). The canary `tests/test_known_gap_canaries_extraction.py::test_castxml_new_class_template_reads_no_change` pins the current castxml answer.
 
 ## Fix direction
 

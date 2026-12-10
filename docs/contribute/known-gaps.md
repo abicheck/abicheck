@@ -742,7 +742,7 @@ A GCC 14 MinGW cross-build confirmed that a client linked to the old DLL's expor
 #### A new class template is invisible to the castxml header backend (2026-12-10)
 
 **Status: OPEN** (2026-12-10). An uninstantiated class template a header gains reports `type_added` on the clang header backend and nothing on castxml, which records class templates only as instantiations. [Full write-up](known-gaps/a-new-class-template-is-invisible-to-the-castxml-header-backend.md)
-<!-- no-canary: reproduced by the abiforge template_added operator once its bound is tightened; a strict xfail needs maintainer sign-off for known.py growth -->
+<!-- canary: tests/test_known_gap_canaries_extraction.py::test_castxml_new_class_template_reads_no_change -->
 
 #### MinGW toolchain headers are not classified as dependencies (2026-09-23)
 
