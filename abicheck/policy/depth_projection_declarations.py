@@ -204,6 +204,7 @@ def _with_dwarf_variable_signature(
 def _apply_dwarf_function_signature(
     function: Function, signature: DwarfFunctionSignature
 ) -> None:
+    """Overlay debug types while preserving the export-only declaration scope."""
     function.name = signature.name
     function.return_type = signature.return_type
     function.return_pointer_depth = signature.return_pointer_depth
@@ -219,7 +220,6 @@ def _apply_dwarf_function_signature(
     ]
     function.is_variadic = signature.is_variadic
     function.is_virtual = signature.is_virtual or function.is_virtual
-    function.visibility = Visibility.PUBLIC
 
 
 def align_projected_dwarf_signatures(

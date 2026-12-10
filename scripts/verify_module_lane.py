@@ -22,6 +22,10 @@ def module_lane_steps(
                 "tests/test_llvm_bitcode_cli.py",
                 "tests/test_fortran_module.py",
                 "tests/test_clang_partial_specialization_patterns.py",
+                "tests/test_embedded_aggregate_cli.py",
+                "tests/test_friend_template_grants.py",
+                "tests/test_internal_namespace_template_base_gap_integration.py",
+                "tests/test_unnamed_enum_cli.py",
                 "tests/test_sycl_device_images.py",
                 "tests/test_sycl_spirv_linkage.py",
                 "-m",
@@ -35,6 +39,6 @@ def module_lane_steps(
             precondition=_need_linux_and_all_bins(
                 "llvm-as", "gfortran", "clang++", "g++", "spirv-as", "spirv-val"
             ),
-            description="Standalone modules, SYCL images and Clang specialization CLI tests",
+            description="Standalone modules, SYCL images and header extraction CLI tests",
         ),
     )
