@@ -51,6 +51,7 @@ from abicheck.compare.surface_delta import (  # noqa: E402
     surface_differences,
 )
 from abicheck.model.stdlib_surface import stdlib_namespaces_excluded  # noqa: E402
+from abicheck.policy.public_surface_closure import resolve_public_surface  # noqa: E402
 from abicheck.serialization import load_snapshot  # noqa: E402
 
 
@@ -90,8 +91,19 @@ def measure(name: str, old_path: Path, new_path: Path) -> PairResult:
         for table in (snap.declarations.typedefs, snap.declarations.typedefs_qualified)
         for alias in (table or {})
     }
+    surfaces = [resolve_public_surface(snap) for snap in (old, new)]
+    nonpublic_types = (
+        set().union(*(s.all_types for s in surfaces))
+        - set().union(*(s.public_types for s in surfaces))
+        if all(s.resolvable for s in surfaces)
+        else None
+    )
     for cov in classify_coverage(
-        diffs, diff.changes, exclude_stdlib_namespaces=excl, typedef_surface=aliases
+        diffs,
+        diff.changes,
+        exclude_stdlib_namespaces=excl,
+        typedef_surface=aliases,
+        nonpublic_types=nonpublic_types,
     ):
         if cov.explained:
             result.explained += 1

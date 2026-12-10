@@ -245,6 +245,46 @@ any `std::` symbol of a C++ runtime library stay in scope:
 | out of scope | 273 | 296 (+ `dependency_template_instantiation` 23) |
 | unexplained | 161 in 29 pairs | 113 in 25 pairs |
 
+**2026-12-10, residual classes closed.**
+
+- *Header extensions are compared entry by entry.* An extension's name is
+  dotted (`abicheck.record_call_traits`), so the structural diff used to
+  treat one present on one side only as a single opaque value. Each
+  extension is now a family of its own and, below it, every entity-keyed
+  map opens at any depth. An empty table and an absent one hold the same
+  (no) entities and are equal: producers omit empty tables.
+- *`entity_names` split `mylib::task_group` at its first colon*, producing
+  `:task_group`, so a finding about `mylib::task_group` never matched.
+  Only a `kind:` prefix is stripped now; a `~ns::T` destructor placeholder
+  names `~T`, never the record.
+- *Name-keyed extension maps carry their entity as scope subject*:
+  `typedef_origins` joins `typedef_abi_facts` as an unfiltered typedef
+  index (`undeclared_typedef_fact`), and `record_call_traits`,
+  `binary_purity.records` and `binary_purity.unobserved` are keyed by
+  record.
+- *`outside_public_surface`*: a type or enum the policy layer's
+  public-surface closure knows (`all_types`) and reaches on neither side
+  (`public_types`). A name the closure does not know -- for example a label
+  spelled without its inline namespace -- is never presumed private. The
+  measurement script resolves the surface; `compare/` takes it as a
+  parameter, as ADR-061 forbids `compare -> policy`.
+
+| | + thunks, instantiations | + extensions, closure |
+|---|---|---|
+| differences | 1686 | 2240 (extensions opened) |
+| explained | 1277 | 1306 (named 1167, owner 117, kind_field 22) |
+| out of scope | 296 | 900 (`non_abi_type` 537, `undeclared_typedef_fact` 329, `dependency_template_instantiation` 23, `outside_public_surface` 11) |
+| unexplained | 113 in 25 pairs | **34 in 15 pairs** |
+
+The 34 are candidate detector or matching gaps, not noise: an
+implicitly-declared copy/move assignment appearing with a template
+instantiation (`case86`, `case87`, `case229`), declarations whose finding
+names them differently (`case66` linkage, `case71`/`case87` constructor
+parameters, `case95` typedef-to-builtin parameter type), header constant
+values (`case124`), parameter defaults (`case32`), vtable slot contents
+(`case185`), ELF header fields (`osabi`, `has_stack_canary`), RTTI base
+access (`case72`) and a template-specialization record (`case109`).
+
 ## Alternatives considered
 
 - **Only add more detectors.** Never reaches a guarantee: without an

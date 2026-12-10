@@ -216,3 +216,65 @@ def test_two_anonymous_scopes_keep_distinct_labels() -> None:
     new = [_stored_type((Anonymous("namespace", i),), "S", 16) for i in (0, 1)]
     diffs = surface_differences(_doc(types={"types": old}), _doc(types={"types": new}))
     assert len({d.entity for d in diffs}) == 2
+
+
+def _ext_doc(section: str, **extensions: object) -> dict:
+    return {"sections": {section: {"payload": {}, "extensions": extensions}}}
+
+
+@pytest.mark.parametrize(
+    ("value", "expected_paths"),
+    [
+        # an entity-keyed map present on one side opens into one entry each
+        (
+            {"mylib::A": True, "mylib::B": False},
+            [
+                "extensions.abicheck.record_call_traits.mylib::A",
+                "extensions.abicheck.record_call_traits.mylib::B",
+            ],
+        ),
+        # nested entity-keyed maps open at any depth
+        (
+            {"functions": {"_Z1fv": True}, "records": {"R": True}},
+            [
+                "extensions.abicheck.record_call_traits.functions._Z1fv",
+                "extensions.abicheck.record_call_traits.records.R",
+            ],
+        ),
+        # an empty table and an absent one hold the same (no) entities
+        ({"final": [], "unobserved": []}, []),
+        ({}, []),
+    ],
+)
+@pytest.mark.parametrize("side", ["old", "new"])
+def test_an_extension_on_one_side_opens_into_its_entries(
+    value: dict, expected_paths: list[str], side: str
+) -> None:
+    present = _ext_doc("declarations", **{"abicheck.record_call_traits": value})
+    absent = _ext_doc("declarations")
+    old, new = (present, absent) if side == "old" else (absent, present)
+    diffs = surface_differences(old, new)
+    assert sorted(d.field_path for d in diffs) == expected_paths
+    assert all(d.entity == ("declarations",) for d in diffs)
+
+
+@pytest.mark.parametrize(
+    ("label", "present", "absent"),
+    [
+        # a qualified name in a field path keeps its scope and gives its leaf
+        ("mylib::task_group", {"mylib::task_group", "task_group"}, {":task_group"}),
+        ("a::b::C", {"a::b::C", "C"}, {":b::C"}),
+        # a kind-prefixed entity-id label strips the prefix only
+        ("type:ns::S", {"type:ns::S", "ns::S", "S"}, {":S"}),
+        # a destructor placeholder names the destructor, never the record
+        ("~ns::T", {"~T"}, {"T", "ns::T"}),
+    ],
+)
+def test_entity_names_split_only_a_kind_prefix(
+    label: str, present: set[str], absent: set[str]
+) -> None:
+    names = entity_names(
+        SurfaceDifference(("declarations", "functions", label), "", None, {})
+    )
+    assert present <= names
+    assert not (absent & names)
