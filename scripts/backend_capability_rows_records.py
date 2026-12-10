@@ -22,6 +22,7 @@ into ``FACT_ROWS`` there, in order.
 
 from __future__ import annotations
 
+from backend_capability_extension_rows import RECORD_EXTENSION_ROWS
 from backend_capability_model import (
     _COMPANION,
     _FULL,
@@ -37,6 +38,7 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     # ── RecordType ─────────────────────────────────────────────────────────
     FactRow("RecordType", "name", _FULL, _FULL),
     FactRow("RecordType", "kind", _FULL, _FULL),
+    *RECORD_EXTENSION_ROWS,
     FactRow(
         "RecordType",
         "size_bits",

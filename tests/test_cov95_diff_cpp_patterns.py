@@ -23,6 +23,8 @@ Pure Python, no external tools — part of the default fast lane.
 
 from __future__ import annotations
 
+import pytest
+
 from abicheck.checker_policy import ChangeKind
 from abicheck.compare.internal_leak_names import _split_top_level_commas
 from abicheck.compare.template_param_defaults import (
@@ -41,6 +43,7 @@ from abicheck.diff_cpp_patterns import (
     _parent_namespace,
     detect_bundle_soname_skew,
     detect_inline_body_renamed_member,
+    detect_sycl_overload_set_removal,
     detect_tag_type_renamed,
 )
 from abicheck.model import AbiSnapshot, AccessLevel, Function, RecordType, TypeField
@@ -80,6 +83,49 @@ def _snap(
         functions=functions or [],
         types=types or [],
     )
+
+
+@pytest.mark.parametrize("count", [0, 37])
+def test_sycl_overload_skips_reconciliation_without_old_parameters(monkeypatch, count):
+    from abicheck import diff_cpp_patterns
+
+    def unexpected_reconciliation(*args):
+        pytest.fail("No old function can have a SYCL queue parameter")
+
+    monkeypatch.setattr(
+        diff_cpp_patterns, "reconciled_abi_visible_functions", unexpected_reconciliation
+    )
+    old = _snap(functions=[_fn(f"old_{index}") for index in range(count)])
+    new = _snap(functions=[_fn("new")])
+    assert detect_sycl_overload_set_removal(old, new) == ([], set())
+
+
+@pytest.mark.parametrize("count", [6, 24])
+def test_default_template_detector_prepares_each_candidate_once(monkeypatch, count):
+    from abicheck.compare import template_param_defaults
+
+    calls = []
+    resolve = template_param_defaults._substituted_template_args
+
+    def count_arguments(function, name):
+        calls.append(function.mangled)
+        return resolve(function, name)
+
+    monkeypatch.setattr(
+        template_param_defaults, "_substituted_template_args", count_arguments
+    )
+    old = _snap(
+        functions=[
+            _fn(f"lib::plan<Old{i}, Marker>(int)", f"old_{i}") for i in range(count)
+        ]
+    )
+    new = _snap(
+        functions=[
+            _fn(f"lib::plan<New{i}, Marker>(int)", f"new_{i}") for i in range(count)
+        ]
+    )
+    assert detect_default_template_arg_changed(old, new) == []
+    assert len(calls) <= 2 * count
 
 
 # ---------------------------------------------------------------------------

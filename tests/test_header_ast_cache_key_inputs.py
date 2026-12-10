@@ -140,6 +140,15 @@ class TestInvocationIsInTheKey:
         keys = {_key(tmp_path, "castxml", tool=v) for v in values}
         assert len(keys) == len(values)
 
+    def test_clang_template_probe_header_roots_are_keyed(self, tmp_path) -> None:
+        before = _key(tmp_path, "clang", probe_header_roots=("include/a",))
+        assert _key(tmp_path, "clang", probe_header_roots=("include/b",)) != before
+        both = _key(tmp_path, "clang", probe_header_roots=("include/a", "include/b"))
+        assert (
+            _key(tmp_path, "clang", probe_header_roots=("include/b", "include/a"))
+            == both
+        )
+
     def test_clang_dpcpp_mode_is_keyed(self, tmp_path) -> None:
         variants = [
             ("clang", "gnu", m, h) for m in ("False", "True") for h in ("False", "True")

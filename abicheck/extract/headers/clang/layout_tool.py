@@ -52,7 +52,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from ...._compiler_options import effective_driver_mode_is_cl
+from ...._compiler_options import effective_driver_mode_is_cl, split_gcc_options
 from ....buildsource.build_query import PRUNED_HEADER_DIR_SEGMENTS
 from ....deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ....dumper_ast_config_cpp20 import _detect_cpp20_headers
@@ -219,11 +219,13 @@ def run_layout_tool(
         system_includes if force_cpp else _resolve_sysinc(force_cpp=True)
     )
 
-    sycl_context = (
-        frontend_context
-        if frontend_context and is_dpcpp_family_binary(clang_bin)
-        else None
-    )
+    sycl_context = None
+    if frontend_context:
+        options = (*split_gcc_options(gcc_options or ""), *gcc_option_tokens)
+        if is_dpcpp_family_binary(
+            clang_bin, probe=frontend_context == "device" or "-fsycl" in options
+        ):
+            sycl_context = frontend_context
     if frontend_context == "device" and sycl_context is None:
         return None
     # The standalone layout tool invokes Clang without AdaptiveCpp's driver setup.
@@ -476,11 +478,16 @@ def apply_layout_facts(
     if not records:
         return snapshot
     exact: dict[str, dict[str, Any]] = {}
+    probe_exact: dict[str, dict[str, Any]] = {}
     normalized: dict[str, list[dict[str, Any]]] = {}
     unscoped: dict[str, list[dict[str, Any]]] = {}
     for r in records:
         if isinstance(r, dict) and isinstance(r.get("qualified_name"), str):
             exact.setdefault(r["qualified_name"], r)
+            if isinstance(aliases := r.get("probe_aliases"), list):
+                for alias in aliases:
+                    if isinstance(alias, str):
+                        probe_exact.setdefault(alias, r)
             normalized.setdefault(
                 normalized_record_name(r["qualified_name"]), []
             ).append(r)
@@ -505,6 +512,8 @@ def apply_layout_facts(
         # default proven), so no record's spelling captures another's.
         if key in exact:
             return exact[key]
+        if key in probe_exact:
+            return probe_exact[key]
         candidates = normalized.get(normalized_record_name(key), [])
         if candidates:
             return candidates[0] if len(candidates) == 1 else None

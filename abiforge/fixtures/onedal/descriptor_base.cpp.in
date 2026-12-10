@@ -1,0 +1,9 @@
+#include "lib.hpp"
+namespace lib { namespace algo { namespace NS { namespace v1 {
+template <typename T> descriptor_base<T>::descriptor_base() : count_(2) {}
+template <typename T> std::int64_t descriptor_base<T>::get_count() const { return count_; }
+template <typename T> void descriptor_base<T>::set_count_impl(PARAM c) { count_ = c; }
+template <typename T> void descriptor_base<T>::private_hook() {}
+template class descriptor_base<task::clustering>;
+template class descriptor_base<task::isolated>;
+}}}}

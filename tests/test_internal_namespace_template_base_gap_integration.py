@@ -16,6 +16,7 @@ not abicheck's own contract code.
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import sys
@@ -28,44 +29,10 @@ from abicheck.cli import main
 
 pytestmark = [pytest.mark.integration]
 
-_HEADER = """#pragma once
-#include <cstdint>
-namespace lib { namespace algo {
-namespace task { namespace v1 { struct clustering {}; } using v1::clustering; }
-namespace NS { namespace v1 {
-template <typename Task = task::clustering>
-class descriptor_base {
-public:
-  descriptor_base();
-  std::int64_t get_count() const;
-protected:
-  void set_count_impl(PARAM);
-private:
-  std::int64_t count_;
-};
-} using v1::descriptor_base; }
-namespace v1 {
-template <typename Task = task::clustering>
-class descriptor : public NS::descriptor_base<Task> {
-public:
-  explicit descriptor(std::int64_t c = 2) { this->set_count_impl(c); }
-};
-} using v1::descriptor;
-}}
-"""
-
-_IMPL = """#include "lib.hpp"
-namespace lib { namespace algo { namespace NS { namespace v1 {
-template <typename T> descriptor_base<T>::descriptor_base() : count_(2) {}
-template <typename T> std::int64_t descriptor_base<T>::get_count() const { return count_; }
-template <typename T> void descriptor_base<T>::set_count_impl(PARAM c) { count_ = c; }
-template class descriptor_base<task::clustering>;
-}}}}
-"""
-
-_APP = """#include "lib.hpp"
-int main() { lib::algo::descriptor<> d(5); return d.get_count() == 5 ? 0 : 1; }
-"""
+_FIXTURES = Path(__file__).resolve().parents[1] / "abiforge" / "fixtures" / "onedal"
+_HEADER = (_FIXTURES / "descriptor_base.hpp.in").read_text()
+_IMPL = (_FIXTURES / "descriptor_base.cpp.in").read_text()
+_APP = (_FIXTURES / "descriptor_base_client.cpp").read_text()
 
 
 def _need_toolchain() -> None:
@@ -133,19 +100,11 @@ def _compare_exit(old: Path, new: Path) -> int:
             f"old={old / 'lib.hpp'}",
             "--header",
             f"new={new / 'lib.hpp'}",
+            "--set",
+            "compile.frontend=castxml",
         ],
     )
     return result.exit_code
-
-
-@pytest.mark.known_gap_canary
-def test_detail_namespace_template_base_retype_reads_clean(tmp_path: Path) -> None:
-    """Canary: the retype breaks a real consumer, yet compare exits 0."""
-    _need_toolchain()
-    old = _build(tmp_path / "v1", "detail", "std::int64_t")
-    new = _build(tmp_path / "v2", "detail", "std::int32_t")
-    _assert_consumer_breaks(old, new)
-    assert _compare_exit(old, new) == 0
 
 
 def test_public_namespace_template_base_retype_is_an_abi_break(tmp_path: Path) -> None:
@@ -156,3 +115,65 @@ def test_public_namespace_template_base_retype_is_an_abi_break(tmp_path: Path) -
     new = _build(tmp_path / "v2", "base", "std::int32_t")
     _assert_consumer_breaks(old, new)
     assert _compare_exit(old, new) == 4
+
+
+@pytest.mark.parametrize("frontend", ["clang", "castxml"])
+def test_compiles_default_public_base_witness(tmp_path: Path, frontend: str) -> None:
+    from abicheck.compare.export_names import default_export_names
+    from abicheck.policy.public_surface_closure import resolve_public_surface
+    from abicheck.serialization import load_snapshot
+
+    _need_toolchain()
+    if not shutil.which("clang++"):
+        pytest.skip("requires clang++")
+    old = _build(tmp_path / "v1", "detail", "std::int64_t")
+    new = _build(tmp_path / "v2", "detail", "std::int32_t")
+    _assert_consumer_breaks(old, new)
+    runner = CliRunner()
+    snapshots = []
+    for side in (old, new):
+        umbrella = side / "api.hpp"
+        umbrella.write_text('#include "lib.hpp"\n')
+        snapshot = side / "snapshot.json"
+        dumped = runner.invoke(
+            main,
+            [
+                "dump",
+                str(side / "liblib.so"),
+                "-H",
+                str(umbrella),
+                "-I",
+                str(side),
+                "--set",
+                f"compile.frontend={frontend}",
+                "--set",
+                "compile.std=c++14",
+                "--set",
+                'compile.options=["-pedantic-errors"]',
+                "-o",
+                str(snapshot),
+            ],
+        )
+        assert dumped.exit_code == 0, dumped.output
+        snapshots.append(snapshot)
+    baseline = load_snapshot(snapshots[0])
+    assert baseline.ast_producer == frontend
+    exported = default_export_names(baseline) or set()
+    public = resolve_public_surface(baseline).public_symbols & exported
+    assert any("clustering" in s and "set_count_impl" in s for s in public)
+    assert not any("isolated" in s and "set_count_impl" in s for s in public)
+    assert any("private_hook" in s for s in exported)
+    assert not any("private_hook" in s for s in public)
+    legacy = json.loads(snapshots[0].read_text())
+    fact = (
+        "abicheck.cxx_witnessed_base_members"
+        if frontend == "castxml"
+        else "abicheck.witnessed_base_members"
+    )
+    legacy["sections"]["declarations"]["extensions"].pop(fact)
+    legacy_path = old / "legacy.json"
+    legacy_path.write_text(json.dumps(legacy))
+    legacy_public = resolve_public_surface(load_snapshot(legacy_path)).public_symbols
+    assert not any("clustering" in s and "set_count_impl" in s for s in legacy_public)
+    compared = runner.invoke(main, ["compare", *map(str, snapshots)])
+    assert compared.exit_code == 4, compared.output

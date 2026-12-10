@@ -51,6 +51,7 @@ from ..model.change import Change
 from ..model.plain_copy import plain_deepcopy
 from ..policy.acknowledgment_breaks import accepted_break_ids
 from ..policy.evaluate import effective_kind_sets
+from .change_json import with_report_demangling
 from .document import ReportDocument
 from .envelope import RenderOptions, ReportEnvelope
 from .finding import build_report_findings
@@ -64,6 +65,7 @@ if TYPE_CHECKING:
     from .finding import ReportFinding
 
 
+@with_report_demangling
 def build_report_document(
     result: DiffResult,
     *,
@@ -111,7 +113,6 @@ def build_report_document(
     """
     from ..policy.gate_decision import gate_decision_for_result
     from .call_axis_section import add_call_axis_shadow
-    from .change_json import prewarm_change_demangling
     from .contract_blocks import (
         add_contract_context as _add_contract_context,
         build_report_document_with_side_facts,
@@ -184,12 +185,6 @@ def build_report_document(
             today=today,
         )
 
-    # Plan slice 7o (Codex review, PR #1284): one batched demangle before the
-    # per-finding dicts are built -- `add_changes_block` resolves a
-    # `demangled_symbol` per finding, and this builder is the chokepoint every
-    # projection reaches, so prewarming anywhere else leaves a path forking a
-    # `c++filt` per distinct symbol.
-    prewarm_change_demangling(result)
     add_changes_block(
         d,
         result,

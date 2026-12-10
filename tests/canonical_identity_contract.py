@@ -90,6 +90,11 @@ VALUE_INSENSITIVE = frozenset(
         "enum_member_value_changed",
         "enum_underlying_size_changed",
         "func_added",
+        "fortran_module_name_added",
+        "fortran_module_name_removed",
+        "fortran_module_procedure_changed",
+        "fortran_module_record_components_changed",
+        "fortran_module_generic_members_changed",
         # Schema v69 (compare/abi_equivalent_retype.py, diff_atomic.py): old/new
         # are a slot's raw spellings of an ABI-identical retype, the same shape
         # as func_params_changed's. A backend spells one type differently from
@@ -477,6 +482,7 @@ UNVERIFIED = frozenset(
         "sycl_image_target_removed",
         "sycl_kernel_argument_abi_changed",
         "sycl_kernel_aspect_required",
+        "sycl_kernel_device_resources_increased",
         "sycl_kernel_launch_size_required",
         "sycl_kernel_removed",
         "sycl_device_global_size_changed",

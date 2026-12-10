@@ -236,7 +236,7 @@ def test_fixed_client_regression(tmp_path, edit):
         write_matrix_snapshot(result, path)
         matrices.append(load_matrix_snapshot(path))
     old, new = matrices
-    expected = {f"{c}/client" for c in old.cxx_stds}
+    expected = set() if edit.compatible else {f"{c}/client" for c in old.cxx_stds}
     assert {(c.kind, c.symbol) for c in diff_matrix(old, new)} == {
         (ChangeKind.CONSUMER_PROBE_REJECTED, name) for name in expected
     }

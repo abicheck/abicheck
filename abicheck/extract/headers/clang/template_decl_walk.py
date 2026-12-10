@@ -40,6 +40,11 @@ _SCOPE_NODE_KINDS = frozenset(
 ClassTemplateDecls = list[tuple[str, dict[str, Any]]]
 
 
+def is_template_parameter_pack(node: dict[str, Any]) -> bool:
+    """Clang's JSON template-parameter nodes emit the flag only for packs."""
+    return node.get("isParameterPack") is True
+
+
 def class_template_decls(root: dict[str, Any]) -> ClassTemplateDecls:
     """``(qualname, node)`` for every named ``ClassTemplateDecl`` under
     *root*, in document order, scope-tracked the way every template-param

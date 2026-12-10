@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator
 MAX_SPIRV_IMAGE_BYTES = 64 << 20
 _MAGIC = {b"\x03\x02\x23\x07": "<", b"\x07\x23\x02\x03": ">"}
 _MEMORY_MODEL, _ENTRY_POINT = 14, 15
-_VOID, _INT, _FLOAT, _VECTOR = 19, 21, 22, 23
+_VOID, _BOOL, _INT, _FLOAT, _VECTOR = 19, 20, 21, 22, 23
 _IMAGE, _SAMPLER = 25, 26
 _ARRAY, _STRUCT, _POINTER, _FUNCTION_TYPE = 28, 30, 32, 33
 _FORWARD_POINTER, _CONSTANT = 39, 43
@@ -23,8 +23,10 @@ _DECORATE, _MEMBER_DECORATE = 71, 72
 _GROUP_DECORATE, _GROUP_MEMBER_DECORATE = 74, 75
 _ARRAY_STRIDE, _PACKED, _OFFSET, _PARAM_ATTR, _ALIGNMENT = 6, 10, 35, 38, 44
 _BY_VALUE = 2
+_PARAMETER_EXTENSION = {0: "zeroext", 1: "signext"}
 _TYPES = {
     _VOID,
+    _BOOL,
     _INT,
     _FLOAT,
     _VECTOR,
@@ -47,7 +49,9 @@ _IMAGE_ACCESS = {0: "read_only", 1: "write_only", 2: "read_write"}
 
 
 class _Module:
-    def __init__(self, *, typed_pointers: bool = False) -> None:
+    def __init__(
+        self, *, typed_pointers: bool = False, parameter_extensions: bool = False
+    ) -> None:
         self.typed_pointers = typed_pointers
         self.address_bits = 0
         self.entries: dict[str, int | None] = {}
@@ -58,6 +62,9 @@ class _Module:
         self._completed: set[int] = set()
         self.decorations: dict[tuple[int, int], int] = {}
         self.by_value_parameters: set[int] = set()
+        self.parameter_extensions: dict[int, set[int]] | None = (
+            {} if parameter_extensions else None
+        )
         self.member_offsets: dict[tuple[int, int], int] = {}
         self._shapes: dict[tuple[int, int], str | None] = {}
         self._recursive_shapes: dict[tuple[int, int], str | None] = {}
@@ -109,6 +116,11 @@ class _Module:
             if kind == _PARAM_ATTR:
                 if value == _BY_VALUE:
                     self.by_value_parameters.add(target)
+                elif (
+                    self.parameter_extensions is not None
+                    and value in _PARAMETER_EXTENSION
+                ):
+                    self.parameter_extensions.setdefault(target, set()).add(value)
             else:
                 self.decorations[target, kind] = value
         elif len(args) == 2 and args[1] == _PACKED:
@@ -138,6 +150,18 @@ class _Module:
         return signature
 
     def parameter_signature(self, type_id: int, param_id: int) -> str | None:
+        extensions = (self.parameter_extensions or {}).get(param_id)
+        if extensions:
+            kind, _ = self.types.get(type_id, (0, ()))
+            shape = self._parameter_shape(type_id)
+            if (
+                kind not in (_INT, _BOOL)
+                or len(extensions) != 1
+                or shape is None
+                or param_id in self.by_value_parameters
+            ):
+                return None
+            return f"{shape} {_PARAMETER_EXTENSION[next(iter(extensions))]}"
         if param_id not in self.by_value_parameters:
             return self._parameter_shape(type_id)
         kind, pointee = self.types.get(type_id, (0, ()))
@@ -236,6 +260,8 @@ class _Module:
         kind, args = self.types.get(type_id, (0, ()))
         if kind == _VOID and not args and self.typed_pointers:
             return "void"
+        if kind == _BOOL and not args:
+            return "bool"
         if kind == _INT and len(args) == 2 and 0 < args[0] <= 128:
             return f"i{args[0]}"
         if kind == _FLOAT and len(args) == 1 and args[0] in (16, 32, 64):

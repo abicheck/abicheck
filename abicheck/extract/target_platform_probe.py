@@ -21,11 +21,15 @@ from __future__ import annotations
 
 import subprocess
 from collections.abc import Hashable
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from .._compiler_options import split_gcc_options
 from ..deadline import PROBE_HANG_TIMEOUT_S, run_bounded
+from ..errors import SnapshotError
 from ..model.execution_cache import memoized, path_witness
 from .castxml_compiler_emulation import emulation_arguments
+from .dpcpp_jobs import sycl_context_replay_jobs
 from .target_platform import (
     effective_triple,
     platform_from_macros,
@@ -42,6 +46,8 @@ def recorded_target_platform(
     gcc_option_tokens: tuple[str, ...],
     target_triple: str | None,
     cxx: bool,
+    *,
+    frontend_context: str | None = None,
 ) -> dict[str, str]:
     """The parse's effective target platform (``extract.target_platform``):
     clang probes itself; castxml probes its emulated compiler with the
@@ -53,6 +59,9 @@ def recorded_target_platform(
     cc = executable if producer == "clang" else metadata.get("compiler_selected")
     if not cc or dialect != "gnu":
         return {}
+    if producer == "clang" and frontend_context == "device":
+        platform = _probe_sycl_device_platform(cc, tuple(args), cxx)
+        return {**platform, "target_frontend_context": "device"} if platform else {}
     if producer != "clang":
         args = emulation_arguments(args, cc_bin=cc, cc_id=dialect)
     width, endian = _probe_target_platform(cc, tuple(args), cxx)
@@ -113,3 +122,44 @@ def _probe_target_platform(
     except (OSError, subprocess.TimeoutExpired):
         return None, None
     return platform_from_macros(r.stdout) if r.returncode == 0 else (None, None)
+
+
+@memoized(maxsize=32, witness=_probe_witness)
+def _probe_sycl_device_platform(
+    cc: str, args: tuple[str, ...], cxx: bool
+) -> dict[str, str]:
+    """Read the target and predefines of the selected SYCL cc1 device job."""
+    try:
+        with TemporaryDirectory(prefix="abicheck-sycl-platform-") as directory:
+            scratch = Path(directory)
+            source = scratch / ("empty.cpp" if cxx else "empty.c")
+            source.touch()
+            replay = sycl_context_replay_jobs(
+                [cc, *args, "-fsyntax-only", "-Xclang", "-ast-dump=json", str(source)],
+                scratch,
+                "device",
+            )
+            if not replay or "-triple" not in replay[-1][:-1]:
+                return {}
+            selected = replay[-1]
+            triple = selected[selected.index("-triple") + 1]
+            preprocess = [
+                flag
+                for flag in selected[:-1]
+                if flag not in ("-fsyntax-only", "-ast-dump=json")
+            ]
+            try:
+                result = run_bounded(
+                    [*preprocess, "-E", "-dM", selected[-1]],
+                    capture_output=True,
+                    text=True,
+                    timeout=PROBE_HANG_TIMEOUT_S,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                return target_platform_metadata(triple, None, None)
+    except (OSError, subprocess.TimeoutExpired, SnapshotError):
+        return {}
+    width, endian = (
+        platform_from_macros(result.stdout) if result.returncode == 0 else (None, None)
+    )
+    return target_platform_metadata(triple, width, endian)

@@ -211,7 +211,11 @@ def declared_kinds() -> dict[str, frozenset[str]]:
     from abiforge.run import sycl_static_constants
     from abiforge.run.sycl_device_functions import declared_edits
     from abiforge.run.sycl_dpcpp import EDITS
-    from abiforge.run.sycl_mixed_opencl import FUNCTION_KIND, INCOMPATIBLE_PROVIDER
+    from abiforge.run.sycl_mixed_opencl import (
+        FUNCTION_KIND,
+        IMPORT_SIGNATURE_CHANGED,
+        INCOMPATIBLE_PROVIDER,
+    )
     from abiforge.run.sycl_source import DEVICE_SOURCE_REMOVAL_EDITS
 
     out: dict[str, set[str]] = {}
@@ -228,7 +232,12 @@ def declared_kinds() -> dict[str, frozenset[str]]:
         for kind in {k.upper() for k in kinds} - _derived_kinds():
             out.setdefault(kind, set()).add(f"dpcpp:{name}")
     out.setdefault(FUNCTION_KIND.upper(), set()).update(
-        f"dpcpp:{name}" for name in (*declared_edits(), INCOMPATIBLE_PROVIDER.name)
+        f"dpcpp:{name}"
+        for name in (
+            *declared_edits(),
+            INCOMPATIBLE_PROVIDER.name,
+            IMPORT_SIGNATURE_CHANGED.name,
+        )
     )
     return {k: frozenset(v) for k, v in sorted(out.items())}
 

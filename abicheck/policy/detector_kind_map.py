@@ -140,6 +140,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sycl_image_target_removed",
                 "sycl_kernel_argument_abi_changed",
                 "sycl_kernel_aspect_required",
+                "sycl_kernel_device_resources_increased",
                 "sycl_kernel_launch_size_required",
                 "sycl_kernel_removed",
                 "sycl_spec_constant_default_changed",
@@ -165,6 +166,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "symbolic_binding_mode_changed",
                 "text_relocation_introduced",
                 "text_relocation_removed",
+                "var_type_changed",
                 "version_script_missing",
                 "writable_executable_segment",
                 "x86_isa_baseline_raised",
@@ -217,6 +219,18 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "field_renames": frozenset({"field_renamed"}),
         "fingerprint_renames": frozenset({"func_likely_renamed"}),
+        "fortran_module": frozenset(
+            {
+                "constant_changed",
+                "fortran_module_generic_members_changed",
+                "fortran_module_name_added",
+                "fortran_module_name_removed",
+                "fortran_module_procedure_changed",
+                "fortran_module_record_components_changed",
+                "type_field_offset_changed",
+                "type_size_changed",
+            }
+        ),
         "func_deprecated": frozenset(
             {"func_deprecated_added", "func_deprecated_removed"}
         ),
@@ -305,6 +319,29 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "tail_padding_reuse_changed",
                 "trivially_copyable_lost",
                 "vptr_introduced",
+            }
+        ),
+        "llvm_bitcode": frozenset(
+            {
+                "calling_convention_changed",
+                "func_added",
+                "func_export_added",
+                "func_params_changed",
+                "func_removed",
+                "func_return_changed",
+                "func_visibility_changed",
+                "symbol_binding_changed",
+                "symbol_binding_strengthened",
+                "target_isa_changed",
+                "var_added",
+                "var_alignment_changed",
+                "var_became_const",
+                "var_export_added",
+                "var_lost_const",
+                "var_removed",
+                "var_type_changed",
+                "var_value_changed",
+                "var_visibility_changed",
             }
         ),
         "long_double": frozenset({"long_double_abi_changed"}),
@@ -407,6 +444,18 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "reserved_fields": frozenset({"used_reserved_field"}),
         "runtime_requirements": frozenset({"sanitizer_runtime_required"}),
+        "standalone_spirv": frozenset(
+            {
+                "sycl_device_export_removed",
+                "sycl_device_function_abi_changed",
+                "sycl_image_target_removed",
+                "sycl_kernel_argument_abi_changed",
+                "sycl_kernel_device_resources_increased",
+                "sycl_kernel_launch_size_required",
+                "sycl_kernel_removed",
+                "var_type_changed",
+            }
+        ),
         "stdlib_impl": frozenset(
             {"libcpp_abi_version_changed", "stdlib_implementation_changed"}
         ),
@@ -457,6 +506,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "base_class_access_narrowed",
                 "base_class_position_changed",
                 "base_class_virtual_changed",
+                "class_template_friend_removed",
                 "field_bitfield_changed",
                 "field_renamed",
                 "flexible_array_member_changed",
@@ -478,6 +528,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "type_removed",
                 "type_size_changed",
                 "type_vtable_changed",
+                "union_field_added",
+                "union_field_removed",
+                "union_field_type_changed",
                 "used_reserved_field",
             }
         ),

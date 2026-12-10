@@ -60,6 +60,7 @@ from ...errors import ValidationError
 from ...extract.compiler_driver import is_adaptivecpp_driver
 from ...header_conditionals import attach_build_context_for_parsed_headers
 from ...header_utils import include_operand_dirs
+from ..static_archive_snapshot import StaticArchiveMode
 from .embed_side import embed_side_build_source
 from .resolve import (
     _gated_build_query_inputs,
@@ -130,7 +131,7 @@ def resolve_side_snapshot(
     debug_format: str | None = None,
     include_labels: dict[Path, str] | None = None,
     notify: Callable[[str], None] | None = None,
-    static_archive: bool = False,
+    static_archive: StaticArchiveMode = False,
 ) -> AbiSnapshot:
     """Resolve one :class:`InputSpec` into an :class:`AbiSnapshot`.
 
@@ -194,7 +195,7 @@ def _resolve_side_snapshot_impl(
     source_frontend_from_folded_context: bool = False,
     compile_db_tokens: tuple[str, ...] = (),
     compile_db_matched: bool = False,
-    static_archive: bool = False,
+    static_archive: StaticArchiveMode = False,
 ) -> SideResolution:
     """The real implementation behind :func:`resolve_side_snapshot`.
 
@@ -382,7 +383,6 @@ def _resolve_side_snapshot_impl(
                         )
                     )
                 ),
-                # ADR-086: only the no-baseline audit lets an archive through.
                 static_archive=static_archive,
             )
         finally:

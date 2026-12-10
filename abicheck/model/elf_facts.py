@@ -321,6 +321,9 @@ class ElfMetadata:
     sycl_images: list[dict[str, str]] | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
+    sycl_global_linkage: list[dict[str, Any]] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
     # One row per DPC++ device image: its kernel names and launch
     # requirements (extract/sycl_properties.py). ``None``: not read.
     sycl_kernel_requirements: list[dict[str, Any]] | None = field(

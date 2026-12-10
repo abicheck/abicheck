@@ -24,7 +24,8 @@ from __future__ import annotations
 import logging
 import subprocess
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +48,49 @@ from .explicit_instantiation import (
 log = logging.getLogger("abicheck.dumper")
 
 ClangAstRunner = Callable[..., subprocess.CompletedProcess[str]]
+
+
+@contextmanager
+def text_ast_command(
+    request: HeaderParseRequest, clang_bin: str, force_cpp: bool
+) -> Iterator[list[str]]:
+    """Build the text AST command for the same translation unit as the JSON pass."""
+    headers = list(request.headers)
+    extra_includes = absolutize_include_roots(list(request.extra_includes))
+    system_includes = _resolve_clang_system_includes(
+        request.compiler,
+        gcc_path=request.gcc_path,
+        gcc_prefix=request.gcc_prefix,
+        sysroot=request.sysroot,
+        nostdinc=request.nostdinc,
+        force_cpp=force_cpp,
+        gcc_options=request.gcc_options,
+        gcc_option_tokens=request.gcc_option_tokens,
+    )
+    with tempfile.NamedTemporaryFile(
+        suffix=".hpp" if force_cpp else ".h", mode="w", delete=False
+    ) as agg:
+        agg.write(clang_aggregate_text(headers))
+    agg_path = Path(agg.name)
+    try:
+        module_input = clang_module_input(headers)
+        cmd = _build_clang_header_command(
+            clang_bin,
+            "gnu",
+            extra_includes,
+            module_input or agg_path,
+            sysroot=request.sysroot,
+            nostdinc=request.nostdinc,
+            gcc_options=request.gcc_options,
+            gcc_option_tokens=request.gcc_option_tokens,
+            force_cpp=force_cpp,
+            force_cpp20=force_cpp
+            and (module_input is not None or _detect_cpp20_headers(headers)),
+            system_includes=system_includes,
+        )
+        yield ["-ast-dump" if tok == "-ast-dump=json" else tok for tok in cmd]
+    finally:
+        agg_path.unlink(missing_ok=True)
 
 
 def _explicit_instantiation_facts(
@@ -75,43 +119,11 @@ def _explicit_instantiation_facts(
         return {}  # the JSON pass owns reporting an unreadable header
     if not may_hold_explicit_instantiation(texts):
         return {}
-    headers = list(request.headers)
-    extra_includes = absolutize_include_roots(list(request.extra_includes))
-    system_includes = _resolve_clang_system_includes(
-        request.compiler,
-        gcc_path=request.gcc_path,
-        gcc_prefix=request.gcc_prefix,
-        sysroot=request.sysroot,
-        nostdinc=request.nostdinc,
-        force_cpp=force_cpp,
-        gcc_options=request.gcc_options,
-        gcc_option_tokens=request.gcc_option_tokens,
-    )
-    with tempfile.NamedTemporaryFile(
-        suffix=".hpp" if force_cpp else ".h", mode="w", delete=False
-    ) as agg:
-        agg.write(clang_aggregate_text(headers))
-    agg_path = Path(agg.name)
-    module_input = clang_module_input(headers)
     dumps: list[Path] = []
     try:
-        cmd = _build_clang_header_command(
-            clang_bin,
-            "gnu",
-            extra_includes,
-            module_input or agg_path,
-            sysroot=request.sysroot,
-            nostdinc=request.nostdinc,
-            gcc_options=request.gcc_options,
-            gcc_option_tokens=request.gcc_option_tokens,
-            force_cpp=force_cpp,
-            force_cpp20=force_cpp
-            and (module_input is not None or _detect_cpp20_headers(headers)),
-            system_includes=system_includes,
-        )
-        text_cmd = ["-ast-dump" if tok == "-ast-dump=json" else tok for tok in cmd]
         try:
-            run = run_ast(text_cmd, timeout=120, on_created=dumps.append)
+            with text_ast_command(request, clang_bin, force_cpp) as cmd:
+                run = run_ast(cmd, timeout=120, on_created=dumps.append)
         except subprocess.TimeoutExpired:
             # The text pass is optional: a slow pass leaves the facts unset and
             # must not abort the dump the JSON pass already completed.
@@ -130,6 +142,5 @@ def _explicit_instantiation_facts(
         )
         return explicit_instantiation_facts(ast_root, dump)
     finally:
-        agg_path.unlink(missing_ok=True)
         for path in dumps:
             path.unlink(missing_ok=True)

@@ -50,6 +50,7 @@ from .snapshot_record_compaction import compact_records
 from .snapshot_runtime_only import RUNTIME_ONLY_SNAPSHOT_FIELDS
 from .snapshot_schema_versions import SCHEMA_VERSION
 from .snapshot_section_stream import sectioned_document_stream
+from .standalone_module_facts import refuse_flat_module_snapshot
 from .surface_graph_codec import drop_shared_source_graph, encode_surface_graph
 from .wire_extensions import (
     WireExtensions,
@@ -128,26 +129,9 @@ _LEAF = _IMMUTABLE_LEAF_TYPES
 def _encode_value(obj: Any) -> Any:
     """Project one model value into its JSON-shaped, detached equivalent.
 
-    This is the *single* structural walk of the snapshot tree. It replaces
-    the former ``dataclasses.asdict(snap)`` followed by a second full
-    ``_sets_to_lists(...)`` pass: those built two complete container trees
-    where one suffices, so the encoder's transient peak was roughly twice
-    the encoded size before anything had been written.
-
-    Semantics are ``asdict``'s, fused with the set-to-sorted-list conversion
-    the second pass used to perform (``asdict`` leaves sets alone, and
-    ``json.dumps`` raises ``TypeError`` on one):
-
-    * a dataclass instance becomes a plain ``dict`` of its fields;
-    * ``set``/``frozenset`` becomes a sorted ``list`` (elements are *not*
-      recursed into, matching the pass this replaces);
-    * ``list``/``tuple`` keep their type and are recursed into;
-    * ``dict`` keeps its keys as-is and recurses into its values -- keys are
-      left alone deliberately, since ``asdict`` recursing into a *key* is
-      what made an ``OccurrenceId``-keyed mapping raise (unhashable dict
-      key) rather than encode;
-    * any other leaf is shared when provably immutable, and deep-copied
-      otherwise.
+    One walk encodes dataclass fields, preserves list and tuple types, and
+    sorts sets into lists. Dictionary keys stay intact so dataclass keys
+    remain hashable. Immutable leaves are shared and other leaves copied.
     """
     cls = type(obj)
     if cls in _IMMUTABLE_LEAF_TYPES:
@@ -413,8 +397,9 @@ def snapshot_to_dict(snap: AbiSnapshot) -> dict[str, Any]:
     the flat document.
     """
     refuse_lossy_flattening(snap)
+    refuse_flat_module_snapshot(snap)
     _refuse_macho_object_sizes(snap)
-    return _snapshot_to_dict(snap, _encode_value)
+    return _snapshot_to_dict(snap, _encode_value, flat_variable_aggregates=True)
 
 
 def _refuse_macho_object_sizes(snap: AbiSnapshot) -> None:
@@ -444,11 +429,17 @@ def flat_document_and_carriers(
     hashes them with it (the `evidence` digest). The two are produced
     together so a caller never holds one without the other. A writer still
     calls `wire_extensions.refuse_unwritable_extensions` first."""
-    return _snapshot_to_dict(snap, _encode_value), extensions_of(snap)
+    return _snapshot_to_dict(
+        snap, _encode_value, flat_variable_aggregates=True
+    ), extensions_of(snap)
 
 
 def _snapshot_to_dict(
-    snap: AbiSnapshot, encode: Any, keys: frozenset[str] | None = None
+    snap: AbiSnapshot,
+    encode: Any,
+    keys: frozenset[str] | None = None,
+    *,
+    flat_variable_aggregates: bool = False,
 ) -> dict[str, Any]:
     """`snapshot_to_dict`, walking the model with *encode* --
     :func:`_encode_value`, or :func:`_encode_value_sorted` for a document
@@ -479,13 +470,19 @@ def _snapshot_to_dict(
         strip_callback_specs_from_payload(snap.declarations.functions, d["functions"])
     # Runtime-only provenance qualifier — never persisted.
     d.pop("from_headers_inferred", None)
-    # Generation 82: an unread initializer is *absent*, not ``null``, so a
-    # snapshot that never read section bytes encodes exactly as it did before
-    # (the wire pins hold, and no section-version bump is owed). A read value
-    # is written; the reader treats a missing key as not-read.
+    # Omit unread initializers to preserve the pre-generation-82 wire shape.
     for var in d.get("variables", ()):
-        if isinstance(var, dict) and var.get("initializer_hex") is None:
-            var.pop("initializer_hex", None)
+        if isinstance(var, dict):
+            if var.get("initializer_hex") is None:
+                var.pop("initializer_hex", None)
+    # Sectioned snapshots carry these shapes in an optional extension. The
+    # public flat format also has to carry them, inline with each variable.
+    if flat_variable_aggregates and "variables" in d:
+        for row, variable in zip(
+            d["variables"], snap.declarations.variables, strict=True
+        ):
+            if variable.embedded_aggregate is not None:
+                row["embedded_aggregate"] = encode(variable.embedded_aggregate)
     d = _expand_stale_fact_families(d, snap)
     # Runtime-only source-read licence — never persisted, by design. Writing it
     # would let a stored snapshot grant itself permission to re-read whatever
@@ -735,12 +732,8 @@ def same_persisted_content(old: AbiSnapshot, new: AbiSnapshot) -> bool:
     possible. The converse is neither claimed nor needed -- inequality
     falls through to the ordinary degraded report, the safe direction.
 
-    Fails closed on *any* encoding failure, for the same reason. A
-    snapshot carrying a value the encoder cannot serialize is not provably
-    the same content as anything, and the caller is a status field on an
-    already-degraded path: answering "not provably equal" there costs an
-    over-cautious ``degraded``, while letting the exception out would fail
-    a comparison that used to complete.
+    Encoding failure leaves equality unproven. The caller can still report
+    a degraded comparison instead of failing during status calculation.
 
     ``old is new`` short-circuits without serializing anything. That is
     not an optimization that weakens the answer: one object trivially has

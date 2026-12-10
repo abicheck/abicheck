@@ -446,14 +446,14 @@ def _lambda_identity_containers_and_strings(
     strings: list[str] = []
     for container in containers:
         _collect_strings(container, strings)
-    markers = ("(lambda", "(unnamed ", "(anonymous ")
+    markers = ("(lambda", "(unnamed", "(anonymous ")
     if not any(m in s for s in strings for m in markers):
         return None
     return containers, strings
 
 
 def _has_any_marker(strings: _Iterable[str]) -> bool:
-    markers = ("(lambda", "(unnamed ", "(anonymous ")
+    markers = ("(lambda", "(unnamed", "(anonymous ")
     return any(m in s for s in strings for m in markers)
 
 

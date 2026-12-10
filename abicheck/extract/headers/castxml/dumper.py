@@ -151,6 +151,7 @@ class _CastxmlParser:
         no_binary_evidence: bool = False,
         plain_char_unsigned: bool | None = None,
         target_triple: str | None = None,
+        is_cxx: bool = False,
         module_input: Path | None = None,
     ):
         # All parser state now lives on a shared context object (ADR-061 D9
@@ -166,6 +167,7 @@ class _CastxmlParser:
             public_header_paths,
             public_dir_paths,
             no_binary_evidence=no_binary_evidence,
+            is_cxx=is_cxx,
         )
         self._ctx.build_id_map()
         self._module_input = module_input
@@ -441,6 +443,9 @@ class _CastxmlParser:
                     # == "1"` read for the same XML attribute castxml emits
                     # on a Variable element too (confirmed empirically).
                     is_static=el.get("static") == "1",
+                    embedded_aggregate=_castxml_records.variable_embedded_aggregate(
+                        self._ctx, el
+                    ),
                     # Schema v54 -- see Param.type_identities_fact.
                     type_identities_fact=Fact.present(
                         _castxml_type_resolution.type_identities(

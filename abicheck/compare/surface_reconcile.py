@@ -55,6 +55,7 @@ from ..model import AbiSnapshot
 from ..model.comparison_memo import comparison_memo_scope
 from ..model.execution_cache import MISSING, request_key
 from ..model.execution_cache_scoped import InstanceMemo
+from .demangle_warm import retain_demangled_names
 from .detection_memo import memoized
 from .export_transition import surface_exit_is_evidence_gap
 
@@ -468,7 +469,7 @@ def releases_reconciliation(
             # Same one-comparison scope for the pure per-snapshot facts
             # (identity table, referenced identifiers, export join) several
             # stages of the comparison derive independently.
-            with comparison_memo_scope():
+            with comparison_memo_scope(), retain_demangled_names():
                 return fn(*args, **kwargs)
         finally:
             invalidate_reconciliation(old if isinstance(old, AbiSnapshot) else None)

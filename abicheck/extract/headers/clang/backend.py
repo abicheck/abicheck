@@ -49,6 +49,7 @@ from ....dumper_clang_errors import (
 )
 from ....errors import SnapshotError
 from ....model.header_surface_inputs import CxxAbiTarget, ExportTable
+from ....storage.derived_ast import carries_superseded_ast
 from ....storage.header_ast_cache import (
     _cache_path,
     ast_acquisition_active,
@@ -58,7 +59,12 @@ from ....storage.header_ast_cache import (
     store_cached_ast,
 )
 from ... import cache_dep_manifest
-from ...builtin_abi import BuiltinAbi, dpcpp_rejects_c_probe, probe_builtin_abi
+from ...builtin_abi import (
+    BuiltinAbi,
+    builtin_layout_options,
+    dpcpp_rejects_c_probe,
+    probe_builtin_abi,
+)
 from ...cache_input_digest import compiler_search_dirs
 from ...compiler_driver import (
     clang_bin_is_explicitly_configured as _clang_bin_is_explicitly_configured,
@@ -69,6 +75,7 @@ from ...compiler_driver import (
     resolve_dpcpp_acquisition,
 )
 from ...dependency_exclusion import active_dependency_roots
+from ...extraction_limitations import note_parser_limitation
 from ...header_surface import (
     HeaderObservationSource,
     attach_observation_source,
@@ -90,6 +97,10 @@ from ..toolchain import (
     _tool_identity,
 )
 from .abi_target import exported_cxx_abi, with_binary_abi_target
+from .concrete_template_arguments import (
+    TEMPLATE_ARGUMENT_GAP,
+    probe_concrete_template_arguments,
+)
 from .enum_probe import probe_enum_types
 from .error_header_retry import retry_excluding_error_headers
 from .explicit_instantiation import (
@@ -102,6 +113,7 @@ from .locations import materialize_locations
 from .module_import_targets import record_import_targets
 from .module_reexports import collect_module_reexports
 from .noexcept_observations import record_noexcept_values
+from .template_base_probe import record_template_base_witnesses
 
 # The orchestrator's logger name, kept from before the move so callers and
 # tests capturing "abicheck.dumper" logging see no change.
@@ -113,61 +125,22 @@ ClangAstRunner = Callable[..., subprocess.CompletedProcess[str]]
 def parse_option_tokens(
     gcc_options: str | None, gcc_option_tokens: tuple[str, ...]
 ) -> tuple[str, ...]:
-    """The compiler options a header parse runs with, in command-line order.
-
-    ``gcc_options`` is split first, then ``gcc_option_tokens`` follow: the same
-    order :func:`clang_header_argv.render_clang_header_argv` emits. A probe
-    compiled with any other set (the bare tokens alone drop ``-m32``) measures
-    a different target than the parse it describes.
-    """
+    """Match the header command's order so ABI probes see flags like ``-m32``."""
     return (*split_gcc_options(gcc_options or ""), *gcc_option_tokens)
-
-
-#: Language-standard selectors. The builtin probe compiles C, and clang rejects
-#: a C++ ``-std=`` in C mode, which would discard every builtin fact.
-_LANGUAGE_STANDARD_PREFIXES = ("-std=", "--std=")
-
-#: Forced-include options. A header forced into the parse (``-include x.hpp``,
-#: ``-include x``, ``--include=x``) can be C++-only, and the C probe would fail to
-#: compile it, discarding every builtin fact. The probe needs target and ABI flags
-#: only, so these are dropped in their separate-argument and joined forms.
-_FORCED_INCLUDE_SEPARATE = ("-include", "-imacros", "-include-pch")
-_FORCED_INCLUDE_JOINED = ("-include", "-imacros", "--include=", "--imacros=")
 
 
 def probe_option_tokens(
     gcc_options: str | None, gcc_option_tokens: tuple[str, ...]
 ) -> tuple[str, ...]:
-    """The parse's target and ABI options, for the C builtin-layout probe.
-
-    :func:`parse_option_tokens` minus the language-standard flags: those pick
-    a language, not an ABI, and the probe is C, so a ``-std=c++17`` the parse
-    was given must not reach it. ``-m32`` and the other target options stay.
-    """
-    kept: list[str] = []
-    drop_next = False
-    for token in parse_option_tokens(gcc_options, gcc_option_tokens):
-        if drop_next:
-            drop_next = False
-            continue
-        if token in _FORCED_INCLUDE_SEPARATE:
-            drop_next = True
-            continue
-        if token.startswith(_FORCED_INCLUDE_JOINED):
-            continue
-        if token.startswith(_LANGUAGE_STANDARD_PREFIXES):
-            continue
-        kept.append(token)
-    return tuple(kept)
+    """The header's target and ABI options, for the C builtin-layout probe."""
+    return builtin_layout_options(parse_option_tokens(gcc_options, gcc_option_tokens))
 
 
 def _builtin_abi_for_context(
     clang_bin: str, options: tuple[str, ...], frontend_context: str | None
 ) -> BuiltinAbi | None:
     builtin_abi = probe_builtin_abi(clang_bin, options)
-    # The C probe cannot establish evidence in this DPC++ mode. Keep the
-    # evidence absent, but do not treat the driver's explicit refusal as a
-    # transient failure. The AST still has its own dependency manifest.
+    # DPC++ can explicitly reject C while still producing a cacheable host AST.
     if builtin_abi is None and not (
         frontend_context == "host" and dpcpp_rejects_c_probe(clang_bin, options)
     ):
@@ -333,6 +306,7 @@ def clang_header_dump(
                 str(dpcpp_multi_context),
                 str(dpcpp_host_context),
             ),
+            probe_header_roots=pruning_header_roots or () if fcpp else (),
         )
 
     key = _make_key(
@@ -416,13 +390,26 @@ def clang_header_dump(
         sysinc: tuple[str, ...],
         manifest: cache_dep_manifest.DepManifest | None,
     ) -> None:
-        if fcpp:
+        # A derived cache consumer can take the result without reading an AST.
+        if fcpp and not carries_superseded_ast(root):
             command = partial(_command, fcpp=fcpp, fcpp20=fcpp20, sysinc=sysinc)
             ordinary_manifest = manifest if resolved_kind is None else None
             record_noexcept_values(root, active, command, run_ast, ordinary_manifest)
             if ordinary_manifest is not None:
                 record_literal_values(root, active, command, run_ast, ordinary_manifest)
                 record_import_targets(root, active, command, run_ast, ordinary_manifest)
+                if clang_module_input(active) is None and not is_adaptivecpp_driver(
+                    clang_bin
+                ):
+                    record_template_base_witnesses(
+                        root,
+                        active,
+                        pruning_header_roots or tuple(map(str, active)),
+                        command,
+                        run_ast,
+                        ordinary_manifest,
+                        include_roots=tuple(map(str, extra_includes)),
+                    )
 
     _memoize = resolve_request_memoization(memoize)
     cache_dep_manifest.take_verified()  # a hit names only what it verified
@@ -704,6 +691,13 @@ class ClangBackend:
         target_triple = established_triple or (
             sys.platform if (_guess_ok and not is_cl_mode) else None
         )
+        concrete_arguments, concrete_complete = (
+            probe_concrete_template_arguments(
+                r, ast_root, clang_bin=clang_bin, run_ast=self.runner
+            )
+            if resolved_force_cpp and resolved_kind is None and not is_cl_mode
+            else ({}, True)
+        )
         parser = _ClangAstParser(
             ast_root,
             set(),
@@ -713,9 +707,13 @@ class ClangBackend:
             target_triple=target_triple,
             prune_dependency_decls=r.no_binary_evidence,
             is_cxx=resolved_force_cpp,
+            concrete_template_arguments=concrete_arguments,
         )
 
         def prepare() -> None:
+            if not concrete_complete:
+                note_parser_limitation(parser, TEMPLATE_ARGUMENT_GAP)
+                cache_dep_manifest.note_uncacheable()
             if resolved_force_cpp:
                 setattr(
                     parser,
@@ -794,6 +792,7 @@ class ClangBackend:
                 gcc_options=r.gcc_options,
                 gcc_option_tokens=r.gcc_option_tokens,
                 target_triple=established_triple,
+                frontend_context=resolved_kind,
             ),
         )
         setattr(stamped, "_abicheck_frontend_context_kind", resolved_kind)

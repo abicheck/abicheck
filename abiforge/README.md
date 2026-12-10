@@ -2724,6 +2724,31 @@ python -m abiforge.run.duplicate_provider "$DPC_DSO" "$CPU_DSO" "$DPC_CLIENT" "$
 
 ### Cross-checks on released libraries and compiled clients
 
+Use the export accounting replay to check whether a report accounts for
+names that GNU readelf sees disappear between ELF releases or regular ELF
+and COFF archives of the same format. The receipt separates
+unattributed names from a timeout and retains the finding kinds behind each
+match. A parameter change or the disappearance of a dependency leak can
+account for a removed name.
+
+```sh
+python -m abiforge.run.elf_export_accounting OLD.so NEW.so --out RESULTS
+```
+
+For LLVM bitcode, compare the function-definition and direct kernel names
+printed by Clang and llvm-link. Use `--llvm-dis` with a compatible disassembler
+to inventory bitcode that can be disassembled but fails the linker's verification.
+The receipt preserves each tool's status and the target triple reported by the
+second tool. Both tools share LLVM's reader. Their agreement covers names only.
+
+```sh
+python -m abiforge.run.llvm_bitcode_oracle MODULE.bc --out RESULTS
+```
+
+The SYCL image campaign covers both indexed ELF device images and standalone
+OpenCL SPIR-V. It checks kernel and target removals, known scalar argument ABI
+changes, byte-order controls, saved snapshots, and refused inputs.
+
 On Debian amd64, comparing packaged zlib 1.2.13 and 1.3.1 with each release's
 own headers reports `NO_CHANGE` in both directions. Comparing the stripped
 libraries alone reports `UNCONFIRMED`. A client built against each release

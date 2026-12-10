@@ -24,6 +24,10 @@ Phase 5 section for the design this page's data comes from.
 |------|------------|---------------------|-----------|:---------:|:--------:|:----------:|:------------:|:----------:|
 | `AbiSnapshot.ast_resolved_standard` | `str \| None` | castxml, clang | persisted | ✅ | — | ✅ | — | ✅ |
 | `AbiSnapshot.public_header_identifiers` | `frozenset[str] \| None` | castxml, clang | consumed | ✅ | — | — | — | — |
+| `DwarfFunctionSignature.return_type_abi` | `AbiFundamental` | dwarf | persisted | ✅ | — | ✅ | — | — |
+| `DwarfParameterSignature.type_abi` | `AbiFundamental` | dwarf | persisted | ✅ | — | ✅ | — | — |
+| `DwarfVariableSignature.alignment_bits` | `int \| None` | dwarf | persisted | ✅ | — | ✅ | — | — |
+| `DwarfVariableSignature.type_abi` | `AbiFundamental` | dwarf | persisted | ✅ | — | ✅ | — | — |
 | `ElfMetadata.dynamic_flags` | `frozenset[str] \| None` | elf | persisted | ✅ | — | ✅ | — | ✅ |
 | `ElfMetadata.has_fini` | `bool \| None` | elf | persisted | ✅ | — | ✅ | — | ✅ |
 | `ElfMetadata.has_init` | `bool \| None` | elf | persisted | ✅ | — | ✅ | — | ✅ |
@@ -63,7 +67,7 @@ Phase 5 section for the design this page's data comes from.
 | `Param.kind` | `ParamKind` | castxml, clang, dwarf | consumed | ✅ | — | ✅ | — | ✅ |
 | `Param.trivial_for_calls` | `bool` | castxml, clang | consumed | ✅ | — | ✅ | — | ✅ |
 | `Param.type_abi` | `AbiFundamental` | castxml, clang, dwarf | consumed | ✅ | — | ✅ | — | ✅ |
-| `Param.type_identities` | `tuple[str, ...]` | castxml | consumed | ✅ | — | — | — | — |
+| `Param.type_identities` | `tuple[str, ...]` | castxml, dwarf | consumed | ✅ | — | — | — | — |
 | `PeMetadata.delay_imports` | `dict[str, list[str]] \| None` | pe | persisted | ✅ | — | ✅ | — | ✅ |
 | `RecordType.base_access` | `dict[str, str]` | castxml, clang | consumed | ✅ | — | ✅ | — | ✅ |
 | `RecordType.bases` | `list[str]` | castxml, clang, dwarf | consumed | ✅ | — | ✅ | — | ✅ |

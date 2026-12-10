@@ -78,9 +78,12 @@ from .model.declaration_headers import HeaderAttributedMap, declaring_header_set
 from .model.evidence_merge import merged_capture_fact
 from .model.lambda_call_kinds import legacy_static_flags
 from .tu_fragment import (
+    _HETEROGENEOUS_LANG_MODE as _HETEROGENEOUS_LANG_MODE,
     MergedTuFragments,
     TuFragment,
     entity_key,
+    merge_ast_toolchain,
+    merge_instantiated_base_patterns,
     merge_public_tables,
     merged_module_reexports,
     merged_std_reexports,
@@ -101,17 +104,6 @@ if TYPE_CHECKING:
 #: ManifestValidationError's/comparability's own string-code precedent.
 INCONSISTENT_DECLARATION = "INCONSISTENT_DECLARATION"
 HETEROGENEOUS_ABI_CONTEXT = "HETEROGENEOUS_ABI_CONTEXT"
-
-#: Sentinel written into a merged manifest's ``ast_toolchain["resolved_lang_mode"]``
-#: (never a real ``"c"``/``"c++"`` tag) when the contributing TUs genuinely
-#: disagree on it -- an ordinary mixed-language manifest, not an error.
-#: ``dumper_toolchain._resolve_standard_provenance`` recognizes this exact
-#: value and returns ``None`` outright rather than falling back to a static
-#: re-derivation that can be confidently *wrong* (not just unknown) for a TU
-#: whose language mode came from something invisible to the manifest's
-#: combined public headers (Codex review, fresh evidence). See
-#: ``merge_fragments``'s own inline comment for the full reasoning.
-_HETEROGENEOUS_LANG_MODE = "heterogeneous"
 
 
 class _Provenanced(Protocol):
@@ -546,41 +538,14 @@ def merge_fragments(
     # base-profile-only fields), so each fragment uses the same toolchain.
     # Use ordered[0] to keep the choice independent of input order.
     representative = ordered[0]
-    # A shared toolchain can resolve language mode separately for C and C++
-    # TUs. A representative TU would mislabel the rest of a mixed manifest.
-    #
-    # Merely *dropping* the key when it's not unanimous (an earlier version
-    # of this fix) is not safe either: dropping it makes
-    # ``_resolve_standard_provenance`` fall back to its static
-    # re-derivation (``_resolve_force_cpp`` over the manifest's combined,
-    # *public/declared* headers alone) -- which can be confidently *wrong*,
-    # not merely uninformed, for a TU whose C++-ness comes only from a
-    # private forced include invisible to those public headers (Codex
-    # review, fresh evidence). A merged manifest genuinely known to mix
-    # language modes must not let that static re-derivation guess at all.
-    # ``_HETEROGENEOUS_LANG_MODE`` is a sentinel value (never a real
-    # ``"c"``/``"c++"`` tag) that ``_resolve_standard_provenance`` (see its
-    # own docstring) recognizes and treats as "cannot determine this at
-    # all", so it leaves the manifest's language provenance unknown.
-    # Keep the known language modes from actual frontend invocations.
-    # Inputs that did not report a language contribute no mode.
-    lang_modes = {
-        f.ast_toolchain["resolved_lang_mode"]
-        for f in ordered
-        if "resolved_lang_mode" in f.ast_toolchain
-    }
-    merged_ast_toolchain = representative.ast_toolchain
-    if len(lang_modes) > 1:
-        merged_ast_toolchain = {
-            **representative.ast_toolchain,
-            "resolved_lang_mode": _HETEROGENEOUS_LANG_MODE,
-        }
+    merged_ast_toolchain = merge_ast_toolchain(ordered)
+    # Merge complete forms before projecting staticness so conflicts stay visible.
     lambda_calls = merge_public_tables(t.lambda_call_kinds for t in ordered)
     enum_bindings = representative.enum_using_bindings if len(ordered) == 1 else None
     return MergedTuFragments(
         functions=functions,
         variables=variables,
-        types=types,
+        types=merge_instantiated_base_patterns(types, ordered),
         enums=enums,
         typedefs=typedefs,
         typedefs_qualified=typedefs_qualified,
@@ -597,6 +562,10 @@ def merge_fragments(
         class_template_min_args=merge_public_tables(
             t.class_template_min_args for t in ordered
         ),
+        cxx_witnessed_base_members=merge_public_tables(
+            t.cxx_witnessed_base_members or {} for t in ordered
+        )
+        or None,
         class_template_defined=merge_public_tables(
             t.class_template_defined for t in ordered
         ),
@@ -613,6 +582,10 @@ def merge_fragments(
             t.castxml_source_contracts for t in ordered
         ),
         module_reexports=merged_module_reexports(ordered),
+        public_record_reexports=merge_public_tables(
+            fragment.public_record_reexports or {} for fragment in ordered
+        )
+        or None,
     )
 
 

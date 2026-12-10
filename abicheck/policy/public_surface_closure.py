@@ -267,14 +267,13 @@ def _referenced_identifiers_for_variable(
 def _referenced_identifiers_for_record(
     refs: ReferencedIdentifiers, node_id: str, rec: RecordType
 ) -> set[str]:
-    """*rec*'s own referenced type identifiers (fields, bases, virtual
-    bases) -- see :func:`_referenced_identifiers_for_function`'s docstring
-    for the same collision-fallback rationale, applied to a record sharing
-    its approximate node id with a distinct sibling record/enum/typedef."""
+    """The record's referenced types, including exact witnessed base patterns."""
     cached = _node_identifiers_or_collision(refs, node_id)
     if cached is not None:
+        if rec.instantiated_base_patterns:
+            return cached.union(rec.instantiated_base_patterns)
         return cached
-    idents: set[str] = set()
+    idents = set(rec.instantiated_base_patterns or ())
     for f in rec.fields:
         idents |= _type_identifiers(f.type)
     for base in (*fact_list(rec.bases_fact), *fact_list(rec.virtual_bases_fact)):
@@ -713,26 +712,26 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
 
     seed_types, has_public = _seed_public_roots(snap, surface, refs)
 
-    # A named enum from a parsed header is public even when no signature
-    # names it (case20; see ``surface.py``'s original docstring in history).
     seed_types |= {
         en.name
         for en in snap.declarations.enums
         if en.source_header and en.origin not in _DEMOTE_ORIGINS
     }
 
-    # A record/class/union declared directly in a public header, but named
-    # by NO exported function/variable signature, is otherwise invisible to
-    # this closure -- see ``_record_is_confirmed_public_seed``'s own
-    # docstring for the full rationale (the oneDPL ``discard_iterator``
-    # shape).
+    # Public-header record declarations are roots even without a signature.
     record_identities = _record_exact_identities(snap)
     seed_types |= {
         rec.qualified_name or rec.name
         for rec in snap.declarations.types
         if _record_is_confirmed_public_seed(rec, record_identities)
     }
-    seed_types |= _public_header_typedef_seeds(snap)
+    reexported = {
+        target
+        for alias, target in (snap.public_record_reexports or {}).items()
+        if target in record_identities
+        and not INTERNAL_NAMESPACE_SEED_VETO.matches(alias)
+    }
+    seed_types |= _public_header_typedef_seeds(snap) | reexported
     collect_header_origin_unknown_types(
         snap,
         surface,
@@ -754,7 +753,7 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
     # Scoping only makes sense when we actually have header-derived public
     # visibility -- see ``surface.py``'s original docstring (preserved in
     # this migration's git history) for the full ELF-only-mode rationale.
-    surface.resolvable = has_public and not getattr(snap, "elf_only_mode", False)
+    surface.resolvable = (has_public or bool(reexported)) and not snap.elf_only_mode
     if not surface.resolvable:
         return surface
 

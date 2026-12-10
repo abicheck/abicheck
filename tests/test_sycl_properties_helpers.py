@@ -207,6 +207,80 @@ def test_aot_target(header, expected):
     assert _aot_target(header) == expected
 
 
+def test_spirv_subgroup_change_is_visible_without_host_launch_property(tmp_path):
+    from abicheck.compare.sycl_kernels import compare_sycl_kernels
+    from abicheck.model import AbiSnapshot
+    from abicheck.model.elf_facts import ElfMetadata
+    from abicheck.serialization import load_snapshot, save_snapshot
+    from abiforge.run.sycl_images import spirv_scalar_argument
+
+    def image(size):
+        row = {"kernels": ["scalar"]}
+        sp._read_spirv_evidence(
+            "spir64",
+            spirv_scalar_argument(32, "<", subgroup_size=size),
+            {"scalar"},
+            {"scalar"},
+            row,
+            {},
+        )
+        assert "reqd_sub_group_size" not in row
+        assert row["kernel_execution_modes"] == {"scalar": {"subgroup_size": size}}
+        snapshot = AbiSnapshot(
+            library="libexample.so",
+            version=str(size),
+            elf=ElfMetadata(sycl_kernel_requirements=[row]),
+        )
+        document = tmp_path / f"{size}.json"
+        save_snapshot(snapshot, document)
+        restored = load_snapshot(document)
+        assert restored.elf is not None
+        return restored.elf
+
+    old, new = image(8), image(16)
+    findings = compare_sycl_kernels(old, new)
+    assert [
+        (change.kind.value, change.symbol, change.old_value, change.new_value)
+        for change in findings
+    ] == [
+        (
+            "sycl_kernel_launch_size_required",
+            "scalar",
+            "{'reqd_sub_group_size': [8]}",
+            "{'reqd_sub_group_size': [16]}",
+        ),
+    ]
+    old.sycl_kernel_requirements[0].pop("kernel_execution_modes")
+    assert compare_sycl_kernels(old, new) == []
+
+
+def test_spirv_resource_increase_requires_an_observed_previous_requirement():
+    from abicheck.compare.sycl_kernels import compare_sycl_kernel_launch
+    from abicheck.model.change_catalog.kinds import ChangeKind
+
+    def image(requirements):
+        return [
+            {
+                "kernel_arguments": {"target": "spir64"},
+                "kernel_execution_modes": {"kernel": requirements},
+            }
+        ]
+
+    old = image({"shared_local_memory_size": 0, "named_barrier_count": 0})
+    new = image({"shared_local_memory_size": 2048, "named_barrier_count": 1})
+    (change,) = compare_sycl_kernel_launch("kernel", old, new)
+    assert change.kind is ChangeKind.SYCL_KERNEL_DEVICE_RESOURCES_INCREASED
+    assert (
+        change.old_value == "{'shared_local_memory_size': 0, 'named_barrier_count': 0}"
+    )
+    assert (
+        change.new_value
+        == "{'shared_local_memory_size': 2048, 'named_barrier_count': 1}"
+    )
+    assert compare_sycl_kernel_launch("kernel", new, old) == []
+    assert compare_sycl_kernel_launch("kernel", image({}), new) == []
+
+
 @pytest.mark.parametrize(
     "value",
     [

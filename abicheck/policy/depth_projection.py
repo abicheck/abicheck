@@ -140,9 +140,9 @@ from ..model.graph_identity import header_declaration_ids
 from ..model.surface_facts import is_export_confirmed_absent
 from .depth_fact_availability import cleared_facts
 from .depth_projection_declarations import (
+    align_projected_dwarf_signatures,
     binary_level_declarations,
     declared_functions_kept,
-    export_only_declarations,
     exported_or_pure_claimed,
     pair_layout_scope,
 )
@@ -372,12 +372,9 @@ def _strip_header_and_above_evidence(
         # `evidence.depth_projection_diverges_from_shallow_dump`).
         # `elf_only_mode` (set below) promises the maps are the export
         # table, so the exports no header declared join them too.
-        extra_functions, extra_variables = export_only_declarations(
-            snap, {f.mangled for f in functions} | {v.mangled for v in variables}
+        snap.declarations.functions, snap.declarations.variables = (
+            binary_level_declarations(snap, functions, variables)
         )
-        functions_b, variables_b = binary_level_declarations(snap, functions, variables)
-        snap.declarations.functions = [*functions_b, *extra_functions]
-        snap.declarations.variables = [*variables_b, *extra_variables]
     # A DWARF-sourced pair's declarations are already binary-depth facts --
     # a debug subprogram's signature, a hidden-but-defined function's
     # visibility -- so they and their canonical occurrences stay intact. Rebuilding
@@ -445,7 +442,9 @@ def _strip_header_and_above_evidence(
     # headers this projection excludes, so no gap they name applies below it.
     snap.class_template_min_args = None
     snap.class_template_defined = None
-    snap.module_reexports = snap.castxml_source_contracts = None
+    snap.cxx_witnessed_base_members = None
+    snap.module_reexports = snap.public_record_reexports = None
+    snap.castxml_source_contracts = None
     snap.cxx_concept_header_scan = None
     snap.scope_fallback = None
     snap.cxx_deduction_guides = None
@@ -759,7 +758,7 @@ def project_pair_to_depth(
                 dwarf_struct_scope, dwarf_enum_scope = pair_layout_scope(
                     *_public_dwarf_scope(old, new), old, new
                 )
-    return (
+    return align_projected_dwarf_signatures(
         project_snapshot_to_depth(
             old,
             depth,
@@ -774,6 +773,7 @@ def project_pair_to_depth(
             dwarf_struct_scope=dwarf_struct_scope,
             dwarf_enum_scope=dwarf_enum_scope,
         ),
+        enabled=dwarf_sourced is not None,
     )
 
 

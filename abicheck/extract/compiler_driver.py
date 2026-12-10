@@ -116,39 +116,28 @@ def is_adaptivecpp_driver(path: str) -> bool:
 
 
 def is_intel_sycl_driver(path: str) -> bool:
-    """True if *path* is Intel's oneAPI DPC++/C++ compiler (icx/icpx/dpcpp[-cl]).
-
-    These are the only clang-family drivers known to implement
-    ``-fsycl-host-only``/``-fsycl-device-only`` (Intel's SYCL
-    single-compilation-pass flags): stock upstream clang accepts a bare
-    ``-fsycl`` and parses it fine as a single pass, but hard-rejects both
-    flags with "unknown argument" (Codex review, PR #643: verified against a
-    real clang 17/18 install). Deliberately narrower than
-    :func:`is_clang_family_binary` (which also matches plain
-    "clang"/"clang++") — widening this to that check would make
-    :func:`needs_sycl_host_only` append a flag stock clang
-    cannot parse, breaking a ``--compiler clang`` + ``-fsycl`` combination
-    that previously worked.
-    """
+    """Recognize the oneAPI driver names icx, icpx, dpcpp and dpcpp-cl."""
     return Path(path).stem.lower() in _INTEL_SYCL_DRIVER_NAMES
 
 
-def is_dpcpp_family_binary(path: str) -> bool:
-    """Whether *path* is specifically Intel's DPC++-capable compiler
-    (``icx``/``icpx``/``dpcpp``/``dpcpp-cl``) — narrower than
-    :func:`is_clang_family_binary`, which also matches plain ``clang``/
-    ``clang++`` (not SYCL/``-fsycl``-capable). Used to decide whether a
-    clang header-AST invocation should add ``-fsycl -v`` and route its
-    output through :mod:`abicheck.sycl_context`'s multi-document decoder
-    (ADR-050 D5, G32 Phase D) instead of the plain single-document path.
+def is_dpcpp_family_binary(path: str, *, probe: bool = False) -> bool:
+    """Recognize named DPC++ drivers and optionally verify a Clang driver plan.
 
-    Same underlying name set as :func:`is_intel_sycl_driver` (PR #643) --
-    kept as a separate function since the two checks serve distinct
-    call sites (single-pass host-only collapsing vs. multi-pass host/device
-    selection) with independent docstrings/callers, not because the
-    underlying test differs.
+    Intel's LLVM distribution also installs the driver as ``clang++``.
+    For a SYCL request, require distinct host and device jobs before sending
+    a Clang-spelled executable through the multi-context reader.
     """
-    return Path(path).stem.lower() in _INTEL_SYCL_DRIVER_NAMES
+    if is_intel_sycl_driver(path):
+        return True
+    if (
+        not probe
+        or "clang" not in Path(path).stem.lower()
+        or is_adaptivecpp_driver(path)
+    ):
+        return False
+    from .dpcpp_jobs import executable_revision, host_and_device_are_available
+
+    return host_and_device_are_available(path, executable_revision(path))
 
 
 #: Intel's legacy, now-deprecated "dpcpp"/"dpcpp-cl" driver names predate the
@@ -216,16 +205,17 @@ def _resolve_dpcpp_multi_context(
     (:func:`_user_explicitly_disabled_sycl`) -- neither case is silently
     resolved (Codex review, P2).
     """
-    is_dpcpp = is_dpcpp_family_binary(clang_bin)
-    if frontend_context != "host" and not is_dpcpp:
-        raise AstContextMissingError(
-            f"compile.frontend_context {frontend_context!r} requires a DPC++-capable "
-            f"compiler (icx/icpx/dpcpp/dpcpp-cl); {clang_bin!r} is a plain "
-            "clang/gcc invocation with no device AST context to select."
-        )
     user_tokens = (split_gcc_options(gcc_options) if gcc_options else []) + list(
         gcc_option_tokens
     )
+    is_dpcpp = is_dpcpp_family_binary(
+        clang_bin, probe=frontend_context != "host" or "-fsycl" in user_tokens
+    )
+    if frontend_context != "host" and not is_dpcpp:
+        raise AstContextMissingError(
+            f"compile.frontend_context {frontend_context!r} requires a DPC++-capable "
+            f"compiler; {clang_bin!r} does not provide separate SYCL host and device jobs."
+        )
     sycl_explicitly_off = is_dpcpp and _user_explicitly_disabled_sycl(user_tokens)
     if frontend_context != "host" and sycl_explicitly_off:
         raise AstContextMissingError(
@@ -287,12 +277,8 @@ def needs_sycl_host_only(cc_bin: str, tokens: list[str]) -> bool:
     in play -- that request must never be silently collapsed back to a
     single pass by this function's own default-case behavior.
 
-    Gated on *cc_bin* being specifically an Intel oneAPI driver, not any
-    clang-family binary: stock upstream clang accepts a bare ``-fsycl`` but
-    does not split into two passes and hard-rejects both
-    ``-fsycl-host-only``/``-fsycl-device-only`` as "unknown argument"
-    (Codex review, PR #643) -- appending the flag unconditionally would
-    turn a working ``--compiler clang`` + ``-fsycl`` parse into a failure.
+    Checks the driver's name or its split SYCL job plan. A stock Clang
+    with single-pass ``-fsycl`` support may reject the DPC++ selectors.
 
     A plain ``"-fsycl" in tokens`` membership check is not enough: the
     driver applies ``-fsycl``/``-fno-sycl`` last-flag-wins (confirmed with
@@ -307,8 +293,6 @@ def needs_sycl_host_only(cc_bin: str, tokens: list[str]) -> bool:
     token at all (:func:`_dpcpp_defaults_sycl_on`, Codex review, PR #643,
     round 8) -- an explicit ``-fno-sycl`` still overrides that default.
     """
-    if not is_intel_sycl_driver(cc_bin):
-        return False
     if {
         "-fsycl-host-only",
         "-fsycl-device-only",
@@ -322,7 +306,7 @@ def needs_sycl_host_only(cc_bin: str, tokens: list[str]) -> bool:
             sycl_enabled = True
         elif tok == "-fno-sycl":
             sycl_enabled = False
-    return sycl_enabled
+    return sycl_enabled and is_dpcpp_family_binary(cc_bin, probe=True)
 
 
 def _strip_trailing_version_suffix(stem: str) -> str:

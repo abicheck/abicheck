@@ -169,6 +169,12 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
+    # llvm.* is reserved by the LLVM IR language for compiler intrinsics.
+    "abicheck.compare.llvm_bitcode::_global_import_changes::affix.startswith:'llvm.'": "grammar",
+    "abicheck.compare.llvm_bitcode::_import_changes::affix.startswith:'llvm.'": "grammar",
+    # C++ global qualification and SPIR-V signature attributes are grammar.
+    "abicheck.compare.debug_type_scope::_public_partial_specializations::affix.removeprefix:'::'": "grammar",
+    "abicheck.compare.sycl_linkage::<module>::re:' (?:zeroext|signext)(?=,|\\\\))'": "grammar",
     # A qualified C++ standard-library container type spelling.
     "abicheck.compare.constant_initializers::<module>::re:'(?:const\\\\s+)?(?P<scope>std::(?:(?:__\\\\w+)::)?)?(?:unordered_)?(?:mu...": "spelling",
     # A kernel name a consumer cannot spell: an Itanium local entity (_ZTSZ)

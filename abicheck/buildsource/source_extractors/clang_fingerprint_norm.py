@@ -28,7 +28,7 @@ from typing import Any
 #: A closure or unnamed type as :func:`checkout_stable_spelling` leaves it:
 #: ``(lambda:lib.h:4:37)``, ``(unnamed struct:lib.h:3:1)``, ``(anonymous union:...)``.
 _CLOSURE_AT = re.compile(
-    r"\((lambda|(?:unnamed|anonymous) [a-z]+):([^\s():\"]+):(\d+):(\d+)\)"
+    r"\((lambda|unnamed(?: [a-z]+)?|anonymous [a-z]+):([^\s():\"]+):(\d+):(\d+)\)"
 )
 
 

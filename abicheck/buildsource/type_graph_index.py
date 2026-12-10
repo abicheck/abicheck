@@ -533,14 +533,14 @@ def _anonymous_tag_id_referenced(node: Any, tag_id: str) -> bool:
     )
 
 
-_ANONYMOUS_ENUM_MARKER = "(unnamed enum"
+_ANONYMOUS_ENUM_MARKERS = ("(unnamed enum", "enum (unnamed at ")
 
 
 def _declares_anonymous_enum_type(node: Any) -> bool:
     """Whether *node* (a ``FieldDecl``/``VarDecl``) is declared with the type
     of an anonymous enum -- clang spells this ``"enum (unnamed enum at
-    <file>:<line>:<col>)"`` in both ``type.qualType`` and
-    ``desugaredQualType`` (verified against real Clang 18), with **no** id
+    <file>:<line>:<col>)"`` in ``type.qualType`` on Itanium targets and
+    ``"enum (unnamed at <file>:<line>:<col>)"`` on MSVC targets, with **no** id
     linkage back to the ``EnumDecl`` at all (unlike the typedef/alias case
     :func:`_anonymous_tag_id_referenced` handles) -- so a substring check is
     the only join signal clang's JSON AST actually provides for this shape.
@@ -548,7 +548,8 @@ def _declares_anonymous_enum_type(node: Any) -> bool:
     node_type = node.get("type")
     if not isinstance(node_type, dict):
         return False
-    return _ANONYMOUS_ENUM_MARKER in str(node_type.get("qualType", ""))
+    spelling = str(node_type.get("qualType", ""))
+    return any(marker in spelling for marker in _ANONYMOUS_ENUM_MARKERS)
 
 
 def index_declared_type_files(ast: dict[str, Any]) -> dict[str, str]:

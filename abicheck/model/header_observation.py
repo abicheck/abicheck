@@ -47,6 +47,7 @@ class ClangAstTables:
     class_template_min_args: dict[str, int] | None = None
     #: ``{name: True}`` for each class template a public header defines.
     class_template_defined: dict[str, bool] | None = None
+    cxx_witnessed_base_members: dict[str, tuple[str, ...]] | None = None
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     #: The public headers' ``using std::X;`` re-exports
     #: (``extract/headers/std_reexports.py``); ``None`` when not modelled.
@@ -56,6 +57,7 @@ class ClangAstTables:
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     castxml_source_contracts: dict[str, str] | None = None
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
+    public_record_reexports: dict[str, str] | None = None
 
     def clang_ast_tables(self) -> dict[str, Any]:
         """Project supplemental header evidence to snapshot constructor keywords."""
@@ -67,6 +69,7 @@ class ClangAstTables:
             ),
             "cxx_concept_constraints": self.cxx_concept_constraints,
             "cxx_deduction_guides": self.cxx_deduction_guides,
+            "cxx_witnessed_base_members": self.cxx_witnessed_base_members,
             "cxx_template_defaults": self.cxx_template_defaults,
             "class_template_min_args": self.class_template_min_args,
             "class_template_defined": self.class_template_defined,
@@ -77,6 +80,7 @@ class ClangAstTables:
             "enum_using_bindings": self.enum_using_bindings,
             "castxml_source_contracts": self.castxml_source_contracts,
             "module_reexports": self.module_reexports,
+            "public_record_reexports": self.public_record_reexports,
         }
 
 

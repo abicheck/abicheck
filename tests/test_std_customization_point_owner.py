@@ -180,7 +180,7 @@ def test_real_member_names_follow_the_program_type(tmp_path, dual_abi) -> None:
     ],
 )
 def test_the_local_name_readers_answer_no_for_any_other_shape(name: str) -> None:
-    from abicheck.extract.mangled_foreign_template_args import (
+    from abicheck.model.name_decoration.itanium_template_origin import (
         has_foreign_template_argument_in_local_name,
         local_name_names_only_runtime_types,
     )
@@ -208,7 +208,7 @@ _UNREAD = [
 
 @pytest.mark.parametrize("name", _UNREAD)
 def test_an_unread_name_proves_neither_answer(name: str) -> None:
-    from abicheck.extract.mangled_foreign_template_args import (
+    from abicheck.model.name_decoration.itanium_template_origin import (
         has_foreign_template_argument,
         names_only_runtime_types,
     )
