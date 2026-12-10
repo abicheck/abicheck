@@ -54,7 +54,7 @@ _LF_STMEMBER = 0x150E
 _LF_METHOD = 0x150F
 _LF_NESTTYPE = 0x1510
 _LF_ONEMETHOD = 0x1511
-_LF_INDEX = 0x1602
+_LF_INDEX = 0x1404
 
 # Numeric leaf tag -> struct format of the value that follows it.
 _NUMERIC_FORMATS = {

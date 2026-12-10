@@ -40,7 +40,6 @@ from abicheck.pdb_parser import (
     LF_ENUM,
     LF_ENUMERATE,
     LF_FIELDLIST,
-    LF_INDEX,
     LF_LONG,
     LF_MEMBER,
     LF_METHOD,
@@ -74,6 +73,7 @@ from abicheck.pdb_parser import (
 
 _BLOCK_SIZE = 4096
 _MSF_MAGIC = b"Microsoft C/C++ MSF 7.00\r\n\x1a\x44\x53\x00\x00\x00"
+LF_INDEX = 0x1404  # CodeView wire tag, independent of the reader's constant.
 
 
 def _pad_block(data: bytes, block_size: int = _BLOCK_SIZE) -> bytes:

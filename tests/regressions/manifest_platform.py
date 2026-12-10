@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Bug classes about a detector that reads one object format and misses another.
+"""Bug classes about platform-specific object and debug information.
 
 A sibling of the ``manifest_*.py`` modules (see ``manifest.py``). Split out of
 ``manifest_evidence.py`` to keep that module under its test-file cap.
@@ -24,6 +24,21 @@ from __future__ import annotations
 from .bug_class_schema import BugClass
 
 PLATFORM_BUG_CLASSES: tuple[BugClass, ...] = (
+    BugClass(
+        id="platform.pdb_fieldlist_continuation_lost",
+        invariant=(
+            "A CodeView field list includes every member reachable through its "
+            "LF_INDEX records; a truncated continuation is a parse failure, "
+            "not a shorter successful list."
+        ),
+        fixed_by=(1876,),  # Established strict parsing of malformed continuations.
+        seed_tests=("tests/test_pdb_truncation_exhaustive.py",),
+        axes={
+            "record": ("struct", "enum"),
+            "chain": ("no link", "one link", "two links", "truncated link"),
+            "enum value": ("inline", "numeric leaf"),
+        },
+    ),
     BugClass(
         id="platform.version_floor_judged_from_nothing_not_baseline",
         invariant=(
