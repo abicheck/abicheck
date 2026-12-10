@@ -185,7 +185,8 @@ The `owner` rule took eight pairs to zero residual. What remains:
 - **`std::` template instantiations (25, 3 pairs)** — `shared_ptr`/
   `unique_ptr` members emitted weak into the library when the pimpl holder
   changed (`case80`, `case126`): a dependency's code, not this library's
-  surface; a candidate for a reasoned scope exclusion, not a finding.
+  surface. Closed 2026-12-10 as the `dependency_template_instantiation`
+  scope reason (below).
 - **Thunks (15, 4 pairs)**: closed 2026-12-09 — a `_ZTh`/`_ZTv`/`_ZTc`
   thunk is credited to the class it adjusts into, read with
   `model.export_entity_name.entity_name_components` (which peels the
@@ -229,6 +230,20 @@ The rest is the classes listed above minus the typedef entries: derived
 extension facts (67, mostly `case80`), ELF symbols (40: thunks and
 `std::` instantiations), declarations (19) and out-of-contract
 types/enums.
+
+**2026-12-10.** With thunk ownership (`owner` 89 → 104) and a third
+reason, `dependency_template_instantiation` — a *weak* ELF symbol whose
+owning class is a stdlib/runtime template (`std::shared_ptr<impl>`,
+`std::_Sp_counted_ptr_inplace<…>`), judged by the same
+`is_non_abi_surface_type` on the first two parsed name components; a
+strong (explicitly instantiated) copy, a weak→strong binding change, and
+any `std::` symbol of a C++ runtime library stay in scope:
+
+| | + scope | + thunks, instantiations |
+|---|---|---|
+| explained | 1252 | 1277 (named 1151, owner 104, kind_field 22) |
+| out of scope | 273 | 296 (+ `dependency_template_instantiation` 23) |
+| unexplained | 161 in 29 pairs | 113 in 25 pairs |
 
 ## Alternatives considered
 
