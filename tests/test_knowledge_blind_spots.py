@@ -19,6 +19,7 @@ import pytest
 from abicheck.checker import compare
 from abicheck.model import AbiSnapshot, Function, Visibility
 from abicheck.model.change_catalog.observability import EvidenceSource
+from abicheck.model.elf_facts import ElfMetadata
 from abicheck.model.knowledge import load_pack, parse_pack
 from abicheck.model.knowledge.rules import rules_digest
 from abicheck.policy.knowledge_blind_spots import (
@@ -126,7 +127,7 @@ def test_section_absent_when_nothing_is_blind():
 
 
 def _snap(ver: str, funcs: list[Function]) -> AbiSnapshot:
-    s = AbiSnapshot(library="libfoo.so", version=ver)
+    s = AbiSnapshot(library="libfoo.so", version=ver, elf=ElfMetadata())
     s.declarations.functions = funcs
     return s
 
@@ -160,16 +161,14 @@ def test_knowledge_never_changes_findings_or_verdict(old_funcs, new_funcs, monke
         assert f"`{spot['rule']}`" in md_with
     assert "(x86_64 only)" in md_with
     validate_instance(with_pack, load_compare_report_schema())
-    assert with_pack["knowledge"]["blind_spots"], "header-only run has blind spots"
+    assert with_pack["knowledge"]["blind_spots"], "binary-only run has blind spots"
 
     empty = parse_pack(
         {"schema_version": 1, "pack_digest": rules_digest([]), "rules": []}
     )
-    import abicheck.report.json_sections as js
-    import abicheck.report.markdown_compute as mc
+    import abicheck.report.policy_facts as pf
 
-    monkeypatch.setattr(js, "load_pack", lambda: empty)
-    monkeypatch.setattr(mc, "load_pack", lambda: empty)
+    monkeypatch.setattr(pf, "load_pack", lambda: empty)
     without = json.loads(to_json(result))
     assert "knowledge" not in without
     with_pack.pop("knowledge")
@@ -194,3 +193,26 @@ def test_markdown_row_names_missing_evidence_in_words():
         {"blind_spots": [{"rule": "r", "predicts": ["K"], "missing": ["BD", "D"]}]}
     )
     assert lines[-2] == "| `r` | `K` | build data + debug info |"
+
+
+@pytest.mark.parametrize(
+    ("tiers", "layers"),
+    [
+        (["header"], []),
+        ([], []),
+        (["header", "dwarf"], [{"layer": "L3_build", "status": "present"}]),
+    ],
+)
+def test_no_binary_means_no_section(tiers, layers):
+    """An API-level comparison (no binary either side) is out of scope, not blind."""
+    assert knowledge_section(load_pack(), tiers, layers) is None
+
+
+def test_api_level_compare_has_no_knowledge_key():
+    a = AbiSnapshot(library="libfoo.so", version="1")
+    a.declarations.functions = [_fn("a"), _fn("b")]
+    b = AbiSnapshot(library="libfoo.so", version="2")
+    b.declarations.functions = [_fn("a")]
+    report = json.loads(to_json(compare(a, b)))
+    assert "knowledge" not in report
+    assert report["verdict"] == "BREAKING"

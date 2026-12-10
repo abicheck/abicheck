@@ -1694,7 +1694,8 @@ present when either side carried it. `missing` is the smallest set of atoms
 that would let the run observe the cause. A blind spot is not a finding: it
 never changes the verdict or the exit code, and a clean result says nothing
 about the causes it lists. The key is absent when nothing is blind, for
-example when both sides carry DWARF.
+example when both sides carry DWARF, and on a comparison with no binary on
+either side, where binary-level causes are out of scope rather than blind.
 
 ### What is being checked — and what is not, and why
 

@@ -307,7 +307,10 @@ into a build failure, not a silent no-op.
    derives the run's evidence atoms from `evidence_tiers` and the collected
    `layer_coverage` rows (union over both sides, so the list is a lower
    bound), filters rules by platform, and reports each rule none of whose
-   configurations fits, with the smallest missing set. `knowledge` carries
+   configurations fits, with the smallest missing set. A run with no binary
+   on either side gets no section: binary causes are outside an API-level
+   comparison's scope, not blind spots of it. The decision reaches the
+   report through `report/policy_facts.py`, like every other policy fact. `knowledge` carries
    `pack_digest` (not a separate pack version: the digest identifies the
    rules). The arch condition is stated on the entry, not checked, because
    the report does not yet carry the binaries' machine.

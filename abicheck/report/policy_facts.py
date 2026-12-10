@@ -35,10 +35,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from ..model.knowledge import load_pack
 from ..policy.acknowledgment_breaks import accepted_break_ids as accepted_break_ids
 from ..policy.classification import evidence_status_for_result, impact_for
 from ..policy.evaluate import effective_kind_sets, evaluate
 from ..policy.gate_decision import gate_decision_for_result
+from ..policy.knowledge_blind_spots import knowledge_section
 from ..policy.reclassify import active_reclassify_rules
 from ..report_classifications import (
     ENVIRONMENT_DRIFT_KINDS as ENVIRONMENT_DRIFT_KINDS,
@@ -175,3 +177,8 @@ def reclassify_rules_in_effect(
 ) -> list[ReclassifyRuleProtocol]:
     """The reclassify rules not yet past their ``expires`` date on *today*."""
     return active_reclassify_rules(rules, today)
+
+
+def knowledge_for(result: DiffResult) -> dict[str, object] | None:
+    """The report's ``knowledge`` object (ADR-098 blind spots), or ``None``."""
+    return knowledge_section(load_pack(), result.evidence_tiers, result.layer_coverage)

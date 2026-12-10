@@ -97,7 +97,13 @@ def knowledge_section(
     evidence_tiers: Sequence[str],
     layer_coverage: Sequence[Mapping[str, object]],
 ) -> dict[str, object] | None:
-    """The report's ``knowledge`` object, or ``None`` when there is nothing to say."""
+    """The report's ``knowledge`` object, or ``None`` when there is nothing to say.
+
+    A run with no binary on either side is an API-level comparison: binary
+    causes are outside its scope, not blind spots of it, so it gets no section.
+    """
+    if EvidenceSource.B not in run_evidence(evidence_tiers, layer_coverage):
+        return None
     spots = blind_spots(
         pack,
         run_evidence(evidence_tiers, layer_coverage),
