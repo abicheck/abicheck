@@ -52,3 +52,19 @@ def test_a_dwarf_record_is_named_by_its_name() -> None:
     snap = _snap(_rec("ns::Impl"))
     surface = SimpleNamespace(public_types=set())
     assert _tool().nonpublic_type_identities([snap], [surface]) == {"ns::Impl"}
+
+
+def test_reachability_scoping_needs_typed_roots_on_every_side() -> None:
+    tool = _tool()
+
+    def surface(resolvable: bool, roots: bool) -> SimpleNamespace:
+        return SimpleNamespace(resolvable=resolvable, has_typed_roots=roots)
+
+    assert tool.reachability_scoping_available([surface(True, True)] * 2)
+    # an export-table-only side reaches nothing: no record may look private
+    assert not tool.reachability_scoping_available(
+        [surface(True, True), surface(True, False)]
+    )
+    assert not tool.reachability_scoping_available(
+        [surface(False, True), surface(True, True)]
+    )
