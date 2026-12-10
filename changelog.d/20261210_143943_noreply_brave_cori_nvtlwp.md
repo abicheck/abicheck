@@ -17,3 +17,9 @@
   ADR-095's list of layout-affecting compile switches is now read from the
   pack, plus an explicit unwitnessed residue (`-malign-double`). The set is
   unchanged, so findings are identical.
+- **Knowledge pack, third slice (ADR-098): blind spots.** The compare report
+  gains an optional `knowledge` object (report schema 7.13), and the Markdown
+  report a **Blind spots** table. It lists witnessed causes, such as
+  `-fshort-enums` or `-fpack-struct`, that the run's evidence cannot observe,
+  and the evidence that would observe each one (for example debug info or
+  build data). Report-only: findings, verdicts and exit codes are unchanged.

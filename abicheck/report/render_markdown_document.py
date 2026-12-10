@@ -110,6 +110,7 @@ from .edge_coverage_section import (
 # it always had, just resolved through this module-level import.
 from .export_resolution_markdown import render_export_resolution_section
 from .kind_rollup import KindRollup, render_kind_rollups
+from .knowledge_markdown import render_knowledge_section
 from .markdown_budget import (
     DEMANGLED_NAME_LIMIT,
     EXAMPLE_LIMIT,
@@ -580,6 +581,7 @@ def render_markdown_document(doc: ReportDocument) -> str:
         _contract_conflicts_section_from_mapping(d.get("contract_conflicts"))
     )
     lines += render_export_resolution_section(d.get("export_resolution"))
+    lines += render_knowledge_section(d.get("knowledge"))
     lines += render_policy_section(PolicySection(**d["policy"]))
     if d["recommendation"] is not None:
         lines += render_recommendation_section(

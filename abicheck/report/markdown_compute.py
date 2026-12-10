@@ -36,6 +36,8 @@ from typing import Any
 
 from ..checker_types import DiffResult
 from ..model.change import Change
+from ..model.knowledge import load_pack
+from ..policy.knowledge_blind_spots import knowledge_section
 from .analysis_caveats import analysis_caveats_for
 from .change_inventory import headline_hygiene_fields, unstamped
 from .disposition_audit import (
@@ -349,6 +351,9 @@ def build_markdown_document(
         "edge_coverage": _opt_asdict(compute_edge_coverage_section(result)),
         "contract_conflicts": _opt_asdict(compute_contract_conflicts_section(result)),
         "export_resolution": result.export_resolution,
+        "knowledge": knowledge_section(
+            load_pack(), result.evidence_tiers, result.layer_coverage
+        ),
         "policy": asdict(compute_policy_section(result, today=resolved_today)),
         "recommendation": (
             asdict(compute_recommendation_section(result))

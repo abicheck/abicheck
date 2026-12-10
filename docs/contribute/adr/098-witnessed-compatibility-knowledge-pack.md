@@ -1,10 +1,11 @@
 # ADR-098: Witnessed Compatibility Knowledge — abiforge Results Ship to abicheck as Data
 
 **Date:** 2026-12-10
-**Status:** Proposed — slices 1 and 2 implemented. Slice 1 added the pack shape, the
+**Status:** Proposed — slices 1 to 3 implemented. Slice 1 added the pack shape, the
 loader, catalog validation, toolchain scope and the exporter. Slice 2 added the witness
 campaign, four witnessed rules, and ADR-095's layout switches read from the pack.
-Verdicts, exit codes and reports are unchanged.
+Slice 3 added report-only blind spots (`compare_report.knowledge`, schema 7.13).
+Verdicts and exit codes are unchanged.
 
 ## Context
 
@@ -174,7 +175,7 @@ clang), the consumer outcome (`link_failure`) and the remedy. Its trigger is
 `finding_signature: {shape: glibcxx_dual_abi}`. The shape is a named matcher:
 detecting a remangled export family is code in `compare/glibcxx_dual_abi.py`
 and stays there, because a data table cannot express it. The rule gains a
-consumer in slice 3, through `probable_causes`.
+consumer in a later slice, through `probable_causes`.
 
 **`buildsource/abi_flags.py` (later).** Generating its ABI-relevant prefix
 list from the pack waits until the pack's flag rules cover that list's
@@ -302,7 +303,14 @@ into a build failure, not a silent no-op.
    empty committed pack, plus the `knowledge_export` skeleton.
 2. Migrate dual-ABI and ADR-095 (D7). Byte-identical goldens. *Done; see D7 for
    what moved and what stays code.*
-3. Blind spots (report-only).
+3. Blind spots (report-only). *Done:* `policy/knowledge_blind_spots.py`
+   derives the run's evidence atoms from `evidence_tiers` and the collected
+   `layer_coverage` rows (union over both sides, so the list is a lower
+   bound), filters rules by platform, and reports each rule none of whose
+   configurations fits, with the smallest missing set. `knowledge` carries
+   `pack_digest` (not a separate pack version: the digest identifies the
+   rules). The arch condition is stated on the entry, not checked, because
+   the report does not yet carry the binaries' machine.
 4. Prediction check from build-data (`BD`) flag deltas and toolchain deltas.
 5. Single-version hazard lint under `--no-baseline`.
 6. Compiler-version matrix campaign in abiforge (D8): pinned toolchain

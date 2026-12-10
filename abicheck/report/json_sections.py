@@ -39,7 +39,9 @@ if TYPE_CHECKING:
     from ..policy.severity import GateDecision, KindSets, SeverityConfig
 from ..checker import Change, DiffResult, Verdict
 from ..model.change import validate_check_id, validate_evidence_depth
+from ..model.knowledge import load_pack
 from ..policy.disposition_close import ledger_for
+from ..policy.knowledge_blind_spots import knowledge_section
 from ..report_summary import build_summary, surface_breakdown
 from ..root_cause_evidence import (
     entry_root_cause_evidence,
@@ -221,6 +223,13 @@ def add_evidence_fields(d: dict[str, object], result: DiffResult) -> None:
     # build-info/source facts were involved. Additive; lets CI tune mode choice.
     if getattr(result, "evidence_metrics", None):
         d["evidence_metrics"] = result.evidence_metrics
+    # Witnessed knowledge (ADR-098 D5/D6): causes this run's evidence cannot
+    # observe. Report-only; absent when there is nothing to say.
+    knowledge = knowledge_section(
+        load_pack(), result.evidence_tiers, result.layer_coverage
+    )
+    if knowledge is not None:
+        d["knowledge"] = knowledge
 
 
 def add_policy_overrides(

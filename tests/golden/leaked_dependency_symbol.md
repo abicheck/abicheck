@@ -47,6 +47,16 @@
 | new | `in_contract` (derived) | — | — | — | — | ownership_stamp[classified_declarations]: not_run (no_extraction_scope) |
 | new | `owned_by` (derived) | — | — | — | — | ownership_stamp[classified_declarations]: not_run (no_extraction_scope) |
 
+## Blind spots
+
+Compatibility causes witnessed by real compiler runs that this comparison's evidence cannot observe. They are not findings, and they do not change the verdict: a clean result says nothing about them.
+
+| Cause | Would show as | Add to observe |
+|---|---|---|
+| `layout.fpack-struct.record-size` | `TYPE_SIZE_CHANGED` | build data |
+| `layout.fshort-enums.enum-width` | `ENUM_UNDERLYING_SIZE_CHANGED`, `TYPE_SIZE_CHANGED` | debug info |
+| `layout.mms-bitfields.record-size` (x86_64 only) | `TYPE_SIZE_CHANGED` | build data |
+
 > **Policy**: `strict_abi`
 
 ## ⚠️ Deployment Risk Changes

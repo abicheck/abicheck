@@ -212,3 +212,5 @@ and public uses of a changed enumerator. A missing client input is explicit.
 **7.11** — added optional `input_provenance` and per-finding `export_binding_policy`. The latter records the original category, the source of the observed linkage, and the outcomes of binding selectors by their one-based policy position.
 
 **7.12** — added the optional top-level `export_resolution` object (`old`/`new`). It classifies each side's export table against that side's own resolved contract as `in_contract`, `internal` or `unresolved`. Unresolved exports are grouped by owning template or namespace, each group with the export-accounting reasons and a hint (what would let the contract place them). Additive optional key.
+
+**7.13** — added the optional top-level `knowledge` object (`pack_digest`, `evidence`, `blind_spots`). Each blind spot names a witnessed knowledge-pack rule whose predicted change kinds no evidence configuration available to the run can observe, with the smallest set of missing evidence atoms that would observe it (ADR-098 slice 3). Report-only: verdict and exit code are unchanged. Additive optional key.

@@ -63,6 +63,17 @@
 | new | `owned_by` (derived) | — | — | — | — | ownership_stamp[classified_declarations]: not_run (no_extraction_scope) |
 | new | `references` (resolved_join) | — | — | — | — | header_ast[dependency_headers,headers]: not_run (no_header_ast) |
 
+## Blind spots
+
+Compatibility causes witnessed by real compiler runs that this comparison's evidence cannot observe. They are not findings, and they do not change the verdict: a clean result says nothing about them.
+
+| Cause | Would show as | Add to observe |
+|---|---|---|
+| `cxx.glibcxx-dual-abi.remangle` | `GLIBCXX_DUAL_ABI_CHANGED` | binary |
+| `layout.fpack-struct.record-size` | `TYPE_SIZE_CHANGED` | binary + build data |
+| `layout.fshort-enums.enum-width` | `ENUM_UNDERLYING_SIZE_CHANGED`, `TYPE_SIZE_CHANGED` | binary + debug info |
+| `layout.mms-bitfields.record-size` (x86_64 only) | `TYPE_SIZE_CHANGED` | binary + build data |
+
 > **Policy**: `strict_abi`
 
 ## ❌ Breaking Changes
