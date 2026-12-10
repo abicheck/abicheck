@@ -645,6 +645,35 @@ def test_inline_namespace_move_covers_only_qualified_spellings() -> None:
 
 
 @pytest.mark.parametrize(
+    ("field", "old", "new", "rule"),
+    [
+        ("qualified_name_fact.value", "ns::v1::C", "ns::v2::C", "kind_field"),
+        ("qualified_name_fact.status", "present", "partial", None),
+        ("qualified_name", "ns::v1::C", "ns::v1::D", None),
+        ("qualified_name", None, "ns::v1::C", None),
+    ],
+)
+def test_inline_namespace_move_needs_a_scope_respelling(
+    field: str, old: object, new: object, rule: str | None
+) -> None:
+    change = _change("inline_namespace_moved", "__inline_namespace_move")
+    diff = SurfaceDifference(("types", "types", "type:ns::C"), field, old, new)
+    assert _rule(diff, change) == rule
+
+
+@pytest.mark.parametrize(
+    ("symbol", "owner"),
+    [
+        ("_ZN2ns1C1fIiEEvT_", "ns::C"),
+        ("_ZN2ns1C1gIiEESsT_", "ns::C"),
+        ("_ZN2ns3boxIfE4sizeEv", "ns::box<float>"),
+    ],
+)
+def test_template_function_owner_drops_the_return_type(symbol: str, owner: str) -> None:
+    assert owner in owner_names(_sym(symbol))
+
+
+@pytest.mark.parametrize(
     ("finding", "rule"),
     [
         ("__abicheck_ctor__mylib::ets(int_factory_t)", "owner"),

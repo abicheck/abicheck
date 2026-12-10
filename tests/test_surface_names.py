@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from hypothesis import given, strategies as st
 
-from abicheck.compare.surface_names import key_matches, name_key
+from abicheck.compare.surface_names import key_matches, name_key, strip_return_type
 
 
 @pytest.mark.parametrize(
@@ -23,6 +23,10 @@ from abicheck.compare.surface_names import key_matches, name_key
         ("ns::T::operator()(int)", ("ns", "T", "operator()")),
         ("ns::(anonymous namespace)::S", ("ns", "(anonymous namespace)", "S")),
         ("operators::Foo", ("operators", "Foo")),
+        ("ns::C::operator void (*)(int)()", ("ns", "C", "operator void(*)(int)")),
+        ("ns::C::operator void (*)(char)()", ("ns", "C", "operator void(*)(char)")),
+        ("ns::C::operator==(X const&) const", ("ns", "C", "operator==")),
+        ("A::operator new[](unsigned long)", ("A", "operator new[]")),
         ("operator_x::y", ("operator_x", "y")),
         ("", ()),
     ],
@@ -82,3 +86,21 @@ class TestNameKeyMatchingContract:
     @given(_SCOPES, _IDENT)
     def test_a_longer_name_never_matches(self, parts: list[str], extra: str) -> None:
         assert not _matches("::".join(parts), "::".join([extra, *parts]))
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("void ns::C::f<int>(int)", "ns::C::f<int>(int)"),
+        (
+            "std::basic_string<char, std::char_traits<char> > ns::g<int>(int)",
+            "ns::g<int>(int)",
+        ),
+        ("ns::C::operator new(unsigned long)", "ns::C::operator new(unsigned long)"),
+        ("ns::C::operator int<int>()", "ns::C::operator int<int>()"),
+        ("(anonymous namespace)::S::f()", "(anonymous namespace)::S::f()"),
+        ("ns::f(int)", "ns::f(int)"),
+    ],
+)
+def test_strip_return_type(text: str, name: str) -> None:
+    assert strip_return_type(text) == name

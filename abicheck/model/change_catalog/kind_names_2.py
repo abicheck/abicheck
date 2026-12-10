@@ -635,6 +635,6 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     (
         "PARAM_DEFAULT_VALUE_ADDED",
         "param_default_value_added",
-        "a parameter gained a default argument: call sites may now omit it; existing source and binaries are unaffected -> COMPATIBLE",
+        "a parameter gained a default argument: call sites may now omit it; binaries are unaffected, and existing source still compiles unless the shortened call becomes ambiguous with another overload -> COMPATIBLE",
     ),
 )

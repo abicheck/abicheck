@@ -53,7 +53,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from abicheck.compare.surface_delta import SurfaceDifference, entity_names
-from abicheck.compare.surface_names import NameKey, key_matches, keys_of, name_key
+from abicheck.compare.surface_names import (
+    NameKey,
+    key_matches,
+    keys_of,
+    name_key,
+    strip_return_type,
+)
 from abicheck.demangle import demangle
 from abicheck.model.change_catalog.assembled import REGISTRY
 from abicheck.model.change_catalog.dimensions import ChangeEntity
@@ -174,9 +180,14 @@ KIND_FIELD_COVERAGE: Mapping[str, tuple[tuple[str, str], ...]] = {
     # record's qualified spelling.
     "inline_namespace_moved": (
         ("types", "types.qualified_name"),
-        ("types", "types.qualified_name_fact"),
+        ("types", "types.qualified_name_fact.value"),
     ),
 }
+
+#: Kinds whose batch finding explains a field only when the change is a
+#: respelling of the same entity (``_is_scope_respelling``), never a fact's
+#: status or an unrelated value in the same field.
+_RESPELLING_KINDS = frozenset({"inline_namespace_moved"})
 
 
 @dataclass(frozen=True)
@@ -308,7 +319,7 @@ def _demangled_key(label: str) -> NameKey:
     if cxx_class_artifact_kind(label) is not None:
         return ()
     text = demangle(label)
-    return name_key(text) if text and text != label else ()
+    return name_key(strip_return_type(text)) if text and text != label else ()
 
 
 #: Fields whose value is a type spelling: a finding about that type (a
@@ -360,9 +371,19 @@ def _field_components(diff: SurfaceDifference) -> list[str]:
     return parts
 
 
+def _is_scope_respelling(diff: SurfaceDifference) -> bool:
+    """Old and new spell the same leaf name in different scopes."""
+    if not (isinstance(diff.old, str) and isinstance(diff.new, str)):
+        return False
+    old, new = name_key(diff.old), name_key(diff.new)
+    return bool(old) and bool(new) and old != new and old[-1] == new[-1]
+
+
 def _kind_covers(kinds: frozenset[str], diff: SurfaceDifference) -> bool:
     location = _field_components(diff)
     for kind in kinds:
+        if kind in _RESPELLING_KINDS and not _is_scope_respelling(diff):
+            continue
         for section, field in KIND_FIELD_COVERAGE.get(kind, ()):
             covered = field.split(".")
             if diff.section == section and location[: len(covered)] == covered:
@@ -429,8 +450,8 @@ def _traits_explained_by_ctor(
     return entry is not None and name_key(entry[1]) in ctor_owner_keys
 
 
-def _keys_in(name: str | None, names: Collection[str]) -> bool:
-    return name is not None and name_key(name) in keys_of(names)
+def _keys_in(name: str | None, keys: frozenset[NameKey]) -> bool:
+    return name is not None and name_key(name) in keys
 
 
 def _is_benign_osabi_change(diff: SurfaceDifference) -> bool:
@@ -448,7 +469,7 @@ def _scope_reason(
     exclude_stdlib_namespaces: bool,
     typedef_surface: Collection[str] | None,
     nonpublic_types: Collection[str] | None = None,
-    uninstantiated_specializations: Collection[str] | None = None,
+    specialization_keys: frozenset[NameKey] = frozenset(),
 ) -> str | None:
     if _is_weak_dependency_instantiation(
         diff, exclude_stdlib_namespaces=exclude_stdlib_namespaces
@@ -459,13 +480,11 @@ def _scope_reason(
     if _is_benign_osabi_change(diff):
         return "benign_elf_osabi"
     if (
-        uninstantiated_specializations
+        specialization_keys
         and diff.new is None
         and (
-            _keys_in(scope_subject(diff), uninstantiated_specializations)
-            or any(
-                _keys_in(o, uninstantiated_specializations) for o in owner_names(diff)
-            )
+            _keys_in(scope_subject(diff), specialization_keys)
+            or any(_keys_in(o, specialization_keys) for o in owner_names(diff))
         )
     ):
         return "specialization_not_instantiated"
@@ -521,6 +540,7 @@ def classify_coverage(
     named_keys = keys_of(named)
     record_keys = keys_of(record_finding_names(change_list))
     ctor_owner_keys = keys_of(o for o in (synthetic_ctor_owner(n) for n in named) if o)
+    specialization_keys = keys_of(uninstantiated_specializations or ())
     kinds = frozenset(_kind_value(c) for c in change_list)
     out: list[Coverage] = []
     for diff in differences:
@@ -541,7 +561,7 @@ def classify_coverage(
                 exclude_stdlib_namespaces=exclude_stdlib_namespaces,
                 typedef_surface=typedef_surface,
                 nonpublic_types=nonpublic_types,
-                uninstantiated_specializations=uninstantiated_specializations,
+                specialization_keys=specialization_keys,
             )
             out.append(Coverage(diff, "scope" if reason else None, reason))
             continue

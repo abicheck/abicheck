@@ -369,11 +369,14 @@ SYMBOLS_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "param_default_value_added",
         _C,
-        impact="A parameter gained a default argument. Source may now omit "
-        "it at a call site; source that passes it still compiles, and an "
-        "already-compiled consumer is unaffected because a default is "
-        "substituted at the caller's compile time. Reported so an added "
-        "default is visible API evolution, as its removal and change are.",
+        impact="A parameter gained a default argument. Source that passes it "
+        "still compiles, and an already-compiled consumer is unaffected "
+        "because a default is substituted at the caller's compile time. "
+        "Source may now omit it, but a call that omits it can become "
+        "ambiguous when another overload also matches the shortened call "
+        "(void f(int); plus void f(int, int = 0) makes f(1) ambiguous). "
+        "Reported so an added default is visible API evolution, as its "
+        "removal and change are.",
         description_template="Parameter default added: {name} param {detail}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
