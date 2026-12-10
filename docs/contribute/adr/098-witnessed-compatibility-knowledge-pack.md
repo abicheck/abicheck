@@ -213,9 +213,12 @@ slice 6.
 
 ## Worked rules from existing abiforge models
 
-These examples show the schema against real witnesses; their `oracle.witnesses`
-are omitted because the exporter fills them. The receipt ids are left
-blank until `knowledge_export` exists.
+These examples show the rule shape against existing abiforge models. They are
+proposals, not pack entries: the `-fabi-version` and `-mabi` rules have no
+witness probe yet, so `knowledge_export` would refuse them (D2), and their
+`oracle.witnesses` stay empty until a probe is added to
+`abiforge/run/knowledge_witness.py`. The `-fshort-enums` cause is already in
+the pack as `layout.fshort-enums.enum-width`, witnessed as shown in its entry.
 
 ```yaml
 - id: gcc.fabi-version.vector-mangling
@@ -253,7 +256,11 @@ blank until `knowledge_export` exists.
   conditions: {surface_has: [unfixed_enum_in_layout]}
   predicts: [ENUM_UNDERLYING_SIZE_CHANGED, TYPE_SIZE_CHANGED]
   observable_at: ["{B,D}"]                       # ENUM_UNDERLYING_SIZE_CHANGED needs D
-  oracle: {consumer_outcome: runtime_divergence}
+  oracle:
+    consumer_outcome: runtime_divergence
+    witnesses:                                   # as exported into pack.json
+      - {receipt: knowledge, family: gcc, version: "13.3.0", probe: fshort-enums}
+      - {receipt: knowledge, family: clang, version: "18.1.3", probe: fshort-enums}
   remedy: "Give the enum a fixed underlying type, or keep the flag identical across releases."
 ```
 
