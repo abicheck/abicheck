@@ -8,8 +8,8 @@ import subprocess
 import pytest
 
 from abicheck.diff_types import _diff_enums
+from abicheck.extract.headers.unnamed_enums import unnamed_enumerators
 from abicheck.model import AbiSnapshot, EnumMember
-from abicheck.model.unnamed_enums import unnamed_enumerators
 from abiforge.model.single_factors import HEADERS
 from tests._abicheck_subprocess import abicheck_command
 
