@@ -40,6 +40,7 @@ from .compare.record_layout import (
     record_layout_index,
 )
 from .compare.template_instance_absence import TemplateInstanceAbsence
+from .compare.type_map_pair import comparable_record_surfaces
 from .compare.typedefs import (
     diff_typedefs,
     is_version_stamped_typedef as is_version_stamped_typedef,
@@ -242,20 +243,20 @@ def _removals_are_unconfirmed(
 @registry.detector("types")
 def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     changes: list[Change] = []
-    # ALL types (incl. unions) for size/alignment/base/vtable; unions' TYPE_FIELD_* is _diff_unions()'.
     excl = _exclude_stdlib_namespaces(old, new)
     directly_referenced = _directly_referenced(old, new)
     od, nd = old.declarations, new.declarations
+    old_surface, new_surface = comparable_record_surfaces(old, new)
     old_map = _build_type_map(
         t
-        for t in od.types
+        for t in old_surface
         if _is_abi_surface_type(
             t, exclude_stdlib=excl, directly_referenced=directly_referenced
         )
     )
     new_map = _build_type_map(
         t
-        for t in nd.types
+        for t in new_surface
         if _is_abi_surface_type(
             t, exclude_stdlib=excl, directly_referenced=directly_referenced
         )
@@ -265,8 +266,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     absence = TemplateInstanceAbsence(new, old)
     old_funcs = old.function_map
     new_funcs = new.function_map
-    # Unfiltered (unlike old_map/new_map above) so a private/internal base
-    # class still resolves when _transitive_bases walks the hierarchy for
+    # Keep private bases resolvable when _transitive_bases walks the hierarchy for
     # vtable_slot_is_override_reuse() (as diff_symbols._diff_functions does).
     old_types = _build_type_map(t for t in od.types)
     new_types = _build_type_map(t for t in nd.types)

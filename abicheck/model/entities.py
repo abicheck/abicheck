@@ -196,8 +196,8 @@ class RecordType:
     # *names*/*types* are still real public surface, but it has no fixed
     # layout for any one instantiation — detectors that need real
     # size/offset data (e.g. DWARF layout backfill's name-based matching)
-    # must not treat it as an ordinary type. False for every non-clang
-    # producer (castxml/DWARF never emit an uninstantiated pattern this way).
+    # must not treat it as an ordinary type. Older CastXML and DWARF omit
+    # uninstantiated patterns.
     is_template_pattern: bool = False
     # True when *every* entry in `fields` was flattened up from an anonymous
     # struct/union member by the clang header backend (clang emits an

@@ -130,6 +130,7 @@ from ...model import (
     Variable,
     replace_with_fact_sync,
 )
+from ...model.castxml_source_contract import PATTERN_INVENTORY
 from ...model.identity import EntityId, with_mangled_name
 from ...model.synthetic_key import (
     is_synthetic_ctor_key,
@@ -502,11 +503,24 @@ def merge_snapshots(castxml_snap: AbiSnapshot, clang_snap: AbiSnapshot) -> AbiSn
         ctor_dtor_entity_id_rewrites,
     )
 
+    native_contracts = castxml_snap.castxml_source_contracts
+    castxml_types = castxml_snap.declarations.types
+    castxml_pattern_ids: set[EntityId] = set()
+    if native_contracts is not None and PATTERN_INVENTORY in native_contracts:
+        # Clang owns the hybrid pattern inventory and its spelling.
+        native_contracts = dict(native_contracts)
+        native_contracts.pop(PATTERN_INVENTORY)
+        castxml_pattern_ids = {
+            rec.entity_id
+            for rec in castxml_types
+            if rec.is_template_pattern and rec.entity_id is not None
+        }
+        castxml_types = [rec for rec in castxml_types if not rec.is_template_pattern]
     merged_types = [
         _merge_record_type(t, clang_types_by_key.get(type_map_key(t)), provenance)
-        for t in castxml_snap.declarations.types
+        for t in castxml_types
     ]
-    castxml_type_keys = {type_map_key(t) for t in castxml_snap.declarations.types}
+    castxml_type_keys = {type_map_key(t) for t in castxml_types}
     clang_only_types = [
         t for t in clang_decls.types if type_map_key(t) not in castxml_type_keys
     ]
@@ -599,6 +613,15 @@ def merge_snapshots(castxml_snap: AbiSnapshot, clang_snap: AbiSnapshot) -> AbiSn
     castxml_semantic_ir = rewrite_semantic_ir_entity_ids(
         castxml_snap.canonical_ir, ctor_dtor_entity_id_rewrites
     )
+    if castxml_pattern_ids and castxml_semantic_ir is not None:
+        castxml_semantic_ir = replace(
+            castxml_semantic_ir,
+            occurrences={
+                key: entity
+                for key, entity in castxml_semantic_ir.occurrences.items()
+                if key.entity_id not in castxml_pattern_ids
+            },
+        )
     merged_ir, ir_conflicts = merge_semantic_ir(castxml_semantic_ir, clang_semantic_ir)
     # `merged.constants` deliberately stays castxml-only (see that field's
     # own comment below) -- `merged_constant_entity_ids` is exactly its
@@ -679,7 +702,7 @@ def merge_snapshots(castxml_snap: AbiSnapshot, clang_snap: AbiSnapshot) -> AbiSn
             else castxml_snap.lambda_call_kinds
         ),
         enum_using_bindings=castxml_snap.enum_using_bindings,
-        castxml_source_contracts=castxml_snap.castxml_source_contracts,
+        castxml_source_contracts=native_contracts,
         module_reexports=castxml_snap.module_reexports
         if castxml_snap.module_reexports is not None
         else clang_snap.module_reexports,

@@ -39,16 +39,16 @@ RECORD_EXTENSION_ROWS: tuple[FactRow, ...] = (
     FactRow(
         "RecordType",
         "anonymous_aggregates",
-        _NONE,
         _PARTIAL,
-        note="Clang records the grouping of supported injected anonymous members.",
+        _PARTIAL,
+        note="Both frontends record supported injected anonymous-aggregate groups.",
     ),
     FactRow(
         "RecordType",
         "cxx_friend_templates",
-        _NONE,
         _PARTIAL,
-        note="Clang reads supported friend template grants from its JSON AST.",
+        _PARTIAL,
+        note="Clang reads supported class-template grants from JSON. CastXML reads friend template references when the XML producer reports them.",
     ),
     FactRow(
         "RecordType",
