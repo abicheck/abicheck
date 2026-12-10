@@ -22,6 +22,7 @@ into ``FACT_ROWS`` there, in order.
 
 from __future__ import annotations
 
+from backend_capability_extension_rows import RECORD_EXTENSION_ROWS
 from backend_capability_model import (
     _COMPANION,
     _FULL,
@@ -37,43 +38,7 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     # ── RecordType ─────────────────────────────────────────────────────────
     FactRow("RecordType", "name", _FULL, _FULL),
     FactRow("RecordType", "kind", _FULL, _FULL),
-    FactRow(
-        "RecordType",
-        "embedded_aggregates",
-        _PARTIAL,
-        _PARTIAL,
-        note="Both parsers preserve supported named members of embedded aggregates.",
-    ),
-    FactRow(
-        "RecordType",
-        "anonymous_aggregates",
-        _NONE,
-        _PARTIAL,
-        note="Clang records the grouping of supported injected anonymous members.",
-    ),
-    FactRow(
-        "RecordType",
-        "cxx_friend_templates",
-        _NONE,
-        _PARTIAL,
-        note="Clang reads supported friend template grants from its JSON AST.",
-    ),
-    FactRow(
-        "RecordType",
-        "instantiated_base_patterns",
-        _NONE,
-        _PARTIAL,
-        hybrid_backfilled=True,
-        note="Clang resolves selected base patterns when the AST and compiler witness establish their identity.",
-    ),
-    FactRow(
-        "RecordType",
-        "witnessed_base_members",
-        _NONE,
-        _PARTIAL,
-        hybrid_backfilled=True,
-        note="Clang records public members witnessed in supported instantiated bases.",
-    ),
+    *RECORD_EXTENSION_ROWS,
     FactRow(
         "RecordType",
         "size_bits",

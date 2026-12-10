@@ -22,6 +22,7 @@ RecordType-and-later rows live in ``backend_capability_rows_records``.
 
 from __future__ import annotations
 
+from backend_capability_extension_rows import VARIABLE_AGGREGATE_ROW
 from backend_capability_model import (
     _COMPANION,
     _DYNSYM,
@@ -441,13 +442,7 @@ LEADING_ROWS: tuple[FactRow, ...] = (
     ),
     # ── Variable ───────────────────────────────────────────────────────────
     FactRow("Variable", "name", _FULL, _FULL),
-    FactRow(
-        "Variable",
-        "embedded_aggregate",
-        _PARTIAL,
-        _PARTIAL,
-        note="Both parsers preserve members of supported unnamed aggregate variable types.",
-    ),
+    VARIABLE_AGGREGATE_ROW,
     FactRow(
         "Variable",
         "explicit_instantiation_fact",
