@@ -22,6 +22,9 @@ from ....workflows.client_matrix import ClientProfile, run_client_matrix
 
 #: The matrix decision written beside the per-client reports.
 GATE_FILE = "gate.json"
+
+#: Environment variable whose value compare-clients copies into gate.json.
+GATE_RUN_ID_ENV = "ABICHECK_GATE_RUN_ID"
 _GATE_TEXT = {
     PASS: "pass — no blocking findings",
     APPROVED_BREAK: "pass with an approved ABI/API break (see the reports)",
@@ -145,7 +148,13 @@ def compare_clients(
         expected,
         allow_breaking=allow_breaking,
     )
-    gate_path.write_text(json.dumps(gate.to_dict(), indent=2) + "\n", encoding="utf-8")
+    gate_doc = gate.to_dict()
+    # A caller (the compare-clients Action) can tag the gate with a token of
+    # its own run, so it never mistakes a gate.json left by an earlier run.
+    run_id = os.environ.get(GATE_RUN_ID_ENV)
+    if run_id:
+        gate_doc["run_id"] = run_id
+    gate_path.write_text(json.dumps(gate_doc, indent=2) + "\n", encoding="utf-8")
     _write_summary(clients, codes, reports, gate)
     click.echo(f"Client matrix gate: {gate.status} (exit {gate.code})", err=True)
     for result in gate.clients:

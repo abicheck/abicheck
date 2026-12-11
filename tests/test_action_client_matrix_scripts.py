@@ -70,20 +70,21 @@ def _run(script: Path, args: list[str], tmp_path: Path, **env: str):
     return proc, out.read_text().splitlines(), calls.read_text().splitlines()
 
 
+# What compare-clients writes: the status plus the run token it was handed.
+_GATE = (
+    'printf \'{"status": "%s", "run_id": "%%s"}\' "$ABICHECK_GATE_RUN_ID"'
+    ' > "$REPORTS/gate.json"'
+)
+
+
 @pytest.mark.parametrize(
     ("fake", "code", "gate"),
     [
-        ('echo \'{"status": "pass"}\' > "$REPORTS/gate.json"', 0, "pass"),
-        (
-            'echo \'{"status": "pass_with_approved_break"}\' > "$REPORTS/gate.json"',
-            0,
-            "pass_with_approved_break",
-        ),
-        (
-            'echo \'{"status": "fail_break"}\' > "$REPORTS/gate.json"; exit 4',
-            4,
-            "fail_break",
-        ),
+        (_GATE % "pass", 0, "pass"),
+        (_GATE % "pass_with_approved_break", 0, "pass_with_approved_break"),
+        (_GATE % "fail_break" + "; exit 4", 4, "fail_break"),
+        # A gate without this run's token (e.g. one an older CLI wrote).
+        ('echo \'{"status": "pass"}\' > "$REPORTS/gate.json"', 0, "fail"),
         ("exit 64", 64, "fail"),  # preflight refusal: no gate written
         ('echo "{" > "$REPORTS/gate.json"; exit 1', 1, "fail"),  # unreadable gate
     ],
@@ -119,6 +120,23 @@ def test_stale_gate_is_neither_published_nor_deleted(tmp_path):
     assert output == ["gate=fail"]
     assert json.loads(caller_file.read_text())["status"] == "pass"
     assert calls == [f"compare-clients sdk {caller_file}"]
+
+
+def test_future_dated_stale_gate_is_not_published(tmp_path):
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    stale = reports / "gate.json"
+    stale.write_text(json.dumps({"status": "pass", "run_id": "earlier-run"}))
+    future = 4_000_000_000  # year 2096: newer than any marker would be
+    os.utime(stale, (future, future))
+    proc, output, _ = _run(
+        RUN,
+        [str(_stub(tmp_path)), str(reports), "sdk", "m.yml"],
+        tmp_path,
+        FAKE_ABICHECK="exit 1",  # e.g. the matrix failed to load
+    )
+    assert proc.returncode == 1
+    assert output == ["gate=fail"]
 
 
 def test_reusable_plugin_skips_its_headers(tmp_path):

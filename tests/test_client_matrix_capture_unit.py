@@ -494,6 +494,7 @@ def test_compare_clients_gate_exit_and_summary(
     )
     summary = root / "summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setenv("ABICHECK_GATE_RUN_ID", f"run-{status}")
     args = [str(sdk), str(root / "m.yml"), "--reports", str(reports)]
     result = CliRunner().invoke(
         compare_clients, args + (["--allow-breaking"] if allow else [])
@@ -501,6 +502,7 @@ def test_compare_clients_gate_exit_and_summary(
     assert result.exit_code == expected_exit, result.output
     gate = json.loads((reports / "gate.json").read_text())
     assert gate["status"] == status
+    assert gate["run_id"] == f"run-{status}"  # the Action's freshness token
     assert f"Client matrix gate: {status}" in result.output
     text = summary.read_text()
     assert "**Gate:**" in text
