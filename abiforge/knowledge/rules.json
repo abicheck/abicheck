@@ -6,6 +6,9 @@
         "flag": "-fpack-struct",
         "spellings": [
           "-fpack-struct"
+        ],
+        "build_options": [
+          "struct_packing"
         ]
       }
     },
@@ -51,6 +54,9 @@
         "spellings": [
           "-fshort-enums",
           "-fno-short-enums"
+        ],
+        "build_options": [
+          "enum_size"
         ]
       }
     },
@@ -97,6 +103,10 @@
       "flag_delta": {
         "flag": "-mms-bitfields",
         "spellings": [
+          "-mms-bitfields",
+          "-mno-ms-bitfields"
+        ],
+        "build_options": [
           "-mms-bitfields",
           "-mno-ms-bitfields"
         ]

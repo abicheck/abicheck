@@ -44,7 +44,12 @@ _WITNESS_KEYS: Final = frozenset({"receipt", "family", "version", "probe"})
 
 
 def _check_flag_delta(body: Mapping[str, Any], where: str) -> None:
-    """A flag_delta names its option and, optionally, every spelling of it."""
+    """A flag_delta names its option and, optionally, every spelling of it.
+
+    ``build_options`` are the keys under which build data records the option
+    (``struct_packing`` for ``-fpack-struct``); a recorded change to one of
+    them is what triggers the rule's prediction.
+    """
     flag = body.get("flag")
     if not isinstance(flag, str) or not flag.startswith("-"):
         raise KnowledgePackError(f"{where}: flag_delta needs a flag starting with '-'")
@@ -56,6 +61,13 @@ def _check_flag_delta(body: Mapping[str, Any], where: str) -> None:
     ):
         raise KnowledgePackError(
             f"{where}: flag_delta spellings must be options and include the flag"
+        )
+    options = body.get("build_options", [])
+    if not isinstance(options, list) or not all(
+        isinstance(o, str) and o for o in options
+    ):
+        raise KnowledgePackError(
+            f"{where}: flag_delta build_options must be non-empty option keys"
         )
 
 

@@ -1,15 +1,18 @@
 # Copyright 2026 Nikolay Petrov
 # SPDX-License-Identifier: Apache-2.0
-"""Markdown section: witnessed causes this run's evidence cannot observe
-(the report's ``knowledge`` object, schema 7.13).
+"""Markdown sections for the report's ``knowledge`` object (schema 7.14):
+predictions from recorded build-flag changes, and witnessed causes this run's
+evidence cannot observe.
 
-Formats already-structured values and decides nothing: which causes are
-blind is :mod:`abicheck.policy.knowledge_blind_spots`'s decision.
+Formats already-structured values and decides nothing: outcomes are
+:mod:`abicheck.policy.knowledge_predictions`'s decision and blind spots are
+:mod:`abicheck.policy.knowledge_blind_spots`'s.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
 
 __all__ = ["render_knowledge_section"]
 
@@ -23,10 +26,63 @@ _ATOM_NAMES: Mapping[str, str] = {
 }
 
 
+def _atoms(values: Any) -> str:
+    return " + ".join(_ATOM_NAMES.get(str(a), str(a)) for a in values or [])
+
+
+def _cause(entry: Mapping[str, Any]) -> str:
+    arch = entry.get("arch")
+    return f"`{entry['rule']}`" + (f" ({', '.join(arch)} only)" if arch else "")
+
+
+def _outcome(item: Mapping[str, Any]) -> str:
+    outcome = item.get("outcome")
+    if outcome == "confirmed":
+        return "observed"
+    if outcome == "not_observed":
+        return "not observed: no affected type surfaced"
+    return f"cannot be observed here: add {_atoms(item.get('missing'))}"
+
+
+def _change(c: Mapping[str, Any]) -> str:
+    old = c.get("old") or "not set"
+    new = c.get("new") or "not set"
+    return f"`{c['option']}`: {old} → {new}"
+
+
+def _render_predictions(data: Mapping[str, Any]) -> list[str]:
+    preds = [p for p in data.get("predictions") or [] if isinstance(p, Mapping)]
+    if not preds:
+        return []
+    lines = [
+        "## Predictions vs observations",
+        "",
+        "Build data shows a flag change whose effect real compiler runs "
+        "witnessed. Each row says what that change should cause and whether "
+        "this comparison shows it. These rows are not findings and do not "
+        "change the verdict.",
+        "",
+        "| Cause | Build change | Predicted | Outcome |",
+        "|---|---|---|---|",
+    ]
+    for p in preds:
+        changes = "; ".join(_change(c) for c in p["build_changes"])
+        for item in p["predicted"]:
+            lines.append(
+                f"| {_cause(p)} | {changes} | `{item['kind']}` | {_outcome(item)} |"
+            )
+    lines.append("")
+    return lines
+
+
 def render_knowledge_section(data: object) -> list[str]:
-    """The ``## Blind spots`` section, or nothing without blind spots."""
+    """The ``## Predictions vs observations`` and ``## Blind spots`` sections."""
     if not isinstance(data, Mapping):
         return []
+    return _render_predictions(data) + _render_blind_spots(data)
+
+
+def _render_blind_spots(data: Mapping[str, Any]) -> list[str]:
     spots = [s for s in data.get("blind_spots") or [] if isinstance(s, Mapping)]
     if not spots:
         return []
@@ -41,10 +97,7 @@ def render_knowledge_section(data: object) -> list[str]:
         "|---|---|---|",
     ]
     for s in spots:
-        add = " + ".join(_ATOM_NAMES.get(str(a), str(a)) for a in s["missing"])
-        arch = s.get("arch")
-        cause = f"`{s['rule']}`" + (f" ({', '.join(arch)} only)" if arch else "")
         kinds = ", ".join(f"`{k}`" for k in s["predicts"])
-        lines.append(f"| {cause} | {kinds} | {add} |")
+        lines.append(f"| {_cause(s)} | {kinds} | {_atoms(s['missing'])} |")
     lines.append("")
     return lines

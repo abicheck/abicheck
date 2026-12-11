@@ -18,8 +18,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 
+from abicheck.model.change import Change
 from abicheck.model.change_catalog.observability import EvidenceConfig, EvidenceSource
-from abicheck.model.knowledge import KnowledgePack, Rule
+from abicheck.model.knowledge import KnowledgePack
+from abicheck.policy.knowledge_predictions import applies, predictions
 
 #: ``evidence_tiers`` entries -> evidence atoms (``dwarf_advanced`` implies ``dwarf``).
 _TIER_ATOMS: Mapping[str, EvidenceSource] = {
@@ -60,11 +62,6 @@ def _spell(cfg: EvidenceConfig) -> str:
     return "{" + ",".join(sorted(s.value for s in cfg)) + "}"
 
 
-def _applies(rule: Rule, platforms: frozenset[str]) -> bool:
-    named = rule.conditions.get("platform", ())
-    return not named or not platforms or bool(platforms & set(named))
-
-
 def blind_spots(
     pack: KnowledgePack, evidence: EvidenceConfig, platforms: frozenset[str]
 ) -> list[dict[str, object]]:
@@ -75,7 +72,7 @@ def blind_spots(
     """
     out: list[dict[str, object]] = []
     for rule in pack.rules:
-        if not _applies(rule, platforms):
+        if not applies(rule, platforms):
             continue
         if any(cfg <= evidence for cfg in rule.observable_at):
             continue
@@ -96,25 +93,27 @@ def knowledge_section(
     pack: KnowledgePack,
     evidence_tiers: Sequence[str],
     layer_coverage: Sequence[Mapping[str, object]],
+    recorded: Iterable[Change] = (),
 ) -> dict[str, object] | None:
     """The report's ``knowledge`` object, or ``None`` when there is nothing to say.
 
-    A run with no binary on either side is an API-level comparison: binary
-    causes are outside its scope, not blind spots of it, so it gets no section.
+    *recorded* is every change the comparison recorded, whatever its
+    disposition, so a suppressed build-flag finding still triggers its
+    prediction. A run with no binary on either side is an API-level
+    comparison: binary causes are outside its scope, not blind spots of it,
+    so it gets no section.
     """
-    if EvidenceSource.B not in run_evidence(evidence_tiers, layer_coverage):
+    evidence = run_evidence(evidence_tiers, layer_coverage)
+    if EvidenceSource.B not in evidence:
         return None
-    spots = blind_spots(
-        pack,
-        run_evidence(evidence_tiers, layer_coverage),
-        run_platforms(evidence_tiers),
-    )
-    if not spots:
+    platforms = run_platforms(evidence_tiers)
+    spots = blind_spots(pack, evidence, platforms)
+    predicted = predictions(pack, recorded, evidence, platforms)
+    if not spots and not predicted:
         return None
     return {
         "pack_digest": pack.pack_digest,
-        "evidence": sorted(
-            s.value for s in run_evidence(evidence_tiers, layer_coverage)
-        ),
+        "evidence": sorted(s.value for s in evidence),
         "blind_spots": spots,
+        "predictions": predicted,
     }

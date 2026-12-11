@@ -91,7 +91,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["pack_digest", "evidence", "blind_spots"],
-      "description": "Schema 7.13: witnessed compatibility knowledge applied to this run (ADR-098). `blind_spots` lists knowledge-pack causes whose predicted change kinds no evidence configuration available to this run can observe; `missing` names the smallest set of absent evidence atoms that would observe one. Report-only: never adds, removes or reclassifies a finding and never affects the verdict or exit code. Absent when there is nothing to report.",
+      "description": "Schema 7.13: witnessed compatibility knowledge applied to this run (ADR-098). `blind_spots` lists knowledge-pack causes whose predicted change kinds no evidence configuration available to this run can observe; `missing` names the smallest set of absent evidence atoms that would observe one. Report-only: never adds, removes or reclassifies a finding and never affects the verdict or exit code. Schema 7.14 adds `predictions`: for each rule whose build-data option change was recorded (under any disposition), each predicted change kind with outcome `confirmed` (a finding of that kind was recorded), `not_observed` (observable here, none recorded: the flag changes only the types it affects, so this does not contradict the rule) or `unobservable_here` (no observing evidence configuration fits this run; `missing` names the smallest addition). Absent when there is nothing to report.",
       "properties": {
         "pack_digest": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
         "evidence": {"type": "array", "items": {"enum": ["B", "D", "H", "BD", "S", "G"]}},
@@ -106,6 +106,46 @@
               "predicts": {"type": "array", "items": {"type": "string"}},
               "observable_at": {"type": "array", "items": {"type": "string"}},
               "missing": {"type": "array", "minItems": 1, "items": {"enum": ["B", "D", "H", "BD", "S", "G"]}},
+              "arch": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "predictions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule", "flag", "build_changes", "predicted"],
+            "properties": {
+              "rule": {"type": "string"},
+              "flag": {"type": "string"},
+              "build_changes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["option", "old", "new"],
+                  "properties": {
+                    "option": {"type": "string"},
+                    "old": {"type": ["string", "null"]},
+                    "new": {"type": ["string", "null"]}
+                  }
+                }
+              },
+              "predicted": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "outcome"],
+                  "properties": {
+                    "kind": {"type": "string"},
+                    "outcome": {"enum": ["confirmed", "not_observed", "unobservable_here"]},
+                    "missing": {"type": "array", "minItems": 1, "items": {"enum": ["B", "D", "H", "BD", "S", "G"]}}
+                  }
+                }
+              },
               "arch": {"type": "array", "items": {"type": "string"}}
             }
           }

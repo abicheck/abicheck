@@ -1,11 +1,12 @@
 # ADR-098: Witnessed Compatibility Knowledge — abiforge Results Ship to abicheck as Data
 
 **Date:** 2026-12-10
-**Status:** Proposed — slices 1 to 3 implemented. Slice 1 added the pack shape, the
+**Status:** Proposed — slices 1 to 4 implemented. Slice 1 added the pack shape, the
 loader, catalog validation, toolchain scope and the exporter. Slice 2 added the witness
 campaign, four witnessed rules, and ADR-095's layout switches read from the pack.
 Slice 3 added report-only blind spots (`compare_report.knowledge`, schema 7.13).
-Verdicts and exit codes are unchanged.
+Slice 4 added report-only predictions from recorded build-flag changes
+(`knowledge.predictions`, schema 7.14). Verdicts and exit codes are unchanged.
 
 ## Context
 
@@ -130,13 +131,19 @@ disposing" from `AGENTS.md`.
 | Consumer | Trigger | Output | Owner |
 |---|---|---|---|
 | Cause attribution | `finding_signature` | `probable_causes[]`: rule id, the finding ids it explains, remedy | `compare/` (generalises `glibcxx_dual_abi`) |
-| Prediction check | `flag_delta` / `toolchain_delta` from build data (`BD`), `.comment`, `DW_AT_producer` | `predictions[]`: rule id, each predicted kind with outcome `confirmed` / `refuted` / `unobservable_here` | `policy/` |
+| Prediction check | `flag_delta` / `toolchain_delta` from build data (`BD`), `.comment`, `DW_AT_producer` | `predictions[]`: rule id, each predicted kind with outcome `confirmed` / `not_observed` / `unobservable_here` | `policy/` |
 | Blind spots | `observable_at` vs the run's evidence configuration | `blind_spots[]`: kind family, the evidence that would observe it | `policy/` |
 | Single-version hazard lint | `surface` (with `conditions.surface_has`), under `compare --no-baseline` | `RISK_KINDS` findings citing rule ids | `policy/` |
 
 `unobservable_here` is the prediction-side form of "Weaker evidence narrows
 conclusions". The checker reports that it expected a break it cannot see. It
 never reports that the break is absent.
+
+*Amendment (slice 4).* The middle outcome is `not_observed`, not `refuted`.
+A layout flag changes only the types it affects (records with padding, enums
+without a fixed underlying type), so a comparison that could see the kind and
+recorded none has found no affected type; it has not shown the rule wrong. A
+rule is refuted only by its witness failing to reproduce in abiforge (D2).
 
 ### D6 — Report surface
 
@@ -314,7 +321,19 @@ into a build failure, not a silent no-op.
    `pack_digest` (not a separate pack version: the digest identifies the
    rules). The arch condition is stated on the entry, not checked, because
    the report does not yet carry the binaries' machine.
-4. Prediction check from build-data (`BD`) flag deltas and toolchain deltas.
+4. Prediction check from build-data (`BD`) flag deltas. *Done:*
+   `policy/knowledge_predictions.py`. A `flag_delta` rule lists
+   `build_options`, the keys under which build data records its flag
+   (`struct_packing` for `-fpack-struct`); a unit test checks them against the
+   build-data adapter itself. The trigger is a build-option finding the
+   comparison already recorded, under any disposition, so a suppressed flag
+   change still triggers and the build-data diff's own default handling
+   (an omitted flag means the compiler default) applies unchanged. A predicted
+   kind is `confirmed` when a finding of that kind was recorded in the kept,
+   suppressed, redundant or out-of-surface lists; findings reconciled away as
+   header-parse artifacts do not confirm. `toolchain_delta` and the
+   `.comment`/`DW_AT_producer` triggers are not built: no witnessed rule uses
+   them yet, and slice 6 is what would produce one.
 5. Single-version hazard lint under `--no-baseline`.
 6. Compiler-version matrix campaign in abiforge (D8): pinned toolchain
    containers per family and version, receipts per run, witnessed spans widened

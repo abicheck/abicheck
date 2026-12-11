@@ -1,5 +1,5 @@
 {
-  "pack_digest": "025ffcc1b5f650d8",
+  "pack_digest": "3ce008533c7a491c",
   "rules": [
     {
       "conditions": {
@@ -85,6 +85,9 @@
       "remedy": "Use #pragma pack or __attribute__((packed)) on the records that need it instead of a global -fpack-struct, or keep the flag identical across releases.",
       "trigger": {
         "flag_delta": {
+          "build_options": [
+            "struct_packing"
+          ],
           "flag": "-fpack-struct",
           "spellings": [
             "-fpack-struct"
@@ -134,6 +137,9 @@
       "remedy": "Give public enums a fixed underlying type, or keep -fshort-enums identical across releases.",
       "trigger": {
         "flag_delta": {
+          "build_options": [
+            "enum_size"
+          ],
           "flag": "-fshort-enums",
           "spellings": [
             "-fshort-enums",
@@ -184,6 +190,10 @@
       "remedy": "Keep the bit-field layout option identical across releases, or avoid bit-fields of mixed declared types in public records.",
       "trigger": {
         "flag_delta": {
+          "build_options": [
+            "-mms-bitfields",
+            "-mno-ms-bitfields"
+          ],
           "flag": "-mms-bitfields",
           "spellings": [
             "-mms-bitfields",

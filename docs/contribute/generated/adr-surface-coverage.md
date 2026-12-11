@@ -114,7 +114,7 @@ Which public surface reaches each ADR, which use cases it serves, and whether a 
 | [ADR-095](../adr/095-header-layout-without-build-flag-evidence.md) | surfaced | — | `cli: compare` | — |
 | [ADR-096](../adr/096-surface-delta-completeness.md) | gap | — | — | Proposed, not yet implemented; no structural surface diff, residual kind or surface_delta report field exists yet. |
 | [ADR-097](../adr/097-header-surface-parsed-once-bound-per-binary.md) | internal | — | — | Internal extractor architecture; no CLI flag, Action input, API symbol or report field changes. |
-| [ADR-098](../adr/098-witnessed-compatibility-knowledge-pack.md) | partial | UC-WF-compare | `report: compare_report.knowledge` | Slices 1-3 (pack, witness campaign and exporter, ADR-095 switches from the pack, report-only blind spots). The prediction check, single-version hazard lint, probable causes and the compiler-version matrix are not built yet. |
+| [ADR-098](../adr/098-witnessed-compatibility-knowledge-pack.md) | partial | UC-WF-compare | `report: compare_report.knowledge` | Slices 1-4 (pack, witness campaign and exporter, ADR-095 switches from the pack, report-only blind spots and build-flag predictions). Toolchain-delta predictions, the single-version hazard lint, probable causes and the compiler-version matrix are not built yet. |
 
 ## Use cases by user task
 
