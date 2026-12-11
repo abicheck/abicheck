@@ -217,9 +217,28 @@ clients:
     baseline-member: clang.bundlefacts.zip
 ```
 
-When publishing the release baseline, you can pack captured profiles into one
-archive with shared sections. The input filenames become the `baseline-member`
-values in the matrix.
+Create the release baseline from the same matrix. One command captures every
+client with its own `profile-map`, checks that each client has every library in
+`release.libraries` at header depth, with its required headers parsed by the
+frontend its profile selects, and only then writes the archive:
+
+```sh
+abicheck project capture-baselines release-sdk release-clients.yml \
+  -o release-baseline.zip --label "$TAG" --receipt capture.json
+```
+
+Each client is stored under its `baseline-member` (or, without one, its
+name), so the matrix reads the result directly. A matrix with a single client
+and no `baseline-member` produces a plain BundleFacts archive, which is the
+main-branch case. Clients whose config and resolved per-library profiles are
+identical share one capture; anything weaker, such as a matching `.so` name, is
+not treated as equivalent. An unknown profile, a missing library or header, an
+unavailable compiler (for example no `icpx` for the SYCL profile) or a frontend
+that recorded a different producer fails the command, naming the client,
+library and missing item, and leaves no archive at the output path.
+
+The lower-level `pack-baselines` command still packs BundleFacts archives you
+captured yourself:
 
 ```sh
 abicheck project pack-baselines release-baseline.zip \
@@ -296,6 +315,19 @@ The example raises the stored snapshot decode limit for the large oneDAL SYCL
 umbrella header. For smaller SDKs, omit `resource_limits` to use the default.
 
 ```yaml
+- uses: abicheck/abicheck/actions/capture-baselines@main
+  id: baseline
+  with:
+    sdk: release-sdk
+    matrix: release-clients.yml
+    output: release-baseline.zip
+    label: ${{ github.ref_name }}
+# Upload ${{ steps.baseline.outputs.baseline }} and its SHA-256 as the release asset.
+```
+
+The pull-request check needs one step:
+
+```yaml
 - uses: abicheck/abicheck/actions/compare-clients@main
   with:
     sdk: candidate-sdk
@@ -303,9 +335,34 @@ umbrella header. For smaller SDKs, omit `resource_limits` to use the default.
     policy: .github/abi-policy.yml
     new-label: ${{ github.sha }}
     reports: abi-reports/release
+    allow-breaking: ${{ contains(github.event.pull_request.labels.*.name, 'API/ABI breaking change') }}
     jobs: 2
     job-memory-gib: 6
+- uses: actions/upload-artifact@v4
+  if: always()
+  with: {name: abi-reports, path: abi-reports}
 ```
+
+Both Actions prepare the native GCC plugin when a selected profile uses native
+GCC (`prepare-gcc-plugin`, default `true`): on Ubuntu they install the
+`gcc-N-plugin-dev` package for the configured compiler, build or reuse the
+plugin, and check that it loads in that GCC before the analysis starts. A
+CastXML/Clang/SYCL-only matrix skips this. Locally, or on a prepared runner:
+
+```sh
+abicheck project prepare-frontends release-clients.yml --build-gcc-plugin
+# or point ABICHECK_GCC_PLUGIN at an installed plugin file or directory
+```
+
+`allow-breaking` (`compare-clients --allow-breaking`) changes only the gate.
+The matrix passes when every declared client either has no blocking findings or
+is blocked only by an ABI/API break. A missing report, a library from
+`release.libraries` that was not compared, incomplete scope, non-comparable
+inputs, an analysis error or a crashed worker fail the run in both modes, even
+when another client's break was approved. Each report keeps its verdict,
+findings and reasons. The decision is written to `abi-reports/release/gate.json`
+(`pass`, `pass_with_approved_break`, `fail_break` or `fail`), to the job summary
+and to the Action's `gate` output; reports exist for upload on failure too.
 
 The runner must have the compilers named in the configs. The job summary
 lists the library coverage, verdict, exit reason and report paths for each
@@ -317,13 +374,13 @@ For a separate check against main, build or restore the SDK for the exact
 base revision, then capture it with the shared configuration's default profiles.
 
 ```bash
-abicheck dump main-sdk --config sdk.yml --depth headers \
-  --label "$MAIN_SHA" --bundle-facts-out main.bundlefacts.zip
+abicheck project capture-baselines main-sdk main-clients.yml \
+  -o main.bundlefacts.zip --label "$MAIN_SHA"
 ```
 
-Use a second Action invocation with `reports: abi-reports/main` and a
-`main-clients.yml` containing `config: sdk.yml` and
-`clients: {clang: {baseline: main.bundlefacts.zip}}`. The report records the caller's revision label
+Use the same `main-clients.yml` in a second Action invocation with
+`reports: abi-reports/main`, for example `config: sdk.yml` and
+`clients: {castxml-clang: {baseline: main.bundlefacts.zip, profile-map: {native-clang: castxml-clang}}}`. The report records the caller's revision label
 and the binary's SHA-256 separately. The label follows the workflow's choice
 of input. The hash identifies its contents.
 

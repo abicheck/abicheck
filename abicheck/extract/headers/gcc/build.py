@@ -11,6 +11,7 @@ from pathlib import Path
 import click
 
 from ....deadline import run_bounded
+from ....errors import SnapshotError
 from .discovery import cache_directory, compiler_output, resolve_compiler
 
 #: An explicit, user-invoked plugin compile; generous, but never unbounded.
@@ -49,8 +50,11 @@ def main(compiler: str, headers: Path | None, output: Path | None) -> None:
     target = output or cache_directory(resolved)
     target.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    build_plugin(resolved, include, target, "gcc_facts.so", [])
-    build_plugin(resolved, include, target, "gcc_cpp_facts.so", ["-DGCC_CPP"])
+    try:
+        build_plugin(resolved, include, target, "gcc_facts.so", [])
+        build_plugin(resolved, include, target, "gcc_cpp_facts.so", ["-DGCC_CPP"])
+    except SnapshotError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 def build_plugin(
@@ -80,7 +84,7 @@ def build_plugin(
             command, timeout=BUILD_TIMEOUT_S, capture_output=True, text=True
         )
         if result.returncode:
-            raise click.ClickException(
+            raise SnapshotError(
                 f"Building {name} failed ({result.returncode}): "
                 f"{' '.join(command)}\n{result.stderr}"
             )

@@ -113,6 +113,8 @@ Compare one installed SDK across the clients in a YAML matrix.
 | `--new-label` | no | — | Candidate revision recorded for every capture. | Action: `old-label`, `new-label` |
 | `--jobs` | no | `1` | Maximum concurrent client comparisons, capped by available memory. | — |
 | `--job-memory-gib` | no | `6.0` | Estimated peak GiB per concurrent comparison. | — |
+| `--allow-breaking` | no | `False` | Pass when an ABI/API break is the only blocking cause; findings stay reported. | — |
+| `--build-gcc-plugin` | no | `False` | Build a missing native GCC plugin for profiles that select native GCC. | — |
 
 ## `deps`
 
@@ -204,6 +206,26 @@ Dump ABI snapshot of a shared library to JSON.
 
 Advanced multi-target project integration.
 
+### `project capture-baselines`
+
+Capture and validate every client baseline the MATRIX declares.
+
+**Arguments**
+
+| Name | Required | Description |
+|---|:--:|---|
+| `sdk` | yes |  |
+| `matrix` | yes |  |
+
+**Options**
+
+| Option | Required | Default | Description | Same option on other surfaces |
+|---|:--:|---|---|---|
+| `--output`, `-o` | yes | — | Baseline archive to write once every client capture is validated. | — |
+| `--label` | no | — | Source revision recorded in every client capture. | Action: `old-label`, `new-label` |
+| `--build-gcc-plugin` | no | `False` | Build a missing native GCC plugin for a profile that selects native GCC. | — |
+| `--receipt` | no | — | Write the per-client, per-library coverage as JSON. | — |
+
 ### `project capture-variants`
 
 Capture every declared bundle variant into one ProjectSnapshot package.
@@ -277,6 +299,23 @@ Generate run-plan.json from CONFIG's targets:/bundles:/profiles: block.
 | `--toolchain-bindings` | no | — | Path to a trusted toolchain-bindings file (schema abicheck.toolchain-bindings/v1). Every declared profiles.<id>.compile.binding (and consumer\_compile.binding) is checked against it (an unresolvable binding, or a resolved binding whose probed identity disagrees with a declared compiler\_family/compiler\_version/target, is a generation error, same severity as an unresolvable build-output target) -- identity probing only covers the profiles the generated plan actually resolves a check for, not every profile declared in CONFIG (unlike `project validate`, which checks every declared profile); each resolved cell's compile\_gcc\_path is populated from it. Omitting this flag skips the check entirely and leaves compile\_gcc\_path empty on every cell — backward compatible, matching `project validate --toolchain-bindings`. | — |
 | `--output`, `-o` | no | — | Export this run's report as FORMAT to DESTINATION. FORMAT is one of json/text; DESTINATION is a file path, or '-' for stdout. Repeatable: every export renders the same completed analysis, so the result never depends on which (or how many) you ask for. Default: json=-. | Action: `format`, `output-file` |
 | `--verbose`, `-v` | no | `False` | Enable verbose/debug output. | Action: `verbose` |
+
+### `project prepare-frontends`
+
+Check (and optionally prepare) the header frontends a MATRIX selects.
+
+**Arguments**
+
+| Name | Required | Description |
+|---|:--:|---|
+| `matrix` | yes |  |
+
+**Options**
+
+| Option | Required | Default | Description | Same option on other surfaces |
+|---|:--:|---|---|---|
+| `--build-gcc-plugin` | no | `False` | Build the native GCC plugin when no compatible one is installed. | — |
+| `--list-gcc` | no | `False` | Only print the native GCC compilers and plugin-dev packages the matrix needs. | — |
 
 ### `project validate`
 
