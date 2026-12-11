@@ -24,6 +24,7 @@ release boundary does (a usage fact exits 64, a content fact exits 1).
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
@@ -127,8 +128,10 @@ def run_dump_bundle_facts(
         BundleFactsLibraryOverridesError,
     )
     from ....workflows.release_bundle_facts_dump import (
+        RELEASE_PROFILE_MAP_ENV,
         ReleaseBundleFactsDumpRequest,
         dump_release_bundle_facts,
+        profile_map_from_env,
     )
 
     if bundle_facts_out is None:
@@ -162,6 +165,7 @@ def run_dump_bundle_facts(
         variant=variant,
         config_path=config_path,
         config_explicit=config_explicit,
+        profile_map=_profile_map(profile_map_from_env, RELEASE_PROFILE_MAP_ENV),
     )
     try:
         result = dump_release_bundle_facts(
@@ -185,6 +189,15 @@ def run_dump_bundle_facts(
     )
     for key, reason in sorted(result.degraded.items()):
         click.echo(f"  degraded: {key}: {reason}", err=True)
+
+
+def _profile_map(
+    parse: Callable[[str | None], tuple[tuple[str, str], ...]], name: str
+) -> tuple[tuple[str, str], ...]:
+    try:
+        return parse(os.environ.get(name))
+    except ValueError as exc:
+        raise click.UsageError(str(exc)) from exc
 
 
 def _config_public_header_dirs(config_path: Path | None) -> list[Path]:

@@ -327,10 +327,8 @@ def _compare_clients_action(tmp_path, cli_script):
     step = next(step for step in steps if "run" in step)
     root = tmp_path / "repo"
     (root / "action").mkdir(parents=True)
-    shutil.copyfile(
-        source.parents[2] / "action/install-abicheck.sh",
-        root / "action/install-abicheck.sh",
-    )
+    for script in ("install-abicheck.sh", "run-compare-clients.sh"):
+        shutil.copyfile(source.parents[2] / "action" / script, root / "action" / script)
     (root / "pyproject.toml").touch()
     (root / "abicheck").mkdir()
     action = root / "actions/compare-clients"

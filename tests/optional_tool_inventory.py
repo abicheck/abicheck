@@ -468,6 +468,40 @@ INVENTORY: tuple[ToolLookup, ...] = (
         ),
     ),
     ToolLookup(
+        id="client-matrix-profile-map",
+        role=_I,
+        sites=("env:ABICHECK_RELEASE_PROFILE_MAP",),
+        without=(
+            "capture-baselines hands a client's profile-map to its dump subprocess. "
+            "Unset, a release dump applies each library's own profile, the plain dump's behavior."
+        ),
+        proof=(
+            "tests/test_client_matrix_capture_unit.py::test_profile_map_env_parses",
+        ),
+    ),
+    ToolLookup(
+        id="client-matrix-frontend-preflight",
+        role=_I,
+        sites=("which:abicheck/workflows/client_frontends.py:compiler",),
+        without=(
+            "capture-baselines and compare-clients check that each selected profile's "
+            "compiler is on PATH before analysis; a missing one is a named preflight error, "
+            "never an empty surface. A matrix with no release.libraries checks nothing."
+        ),
+        proof=(
+            "tests/test_client_matrix_capture_unit.py::test_profiles_inherit_the_configs_compiler",
+        ),
+    ),
+    ToolLookup(
+        id="client-matrix-gate-run-id",
+        role=_N,
+        sites=("env:ABICHECK_GATE_RUN_ID",),
+        without=(
+            "The compare-clients Action's run token, copied into gate.json so the Action "
+            "never publishes a stale gate. Unset, gate.json carries no run_id; no fact changes."
+        ),
+    ),
+    ToolLookup(
         id="tuning",
         role=_N,
         sites=tuple(

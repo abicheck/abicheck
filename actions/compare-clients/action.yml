@@ -20,9 +20,29 @@ inputs:
     default: '6'
   new-label:
     description: Candidate revision
+  allow-breaking:
+    description: >-
+      'true' passes the matrix when an ABI/API break is the only blocking
+      cause (e.g. a PR carrying the project's approved-break label). A
+      missing report or library, incomplete coverage, non-comparable inputs
+      or a crashed checker still fail. Reports keep every verdict.
+    default: 'false'
+  prepare-gcc-plugin:
+    description: >-
+      'true' installs the GCC plugin headers (Debian/Ubuntu) and builds or
+      reuses the native GCC plugin when the matrix selects a native GCC
+      profile. A matrix without one needs nothing.
+    default: 'true'
   python-version:
     description: 'Python version for setup-python.'
     default: '3.14'
+outputs:
+  gate:
+    description: 'Matrix gate status: pass, pass_with_approved_break, fail_break or fail'
+    value: ${{ steps.compare.outputs.gate }}
+  reports:
+    description: Directory with the per-client reports and gate.json
+    value: ${{ inputs.reports }}
 runs:
   using: composite
   steps:
@@ -33,6 +53,7 @@ runs:
         python-version: ${{ inputs.python-version }}
         update-environment: false
     - shell: bash
+      id: compare
       env:
         BASE_PYTHON: ${{ steps.python.outputs.python-path }}
         PYTHON_VERSION: ${{ steps.python.outputs.python-version }}
@@ -43,6 +64,8 @@ runs:
         JOBS: ${{ inputs.jobs }}
         JOB_MEMORY_GIB: ${{ inputs.job-memory-gib }}
         LABEL: ${{ inputs.new-label }}
+        ALLOW_BREAKING: ${{ inputs.allow-breaking }}
+        PREPARE_GCC: ${{ inputs.prepare-gcc-plugin }}
       run: |
         root="$GITHUB_ACTION_PATH/../.."
         # Distinct interpreter builds can report the same version.
@@ -61,7 +84,11 @@ runs:
         PIP_USER=0 bash "$root/action/install-abicheck.sh" "$root" "$python"
         # Keep caller-provided tools ahead of the wheel's CastXML fallback.
         export PATH="$PATH:$(cd "${python%/*}" && pwd)"
+        if [[ "$PREPARE_GCC" == true ]]; then
+          bash "$root/action/prepare-gcc-plugin.sh" "$python" "$MATRIX"
+        fi
         args=()
         if [[ -n "$POLICY" ]]; then args+=(--policy "$POLICY"); fi
         if [[ -n "$LABEL" ]]; then args+=(--new-label "$LABEL"); fi
-        "$python" -I -m abicheck compare-clients "$SDK" "$MATRIX" --reports "$REPORTS" --jobs "$JOBS" --job-memory-gib "$JOB_MEMORY_GIB" ${args[@]+"${args[@]}"}
+        if [[ "$ALLOW_BREAKING" == true ]]; then args+=(--allow-breaking); fi
+        bash "$root/action/run-compare-clients.sh" "$python" "$REPORTS" "$SDK" "$MATRIX" --reports "$REPORTS" --jobs "$JOBS" --job-memory-gib "$JOB_MEMORY_GIB" ${args[@]+"${args[@]}"}

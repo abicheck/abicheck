@@ -47,6 +47,30 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+#: ``capture-baselines`` hands each client's ``profile-map`` to its ``dump``
+#: worker in this variable (JSON object), as ``compare-clients`` hands a
+#: worker its archive profile in ``ABICHECK_CLIENT_BASELINE_PROFILE``.
+RELEASE_PROFILE_MAP_ENV = "ABICHECK_RELEASE_PROFILE_MAP"
+
+
+def profile_map_from_env(raw: str | None) -> tuple[tuple[str, str], ...]:
+    """Parse :data:`RELEASE_PROFILE_MAP_ENV`; ``()`` when unset or empty."""
+    import json
+
+    if not raw:
+        return ()
+    try:
+        value = json.loads(raw)
+    except ValueError as exc:
+        raise ValueError(f"{RELEASE_PROFILE_MAP_ENV} is not JSON: {exc}") from exc
+    if not isinstance(value, dict) or any(
+        not isinstance(k, str) or not k or not isinstance(v, str) or not v
+        for k, v in value.items()
+    ):
+        raise ValueError(f"{RELEASE_PROFILE_MAP_ENV} must map profile names")
+    return tuple(sorted(value.items()))
+
+
 if TYPE_CHECKING:
     from ..compile_context import CompileContext
 
@@ -71,6 +95,9 @@ class ReleaseBundleFactsDumpRequest:
     variant: str | None = None
     config_path: Path | None = None
     config_explicit: bool = False
+    #: A client's ``profile-map`` (``capture-baselines``), applied with the
+    #: same selection ``compare-clients`` gives its comparison workers.
+    profile_map: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -101,7 +128,10 @@ def dump_release_bundle_facts(
     from ..extract.unparseable_header_memo import unparseable_header_scope
     from ..model.performance import current_performance_profile, tuning_for
     from ..storage.acyclic_json import gc_relaxed
-    from .bundle_facts_library_overrides import resolve_release_interfaces
+    from .bundle_facts_library_overrides import (
+        BundleFactsLibraryOverridesError,
+        resolve_release_interfaces,
+    )
     from .extraction import ast_acquisition_scope, load_build_config
     from .no_baseline_set import (
         cleanup_no_baseline_set_plan,
@@ -150,6 +180,13 @@ def dump_release_bundle_facts(
         key_of = {path: key for key, path in members.items()}
 
         overrides = None
+        if request.profile_map and (
+            request.depth == "binary" or request.config_path is None
+        ):
+            raise BundleFactsLibraryOverridesError(
+                "a client profile-map requires --config with release.libraries "
+                "and header depth"
+            )
         if request.depth != "binary" and request.config_path is not None:
             parsed = resolve_release_interfaces(
                 None,
@@ -159,6 +196,7 @@ def dump_release_bundle_facts(
                 release_dir=request.operand,
                 members=members,
                 base_compile=request.compile_context,
+                profile_map=dict(request.profile_map),
             )
             if parsed.headers or parsed.includes or parsed.compile:
                 overrides = parsed
