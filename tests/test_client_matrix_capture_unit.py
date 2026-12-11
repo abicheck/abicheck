@@ -1,0 +1,555 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Capture, frontend preflight and CLI paths with fake dumps and compilers.
+
+The integration twin (``test_capture_baselines.py``) runs real compilers;
+these cover every refusal branch without them.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import stat
+from pathlib import Path
+
+import pytest
+import yaml
+from click.testing import CliRunner
+
+from abicheck.errors import SnapshotError
+from abicheck.frontends.cli.commands.compare_clients import compare_clients
+from abicheck.frontends.cli.project_capture_baselines import (
+    capture_baselines_cmd,
+    prepare_frontends_cmd,
+)
+from abicheck.model import AbiSnapshot
+from abicheck.model.bundle_facts import BundleFacts
+from abicheck.model.declarations import Function
+from abicheck.serialization import save_bundle_facts
+from abicheck.workflows import (
+    client_baseline_capture as capture,
+    client_frontends as frontends,
+    client_matrix,
+)
+from abicheck.workflows.client_matrix_spec import load_client_matrix
+from abicheck.workflows.release_bundle_facts_dump import profile_map_from_env
+
+CONFIG = {
+    "profiles": {
+        "native-clang": {"compile": {"frontend": "clang", "standard": "c++17"}},
+        "native-gcc": {"compile": {"frontend": "gcc", "binding": "gcc"}},
+        "castxml-clang": {"compile": {"frontend": "castxml"}},
+        "sycl": {
+            "compile": {"frontend": "clang", "binding": "dpcpp", "args": ["-fsycl"]}
+        },
+    },
+    "release": {
+        "bindings": {"gcc": "fake-g++", "dpcpp": "fake-icpx"},
+        "libraries": {
+            "libcpu.so": {
+                "profiles": ["native-clang"],
+                "headers": ["cpu.hpp"],
+                "includes": ["."],
+            },
+            "libdpc.so": {
+                "profiles": ["sycl"],
+                "headers": ["dpc.hpp"],
+                "includes": ["."],
+            },
+        },
+    },
+}
+PRODUCER = {"clang": "clang", "castxml": "castxml", "gcc": "gcc-experimental"}
+
+
+def _tool(directory: Path, name: str, body: str = "exit 0") -> Path:
+    path = directory / name
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(path.stat().st_mode | stat.S_IEXEC)
+    return path
+
+
+@pytest.fixture
+def ws(tmp_path, monkeypatch):
+    if os.name != "posix" or shutil.which("sh") is None:
+        pytest.skip("needs a POSIX shell for fake compilers")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    _tool(bin_dir, "fake-icpx")
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    sdk = tmp_path / "sdk"
+    sdk.mkdir()
+    for name in ("cpu", "dpc"):
+        (sdk / f"{name}.hpp").write_text("int f();")
+    (tmp_path / "sdk.yml").write_text(yaml.safe_dump(CONFIG))
+    (tmp_path / "m.yml").write_text(
+        yaml.safe_dump(
+            {
+                "config": "sdk.yml",
+                "clients": {
+                    "castxml": {
+                        "baseline": "out.zip",
+                        "profile-map": {"native-clang": "castxml-clang"},
+                    },
+                    "clang": {"baseline": "out.zip"},
+                },
+            }
+        )
+    )
+    return tmp_path, sdk, bin_dir
+
+
+def _snapshot(name: str, sdk: Path, producer: str, **over: object) -> AbiSnapshot:
+    stem = name.removeprefix("lib").removesuffix(".so")
+    fn = Function(
+        name="f",
+        mangled="_Z1fv",
+        return_type="int",
+        source_location=f"{sdk}/{stem}.hpp:1",
+    )
+    values: dict[str, object] = {
+        "from_headers": True,
+        "ast_producer": producer,
+        "functions": [fn],
+    }
+    values.update(over)
+    return AbiSnapshot(name, "1", **values)  # type: ignore[arg-type]
+
+
+def _fake_dump(sdk: Path, *, drop=None, degrade=None, producer=None, **snap):
+    """A ``_dump`` stand-in writing what the selected profiles would record."""
+
+    def fake(client, _sdk, target, *, label, depth, env):
+        plan = frontends.resolve_client_libraries(client)
+        snapshots = {
+            lib: _snapshot(
+                lib, sdk, producer or PRODUCER[item.context.frontend], **snap
+            )
+            for lib, item in plan.items()
+            if lib != drop
+        }
+        facts = BundleFacts(per_library_snapshots=snapshots)
+        if degrade:
+            facts.degraded_members[degrade] = "extractor failed"
+        save_bundle_facts(facts, target, format="archive")
+
+    return fake
+
+
+def test_capture_packs_every_client_under_its_name(ws, monkeypatch):
+    root, sdk, _ = ws
+    monkeypatch.setattr(capture, "_dump", _fake_dump(sdk))
+    result = capture.capture_client_baselines(
+        load_client_matrix(root / "m.yml", require_baselines=False),
+        sdk,
+        root / "out.zip",
+        label="v1",
+    )
+    assert result.packed and (root / "out.zip").is_file()
+    libs = {c.client: c.libraries for c in result.clients}
+    assert libs["castxml"]["libcpu.so"]["frontend"] == "castxml"
+    assert libs["clang"]["libcpu.so"]["frontend"] == "clang"
+    assert libs["castxml"]["libdpc.so"]["profile"] == "sycl"
+    assert libs["castxml"]["libdpc.so"]["compiler"] == "fake-icpx"
+    assert result.to_dict()["clients"][0]["member"] == "castxml"
+    # compare-clients selects each client's profile without baseline-member.
+    assert client_matrix._is_client_baseline_archive(root / "out.zip")
+    assert not client_matrix._is_client_baseline_archive(root / "sdk.yml")
+
+
+def test_identical_clients_share_one_capture(ws, monkeypatch):
+    root, sdk, _ = ws
+    (root / "m.yml").write_text(
+        "config: sdk.yml\nclients:\n  a: {baseline: o.zip}\n  b: {baseline: o.zip}\n"
+    )
+    calls = []
+    fake = _fake_dump(sdk)
+
+    def counting(client, *args, **kwargs):
+        calls.append(client.name)
+        fake(client, *args, **kwargs)
+
+    monkeypatch.setattr(capture, "_dump", counting)
+    result = capture.capture_client_baselines(
+        load_client_matrix(root / "m.yml", require_baselines=False),
+        sdk,
+        root / "o.zip",
+        label=None,
+    )
+    assert calls == ["a"]
+    assert [c.reused_from for c in result.clients] == [None, "a"]
+
+
+@pytest.mark.parametrize(
+    ("fake", "message"),
+    [
+        ({"drop": "libdpc.so"}, "library libdpc.so: missing from the capture"),
+        ({"degrade": "libcpu.so"}, "capture degraded: extractor failed"),
+        ({"from_headers": False}, "header depth not reached"),
+        ({"ast_fallback_reason": "boom"}, "header frontend fell back: boom"),
+        ({"producer": "castxml"}, "selects frontend clang, capture recorded castxml"),
+        ({"functions": []}, "no declaration from headers"),
+    ],
+)
+def test_partial_capture_is_refused_and_nothing_published(
+    ws, monkeypatch, fake, message
+):
+    root, sdk, _ = ws
+    monkeypatch.setattr(capture, "_dump", _fake_dump(sdk, **fake))
+    with pytest.raises(capture.BaselineCaptureError, match=message):
+        capture.capture_client_baselines(
+            load_client_matrix(root / "m.yml", require_baselines=False),
+            sdk,
+            root / "out.zip",
+            label=None,
+        )
+    assert not (root / "out.zip").exists()
+    assert not list(root.glob(".abicheck-capture-*"))
+
+
+def test_single_client_without_member_is_plain_bundle_facts(ws, monkeypatch):
+    root, sdk, _ = ws
+    (root / "main.yml").write_text(
+        "config: sdk.yml\nclients:\n  main: {baseline: m.zip}\n"
+    )
+    monkeypatch.setattr(capture, "_dump", _fake_dump(sdk))
+    result = capture.capture_client_baselines(
+        load_client_matrix(root / "main.yml", require_baselines=False),
+        sdk,
+        root / "m.zip",
+        label=None,
+    )
+    assert result.packed is False
+    assert not client_matrix._is_client_baseline_archive(root / "m.zip")
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (
+            lambda r: (r / "sdk" / "dpc.hpp").unlink(),
+            "required header dpc.hpp is missing",
+        ),
+        (
+            lambda r: (r / "bin" / "fake-icpx").unlink(),
+            "profile sycl: compiler 'fake-icpx' is not on PATH",
+        ),
+        (
+            lambda r: (r / "m.yml").write_text(
+                "config: sdk.yml\nclients:\n  a: {baseline: o.zip, baseline-member: x}\n"
+                "  b: {baseline: o.zip, baseline-member: x}\n"
+            ),
+            "distinct baseline-member",
+        ),
+        (
+            lambda r: (r / "sdk.yml").write_text("release: {libraries: {}}"),
+            "declares no release.libraries",
+        ),
+    ],
+)
+def test_capture_cli_reports_named_failures(ws, monkeypatch, edit, message):
+    root, sdk, _ = ws
+    monkeypatch.setattr(capture, "_dump", _fake_dump(sdk))
+    edit(root)
+    result = CliRunner().invoke(
+        capture_baselines_cmd,
+        [str(sdk), str(root / "m.yml"), "-o", str(root / "o.zip")],
+    )
+    assert result.exit_code == 1, result.output
+    assert message in result.output
+    assert not (root / "o.zip").exists()
+
+
+def test_capture_cli_unknown_profile_is_usage_error(ws):
+    root, sdk, _ = ws
+    (root / "m.yml").write_text(
+        "config: sdk.yml\nclients:\n  a: {baseline: o.zip, profile-map: {native-clang: nope}}\n"
+    )
+    result = CliRunner().invoke(
+        capture_baselines_cmd,
+        [str(sdk), str(root / "m.yml"), "-o", str(root / "o.zip")],
+    )
+    assert result.exit_code == 2
+    assert "unknown profile 'nope'" in result.output
+
+
+def test_capture_cli_writes_receipt(ws, monkeypatch):
+    root, sdk, _ = ws
+    monkeypatch.setattr(capture, "_dump", _fake_dump(sdk))
+    result = CliRunner().invoke(
+        capture_baselines_cmd,
+        [
+            str(sdk),
+            str(root / "m.yml"),
+            "-o",
+            str(root / "o.zip"),
+            "--receipt",
+            str(root / "r.json"),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    receipt = json.loads((root / "r.json").read_text())
+    assert [c["client"] for c in receipt["clients"]] == ["castxml", "clang"]
+    assert "castxml: 2 libraries (castxml-clang:castxml, sycl:clang)" in result.output
+
+
+def _gcc_matrix(root: Path) -> None:
+    (root / "m.yml").write_text(
+        "config: sdk.yml\nclients:\n"
+        "  gcc: {baseline: o.zip, profile-map: {native-clang: native-gcc}}\n"
+    )
+
+
+def test_prepare_frontends_needs_nothing_without_native_gcc(ws):
+    root, _, _ = ws
+    result = CliRunner().invoke(prepare_frontends_cmd, [str(root / "m.yml")])
+    assert result.exit_code == 0
+    assert "no GCC plugin needed" in result.output
+    listed = CliRunner().invoke(
+        prepare_frontends_cmd, [str(root / "m.yml"), "--list-gcc"]
+    )
+    assert listed.output == ""
+
+
+def test_prepare_frontends_lists_and_checks_native_gcc(ws, monkeypatch):
+    root, _, bin_dir = ws
+    _tool(bin_dir, "fake-g++")
+    _gcc_matrix(root)
+    monkeypatch.setattr(
+        frontends, "gcc_plugin_dev_package", lambda c: "gcc-13-plugin-dev"
+    )
+    listed = CliRunner().invoke(
+        prepare_frontends_cmd, [str(root / "m.yml"), "--list-gcc"]
+    )
+    assert listed.output.strip() == "fake-g++ gcc-13-plugin-dev"
+    seen = []
+
+    def ensure(compiler, *, build):
+        seen.append((compiler, build))
+        if not build:
+            raise SnapshotError("Native GCC plugin is missing for fake-g++")
+        return Path("/plugins/gcc_cpp_facts.so")
+
+    monkeypatch.setattr(frontends, "ensure_gcc_plugin", ensure)
+    missing = CliRunner().invoke(prepare_frontends_cmd, [str(root / "m.yml")])
+    assert missing.exit_code == 1
+    assert (
+        "client gcc, library libcpu.so, profile native-gcc: Native GCC plugin is missing"
+        in missing.output
+    )
+    built = CliRunner().invoke(
+        prepare_frontends_cmd, [str(root / "m.yml"), "--build-gcc-plugin"]
+    )
+    assert built.exit_code == 0
+    assert "fake-g++: /plugins/gcc_cpp_facts.so" in built.output
+    assert seen == [("fake-g++", False), ("fake-g++", True)]
+
+
+def _discovery(monkeypatch, tmp_path, *, found: bool, headers: bool):
+    from abicheck.extract.headers.gcc import build, discovery
+
+    plugin = tmp_path / "gcc_cpp_facts.so"
+    plugin_root = tmp_path / "plugin"
+    (plugin_root / "include").mkdir(parents=True, exist_ok=True)
+    if headers:
+        (plugin_root / "include" / "gcc-plugin.h").write_text("")
+    built = []
+
+    def find(compiler, language):
+        if found or built:
+            plugin.write_text("so")
+            return plugin
+        raise SnapshotError("Native GCC plugin is missing")
+
+    monkeypatch.setattr(discovery, "resolve_compiler", lambda c: c)
+    monkeypatch.setattr(discovery, "find_plugin", find)
+    monkeypatch.setattr(discovery, "cache_directory", lambda c: tmp_path / "cache")
+    monkeypatch.setattr(
+        discovery,
+        "compiler_output",
+        lambda c, opt: str(plugin_root) if "plugin" in opt else "13.3.0",
+    )
+    monkeypatch.setattr(build, "build_plugin", lambda *a: built.append(a[3]))
+    return built
+
+
+@pytest.mark.parametrize("loads", [True, False])
+def test_ensure_gcc_plugin_probes_the_exact_compiler(ws, monkeypatch, loads):
+    root, _, bin_dir = ws
+    # A fake GCC that writes the plugin's output file only when it "loads".
+    body = (
+        'for a in "$@"; do case "$a" in -fplugin-arg-*-output=*) '
+        'echo "{}" > "${a#*-output=}";; esac; done; exit 0'
+        if loads
+        else 'echo "cc1plus: error: incompatible plugin" >&2; exit 1'
+    )
+    compiler = _tool(bin_dir, "probe-g++", body)
+    _discovery(monkeypatch, root, found=True, headers=True)
+    if loads:
+        assert frontends.ensure_gcc_plugin(str(compiler)).name == "gcc_cpp_facts.so"
+    else:
+        with pytest.raises(SnapshotError, match="incompatible with .*: cc1plus: error"):
+            frontends.ensure_gcc_plugin(str(compiler))
+
+
+def test_ensure_gcc_plugin_builds_or_names_the_missing_package(ws, monkeypatch):
+    root, _, bin_dir = ws
+    compiler = _tool(
+        bin_dir,
+        "build-g++",
+        'for a in "$@"; do case "$a" in -fplugin-arg-*-output=*) '
+        'echo "{}" > "${a#*-output=}";; esac; done',
+    )
+    monkeypatch.setattr(
+        frontends, "gcc_plugin_dev_package", lambda c: "gcc-13-plugin-dev"
+    )
+    _discovery(monkeypatch, root, found=False, headers=False)
+    with pytest.raises(SnapshotError, match="Native GCC plugin is missing"):
+        frontends.ensure_gcc_plugin(str(compiler))
+    with pytest.raises(SnapshotError, match=r"install gcc-13-plugin-dev"):
+        frontends.ensure_gcc_plugin(str(compiler), build=True)
+    built = _discovery(monkeypatch, root, found=False, headers=True)
+    frontends.ensure_gcc_plugin(str(compiler), build=True)
+    assert built == ["gcc_facts.so", "gcc_cpp_facts.so"]
+
+
+def test_gcc_plugin_dev_package_uses_the_major_version(monkeypatch):
+    from abicheck.extract.headers.gcc import discovery
+
+    monkeypatch.setattr(discovery, "compiler_output", lambda c, o: "13.3.0")
+    assert frontends.gcc_plugin_dev_package("g++-13") == "gcc-13-plugin-dev"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [(None, ()), ("", ()), ('{"b": "c", "a": "d"}', (("a", "d"), ("b", "c")))],
+)
+def test_profile_map_handoff_parses(raw, expected):
+    assert profile_map_from_env(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["{", "[]", '{"a": ""}', '{"a": 1}'])
+def test_profile_map_handoff_rejects_malformed(raw):
+    with pytest.raises(ValueError, match="ABICHECK_RELEASE_PROFILE_MAP"):
+        profile_map_from_env(raw)
+
+
+def test_compare_clients_preflight_fails_before_any_comparison(ws, monkeypatch):
+    root, sdk, bin_dir = ws
+    (root / "out.zip").write_text("placeholder")
+    (bin_dir / "fake-icpx").unlink()
+    ran = []
+    monkeypatch.setattr(
+        "abicheck.frontends.cli.commands.compare_clients.run_client_matrix",
+        lambda *a, **k: ran.append(1) or [0, 0],
+    )
+    result = CliRunner().invoke(
+        compare_clients, [str(sdk), str(root / "m.yml"), "--reports", str(root / "r")]
+    )
+    assert result.exit_code == 1
+    flat = " ".join(result.output.replace("│", " ").split())
+    assert "compiler 'fake-icpx' is not on PATH" in flat
+    assert ran == []
+
+
+@pytest.mark.parametrize(
+    ("allow", "codes", "expected_exit", "status"),
+    [
+        (False, [4, 0], 4, "fail_break"),
+        (True, [4, 0], 0, "pass_with_approved_break"),
+        (True, [4, 125], 125, "fail"),
+    ],
+)
+def test_compare_clients_gate_exit_and_summary(
+    ws, monkeypatch, allow, codes, expected_exit, status
+):
+    root, sdk, _ = ws
+    (root / "out.zip").write_text("placeholder")
+    reports = root / "r"
+
+    def fake_matrix(clients, *, reports, **_):
+        for client, code in zip(clients, codes):
+            if code == 125:
+                continue  # the worker died before writing its report
+            verdict = "BREAKING" if code == 4 else "COMPATIBLE"
+            (reports / f"{client.name}.json").write_text(
+                json.dumps(
+                    {
+                        "verdict": verdict,
+                        "exit": {"code": code, "compatibility_contribution": code},
+                        "run_outcome": {"scope": "complete", "operational": "none"},
+                        "libraries": [
+                            {"library": lib, "verdict": verdict}
+                            for lib in ("libcpu.so", "libdpc.so")
+                        ],
+                    }
+                )
+            )
+        return codes
+
+    monkeypatch.setattr(
+        "abicheck.frontends.cli.commands.compare_clients.run_client_matrix", fake_matrix
+    )
+    summary = root / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    args = [str(sdk), str(root / "m.yml"), "--reports", str(reports)]
+    result = CliRunner().invoke(
+        compare_clients, args + (["--allow-breaking"] if allow else [])
+    )
+    assert result.exit_code == expected_exit, result.output
+    gate = json.loads((reports / "gate.json").read_text())
+    assert gate["status"] == status
+    assert f"Client matrix gate: {status}" in result.output
+    text = summary.read_text()
+    assert "**Gate:**" in text
+    assert "| castxml | 2/2 | complete | BREAKING | 4" in text
+
+
+@pytest.mark.parametrize(
+    ("profile_map", "code", "error"),
+    [((("a", "b"),), 0, None), ((), 0, None), ((), 64, "dump exited with 64")],
+)
+def test_dump_worker_gets_the_profile_map_handoff(
+    tmp_path, monkeypatch, profile_map, code, error
+):
+    from types import SimpleNamespace
+
+    from abicheck.workflows.client_matrix import ClientProfile
+
+    seen = {}
+
+    def fake_run(args, *, env, timeout):
+        seen.update(args=args, env=env)
+        return SimpleNamespace(returncode=code)
+
+    monkeypatch.setattr(capture, "run_bounded", fake_run)
+    client = ClientProfile(
+        "c", tmp_path / "b.zip", tmp_path / "s.yml", None, profile_map
+    )
+    env = {"ABICHECK_RELEASE_PROFILE_MAP": '{"stale": "x"}'}
+    call = lambda: capture._dump(  # noqa: E731
+        client, tmp_path, tmp_path / "o.zip", label="v1", depth="headers", env=env
+    )
+    if error:
+        with pytest.raises(capture.BaselineCaptureError, match=error):
+            call()
+        return
+    call()
+    assert seen["args"][-2:] == ["--label", "v1"]
+    handoff = seen["env"].get("ABICHECK_RELEASE_PROFILE_MAP")
+    assert handoff == (json.dumps(dict(profile_map)) if profile_map else None)
+
+
+def test_dump_cli_rejects_a_malformed_handoff(tmp_path, monkeypatch):
+    from abicheck.cli import main
+
+    monkeypatch.setenv("ABICHECK_RELEASE_PROFILE_MAP", "not json")
+    sdk = tmp_path / "sdk"
+    sdk.mkdir()
+    (sdk / "libx.so").write_bytes(b"\x7fELF")
+    result = CliRunner().invoke(
+        main, ["dump", str(sdk), "--bundle-facts-out", str(tmp_path / "o.zip")]
+    )
+    assert result.exit_code == 64  # abicheck's usage-error exit
+    assert "ABICHECK_RELEASE_PROFILE_MAP is not JSON" in result.output
