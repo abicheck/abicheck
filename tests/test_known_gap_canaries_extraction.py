@@ -231,26 +231,6 @@ def test_castxml_dropped_explicit_function_instance_is_not_a_removal(
     assert "func_removed" not in kinds
 
 
-# -- "A new class template is invisible to the castxml header backend"
-
-
-@pytest.mark.integration
-@_LINUX_ONLY
-def test_castxml_new_class_template_reads_no_change(tmp_path: Path) -> None:
-    _require("castxml", "g++")
-    decl = "int f(int x);\n"
-    body = '#include "api.h"\nint f(int x) { return x; }\n'
-    report = _pair(
-        tmp_path,
-        (body, body),
-        lang="c++",
-        flags=["-g"],
-        headers=(decl, decl + "template <class T> struct TpNew { T v; };\n"),
-    )
-    assert "type_added" not in _kinds(report)
-    assert report["verdict"] == "NO_CHANGE"
-
-
 # -- "A reloaded binary snapshot written since ADR-079 cannot be flattened
 #    with snapshot_to_dict"
 

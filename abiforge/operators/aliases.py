@@ -67,13 +67,14 @@ _TEMPLATES = (
         "template_added",
         "tp.add",
         lambda r: {"tp.add": ("template <class T> struct TpNew { T v; };", "")},
-        # The clang header backend reports type_added for the new template;
-        # castxml records class templates only as instantiations and reports
-        # nothing (known gap: a new class template is invisible to the castxml
-        # header backend), so the bound stays NO_CHANGE..COMPATIBLE.
+        # Both header backends report type_added: clang from the template's
+        # pattern record, castxml (which emits no element for an
+        # uninstantiated template) from the template-default table.
         "a new class template is declared: nothing is instantiated or exported, "
-        "nothing existing changes",
-        verdict_min="NO_CHANGE",
+        "nothing existing changes, and the new public template is reported as "
+        "compatible API growth",
+        expected=frozenset({"TYPE_ADDED"}),
+        verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE",
         edit_classes=("template/template_added",),
     ),
