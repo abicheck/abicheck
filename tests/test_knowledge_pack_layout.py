@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 import pytest
@@ -223,15 +222,142 @@ def test_exporter_requires_a_changed_observation(receipts, probe, kept):
     assert bool(result.dropped) is not kept
 
 
+# --- compiler-version matrix (D8) -------------------------------------------------
+
+
+def _matrix_receipts(tmp: Path, changed: dict[str, bool]) -> Path:
+    banners = {
+        "gcc10": "gcc-10 (Ubuntu 10.5.0-4ubuntu2.1) 10.5.0",
+        "gcc12": "gcc-12 (Ubuntu 12.4.0-2ubuntu1~24.04.1) 12.4.0",
+        "gcc14": "gcc-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0",
+        "clang19": "Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2)",
+    }
+    (tmp / "m").mkdir()
+    (tmp / "m" / "receipt.json").write_text(
+        json.dumps(
+            {
+                "toolchains": {k: banners[k] for k in changed},
+                "observations": [
+                    {"toolchain": k, "probe": "p", "changed": v}
+                    for k, v in changed.items()
+                ],
+            }
+        )
+    )
+    return tmp
+
+
+def _family_rule() -> dict:
+    raw = _flag_rule("a", "-fa", ["-fa"], [])
+    raw["oracle"]["witnesses"] = [{"receipt": "m", "family": "gcc", "probe": "p"}]
+    return raw
+
+
+@pytest.mark.parametrize(
+    ("changed", "versions"),
+    [
+        # every version saw it: the span is all of them
+        (
+            {"gcc10": True, "gcc12": True, "gcc14": True},
+            ["10.5.0", "12.4.0", "14.2.0"],
+        ),
+        # a version without the effect at an end only bounds the span
+        ({"gcc10": False, "gcc12": True, "gcc14": True}, ["12.4.0", "14.2.0"]),
+        ({"gcc10": True, "gcc12": True, "gcc14": False}, ["10.5.0", "12.4.0"]),
+        # one inside it refutes the rule
+        ({"gcc10": True, "gcc12": False, "gcc14": True}, None),
+        # no version saw it
+        ({"gcc10": False, "gcc12": False}, None),
+        # another family's effect does not witness this one
+        ({"clang19": True}, None),
+    ],
+)
+def test_a_family_witness_spans_the_versions_that_saw_the_effect(
+    tmp_path, changed, versions
+):
+    result = knowledge_export.export(
+        [_family_rule()], _matrix_receipts(tmp_path, changed)
+    )
+    if versions is None:
+        assert result.pack["rules"] == [] and result.dropped
+        return
+    (rule,) = result.pack["rules"]
+    assert [w["version"] for w in rule["oracle"]["witnesses"]] == versions
+    assert {w["family"] for w in rule["oracle"]["witnesses"]} == {"gcc"}
+
+
+@pytest.mark.parametrize(
+    ("key", "banner", "version"),
+    [
+        ("clang19", "Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2)", "19.1.1"),
+        ("gcc13", "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0", "13.3.0"),
+        ("clang14", "Ubuntu clang version 14.0.6", "14.0.6"),
+        ("gcc9", "gcc (GCC) 9.4.0", "9.4.0"),
+    ],
+)
+def test_a_toolchain_version_is_the_one_its_key_names(tmp_path, key, banner, version):
+    """A distribution suffix such as ``~24.04.2`` is not the compiler version."""
+    (tmp_path / "r").mkdir()
+    (tmp_path / "r" / "receipt.json").write_text(
+        json.dumps({"toolchains": {key: banner}})
+    )
+    assert knowledge_export.resolve_toolchain(tmp_path, "r", key)[1] == version
+
+
+def test_matrix_discovery_pairs_versioned_drivers(tmp_path):
+    for name in (
+        "gcc-12",
+        "g++-12",
+        "gcc-14",
+        "clang-17",
+        "clang++-17",
+        "gcc-ar-12",
+        "clang-format-17",
+    ):
+        (tmp_path / name).touch()
+    found = knowledge_witness.matrix_compilers(["gcc", "clang"], [tmp_path])
+    # gcc-14 has no g++-14; gcc-ar-12/clang-format-17 are not drivers.
+    assert [(c.family, c.cc, c.cxx) for c in found] == [
+        ("clang", "clang-17", "clang++-17"),
+        ("gcc", "gcc-12", "g++-12"),
+    ]
+
+
+def test_a_campaign_runs_each_major_version_once(monkeypatch):
+    keys = {"gcc": "gcc13", "gcc-13": "gcc13", "gcc-12": "gcc12"}
+    monkeypatch.setattr(
+        knowledge_witness, "toolchain_key", lambda c: (keys[c.cc], c.cc)
+    )
+    monkeypatch.setattr(
+        knowledge_witness, "observe", lambda c, p: {"probe": p.id, "cc": c.cc}
+    )
+    compilers = [knowledge_witness.Compiler("gcc", cc, "g++") for cc in keys]
+    receipt = knowledge_witness.campaign(compilers)
+    assert sorted(receipt["toolchains"]) == ["gcc12", "gcc13"]
+    assert {o["cc"] for o in receipt["observations"]} == {"gcc", "gcc-12"}
+
+
 # --- the witness campaign itself, on real compilers ---------------------------------
 
 
+def _installed_compilers() -> list:
+    import os
+
+    families = list(knowledge_witness.FAMILIES)
+    return knowledge_witness.default_compilers(
+        families
+    ) + knowledge_witness.matrix_compilers(
+        families, [Path(p) for p in os.get_exec_path()]
+    )
+
+
 @pytest.mark.integration
-@pytest.mark.parametrize("family", ["gcc", "clang"])
-def test_witness_probes_reproduce_the_committed_receipt(family):
-    if shutil.which(knowledge_witness.FAMILIES[family][0]) is None:
-        pytest.skip(f"{family} not installed")
-    key = knowledge_witness.toolchain_key(family)
+@pytest.mark.parametrize("compiler", _installed_compilers(), ids=lambda c: c.cc)
+def test_witness_probes_reproduce_the_committed_receipt(compiler):
+    """Every installed compiler the committed receipt ran reproduces it."""
+    key = knowledge_witness.toolchain_key(compiler)
+    if key is None:
+        pytest.skip(f"{compiler.cc} not installed")
     committed = {
         o["probe"]: o["changed"]
         for o in json.loads(RECEIPT.read_text(encoding="utf-8"))["observations"]
@@ -241,14 +367,17 @@ def test_witness_probes_reproduce_the_committed_receipt(family):
         pytest.skip(f"receipt has no {key[0]} observations")
     for probe in knowledge_witness.PROBES:
         assert (
-            knowledge_witness.observe(family, probe)["changed"] is committed[probe.id]
+            knowledge_witness.observe(compiler, probe)["changed"] is committed[probe.id]
         ), probe.id
+
+
+_GCC = knowledge_witness.Compiler("gcc", "gcc", "g++")
 
 
 def _failing_measure(stderr: str):
     import subprocess
 
-    def measure(family, probe, flags, work):
+    def measure(compiler, probe, flags, work):
         if flags:
             raise subprocess.CalledProcessError(1, ["cc"], stderr=stderr)
         return 4
@@ -267,7 +396,7 @@ def _failing_measure(stderr: str):
 def test_witness_records_a_rejected_option_as_an_unchanged_error(monkeypatch, stderr):
     monkeypatch.setattr(knowledge_witness, "_measure", _failing_measure(stderr))
     probe = knowledge_witness.PROBES[0]
-    row = knowledge_witness.observe("gcc", probe)
+    row = knowledge_witness.observe(_GCC, probe)
     assert row["changed"] is False and row["error"] == [stderr]
     assert "with_flags" not in row
 
@@ -287,4 +416,4 @@ def test_witness_raises_on_any_other_measurement_failure(monkeypatch, stderr):
 
     monkeypatch.setattr(knowledge_witness, "_measure", _failing_measure(stderr))
     with pytest.raises(subprocess.CalledProcessError):
-        knowledge_witness.observe("gcc", knowledge_witness.PROBES[0])
+        knowledge_witness.observe(_GCC, knowledge_witness.PROBES[0])

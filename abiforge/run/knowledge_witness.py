@@ -7,7 +7,10 @@ names from ``nm``. The receipt this writes is what
 ``abiforge/run/knowledge_export.py`` resolves a rule's witnesses against, so
 a rule ships only for an effect a compiler was actually seen to have.
 
-    python -m abiforge.run.knowledge_witness abiforge/receipts/knowledge
+    python -m abiforge.run.knowledge_witness abiforge/receipts/knowledge --matrix
+
+``--matrix`` runs every versioned driver installed (``gcc-10`` … ``clang-19``),
+so a rule's witnessed span covers each compiler version it was seen on (D8).
 
 A probe whose option made no difference is recorded with ``changed: false``;
 the exporter refuses such a witness. That is the point: ``-malign-double`` has
@@ -18,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import re
 import subprocess
@@ -28,6 +32,38 @@ from pathlib import Path
 from shutil import which
 
 FAMILIES = {"gcc": ("gcc", "g++"), "clang": ("clang", "clang++")}
+
+
+@dataclass(frozen=True)
+class Compiler:
+    """One compiler a campaign runs: its family and C/C++ drivers."""
+
+    family: str
+    cc: str
+    cxx: str
+
+
+def default_compilers(families: list[str]) -> list[Compiler]:
+    """Each family's unversioned drivers (``gcc``/``g++``, ``clang``/``clang++``)."""
+    return [Compiler(f, *FAMILIES[f]) for f in families]
+
+
+def matrix_compilers(families: list[str], search: list[Path]) -> list[Compiler]:
+    """Every versioned driver pair installed on *search* (``gcc-12``/``g++-12``,
+    ``clang-17``/``clang++-17``), oldest major first."""
+    found: dict[tuple[str, int], Compiler] = {}
+    for d in search:
+        for f in families:
+            cc_name, cxx_name = FAMILIES[f]
+            for path in d.glob(f"{cc_name}-[0-9]*"):
+                major = path.name[len(cc_name) + 1 :]
+                if not major.isdigit():
+                    continue
+                cxx = d / f"{cxx_name}-{major}"
+                if cxx.exists():
+                    found.setdefault((f, int(major)), Compiler(f, path.name, cxx.name))
+    return [found[k] for k in sorted(found)]
+
 
 _SIZEOF_MAIN = '#include <stdio.h>\n{decl}\nint main(void) {{ printf("%zu", sizeof({expr})); return 0; }}\n'
 
@@ -187,8 +223,10 @@ def _exports(cc: str, probe: ExportProbe, flags: tuple[str, ...], work: Path) ->
     return any(line.split()[-1] == probe.marker for line in out.splitlines())
 
 
-def _measure(family: str, probe: Probe, flags: tuple[str, ...], work: Path) -> object:
-    cc, cxx = FAMILIES[family]
+def _measure(
+    compiler: Compiler, probe: Probe, flags: tuple[str, ...], work: Path
+) -> object:
+    cc, cxx = compiler.cc, compiler.cxx
     if isinstance(probe, SizeProbe):
         return _sizeof(cxx if probe.cxx else cc, probe, flags, work)
     if isinstance(probe, ExportProbe):
@@ -219,21 +257,21 @@ def _rejects_option(stderr: str) -> bool:
     return any(m in stderr for m in _UNSUPPORTED_OPTION_MARKERS)
 
 
-def observe(family: str, probe: Probe) -> dict[str, object]:
+def observe(compiler: Compiler, probe: Probe) -> dict[str, object]:
     """One probe on one compiler. A compiler that rejects the option is recorded
     with its error and ``changed: false``, so no rule can cite it as a witness;
     any other failure (probe build, run or ``nm``) raises and writes no receipt."""
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        base = _measure(family, probe, (), work)
+        base = _measure(compiler, probe, (), work)
         try:
-            with_flags = _measure(family, probe, probe.flags, work)
+            with_flags = _measure(compiler, probe, probe.flags, work)
         except subprocess.CalledProcessError as exc:
             if not _rejects_option(exc.stderr or ""):
                 raise  # a probe or nm failure is not an observation
             return {
                 "probe": probe.id,
-                "family": family,
+                "family": compiler.family,
                 "flags": list(probe.flags),
                 "default": base,
                 "error": (exc.stderr or "").strip().splitlines()[-1:],
@@ -242,7 +280,7 @@ def observe(family: str, probe: Probe) -> dict[str, object]:
         changed = _changed(probe, base, with_flags)
     return {
         "probe": probe.id,
-        "family": family,
+        "family": compiler.family,
         "flags": list(probe.flags),
         "default": base,
         "with_flags": with_flags,
@@ -250,26 +288,27 @@ def observe(family: str, probe: Probe) -> dict[str, object]:
     }
 
 
-def toolchain_key(family: str) -> tuple[str, str] | None:
-    """``("gcc13", "<version banner>")`` for an installed *family*, else ``None``."""
-    cc = FAMILIES[family][0]
-    if which(cc) is None:
+def toolchain_key(compiler: Compiler) -> tuple[str, str] | None:
+    """``("gcc13", "<version banner>")`` for an installed *compiler*, else ``None``."""
+    if which(compiler.cc) is None:
         return None
-    banner = _run([cc, "--version"], Path.cwd()).splitlines()[0]
+    banner = _run([compiler.cc, "--version"], Path.cwd()).splitlines()[0]
     match = re.search(r"(\d+)\.\d+(?:\.\d+)?", banner)
-    return (f"{family}{match.group(1)}", banner) if match else None
+    return (f"{compiler.family}{match.group(1)}", banner) if match else None
 
 
-def campaign(families: list[str]) -> dict[str, object]:
+def campaign(compilers: list[Compiler]) -> dict[str, object]:
+    """Every probe on every compiler; two drivers of one major version (the
+    unversioned ``gcc`` and ``gcc-13``) are run once."""
     toolchains: dict[str, str] = {}
     observations: list[dict[str, object]] = []
-    for family in families:
-        key = toolchain_key(family)
-        if key is None:
+    for compiler in compilers:
+        key = toolchain_key(compiler)
+        if key is None or key[0] in toolchains:
             continue
         toolchains[key[0]] = key[1]
         for probe in PROBES:
-            observations.append({"toolchain": key[0], **observe(family, probe)})
+            observations.append({"toolchain": key[0], **observe(compiler, probe)})
     return {
         "command": "python -m abiforge.run.knowledge_witness " + " ".join(sys.argv[1:]),
         "host": {"system": platform.system(), "machine": platform.machine()},
@@ -282,8 +321,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("out", type=Path, help="receipt directory")
     parser.add_argument("--family", default="gcc,clang")
+    parser.add_argument(
+        "--matrix",
+        action="store_true",
+        help="run every versioned driver installed on PATH (gcc-N, clang-N)",
+    )
     args = parser.parse_args(argv)
-    receipt = campaign(args.family.split(","))
+    families = args.family.split(",")
+    compilers = (
+        matrix_compilers(families, [Path(p) for p in os.get_exec_path()])
+        if args.matrix
+        else default_compilers(families)
+    )
+    receipt = campaign(compilers)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "receipt.json").write_text(
         json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8"

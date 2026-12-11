@@ -34,12 +34,12 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "fpack-struct"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "fpack-struct"
         }
       ]
@@ -85,12 +85,12 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "fshort-enums"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "fshort-enums"
         }
       ]
@@ -137,12 +137,12 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "mms-bitfields"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "mms-bitfields"
         }
       ]
@@ -180,12 +180,12 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-dual-abi"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-dual-abi"
         }
       ]
@@ -228,12 +228,12 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "fshort-wchar"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "fshort-wchar"
         }
       ]
@@ -282,12 +282,12 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "mlong-double-64"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "mlong-double-64"
         }
       ]
@@ -331,12 +331,12 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug"
         }
       ]
@@ -382,12 +382,12 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "fvisibility-hidden"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "fvisibility-hidden"
         }
       ]
@@ -426,12 +426,12 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "fvisibility-hidden"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "fvisibility-hidden"
         }
       ]
@@ -474,7 +474,7 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "fabi-version-vector"
         }
       ]
@@ -510,12 +510,12 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "fshort-wchar"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "fshort-wchar"
         }
       ]
@@ -554,12 +554,12 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "mlong-double-64"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "mlong-double-64"
         }
       ]
@@ -598,122 +598,122 @@
       "witnesses": [
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug-list"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug-list"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug-forward_list"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug-forward_list"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug-deque"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug-deque"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug-map"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug-map"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug-multimap"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug-multimap"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug-set"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug-set"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug-multiset"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug-multiset"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug-unordered_map"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug-unordered_map"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug-unordered_multimap"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug-unordered_multimap"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug-unordered_set"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug-unordered_set"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "gcc13",
+          "family": "gcc",
           "probe": "glibcxx-debug-unordered_multiset"
         },
         {
           "receipt": "knowledge",
-          "toolchain": "clang18",
+          "family": "clang",
           "probe": "glibcxx-debug-unordered_multiset"
         }
       ]

@@ -1,7 +1,7 @@
 # ADR-098: Witnessed Compatibility Knowledge — abiforge Results Ship to abicheck as Data
 
 **Date:** 2026-12-10
-**Status:** Proposed — slices 1 to 5, cause attribution and producer-string predictions implemented. Slice 1 added the pack shape, the
+**Status:** Proposed — slices 1 to 6 implemented, with cause attribution and producer-string predictions. Slice 1 added the pack shape, the
 loader, catalog validation, toolchain scope and the exporter. Slice 2 added the witness
 campaign, four witnessed rules, and ADR-095's layout switches read from the pack.
 Slice 3 added report-only blind spots (`compare_report.knowledge`, schema 7.13).
@@ -350,7 +350,8 @@ into a build failure, not a silent no-op.
    *Pack expansion (with slice 4).* `knowledge_witness` gained C++ size
    probes, shared-library export probes, and records a compiler that rejects
    an option with its error and `changed: false`. Five rules joined the pack,
-   each witnessed on gcc 13.3 and clang 18.1 unless noted:
+   each witnessed on gcc 13.3 and clang 18.1 unless noted (widened to gcc
+   10–14 and clang 14–19 by slice 6):
 
    | Rule | Witness | Predicts |
    |---|---|---|
@@ -424,9 +425,24 @@ into a build failure, not a silent no-op.
    `fvisibility-hidden` witness. A real gcc pair pins both, with headers and
    with DWARF alone (`tests/test_knowledge_compare_integration.py`); one
    deliberately hidden function is not attributed.
-6. Compiler-version matrix campaign in abiforge (D8): pinned toolchain
-   containers per family and version, receipts per run, witnessed spans widened
-   by the exporter.
+6. Compiler-version matrix campaign in abiforge (D8). *Done:*
+   `knowledge_witness --matrix` runs every versioned driver pair installed
+   (`gcc-N`/`g++-N`, `clang-N`/`clang++-N`) and keys each toolchain by family
+   and major version. A source witness may name a compiler `family` with a
+   `probe` instead of one toolchain; the exporter expands it into every
+   version of that family the receipt ran where the probe changed something.
+   A version without the effect inside that span refutes the rule, which is
+   dropped and reported; one at either end only bounds the span. The toolchain
+   version is the banner number whose major matches the key, so a
+   distribution suffix (`~24.04.2`) is not read as the version. The committed
+   receipt covers gcc 10.5, 11.5, 12.4, 13.3, 14.2 and clang 14.0, 15.0, 16.0,
+   17.0, 18.1, 19.1 on x86-64 Ubuntu packages: every probe's effect, and its
+   size, is the same on all eleven; clang rejects `-fabi-version`, so that rule
+   stays gcc-only. Every rule's witnessed span is now gcc 10–14 and clang
+   14–19; a run built by a version outside it reads `extrapolated`. The
+   integration test re-runs the probes on every installed compiler the receipt
+   names. Pinned containers per version (so CI can re-run the whole matrix)
+   remain open.
 
 Each slice follows "Finish the workflow": it is wired through `compare` and the
 rendered report, with stored-snapshot operands, before it is claimed.

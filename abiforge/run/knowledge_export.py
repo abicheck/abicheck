@@ -7,6 +7,10 @@ that receipt's ``toolchains`` map, e.g. ``{"receipt": "fragments",
 version from the receipt itself, so a rule's witnessed version span is read
 from what actually ran, never typed by hand.
 
+A witness may name a compiler ``family`` instead of a toolchain key, with a
+``probe``: it then stands for every version of that family the receipt ran
+(``knowledge_witness --matrix``), see :func:`expand_family`.
+
 A witness may also name a ``probe``: the receipt must then hold an
 observation of that probe on that toolchain with ``changed: true``
 (``abiforge/run/knowledge_witness.py`` writes such receipts). A rule whose
@@ -62,7 +66,11 @@ def resolve_toolchain(receipts: Path, receipt: str, key: str) -> tuple[str, str]
     versions = _VERSION.findall(str(toolchains[key]))
     if family is None or not versions:
         raise LookupError(f"receipt {receipt!r} toolchain {key!r} has no version")
-    return family.group(1), versions[-1]
+    # The key names the major version (``clang19``); a banner can carry other
+    # dotted numbers, such as a distribution suffix (``1ubuntu1~24.04.2``).
+    major = key[family.end() :]
+    matching = [v for v in versions if v.split(".")[0] == major]
+    return family.group(1), (matching or versions)[-1]
 
 
 def check_observation(receipts: Path, receipt: str, toolchain: str, probe: str) -> None:
@@ -80,21 +88,65 @@ def check_observation(receipts: Path, receipt: str, toolchain: str, probe: str) 
     )
 
 
+def _version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in version.split("."))
+
+
+def expand_family(receipts: Path, receipt: str, family: str, probe: str) -> list[str]:
+    """The toolchains of *family* in *receipt* that witnessed *probe*.
+
+    A family witness stands for every compiler version a campaign ran
+    (``knowledge_witness --matrix``). A version where the probe changed
+    nothing, inside the span of versions where it did, refutes the rule: its
+    witnessed span would otherwise claim a version that contradicts it (D8).
+    A version outside that span only bounds it.
+    """
+    data = json.loads((receipts / receipt / "receipt.json").read_text(encoding="utf-8"))
+    seen: list[tuple[tuple[int, ...], str, bool]] = []
+    for obs in data.get("observations", []):
+        if obs.get("probe") != probe:
+            continue
+        key = str(obs.get("toolchain"))
+        fam, version = resolve_toolchain(receipts, receipt, key)
+        if fam == family:
+            seen.append((_version_key(version), key, obs.get("changed") is True))
+    witnessed = sorted(v for v, _, ok in seen if ok)
+    if not witnessed:
+        raise LookupError(f"receipt {receipt!r} saw no {family} effect of {probe!r}")
+    refuted = sorted(
+        key for v, key, ok in seen if not ok and witnessed[0] < v < witnessed[-1]
+    )
+    if refuted:
+        raise LookupError(
+            f"receipt {receipt!r}: {probe!r} had no effect on {', '.join(refuted)}, "
+            f"inside its witnessed {family} span"
+        )
+    return sorted((key for _, key, ok in seen if ok), key=str)
+
+
+def _witness_toolchains(w: dict[str, Any], receipts: Path) -> list[str]:
+    if "family" in w:
+        return expand_family(receipts, w["receipt"], w["family"], w["probe"])
+    return [w["toolchain"]]
+
+
 def _export_rule(raw: dict[str, Any], receipts: Path) -> dict[str, Any]:
     rule = {k: v for k, v in raw.items() if k != "status"}
     oracle = dict(rule.get("oracle", {}))
     resolved = []
     for w in oracle.get("witnesses", []):
-        family, version = resolve_toolchain(receipts, w["receipt"], w["toolchain"])
-        entry = {"receipt": w["receipt"], "family": family, "version": version}
-        if "probe" in w:
-            check_observation(receipts, w["receipt"], w["toolchain"], w["probe"])
-            entry["probe"] = w["probe"]
-        resolved.append(entry)
+        for key in _witness_toolchains(w, receipts):
+            family, version = resolve_toolchain(receipts, w["receipt"], key)
+            entry = {"receipt": w["receipt"], "family": family, "version": version}
+            if "probe" in w:
+                check_observation(receipts, w["receipt"], key, w["probe"])
+                entry["probe"] = w["probe"]
+            resolved.append(entry)
     if not resolved:
         raise LookupError("no witnesses")
     oracle["witnesses"] = sorted(
-        resolved, key=lambda w: (w["receipt"], w["family"], w["version"])
+        resolved,
+        key=lambda w: (w["receipt"], w["family"], _version_key(w["version"])),
     )
     rule["oracle"] = oracle
     return rule
