@@ -52,7 +52,12 @@ class ResolvedLibrary:
 
     @property
     def compiler(self) -> str | None:
-        return self.context.gcc_path or ("g++" if self.native_gcc else None)
+        if self.context.gcc_path:
+            return self.context.gcc_path
+        if not self.native_gcc:
+            return None
+        # Same spelling the GCC backend runs for C++ (prefix + "g++").
+        return (self.context.gcc_prefix or "") + "g++"
 
 
 def resolve_client_libraries(client: ClientProfile) -> dict[str, ResolvedLibrary]:

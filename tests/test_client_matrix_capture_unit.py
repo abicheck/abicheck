@@ -696,10 +696,14 @@ def test_unconfirmed_under_warn_is_not_a_gate_failure(tmp_path):
     assert blocked.problems == ("unconfirmed=1",)
 
 
-def test_profiles_inherit_the_configs_compiler(ws):
+@pytest.mark.parametrize(
+    ("configured", "expected"),
+    [("g++-13", "g++-13"), ("aarch64-linux-gnu-", "aarch64-linux-gnu-g++")],
+)
+def test_profiles_inherit_the_configs_compiler(ws, configured, expected):
     root, _, _ = ws
     config = yaml.safe_load((root / "sdk.yml").read_text())
-    config["compile"] = {"compiler": "g++-13"}
+    config["compile"] = {"compiler": configured}
     config["profiles"]["native-gcc"] = {"compile": {"frontend": "gcc"}}
     config["release"]["libraries"]["libplain.so"] = {"headers": ["cpu.hpp"]}
     (root / "sdk.yml").write_text(yaml.safe_dump(config))
@@ -707,7 +711,8 @@ def test_profiles_inherit_the_configs_compiler(ws):
     plan = frontends.resolve_client_libraries(
         load_client_matrix(root / "m.yml", require_baselines=False).clients[0]
     )
-    assert plan["libcpu.so"].compiler == "g++-13"
+    assert plan["libcpu.so"].compiler == expected
     assert plan["libcpu.so"].native_gcc
-    assert plan["libplain.so"].context.gcc_path == "g++-13"
+    inherited = plan["libplain.so"].context
+    assert (inherited.gcc_prefix or "") + (inherited.gcc_path or "g++") == expected
     assert plan["libdpc.so"].compiler == "fake-icpx"
