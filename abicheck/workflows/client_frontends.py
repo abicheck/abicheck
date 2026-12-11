@@ -12,6 +12,7 @@ hours into a release analysis.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -185,11 +186,19 @@ def ensure_gcc_plugin(compiler: str, *, build: bool = False) -> Path:
         try:
             _probe_plugin(resolved, plugin)
             return plugin
-        except SnapshotError:
+        except SnapshotError as exc:
             # An installed plugin that does not load in this GCC is a rebuild
             # candidate when building is allowed; otherwise it is the error.
+            # An ABICHECK_GCC_PLUGIN override is never rebuilt around: the
+            # extractor would select it again, so it stays the error.
             if not build:
                 raise
+            if os.environ.get("ABICHECK_GCC_PLUGIN"):
+                raise SnapshotError(
+                    f"{exc}; ABICHECK_GCC_PLUGIN selects this plugin, so a "
+                    "rebuild would not be used: unset it or point it at a "
+                    f"plugin built for {compiler}"
+                ) from exc
     include = Path(compiler_output(resolved, "-print-file-name=plugin")) / "include"
     if not (include / "gcc-plugin.h").is_file():
         raise SnapshotError(

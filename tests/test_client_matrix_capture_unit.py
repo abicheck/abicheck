@@ -434,6 +434,13 @@ def test_incompatible_installed_plugin_is_rebuilt_when_allowed(ws, monkeypatch):
     assert built == ["gcc_facts.so", "gcc_cpp_facts.so"]
     assert rebuilt.parent.name == "cache"
     assert rebuilt.name == "gcc_cpp_facts.so"
+    # A stale ABICHECK_GCC_PLUGIN override is not rebuilt around: the
+    # extractor would select the override again, so it stays the error.
+    built.clear()
+    monkeypatch.setenv("ABICHECK_GCC_PLUGIN", str(root / "gcc_cpp_facts.so"))
+    with pytest.raises(SnapshotError, match="ABICHECK_GCC_PLUGIN selects"):
+        frontends.ensure_gcc_plugin(str(compiler), build=True)
+    assert built == []
 
 
 def test_gcc_plugin_dev_package_uses_the_major_version(monkeypatch):
