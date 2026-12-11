@@ -42,9 +42,14 @@ def _need_toolchain() -> None:
         pytest.skip("needs g++ and castxml")
 
 
-def _build(root: Path, ns: str, param: str) -> Path:
+_BASE_ALIAS = "  using base_t = NS::descriptor_base<Task>;\n"
+
+
+def _build(root: Path, ns: str, param: str, *, base_alias: bool = True) -> Path:
     root.mkdir(parents=True)
-    (root / "lib.hpp").write_text(_HEADER.replace("NS", ns).replace("PARAM", param))
+    header = _HEADER if base_alias else _HEADER.replace(_BASE_ALIAS, "")
+    assert (header != _HEADER) is not base_alias
+    (root / "lib.hpp").write_text(header.replace("NS", ns).replace("PARAM", param))
     (root / "lib.cpp").write_text(_IMPL.replace("NS", ns).replace("PARAM", param))
     subprocess.run(
         [
@@ -117,8 +122,13 @@ def test_public_namespace_template_base_retype_is_an_abi_break(tmp_path: Path) -
     assert _compare_exit(old, new) == 4
 
 
+@pytest.mark.parametrize("base_alias", [True, False], ids=["base-alias", "no-alias"])
 @pytest.mark.parametrize("frontend", ["clang", "castxml"])
-def test_compiles_default_public_base_witness(tmp_path: Path, frontend: str) -> None:
+def test_compiles_default_public_base_witness(
+    tmp_path: Path, frontend: str, base_alias: bool
+) -> None:
+    """Clang prints a base whose arguments equal the defaults as ``family<>``;
+    the witness must resolve it with or without a member alias naming it."""
     from abicheck.compare.export_names import default_export_names
     from abicheck.policy.public_surface_closure import resolve_public_surface
     from abicheck.serialization import load_snapshot
@@ -126,8 +136,8 @@ def test_compiles_default_public_base_witness(tmp_path: Path, frontend: str) -> 
     _need_toolchain()
     if not shutil.which("clang++"):
         pytest.skip("requires clang++")
-    old = _build(tmp_path / "v1", "detail", "std::int64_t")
-    new = _build(tmp_path / "v2", "detail", "std::int32_t")
+    old = _build(tmp_path / "v1", "detail", "std::int64_t", base_alias=base_alias)
+    new = _build(tmp_path / "v2", "detail", "std::int32_t", base_alias=base_alias)
     _assert_consumer_breaks(old, new)
     runner = CliRunner()
     snapshots = []

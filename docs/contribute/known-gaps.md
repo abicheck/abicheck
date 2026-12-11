@@ -132,7 +132,7 @@ dependency walk and debug roots to every member. No open gap remains.
 
 #### An exported instantiation of a `detail::` base of a public class template is out of contract (2026-12-09)
 
-**Status (2026-12-09): PARTIAL.** Clang and CastXML use the compiler witness for the exact accessible members of a selected public base with Itanium mangling. Both report the default-specialization retype as breaking, matching the frozen consumer. Coverage still depends on the compiler being able to instantiate a supported default specialization and selecting it within the bounded probe. Owner: `policy/public_template_instantiations.py`, `extract/headers/clang/template_base_probe.py`. [Full write-up](known-gaps/an-internal-namespace-base-of-a-public-class-template-is-out-of-contract.md)
+**Status (2026-12-11): PARTIAL.** Clang and CastXML use the compiler witness for the exact accessible members of a selected public base with Itanium mangling, with or without a member alias naming the base (ADR-049, 2026-12-11 amendment). Both report the default-specialization retype as breaking, matching the frozen consumer. Coverage still depends on the compiler being able to instantiate a supported default specialization and selecting it within the bounded probe. Owner: `policy/public_template_instantiations.py`, `extract/headers/clang/template_base_probe.py`. [Full write-up](known-gaps/an-internal-namespace-base-of-a-public-class-template-is-out-of-contract.md)
 <!-- no-canary: tests/test_internal_namespace_template_base_gap_integration.py verifies the witnessed default specialization on both frontends -->
 
 

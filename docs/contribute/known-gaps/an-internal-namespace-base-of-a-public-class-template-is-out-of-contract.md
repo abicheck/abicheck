@@ -11,8 +11,10 @@ generated: false
 
 Index: [Known gaps](../known-gaps.md)
 
-**Status (2026-12-09): PARTIAL.** Both frontends cover the tested default
-specialization. Other specialization shapes still depend on available evidence.
+**Status (2026-12-11): PARTIAL.** Both frontends cover the default
+specialization, with or without a member alias naming the base; the rule is
+ADR-049's 2026-12-11 amendment. Other specialization shapes still depend on
+available evidence.
 
 ## Shape
 
@@ -54,6 +56,14 @@ against the modified library with `undefined symbol`. The fixture also
 checks that a sibling specialization and a private method remain outside
 the public contract. Removing the witness from the old saved snapshot
 restores the original gap.
+
+Until 2026-12-11 the witness needed a member alias such as
+`using base_t = detail::descriptor_base<Task>;`. oneDAL declares one; the
+same code without it still read exit 0, because Clang prints a base whose
+arguments equal the defaults as `descriptor_base<>`, which names no record.
+The probe now takes the only complete specialization of that base template
+it instantiated, and selects none when there are several. The ABIForge
+fixture runs both with and without the alias.
 
 ## Root cause
 
