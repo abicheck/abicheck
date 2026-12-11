@@ -335,7 +335,7 @@
     },
     "fingerprint": "c10fcd6b06f941763fd27e01ad30ed824b290b51805c5506fe60b6cee2c3b97f",
     "generation": 148,
-    "reason": "bumped to 148 for a semantic change"
+    "reason": "row reworded; no extraction change"
   },
   "resolver": {
     "files": {
