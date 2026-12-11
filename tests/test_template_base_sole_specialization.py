@@ -125,3 +125,27 @@ def test_without_the_sole_specialization_rule_no_alias_witnesses_nothing(
 
 def test_a_sibling_specialization_selects_no_unaliased_base() -> None:
     assert _members(_sibling(_probe("no_alias"))) == {}
+
+
+def _without_canonical_base_spelling(recorded: dict[str, Any]) -> dict[str, Any]:
+    """Drop clang's canonical spelling of every base, as an older clang omits it."""
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            for base in node.get("bases", ()) or ():
+                if isinstance(base, dict):
+                    base.get("type", {}).pop("desugaredQualType", None)
+            for child in node.values():
+                walk(child)
+        elif isinstance(node, list):
+            for child in node:
+                walk(child)
+
+    walk(recorded)
+    return recorded
+
+
+def test_an_unspelled_default_base_is_not_guessed() -> None:
+    # Without a canonical spelling there is no family to look up, so the
+    # sole-specialization rule must not fire and nothing is witnessed.
+    assert _members(_without_canonical_base_spelling(_probe("no_alias"))) == {}
