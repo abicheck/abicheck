@@ -82,7 +82,7 @@ def test_two_profile_capture_keeps_sycl_profile_and_compares(workspace):
     root, sdk, env = workspace
     result = _capture(root, sdk, env)
     assert result.returncode == 0, result.stderr
-    receipt = json.loads((root / "receipt.json").read_text())
+    receipt = json.loads((root / "receipt.json").read_text(encoding="utf-8"))
     clients = {c["client"]: c["libraries"] for c in receipt["clients"]}
     assert clients["castxml"]["libcpu.so"]["frontend"] == "castxml"
     assert clients["clang"]["libcpu.so"]["frontend"] == "clang"
@@ -100,9 +100,9 @@ def test_two_profile_capture_keeps_sycl_profile_and_compares(workspace):
     )
     assert strict.returncode == 4
     assert approved.returncode == 0
-    gate = json.loads((root / "r2" / "gate.json").read_text())
+    gate = json.loads((root / "r2" / "gate.json").read_text(encoding="utf-8"))
     assert gate["status"] == "pass_with_approved_break"
-    assert "BREAKING" in (root / "r2" / "clang.md").read_text()
+    assert "BREAKING" in (root / "r2" / "clang.md").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(
@@ -148,6 +148,6 @@ def test_single_client_without_member_writes_plain_bundle_facts(workspace):
         "config: sdk.yml\nclients:\n  main: {baseline: main.zip, profile-map: {native-clang: castxml-clang}}\n"
     )
     assert _capture(root, sdk, env, "main.yml", "main.zip").returncode == 0
-    receipt = json.loads((root / "receipt.json").read_text())
+    receipt = json.loads((root / "receipt.json").read_text(encoding="utf-8"))
     assert receipt["packed"] is False
     assert receipt["clients"][0]["libraries"]["libdpc.so"]["profile"] == "sycl"

@@ -67,7 +67,11 @@ def _run(script: Path, args: list[str], tmp_path: Path, **env: str):
         text=True,
         check=False,
     )
-    return proc, out.read_text().splitlines(), calls.read_text().splitlines()
+    return (
+        proc,
+        out.read_text(encoding="utf-8").splitlines(),
+        calls.read_text(encoding="utf-8").splitlines(),
+    )
 
 
 # What compare-clients writes: the status plus the run token it was handed.
@@ -118,7 +122,7 @@ def test_stale_gate_is_neither_published_nor_deleted(tmp_path):
     )
     assert proc.returncode == 64
     assert output == ["gate=fail"]
-    assert json.loads(caller_file.read_text())["status"] == "pass"
+    assert json.loads(caller_file.read_text(encoding="utf-8"))["status"] == "pass"
     assert calls == [f"compare-clients sdk {caller_file}"]
 
 

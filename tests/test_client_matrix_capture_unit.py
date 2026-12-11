@@ -290,7 +290,7 @@ def test_capture_cli_writes_receipt(ws, monkeypatch):
         ],
     )
     assert result.exit_code == 0, result.output
-    receipt = json.loads((root / "r.json").read_text())
+    receipt = json.loads((root / "r.json").read_text(encoding="utf-8"))
     assert [c["client"] for c in receipt["clients"]] == ["castxml", "clang"]
     assert "castxml: 2 libraries (castxml-clang:castxml, sycl:clang)" in result.output
 
@@ -500,11 +500,11 @@ def test_compare_clients_gate_exit_and_summary(
         compare_clients, args + (["--allow-breaking"] if allow else [])
     )
     assert result.exit_code == expected_exit, result.output
-    gate = json.loads((reports / "gate.json").read_text())
+    gate = json.loads((reports / "gate.json").read_text(encoding="utf-8"))
     assert gate["status"] == status
     assert gate["run_id"] == f"run-{status}"  # the Action's freshness token
     assert f"Client matrix gate: {status}" in result.output
-    text = summary.read_text()
+    text = summary.read_text(encoding="utf-8")
     assert "**Gate:**" in text
     assert "| castxml | 2/2 | complete | BREAKING | 4" in text
 
@@ -563,7 +563,7 @@ def test_dump_cli_rejects_a_malformed_handoff(tmp_path, monkeypatch):
 
 def test_header_directory_input_is_accepted_but_empty_one_is_not(ws, monkeypatch):
     root, sdk, _ = ws
-    config = yaml.safe_load((root / "sdk.yml").read_text())
+    config = yaml.safe_load((root / "sdk.yml").read_text(encoding="utf-8"))
     config["release"]["libraries"]["libcpu.so"]["headers"] = ["inc"]
     (root / "sdk.yml").write_text(yaml.safe_dump(config))
     (sdk / "inc").mkdir()
@@ -677,7 +677,7 @@ def test_matrix_gate_cannot_overwrite_input_or_client_report(ws):
     reports.mkdir()
     (reports / "gate.json").write_text(
         (root / "m.yml")
-        .read_text()
+        .read_text(encoding="utf-8")
         .replace("sdk.yml", "../sdk.yml")
         .replace("out.zip", "../out.zip")
     )
@@ -716,7 +716,7 @@ def test_unconfirmed_under_warn_is_not_a_gate_failure(tmp_path):
         )
     )
     assert evaluate_client("c", 0, report, frozenset({"libcpu.so"})).status == PASS
-    data = json.loads(report.read_text())
+    data = json.loads(report.read_text(encoding="utf-8"))
     data["exit"] = {"code": 1, "unconfirmed_contribution": 1}
     report.write_text(json.dumps(data))
     blocked = evaluate_client("c", 1, report, frozenset({"libcpu.so"}))
@@ -729,7 +729,7 @@ def test_unconfirmed_under_warn_is_not_a_gate_failure(tmp_path):
 )
 def test_profiles_inherit_the_configs_compiler(ws, configured, expected):
     root, _, _ = ws
-    config = yaml.safe_load((root / "sdk.yml").read_text())
+    config = yaml.safe_load((root / "sdk.yml").read_text(encoding="utf-8"))
     config["compile"] = {"compiler": configured, "sysroot": str(root)}
     config["profiles"]["native-gcc"] = {"compile": {"frontend": "gcc"}}
     config["release"]["libraries"]["libplain.so"] = {"headers": ["cpu.hpp"]}
