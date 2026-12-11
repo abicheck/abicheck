@@ -31,11 +31,15 @@ names ``mylib::descriptor<m::a>``, while ``a::Widget`` never names
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 
 NameKey = tuple[str, ...]
 
 _TIGHT = frozenset("<>,*&()[]:")
+#: An integer literal's type suffix (``1ul``): a demangler spells a
+#: non-type template argument with it, a declaration spells it bare.
+_INT_SUFFIX = re.compile(r"(?<![\w.])(\d+)(?:ull|llu|ul|lu|ll|u|l)\b", re.IGNORECASE)
 _OPERATOR = "operator"
 
 
@@ -50,7 +54,7 @@ def _normalize(component: str) -> str:
             if prev in _TIGHT or nxt in _TIGHT:
                 continue
         out.append(ch)
-    return "".join(out)
+    return _INT_SUFFIX.sub(r"\1", "".join(out))
 
 
 def _is_operator_at(name: str, i: int) -> bool:

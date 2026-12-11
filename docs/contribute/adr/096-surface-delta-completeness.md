@@ -329,6 +329,33 @@ Catalog: **11 unexplained in 5 pairs** (named 1218, owner 82, kind_field
 - a vtable slot now resolving to a new override (`case185`);
 - `has_stack_canary` (`case116`).
 
+## Real-library measurement (2026-12-11)
+
+`measure_surface_residual.py --pair` on released library pairs (binary +
+public headers, castxml):
+
+| Library | Versions | Differences | Unexplained before | Unexplained after |
+|---|---|---|---|---|
+| zstd | 1.5.7 → 1.6.0 | 245 | 0 | 0 |
+| libpng | 1.6.58 → 1.6.59 | 10 | 5 | 0 |
+| fmt | 12.1.0 → 12.2.0 | 415 | 133 | 1 |
+| oneTBB | 2023.1.0 → 2023.2.0 | 115 | 1 (of 47: duplicate keys hid 68) | 0 |
+| oneDAL | 2026.2.0 → 2026.3.0 | 179 | 0 | 0 |
+
+Closed classes: records sharing one identity key are compared as a
+multiset instead of the last one winning (oneTBB); integer-literal
+suffixes (`1ul` / `1`) no longer split a template name, and a
+compiler-generated member is owned by its parameter's header spelling of
+the record (fmt, oneTBB); an unexported or placeholder member of a record
+the public-surface closure does not reach is `outside_public_surface`
+(fmt); a change to `noexcept_unobserved` is `evidence_collection_changed`
+(fmt); a `typedef_version_sentinel` rotation explains its successor
+typedef as well (libpng). The catalog residual is unchanged (11).
+
+The fmt remainder is the removal of a non-exported inline function
+template instance in `fmt::detail` (`to_unsigned<long long>`): a free
+function, so no record closure applies. It is kept as an honest residual.
+
 ## Alternatives considered
 
 - **Only add more detectors.** Never reaches a guarantee: without an
