@@ -106,6 +106,10 @@ class TestCompilerFamily:
             "-fprofile-use=/b/clang version 9/p",
             "-ffile-prefix-map=/home/GCC 4.8=/x",
             "-fplugin=/opt/Microsoft (R) Compiler/p.so",
+            "-fprofile-dir=/tmp/build icc",
+            "-fprofile-dir /tmp/icx 19.0",
+            "-D NAME=clang version 9.0",
+            "-fplugin-arg-x=GCC: (x) 4.8",
         ],
     )
     def test_option_values_never_name_the_family(

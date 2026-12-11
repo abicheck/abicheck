@@ -110,10 +110,18 @@ def detect_compiler_family(
     """
     for raw in (producer or "", comment or ""):
         # ``DW_AT_producer`` appends the unit's options
-        # (``GNU C++17 11.5.0 -fprofile-dir=/tmp/icc``) and an option's value
-        # is free text: a path such as ``/tmp/icc`` must not name the
-        # family. Only the banner tokens identify the compiler.
-        text = " ".join(tok for tok in raw.split() if not tok.startswith("-"))
+        # (``GNU C++17 11.5.0 -fprofile-dir=/tmp/icc``), and an option's
+        # value is free text that may even contain spaces: a path such as
+        # ``/tmp/icc`` must not name the family. Each line's banner ends at
+        # its first option token; only the banner identifies the compiler.
+        banners = []
+        for line in raw.splitlines():
+            words = line.split()
+            cut = next(
+                (i for i, w in enumerate(words) if w.startswith("-")), len(words)
+            )
+            banners.append(" ".join(words[:cut]))
+        text = "\n".join(b for b in banners if b)
         if not text:
             continue
         m = _ICX_PRODUCER.search(text)
