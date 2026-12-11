@@ -5,15 +5,32 @@ from __future__ import annotations
 
 import json
 import os
-import re
 from pathlib import Path
 
 import click
-from yaml import YAMLError
 
 from ....cli import main
-from ....model.yaml_strict import load_strict_yaml
+from ....errors import SnapshotError
+from ....workflows.client_gate import (
+    APPROVED_BREAK,
+    BLOCKED_BREAK,
+    FAILED,
+    PASS,
+    MatrixGate,
+)
 from ....workflows.client_matrix import ClientProfile, run_client_matrix
+
+#: The matrix decision written beside the per-client reports.
+GATE_FILE = "gate.json"
+
+#: Environment variable whose value compare-clients copies into gate.json.
+GATE_RUN_ID_ENV = "ABICHECK_GATE_RUN_ID"
+_GATE_TEXT = {
+    PASS: "pass — no blocking findings",
+    APPROVED_BREAK: "pass with an approved ABI/API break (see the reports)",
+    BLOCKED_BREAK: "fail — ABI/API break not approved",
+    FAILED: "fail — analysis, coverage or report error",
+}
 
 
 @main.command("compare-clients")
@@ -41,6 +58,16 @@ from ....workflows.client_matrix import ClientProfile, run_client_matrix
     show_default=True,
     help="Estimated peak GiB per concurrent comparison.",
 )
+@click.option(
+    "--allow-breaking",
+    is_flag=True,
+    help="Pass when an ABI/API break is the only blocking cause; findings stay reported.",
+)
+@click.option(
+    "--build-gcc-plugin",
+    is_flag=True,
+    help="Build a missing native GCC plugin for profiles that select native GCC.",
+)
 def compare_clients(
     sdk: Path,
     matrix: Path,
@@ -49,81 +76,60 @@ def compare_clients(
     new_label: str | None,
     jobs: int,
     job_memory_gib: float,
+    allow_breaking: bool,
+    build_gcc_plugin: bool,
 ) -> None:
-    """Compare one installed SDK across the clients in a YAML matrix."""
+    """Compare one installed SDK across the clients in a YAML matrix.
+
+    \b
+    The gate covers every client the matrix declares. --allow-breaking
+    passes a run whose only blocking cause is an ABI/API break; a missing
+    report or library, incomplete scope, non-comparable inputs or a crashed
+    checker still fail. Reports keep the original verdicts either way.
+    """
+    from ....workflows.bundle_facts_library_overrides import (
+        BundleFactsLibraryOverridesError,
+    )
+    from ....workflows.client_frontends import (
+        ClientFrontendError,
+        check_client_frontends,
+        resolve_client_libraries,
+    )
+    from ....workflows.client_gate import evaluate_matrix
+    from ....workflows.client_matrix_spec import ClientMatrixError, load_client_matrix
+
     try:
-        specs = load_strict_yaml(matrix.read_text(encoding="utf-8"), error=ValueError)
-    except (OSError, ValueError, YAMLError) as exc:
-        raise click.ClickException(str(exc)) from exc
-    if not isinstance(specs, dict) or not specs:
-        raise click.UsageError("Expected a nonempty mapping of client names")
-    shared_config = None
-    inputs = {matrix.resolve()}
-    if isinstance(specs.get("config"), str):
-        if (
-            set(specs) != {"config", "clients"}
-            or not isinstance(specs["clients"], dict)
-            or not specs["clients"]
-        ):
-            raise click.UsageError(
-                "Expected a shared config and a nonempty clients mapping"
-            )
-        shared_config = _matrix_file(matrix, "config", specs["config"])
-        inputs.add(shared_config.resolve())
-        specs = specs["clients"]
+        spec = load_client_matrix(matrix)
+    except ClientMatrixError as exc:
+        raise click.UsageError(str(exc)) from exc
+    clients = list(spec.clients)
+    inputs = set(spec.inputs)
     if policy and Path(policy).is_file():
         inputs.add(Path(policy).resolve())
-    clients = []
-    for name, spec in specs.items():
-        if not isinstance(name, str) or not re.fullmatch(
-            r"[A-Za-z0-9][A-Za-z0-9_.-]*", name
-        ):
-            raise click.UsageError(f"Invalid client name {name!r}")
-        required = {"baseline", "config"} if shared_config is None else {"baseline"}
-        optional = (
-            {"baseline-member"}
-            if shared_config is None
-            else {"baseline-member", "profile-map"}
-        )
-        if (
-            not isinstance(spec, dict)
-            or not required <= set(spec) <= required | optional
-        ):
-            raise click.UsageError(
-                f"{name}: expected {', '.join(sorted(required))} with optional {', '.join(sorted(optional))}"
-            )
-        baseline = _matrix_file(matrix, f"{name}: baseline", spec["baseline"])
-        config = shared_config or _matrix_file(
-            matrix, f"{name}: config", spec["config"]
-        )
-        inputs.update((config.resolve(), baseline.resolve()))
-        profile_map = spec.get("profile-map", {})
-        if not isinstance(profile_map, dict) or any(
-            not isinstance(key, str)
-            or not key.strip()
-            or not isinstance(value, str)
-            or not value.strip()
-            for key, value in profile_map.items()
-        ):
-            raise click.UsageError(
-                f"{name}: profile-map must map nonempty profile names"
-            )
-        member = spec.get("baseline-member")
-        if "baseline-member" in spec and (
-            not isinstance(member, str)
-            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", member)
-        ):
-            raise click.UsageError(
-                f"{name}: baseline-member must be an archive filename"
-            )
-        clients.append(
-            ClientProfile(name, baseline, config, member, tuple(profile_map.items()))
-        )
+    gate_path = reports / GATE_FILE
+    if gate_path.resolve() in inputs:
+        raise click.UsageError(f"Matrix gate would overwrite an input: {gate_path}")
     for client in clients:
+        if f"{client.name}.json".casefold() == GATE_FILE.casefold():
+            raise click.UsageError(
+                f"Client name {client.name!r} is reserved for the matrix gate"
+            )
         for suffix in ("md", "json"):
             output = reports / f"{client.name}.{suffix}"
             if output.resolve() in inputs:
                 raise click.UsageError(f"Report would overwrite an input: {output}")
+    # A stale gate from an earlier run must never stand for this one.
+    gate_path.unlink(missing_ok=True)
+    try:
+        expected = {
+            client.name: frozenset(resolve_client_libraries(client))
+            for client in clients
+        }
+        check_client_frontends(clients, build_gcc_plugin=build_gcc_plugin)
+    except BundleFactsLibraryOverridesError as exc:
+        raise click.UsageError(str(exc)) from exc
+    except (ClientFrontendError, SnapshotError, OSError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
     reports.mkdir(parents=True, exist_ok=True)
     codes = run_client_matrix(
         clients,
@@ -135,18 +141,30 @@ def compare_clients(
         job_memory_gib=job_memory_gib,
         notify=lambda line: click.echo(line, err=True),
     )
-    _write_summary(clients, codes, reports)
-    raise SystemExit(max(codes))
-
-
-def _matrix_file(matrix: Path, label: str, value: object) -> Path:
-    if not isinstance(value, str) or not (path := matrix.parent / value).is_file():
-        raise click.UsageError(f"Invalid {label} file {value!r}")
-    return path
+    gate = evaluate_matrix(
+        [c.name for c in clients],
+        codes,
+        reports,
+        expected,
+        allow_breaking=allow_breaking,
+    )
+    gate_doc = gate.to_dict()
+    # A caller (the compare-clients Action) can tag the gate with a token of
+    # its own run, so it never mistakes a gate.json left by an earlier run.
+    run_id = os.environ.get(GATE_RUN_ID_ENV)
+    if run_id:
+        gate_doc["run_id"] = run_id
+    gate_path.write_text(json.dumps(gate_doc, indent=2) + "\n", encoding="utf-8")
+    _write_summary(clients, codes, reports, gate)
+    click.echo(f"Client matrix gate: {gate.status} (exit {gate.code})", err=True)
+    for result in gate.clients:
+        if result.problems:
+            click.echo(f"  {result.client}: {'; '.join(result.problems)}", err=True)
+    raise SystemExit(gate.code if allow_breaking else max(max(codes), gate.code))
 
 
 def _write_summary(
-    clients: list[ClientProfile], codes: list[int], reports: Path
+    clients: list[ClientProfile], codes: list[int], reports: Path, gate: MatrixGate
 ) -> None:
     target = os.environ.get("GITHUB_STEP_SUMMARY")
     if not target:
@@ -194,5 +212,6 @@ def _write_summary(
             f"| {name} | {compared}/{len(libraries)} | {outcome.get('scope', 'complete')} | "
             f"{data['verdict']} | {code} ({reasons}) | `{report_path}` |"
         )
+    rows.extend(["", f"**Gate:** {_GATE_TEXT[gate.status]}"])
     with Path(target).open("a", encoding="utf-8") as stream:
         stream.write("\n".join([*rows, ""]) + "\n")

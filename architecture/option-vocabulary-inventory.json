@@ -693,6 +693,32 @@
    "default": "6.0"
   },
   {
+   "id": "compare-clients --allow-breaking",
+   "command": "compare-clients",
+   "option": "--allow-breaking",
+   "aliases": [],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": true,
+   "type": "boolean",
+   "choices": null,
+   "default": "False"
+  },
+  {
+   "id": "compare-clients --build-gcc-plugin",
+   "command": "compare-clients",
+   "option": "--build-gcc-plugin",
+   "aliases": [],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": true,
+   "type": "boolean",
+   "choices": null,
+   "default": "False"
+  },
+  {
    "id": "deps compare --root",
    "command": "deps compare",
    "option": "--root",
@@ -1173,6 +1199,60 @@
    "default": "<unset>"
   },
   {
+   "id": "project capture-baselines --output",
+   "command": "project capture-baselines",
+   "option": "--output",
+   "aliases": [
+    "-o"
+   ],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": false,
+   "type": "file",
+   "choices": null,
+   "default": "<unset>"
+  },
+  {
+   "id": "project capture-baselines --label",
+   "command": "project capture-baselines",
+   "option": "--label",
+   "aliases": [],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": false,
+   "type": "text",
+   "choices": null,
+   "default": "<unset>"
+  },
+  {
+   "id": "project capture-baselines --build-gcc-plugin",
+   "command": "project capture-baselines",
+   "option": "--build-gcc-plugin",
+   "aliases": [],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": true,
+   "type": "boolean",
+   "choices": null,
+   "default": "False"
+  },
+  {
+   "id": "project capture-baselines --receipt",
+   "command": "project capture-baselines",
+   "option": "--receipt",
+   "aliases": [],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": false,
+   "type": "file",
+   "choices": null,
+   "default": "<unset>"
+  },
+  {
    "id": "project capture-variants --variant",
    "command": "project capture-variants",
    "option": "--variant",
@@ -1421,6 +1501,32 @@
    "aliases": [
     "-v"
    ],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": true,
+   "type": "boolean",
+   "choices": null,
+   "default": "False"
+  },
+  {
+   "id": "project prepare-frontends --build-gcc-plugin",
+   "command": "project prepare-frontends",
+   "option": "--build-gcc-plugin",
+   "aliases": [],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": true,
+   "type": "boolean",
+   "choices": null,
+   "default": "False"
+  },
+  {
+   "id": "project prepare-frontends --list-gcc",
+   "command": "project prepare-frontends",
+   "option": "--list-gcc",
+   "aliases": [],
    "hidden": false,
    "help_common": true,
    "multiple": false,
@@ -3010,6 +3116,62 @@
    "default": "true"
   },
   {
+   "id": "actions/capture-baselines:sdk",
+   "action": "actions/capture-baselines",
+   "input": "sdk",
+   "status": "live",
+   "required": true,
+   "default": null
+  },
+  {
+   "id": "actions/capture-baselines:matrix",
+   "action": "actions/capture-baselines",
+   "input": "matrix",
+   "status": "live",
+   "required": true,
+   "default": null
+  },
+  {
+   "id": "actions/capture-baselines:output",
+   "action": "actions/capture-baselines",
+   "input": "output",
+   "status": "live",
+   "required": true,
+   "default": null
+  },
+  {
+   "id": "actions/capture-baselines:label",
+   "action": "actions/capture-baselines",
+   "input": "label",
+   "status": "live",
+   "required": false,
+   "default": null
+  },
+  {
+   "id": "actions/capture-baselines:receipt",
+   "action": "actions/capture-baselines",
+   "input": "receipt",
+   "status": "live",
+   "required": false,
+   "default": null
+  },
+  {
+   "id": "actions/capture-baselines:prepare-gcc-plugin",
+   "action": "actions/capture-baselines",
+   "input": "prepare-gcc-plugin",
+   "status": "live",
+   "required": false,
+   "default": "true"
+  },
+  {
+   "id": "actions/capture-baselines:python-version",
+   "action": "actions/capture-baselines",
+   "input": "python-version",
+   "status": "live",
+   "required": false,
+   "default": "3.14"
+  },
+  {
    "id": "actions/check-target:kind",
    "action": "actions/check-target",
    "input": "kind",
@@ -3744,6 +3906,22 @@
    "status": "live",
    "required": false,
    "default": null
+  },
+  {
+   "id": "actions/compare-clients:allow-breaking",
+   "action": "actions/compare-clients",
+   "input": "allow-breaking",
+   "status": "live",
+   "required": false,
+   "default": "false"
+  },
+  {
+   "id": "actions/compare-clients:prepare-gcc-plugin",
+   "action": "actions/compare-clients",
+   "input": "prepare-gcc-plugin",
+   "status": "live",
+   "required": false,
+   "default": "true"
   },
   {
    "id": "actions/compare-clients:python-version",
