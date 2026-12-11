@@ -3310,10 +3310,12 @@
  },
  "template_added|cxx_more": {
   "any_of": [],
-  "expected": [],
+  "expected": [
+   "TYPE_ADDED"
+  ],
   "observable": true,
   "verdict_max": "COMPATIBLE",
-  "verdict_min": "NO_CHANGE"
+  "verdict_min": "COMPATIBLE"
  },
  "template_default_arg_change|cxx_classes": {
   "any_of": [

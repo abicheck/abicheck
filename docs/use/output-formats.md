@@ -832,7 +832,7 @@ Every JSON report carries a top-level `report_schema_version` field
 
 ```json
 {
-  "report_schema_version": "7.13",
+  "report_schema_version": "7.14",
   "library": "libfoo.so.1",
   "verdict": "BREAKING"
 }
@@ -1696,6 +1696,53 @@ never changes the verdict or the exit code, and a clean result says nothing
 about the causes it lists. The key is absent when nothing is blind, for
 example when both sides carry DWARF, and on a comparison with no binary on
 either side, where binary-level causes are out of scope rather than blind.
+
+### Predictions vs observations (`knowledge.predictions`)
+
+When both sides carry build data and the build-data diff records a change to
+a flag the pack knows, for example `-fpack-struct` added, the report says
+which findings that change should cause and whether this comparison shows
+them (schema 7.14). The Markdown report adds a **Predictions vs
+observations** table.
+
+```json
+"predictions": [
+  {
+    "rule": "layout.fshort-enums.enum-width",
+    "flag": "-fshort-enums",
+    "build_changes": [{"option": "enum_size", "old": "int", "new": "short"}],
+    "predicted": [
+      {"kind": "ENUM_UNDERLYING_SIZE_CHANGED", "outcome": "unobservable_here", "missing": ["D"]},
+      {"kind": "TYPE_SIZE_CHANGED", "outcome": "unobservable_here", "missing": ["D"]}
+    ],
+    "toolchain_scope": "unknown"
+  }
+]
+```
+
+`toolchain_scope` says how far the rule's witnesses reach for the run's
+compiler: `witnessed` (a witnessed version), `extrapolated` (declared for
+that compiler, but not run on that version) or `unknown` (the comparison
+does not know which compiler built the library). The Markdown table labels
+the last two next to the rule. A rule that does not cover the run's compiler
+gives no entry. The compare result does not yet carry the build compiler, so
+compare reports currently say `unknown`.
+
+Each predicted kind gets one outcome:
+
+- `confirmed`: the comparison recorded a finding of that kind.
+- `not_observed`: the comparison could see that kind and recorded none. The
+  flag changes only the types it affects, such as records with padding or
+  enums without a fixed underlying type, so this does not contradict the
+  rule: no affected type surfaced.
+- `unobservable_here`: no evidence the comparison had can show that kind;
+  `missing` names what to add. abicheck expected a change it cannot see, and
+  does not claim that the change is absent.
+
+A build-flag finding triggers its prediction even when a policy suppressed
+it. Predictions never add, remove or reclassify a finding and never change the
+verdict or the exit code. When the section holds only predictions,
+`blind_spots` is an empty list.
 
 ### What is being checked — and what is not, and why
 

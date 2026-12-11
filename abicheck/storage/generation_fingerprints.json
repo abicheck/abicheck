@@ -115,7 +115,7 @@
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "9c83c343773d4c4c60834a40fc72038031b3782f22a3e01edc10cf2f2494a0a0",
       "abicheck/extract/headers/castxml/clang_semantics.py": "fe28f9cc99b4d8b2d7fdbf002b0fc26e9c8b771345661b3bf1499282846474d9",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "024b53f07e25cfafd0c6de4aa8701a886847d1982f438128985a5098ba409084",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "079b8f3cbbfbfa38ec5ca8b24cd8c3eac462fd3a7dbe216bed0c94844797f4a2",
       "abicheck/extract/headers/castxml/context.py": "11fdf1f76ae52e3cd34da659c237c7d8661af993ca77960fc3c90a7d5bf3de3d",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -333,9 +333,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "7038c6065ddc350d3197fae4bec6177156e0d5a01aa162cc866e5a416c588154",
-    "generation": 147,
-    "reason": "Merge main's generations 143-144 under the PR's renumbered 145-147."
+    "fingerprint": "c10fcd6b06f941763fd27e01ad30ed824b290b51805c5506fe60b6cee2c3b97f",
+    "generation": 148,
+    "reason": "row reworded; no extraction change"
   },
   "resolver": {
     "files": {

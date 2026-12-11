@@ -53,8 +53,11 @@ Compatibility causes witnessed by real compiler runs that this comparison's evid
 
 | Cause | Would show as | Add to observe |
 |---|---|---|
+| `cxx.glibcxx-debug.container-layout` | `TYPE_SIZE_CHANGED` | debug info |
 | `layout.fpack-struct.record-size` | `TYPE_SIZE_CHANGED` | build data |
 | `layout.fshort-enums.enum-width` | `ENUM_UNDERLYING_SIZE_CHANGED`, `TYPE_SIZE_CHANGED` | debug info |
+| `layout.fshort-wchar.wchar-size` | `TYPE_SIZE_CHANGED` | debug info |
+| `layout.mlong-double-64.long-double-size` (x86_64 only) | `LONG_DOUBLE_ABI_CHANGED`, `TYPE_SIZE_CHANGED` | debug info |
 | `layout.mms-bitfields.record-size` (x86_64 only) | `TYPE_SIZE_CHANGED` | build data |
 
 > **Policy**: `strict_abi`
