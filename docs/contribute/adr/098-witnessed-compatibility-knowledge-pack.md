@@ -1,14 +1,15 @@
 # ADR-098: Witnessed Compatibility Knowledge — abiforge Results Ship to abicheck as Data
 
 **Date:** 2026-12-10
-**Status:** Proposed — slices 1 to 5 implemented. Slice 1 added the pack shape, the
+**Status:** Proposed — slices 1 to 5 and cause attribution implemented. Slice 1 added the pack shape, the
 loader, catalog validation, toolchain scope and the exporter. Slice 2 added the witness
 campaign, four witnessed rules, and ADR-095's layout switches read from the pack.
 Slice 3 added report-only blind spots (`compare_report.knowledge`, schema 7.13).
 Slice 4 added report-only predictions from recorded build-flag changes
 (`knowledge.predictions`, schema 7.14). Slice 5 added the single-version
 hazard lint under `compare --no-baseline` (`BUILD_CONFIG_LAYOUT_HAZARD`,
-advisory). Verdicts and exit codes of two-sided comparisons are unchanged.
+advisory). Cause attribution added `knowledge.probable_causes` (schema 7.15).
+Verdicts and exit codes of two-sided comparisons are unchanged.
 
 ## Context
 
@@ -387,6 +388,22 @@ into a build failure, not a silent no-op.
    no scope and no slot identity, and the resolver does not guess a template
    from its leaf. `wchar_t` and `long double` members match from DWARF. A real
    g++-built library pins both cells (`test_knowledge_hazards_integration.py`).
+5a. Cause attribution (D5's first consumer). *Done:*
+   `compare/knowledge_causes.py` holds the named shape matchers
+   (`SHAPES`); `policy/knowledge_causes.py` turns each match of an applicable,
+   in-scope `finding_signature` rule into a `knowledge.probable_causes` entry:
+   the rule, the findings it explains (`kind`, `symbol`, anchor first, any
+   disposition), the witnessed consumer outcome, the remedy and
+   `toolchain_scope`. The first shape, `glibcxx_dual_abi`, takes each
+   `GLIBCXX_DUAL_ABI_CHANGED` finding and links the findings on the exports,
+   variables and records it lists, the added twins of re-mangled exports
+   (matched by their normalized demangled spelling), the churn heuristic's
+   `GLIBCXX_DUAL_ABI_FLIP_DETECTED` and every `ABI_TAG_CHANGED` that gains or
+   loses `cxx11`. A test checks every signature rule names a known shape; the
+   loader cannot, since `model` may not import `compare`. Entries are
+   `kind`+`symbol`, not `finding_id`: the id is a report-layer function.
+   Report-only, like predictions. The Markdown report adds a "Probable
+   causes" section listing at most five findings per cause.
 6. Compiler-version matrix campaign in abiforge (D8): pinned toolchain
    containers per family and version, receipts per run, witnessed spans widened
    by the exporter.
