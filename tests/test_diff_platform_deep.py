@@ -1054,7 +1054,7 @@ class TestToolchainFlagDrift:
         old_adv = AdvancedDwarfMetadata(
             has_dwarf=True,
             toolchain=ToolchainInfo(
-                producer_string="gcc 13.2.0",
+                producer_string="gcc 13.2.0 -O2",
                 compiler="GCC",
                 version="13.2.0",
                 abi_flags=set(),

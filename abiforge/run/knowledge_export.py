@@ -112,16 +112,18 @@ def family_observations(
 
 
 def check_family_span(
-    family: str, observed: list[tuple[str, list[tuple[tuple[int, ...], str, bool]]]]
+    family: str,
+    witnessed: list[tuple[int, ...]],
+    observed: list[tuple[str, list[tuple[tuple[int, ...], str, bool]]]],
 ) -> None:
     """Refuse a rule whose witnessed *family* span holds a version where one
     of its probes changed nothing.
 
-    The span is the rule's, across every probe witnessing it for *family*:
-    the pack claims the whole span, so a negative observation anywhere inside
-    it contradicts the rule (D8). A version outside it only bounds it.
+    *witnessed* is every version the exported rule claims for *family*, from
+    every witness (any receipt, family or explicit toolchain): the pack
+    claims the span they bound, so a negative observation anywhere inside it
+    contradicts the rule (D8). A version outside it only bounds it.
     """
-    witnessed = [v for _, obs in observed for v, _, ok in obs if ok]
     lo, hi = min(witnessed), max(witnessed)
     refuted = sorted(
         f"{key} ({probe})"
@@ -139,13 +141,11 @@ def _export_rule(raw: dict[str, Any], receipts: Path) -> dict[str, Any]:
     rule = {k: v for k, v in raw.items() if k != "status"}
     oracle = dict(rule.get("oracle", {}))
     resolved = []
-    spans: dict[
-        tuple[str, str], list[tuple[str, list[tuple[tuple[int, ...], str, bool]]]]
-    ] = {}
+    observed: dict[str, list[tuple[str, list[tuple[tuple[int, ...], str, bool]]]]] = {}
     for w in oracle.get("witnesses", []):
         if "family" in w:
             obs = family_observations(receipts, w["receipt"], w["family"], w["probe"])
-            spans.setdefault((w["receipt"], w["family"]), []).append((w["probe"], obs))
+            observed.setdefault(w["family"], []).append((w["probe"], obs))
             keys = sorted((key for _, key, ok in obs if ok), key=str)
         else:
             keys = [w["toolchain"]]
@@ -156,8 +156,11 @@ def _export_rule(raw: dict[str, Any], receipts: Path) -> dict[str, Any]:
                 check_observation(receipts, w["receipt"], key, w["probe"])
                 entry["probe"] = w["probe"]
             resolved.append(entry)
-    for (_, family), observed in spans.items():
-        check_family_span(family, observed)
+    for family, probes in observed.items():
+        claimed = [
+            _version_key(w["version"]) for w in resolved if w["family"] == family
+        ]
+        check_family_span(family, claimed, probes)
     if not resolved:
         raise LookupError("no witnesses")
     oracle["witnesses"] = sorted(

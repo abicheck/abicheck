@@ -55,7 +55,7 @@ def matrix_compilers(families: list[str], search: list[Path]) -> list[Compiler]:
     Drivers are kept as absolute paths, so a campaign runs the compiler that
     was discovered even when *search* is not on ``PATH``."""
     found: dict[tuple[str, int], Compiler] = {}
-    for d in search:
+    for d in (p.resolve() for p in search):
         for f in families:
             cc_name, cxx_name = FAMILIES[f]
             for path in d.glob(f"{cc_name}-[0-9]*"):

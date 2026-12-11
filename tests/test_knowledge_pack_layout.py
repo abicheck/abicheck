@@ -325,6 +325,37 @@ def test_refutation_is_judged_against_the_rule_span_across_probes(tmp_path, p, q
     assert bool(result.dropped) is not kept
 
 
+def test_refutation_is_judged_against_the_span_across_receipts(tmp_path):
+    """A witness from another receipt extends the claimed span over a
+    version where this receipt's probe saw nothing: that refutes the rule."""
+    root = _matrix_receipts(tmp_path, {"gcc10": True, "gcc12": False})
+    (root / "n").mkdir()
+    (root / "n" / "receipt.json").write_text(
+        json.dumps(
+            {
+                "toolchains": {"gcc14": "gcc-14 (Ubuntu 14.2.0-4ubuntu2) 14.2.0"},
+                "observations": [{"toolchain": "gcc14", "probe": "p", "changed": True}],
+            }
+        )
+    )
+    raw = _family_rule()
+    alone = knowledge_export.export([raw], root)
+    assert alone.pack["rules"], alone.dropped  # gcc12 only bounds gcc10's span
+    raw["oracle"]["witnesses"].append({"receipt": "n", "family": "gcc", "probe": "p"})
+    joined = knowledge_export.export([raw], root)
+    assert joined.pack["rules"] == [] and "gcc12" in joined.dropped[0]
+
+
+def test_discovery_resolves_a_relative_search_dir(tmp_path, monkeypatch):
+    (tmp_path / "tools").mkdir()
+    for name in ("gcc-12", "g++-12"):
+        (tmp_path / "tools" / name).touch()
+    monkeypatch.chdir(tmp_path)
+    (found,) = knowledge_witness.matrix_compilers(["gcc"], [Path("tools")])
+    assert Path(found.cc).is_absolute() and Path(found.cxx).is_absolute()
+    assert Path(found.cc) == tmp_path / "tools" / "gcc-12"
+
+
 @pytest.mark.parametrize(
     ("key", "banner", "version"),
     [
