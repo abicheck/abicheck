@@ -832,7 +832,7 @@ Every JSON report carries a top-level `report_schema_version` field
 
 ```json
 {
-  "report_schema_version": "7.14",
+  "report_schema_version": "7.15",
   "library": "libfoo.so.1",
   "verdict": "BREAKING"
 }
@@ -1743,6 +1743,34 @@ A build-flag finding triggers its prediction even when a policy suppressed
 it. Predictions never add, remove or reclassify a finding and never change the
 verdict or the exit code. When the section holds only predictions,
 `blind_spots` is an empty list.
+
+### Probable causes (`knowledge.probable_causes`)
+
+When recorded findings match the pattern of a cause that abiforge witnessed
+on real compilers, the `knowledge` object lists that cause (schema 7.15). The
+Markdown report adds a **Probable causes** section above the predictions.
+
+```json
+"probable_causes": [
+  {
+    "rule": "cxx.glibcxx-dual-abi.remangle",
+    "findings": [
+      {"kind": "GLIBCXX_DUAL_ABI_CHANGED", "symbol": "<glibcxx-dual-abi>"},
+      {"kind": "FUNC_REMOVED", "symbol": "_ZN3lib4makeB5cxx11Ev"},
+      {"kind": "FUNC_ADDED", "symbol": "_ZN3lib4makeEv"}
+    ],
+    "consumer_outcome": "link_failure",
+    "remedy": "Build every release with the same _GLIBCXX_USE_CXX11_ABI value; consumers must match it.",
+    "toolchain_scope": "unknown"
+  }
+]
+```
+
+`findings` lists the explained findings, the anchor finding first, whatever
+their disposition. `consumer_outcome` is what the witness showed for
+consumers built against the old release. `toolchain_scope` is as for
+predictions. A cause never adds, removes or reclassifies a finding and never
+changes the verdict or the exit code.
 
 ### What is being checked — and what is not, and why
 
