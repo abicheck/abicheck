@@ -148,7 +148,9 @@ def capture_client_baselines(
         staged = work / "result.zip"
         packed = len(clients) > 1 or clients[0].baseline_member is not None
         if packed:
-            from ..storage.client_baseline_archive import pack_client_baselines
+            from abicheck.storage.client_baseline_archive import (
+                pack_client_baselines,
+            )
 
             pack_client_baselines(staged, files)
             for client in clients:
@@ -172,7 +174,13 @@ def _require_headers(
     for item in plan.values():
         for header in item.headers:
             path = Path(header)
-            if not (path if path.is_absolute() else sdk / path).is_file():
+            path = path if path.is_absolute() else sdk / path
+            # A header directory is accepted as a release dump expands it,
+            # provided it holds at least one file.
+            present = path.is_file() or (
+                path.is_dir() and any(p.is_file() for p in path.rglob("*"))
+            )
+            if not present:
                 raise BaselineCaptureError(
                     f"client {client.name}, library {item.library}: "
                     f"required header {header} is missing from {sdk}"
@@ -241,8 +249,10 @@ def validate_client_capture(
     sdk: Path | None = None,
 ) -> dict[str, dict[str, str]]:
     """Check a capture covers *plan*; return per-library provenance."""
-    from ..storage.bundle_facts_codec import load_bundle_facts
-    from ..storage.client_baseline_archive import CLIENT_BASELINE_PROFILE_ENV
+    from abicheck.storage.bundle_facts_codec import load_bundle_facts
+    from abicheck.storage.client_baseline_archive import (
+        CLIENT_BASELINE_PROFILE_ENV,
+    )
 
     previous = os.environ.get(CLIENT_BASELINE_PROFILE_ENV)
     try:
@@ -263,12 +273,13 @@ def validate_client_capture(
     report: dict[str, dict[str, str]] = {}
     for library, item in sorted(plan.items()):
         where = f"client {client}, library {library}"
-        snapshot = facts.per_library_snapshots.get(library)
+        key = _capture_key_for(facts, library)
+        snapshot = facts.per_library_snapshots.get(key)
         if snapshot is None:
             raise BaselineCaptureError(f"{where}: missing from the capture")
-        if library in facts.degraded_members:
+        if key in facts.degraded_members:
             raise BaselineCaptureError(
-                f"{where}: capture degraded: {facts.degraded_members[library]}"
+                f"{where}: capture degraded: {facts.degraded_members[key]}"
             )
         producer = snapshot.ast_producer or ""
         if depth != "binary":
@@ -279,6 +290,12 @@ def validate_client_capture(
             if snapshot.ast_fallback_reason:
                 raise BaselineCaptureError(
                     f"{where}: header frontend fell back: {snapshot.ast_fallback_reason}"
+                )
+            dropped = _dropped_required_headers(snapshot, item, sdk)
+            if dropped:
+                raise BaselineCaptureError(
+                    f"{where}: header parse excluded required header(s) "
+                    f"{', '.join(dropped)}"
                 )
             if item.headers and not _has_header_declarations(snapshot, item, sdk):
                 raise BaselineCaptureError(
@@ -325,4 +342,54 @@ def _has_header_declarations(
             resolved = path.resolve(strict=False)
             if any(resolved == r or resolved.is_relative_to(r) for r in roots):
                 return True
-    return False
+    # A typedef-only header records its declarations in the typedef maps,
+    # which carry no location; the exclusion check above already proves no
+    # required header was dropped.
+    return bool(getattr(declarations, "typedefs", None))
+
+
+def _resolve(raw: str, sdk: Path | None) -> Path:
+    path = Path(raw)
+    if not path.is_absolute() and sdk is not None:
+        path = sdk / path
+    return path.resolve(strict=False)
+
+
+def _dropped_required_headers(
+    snapshot: object, item: ResolvedLibrary, sdk: Path | None
+) -> list[str]:
+    """Required headers the Clang retry or the CastXML unparseable-header
+    pass recorded as excluded from the parse."""
+    from ..model.header_exclusion_record import excluded_headers_from_toolchain
+    from ..model.header_parse_coverage import header_parse_excluded
+
+    excluded = {
+        _resolve(raw, sdk)
+        for raw in (
+            *header_parse_excluded(snapshot),  # type: ignore[arg-type]
+            *excluded_headers_from_toolchain(getattr(snapshot, "ast_toolchain", None)),
+        )
+    }
+    if not excluded:
+        return []
+    dropped = []
+    for header in item.headers:
+        root = _resolve(header, sdk)
+        if any(e == root or e.is_relative_to(root) for e in excluded):
+            dropped.append(header)
+    return dropped
+
+
+def _capture_key_for(facts: object, library: str) -> str:
+    """The capture's canonical key for a ``release.libraries`` filename
+    (``libfoo.so.1`` is stored under ``libfoo.so``)."""
+    snapshots = getattr(facts, "per_library_snapshots", {})
+    if library in snapshots:
+        return library
+    for key, filename in (getattr(facts, "library_filenames", None) or {}).items():
+        if filename == library or Path(filename).name == library:
+            return str(key)
+    for key in snapshots:
+        if library.startswith(f"{key}."):
+            return str(key)
+    return library

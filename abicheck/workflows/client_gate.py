@@ -24,7 +24,16 @@ from pathlib import Path
 #: fails the gate in both modes.
 _BREAK_CONTRIBUTIONS = frozenset({"compatibility_contribution"})
 _COMPARED = frozenset(
-    {"NO_CHANGE", "COMPATIBLE", "COMPATIBLE_WITH_RISK", "API_BREAK", "BREAKING"}
+    {
+        "NO_CHANGE",
+        "COMPATIBLE",
+        "COMPATIBLE_WITH_RISK",
+        "API_BREAK",
+        "BREAKING",
+        # Blocking only through ``unconfirmed_contribution`` (assurance
+        # ``fail``); under ``warn`` it is a completed, non-blocking result.
+        "UNCONFIRMED",
+    }
 )
 _BREAK_VERDICTS = frozenset({"API_BREAK", "BREAKING"})
 _BREAK_CODES = frozenset({2, 4})

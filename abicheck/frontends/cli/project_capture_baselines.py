@@ -17,11 +17,14 @@ import click
 from ...errors import SnapshotError
 
 if TYPE_CHECKING:
-    from ...workflows.client_matrix_spec import ClientMatrix
+    from abicheck.workflows.client_matrix_spec import ClientMatrix
 
 
 def _load(matrix: Path, *, require_baselines: bool) -> ClientMatrix:
-    from ...workflows.client_matrix_spec import ClientMatrixError, load_client_matrix
+    from abicheck.workflows.client_matrix_spec import (
+        ClientMatrixError,
+        load_client_matrix,
+    )
 
     try:
         return load_client_matrix(matrix, require_baselines=require_baselines)
@@ -66,16 +69,20 @@ def capture_baselines_cmd(
     produce one shared archive keyed by baseline-member (else client name);
     a single client without one produces a plain BundleFacts archive.
     """
-    from ...workflows.bundle_facts_library_overrides import (
+    from abicheck.workflows.bundle_facts_library_overrides import (
         BundleFactsLibraryOverridesError,
     )
-    from ...workflows.client_baseline_capture import (
+    from abicheck.workflows.client_baseline_capture import (
         BaselineCaptureError,
         capture_client_baselines,
     )
-    from ...workflows.client_frontends import ClientFrontendError
+    from abicheck.workflows.client_frontends import ClientFrontendError
 
     spec = _load(matrix, require_baselines=False)
+    if receipt is not None and receipt.resolve() in {output.resolve(), *spec.inputs}:
+        raise click.UsageError(
+            f"--receipt {receipt} would overwrite the baseline or a matrix input"
+        )
     try:
         result = capture_client_baselines(
             spec,
@@ -121,7 +128,7 @@ def capture_baselines_cmd(
 @click.option(
     "--list-gcc",
     is_flag=True,
-    help="Only print the native GCC compilers and plugin-dev packages the matrix needs.",
+    help="Only print each native GCC compiler and its plugin-dev package, tab-separated.",
 )
 def prepare_frontends_cmd(matrix: Path, build_gcc_plugin: bool, list_gcc: bool) -> None:
     """Check (and optionally prepare) the header frontends a MATRIX selects.
@@ -130,10 +137,10 @@ def prepare_frontends_cmd(matrix: Path, build_gcc_plugin: bool, list_gcc: bool) 
     Fails naming the client, library, compiler and missing dependency.
     A matrix without native GCC profiles needs no GCC plugin.
     """
-    from ...workflows.bundle_facts_library_overrides import (
+    from abicheck.workflows.bundle_facts_library_overrides import (
         BundleFactsLibraryOverridesError,
     )
-    from ...workflows.client_frontends import (
+    from abicheck.workflows.client_frontends import (
         ClientFrontendError,
         check_client_frontends,
         gcc_plugin_dev_package,
@@ -152,7 +159,7 @@ def prepare_frontends_cmd(matrix: Path, build_gcc_plugin: bool, list_gcc: bool) 
                 }
             )
             for compiler in compilers:
-                click.echo(f"{compiler} {gcc_plugin_dev_package(compiler)}")
+                click.echo(f"{compiler}\t{gcc_plugin_dev_package(compiler)}")
             return
         plugins = check_client_frontends(
             spec.clients, build_gcc_plugin=build_gcc_plugin

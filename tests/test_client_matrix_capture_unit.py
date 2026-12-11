@@ -322,7 +322,7 @@ def test_prepare_frontends_lists_and_checks_native_gcc(ws, monkeypatch):
     listed = CliRunner().invoke(
         prepare_frontends_cmd, [str(root / "m.yml"), "--list-gcc"]
     )
-    assert listed.output.strip() == "fake-g++ gcc-13-plugin-dev"
+    assert listed.output.strip() == "fake-g++\tgcc-13-plugin-dev"
     seen = []
 
     def ensure(compiler, *, build):
@@ -553,3 +553,161 @@ def test_dump_cli_rejects_a_malformed_handoff(tmp_path, monkeypatch):
     )
     assert result.exit_code == 64  # abicheck's usage-error exit
     assert "ABICHECK_RELEASE_PROFILE_MAP is not JSON" in result.output
+
+
+# --- review follow-ups -------------------------------------------------------
+
+
+def test_header_directory_input_is_accepted_but_empty_one_is_not(ws, monkeypatch):
+    root, sdk, _ = ws
+    config = yaml.safe_load((root / "sdk.yml").read_text())
+    config["release"]["libraries"]["libcpu.so"]["headers"] = ["inc"]
+    (root / "sdk.yml").write_text(yaml.safe_dump(config))
+    (sdk / "inc").mkdir()
+    monkeypatch.setattr(capture, "_dump", _fake_dump(sdk))
+    spec = load_client_matrix(root / "m.yml", require_baselines=False)
+    with pytest.raises(
+        capture.BaselineCaptureError, match="required header inc is missing"
+    ):
+        capture.capture_client_baselines(spec, sdk, root / "o.zip", label=None)
+    (sdk / "inc" / "cpu.hpp").write_text("int f();")
+    plan = frontends.resolve_client_libraries(spec.clients[0])
+    capture._require_headers(spec.clients[0], plan, sdk)  # no error
+
+
+@pytest.mark.parametrize(
+    "key", ["header_parse_excluded", "unparseable_headers_excluded"]
+)
+def test_capture_refuses_a_required_header_the_parse_excluded(ws, monkeypatch, key):
+    from abicheck.model.header_exclusion_record import EXCLUDED_HEADERS_TOOLCHAIN_KEY
+
+    root, sdk, _ = ws
+    record = key if key == "header_parse_excluded" else EXCLUDED_HEADERS_TOOLCHAIN_KEY
+    monkeypatch.setattr(
+        capture,
+        "_dump",
+        _fake_dump(sdk, ast_toolchain={record: json.dumps([str(sdk / "dpc.hpp")])}),
+    )
+    with pytest.raises(capture.BaselineCaptureError, match="excluded required header"):
+        capture.capture_client_baselines(
+            load_client_matrix(root / "m.yml", require_baselines=False),
+            sdk,
+            root / "o.zip",
+            label=None,
+        )
+
+
+def test_typedef_only_header_passes(ws, monkeypatch):
+    root, sdk, _ = ws
+    monkeypatch.setattr(
+        capture, "_dump", _fake_dump(sdk, functions=[], typedefs={"api_int": "int"})
+    )
+    result = capture.capture_client_baselines(
+        load_client_matrix(root / "m.yml", require_baselines=False),
+        sdk,
+        root / "o.zip",
+        label=None,
+    )
+    assert len(result.clients) == 2
+
+
+def test_versioned_library_name_maps_to_capture_key():
+    facts = BundleFacts(
+        per_library_snapshots={"libfoo.so": AbiSnapshot("libfoo.so", "1")},
+        library_filenames={"libfoo.so": "libfoo.so.1"},
+    )
+    assert capture._capture_key_for(facts, "libfoo.so.1") == "libfoo.so"
+    assert capture._capture_key_for(facts, "libfoo.so") == "libfoo.so"
+    bare = BundleFacts(
+        per_library_snapshots={"libbar.so": AbiSnapshot("libbar.so", "1")}
+    )
+    assert capture._capture_key_for(bare, "libbar.so.2") == "libbar.so"
+    assert capture._capture_key_for(bare, "libother.so") == "libother.so"
+
+
+@pytest.mark.parametrize("target", ["o.zip", "m.yml", "sdk.yml"])
+def test_receipt_cannot_overwrite_baseline_or_input(ws, target):
+    root, sdk, _ = ws
+    result = CliRunner().invoke(
+        capture_baselines_cmd,
+        [
+            str(sdk),
+            str(root / "m.yml"),
+            "-o",
+            str(root / "o.zip"),
+            "--receipt",
+            str(root / target),
+        ],
+    )
+    assert result.exit_code == 2
+    assert "would overwrite" in result.output
+
+
+def test_matrix_gate_cannot_overwrite_input_or_client_report(ws):
+    root, sdk, _ = ws
+    (root / "out.zip").write_text("placeholder")
+    reports = root / "r"
+    reports.mkdir()
+    (reports / "gate.json").write_text(
+        (root / "m.yml")
+        .read_text()
+        .replace("sdk.yml", "../sdk.yml")
+        .replace("out.zip", "../out.zip")
+    )
+    clash = CliRunner().invoke(
+        compare_clients,
+        [str(sdk), str(reports / "gate.json"), "--reports", str(reports)],
+    )
+    assert clash.exit_code == 2
+    assert "Matrix gate would overwrite an input" in " ".join(
+        clash.output.replace("│", " ").split()
+    )
+    (root / "g.yml").write_text(
+        "config: sdk.yml\nclients:\n  gate: {baseline: out.zip}\n"
+    )
+    reserved = CliRunner().invoke(
+        compare_clients, [str(sdk), str(root / "g.yml"), "--reports", str(root / "r2")]
+    )
+    assert reserved.exit_code == 2
+    assert "reserved for the matrix gate" in " ".join(
+        reserved.output.replace("│", " ").split()
+    )
+
+
+def test_unconfirmed_under_warn_is_not_a_gate_failure(tmp_path):
+    from abicheck.workflows.client_gate import PASS, evaluate_client
+
+    report = tmp_path / "c.json"
+    report.write_text(
+        json.dumps(
+            {
+                "verdict": "UNCONFIRMED",
+                "exit": {"code": 0, "unconfirmed_contribution": 0},
+                "run_outcome": {"scope": "complete", "operational": "none"},
+                "libraries": [{"library": "libcpu.so", "verdict": "UNCONFIRMED"}],
+            }
+        )
+    )
+    assert evaluate_client("c", 0, report, frozenset({"libcpu.so"})).status == PASS
+    data = json.loads(report.read_text())
+    data["exit"] = {"code": 1, "unconfirmed_contribution": 1}
+    report.write_text(json.dumps(data))
+    blocked = evaluate_client("c", 1, report, frozenset({"libcpu.so"}))
+    assert blocked.problems == ("unconfirmed=1",)
+
+
+def test_profiles_inherit_the_configs_compiler(ws):
+    root, _, _ = ws
+    config = yaml.safe_load((root / "sdk.yml").read_text())
+    config["compile"] = {"compiler": "g++-13"}
+    config["profiles"]["native-gcc"] = {"compile": {"frontend": "gcc"}}
+    config["release"]["libraries"]["libplain.so"] = {"headers": ["cpu.hpp"]}
+    (root / "sdk.yml").write_text(yaml.safe_dump(config))
+    _gcc_matrix(root)
+    plan = frontends.resolve_client_libraries(
+        load_client_matrix(root / "m.yml", require_baselines=False).clients[0]
+    )
+    assert plan["libcpu.so"].compiler == "g++-13"
+    assert plan["libcpu.so"].native_gcc
+    assert plan["libplain.so"].context.gcc_path == "g++-13"
+    assert plan["libdpc.so"].compiler == "fake-icpx"

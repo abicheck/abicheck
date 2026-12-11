@@ -20,10 +20,16 @@ if [[ -z "$needed" ]]; then
   echo "No native GCC profile selected; skipping GCC plugin preparation."
   exit 0
 fi
-while read -r compiler package; do
+# A compatible plugin already installed (user cache, GCC's plugin dir or
+# ABICHECK_GCC_PLUGIN) needs no plugin-dev headers: probe it first.
+if "$py" -I -m abicheck project prepare-frontends "$matrix"; then
+  exit 0
+fi
+# Tab-separated: a compiler path may contain spaces.
+while IFS=$'\t' read -r compiler package; do
   [[ -n "$compiler" ]] || continue
   plugin_dir="$("$compiler" -print-file-name=plugin)"
-  if [[ ! -f "$plugin_dir/include/gcc-plugin.h" && -z "${ABICHECK_GCC_PLUGIN:-}" ]]; then
+  if [[ ! -f "$plugin_dir/include/gcc-plugin.h" ]]; then
     if command -v apt-get >/dev/null 2>&1; then
       echo "Installing $package for $compiler"
       sudo_cmd=()

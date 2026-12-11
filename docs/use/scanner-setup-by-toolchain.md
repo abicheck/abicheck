@@ -380,7 +380,7 @@ abicheck project capture-baselines main-sdk main-clients.yml \
 
 Use the same `main-clients.yml` in a second Action invocation with
 `reports: abi-reports/main`, for example `config: sdk.yml` and
-`clients: {castxml-clang: {baseline: main.bundlefacts.zip, profile-map: {native-clang: castxml-clang}}}`. The report records the caller's revision label
+`clients: {castxml-gcc: {baseline: main.bundlefacts.zip, profile-map: {native-clang: castxml-gcc}}}`, using the `castxml-gcc` profile defined in `sdk.yml` above. The report records the caller's revision label
 and the binary's SHA-256 separately. The label follows the workflow's choice
 of input. The hash identifies its contents.
 

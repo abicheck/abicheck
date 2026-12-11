@@ -52,6 +52,9 @@ runs:
         PREPARE_GCC: ${{ inputs.prepare-gcc-plugin }}
       run: |
         root="$GITHUB_ACTION_PATH/../.."
+        case "$OUTPUT" in
+          *$'\n'*|*$'\r'*) echo "::error::output must be a single-line path" >&2; exit 1 ;;
+        esac
         python_key="$("$BASE_PYTHON" -I -c 'import hashlib, sys; print(hashlib.sha256(sys.executable.encode()).hexdigest()[:16])')"
         venv="$RUNNER_TEMP/abicheck-compare-clients-$PYTHON_VERSION-$python_key"
         if [[ "$RUNNER_OS" == Windows ]]; then

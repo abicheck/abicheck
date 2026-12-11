@@ -103,11 +103,20 @@ def compare_clients(
     inputs = set(spec.inputs)
     if policy and Path(policy).is_file():
         inputs.add(Path(policy).resolve())
+    gate_path = reports / GATE_FILE
+    if gate_path.resolve() in inputs:
+        raise click.UsageError(f"Matrix gate would overwrite an input: {gate_path}")
     for client in clients:
+        if f"{client.name}.json" == GATE_FILE:
+            raise click.UsageError(
+                f"Client name {client.name!r} is reserved for the matrix gate"
+            )
         for suffix in ("md", "json"):
             output = reports / f"{client.name}.{suffix}"
             if output.resolve() in inputs:
                 raise click.UsageError(f"Report would overwrite an input: {output}")
+    # A stale gate from an earlier run must never stand for this one.
+    gate_path.unlink(missing_ok=True)
     try:
         expected = {
             client.name: frozenset(resolve_client_libraries(client))
@@ -119,7 +128,6 @@ def compare_clients(
     except (ClientFrontendError, SnapshotError, OSError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
     reports.mkdir(parents=True, exist_ok=True)
-    (reports / GATE_FILE).unlink(missing_ok=True)
     codes = run_client_matrix(
         clients,
         sdk=sdk,
@@ -137,9 +145,7 @@ def compare_clients(
         expected,
         allow_breaking=allow_breaking,
     )
-    (reports / GATE_FILE).write_text(
-        json.dumps(gate.to_dict(), indent=2) + "\n", encoding="utf-8"
-    )
+    gate_path.write_text(json.dumps(gate.to_dict(), indent=2) + "\n", encoding="utf-8")
     _write_summary(clients, codes, reports, gate)
     click.echo(f"Client matrix gate: {gate.status} (exit {gate.code})", err=True)
     for result in gate.clients:

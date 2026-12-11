@@ -315,7 +315,7 @@ Check (and optionally prepare) the header frontends a MATRIX selects.
 | Option | Required | Default | Description | Same option on other surfaces |
 |---|:--:|---|---|---|
 | `--build-gcc-plugin` | no | `False` | Build the native GCC plugin when no compatible one is installed. | — |
-| `--list-gcc` | no | `False` | Only print the native GCC compilers and plugin-dev packages the matrix needs. | — |
+| `--list-gcc` | no | `False` | Only print each native GCC compiler and its plugin-dev package, tab-separated. | — |
 
 ### `project validate`
 
