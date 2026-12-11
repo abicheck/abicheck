@@ -341,6 +341,7 @@ public headers, castxml):
 | fmt | 12.1.0 → 12.2.0 | 415 | 133 | 1 |
 | oneTBB | 2023.1.0 → 2023.2.0 | 115 | 1 (of 47: duplicate keys hid 68) | 0 |
 | oneDAL | 2026.2.0 → 2026.3.0 | 179 | 0 | 0 |
+| spdlog | 1.16.0 → 1.17.0 | 20 | 2 | 1 |
 
 Closed classes: records sharing one identity key are compared as a
 multiset instead of the last one winning (oneTBB); integer-literal
@@ -355,6 +356,13 @@ typedef as well (libpng). The catalog residual is unchanged (11).
 The fmt remainder is the removal of a non-exported inline function
 template instance in `fmt::detail` (`to_unsigned<long long>`): a free
 function, so no record closure applies. It is kept as an honest residual.
+
+spdlog adds two: `elf.soname` was not in the kind-field table although
+`soname_changed` reports it (closed), and a field whose access widened
+from `private` to `protected` (`ansicolor_sink<>::target_file_`) has no
+finding at all -- `FIELD_ACCESS_CHANGED` reports narrowing only, and
+widening has no kind for fields or methods (only `var_access_widened`).
+That is a description gap, left in the residual for a follow-up kind.
 
 ## Alternatives considered
 

@@ -200,3 +200,29 @@ def test_a_sentinel_rotation_explains_its_successor(
     sentinel = _change("typedef_version_sentinel", "png_libpng_version_1_6_58")
     assert _cov(diff, sentinel).rule == rule
     assert _cov(diff).residual
+
+
+def test_a_soname_change_is_explained_by_its_finding() -> None:
+    diff = SurfaceDifference(("binary",), "elf.soname", "liba.so.1", "liba.so.2")
+    assert _cov(diff, _change("soname_changed", "liba.so.2")).rule == "kind_field"
+    assert _cov(diff, _change("needed_added", "libb.so")).residual
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("tag<end,1ul>", "tag<end,1>"),
+        ("tag<2ULL,3u,4L>", "tag<2,3,4>"),
+        ("v1ul::x", "v1ul::x"),  # part of an identifier
+        ("tag<1.5l>", "tag<1.5l>"),  # a floating literal
+        ("tag<0x10ul>", "tag<0x10ul>"),  # hex is left as spelled
+        ("tag<12>", "tag<12>"),
+    ],
+)
+def test_integer_literal_suffix_spelling(text: str, expected: str) -> None:
+    from abicheck.model.integer_literal_spelling import (
+        without_integer_literal_suffixes as f,
+    )
+
+    assert f(text) == expected
+    assert f(f(text)) == f(text)

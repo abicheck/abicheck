@@ -169,6 +169,7 @@ def _typedef_map_entry(diff: SurfaceDifference) -> tuple[str, str] | None:
 #: differences that carry no entity name. A location covers itself and every
 #: field below it. Every entry is a field the kind's detector reads.
 KIND_FIELD_COVERAGE: Mapping[str, tuple[tuple[str, str], ...]] = {
+    "soname_changed": (("binary", "elf.soname"),),
     "needed_added": (("binary", "elf.needed"),),
     "needed_removed": (("binary", "elf.needed"),),
     "needed_order_changed": (("binary", "elf.needed"),),
@@ -470,8 +471,8 @@ def _is_weak_dependency_instantiation(
 
 #: Header-extension fields that list which entities a fact was *not*
 #: observed for: per-entity evidence availability, not an entity's value.
-EVIDENCE_AVAILABILITY_EXTENSIONS: frozenset[str] = frozenset(
-    {"abicheck.noexcept_unobserved"}
+EVIDENCE_AVAILABILITY_EXTENSIONS: frozenset[tuple[str, ...]] = frozenset(
+    {("abicheck", "noexcept_unobserved")}
 )
 
 
@@ -480,11 +481,8 @@ def _is_evidence_collection_change(diff: SurfaceDifference) -> bool:
     or a change to an extension that records where a fact went unobserved."""
     if diff.field_path.split(".", 1)[0] != "extensions":
         return False
-    rest = diff.field_path.split(".", 1)[-1]
-    if any(
-        rest == ext or rest.startswith(ext + ".")
-        for ext in EVIDENCE_AVAILABILITY_EXTENSIONS
-    ):
+    path = diff.field_path.split(".")[1:]
+    if any(path[: len(ext)] == list(ext) for ext in EVIDENCE_AVAILABILITY_EXTENSIONS):
         return True
     if (diff.old is None) == (diff.new is None):
         return False
