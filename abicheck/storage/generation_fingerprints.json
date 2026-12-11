@@ -238,7 +238,7 @@
       "abicheck/extract/headers/gcc/__init__.py": "7af60db1abfcfe17ecf135eb0bc8ce9ae3089d3c6101324c087d6cc78dab8b50",
       "abicheck/extract/headers/gcc/acquisition.py": "f7ea1e5f5a15f8a4a58a1bdee6f0deca8ede99dece51885754176ba8beff1246",
       "abicheck/extract/headers/gcc/backend.py": "ca5be1d1ca91447489cdaa14a03b8cf406cc099bebb1cf92d4c5d07920b7ad6a",
-      "abicheck/extract/headers/gcc/build.py": "1ee62182117ee040274b84d482cc3a9a36db2bd2b742d5dca4e892de00002ecb",
+      "abicheck/extract/headers/gcc/build.py": "bf7006f34efe0ed83940be6bd53d6eb2cf390796a6dba3223c37321001050289",
       "abicheck/extract/headers/gcc/contracts.py": "419ad694249c1477e89a60d8432bfeed202bf818c4bd4aa62361834ff452a2cf",
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
       "abicheck/extract/headers/gcc/gcc_facts.cc": "8d9557dbb01bb3b45f001889ebce63f43017b8576d1bf90703c646b5e770a246",
@@ -333,9 +333,9 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "c10fcd6b06f941763fd27e01ad30ed824b290b51805c5506fe60b6cee2c3b97f",
+    "fingerprint": "b64701354073098fabaed48e446656a09f28d7f1154bb0024d4bf0fbb409338d",
     "generation": 148,
-    "reason": "row reworded; no extraction change"
+    "reason": "gcc/build.py: build_plugin raises SnapshotError (CLI wraps it as ClickException) so the client-matrix preflight can report a failed plugin build; the plugin source, flags and recorded facts are unchanged"
   },
   "resolver": {
     "files": {
