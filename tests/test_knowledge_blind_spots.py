@@ -47,10 +47,12 @@ ALL_EVIDENCE = [frozenset(s) for s in _subsets(ATOMS)]
     "evidence", ALL_EVIDENCE, ids=lambda e: "".join(sorted(e)) or "none"
 )
 def test_blind_exactly_when_no_configuration_fits(evidence):
-    """Every atom subset x every committed rule (64 x 4 cells)."""
+    """Every atom subset x every committed two-sided rule."""
     pack = load_pack()
     blind = {s["rule"]: s for s in blind_spots(pack, evidence, frozenset())}
     for rule in pack.rules:
+        if rule.trigger_form == "surface":
+            continue  # hazard-lint only; pinned by its own test below
         observable = False
         for cfg in rule.observable_at:  # oracle: atom-by-atom membership
             if all(atom in evidence for atom in cfg):
@@ -92,9 +94,15 @@ def test_run_evidence_maps_tiers_and_collected_layers(tiers, layers, expected):
     assert {a.value for a in run_evidence(tiers, layers)} == expected
 
 
+def _two_sided(pack):
+    return [r for r in pack.rules if r.trigger_form != "surface"]
+
+
 def test_platform_condition_filters_rules():
     pack = load_pack()
-    elf_only = {r.id for r in pack.rules if r.conditions.get("platform") == ("elf",)}
+    elf_only = {
+        r.id for r in _two_sided(pack) if r.conditions.get("platform") == ("elf",)
+    }
     assert elf_only, "the committed pack has an ELF-only rule"
     on_pe = {s["rule"] for s in blind_spots(pack, frozenset(), run_platforms(["pe"]))}
     on_elf = {s["rule"] for s in blind_spots(pack, frozenset(), run_platforms(["elf"]))}
@@ -102,13 +110,13 @@ def test_platform_condition_filters_rules():
     assert elf_only <= on_elf
     # header-only run: platform unknown, nothing filtered
     unknown = {s["rule"] for s in blind_spots(pack, frozenset(), run_platforms([]))}
-    assert unknown == {r.id for r in pack.rules}
+    assert unknown == {r.id for r in _two_sided(pack)}
 
 
 def test_arch_condition_is_stated_not_guessed():
     pack = load_pack()
     spots = {s["rule"]: s for s in blind_spots(pack, frozenset(), frozenset())}
-    for rule in pack.rules:
+    for rule in _two_sided(pack):
         if arch := rule.conditions.get("arch"):
             assert spots[rule.id]["arch"] == list(arch)
         else:
@@ -216,3 +224,10 @@ def test_api_level_compare_has_no_knowledge_key():
     report = json.loads(to_json(compare(a, b)))
     assert "knowledge" not in report
     assert report["verdict"] == "BREAKING"
+
+
+def test_surface_rules_never_appear_as_blind_spots():
+    surface = {r.id for r in load_pack().rules if r.trigger_form == "surface"}
+    assert surface, "the pack carries hazard-lint rules"
+    spots = blind_spots(load_pack(), frozenset(), frozenset())
+    assert not surface & {s["rule"] for s in spots}

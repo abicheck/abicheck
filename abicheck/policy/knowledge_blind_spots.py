@@ -72,7 +72,9 @@ def blind_spots(
     """
     out: list[dict[str, object]] = []
     for rule in pack.rules:
-        if not applies(rule, platforms):
+        # A surface rule feeds only the single-version hazard lint (ADR-098 D3);
+        # its cause is the flag a flag_delta rule already covers.
+        if rule.trigger_form == "surface" or not applies(rule, platforms):
             continue
         if any(cfg <= evidence for cfg in rule.observable_at):
             continue

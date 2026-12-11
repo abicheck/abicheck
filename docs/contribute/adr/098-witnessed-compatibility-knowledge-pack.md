@@ -1,12 +1,14 @@
 # ADR-098: Witnessed Compatibility Knowledge — abiforge Results Ship to abicheck as Data
 
 **Date:** 2026-12-10
-**Status:** Proposed — slices 1 to 4 implemented. Slice 1 added the pack shape, the
+**Status:** Proposed — slices 1 to 5 implemented. Slice 1 added the pack shape, the
 loader, catalog validation, toolchain scope and the exporter. Slice 2 added the witness
 campaign, four witnessed rules, and ADR-095's layout switches read from the pack.
 Slice 3 added report-only blind spots (`compare_report.knowledge`, schema 7.13).
 Slice 4 added report-only predictions from recorded build-flag changes
-(`knowledge.predictions`, schema 7.14). Verdicts and exit codes are unchanged.
+(`knowledge.predictions`, schema 7.14). Slice 5 added the single-version
+hazard lint under `compare --no-baseline` (`BUILD_CONFIG_LAYOUT_HAZARD`,
+advisory). Verdicts and exit codes of two-sided comparisons are unchanged.
 
 ## Context
 
@@ -353,7 +355,25 @@ into a build failure, not a silent no-op.
    that received one does not assume the default layout, so it is no longer
    reported as layout-unverified. This is the intended effect of reading the
    list from witnessed data.
-5. Single-version hazard lint under `--no-baseline`.
+5. Single-version hazard lint under `--no-baseline`. *Done:*
+   `policy/knowledge_hazards.py`, folded into the audit's candidate-side
+   changes in `workflows/no_baseline_compare.py` before classification, like
+   the env-matrix and `--abi3-floor` audits. Three `surface` rules, each
+   witnessed on gcc 13.3 and clang 18.1: `wchar_in_layout`
+   (`-fshort-wchar`), `long_double_in_layout` (`-mlong-double-64`, x86_64,
+   checked against the ELF machine) and `libstdcxx_debug_container_in_layout`
+   (`-D_GLIBCXX_DEBUG`, ELF). The witness campaign probed every libstdc++
+   container: eleven node and sequence containers plus `vector` change size;
+   `std::string` and `std::array` do not and are not reported. The container
+   predicate is a registered name heuristic (`ROUTE_TO_REVIEW`). One
+   `BUILD_CONFIG_LAYOUT_HAZARD` (`COMPATIBLE_WITH_RISK`,
+   `candidate_side_enrichment`) per record and rule, `new_value` the rule id;
+   advisory like every other audit finding, so the audit's exit code is
+   unchanged unless the audit gate is opted into. Surface rules are excluded
+   from blind spots. Not linted: the `-fshort-enums` hazard, because a
+   snapshot does not record whether an enum's underlying type was written;
+   members reached through a typedef or a nested record; exported functions
+   that pass these types by value.
 6. Compiler-version matrix campaign in abiforge (D8): pinned toolchain
    containers per family and version, receipts per run, witnessed spans widened
    by the exporter.

@@ -126,6 +126,149 @@
     },
     {
       "changed": true,
+      "default": 24,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-list",
+      "toolchain": "gcc13",
+      "with_flags": 48
+    },
+    {
+      "changed": true,
+      "default": 8,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-forward_list",
+      "toolchain": "gcc13",
+      "with_flags": 32
+    },
+    {
+      "changed": true,
+      "default": 80,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-deque",
+      "toolchain": "gcc13",
+      "with_flags": 104
+    },
+    {
+      "changed": true,
+      "default": 48,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-map",
+      "toolchain": "gcc13",
+      "with_flags": 72
+    },
+    {
+      "changed": true,
+      "default": 48,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-multimap",
+      "toolchain": "gcc13",
+      "with_flags": 72
+    },
+    {
+      "changed": true,
+      "default": 48,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-set",
+      "toolchain": "gcc13",
+      "with_flags": 72
+    },
+    {
+      "changed": true,
+      "default": 48,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-multiset",
+      "toolchain": "gcc13",
+      "with_flags": 72
+    },
+    {
+      "changed": true,
+      "default": 56,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-unordered_map",
+      "toolchain": "gcc13",
+      "with_flags": 96
+    },
+    {
+      "changed": true,
+      "default": 56,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-unordered_multimap",
+      "toolchain": "gcc13",
+      "with_flags": 96
+    },
+    {
+      "changed": true,
+      "default": 56,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-unordered_set",
+      "toolchain": "gcc13",
+      "with_flags": 96
+    },
+    {
+      "changed": true,
+      "default": 56,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-unordered_multiset",
+      "toolchain": "gcc13",
+      "with_flags": 96
+    },
+    {
+      "changed": false,
+      "default": 32,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-string",
+      "toolchain": "gcc13",
+      "with_flags": 32
+    },
+    {
+      "changed": false,
+      "default": 8,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-array",
+      "toolchain": "gcc13",
+      "with_flags": 8
+    },
+    {
+      "changed": true,
       "default": 8,
       "family": "clang",
       "flags": [
@@ -241,6 +384,149 @@
       ],
       "probe": "fabi-version-vector",
       "toolchain": "clang18"
+    },
+    {
+      "changed": true,
+      "default": 24,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-list",
+      "toolchain": "clang18",
+      "with_flags": 48
+    },
+    {
+      "changed": true,
+      "default": 8,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-forward_list",
+      "toolchain": "clang18",
+      "with_flags": 32
+    },
+    {
+      "changed": true,
+      "default": 80,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-deque",
+      "toolchain": "clang18",
+      "with_flags": 104
+    },
+    {
+      "changed": true,
+      "default": 48,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-map",
+      "toolchain": "clang18",
+      "with_flags": 72
+    },
+    {
+      "changed": true,
+      "default": 48,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-multimap",
+      "toolchain": "clang18",
+      "with_flags": 72
+    },
+    {
+      "changed": true,
+      "default": 48,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-set",
+      "toolchain": "clang18",
+      "with_flags": 72
+    },
+    {
+      "changed": true,
+      "default": 48,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-multiset",
+      "toolchain": "clang18",
+      "with_flags": 72
+    },
+    {
+      "changed": true,
+      "default": 56,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-unordered_map",
+      "toolchain": "clang18",
+      "with_flags": 96
+    },
+    {
+      "changed": true,
+      "default": 56,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-unordered_multimap",
+      "toolchain": "clang18",
+      "with_flags": 96
+    },
+    {
+      "changed": true,
+      "default": 56,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-unordered_set",
+      "toolchain": "clang18",
+      "with_flags": 96
+    },
+    {
+      "changed": true,
+      "default": 56,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-unordered_multiset",
+      "toolchain": "clang18",
+      "with_flags": 96
+    },
+    {
+      "changed": false,
+      "default": 32,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-string",
+      "toolchain": "clang18",
+      "with_flags": 32
+    },
+    {
+      "changed": false,
+      "default": 8,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug-array",
+      "toolchain": "clang18",
+      "with_flags": 8
     }
   ],
   "toolchains": {

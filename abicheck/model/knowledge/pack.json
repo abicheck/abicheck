@@ -1,5 +1,5 @@
 {
-  "pack_digest": "d60c5ce3445094e7",
+  "pack_digest": "4efb62d5965d2558",
   "rules": [
     {
       "conditions": {
@@ -139,6 +139,273 @@
         "finding_signature": {
           "shape": "glibcxx_dual_abi"
         }
+      }
+    },
+    {
+      "conditions": {
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ],
+        "platform": [
+          "elf"
+        ],
+        "surface_has": [
+          "libstdcxx_debug_container_in_layout"
+        ]
+      },
+      "id": "hazard.libstdcxx-container-in-layout.glibcxx-debug",
+      "observable_at": [
+        "{B,D}"
+      ],
+      "oracle": {
+        "consumer_outcome": "runtime_divergence",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-list",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-forward_list",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-deque",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-map",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-multimap",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-set",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-multiset",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_map",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_multimap",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_set",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_multiset",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-list",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-forward_list",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-deque",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-map",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-multimap",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-set",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-multiset",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_map",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_multimap",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_set",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_multiset",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "TYPE_SIZE_CHANGED"
+      ],
+      "remedy": "Keep libstdc++ containers out of public records (use a pimpl or an opaque handle), or ship and consume only builds without _GLIBCXX_DEBUG.",
+      "trigger": {
+        "surface": {}
+      }
+    },
+    {
+      "conditions": {
+        "arch": [
+          "x86_64"
+        ],
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ],
+        "surface_has": [
+          "long_double_in_layout"
+        ]
+      },
+      "id": "hazard.long-double-in-layout.mlong-double",
+      "observable_at": [
+        "{B,D}"
+      ],
+      "oracle": {
+        "consumer_outcome": "runtime_divergence",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "gcc",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "TYPE_SIZE_CHANGED"
+      ],
+      "remedy": "Keep long double out of public records, or pin the -mlong-double option for every build and consumer.",
+      "trigger": {
+        "surface": {}
+      }
+    },
+    {
+      "conditions": {
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ],
+        "surface_has": [
+          "wchar_in_layout"
+        ]
+      },
+      "id": "hazard.wchar-in-layout.fshort-wchar",
+      "observable_at": [
+        "{B,D}"
+      ],
+      "oracle": {
+        "consumer_outcome": "runtime_divergence",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "TYPE_SIZE_CHANGED"
+      ],
+      "remedy": "Use char16_t or char32_t for public record members, or build every release and consumer with the same -fshort-wchar setting.",
+      "trigger": {
+        "surface": {}
       }
     },
     {

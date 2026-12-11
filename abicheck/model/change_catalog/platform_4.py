@@ -336,6 +336,23 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
         observable_at=(_OBS_B_ELF,),
     ),
     _E(
+        "build_config_layout_hazard",
+        _R,
+        impact="A public record holds a member whose size depends on a build "
+        "option that real compiler runs witnessed changing it: wchar_t "
+        "(-fshort-wchar), long double (-mlong-double-64) or a libstdc++ "
+        "container (-D_GLIBCXX_DEBUG). This build is consistent with itself, "
+        "but a later release or a consumer built with a different setting "
+        "disagrees on the record's size and member offsets without any "
+        "symbol changing. Pin the option for every build and consumer, or "
+        "keep such members out of public records.",
+        description_template="{name} depends on a build option: {new}",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_DH,),
+    ),
+    _E(
         "enum_size_flag_changed",
         _R,
         impact="The enum storage-size policy was toggled between builds "

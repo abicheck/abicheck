@@ -65,6 +65,25 @@ class ExportProbe:
 
 Probe = SizeProbe | MangleProbe | ExportProbe
 
+#: libstdc++ templates probed under ``-D_GLIBCXX_DEBUG``, with the header
+#: and a spelling of one specialization. ``string`` and ``array`` are probed
+#: as negative controls: debug mode leaves their layout alone.
+GLIBCXX_DEBUG_TEMPLATES: tuple[tuple[str, str, str], ...] = (
+    ("list", "list", "std::list<int>"),
+    ("forward_list", "forward_list", "std::forward_list<int>"),
+    ("deque", "deque", "std::deque<int>"),
+    ("map", "map", "std::map<int, int>"),
+    ("multimap", "map", "std::multimap<int, int>"),
+    ("set", "set", "std::set<int>"),
+    ("multiset", "set", "std::multiset<int>"),
+    ("unordered_map", "unordered_map", "std::unordered_map<int, int>"),
+    ("unordered_multimap", "unordered_map", "std::unordered_multimap<int, int>"),
+    ("unordered_set", "unordered_set", "std::unordered_set<int>"),
+    ("unordered_multiset", "unordered_set", "std::unordered_multiset<int>"),
+    ("string", "string", "std::string"),
+    ("array", "array", "std::array<int, 2>"),
+)
+
 PROBES: tuple[Probe, ...] = (
     SizeProbe(
         "fpack-struct", ("-fpack-struct",), "struct S { char c; int i; };", "struct S"
@@ -118,6 +137,16 @@ PROBES: tuple[Probe, ...] = (
         ("-fabi-version=2",),
         "typedef int v4si __attribute__((vector_size(16)));\nvoid probe(v4si) {}\n",
         "U8__vector",
+    ),
+    *(
+        SizeProbe(
+            f"glibcxx-debug-{name}",
+            ("-D_GLIBCXX_DEBUG",),
+            f"#include <{header}>\nstruct S {{ {spelling} v; }};",
+            "S",
+            cxx=True,
+        )
+        for name, header, spelling in GLIBCXX_DEBUG_TEMPLATES
     ),
 )
 

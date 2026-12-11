@@ -16,3 +16,11 @@
   (vector mangling). Their predictions, blind spots and remedies appear in the
   compare report, and a header parse given one of the three layout switches is
   no longer reported as `layout_build_config_unverified`.
+- **Build-option hazard lint for single-build audits (ADR-098 slice 5).**
+  `compare --no-baseline` now reports a `build_config_layout_hazard` finding
+  for each public record holding a `wchar_t`, `long double` or libstdc++
+  container member, whose size gcc and clang were witnessed changing under
+  `-fshort-wchar`, `-mlong-double-64` or `-D_GLIBCXX_DEBUG`. `std::string`
+  and `std::array` are not reported: debug mode leaves them alone. The
+  finding is advisory (`COMPATIBLE_WITH_RISK`) and names the knowledge-pack
+  rule and a remedy.
