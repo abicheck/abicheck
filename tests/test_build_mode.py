@@ -8,6 +8,8 @@ shipped compiler version, so this file pins ALL of them with fixtures.
 
 from __future__ import annotations
 
+import pytest
+
 from abicheck.build_mode import (
     BuildMode,
     BuildModeProvenance,
@@ -86,6 +88,35 @@ class TestCompilerFamily:
         assert fam == CompilerFamily.UNKNOWN
         fam, _ver = detect_compiler_family(producer="random garbage", comment="")
         assert fam == CompilerFamily.UNKNOWN
+
+    @pytest.mark.parametrize(
+        ("banner", "family", "version"),
+        [
+            ("GNU C++17 11.5.0", CompilerFamily.GCC, "11.5.0"),
+            ("clang version 18.1.3", CompilerFamily.CLANG, "18.1.3"),
+            ("Intel(R) C++ Compiler 19.1", CompilerFamily.ICC, "19.1"),
+            ("icx 2024.0.2 Intel(R) oneAPI DPC++/C++", CompilerFamily.ICX, "2024.0.2"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "options",
+        [
+            "-fprofile-dir=/tmp/icc",
+            "-fdebug-prefix-map=/src/icx=/x -I/opt/icc/include",
+            "-fprofile-use=/b/clang version 9/p",
+            "-ffile-prefix-map=/home/GCC 4.8=/x",
+            "-fplugin=/opt/Microsoft (R) Compiler/p.so",
+        ],
+    )
+    def test_option_values_never_name_the_family(
+        self, banner: str, family: CompilerFamily, version: str, options: str
+    ) -> None:
+        # The producer's option tokens are free text: a path naming another
+        # compiler must not change the family or version the banner states.
+        assert detect_compiler_family(producer=f"{banner} {options}", comment=None) == (
+            family,
+            version,
+        )
 
     def test_falls_back_to_comment_when_producer_empty(self) -> None:
         fam, _ver = detect_compiler_family(

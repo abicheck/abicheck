@@ -108,7 +108,12 @@ def detect_compiler_family(
     the substring "clang", so we check Intel markers first; MSVC strings
     are unique; classic ICC is checked before generic clang.
     """
-    for text in (producer or "", comment or ""):
+    for raw in (producer or "", comment or ""):
+        # ``DW_AT_producer`` appends the unit's options
+        # (``GNU C++17 11.5.0 -fprofile-dir=/tmp/icc``) and an option's value
+        # is free text: a path such as ``/tmp/icc`` must not name the
+        # family. Only the banner tokens identify the compiler.
+        text = " ".join(tok for tok in raw.split() if not tok.startswith("-"))
         if not text:
             continue
         m = _ICX_PRODUCER.search(text)
