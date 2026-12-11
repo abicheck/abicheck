@@ -751,7 +751,7 @@
     },
     {
       "path": "abicheck/surface.py",
-      "baseline_lines": 1056,
+      "baseline_lines": 1052,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

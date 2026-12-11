@@ -176,6 +176,14 @@ Both must pass before submitting a PR. CI enforces both.
 
 ## Changelog entries
 
+Keep the package version stable across ordinary PRs. Release preparation sets
+it once for the release and advances each extractor, resolver or source
+generation with accumulated semantic changes. For a semantic change in a PR,
+run `python -m scripts.record_generation_fingerprints --axis AXIS
+--defer-to-release --reason "what changed"`. For a scoped refactor, use
+`--no-semantic-change --reason "why the recorded facts are equivalent"`.
+See [ADR-062 D2](docs/contribute/adr/062-project-snapshot-storage-v2.md#d2--separate-the-version-axes).
+
 `CHANGELOG.md`'s `## [Unreleased]` section used to be hand-edited by every
 PR, which caused frequent merge conflicts on that same handful of lines.
 Instead, each PR that changes `abicheck`'s behavior adds its own fragment

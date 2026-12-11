@@ -932,12 +932,10 @@ class TestCrossCheckAgainstBackendCapabilities:
             assert not problems, f"{entry.id}: {problems}"
 
     def test_flags_a_backend_the_matrix_says_has_no_real_capability(self) -> None:
-        # RecordType.is_template_pattern is castxml=NONE, clang=FULL per the
-        # real matrix (castxml never emits an uninstantiated template
-        # pattern) -- claiming castxml here is the exact "elf added to
-        # is_final" shape the review flagged, using a real committed row.
+        # This boolean marks Clang's flattening pass for DWARF backfill.
+        # CastXML's aggregate groups do not supply this Clang-only fact.
         problems = fact_registry_completeness._cross_check_against_backend_capabilities(
-            "RecordType", "is_template_pattern", ("castxml", "clang")
+            "RecordType", "has_anonymous_aggregate_fields", ("castxml", "clang")
         )
         assert any("claims 'castxml'" in p for p in problems)
 

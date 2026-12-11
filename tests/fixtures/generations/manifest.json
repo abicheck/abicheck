@@ -309,7 +309,7 @@
     "148": {
       "castxml": "castxml version 0.8.0",
       "commit": "45b5781a7bd8",
-      "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
       "snapshot": "gen148/corpus.json.gz"
     },
     "15": {

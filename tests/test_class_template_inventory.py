@@ -17,10 +17,12 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.checker import compare
 from abicheck.compare.template_default_table import (
     detect_class_template_inventory_changes,
 )
 from abicheck.model import AbiSnapshot, RecordType
+from abicheck.model.castxml_source_contract import PATTERN_INVENTORY
 from abicheck.model.template_default_table import template_default_key
 
 
@@ -100,6 +102,25 @@ def test_an_unknown_table_reports_nothing(
         detect_class_template_inventory_changes(_snap(old_table), _snap(new_table))
         == []
     )
+
+
+@pytest.mark.parametrize(
+    ("legacy_has_template", "native_first", "expected"),
+    [
+        (False, True, [("TYPE_REMOVED", _T)]),
+        (False, False, [("TYPE_ADDED", _T)]),
+        (True, True, []),
+        (True, False, []),
+    ],
+)
+def test_class_template_inventory_across_castxml_versions(
+    legacy_has_template: bool, native_first: bool, expected: list[tuple[str, str]]
+) -> None:
+    native = _snap({_KEY: (None,)}, (_pattern(_T),))
+    native.castxml_source_contracts = {PATTERN_INVENTORY: "1"}
+    legacy = _snap({_KEY: (None,)} if legacy_has_template else {})
+    old, new = (native, legacy) if native_first else (legacy, native)
+    assert [(c.kind.name, c.symbol) for c in compare(old, new).changes] == expected
 
 
 @pytest.mark.parametrize("outer_as", ["record", "template"])

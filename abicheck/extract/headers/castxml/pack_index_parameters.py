@@ -6,6 +6,7 @@ from __future__ import annotations
 from xml.etree.ElementTree import Element
 
 from ....model.fundamental_type import is_fundamental_type_spelling
+from ....model.int_spelling import canonical_int_spelling
 from ..pack_index_returns import (
     AliasReturnModifier,
     PackIndexReturn,
@@ -13,7 +14,7 @@ from ..pack_index_returns import (
     wrap_pack_index_return,
 )
 from .context import CastxmlParserContext
-from .type_resolution import type_name
+from .type_resolution import pack_selected_type_name, type_name
 from .vector_spellings import is_pack_index_node
 
 _RETURN_INDIRECTION: dict[str, ReturnIndirection] = {
@@ -77,7 +78,7 @@ def _pack_target(
     if target is not None and is_pack_index_node(target):
         selected = target.get("type") if target.tag == "PackIndexingType" else None
         spelling = (
-            type_name(ctx, selected)
+            pack_selected_type_name(ctx, selected)
             if selected
             else ctx.vector_spellings.get(target_id)
         )
@@ -137,9 +138,7 @@ def pack_index_return_type(
     operator = _RETURN_INDIRECTION.get(node.tag, "")
     if operator:
         type_id = node.get("type", "")
-    if operator == "*" and (joined := ctx.pack_callback_returns.get(symbol)):
-        # The sidecar preserves the callback's exception specification.
-        # Confirm that the XML return actually contains a pack-index slot.
+    if operator == "*":
         callback = ctx.resolve(type_id)
         if (
             callback is not None
@@ -151,7 +150,10 @@ def pack_index_return_type(
                 or _target(ctx, callback[0].get("type", ""))
             )
         ):
-            return joined
+            if native := _native_pack_callback(ctx, callback):
+                return native
+            if joined := ctx.pack_callback_returns.get(symbol):
+                return joined
     qualifiers: tuple[str, ...] = ()
     qualified = ctx.resolve(type_id)
     if qualified is not None and qualified.tag == "CvQualifiedType":
@@ -164,3 +166,27 @@ def pack_index_return_type(
     return wrap_pack_index_return(
         _pack_target(ctx, type_id, follow_chain=True), operator, qualifiers
     )
+
+
+def _native_pack_callback(ctx: CastxmlParserContext, callback: Element) -> str | None:
+    # Native FunctionType records its convention and noexcept independently
+    # from the enclosing function. The legacy XML needs the sidecar.
+    qualifier = callback.get("noexcept")
+    if (
+        not ctx.native_pack_index_types
+        or callback.get("calling_convention") != "cdecl"
+        or callback.get("attributes")
+        or qualifier not in (None, "1")
+    ):
+        return None
+    result_id = callback.get("returns", "")
+    parameter_id = callback[0].get("adjusted_type") or callback[0].get("type") or ""
+    result_pack, parameter_pack = _target(ctx, result_id), _target(ctx, parameter_id)
+    if not (result_pack or parameter_pack):
+        return None
+    result = result_pack or type_name(ctx, result_id)
+    parameter = parameter_pack or type_name(ctx, parameter_id)
+    if not all(is_fundamental_type_spelling(slot) for slot in (result, parameter)):
+        return None
+    suffix = " noexcept" if qualifier == "1" else ""
+    return f"{canonical_int_spelling(result)} (*)({canonical_int_spelling(parameter)}){suffix}"

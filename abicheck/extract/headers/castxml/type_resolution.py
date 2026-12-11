@@ -32,6 +32,7 @@ from typing import Any
 from xml.etree.ElementTree import Element
 
 from ....model import ParamKind
+from ....model.int_spelling import canonical_int_runs
 from ....name_classification import (
     strip_anonymous_type_location as _strip_anonymous_type_location,
 )
@@ -244,8 +245,22 @@ def adjusted_parameter_type_id(ctx: CastxmlParserContext, argument: Element) -> 
     return original
 
 
+def pack_selected_type_name(
+    ctx: CastxmlParserContext, type_id: str, depth: int = 0
+) -> str:
+    """Render a concrete pack selection for the resolved signature fact."""
+    if depth > 10:
+        return "?"
+    node = ctx.resolve(type_id)
+    if node is not None:
+        rendered = _function_declarator_spelling(ctx, node, depth, pack_selection=True)
+        if rendered is not None:
+            return rendered
+    return canonical_int_runs(type_name(ctx, type_id, depth))
+
+
 def _function_declarator_spelling(
-    ctx: CastxmlParserContext, el: Any, depth: int
+    ctx: CastxmlParserContext, el: Any, depth: int, *, pack_selection: bool = False
 ) -> str | None:
     """Render a callback or pointer-to-member with its full declarator.
 
@@ -304,9 +319,10 @@ def _function_declarator_spelling(
         method_cv = "".join(
             f" {q}" for q in ("const", "volatile") if node.get(q) == "1"
         )
-    ret = type_name(ctx, node.get("returns", ""), depth + 1)
+    resolve = pack_selected_type_name if pack_selection else type_name
+    ret = resolve(ctx, node.get("returns", ""), depth + 1)
     args = [
-        type_name(ctx, adjusted_parameter_type_id(ctx, child), depth + 1)
+        resolve(ctx, adjusted_parameter_type_id(ctx, child), depth + 1)
         for child in node
         if child.tag == "Argument"
     ]
@@ -320,7 +336,15 @@ def _function_declarator_spelling(
         or (node.get("attributes") or "").strip()
         or ctx.function_type_cc.get(node.get("id", ""), "")
     )
-    suffix = method_cv + (f" __attribute__(({attrs}))" if attrs else "")
+    suffix = method_cv
+    if pack_selection:
+        suffix += {"lvalue": " &", "rvalue": " &&"}.get(
+            node.get("ref_qualifier", ""), ""
+        )
+        if node.get("noexcept") == "1":
+            suffix += " noexcept"
+    if attrs:
+        suffix += f" __attribute__(({attrs}))"
     if not declarator:
         return f"{ret} ({params}){suffix}"
     return f"{ret} ({declarator})({params}){suffix}"
