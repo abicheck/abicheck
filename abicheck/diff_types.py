@@ -40,7 +40,7 @@ from .compare.record_layout import (
     record_layout_index,
 )
 from .compare.template_instance_absence import TemplateInstanceAbsence
-from .compare.type_map_pair import comparable_record_surfaces
+from .compare.type_map_pair import comparable_template_patterns
 from .compare.typedefs import (
     diff_typedefs,
     is_version_stamped_typedef as is_version_stamped_typedef,
@@ -246,18 +246,20 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     excl = _exclude_stdlib_namespaces(old, new)
     directly_referenced = _directly_referenced(old, new)
     od, nd = old.declarations, new.declarations
-    old_surface, new_surface = comparable_record_surfaces(old, new)
+    compare_patterns = comparable_template_patterns(old, new)
     old_map = _build_type_map(
         t
-        for t in old_surface
-        if _is_abi_surface_type(
+        for t in od.types
+        if (compare_patterns or not t.is_template_pattern)
+        and _is_abi_surface_type(
             t, exclude_stdlib=excl, directly_referenced=directly_referenced
         )
     )
     new_map = _build_type_map(
         t
-        for t in new_surface
-        if _is_abi_surface_type(
+        for t in nd.types
+        if (compare_patterns or not t.is_template_pattern)
+        and _is_abi_surface_type(
             t, exclude_stdlib=excl, directly_referenced=directly_referenced
         )
     )
@@ -279,10 +281,8 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         record_layout_index(new.canonical_ir, nd.types, new.elf, nd.functions),
     )
 
-    # Tracked by object identity, not key membership: a legacy-schema-vs-fresh
-    # pair can match through diff_helpers.TypeMap's bare-name alias although
-    # the two sides' canonical keys differ (qualified vs. bare), so a key check
-    # would see no match and manufacture a phantom TYPE_ADDED (PR #608).
+    # A legacy bare-name alias can match a qualified key. Track the matching
+    # object so the different keys cannot produce a spurious TYPE_ADDED.
     matched_new_ids: set[int] = set()
     for t_old in old_map.values():
         t_new = _lookup_matched_type(old_map, new_map, t_old)
