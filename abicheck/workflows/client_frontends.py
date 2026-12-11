@@ -46,19 +46,37 @@ class ResolvedLibrary:
     context: CompileContext
     headers: tuple[str, ...]
     includes: tuple[str, ...]
+    #: ``compile.lang`` as configured (``None``: decided per header set).
+    lang: str | None = None
 
     @property
     def native_gcc(self) -> bool:
         return self.context.frontend == "gcc"
 
     @property
-    def compiler(self) -> str | None:
+    def languages(self) -> tuple[str, ...]:
+        """The GCC backend's possible languages, most likely first.
+
+        An explicit ``compile.lang`` decides; with none, the backend decides
+        from the headers and exports at dump time, so either may run."""
+        if self.lang == "c":
+            return ("c",)
+        if self.lang:
+            return ("c++",)
+        return ("c++", "c")
+
+    def compiler_for(self, language: str) -> str | None:
+        """The compiler the GCC backend runs for *language*."""
         if self.context.gcc_path:
             return self.context.gcc_path
         if not self.native_gcc:
             return None
-        # Same spelling the GCC backend runs for C++ (prefix + "g++").
-        return (self.context.gcc_prefix or "") + "g++"
+        # Same spelling the GCC backend runs (prefix + "gcc"/"g++").
+        return (self.context.gcc_prefix or "") + ("gcc" if language == "c" else "g++")
+
+    @property
+    def compiler(self) -> str | None:
+        return self.compiler_for(self.languages[0])
 
 
 def resolve_client_libraries(client: ClientProfile) -> dict[str, ResolvedLibrary]:
@@ -119,6 +137,7 @@ def resolve_client_libraries(client: ClientProfile) -> dict[str, ResolvedLibrary
             context,
             tuple(str(h) for h in spec.get("headers") or ()),
             tuple(str(i) for i in spec.get("includes") or ()),
+            config.compile_lang,
         )
     return resolved
 
@@ -128,31 +147,51 @@ def check_client_frontends(
 ) -> dict[str, Path]:
     """Fail before analysis when a selected frontend cannot run.
 
-    Returns ``{gcc compiler: plugin path}`` for every native GCC compiler the
+    Returns ``{gcc compiler [(language)]: plugin path}`` for every native GCC compiler the
     matrix selects (empty when no profile uses native GCC, so a CastXML /
     Clang / SYCL matrix never needs a GCC plugin).
     """
-    plugins: dict[str, Path] = {}
+    plugins: dict[tuple[str, str], Path] = {}
     for client in clients:
         for item in resolve_client_libraries(client).values():
-            compiler = item.compiler
-            if compiler is None:
+            if item.compiler is None:
                 continue
             where = (
                 f"client {client.name}, library {item.library}, profile {item.profile}"
             )
-            if shutil.which(compiler) is None:
-                raise ClientFrontendError(
-                    f"{where}: compiler {compiler!r} is not on PATH"
-                )
-            if item.native_gcc and compiler not in plugins:
+            if not item.native_gcc:
+                compiler = item.compiler
+                if shutil.which(compiler) is None:
+                    raise ClientFrontendError(
+                        f"{where}: compiler {compiler!r} is not on PATH"
+                    )
+                continue
+            # Any language the backend may pick that can run is enough; with
+            # none, report the most likely one's failure.
+            first: str | None = None
+            for language in item.languages:
+                compiler = item.compiler_for(language) or ""
+                if (compiler, language) in plugins:
+                    first = None
+                    break
+                if shutil.which(compiler) is None:
+                    first = first or f"compiler {compiler!r} is not on PATH"
+                    continue
                 try:
-                    plugins[compiler] = ensure_gcc_plugin(
-                        compiler, build=build_gcc_plugin
+                    plugins[compiler, language] = ensure_gcc_plugin(
+                        compiler, build=build_gcc_plugin, language=language
                     )
                 except SnapshotError as exc:
-                    raise ClientFrontendError(f"{where}: {exc}") from exc
-    return plugins
+                    first = first or str(exc)
+                    continue
+                first = None
+                break
+            if first is not None:
+                raise ClientFrontendError(f"{where}: {first}")
+    return {
+        compiler + ("" if language == "c++" else f" ({language})"): plugin
+        for (compiler, language), plugin in plugins.items()
+    }
 
 
 def gcc_plugin_dev_package(compiler: str) -> str:
@@ -163,7 +202,9 @@ def gcc_plugin_dev_package(compiler: str) -> str:
     return f"gcc-{major}-plugin-dev"
 
 
-def ensure_gcc_plugin(compiler: str, *, build: bool = False) -> Path:
+def ensure_gcc_plugin(
+    compiler: str, *, build: bool = False, language: str = "c++"
+) -> Path:
     """Locate (or with *build*, build) *compiler*'s C++ fact plugin and prove
     it loads in that exact GCC. Raises :class:`SnapshotError` naming the
     compiler and the missing dependency."""
@@ -177,7 +218,7 @@ def ensure_gcc_plugin(compiler: str, *, build: bool = False) -> Path:
 
     resolved = resolve_compiler(compiler)
     try:
-        plugin: Path | None = find_plugin(resolved, "c++")
+        plugin: Path | None = find_plugin(resolved, language)
     except SnapshotError:
         # A missing plugin may be built, but an invalid ABICHECK_GCC_PLUGIN
         # override may not be built around: extraction would select it again.
@@ -186,7 +227,7 @@ def ensure_gcc_plugin(compiler: str, *, build: bool = False) -> Path:
         plugin = None
     if plugin is not None:
         try:
-            _probe_plugin(resolved, plugin)
+            _probe_plugin(resolved, plugin, language)
             return plugin
         except SnapshotError as exc:
             # An installed plugin that does not load in this GCC is a rebuild
@@ -213,16 +254,16 @@ def ensure_gcc_plugin(compiler: str, *, build: bool = False) -> Path:
     build_plugin(resolved, include, target, "gcc_cpp_facts.so", ["-DGCC_CPP"])
     # Probe the plugin just built, not whatever discovery prefers (an
     # ABICHECK_GCC_PLUGIN override would still win there).
-    rebuilt = target / "gcc_cpp_facts.so"
-    _probe_plugin(resolved, rebuilt)
+    rebuilt = target / ("gcc_facts.so" if language == "c" else "gcc_cpp_facts.so")
+    _probe_plugin(resolved, rebuilt, language)
     return rebuilt
 
 
-def _probe_plugin(compiler: str, plugin: Path) -> None:
+def _probe_plugin(compiler: str, plugin: Path, language: str = "c++") -> None:
     base = plugin.name.removesuffix(".so")
     with tempfile.TemporaryDirectory(prefix="abicheck-gcc-probe-") as tmp:
         output = Path(tmp) / "facts.jsonl"
-        source = Path(tmp) / "probe.cpp"
+        source = Path(tmp) / ("probe.c" if language == "c" else "probe.cpp")
         source.write_text("int abicheck_probe;\n", encoding="utf-8")
         try:
             result = run_bounded(

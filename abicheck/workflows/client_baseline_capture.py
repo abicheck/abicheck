@@ -290,6 +290,14 @@ def validate_client_capture(
                 raise BaselineCaptureError(
                     f"{where}: header depth not reached (headers not processed)"
                 )
+            if snapshot.ast_toolchain_supported is False:
+                # Only an explicit unsupported-CastXML override produces this;
+                # it is not eligible to become a strict baseline.
+                reasons = "; ".join(snapshot.ast_toolchain_unsupported_reasons)
+                raise BaselineCaptureError(
+                    f"{where}: header frontend toolchain is unsupported"
+                    + (f": {reasons}" if reasons else "")
+                )
             if snapshot.ast_fallback_reason:
                 raise BaselineCaptureError(
                     f"{where}: header frontend fell back: {snapshot.ast_fallback_reason}"

@@ -110,7 +110,7 @@ def compare_clients(
     if gate_path.resolve() in inputs:
         raise click.UsageError(f"Matrix gate would overwrite an input: {gate_path}")
     for client in clients:
-        if f"{client.name}.json" == GATE_FILE:
+        if f"{client.name}.json".casefold() == GATE_FILE.casefold():
             raise click.UsageError(
                 f"Client name {client.name!r} is reserved for the matrix gate"
             )

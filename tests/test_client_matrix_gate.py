@@ -151,3 +151,28 @@ def test_profile_map_only_replaces_libraries_with_that_profile():
         assert "plain.so" not in selected
     with pytest.raises(ProfileSelectionError, match="not assigned"):
         select_release_profiles(libraries, {"native-gcc": "x"})
+
+
+@pytest.mark.parametrize(
+    ("expected", "reported", "status"),
+    [
+        # One member under either spelling is one library.
+        ({"libcpu.so"}, "libcpu.so.1", PASS),
+        ({"libcpu.so.1"}, "libcpu.so", PASS),
+        ({"libcpu.so.1.2"}, "libcpu.so.1", PASS),
+        ({"libcpu.so"}, "libcpu.so", PASS),
+        # A different library is still not compared.
+        ({"libcpu.so"}, "libother.so.1", FAILED),
+    ],
+)
+def test_gate_matches_libraries_by_release_identity(
+    tmp_path, expected, reported, status
+):
+    from abicheck.workflows.client_gate import evaluate_client
+
+    report = tmp_path / "c.json"
+    _report(report, 0, {reported: "COMPATIBLE"})
+    gate = evaluate_client("c", 0, report, frozenset(expected))
+    assert gate.status == status
+    if status == FAILED:
+        assert gate.problems == (f"library {next(iter(expected))} not compared",)

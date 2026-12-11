@@ -110,14 +110,24 @@ def evaluate_client(
     for key in ("analysis_errors", "extraction_failures", "not_comparable_members"):
         if data.get(key):
             problems.append(key.replace("_", " "))
+    # Match by canonical release identity: a config key ``libfoo.so`` and a
+    # report entry for the stored member ``libfoo.so.1`` are one library.
+    from .extraction import _canonical_library_key
+
+    def _identity(name: str) -> str:
+        return _canonical_library_key(Path(name))
+
+    expected = {_identity(library): library for library in expected_libraries}
     seen: dict[str, str] = {}
     for entry in data.get("libraries") or ():
         if isinstance(entry, dict):
             seen[str(entry.get("library"))] = str(entry.get("verdict"))
-    for library in sorted(expected_libraries - set(seen)):
-        problems.append(f"library {library} not compared")
+    seen_identities = {_identity(library) for library in seen}
+    for identity, library in sorted(expected.items()):
+        if identity not in seen_identities:
+            problems.append(f"library {library} not compared")
     for library, library_verdict in sorted(seen.items()):
-        if library in expected_libraries and library_verdict not in _COMPARED:
+        if _identity(library) in expected and library_verdict not in _COMPARED:
             problems.append(f"library {library} {library_verdict}")
     verdict = data.get("verdict")
     if problems:

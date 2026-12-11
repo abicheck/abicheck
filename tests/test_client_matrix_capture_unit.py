@@ -189,6 +189,13 @@ def test_identical_clients_share_one_capture(ws, monkeypatch):
         ({"degrade": "libcpu.so"}, "capture degraded: extractor failed"),
         ({"from_headers": False}, "header depth not reached"),
         ({"ast_fallback_reason": "boom"}, "header frontend fell back: boom"),
+        (
+            {
+                "ast_toolchain_supported": False,
+                "ast_toolchain_unsupported_reasons": ["castxml 0.4 out of policy"],
+            },
+            "toolchain is unsupported: castxml 0.4 out of policy",
+        ),
         ({"producer": "castxml"}, "selects frontend clang, capture recorded castxml"),
         ({"functions": []}, "no declaration from headers"),
     ],
@@ -326,8 +333,8 @@ def test_prepare_frontends_lists_and_checks_native_gcc(ws, monkeypatch):
     assert listed.output.strip() == "fake-g++\tgcc-13-plugin-dev"
     seen = []
 
-    def ensure(compiler, *, build):
-        seen.append((compiler, build))
+    def ensure(compiler, *, build, language):
+        seen.append((compiler, build, language))
         if not build:
             raise SnapshotError("Native GCC plugin is missing for fake-g++")
         return Path("/plugins/gcc_cpp_facts.so")
@@ -344,7 +351,13 @@ def test_prepare_frontends_lists_and_checks_native_gcc(ws, monkeypatch):
     )
     assert built.exit_code == 0
     assert "fake-g++: /plugins/gcc_cpp_facts.so" in built.output
-    assert seen == [("fake-g++", False), ("fake-g++", True)]
+    # No compile.lang: the backend may pick either language, so both are
+    # tried before the run is refused; the first that works is enough.
+    assert seen == [
+        ("fake-g++", False, "c++"),
+        ("fake-g++", False, "c"),
+        ("fake-g++", True, "c++"),
+    ]
 
 
 def _discovery(monkeypatch, tmp_path, *, found: bool, headers: bool):
@@ -452,6 +465,73 @@ def test_missing_plugin_override_is_not_built_around(ws, monkeypatch):
         frontends.ensure_gcc_plugin(str(compiler), build=True)
     assert built == []
     monkeypatch.delenv("ABICHECK_GCC_PLUGIN")
+
+
+@pytest.mark.parametrize(
+    ("lang", "languages", "compilers"),
+    [
+        ("c", ("c",), ("x-gcc",)),
+        ("c++", ("c++",), ("x-g++",)),
+        ("cpp", ("c++",), ("x-g++",)),
+        (None, ("c++", "c"), ("x-g++", "x-gcc")),
+    ],
+)
+def test_native_gcc_language_selects_compiler_spelling(lang, languages, compilers):
+    from abicheck.compile_context import CompileContext
+
+    item = frontends.ResolvedLibrary(
+        "libc.so",
+        "p",
+        "p",
+        CompileContext(frontend="gcc", gcc_prefix="x-"),
+        (),
+        (),
+        lang,
+    )
+    assert item.languages == languages
+    assert tuple(item.compiler_for(lang) for lang in languages) == compilers
+    assert item.compiler == compilers[0]
+    pinned = frontends.ResolvedLibrary(
+        "libc.so",
+        "p",
+        "p",
+        CompileContext(frontend="gcc", gcc_path="/opt/g++"),
+        (),
+        (),
+        lang,
+    )
+    assert {pinned.compiler_for(lang) for lang in languages} == {"/opt/g++"}
+
+
+def test_c_library_preflight_uses_the_c_plugin_and_c_probe(ws, monkeypatch):
+    from abicheck.extract.headers.gcc import discovery
+
+    root, _, bin_dir = ws
+    # Loads only the C plugin, and only on a C source.
+    compiler = _tool(
+        bin_dir,
+        "c-gcc",
+        'c=; p=; for a in "$@"; do case "$a" in *.c) c=1;; '
+        "-fplugin=*/gcc_facts.so) p=1;; esac; done; "
+        '[ -n "$c$p" ] && [ "$c" = "$p" ] || { echo "cc1: bad" >&2; exit 1; }; '
+        'for a in "$@"; do case "$a" in -fplugin-arg-gcc_facts-output=*) '
+        'echo "{}" > "${a#*-output=}";; esac; done',
+    )
+    looked = []
+
+    def find(c, language):
+        looked.append(language)
+        path = root / ("gcc_facts.so" if language == "c" else "gcc_cpp_facts.so")
+        path.write_text("so")
+        return path
+
+    monkeypatch.setattr(discovery, "resolve_compiler", lambda c: c)
+    monkeypatch.setattr(discovery, "find_plugin", find)
+    plugin = frontends.ensure_gcc_plugin(str(compiler), language="c")
+    assert plugin.name == "gcc_facts.so"
+    assert looked == ["c"]
+    with pytest.raises(SnapshotError, match="incompatible"):
+        frontends.ensure_gcc_plugin(str(compiler))  # the C++ plugin does not load
 
 
 def test_gcc_plugin_dev_package_uses_the_major_version(monkeypatch):
@@ -728,16 +808,20 @@ def test_matrix_gate_cannot_overwrite_input_or_client_report(ws):
     assert "Matrix gate would overwrite an input" in " ".join(
         clash.output.replace("│", " ").split()
     )
-    (root / "g.yml").write_text(
-        "config: sdk.yml\nclients:\n  gate: {baseline: out.zip}\n"
-    )
-    reserved = CliRunner().invoke(
-        compare_clients, [str(sdk), str(root / "g.yml"), "--reports", str(root / "r2")]
-    )
-    assert reserved.exit_code == 2
-    assert "reserved for the matrix gate" in " ".join(
-        reserved.output.replace("│", " ").split()
-    )
+    # The reserved name is matched case-insensitively: ``Gate.json`` is
+    # ``gate.json`` on a case-insensitive filesystem.
+    for spelling in ("gate", "Gate", "GATE"):
+        (root / "g.yml").write_text(
+            f"config: sdk.yml\nclients:\n  {spelling}: {{baseline: out.zip}}\n"
+        )
+        reserved = CliRunner().invoke(
+            compare_clients,
+            [str(sdk), str(root / "g.yml"), "--reports", str(root / "r2")],
+        )
+        assert reserved.exit_code == 2, spelling
+        assert "reserved for the matrix gate" in " ".join(
+            reserved.output.replace("│", " ").split()
+        )
 
 
 def test_unconfirmed_under_warn_is_not_a_gate_failure(tmp_path):
