@@ -223,7 +223,7 @@
       "abicheck/extract/headers/clang/specialization_arguments.py": "5686b4c7d695ac5338957b975a95eb9313f4bc21ec40cec1911db0c50cbd702f",
       "abicheck/extract/headers/clang/streaming.py": "21db95a9e99e3dd51bef00492f9b4eb046d0d3e9d32f3b511391dfdf704dbfff",
       "abicheck/extract/headers/clang/string_literal_bytes.py": "2b49f622c6efb0545c42e41bc96ff455e56c3a8ef404292614055ae51ac69ee4",
-      "abicheck/extract/headers/clang/template_base_probe.py": "a5b497b2c29f558162a4354bd1feb09420b82bba276f6d01646b0b80a62edc27",
+      "abicheck/extract/headers/clang/template_base_probe.py": "9b02622b1ba617ef28b7f05f7f7a8dc96b151e8869751b432bd503aa6623972e",
       "abicheck/extract/headers/clang/template_decl_walk.py": "7bbebd3599e88659619f3fba2124006431a52b55cbce319b1d8cc3183c10e432",
       "abicheck/extract/headers/clang/template_default_entries.py": "122246dd9bc8f420f658ebeab2a3a253cd532cb3aad76eb2084d3d27c00bed55",
       "abicheck/extract/headers/clang/template_default_spelling.py": "aee49f3bf9bf4a96a3cc062c8b56b5cb5033f29fe9f8b92c11f5421043ae14bd",
@@ -335,9 +335,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "8d75dd99aa51388b2d4d9ece1f1e65b50b1467eeac4903c2d31ed6b49155e432",
+    "fingerprint": "eede78f8dacae9f17cc702d2726e5007c6a90d5d68338a28442fd94627b933ab",
     "generation": 149,
-    "reason": "GCC plugin build errors raise SnapshotError (client-matrix frontend preparation); no extracted-fact change"
+    "pending_release": true,
+    "reason": "Witness the sole complete specialization as an internal template base without a member alias."
   },
   "resolver": {
     "files": {
