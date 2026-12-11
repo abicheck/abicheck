@@ -216,8 +216,11 @@ Both consumers built so far do. The hazard lint reads the compiler the
 candidate's binary records (DWARF producer or `.comment`), drops rules that
 are `out_of_scope` (an MSVC build gets no gcc/clang rule), and says an
 `extrapolated` or `unknown` scope in the finding. Predictions carry
-`toolchain_scope` on each entry. The compare result does not carry the build
-compiler yet, so compare predictions say `unknown` until it does.
+`toolchain_scope` on each entry, and so do probable causes. Both read the
+compiler the NEW side's binary records: that is the build consumers run
+against. `workflows/analysis_assurance_attach.attach_build_toolchain` stamps it
+onto the compare result on every route that computes assurance; a new side that
+records no compiler gives `unknown`.
 
 Widening a rule's reach is therefore a campaign question, not an editing
 question. The same abiforge operators are re-run under a matrix of compiler

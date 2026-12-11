@@ -43,6 +43,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "attach_analysis_assurance",
+    "attach_build_toolchain",
     "attach_evidence_depths",
     "attach_type_evidence",
 ]
@@ -67,6 +68,7 @@ def attach_analysis_assurance(
     from ..storage.snapshot_codec import same_persisted_content
 
     attach_removed_exports(result, old, new)
+    attach_build_toolchain(result, new)
     attach_type_evidence(result, old, new)
     # One registry pass feeds both the rollup and the coverage rows below.
     unobserved = collect_unobserved(old, new)
@@ -115,6 +117,19 @@ def attach_evidence_depths(
 
     result.old_evidence_depth = reported_depth_label(old, old.build_source)
     result.new_evidence_depth = reported_depth_label(new, new.build_source)
+
+
+def attach_build_toolchain(result: DiffResult, new: AbiSnapshot) -> None:
+    """Stamp the compiler that built *new* onto *result* (ADR-098 D8).
+
+    The new side is the build consumers will run against, so it is the one a
+    knowledge rule's witnessed compiler range is checked against. Here, not in
+    ``checker.compare``, so every route that attaches assurance carries it.
+    """
+    from ..policy.knowledge_predictions import UNKNOWN_TOOLCHAIN, snapshot_toolchain
+
+    toolchain = snapshot_toolchain(new)
+    result.build_toolchain = None if toolchain == UNKNOWN_TOOLCHAIN else toolchain
 
 
 def _side_binary_sha256(

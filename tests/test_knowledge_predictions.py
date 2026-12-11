@@ -33,6 +33,11 @@ from abicheck.buildsource.pack import BuildSourcePack
 from abicheck.checker_policy import ChangeKind
 from abicheck.cli import main
 from abicheck.model import AbiSnapshot, Function, RecordType, TypeField
+from abicheck.model.build_mode_facts import (
+    BuildMode,
+    BuildModeProvenance,
+    CompilerFamily,
+)
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.observability import EvidenceSource
 from abicheck.model.elf_facts import ElfMetadata
@@ -237,13 +242,52 @@ def test_compare_reports_the_prediction_for_a_recorded_flag_change(
         {"option": "struct_packing", "old": "natural", "new": "1"}
     ]
     assert entry["predicted"] == [{"kind": "TYPE_SIZE_CHANGED", "outcome": outcome}]
-    # The compare result does not carry the build compiler yet (ADR-098 D8).
+    # Neither side recorded its compiler (ADR-098 D8).
     assert entry["toolchain_scope"] == "unknown"
     assert (
         f"| `layout.fpack-struct.record-size` (build compiler not recorded) "
         f"| `struct_packing`: natural → 1 "
         f"| `TYPE_SIZE_CHANGED` | {row} |"
     ) in md
+
+
+@pytest.mark.parametrize(
+    ("family", "version", "scope", "label"),
+    [
+        (CompilerFamily.GCC, "13.3.0", "witnessed", ""),
+        (CompilerFamily.CLANG, "18.1.3", "witnessed", ""),
+        (
+            CompilerFamily.GCC,
+            "9.4.0",
+            "extrapolated",
+            " (compiler version not witnessed)",
+        ),
+        (CompilerFamily.CLANG, None, "unknown", " (build compiler not recorded)"),
+        (CompilerFamily.MSVC, "19.38", None, None),
+    ],
+)
+def test_compare_scopes_the_prediction_by_the_new_sides_compiler(
+    tmp_path, family, version, scope, label
+):
+    """The NEW side's recorded compiler decides D8 scope on the CLI path; an
+    old side built by a different compiler does not."""
+    old, new = _snap("1", None, 64), _snap("2", "1", 40)
+    old.build_mode = BuildMode(
+        compiler_family=CompilerFamily.MSVC,
+        provenance=BuildModeProvenance(compiler_version="19.38"),
+    )
+    new.build_mode = BuildMode(
+        compiler_family=family,
+        provenance=BuildModeProvenance(compiler_version=version),
+    )
+    _, report, md = _compare(tmp_path, old, new)
+    rules = {p["rule"]: p for p in report["knowledge"]["predictions"]}
+    if scope is None:  # a family the rule does not declare: no prediction
+        assert "layout.fpack-struct.record-size" not in rules
+        return
+    validate_instance(report, load_compare_report_schema())
+    assert rules["layout.fpack-struct.record-size"]["toolchain_scope"] == scope
+    assert f"| `layout.fpack-struct.record-size`{label} |" in md
 
 
 def test_compare_without_headers_says_the_prediction_cannot_be_observed(tmp_path):
