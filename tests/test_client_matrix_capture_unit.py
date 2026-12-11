@@ -443,6 +443,17 @@ def test_incompatible_installed_plugin_is_rebuilt_when_allowed(ws, monkeypatch):
     assert built == []
 
 
+def test_missing_plugin_override_is_not_built_around(ws, monkeypatch):
+    root, _, bin_dir = ws
+    compiler = _tool(bin_dir, "any-g++", "exit 0")
+    built = _discovery(monkeypatch, root, found=False, headers=True)
+    monkeypatch.setenv("ABICHECK_GCC_PLUGIN", str(root / "missing.so"))
+    with pytest.raises(SnapshotError, match="Native GCC plugin is missing"):
+        frontends.ensure_gcc_plugin(str(compiler), build=True)
+    assert built == []
+    monkeypatch.delenv("ABICHECK_GCC_PLUGIN")
+
+
 def test_gcc_plugin_dev_package_uses_the_major_version(monkeypatch):
     from abicheck.extract.headers.gcc import discovery
 

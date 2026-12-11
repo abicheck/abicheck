@@ -179,7 +179,9 @@ def ensure_gcc_plugin(compiler: str, *, build: bool = False) -> Path:
     try:
         plugin: Path | None = find_plugin(resolved, "c++")
     except SnapshotError:
-        if not build:
+        # A missing plugin may be built, but an invalid ABICHECK_GCC_PLUGIN
+        # override may not be built around: extraction would select it again.
+        if not build or os.environ.get("ABICHECK_GCC_PLUGIN"):
             raise
         plugin = None
     if plugin is not None:
