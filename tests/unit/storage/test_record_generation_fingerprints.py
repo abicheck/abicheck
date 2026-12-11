@@ -105,7 +105,16 @@ def test_cli_refuses_no_semantic_change_when_the_constant_moved(
 def test_cli_accepts_a_bump_one_above_the_record(
     record_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    scope.write_record({"resolver": {"generation": 1, "files": {}, "fingerprint": "x"}})
+    scope.write_record(
+        {
+            "resolver": {
+                "generation": 1,
+                "files": {},
+                "fingerprint": "x",
+                "pending_release": True,
+            }
+        }
+    )
     patch_generation_axis(monkeypatch, "RESOLVER_GENERATION", 2)
     assert _script().main(["--axis", "resolver", "--bump"]) == 0
     entry = scope.load_record()["resolver"]
