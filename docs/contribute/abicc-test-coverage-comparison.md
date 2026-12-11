@@ -8,9 +8,9 @@
 > fixture/source-only L2/L5/source cases; the original 74-case subset is the
 > release-pinned cross-tool benchmark — see [Tool Comparison](../reference/tool-comparison.md)
 > for how the split is derived and kept in sync), `tests/` (large
-> unit/integration/parity suite), and the `ChangeKind` enum (**407 change
-> kinds** today; the per-rule mappings below were written against an earlier
-> snapshot)
+> unit/integration/parity suite), and the `ChangeKind` enum (its
+> current size is the headline count above; the per-rule mappings below were
+> written against an earlier snapshot)
 >
 > **Analysis modes:** Abicheck uses **both** header comparison (via castxml) **and** binary analysis (ELF/DWARF).
 > The `dump()` function combines castxml header parsing (types, functions, enums, typedefs, constants) with

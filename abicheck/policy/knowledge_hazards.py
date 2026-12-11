@@ -191,7 +191,7 @@ def _rule_applies(rule: Rule, snapshot: AbiSnapshot, toolchain: Toolchain) -> bo
 #: ADR-098 D8: a scope other than ``witnessed`` is said in the finding.
 _SCOPE_NOTES: Mapping[str, str] = {
     "extrapolated": " This build's compiler version was not among the witnessed ones.",
-    "unknown": " The build's compiler is not recorded, so the witnessed toolchains may not cover it.",
+    "unknown": " The build's compiler or its version is not recorded, so the witnessed toolchains may not cover it.",
 }
 
 

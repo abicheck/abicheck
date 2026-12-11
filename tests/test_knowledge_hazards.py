@@ -294,7 +294,9 @@ def test_a_record_no_public_api_reaches_gets_no_hazard():
         (CompilerFamily.GCC, "13.3.0", True, None),
         (CompilerFamily.CLANG, "18.1.3", True, None),
         (CompilerFamily.GCC, "15.1.0", True, "was not among the witnessed ones"),
-        (CompilerFamily.UNKNOWN, None, True, "compiler is not recorded"),
+        (CompilerFamily.UNKNOWN, None, True, "compiler or its version is not recorded"),
+        (CompilerFamily.GCC, None, True, "compiler or its version is not recorded"),
+        (CompilerFamily.MSVC, None, False, None),  # family alone rules it out
         (CompilerFamily.MSVC, "19.40", False, None),
     ],
 )

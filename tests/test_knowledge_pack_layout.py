@@ -275,7 +275,7 @@ def test_witness_records_a_rejected_option_as_an_unchanged_error(monkeypatch, st
 @pytest.mark.parametrize(
     "stderr",
     [
-        "/tmp/x/probe: Segmentation fault",
+        "./probe: Segmentation fault",
         "nm: libprobe.so: file format not recognized",
         "",
     ],
