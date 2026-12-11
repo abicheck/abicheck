@@ -369,8 +369,8 @@ def _dropped_required_headers(
 ) -> list[str]:
     """Required headers the Clang retry or the CastXML unparseable-header
     pass recorded as excluded from the parse."""
-    from ..model.header_exclusion_record import excluded_headers_from_toolchain
-    from ..model.header_parse_coverage import header_parse_excluded
+    from abicheck.model.header_exclusion_record import excluded_headers_from_toolchain
+    from abicheck.model.header_parse_coverage import header_parse_excluded
 
     excluded = {
         _resolve(raw, sdk)

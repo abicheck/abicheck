@@ -176,23 +176,35 @@ def ensure_gcc_plugin(compiler: str, *, build: bool = False) -> Path:
 
     resolved = resolve_compiler(compiler)
     try:
-        plugin = find_plugin(resolved, "c++")
+        plugin: Path | None = find_plugin(resolved, "c++")
     except SnapshotError:
         if not build:
             raise
-        include = Path(compiler_output(resolved, "-print-file-name=plugin")) / "include"
-        if not (include / "gcc-plugin.h").is_file():
-            raise SnapshotError(
-                f"GCC plugin headers for {compiler} are missing at {include} "
-                f"(install {gcc_plugin_dev_package(resolved)})"
-            ) from None
-        target = cache_directory(resolved)
-        target.mkdir(parents=True, exist_ok=True)
-        build_plugin(resolved, include, target, "gcc_facts.so", [])
-        build_plugin(resolved, include, target, "gcc_cpp_facts.so", ["-DGCC_CPP"])
-        plugin = find_plugin(resolved, "c++")
-    _probe_plugin(resolved, plugin)
-    return plugin
+        plugin = None
+    if plugin is not None:
+        try:
+            _probe_plugin(resolved, plugin)
+            return plugin
+        except SnapshotError:
+            # An installed plugin that does not load in this GCC is a rebuild
+            # candidate when building is allowed; otherwise it is the error.
+            if not build:
+                raise
+    include = Path(compiler_output(resolved, "-print-file-name=plugin")) / "include"
+    if not (include / "gcc-plugin.h").is_file():
+        raise SnapshotError(
+            f"GCC plugin headers for {compiler} are missing at {include} "
+            f"(install {gcc_plugin_dev_package(resolved)})"
+        )
+    target = cache_directory(resolved)
+    target.mkdir(parents=True, exist_ok=True)
+    build_plugin(resolved, include, target, "gcc_facts.so", [])
+    build_plugin(resolved, include, target, "gcc_cpp_facts.so", ["-DGCC_CPP"])
+    # Probe the plugin just built, not whatever discovery prefers (an
+    # ABICHECK_GCC_PLUGIN override would still win there).
+    rebuilt = target / "gcc_cpp_facts.so"
+    _probe_plugin(resolved, rebuilt)
+    return rebuilt
 
 
 def _probe_plugin(compiler: str, plugin: Path) -> None:

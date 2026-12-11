@@ -415,6 +415,27 @@ def test_ensure_gcc_plugin_builds_or_names_the_missing_package(ws, monkeypatch):
     assert built == ["gcc_facts.so", "gcc_cpp_facts.so"]
 
 
+def test_incompatible_installed_plugin_is_rebuilt_when_allowed(ws, monkeypatch):
+    root, _, bin_dir = ws
+    # Loads only a plugin from the rebuild cache; the installed one is stale.
+    compiler = _tool(
+        bin_dir,
+        "stale-g++",
+        'ok=; for a in "$@"; do case "$a" in -fplugin=*/cache/*) ok=1;; esac; done; '
+        '[ -n "$ok" ] || { echo "cc1plus: error: incompatible plugin" >&2; exit 1; }; '
+        'for a in "$@"; do case "$a" in -fplugin-arg-*-output=*) '
+        'echo "{}" > "${a#*-output=}";; esac; done',
+    )
+    built = _discovery(monkeypatch, root, found=True, headers=True)
+    with pytest.raises(SnapshotError, match="incompatible"):
+        frontends.ensure_gcc_plugin(str(compiler))  # no permission to rebuild
+    assert built == []
+    rebuilt = frontends.ensure_gcc_plugin(str(compiler), build=True)
+    assert built == ["gcc_facts.so", "gcc_cpp_facts.so"]
+    assert rebuilt.parent.name == "cache"
+    assert rebuilt.name == "gcc_cpp_facts.so"
+
+
 def test_gcc_plugin_dev_package_uses_the_major_version(monkeypatch):
     from abicheck.extract.headers.gcc import discovery
 
