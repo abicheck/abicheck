@@ -3,7 +3,12 @@ probe holds exactly one complete specialization of that family."""
 
 from __future__ import annotations
 
+import copy
+import gzip
 import itertools
+import json
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -44,3 +49,79 @@ def test_one_id_with_two_spellings_of_siblings_is_ambiguous() -> None:
 @pytest.mark.parametrize("family", [None, ""])
 def test_no_family_selects_nothing(family: str | None) -> None:
     assert _sole_specialization(family, {"0x1": {"ns::detail::base<ns::a>"}}) is None
+
+
+# Recorded clang probe ASTs (scoped by ``_scoped_probe_ast``) of the minimal
+# oneDAL shape: ``descriptor<Task = clustering> : public detail::descriptor_base<Task>``,
+# with and without ``using base_t = detail::descriptor_base<Task>;``.
+_PROBES = Path(__file__).parent / "data" / "template_base_probe"
+
+
+def _probe(name: str) -> dict[str, Any]:
+    with gzip.open(_PROBES / f"{name}.json.gz", "rt") as fh:
+        return json.load(fh)
+
+
+def _members(recorded: dict[str, Any]) -> dict[str, tuple[str, ...]]:
+    from abicheck.extract.headers.clang.template_base_probe import (
+        _observed_base_members,
+    )
+
+    return _observed_base_members(
+        recorded["probe"],
+        recorded["scope"],
+        [tuple(sample) for sample in recorded["samples"]],
+        Path(recorded["witness"]),
+    )
+
+
+def _sibling(recorded: dict[str, Any]) -> dict[str, Any]:
+    """*recorded* with a second complete ``descriptor_base`` specialization
+    (over ``isolated``) next to the selected one."""
+    recorded = copy.deepcopy(recorded)
+
+    def walk(node: dict[str, Any]) -> bool:
+        inner = node.get("inner", [])
+        for i, child in enumerate(inner):
+            if (
+                child.get("kind") == "ClassTemplateSpecializationDecl"
+                and child.get("name") == "descriptor_base"
+            ):
+                twin = copy.deepcopy(child)
+                twin["id"] = "0xsibling"
+                twin["inner"][0] = {
+                    "kind": "TemplateArgument",
+                    "type": {"qualType": "lib::algo::task::v1::isolated"},
+                }
+                inner.insert(i + 1, twin)
+                return True
+            if isinstance(child, dict) and walk(child):
+                return True
+        return False
+
+    assert walk(recorded["probe"])
+    return recorded
+
+
+_SET_COUNT = "14set_count_impl"
+
+
+@pytest.mark.parametrize("name", ["no_alias", "base_alias"])
+def test_the_default_base_is_witnessed_with_or_without_an_alias(name: str) -> None:
+    members = _members(_probe(name))
+    assert list(members) == ["lib::algo::v1::descriptor"]
+    assert any(_SET_COUNT in m for m in members["lib::algo::v1::descriptor"])
+
+
+def test_without_the_sole_specialization_rule_no_alias_witnesses_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from abicheck.extract.headers.clang import template_base_probe
+
+    monkeypatch.setattr(template_base_probe, "_sole_specialization", lambda *_: None)
+    assert _members(_probe("no_alias")) == {}
+    assert _members(_probe("base_alias")) != {}
+
+
+def test_a_sibling_specialization_selects_no_unaliased_base() -> None:
+    assert _members(_sibling(_probe("no_alias"))) == {}
