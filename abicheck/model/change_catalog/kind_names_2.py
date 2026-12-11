@@ -637,4 +637,9 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
         "param_default_value_added",
         "a parameter gained a default argument: call sites may now omit it; binaries are unaffected, and existing source still compiles unless the shortened call becomes ambiguous with another overload -> COMPATIBLE",
     ),
+    (
+        "BUILD_CONFIG_LAYOUT_HAZARD",
+        "build_config_layout_hazard",
+        "a single build's public record holds a member whose size a witnessed build option changes (-fshort-wchar, -mlong-double-64, -D_GLIBCXX_DEBUG), so a later build or consumer with a different setting disagrees on its layout; emitted only by a no-baseline audit, citing the knowledge-pack rule -> COMPATIBLE_WITH_RISK",
+    ),
 )

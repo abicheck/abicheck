@@ -180,5 +180,13 @@ def reclassify_rules_in_effect(
 
 
 def knowledge_for(result: DiffResult) -> dict[str, object] | None:
-    """The report's ``knowledge`` object (ADR-098 blind spots), or ``None``."""
-    return knowledge_section(load_pack(), result.evidence_tiers, result.layer_coverage)
+    """The report's ``knowledge`` object (ADR-098 blind spots and predictions), or ``None``."""
+    recorded = [
+        *result.changes,
+        *result.suppressed_changes,
+        *result.redundant_changes,
+        *result.out_of_surface_changes,
+    ]
+    return knowledge_section(
+        load_pack(), result.evidence_tiers, result.layer_coverage, recorded
+    )

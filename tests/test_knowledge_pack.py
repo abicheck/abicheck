@@ -229,6 +229,9 @@ GCC_12_14 = _scoped(
         ("gcc", (10, 5, 0), ToolchainScope.OUT_OF_SCOPE),
         ("clang", (18, 1, 3), ToolchainScope.OUT_OF_SCOPE),
         (None, None, ToolchainScope.UNKNOWN),
+        ("gcc", None, ToolchainScope.UNKNOWN),  # declared family, version unknown
+        ("clang", None, ToolchainScope.OUT_OF_SCOPE),  # the family alone decides
+        ("msvc", None, ToolchainScope.OUT_OF_SCOPE),
     ],
 )
 def test_toolchain_scope(family, version, expected):

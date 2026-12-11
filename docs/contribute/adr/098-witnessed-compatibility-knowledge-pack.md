@@ -1,11 +1,14 @@
 # ADR-098: Witnessed Compatibility Knowledge — abiforge Results Ship to abicheck as Data
 
 **Date:** 2026-12-10
-**Status:** Proposed — slices 1 to 3 implemented. Slice 1 added the pack shape, the
+**Status:** Proposed — slices 1 to 5 implemented. Slice 1 added the pack shape, the
 loader, catalog validation, toolchain scope and the exporter. Slice 2 added the witness
 campaign, four witnessed rules, and ADR-095's layout switches read from the pack.
 Slice 3 added report-only blind spots (`compare_report.knowledge`, schema 7.13).
-Verdicts and exit codes are unchanged.
+Slice 4 added report-only predictions from recorded build-flag changes
+(`knowledge.predictions`, schema 7.14). Slice 5 added the single-version
+hazard lint under `compare --no-baseline` (`BUILD_CONFIG_LAYOUT_HAZARD`,
+advisory). Verdicts and exit codes of two-sided comparisons are unchanged.
 
 ## Context
 
@@ -130,13 +133,19 @@ disposing" from `AGENTS.md`.
 | Consumer | Trigger | Output | Owner |
 |---|---|---|---|
 | Cause attribution | `finding_signature` | `probable_causes[]`: rule id, the finding ids it explains, remedy | `compare/` (generalises `glibcxx_dual_abi`) |
-| Prediction check | `flag_delta` / `toolchain_delta` from build data (`BD`), `.comment`, `DW_AT_producer` | `predictions[]`: rule id, each predicted kind with outcome `confirmed` / `refuted` / `unobservable_here` | `policy/` |
+| Prediction check | `flag_delta` / `toolchain_delta` from build data (`BD`), `.comment`, `DW_AT_producer` | `predictions[]`: rule id, each predicted kind with outcome `confirmed` / `not_observed` / `unobservable_here` | `policy/` |
 | Blind spots | `observable_at` vs the run's evidence configuration | `blind_spots[]`: kind family, the evidence that would observe it | `policy/` |
 | Single-version hazard lint | `surface` (with `conditions.surface_has`), under `compare --no-baseline` | `RISK_KINDS` findings citing rule ids | `policy/` |
 
 `unobservable_here` is the prediction-side form of "Weaker evidence narrows
 conclusions". The checker reports that it expected a break it cannot see. It
 never reports that the break is absent.
+
+*Amendment (slice 4).* The middle outcome is `not_observed`, not `refuted`.
+A layout flag changes only the types it affects (records with padding, enums
+without a fixed underlying type), so a comparison that could see the kind and
+recorded none has found no affected type; it has not shown the rule wrong. A
+rule is refuted only by its witness failing to reproduce in abiforge (D2).
 
 ### D6 — Report surface
 
@@ -202,6 +211,12 @@ things:
 
 A rule with no compiler condition is toolchain-independent. The consumers in
 D5 must show `extrapolated` as such and must never present it as witnessed.
+Both consumers built so far do. The hazard lint reads the compiler the
+candidate's binary records (DWARF producer or `.comment`), drops rules that
+are `out_of_scope` (an MSVC build gets no gcc/clang rule), and says an
+`extrapolated` or `unknown` scope in the finding. Predictions carry
+`toolchain_scope` on each entry. The compare result does not carry the build
+compiler yet, so compare predictions say `unknown` until it does.
 
 Widening a rule's reach is therefore a campaign question, not an editing
 question. The same abiforge operators are re-run under a matrix of compiler
@@ -314,8 +329,64 @@ into a build failure, not a silent no-op.
    `pack_digest` (not a separate pack version: the digest identifies the
    rules). The arch condition is stated on the entry, not checked, because
    the report does not yet carry the binaries' machine.
-4. Prediction check from build-data (`BD`) flag deltas and toolchain deltas.
-5. Single-version hazard lint under `--no-baseline`.
+4. Prediction check from build-data (`BD`) flag deltas. *Done:*
+   `policy/knowledge_predictions.py`. A `flag_delta` rule lists
+   `build_options`, the keys under which build data records its flag
+   (`struct_packing` for `-fpack-struct`); a unit test checks them against the
+   build-data adapter itself. The trigger is a build-option finding the
+   comparison already recorded, under any disposition, so a suppressed flag
+   change still triggers and the build-data diff's own default handling
+   (an omitted flag means the compiler default) applies unchanged. A predicted
+   kind is `confirmed` when a finding of that kind was recorded in the kept,
+   suppressed, redundant or out-of-surface lists; findings reconciled away as
+   header-parse artifacts do not confirm. `toolchain_delta` and the
+   `.comment`/`DW_AT_producer` triggers are not built: no witnessed rule uses
+   them yet, and slice 6 is what would produce one.
+
+   *Pack expansion (with slice 4).* `knowledge_witness` gained C++ size
+   probes, shared-library export probes, and records a compiler that rejects
+   an option with its error and `changed: false`. Five rules joined the pack,
+   each witnessed on gcc 13.3 and clang 18.1 unless noted:
+
+   | Rule | Witness | Predicts |
+   |---|---|---|
+   | `layout.fshort-wchar.wchar-size` | `sizeof(wchar_t)` 4 → 2 | `TYPE_SIZE_CHANGED` |
+   | `layout.mlong-double-64.long-double-size` (x86_64) | `sizeof(long double)` 16 → 8 | `LONG_DOUBLE_ABI_CHANGED`, `TYPE_SIZE_CHANGED` |
+   | `cxx.glibcxx-debug.container-layout` (ELF) | `sizeof(std::vector<int>)` 24 → 56 | `TYPE_SIZE_CHANGED` |
+   | `symbols.fvisibility-hidden.exports` (ELF) | `probe_api` leaves the dynamic symbol table | `FUNC_REMOVED` |
+   | `cxx.fabi-version.vector-mangle` (ELF, gcc only) | `-fabi-version=2` adds `_Z5probeU8__vectori`; clang rejects the option | `FUNC_ADDED`, `FUNC_REMOVED` |
+
+   The three layout rules extend ADR-095's `LAYOUT_SWITCHES` by derivation
+   (`-fshort-wchar`, `-mlong-double-*`, `-D_GLIBCXX_DEBUG`): a header parse
+   that received one does not assume the default layout, so it is no longer
+   reported as layout-unverified. This is the intended effect of reading the
+   list from witnessed data.
+5. Single-version hazard lint under `--no-baseline`. *Done:*
+   `policy/knowledge_hazards.py`, folded into the audit's candidate-side
+   changes in `workflows/no_baseline_compare.py` before classification, like
+   the env-matrix and `--abi3-floor` audits. Three `surface` rules, each
+   witnessed on gcc 13.3 and clang 18.1: `wchar_in_layout`
+   (`-fshort-wchar`), `long_double_in_layout` (`-mlong-double-64`, x86_64,
+   checked against the ELF machine) and `libstdcxx_debug_container_in_layout`
+   (`-D_GLIBCXX_DEBUG`, ELF). The witness campaign probed every libstdc++
+   container: eleven node and sequence containers plus `vector` change size;
+   `std::string` and `std::array` do not and are not reported. The container
+   predicate is a registered name heuristic (`ROUTE_TO_REVIEW`). One
+   `BUILD_CONFIG_LAYOUT_HAZARD` (`COMPATIBLE_WITH_RISK`,
+   `candidate_side_enrichment`) per record and rule, `new_value` the rule id;
+   advisory like every other audit finding, so the audit's exit code is
+   unchanged unless the audit gate is opted into. Surface rules are excluded
+   from blind spots. Not linted: the `-fshort-enums` hazard, because a
+   snapshot does not record whether an enum's underlying type was written;
+   members reached through a typedef or a nested record; exported functions
+   that pass these types by value. A member is matched by its spelling and,
+   when the slot records which record it names (castxml's
+   `type_identities_fact`), by that record's qualified name, since castxml
+   writes the bare leaf (`vector<int>`). From DWARF alone a container member
+   is not matched: DWARF spells it `vector<int, std::allocator<int> >` with
+   no scope and no slot identity, and the resolver does not guess a template
+   from its leaf. `wchar_t` and `long double` members match from DWARF. A real
+   g++-built library pins both cells (`test_knowledge_hazards_integration.py`).
 6. Compiler-version matrix campaign in abiforge (D8): pinned toolchain
    containers per family and version, receipts per run, witnessed spans widened
    by the exporter.
