@@ -72,17 +72,14 @@ _PRODUCER_SYMBOLS = ("<toolchain>", "<wchar_t>")
 
 
 def _spelled(flags: str | None, spellings: Iterable[str]) -> str | None:
-    """The flags in a comma-joined producer set that spell one of *spellings*
-    (``-fpack-struct`` also matches ``-fpack-struct=1``), comma-joined."""
-    words = [w.strip() for w in str(flags or "").replace(" ", ",").split(",")]
-    hits = sorted(
-        {
-            w.strip("()")
-            for w in words
-            for s in spellings
-            if w.strip("()") == s or w.strip("()").startswith(s + "=")
-        }
+    """The flags in a comma-joined producer set that spell one of *spellings*,
+    with or without a value (``-fpack-struct`` also matches
+    ``-fpack-struct=1``), comma-joined."""
+    names = set(spellings)
+    words = (
+        w.strip().strip("()") for w in str(flags or "").replace(" ", ",").split(",")
     )
+    hits = sorted({w for w in words if w and w.partition("=")[0] in names})
     return ",".join(hits) or None
 
 

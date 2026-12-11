@@ -198,9 +198,6 @@ HEURISTICS: dict[str, str] = {
     "abicheck.policy.public_template_instantiations::artifact_subject::affix.startswith:('_ZTh', '_ZTv', '_ZTc')": "grammar",
     "abicheck.policy.public_template_instantiations::artifact_subject::affix.startswith:_CLASS_METADATA_PREFIXES": "grammar",
     "abicheck.policy.public_template_instantiations::_msvc_instantiation::affix.startswith:'{'": "grammar",
-    # Compiler driver option grammar: `-fpack-struct` written `-fpack-struct=1`
-    # (knowledge predictions matching a rule's spellings in DW_AT_producer).
-    "abicheck.policy.knowledge_predictions::_spelled::affix.startswith:s + '='": "grammar",
     "abicheck.policy.public_template_instantiations::public_template_instantiation::affix.startswith:'?'": "grammar",
     "abicheck.policy.public_template_instantiations::public_template_instantiation::affix.startswith:'__Z'": "grammar",
     # entity_name_components' own '{ctor}'/'{op:...}' placeholder components.
