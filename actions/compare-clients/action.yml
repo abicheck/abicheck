@@ -91,12 +91,4 @@ runs:
         if [[ -n "$POLICY" ]]; then args+=(--policy "$POLICY"); fi
         if [[ -n "$LABEL" ]]; then args+=(--new-label "$LABEL"); fi
         if [[ "$ALLOW_BREAKING" == true ]]; then args+=(--allow-breaking); fi
-        # Publish only a gate this invocation wrote.
-        rm -f "$REPORTS/gate.json"
-        set +e
-        "$python" -I -m abicheck compare-clients "$SDK" "$MATRIX" --reports "$REPORTS" --jobs "$JOBS" --job-memory-gib "$JOB_MEMORY_GIB" ${args[@]+"${args[@]}"}
-        code=$?
-        set -e
-        gate="$("$python" -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["status"])' "$REPORTS/gate.json" 2>/dev/null || echo fail)"
-        echo "gate=$gate" >> "$GITHUB_OUTPUT"
-        exit "$code"
+        bash "$root/action/run-compare-clients.sh" "$python" "$REPORTS" "$SDK" "$MATRIX" --reports "$REPORTS" --jobs "$JOBS" --job-memory-gib "$JOB_MEMORY_GIB" ${args[@]+"${args[@]}"}
