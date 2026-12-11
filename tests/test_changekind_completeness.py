@@ -91,6 +91,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.THREADSAFE_STATICS_MODE_CHANGED,
     # L3 layout/codegen flag flips — exercised in tests/test_l3l4l5_new_kinds.py.
     ChangeKind.ENUM_SIZE_FLAG_CHANGED,
+    ChangeKind.BUILD_CONFIG_LAYOUT_HAZARD,  # tests/test_knowledge_hazards.py
     ChangeKind.STRUCT_PACKING_MODE_CHANGED,
     ChangeKind.LTO_MODE_CHANGED,
     ChangeKind.CHAR_SIGNEDNESS_CHANGED,
@@ -216,6 +217,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.NEEDED_REMOVED,
     ChangeKind.PARAM_BECAME_VA_LIST,
     ChangeKind.PARAM_DEFAULT_VALUE_CHANGED,
+    ChangeKind.PARAM_DEFAULT_VALUE_ADDED,
     ChangeKind.PARAM_DEFAULT_VALUE_REMOVED,
     ChangeKind.PARAM_LOST_VA_LIST,
     ChangeKind.PARAM_POINTER_LEVEL_CHANGED,

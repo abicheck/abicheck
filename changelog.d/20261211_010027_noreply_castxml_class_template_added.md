@@ -1,0 +1,3 @@
+### Fixed
+
+- A public class template added to or removed from the headers is now reported on the CastXML header backend, as it already was on Clang: `type_added` (compatible) for an added one and `type_removed` (API break, exit 2) for a removed one. CastXML emits no element for an uninstantiated class template, so the change read as no change; it is now read from the template-default table. A C++ header set that spells no `template` now records that table as known and empty rather than unread, so a template added to or removed from a header with none on the other side is no longer compared against an unknown table.

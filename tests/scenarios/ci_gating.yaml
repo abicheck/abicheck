@@ -20,6 +20,25 @@ scenarios:
     automated: true
     test: test_sc_ci_gate_breaking
 
+  - id: SC-CI-KNOWLEDGE-BLIND-SPOTS
+    title: Report names witnessed causes the run's evidence cannot observe
+    persona: CI engineer
+    narrative: >
+      A comparison runs on stored snapshots without debug info or build data.
+      The JSON report lists the compiler-option causes abicheck knows about
+      but cannot see with this evidence, and what to add to see them. The
+      verdict and exit code are the same as without that list.
+    flow:
+      - abicheck compare old.json new.json -o json=report.json
+    expected:
+      exit_code: 4
+      verdict: BREAKING
+    surfaces:
+      - report: compare_report.knowledge
+    validates: UC-WF-compare
+    automated: true
+    test: test_sc_ci_knowledge_blind_spots
+
   - id: SC-CI-GATE-ADDITIVE
     title: CI ABI gate passes a backward-compatible addition
     persona: CI engineer

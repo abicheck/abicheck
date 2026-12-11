@@ -41,7 +41,6 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "anon_fields": frozenset({"anon_field_changed"}),
         "atomic_qualifier": frozenset({"atomic_qualifier_changed"}),
         "bit_int_width": frozenset({"bit_int_width_changed"}),
-        "char8t_migration": frozenset({"char8t_migration"}),
         "castxml_source_contracts": frozenset(
             {
                 "concept_constraint_changed",
@@ -52,10 +51,11 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "constant_removed",
                 "ctor_explicit_condition_changed",
                 "func_params_changed",
-                "variable_template_pattern_changed",
                 "module_declaration_visibility_changed",
+                "variable_template_pattern_changed",
             }
         ),
+        "char8t_migration": frozenset({"char8t_migration"}),
         "concept_constraints": frozenset(
             {"concept_constraint_changed", "concept_removed", "concept_tightened"}
         ),
@@ -380,7 +380,11 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "overload_additions": frozenset({"overload_added"}),
         "overload_ambiguity": frozenset({"overload_ambiguity_introduced"}),
         "param_defaults": frozenset(
-            {"param_default_value_changed", "param_default_value_removed"}
+            {
+                "param_default_value_added",
+                "param_default_value_changed",
+                "param_default_value_removed",
+            }
         ),
         "param_pointee_qualifier": frozenset(
             {"param_pointee_qualifier_added", "param_pointee_qualifier_changed"}
@@ -579,6 +583,7 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "abi_relevant_build_flag_changed",
         "api_depends_on_consumer_env",
         "behavioural_default_changed",
+        "build_config_layout_hazard",
         "build_context_changed",
         "build_option_reaches_public_symbol",
         "bundle_duplicate_provider",

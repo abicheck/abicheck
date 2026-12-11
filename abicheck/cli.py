@@ -64,7 +64,7 @@ cli_help.configure_rich_help()  # register --help option-group panels (G21.8 / M
     message="%(prog)s %(version)s (abicheck/abicheck)",
 )
 def main() -> None:
-    """abicheck — ABI compatibility checker for C/C++ shared libraries."""
+    """abicheck — see how a C/C++ library's API/ABI changed and whether it breaks existing consumers."""
     # The plain CLI/CI path has no outer watchdog analogous to the MCP path's
     # dry_run_estimate._kill_process_tree; without this, an external SIGTERM
     # (job-scheduler cancellation, a CI step's own timeout) can orphan a

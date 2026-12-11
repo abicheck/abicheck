@@ -1,0 +1,290 @@
+"""ADR-098 slice 2: layout switches and the dual-ABI rule come from the witnessed pack."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from abicheck.compare.layout_build_config import (
+    LAYOUT_KINDS,
+    LAYOUT_SWITCHES,
+    UNWITNESSED_LAYOUT_SWITCHES,
+)
+from abicheck.model.knowledge import (
+    KnowledgePackError,
+    flag_spellings,
+    load_pack,
+    parse_pack,
+)
+from abicheck.model.knowledge.rules import parse_rule, rules_digest
+from abiforge.run import knowledge_export, knowledge_witness
+
+#: ADR-095's hand-written list before the migration. D7 requires the derived
+#: set to be identical, so every existing finding and golden stays byte-identical.
+PRE_MIGRATION_LAYOUT_SWITCHES = frozenset(
+    {
+        "-fpack-struct",
+        "-fshort-enums",
+        "-fno-short-enums",
+        "-mms-bitfields",
+        "-mno-ms-bitfields",
+        "-malign-double",
+        "-mno-align-double",
+    }
+)
+
+RECEIPT = (
+    Path(__file__).resolve().parent.parent
+    / "abiforge"
+    / "receipts"
+    / "knowledge"
+    / "receipt.json"
+)
+
+
+#: Switches added once their layout effect was witnessed (ADR-098 slice 4
+#: expansion): a header parse that received one is not assuming the default
+#: layout either, so it must not be reported as layout-unverified.
+NEWLY_WITNESSED_LAYOUT_SWITCHES = frozenset(
+    {
+        "-fshort-wchar",
+        "-fno-short-wchar",
+        "-mlong-double-64",
+        "-mlong-double-80",
+        "-mlong-double-128",
+        "-D_GLIBCXX_DEBUG",
+    }
+)
+
+
+def test_layout_switches_keep_the_migrated_set_and_add_only_witnessed_ones():
+    assert LAYOUT_SWITCHES == (
+        PRE_MIGRATION_LAYOUT_SWITCHES | NEWLY_WITNESSED_LAYOUT_SWITCHES
+    )
+
+
+@pytest.mark.parametrize(
+    "arg",
+    ["-fshort-wchar", "-mlong-double-64", "-D_GLIBCXX_DEBUG", "-D_GLIBCXX_DEBUG=1"],
+)
+def test_a_header_parse_given_a_newly_witnessed_switch_is_not_layout_unverified(arg):
+    from abicheck.compare.layout_build_config import layout_config_unverified
+    from abicheck.model import AbiSnapshot
+
+    def snap(args: tuple[str, ...]) -> AbiSnapshot:
+        return AbiSnapshot(
+            library="l", version="1", from_headers=True, ast_compile_args=args
+        )
+
+    assert layout_config_unverified(snap(()), snap(()))
+    assert not layout_config_unverified(snap((arg,)), snap(()))
+
+
+def test_every_layout_switch_is_witnessed_or_listed_as_residue():
+    witnessed = flag_spellings(load_pack(), LAYOUT_KINDS)
+    assert witnessed | UNWITNESSED_LAYOUT_SWITCHES == LAYOUT_SWITCHES
+    assert not witnessed & UNWITNESSED_LAYOUT_SWITCHES
+
+
+def test_each_layout_rule_is_witnessed_by_a_changed_probe_in_the_receipt():
+    # Oracle: the raw receipt, read directly, not the exporter's resolver.
+    observations = json.loads(RECEIPT.read_text(encoding="utf-8"))["observations"]
+    changed = {(o["toolchain"], o["probe"]) for o in observations if o["changed"]}
+    for rule in load_pack().rules:
+        assert rule.witnesses, rule.id
+        for w in rule.witnesses:
+            assert (f"{w.family}{w.version[0]}", w.probe) in changed, (rule.id, w)
+
+
+def test_residue_switch_is_recorded_as_no_effect_on_this_host():
+    observations = json.loads(RECEIPT.read_text(encoding="utf-8"))["observations"]
+    align = [o for o in observations if o["probe"] == "malign-double"]
+    assert align and not any(o["changed"] for o in align)
+
+
+def test_dual_abi_rule_names_its_matcher_and_link_failure():
+    rule = load_pack().by_id("cxx.glibcxx-dual-abi.remangle")
+    assert rule.trigger_form == "finding_signature"
+    assert rule.trigger["shape"] == "glibcxx_dual_abi"
+    assert rule.predicts == ("GLIBCXX_DUAL_ABI_CHANGED",)
+    assert rule.consumer_outcome == "link_failure"
+
+
+# --- flag_spellings ----------------------------------------------------------------
+
+_W = {"receipt": "r", "family": "gcc", "version": "13.3.0"}
+
+
+def _flag_rule(rid, flag, spellings, predicts):
+    return {
+        "id": rid,
+        "trigger": {"flag_delta": {"flag": flag, "spellings": spellings}},
+        "predicts": predicts,
+        "observable_at": ["{B,D}"] if predicts else [],
+        "oracle": {"consumer_outcome": "none", "witnesses": [_W]},
+    }
+
+
+@pytest.mark.parametrize(
+    ("rules", "kinds", "expected"),
+    [
+        ([], {"TYPE_SIZE_CHANGED"}, set()),
+        (
+            [_flag_rule("a", "-fa", ["-fa", "-fno-a"], ["TYPE_SIZE_CHANGED"])],
+            {"TYPE_SIZE_CHANGED"},
+            {"-fa", "-fno-a"},
+        ),
+        (
+            [_flag_rule("a", "-fa", ["-fa"], ["TYPE_SIZE_CHANGED"])],
+            {"FUNC_ADDED"},
+            set(),
+        ),
+        ([_flag_rule("a", "-fa", ["-fa"], [])], {"TYPE_SIZE_CHANGED"}, set()),
+        (
+            [
+                _flag_rule("a", "-fa", ["-fa"], ["TYPE_SIZE_CHANGED"]),
+                _flag_rule(
+                    "b", "-fb", ["-fb", "-fno-b"], ["ENUM_UNDERLYING_SIZE_CHANGED"]
+                ),
+                _flag_rule("c", "-fc", ["-fc"], ["FUNC_ADDED"]),
+            ],
+            {"TYPE_SIZE_CHANGED", "ENUM_UNDERLYING_SIZE_CHANGED"},
+            {"-fa", "-fb", "-fno-b"},
+        ),
+    ],
+)
+def test_flag_spellings(rules, kinds, expected):
+    pack = parse_pack(
+        {"schema_version": 1, "pack_digest": rules_digest(rules), "rules": rules}
+    )
+    assert flag_spellings(pack, frozenset(kinds)) == expected
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ({}, "needs a flag"),
+        ({"flag": "fpack"}, "needs a flag"),
+        ({"flag": "-fa", "spellings": ["-fb"]}, "include the flag"),
+        ({"flag": "-fa", "spellings": "-fa"}, "include the flag"),
+        ({"flag": "-fa", "spellings": ["-fa", "x"]}, "include the flag"),
+    ],
+)
+def test_flag_delta_body_refusals(body, message):
+    raw = _flag_rule("a", "-fa", ["-fa"], [])
+    raw["trigger"] = {"flag_delta": body}
+    with pytest.raises(KnowledgePackError, match=message):
+        parse_rule(raw)
+
+
+def test_witness_probe_is_kept_and_extra_keys_refused():
+    raw = _flag_rule("a", "-fa", ["-fa"], [])
+    raw["oracle"]["witnesses"] = [dict(_W, probe="p")]
+    assert parse_rule(raw).witnesses[0].probe == "p"
+    raw["oracle"]["witnesses"] = [dict(_W, note="x")]
+    with pytest.raises(KnowledgePackError, match="receipt/family/version"):
+        parse_rule(raw)
+
+
+# --- exporter probe check -----------------------------------------------------------
+
+
+@pytest.fixture
+def receipts(tmp_path: Path) -> Path:
+    (tmp_path / "k").mkdir()
+    (tmp_path / "k" / "receipt.json").write_text(
+        json.dumps(
+            {
+                "toolchains": {"gcc13": "gcc 13.3.0"},
+                "observations": [
+                    {"toolchain": "gcc13", "probe": "on", "changed": True},
+                    {"toolchain": "gcc13", "probe": "off", "changed": False},
+                ],
+            }
+        )
+    )
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("probe", "kept"),
+    [("on", True), ("off", False), ("absent", False)],
+)
+def test_exporter_requires_a_changed_observation(receipts, probe, kept):
+    raw = _flag_rule("a", "-fa", ["-fa"], [])
+    raw["oracle"]["witnesses"] = [
+        {"receipt": "k", "toolchain": "gcc13", "probe": probe}
+    ]
+    result = knowledge_export.export([raw], receipts)
+    assert ([r["id"] for r in result.pack["rules"]] == ["a"]) is kept
+    assert bool(result.dropped) is not kept
+
+
+# --- the witness campaign itself, on real compilers ---------------------------------
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("family", ["gcc", "clang"])
+def test_witness_probes_reproduce_the_committed_receipt(family):
+    if shutil.which(knowledge_witness.FAMILIES[family][0]) is None:
+        pytest.skip(f"{family} not installed")
+    key = knowledge_witness.toolchain_key(family)
+    committed = {
+        o["probe"]: o["changed"]
+        for o in json.loads(RECEIPT.read_text(encoding="utf-8"))["observations"]
+        if o["toolchain"] == key[0]
+    }
+    if not committed:
+        pytest.skip(f"receipt has no {key[0]} observations")
+    for probe in knowledge_witness.PROBES:
+        assert (
+            knowledge_witness.observe(family, probe)["changed"] is committed[probe.id]
+        ), probe.id
+
+
+def _failing_measure(stderr: str):
+    import subprocess
+
+    def measure(family, probe, flags, work):
+        if flags:
+            raise subprocess.CalledProcessError(1, ["cc"], stderr=stderr)
+        return 4
+
+    return measure
+
+
+@pytest.mark.parametrize(
+    "stderr",
+    [
+        "clang++: error: unknown argument: '-fabi-version=2'",
+        "gcc: error: unrecognized command-line option '-mfoo'",
+        "cc1: error: unrecognized command line option '-mfoo'",
+    ],
+)
+def test_witness_records_a_rejected_option_as_an_unchanged_error(monkeypatch, stderr):
+    monkeypatch.setattr(knowledge_witness, "_measure", _failing_measure(stderr))
+    probe = knowledge_witness.PROBES[0]
+    row = knowledge_witness.observe("gcc", probe)
+    assert row["changed"] is False and row["error"] == [stderr]
+    assert "with_flags" not in row
+
+
+@pytest.mark.parametrize(
+    "stderr",
+    [
+        "./probe: Segmentation fault",
+        "nm: libprobe.so: file format not recognized",
+        "",
+    ],
+)
+def test_witness_raises_on_any_other_measurement_failure(monkeypatch, stderr):
+    """A probe or nm failure is not an observation: it must stop the campaign
+    instead of reading as a negative control."""
+    import subprocess
+
+    monkeypatch.setattr(knowledge_witness, "_measure", _failing_measure(stderr))
+    with pytest.raises(subprocess.CalledProcessError):
+        knowledge_witness.observe("gcc", knowledge_witness.PROBES[0])

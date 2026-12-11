@@ -1,0 +1,679 @@
+[
+  {
+    "id": "layout.fpack-struct.record-size",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-fpack-struct",
+        "spellings": [
+          "-fpack-struct"
+        ],
+        "build_options": [
+          "struct_packing"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ]
+    },
+    "predicts": [
+      "TYPE_SIZE_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}",
+      "{B,H,BD}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "fpack-struct"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "fpack-struct"
+        }
+      ]
+    },
+    "remedy": "Use #pragma pack or __attribute__((packed)) on the records that need it instead of a global -fpack-struct, or keep the flag identical across releases."
+  },
+  {
+    "id": "layout.fshort-enums.enum-width",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-fshort-enums",
+        "spellings": [
+          "-fshort-enums",
+          "-fno-short-enums"
+        ],
+        "build_options": [
+          "enum_size"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "surface_has": [
+        "unfixed_enum_in_layout"
+      ]
+    },
+    "predicts": [
+      "ENUM_UNDERLYING_SIZE_CHANGED",
+      "TYPE_SIZE_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "fshort-enums"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "fshort-enums"
+        }
+      ]
+    },
+    "remedy": "Give public enums a fixed underlying type, or keep -fshort-enums identical across releases."
+  },
+  {
+    "id": "layout.mms-bitfields.record-size",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-mms-bitfields",
+        "spellings": [
+          "-mms-bitfields",
+          "-mno-ms-bitfields"
+        ],
+        "build_options": [
+          "-mms-bitfields",
+          "-mno-ms-bitfields"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "arch": [
+        "x86_64"
+      ]
+    },
+    "predicts": [
+      "TYPE_SIZE_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}",
+      "{B,H,BD}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "mms-bitfields"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "mms-bitfields"
+        }
+      ]
+    },
+    "remedy": "Keep the bit-field layout option identical across releases, or avoid bit-fields of mixed declared types in public records."
+  },
+  {
+    "id": "cxx.glibcxx-dual-abi.remangle",
+    "trigger": {
+      "finding_signature": {
+        "shape": "glibcxx_dual_abi"
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "platform": [
+        "elf"
+      ]
+    },
+    "predicts": [
+      "GLIBCXX_DUAL_ABI_CHANGED"
+    ],
+    "observable_at": [
+      "{B}"
+    ],
+    "oracle": {
+      "consumer_outcome": "link_failure",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-dual-abi"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-dual-abi"
+        }
+      ]
+    },
+    "remedy": "Build every release with the same _GLIBCXX_USE_CXX11_ABI value; consumers must match it."
+  },
+  {
+    "id": "layout.fshort-wchar.wchar-size",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-fshort-wchar",
+        "spellings": [
+          "-fshort-wchar",
+          "-fno-short-wchar"
+        ],
+        "build_options": [
+          "-fshort-wchar",
+          "-fno-short-wchar"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ]
+    },
+    "predicts": [
+      "TYPE_SIZE_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "fshort-wchar"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "fshort-wchar"
+        }
+      ]
+    },
+    "remedy": "Keep -fshort-wchar identical across releases and consumers, or use char16_t/char32_t in the public API instead of wchar_t."
+  },
+  {
+    "id": "layout.mlong-double-64.long-double-size",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-mlong-double-64",
+        "spellings": [
+          "-mlong-double-64",
+          "-mlong-double-80",
+          "-mlong-double-128"
+        ],
+        "build_options": [
+          "-mlong-double-64",
+          "-mlong-double-80",
+          "-mlong-double-128"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "arch": [
+        "x86_64"
+      ]
+    },
+    "predicts": [
+      "LONG_DOUBLE_ABI_CHANGED",
+      "TYPE_SIZE_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "mlong-double-64"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "mlong-double-64"
+        }
+      ]
+    },
+    "remedy": "Do not change the long double format of a released library; keep long double out of the public API or pin the -mlong-double option."
+  },
+  {
+    "id": "cxx.glibcxx-debug.container-layout",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-D_GLIBCXX_DEBUG",
+        "spellings": [
+          "-D_GLIBCXX_DEBUG"
+        ],
+        "build_options": [
+          "define:_GLIBCXX_DEBUG"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "platform": [
+        "elf"
+      ]
+    },
+    "predicts": [
+      "TYPE_SIZE_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug"
+        }
+      ]
+    },
+    "remedy": "Ship release builds without _GLIBCXX_DEBUG, or keep standard containers out of public types; library and consumers must agree on it."
+  },
+  {
+    "id": "symbols.fvisibility-hidden.exports",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-fvisibility=hidden",
+        "spellings": [
+          "-fvisibility=hidden",
+          "-fvisibility=default"
+        ],
+        "build_options": [
+          "-fvisibility"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "platform": [
+        "elf"
+      ]
+    },
+    "predicts": [
+      "FUNC_REMOVED"
+    ],
+    "observable_at": [
+      "{B,D}",
+      "{B,H}"
+    ],
+    "oracle": {
+      "consumer_outcome": "link_failure",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "fvisibility-hidden"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "fvisibility-hidden"
+        }
+      ]
+    },
+    "remedy": "Mark every public function and variable with __attribute__((visibility(\"default\"))) (an export macro) before building with -fvisibility=hidden."
+  },
+  {
+    "id": "cxx.fabi-version.vector-mangle",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-fabi-version",
+        "spellings": [
+          "-fabi-version"
+        ],
+        "build_options": [
+          "-fabi-version"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        }
+      ],
+      "platform": [
+        "elf"
+      ]
+    },
+    "predicts": [
+      "FUNC_ADDED",
+      "FUNC_REMOVED"
+    ],
+    "observable_at": [
+      "{B,D}",
+      "{B,H}"
+    ],
+    "oracle": {
+      "consumer_outcome": "link_failure",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "fabi-version-vector"
+        }
+      ]
+    },
+    "remedy": "Keep -fabi-version identical across releases; for an intended change, use -fabi-compat-version so GCC also emits the old mangled names as aliases."
+  },
+  {
+    "id": "hazard.wchar-in-layout.fshort-wchar",
+    "trigger": {
+      "surface": {}
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "surface_has": [
+        "wchar_in_layout"
+      ]
+    },
+    "predicts": [
+      "TYPE_SIZE_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "fshort-wchar"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "fshort-wchar"
+        }
+      ]
+    },
+    "remedy": "Use char16_t or char32_t for public record members, or build every release and consumer with the same -fshort-wchar setting."
+  },
+  {
+    "id": "hazard.long-double-in-layout.mlong-double",
+    "trigger": {
+      "surface": {}
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "arch": [
+        "x86_64"
+      ],
+      "surface_has": [
+        "long_double_in_layout"
+      ]
+    },
+    "predicts": [
+      "TYPE_SIZE_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "mlong-double-64"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "mlong-double-64"
+        }
+      ]
+    },
+    "remedy": "Keep long double out of public records, or pin the -mlong-double option for every build and consumer."
+  },
+  {
+    "id": "hazard.libstdcxx-container-in-layout.glibcxx-debug",
+    "trigger": {
+      "surface": {}
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "platform": [
+        "elf"
+      ],
+      "surface_has": [
+        "libstdcxx_debug_container_in_layout"
+      ]
+    },
+    "predicts": [
+      "TYPE_SIZE_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug-list"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug-list"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug-forward_list"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug-forward_list"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug-deque"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug-deque"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug-map"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug-map"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug-multimap"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug-multimap"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug-set"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug-set"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug-multiset"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug-multiset"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug-unordered_map"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug-unordered_map"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug-unordered_multimap"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug-unordered_multimap"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug-unordered_set"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug-unordered_set"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "glibcxx-debug-unordered_multiset"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "glibcxx-debug-unordered_multiset"
+        }
+      ]
+    },
+    "remedy": "Keep libstdc++ containers out of public records (use a pimpl or an opaque handle), or ship and consume only builds without _GLIBCXX_DEBUG."
+  }
+]

@@ -507,10 +507,12 @@
  },
  "default_argument_added|cxx_more": {
   "any_of": [],
-  "expected": [],
+  "expected": [
+   "PARAM_DEFAULT_VALUE_ADDED"
+  ],
   "observable": true,
   "verdict_max": "COMPATIBLE",
-  "verdict_min": "NO_CHANGE"
+  "verdict_min": "COMPATIBLE"
  },
  "destructor_became_nonvirtual|cxx_more": {
   "any_of": [
@@ -3308,10 +3310,12 @@
  },
  "template_added|cxx_more": {
   "any_of": [],
-  "expected": [],
+  "expected": [
+   "TYPE_ADDED"
+  ],
   "observable": true,
   "verdict_max": "COMPATIBLE",
-  "verdict_min": "NO_CHANGE"
+  "verdict_min": "COMPATIBLE"
  },
  "template_default_arg_change|cxx_classes": {
   "any_of": [
@@ -3473,10 +3477,12 @@
  },
  "typedef_added|cxx_more": {
   "any_of": [],
-  "expected": [],
+  "expected": [
+   "TYPEDEF_ADDED"
+  ],
   "observable": true,
   "verdict_max": "COMPATIBLE",
-  "verdict_min": "NO_CHANGE"
+  "verdict_min": "COMPATIBLE"
  },
  "typedef_removed|c_elf": {
   "any_of": [],

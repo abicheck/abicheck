@@ -794,3 +794,10 @@ adrs:
     use_cases: []
     surfaces: []
     reason: Internal extractor architecture; no CLI flag, Action input, API symbol or report field changes.
+  - id: ADR-098
+    file: 098-witnessed-compatibility-knowledge-pack.md
+    disposition: partial
+    use_cases: [UC-WF-compare]
+    surfaces:
+      - report: compare_report.knowledge
+    missing: Toolchain-delta predictions, probable causes and the compiler-version matrix (slices 1-5 are built).

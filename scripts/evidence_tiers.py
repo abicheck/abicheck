@@ -345,6 +345,8 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "enum_member_removed": "L1",
     "enum_member_added": "L1",
     "layout_build_config_unverified": "L1",
+    # ADR-098 hazard lint: member types from DWARF or headers ({B,D}/{B,H}).
+    "build_config_layout_hazard": "L1",
     "enum_underlying_size_changed": "L1",
     "enum_member_renamed": "L1",
     "calling_convention_changed": "L1",
@@ -407,6 +409,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "internal_template_leaks_via_public_api": "L2",
     "inline_body_references_renamed_member": "L2",
     "constant_changed": "L2",
+    "param_default_value_added": "L2",
     "param_default_value_changed": "L2",
     "param_default_value_removed": "L2",
     "template_param_default_changed": "L2",

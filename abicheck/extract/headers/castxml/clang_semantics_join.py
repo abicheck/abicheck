@@ -542,7 +542,14 @@ def join_clang_semantics(
             )
         )
     ):
-        return root
+        if not cxx:
+            return root
+        # No public header spells ``template`` or ``auto`` (the same gate
+        # that skips the join's template scan), so the public headers declare
+        # no template: the table is known and empty, not unread. Without this
+        # a template added to or removed from a header with none on the other
+        # side compared against an unknown table and read as no change.
+        return _with_semantics(root, None, mention_files, None, [], None)
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
     entry = store.path(key)
     cached = (

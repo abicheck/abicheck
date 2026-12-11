@@ -153,7 +153,7 @@ def parameter_default_changes(
     entity_id: EntityId | None,
     value_comparison_unreliable: Callable[[str, str], bool],
 ) -> list[Change]:
-    """``PARAM_DEFAULT_VALUE_REMOVED``/``PARAM_DEFAULT_VALUE_CHANGED``.
+    """``PARAM_DEFAULT_VALUE_ADDED``/``_REMOVED``/``_CHANGED``.
 
     *value_comparison_unreliable* answers the caller's snapshot-level
     fingerprint-reliability check for one ``(old, new)`` value pair."""
@@ -170,6 +170,18 @@ def parameter_default_changes(
                     detail=old.label(i),
                     old_value=d_old,
                     new_value=None,
+                    entity_id=entity_id,
+                )
+            )
+        elif d_old is None and d_new is not None:
+            changes.append(
+                make_change(
+                    ChangeKind.PARAM_DEFAULT_VALUE_ADDED,
+                    symbol=mangled,
+                    name=name,
+                    detail=new.label(i),
+                    old_value=None,
+                    new_value=d_new,
                     entity_id=entity_id,
                 )
             )

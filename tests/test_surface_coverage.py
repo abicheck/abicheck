@@ -304,6 +304,8 @@ def test_every_scope_reason_is_documented() -> None:
         "undeclared_typedef_fact",
         "dependency_template_instantiation",
         "evidence_collection_changed",
+        "benign_elf_osabi",
+        "specialization_not_instantiated",
     }
     assert all(text.strip() for text in SCOPE_REASONS.values())
 
@@ -520,3 +522,213 @@ def test_an_empty_payload_value_is_never_an_evidence_change() -> None:
     diff = SurfaceDifference(("declarations",), "typedefs", None, {})
     [cov] = classify_coverage([diff], [])
     assert cov.scope_reason != "evidence_collection_changed"
+
+
+# --- Declared-name, path-owner and type-spelling matching -------------------
+
+# Recorded demangler spellings, so the matching tests below do not depend
+# on a native demangler (cxxfilt / c++filt) being installed.
+_DEMANGLED = {
+    "_ZN5audioL12kMaxChannelsE": "audio::kMaxChannels",
+    "_Z12parse_configPKc": "parse_config(char const*)",
+    "_ZN1a5parseEv": "a::parse()",
+    "_ZTI6Circle": "typeinfo for Circle",
+    "_ZN2ns1C1fIiEEvT_": "void ns::C::f<int>(int)",
+    "_ZN2ns1C1gIiEESsT_": (
+        "std::basic_string<char, std::char_traits<char>, std::allocator<char> > "
+        "ns::C::g<int>(int)"
+    ),
+    "_ZN2ns3boxIfE4sizeEv": "ns::box<float>::size()",
+}
+
+
+@pytest.fixture
+def recorded_demangler(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("abicheck.compare.surface_coverage.demangle", _DEMANGLED.get)
+
+
+def _no_demangler() -> bool:
+    from abicheck.demangle import demangle
+
+    return demangle("_ZN6WidgetC1Ev") is None
+
+
+@pytest.mark.skipif(_no_demangler(), reason="no C++ demangler backend")
+@pytest.mark.parametrize(("symbol", "text"), sorted(_DEMANGLED.items()))
+def test_recorded_spellings_match_the_real_demangler(symbol: str, text: str) -> None:
+    from abicheck.demangle import demangle
+
+    assert demangle(symbol) == text
+
+
+@pytest.mark.parametrize(
+    ("diff", "change", "rule"),
+    [
+        # a finding names a variable or function as declared, the difference
+        # is keyed by its symbol
+        (
+            SurfaceDifference(
+                ("declarations", "variables", "_ZN5audioL12kMaxChannelsE"),
+                "value",
+                "8",
+                "16",
+            ),
+            _change("constant_changed", "audio::kMaxChannels"),
+            "named",
+        ),
+        (
+            _sym("_Z12parse_configPKc"),
+            _change("func_language_linkage_changed", "parse_config"),
+            "named",
+        ),
+        (
+            _sym("_Z12parse_configPKc"),
+            _change("func_language_linkage_changed", "other"),
+            None,
+        ),
+        (_sym("_ZN1a5parseEv"), _change("x", "b::parse"), None),
+        # a class artifact demangles to prose, never to a declared name
+        (_sym("_ZTI6Circle"), _change("x", "typeinfo for Circle"), None),
+    ],
+)
+def test_a_symbol_label_matches_its_declared_name(
+    diff: SurfaceDifference,
+    change: SimpleNamespace,
+    rule: str | None,
+    recorded_demangler: None,
+) -> None:
+    assert _rule(diff, change) == rule
+
+
+def test_a_name_keyed_path_entry_has_an_owner() -> None:
+    diff = SurfaceDifference(
+        ("binary",), "extensions.abicheck.elf_rtti_access._ZTI6Circle", True, None
+    )
+    assert owner_names(diff) == {"Circle"}
+    assert _rule(diff, _change("type_vtable_changed", "Circle")) == "owner"
+    assert _rule(diff, _change("type_vtable_changed", "Square")) is None
+
+
+@pytest.mark.parametrize(
+    ("field", "finding", "rule"),
+    [
+        ("params.n.type", "size_type", "named"),
+        ("return_type", "my_allocator::size_type", None),  # another scope
+        ("return_type", "size_type", "named"),
+        ("params.n.default", "size_type", None),  # not a type spelling
+    ],
+)
+def test_a_type_spelling_change_is_named_by_the_type_it_spelled(
+    field: str, finding: str, rule: str | None
+) -> None:
+    diff = SurfaceDifference(
+        ("declarations", "functions", "_ZN1m1fEm"),
+        field,
+        "size_type",
+        "long unsigned int",
+    )
+    assert _rule(diff, _change("typedef_removed", finding)) == rule
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "reason"),
+    [
+        ("ELFOSABI_SYSV", "ELFOSABI_LINUX", "benign_elf_osabi"),
+        ("ELFOSABI_GNU", "ELFOSABI_NONE", "benign_elf_osabi"),
+        ("ELFOSABI_SYSV", "ELFOSABI_FREEBSD", None),
+        ("ELFOSABI_SOLARIS", "ELFOSABI_LINUX", None),
+    ],
+)
+def test_only_an_osabi_change_interchangeable_on_linux_is_benign(
+    old: str, new: str, reason: str | None
+) -> None:
+    [cov] = classify_coverage(
+        [SurfaceDifference(("binary",), "elf.osabi", old, new)], []
+    )
+    assert cov.scope_reason == reason
+
+
+def test_an_uninstantiated_specialization_and_its_members_are_out_of_scope() -> None:
+    spec = "ns::box<float>"
+    removed = SurfaceDifference(("types", "types", f"type:{spec}"), "", {}, None)
+    member = _fn("_ZN2ns3boxIfE4sizeEv")
+    member = SurfaceDifference(member.entity, "", {}, None)
+    other = SurfaceDifference(("types", "types", "type:ns::box<int>"), "", {}, None)
+    added = SurfaceDifference(("types", "types", f"type:{spec}"), "", None, {})
+    covs = classify_coverage(
+        [removed, member, other, added], [], uninstantiated_specializations={spec}
+    )
+    assert [c.scope_reason for c in covs] == [
+        "specialization_not_instantiated",
+        "specialization_not_instantiated",
+        None,
+        None,
+    ]
+
+
+def test_inline_namespace_move_covers_only_qualified_spellings() -> None:
+    change = _change("inline_namespace_moved", "__inline_namespace_move")
+    moved = SurfaceDifference(
+        ("types", "types", "type:crypto::Context"),
+        "qualified_name",
+        "crypto::v1::Context",
+        "crypto::v2::Context",
+    )
+    resized = SurfaceDifference(
+        ("types", "types", "type:crypto::Context"), "size_bits", 8, 16
+    )
+    assert _rule(moved, change) == "kind_field"
+    assert _rule(resized, change) is None
+
+
+@pytest.mark.parametrize(
+    ("field", "old", "new", "rule"),
+    [
+        ("qualified_name_fact.value", "ns::v1::C", "ns::v2::C", "kind_field"),
+        ("qualified_name_fact.status", "present", "partial", None),
+        ("qualified_name", "ns::v1::C", "ns::v1::D", None),
+        ("qualified_name", None, "ns::v1::C", None),
+    ],
+)
+def test_inline_namespace_move_needs_a_scope_respelling(
+    field: str, old: object, new: object, rule: str | None
+) -> None:
+    change = _change("inline_namespace_moved", "__inline_namespace_move")
+    diff = SurfaceDifference(("types", "types", "type:ns::C"), field, old, new)
+    assert _rule(diff, change) == rule
+
+
+@pytest.mark.parametrize(
+    ("symbol", "owner"),
+    [
+        ("_ZN2ns1C1fIiEEvT_", "ns::C"),
+        ("_ZN2ns1C1gIiEESsT_", "ns::C"),
+        ("_ZN2ns3boxIfE4sizeEv", "ns::box<float>"),
+    ],
+)
+def test_template_function_owner_drops_the_return_type(
+    symbol: str, owner: str, recorded_demangler: None
+) -> None:
+    assert owner in owner_names(_sym(symbol))
+
+
+@pytest.mark.parametrize(
+    ("finding", "rule"),
+    [
+        ("__abicheck_ctor__mylib::ets(int_factory_t)", "owner"),
+        ("__abicheck_ctor__mylib::other(int)", None),
+        ("__abicheck_ctor__other::ets(int)", None),
+    ],
+)
+def test_call_traits_follow_a_finding_about_the_records_constructor(
+    finding: str, rule: str | None
+) -> None:
+    traits = _decl("extensions.abicheck.record_call_traits.mylib::ets", None, True)
+    assert _rule(traits, _change("func_added", finding)) == rule
+
+
+def test_a_constructor_finding_explains_no_other_record_fact() -> None:
+    other = _decl("extensions.abicheck.binary_purity.records.mylib::ets", None, True)
+    assert (
+        _rule(other, _change("func_added", "__abicheck_ctor__mylib::ets(int)")) is None
+    )
