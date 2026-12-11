@@ -40,6 +40,22 @@ This runs the same cross-source/single-release checks
 `scan CANDIDATE` (no `--against`) runs, and reports whatever it finds under
 `findings[]`.
 
+It also runs the **build-option hazard lint**. A public record whose member
+is `wchar_t`, `long double` or a libstdc++ container (`std::vector`,
+`std::map`, `std::unordered_map` and the other node or sequence
+containers) can change size when a build or consumer uses a different
+`-fshort-wchar`, `-mlong-double-64` or `-D_GLIBCXX_DEBUG` setting (padding
+can absorb the member's change, so not every such record does). Only records
+the public headers reach are reported. Real gcc
+and clang runs witnessed each of those effects, and each is shipped as a
+rule in abicheck's knowledge pack. Each matching record gets one
+`build_config_layout_hazard` finding per rule. The finding is
+`COMPATIBLE_WITH_RISK` and marked `candidate_side_enrichment`, and its
+`observed_value` names the rule. Members behind a pointer, `std::string` and
+`std::array` are not reported, because those options leave their size alone.
+Members reached through a typedef or a nested record are not seen, so a clean
+lint is a lower bound. `long double` is reported only for x86-64 binaries.
+
 Two things to know about the report shape, both direct consequences of treating an audit as a comparison scope:
 
 - **`changes[]` is always empty, and `verdict` is always `null`.** An audit

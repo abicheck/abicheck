@@ -44,11 +44,13 @@ def toolchain_scope(
     """
     if not rule.compilers:
         return ToolchainScope.WITNESSED
-    if family is None or version is None:
+    if family is None:
         return ToolchainScope.UNKNOWN
     declared = [c for c in rule.compilers if c.family == family]
     if not declared:
-        return ToolchainScope.OUT_OF_SCOPE
+        return ToolchainScope.OUT_OF_SCOPE  # the family alone decides this
+    if version is None:
+        return ToolchainScope.UNKNOWN
     in_declared = any(
         (
             c.min_version is None

@@ -583,6 +583,7 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "abi_relevant_build_flag_changed",
         "api_depends_on_consumer_env",
         "behavioural_default_changed",
+        "build_config_layout_hazard",
         "build_context_changed",
         "build_option_reaches_public_symbol",
         "bundle_duplicate_provider",

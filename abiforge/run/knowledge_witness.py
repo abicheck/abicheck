@@ -34,12 +34,13 @@ _SIZEOF_MAIN = '#include <stdio.h>\n{decl}\nint main(void) {{ printf("%zu", size
 
 @dataclass(frozen=True)
 class SizeProbe:
-    """``sizeof(expr)`` with and without *flags*."""
+    """``sizeof(expr)`` with and without *flags*, compiled as C or C++."""
 
     id: str
     flags: tuple[str, ...]
     decl: str
     expr: str
+    cxx: bool = False
 
 
 @dataclass(frozen=True)
@@ -52,7 +53,38 @@ class MangleProbe:
     marker: str
 
 
-PROBES: tuple[SizeProbe | MangleProbe, ...] = (
+@dataclass(frozen=True)
+class ExportProbe:
+    """Whether a shared library exports *marker* with and without *flags*."""
+
+    id: str
+    flags: tuple[str, ...]
+    source: str
+    marker: str
+
+
+Probe = SizeProbe | MangleProbe | ExportProbe
+
+#: libstdc++ templates probed under ``-D_GLIBCXX_DEBUG``, with the header
+#: and a spelling of one specialization. ``string`` and ``array`` are probed
+#: as negative controls: debug mode leaves their layout alone.
+GLIBCXX_DEBUG_TEMPLATES: tuple[tuple[str, str, str], ...] = (
+    ("list", "list", "std::list<int>"),
+    ("forward_list", "forward_list", "std::forward_list<int>"),
+    ("deque", "deque", "std::deque<int>"),
+    ("map", "map", "std::map<int, int>"),
+    ("multimap", "map", "std::multimap<int, int>"),
+    ("set", "set", "std::set<int>"),
+    ("multiset", "set", "std::multiset<int>"),
+    ("unordered_map", "unordered_map", "std::unordered_map<int, int>"),
+    ("unordered_multimap", "unordered_map", "std::unordered_multimap<int, int>"),
+    ("unordered_set", "unordered_set", "std::unordered_set<int>"),
+    ("unordered_multiset", "unordered_set", "std::unordered_multiset<int>"),
+    ("string", "string", "std::string"),
+    ("array", "array", "std::array<int, 2>"),
+)
+
+PROBES: tuple[Probe, ...] = (
     SizeProbe(
         "fpack-struct", ("-fpack-struct",), "struct S { char c; int i; };", "struct S"
     ),
@@ -75,6 +107,47 @@ PROBES: tuple[SizeProbe | MangleProbe, ...] = (
         "#include <string>\nvoid probe(std::string) {}\n",
         "__cxx11",
     ),
+    SizeProbe(
+        "fshort-wchar",
+        ("-fshort-wchar",),
+        "#include <stddef.h>\nstruct S { wchar_t w; };",
+        "struct S",
+    ),
+    SizeProbe(
+        "mlong-double-64",
+        ("-mlong-double-64",),
+        "struct S { long double d; };",
+        "struct S",
+    ),
+    SizeProbe(
+        "glibcxx-debug",
+        ("-D_GLIBCXX_DEBUG",),
+        "#include <vector>\nstruct S { std::vector<int> v; };",
+        "S",
+        cxx=True,
+    ),
+    ExportProbe(
+        "fvisibility-hidden",
+        ("-fvisibility=hidden",),
+        "int probe_api(void) { return 1; }\n",
+        "probe_api",
+    ),
+    MangleProbe(
+        "fabi-version-vector",
+        ("-fabi-version=2",),
+        "typedef int v4si __attribute__((vector_size(16)));\nvoid probe(v4si) {}\n",
+        "U8__vector",
+    ),
+    *(
+        SizeProbe(
+            f"glibcxx-debug-{name}",
+            ("-D_GLIBCXX_DEBUG",),
+            f"#include <{header}>\nstruct S {{ {spelling} v; }};",
+            "S",
+            cxx=True,
+        )
+        for name, header, spelling in GLIBCXX_DEBUG_TEMPLATES
+    ),
 )
 
 
@@ -85,7 +158,7 @@ def _run(cmd: list[str], cwd: Path) -> str:
 
 
 def _sizeof(cc: str, probe: SizeProbe, flags: tuple[str, ...], work: Path) -> int:
-    src = work / "probe.c"
+    src = work / ("probe.cc" if probe.cxx else "probe.c")
     src.write_text(
         _SIZEOF_MAIN.format(decl=probe.decl, expr=probe.expr), encoding="utf-8"
     )
@@ -105,20 +178,68 @@ def _symbols(
     return sorted(line.split()[-1] for line in out.splitlines() if " T " in line)
 
 
-def observe(family: str, probe: SizeProbe | MangleProbe) -> dict[str, object]:
+def _exports(cc: str, probe: ExportProbe, flags: tuple[str, ...], work: Path) -> bool:
+    src = work / "probe.c"
+    src.write_text(probe.source, encoding="utf-8")
+    lib = work / "libprobe.so"
+    _run([cc, *flags, "-shared", "-fPIC", "-o", str(lib), str(src)], work)
+    out = _run(["nm", "-D", "--defined-only", str(lib)], work)
+    return any(line.split()[-1] == probe.marker for line in out.splitlines())
+
+
+def _measure(family: str, probe: Probe, flags: tuple[str, ...], work: Path) -> object:
     cc, cxx = FAMILIES[family]
+    if isinstance(probe, SizeProbe):
+        return _sizeof(cxx if probe.cxx else cc, probe, flags, work)
+    if isinstance(probe, ExportProbe):
+        return _exports(cc, probe, flags, work)
+    return _symbols(cxx, probe, flags, work)
+
+
+def _changed(probe: Probe, base: object, with_flags: object) -> bool:
+    if isinstance(probe, MangleProbe):
+        assert isinstance(base, list) and isinstance(with_flags, list)
+        return any(probe.marker in s for s in base) != any(
+            probe.marker in s for s in with_flags
+        )
+    return base != with_flags
+
+
+#: Driver diagnostics that mean "this compiler does not take the option", the
+#: only failure recorded as an observation rather than raised.
+_UNSUPPORTED_OPTION_MARKERS = (
+    "unknown argument",  # clang
+    "unrecognized command-line option",  # gcc
+    "unrecognized command line option",  # older gcc
+    "unsupported option",
+)
+
+
+def _rejects_option(stderr: str) -> bool:
+    return any(m in stderr for m in _UNSUPPORTED_OPTION_MARKERS)
+
+
+def observe(family: str, probe: Probe) -> dict[str, object]:
+    """One probe on one compiler. A compiler that rejects the option is recorded
+    with its error and ``changed: false``, so no rule can cite it as a witness;
+    any other failure (probe build, run or ``nm``) raises and writes no receipt."""
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        if isinstance(probe, SizeProbe):
-            base, with_flags = (_sizeof(cc, probe, f, work) for f in ((), probe.flags))
-            changed = base != with_flags
-        else:
-            base, with_flags = (
-                _symbols(cxx, probe, f, work) for f in ((), probe.flags)
-            )
-            changed = any(probe.marker in s for s in base) != any(
-                probe.marker in s for s in with_flags
-            )
+        base = _measure(family, probe, (), work)
+        try:
+            with_flags = _measure(family, probe, probe.flags, work)
+        except subprocess.CalledProcessError as exc:
+            if not _rejects_option(exc.stderr or ""):
+                raise  # a probe or nm failure is not an observation
+            return {
+                "probe": probe.id,
+                "family": family,
+                "flags": list(probe.flags),
+                "default": base,
+                "error": (exc.stderr or "").strip().splitlines()[-1:],
+                "changed": False,
+            }
+        changed = _changed(probe, base, with_flags)
     return {
         "probe": probe.id,
         "family": family,

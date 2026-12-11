@@ -431,6 +431,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "struct_packing_changed",
         "struct_packing_mode_changed",
         "layout_build_config_unverified",
+        "build_config_layout_hazard",
         "struct_return_convention_changed",
         "struct_size_changed",
         "suppression_reachability_unknown",

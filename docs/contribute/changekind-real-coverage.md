@@ -15,15 +15,15 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **469**
-- Kinds with at least one real source: **269**
+- Total kinds: **470**
+- Kinds with at least one real source: **270**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
-- Kinds per source: catalog 161, field_shapes 9, integration 173
+- Kinds per source: catalog 161, field_shapes 9, integration 174
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 149 | 58 |
-| L1 | 68 | 7 |
+| L1 | 69 | 7 |
 | L2 | 91 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
@@ -219,6 +219,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `base_class_position_changed` | BREAKING | 1 | 0 | 0 |
 | `base_class_virtual_changed` | BREAKING | 1 | 0 | 0 |
 | `bit_int_width_changed` | BREAKING | 1 | 0 | 0 |
+| `build_config_layout_hazard` | RISK | 0 | 0 | 1 |
 | `calling_convention_changed` | BREAKING | 4 | 0 | 3 |
 | `char8t_migration` | BREAKING | 1 | 0 | 0 |
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |

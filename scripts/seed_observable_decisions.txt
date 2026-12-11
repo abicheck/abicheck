@@ -126,6 +126,7 @@ struct_field_removed             DH
 struct_field_type_changed        DH
 struct_packing_changed           DH   # plan A2.2: {B,D},{B,H}
 layout_build_config_unverified   BH   # ADR-095: header-derived layout judged without DWARF or build data
+build_config_layout_hazard       DH   # ADR-098: member types of a public record, from DWARF or headers
 struct_size_changed              DH
 trivially_copyable_lost          DH   # plan A2.4: VALUE_ABI_TRAIT duplicate
 type_alignment_changed           BH_ALIGN
