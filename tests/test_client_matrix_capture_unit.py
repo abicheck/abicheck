@@ -952,3 +952,46 @@ def test_project_group_lists_and_routes_the_new_commands():
         result = CliRunner().invoke(main, ["project", command, "--help"])
         assert result.exit_code == 0, result.output
         assert "MATRIX" in result.output
+
+
+@pytest.mark.parametrize(
+    ("matrix", "clients"),
+    [
+        ("m.yml", None),  # two clients: packed archive, validated twice
+        ("one.yml", "config: sdk.yml\nclients:\n  main: {baseline: o.zip}\n"),
+        (
+            "member.yml",
+            "config: sdk.yml\nclients:\n  main: {baseline: o.zip, baseline-member: x}\n",
+        ),
+    ],
+)
+@pytest.mark.parametrize("configured", [None, 10_000_000])
+def test_capture_validates_under_the_client_config_decode_budget(
+    ws, monkeypatch, matrix, clients, configured
+):
+    """The capture is read back with the budget its own config declares.
+
+    The default budget is shrunk so a real capture exceeds it; only the
+    configured ``resource_limits.max_bundle_facts_decode_nodes`` -- the
+    same one ``dump`` and ``compare-clients`` honor -- lets it validate.
+    """
+    from abicheck.model import bundle_facts as bundle_facts_model
+
+    root, sdk, _ = ws
+    if clients is not None:
+        (root / matrix).write_text(clients)
+    config = dict(CONFIG)
+    if configured is not None:
+        config["resource_limits"] = {"max_bundle_facts_decode_nodes": configured}
+    (root / "sdk.yml").write_text(yaml.safe_dump(config))
+    monkeypatch.setattr(bundle_facts_model, "DEFAULT_MAX_JSON_OBJECT_NODES", 8)
+    monkeypatch.setattr(capture, "_dump", _fake_dump(sdk))
+    spec = load_client_matrix(root / matrix, require_baselines=False)
+    if configured is None:
+        with pytest.raises(capture.BaselineCaptureError, match="unreadable capture"):
+            capture.capture_client_baselines(spec, sdk, root / "o.zip", label=None)
+        assert not (root / "o.zip").exists()
+        return
+    result = capture.capture_client_baselines(spec, sdk, root / "o.zip", label=None)
+    assert (root / "o.zip").is_file()
+    assert {c.client for c in result.clients} == {c.name for c in spec.clients}

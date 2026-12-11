@@ -107,6 +107,7 @@ def capture_client_baselines(
     for client in clients:
         _require_headers(client, plans[client.name], sdk)
     check_client_frontends(clients, build_gcc_plugin=build_gcc_plugin)
+    budgets = {c.name: decode_budget(c) for c in clients}
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(
         prefix=".abicheck-capture-", dir=output.parent
@@ -134,7 +135,12 @@ def capture_client_baselines(
                 notify(f"Client {client.name} reuses the capture of {reused[0]}")
                 shutil.copyfile(reused[1], target)
             libraries = validate_client_capture(
-                client.name, target, plans[client.name], depth=depth, sdk=sdk
+                client.name,
+                target,
+                plans[client.name],
+                depth=depth,
+                sdk=sdk,
+                max_json_object_nodes=budgets[client.name],
             )
             files.append(target)
             results.append(
@@ -149,10 +155,18 @@ def capture_client_baselines(
         packed = len(clients) > 1 or clients[0].baseline_member is not None
         if packed:
             from abicheck.storage.client_baseline_archive import (
+                DEFAULT_PACK_JSON_NODES,
                 pack_client_baselines,
             )
 
-            pack_client_baselines(staged, files)
+            pack_client_baselines(
+                staged,
+                files,
+                max_json_nodes=max(
+                    [DEFAULT_PACK_JSON_NODES]
+                    + [b for b in budgets.values() if b is not None]
+                ),
+            )
             for client in clients:
                 validate_client_capture(
                     client.name,
@@ -161,11 +175,36 @@ def capture_client_baselines(
                     depth=depth,
                     profile=member_name(client),
                     sdk=sdk,
+                    max_json_object_nodes=budgets[client.name],
                 )
         else:
             shutil.copyfile(files[0], staged)
         os.replace(staged, output)
     return CaptureResult(output, packed, tuple(results))
+
+
+def decode_budget(client: ClientProfile) -> int | None:
+    """``resource_limits.max_bundle_facts_decode_nodes`` from *client*'s config.
+
+    The matrix names each config explicitly -- an operator's deliberate
+    choice, not an auto-discovered file -- so it may raise the budget past
+    the default, exactly as an explicit ``--config`` does for ``compare``.
+    """
+    from .bundle_facts_stored_request import (
+        BundleFactsCompareError,
+        load_request_config,
+        resolve_max_json_object_nodes_cfg,
+    )
+
+    try:
+        cfg = load_request_config(client.config)
+    except BundleFactsCompareError as exc:
+        raise BaselineCaptureError(f"client {client.name}: {exc}") from exc
+    return resolve_max_json_object_nodes_cfg(
+        cfg.resource_limits_max_bundle_facts_decode_nodes if cfg else None,
+        config_explicit=True,
+        default=0,
+    )
 
 
 def _require_headers(
@@ -250,8 +289,14 @@ def validate_client_capture(
     depth: str,
     profile: str | None = None,
     sdk: Path | None = None,
+    max_json_object_nodes: int | None = None,
 ) -> dict[str, dict[str, str]]:
-    """Check a capture covers *plan*; return per-library provenance."""
+    """Check a capture covers *plan*; return per-library provenance.
+
+    *max_json_object_nodes* is the decode budget the capture is read back
+    with (``None``: the storage default); :func:`decode_budget` gives the one
+    the client's own config declares, so the capture validates under the
+    same limit its ``dump`` and later ``compare-clients`` read it with."""
     from abicheck.storage.bundle_facts_codec import load_bundle_facts
     from abicheck.storage.client_baseline_archive import (
         CLIENT_BASELINE_PROFILE_ENV,
@@ -263,7 +308,7 @@ def validate_client_capture(
             os.environ.pop(CLIENT_BASELINE_PROFILE_ENV, None)
         else:
             os.environ[CLIENT_BASELINE_PROFILE_ENV] = profile
-        facts = load_bundle_facts(path)
+        facts = load_bundle_facts(path, max_json_object_nodes=max_json_object_nodes)
     except (OSError, ValueError, SnapshotError) as exc:
         raise BaselineCaptureError(
             f"client {client}: unreadable capture: {exc}"
