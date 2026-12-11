@@ -41,6 +41,7 @@ from ..policy.classification import evidence_status_for_result, impact_for
 from ..policy.evaluate import effective_kind_sets, evaluate
 from ..policy.gate_decision import gate_decision_for_result
 from ..policy.knowledge_blind_spots import knowledge_section
+from ..policy.knowledge_predictions import UNKNOWN_TOOLCHAIN
 from ..policy.reclassify import active_reclassify_rules
 from ..report_classifications import (
     ENVIRONMENT_DRIFT_KINDS as ENVIRONMENT_DRIFT_KINDS,
@@ -188,5 +189,9 @@ def knowledge_for(result: DiffResult) -> dict[str, object] | None:
         *result.out_of_surface_changes,
     ]
     return knowledge_section(
-        load_pack(), result.evidence_tiers, result.layer_coverage, recorded
+        load_pack(),
+        result.evidence_tiers,
+        result.layer_coverage,
+        recorded,
+        result.build_toolchain or UNKNOWN_TOOLCHAIN,
     )
