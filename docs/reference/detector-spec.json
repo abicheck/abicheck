@@ -178,7 +178,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "build_config_layout_hazard",
       "examples": ""
     },

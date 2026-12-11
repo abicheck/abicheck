@@ -91,7 +91,7 @@ def test_every_layout_switch_is_witnessed_or_listed_as_residue():
 
 def test_each_layout_rule_is_witnessed_by_a_changed_probe_in_the_receipt():
     # Oracle: the raw receipt, read directly, not the exporter's resolver.
-    observations = json.loads(RECEIPT.read_text())["observations"]
+    observations = json.loads(RECEIPT.read_text(encoding="utf-8"))["observations"]
     changed = {(o["toolchain"], o["probe"]) for o in observations if o["changed"]}
     for rule in load_pack().rules:
         assert rule.witnesses, rule.id
@@ -100,7 +100,7 @@ def test_each_layout_rule_is_witnessed_by_a_changed_probe_in_the_receipt():
 
 
 def test_residue_switch_is_recorded_as_no_effect_on_this_host():
-    observations = json.loads(RECEIPT.read_text())["observations"]
+    observations = json.loads(RECEIPT.read_text(encoding="utf-8"))["observations"]
     align = [o for o in observations if o["probe"] == "malign-double"]
     assert align and not any(o["changed"] for o in align)
 
@@ -234,7 +234,7 @@ def test_witness_probes_reproduce_the_committed_receipt(family):
     key = knowledge_witness.toolchain_key(family)
     committed = {
         o["probe"]: o["changed"]
-        for o in json.loads(RECEIPT.read_text())["observations"]
+        for o in json.loads(RECEIPT.read_text(encoding="utf-8"))["observations"]
         if o["toolchain"] == key[0]
     }
     if not committed:
@@ -243,3 +243,48 @@ def test_witness_probes_reproduce_the_committed_receipt(family):
         assert (
             knowledge_witness.observe(family, probe)["changed"] is committed[probe.id]
         ), probe.id
+
+
+def _failing_measure(stderr: str):
+    import subprocess
+
+    def measure(family, probe, flags, work):
+        if flags:
+            raise subprocess.CalledProcessError(1, ["cc"], stderr=stderr)
+        return 4
+
+    return measure
+
+
+@pytest.mark.parametrize(
+    "stderr",
+    [
+        "clang++: error: unknown argument: '-fabi-version=2'",
+        "gcc: error: unrecognized command-line option '-mfoo'",
+        "cc1: error: unrecognized command line option '-mfoo'",
+    ],
+)
+def test_witness_records_a_rejected_option_as_an_unchanged_error(monkeypatch, stderr):
+    monkeypatch.setattr(knowledge_witness, "_measure", _failing_measure(stderr))
+    probe = knowledge_witness.PROBES[0]
+    row = knowledge_witness.observe("gcc", probe)
+    assert row["changed"] is False and row["error"] == [stderr]
+    assert "with_flags" not in row
+
+
+@pytest.mark.parametrize(
+    "stderr",
+    [
+        "/tmp/x/probe: Segmentation fault",
+        "nm: libprobe.so: file format not recognized",
+        "",
+    ],
+)
+def test_witness_raises_on_any_other_measurement_failure(monkeypatch, stderr):
+    """A probe or nm failure is not an observation: it must stop the campaign
+    instead of reading as a negative control."""
+    import subprocess
+
+    monkeypatch.setattr(knowledge_witness, "_measure", _failing_measure(stderr))
+    with pytest.raises(subprocess.CalledProcessError):
+        knowledge_witness.observe("gcc", knowledge_witness.PROBES[0])

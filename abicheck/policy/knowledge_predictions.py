@@ -21,9 +21,17 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from abicheck.model.build_mode_facts import CompilerFamily
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.observability import EvidenceConfig
-from abicheck.model.knowledge import KnowledgePack, Rule
+from abicheck.model.knowledge.rules import KnowledgePack, Rule
+from abicheck.model.knowledge.toolchain_scope import toolchain_scope
+from abicheck.model.snapshot import AbiSnapshot
+
+#: A run's compiler as ``toolchain_scope`` takes it: family and version, each
+#: ``None`` when the run did not establish it.
+Toolchain = tuple[str | None, tuple[int, ...] | None]
+UNKNOWN_TOOLCHAIN: Toolchain = (None, None)
 
 #: The ``symbol`` prefix of a build-data option finding (``build_diff``).
 BUILD_OPTION_PREFIX = "build-option:"
@@ -31,6 +39,26 @@ BUILD_OPTION_PREFIX = "build-option:"
 
 def _spell(cfg: EvidenceConfig) -> str:
     return "{" + ",".join(sorted(s.value for s in cfg)) + "}"
+
+
+def snapshot_toolchain(snapshot: AbiSnapshot) -> Toolchain:
+    """The compiler *snapshot*'s binary records (DWARF producer / ``.comment``)."""
+    mode = snapshot.build_mode
+    if mode is None or mode.compiler_family == CompilerFamily.UNKNOWN:
+        return UNKNOWN_TOOLCHAIN
+    raw = mode.provenance.compiler_version or ""
+    parts = raw.split(".")
+    version = (
+        tuple(int(x) for x in parts)
+        if raw and all(x.isdigit() for x in parts)
+        else None
+    )
+    return mode.compiler_family.value, version
+
+
+def scope_of(rule: Rule, toolchain: Toolchain) -> str:
+    """ADR-098 D8 scope of *rule* for the run's compiler, as reported."""
+    return toolchain_scope(rule, *toolchain).value
 
 
 def applies(rule: Rule, platforms: frozenset[str]) -> bool:
@@ -68,8 +96,14 @@ def predictions(
     recorded: Iterable[Change],
     evidence: EvidenceConfig,
     platforms: frozenset[str],
+    toolchain: Toolchain = UNKNOWN_TOOLCHAIN,
 ) -> list[dict[str, object]]:
-    """One entry per applicable rule whose build-data option change was recorded."""
+    """One entry per applicable rule whose build-data option change was recorded.
+
+    A rule known not to cover the run's compiler is left out; every other
+    entry carries its ``toolchain_scope``, so an extrapolated or unknown
+    scope is visible rather than read as witnessed (ADR-098 D8).
+    """
     changes = list(recorded)
     kinds = frozenset(c.kind.name for c in changes)
     by_symbol: dict[str, list[Change]] = {}
@@ -78,6 +112,9 @@ def predictions(
     out: list[dict[str, object]] = []
     for rule in pack.rules:
         if rule.trigger_form != "flag_delta" or not applies(rule, platforms):
+            continue
+        scope = scope_of(rule, toolchain)
+        if scope == "out_of_scope":
             continue
         seen = [
             {"option": key, "old": c.old_value, "new": c.new_value}
@@ -91,6 +128,7 @@ def predictions(
             "flag": rule.trigger["flag"],
             "build_changes": seen,
             "predicted": _outcomes(rule, evidence, kinds),
+            "toolchain_scope": scope,
         }
         if arch := rule.conditions.get("arch"):
             entry["arch"] = list(arch)

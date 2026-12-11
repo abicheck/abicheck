@@ -237,8 +237,11 @@ def test_compare_reports_the_prediction_for_a_recorded_flag_change(
         {"option": "struct_packing", "old": "natural", "new": "1"}
     ]
     assert entry["predicted"] == [{"kind": "TYPE_SIZE_CHANGED", "outcome": outcome}]
+    # The compare result does not carry the build compiler yet (ADR-098 D8).
+    assert entry["toolchain_scope"] == "unknown"
     assert (
-        f"| `layout.fpack-struct.record-size` | `struct_packing`: natural → 1 "
+        f"| `layout.fpack-struct.record-size` (build compiler not recorded) "
+        f"| `struct_packing`: natural → 1 "
         f"| `TYPE_SIZE_CHANGED` | {row} |"
     ) in md
 
@@ -333,3 +336,50 @@ def test_markdown_rows_spell_unset_values_and_arch():
         "| cannot be observed here: add build data + debug info |"
     )
     assert "## Blind spots" not in lines
+
+
+@pytest.mark.parametrize(
+    ("toolchain", "scope"),
+    [
+        (("gcc", (13, 3, 0)), "witnessed"),
+        (("clang", (18, 1, 3)), "witnessed"),
+        (("gcc", (15, 1, 0)), "extrapolated"),
+        ((None, None), "unknown"),
+        (("msvc", (19, 40)), None),  # the rule declares gcc and clang only
+    ],
+)
+def test_prediction_carries_or_drops_by_compiler_scope(toolchain, scope):
+    """ADR-098 D8: every entry states its scope against the witnessed span; a
+    compiler the rule does not declare yields no entry at all."""
+    got = predictions(
+        load_pack(),
+        [_option_change("enum_size", "int", "short")],
+        frozenset(_ALL_ATOMS),
+        frozenset(),
+        toolchain,
+    )
+    assert [e["toolchain_scope"] for e in got] == ([scope] if scope else [])
+
+
+def test_markdown_escapes_option_values_and_labels_scope():
+    """A stored value holding a pipe or a newline stays inside its cell, and a
+    non-witnessed scope is said next to the cause."""
+    lines = render_knowledge_section(
+        {
+            "predictions": [
+                {
+                    "rule": "r",
+                    "flag": "-D_X",
+                    "toolchain_scope": "unknown",
+                    "build_changes": [
+                        {"option": "define:_X", "old": "1|2", "new": "a\nb"}
+                    ],
+                    "predicted": [{"kind": "K", "outcome": "confirmed"}],
+                }
+            ],
+        }
+    )
+    row = lines[-2]
+    assert row.startswith("| `r` (build compiler not recorded) | ")
+    assert "1\\|2" in row and "a b" in row
+    assert row.replace("\\|", "").count("|") == 5

@@ -20,8 +20,13 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.observability import EvidenceConfig, EvidenceSource
-from abicheck.model.knowledge import KnowledgePack
-from abicheck.policy.knowledge_predictions import applies, predictions
+from abicheck.model.knowledge.rules import KnowledgePack
+from abicheck.policy.knowledge_predictions import (
+    UNKNOWN_TOOLCHAIN,
+    Toolchain,
+    applies,
+    predictions,
+)
 
 #: ``evidence_tiers`` entries -> evidence atoms (``dwarf_advanced`` implies ``dwarf``).
 _TIER_ATOMS: Mapping[str, EvidenceSource] = {
@@ -96,6 +101,7 @@ def knowledge_section(
     evidence_tiers: Sequence[str],
     layer_coverage: Sequence[Mapping[str, object]],
     recorded: Iterable[Change] = (),
+    toolchain: Toolchain = UNKNOWN_TOOLCHAIN,
 ) -> dict[str, object] | None:
     """The report's ``knowledge`` object, or ``None`` when there is nothing to say.
 
@@ -110,7 +116,7 @@ def knowledge_section(
         return None
     platforms = run_platforms(evidence_tiers)
     spots = blind_spots(pack, evidence, platforms)
-    predicted = predictions(pack, recorded, evidence, platforms)
+    predicted = predictions(pack, recorded, evidence, platforms, toolchain)
     if not spots and not predicted:
         return None
     return {

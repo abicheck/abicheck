@@ -23,4 +23,9 @@
   `-fshort-wchar`, `-mlong-double-64` or `-D_GLIBCXX_DEBUG`. `std::string`
   and `std::array` are not reported: debug mode leaves them alone. The
   finding is advisory (`COMPATIBLE_WITH_RISK`) and names the knowledge-pack
-  rule and a remedy.
+  rule and a remedy. Only records the public headers reach are linted, a
+  `const` or array-wrapped container member counts, and a library whose
+  binary records a compiler the rule does not cover (MSVC) gets no finding;
+  an unrecorded or unwitnessed compiler version is said in the finding.
+  Prediction entries carry `toolchain_scope` (`witnessed`, `extrapolated` or
+  `unknown`).

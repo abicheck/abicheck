@@ -205,15 +205,32 @@ def _changed(probe: Probe, base: object, with_flags: object) -> bool:
     return base != with_flags
 
 
+#: Driver diagnostics that mean "this compiler does not take the option", the
+#: only failure recorded as an observation rather than raised.
+_UNSUPPORTED_OPTION_MARKERS = (
+    "unknown argument",  # clang
+    "unrecognized command-line option",  # gcc
+    "unrecognized command line option",  # older gcc
+    "unsupported option",
+)
+
+
+def _rejects_option(stderr: str) -> bool:
+    return any(m in stderr for m in _UNSUPPORTED_OPTION_MARKERS)
+
+
 def observe(family: str, probe: Probe) -> dict[str, object]:
     """One probe on one compiler. A compiler that rejects the option is recorded
-    with its error and ``changed: false``, so no rule can cite it as a witness."""
+    with its error and ``changed: false``, so no rule can cite it as a witness;
+    any other failure (probe build, run or ``nm``) raises and writes no receipt."""
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         base = _measure(family, probe, (), work)
         try:
             with_flags = _measure(family, probe, probe.flags, work)
         except subprocess.CalledProcessError as exc:
+            if not _rejects_option(exc.stderr or ""):
+                raise  # a probe or nm failure is not an observation
             return {
                 "probe": probe.id,
                 "family": family,

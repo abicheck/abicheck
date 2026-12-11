@@ -1714,10 +1714,19 @@ observations** table.
     "predicted": [
       {"kind": "ENUM_UNDERLYING_SIZE_CHANGED", "outcome": "unobservable_here", "missing": ["D"]},
       {"kind": "TYPE_SIZE_CHANGED", "outcome": "unobservable_here", "missing": ["D"]}
-    ]
+    ],
+    "toolchain_scope": "unknown"
   }
 ]
 ```
+
+`toolchain_scope` says how far the rule's witnesses reach for the run's
+compiler: `witnessed` (a witnessed version), `extrapolated` (declared for
+that compiler, but not run on that version) or `unknown` (the comparison
+does not know which compiler built the library). The Markdown table labels
+the last two next to the rule. A rule that does not cover the run's compiler
+gives no entry. The compare result does not yet carry the build compiler, so
+compare reports currently say `unknown`.
 
 Each predicted kind gets one outcome:
 

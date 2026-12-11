@@ -43,8 +43,10 @@ This runs the same cross-source/single-release checks
 It also runs the **build-option hazard lint**. A public record whose member
 is `wchar_t`, `long double` or a libstdc++ container (`std::vector`,
 `std::map`, `std::unordered_map` and the other node or sequence
-containers) changes size when a build or consumer uses a different
-`-fshort-wchar`, `-mlong-double-64` or `-D_GLIBCXX_DEBUG` setting. Real gcc
+containers) can change size when a build or consumer uses a different
+`-fshort-wchar`, `-mlong-double-64` or `-D_GLIBCXX_DEBUG` setting (padding
+can absorb the member's change, so not every such record does). Only records
+the public headers reach are reported. Real gcc
 and clang runs witnessed each of those effects, and each is shipped as a
 rule in abicheck's knowledge pack. Each matching record gets one
 `build_config_layout_hazard` finding per rule. The finding is

@@ -71,9 +71,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from abicheck.model.knowledge.rules import load_pack
+from abicheck.policy.knowledge_hazards import hazard_findings
+
 from ..checker import compare as _diff_pair
 from ..extract.header_export_binding import bind_pe_header_operand
-from ..model.knowledge import load_pack
 from ..model.scope_acquisition import (
     AcquisitionState,
     InventoryCompleteness,
@@ -84,7 +86,6 @@ from ..model.scope_acquisition import (
 from ..policy.depth_evidence_contract import (
     record_no_baseline_depth_evidence_contract_error,
 )
-from ..policy.knowledge_hazards import hazard_findings
 from ..policy.no_baseline_findings import (
     check_no_baseline_partition,
     partition_no_baseline_findings,

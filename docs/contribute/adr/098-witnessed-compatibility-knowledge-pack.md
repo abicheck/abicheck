@@ -211,6 +211,12 @@ things:
 
 A rule with no compiler condition is toolchain-independent. The consumers in
 D5 must show `extrapolated` as such and must never present it as witnessed.
+Both consumers built so far do. The hazard lint reads the compiler the
+candidate's binary records (DWARF producer or `.comment`), drops rules that
+are `out_of_scope` (an MSVC build gets no gcc/clang rule), and says an
+`extrapolated` or `unknown` scope in the finding. Predictions carry
+`toolchain_scope` on each entry. The compare result does not carry the build
+compiler yet, so compare predictions say `unknown` until it does.
 
 Widening a rule's reach is therefore a campaign question, not an editing
 question. The same abiforge operators are re-run under a matrix of compiler

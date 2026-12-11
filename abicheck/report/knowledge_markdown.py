@@ -14,6 +14,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from abicheck.report.markdown_text import md_text
+
 __all__ = ["render_knowledge_section"]
 
 _ATOM_NAMES: Mapping[str, str] = {
@@ -32,7 +34,15 @@ def _atoms(values: Any) -> str:
 
 def _cause(entry: Mapping[str, Any]) -> str:
     arch = entry.get("arch")
-    return f"`{entry['rule']}`" + (f" ({', '.join(arch)} only)" if arch else "")
+    cause = f"`{entry['rule']}`" + (f" ({', '.join(arch)} only)" if arch else "")
+    return cause + _SCOPE_LABELS.get(str(entry.get("toolchain_scope")), "")
+
+
+#: ADR-098 D8: say when the run's compiler is not one the rule was witnessed on.
+_SCOPE_LABELS = {
+    "extrapolated": " (compiler version not witnessed)",
+    "unknown": " (build compiler not recorded)",
+}
 
 
 def _outcome(item: Mapping[str, Any]) -> str:
@@ -45,9 +55,9 @@ def _outcome(item: Mapping[str, Any]) -> str:
 
 
 def _change(c: Mapping[str, Any]) -> str:
-    old = c.get("old") or "not set"
-    new = c.get("new") or "not set"
-    return f"`{c['option']}`: {old} → {new}"
+    old = md_text(c.get("old") or "not set", table=True)
+    new = md_text(c.get("new") or "not set", table=True)
+    return f"{md_text(c['option'], code=True, table=True)}: {old} → {new}"
 
 
 def _render_predictions(data: Mapping[str, Any]) -> list[str]:

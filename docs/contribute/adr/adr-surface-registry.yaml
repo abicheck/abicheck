@@ -800,4 +800,4 @@ adrs:
     use_cases: [UC-WF-compare]
     surfaces:
       - report: compare_report.knowledge
-    missing: Slices 1-5 (pack, witness campaign and exporter, ADR-095 switches from the pack, report-only blind spots and build-flag predictions, the no-baseline hazard lint). Toolchain-delta predictions, probable causes and the compiler-version matrix are not built yet.
+    missing: Toolchain-delta predictions, probable causes and the compiler-version matrix (slices 1-5 are built).

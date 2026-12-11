@@ -19,7 +19,12 @@ from click.testing import CliRunner
 
 from abicheck.checker_policy import ChangeKind
 from abicheck.cli import main
-from abicheck.model import AbiSnapshot, Function, RecordType, TypeField
+from abicheck.model import AbiSnapshot, Function, Param, RecordType, TypeField
+from abicheck.model.build_mode_facts import (
+    BuildMode,
+    BuildModeProvenance,
+    CompilerFamily,
+)
 from abicheck.model.elf_facts import ElfMetadata
 from abicheck.model.knowledge import load_pack
 from abicheck.policy.knowledge_hazards import (
@@ -32,6 +37,7 @@ from abicheck.policy.knowledge_hazards import (
 )
 from abicheck.schemas import load_audit_report_schema
 from abicheck.serialization import save_snapshot
+from abiforge.run.knowledge_witness import _UNSUPPORTED_OPTION_MARKERS
 from tests.schema_validation import validate_instance
 
 RECEIPT = (
@@ -72,6 +78,12 @@ _SURFACE_RULES = [r for r in load_pack().rules if r.trigger_form == "surface"]
         (libstdcxx_debug_container_in_layout, "std::__1::vector<int>", False),  # libc++
         (libstdcxx_debug_container_in_layout, "std::string", False),
         (libstdcxx_debug_container_in_layout, "std::array<int, 2>", False),
+        (libstdcxx_debug_container_in_layout, "const std::vector<int>", True),
+        (libstdcxx_debug_container_in_layout, "std::vector<int>[2]", True),
+        (libstdcxx_debug_container_in_layout, "const std::map<int, int>[2][3]", True),
+        (libstdcxx_debug_container_in_layout, "std::vector<int> const", True),
+        (libstdcxx_debug_container_in_layout, "const std::vector<int> &", False),
+        (libstdcxx_debug_container_in_layout, "std::vector<int> *[2]", False),
         (libstdcxx_debug_container_in_layout, "std::vector<int> *", False),
         (libstdcxx_debug_container_in_layout, "mylib::vector<int>", False),
         (libstdcxx_debug_container_in_layout, "std::vector<int>::iterator", False),
@@ -84,7 +96,7 @@ def test_predicates_on_sibling_spellings(predicate, spelling, expected):
 def test_container_set_is_exactly_what_the_receipt_witnessed():
     """A template is named iff ``-D_GLIBCXX_DEBUG`` changed its size on every
     toolchain the receipt ran; ``string`` and ``array`` were probed and did not."""
-    observations = json.loads(RECEIPT.read_text())["observations"]
+    observations = json.loads(RECEIPT.read_text(encoding="utf-8"))["observations"]
     by_template: dict[str, set[bool]] = {}
     for o in observations:
         if o["probe"] == "glibcxx-debug":
@@ -115,7 +127,13 @@ def _record(name: str, *types: str) -> RecordType:
     )
 
 
-def _snap(*records: RecordType, machine: str = "EM_X86_64", **kw) -> AbiSnapshot:
+def _snap(
+    *records: RecordType,
+    machine: str = "EM_X86_64",
+    private: tuple[RecordType, ...] = (),
+    **kw,
+) -> AbiSnapshot:
+    """*records* are reached from a public function; *private* ones are not."""
     s = AbiSnapshot(
         library="libfoo.so",
         version="2",
@@ -123,8 +141,16 @@ def _snap(*records: RecordType, machine: str = "EM_X86_64", **kw) -> AbiSnapshot
         from_headers=True,
         **kw,
     )
-    s.declarations.functions = [Function(name="f", mangled="f", return_type="void")]
-    s.declarations.types = list(records)
+    s.declarations.functions = [
+        Function(
+            name=f"use_{r.name}",
+            mangled=f"use_{r.name}",
+            return_type="void",
+            params=[Param(name="p", type=f"{r.name} *")],
+        )
+        for r in records
+    ] or [Function(name="f", mangled="f", return_type="void")]
+    s.declarations.types = [*records, *private]
     return s
 
 
@@ -251,3 +277,58 @@ def test_a_rule_whose_predicates_are_unknown_reports_nothing():
         {"schema_version": 1, "pack_digest": rules_digest([raw]), "rules": [raw]}
     )
     assert hazard_findings(pack, _snap(_record("Opts", "wchar_t"))) == []
+
+
+def test_a_record_no_public_api_reaches_gets_no_hazard():
+    """Only the public surface is linted: an unreferenced record with the same
+    witnessed member stays silent, the referenced one is reported."""
+    snap = _snap(_record("Opts", "wchar_t"), private=(_record("Hidden", "wchar_t"),))
+    assert _rules(hazard_findings(load_pack(), snap)) == {
+        ("Opts", "hazard.wchar-in-layout.fshort-wchar")
+    }
+
+
+@pytest.mark.parametrize(
+    ("family", "version", "kept", "note"),
+    [
+        (CompilerFamily.GCC, "13.3.0", True, None),
+        (CompilerFamily.CLANG, "18.1.3", True, None),
+        (CompilerFamily.GCC, "15.1.0", True, "was not among the witnessed ones"),
+        (CompilerFamily.UNKNOWN, None, True, "compiler is not recorded"),
+        (CompilerFamily.MSVC, "19.40", False, None),
+    ],
+)
+def test_compiler_scope_filters_and_discloses(family, version, kept, note):
+    """ADR-098 D8 on the lint: a compiler the rule does not declare gets no
+    finding; a version outside the witnessed span or an unrecorded compiler
+    is said in the finding, a witnessed one is not."""
+    snap = _snap(_record("Opts", "wchar_t"))
+    snap.build_mode = BuildMode(
+        compiler_family=family,
+        provenance=BuildModeProvenance(compiler_version=version),
+    )
+    found = [
+        c
+        for c in hazard_findings(load_pack(), snap)
+        if c.new_value == "hazard.wchar-in-layout.fshort-wchar"
+    ]
+    assert bool(found) is kept
+    if kept:
+        text = found[0].description
+        assert (
+            (note in text)
+            if note
+            else ("witnessed ones" not in text and "not recorded" not in text)
+        )
+
+
+def test_negative_controls_were_measured_not_errors():
+    """An unchanged probe is a negative control only if both builds ran: a
+    recorded error is a compiler rejecting the option, never a control."""
+    observations = json.loads(RECEIPT.read_text(encoding="utf-8"))["observations"]
+    for o in observations:
+        if "error" in o:
+            assert o["changed"] is False and "with_flags" not in o
+            assert any(m in o["error"][0] for m in _UNSUPPORTED_OPTION_MARKERS)
+        else:
+            assert "with_flags" in o, o["probe"]

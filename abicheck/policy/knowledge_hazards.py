@@ -28,7 +28,7 @@ from abicheck.model.fundamental_type import (
     CV_QUALIFIER_TOKENS,
     is_fundamental_type_spelling,
 )
-from abicheck.model.knowledge import KnowledgePack, Rule
+from abicheck.model.knowledge.rules import KnowledgePack, Rule
 from abicheck.model.name_heuristics import (
     NameHeuristicEffect,
     register_name_heuristic,
@@ -36,7 +36,13 @@ from abicheck.model.name_heuristics import (
 from abicheck.model.qualified_name_split import split_top_level_scopes
 from abicheck.model.snapshot import AbiSnapshot
 from abicheck.model.specialization_spelling import specialized_template
-from abicheck.policy.knowledge_predictions import applies
+from abicheck.policy.knowledge_predictions import (
+    Toolchain,
+    applies,
+    scope_of,
+    snapshot_toolchain,
+)
+from abicheck.policy.public_surface_closure import resolve_public_surface
 
 #: libstdc++ templates whose layout ``-D_GLIBCXX_DEBUG`` was witnessed changing
 #: (``abiforge/run/knowledge_witness.py``); ``string`` and ``array`` were
@@ -89,8 +95,37 @@ def long_double_in_layout(spelling: str) -> bool:
     return tokens is not None and {"long", "double"} <= tokens
 
 
+def _drop_array_bounds(text: str) -> str:
+    """*text* cut at its first ``[`` outside ``<...>``/``(...)``: the
+    declarator's array bounds, never a template argument's."""
+    depth = 0
+    for index, ch in enumerate(text):
+        if ch in "<(":
+            depth += 1
+        elif ch in ">)":
+            depth -= 1
+        elif ch == "[" and depth == 0:
+            return text[:index].rstrip()
+    return text
+
+
+def _outer_value_type(spelling: str) -> str:
+    """*spelling* without top-level ``const``/``volatile`` and array bounds.
+
+    A ``const std::vector<int>`` or ``std::vector<int>[2]`` member embeds the
+    container by value just as the bare spelling does.
+    """
+    text = _drop_array_bounds(spelling.strip())
+    words = text.split(" ")
+    while words and words[0] in CV_QUALIFIER_TOKENS:
+        words.pop(0)
+    while words and words[-1] in CV_QUALIFIER_TOKENS:
+        words.pop()
+    return " ".join(words)
+
+
 def _libstdcxx_container_spelling(spelling: str) -> bool:
-    template = specialized_template(spelling.strip())
+    template = specialized_template(_outer_value_type(spelling))
     if template is None:
         return False
     scopes = split_top_level_scopes(template)
@@ -144,18 +179,37 @@ def snapshot_arch(snapshot: AbiSnapshot) -> str | None:
     return _ELF_ARCH.get(snapshot.elf.machine)
 
 
-def _rule_applies(rule: Rule, snapshot: AbiSnapshot) -> bool:
+def _rule_applies(rule: Rule, snapshot: AbiSnapshot, toolchain: Toolchain) -> bool:
     if not applies(rule, snapshot_platforms(snapshot)):
+        return False
+    if scope_of(rule, toolchain) == "out_of_scope":
         return False
     arches = rule.conditions.get("arch", ())
     return not arches or snapshot_arch(snapshot) in arches
 
 
+#: ADR-098 D8: a scope other than ``witnessed`` is said in the finding.
+_SCOPE_NOTES: Mapping[str, str] = {
+    "extrapolated": " This build's compiler version was not among the witnessed ones.",
+    "unknown": " The build's compiler is not recorded, so the witnessed toolchains may not cover it.",
+}
+
+
 def hazard_findings(pack: KnowledgePack, snapshot: AbiSnapshot) -> list[Change]:
     """One finding per public record and ``surface`` rule whose predicate matches."""
     out: list[Change] = []
+    toolchain = snapshot_toolchain(snapshot)
+    surface = resolve_public_surface(snapshot)
+    records = [
+        r
+        for r in snapshot.declarations.types
+        if not r.is_opaque
+        and (not surface.resolvable or r.name in surface.public_types)
+    ]
     for rule in pack.rules:
-        if rule.trigger_form != "surface" or not _rule_applies(rule, snapshot):
+        if rule.trigger_form != "surface" or not _rule_applies(
+            rule, snapshot, toolchain
+        ):
             continue
         predicates = [
             SURFACE_PREDICATES[name]
@@ -164,9 +218,8 @@ def hazard_findings(pack: KnowledgePack, snapshot: AbiSnapshot) -> list[Change]:
         ]
         if not predicates:
             continue
-        for record in snapshot.declarations.types:
-            if record.is_opaque:
-                continue
+        scope = _SCOPE_NOTES.get(scope_of(rule, toolchain), "")
+        for record in records:
             members = [
                 f"{f.name} ({f.type})"
                 for f in record.fields
@@ -178,9 +231,10 @@ def hazard_findings(pack: KnowledgePack, snapshot: AbiSnapshot) -> list[Change]:
                 kind=ChangeKind.BUILD_CONFIG_LAYOUT_HAZARD,
                 symbol=record.name,
                 description=(
-                    f"{record.name} holds {', '.join(members)}: its size depends "
-                    f"on a build option real compiler runs witnessed changing it "
-                    f"(rule {rule.id}). {rule.remedy}"
+                    f"{record.name} holds {', '.join(members)}: a build option "
+                    f"real compiler runs witnessed changing such a member can "
+                    f"change this record's layout (rule {rule.id}).{scope} "
+                    f"{rule.remedy}"
                 ),
                 old_value=None,
                 new_value=rule.id,
