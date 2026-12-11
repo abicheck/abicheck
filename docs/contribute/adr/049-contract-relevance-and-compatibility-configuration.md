@@ -1110,7 +1110,11 @@ the following:
    internal namespace. The default probe currently samples only templates
    whose parameters are all non-pack *type* parameters, and only bases whose
    arguments name those parameters: a non-type parameter
-   (`template<int N = 3> struct D : detail::B<N> {}`) is not sampled.
+   (`template<int N = 3> struct D : detail::B<N> {}`) is not sampled. It
+   also samples only a public template that a public header re-exports with
+   a namespace using-declaration (as oneDAL's `using v1::descriptor;`); a
+   public `Derived<T = int> : detail::Base<T>` with no such re-export is not
+   sampled.
 2. The compiler, instantiating the public template with its defaults,
    selects that specialization as the base. The base is identified from the
    compiler's own instantiation: through a member alias of the public
