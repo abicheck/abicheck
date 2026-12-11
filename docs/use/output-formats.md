@@ -832,7 +832,7 @@ Every JSON report carries a top-level `report_schema_version` field
 
 ```json
 {
-  "report_schema_version": "7.12",
+  "report_schema_version": "7.13",
   "library": "libfoo.so.1",
   "verdict": "BREAKING"
 }
@@ -1664,6 +1664,38 @@ metric names:
 `source-only` and `build-context-drift` come from the optional L3–L5 layers and
 never override an artifact-backed verdict. Both blocks are additive and present
 only when build-info/source facts were involved in the compare.
+
+### Blind spots (`knowledge`)
+
+Some compatibility causes are known from real compiler runs: `-fpack-struct`
+shrinks records, `-fshort-enums` narrows enums, and so on. abicheck ships
+those causes as a witnessed knowledge pack. When a cause needs evidence the
+comparison did not have, the JSON report lists it under `knowledge.blind_spots`
+(schema 7.13), and the Markdown report adds a **Blind spots** table:
+
+```json
+"knowledge": {
+  "pack_digest": "025ffcc1b5f650d8",
+  "evidence": ["B", "H"],
+  "blind_spots": [
+    {
+      "rule": "layout.fshort-enums.enum-width",
+      "predicts": ["ENUM_UNDERLYING_SIZE_CHANGED", "TYPE_SIZE_CHANGED"],
+      "observable_at": ["{B,D}"],
+      "missing": ["D"]
+    }
+  ]
+}
+```
+
+`evidence` uses the atoms `B` (binary), `D` (debug info), `H` (public headers),
+`BD` (build data), `S` (sources) and `G` (source graph). An atom counts as
+present when either side carried it. `missing` is the smallest set of atoms
+that would let the run observe the cause. A blind spot is not a finding: it
+never changes the verdict or the exit code, and a clean result says nothing
+about the causes it lists. The key is absent when nothing is blind, for
+example when both sides carry DWARF, and on a comparison with no binary on
+either side, where binary-level causes are out of scope rather than blind.
 
 ### What is being checked — and what is not, and why
 

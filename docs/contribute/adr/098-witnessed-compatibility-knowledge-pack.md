@@ -1,0 +1,324 @@
+# ADR-098: Witnessed Compatibility Knowledge — abiforge Results Ship to abicheck as Data
+
+**Date:** 2026-12-10
+**Status:** Proposed — slices 1 to 3 implemented. Slice 1 added the pack shape, the
+loader, catalog validation, toolchain scope and the exporter. Slice 2 added the witness
+campaign, four witnessed rules, and ADR-095's layout switches read from the pack.
+Slice 3 added report-only blind spots (`compare_report.knowledge`, schema 7.13).
+Verdicts and exit codes are unchanged.
+
+## Context
+
+abiforge (`abiforge/`) builds every old/new pair in a stated space with real
+compilers and settles each pair's ground truth twice: from the language and
+platform ABI rules declared per operator, and from an execution oracle (frozen
+consumers run against the new library). Over the compiler and configuration
+campaigns (`abiforge/model/compiler_*.py`, `machine_abi_options.py`,
+`compiler_option_interactions.py`, `compiler_enum_widths.py`, the fragment receipts
+under `abiforge/receipts/`) this has produced knowledge of causes and effects that
+abicheck does not use:
+
+* **what causes a change:** a flag, toolchain or source edit
+  (`-fabi-version=3→4`, `-mabi=sysv→ms`, `-fshort-enums`,
+  `_GLIBCXX_USE_CXX11_ABI`), and under what conditions (compiler family and
+  version, platform, constructs present in the surface);
+* **what it shows:** the `ChangeKind`s it produces, and in which evidence
+  configurations (`observable_at`, ADR-093);
+* **what happens to consumers:** whether a frozen consumer actually fails, at
+  link time, at load time or at run time;
+* **how to fix it:** for example, `-fabi-compat-version=N` keeps the old
+  mangled alias.
+
+abicheck uses only the end of that chain: it observes a fact and emits a finding.
+The rest lives in code in three places, each written by hand:
+
+1. root-cause collapses written for one cause each
+   (`compare/glibcxx_dual_abi.py`: one `GLIBCXX_DUAL_ABI_CHANGED` for a remangled
+   family);
+2. evidence-gap kinds written for one flag each
+   (`LAYOUT_BUILD_CONFIG_UNVERIFIED`, ADR-095, for `-fpack-struct`/`-fshort-enums`);
+3. the flag vocabulary that decides which flags are ABI-relevant
+   (`buildsource/abi_flags.py`).
+
+Each one is correct, but none of them is generated from the witnesses that prove
+it, and nothing tells abicheck that a cause abiforge has witnessed has no
+consumer in abicheck yet. The other checkers (abidiff, ABICC) carry their
+knowledge of compilers as code with no witness behind it. A witnessed rule is
+a real differentiator, but only if every rule stays tied to its witness.
+
+## Decision
+
+### D1 — Knowledge is a generated data pack, not hand-written heuristics
+
+abiforge exports a **compatibility knowledge pack**: a versioned, schema-checked
+data file (`abicheck/model/knowledge/pack.json`) that abicheck reads. Its schema
+is the strict typed loader in `abicheck/model/knowledge/rules.py`. A published
+JSON Schema waits for D6, when part of the pack first reaches a report. Code that consumes a rule reads the
+pack. It does not restate the rule. abiforge (`abiforge/run/knowledge_export.py`,
+new) generates the pack from receipts. Hand edits to it are rejected by a
+freshness check, just as `kinds.pyi` is regenerated, never edited.
+
+### D2 — No rule ships without a witness
+
+Each rule carries `witnesses`: receipt ids and the toolchains they ran on. A rule
+whose witnesses do not reproduce in the current receipts is dropped from the
+pack, and the drop is reported. A cause that no abiforge model covers can be
+written down as a candidate (`status: candidate`), but abicheck does not load
+candidates. This is the property that separates the pack from heuristics.
+
+### D3 — Rule shape
+
+```yaml
+id: <family>.<cause>.<effect>            # stable; findings cite it
+trigger:                                  # exactly one of:
+  flag_delta: {flag: "-fabi-version", from: "3", to: ">=4"}
+  # toolchain_delta: {family: gcc, from: "<12", to: ">=12"}
+  # finding_signature: {kinds: [...], shape: <named matcher>}
+  # surface: {}   # single operand: no delta, no prior finding; fires on conditions.surface_has alone
+conditions:                               # all must hold on the compared pair
+  compiler: [{family: gcc, min: "12", max: "14"}]   # declared range; min/max optional
+  platform: [elf]
+  arch: [x86_64]
+  surface_has: [vector_types]             # a named surface predicate
+predicts: [FUNC_REMOVED, FUNC_ADDED]      # ChangeKind names; checked against the catalog
+observable_at: ["{B,H}", "{B,D}"]         # ADR-093 configurations over atoms B, D, H, BD, S, G
+oracle:
+  consumer_outcome: link_failure          # none | link_failure | load_failure | runtime_divergence
+  witnesses:                              # written by the exporter, never by hand
+    - {receipt: knowledge, family: gcc, version: "13.3.0", probe: fshort-enums}
+remedy: "<text>"                          # optional
+```
+
+This is the shape of a rule in the generated `pack.json`, which the loader
+accepts. The source rule in `abiforge/knowledge/rules.json` names each witness
+as `{receipt, toolchain, probe}`; the exporter resolves `toolchain` to `family`
+and `version` from the receipt's own banner and refuses the rule if the probe
+did not observe a change on that toolchain.
+
+`predicts` and `observable_at` must agree with each kind's own `ChangeKindMeta`.
+A rule may only narrow the kind's `observable_at`, never widen it: every
+configuration the rule lists must contain some alternative the kind's
+`ChangeKindMeta` declares, for each predicted kind. Configurations are written
+in evidence atoms (`B`, `D`, `H`, `BD`, `S`, `G`), never in level aliases such
+as `L3`. The pack validator enforces this.
+
+The `surface` trigger is the only single-operand form. It reads one snapshot
+(`compare --no-baseline`) and fires when every `conditions` entry, including
+`surface_has`, holds on that snapshot. Its `predicts` names what a later
+release would show if the hazard were realised. It may feed only the hazard
+lint consumer, never `predictions` or `probable_causes`, which need a pair.
+
+### D4 — Knowledge explains and qualifies; it never makes facts
+
+The rules follow "Policy decides acceptance, not facts" and "Record before
+disposing" from `AGENTS.md`.
+
+* A rule never creates or deletes an observed change, and never changes a
+  `ChangeKind`'s `default_verdict`.
+* A rule may add: **(a)** a *probable cause*, linking observed findings to a
+  rule id; **(b)** a *prediction* together with its outcome; **(c)** a
+  *blind spot*; **(d)** a *remedy*.
+* A rule may also feed one or more `RISK_KINDS` findings through the normal
+  ChangeKind path (step 6 of "Adding a new ChangeKind"). It may do so only when
+  the trigger is itself observed evidence, such as a flag delta read from build
+  data. Such a finding cites its rule id.
+* A rule that would dispose of a finding (reclassify or suppress it) is out of
+  scope for this ADR. It needs its own ADR-067 disposition record.
+
+### D5 — Four consumers, each owned by the existing layer
+
+| Consumer | Trigger | Output | Owner |
+|---|---|---|---|
+| Cause attribution | `finding_signature` | `probable_causes[]`: rule id, the finding ids it explains, remedy | `compare/` (generalises `glibcxx_dual_abi`) |
+| Prediction check | `flag_delta` / `toolchain_delta` from build data (`BD`), `.comment`, `DW_AT_producer` | `predictions[]`: rule id, each predicted kind with outcome `confirmed` / `refuted` / `unobservable_here` | `policy/` |
+| Blind spots | `observable_at` vs the run's evidence configuration | `blind_spots[]`: kind family, the evidence that would observe it | `policy/` |
+| Single-version hazard lint | `surface` (with `conditions.surface_has`), under `compare --no-baseline` | `RISK_KINDS` findings citing rule ids | `policy/` |
+
+`unobservable_here` is the prediction-side form of "Weaker evidence narrows
+conclusions". The checker reports that it expected a break it cannot see. It
+never reports that the break is absent.
+
+### D6 — Report surface
+
+`compare_report` gains an optional `knowledge` object holding `pack_version`,
+`probable_causes`, `predictions` and `blind_spots`. This is a minor report schema
+bump. Renderers show it as a separate "Probable causes / Predictions vs
+observations / Blind spots" section. Verdict and exit code are unchanged by
+D5's first three consumers. The fourth consumer emits normal risk findings and
+follows normal gating.
+
+### D7 — Migration of the existing hand-written knowledge
+
+**ADR-095's layout switches (done, slice 2).**
+`compare/layout_build_config.py`'s `LAYOUT_SWITCHES` is now built from two
+parts. The first is every spelling of a `flag_delta` rule in the pack that
+predicts a layout kind (`TYPE_SIZE_CHANGED`, `ENUM_UNDERLYING_SIZE_CHANGED`).
+The second is an explicit, commented residue of switches that no witness
+backs yet: `-malign-double` and its negation, which have no effect on x86-64.
+
+The witnesses come from `abiforge/run/knowledge_witness.py`, which builds a
+probe with and without each option on real compilers. Its receipt is
+`abiforge/receipts/knowledge/receipt.json`. The exporter accepts a witness
+only when the named probe recorded `changed: true` on that toolchain.
+
+The derived set equals the pre-migration list exactly, so every finding and
+golden stays byte-identical. A test pins this.
+
+ADR-095's detector itself stays outside the rule mechanism. It fires on a
+pair where both sides lack build-flag evidence, which is an evidence gap with
+no flag delta, so no trigger form covers it.
+
+**`GLIBCXX_DUAL_ABI_CHANGED` (witnessed rule, slice 2; detector unchanged).**
+The rule `cxx.glibcxx-dual-abi.remangle` carries the witness
+(`_GLIBCXX_USE_CXX11_ABI=0` remangles `std::string` parameters on gcc and
+clang), the consumer outcome (`link_failure`) and the remedy. Its trigger is
+`finding_signature: {shape: glibcxx_dual_abi}`. The shape is a named matcher:
+detecting a remangled export family is code in `compare/glibcxx_dual_abi.py`
+and stays there, because a data table cannot express it. The rule gains a
+consumer in a later slice, through `probable_causes`.
+
+**`buildsource/abi_flags.py` (later).** Generating its ABI-relevant prefix
+list from the pack waits until the pack's flag rules cover that list's
+families. Until then each uncovered flag would be residue.
+
+### D8 — Compiler versions are an axis, and a rule's reach is what was witnessed
+
+Compiler behaviour changes between releases: GCC's `-fabi-version` defaults,
+Clang's `-fclang-abi-compat`, `_GLIBCXX_USE_CXX11_ABI` defaults, and how
+empty and packed records are passed. A rule therefore carries two separate
+things:
+
+* `conditions.compiler`: a list of `{family, min?, max?}` entries, the range
+  the rule is *declared* for;
+* `oracle.witnesses[]`: `{receipt, family, version}` entries, which the
+  exporter reads from the receipt's own `toolchains` map, never by hand.
+
+`toolchain_scope(rule, family, version)` returns one of:
+
+* `witnessed`: inside the span of witnessed versions;
+* `extrapolated`: inside the declared range, outside the witnessed span;
+* `out_of_scope`: anywhere else;
+* `unknown`: the run did not establish its toolchain.
+
+A rule with no compiler condition is toolchain-independent. The consumers in
+D5 must show `extrapolated` as such and must never present it as witnessed.
+
+Widening a rule's reach is therefore a campaign question, not an editing
+question. The same abiforge operators are re-run under a matrix of compiler
+versions (for example GCC 9–15 and Clang 14–19 in pinned containers), and
+each run adds a receipt. The exporter widens the witnessed span on its own.
+A behaviour that differs between versions shows up as two rules with
+disjoint ranges, or as a refuted witness that drops a rule (D2). A refuted
+witness never silently changes a rule. The version-matrix campaign is
+slice 6.
+
+## Worked rules from existing abiforge models
+
+These examples show the rule shape against existing abiforge models. They are
+proposals, not pack entries: the `-fabi-version` and `-mabi` rules have no
+witness probe yet, so `knowledge_export` would refuse them (D2), and their
+`oracle.witnesses` stay empty until a probe is added to
+`abiforge/run/knowledge_witness.py`. The `-fshort-enums` cause is already in
+the pack as `layout.fshort-enums.enum-width`, witnessed as shown in its entry.
+
+```yaml
+- id: gcc.fabi-version.vector-mangling
+  # abiforge/model/compiler_option_interactions.py — VECTOR_SYMBOLS, minimum_cover()
+  trigger: {flag_delta: {flag: "-fabi-version", from: "3", to: ">=4",
+                          unless: "-fabi-compat-version=3"}}
+  conditions: {compiler: [{family: gcc}], platform: [elf], surface_has: [exported_vector_type_param]}
+  predicts: [FUNC_REMOVED, FUNC_ADDED]          # _Z5probeU8__vectori -> _Z5probeDv4_i
+  observable_at: ["{B,H}", "{B,D}"]              # FUNC_REMOVED's ELF floor
+  oracle: {consumer_outcome: link_failure}
+  remedy: "-fabi-compat-version=3 keeps the old mangled name as a strong alias (ELF)."
+
+- id: gcc.fabi-version.vector-mangling-with-alias
+  # same model, Profile(4, 3): the alias keeps the old export, the new name is added
+  trigger: {flag_delta: {flag: "-fabi-version", from: "3", to: ">=4",
+                          with: "-fabi-compat-version=3"}}
+  conditions: {compiler: [{family: gcc}], platform: [elf], surface_has: [exported_vector_type_param]}
+  predicts: [FUNC_ADDED]
+  observable_at: ["{B}"]
+  oracle: {consumer_outcome: none}
+
+- id: gcc.mabi.sysv-to-ms
+  # abiforge/model/machine_abi_options.py — register_result() 1234 vs 4356
+  trigger: {flag_delta: {flag: "-mabi", from: "sysv", to: "ms"}}
+  conditions: {compiler: [{family: gcc}], arch: [x86_64]}
+  predicts: [CALLING_CONVENTION_CHANGED]
+  observable_at: ["{B,D}", "{B,H,BD}"]          # {B,H} alone cannot see the flip; build data can
+  oracle: {consumer_outcome: runtime_divergence}
+  # -maccumulate-outgoing-args is witnessed as not ABI-affecting: it is recorded
+  # as a negative rule (predicts: []), so the prediction check stays quiet on it.
+
+- id: gcc.fshort-enums.enum-width
+  # abiforge/model/compiler_enum_widths.py; today's hand-written ADR-095 path
+  trigger: {flag_delta: {flag: "-fshort-enums"}}
+  conditions: {surface_has: [unfixed_enum_in_layout]}
+  predicts: [ENUM_UNDERLYING_SIZE_CHANGED, TYPE_SIZE_CHANGED]
+  observable_at: ["{B,D}"]                       # ENUM_UNDERLYING_SIZE_CHANGED needs D
+  oracle:
+    consumer_outcome: runtime_divergence
+    witnesses:                                   # as exported into pack.json
+      - {receipt: knowledge, family: gcc, version: "13.3.0", probe: fshort-enums}
+      - {receipt: knowledge, family: clang, version: "18.1.3", probe: fshort-enums}
+  remedy: "Give the enum a fixed underlying type, or keep the flag identical across releases."
+```
+
+The `-mabi` rule shows the value of `unobservable_here`. A `{B,H}` run whose
+build data shows the flag flip reports a predicted calling-convention break it
+cannot confirm. Today the same run reads clean.
+
+The predicted kinds and configurations above were checked against the current
+catalog (`ChangeKindMeta.observable_at`). D3's validator turns any later drift
+into a build failure, not a silent no-op.
+
+## Consequences
+
+* abicheck gains causes, predictions, blind spots and remedies that no other
+  checker can back with witnesses, and verdict semantics do not change.
+* abiforge gains a consumer that turns campaigns into shipped product value. A
+  campaign's receipt now feeds the pack as well as the coverage ledger.
+* A new artefact to keep fresh: CI fails when the pack and the receipts
+  disagree. Regeneration needs the abiforge toolchains, so it runs in the
+  nightly or weekly tier, and PR CI only validates the committed pack.
+* Risk: rules generalise beyond their witnessed toolchains. The witnesses'
+  `family`/`version` plus `conditions.compiler` keep each rule scoped. A rule outside its witnessed
+  range reports with `confidence: extrapolated`, never as witnessed.
+
+## Alternatives considered
+
+* **Hand-written heuristics in detectors**, today's pattern. Rejected as the
+  general mechanism: no witnesses, no freshness check, and every new cause is a
+  code change.
+* **A learned model (ML) over campaign data.** Rejected: the rules are discrete,
+  deterministic and few, and an opaque score cannot cite a witness or meet
+  "Record before disposing".
+* **Shipping the abiforge receipts themselves.** Rejected: too large, and tied
+  to campaign layout. The pack is the stable projection.
+
+## Implementation slices
+
+1. Pack schema, validator (D3 checks against the catalog and ADR-093), and an
+   empty committed pack, plus the `knowledge_export` skeleton.
+2. Migrate dual-ABI and ADR-095 (D7). Byte-identical goldens. *Done; see D7 for
+   what moved and what stays code.*
+3. Blind spots (report-only). *Done:* `policy/knowledge_blind_spots.py`
+   derives the run's evidence atoms from `evidence_tiers` and the collected
+   `layer_coverage` rows (union over both sides, so the list is a lower
+   bound), filters rules by platform, and reports each rule none of whose
+   configurations fits, with the smallest missing set. A run with no binary
+   on either side gets no section: binary causes are outside an API-level
+   comparison's scope, not blind spots of it. The decision reaches the
+   report through `report/policy_facts.py`, like every other policy fact. `knowledge` carries
+   `pack_digest` (not a separate pack version: the digest identifies the
+   rules). The arch condition is stated on the entry, not checked, because
+   the report does not yet carry the binaries' machine.
+4. Prediction check from build-data (`BD`) flag deltas and toolchain deltas.
+5. Single-version hazard lint under `--no-baseline`.
+6. Compiler-version matrix campaign in abiforge (D8): pinned toolchain
+   containers per family and version, receipts per run, witnessed spans widened
+   by the exporter.
+
+Each slice follows "Finish the workflow": it is wired through `compare` and the
+rendered report, with stored-snapshot operands, before it is claimed.

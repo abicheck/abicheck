@@ -66,6 +66,7 @@ from .policy_facts import (
     evidence_status_of,
     impact_text_for,
     kind_sets_for,
+    knowledge_for,
 )
 from .review_digest_document import (
     build_review_digest_document as build_review_digest_document,
@@ -349,6 +350,7 @@ def build_markdown_document(
         "edge_coverage": _opt_asdict(compute_edge_coverage_section(result)),
         "contract_conflicts": _opt_asdict(compute_contract_conflicts_section(result)),
         "export_resolution": result.export_resolution,
+        "knowledge": knowledge_for(result),
         "policy": asdict(compute_policy_section(result, today=resolved_today)),
         "recommendation": (
             asdict(compute_recommendation_section(result))

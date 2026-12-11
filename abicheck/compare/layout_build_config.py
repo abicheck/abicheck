@@ -42,28 +42,38 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.debug_evidence import debug_info_evidence
 from ..model.entities import EnumType, RecordType
+from ..model.knowledge import flag_spellings, load_pack
 from ..model.snapshot import AbiSnapshot
 
 __all__ = [
+    "LAYOUT_KINDS",
     "LAYOUT_SWITCHES",
+    "UNWITNESSED_LAYOUT_SWITCHES",
     "build_config_sensitive_changes",
     "layout_config_unverified",
     "short_enum_width",
 ]
 
+#: The kinds a layout-affecting option produces. A flag_delta rule in the
+#: knowledge pack that predicts one of them names a layout switch (ADR-098 D7).
+LAYOUT_KINDS: frozenset[str] = frozenset(
+    {ChangeKind.TYPE_SIZE_CHANGED.name, ChangeKind.ENUM_UNDERLYING_SIZE_CHANGED.name}
+)
+
+#: Layout switches the pack does not witness yet, listed with the reason.
+#: ``-malign-double`` only changes ``double`` alignment on 32-bit x86; the
+#: x86-64 witness campaign records it with no effect, so no rule can ship for
+#: it until an i386 toolchain witnesses it.
+UNWITNESSED_LAYOUT_SWITCHES: frozenset[str] = frozenset(
+    {"-malign-double", "-mno-align-double"}
+)
+
 #: Compile switches that change record or enum layout without the header
 #: saying so, by option name (``-fpack-struct=N`` is ``-fpack-struct``). A
-#: header parse that received one is not assuming the default.
-LAYOUT_SWITCHES: frozenset[str] = frozenset(
-    {
-        "-fpack-struct",
-        "-fshort-enums",
-        "-fno-short-enums",
-        "-mms-bitfields",
-        "-mno-ms-bitfields",
-        "-malign-double",
-        "-mno-align-double",
-    }
+#: header parse that received one is not assuming the default. Read from the
+#: witnessed knowledge pack, plus the explicit residue above.
+LAYOUT_SWITCHES: frozenset[str] = (
+    flag_spellings(load_pack(), LAYOUT_KINDS) | UNWITNESSED_LAYOUT_SWITCHES
 )
 
 
