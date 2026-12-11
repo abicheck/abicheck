@@ -354,13 +354,22 @@ def _installed_compilers() -> list:
 @pytest.mark.integration
 @pytest.mark.parametrize("compiler", _installed_compilers(), ids=lambda c: c.cc)
 def test_witness_probes_reproduce_the_committed_receipt(compiler):
-    """Every installed compiler the committed receipt ran reproduces it."""
+    """Every installed compiler the committed receipt ran reproduces it, on
+    the kind of host the receipt was taken on: an effect such as
+    ``-mms-bitfields`` belongs to the target, so a Mach-O ``gcc-13`` is not
+    the receipt's ``gcc13``."""
+    import platform
+
+    receipt = json.loads(RECEIPT.read_text(encoding="utf-8"))
+    host = {"system": platform.system(), "machine": platform.machine()}
+    if receipt["host"] != host:
+        pytest.skip(f"receipt taken on {receipt['host']}, this host is {host}")
     key = knowledge_witness.toolchain_key(compiler)
     if key is None:
         pytest.skip(f"{compiler.cc} not installed")
     committed = {
         o["probe"]: o["changed"]
-        for o in json.loads(RECEIPT.read_text(encoding="utf-8"))["observations"]
+        for o in receipt["observations"]
         if o["toolchain"] == key[0]
     }
     if not committed:
