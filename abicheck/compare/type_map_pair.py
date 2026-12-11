@@ -24,9 +24,21 @@ from __future__ import annotations
 from collections.abc import ItemsView, Iterable, Iterator, Mapping, ValuesView
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Generic, Protocol, TypeVar
+from typing import TYPE_CHECKING, Generic, Protocol, TypeVar
 
+from ..model.castxml_source_contract import PATTERN_INVENTORY
 from .qualified_name_normalization import strip_inline_abi_namespaces
+
+if TYPE_CHECKING:
+    from ..model.snapshot import AbiSnapshot
+
+
+def comparable_template_patterns(old: AbiSnapshot, new: AbiSnapshot) -> bool:
+    """Avoid inferring pattern removals when one XML dialect lacked definitions."""
+    old_native = (old.castxml_source_contracts or {}).get(PATTERN_INVENTORY) == "1"
+    new_native = (new.castxml_source_contracts or {}).get(PATTERN_INVENTORY) == "1"
+    return old_native == new_native
+
 
 # ── Type-level old/new matching (moved out of diff_types.py, PR #608) ── Generalized (PR #608 follow-up) over any entity kind that has the same bare-``name`` / optional-``qualified_name`` split — ``RecordType`` was the original motivating case, ``EnumType`` shares the identical ambiguity (two distinct enums sharing a bare leaf name in different namespaces) and the identical fix, so both are expressed as one generic implementation via the ``_QualifiedNamed`` structural protocol rather than duplicating ``TypeMap`` per entity kind.
 

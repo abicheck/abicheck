@@ -796,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     146: GenerationSpellingChange("Record constants from unnamed public enums."),
     147: GenerationSpellingChange("Read link names from regular COFF archives."),
     148: GenerationSpellingChange("Empty CastXML template tables."),
+    149: GenerationSpellingChange("Native CastXML template and header facts."),
 }

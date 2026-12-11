@@ -194,13 +194,18 @@ def _module_members(ctx: CastxmlParserContext, path: Path | None) -> dict[str, s
 def collect_source_contracts(
     ctx: CastxmlParserContext, module_input: Path | None = None
 ) -> dict[str, str] | None:
-    if not ctx.have_public_set or not source_contracts_observed(ctx.root):
+    if not ctx.have_public_set:
         return None
 
-    rows: dict[str, str] = {
-        keys.CONSTRAINT + key: value
+    rows: dict[str, str] = {}
+    if ctx.root.get("template_definitions") == "1":
+        rows[keys.PATTERN_INVENTORY] = "1"
+    if not source_contracts_observed(ctx.root):
+        return rows or None
+    rows.update(
+        (keys.CONSTRAINT + key, value)
         for key, value in (printed_constraints(ctx) or {}).items()
-    }
+    )
     ambiguous: set[str] = set()
 
     def add(facts: dict[str, str]) -> None:

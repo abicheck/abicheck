@@ -589,8 +589,6 @@ def classify_change_surface(
     all_types = unions.all_types
 
     sym = change.symbol or ""
-    # Type-level findings must not be classified via the symbol universe first: a public type such as ``Foo`` can legitimately collide with a hidden
-    # constructor/destructor/helper symbol named ``Foo``. In that case the layout change's ``symbol`` still denotes the type, so reachability decides.
     tl = change.kind.value in TYPE_LEVEL_KIND_NAMES
     type_level_finding = tl or names_a_known_type(change, sym, all_types)
 
@@ -600,13 +598,11 @@ def classify_change_surface(
         See the comment below for why this is lazy (never called for a
         finding `_classify_symbol_level` resolves on its own).
         """
-        # CodeRabbit review: this used to run unconditionally before the
-        # symbol-level early return below, forking a `c++filt` (via
-        # `demangle()`, in the mangled-owner branch) for every finding this
-        # function classifies, including an ordinary symbol-level
-        # FUNC_REMOVED/VAR_REMOVED that `_classify_symbol_level` resolves
-        # and returns from without ever consulting `candidates`. Computed
-        # lazily now, only when actually needed for `_classify_type_level`.
+        if change.kind.value == "class_template_friend_removed" and (
+            sym in all_types or sym in unions.qualified_key_union
+        ):
+            return {sym}
+        # Keep the demangler off the ordinary symbol-only classification path.
         if change.kind.value in MEMBER_LEVEL_TYPE_KIND_NAMES and "::" in sym:
             # Member-level findings are owner-qualified: ``Type::field``
             # (struct/union field) or ``Enum::member`` (enum member).

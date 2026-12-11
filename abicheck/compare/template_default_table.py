@@ -41,6 +41,7 @@ from .template_param_defaults import (
     _is_in_scope,
     _pattern_records,
 )
+from .type_map_pair import comparable_template_patterns
 
 __all__ = [
     "detect_class_template_inventory_changes",
@@ -169,18 +170,19 @@ def detect_class_template_inventory_changes(
     """A public class template added to or removed from the headers, read from
     the template-default table.
 
-    The table is the only record of an uninstantiated class template on a
-    castxml run (castxml emits no element for one), so without this an added
-    template reads as no change and a removed one, an API break, reads clean.
-    A template that either side carries as a pattern record (the clang
-    backend) is left to the type diff, so one change is reported once. A side
-    whose table is unknown (``None``) yields nothing: absent is not removed.
+    When both snapshots have comparable pattern inventories, the type diff
+    owns templates recorded as patterns. For mixed CastXML capabilities the
+    table still establishes additions and removals when known on both sides.
     """
     before_table = old.cxx_template_defaults
     after_table = new.cxx_template_defaults
     if before_table is None or after_table is None:
         return []
-    patterns = _pattern_names(old) | _pattern_names(new)
+    patterns = (
+        _pattern_names(old) | _pattern_names(new)
+        if comparable_template_patterns(old, new)
+        else set()
+    )
     # A member template of a class that is itself added or removed goes with
     # that class's own finding.
     one_sided = _class_names(old, before_table) ^ _class_names(new, after_table)
