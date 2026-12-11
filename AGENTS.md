@@ -272,6 +272,8 @@ Follow the pointer whose trigger matches your task:
   `git -c commit.gpgsign=false commit …` (never change global git config) and
   say so in your summary.
 - **Branches**: `feat/<name>` or `fix/<name>`.
+- **Release versions**: Change the package version in release preparation.
+  For extraction or resolution changes, follow [the generation rules in ADR-062 D2](docs/contribute/adr/062-project-snapshot-storage-v2.md#d2--separate-the-version-axes).
 - **Python**: 3.11+ syntax, type annotations, `from __future__ import annotations`; no line-length limit.
 - **Tests**: plain `assert`; parametrize when possible.
 - **Changelog**: a change to `abicheck/**/*.py` needs a fragment — `scriv
