@@ -655,10 +655,13 @@ def classify_coverage(
     nonpublic_keys = keys_of(nonpublic_types or ())
     kinds = frozenset(_kind_value(c) for c in change_list)
     diff_list = list(differences)
-    named |= _sentinel_successors(diff_list, change_list)
+    successors = _sentinel_successors(diff_list, change_list)
     out: list[Coverage] = []
     for diff in diff_list:
-        if entity_names(diff) & named or any(
+        entry = _typedef_map_entry(diff) if successors else None
+        if (
+            entity_names(diff) & named or (entry is not None and entry[1] in successors)
+        ) or any(
             key_matches(k, named_keys)
             for k in (*entity_keys(diff), *_type_spelling_keys(diff))
         ):

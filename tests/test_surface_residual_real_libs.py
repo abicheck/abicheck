@@ -212,3 +212,13 @@ def test_a_soname_change_is_explained_by_its_finding() -> None:
     diff = SurfaceDifference(("binary",), "elf.soname", "liba.so.1", "liba.so.2")
     assert _cov(diff, _change("soname_changed", "liba.so.2")).rule == "kind_field"
     assert _cov(diff, _change("needed_added", "libb.so")).residual
+
+
+def test_sentinel_credit_never_reaches_a_same_named_non_typedef() -> None:
+    successor = _typedef("png_libpng_version_1_6_59", added=True)
+    function = SurfaceDifference(
+        ("declarations", "functions", "png_libpng_version_1_6_59"), "", None, {}
+    )
+    sentinel = _change("typedef_version_sentinel", "png_libpng_version_1_6_58")
+    covs = classify_coverage([successor, function], [sentinel])
+    assert [c.rule for c in covs] == ["named", None]
