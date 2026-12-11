@@ -1,7 +1,7 @@
 # ADR-098: Witnessed Compatibility Knowledge — abiforge Results Ship to abicheck as Data
 
 **Date:** 2026-12-10
-**Status:** Proposed — slices 1 to 5 and cause attribution implemented. Slice 1 added the pack shape, the
+**Status:** Proposed — slices 1 to 5, cause attribution and producer-string predictions implemented. Slice 1 added the pack shape, the
 loader, catalog validation, toolchain scope and the exporter. Slice 2 added the witness
 campaign, four witnessed rules, and ADR-095's layout switches read from the pack.
 Slice 3 added report-only blind spots (`compare_report.knowledge`, schema 7.13).
@@ -407,6 +407,23 @@ into a build failure, not a silent no-op.
    `kind`+`symbol`, not `finding_id`: the id is a report-layer function.
    Report-only, like predictions. The Markdown report adds a "Probable
    causes" section listing at most five findings per cause.
+5b. Producer-string predictions and a second cause shape. *Done:* a
+   `flag_delta` prediction also fires on the switches the binaries' DWARF
+   producer strings record (`TOOLCHAIN_FLAG_DRIFT`, `WCHAR_MODEL_CHANGED`),
+   matched by the rule's `spellings` (`-fpack-struct` also matches
+   `-fpack-struct=1`); the `build_changes` entry names `DW_AT_producer`. gcc
+   writes those switches by default with `-g`, so a binary-plus-DWARF run
+   with no build data gets predictions. A predicted kind is confirmed by a
+   recorded kind whose catalog relations name it (ADR-093 D4:
+   `STRUCT_SIZE_CHANGED` confirms `TYPE_SIZE_CHANGED`). The second shape,
+   `default_visibility_hidden`, groups the `FUNC_VISIBILITY_CHANGED` and
+   `VAR_VISIBILITY_CHANGED` findings when at least two declared symbols lose
+   their export in one comparison, with the `PUBLIC_NOT_EXPORTED` and
+   `*_REMOVED_ELF_ONLY` findings on those symbols; rule
+   `symbols.default-visibility-hidden.unexported` cites the
+   `fvisibility-hidden` witness. A real gcc pair pins both, with headers and
+   with DWARF alone (`tests/test_knowledge_compare_integration.py`); one
+   deliberately hidden function is not attributed.
 6. Compiler-version matrix campaign in abiforge (D8): pinned toolchain
    containers per family and version, receipts per run, witnessed spans widened
    by the exporter.

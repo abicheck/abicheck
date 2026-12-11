@@ -395,6 +395,50 @@
     "remedy": "Mark every public function and variable with __attribute__((visibility(\"default\"))) (an export macro) before building with -fvisibility=hidden."
   },
   {
+    "id": "symbols.default-visibility-hidden.unexported",
+    "trigger": {
+      "finding_signature": {
+        "shape": "default_visibility_hidden"
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "platform": [
+        "elf"
+      ]
+    },
+    "predicts": [
+      "FUNC_VISIBILITY_CHANGED"
+    ],
+    "observable_at": [
+      "{B,H}",
+      "{B,D}"
+    ],
+    "oracle": {
+      "consumer_outcome": "link_failure",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "toolchain": "gcc13",
+          "probe": "fvisibility-hidden"
+        },
+        {
+          "receipt": "knowledge",
+          "toolchain": "clang18",
+          "probe": "fvisibility-hidden"
+        }
+      ]
+    },
+    "remedy": "The new build compiled these declared entities hidden: -fvisibility=hidden without an export macro on them, or the export macro not defined while building the library. Mark each public entity __attribute__((visibility(\"default\"))) through an export macro defined during the library build."
+  },
+  {
     "id": "cxx.fabi-version.vector-mangle",
     "trigger": {
       "flag_delta": {

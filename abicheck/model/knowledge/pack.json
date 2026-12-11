@@ -1,5 +1,5 @@
 {
-  "pack_digest": "4efb62d5965d2558",
+  "pack_digest": "b29af6f66e3fcec5",
   "rules": [
     {
       "conditions": {
@@ -667,6 +667,52 @@
             "-mms-bitfields",
             "-mno-ms-bitfields"
           ]
+        }
+      }
+    },
+    {
+      "conditions": {
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ],
+        "platform": [
+          "elf"
+        ]
+      },
+      "id": "symbols.default-visibility-hidden.unexported",
+      "observable_at": [
+        "{B,H}",
+        "{B,D}"
+      ],
+      "oracle": {
+        "consumer_outcome": "link_failure",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "gcc",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "FUNC_VISIBILITY_CHANGED"
+      ],
+      "remedy": "The new build compiled these declared entities hidden: -fvisibility=hidden without an export macro on them, or the export macro not defined while building the library. Mark each public entity __attribute__((visibility(\"default\"))) through an export macro defined during the library build.",
+      "trigger": {
+        "finding_signature": {
+          "shape": "default_visibility_hidden"
         }
       }
     },

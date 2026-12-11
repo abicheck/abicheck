@@ -210,3 +210,53 @@ def test_markdown_lists_at_most_five_findings_and_escapes_cells():
     assert "(compiler version not witnessed)" in row
     assert "fail to link" in row and "a\\|b" in row
     assert render_knowledge_section({"probable_causes": []}) == []
+
+
+# --- default_visibility_hidden ----------------------------------------------
+
+_VIS_RULE = "symbols.default-visibility-hidden.unexported"
+
+
+@pytest.mark.parametrize(
+    ("hidden", "grouped"),
+    [
+        ((), False),
+        (("f1",), False),  # one hidden function: an ordinary deliberate change
+        (("f1", "f1"), False),  # two findings, one symbol
+        (("f1", "f2"), True),
+        (("f1", "f2", "f3"), True),
+    ],
+)
+def test_visibility_shape_needs_several_declared_symbols_unexported(hidden, grouped):
+    recorded = [_change(ChangeKind.FUNC_VISIBILITY_CHANGED, s) for s in hidden]
+    groups = SHAPES["default_visibility_hidden"](recorded)
+    assert bool(groups) is grouped
+    if grouped:
+        assert {c.symbol for c in groups[0]} == set(hidden)
+
+
+def test_visibility_shape_takes_companions_on_the_same_symbols_only():
+    recorded = [
+        _change(ChangeKind.FUNC_VISIBILITY_CHANGED, "f2"),
+        _change(ChangeKind.VAR_VISIBILITY_CHANGED, "gv"),
+        _change(ChangeKind.PUBLIC_NOT_EXPORTED, "gv"),
+        _change(ChangeKind.PUBLIC_NOT_EXPORTED, "other"),
+        _change(ChangeKind.FUNC_REMOVED, "f2"),  # not a companion kind
+        _change(ChangeKind.FUNC_REMOVED_ELF_ONLY, "f2"),
+    ]
+    (group,) = SHAPES["default_visibility_hidden"](recorded)
+    assert [(c.kind, c.symbol) for c in group] == [
+        (ChangeKind.FUNC_VISIBILITY_CHANGED, "f2"),
+        (ChangeKind.VAR_VISIBILITY_CHANGED, "gv"),
+        (ChangeKind.PUBLIC_NOT_EXPORTED, "gv"),
+        (ChangeKind.FUNC_REMOVED_ELF_ONLY, "f2"),
+    ]
+
+
+def test_visibility_cause_is_elf_only():
+    recorded = [_change(ChangeKind.FUNC_VISIBILITY_CHANGED, s) for s in ("a", "b")]
+    pack = load_pack()
+    elf = [c["rule"] for c in probable_causes(pack, recorded, frozenset({"elf"}))]
+    pe = [c["rule"] for c in probable_causes(pack, recorded, frozenset({"pe"}))]
+    assert _VIS_RULE in elf
+    assert _VIS_RULE not in pe

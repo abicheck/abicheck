@@ -1699,10 +1699,14 @@ either side, where binary-level causes are out of scope rather than blind.
 
 ### Predictions vs observations (`knowledge.predictions`)
 
-When both sides carry build data and the build-data diff records a change to
-a flag the pack knows, for example `-fpack-struct` added, the report says
-which findings that change should cause and whether this comparison shows
-them (schema 7.14). The Markdown report adds a **Predictions vs
+When a comparison records a change to a flag the pack knows, for example
+`-fpack-struct` added, the report says which findings that change should
+cause and whether this comparison shows them (schema 7.14). The flag change
+is read from build data (each `build_changes` entry names the build option)
+or from the compiler switches the binaries' DWARF `DW_AT_producer` strings
+record, which gcc writes by default with `-g` (the entry's `option` is
+`DW_AT_producer` and `old`/`new` are the matching switches, `null` when
+absent). So a plain binary-plus-DWARF comparison gets predictions too. The Markdown report adds a **Predictions vs
 observations** table.
 
 ```json
@@ -1725,12 +1729,14 @@ compiler: `witnessed` (a witnessed version), `extrapolated` (declared for
 that compiler, but not run on that version) or `unknown` (the comparison
 does not know which compiler built the library). The Markdown table labels
 the last two next to the rule. A rule that does not cover the run's compiler
-gives no entry. The compare result does not yet carry the build compiler, so
-compare reports currently say `unknown`.
+gives no entry. The run's compiler is the one the new library records in its
+DWARF producer or `.comment`.
 
 Each predicted kind gets one outcome:
 
-- `confirmed`: the comparison recorded a finding of that kind.
+- `confirmed`: the comparison recorded a finding of that kind, or one the
+  catalog relates to it (`STRUCT_SIZE_CHANGED` from header evidence is the same
+  fact as `TYPE_SIZE_CHANGED`).
 - `not_observed`: the comparison could see that kind and recorded none. The
   flag changes only the types it affects, such as records with padding or
   enums without a fixed underlying type, so this does not contradict the
@@ -1765,6 +1771,15 @@ Markdown report adds a **Probable causes** section above the predictions.
   }
 ]
 ```
+
+Two causes are known. `cxx.glibcxx-dual-abi.remangle` explains a libstdc++
+dual-ABI flip: the re-mangled exports, their added twins and the `cxx11` tag
+changes. `symbols.default-visibility-hidden.unexported` explains several
+declared functions or variables losing their export in one release
+(`FUNC_VISIBILITY_CHANGED`/`VAR_VISIBILITY_CHANGED`, at least two symbols):
+the new build compiled them hidden, by `-fvisibility=hidden` without an export
+macro on them or an export macro left undefined. One hidden function is an
+ordinary deliberate change and is not attributed.
 
 `findings` lists the explained findings, the anchor finding first, whatever
 their disposition. `consumer_outcome` is what the witness showed for
