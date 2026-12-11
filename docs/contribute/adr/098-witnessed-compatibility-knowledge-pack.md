@@ -379,7 +379,14 @@ into a build failure, not a silent no-op.
    from blind spots. Not linted: the `-fshort-enums` hazard, because a
    snapshot does not record whether an enum's underlying type was written;
    members reached through a typedef or a nested record; exported functions
-   that pass these types by value.
+   that pass these types by value. A member is matched by its spelling and,
+   when the slot records which record it names (castxml's
+   `type_identities_fact`), by that record's qualified name, since castxml
+   writes the bare leaf (`vector<int>`). From DWARF alone a container member
+   is not matched: DWARF spells it `vector<int, std::allocator<int> >` with
+   no scope and no slot identity, and the resolver does not guess a template
+   from its leaf. `wchar_t` and `long double` members match from DWARF. A real
+   g++-built library pins both cells (`test_knowledge_hazards_integration.py`).
 6. Compiler-version matrix campaign in abiforge (D8): pinned toolchain
    containers per family and version, receipts per run, witnessed spans widened
    by the exporter.

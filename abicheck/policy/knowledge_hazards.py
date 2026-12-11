@@ -24,6 +24,7 @@ from collections.abc import Callable, Mapping
 
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.entities import RecordType, TypeField
 from abicheck.model.fundamental_type import (
     CV_QUALIFIER_TOKENS,
     is_fundamental_type_spelling,
@@ -36,6 +37,11 @@ from abicheck.model.name_heuristics import (
 from abicheck.model.qualified_name_split import split_top_level_scopes
 from abicheck.model.snapshot import AbiSnapshot
 from abicheck.model.specialization_spelling import specialized_template
+from abicheck.model.type_spelling_resolve import (
+    TypeResolver,
+    record_key,
+    scope_of as enclosing_scope,
+)
 from abicheck.policy.knowledge_predictions import (
     Toolchain,
     applies,
@@ -188,6 +194,24 @@ def _rule_applies(rule: Rule, snapshot: AbiSnapshot, toolchain: Toolchain) -> bo
     return not arches or snapshot_arch(snapshot) in arches
 
 
+def _field_spellings(
+    resolver: TypeResolver, record: RecordType, field: TypeField
+) -> tuple[str, ...]:
+    """The member's spelling, plus the record it names when that is proven.
+
+    castxml and DWARF spell a member by its bare leaf (``vector<int>``), not
+    ``std::vector<int>``; the record the slot names carries the qualified
+    identity, so the predicates see both.
+    """
+    fact = field.type_identities_fact
+    identities = (
+        tuple(fact.value) if fact is not None and fact.is_present and fact.value else ()
+    )
+    value = _outer_value_type(field.type)
+    resolved = resolver.resolve(value, enclosing_scope(record_key(record)), identities)
+    return (field.type,) if resolved == value else (field.type, resolved)
+
+
 #: ADR-098 D8: a scope other than ``witnessed`` is said in the finding.
 _SCOPE_NOTES: Mapping[str, str] = {
     "extrapolated": " This build's compiler version was not among the witnessed ones.",
@@ -206,6 +230,7 @@ def hazard_findings(pack: KnowledgePack, snapshot: AbiSnapshot) -> list[Change]:
         if not r.is_opaque
         and (not surface.resolvable or r.name in surface.public_types)
     ]
+    resolver = TypeResolver(snapshot.declarations.types)
     for rule in pack.rules:
         if rule.trigger_form != "surface" or not _rule_applies(
             rule, snapshot, toolchain
@@ -223,7 +248,11 @@ def hazard_findings(pack: KnowledgePack, snapshot: AbiSnapshot) -> list[Change]:
             members = [
                 f"{f.name} ({f.type})"
                 for f in record.fields
-                if any(pred(f.type) for pred in predicates)
+                if any(
+                    pred(spelling)
+                    for spelling in _field_spellings(resolver, record, f)
+                    for pred in predicates
+                )
             ]
             if not members:
                 continue

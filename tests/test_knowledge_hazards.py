@@ -26,6 +26,7 @@ from abicheck.model.build_mode_facts import (
     CompilerFamily,
 )
 from abicheck.model.elf_facts import ElfMetadata
+from abicheck.model.fact import Fact
 from abicheck.model.knowledge import load_pack
 from abicheck.policy.knowledge_hazards import (
     LIBSTDCXX_DEBUG_TEMPLATES,
@@ -334,3 +335,34 @@ def test_negative_controls_were_measured_not_errors():
             assert any(m in o["error"][0] for m in _UNSUPPORTED_OPTION_MARKERS)
         else:
             assert "with_flags" in o, o["probe"]
+
+
+@pytest.mark.parametrize(
+    ("spelling", "identity", "found"),
+    [
+        ("vector<int>", "std::vector<int>", True),  # castxml: bare leaf + slot identity
+        ("const vector<int>", "std::vector<int>", True),
+        ("vector<int>[2]", "std::vector<int>", True),
+        ("vector<int>", "mylib::vector<int>", False),  # a user template of that leaf
+        ("vector<int>", None, False),  # no proof of what the leaf names
+    ],
+)
+def test_container_spelled_as_castxml_writes_it(spelling, identity, found):
+    """castxml spells a member by its bare leaf and records the record the slot
+    names; the lint resolves the slot, never guesses from the leaf."""
+    target = identity or "std::vector<int>"
+    container = RecordType(
+        name=target.rsplit("::", 1)[-1],
+        qualified_name=target,
+        kind="class",
+        size_bits=192,
+    )
+    field = TypeField(name="tags", type=spelling, offset_bits=0)
+    if identity is not None:
+        field.type_identities_fact = Fact.present((identity,))
+    holder = RecordType(name="Opts", kind="struct", size_bits=192, fields=[field])
+    snap = _snap(holder, private=(container,))
+    rules = _rules(hazard_findings(load_pack(), snap))
+    assert (
+        ("Opts", "hazard.libstdcxx-container-in-layout.glibcxx-debug") in rules
+    ) is found
