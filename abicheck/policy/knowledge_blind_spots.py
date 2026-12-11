@@ -21,6 +21,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.observability import EvidenceConfig, EvidenceSource
 from abicheck.model.knowledge.rules import KnowledgePack
+from abicheck.policy.knowledge_causes import probable_causes
 from abicheck.policy.knowledge_predictions import (
     UNKNOWN_TOOLCHAIN,
     Toolchain,
@@ -116,12 +117,15 @@ def knowledge_section(
         return None
     platforms = run_platforms(evidence_tiers)
     spots = blind_spots(pack, evidence, platforms)
-    predicted = predictions(pack, recorded, evidence, platforms, toolchain)
-    if not spots and not predicted:
+    changes = list(recorded)
+    predicted = predictions(pack, changes, evidence, platforms, toolchain)
+    causes = probable_causes(pack, changes, platforms, toolchain)
+    if not spots and not predicted and not causes:
         return None
     return {
         "pack_digest": pack.pack_digest,
         "evidence": sorted(s.value for s in evidence),
         "blind_spots": spots,
         "predictions": predicted,
+        "probable_causes": causes,
     }

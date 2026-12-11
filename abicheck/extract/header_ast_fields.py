@@ -198,6 +198,10 @@ def _enum_using_bindings(
     root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
     if producer == "castxml" and isinstance(root, Element):
         rows = load_clang_semantics(root).enum_using_rows
+        if callable(reader := getattr(parser, "native_enum_using_rows", None)):
+            native = reader()
+            if native:
+                rows = {**(rows or {}), **native}
     elif (
         producer == "clang"
         and isinstance(root, dict)
