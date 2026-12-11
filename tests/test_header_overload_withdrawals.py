@@ -225,3 +225,24 @@ def test_deleted_replacement_cannot_accept_old_arity():
     [finding] = lost_header_overloads(snap(host, old), snap(host, new), [])
     assert finding.kind == ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED
     assert finding.entity_id == old.entity_id
+
+
+@pytest.mark.parametrize("queue_first", [True, False])
+def test_added_event_default_reaches_compare(queue_first):
+    # A header-only overload whose old side has no default still joins by
+    # identity, so a default it gains is reported as added (compatible).
+    host = pattern("int")
+    queue_old, queue_new = (pattern("queue&", "events") for _ in range(2))
+    queue_new.params[-1].default = "{}"
+    old = snap(*([queue_old, host] if queue_first else [host, queue_old]))
+    new = snap(*([queue_new, host] if queue_first else [host, queue_new]))
+    old.from_headers = new.from_headers = True
+    report = compare(old, new)
+    [finding] = [
+        c for c in report.changes if c.kind == ChangeKind.PARAM_DEFAULT_VALUE_ADDED
+    ]
+    assert finding.entity_id == queue_new.entity_id
+    assert (finding.old_value, finding.new_value) == (None, "{}")
+    assert ChangeKind.PARAM_DEFAULT_VALUE_REMOVED not in {
+        c.kind for c in report.changes
+    }

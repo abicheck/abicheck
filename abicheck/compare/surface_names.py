@@ -61,6 +61,77 @@ def _is_operator_at(name: str, i: int) -> bool:
     return not (nxt.isalnum() or nxt == "_")
 
 
+def _top_level_groups(text: str, start: int) -> list[tuple[int, int]]:
+    """``(start, end)`` of each top-level parenthesized group from *start*."""
+    groups: list[tuple[int, int]] = []
+    depth = 0
+    open_at = -1
+    for j in range(start, len(text)):
+        ch = text[j]
+        if ch == "(":
+            if depth == 0:
+                open_at = j
+            depth += 1
+        elif ch == ")" and depth:
+            depth -= 1
+            if depth == 0:
+                groups.append((open_at, j + 1))
+    return groups
+
+
+def _operator_name(text: str) -> str:
+    """An ``operator`` component without its own parameter list.
+
+    The operator's parameter list is the last top-level group; earlier
+    groups belong to the name (``operator()``) or to a conversion target
+    (``operator void (*)(int)``), so two conversions to different
+    function-pointer types stay distinct.
+    """
+    first = len(_OPERATOR)
+    rest = text[first:].lstrip()
+    if rest[:2] == "()":
+        first = len(text) - len(rest) + 2
+    groups = _top_level_groups(text, first)
+    if not groups:
+        return text
+    return text[: groups[-1][0]]
+
+
+def strip_return_type(text: str) -> str:
+    """*text* without a leading return type (``void ns::f<int>(int)``).
+
+    The Itanium mangling encodes a template function's return type, so its
+    demangled spelling opens with it. The declared name starts after the
+    last top-level space before the parameter list, unless that space
+    belongs to an ``operator`` spelling (``operator new``, ``operator int``).
+    """
+    depth = 0
+    cut = -1
+    for j, ch in enumerate(text):
+        if ch in "<(":
+            head = text[:j].rstrip()
+            if (
+                ch == "("
+                and depth == 0
+                and head[max(0, len(head) - len(_OPERATOR)) :] != _OPERATOR
+            ):
+                break
+            depth += 1
+        elif ch in ">)" and depth:
+            depth -= 1
+        elif ch == " " and depth == 0:
+            at = j - len(_OPERATOR)
+            before = text[at - 1 : at] if at > 0 else ""
+            if (
+                at >= 0
+                and text[at:j] == _OPERATOR
+                and not (before.isalnum() or before == "_")
+            ):
+                break
+            cut = j
+    return text[cut + 1 :] if cut >= 0 else text
+
+
 def name_key(name: str) -> NameKey:
     """Top-level ``::`` components of *name*, template arguments kept.
 
@@ -77,8 +148,7 @@ def name_key(name: str) -> NameKey:
     while i < n:
         ch = name[i]
         if depth == 0 and not current and _is_operator_at(name, i):
-            end = name.find("(", i + len(_OPERATOR) + 1)
-            current.append(name[i : end if end >= 0 else n])
+            current.append(_operator_name(name[i:]))
             break
         if depth == 0 and ch == "(":
             if current:

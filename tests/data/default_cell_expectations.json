@@ -507,10 +507,12 @@
  },
  "default_argument_added|cxx_more": {
   "any_of": [],
-  "expected": [],
+  "expected": [
+   "PARAM_DEFAULT_VALUE_ADDED"
+  ],
   "observable": true,
   "verdict_max": "COMPATIBLE",
-  "verdict_min": "NO_CHANGE"
+  "verdict_min": "COMPATIBLE"
  },
  "destructor_became_nonvirtual|cxx_more": {
   "any_of": [
