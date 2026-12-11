@@ -50,6 +50,9 @@ from abicheck.compare.surface_delta import (  # noqa: E402
     SurfaceDifference,
     surface_differences,
 )
+from abicheck.compare.template_instance_absence import (  # noqa: E402
+    TemplateInstanceAbsence,
+)
 from abicheck.model.stdlib_surface import stdlib_namespaces_excluded  # noqa: E402
 from abicheck.policy.public_surface_closure import resolve_public_surface  # noqa: E402
 from abicheck.serialization import load_snapshot  # noqa: E402
@@ -67,6 +70,17 @@ class PairResult:
     by_rule: Counter[str] = field(default_factory=Counter)
     unexplained: list[SurfaceDifference] = field(default_factory=list)
     error: str | None = None
+
+
+def uninstantiated_specializations(old: Any, new: Any) -> set[str]:
+    """Old specializations the compare pipeline does not call removed
+    (``TemplateInstanceAbsence``), by canonical identity."""
+    absence = TemplateInstanceAbsence(new, old)
+    return {
+        rec.qualified_name or rec.name
+        for rec in old.declarations.types
+        if absence.specialization_vanished(rec)
+    }
 
 
 def reachability_scoping_available(surfaces: Any) -> bool:
@@ -131,6 +145,7 @@ def measure(name: str, old_path: Path, new_path: Path) -> PairResult:
         exclude_stdlib_namespaces=excl,
         typedef_surface=aliases,
         nonpublic_types=nonpublic_types,
+        uninstantiated_specializations=uninstantiated_specializations(old, new),
     ):
         if cov.explained:
             result.explained += 1
