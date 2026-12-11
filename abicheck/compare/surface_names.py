@@ -33,13 +33,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from abicheck.model.integer_literal_spelling import without_integer_literal_suffixes
-
 NameKey = tuple[str, ...]
 
 _TIGHT = frozenset("<>,*&()[]:")
-#: An integer literal's type suffix (``1ul``): a demangler spells a
-#: non-type template argument with it, a declaration spells it bare.
 _OPERATOR = "operator"
 
 
@@ -54,7 +50,7 @@ def _normalize(component: str) -> str:
             if prev in _TIGHT or nxt in _TIGHT:
                 continue
         out.append(ch)
-    return without_integer_literal_suffixes("".join(out))
+    return "".join(out)
 
 
 def _is_operator_at(name: str, i: int) -> bool:

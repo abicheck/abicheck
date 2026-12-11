@@ -596,7 +596,8 @@ def _sentinel_successors(
     differences: list[SurfaceDifference], changes: list[Any]
 ) -> frozenset[str]:
     """Added version-stamped typedefs a ``typedef_version_sentinel`` rotation
-    already reports: the finding names only the removed sentinel, but the
+    already reports -- typedef-map entries only: the finding names only the
+    removed sentinel, but the
     rotation it records is both halves -- the same pairing
     ``compare.typedef_additions`` uses to withhold ``typedef_added``."""
     rotated = [
@@ -608,15 +609,16 @@ def _sentinel_successors(
         return frozenset()
     out: set[str] = set()
     for diff in differences:
-        if diff.old is not None:
+        entry = _typedef_map_entry(diff)
+        if entry is None or diff.old is not None:
             continue
-        for name in entity_names(diff):
-            bare = name.rsplit("::", 1)[-1]
-            if any(
-                TYPEDEF_VERSION_STAMP.confirmed(gone, (gone, frozenset({bare})))
-                for gone in rotated
-            ):
-                out.add(name)
+        name = entry[1]
+        bare = name.rsplit("::", 1)[-1]
+        if any(
+            TYPEDEF_VERSION_STAMP.confirmed(gone, (gone, frozenset({bare})))
+            for gone in rotated
+        ):
+            out.add(name)
     return frozenset(out)
 
 

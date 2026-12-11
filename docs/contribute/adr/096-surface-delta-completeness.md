@@ -344,14 +344,15 @@ public headers, castxml):
 | spdlog | 1.16.0 → 1.17.0 | 20 | 2 | 1 |
 
 Closed classes: records sharing one identity key are compared as a
-multiset instead of the last one winning (oneTBB); integer-literal
-suffixes (`1ul` / `1`) no longer split a template name, and a
+multiset instead of the last one winning (oneTBB); a
 compiler-generated member is owned by its parameter's header spelling of
 the record (fmt, oneTBB); an unexported or placeholder member of a record
 the public-surface closure does not reach is `outside_public_surface`
 (fmt); a change to `noexcept_unobserved` is `evidence_collection_changed`
 (fmt); a `typedef_version_sentinel` rotation explains its successor
-typedef as well (libpng). The catalog residual is unchanged (11).
+typedef's own map entries as well (libpng). Integer-literal suffixes
+are deliberately *not* normalized in name keys: for `template<auto N>`,
+`Tag<1>` and `Tag<1u>` are distinct specializations. The catalog residual is unchanged (11).
 
 The fmt remainder is the removal of a non-exported inline function
 template instance in `fmt::detail` (`to_unsigned<long long>`): a free

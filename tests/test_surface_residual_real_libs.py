@@ -11,7 +11,6 @@ import pytest
 
 from abicheck.compare.surface_coverage import classify_coverage
 from abicheck.compare.surface_delta import SurfaceDifference, surface_differences
-from abicheck.compare.surface_names import name_key
 
 
 def _doc(funcs: list[dict]) -> dict:
@@ -63,24 +62,6 @@ def test_a_change_among_same_key_records_is_reported_once(
 ) -> None:
     diffs = surface_differences(_doc(_DUP), _doc(new))
     assert {d.entity[-1] for d in diffs} == changed
-
-
-# --- Integer-literal spelling in template arguments ------------------------
-
-
-@pytest.mark.parametrize(
-    ("a", "b", "same"),
-    [
-        ("ns::tag<end, 1ul>", "ns::tag<end, 1>", True),
-        ("ns::tag<2ULL>", "ns::tag<2>", True),
-        ("ns::tag<3u>", "ns::tag<3l>", True),
-        ("ns::tag<1>", "ns::tag<2>", False),
-        ("ns::v1ul", "ns::v1", False),  # a suffix only after a literal
-        ("ns::tag<x1ul>", "ns::tag<x1>", False),
-    ],
-)
-def test_integer_suffixes_do_not_split_a_name(a: str, b: str, same: bool) -> None:
-    assert (name_key(a) == name_key(b)) is same
 
 
 # --- A compiler-generated member spelled with its header-side owner (fmt) --
@@ -171,10 +152,10 @@ def test_noexcept_evidence_availability_is_an_evidence_change(
 # --- A version-sentinel rotation explains both halves (libpng) -------------
 
 
-def _typedef(name: str, *, added: bool) -> SurfaceDifference:
+def _typedef(name: str, *, added: bool, table: str = "typedefs") -> SurfaceDifference:
     return SurfaceDifference(
-        ("declarations", "typedefs", name),
-        "",
+        ("declarations",),
+        f"{table}.{name}",
         None if added else "char*",
         "char*" if added else None,
     )
@@ -192,6 +173,31 @@ def _typedef(name: str, *, added: bool) -> SurfaceDifference:
         (_typedef("png_libpng_version_1_6_57", added=False), None),
         # a name outside the version pattern
         (_typedef("png_libpng_extra", added=True), None),
+        # the successor's fact tables follow its typedef
+        (
+            _typedef(
+                "png_libpng_version_1_6_59", added=True, table="typedef_abi_facts"
+            ),
+            "named",
+        ),
+        (
+            _typedef(
+                "png_libpng_version_1_6_59",
+                added=True,
+                table="extensions.abicheck.typedef_origins",
+            ),
+            "named",
+        ),
+        # an added entity that is not a typedef never borrows the rotation
+        (
+            SurfaceDifference(
+                ("declarations", "functions", "png_libpng_version_1_6_59"),
+                "",
+                None,
+                {},
+            ),
+            None,
+        ),
     ],
 )
 def test_a_sentinel_rotation_explains_its_successor(
@@ -206,23 +212,3 @@ def test_a_soname_change_is_explained_by_its_finding() -> None:
     diff = SurfaceDifference(("binary",), "elf.soname", "liba.so.1", "liba.so.2")
     assert _cov(diff, _change("soname_changed", "liba.so.2")).rule == "kind_field"
     assert _cov(diff, _change("needed_added", "libb.so")).residual
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("tag<end,1ul>", "tag<end,1>"),
-        ("tag<2ULL,3u,4L>", "tag<2,3,4>"),
-        ("v1ul::x", "v1ul::x"),  # part of an identifier
-        ("tag<1.5l>", "tag<1.5l>"),  # a floating literal
-        ("tag<0x10ul>", "tag<0x10ul>"),  # hex is left as spelled
-        ("tag<12>", "tag<12>"),
-    ],
-)
-def test_integer_literal_suffix_spelling(text: str, expected: str) -> None:
-    from abicheck.model.integer_literal_spelling import (
-        without_integer_literal_suffixes as f,
-    )
-
-    assert f(text) == expected
-    assert f(f(text)) == f(text)
