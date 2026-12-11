@@ -34,12 +34,13 @@ _SIZEOF_MAIN = '#include <stdio.h>\n{decl}\nint main(void) {{ printf("%zu", size
 
 @dataclass(frozen=True)
 class SizeProbe:
-    """``sizeof(expr)`` with and without *flags*."""
+    """``sizeof(expr)`` with and without *flags*, compiled as C or C++."""
 
     id: str
     flags: tuple[str, ...]
     decl: str
     expr: str
+    cxx: bool = False
 
 
 @dataclass(frozen=True)
@@ -52,7 +53,19 @@ class MangleProbe:
     marker: str
 
 
-PROBES: tuple[SizeProbe | MangleProbe, ...] = (
+@dataclass(frozen=True)
+class ExportProbe:
+    """Whether a shared library exports *marker* with and without *flags*."""
+
+    id: str
+    flags: tuple[str, ...]
+    source: str
+    marker: str
+
+
+Probe = SizeProbe | MangleProbe | ExportProbe
+
+PROBES: tuple[Probe, ...] = (
     SizeProbe(
         "fpack-struct", ("-fpack-struct",), "struct S { char c; int i; };", "struct S"
     ),
@@ -75,6 +88,37 @@ PROBES: tuple[SizeProbe | MangleProbe, ...] = (
         "#include <string>\nvoid probe(std::string) {}\n",
         "__cxx11",
     ),
+    SizeProbe(
+        "fshort-wchar",
+        ("-fshort-wchar",),
+        "#include <stddef.h>\nstruct S { wchar_t w; };",
+        "struct S",
+    ),
+    SizeProbe(
+        "mlong-double-64",
+        ("-mlong-double-64",),
+        "struct S { long double d; };",
+        "struct S",
+    ),
+    SizeProbe(
+        "glibcxx-debug",
+        ("-D_GLIBCXX_DEBUG",),
+        "#include <vector>\nstruct S { std::vector<int> v; };",
+        "S",
+        cxx=True,
+    ),
+    ExportProbe(
+        "fvisibility-hidden",
+        ("-fvisibility=hidden",),
+        "int probe_api(void) { return 1; }\n",
+        "probe_api",
+    ),
+    MangleProbe(
+        "fabi-version-vector",
+        ("-fabi-version=2",),
+        "typedef int v4si __attribute__((vector_size(16)));\nvoid probe(v4si) {}\n",
+        "U8__vector",
+    ),
 )
 
 
@@ -85,7 +129,7 @@ def _run(cmd: list[str], cwd: Path) -> str:
 
 
 def _sizeof(cc: str, probe: SizeProbe, flags: tuple[str, ...], work: Path) -> int:
-    src = work / "probe.c"
+    src = work / ("probe.cc" if probe.cxx else "probe.c")
     src.write_text(
         _SIZEOF_MAIN.format(decl=probe.decl, expr=probe.expr), encoding="utf-8"
     )
@@ -105,20 +149,51 @@ def _symbols(
     return sorted(line.split()[-1] for line in out.splitlines() if " T " in line)
 
 
-def observe(family: str, probe: SizeProbe | MangleProbe) -> dict[str, object]:
+def _exports(cc: str, probe: ExportProbe, flags: tuple[str, ...], work: Path) -> bool:
+    src = work / "probe.c"
+    src.write_text(probe.source, encoding="utf-8")
+    lib = work / "libprobe.so"
+    _run([cc, *flags, "-shared", "-fPIC", "-o", str(lib), str(src)], work)
+    out = _run(["nm", "-D", "--defined-only", str(lib)], work)
+    return any(line.split()[-1] == probe.marker for line in out.splitlines())
+
+
+def _measure(family: str, probe: Probe, flags: tuple[str, ...], work: Path) -> object:
     cc, cxx = FAMILIES[family]
+    if isinstance(probe, SizeProbe):
+        return _sizeof(cxx if probe.cxx else cc, probe, flags, work)
+    if isinstance(probe, ExportProbe):
+        return _exports(cc, probe, flags, work)
+    return _symbols(cxx, probe, flags, work)
+
+
+def _changed(probe: Probe, base: object, with_flags: object) -> bool:
+    if isinstance(probe, MangleProbe):
+        assert isinstance(base, list) and isinstance(with_flags, list)
+        return any(probe.marker in s for s in base) != any(
+            probe.marker in s for s in with_flags
+        )
+    return base != with_flags
+
+
+def observe(family: str, probe: Probe) -> dict[str, object]:
+    """One probe on one compiler. A compiler that rejects the option is recorded
+    with its error and ``changed: false``, so no rule can cite it as a witness."""
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        if isinstance(probe, SizeProbe):
-            base, with_flags = (_sizeof(cc, probe, f, work) for f in ((), probe.flags))
-            changed = base != with_flags
-        else:
-            base, with_flags = (
-                _symbols(cxx, probe, f, work) for f in ((), probe.flags)
-            )
-            changed = any(probe.marker in s for s in base) != any(
-                probe.marker in s for s in with_flags
-            )
+        base = _measure(family, probe, (), work)
+        try:
+            with_flags = _measure(family, probe, probe.flags, work)
+        except subprocess.CalledProcessError as exc:
+            return {
+                "probe": probe.id,
+                "family": family,
+                "flags": list(probe.flags),
+                "default": base,
+                "error": (exc.stderr or "").strip().splitlines()[-1:],
+                "changed": False,
+            }
+        changed = _changed(probe, base, with_flags)
     return {
         "probe": probe.id,
         "family": family,

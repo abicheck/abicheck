@@ -1,6 +1,101 @@
 {
-  "pack_digest": "3ce008533c7a491c",
+  "pack_digest": "d60c5ce3445094e7",
   "rules": [
+    {
+      "conditions": {
+        "compiler": [
+          {
+            "family": "gcc"
+          }
+        ],
+        "platform": [
+          "elf"
+        ]
+      },
+      "id": "cxx.fabi-version.vector-mangle",
+      "observable_at": [
+        "{B,D}",
+        "{B,H}"
+      ],
+      "oracle": {
+        "consumer_outcome": "link_failure",
+        "witnesses": [
+          {
+            "family": "gcc",
+            "probe": "fabi-version-vector",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "FUNC_ADDED",
+        "FUNC_REMOVED"
+      ],
+      "remedy": "Keep -fabi-version identical across releases; for an intended change, use -fabi-compat-version so GCC also emits the old mangled names as aliases.",
+      "trigger": {
+        "flag_delta": {
+          "build_options": [
+            "-fabi-version"
+          ],
+          "flag": "-fabi-version",
+          "spellings": [
+            "-fabi-version"
+          ]
+        }
+      }
+    },
+    {
+      "conditions": {
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ],
+        "platform": [
+          "elf"
+        ]
+      },
+      "id": "cxx.glibcxx-debug.container-layout",
+      "observable_at": [
+        "{B,D}"
+      ],
+      "oracle": {
+        "consumer_outcome": "runtime_divergence",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "TYPE_SIZE_CHANGED"
+      ],
+      "remedy": "Ship release builds without _GLIBCXX_DEBUG, or keep standard containers out of public types; library and consumers must agree on it.",
+      "trigger": {
+        "flag_delta": {
+          "build_options": [
+            "define:_GLIBCXX_DEBUG"
+          ],
+          "flag": "-D_GLIBCXX_DEBUG",
+          "spellings": [
+            "-D_GLIBCXX_DEBUG"
+          ]
+        }
+      }
+    },
     {
       "conditions": {
         "compiler": [
@@ -150,6 +245,112 @@
     },
     {
       "conditions": {
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ]
+      },
+      "id": "layout.fshort-wchar.wchar-size",
+      "observable_at": [
+        "{B,D}"
+      ],
+      "oracle": {
+        "consumer_outcome": "runtime_divergence",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "TYPE_SIZE_CHANGED"
+      ],
+      "remedy": "Keep -fshort-wchar identical across releases and consumers, or use char16_t/char32_t in the public API instead of wchar_t.",
+      "trigger": {
+        "flag_delta": {
+          "build_options": [
+            "-fshort-wchar",
+            "-fno-short-wchar"
+          ],
+          "flag": "-fshort-wchar",
+          "spellings": [
+            "-fshort-wchar",
+            "-fno-short-wchar"
+          ]
+        }
+      }
+    },
+    {
+      "conditions": {
+        "arch": [
+          "x86_64"
+        ],
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ]
+      },
+      "id": "layout.mlong-double-64.long-double-size",
+      "observable_at": [
+        "{B,D}"
+      ],
+      "oracle": {
+        "consumer_outcome": "runtime_divergence",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "gcc",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "LONG_DOUBLE_ABI_CHANGED",
+        "TYPE_SIZE_CHANGED"
+      ],
+      "remedy": "Do not change the long double format of a released library; keep long double out of the public API or pin the -mlong-double option.",
+      "trigger": {
+        "flag_delta": {
+          "build_options": [
+            "-mlong-double-64",
+            "-mlong-double-80",
+            "-mlong-double-128"
+          ],
+          "flag": "-mlong-double-64",
+          "spellings": [
+            "-mlong-double-64",
+            "-mlong-double-80",
+            "-mlong-double-128"
+          ]
+        }
+      }
+    },
+    {
+      "conditions": {
         "arch": [
           "x86_64"
         ],
@@ -198,6 +399,59 @@
           "spellings": [
             "-mms-bitfields",
             "-mno-ms-bitfields"
+          ]
+        }
+      }
+    },
+    {
+      "conditions": {
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ],
+        "platform": [
+          "elf"
+        ]
+      },
+      "id": "symbols.fvisibility-hidden.exports",
+      "observable_at": [
+        "{B,D}",
+        "{B,H}"
+      ],
+      "oracle": {
+        "consumer_outcome": "link_failure",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "gcc",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          }
+        ]
+      },
+      "predicts": [
+        "FUNC_REMOVED"
+      ],
+      "remedy": "Mark every public function and variable with __attribute__((visibility(\"default\"))) (an export macro) before building with -fvisibility=hidden.",
+      "trigger": {
+        "flag_delta": {
+          "build_options": [
+            "-fvisibility"
+          ],
+          "flag": "-fvisibility=hidden",
+          "spellings": [
+            "-fvisibility=hidden",
+            "-fvisibility=default"
           ]
         }
       }

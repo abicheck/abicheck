@@ -10,3 +10,9 @@
   type surfaced) or `unobservable_here` (with the evidence to add). A
   suppressed flag change still triggers its prediction. Report-only: findings,
   verdict and exit code are unchanged.
+- **Knowledge pack: five more witnessed rules (ADR-098).** gcc 13 and clang 18
+  probes now witness `-fshort-wchar`, `-mlong-double-64`, `-D_GLIBCXX_DEBUG`,
+  `-fvisibility=hidden` (exports vanish) and, on gcc, `-fabi-version`
+  (vector mangling). Their predictions, blind spots and remedies appear in the
+  compare report, and a header parse given one of the three layout switches is
+  no longer reported as `layout_build_config_unverified`.

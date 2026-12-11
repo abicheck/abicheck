@@ -334,6 +334,25 @@ into a build failure, not a silent no-op.
    header-parse artifacts do not confirm. `toolchain_delta` and the
    `.comment`/`DW_AT_producer` triggers are not built: no witnessed rule uses
    them yet, and slice 6 is what would produce one.
+
+   *Pack expansion (with slice 4).* `knowledge_witness` gained C++ size
+   probes, shared-library export probes, and records a compiler that rejects
+   an option with its error and `changed: false`. Five rules joined the pack,
+   each witnessed on gcc 13.3 and clang 18.1 unless noted:
+
+   | Rule | Witness | Predicts |
+   |---|---|---|
+   | `layout.fshort-wchar.wchar-size` | `sizeof(wchar_t)` 4 → 2 | `TYPE_SIZE_CHANGED` |
+   | `layout.mlong-double-64.long-double-size` (x86_64) | `sizeof(long double)` 16 → 8 | `LONG_DOUBLE_ABI_CHANGED`, `TYPE_SIZE_CHANGED` |
+   | `cxx.glibcxx-debug.container-layout` (ELF) | `sizeof(std::vector<int>)` 24 → 56 | `TYPE_SIZE_CHANGED` |
+   | `symbols.fvisibility-hidden.exports` (ELF) | `probe_api` leaves the dynamic symbol table | `FUNC_REMOVED` |
+   | `cxx.fabi-version.vector-mangle` (ELF, gcc only) | `-fabi-version=2` adds `_Z5probeU8__vectori`; clang rejects the option | `FUNC_ADDED`, `FUNC_REMOVED` |
+
+   The three layout rules extend ADR-095's `LAYOUT_SWITCHES` by derivation
+   (`-fshort-wchar`, `-mlong-double-*`, `-D_GLIBCXX_DEBUG`): a header parse
+   that received one does not assume the default layout, so it is no longer
+   reported as layout-unverified. This is the intended effect of reading the
+   list from witnessed data.
 5. Single-version hazard lint under `--no-baseline`.
 6. Compiler-version matrix campaign in abiforge (D8): pinned toolchain
    containers per family and version, receipts per run, witnessed spans widened

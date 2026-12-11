@@ -45,8 +45,42 @@ RECEIPT = (
 )
 
 
-def test_layout_switches_are_unchanged_by_the_migration():
-    assert LAYOUT_SWITCHES == PRE_MIGRATION_LAYOUT_SWITCHES
+#: Switches added once their layout effect was witnessed (ADR-098 slice 4
+#: expansion): a header parse that received one is not assuming the default
+#: layout either, so it must not be reported as layout-unverified.
+NEWLY_WITNESSED_LAYOUT_SWITCHES = frozenset(
+    {
+        "-fshort-wchar",
+        "-fno-short-wchar",
+        "-mlong-double-64",
+        "-mlong-double-80",
+        "-mlong-double-128",
+        "-D_GLIBCXX_DEBUG",
+    }
+)
+
+
+def test_layout_switches_keep_the_migrated_set_and_add_only_witnessed_ones():
+    assert LAYOUT_SWITCHES == (
+        PRE_MIGRATION_LAYOUT_SWITCHES | NEWLY_WITNESSED_LAYOUT_SWITCHES
+    )
+
+
+@pytest.mark.parametrize(
+    "arg",
+    ["-fshort-wchar", "-mlong-double-64", "-D_GLIBCXX_DEBUG", "-D_GLIBCXX_DEBUG=1"],
+)
+def test_a_header_parse_given_a_newly_witnessed_switch_is_not_layout_unverified(arg):
+    from abicheck.compare.layout_build_config import layout_config_unverified
+    from abicheck.model import AbiSnapshot
+
+    def snap(args: tuple[str, ...]) -> AbiSnapshot:
+        return AbiSnapshot(
+            library="l", version="1", from_headers=True, ast_compile_args=args
+        )
+
+    assert layout_config_unverified(snap(()), snap(()))
+    assert not layout_config_unverified(snap((arg,)), snap(()))
 
 
 def test_every_layout_switch_is_witnessed_or_listed_as_residue():

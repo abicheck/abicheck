@@ -66,6 +66,66 @@
     },
     {
       "changed": true,
+      "default": 4,
+      "family": "gcc",
+      "flags": [
+        "-fshort-wchar"
+      ],
+      "probe": "fshort-wchar",
+      "toolchain": "gcc13",
+      "with_flags": 2
+    },
+    {
+      "changed": true,
+      "default": 16,
+      "family": "gcc",
+      "flags": [
+        "-mlong-double-64"
+      ],
+      "probe": "mlong-double-64",
+      "toolchain": "gcc13",
+      "with_flags": 8
+    },
+    {
+      "changed": true,
+      "default": 24,
+      "family": "gcc",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug",
+      "toolchain": "gcc13",
+      "with_flags": 56
+    },
+    {
+      "changed": true,
+      "default": true,
+      "family": "gcc",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "fvisibility-hidden",
+      "toolchain": "gcc13",
+      "with_flags": false
+    },
+    {
+      "changed": true,
+      "default": [
+        "_Z5probeDv4_i"
+      ],
+      "family": "gcc",
+      "flags": [
+        "-fabi-version=2"
+      ],
+      "probe": "fabi-version-vector",
+      "toolchain": "gcc13",
+      "with_flags": [
+        "_Z5probeDv4_i",
+        "_Z5probeU8__vectori"
+      ]
+    },
+    {
+      "changed": true,
       "default": 8,
       "family": "clang",
       "flags": [
@@ -122,6 +182,65 @@
       "with_flags": [
         "_Z5probeSs"
       ]
+    },
+    {
+      "changed": true,
+      "default": 4,
+      "family": "clang",
+      "flags": [
+        "-fshort-wchar"
+      ],
+      "probe": "fshort-wchar",
+      "toolchain": "clang18",
+      "with_flags": 2
+    },
+    {
+      "changed": true,
+      "default": 16,
+      "family": "clang",
+      "flags": [
+        "-mlong-double-64"
+      ],
+      "probe": "mlong-double-64",
+      "toolchain": "clang18",
+      "with_flags": 8
+    },
+    {
+      "changed": true,
+      "default": 24,
+      "family": "clang",
+      "flags": [
+        "-D_GLIBCXX_DEBUG"
+      ],
+      "probe": "glibcxx-debug",
+      "toolchain": "clang18",
+      "with_flags": 56
+    },
+    {
+      "changed": true,
+      "default": true,
+      "family": "clang",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "fvisibility-hidden",
+      "toolchain": "clang18",
+      "with_flags": false
+    },
+    {
+      "changed": false,
+      "default": [
+        "_Z5probeDv4_i"
+      ],
+      "error": [
+        "clang++: error: unknown argument: '-fabi-version=2'"
+      ],
+      "family": "clang",
+      "flags": [
+        "-fabi-version=2"
+      ],
+      "probe": "fabi-version-vector",
+      "toolchain": "clang18"
     }
   ],
   "toolchains": {
