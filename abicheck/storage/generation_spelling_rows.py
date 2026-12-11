@@ -797,4 +797,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     145: GenerationSpellingChange("Deduction guide details and standalone SPIR-V."),
     146: GenerationSpellingChange("Record constants from unnamed public enums."),
     147: GenerationSpellingChange("Read link names from regular COFF archives."),
+    148: GenerationSpellingChange("Re-dump for empty CastXML template tables."),
 }
