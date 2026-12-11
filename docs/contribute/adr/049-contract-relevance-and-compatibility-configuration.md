@@ -1117,7 +1117,10 @@ the following:
    Two or more candidate specializations select none.
 3. The export is an accessible (public or protected) member of that selected
    specialization, by exact name. Private members and sibling
-   specializations stay out.
+   specializations stay out. The witness collector currently records
+   constructors, destructors and ordinary member functions; an exported
+   conversion operator (`CXXConversionDecl`) of the selected base is not
+   yet witnessed.
 4. The binary exports the name.
 
 The witness is a stored snapshot fact (`witnessed_base_members` for Clang,
