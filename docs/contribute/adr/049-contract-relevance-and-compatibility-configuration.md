@@ -1107,7 +1107,10 @@ the following:
 
 1. A public, non-internal class template whose template parameters all have
    defaults publicly derives from a specialization of a template in an
-   internal namespace.
+   internal namespace. The default probe currently samples only templates
+   whose parameters are all non-pack *type* parameters, and only bases whose
+   arguments name those parameters: a non-type parameter
+   (`template<int N = 3> struct D : detail::B<N> {}`) is not sampled.
 2. The compiler, instantiating the public template with its defaults,
    selects that specialization as the base. The base is identified from the
    compiler's own instantiation: through a member alias of the public
@@ -1119,8 +1122,8 @@ the following:
    specialization, by exact name. Private members and sibling
    specializations stay out. The witness collector currently records
    constructors, destructors and ordinary member functions; an exported
-   conversion operator (`CXXConversionDecl`) of the selected base is not
-   yet witnessed.
+   conversion operator (`CXXConversionDecl`) or public static data member
+   (`VarDecl`) of the selected base is not yet witnessed.
 4. The binary exports the name.
 
 The witness is a stored snapshot fact (`witnessed_base_members` for Clang,

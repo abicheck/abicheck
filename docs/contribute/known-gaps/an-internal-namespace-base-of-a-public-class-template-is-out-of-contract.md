@@ -15,7 +15,7 @@ Index: [Known gaps](../known-gaps.md)
 specialization, with or without a member alias naming the base, provided
 that without an alias the probe holds exactly one complete specialization of
 the base template: two or more select none, the default one included. The
-rule is ADR-049's 2026-12-11 amendment. Exported conversion operators of the
+rule is ADR-049's 2026-12-11 amendment. Exported conversion operators and static data members of the
 base are not yet witnessed. Other specialization shapes still depend on
 available evidence.
 
