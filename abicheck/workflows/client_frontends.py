@@ -83,16 +83,18 @@ def resolve_client_libraries(client: ClientProfile) -> dict[str, ResolvedLibrary
     except ProfileSelectionError as exc:
         raise BundleFactsLibraryOverridesError(str(exc)) from exc
     profiles = release_header_profiles(client.config) if selected else {}
-    # The workers pass the config's own compile context as the base every
-    # profile applies to; start from the same base here.
-    base = CompileContext(
-        gcc_path=config.compile_compiler
-        if config.compile_compiler and not config.compile_compiler.endswith("-")
-        else None,
-        gcc_prefix=config.compile_compiler
-        if config.compile_compiler and config.compile_compiler.endswith("-")
-        else None,
-        frontend=config.compile_frontend or "auto",
+    # The workers pass the config's own resolved compile context as the base
+    # every profile applies to (the dump gets ``--config`` explicitly); resolve
+    # the same base here so compiler, prefix, options and sysroot match.
+    from .compile_config import resolve_compile_context
+
+    base, _ = resolve_compile_context(
+        sysroot=None,
+        nostdinc=False,
+        header_backend="auto",
+        includes=(),
+        build_config=client.config,
+        config_explicit=True,
     )
     resolved = {}
     for library, spec in sorted(config.release_libraries.items()):

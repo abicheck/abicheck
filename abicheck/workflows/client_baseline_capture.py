@@ -171,20 +171,23 @@ def capture_client_baselines(
 def _require_headers(
     client: ClientProfile, plan: Mapping[str, ResolvedLibrary], sdk: Path
 ) -> None:
+    # The release dump expands header inputs with expand_header_inputs; apply
+    # the same contract here so preflight and dump cannot disagree (a missing
+    # path, or a directory with no supported header file, is refused).
+    from abicheck.dry_run_estimate import expand_header_inputs
+    from abicheck.errors import ValidationError
+
     for item in plan.values():
         for header in item.headers:
             path = Path(header)
             path = path if path.is_absolute() else sdk / path
-            # A header directory is accepted as a release dump expands it,
-            # provided it holds at least one file.
-            present = path.is_file() or (
-                path.is_dir() and any(p.is_file() for p in path.rglob("*"))
-            )
-            if not present:
+            try:
+                expand_header_inputs([path])
+            except ValidationError as exc:
                 raise BaselineCaptureError(
                     f"client {client.name}, library {item.library}: "
-                    f"required header {header} is missing from {sdk}"
-                )
+                    f"required header {header} is missing from {sdk} ({exc})"
+                ) from exc
 
 
 def _capture_key(
@@ -343,9 +346,15 @@ def _has_header_declarations(
             if any(resolved == r or resolved.is_relative_to(r) for r in roots):
                 return True
     # A typedef-only header records its declarations in the typedef maps,
-    # which carry no location; the exclusion check above already proves no
-    # required header was dropped.
-    return bool(getattr(declarations, "typedefs", None))
+    # which carry no location. Count only a typedef whose recorded origin is
+    # one of the provided public headers (ADR-015), never one from a system
+    # or private header. The required headers are parsed as one translation
+    # unit, so a header absent from the exclusion records (checked above)
+    # was part of that parse.
+    from abicheck.model.vocabulary import ScopeOrigin
+
+    origins = getattr(snapshot, "typedef_origins", None) or {}
+    return any(origin == ScopeOrigin.PUBLIC_HEADER for origin in origins.values())
 
 
 def _resolve(raw: str, sdk: Path | None) -> Path:

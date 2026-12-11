@@ -26,6 +26,7 @@ from abicheck.frontends.cli.project_capture_baselines import (
 from abicheck.model import AbiSnapshot
 from abicheck.model.bundle_facts import BundleFacts
 from abicheck.model.declarations import Function
+from abicheck.model.vocabulary import ScopeOrigin
 from abicheck.serialization import save_bundle_facts
 from abicheck.workflows import (
     client_baseline_capture as capture,
@@ -566,10 +567,14 @@ def test_header_directory_input_is_accepted_but_empty_one_is_not(ws, monkeypatch
     (sdk / "inc").mkdir()
     monkeypatch.setattr(capture, "_dump", _fake_dump(sdk))
     spec = load_client_matrix(root / "m.yml", require_baselines=False)
-    with pytest.raises(
-        capture.BaselineCaptureError, match="required header inc is missing"
-    ):
-        capture.capture_client_baselines(spec, sdk, root / "o.zip", label=None)
+    for stray in (None, "README.md"):  # empty, then holding no header file
+        if stray:
+            (sdk / "inc" / stray).write_text("docs")
+        with pytest.raises(
+            capture.BaselineCaptureError, match="required header inc is missing"
+        ):
+            capture.capture_client_baselines(spec, sdk, root / "o.zip", label=None)
+        assert not (root / "o.zip").exists()
     (sdk / "inc" / "cpu.hpp").write_text("int f();")
     plan = frontends.resolve_client_libraries(spec.clients[0])
     capture._require_headers(spec.clients[0], plan, sdk)  # no error
@@ -597,18 +602,38 @@ def test_capture_refuses_a_required_header_the_parse_excluded(ws, monkeypatch, k
         )
 
 
-def test_typedef_only_header_passes(ws, monkeypatch):
+@pytest.mark.parametrize(
+    ("origin", "passes"),
+    [
+        (ScopeOrigin.PUBLIC_HEADER, True),
+        (ScopeOrigin.SYSTEM_HEADER, False),  # unrelated system typedef
+        (None, False),  # origin not recorded
+    ],
+)
+def test_typedef_only_header_needs_a_public_header_typedef(
+    ws, monkeypatch, origin, passes
+):
     root, sdk, _ = ws
+    origins = {"api_int": origin} if origin else None
     monkeypatch.setattr(
-        capture, "_dump", _fake_dump(sdk, functions=[], typedefs={"api_int": "int"})
+        capture,
+        "_dump",
+        _fake_dump(
+            sdk, functions=[], typedefs={"api_int": "int"}, typedef_origins=origins
+        ),
     )
-    result = capture.capture_client_baselines(
+    run = lambda: capture.capture_client_baselines(  # noqa: E731
         load_client_matrix(root / "m.yml", require_baselines=False),
         sdk,
         root / "o.zip",
         label=None,
     )
-    assert len(result.clients) == 2
+    if passes:
+        assert len(run().clients) == 2
+    else:
+        with pytest.raises(capture.BaselineCaptureError, match="no declaration"):
+            run()
+        assert not (root / "o.zip").exists()
 
 
 def test_versioned_library_name_maps_to_capture_key():
@@ -703,7 +728,7 @@ def test_unconfirmed_under_warn_is_not_a_gate_failure(tmp_path):
 def test_profiles_inherit_the_configs_compiler(ws, configured, expected):
     root, _, _ = ws
     config = yaml.safe_load((root / "sdk.yml").read_text())
-    config["compile"] = {"compiler": configured}
+    config["compile"] = {"compiler": configured, "sysroot": str(root)}
     config["profiles"]["native-gcc"] = {"compile": {"frontend": "gcc"}}
     config["release"]["libraries"]["libplain.so"] = {"headers": ["cpu.hpp"]}
     (root / "sdk.yml").write_text(yaml.safe_dump(config))
@@ -713,6 +738,92 @@ def test_profiles_inherit_the_configs_compiler(ws, configured, expected):
     )
     assert plan["libcpu.so"].compiler == expected
     assert plan["libcpu.so"].native_gcc
+    # Settings beyond the compiler come from the same resolved base.
+    assert plan["libcpu.so"].context.sysroot == root
+    assert plan["libplain.so"].context.sysroot == root
     inherited = plan["libplain.so"].context
     assert (inherited.gcc_prefix or "") + (inherited.gcc_path or "g++") == expected
     assert plan["libdpc.so"].compiler == "fake-icpx"
+
+
+# --- in-process coverage of the CLI/plugin seams ---------------------------
+
+
+def test_plugin_build_failure_is_a_snapshot_error_and_a_cli_error(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from click.testing import CliRunner
+
+    from abicheck.errors import SnapshotError
+    from abicheck.extract.headers.gcc import build
+
+    monkeypatch.setattr(
+        build,
+        "run_bounded",
+        lambda cmd, **kw: SimpleNamespace(returncode=1, stderr="no gcc-plugin.h"),
+    )
+    with pytest.raises(SnapshotError, match="Building gcc_facts.so failed \\(1\\)"):
+        build.build_plugin("g++", tmp_path, tmp_path, "gcc_facts.so", [])
+    headers = tmp_path / "inc"
+    headers.mkdir()
+    (headers / "gcc-plugin.h").write_text("")
+    monkeypatch.setattr(build, "resolve_compiler", lambda c: c)
+    result = CliRunner().invoke(
+        build.main,
+        ["--compiler", "g++", "--headers", str(headers), "--output", str(tmp_path)],
+    )
+    assert result.exit_code == 1
+    assert "Building gcc_facts.so failed (1)" in result.output
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (None, ()),
+        ('{"native-clang": "native-gcc"}', (("native-clang", "native-gcc"),)),
+    ],
+)
+def test_profile_map_env_parses(monkeypatch, raw, expected):
+    from abicheck.frontends.cli.commands.dump_bundle_facts import _profile_map
+    from abicheck.workflows.release_bundle_facts_dump import (
+        RELEASE_PROFILE_MAP_ENV,
+        profile_map_from_env,
+    )
+
+    if raw is None:
+        monkeypatch.delenv(RELEASE_PROFILE_MAP_ENV, raising=False)
+    else:
+        monkeypatch.setenv(RELEASE_PROFILE_MAP_ENV, raw)
+    assert _profile_map(profile_map_from_env, RELEASE_PROFILE_MAP_ENV) == expected
+
+
+@pytest.mark.parametrize("raw", ["[1]", "{", '{"a": ""}'])
+def test_profile_map_env_rejects_malformed(monkeypatch, raw):
+    import click
+
+    from abicheck.frontends.cli.commands.dump_bundle_facts import _profile_map
+    from abicheck.workflows.release_bundle_facts_dump import (
+        RELEASE_PROFILE_MAP_ENV,
+        profile_map_from_env,
+    )
+
+    monkeypatch.setenv(RELEASE_PROFILE_MAP_ENV, raw)
+    with pytest.raises(click.UsageError):
+        _profile_map(profile_map_from_env, RELEASE_PROFILE_MAP_ENV)
+
+
+def test_project_group_lists_and_routes_the_new_commands():
+    from click.testing import CliRunner
+
+    from abicheck.cli import main
+
+    listing = CliRunner().invoke(main, ["project", "--help"])
+    assert listing.exit_code == 0
+    assert "capture-baselines" in listing.output
+    assert "prepare-frontends" in listing.output
+    for command in ("capture-baselines", "prepare-frontends"):
+        result = CliRunner().invoke(main, ["project", command, "--help"])
+        assert result.exit_code == 0, result.output
+        assert "MATRIX" in result.output
