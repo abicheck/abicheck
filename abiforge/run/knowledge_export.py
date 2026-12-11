@@ -92,15 +92,11 @@ def _version_key(version: str) -> tuple[int, ...]:
     return tuple(int(x) for x in version.split("."))
 
 
-def expand_family(receipts: Path, receipt: str, family: str, probe: str) -> list[str]:
-    """The toolchains of *family* in *receipt* that witnessed *probe*.
-
-    A family witness stands for every compiler version a campaign ran
-    (``knowledge_witness --matrix``). A version where the probe changed
-    nothing, inside the span of versions where it did, refutes the rule: its
-    witnessed span would otherwise claim a version that contradicts it (D8).
-    A version outside that span only bounds it.
-    """
+def family_observations(
+    receipts: Path, receipt: str, family: str, probe: str
+) -> list[tuple[tuple[int, ...], str, bool]]:
+    """``(version key, toolchain key, changed)`` for each *family* compiler
+    that ran *probe* in *receipt* (``knowledge_witness --matrix``)."""
     data = json.loads((receipts / receipt / "receipt.json").read_text(encoding="utf-8"))
     seen: list[tuple[tuple[int, ...], str, bool]] = []
     for obs in data.get("observations", []):
@@ -110,38 +106,58 @@ def expand_family(receipts: Path, receipt: str, family: str, probe: str) -> list
         fam, version = resolve_toolchain(receipts, receipt, key)
         if fam == family:
             seen.append((_version_key(version), key, obs.get("changed") is True))
-    witnessed = sorted(v for v, _, ok in seen if ok)
-    if not witnessed:
+    if not any(ok for _, _, ok in seen):
         raise LookupError(f"receipt {receipt!r} saw no {family} effect of {probe!r}")
+    return seen
+
+
+def check_family_span(
+    family: str, observed: list[tuple[str, list[tuple[tuple[int, ...], str, bool]]]]
+) -> None:
+    """Refuse a rule whose witnessed *family* span holds a version where one
+    of its probes changed nothing.
+
+    The span is the rule's, across every probe witnessing it for *family*:
+    the pack claims the whole span, so a negative observation anywhere inside
+    it contradicts the rule (D8). A version outside it only bounds it.
+    """
+    witnessed = [v for _, obs in observed for v, _, ok in obs if ok]
+    lo, hi = min(witnessed), max(witnessed)
     refuted = sorted(
-        key for v, key, ok in seen if not ok and witnessed[0] < v < witnessed[-1]
+        f"{key} ({probe})"
+        for probe, obs in observed
+        for v, key, ok in obs
+        if not ok and lo <= v <= hi
     )
     if refuted:
         raise LookupError(
-            f"receipt {receipt!r}: {probe!r} had no effect on {', '.join(refuted)}, "
-            f"inside its witnessed {family} span"
+            f"no effect on {', '.join(refuted)}, inside the rule's witnessed {family} span"
         )
-    return sorted((key for _, key, ok in seen if ok), key=str)
-
-
-def _witness_toolchains(w: dict[str, Any], receipts: Path) -> list[str]:
-    if "family" in w:
-        return expand_family(receipts, w["receipt"], w["family"], w["probe"])
-    return [w["toolchain"]]
 
 
 def _export_rule(raw: dict[str, Any], receipts: Path) -> dict[str, Any]:
     rule = {k: v for k, v in raw.items() if k != "status"}
     oracle = dict(rule.get("oracle", {}))
     resolved = []
+    spans: dict[
+        tuple[str, str], list[tuple[str, list[tuple[tuple[int, ...], str, bool]]]]
+    ] = {}
     for w in oracle.get("witnesses", []):
-        for key in _witness_toolchains(w, receipts):
+        if "family" in w:
+            obs = family_observations(receipts, w["receipt"], w["family"], w["probe"])
+            spans.setdefault((w["receipt"], w["family"]), []).append((w["probe"], obs))
+            keys = sorted((key for _, key, ok in obs if ok), key=str)
+        else:
+            keys = [w["toolchain"]]
+        for key in keys:
             family, version = resolve_toolchain(receipts, w["receipt"], key)
             entry = {"receipt": w["receipt"], "family": family, "version": version}
             if "probe" in w:
                 check_observation(receipts, w["receipt"], key, w["probe"])
                 entry["probe"] = w["probe"]
             resolved.append(entry)
+    for (_, family), observed in spans.items():
+        check_family_span(family, observed)
     if not resolved:
         raise LookupError("no witnesses")
     oracle["witnesses"] = sorted(

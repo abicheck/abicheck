@@ -286,6 +286,45 @@ def test_a_family_witness_spans_the_versions_that_saw_the_effect(
     assert {w["family"] for w in rule["oracle"]["witnesses"]} == {"gcc"}
 
 
+def _two_probe_receipts(tmp: Path, p: dict[str, bool], q: dict[str, bool]) -> Path:
+    root = _matrix_receipts(tmp, p)
+    path = root / "m" / "receipt.json"
+    data = json.loads(path.read_text())
+    data["observations"] += [
+        {"toolchain": k, "probe": "q", "changed": v} for k, v in q.items()
+    ]
+    path.write_text(json.dumps(data))
+    return root
+
+
+@pytest.mark.parametrize(
+    ("p", "q", "kept"),
+    [
+        # each probe's own span is clean and so is the rule's
+        ({"gcc10": True, "gcc12": True}, {"gcc10": True, "gcc12": True}, True),
+        # p bounds itself at gcc12, but q carries the rule's span to gcc14:
+        # p's silence on gcc14 sits inside the rule's span and refutes it
+        (
+            {"gcc10": True, "gcc12": True, "gcc14": False},
+            {"gcc10": True, "gcc14": True},
+            False,
+        ),
+        # silence outside every probe's effect still only bounds the rule
+        (
+            {"gcc10": False, "gcc12": True},
+            {"gcc10": False, "gcc12": True},
+            True,
+        ),
+    ],
+)
+def test_refutation_is_judged_against_the_rule_span_across_probes(tmp_path, p, q, kept):
+    raw = _family_rule()
+    raw["oracle"]["witnesses"].append({"receipt": "m", "family": "gcc", "probe": "q"})
+    result = knowledge_export.export([raw], _two_probe_receipts(tmp_path, p, q))
+    assert bool(result.pack["rules"]) is kept
+    assert bool(result.dropped) is not kept
+
+
 @pytest.mark.parametrize(
     ("key", "banner", "version"),
     [
@@ -318,8 +357,8 @@ def test_matrix_discovery_pairs_versioned_drivers(tmp_path):
     found = knowledge_witness.matrix_compilers(["gcc", "clang"], [tmp_path])
     # gcc-14 has no g++-14; gcc-ar-12/clang-format-17 are not drivers.
     assert [(c.family, c.cc, c.cxx) for c in found] == [
-        ("clang", "clang-17", "clang++-17"),
-        ("gcc", "gcc-12", "g++-12"),
+        ("clang", str(tmp_path / "clang-17"), str(tmp_path / "clang++-17")),
+        ("gcc", str(tmp_path / "gcc-12"), str(tmp_path / "g++-12")),
     ]
 
 

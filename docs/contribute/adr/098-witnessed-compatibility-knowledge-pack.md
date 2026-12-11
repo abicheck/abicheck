@@ -431,15 +431,18 @@ into a build failure, not a silent no-op.
    and major version. A source witness may name a compiler `family` with a
    `probe` instead of one toolchain; the exporter expands it into every
    version of that family the receipt ran where the probe changed something.
-   A version without the effect inside that span refutes the rule, which is
-   dropped and reported; one at either end only bounds the span. The toolchain
+   The span is the rule's, across every probe witnessing it for a family: a
+   version where any of its probes changed nothing, inside that span,
+   refutes the rule, which is dropped and reported; one outside it only
+   bounds the span. Discovered drivers are kept as absolute paths. The toolchain
    version is the banner number whose major matches the key, so a
    distribution suffix (`~24.04.2`) is not read as the version. The committed
    receipt covers gcc 10.5, 11.5, 12.4, 13.3, 14.2 and clang 14.0, 15.0, 16.0,
    17.0, 18.1, 19.1 on x86-64 Ubuntu packages: every probe's effect, and its
    size, is the same on all eleven; clang rejects `-fabi-version`, so that rule
-   stays gcc-only. Every rule's witnessed span is now gcc 10–14 and clang
-   14–19; a run built by a version outside it reads `extrapolated`. The
+   stays gcc-only. Every rule's witnessed span is now exactly gcc
+   10.5.0–14.2.0 and clang 14.0.6–19.1.1 (`-fabi-version`: gcc only); a run
+   built by a version of those families outside it reads `extrapolated`. The
    integration test re-runs the probes on every installed compiler the receipt
    names. Pinned containers per version (so CI can re-run the whole matrix)
    remain open.

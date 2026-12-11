@@ -50,7 +50,10 @@ def default_compilers(families: list[str]) -> list[Compiler]:
 
 def matrix_compilers(families: list[str], search: list[Path]) -> list[Compiler]:
     """Every versioned driver pair installed on *search* (``gcc-12``/``g++-12``,
-    ``clang-17``/``clang++-17``), oldest major first."""
+    ``clang-17``/``clang++-17``), oldest major first.
+
+    Drivers are kept as absolute paths, so a campaign runs the compiler that
+    was discovered even when *search* is not on ``PATH``."""
     found: dict[tuple[str, int], Compiler] = {}
     for d in search:
         for f in families:
@@ -61,7 +64,7 @@ def matrix_compilers(families: list[str], search: list[Path]) -> list[Compiler]:
                     continue
                 cxx = d / f"{cxx_name}-{major}"
                 if cxx.exists():
-                    found.setdefault((f, int(major)), Compiler(f, path.name, cxx.name))
+                    found.setdefault((f, int(major)), Compiler(f, str(path), str(cxx)))
     return [found[k] for k in sorted(found)]
 
 

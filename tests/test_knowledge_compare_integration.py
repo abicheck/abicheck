@@ -197,3 +197,29 @@ def test_unchanged_producer_flags_predict_nothing(tmp_path):
     assert res.exit_code == 0, res.output
     report = json.loads(report_path.read_text(encoding="utf-8"))
     assert not (report.get("knowledge") or {}).get("predictions")
+
+
+@pytest.mark.parametrize(
+    ("old_flags", "new_flags"),
+    [
+        (["-fshort-enums"], ["-fshort-enums", "-gno-record-gcc-switches"]),
+        (["-fshort-enums", "-gno-record-gcc-switches"], ["-fshort-enums"]),
+    ],
+    ids=["new-unrecorded", "old-unrecorded"],
+)
+def test_an_unrecorded_command_line_is_not_a_flag_change(
+    tmp_path, old_flags, new_flags
+):
+    """Both builds used ``-fshort-enums``; one did not record its switches.
+    The flag absent from that side's producer string was not removed, so no
+    drift finding and no prediction may claim it was."""
+    old_so = _enum_build(tmp_path, "old", old_flags)
+    new_so = _enum_build(tmp_path, "new", new_flags)
+    report_path = tmp_path / "r.json"
+    res = CliRunner().invoke(
+        main, ["compare", str(old_so), str(new_so), "-o", f"json={report_path}"]
+    )
+    assert res.exit_code == 0, res.output
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert "toolchain_flag_drift" not in {c["kind"] for c in report["changes"]}
+    assert not (report.get("knowledge") or {}).get("predictions")
