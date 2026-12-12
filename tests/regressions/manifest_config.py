@@ -148,6 +148,9 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
             # release identity taken from the request rather than from
             # what its members observed.
             "tests/test_header_exclusion_primitives.py",
+            # A config resource limit `dump`/`compare-clients` honor but
+            # capture-baselines' read-back of its own capture dropped.
+            "tests/test_client_matrix_capture_unit.py",
         ),
         known_gaps=(
             KnownGap(
