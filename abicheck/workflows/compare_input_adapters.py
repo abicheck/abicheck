@@ -286,6 +286,7 @@ def cli_configuration_inputs(
     project_sha256: str | None = None,
     symbols_list: Any = None,
     project_overlays_applied: bool = False,
+    project_trusted: bool = False,
 ) -> tuple[Any, Any]:
     """This invocation's ``(explicit, project)`` resolver inputs.
 
@@ -302,6 +303,8 @@ def cli_configuration_inputs(
     *project_overlays_applied*: this route applies the config's
     ``contract.overlays`` (a single-pair compare under an explicit
     ``--config``), so the receipt states them at ``project_config`` tier.
+    *project_trusted*: the config was named with ``--config``, so its
+    gate-relaxing ``contract.unresolved`` applies (a discovered one does not).
     """
     # The declared contract, enforced rather than only documented: every one
     # of these keys is read below, and a caller that renamed or dropped one
@@ -329,5 +332,6 @@ def cli_configuration_inputs(
         path=project_path,
         sha256=project_sha256,
         overlays_applied=project_overlays_applied,
+        trusted=project_trusted,
     )
     return explicit, project

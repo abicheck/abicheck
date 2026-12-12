@@ -150,7 +150,7 @@ the shadowed input is retained in the receipt
 | Field | CLI | API (`CompareRequest`) | `.abicheck.yml` | Pack |
 |---|---|---|---|---|
 | `contract.mode` | `--contract` | `contract`; `scope_public` | `scope.public` | — |
-| `contract.unresolved` | — | — | — | `contract` |
+| `contract.unresolved` | — | — | `contract.unresolved` (`--config` only) | `contract` |
 | `contract.overlays` | — | — | — | `contract` |
 | `contract.packs` | *(pack paths)* | — | — | — |
 | `surface.internal_namespaces` | `--policy` | — | — | `contract` |

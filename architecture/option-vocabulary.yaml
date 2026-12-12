@@ -154,6 +154,16 @@ concepts:
       - compare --variant
       - dump --variant
       - project capture-variants --variant
+  - concept: contract.unresolved
+    tier: config
+    renames: []
+    config:
+      - contract.unresolved
+  - concept: contract.overlays
+    tier: config
+    renames: []
+    config:
+      - contract.overlays
   - concept: pack
     tier: config
     renames: []

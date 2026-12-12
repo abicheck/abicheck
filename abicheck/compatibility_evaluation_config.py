@@ -48,6 +48,9 @@ from .change_registry_types import Verdict
 from .contract_relevance_types import ContractMode, SelectorLayer
 from .model.change_catalog.kinds import ChangeKind
 from .model.ownership_rules import OwnershipRules
+from .model.vocabulary import (
+    VALID_UNRESOLVED_BEHAVIORS as _MODEL_UNRESOLVED_BEHAVIORS,
+)
 from .policy.severity import SeverityConfig
 from .policy.versioning_policy import (
     VersioningPolicy,
@@ -191,19 +194,15 @@ def _require_digested_items_or_none(value: object, *, owner: str, field: str) ->
         )
 
 
-# ADR-049 D9's unresolved_behavior is a closed, two-value vocabulary this
-# module owns outright (every worked example in the ADR uses exactly one of
-# these two strings) -- unlike e.g. ValueProvenance.source_kind, which is
-# free-form text belonging to a not-yet-written resolver.
-VALID_UNRESOLVED_BEHAVIORS: frozenset[str] = frozenset({"not_checkable", "warn"})
-"""Canonical set of valid ``ContractConfig.unresolved`` values.
-
-Public so a front end that validates the same vocabulary *before*
-constructing a :class:`ContractConfig` (e.g. a pack-manifest field router,
-which must reject a bad value with a manifest-shaped error rather than let
-the dataclass raise) shares one source of truth instead of re-declaring the
-two spellings -- the same ``VALID_BASE_POLICIES``/``_VALID_BASE_POLICIES``
-pattern ``policy_file.py`` already uses.
+# ADR-049 D9's closed, two-value vocabulary, owned by the model leaf so
+# `.abicheck.yml` parsing validates against the same set.
+VALID_UNRESOLVED_BEHAVIORS: frozenset[str] = _MODEL_UNRESOLVED_BEHAVIORS
+"""Canonical set of valid ``ContractConfig.unresolved`` values. Public so a
+front end that validates the same vocabulary *before* constructing a
+:class:`ContractConfig` (e.g. a pack-manifest field router, which must reject
+a bad value with a manifest-shaped error rather than let the dataclass raise)
+shares one source of truth -- the ``VALID_BASE_POLICIES`` pattern of
+``policy_file.py``.
 """
 
 VALID_EXIT_CODE_SCHEMES: frozenset[str] = frozenset({"legacy", "severity"})

@@ -103,6 +103,10 @@ abicheck compare old.so new.so -H include/ \
   --pack packs/accept-unresolved.yml
 ```
 
+The same setting without a pack file is `.abicheck.yml`'s
+`contract: {unresolved: warn}`, applied only when that config is named with
+`--config` (see [the config file reference](../reference/config-file.md)).
+
 This zeroes the contract-coverage exit contribution *only* — the failures
 stay listed in `contract_coverage_failures`, and it changes nothing about
 per-finding compatibility decisions. `contract.unresolved` requires

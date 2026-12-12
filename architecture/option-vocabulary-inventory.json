@@ -1731,8 +1731,18 @@
    "default": "None"
   },
   {
+   "id": "contract.overlays",
+   "kind": "custom",
+   "default": "None"
+  },
+  {
+   "id": "contract.unresolved",
+   "kind": "str",
+   "default": "None"
+  },
+  {
    "id": "contract",
-   "kind": "whole",
+   "kind": "group",
    "default": "None"
   },
   {

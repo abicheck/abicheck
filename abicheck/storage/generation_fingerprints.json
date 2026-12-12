@@ -37,7 +37,7 @@
       "abicheck/extract/debug_dump.py": "fb2c1f922be134c3aedd9d9c6db817709ceae59abf4112a03ea1fd7d9a9fa9b6",
       "abicheck/extract/debug_layout_semantic_ir.py": "b4cc00e22312c64e6905ef0aa6a716e3feb258be48f93a20ee1b6472aa69e89a",
       "abicheck/extract/debug_section_presence.py": "7604222ad6db748c6772539dbafd1ac4cedf0f580b9a258d2a4ec2959dd82f57",
-      "abicheck/extract/declaration_provenance.py": "67aba2e97b3cb0c891efa1f8b7d9d15ddedd2374cbf2aaaeee38210e10fc21d5",
+      "abicheck/extract/declaration_provenance.py": "ecbd14db3507f3dd6833e3abdfbc59233b7e5dfa7998892e81b3a68162f9f618",
       "abicheck/extract/dependency_exclusion.py": "19e89c24283d10700af2b725896cf9f68b52d9df1a1a9f72879051df17c6902c",
       "abicheck/extract/dependency_header_roots.py": "1eaf11025d92166b6c05dfbc73e52eb859225dc33200905fbf179f2fb61b789a",
       "abicheck/extract/detached_debug.py": "c20829397d3ac53e2e1dd3f4bc23a92098daadc566c745458aac94a7f6ce0c3a",
@@ -314,8 +314,9 @@
       "abicheck/extract/tu_jobs.py": "6ed530395738f83bc46664a6ae9e91fa7286a2a6bb81e4fbb723447f6524b070",
       "abicheck/extract/unparseable_header_fallback.py": "f67ec8d1f757f168b0ff8e9af6fc28665c14f72329fd2ae38e8d2549a810ae2d",
       "abicheck/extract/unparseable_header_memo.py": "03228a671352a89eaa4261a204aa51a27aa4b014b8c4f44de7ba34819493a87c",
+      "abicheck/extract/vendored_include_roots.py": "7b753d56477b694f0016f5e3671c88dab509f13033834a29bfcd64a59547f85d",
       "abicheck/extract/wheel_tags.py": "0a6eff34860223c9efb0fc2d62469804d50d59ae1825c726abafaf7c898789db",
-      "abicheck/header_utils.py": "7c163120e5ec011a749603b2994d614ccb4787abf153ea8285d0a143ed52ddba",
+      "abicheck/header_utils.py": "d2f2d6888b84984e31b9388fcc08a6393229aa5be9c78fde697c842dbb0d79f3",
       "abicheck/macho_metadata.py": "002115ba2e956218205cb34ff5a7afb12f0661e7fe942ba1f628bd813daf99f8",
       "abicheck/model/arithmetic_type_spellings.py": "790e6049cf5607e20d987d2151bacc4ba331f76e24c486b0305102f79f4ae726",
       "abicheck/model/callback_noexcept.py": "0c6c6b3bdb93761c06dd3a48bbabbdd10c8bdbbe6714fca832b8b563114a7bff",
@@ -335,10 +336,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "0be1f71121c52221fbd24cea6ecaa5d2e1b6bd773378eafbc4bcf3a5cca25fac",
+    "fingerprint": "80f00f63fe9936c6ea0c86448f29751abbdfc9d199ac5185b29607eb046a0ebb",
     "generation": 149,
     "pending_release": true,
-    "reason": "an inferred --header directory under an include/ root is no longer put on the include path itself (system-header shadowing)"
+    "reason": "include_sequence gains pkg: slots for package-shipped roots; header inference and origin classification add versioned vendored roots"
   },
   "resolver": {
     "files": {
