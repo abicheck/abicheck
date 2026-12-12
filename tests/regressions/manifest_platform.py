@@ -28,14 +28,23 @@ PLATFORM_BUG_CLASSES: tuple[BugClass, ...] = (
         id="platform.pdb_fieldlist_continuation_lost",
         invariant=(
             "A CodeView field list includes every member reachable through its "
-            "LF_INDEX records; a truncated continuation is a parse failure, "
-            "not a shorter successful list."
+            "LF_INDEX records in wire order regardless of chain length. "
+            "Truncated, dangling, wrong-kind, or cyclic links fail parsing."
         ),
         fixed_by=(1876,),  # Established strict parsing of malformed continuations.
         seed_tests=("tests/test_pdb_truncation_exhaustive.py",),
         axes={
             "record": ("struct", "enum"),
-            "chain": ("no link", "one link", "two links", "truncated link"),
+            "chain": (
+                "no link",
+                "one link",
+                "two links",
+                "deep chain",
+                "truncated link",
+                "dangling link",
+                "wrong leaf kind",
+                "cycle",
+            ),
             "enum value": ("inline", "numeric leaf"),
         },
     ),

@@ -278,7 +278,7 @@
     },
     {
       "path": "abicheck/cli_compare_helpers.py",
-      "baseline_lines": 836,
+      "baseline_lines": 832,
       "target": "workflows-or-frontends",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -333,7 +333,7 @@
     },
     {
       "path": "abicheck/compatibility_evaluation_config.py",
-      "baseline_lines": 1047,
+      "baseline_lines": 1046,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -344,7 +344,7 @@
     },
     {
       "path": "abicheck/compatibility_evaluation_frontend.py",
-      "baseline_lines": 1395,
+      "baseline_lines": 1392,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -663,7 +663,7 @@
     },
     {
       "path": "abicheck/pdb_parser.py",
-      "baseline_lines": 1212,
+      "baseline_lines": 1191,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -1521,7 +1521,7 @@
     },
     {
       "path": "tests/test_pdb_parser.py",
-      "baseline_lines": 1453,
+      "baseline_lines": 1452,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",

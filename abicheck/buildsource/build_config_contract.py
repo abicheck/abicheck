@@ -37,12 +37,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..model.vocabulary import VALID_UNRESOLVED_BEHAVIORS
+
 __all__ = [
     "CONTRACT_KEY",
     "OVERLAY_KINDS",
     "contract_block",
-    "contract_findings",
-    "parse_contract_post_manifest",
+    "contract_group",
+    "normalize_contract_unresolved",
+    "overlays_findings",
 ]
 
 CONTRACT_KEY = "contract"
@@ -50,22 +53,16 @@ CONTRACT_KEY = "contract"
 OVERLAY_KINDS = frozenset({"post_manifest"})
 
 
-def contract_findings(value: object) -> list[str]:
-    """Structural findings for a raw ``contract:`` block (strict loading)."""
-    if value is None:
-        return []
-    if not isinstance(value, dict):
-        return [f"contract must be a mapping, got {type(value).__name__}: {value!r}"]
-    findings = [_unknown_contract_key(k) for k in value if k != "overlays"]
-    overlays = value.get("overlays")
+def overlays_findings(overlays: object) -> list[str]:
+    """Structural findings for a raw ``contract.overlays`` value."""
     if overlays is None:
-        return findings
+        return []
     if not isinstance(overlays, dict):
         return [
-            *findings,
             "contract.overlays must be a mapping of overlay kind -> document "
-            f"path, got {type(overlays).__name__}: {overlays!r}",
+            f"path, got {type(overlays).__name__}: {overlays!r}"
         ]
+    findings: list[str] = []
     known = ", ".join(sorted(OVERLAY_KINDS))
     for kind, path in overlays.items():
         if kind not in OVERLAY_KINDS:
@@ -75,26 +72,24 @@ def contract_findings(value: object) -> list[str]:
     return findings
 
 
-#: Keys of the resolved ``contract`` namespace a pack sets but this block
-#: does not, mapped to where they are set instead.
-_PACK_ONLY_KEYS = {
-    "unresolved": "set it with a `kind: contract` pack passed to --pack",
-}
+def normalize_contract_unresolved(value: str, path: str) -> str:
+    """``contract.unresolved`` as written, or ``ValueError`` naming the choices.
+
+    The resolver's own set (``model.vocabulary``), so the config file and a
+    ``kind: contract`` pack accept the same values.
+    """
+    if value not in VALID_UNRESOLVED_BEHAVIORS:
+        choices = ", ".join(sorted(VALID_UNRESOLVED_BEHAVIORS))
+        raise ValueError(f"{path} must be one of {choices}, got {value!r}")
+    return value
 
 
-def _unknown_contract_key(key: object) -> str:
-    """The finding for a ``contract:`` key this block does not accept."""
-    finding = f"unknown .abicheck.yml key contract.{key!r}"
-    hint = _PACK_ONLY_KEYS.get(key) if isinstance(key, str) else None
-    return f"{finding}: {hint}" if hint else finding
-
-
-def parse_contract_post_manifest(top: dict[str, object]) -> str | None:
-    """``contract.overlays.post_manifest`` as written, or ``None``."""
-    block = top.get(CONTRACT_KEY)
-    overlays = block.get("overlays") if isinstance(block, dict) else None
+def contract_group(block: dict[str, object]) -> dict[str, Any]:
+    """The ``BuildConfig`` fields the ``contract:`` block's overlays fill."""
+    overlays = block.get("overlays")
     value = overlays.get("post_manifest") if isinstance(overlays, dict) else None
-    return value if isinstance(value, str) and value.strip() else None
+    manifest = value if isinstance(value, str) and value.strip() else None
+    return {"contract_post_manifest": manifest}
 
 
 def contract_block(cfg: Any) -> dict[str, Any]:

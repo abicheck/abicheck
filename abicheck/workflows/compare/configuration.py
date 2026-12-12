@@ -163,6 +163,7 @@ def resolve_evaluation_configuration(
         project_path=cfg_path,
         # The overlay applies only from an explicitly named --config.
         project_overlays_applied=config_explicit,
+        project_trusted=config_explicit,
         policy_file=policy_file,  # already loaded: one read per digest
         suppression=suppression,
         suppress_path=suppress,

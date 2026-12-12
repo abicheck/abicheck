@@ -36,6 +36,10 @@ from .comparability_json import (
     _json_load_list,
     _json_load_str_list,
 )
+from .compare.package_include_slots import (
+    drop_one_sided_package_slots,
+    is_package_slot_payload,
+)
 
 # The only profile_fields key the header-sequence carve-out may waive, and
 # only for a change `header_sequence_is_scope_confirmed_evolution` accepts:
@@ -144,7 +148,9 @@ def _slot_indices_match_position(slots: list[str]) -> bool:
         numbered_slots = slots
     for i, slot in enumerate(numbered_slots):
         idx, sep, rest = slot.partition(":")
-        if sep != ":" or not rest.startswith(("hdrs:", "ext:", "label:")):
+        if sep != ":" or not rest.startswith(("hdrs:", "ext:", "label:", "pkg:")):
+            return False
+        if rest.startswith("pkg:") and not is_package_slot_payload(rest[4:]):
             return False
         if idx != str(i):
             return False
@@ -419,11 +425,14 @@ def include_sequence_is_scope_confirmed_evolution(
     A slot may appear or disappear only when it owns nothing but
     scope-confirmed added/removed headers (an inferred header root whose whole
     subtree was added/deleted); the remaining slots must then line up in
-    order. Every other shape -- an ``ext:``/``label:`` slot differing, the
+    order. A ``pkg:`` slot (a package-shipped root nested in an owned one,
+    e.g. a vendored ``include/eve-<ver>/``) present on one side only is
+    dropped first: a release gaining or retiring a vendored dependency is
+    evolution. Every other shape -- an ``ext:``/``label:`` slot differing, the
     ``sys:`` bucket differing, any other slot count or position change, a
     malformed slot -- stays refused: that is include configuration drift, not
     header-set evolution."""
-    if old_value is None or new_value is None or delta is None:
+    if old_value is None or new_value is None:
         return False
     if old_value == new_value:
         return True
@@ -439,6 +448,13 @@ def include_sequence_is_scope_confirmed_evolution(
     old_rests, old_sys = _split_slots(old_slots)
     new_rests, new_sys = _split_slots(new_slots)
     if old_sys != new_sys:
+        return False
+    # A package-shipped root on one side only is release evolution
+    # (`compare.package_include_slots`); no header delta is needed for it.
+    old_rests, new_rests = drop_one_sided_package_slots(old_rests, new_rests)
+    if old_rests == new_rests:
+        return True
+    if delta is None:
         return False
     if len(old_rests) != len(new_rests):
         old_rests = [

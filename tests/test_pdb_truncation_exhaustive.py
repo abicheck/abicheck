@@ -55,10 +55,13 @@ from abicheck.pdb_parser import (
     LF_UNION,
     LF_VBCLASS,
     LF_VFUNCTAB,
+    TypeDatabase,
+    parse_tpi_stream,
 )
 from tests.test_pdb_parser import (
     LF_INDEX,
     _build_minimal_pdb,
+    _build_tpi_stream,
     _cv_cstring,
     _cv_numeric,
     _make_lf_array,
@@ -199,6 +202,50 @@ def test_enum_members_survive_fieldlist_continuations(
     )
     meta, _adv = parse_pdb_debug_info(path)
     assert meta.enums["E"].members == {"A": 1, "B": 2, "C": tail_value}
+
+
+@pytest.mark.parametrize("length", [3, 1_100])
+def test_fieldlist_continuation_preserves_member_order(length: int) -> None:
+    names = [f"member_{i}" for i in range(length)]
+    records: list[tuple[int, bytes]] = []
+    for i, name in enumerate(names):
+        fields = [_make_lf_member(3, _INT, i, name)]
+        if i + 1 < length:
+            fields.append(struct.pack("<HHI", LF_INDEX, 0, 0x1000 + i + 1))
+        records.append((LF_FIELDLIST, _aligned(fields)[0]))
+
+    database = TypeDatabase(parse_tpi_stream(_build_tpi_stream(records)))
+    database.parse_all()
+    assert not database.parse_failures
+    assert [member.name for member in database.get_fieldlist(0x1000)] == names
+
+
+@pytest.mark.parametrize(
+    ("target", "error"),
+    [
+        (0x1000, "circular LF_INDEX"),
+        (0x1001, "circular LF_INDEX"),
+        (0x1002, "LF_INDEX to missing field list"),
+        (0x1003, "LF_INDEX to missing field list"),
+    ],
+)
+def test_invalid_fieldlist_continuation_fails_the_pdb(
+    tmp_path: Path, target: int, error: str
+) -> None:
+    records = [
+        (LF_FIELDLIST, _aligned([_make_lf_member(3, _INT, i, name), link])[0])
+        for i, (name, link) in enumerate(
+            [
+                ("first", struct.pack("<HHI", LF_INDEX, 0, 0x1001)),
+                ("second", struct.pack("<HHI", LF_INDEX, 0, target)),
+            ]
+        )
+    ]
+    records.append((LF_STRUCTURE, _make_lf_structure(2, 0, 0x1000, 8, "S")))
+    path = tmp_path / "invalid-continuation.pdb"
+    path.write_bytes(_build_minimal_pdb(tpi_records=records))
+    with pytest.raises(PdbParseError, match=error):
+        parse_pdb_debug_info(path)
 
 
 def _cuts() -> list[tuple[str, int, int]]:
