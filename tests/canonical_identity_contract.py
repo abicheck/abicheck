@@ -90,6 +90,11 @@ VALUE_INSENSITIVE = frozenset(
         "enum_member_value_changed",
         "enum_underlying_size_changed",
         "func_added",
+        "fortran_module_name_added",
+        "fortran_module_name_removed",
+        "fortran_module_procedure_changed",
+        "fortran_module_record_components_changed",
+        "fortran_module_generic_members_changed",
         # Schema v69 (compare/abi_equivalent_retype.py, diff_atomic.py): old/new
         # are a slot's raw spellings of an ABI-identical retype, the same shape
         # as func_params_changed's. A backend spells one type differently from
@@ -133,6 +138,10 @@ VALUE_INSENSITIVE = frozenset(
 #: See the module docstring — a backlog that may only shrink deliberately.
 UNVERIFIED = frozenset(
     {
+        # ADR-098 slice 5: new_value is the citing knowledge-pack rule id, not a
+        # type spelling, so two hazards on one record (wchar_t and long double)
+        # stay distinct findings. Spelling-sensitive by design.
+        "build_config_layout_hazard",
         "imported_symbol_unprovided",
         "sanitizer_runtime_required",
         "abi_relevant_build_flag_changed",
@@ -350,6 +359,7 @@ UNVERIFIED = frozenset(
         "overload_added",
         "overload_set_rerouted",
         "param_became_va_list",
+        "param_default_value_added",
         "param_default_value_changed",
         "param_default_value_removed",
         "param_lost_va_list",
@@ -476,6 +486,7 @@ UNVERIFIED = frozenset(
         "sycl_image_target_removed",
         "sycl_kernel_argument_abi_changed",
         "sycl_kernel_aspect_required",
+        "sycl_kernel_device_resources_increased",
         "sycl_kernel_launch_size_required",
         "sycl_kernel_removed",
         "sycl_device_global_size_changed",

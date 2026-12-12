@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from abicheck.storage.extension_facts import _HEADER_TABLES
 from abicheck.storage.legacy_sections import _SECTION_FIELDS
+from abicheck.storage.standalone_module_facts import STANDALONE_MODULE_FACTS
 from tests._snapshot_read_scan import snapshot_reads
 
 #: ``AbiSnapshot`` attributes that are not stored fields themselves, mapped
@@ -29,6 +30,7 @@ from tests._snapshot_read_scan import snapshot_reads
 #: ``declarations`` container read, whose fields are listed separately).
 DERIVED_ATTRS: dict[str, str | None] = {
     **{field: descriptor.section for field, descriptor in _HEADER_TABLES},
+    **{field: descriptor.section for field, descriptor in STANDALONE_MODULE_FACTS},
     "declarations": None,
     "function_map": "declarations",
     "variable_map": "declarations",

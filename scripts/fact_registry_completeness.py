@@ -554,28 +554,18 @@ def _call_receiver_name(node: ast.expr) -> str | None:
     return None
 
 
-#: For each Fact-registry ``owner``, the receiver variable name a real
-#: ``.get("<fact_attr>")`` call must use, on the encode side and the decode
-#: side respectively, to count as wiring evidence *for that owner*
-#: specifically (Codex review, fresh evidence: a bare ``fact_attr`` string
-#: match previously let one owner's wiring silently satisfy every *other*
-#: owner sharing the same field name — "deprecated" is already a tracked
-#: case-(a) field on five different owners, so a future
-#: ``Function.deprecated_fact`` wired alone would otherwise also satisfy a
-#: still-unwired ``Variable.deprecated_fact``). ``RecordType`` is
-#: deliberately included even though its *encode* side has no literal
-#: ``.get(fact_attr)`` call at all (``_TYPE_FACT_KEYS`` membership is
-#: checked directly instead, in :func:`_encode_wired_fact_attrs`) — only
-#: its decode-side receiver (``decode_record_facts``'s own parameter name)
-#: is needed here.
-#:
-#: A new owner's wiring must be added here, reviewed, alongside its own
-#: real call sites — the identical discipline ``_TYPE_FACT_KEYS`` already
-#: requires for a new ``RecordType``-owned fact. An owner absent from the
-#: relevant table cannot satisfy Direction 4 through that path at all,
-#: which is the point: an unrecognized receiver name is unresolved
-#: evidence, not silently-accepted evidence.
-_OWNER_ENCODE_RECEIVER: dict[str, str] = {"Param": "param_dict", "AbiSnapshot": "d"}
+#: A codec's ``.get(field)`` proves wiring only for the owner associated with
+#: its receiver. ``RecordType`` uses a fact-key tuple on the encode side.
+_DWARF_SIGNATURE_RECEIVERS = {
+    "DwarfVariableSignature": "dwarf_variable_signature",
+    "DwarfFunctionSignature": "dwarf_function_signature",
+    "DwarfParameterSignature": "dwarf_parameter_signature",
+}
+_OWNER_ENCODE_RECEIVER: dict[str, str] = {
+    "Param": "param_dict",
+    "AbiSnapshot": "d",
+    **_DWARF_SIGNATURE_RECEIVERS,
+}
 _OWNER_DECODE_RECEIVER: dict[str, str] = {
     "RecordType": "t",
     "Param": "p",
@@ -583,6 +573,7 @@ _OWNER_DECODE_RECEIVER: dict[str, str] = {
     "Variable": "v",
     "Function": "f",
     "AbiSnapshot": "d",
+    **_DWARF_SIGNATURE_RECEIVERS,
     # ADR-063 Phase 5 (seventh batch): the three binary-format dataclasses'
     # own snapshot_platform_blocks.py receivers -- deliberately not "e"/"d"
     # (elf_from_dict/pe_from_dict/macho_from_dict were renamed off their

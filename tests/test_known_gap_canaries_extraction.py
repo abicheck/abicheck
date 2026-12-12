@@ -40,7 +40,7 @@ import pytest
 
 from abicheck.errors import SnapshotError
 from abicheck.extract.declaration_provenance import _is_toolchain_compiler_include_dir
-from abicheck.serialization import load_snapshot, snapshot_to_dict
+from abicheck.serialization import load_snapshot, save_snapshot, snapshot_to_dict
 from tests._abicheck_subprocess import abicheck_command, abicheck_env
 
 pytestmark = pytest.mark.known_gap_canary
@@ -279,7 +279,7 @@ def test_mingw_triple_include_tree_is_not_a_toolchain_dir(
 def test_depth_binary_projection_of_header_snapshots_misses_a_return_change(
     tmp_path: Path,
 ) -> None:
-    """A binary-only dump of the same pair reads BREAKING (`func_return_changed`)."""
+    """Legacy header snapshots lack the exported DWARF callable inventory."""
     _require("castxml", "g++")
     snaps = []
     for tag, ret in (("old", "int"), ("new", "long")):
@@ -290,7 +290,13 @@ def test_depth_binary_projection_of_header_snapshots_misses_a_return_change(
             flags=["-g"],
             header=f"{ret} f(int x);\n",
         )
-        snaps.append(_dump(lib, hdr))
+        path = _dump(lib, hdr)
+        snapshot = load_snapshot(path)
+        debug = snapshot.declarations.debug_layout
+        assert debug is not None
+        debug.function_signatures = None
+        save_snapshot(snapshot, path)
+        snaps.append(path)
     report = tmp_path / "projected.json"
     subprocess.run(
         abicheck_command(

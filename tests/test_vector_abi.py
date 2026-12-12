@@ -31,7 +31,7 @@ def _snap(vector_abi_flags: set[str]) -> AbiSnapshot:
     meta = AdvancedDwarfMetadata(
         has_dwarf=True,
         toolchain=ToolchainInfo(
-            producer_string="synthetic",
+            producer_string="synthetic -O2",
             compiler="GCC",
             vector_abi_flags=set(vector_abi_flags),
         ),

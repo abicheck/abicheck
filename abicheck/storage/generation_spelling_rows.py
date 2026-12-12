@@ -2,10 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
+# You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -18,6 +15,7 @@ from collections.abc import Mapping
 from .generation_spelling_types import GenerationSpellingChange
 
 __all__ = ["SPELLING_MIGRATIONS"]
+
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     1: GenerationSpellingChange("85d745b9a (#1538): first stamp, no rewrite."),
     2: GenerationSpellingChange(
@@ -27,9 +25,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "27e6c848d (#1599): captures build_mode from detached debug and Mach-O and records compiler-family switch bounds. Header backend imports were renamed. Type spellings unchanged."
     ),
     4: GenerationSpellingChange(
-        "9245b872f (#1649): malformed DW_OP member locations read as unknown "
-        "offsets instead of values; the castxml/clang edits are module moves "
-        "-- offsets changed, no stored type spelling changed"
+        "9245b872f (#1649): malformed DW_OP member locations read as unknown offsets instead of values; the castxml/clang edits are module moves -- offsets changed, no stored type spelling changed"
     ),
     5: GenerationSpellingChange(
         "362976812 (#1684): new castxml specialization_declared_fact on records -- a new fact, no stored type spelling changed"
@@ -52,8 +48,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     11: GenerationSpellingChange(
         "34c66d618 (#1745): clang records non-type and template-template "
-        "parameter defaults (template_default_spelling.py) where the fact "
-        "was absent before -- new values, not respelled ones"
+        "parameter defaults (template_default_spelling.py) where the fact was absent before -- new values, not respelled ones"
     ),
     12: GenerationSpellingChange(
         "2be210ea9 (#1754): clang records function-template default "
@@ -797,4 +792,9 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     142: GenerationSpellingChange("Re-dump for C++ deduction guides."),
     143: GenerationSpellingChange("CastXML native template and exception facts."),
     144: GenerationSpellingChange("Native CastXML source and constant facts."),
+    145: GenerationSpellingChange("Deduction guide details and standalone SPIR-V."),
+    146: GenerationSpellingChange("Record constants from unnamed public enums."),
+    147: GenerationSpellingChange("Read link names from regular COFF archives."),
+    148: GenerationSpellingChange("Empty CastXML template tables."),
+    149: GenerationSpellingChange("Native CastXML template and header facts."),
 }

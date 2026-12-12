@@ -85,3 +85,9 @@ class ReportSideFacts:
     input_provenance: dict[str, object] | None = field(
         default=None, kw_only=True, compare=False, repr=False
     )
+    # ADR-098 D8: the compiler that built the NEW side (family, version),
+    # read off its build-mode capture, so knowledge rules report whether
+    # they were witnessed on it. ``None`` when that side recorded none.
+    build_toolchain: tuple[str | None, tuple[int, ...] | None] | None = field(
+        default=None, kw_only=True, compare=False, repr=False
+    )

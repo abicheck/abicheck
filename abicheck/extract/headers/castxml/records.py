@@ -53,7 +53,7 @@ from __future__ import annotations
 from typing import Any
 
 from ....model import Fact, RecordType, TypeField
-from ....model.entities import DirectBase
+from ....model.entities import DirectBase, EmbeddedAggregate, EmbeddedAggregateMember
 from ....model.identity import Anonymous, entity_id_for_type
 from ....model.specialization_spelling import split_top_level
 from ....name_classification import strip_anonymous_type_location
@@ -63,6 +63,7 @@ from .context import CastxmlParserContext
 from .data_size import data_size_bits
 from .location import (
     access_level,
+    decl_is_public,
     deprecation_marker as _deprecation_marker,
     is_builtin_element,
     optional_int_attr,
@@ -77,6 +78,7 @@ from .record_traits import standard_layout, trivially_copyable
 from .scope import scope_path
 from .specialization import specialization_declared
 from .specialization_names import complete_specialization_leaf
+from .template_records import friend_templates, template_records
 from .type_resolution import (
     qualified_type_name,
     resolve_cv_restrict,
@@ -130,7 +132,7 @@ def parse_types(ctx: CastxmlParserContext) -> list[RecordType]:
             override_name = typedef_name_for.get(eid)
             if override_name and not is_builtin_element(ctx, el):
                 types.append(build_record_type(ctx, el, override_name=override_name))
-    return types
+    return [*types, *template_records(ctx)]
 
 
 def is_public_record_type(ctx: CastxmlParserContext, el: Any) -> bool:
@@ -139,7 +141,7 @@ def is_public_record_type(ctx: CastxmlParserContext, el: Any) -> bool:
     name = el.get("name", "")
     if not name or el.get("artificial") == "1":
         return False
-    if name.startswith("__"):
+    if name.startswith("__") and not decl_is_public(ctx, el):
         return False
     # Skip compiler built-ins and command-line synthetic types
     if is_builtin_element(ctx, el):
@@ -265,6 +267,9 @@ def build_record_type(
         size_bits=optional_int_attr(el, "size"),
         alignment_bits=optional_int_attr(el, "align"),
         fields=[] if is_opaque else parse_record_fields(ctx, el),
+        embedded_aggregates=None if is_opaque else _embedded_aggregates(ctx, el),
+        anonymous_aggregates=None if is_opaque else _anonymous_groups(ctx, el),
+        cxx_friend_templates=friend_templates(ctx, el),
         bases=bases,
         virtual_bases=virtual_bases,
         cxx_direct_bases_fact=Fact.not_collected()
@@ -323,29 +328,118 @@ def build_record_type(
     )
 
 
+def _record_field_elements(ctx: CastxmlParserContext, el: Any) -> list[Any]:
+    """Read fields given as child elements or member IDs."""
+    inline = [child for child in el if child.tag == "Field"]
+    if inline:
+        return inline
+    return [
+        member
+        for mid in el.get("members", "").split()
+        if (member := ctx.id_map.get(mid)) is not None and member.tag == "Field"
+    ]
+
+
+def _embedded_aggregates(
+    ctx: CastxmlParserContext, el: Any
+) -> dict[str, EmbeddedAggregate] | None:
+    result: dict[str, EmbeddedAggregate] = {}
+    for child in _record_field_elements(ctx, el):
+        name = child.get("name")
+        tag = ctx.id_map.get(child.get("type", ""))
+        if tag is not None and tag.tag == "ElaboratedType":
+            tag = ctx.id_map.get(tag.get("type", ""))
+        if (
+            not name
+            or tag is None
+            or tag.tag not in ("Struct", "Union")
+            or tag.get("name")
+            or tag.get("incomplete") == "1"
+            or tag.get("context") != el.get("id")
+        ):
+            continue
+        if (shape := _embedded_shape(ctx, tag)) is not None:
+            result[name] = shape
+    return result or None
+
+
+def _embedded_shape(ctx: CastxmlParserContext, tag: Any) -> EmbeddedAggregate | None:
+    fields = _record_field_elements(ctx, tag)
+    if not fields or any(not item.get("name") for item in fields):
+        return None
+    members = tuple(
+        EmbeddedAggregateMember(
+            item.get("name"),
+            type_name(ctx, item.get("type", "")),
+            parse_bitfield_bits(item.get("bits"))[0],
+        )
+        for item in fields
+    )
+    if any(not member.type or "?" in member.type for member in members):
+        return None
+    return EmbeddedAggregate(tag.tag.lower(), members)
+
+
+def _anonymous_groups(
+    ctx: CastxmlParserContext, record: Any, depth: int = 0
+) -> dict[str, EmbeddedAggregate] | None:
+    """Keep the nesting of the injected fields alongside the flat ABI layout."""
+    groups: dict[str, EmbeddedAggregate] = {}
+    for field in _record_field_elements(ctx, record):
+        if field.get("name"):
+            continue
+        tag = ctx.resolve(field.get("type", ""))
+        if (
+            depth >= 16
+            or tag is None
+            or tag.tag not in ("Struct", "Union")
+            or tag.get("name")
+            or tag.get("incomplete") == "1"
+            or tag.get("context") != record.get("id")
+        ):
+            continue
+        flat = expand_anonymous_field(ctx, field)
+        if not flat or len({member.name for member in flat}) != len(flat):
+            continue
+        anchor = min(member.name for member in flat)
+        groups[anchor] = EmbeddedAggregate(
+            tag.tag.lower(),
+            tuple(
+                EmbeddedAggregateMember(m.name, m.type, m.bitfield_bits) for m in flat
+            ),
+        )
+        for key, shape in (_anonymous_groups(ctx, tag, depth + 1) or {}).items():
+            groups[f"{anchor}/{key}"] = shape
+    return groups or None
+
+
+def variable_embedded_aggregate(
+    ctx: CastxmlParserContext, variable: Any
+) -> EmbeddedAggregate | None:
+    """Resolve a variable's direct unnamed record, through cv and tag spelling."""
+    tag = ctx.id_map.get(variable.get("type", ""))
+    seen = set()
+    while tag is not None and tag.tag in ("CvQualifiedType", "ElaboratedType"):
+        target = tag.get("type", "")
+        if target in seen:
+            return None
+        seen.add(target)
+        tag = ctx.id_map.get(target)
+    if (
+        tag is None
+        or tag.tag not in ("Struct", "Union")
+        or tag.get("name")
+        or tag.get("incomplete") == "1"
+        or tag.get("context") != variable.get("context")
+    ):
+        return None
+    return _embedded_shape(ctx, tag)
+
+
 def parse_record_fields(ctx: CastxmlParserContext, el: Any) -> list[TypeField]:
-    """Parse struct/class/union fields.
-
-    castxml uses two layouts depending on version / output mode:
-    - Inline children: ``<Struct><Field .../></Struct>``
-    - Members attribute: ``<Struct members="_14 _15 _16 ..."/>`` (IDs resolved via id_map)
-
-    We support both: first scan inline children, then fall back to the
-    ``members`` attribute so we never miss fields in either format.
-    """
+    """Parse struct/class/union fields."""
     fields: list[TypeField] = []
-
-    # Collect Field elements: inline children first
-    field_elements: list[Any] = [c for c in el if c.tag == "Field"]
-
-    # Fallback: resolve via space-separated "members" attribute
-    if not field_elements:
-        for mid in el.get("members", "").split():
-            member_el = ctx.id_map.get(mid)
-            if member_el is not None and member_el.tag == "Field":
-                field_elements.append(member_el)
-
-    for child in field_elements:
+    for child in _record_field_elements(ctx, el):
         child_name = child.get("name", "")
         if not child_name:
             # Anonymous struct/union member — flatten its fields into parent

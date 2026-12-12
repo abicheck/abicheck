@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (461 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (470 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -25,6 +25,7 @@ One row per `ChangeKind` (461 total). Columns fuse the verdict partition (`check
 | `bit_int_width_changed` | breaking | `BREAKING` | `error` | L1 | `bit_int_width_changed` | [case115](examples/case115_bit_int_width_changed.md) |
 | `branch_protection_improved` | quality | `COMPATIBLE` | `warning` | L0 | `branch_protection_improved` | — |
 | `branch_protection_weakened` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `branch_protection_weakened` | — |
+| `build_config_layout_hazard` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `build_config_layout_hazard` | — |
 | `build_context_changed` | quality | `COMPATIBLE` | `warning` | unspecified | `build_context_changed` | — |
 | `build_option_reaches_public_symbol` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `build_option_reaches_public_symbol` | — |
 | `bundle_duplicate_provider` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `bundle_duplicate_provider` | — |
@@ -47,6 +48,7 @@ One row per `ChangeKind` (461 total). Columns fuse the verdict partition (`check
 | `cet_protection_weakened` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `cet_protection_weakened` | [case179](examples/case179_cet_protection_weakened.md) |
 | `char8t_migration` | breaking | `BREAKING` | `error` | L1 | `char8t_migration` | [case114](examples/case114_char8t_migration.md) |
 | `char_signedness_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `char_signedness_changed` | [case155](examples/case155_char_signedness_flip.md) |
+| `class_template_friend_removed` | api_break | `API_BREAK` | `warning` | L2 | `class_template_friend_removed` | — |
 | `common_symbol_risk` | quality | `COMPATIBLE` | `warning` | unspecified | `common_symbol_risk` | — |
 | `compat_version_changed` | breaking | `BREAKING` | `error` | unspecified | `compat_version_changed` | — |
 | `compile_context_conflict` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `compile_context_conflict` | — |
@@ -121,6 +123,11 @@ One row per `ChangeKind` (461 total). Columns fuse the verdict partition (`check
 | `flexible_array_member_changed` | quality | `COMPATIBLE` | `warning` | L1 | `flexible_array_member_changed` | [case70](examples/case70_flexible_array_member_changed.md) |
 | `float_abi_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `float_abi_changed` | — |
 | `fortify_source_weakened` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `fortify_source_weakened` | — |
+| `fortran_module_generic_members_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `fortran_module_generic_members_changed` | — |
+| `fortran_module_name_added` | quality | `COMPATIBLE` | `warning` | L0 | `fortran_module_name_added` | — |
+| `fortran_module_name_removed` | api_break | `API_BREAK` | `warning` | L0 | `fortran_module_name_removed` | — |
+| `fortran_module_procedure_changed` | api_break | `API_BREAK` | `warning` | L0 | `fortran_module_procedure_changed` | — |
+| `fortran_module_record_components_changed` | api_break | `API_BREAK` | `warning` | L0 | `fortran_module_record_components_changed` | — |
 | `func_added` | addition | `COMPATIBLE` | `warning` | L0 | `func_added` | [case03](examples/case03_compat_addition.md), [case141](examples/case141_versioned_symbol_scheme.md), [case185](examples/case185_inherited_override_reuses_slot.md), [case200](examples/case200_new_entry_point_instead_of_parameter_added.md), +5 |
 | `func_added_elf_only` | addition | `COMPATIBLE` | `warning` | L0 | `func_added_elf_only` | — |
 | `func_became_final` | api_break | `API_BREAK` | `warning` | L2 | `func_became_final` | — |
@@ -235,6 +242,7 @@ One row per `ChangeKind` (461 total). Columns fuse the verdict partition (`check
 | `overload_ambiguity_introduced` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `overload_ambiguity_introduced` | [case111](examples/case111_enumerable_thread_specific_lambda_ambiguity.md) |
 | `overload_set_rerouted` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `overload_set_rerouted` | — |
 | `param_became_va_list` | quality | `COMPATIBLE` | `warning` | unspecified | `param_became_va_list` | — |
+| `param_default_value_added` | quality | `COMPATIBLE` | `warning` | L2 | `param_default_value_added` | [case32](examples/case32_param_defaults.md) |
 | `param_default_value_changed` | quality | `COMPATIBLE` | `warning` | L2 | `param_default_value_changed` | [case32](examples/case32_param_defaults.md) |
 | `param_default_value_removed` | api_break | `API_BREAK` | `warning` | L2 | `param_default_value_removed` | [case123](examples/case123_default_argument_removed.md), [case32](examples/case32_param_defaults.md) |
 | `param_lost_va_list` | quality | `COMPATIBLE` | `warning` | unspecified | `param_lost_va_list` | — |
@@ -346,6 +354,7 @@ One row per `ChangeKind` (461 total). Columns fuse the verdict partition (`check
 | `sycl_implementation_changed` | breaking | `BREAKING` | `error` | unspecified | `sycl_implementation_changed` | — |
 | `sycl_kernel_argument_abi_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_kernel_argument_abi_changed` | — |
 | `sycl_kernel_aspect_required` | breaking | `BREAKING` | `error` | L0 | `sycl_kernel_aspect_required` | — |
+| `sycl_kernel_device_resources_increased` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_kernel_device_resources_increased` | — |
 | `sycl_kernel_launch_size_required` | breaking | `BREAKING` | `error` | L0 | `sycl_kernel_launch_size_required` | — |
 | `sycl_kernel_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_kernel_removed` | — |
 | `sycl_overload_set_removed` | breaking | `BREAKING` | `error` | L0 | `sycl_overload_set_removed` | [case82](examples/case82_sycl_overload_set_removed.md) |

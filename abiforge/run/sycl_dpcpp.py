@@ -2968,7 +2968,11 @@ def build(
 
 
 def _run(
-    exe: Path, lib: Path, toolchain: SyclToolchain = ICPX, *, expected_error: str = ""
+    exe: Path,
+    lib: Path,
+    toolchain: SyclToolchain = ICPX,
+    *,
+    expected_error: str | tuple[str, ...] = "",
 ) -> str:
     """Run *exe* with *lib*'s directory first, then the compiler's SYCL runtime."""
     runtime = toolchain.runtime_libdir()
@@ -2983,8 +2987,14 @@ def _run(
     )
     if done.returncode == 0 and done.stdout.startswith("ok"):
         return "runs"
-    if expected_error and expected_error not in done.stdout + done.stderr:
-        return f"unexpected failure ({done.returncode}): {(done.stdout + done.stderr)[-500:]}"
+    diagnostics = done.stdout + done.stderr
+    expected_messages = (
+        (expected_error,) if isinstance(expected_error, str) else expected_error
+    )
+    if expected_error and not any(
+        message in diagnostics for message in expected_messages
+    ):
+        return f"unexpected failure ({done.returncode}): {diagnostics[-500:]}"
     return "fails"
 
 

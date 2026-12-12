@@ -121,6 +121,10 @@ def _default_patterns(
     return {eid: fn for eid, fn in by_id.items() if eid not in ambiguous}
 
 
+def _has_default(fn: Function) -> bool:
+    return any(p.default is not None for p in fn.params)
+
+
 def default_views(
     ordinary: Iterator[tuple[str, Function, Function, ParameterView, ParameterView]],
     old: AbiSnapshot,
@@ -131,16 +135,18 @@ def default_views(
     if not any(key == fn.name for key, fn in old_map.items()):
         yield from ordinary
         return
-    candidates = {
+    # A default on either side makes a pair relevant: an old default can be
+    # removed or changed, a new one added (PARAM_DEFAULT_VALUE_ADDED).
+    candidates = _default_patterns(old.declarations.functions)
+    matches = {
         eid: fn
-        for eid, fn in _default_patterns(old.declarations.functions).items()
-        if any(p.default is not None for p in fn.params)
+        for eid, fn in (
+            _default_patterns(new.declarations.functions, set(candidates))
+            if candidates
+            else {}
+        ).items()
+        if _has_default(candidates[eid]) or _has_default(fn)
     }
-    matches = (
-        _default_patterns(new.declarations.functions, set(candidates))
-        if candidates
-        else {}
-    )
     for row in ordinary:
         _, prev, current, _, _ = row
         if is_header_pattern(prev) and is_header_pattern(current):

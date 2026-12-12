@@ -52,6 +52,14 @@ _BOUNDED_READER = (
 
 #: ``(relative path, call text) -> (exact site count, reason)``.
 ALLOWED_UNBOUNDED: dict[tuple[str, str], tuple[int, str]] = {
+    ("abicheck/compare/demangle_warm.py", "_comparison_demangled.get()"): (
+        1,
+        "reads a ContextVar declared in abicheck.demangle without waiting",
+    ),
+    ("abicheck/report/change_json.py", "_comparison_demangled.get()"): (
+        1,
+        "reads a ContextVar declared in abicheck.demangle without waiting",
+    ),
     ("abicheck/workflows/dump/cache/background_store.py", "os.waitpid"): (
         1,
         "reaps a forked child whose only work is one atomic cache-entry write, which ends or dies; a bound would leave a zombie and a half-written temp",

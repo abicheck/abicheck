@@ -30,32 +30,22 @@ from ..model.export_read import ExportReadState
 from ..model.fact import Fact
 from ..model.vocabulary import ScopeOrigin
 from .canonical import canonical_form
-from .castxml_source_contracts import CASTXML_SOURCE_CONTRACTS
 from .dwarf_layout_facts import collect_bitfield_units, restore_bitfield_units
 from .extension_fact_catalog import (
     BINARY_PURITY,
     BINARY_SHA256,
-    CLASS_TEMPLATE_DEFINED,
-    CLASS_TEMPLATE_MIN_ARGS,
     CU_STACK_PROTECTOR,
-    CXX_CONCEPT_CONSTRAINTS,
     CXX_CONCEPT_HEADER_SCAN,
-    CXX_DEDUCTION_GUIDES,
-    CXX_DESIGNATOR_ORDERS,
-    CXX_DIRECT_BASES,
     CXX_TEMPLATE_DEFAULTS,
     ELF_RTTI_ACCESS,
     ELF_VTT_ENTRIES,
-    ENUM_USING_BINDINGS,
     EXPORT_READ,
     EXTENSION_FACTS,
     FINAL_MEMBER_FUNCTIONS,
     LEGACY_BITFIELD_UNITS,
     MACHO_OBJECT_SIZES,
     NOEXCEPT_UNOBSERVED,
-    PACK_INDEX_CONSTANT_VALUES,
     PLAIN_CHAR_ENCODINGS,
-    RECORD_CALL_TRAITS,
     STD_REEXPORTS,
     TYPEDEF_ORIGINS,
     ExtensionFact,
@@ -63,10 +53,18 @@ from .extension_fact_catalog import (
     ReaderSemantics,
 )
 from .function_extension_facts import FUNCTION_FACTS
-from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
-from .module_reexports import MODULE_REEXPORTS
-from .record_extension_values import capture_record_values
-from .sycl_extension_facts import apply_sycl_elf_facts, sync_sycl_elf_facts
+from .header_extension_tables import HEADER_TABLES as _HEADER_TABLES
+from .record_extension_values import (
+    RECORD_EXTENSION_FIELDS as _RECORD_FACTS,
+    VARIABLE_EMBEDDED_AGGREGATES,
+    capture_record_values,
+    capture_variable_aggregates,
+)
+from .standalone_module_facts import apply_standalone_modules, sync_standalone_modules
+from .sycl_extension_facts import (
+    apply_sycl_elf_facts,
+    sync_sycl_elf_facts,
+)
 from .wire_extensions import (
     EXTENSIONS_KEY,
     MUST_UNDERSTAND_KEY,
@@ -141,8 +139,7 @@ def write_extension_fact(
 
 
 def read_extension_fact(snap: Any, fact: ExtensionFact[T]) -> Fact[T]:
-    """The stored value of *fact* on *snap* as a `Fact` (see the module
-    docstring for the three outcomes)."""
+    """Read the stored, unavailable, or failed extension fact."""
     blocked = _blocked_reason(snap, fact.section)
     if blocked is not None:
         return Fact.failed(
@@ -359,6 +356,7 @@ def sync_model_extension_facts(snap: Any) -> None:
     """Record model extension facts before writing or digesting the snapshot."""
     sync_export_read_fact(snap)
     sync_macho_sizes_fact(snap)
+    sync_standalone_modules(snap, write_extension_fact)
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
         if elf.rtti_access is None:
@@ -372,7 +370,6 @@ def sync_model_extension_facts(snap: Any) -> None:
         )
     sync_vtt_entries_fact(snap)
     _sync_binary_sha256(snap)
-    # Typedef origins belong to a different section than the early return.
     _sync_typedef_origins(snap)
     _sync_std_reexports(snap)
     _sync_binary_purity(snap)
@@ -421,11 +418,15 @@ def sync_model_extension_facts(snap: Any) -> None:
             write_extension_fact(snap, descriptor, traits)
         else:
             _drop_extension_fact(snap, descriptor)
+    if _blocked_reason(snap, VARIABLE_EMBEDDED_AGGREGATES.section) is None:
+        aggregates = capture_variable_aggregates(snap.declarations.variables)
+        if aggregates:
+            write_extension_fact(snap, VARIABLE_EMBEDDED_AGGREGATES, aggregates)
+        else:
+            _drop_extension_fact(snap, VARIABLE_EMBEDDED_AGGREGATES)
 
 
 def _sync_typedef_origins(snap: Any) -> None:
-    """Write ``typedef_origins`` (unknown entries omitted: absent reads as
-    unknown), or drop a stale one when nothing was classified."""
     if _blocked_reason(snap, TYPEDEF_ORIGINS.section) is not None:
         return
     origins = getattr(snap, "typedef_origins", None) or {}
@@ -437,8 +438,7 @@ def _sync_typedef_origins(snap: Any) -> None:
 
 
 def _sync_std_reexports(snap: Any) -> None:
-    """Write ``std_reexports`` -- an empty map too, which records "modelled,
-    none declared" -- or drop a stale fact when it was not modelled."""
+    """Persist std reexports, including an observed empty table."""
     if _blocked_reason(snap, STD_REEXPORTS.section) is not None:
         return
     table = getattr(snap, "std_reexports", None)
@@ -449,9 +449,7 @@ def _sync_std_reexports(snap: Any) -> None:
 
 
 def _apply_std_reexports(snap: Any) -> None:
-    """Restore ``std_reexports``. Missing or blocked leaves it ``None`` (not
-    modelled); a stored value that does not decode is refused rather than
-    read as that."""
+    """Restore std reexports, leaving missing or blocked evidence unknown."""
     fact = read_extension_fact(snap, STD_REEXPORTS)
     if fact.status is FactStatus.PRESENT and isinstance(fact.value, dict):
         snap.std_reexports = dict(fact.value)
@@ -626,9 +624,7 @@ def _apply_binary_purity(snap: Any) -> None:
 
 
 def _drop_extension_fact(snap: Any, fact: ExtensionFact[Any]) -> None:
-    """Remove *fact* from *snap*'s carried extensions (a model field reset to
-    ``None`` claims no value, so a stale stored one must not be re-saved).
-    Other facts and their ``must_understand`` entries are left alone."""
+    """Remove the stored fact and its own understanding requirements."""
     ext = extensions_of(snap)
     if ext is None:
         return
@@ -664,6 +660,11 @@ def apply_model_extension_facts(snap: Any) -> None:
     _apply_bitfield_units(snap)
     apply_export_read_fact(snap)
     apply_macho_sizes_fact(snap)
+    apply_standalone_modules(
+        snap,
+        read_extension_fact,
+        binary_blocked=_blocked_reason(snap, "binary") is not None,
+    )
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
         access = read_extension_fact(snap, ELF_RTTI_ACCESS)
@@ -720,6 +721,13 @@ def apply_model_extension_facts(snap: Any) -> None:
         ):
             label = descriptor.name.removeprefix("abicheck.").replace("_", " ")
             raise SnapshotError(f"unreadable {label}: {traits.diagnostics}")
+    if _blocked_reason(snap, VARIABLE_EMBEDDED_AGGREGATES.section) is None:
+        aggregates = read_extension_fact(snap, VARIABLE_EMBEDDED_AGGREGATES)
+        if aggregates.is_present and aggregates.value is not None:
+            for variable in snap.declarations.variables:
+                variable.embedded_aggregate = aggregates.value.get(variable.mangled)
+        elif aggregates.status is FactStatus.FAILED:
+            raise SnapshotError("unreadable variable embedded aggregates")
     _apply_binary_purity(snap)
     _apply_typedef_origins(snap)
     _apply_std_reexports(snap)
@@ -735,26 +743,6 @@ def apply_model_extension_facts(snap: Any) -> None:
         "snapshot's cxx_concept_header_scan extension fact is unreadable: "
         + "; ".join(str(d) for d in scan.diagnostics)
     )
-
-
-_RECORD_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
-    ("trivial_for_calls", RECORD_CALL_TRAITS),
-    ("cxx_designator_order", CXX_DESIGNATOR_ORDERS),
-    ("cxx_direct_bases_fact", CXX_DIRECT_BASES),
-)
-_HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
-    ("enum_using_bindings", ENUM_USING_BINDINGS),
-    ("module_reexports", MODULE_REEXPORTS),
-    ("pack_index_constant_values", PACK_INDEX_CONSTANT_VALUES),
-    ("lambda_call_static", LAMBDA_CALL_STATIC),
-    ("lambda_call_kinds", LAMBDA_CALL_KINDS),
-    ("cxx_concept_constraints", CXX_CONCEPT_CONSTRAINTS),
-    ("castxml_source_contracts", CASTXML_SOURCE_CONTRACTS),
-    ("cxx_deduction_guides", CXX_DEDUCTION_GUIDES),
-    ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),
-    ("class_template_defined", CLASS_TEMPLATE_DEFINED),
-    ("cxx_template_defaults", CXX_TEMPLATE_DEFAULTS),
-)
 
 
 def _apply_header_tables(snap: Any) -> None:

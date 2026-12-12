@@ -1,17 +1,5 @@
 # Copyright 2026 Nikolay Petrov
 # SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 """Harness H5: every optimization produces the reference answer (family F5).
 
@@ -20,13 +8,9 @@ members: #1336 (release-pool spelling caches), #1361 (gc census in workers),
 #1340/#1357 (projection sidecar), #1331 (one of several equivalent paths),
 #1306 (warm cache per member), #1245, #1371, #1359.
 
-Each *cell* runs the real ``compare`` CLI twice -- optimized and reference
--- and requires the canonical JSON report (:func:`canonical_report`, which
-removes only :data:`VOLATILE_FIELDS`) to be byte-equal. Every cell also
-proves both of its configurations ran (AGENTS.md, "A differential test must
-prove both of its configurations actually ran"): the bypass counts every
-call through each bypassed site, the thread cell records every pool grant,
-the disk-cache cell counts hits/misses/stores.
+Each cell runs the real ``compare`` CLI in optimized and reference mode and
+checks that the reports match after volatile fields are removed. Bypass, pool
+grant and disk-cache counters verify that both configurations ran.
 
 Reference mode is the production ``ABICHECK_REFERENCE_MODE=1`` switch
 (design-hardening plan, Phase 4): every cache goes through ``execution_cache``,
@@ -90,6 +74,9 @@ D = "same_content.memo"
 L = "capture_source.memo"  # tests/test_checkout_stable_hashing.py
 _NEEDS_L5 = "UNCOVERED: L3-L5 build-source graph extraction (needs a compile database + clang); no in-process fixture reaches it"
 COVERAGE: dict[str, str] = {
+    "abicheck.model.knowledge.rules::memoized::load_pack": "UNCOVERED: reads the packaged pack.json once per process; the file is immutable package data. Pinned by tests/test_knowledge_pack_layout.py (LAYOUT_SWITCHES equals the pre-migration set) and tests/test_knowledge_pack.py (committed pack validates)",
+    "abicheck.model.knowledge.rules::memoized::parse_config": "UNCOVERED: a pure parse of one '{B,H}' string into an atom set. Pinned by tests/test_knowledge_pack.py (exhaustive 1-3 atom configurations against set arithmetic)",
+    "abicheck.model.knowledge.rules::memoized::parse_version": "UNCOVERED: a pure parse of one dotted version string. Pinned by tests/test_knowledge_pack.py (range check vs toolchain_scope over a version grid, malformed-version refusals)",
     "abicheck.compare.instantiation_replacement::memoized::_parsed": "UNCOVERED: one mangled name's entity-name parse shared by the signature and name-key reads; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
     "abicheck.compare.instantiation_replacement::memoized::_name_key": "UNCOVERED: a pure parse of one mangled name's name encoding, counted once per symbol by pairing and by diff_templates; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
     "abicheck.compare.instantiation_replacement::memoized::instantiation_signature": "UNCOVERED: a pure parse of one mangled name, the same symbol read by pairing and by diff_templates; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
@@ -142,6 +129,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.extract.headers.toolchain::memoized::_tool_version_output": H,
     "abicheck.elf_symbol_filter::memoized::is_abi_relevant_elf_symbol": B,
     "abicheck.extract.target_platform_probe::memoized::_probe_target_platform": H,
+    "abicheck.extract.target_platform_probe::memoized::_probe_sycl_device_platform": "UNCOVERED: H5 does not replay a selected SYCL device job",
     "abicheck.extract.path_aliases::memoized::_canonical_spelling": H,
     "abicheck.extract.path_aliases::memoized::_source_header_alias_segments": H,
     "abicheck.model.signature_normalization::memoized::_canonicalize_top_level_param_type": R,
@@ -149,6 +137,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.compare.template_surface::memoized::mask_operator_symbols": B,
     "abicheck.compare.template_surface::memoized::strip_template_args": B,
     "abicheck.extract.dpcpp_jobs::memoized::_host_only_single_pass": "UNCOVERED: DPC++ driver pass probe; needs an icx/icpx compiler",
+    "abicheck.extract.dpcpp_jobs::memoized::host_and_device_are_available": "UNCOVERED: H5 uses non-SYCL compiler invocations; this probe requires a SYCL driver plan",
     "abicheck.compare.qualified_name_normalization::memoized::_segments_cached": B,
     "abicheck.diff_namespaces::memoized::_scope_path_of": "UNCOVERED: reached only for a removed experimental-namespace declaration with a signature; no cell fixture has one",
     "abicheck.policy.classification::memoized::policy_kind_sets": R,
@@ -166,6 +155,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.storage.closure_identity::memoized::_anon_type_ordinal_matches_cached": "UNCOVERED: stored-closure identity for anonymous types; needs a ProjectSnapshot fixture",
     # ---- memoized properties ----
     "abicheck.buildsource.source_extractors.clang_lambda_scope::memoized_property::CaptureSource.data": L,
+    "abicheck.extract.headers.clang.explicit_specialization_records::memoized_property::SpecializationContext._scalar_member_aliases": "UNCOVERED: H5 has no dependent partial specialization that forwards a scalar member alias",
     "abicheck.compare.edge_query::memoized_property::EdgeEvidence._ambiguous_spellings": "UNCOVERED: edge queries over a header-graph projection; needs L5 source graph",
     "abicheck.compare.edge_query::memoized_property::EdgeEvidence._entity_nodes": "UNCOVERED: edge queries over a header-graph projection; needs L5 source graph",
     "abicheck.compare.edge_query::memoized_property::EdgeEvidence._ownership": "UNCOVERED: edge queries over a header-graph projection; needs L5 source graph",

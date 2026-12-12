@@ -1,14 +1,7 @@
-"""ADR-062 D2 enforcement: a change to extraction or resolution semantics must
-come with a generation bump.
+"""ADR-062 D2 enforcement: scoped source edits update the fingerprint in CI.
 
-Bug class: ``EXTRACTOR_GENERATION``/``RESOLVER_GENERATION`` were bumped by hand,
-so a change to what an extractor records, or what a resolver derives, shipped
-under the old generation and a stored package read as if it were today's
-answer. This test records a content fingerprint of the scoped modules next to
-the generation it was recorded at. A semantic edit changes the fingerprint; the
-test then fails until the author either bumps the generation or deliberately
-re-records the fingerprint with a stated reason (see
-``scripts/record_generation_fingerprints.py``).
+A semantic change is recorded for the next release, when the generation
+advances. The release check refuses to publish with pending changes.
 
 The oracle is ``hashlib`` over the scoped files, written out here rather than
 taken from ``generation_scope``'s own helpers.
@@ -38,16 +31,14 @@ def _live(axis: str) -> dict[str, str]:
 
 
 def _fix_hint(axis: str) -> str:
-    """The two re-record commands a failing author needs."""
+    """Commands to record the edit while keeping the release generation."""
     return (
-        f"\n  If extraction/resolution semantics changed: declare the next "
-        f"{axis.upper()}_GENERATION step (extractor: an audited row in "
-        f"abicheck/storage/generation_spelling_rows.py; resolver/source: the head "
-        f"step in abicheck/storage/generation_ledger.py), then run\n"
-        f"    python scripts/record_generation_fingerprints.py --axis {axis} --bump\n"
+        "\n  If extraction/resolution semantics changed, record it for the next release:\n"
+        f"    python -m scripts.record_generation_fingerprints --axis {axis} "
+        '--defer-to-release --reason "..."\n'
         "  If the edit does NOT change what is recorded or derived, re-record "
         "without a bump and say why:\n"
-        f"    python scripts/record_generation_fingerprints.py --axis {axis} "
+        f"    python -m scripts.record_generation_fingerprints --axis {axis} "
         '--no-semantic-change --reason "..."'
     )
 
@@ -80,7 +71,7 @@ def test_recorded_generation_is_the_constant_in_generation_ledger(axis: str) -> 
         f"generation_ledger.{axis.upper()}_GENERATION is {constant} but the fingerprint "
         f"was recorded at {recorded}. Re-record it with "
         f"scripts/record_generation_fingerprints.py --axis {axis} (--bump or "
-        "--no-semantic-change)."
+        "--defer-to-release or --no-semantic-change)."
     )
 
 
@@ -197,6 +188,7 @@ def test_record_file_is_present_and_well_formed() -> None:
         assert set(entry) >= {"generation", "fingerprint", "files", "reason"}
         assert entry["fingerprint"] == scope.fingerprint(entry["files"])
         assert isinstance(entry["files"], dict) and entry["files"]
+        assert isinstance(entry.get("pending_release", False), bool)
         # Stored paths are repo-relative, never absolute.
         assert all(not Path(p).is_absolute() for p in entry["files"])
 

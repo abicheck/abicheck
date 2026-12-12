@@ -1,5 +1,5 @@
 site_name: abicheck
-site_description: ABI compatibility checker for C/C++ shared libraries
+site_description: See how a C/C++ library's API/ABI changed, whether it breaks existing consumers, and gate it in CI
 site_url: https://abicheck.github.io/abicheck
 repo_url: https://github.com/abicheck/abicheck
 repo_name: abicheck/abicheck

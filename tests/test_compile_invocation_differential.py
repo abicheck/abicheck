@@ -122,7 +122,13 @@ def test_corpus_covers_every_unit_the_plan_names() -> None:
 
 
 @POSIX_HOST_GOLDEN
-def test_rendered_clang_argv_matches_pre_change_golden() -> None:
+def test_rendered_clang_argv_matches_pre_change_golden(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from abicheck.extract import dpcpp_jobs
+
+    # The golden uses a single-pass stock Clang and a split oneAPI driver.
+    monkeypatch.setattr(dpcpp_jobs, "host_and_device_are_available", lambda *_: False)
     golden = json.loads(_GOLDEN.read_text(encoding="utf-8"))
     assert render_corpus() == golden
 

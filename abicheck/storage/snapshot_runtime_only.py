@@ -79,6 +79,9 @@ RUNTIME_ONLY_SNAPSHOT_FIELDS: Final[Mapping[str, str]] = MappingProxyType(
             "restores it from there (storage/extension_facts.py)"
         ),
         "cxx_deduction_guides": "persisted in the debug section extension fact abicheck.cxx_deduction_guides",
+        "standalone_spirv": "persisted in the binary section extension fact abicheck.standalone_spirv",
+        "llvm_bitcode": "persisted in the binary section extension fact abicheck.llvm_bitcode",
+        "fortran_module": "persisted in the binary section extension fact abicheck.fortran_module",
         "cxx_concept_constraints": (
             "never a document key: the writer stores it as the debug section's "
             "`abicheck.cxx_concept_constraints` extension fact and the load "
@@ -90,6 +93,8 @@ RUNTIME_ONLY_SNAPSHOT_FIELDS: Final[Mapping[str, str]] = MappingProxyType(
         "lambda_call_static": "persisted in the debug section extension fact abicheck.lambda_call_static",
         "lambda_call_kinds": "persisted in the debug section extension fact abicheck.lambda_call_kinds",
         "enum_using_bindings": "persisted in the debug section extension fact abicheck.enum_using_bindings",
+        "cxx_witnessed_base_members": "persisted in the declarations extension fact abicheck.cxx_witnessed_base_members",
+        "public_record_reexports": "persisted in the debug section extension fact abicheck.public_record_reexports",
         "castxml_source_contracts": "persisted in the debug section extension fact abicheck.castxml_source_contracts",
         "module_reexports": "persisted in the debug section extension fact abicheck.module_reexports",
         "cxx_template_defaults": (

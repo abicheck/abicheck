@@ -1,0 +1,179 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Compare per-name ELF accounting against independently compiled exports."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+
+import pytest
+from _abicheck_subprocess import abicheck_command
+
+from abiforge.run.elf_export_accounting import account
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="requires GNU ELF tools")
+def test_export_accounting_includes_parameter_changes_and_dependency_leaks(tmp_path):
+    if not shutil.which("g++") or not shutil.which("readelf"):
+        pytest.skip("requires g++ and GNU readelf")
+    images = []
+    for side, argument, extra in (
+        (
+            "old",
+            "int",
+            "template void std::vector<int>::reserve(size_t);\n"
+            "template void std::vector<sdk::Record>::reserve(size_t);",
+        ),
+        ("new", "long", ""),
+    ):
+        library = tmp_path / f"{side}.so"
+        subprocess.run(
+            [
+                "g++",
+                "-g",
+                "-shared",
+                "-fPIC",
+                "-O0",
+                "-x",
+                "c++",
+                "-",
+                "-Wl,--no-as-needed",
+                "-lstdc++",
+                "-o",
+                str(library),
+            ],
+            input=(
+                "#include <vector>\n#include <stddef.h>\n"
+                f"namespace sdk {{ struct Record {{ int value; }}; "
+                f"long execute({argument} x) {{ return x; }} }}\n"
+                f"{extra}\n"
+            ),
+            text=True,
+            check=True,
+        )
+        images.append(library)
+
+    result = account(*images, tmp_path / "report", 60)
+    assert result["status"] == "measured"
+    attributed = result["attributed"]
+    assert attributed["_ZN3sdk7executeEi"] == ["func_params_changed"]
+    assert attributed["_ZNSt6vectorIiSaIiEE7reserveEm"] == [
+        "symbol_leaked_from_dependency_changed"
+    ]
+    assert attributed["_ZNSt6vectorIN3sdk6RecordESaIS1_EE7reserveEm"] == [
+        "func_removed"
+    ]
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="requires GNU ELF tools")
+def test_export_accounting_includes_compiler_emitted_guard(tmp_path):
+    if not shutil.which("g++") or not shutil.which("readelf"):
+        pytest.skip("requires g++ and GNU readelf")
+    images = []
+    for side, source in (
+        (
+            "old",
+            """
+         extern int initial();
+         inline int &counter() { static int value = initial(); return value; }
+         extern "C" int read_counter() { return counter(); }
+         """,
+        ),
+        ("new", 'extern "C" int read_counter() { return 0; }'),
+    ):
+        library = tmp_path / f"{side}.so"
+        subprocess.run(
+            ["g++", "-shared", "-fPIC", "-O0", "-x", "c++", "-", "-o", str(library)],
+            input=source,
+            text=True,
+            check=True,
+        )
+        images.append(library)
+
+    result = account(*images, tmp_path / "report", 60)
+    assert result["status"] == "measured"
+    assert result["expected"] == 3
+    assert result["attributed"]["_ZGVZ7countervE5value"] == ["var_removed_elf_only"]
+    assert result["missing"] == []
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="requires GNU ELF tools")
+def test_archive_pair_accounts_for_removed_index_names(tmp_path):
+    if any(shutil.which(tool) is None for tool in ("cc", "ar", "readelf")):
+        pytest.skip("requires cc, ar and GNU readelf")
+    archives = []
+    removed = (
+        "int withdrawn(void) { return 1; }\n"
+        'int runtime_def(void) __asm__("_ZSt3foov");\n'
+        "int runtime_def(void) { return 2; }"
+    )
+    for side, extra in (("old", removed), ("new", "")):
+        obj = tmp_path / f"{side}.o"
+        archive = tmp_path / f"{side}.a"
+        subprocess.run(
+            ["cc", "-c", "-x", "c", "-", "-o", str(obj)],
+            input=f"int retained(void) {{ return 0; }}\n{extra}",
+            text=True,
+            check=True,
+        )
+        subprocess.run(["ar", "rcs", str(archive), str(obj)], check=True)
+        archives.append(archive)
+
+    result = account(*archives, tmp_path / "report", 60)
+    assert result["status"] == "measured"
+    assert result["verdict"] == "BREAKING"
+    assert result["expected"] == 2
+    assert result["attributed"] == {
+        "_ZSt3foov": ["func_removed_elf_only"],
+        "withdrawn": ["func_removed_elf_only"],
+    }
+    assert result["missing"] == []
+
+
+@pytest.mark.integration
+def test_coff_archive_pair_preserves_decorated_link_names(tmp_path):
+    if any(shutil.which(tool) is None for tool in ("clang", "ar", "readelf")):
+        pytest.skip("requires clang and GNU ar/readelf")
+    archives = []
+    for side, extra in (("old", "int withdrawn() { return 1; }"), ("new", "")):
+        obj = tmp_path / f"{side}.obj"
+        archive = tmp_path / f"{side}.lib"
+        subprocess.run(
+            [
+                "clang",
+                "--target=x86_64-pc-windows-msvc",
+                "-x",
+                "c++",
+                "-c",
+                "-",
+                "-o",
+                str(obj),
+            ],
+            input=f"int retained() {{ return 0; }}\n{extra}",
+            text=True,
+            check=True,
+        )
+        subprocess.run(["ar", "rcs", str(archive), str(obj)], check=True)
+        archives.append(archive)
+
+    result = account(*archives, tmp_path / "report", 60)
+    assert result["status"] == "measured"
+    assert result["verdict"] == "BREAKING"
+    assert result["expected"] == 1
+    assert result["attributed"] == {"?withdrawn@@YAHXZ": ["func_removed_elf_only"]}
+    assert result["missing"] == []
+
+    unindexed = tmp_path / "unindexed.lib"
+    subprocess.run(["ar", "rcS", str(unindexed), str(tmp_path / "new.obj")], check=True)
+    refusal = subprocess.run(
+        abicheck_command("compare", archives[0], unindexed),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert refusal.returncode == 64
+    assert "no symbol index" in refusal.stderr

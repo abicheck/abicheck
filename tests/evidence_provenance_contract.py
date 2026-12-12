@@ -101,6 +101,13 @@ PROVENANCE_PER_FINDING: frozenset[str] = frozenset()
 #: any kind yet). See the module docstring.
 PROVENANCE_UNVERIFIED = frozenset(
     {
+        "class_template_friend_removed",
+        "fortran_module_generic_members_changed",
+        "fortran_module_name_added",
+        "fortran_module_name_removed",
+        "fortran_module_procedure_changed",
+        "fortran_module_record_components_changed",
+        "sycl_kernel_device_resources_increased",
         "abi_equivalent_type_changed",
         "aggregate_designator_order_changed",
         "module_declaration_visibility_changed",
@@ -326,6 +333,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "overload_added",
         "overload_set_rerouted",
         "param_became_va_list",
+        "param_default_value_added",
         "param_default_value_changed",
         "param_default_value_removed",
         "param_lost_va_list",
@@ -423,6 +431,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "struct_packing_changed",
         "struct_packing_mode_changed",
         "layout_build_config_unverified",
+        "build_config_layout_hazard",
         "struct_return_convention_changed",
         "struct_size_changed",
         "suppression_reachability_unknown",

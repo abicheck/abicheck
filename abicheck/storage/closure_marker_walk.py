@@ -47,7 +47,9 @@ from ..qualified_name_segments_walk import (
 #: variable-length basename that follows is scanned manually by :func:`_scan_anon_type_marker`
 #: below, since a single regex alternation (``\([^()]*\)``) can only ever balance one
 #: level of nesting and fails on a basename with two, e.g. ``foo(a(b)).hpp`` (Codex review, fresh evidence).
-_ANON_TYPE_MARKER_PREFIX_RE = _re.compile(r"\((lambda|unnamed\s+\w+|anonymous\s+\w+):")
+_ANON_TYPE_MARKER_PREFIX_RE = _re.compile(
+    r"\((lambda|unnamed(?:\s+\w+)?|anonymous\s+\w+):"
+)
 
 
 def _may_hold_marker(text: str) -> bool:

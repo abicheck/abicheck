@@ -41,8 +41,12 @@ from .template_param_defaults import (
     _is_in_scope,
     _pattern_records,
 )
+from .type_map_pair import comparable_template_patterns
 
-__all__ = ["detect_template_default_table_changes"]
+__all__ = [
+    "detect_class_template_inventory_changes",
+    "detect_template_default_table_changes",
+]
 
 
 def _template_name(family: str, name: str) -> str:
@@ -140,3 +144,65 @@ def _change(
         # Only templates declared in a public header are in the table.
         **_contract.public_reachability(True),
     )
+
+
+def _pattern_names(snap: AbiSnapshot) -> set[str]:
+    return {
+        rec.qualified_name or rec.name
+        for rec in snap.declarations.types
+        if rec.is_template_pattern
+    }
+
+
+def _class_names(snap: AbiSnapshot, table: dict[str, TemplateDefaults]) -> set[str]:
+    """Every class a side declares: its records and its class templates."""
+    names = {rec.qualified_name or rec.name for rec in snap.declarations.types}
+    for key in table:
+        family, name = split_template_default_key(key)
+        if family == "class":
+            names.add(name)
+    return names
+
+
+def detect_class_template_inventory_changes(
+    old: AbiSnapshot, new: AbiSnapshot
+) -> list[Change]:
+    """A public class template added to or removed from the headers, read from
+    the template-default table.
+
+    When both snapshots have comparable pattern inventories, the type diff
+    owns templates recorded as patterns. For mixed CastXML capabilities the
+    table still establishes additions and removals when known on both sides.
+    """
+    before_table = old.cxx_template_defaults
+    after_table = new.cxx_template_defaults
+    if before_table is None or after_table is None:
+        return []
+    patterns = (
+        _pattern_names(old) | _pattern_names(new)
+        if comparable_template_patterns(old, new)
+        else set()
+    )
+    # A member template of a class that is itself added or removed goes with
+    # that class's own finding.
+    one_sided = _class_names(old, before_table) ^ _class_names(new, after_table)
+    changes: list[Change] = []
+    for key in sorted(before_table.keys() ^ after_table.keys()):
+        family, name = split_template_default_key(key)
+        if family != "class" or name in patterns:
+            continue
+        if name.rpartition("::")[0] in one_sided:
+            continue
+        removed = key in before_table
+        kind = ChangeKind.TYPE_REMOVED if removed else ChangeKind.TYPE_ADDED
+        changes.append(
+            make_change(
+                kind,
+                symbol=name,
+                name=name,
+                description=f"Type removed: {name}" if removed else f"New type: {name}",
+                # Only templates declared in a public header are in the table.
+                **_contract.public_reachability(True),
+            )
+        )
+    return changes

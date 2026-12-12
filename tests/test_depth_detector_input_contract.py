@@ -91,11 +91,13 @@ def _full_snapshot(version: str, *, pack: bool) -> AbiSnapshot:
     snap.semantic_ir = SemanticIR()
     snap.cxx_concept_constraints = {"concept C": "conj:a"}
     snap.castxml_source_contracts = {"explicit C::C(int)": "explicit(false)"}
-    snap.cxx_deduction_guides = {"Box(int) -> Box<int>": "Box"}
+    snap.cxx_deduction_guides = {"Box: auto (int) -> Box<int>": "Box"}
     snap.class_template_min_args = {"Box": 1}
     snap.class_template_defined = {"Box": True}
     snap.cxx_template_defaults = {"class Box": (None, "int")}
     snap.std_reexports = {"lib::abs": "std::abs"}
+    snap.public_record_reexports = {"lib::S": "S"}
+    snap.cxx_witnessed_base_members = {"Box<int>": ("_ZN3BoxIiE1fEv",)}
     snap.module_reexports = {"facade": ("base",)}
     decls = snap.declarations
     decls.typedefs_qualified = {"t": "int"}

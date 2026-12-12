@@ -71,12 +71,13 @@ if TYPE_CHECKING:
 def should_filter_transitive_runtime_symbols(snap: AbiSnapshot) -> bool:
     """Return True when transitive C++ runtime symbols should be filtered.
 
-    Returns False when ``snap.library`` or the ELF SONAME identifies *snap* as
-    the C++ runtime itself, where runtime-owned symbols are the inspected ABI.
+    The runtime's own exports and definitions in a static archive's index
+    belong to the artifact supplying them.
     """
     elf = getattr(snap, "elf", None)
     return not (
-        is_cxx_runtime_library(snap.library)
+        getattr(snap, "static_archive", False)
+        or is_cxx_runtime_library(snap.library)
         or is_cxx_runtime_library(getattr(elf, "soname", ""))
     )
 

@@ -172,6 +172,16 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     ("SYCL_SPEC_CONSTANT_DEFAULT_CHANGED", "sycl_spec_constant_default_changed", None),
     ("SYCL_DEVICE_EXPORT_REMOVED", "sycl_device_export_removed", None),
     ("SYCL_DEVICE_FUNCTION_ABI_CHANGED", "sycl_device_function_abi_changed", None),
+    (
+        "FORTRAN_MODULE_NAME_ADDED",
+        "fortran_module_name_added",
+        "A compiler-confirmed named Fortran import appeared",
+    ),
+    (
+        "FORTRAN_MODULE_NAME_REMOVED",
+        "fortran_module_name_removed",
+        "A compiler-confirmed named Fortran import disappeared",
+    ),
     ("SYCL_PLUGIN_SEARCH_PATH_CHANGED", "sycl_plugin_search_path_changed", None),
     ("SYCL_RUNTIME_VERSION_CHANGED", "sycl_runtime_version_changed", None),
     ("SYCL_BACKEND_DRIVER_REQ_CHANGED", "sycl_backend_driver_req_changed", None),
@@ -621,5 +631,15 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
         "VTT_ENTRY_TARGET_CHANGED",
         "vtt_entry_target_changed",
         "an entry of a same-size Itanium VTT (_ZTT) points at a different address point (another vtable or construction vtable, or another offset in it): construction-time virtual dispatch of old clients changes -> BREAKING",
+    ),
+    (
+        "PARAM_DEFAULT_VALUE_ADDED",
+        "param_default_value_added",
+        "a parameter gained a default argument: call sites may now omit it; binaries are unaffected, and existing source still compiles unless the shortened call becomes ambiguous with another overload -> COMPATIBLE",
+    ),
+    (
+        "BUILD_CONFIG_LAYOUT_HAZARD",
+        "build_config_layout_hazard",
+        "a single build's public record holds a member whose size a witnessed build option changes (-fshort-wchar, -mlong-double-64, -D_GLIBCXX_DEBUG), so a later build or consumer with a different setting disagrees on its layout; emitted only by a no-baseline audit, citing the knowledge-pack rule -> COMPATIBLE_WITH_RISK",
     ),
 )

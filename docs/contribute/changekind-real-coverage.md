@@ -15,20 +15,20 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **461**
-- Kinds with at least one real source: **257**
-- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **337**
-- Kinds per source: catalog 160, field_shapes 9, integration 160
+- Total kinds: **470**
+- Kinds with at least one real source: **270**
+- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
+- Kinds per source: catalog 161, field_shapes 9, integration 174
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
-| L0 | 143 | 58 |
-| L1 | 68 | 7 |
-| L2 | 89 | 36 |
+| L0 | 149 | 58 |
+| L1 | 69 | 7 |
+| L2 | 91 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 120 | 91 |
+| unmapped | 120 | 87 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -88,13 +88,18 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `elf_osabi_changed` | RISK | 0 | 0 | 0 |
 | `executable_stack_removed` | COMPATIBLE | 2 | 0 | 0 |
 | `exported_object_alignment_reduced` | RISK | 0 | 0 | 6 |
+| `fortran_module_generic_members_changed` | RISK | 0 | 0 | 1 |
+| `fortran_module_name_added` | COMPATIBLE | 0 | 0 | 1 |
+| `fortran_module_name_removed` | API_BREAK | 0 | 0 | 1 |
+| `fortran_module_procedure_changed` | API_BREAK | 0 | 0 | 1 |
+| `fortran_module_record_components_changed` | API_BREAK | 0 | 0 | 1 |
 | `func_added` | COMPATIBLE | 9 | 0 | 11 |
 | `func_added_elf_only` | COMPATIBLE | 0 | 0 | 0 |
 | `func_export_added` | COMPATIBLE | 2 | 0 | 0 |
 | `func_language_linkage_changed` | BREAKING | 1 | 0 | 0 |
-| `func_removed` | BREAKING | 15 | 1 | 29 |
-| `func_removed_elf_only` | BREAKING | 5 | 0 | 10 |
-| `func_visibility_changed` | BREAKING | 2 | 0 | 3 |
+| `func_removed` | BREAKING | 15 | 1 | 30 |
+| `func_removed_elf_only` | BREAKING | 5 | 0 | 12 |
+| `func_visibility_changed` | BREAKING | 2 | 0 | 5 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
 | `glibcxx_dual_abi_changed` | BREAKING | 0 | 0 | 3 |
 | `glibcxx_dual_abi_flip_detected` | COMPATIBLE | 1 | 0 | 0 |
@@ -160,8 +165,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `sycl_image_coverage_unknown` | COMPATIBLE | 0 | 0 | 2 |
 | `sycl_image_packaging_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `sycl_image_target_removed` | BREAKING | 0 | 0 | 2 |
-| `sycl_kernel_argument_abi_changed` | RISK | 0 | 0 | 1 |
+| `sycl_kernel_argument_abi_changed` | RISK | 0 | 0 | 2 |
 | `sycl_kernel_aspect_required` | BREAKING | 0 | 0 | 1 |
+| `sycl_kernel_device_resources_increased` | RISK | 0 | 0 | 1 |
 | `sycl_kernel_launch_size_required` | BREAKING | 0 | 0 | 1 |
 | `sycl_kernel_removed` | RISK | 0 | 0 | 1 |
 | `sycl_overload_set_removed` | BREAKING | 1 | 0 | 0 |
@@ -190,7 +196,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `var_added_elf_only` | COMPATIBLE | 0 | 0 | 0 |
 | `var_export_added` | COMPATIBLE | 0 | 0 | 0 |
 | `var_removed` | BREAKING | 1 | 0 | 0 |
-| `var_removed_elf_only` | BREAKING | 0 | 0 | 1 |
+| `var_removed_elf_only` | BREAKING | 0 | 0 | 2 |
 | `var_visibility_changed` | BREAKING | 0 | 0 | 1 |
 | `versioned_symbol_scheme_detected` | RISK | 1 | 0 | 0 |
 | `vtable_slot_count_changed` | BREAKING | 1 | 0 | 3 |
@@ -213,13 +219,14 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `base_class_position_changed` | BREAKING | 1 | 0 | 0 |
 | `base_class_virtual_changed` | BREAKING | 1 | 0 | 0 |
 | `bit_int_width_changed` | BREAKING | 1 | 0 | 0 |
+| `build_config_layout_hazard` | RISK | 0 | 0 | 1 |
 | `calling_convention_changed` | BREAKING | 4 | 0 | 3 |
 | `char8t_migration` | BREAKING | 1 | 0 | 0 |
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |
 | `enum_member_added` | COMPATIBLE | 2 | 0 | 4 |
 | `enum_member_removed` | BREAKING | 1 | 0 | 2 |
 | `enum_member_renamed` | API_BREAK | 1 | 0 | 0 |
-| `enum_member_value_changed` | BREAKING | 2 | 0 | 0 |
+| `enum_member_value_changed` | BREAKING | 2 | 0 | 1 |
 | `enum_underlying_size_changed` | BREAKING | 1 | 1 | 0 |
 | `experimental_graduated` | COMPATIBLE | 1 | 0 | 0 |
 | `experimental_removed_without_replacement` | API_BREAK | 1 | 0 | 0 |
@@ -229,7 +236,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_renamed` | API_BREAK | 1 | 0 | 1 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |
-| `func_params_changed` | BREAKING | 5 | 1 | 21 |
+| `func_params_changed` | BREAKING | 5 | 1 | 22 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 0 |
 | `func_return_changed` | BREAKING | 5 | 0 | 10 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
@@ -251,17 +258,17 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `suppression_would_hide_public_break` | RISK | 0 | 0 | 0 |
 | `time64_abi_changed` | BREAKING | 0 | 0 | 0 |
 | `tls_var_size_changed` | BREAKING | 1 | 0 | 0 |
-| `toolchain_flag_drift` | COMPATIBLE | 1 | 0 | 3 |
-| `type_alignment_changed` | BREAKING | 1 | 0 | 0 |
+| `toolchain_flag_drift` | COMPATIBLE | 1 | 0 | 4 |
+| `type_alignment_changed` | BREAKING | 1 | 0 | 2 |
 | `type_base_changed` | BREAKING | 3 | 0 | 0 |
 | `type_became_opaque` | BREAKING | 1 | 0 | 0 |
 | `type_field_added` | BREAKING | 2 | 0 | 0 |
-| `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 1 |
+| `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 2 |
 | `type_field_offset_changed` | BREAKING | 6 | 0 | 22 |
-| `type_field_type_changed` | BREAKING | 3 | 0 | 5 |
+| `type_field_type_changed` | BREAKING | 3 | 0 | 7 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 0 |
 | `type_removed` | API_BREAK | 5 | 1 | 3 |
-| `type_size_changed` | BREAKING | 19 | 1 | 7 |
+| `type_size_changed` | BREAKING | 19 | 1 | 9 |
 | `type_vtable_changed` | BREAKING | 3 | 0 | 1 |
 | `typedef_added` | COMPATIBLE | 3 | 0 | 0 |
 | `typedef_base_changed` | BREAKING | 1 | 0 | 10 |
@@ -271,7 +278,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `used_reserved_field` | COMPATIBLE | 1 | 0 | 0 |
 | `value_abi_trait_changed` | BREAKING | 1 | 0 | 1 |
 | `var_became_const` | BREAKING | 1 | 0 | 0 |
-| `var_type_changed` | BREAKING | 1 | 0 | 1 |
+| `var_type_changed` | BREAKING | 1 | 0 | 4 |
 | `virtual_base_offset_changed` | BREAKING | 0 | 0 | 0 |
 | `vptr_introduced` | BREAKING | 1 | 0 | 0 |
 | `wchar_model_changed` | RISK | 0 | 0 | 1 |
@@ -282,6 +289,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 |---|---|---:|---:|---:|
 | `aggregate_designator_order_changed` | API_BREAK | 0 | 0 | 1 |
 | `base_class_access_narrowed` | API_BREAK | 0 | 0 | 2 |
+| `class_template_friend_removed` | API_BREAK | 0 | 0 | 1 |
 | `concept_removed` | API_BREAK | 0 | 0 | 2 |
 | `constant_changed` | API_BREAK | 1 | 0 | 9 |
 | `cpo_kind_changed` | BREAKING | 1 | 0 | 1 |
@@ -331,6 +339,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `module_reexport_added` | RISK | 0 | 0 | 2 |
 | `module_reexport_removed` | RISK | 0 | 0 | 3 |
 | `overload_ambiguity_introduced` | RISK | 1 | 0 | 0 |
+| `param_default_value_added` | COMPATIBLE | 1 | 0 | 0 |
 | `param_default_value_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `param_default_value_removed` | API_BREAK | 2 | 0 | 0 |
 | `param_pointee_qualifier_added` | RISK | 1 | 0 | 1 |
@@ -445,7 +454,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `common_symbol_risk` | COMPATIBLE | 0 | 0 | 0 |
 | `compat_version_changed` | BREAKING | 0 | 0 | 0 |
 | `constant_added` | COMPATIBLE | 0 | 0 | 0 |
-| `constant_removed` | API_BREAK | 0 | 0 | 0 |
+| `constant_removed` | API_BREAK | 0 | 0 | 1 |
 | `constexpr_value_changed` | API_BREAK | 0 | 0 | 1 |
 | `ctor_explicit_removed` | RISK | 0 | 0 | 0 |
 | `cxx_standard_floor_raised` | API_BREAK | 0 | 0 | 0 |
@@ -518,7 +527,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `sycl_plugin_removed` | BREAKING | 0 | 0 | 0 |
 | `sycl_plugin_search_path_changed` | RISK | 0 | 0 | 0 |
 | `sycl_runtime_version_changed` | COMPATIBLE | 0 | 0 | 1 |
-| `symbol_leaked_from_dependency_changed` | RISK | 0 | 0 | 0 |
+| `symbol_leaked_from_dependency_changed` | RISK | 0 | 0 | 1 |
 | `symbol_moved_version_node` | BREAKING | 0 | 0 | 1 |
 | `symbol_renamed_batch` | BREAKING | 0 | 0 | 0 |
 | `symbol_size_changed_const_object` | BREAKING | 0 | 0 | 0 |
@@ -533,7 +542,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `toolchain_version_changed` | RISK | 0 | 0 | 0 |
 | `trivially_copyable_lost` | BREAKING | 0 | 0 | 1 |
 | `type_added` | COMPATIBLE | 0 | 1 | 2 |
-| `type_field_removed` | BREAKING | 0 | 0 | 0 |
+| `type_field_removed` | BREAKING | 0 | 0 | 2 |
 | `type_lost_final` | RISK | 0 | 0 | 0 |
 | `typedef_version_sentinel` | COMPATIBLE | 0 | 0 | 0 |
 | `undocumented_export_ratio_increased` | COMPATIBLE | 0 | 0 | 2 |
@@ -546,7 +555,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `var_value_changed` | COMPATIBLE | 0 | 0 | 2 |
 | `vector_abi_changed` | BREAKING | 0 | 0 | 0 |
 | `version_script_missing` | COMPATIBLE | 0 | 0 | 0 |
-| `virtual_method_added` | BREAKING | 0 | 0 | 0 |
+| `virtual_method_added` | BREAKING | 0 | 0 | 1 |
 | `visibility_leak` | COMPATIBLE | 0 | 0 | 2 |
 | `vtable_symbol_identity_changed` | RISK | 0 | 0 | 0 |
 | `writable_executable_segment` | RISK | 0 | 0 | 0 |

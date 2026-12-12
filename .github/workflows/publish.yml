@@ -31,6 +31,9 @@ jobs:
         with:
           python-version: "3.14"  # consistent with main CI matrix
 
+      - name: Check release generations
+        run: python -m scripts.record_generation_fingerprints --check-release
+
       - name: Install build tools
         run: python -m pip install --upgrade build "twine>=5.1"
 

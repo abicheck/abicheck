@@ -83,7 +83,11 @@ def run_client_matrix(
 def _baseline_file(client: ClientProfile, cache: Path) -> tuple[Path, str | None]:
     member = client.baseline_member
     if member is None:
-        return client.baseline, None
+        # A capture-baselines archive keys each client by its name.
+        if _is_client_baseline_archive(client.baseline):
+            member = client.name
+        else:
+            return client.baseline, None
     destination = cache / "baselines" / client.name / member
     with client.baseline.open("rb") as stream:
         reject_absurd_central_directory(
@@ -122,6 +126,25 @@ def _baseline_file(client: ClientProfile, cache: Path) -> tuple[Path, str | None
             with archive.open(entry) as source, destination.open("xb") as output:
                 shutil.copyfileobj(source, output, length=1024 * 1024)
     return destination, None
+
+
+def _is_client_baseline_archive(path: Path) -> bool:
+    try:
+        with path.open("rb") as stream:
+            reject_absurd_central_directory(
+                stream, path, max_entries=MAX_ARCHIVE_MEMBERS
+            )
+            with ZipFile(stream) as archive:
+                if MANIFEST_MEMBER not in archive.namelist():
+                    return False
+            stream.seek(0)
+            with BundleArchiveReader.from_open_file(
+                os.fdopen(os.dup(stream.fileno()), "rb"), path
+            ) as reader:
+                index = reader.read_manifest()
+    except (OSError, BadZipFile, SnapshotError, ValueError):
+        return False
+    return index.get("artifact_type") == CLIENT_BASELINE_ARCHIVE_TYPE
 
 
 def _compare_client(

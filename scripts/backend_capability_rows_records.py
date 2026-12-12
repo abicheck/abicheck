@@ -22,6 +22,7 @@ into ``FACT_ROWS`` there, in order.
 
 from __future__ import annotations
 
+from backend_capability_extension_rows import RECORD_EXTENSION_ROWS
 from backend_capability_model import (
     _COMPANION,
     _FULL,
@@ -37,6 +38,7 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     # ── RecordType ─────────────────────────────────────────────────────────
     FactRow("RecordType", "name", _FULL, _FULL),
     FactRow("RecordType", "kind", _FULL, _FULL),
+    *RECORD_EXTENSION_ROWS,
     FactRow(
         "RecordType",
         "size_bits",
@@ -164,20 +166,12 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     FactRow(
         "RecordType",
         "is_template_pattern",
-        _NONE,
+        _PARTIAL,
         _FULL,
         hybrid_backfilled=True,
         note=(
-            "castxml emits template *instantiations*, never the uninstantiated "
-            "pattern, so it has nothing to mark. OR-merged by the hybrid merge "
-            "since PR #719 (a plain bool, not an Optional tri-state -- castxml's "
-            "own `False` is never itself the backfill trigger the way a `None` "
-            "is elsewhere in this table) -- verified against real castxml 0.6.3 "
-            "+ clang 18 output that this is empirically inert for the current "
-            "producer pair, since a clang template pattern never shares a "
-            "type_map_key with any castxml-matched concrete type; a pattern "
-            "reaches a hybrid snapshot only through the clang-only append path, "
-            "which already preserves the flag on its own."
+            "CastXML reads uninstantiated records when the producer reports "
+            "template definitions. Hybrid uses Clang's pattern inventory."
         ),
     ),
     FactRow(

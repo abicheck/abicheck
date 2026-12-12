@@ -73,12 +73,19 @@ def tier_rank(tier: str) -> int:
 # kinds span several layers inherits the *strongest* (highest-rank) layer: the
 # whole break is only fully visible once every contributing kind is.
 EVIDENCE_TIER_BY_KIND: dict[str, str] = {
+    # Standalone compiler module evidence is read directly from the artifact.
+    "fortran_module_generic_members_changed": "L0",
+    "fortran_module_name_added": "L0",
+    "fortran_module_name_removed": "L0",
+    "fortran_module_procedure_changed": "L0",
+    "fortran_module_record_components_changed": "L0",
     # ── L0: visible in the exported symbol table / linker metadata alone ──
     "sycl_image_packaging_changed": "L0",
     "sycl_image_target_removed": "L0",
     "sycl_image_coverage_unknown": "L0",
     "sycl_kernel_argument_abi_changed": "L0",
     "sycl_kernel_aspect_required": "L0",
+    "sycl_kernel_device_resources_increased": "L0",
     "sycl_kernel_launch_size_required": "L0",
     "sycl_kernel_removed": "L0",
     "sycl_device_global_size_changed": "L0",
@@ -338,6 +345,8 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "enum_member_removed": "L1",
     "enum_member_added": "L1",
     "layout_build_config_unverified": "L1",
+    # ADR-098 hazard lint: member types from DWARF or headers ({B,D}/{B,H}).
+    "build_config_layout_hazard": "L1",
     "enum_underlying_size_changed": "L1",
     "enum_member_renamed": "L1",
     "calling_convention_changed": "L1",
@@ -384,6 +393,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # Empirically confirmed by `benchmark_comparison.py --evidence-tiers`.
     "toolchain_flag_drift": "L1",
     # ── L2: needs the public-header AST (source-only API, scoping, decls) ──
+    "class_template_friend_removed": "L2",
     "ctor_explicit_added": "L2",
     "ctor_explicit_condition_changed": "L2",
     "variable_template_pattern_changed": "L2",
@@ -399,6 +409,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "internal_template_leaks_via_public_api": "L2",
     "inline_body_references_renamed_member": "L2",
     "constant_changed": "L2",
+    "param_default_value_added": "L2",
     "param_default_value_changed": "L2",
     "param_default_value_removed": "L2",
     "template_param_default_changed": "L2",

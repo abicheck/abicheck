@@ -80,6 +80,7 @@ PROFILES = (FAST, PR, FULL)
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify_clang_lane import clang_lane_steps  # noqa: E402 -- sibling leaf
+from verify_module_lane import module_lane_steps  # noqa: E402 -- sibling leaf
 from verify_preconditions import (  # noqa: E402 -- sibling leaf, see that module
     _need_all_bins,
     _need_bins,
@@ -137,13 +138,7 @@ def _pyscript(path: str, *args: str) -> tuple[str, ...]:
 
 
 def _pyscript_without_abicheck(path: str, *args: str) -> tuple[str, ...]:
-    """`_pyscript`, with the `abicheck` package made unimportable.
-
-    ``sys.modules["abicheck"] = None`` makes every ``import abicheck`` (and
-    any ``abicheck.*`` submodule import) raise ``ModuleNotFoundError`` even
-    though the dev venv has the package installed -- the condition a
-    docs-only install produces, reproduced without a second environment.
-    """
+    """Run a docs script with abicheck unimportable, as in a docs-only install."""
     code = (
         "import runpy, sys; "
         "sys.modules['abicheck'] = None; "
@@ -212,630 +207,638 @@ _SERIAL_SLOW_FILES = (
 
 
 STEPS: tuple[Step, ...] = (
-    Step(
-        "lint",
-        _py("ruff", "check", "abicheck/", "tests/", "abiforge/"),
-        frozenset({FAST, PR, FULL}),
-        description="Ruff lint",
-    ),
-    Step(
-        "fmt-check",
-        _py("ruff", "format", "--check", "abicheck/", "tests/", "abiforge/"),
-        frozenset({FAST, PR, FULL}),
-        description="Ruff format check",
-    ),
-    Step(
-        "typecheck",
-        _py("mypy", "abicheck/"),
-        frozenset({FAST, PR, FULL}),
-        description="mypy (pinned per pyproject.toml [dev])",
-    ),
-    Step(
-        "unit-fast",
-        _py(
-            "pytest",
-            "tests/",
-            "-m",
-            "not integration and not libabigail and not abicc and not slow and not golden",
-            "-q",
+    (
+        Step(
+            "lint",
+            _py("ruff", "check", "abicheck/", "tests/", "abiforge/"),
+            frozenset({FAST, PR, FULL}),
+            description="Ruff lint",
         ),
-        frozenset({FAST}),
-        description="Fast unit lane — matches the documented go-to command",
-    ),
-    Step(
-        # Static audit of the workflows and composite actions: unpinned
-        # `uses:`, template injection, persisted checkout credentials,
-        # over-broad token permissions, cache poisoning in release jobs.
-        "workflow-audit",
-        _venv_bin(
-            "zizmor",
-            "--quiet",
-            "--offline",
-            "--min-severity",
-            "medium",
-            ".github/workflows",
-            ".github/actions",
-            "actions",
-            "action.yml",
+        Step(
+            "fmt-check",
+            _py("ruff", "format", "--check", "abicheck/", "tests/", "abiforge/"),
+            frozenset({FAST, PR, FULL}),
+            description="Ruff format check",
         ),
-        frozenset({PR, FULL}),
-        precondition=_need_bins("zizmor"),
-        description="zizmor workflow/action security audit (pinned per pyproject.toml [dev])",
-    ),
-    Step(
-        "ai-readiness",
-        _pyscript("scripts/check_ai_readiness.py", "--jobs", "0"),
-        frozenset({PR, FULL}),
-        description="Structural readiness gate (file size, ChangeKind partition, import cycles, mypy drift, ...)",
-    ),
-    Step(
-        "architecture",
-        _pyscript("scripts/check_architecture.py"),
-        frozenset({PR, FULL}),
-        description="ADR-061 responsibility packages, dependency direction, and debt no-growth gate",
-    ),
-    # Two static ratchets against shrink-only baselines; both read
-    # $ARCHITECTURE_BASE, so CI rejects a baseline that grew on this branch.
-    Step(
-        "usage-ratchet",  # code only tests keep alive; cross-module clones
-        _pyscript("scripts/check_usage_ratchet.py"),
-        frozenset({PR, FULL}),
-        description="Usage ratchet: test-only functions/modules and cross-module exact clones (shrink-only baseline)",
-    ),
-    Step(
-        "test-quality",  # tests whose asserts cannot fail for a wrong behaviour
-        _pyscript("scripts/audit_test_quality.py", "--check"),
-        frozenset({PR, FULL}),
-        description="Test-quality ratchet: tautological tests (shrink-only baseline)",
-    ),
-    Step(
-        # Hot-path time exponents (log-log slope per case vs a ceiling, ~15 s):
-        # call-count gates cannot see a function whose *body* turned quadratic.
-        "complexity-bench",
-        _pyscript("scripts/complexity_bench.py", "--strict"),
-        frozenset({PR, FULL}),
-        description="Empirical complexity exponents of hot paths (scripts/complexity_bench.py --strict)",
-    ),
-    Step(
-        "repo-scan-tests",
-        _py(
-            "pytest",
-            "tests/",
-            "--tb=short",
-            "-m",
-            "repo_scan and not integration and not libabigail and not abicc and not slow",
-            "--collect-mentioning=repo_scan",
-            "-n",
-            "auto",
-            "--dist",
-            "worksteal",
-            "-q",
-            "-r",
-            "fE",
+        Step(
+            "typecheck",
+            _py("mypy", "abicheck/"),
+            frozenset({FAST, PR, FULL}),
+            description="mypy (pinned per pyproject.toml [dev])",
         ),
-        frozenset({PR, FULL}),
-        description="Whole-tree structural scan tests (`repo_scan` marker) — run once, uninstrumented; unit-pr excludes them",
-    ),
-    Step(
-        "unit-pr",
-        _py(
-            "pytest",
-            "tests/",
-            "--tb=short",
-            "-m",
-            "not integration and not libabigail and not abicc and not slow and not repo_scan",
-            "-n",
-            "auto",
-            "--dist",
-            "worksteal",
-            "-q",
-            "-r",
-            "fE",
-            "--cov=abicheck",
-            # term:skip-covered, not term-missing: the fully-covered modules
-            # are the bulk of that table and carry no information a reader
-            # acts on. The xml/gate side is unchanged -- every module is
-            # still measured, and the 80% floor is still enforced.
-            "--cov-report=term:skip-covered",
-            "--cov-fail-under=80",
+        Step(
+            "unit-fast",
+            _py(
+                "pytest",
+                "tests/",
+                "-m",
+                "not integration and not libabigail and not abicc and not slow and not golden",
+                "-q",
+            ),
+            frozenset({FAST}),
+            description="Fast unit lane — matches the documented go-to command",
         ),
-        frozenset({PR, FULL}),
-        # sys.monitoring measures branches from 3.14, the canonical
-        # interpreter, so this request is live here. Below 3.14 coverage.py
-        # would fall back to CTracer. See ci.yml's own COVERAGE_CORE comment
-        # and tests/test_coverage_core_effectiveness.py.
-        env={"COVERAGE_CORE": "sysmon"},
-        description="Canonical Linux/3.14 unit-tests CI lane, incl. golden + 80% coverage floor",
-    ),
-    Step(
-        "bugfix-test-contract",
-        # Fixed argv on purpose: CI passes the real PR refs and body through
-        # BUGFIX_CONTRACT_{BASE,HEAD,BODY_FILE}, and a local run falls back to
-        # origin/main..HEAD with no body, exercising the structural half. Both
-        # go through this one step rather than the workflow calling the script
-        # directly, so `--profile pr` locally cannot pass while the CI-only
-        # contract fails later (AGENTS.md "M0-3", Codex review).
-        _pyscript("scripts/check_bugfix_test_contract.py"),
-        frozenset({PR, FULL}),
-        partial=_BUGFIX_CONTRACT_PARTIAL,
-        description="Bug-fix test contract (structural half locally, declared half in CI)",
-    ),
-    Step(
-        "fp-rate",
-        _pyscript("scripts/check_fp_rate.py"),
-        frozenset({PR, FULL}),
-        description="Scoping FP-rate gate (ADR-024 §7)",
-    ),
-    Step(
-        "tier-accuracy",
-        _pyscript("scripts/check_tier_accuracy.py"),
-        frozenset({PR, FULL}),
-        description="Per-tier accuracy gate",
-    ),
-    Step(
-        "usecase-docs-sync",
-        _pyscript("scripts/check_usecase_docs_sync.py"),
-        frozenset({PR, FULL}),
-        description="Use-case registry vs. human docs drift gate",
-    ),
-    Step(
-        "adr-surfaces",
-        _pyscript("scripts/check_adr_surfaces.py"),
-        frozenset({PR, FULL}),
-        description="ADR-076 ADR <-> use case <-> public surface <-> scenario traceability + ratchet",
-    ),
-    Step(
-        # `action/validate-inputs.sh` runs before abicheck is installed (by
-        # design -- fail fast), so it is the one Action shell that cannot query
-        # the CLI for its choice sets and is permitted a committed generated
-        # artifact instead (ADR-070 D3). This is the drift half: a new, removed
-        # or renamed `click.Choice` value must not diverge from what that
-        # script accepts.
-        "action-cli-surface",
-        _pyscript("scripts/gen_action_cli_surface.py", "--check"),
-        frozenset({PR, FULL}),
-        description="action/cli-surface.txt in sync with the CLI's own click.Choice sets",
-    ),
-    Step(
-        # The learning-series hub's step list and role-path table are rendered
-        # from docs/_meta/learning-ladder.yaml; this is the drift half only
-        # (the ladder's rules run inside docs-contract).
-        "learning-ladder",
-        _pyscript("scripts/gen_learning_ladder.py", "--check"),
-        frozenset({PR, FULL}),
-        description="Learning-series hub ladder/paths blocks in sync with docs/_meta/learning-ladder.yaml",
-    ),
-    Step(
-        "docs-contract",
-        _pyscript("scripts/check_docs_contract.py"),
-        frozenset({PR, FULL}),
-        description="docs/AGENTS.md ownership contract: topics.yaml integrity, front-matter schema, duplicate-block scan",
-    ),
-    Step(
-        # The generated-doc drift contract (docs/AGENTS.md, "regenerating
-        # generated docs") applied to ADR-058's new artifact family: the three
-        # committed publication trees must reproduce from skills-src/. Checks
-        # all three, not just the authoritative .agents/skills/ one — a
-        # rewrite bug reachable only on one emission path would otherwise pass
-        # indefinitely.
-        "agent-skills-generated",
-        _pyscript("scripts/gen_agent_skills.py", "--check"),
-        frozenset({PR, FULL}),
-        description="Generated agent-skill trees match skills-src/ (ADR-058)",
-    ),
-    Step(
-        "repo-facts",
-        _pyscript("scripts/gen_repo_facts.py", "--check"),
-        frozenset({PR, FULL}),
-        description="repo_facts.json freshness (test/example counts, version) — CLAUDE.md M1-4",
-    ),
-    Step(
-        # G37 Phase 0. Two steps rather than one, because they fail for
-        # different reasons and want different fixes: this one means "the pack
-        # no longer describes the repository" (re-run the generator), while
-        # skill-eval-freshness below means "the committed evidence no longer
-        # describes the pack" (re-run the evaluation). Collapsing them would
-        # report the cheap fix and the expensive one under one name.
-        "skill-eval-pack",
-        _pyscript("scripts/gen_skill_eval_pack.py", "--check"),
-        frozenset({PR, FULL}),
-        description="skill-eval-pack.json matches its generator (G37 D6)",
-    ),
-    Step(
-        # No model runs here (G37 D2) — this reads committed hashes and
-        # committed bundles, so it is bit-for-bit reproducible and costs
-        # nothing. That is the whole reason it can be a required check.
-        "skill-eval-freshness",
-        _pyscript("scripts/check_skill_eval_freshness.py"),
-        frozenset({PR, FULL}),
-        description="Skill-eval evidence is fresh, every hash maps to a skill, every observed input is hashed (G37 D6)",
-    ),
-    Step(
-        # Same generated-artifact contract as skill-eval-pack above, for the
-        # Harbor task battery it derives from: a scenario/fixture change that
-        # doesn't also regenerate skills-src/evaluation/agents/skills/harbor/tasks/ leaves the
-        # committed tasks describing a stale corpus.
-        "harbor-tasks",
-        _pyscript("scripts/gen_harbor_tasks.py", "--check"),
-        frozenset({PR, FULL}),
-        description="skills-src/evaluation/agents/skills/harbor/tasks/ matches its generator",
-    ),
-    Step(
-        # harbor-tasks above only re-derives the tree structurally -- it
-        # never asks whether the result is actually a *valid* Harbor task.
-        # `harbor` needs Python >=3.12 and is not a repository dependency
-        # (it exists to validate output *for* Harbor, not to be one), so
-        # this is FULL-only, gated on the module being importable, same
-        # shape as docs-build's `_need_modules("mkdocs")` above.
-        "harbor-schema",
-        _py(
-            "pytest",
-            "tests/test_gen_harbor_tasks.py",
-            "-k",
-            "TestHarborSchemaValidation",
-            "--tb=short",
+        Step(
+            # Static audit of the workflows and composite actions: unpinned
+            # `uses:`, template injection, persisted checkout credentials,
+            # over-broad token permissions, cache poisoning in release jobs.
+            "workflow-audit",
+            _venv_bin(
+                "zizmor",
+                "--quiet",
+                "--offline",
+                "--min-severity",
+                "medium",
+                ".github/workflows",
+                ".github/actions",
+                "actions",
+                "action.yml",
+            ),
+            frozenset({PR, FULL}),
+            precondition=_need_bins("zizmor"),
+            description="zizmor workflow/action security audit (pinned per pyproject.toml [dev])",
         ),
-        frozenset({FULL}),
-        env={"ABICHECK_MIN_EXECUTED": "1"},
-        precondition=_need_modules("harbor"),
-        description="Generated Harbor tasks validate against the real harbor package's Task/TaskConfig schema",
-    ),
-    Step(
-        # FULL only, NOT PR: this step's precondition depends on origin/main
-        # being locally resolvable, which is a checkout-topology fact (shallow
-        # clone, detached HEAD, a fresh CI checkout without an explicit
-        # `git fetch origin main`) rather than a "missing tool" a contributor
-        # can just install — so it doesn't fit the pr-profile's
-        # skip-means-incomplete contract (Codex review, PR #604). It also
-        # isn't redundant to drop from `pr`: the actual required CI gate for
-        # this check is the separate `changelog-check.yml` workflow, which
-        # always passes real PR base/head SHAs from the GitHub event rather
-        # than relying on a local `origin/main` ref — `verify.py --profile pr`
-        # was never how this check runs in CI. Kept in `full` as a
-        # best-effort local convenience for contributors who do have
-        # origin/main fetched.
-        "changelog-fragment",
-        _pyscript("scripts/check_changelog_fragment.py"),
-        frozenset({FULL}),
-        precondition=_origin_main_available,
-        description="changelog.d/ fragment gate for abicheck/**/*.py diffs (local convenience; changelog-check.yml is the real CI gate)",
-    ),
-    Step(
-        "schema-sync",
-        _pyscript("scripts/publish_schemas.py", "--check"),
-        frozenset({PR, FULL}),
-        description="Published JSON-schema copies match the generators",
-    ),
-    Step(
-        "fair-metadata",
-        _pyscript("scripts/check_fair_metadata.py"),
-        frozenset({PR, FULL}),
-        description="FAIR/codemeta/CITATION metadata gate",
-    ),
-    Step(
-        "docs-build",
-        _py("mkdocs", "build", "--strict"),
-        frozenset({PR, FULL}),
-        precondition=_need_modules("mkdocs"),
-        description="mkdocs strict build (dangling refs, nav coverage)",
-    ),
-    Step(
-        # Generated example pages + catalog/README.md are current, checked
-        # with the `abicheck` package made unimportable. The generator must
-        # stay runnable without abicheck installed (pages.yml installs only
-        # the [docs] requirements before regenerating), and a PR once broke
-        # that while every dev-venv gate passed (PR #1279, see
-        # scripts/catalog_subjects.py). That guarantee used to rest on
-        # docs-pr.yml's lean install alone; blocking the import here makes
-        # it hold in every environment that runs this step, local included.
-        "examples-docs",
-        _pyscript_without_abicheck("scripts/gen_examples_docs.py", "--check"),
-        frozenset({PR, FULL}),
-        description="docs/reference/examples/ + catalog/README.md match gen_examples_docs.py (abicheck import blocked)",
-    ),
-    Step(
-        # ABICHECK_MIN_EXECUTED (tests/conftest.py's silent-skip guard, also
-        # used by every marker lane in CI): `castxml` being on PATH
-        # doesn't guarantee gcc/g++ is too — without this, a partial
-        # toolchain could let pytest collect the `integration` marker, skip
-        # every single test, and still exit 0, which `run_step` would then
-        # report as "passed" having verified nothing. The default is '1'
-        # because this step runs on whatever OS/toolchain combination the
-        # caller has — "did anything run at all", not a platform-specific
-        # count — and it is an `env_defaults` entry so integration.yml's
-        # Linux leg, whose count is known, can raise it to '20'.
-        #
-        # This is the one definition of the integration lane: integration.yml
-        # calls this step on every OS (adding xdist/coverage through
-        # PYTEST_ADDOPTS) rather than keeping its own pytest line.
-        # Two files are excluded, everywhere:
-        # - tests/test_abi_examples.py: the legacy cases 01-18 list, superseded
-        #   by tests/test_example_autodiscovery.py, which runs the same 18
-        #   cases with the same expected verdicts (read from
-        #   catalog/ground_truth.json). CI has never run it; this step used to,
-        #   so a local `--profile full` paid a second cmake configure per case
-        #   for no extra assertion.
-        # - tests/test_cross_platform_integration.py: every test in it needs
-        #   Apple clang or MinGW gcc and skips on Linux, so it is the separate
-        #   `native-compare` step below, with its own floor.
-        "integration",
-        _py(
-            "pytest",
-            "tests/",
-            "-m",
-            # A test that also carries a tool-lane marker (libabigail/abicc/
-            # msvc) belongs to that lane, which runs it with the tool
-            # installed; selecting it here too ran it twice wherever the tool
-            # is present (tests/test_surface_scope_parity.py on Linux).
-            "integration and not abiforge_full and not libabigail and not abicc and not msvc and not edit_corpus_nightly and not edit_corpus_weekly",
-            "--collect-mentioning=integration",
-            "--tb=short",
-            "--durations=30",
-            "--ignore=tests/test_abi_examples.py",
-            "--ignore=tests/test_cross_platform_integration.py",
+        Step(
+            "ai-readiness",
+            _pyscript("scripts/check_ai_readiness.py", "--jobs", "0"),
+            frozenset({PR, FULL}),
+            description="Structural readiness gate (file size, ChangeKind partition, import cycles, mypy drift, ...)",
         ),
-        frozenset({FULL}),
-        env_defaults={"ABICHECK_MIN_EXECUTED": "1"},
-        precondition=_need_bins("castxml"),
-        description="DWARF/header parsing against real castxml + a C/C++ compiler",
-    ),
-    Step(
-        "abiforge-matrices",
-        _py(
-            "pytest",
-            "-m",
-            "integration and abiforge_full",
-            "--collect-mentioning=abiforge_full",
-            "--tb=short",
-            "--durations=30",
+        Step(
+            "architecture",
+            _pyscript("scripts/check_architecture.py"),
+            frozenset({PR, FULL}),
+            description="ADR-061 responsibility packages, dependency direction, and debt no-growth gate",
         ),
-        frozenset({FULL}),
-        env_defaults={"ABICHECK_MIN_EXECUTED": "1"},
-        precondition=_need_bins("castxml"),
-        description="Full native AbiForge compiler profile matrices",
-    ),
-    Step(
-        # G1: native PE/Mach-O `compare` workflows over binaries the host's own
-        # toolchain builds (Apple clang -> .dylib, MinGW gcc -> .dll). Every
-        # test needs that compiler, so if it is missing they all skip and the
-        # floor fails the step — '5' because each platform contributes ~7-9
-        # native tests. macOS/Windows only: on Linux all 20 skip by design.
-        "native-compare",
-        _py(
-            "pytest",
-            "tests/test_cross_platform_integration.py",
-            "-m",
+        # Two static ratchets against shrink-only baselines; both read
+        # $ARCHITECTURE_BASE, so CI rejects a baseline that grew on this branch.
+        Step(
+            "usage-ratchet",  # code only tests keep alive; cross-module clones
+            _pyscript("scripts/check_usage_ratchet.py"),
+            frozenset({PR, FULL}),
+            description="Usage ratchet: test-only functions/modules and cross-module exact clones (shrink-only baseline)",
+        ),
+        Step(
+            "test-quality",  # tests whose asserts cannot fail for a wrong behaviour
+            _pyscript("scripts/audit_test_quality.py", "--check"),
+            frozenset({PR, FULL}),
+            description="Test-quality ratchet: tautological tests (shrink-only baseline)",
+        ),
+        Step(
+            # Hot-path time exponents (log-log slope per case vs a ceiling, ~15 s):
+            # call-count gates cannot see a function whose *body* turned quadratic.
+            "complexity-bench",
+            _pyscript("scripts/complexity_bench.py", "--strict"),
+            frozenset({PR, FULL}),
+            description="Empirical complexity exponents of hot paths (scripts/complexity_bench.py --strict)",
+        ),
+        Step(
+            "repo-scan-tests",
+            _py(
+                "pytest",
+                "tests/",
+                "--tb=short",
+                "-m",
+                "repo_scan and not integration and not libabigail and not abicc and not slow",
+                "--collect-mentioning=repo_scan",
+                "-n",
+                "auto",
+                "--dist",
+                "worksteal",
+                "-q",
+                "-r",
+                "fE",
+            ),
+            frozenset({PR, FULL}),
+            description="Whole-tree structural scan tests (`repo_scan` marker) — run once, uninstrumented; unit-pr excludes them",
+        ),
+        Step(
+            "unit-pr",
+            _py(
+                "pytest",
+                "tests/",
+                "--tb=short",
+                "-m",
+                "not integration and not libabigail and not abicc and not slow and not repo_scan",
+                "-n",
+                "auto",
+                "--dist",
+                "worksteal",
+                "-q",
+                "-r",
+                "fE",
+                "--cov=abicheck",
+                # term:skip-covered, not term-missing: the fully-covered modules
+                # are the bulk of that table and carry no information a reader
+                # acts on. The xml/gate side is unchanged -- every module is
+                # still measured, and the 80% floor is still enforced.
+                "--cov-report=term:skip-covered",
+                "--cov-fail-under=80",
+            ),
+            frozenset({PR, FULL}),
+            # sys.monitoring measures branches from 3.14, the canonical
+            # interpreter, so this request is live here. Below 3.14 coverage.py
+            # would fall back to CTracer. See ci.yml's own COVERAGE_CORE comment
+            # and tests/test_coverage_core_effectiveness.py.
+            env={"COVERAGE_CORE": "sysmon"},
+            description="Canonical Linux/3.14 unit-tests CI lane, incl. golden + 80% coverage floor",
+        ),
+        Step(
+            "bugfix-test-contract",
+            # Fixed argv on purpose: CI passes the real PR refs and body through
+            # BUGFIX_CONTRACT_{BASE,HEAD,BODY_FILE}, and a local run falls back to
+            # origin/main..HEAD with no body, exercising the structural half. Both
+            # go through this one step rather than the workflow calling the script
+            # directly, so `--profile pr` locally cannot pass while the CI-only
+            # contract fails later (AGENTS.md "M0-3", Codex review).
+            _pyscript("scripts/check_bugfix_test_contract.py"),
+            frozenset({PR, FULL}),
+            partial=_BUGFIX_CONTRACT_PARTIAL,
+            description="Bug-fix test contract (structural half locally, declared half in CI)",
+        ),
+        Step(
+            "fp-rate",
+            _pyscript("scripts/check_fp_rate.py"),
+            frozenset({PR, FULL}),
+            description="Scoping FP-rate gate (ADR-024 §7)",
+        ),
+        Step(
+            "tier-accuracy",
+            _pyscript("scripts/check_tier_accuracy.py"),
+            frozenset({PR, FULL}),
+            description="Per-tier accuracy gate",
+        ),
+        Step(
+            "usecase-docs-sync",
+            _pyscript("scripts/check_usecase_docs_sync.py"),
+            frozenset({PR, FULL}),
+            description="Use-case registry vs. human docs drift gate",
+        ),
+        Step(
+            "adr-surfaces",
+            _pyscript("scripts/check_adr_surfaces.py"),
+            frozenset({PR, FULL}),
+            description="ADR-076 ADR <-> use case <-> public surface <-> scenario traceability + ratchet",
+        ),
+        Step(
+            # `action/validate-inputs.sh` runs before abicheck is installed (by
+            # design -- fail fast), so it is the one Action shell that cannot query
+            # the CLI for its choice sets and is permitted a committed generated
+            # artifact instead (ADR-070 D3). This is the drift half: a new, removed
+            # or renamed `click.Choice` value must not diverge from what that
+            # script accepts.
+            "action-cli-surface",
+            _pyscript("scripts/gen_action_cli_surface.py", "--check"),
+            frozenset({PR, FULL}),
+            description="action/cli-surface.txt in sync with the CLI's own click.Choice sets",
+        ),
+        Step(
+            # The learning-series hub's step list and role-path table are rendered
+            # from docs/_meta/learning-ladder.yaml; this is the drift half only
+            # (the ladder's rules run inside docs-contract).
+            "learning-ladder",
+            _pyscript("scripts/gen_learning_ladder.py", "--check"),
+            frozenset({PR, FULL}),
+            description="Learning-series hub ladder/paths blocks in sync with docs/_meta/learning-ladder.yaml",
+        ),
+        Step(
+            "docs-contract",
+            _pyscript("scripts/check_docs_contract.py"),
+            frozenset({PR, FULL}),
+            description="docs/AGENTS.md ownership contract: topics.yaml integrity, front-matter schema, duplicate-block scan",
+        ),
+        Step(
+            # The generated-doc drift contract (docs/AGENTS.md, "regenerating
+            # generated docs") applied to ADR-058's new artifact family: the three
+            # committed publication trees must reproduce from skills-src/. Checks
+            # all three, not just the authoritative .agents/skills/ one — a
+            # rewrite bug reachable only on one emission path would otherwise pass
+            # indefinitely.
+            "agent-skills-generated",
+            _pyscript("scripts/gen_agent_skills.py", "--check"),
+            frozenset({PR, FULL}),
+            description="Generated agent-skill trees match skills-src/ (ADR-058)",
+        ),
+        Step(
+            "repo-facts",
+            _pyscript("scripts/gen_repo_facts.py", "--check"),
+            frozenset({PR, FULL}),
+            description="repo_facts.json freshness (test/example counts, version) — CLAUDE.md M1-4",
+        ),
+        Step(
+            # G37 Phase 0. Two steps rather than one, because they fail for
+            # different reasons and want different fixes: this one means "the pack
+            # no longer describes the repository" (re-run the generator), while
+            # skill-eval-freshness below means "the committed evidence no longer
+            # describes the pack" (re-run the evaluation). Collapsing them would
+            # report the cheap fix and the expensive one under one name.
+            "skill-eval-pack",
+            _pyscript("scripts/gen_skill_eval_pack.py", "--check"),
+            frozenset({PR, FULL}),
+            description="skill-eval-pack.json matches its generator (G37 D6)",
+        ),
+        Step(
+            # No model runs here (G37 D2) — this reads committed hashes and
+            # committed bundles, so it is bit-for-bit reproducible and costs
+            # nothing. That is the whole reason it can be a required check.
+            "skill-eval-freshness",
+            _pyscript("scripts/check_skill_eval_freshness.py"),
+            frozenset({PR, FULL}),
+            description="Skill-eval evidence is fresh, every hash maps to a skill, every observed input is hashed (G37 D6)",
+        ),
+        Step(
+            # Same generated-artifact contract as skill-eval-pack above, for the
+            # Harbor task battery it derives from: a scenario/fixture change that
+            # doesn't also regenerate skills-src/evaluation/agents/skills/harbor/tasks/ leaves the
+            # committed tasks describing a stale corpus.
+            "harbor-tasks",
+            _pyscript("scripts/gen_harbor_tasks.py", "--check"),
+            frozenset({PR, FULL}),
+            description="skills-src/evaluation/agents/skills/harbor/tasks/ matches its generator",
+        ),
+        Step(
+            # harbor-tasks above only re-derives the tree structurally -- it
+            # never asks whether the result is actually a *valid* Harbor task.
+            # `harbor` needs Python >=3.12 and is not a repository dependency
+            # (it exists to validate output *for* Harbor, not to be one), so
+            # this is FULL-only, gated on the module being importable, same
+            # shape as docs-build's `_need_modules("mkdocs")` above.
+            "harbor-schema",
+            _py(
+                "pytest",
+                "tests/test_gen_harbor_tasks.py",
+                "-k",
+                "TestHarborSchemaValidation",
+                "--tb=short",
+            ),
+            frozenset({FULL}),
+            env={"ABICHECK_MIN_EXECUTED": "1"},
+            precondition=_need_modules("harbor"),
+            description="Generated Harbor tasks validate against the real harbor package's Task/TaskConfig schema",
+        ),
+        Step(
+            # FULL only, NOT PR: this step's precondition depends on origin/main
+            # being locally resolvable, which is a checkout-topology fact (shallow
+            # clone, detached HEAD, a fresh CI checkout without an explicit
+            # `git fetch origin main`) rather than a "missing tool" a contributor
+            # can just install — so it doesn't fit the pr-profile's
+            # skip-means-incomplete contract (Codex review, PR #604). It also
+            # isn't redundant to drop from `pr`: the actual required CI gate for
+            # this check is the separate `changelog-check.yml` workflow, which
+            # always passes real PR base/head SHAs from the GitHub event rather
+            # than relying on a local `origin/main` ref — `verify.py --profile pr`
+            # was never how this check runs in CI. Kept in `full` as a
+            # best-effort local convenience for contributors who do have
+            # origin/main fetched.
+            "changelog-fragment",
+            _pyscript("scripts/check_changelog_fragment.py"),
+            frozenset({FULL}),
+            precondition=_origin_main_available,
+            description="changelog.d/ fragment gate for abicheck/**/*.py diffs (local convenience; changelog-check.yml is the real CI gate)",
+        ),
+        Step(
+            "schema-sync",
+            _pyscript("scripts/publish_schemas.py", "--check"),
+            frozenset({PR, FULL}),
+            description="Published JSON-schema copies match the generators",
+        ),
+        Step(
+            "fair-metadata",
+            _pyscript("scripts/check_fair_metadata.py"),
+            frozenset({PR, FULL}),
+            description="FAIR/codemeta/CITATION metadata gate",
+        ),
+        Step(
+            "docs-build",
+            _py("mkdocs", "build", "--strict"),
+            frozenset({PR, FULL}),
+            precondition=_need_modules("mkdocs"),
+            description="mkdocs strict build (dangling refs, nav coverage)",
+        ),
+        Step(
+            # Generated example pages + catalog/README.md are current, checked
+            # with the `abicheck` package made unimportable. The generator must
+            # stay runnable without abicheck installed (pages.yml installs only
+            # the [docs] requirements before regenerating), and a PR once broke
+            # that while every dev-venv gate passed (PR #1279, see
+            # scripts/catalog_subjects.py). That guarantee used to rest on
+            # docs-pr.yml's lean install alone; blocking the import here makes
+            # it hold in every environment that runs this step, local included.
+            "examples-docs",
+            _pyscript_without_abicheck("scripts/gen_examples_docs.py", "--check"),
+            frozenset({PR, FULL}),
+            description="docs/reference/examples/ + catalog/README.md match gen_examples_docs.py (abicheck import blocked)",
+        ),
+        Step(
+            # ABICHECK_MIN_EXECUTED (tests/conftest.py's silent-skip guard, also
+            # used by every marker lane in CI): `castxml` being on PATH
+            # doesn't guarantee gcc/g++ is too — without this, a partial
+            # toolchain could let pytest collect the `integration` marker, skip
+            # every single test, and still exit 0, which `run_step` would then
+            # report as "passed" having verified nothing. The default is '1'
+            # because this step runs on whatever OS/toolchain combination the
+            # caller has — "did anything run at all", not a platform-specific
+            # count — and it is an `env_defaults` entry so integration.yml's
+            # Linux leg, whose count is known, can raise it to '20'.
+            #
+            # This is the one definition of the integration lane: integration.yml
+            # calls this step on every OS (adding xdist/coverage through
+            # PYTEST_ADDOPTS) rather than keeping its own pytest line.
+            # Two files are excluded, everywhere:
+            # - tests/test_abi_examples.py: the legacy cases 01-18 list, superseded
+            #   by tests/test_example_autodiscovery.py, which runs the same 18
+            #   cases with the same expected verdicts (read from
+            #   catalog/ground_truth.json). CI has never run it; this step used to,
+            #   so a local `--profile full` paid a second cmake configure per case
+            #   for no extra assertion.
+            # - tests/test_cross_platform_integration.py: every test in it needs
+            #   Apple clang or MinGW gcc and skips on Linux, so it is the separate
+            #   `native-compare` step below, with its own floor.
             "integration",
-            "--tb=short",
+            _py(
+                "pytest",
+                "tests/",
+                "-m",
+                # A test that also carries a tool-lane marker (libabigail/abicc/
+                # msvc) belongs to that lane, which runs it with the tool
+                # installed; selecting it here too ran it twice wherever the tool
+                # is present (tests/test_surface_scope_parity.py on Linux).
+                "integration and not abiforge_full and not libabigail and not abicc and not msvc and not edit_corpus_nightly and not edit_corpus_weekly",
+                "--collect-mentioning=integration",
+                "--tb=short",
+                "--durations=30",
+                "--ignore=tests/test_abi_examples.py",
+                "--ignore=tests/test_cross_platform_integration.py",
+            ),
+            frozenset({FULL}),
+            env_defaults={"ABICHECK_MIN_EXECUTED": "1"},
+            precondition=_need_bins("castxml"),
+            description="DWARF/header parsing against real castxml + a C/C++ compiler",
         ),
-        frozenset({FULL}),
-        env={"ABICHECK_MIN_EXECUTED": "5"},
-        precondition=_need_platform_and_bins({"darwin": ("clang",), "win32": ("gcc",)}),
-        description="Native PE/Mach-O compare workflows (macOS clang / Windows MinGW)",
-    ),
-    Step(
-        # MSVC + PDB end-to-end (tests/test_msvc_pdb_e2e.py). Experimental:
-        # the tests self-skip when layout cannot be extracted, and CI runs the
-        # step with `continue-on-error` while the PDB parser matures.
-        "msvc",
-        _py("pytest", "tests/test_msvc_pdb_e2e.py", "-m", "msvc", "--tb=short"),
-        frozenset({FULL}),
-        precondition=_need_platform_and_bins({"win32": ("cl",)}),
-        description="MSVC + PDB end-to-end (Windows, cl.exe on PATH)",
-    ),
-    Step(
-        "sycl",
-        _pyscript("scripts/run_sycl_lane.py", "-n", "auto", "--tb=short"),
-        frozenset({FULL}),
-        env_defaults={"ABICHECK_MIN_EXECUTED": "20"},
-        precondition=_need_all_bins("icpx", "acpp"),
-        description="Real-compiler SYCL lane (icpx, acpp) + sycl coverage floor",
-    ),
-    Step(
-        # Marker-scoped over all of tests/ (not a hardcoded file list): matches
-        # `pixi run -e parity test-libabigail` — a hardcoded list silently misses
-        # any file added later that also carries @pytest.mark.libabigail (this
-        # already happened: tests/test_abidiff_parity_extended.py and
-        # tests/test_surface_scope_parity.py both carry the marker but were never
-        # in the old 3-file list). ABICHECK_MIN_EXECUTED='5' matches the floor
-        # ci.yml's libabigail-parity job uses for the same marker-scoped run.
-        "libabigail-parity",
-        _py(
-            "pytest",
-            "tests/",
-            "-m",
-            "libabigail",
-            "--collect-mentioning=libabigail",
-            "--tb=short",
+        Step(
+            "abiforge-matrices",
+            _py(
+                "pytest",
+                "-m",
+                "integration and abiforge_full",
+                "--collect-mentioning=abiforge_full",
+                "--tb=short",
+                "--durations=30",
+            ),
+            frozenset({FULL}),
+            env_defaults={"ABICHECK_MIN_EXECUTED": "1"},
+            precondition=_need_bins("castxml"),
+            description="Full native AbiForge compiler profile matrices",
         ),
-        frozenset({FULL}),
-        env={"ABICHECK_MIN_EXECUTED": "5"},
-        precondition=_need_bins("abidiff"),
-        description="libabigail parity lane (marker-scoped)",
-    ),
-    Step(
-        # Marker-scoped for the same reason as libabigail-parity above. Checks
-        # native `compare` verdicts against the real abi-compliance-checker
-        # (tests/test_abicc_parity.py); ABICHECK_MIN_EXECUTED='10' matches
-        # ci.yml's abicc-parity job floor.
-        "abicc-parity",
-        _py(
-            "pytest",
-            "tests/",
-            "-m",
-            "abicc",
-            "--collect-mentioning=abicc",
-            "--tb=short",
+        Step(
+            # G1: native PE/Mach-O `compare` workflows over binaries the host's own
+            # toolchain builds (Apple clang -> .dylib, MinGW gcc -> .dll). Every
+            # test needs that compiler, so if it is missing they all skip and the
+            # floor fails the step — '5' because each platform contributes ~7-9
+            # native tests. macOS/Windows only: on Linux all 20 skip by design.
+            "native-compare",
+            _py(
+                "pytest",
+                "tests/test_cross_platform_integration.py",
+                "-m",
+                "integration",
+                "--tb=short",
+            ),
+            frozenset({FULL}),
+            env={"ABICHECK_MIN_EXECUTED": "5"},
+            precondition=_need_platform_and_bins(
+                {"darwin": ("clang",), "win32": ("gcc",)}
+            ),
+            description="Native PE/Mach-O compare workflows (macOS clang / Windows MinGW)",
         ),
-        frozenset({FULL}),
-        env={"ABICHECK_MIN_EXECUTED": "10"},
-        precondition=_need_bins("abi-compliance-checker", "abi-compliance-checker.pl"),
-        description="ABICC parity lane (marker-scoped)",
-    ),
-    Step(
-        # The one end-to-end run over a real *system* library (ci.yml's `e2e`
-        # job): dump the distro's libz with its real zlib.h through CastXML,
-        # mutate the snapshot, and assert the verdict and the three kinds
-        # (scripts/demo_libz.py). Routed through here so ci.yml calls this
-        # step instead of keeping its own copy of the command.
-        "demo-libz",
-        _pyscript("scripts/demo_libz.py"),
-        frozenset({FULL}),
-        precondition=_need_castxml_and_system_zlib,
-        description="End-to-end dump/compare of the system libz with its real headers",
-    ),
-    Step(
-        "slow",
-        # ci.yml's `slow-tests` job runs this step and "slow-perf" below via
-        # `verify.py --profile full --only slow,slow-perf --junit-dir .`, so
-        # this catalog entry is the one definition of the slow lane.
-        # -n auto --dist worksteal:
-        # most `slow`-marked tests here are independent (Hypothesis/property-
-        # based suites plus the production-scale snapshot-compression round
-        # trips), so a serial run was pure wasted wall time on a multi-core
-        # runner/machine and left this local step unable to reproduce CI's
-        # actual timing behavior (Codex review, PR #1036).
-        _py(
-            "pytest",
-            "tests/",
-            "-m",
+        Step(
+            # MSVC + PDB end-to-end (tests/test_msvc_pdb_e2e.py). Experimental:
+            # the tests self-skip when layout cannot be extracted, and CI runs the
+            # step with `continue-on-error` while the PDB parser matures.
+            "msvc",
+            _py("pytest", "tests/test_msvc_pdb_e2e.py", "-m", "msvc", "--tb=short"),
+            frozenset({FULL}),
+            precondition=_need_platform_and_bins({"win32": ("cl",)}),
+            description="MSVC + PDB end-to-end (Windows, cl.exe on PATH)",
+        ),
+        Step(
+            "sycl",
+            _pyscript("scripts/run_sycl_lane.py", "-n", "auto", "--tb=short"),
+            frozenset({FULL}),
+            env_defaults={"ABICHECK_MIN_EXECUTED": "20"},
+            precondition=_need_all_bins("icpx", "acpp"),
+            description="Real-compiler SYCL lane (icpx, acpp) + sycl coverage floor",
+        ),
+        Step(
+            # Marker-scoped over all of tests/ (not a hardcoded file list): matches
+            # `pixi run -e parity test-libabigail` — a hardcoded list silently misses
+            # any file added later that also carries @pytest.mark.libabigail (this
+            # already happened: tests/test_abidiff_parity_extended.py and
+            # tests/test_surface_scope_parity.py both carry the marker but were never
+            # in the old 3-file list). ABICHECK_MIN_EXECUTED='5' matches the floor
+            # ci.yml's libabigail-parity job uses for the same marker-scoped run.
+            "libabigail-parity",
+            _py(
+                "pytest",
+                "tests/",
+                "-m",
+                "libabigail",
+                "--collect-mentioning=libabigail",
+                "--tb=short",
+            ),
+            frozenset({FULL}),
+            env={"ABICHECK_MIN_EXECUTED": "5"},
+            precondition=_need_bins("abidiff"),
+            description="libabigail parity lane (marker-scoped)",
+        ),
+        Step(
+            # Marker-scoped for the same reason as libabigail-parity above. Checks
+            # native `compare` verdicts against the real abi-compliance-checker
+            # (tests/test_abicc_parity.py); ABICHECK_MIN_EXECUTED='10' matches
+            # ci.yml's abicc-parity job floor.
+            "abicc-parity",
+            _py(
+                "pytest",
+                "tests/",
+                "-m",
+                "abicc",
+                "--collect-mentioning=abicc",
+                "--tb=short",
+            ),
+            frozenset({FULL}),
+            env={"ABICHECK_MIN_EXECUTED": "10"},
+            precondition=_need_bins(
+                "abi-compliance-checker", "abi-compliance-checker.pl"
+            ),
+            description="ABICC parity lane (marker-scoped)",
+        ),
+        Step(
+            # The one end-to-end run over a real *system* library (ci.yml's `e2e`
+            # job): dump the distro's libz with its real zlib.h through CastXML,
+            # mutate the snapshot, and assert the verdict and the three kinds
+            # (scripts/demo_libz.py). Routed through here so ci.yml calls this
+            # step instead of keeping its own copy of the command.
+            "demo-libz",
+            _pyscript("scripts/demo_libz.py"),
+            frozenset({FULL}),
+            precondition=_need_castxml_and_system_zlib,
+            description="End-to-end dump/compare of the system libz with its real headers",
+        ),
+        Step(
             "slow",
-            *(f"--ignore={path}" for path in _SERIAL_SLOW_FILES),
-            # Skip collecting the ~64k-test tree's modules that never mention
-            # `slow` (tests/pytest_marker_prefilter.py): `-m slow` keeps a few
-            # hundred tests, but collection imported every module in every
-            # xdist worker first. tests/test_marker_prefilter.py proves the
-            # prefiltered selection equals the full one.
-            "--collect-mentioning=slow",
-            "--tb=short",
-            "--durations=25",
-            "--durations-min=1",
-            "-n",
-            "auto",
-            "--dist",
-            "worksteal",
-            "-q",
-            "-r",
-            "fE",
+            # ci.yml's `slow-tests` job runs this step and "slow-perf" below via
+            # `verify.py --profile full --only slow,slow-perf --junit-dir .`, so
+            # this catalog entry is the one definition of the slow lane.
+            # -n auto --dist worksteal:
+            # most `slow`-marked tests here are independent (Hypothesis/property-
+            # based suites plus the production-scale snapshot-compression round
+            # trips), so a serial run was pure wasted wall time on a multi-core
+            # runner/machine and left this local step unable to reproduce CI's
+            # actual timing behavior (Codex review, PR #1036).
+            _py(
+                "pytest",
+                "tests/",
+                "-m",
+                "slow",
+                *(f"--ignore={path}" for path in _SERIAL_SLOW_FILES),
+                # Skip collecting the ~64k-test tree's modules that never mention
+                # `slow` (tests/pytest_marker_prefilter.py): `-m slow` keeps a few
+                # hundred tests, but collection imported every module in every
+                # xdist worker first. tests/test_marker_prefilter.py proves the
+                # prefiltered selection equals the full one.
+                "--collect-mentioning=slow",
+                "--tb=short",
+                "--durations=25",
+                "--durations-min=1",
+                "-n",
+                "auto",
+                "--dist",
+                "worksteal",
+                "-q",
+                "-r",
+                "fE",
+            ),
+            frozenset({FULL}),
+            description="Hypothesis / perf-benchmark tests (parallel; excludes wall-clock-timed tests)",
         ),
-        frozenset({FULL}),
-        description="Hypothesis / perf-benchmark tests (parallel; excludes wall-clock-timed tests)",
-    ),
-    Step(
-        "slow-perf",
-        # Wall-clock scaling fits and deadline checks share one idle worker.
-        _py(
-            "pytest",
-            *_SERIAL_SLOW_FILES,
-            "-m",
-            "slow",
-            "--tb=short",
-            "--durations=25",
-            "--durations-min=1",
-            "-q",
-            "-r",
-            "fE",
+        Step(
+            "slow-perf",
+            # Wall-clock scaling fits and deadline checks share one idle worker.
+            _py(
+                "pytest",
+                *_SERIAL_SLOW_FILES,
+                "-m",
+                "slow",
+                "--tb=short",
+                "--durations=25",
+                "--durations-min=1",
+                "-q",
+                "-r",
+                "fE",
+            ),
+            frozenset({FULL}),
+            description='Wall-clock-timed perf-benchmark tests (serial, unlike "slow")',
         ),
-        frozenset({FULL}),
-        description='Wall-clock-timed perf-benchmark tests (serial, unlike "slow")',
-    ),
-    Step(
-        # Report-only (no --baseline): a single-checkout, single-Step run has
-        # no PR-vs-base comparison to make (that half lives in
-        # performance.yml's own header-graph-regression job, which spans two
-        # checkouts/venvs in one workflow run — structurally not expressible
-        # as one verify.py Step, the same reason benchmark_scaling.py's own
-        # sibling `regression` job was never routed through here either).
-        # This step's job is closing the *other* gap: without it, `verify.py
-        # --profile full` could never even run check_header_graph_perf.py at
-        # all (Codex review, fresh evidence).
-        "header-graph-perf",
-        _pyscript(
-            "scripts/check_header_graph_perf.py",
-            "--sizes",
-            "25",
-            "100",
-            "--require-castxml",
+        Step(
+            # Report-only (no --baseline): a single-checkout, single-Step run has
+            # no PR-vs-base comparison to make (that half lives in
+            # performance.yml's own header-graph-regression job, which spans two
+            # checkouts/venvs in one workflow run — structurally not expressible
+            # as one verify.py Step, the same reason benchmark_scaling.py's own
+            # sibling `regression` job was never routed through here either).
+            # This step's job is closing the *other* gap: without it, `verify.py
+            # --profile full` could never even run check_header_graph_perf.py at
+            # all (Codex review, fresh evidence).
+            "header-graph-perf",
+            _pyscript(
+                "scripts/check_header_graph_perf.py",
+                "--sizes",
+                "25",
+                "100",
+                "--require-castxml",
+            ),
+            frozenset({FULL}),
+            # castxml must actually be present here: without it in the
+            # precondition, a clang-only host would silently "pass" having
+            # measured only a subset of the real always-on attach cost, rather
+            # than genuinely skipping this step -- and --require-castxml above
+            # then turns a *present-but-out-of-policy* castxml into a hard
+            # failure instead of a silent skip, the same distinction the CI
+            # jobs draw (Codex review, fresh evidence).
+            precondition=_need_linux_and_all_bins("clang", "clang++", "g++", "castxml"),
+            description="Header-graph attach-cost trend measurement (G31 Phase D, report-only)",
         ),
-        frozenset({FULL}),
-        # castxml must actually be present here: without it in the
-        # precondition, a clang-only host would silently "pass" having
-        # measured only a subset of the real always-on attach cost, rather
-        # than genuinely skipping this step -- and --require-castxml above
-        # then turns a *present-but-out-of-policy* castxml into a hard
-        # failure instead of a silent skip, the same distinction the CI
-        # jobs draw (Codex review, fresh evidence).
-        precondition=_need_linux_and_all_bins("clang", "clang++", "g++", "castxml"),
-        description="Header-graph attach-cost trend measurement (G31 Phase D, report-only)",
-    ),
-    Step(
-        # The full-CLI L2 lane, same report-only shape and for the same reason
-        # as header-graph-perf above: the PR-vs-base half needs two checkouts
-        # and two venvs in one run, which a single verify.py Step cannot
-        # express, so performance.yml's l2-cli-perf job owns that half. This
-        # step closes the other gap -- without it, `verify.py --profile full`
-        # could not run the full-CLI harness at all, and a contributor would
-        # have no local command that exercises it.
-        #
-        # --repeat 1, not the CI lane's 3: a local full-profile run wants to
-        # know the harness works and every scenario still validates, not a
-        # publishable median. The correctness assertions (real L2 depth, the
-        # graph passes, the expected findings, the compiler-free stored path)
-        # are per-repeat, so they are fully exercised at 1.
-        #
-        # --require-toolchain for the same reason the step has a precondition:
-        # the precondition decides whether the step runs at all, and once it
-        # does run, a mid-run toolchain problem must fail rather than narrow
-        # the suite and still report OK.
-        "l2-cli-perf",
-        _pyscript(
-            "scripts/check_l2_cli_perf.py",
-            "--suite",
-            "pr",
-            "--repeat",
-            "1",
-            "--require-toolchain",
+        Step(
+            # The full-CLI L2 lane, same report-only shape and for the same reason
+            # as header-graph-perf above: the PR-vs-base half needs two checkouts
+            # and two venvs in one run, which a single verify.py Step cannot
+            # express, so performance.yml's l2-cli-perf job owns that half. This
+            # step closes the other gap -- without it, `verify.py --profile full`
+            # could not run the full-CLI harness at all, and a contributor would
+            # have no local command that exercises it.
+            #
+            # --repeat 1, not the CI lane's 3: a local full-profile run wants to
+            # know the harness works and every scenario still validates, not a
+            # publishable median. The correctness assertions (real L2 depth, the
+            # graph passes, the expected findings, the compiler-free stored path)
+            # are per-repeat, so they are fully exercised at 1.
+            #
+            # --require-toolchain for the same reason the step has a precondition:
+            # the precondition decides whether the step runs at all, and once it
+            # does run, a mid-run toolchain problem must fail rather than narrow
+            # the suite and still report OK.
+            "l2-cli-perf",
+            _pyscript(
+                "scripts/check_l2_cli_perf.py",
+                "--suite",
+                "pr",
+                "--repeat",
+                "1",
+                "--require-toolchain",
+            ),
+            frozenset({FULL}),
+            precondition=_need_linux_and_all_bins("clang", "clang++", "g++", "castxml"),
+            description="Full-CLI L2 scenario suite (six supported forms, report-only)",
         ),
-        frozenset({FULL}),
-        precondition=_need_linux_and_all_bins("clang", "clang++", "g++", "castxml"),
-        description="Full-CLI L2 scenario suite (six supported forms, report-only)",
-    ),
-    Step(
-        # The build/source workflow produces the fixed artifact immediately
-        # before invoking this catalog step. Keeping the checker here makes
-        # the local full-profile command and the required CI proof use the
-        # same named verification contract.
-        "build-source-release-proof",
-        _pyscript("scripts/check_build_source_release_proof.py"),
-        frozenset({FULL}),
-        description="Fixed 10-case build/source release-proof artifact gate",
-    ),
-    Step(
-        "mutation",
-        _pyscript("scripts/check_mutation_score.py"),
-        frozenset({FULL}),
-        precondition=_need_bins("mutmut"),
-        description="Mutation-score survivor-baseline gate",
-    ),
-    Step(
-        # Builds dist/ itself (`python -I -m build`), then `twine check`s the
-        # result, then validates its metadata — self-contained, so this step
-        # doesn't require a caller to have already populated dist/.
-        #
-        # In PR, not just FULL: ci.yml's `fair-metadata` job runs this
-        # unconditionally on every PR (no path filter) — it's a required
-        # check, not an optional parity/external-tool lane, so `pr` must
-        # include it to actually be CI-equivalent. Its precondition still
-        # lets it skip gracefully (flagged via the pr-profile incomplete-run
-        # warning above) rather than forcing every contributor to have
-        # `build`/`twine` installed just to run `--profile pr`.
-        "distribution-build",
-        _pyscript("scripts/build_and_check_distribution.py"),
-        frozenset({PR, FULL}),
-        precondition=_need_modules("build", "twine"),
-        description="Build sdist/wheel, twine check, validate metadata",
-    ),
-) + clang_lane_steps(Step, _py, _pyscript, frozenset({FULL}))
+        Step(
+            # The build/source workflow produces the fixed artifact immediately
+            # before invoking this catalog step. Keeping the checker here makes
+            # the local full-profile command and the required CI proof use the
+            # same named verification contract.
+            "build-source-release-proof",
+            _pyscript("scripts/check_build_source_release_proof.py"),
+            frozenset({FULL}),
+            description="Fixed 10-case build/source release-proof artifact gate",
+        ),
+        Step(
+            "mutation",
+            _pyscript("scripts/check_mutation_score.py"),
+            frozenset({FULL}),
+            precondition=_need_bins("mutmut"),
+            description="Mutation-score survivor-baseline gate",
+        ),
+        Step(
+            # Builds dist/ itself (`python -I -m build`), then `twine check`s the
+            # result, then validates its metadata — self-contained, so this step
+            # doesn't require a caller to have already populated dist/.
+            #
+            # In PR, not just FULL: ci.yml's `fair-metadata` job runs this
+            # unconditionally on every PR (no path filter) — it's a required
+            # check, not an optional parity/external-tool lane, so `pr` must
+            # include it to actually be CI-equivalent. Its precondition still
+            # lets it skip gracefully (flagged via the pr-profile incomplete-run
+            # warning above) rather than forcing every contributor to have
+            # `build`/`twine` installed just to run `--profile pr`.
+            "distribution-build",
+            _pyscript("scripts/build_and_check_distribution.py"),
+            frozenset({PR, FULL}),
+            precondition=_need_modules("build", "twine"),
+            description="Build sdist/wheel, twine check, validate metadata",
+        ),
+    )
+    + clang_lane_steps(Step, _py, _pyscript, frozenset({FULL}))
+    + module_lane_steps(Step, _py, frozenset({FULL}))
+)
 
 
 def steps_for(profile: str, only: set[str] | None, skip: set[str]) -> list[Step]:

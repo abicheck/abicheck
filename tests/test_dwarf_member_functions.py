@@ -25,6 +25,7 @@ import pytest
 
 from abicheck.checker import ChangeKind, Verdict, compare
 from abicheck.dumper import dump
+from abicheck.extract.elf_pure_virtual_slots import read_pure_virtual_slots
 from abicheck.model import AbiSnapshot
 
 pytestmark = [
@@ -231,6 +232,38 @@ def test_a_virtual_that_became_pure_is_reported_from_gcc_dwarf(tmp_path: Path) -
     result, kinds = _became_pure(tmp_path, "gcc")
     assert ChangeKind.FUNC_VIRTUAL_BECAME_PURE in kinds, kinds
     assert result.verdict == Verdict.BREAKING
+
+
+def test_relocatable_pure_virtual_slots_resolve_in_their_vtable_section(
+    tmp_path: Path,
+) -> None:
+    obj = tmp_path / "virtuals.o"
+    subprocess.run(
+        [
+            _need("g++"),
+            "-g",
+            "-fPIC",
+            "-fdata-sections",
+            "-c",
+            "-x",
+            "c++",
+            "-",
+            "-o",
+            str(obj),
+        ],
+        input="""
+        struct Pure { virtual ~Pure(); virtual int call() = 0; };
+        Pure::~Pure() {}
+        struct Concrete { virtual ~Concrete(); virtual int call(); };
+        Concrete::~Concrete() {}
+        int Concrete::call() { return 0; }
+        """,
+        text=True,
+        check=True,
+    )
+    assert read_pure_virtual_slots(obj, ["__cxa_pure_virtual"]) == {
+        "_ZTV4Pure": frozenset({2}),
+    }
 
 
 # ``extern "C"`` declared in a namespace and defined outside it: GCC writes the

@@ -316,6 +316,9 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.types": _LOOKUP,
         },
     ),
+    "standalone_spirv": _NONE,
+    "llvm_bitcode": _NONE,
+    "fortran_module": _NONE,
     "sycl": _NONE,
     "time64_abi": DetectorInputs(
         tolerates={
@@ -392,6 +395,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "castxml_source_contracts": "template pattern inventories are compared only when both XML dialects report definitions",
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,

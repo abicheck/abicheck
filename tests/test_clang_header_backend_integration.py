@@ -721,15 +721,7 @@ def test_clang_backend_resolves_base_with_omitted_default_template_argument(
 def test_clang_backend_bool_specialization_base_override_does_not_false_positive(
     tmp_path: Path,
 ) -> None:
-    """Codex review, fresh evidence (P1): a `bool` non-type template
-    argument's specialization is deliberately left unresolvable (its raw
-    JSON `value` doesn't reliably print the way a base reference spells
-    it), but an old snapshot alone already reads that as an empty vtable
-    -- adding only an EXPLICIT `override` on the new side used to be
-    fabricated as a brand-new slot rather than recognized as ambiguous,
-    producing a real `VPTR_INTRODUCED`/`TYPE_VTABLE_CHANGED` false
-    positive.
-    """
+    """A boolean specialization contributes the inherited slot before it is overridden."""
     if not (_have("clang") and _have("g++")):
         pytest.skip(
             "clang and g++ are required for the clang L2 backend integration test"
@@ -770,8 +762,9 @@ def test_clang_backend_bool_specialization_base_override_does_not_false_positive
     new_snap = dump(v2_so, [new_header], header_backend="clang")
     old_d = next(t for t in old_snap.declarations.types if t.name == "D")
     new_d = next(t for t in new_snap.declarations.types if t.name == "D")
-    assert old_d.vtable == []
-    assert new_d.vtable == []  # ambiguous own override, suppressed on both sides
+    assert old_d.vtable == ["_ZN1AILb1EE1fEv"]
+    assert new_d.vtable == ["_ZN1D1fEv"]
+    assert old_d.vptr_offset_bits == new_d.vptr_offset_bits == 0
 
     result = compare(old_snap, new_snap)
     assert ChangeKind.VPTR_INTRODUCED not in {c.kind for c in result.changes}

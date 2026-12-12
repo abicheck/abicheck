@@ -100,53 +100,29 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from .ast_inner import ast_inner
+from .specialization_arguments import (
+    _SAFE_NONTYPE_INT_TYPES as _SAFE_NONTYPE_INT_TYPES,
+    _specialization_spelling as _specialization_spelling,
+)
 from .template_decl_walk import (
     _SCOPE_NODE_KINDS as _SCOPE_NODE_KINDS,
     ClassTemplateDecls as ClassTemplateDecls,
     class_template_decls as class_template_decls,
 )
 
-#: Decl contexts we descend into, tracking the enclosing scope name so a
-#: namespace/class-qualified constant key is built (``ns::C::kLimit``).
-
-#: Non-type template parameter types whose Clang JSON ``value`` (an
-#: evaluated integer, e.g. ``3``) is CONFIRMED to print identically to how a
-#: base reference spells the same argument (``"A<3>"``) -- verified against
-#: a real clang build. Deliberately narrow: ``bool``'s own encoding does
-#: NOT round-trip this way (``template <bool B> struct A; ... A<true>``
-#: reports ``value: -1``, not ``1``, and the base reference still spells it
-#: ``"A<true>"`` -- confirmed empirically, Codex review, fresh evidence), and
-#: neither an enum (spelled by its enumerator name, e.g. ``"A<Color::Red>"``,
-#: never its integer value) nor a pointer/floating-point/structural
-#: (C++20) non-type argument has any reason to share this property. Only a
-#: parameter whose declared type is exactly one of these plain builtin
-#: integer spellings is trusted; every other non-type parameter makes the
-#: whole specialization unindexable (see :func:`_specialization_spelling`).
-_SAFE_NONTYPE_INT_TYPES = frozenset(
-    {
-        "int",
-        "unsigned int",
-        "long",
-        "unsigned long",
-        "long long",
-        "unsigned long long",
-        "short",
-        "unsigned short",
-    }
-)
-
 
 def _template_param_kinds(class_template_decl: dict[str, Any]) -> list[str | None]:
-    """Per-position "trusted plain-integer non-type parameter" marker for a
+    """Per-position supported non-type parameter marker for a
     ``ClassTemplateDecl``'s own parameter list, in declaration order --
     matching the order ``TemplateArgument`` children of one of its
     specializations are emitted in (confirmed with a real clang build).
 
-    Each entry is the parameter's own type spelling when it's a
-    non-type parameter declared with one of :data:`_SAFE_NONTYPE_INT_TYPES`,
+    Each entry is the parameter's desugared type spelling when it's a
+    non-type parameter declared with one of :data:`_SAFE_NONTYPE_INT_TYPES`
+    or with ``bool``,
     or ``None`` for a type parameter (a type argument carries its own
     ``type.qualType`` directly -- this list is never consulted for it) or an
-    untrusted non-type parameter (``bool``, an enum, a pointer, ...). Stops
+    untrusted non-type parameter (an enum, a pointer, ...). Stops
     at the first non-parameter child: the parameter list always precedes
     the pattern's own body/specializations in ``inner`` order.
     """
@@ -158,9 +134,15 @@ def _template_param_kinds(class_template_decl: dict[str, Any]) -> list[str | Non
         if kind == "NonTypeTemplateParmDecl":
             type_obj = child.get("type")
             spelling = (
-                str(type_obj.get("qualType", "")) if isinstance(type_obj, dict) else ""
+                str(type_obj.get("desugaredQualType") or type_obj.get("qualType", ""))
+                if isinstance(type_obj, dict)
+                else ""
             )
-            kinds.append(spelling if spelling in _SAFE_NONTYPE_INT_TYPES else None)
+            kinds.append(
+                spelling
+                if spelling == "bool" or spelling in _SAFE_NONTYPE_INT_TYPES
+                else None
+            )
         elif kind in ("TemplateTypeParmDecl", "TemplateTemplateParmDecl"):
             kinds.append(None)
         else:
@@ -475,126 +457,6 @@ def _index_template_param_names(
     )
 
 
-def _specialization_spelling(
-    node: dict[str, Any],
-    name: str,
-    param_kinds: Sequence[str | None] | None,
-    param_defaults: Sequence[str | None] | None = None,
-    param_names: Sequence[str | None] | None = None,
-) -> str | None:
-    """A ``ClassTemplateSpecializationDecl``'s own ``Name<Arg1, Arg2>``
-    spelling, reconstructed from its direct ``TemplateArgument`` children --
-    matching what clang's own type printer produces on a base-reference
-    site's ``type.qualType``/``desugaredQualType`` (confirmed with real
-    clang builds, see :func:`build_specialization_index`'s docstring for the
-    exact repros this reproduces).
-
-    ``None`` when any argument isn't reproducible with confidence: a type
-    argument's own ``type.qualType`` is always trusted, but a non-type
-    argument's raw ``value`` is trusted ONLY when *param_kinds* confirms
-    (by position) that the corresponding template parameter is one of
-    :data:`_SAFE_NONTYPE_INT_TYPES` -- a ``bool``/enum/pointer/other
-    non-type argument's ``value`` does not reliably print the same way the
-    referring site spells it (see that set's own docstring), so the whole
-    specialization is left unindexed rather than guessed at. Also ``None``
-    for a template-template argument or a pack expansion (no ``type`` or
-    ``value`` field on that argument at all) or when there are no arguments
-    at all. The caller skips indexing entirely in every ``None`` case,
-    degrading to the same already-accepted "unresolvable base"
-    false-negative every other unresolvable-base shape in this module
-    already degrades to -- never a false positive.
-
-    A specialization ALWAYS carries a ``TemplateArgument`` for every
-    parameter, including one a base reference omitted because it equals
-    its own default (``template <class T, class U = int> struct A; struct
-    D : A<double> {...};`` reports arguments for BOTH ``T`` and ``U``) --
-    confirmed with a real clang build that joining all of them
-    unconditionally produces ``"A<double, int>"``, which never matches the
-    referring site's own ``"A<double>"`` (Codex review, fresh evidence). So
-    once *args* is fully built, trailing entries that exactly equal their
-    own parameter's default spelling (*param_defaults*, by position) are
-    popped -- confirmed this reproduces the referring site's spelling
-    EXACTLY, for both an omitted default AND one written out explicitly
-    with the identical value: ``struct D : A<double, int> {...};`` reports
-    ``type.qualType == "A<double, int>"`` (as literally written) but
-    ``type.desugaredQualType == "A<double>"`` (defaults collapsed) --
-    ``_base_qualnames`` already prefers ``desugaredQualType`` whenever
-    present, so both the omitted-default and the explicit-matching-value
-    spellings resolve to the identical `"A<double>"` this collapses to.
-
-    A default can also be DEPENDENT on an earlier parameter
-    (``template <class T, class U = T> struct A;``) -- its
-    *param_defaults* entry is the literal, unsubstituted text of the
-    default (``"T"``), which never equals a real resolved argument
-    (``"double"``) by plain string comparison (Codex review, fresh
-    evidence: confirmed this left `struct D : A<double> {...};`
-    unresolvable, the identical false-positive shape as the undropped-
-    default gap above). When a default spelling exactly matches an
-    EARLIER parameter's own bare name (*param_names*), it's substituted
-    with that earlier parameter's own already-resolved argument before
-    comparing -- always safe (a dependent default can only name an
-    earlier parameter, never itself or a later one, so the substitution
-    source is always already resolved in *args* by the time it's needed).
-    Anything more complex (a default that only partially depends on an
-    earlier parameter, e.g. ``std::vector<T>``) is conservatively left
-    unsubstituted ("false negative over false positive"): it just won't
-    compare equal, so that trailing argument stays rather than risking a wrong drop.
-    """
-    from ....name_classification import strip_anonymous_type_location as strip_loc
-
-    args, idx = [], 0  # type args drop a lambda's checkout dir, like `_qualtype`
-    for child in ast_inner(node):
-        if not isinstance(child, dict) or child.get("kind") != "TemplateArgument":
-            continue
-        type_obj = child.get("type")
-        if isinstance(type_obj, dict) and type_obj.get("qualType"):
-            args.append(strip_loc(str(type_obj["qualType"])))
-            idx += 1
-            continue
-        if "value" in child:
-            safe = param_kinds[idx] if param_kinds and idx < len(param_kinds) else None
-            if safe is None:
-                return None
-            args.append(str(child["value"]))
-            idx += 1
-            continue
-        return None
-    if not args:
-        return None
-    if param_defaults:
-        name_positions = (
-            {n: i for i, n in enumerate(param_names) if n} if param_names else {}
-        )
-        while args:
-            pos = len(args) - 1
-            if pos >= len(param_defaults):
-                break
-            default = param_defaults[pos]
-            if default is not None and default in name_positions:
-                dep_pos = name_positions[default]
-                if dep_pos < len(args):
-                    default = args[dep_pos]
-            if default != args[-1]:
-                break
-            args.pop()
-        if not args:
-            # EVERY argument was popped as matching its own default --
-            # clang still prints an explicit, empty angle-bracket pair
-            # (`"A<>"`), never a bare `"A"` (Codex review, fresh evidence;
-            # confirmed with a real clang build:
-            # `template<class T=int> struct A {...}; struct D : A<> {...};`
-            # gives `bases[0].type.qualType == "A<>"` on the base
-            # reference). Returning `None` here (as the earlier
-            # no-arguments-at-all case above correctly does, for a
-            # template-template argument/pack-expansion/zero-parameter
-            # shape) would degrade this to an unresolvable base even
-            # though every argument is safely known -- unlike that case,
-            # this one has real, fully-resolved argument data; it's only
-            # the resulting spelling that happens to be the empty list.
-            return f"{name}<>"
-    return f"{name}<{', '.join(args)}>"
-
-
 def build_specialization_index(
     root: dict[str, Any],
     param_kinds_by_qualname: Mapping[str, Sequence[str | None]] | None = None,
@@ -713,6 +575,9 @@ def build_specialization_index(
         if not isinstance(node, dict):
             return
         kind = node.get("kind")
+        if kind == "UsingShadowDecl":
+            # Clang can embed a copy of the target declaration here.
+            return
         name = str(node.get("name") or "")
         if kind == "ClassTemplateSpecializationDecl" and name:
             # *lookup_scope* -- deliberately the ORIGINAL, unextended scope

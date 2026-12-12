@@ -3,15 +3,21 @@
 
 from __future__ import annotations
 
+import json
+import shutil
 import struct
+import subprocess
+from pathlib import Path
 
 import pytest
+from _abicheck_subprocess import abicheck_command
 
 from abicheck.compare.sycl_kernels import compare_sycl_kernels
 from abicheck.compare.sycl_linkage import compare_sycl_linkage
 from abicheck.extract.sycl_spirv_linkage import read_kernel_linkage
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.elf_facts import ElfMetadata
+from abiforge.run.sycl_global_linkage import module
 
 
 def _instruction(op: int, *args: int) -> tuple[int, ...]:
@@ -22,6 +28,48 @@ def _name(value: str) -> tuple[int, ...]:
     data = value.encode("ascii") + b"\0"
     data += b"\0" * (-len(data) % 4)
     return struct.unpack(f"<{len(data) // 4}I", data)
+
+
+@pytest.mark.integration
+def test_standalone_global_linkage_live_and_stored(tmp_path: Path):
+    assembler = shutil.which("spirv-as")
+    if not assembler:
+        pytest.skip("requires spirv-as")
+    validator = shutil.which("spirv-val")
+    checker = abicheck_command()
+    snapshots = []
+    modules = []
+    for side, bits, untyped in (("old", 32, False), ("new", 64, True)):
+        assembly = tmp_path / f"{side}.spvasm"
+        device = tmp_path / f"{side}.spv"
+        snapshot = tmp_path / f"{side}.json"
+        assembly.write_text(module(bits=bits, untyped=untyped))
+        subprocess.run([assembler, assembly, "-o", device], check=True)
+        if validator:
+            subprocess.run([validator, device], check=True)
+        subprocess.run([*checker, "dump", device, "-o", snapshot], check=True)
+        snapshots.append(snapshot)
+        modules.append(device)
+    for mode, pair in (("live", modules), ("stored", snapshots)):
+        output = tmp_path / f"{mode}.json"
+        result = subprocess.run(
+            [*checker, "compare", *pair, "-o", f"json={output}"], check=False
+        )
+        assert result.returncode == 4
+        findings = json.loads(output.read_text())["changes"]
+        assert [(c["kind"], c["symbol"]) for c in findings] == [
+            ("var_type_changed", "runtime_table")
+        ]
+    legacy = json.loads(snapshots[0].read_text())
+    binary = legacy["sections"]["binary"]["extensions"]["abicheck.standalone_spirv"]
+    assert binary.pop("global_imports") == {"runtime_table": "i32 storage=5"}
+    assert binary.pop("global_exports") == {}
+    no_global_evidence = tmp_path / "legacy.json"
+    no_global_evidence.write_text(json.dumps(legacy))
+    compare = subprocess.run(
+        [*checker, "compare", no_global_evidence, snapshots[1]], check=False
+    )
+    assert compare.returncode == 0
 
 
 def _spirv(order: str, *, linked: bool) -> bytes:
@@ -312,6 +360,76 @@ def test_registered_export_signature_change_is_reported_once_for_callers():
             "f32 (i32)",
         )
     ]
+
+
+@pytest.mark.parametrize(
+    ("old_providers", "new_providers", "reported"),
+    [
+        (["i32 (i32)"], ["i32 (i32)"], True),
+        (["i32 (i32)"], ["i32 (i32)", "i32 (f32)"], False),
+        (["i32 (i32)"], ["i32 (i32)", None], False),
+        (["i32 (i32)", "i32 (f32)"], ["i32 (i32)"], False),
+        (["i32 (i16)"], ["i32 (i16)"], False),
+    ],
+    ids=[
+        "caller-only",
+        "matching-new-provider",
+        "unknown-new-provider",
+        "ambiguous-old-provider",
+        "already-incompatible",
+    ],
+)
+def test_kernel_import_signature_changes_against_unchanged_provider(
+    old_providers, new_providers, reported
+):
+    calls = {"kernel": {"defined": [], "required": ["twice"]}}
+    old = _row("spir64", ["kernel"], imports=("twice",), calls=calls)
+    new = _row("spir64", ["kernel"], imports=("twice",), calls=calls)
+    old["kernel_linkage"]["import_signatures"] = {"twice": "i32 (i32)"}
+    new["kernel_linkage"]["import_signatures"] = {"twice": "i32 (f32)"}
+    changes = compare_sycl_linkage(
+        [old, *map(_provider, old_providers)],
+        [new, *map(_provider, new_providers)],
+        set(),
+    )
+    assert [
+        (c.kind, c.symbol, c.field_name, c.old_value, c.new_value) for c in changes
+    ] == (
+        [
+            (
+                ChangeKind.SYCL_DEVICE_FUNCTION_ABI_CHANGED,
+                "twice",
+                "kernel on spir64",
+                "i32 (i32)",
+                "i32 (f32)",
+            )
+        ]
+        if reported
+        else []
+    )
+
+
+@pytest.mark.parametrize(
+    ("old_signature", "new_signature", "old_observed", "reported"),
+    [
+        ("i16 (i16 signext)", "i16 (i16 zeroext)", True, True),
+        ("i16 (i16)", "i16 (i16 zeroext)", False, False),
+        ("i16 (i16)", "i32 (i16 zeroext)", False, True),
+    ],
+    ids=["observed-change", "older-snapshot", "older-snapshot-type-change"],
+)
+def test_registered_integer_extension_comparison(
+    old_signature, new_signature, old_observed, reported
+):
+    before, after = _provider(old_signature), _provider(new_signature)
+    if old_observed:
+        before["kernel_linkage"]["parameter_extensions_observed"] = True
+    after["kernel_linkage"]["parameter_extensions_observed"] = True
+    for old, new in ((before, after), (after, before)):
+        changes = compare_sycl_linkage([old], [new], set())
+        assert [(c.kind, c.symbol) for c in changes] == (
+            [(ChangeKind.SYCL_DEVICE_FUNCTION_ABI_CHANGED, "twice")] if reported else []
+        )
 
 
 @pytest.mark.parametrize(

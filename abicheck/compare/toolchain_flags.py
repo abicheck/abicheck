@@ -194,6 +194,24 @@ def _diff_char_signedness(
     ]
 
 
+def _observed_delta(
+    old_meta: AdvancedDwarfMetadata,
+    new_meta: AdvancedDwarfMetadata,
+    old_flags: set[str],
+    new_flags: set[str],
+) -> tuple[set[str], set[str]]:
+    """(removed, added) flags, each only where the side lacking them records
+    its switches.
+
+    A side whose switches are not known (``ToolchainInfo.switches_known``)
+    says nothing about which flags the build used, so a flag absent there was
+    not removed (or not newly added): it was unrecorded.
+    """
+    removed = old_flags - new_flags if new_meta.toolchain.switches_known else set()
+    added = new_flags - old_flags if old_meta.toolchain.switches_known else set()
+    return removed, added
+
+
 def _diff_toolchain_flags(
     old_meta: AdvancedDwarfMetadata,
     new_meta: AdvancedDwarfMetadata,
@@ -206,8 +224,9 @@ def _diff_toolchain_flags(
     results: list[tuple[str, str, str, str | None, str | None]] = []
     old_flags = old_meta.toolchain.abi_flags - _CHAR_SIGN_FLAGS
     new_flags = new_meta.toolchain.abi_flags - _CHAR_SIGN_FLAGS
-    removed_flags = old_flags - new_flags
-    added_flags = new_flags - old_flags
+    removed_flags, added_flags = _observed_delta(
+        old_meta, new_meta, old_flags, new_flags
+    )
     if removed_flags or added_flags:
         parts = []
         if added_flags:
@@ -239,9 +258,10 @@ def _diff_vector_abi_flags(
     results: list[tuple[str, str, str, str | None, str | None]] = []
     old_flags = old_meta.toolchain.vector_abi_flags
     new_flags = new_meta.toolchain.vector_abi_flags
-    if old_flags != new_flags:
-        removed_flags = old_flags - new_flags
-        added_flags = new_flags - old_flags
+    removed_flags, added_flags = _observed_delta(
+        old_meta, new_meta, old_flags, new_flags
+    )
+    if removed_flags or added_flags:
         parts = []
         if added_flags:
             parts.append(f"added: {', '.join(sorted(added_flags))}")
@@ -275,6 +295,10 @@ def _diff_wchar_flags(
     old_short = "-fshort-wchar" in old_meta.toolchain.wchar_flags
     new_short = "-fshort-wchar" in new_meta.toolchain.wchar_flags
     if old_short == new_short:
+        return []
+    # The side without the switch must record switches, or its "default"
+    # is only an unrecorded switch (``_observed_delta``).
+    if not (new_meta if old_short else old_meta).toolchain.switches_known:
         return []
     old_label = (
         "short (2-byte unsigned, -fshort-wchar)" if old_short else "default wchar_t"

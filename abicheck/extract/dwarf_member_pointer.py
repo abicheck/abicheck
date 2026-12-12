@@ -48,7 +48,8 @@ _ARRAY_BOUNDS = re.compile(r"(?:\[\d*\])+$")
 _Size = TypeVar("_Size")
 
 
-def _scoped_name(die: Any) -> str | None:
+def scoped_die_name(die: Any) -> str | None:
+    """Return the name proved by a DIE and its enclosing lexical scopes."""
     try:
         components: list[str] = []
         while die is not None and die.tag not in _ROOT_TAGS:
@@ -69,7 +70,9 @@ def _owner_name(die: Any, cu: Any) -> str | None:
     except Exception:  # noqa: BLE001 - incomplete owner links are unknown
         return None
     return (
-        _scoped_name(owner) if owner is not None and owner.tag in _RECORD_TAGS else None
+        scoped_die_name(owner)
+        if owner is not None and owner.tag in _RECORD_TAGS
+        else None
     )
 
 
@@ -101,7 +104,7 @@ class _SignatureTypes:
         if tag == _MEMBER_POINTER:
             return self.member_pointer(target, depth, declarator, qualifiers)
         if tag in _RECORD_TAGS or tag == _ENUM:
-            name = _scoped_name(target)
+            name = scoped_die_name(target)
             if name and (scoped or "::" in name):
                 nominal = f"enum {name}" if tag == _ENUM else name
                 return " ".join((*qualifiers, nominal, declarator)).rstrip()

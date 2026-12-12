@@ -260,6 +260,7 @@ def _stamp_ast_parser(
     gcc_options: str | None = None,
     gcc_option_tokens: tuple[str, ...] = (),
     target_triple: str | None = None,
+    frontend_context: str | None = None,
 ) -> Any:
     """Attach the frontend/compiler provenance attributes to a built parser.
 
@@ -354,6 +355,7 @@ def _stamp_ast_parser(
             gcc_option_tokens,
             target_triple,
             bool(resolved_force_cpp),
+            frontend_context=frontend_context,
         )
     )
     # Evidence-entity-model gap A3: headers the clang ``#error`` retry dropped,

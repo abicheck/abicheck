@@ -82,6 +82,7 @@ class Row:
 # ``--unclassified``.
 L2_ONLY_KINDS: frozenset[str] = frozenset(
     {
+        "CLASS_TEMPLATE_FRIEND_REMOVED",
         "AGGREGATE_DESIGNATOR_ORDER_CHANGED",
         "ANON_FIELD_CHANGED",
         "BASE_CLASS_ACCESS_NARROWED",
@@ -158,6 +159,7 @@ L2_ONLY_KINDS: frozenset[str] = frozenset(
         "METHOD_ACCESS_CHANGED",
         "OVERLOAD_ADDED",
         "PARAM_BECAME_VA_LIST",
+        "PARAM_DEFAULT_VALUE_ADDED",
         "PARAM_LOST_VA_LIST",
         "PARAM_POINTEE_QUALIFIER_ADDED",
         "PARAM_POINTEE_QUALIFIER_CHANGED",

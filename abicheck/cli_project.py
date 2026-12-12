@@ -72,6 +72,10 @@ from .cli import main
 from .cli_options import export_options, policy_option, verbose_option
 from .frontends.cli.options.export import ExportSet
 from .frontends.cli.options.label import history_label_option
+from .frontends.cli.project_capture_baselines import (
+    capture_baselines_cmd,
+    prepare_frontends_cmd,
+)
 from .frontends.cli.project_capture_variants import capture_variants_cmd
 from .frontends.cli.project_pack_baselines import pack_baselines_cmd
 from .frontends.cli.runtime import _setup_verbosity, emit_export_set
@@ -99,6 +103,8 @@ def project_group() -> None:
       capture-variants Capture every declared bundle_variants: variant into
                        one ProjectSnapshot package.
       pack-baselines   Share compressed sections across client baselines.
+      capture-baselines Capture, validate and pack a client matrix's baselines.
+      prepare-frontends Check/prepare the header frontends a client matrix selects.
 
     Most libraries never need this group — it exists for projects that check
     several targets/build profiles/baseline channels together, wired through
@@ -768,3 +774,5 @@ def project_history_cmd(
 # attached here so that module needs no import back into the CLI cycle.
 project_group.add_command(capture_variants_cmd)
 project_group.add_command(pack_baselines_cmd)
+project_group.add_command(capture_baselines_cmd)
+project_group.add_command(prepare_frontends_cmd)

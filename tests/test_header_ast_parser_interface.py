@@ -63,6 +63,7 @@ BACKEND_SPECIFIC = {
     ),
     "_target_triple": "clang records the probed triple; castxml's AST root is per-target already",
     "_is_cxx": "clang parses C and C++ ASTs; castxml always parses C++",
+    "_specialization_context": "clang resolves specialization scopes from JSON; castxml joins preprocessed enum using rows",
     "_preprocessor_hidden": (
         "castxml re-runs its own command with -E -dD and scans the excluded "
         "branches; the clang frontend has no such run, so it reads as no scan"
@@ -73,6 +74,7 @@ BACKEND_SPECIFIC = {
     "resolved_literal_constants": "CastXML normalizes evaluated native literals, with the Clang sidecar as fallback",
     "deduction_guide_entries": "CastXML decodes XML and falls back to its Clang sidecar",
     "defined_class_templates": "CastXML reconciles definition scope with its Clang sidecar",
+    "native_enum_using_rows": "CastXML decodes XML using declarations; Clang reads its JSON AST",
     "parse_callable_alias_suffixes": "CastXML reads qualifier evidence from its Clang sidecar",
     "parse_nested_callable_alias_signatures": (
         "CastXML reads its Clang sidecar; direct Clang reads the typed AST in normalization"

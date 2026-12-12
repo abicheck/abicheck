@@ -215,6 +215,7 @@ def run_tu_fragment(
         preprocessor_hidden=parser_preprocessor_hidden(parser),
         cxx_concept_constraints=fields.cxx_concept_constraints,
         cxx_deduction_guides=fields.cxx_deduction_guides,
+        cxx_witnessed_base_members=fields.cxx_witnessed_base_members,
         cxx_template_defaults=fields.cxx_template_defaults,
         class_template_min_args=fields.class_template_min_args,
         class_template_defined=fields.class_template_defined,
@@ -224,6 +225,7 @@ def run_tu_fragment(
         enum_using_bindings=fields.enum_using_bindings,
         castxml_source_contracts=fields.castxml_source_contracts,
         module_reexports=fields.module_reexports,
+        public_record_reexports=fields.public_record_reexports,
         std_reexports=fields.std_reexports,
         extraction_provenance=fields.extraction_provenance,
     )
@@ -715,6 +717,7 @@ def resolve_header_ast_result(
             preprocessor_hidden=fragment.preprocessor_hidden,
             cxx_concept_constraints=fragment.cxx_concept_constraints,
             cxx_deduction_guides=fragment.cxx_deduction_guides,
+            cxx_witnessed_base_members=fragment.cxx_witnessed_base_members,
             cxx_template_defaults=fragment.cxx_template_defaults,
             class_template_min_args=fragment.class_template_min_args,
             class_template_defined=fragment.class_template_defined,
@@ -724,6 +727,7 @@ def resolve_header_ast_result(
             enum_using_bindings=fragment.enum_using_bindings,
             castxml_source_contracts=fragment.castxml_source_contracts,
             module_reexports=fragment.module_reexports,
+            public_record_reexports=fragment.public_record_reexports,
             std_reexports=fragment.std_reexports,
             extraction_provenance=fragment.extraction_provenance,
         )
@@ -751,6 +755,7 @@ def resolve_header_ast_result(
         preprocessor_hidden=merged.preprocessor_hidden,
         cxx_concept_constraints=merged.cxx_concept_constraints,
         cxx_deduction_guides=merged.cxx_deduction_guides,
+        cxx_witnessed_base_members=merged.cxx_witnessed_base_members,
         cxx_template_defaults=merged.cxx_template_defaults,
         class_template_min_args=merged.class_template_min_args,
         class_template_defined=merged.class_template_defined,
@@ -760,6 +765,7 @@ def resolve_header_ast_result(
         enum_using_bindings=merged.enum_using_bindings,
         castxml_source_contracts=merged.castxml_source_contracts,
         module_reexports=merged.module_reexports,
+        public_record_reexports=merged.public_record_reexports,
         std_reexports=merged.std_reexports,
         extraction_provenance=merged.extraction_provenance,
         semantic_ir=(

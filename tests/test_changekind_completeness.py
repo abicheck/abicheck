@@ -30,6 +30,12 @@ from abicheck.model import (
 # corresponding scenario) must be updated – the meta-test below will fail
 # until that happens.
 ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
+    # tests/test_fortran_module.py
+    ChangeKind.FORTRAN_MODULE_NAME_ADDED,
+    ChangeKind.FORTRAN_MODULE_NAME_REMOVED,
+    ChangeKind.FORTRAN_MODULE_PROCEDURE_CHANGED,
+    ChangeKind.FORTRAN_MODULE_RECORD_COMPONENTS_CHANGED,
+    ChangeKind.FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED,
     # Exercised by test_castxml_source_contract_use.py.
     ChangeKind.CTOR_EXPLICIT_CONDITION_CHANGED,
     ChangeKind.VARIABLE_TEMPLATE_PATTERN_CHANGED,
@@ -85,6 +91,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.THREADSAFE_STATICS_MODE_CHANGED,
     # L3 layout/codegen flag flips — exercised in tests/test_l3l4l5_new_kinds.py.
     ChangeKind.ENUM_SIZE_FLAG_CHANGED,
+    ChangeKind.BUILD_CONFIG_LAYOUT_HAZARD,  # tests/test_knowledge_hazards.py
     ChangeKind.STRUCT_PACKING_MODE_CHANGED,
     ChangeKind.LTO_MODE_CHANGED,
     ChangeKind.CHAR_SIGNEDNESS_CHANGED,
@@ -103,6 +110,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.FIELD_LOST_VOLATILE,
     ChangeKind.FIELD_RENAMED,
     ChangeKind.AGGREGATE_DESIGNATOR_ORDER_CHANGED,  # test_aggregate_designators.py
+    ChangeKind.CLASS_TEMPLATE_FRIEND_REMOVED,  # test_friend_template_grants.py
     ChangeKind.MODULE_REEXPORT_ADDED,  # test_module_reexports.py
     ChangeKind.MODULE_REEXPORT_REMOVED,
     ChangeKind.FUNC_ADDED,
@@ -209,6 +217,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.NEEDED_REMOVED,
     ChangeKind.PARAM_BECAME_VA_LIST,
     ChangeKind.PARAM_DEFAULT_VALUE_CHANGED,
+    ChangeKind.PARAM_DEFAULT_VALUE_ADDED,
     ChangeKind.PARAM_DEFAULT_VALUE_REMOVED,
     ChangeKind.PARAM_LOST_VA_LIST,
     ChangeKind.PARAM_POINTER_LEVEL_CHANGED,
@@ -416,6 +425,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.SYCL_IMAGE_TARGET_REMOVED,
     ChangeKind.SYCL_IMAGE_COVERAGE_UNKNOWN,
     ChangeKind.SYCL_KERNEL_ASPECT_REQUIRED,
+    ChangeKind.SYCL_KERNEL_DEVICE_RESOURCES_INCREASED,
     ChangeKind.SYCL_KERNEL_LAUNCH_SIZE_REQUIRED,
     ChangeKind.SYCL_KERNEL_ARGUMENT_ABI_CHANGED,
     ChangeKind.SYCL_KERNEL_REMOVED,

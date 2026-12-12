@@ -155,6 +155,24 @@ def _canonical_orders_proven_equal(
     )
 
 
+def _same_sycl_device_platform_after_probe_upgrade(
+    old: AbiSnapshot, new: AbiSnapshot
+) -> bool:
+    """Recognize a legacy host-platform record on a matched device replay."""
+    if old.frontend_context_kind != "device" or new.frontend_context_kind != "device":
+        return False
+    if not old.ast_compile_args or old.ast_compile_args != new.ast_compile_args:
+        return False
+    first, second = (old.ast_toolchain or {}), (new.ast_toolchain or {})
+    compiler = first.get("compiler_sha256")
+    return (
+        bool(compiler)
+        and compiler == second.get("compiler_sha256")
+        and (first.get("target_frontend_context") == "device")
+        != (second.get("target_frontend_context") == "device")
+    )
+
+
 def _clang_version_without_install_dir(value: object) -> tuple[str, str] | None:
     """Read the two version banners from a recorded clang compiler identity."""
     if not isinstance(value, str):
@@ -279,10 +297,10 @@ def _unexplained_profile_fields(
         if not old_fields.get(f) or not new_fields.get(f)
     }
     platform_candidate = unexplained & _PLATFORM_IDENTITY_FIELDS
-    if platform_candidate and _platform_identity_confirmed(
-        old, new, platform_candidate
+    if platform_candidate and (
+        _platform_identity_confirmed(old, new, platform_candidate)
+        or _same_sycl_device_platform_after_probe_upgrade(old, new)
     ):
-        # genuine cross-architecture compare; diff_platform.py handles it
         unexplained -= platform_candidate
 
     build_candidate = unexplained & _BUILD_CONTEXT_FIELDS

@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from .abi_fundamental import AbiFundamental
+from .fact import Fact
 
 
 @dataclass
@@ -93,6 +94,40 @@ class EnumInfo:
     decl_file: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class DwarfParameterSignature:
+    name: str
+    type_name: str
+    pointer_depth: int
+    type_abi_fact: Fact[AbiFundamental] | None = None
+    # Qualified layout key reached directly by the parameter DIE.
+    record_by_value: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DwarfFunctionSignature:
+    """Return and argument information read from an exported subprogram DIE."""
+
+    name: str
+    return_type: str
+    return_pointer_depth: int
+    params: tuple[DwarfParameterSignature, ...]
+    is_variadic: bool | None
+    is_virtual: bool
+    return_type_abi_fact: Fact[AbiFundamental] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DwarfVariableSignature:
+    """Type and alignment evidence from an exported variable's DIE."""
+
+    name: str
+    type_name: str
+    is_const: bool
+    alignment_bits_fact: Fact[int | None] | None
+    type_abi_fact: Fact[AbiFundamental] | None
+
+
 @dataclass
 class DwarfMetadata:
     """All DWARF-derived ABI-relevant type information from one .so.
@@ -124,6 +159,9 @@ class DwarfMetadata:
     # before schema v51 leave it False, so empty conflict maps there mean
     # "not looked for", never "none exist".
     odr_conflicts_observed: bool = False
+    # None means that no independent callable inventory was captured.
+    function_signatures: dict[str, DwarfFunctionSignature] | None = None
+    variable_signatures: dict[str, DwarfVariableSignature] | None = None
 
 
 @dataclass
@@ -151,6 +189,21 @@ class ToolchainInfo:
         says nothing about the build.
         """
         return any(token.startswith("-") for token in self.producer_string.split())
+
+    @property
+    def switches_known(self) -> bool:
+        """Whether an absent flag on this side means the build did not use it.
+
+        False only on positive evidence of an unrecorded command line: a
+        producer string with no switches and no flag parsed from anywhere
+        (clang; gcc ``-gno-record-gcc-switches``; an MSVC producer label). A
+        side with no producer string keeps the flags it was given.
+        """
+        return (
+            self.records_switches
+            or not self.producer_string
+            or bool(self.abi_flags or self.vector_abi_flags or self.wchar_flags)
+        )
 
 
 class AdvancedExtractionStatus(StrEnum):

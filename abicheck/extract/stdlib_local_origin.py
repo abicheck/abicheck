@@ -33,14 +33,14 @@ from __future__ import annotations
 
 import re
 
-from ..name_classification import (
-    _USER_SPECIALIZABLE_STD_TEMPLATE_RE,
-    is_stdlib_local_name_symbol,
-)
-from .mangled_foreign_template_args import (
+from ..model.name_decoration.itanium_template_origin import (
     has_foreign_template_argument_in_local_name,
     local_name_names_only_runtime_types,
     names_only_runtime_types,
+)
+from ..name_classification import (
+    _USER_SPECIALIZABLE_STD_TEMPLATE_RE,
+    is_stdlib_local_name_symbol,
 )
 
 __all__ = [

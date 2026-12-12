@@ -41,7 +41,6 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "anon_fields": frozenset({"anon_field_changed"}),
         "atomic_qualifier": frozenset({"atomic_qualifier_changed"}),
         "bit_int_width": frozenset({"bit_int_width_changed"}),
-        "char8t_migration": frozenset({"char8t_migration"}),
         "castxml_source_contracts": frozenset(
             {
                 "concept_constraint_changed",
@@ -52,10 +51,11 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "constant_removed",
                 "ctor_explicit_condition_changed",
                 "func_params_changed",
-                "variable_template_pattern_changed",
                 "module_declaration_visibility_changed",
+                "variable_template_pattern_changed",
             }
         ),
+        "char8t_migration": frozenset({"char8t_migration"}),
         "concept_constraints": frozenset(
             {"concept_constraint_changed", "concept_removed", "concept_tightened"}
         ),
@@ -140,6 +140,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sycl_image_target_removed",
                 "sycl_kernel_argument_abi_changed",
                 "sycl_kernel_aspect_required",
+                "sycl_kernel_device_resources_increased",
                 "sycl_kernel_launch_size_required",
                 "sycl_kernel_removed",
                 "sycl_spec_constant_default_changed",
@@ -165,6 +166,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "symbolic_binding_mode_changed",
                 "text_relocation_introduced",
                 "text_relocation_removed",
+                "var_type_changed",
                 "version_script_missing",
                 "writable_executable_segment",
                 "x86_isa_baseline_raised",
@@ -217,6 +219,18 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "field_renames": frozenset({"field_renamed"}),
         "fingerprint_renames": frozenset({"func_likely_renamed"}),
+        "fortran_module": frozenset(
+            {
+                "constant_changed",
+                "fortran_module_generic_members_changed",
+                "fortran_module_name_added",
+                "fortran_module_name_removed",
+                "fortran_module_procedure_changed",
+                "fortran_module_record_components_changed",
+                "type_field_offset_changed",
+                "type_size_changed",
+            }
+        ),
         "func_deprecated": frozenset(
             {"func_deprecated_added", "func_deprecated_removed"}
         ),
@@ -307,6 +321,29 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "vptr_introduced",
             }
         ),
+        "llvm_bitcode": frozenset(
+            {
+                "calling_convention_changed",
+                "func_added",
+                "func_export_added",
+                "func_params_changed",
+                "func_removed",
+                "func_return_changed",
+                "func_visibility_changed",
+                "symbol_binding_changed",
+                "symbol_binding_strengthened",
+                "target_isa_changed",
+                "var_added",
+                "var_alignment_changed",
+                "var_became_const",
+                "var_export_added",
+                "var_lost_const",
+                "var_removed",
+                "var_type_changed",
+                "var_value_changed",
+                "var_visibility_changed",
+            }
+        ),
         "long_double": frozenset({"long_double_abi_changed"}),
         "macho": frozenset(
             {
@@ -343,7 +380,11 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "overload_additions": frozenset({"overload_added"}),
         "overload_ambiguity": frozenset({"overload_ambiguity_introduced"}),
         "param_defaults": frozenset(
-            {"param_default_value_changed", "param_default_value_removed"}
+            {
+                "param_default_value_added",
+                "param_default_value_changed",
+                "param_default_value_removed",
+            }
         ),
         "param_pointee_qualifier": frozenset(
             {"param_pointee_qualifier_added", "param_pointee_qualifier_changed"}
@@ -403,6 +444,18 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "reserved_fields": frozenset({"used_reserved_field"}),
         "runtime_requirements": frozenset({"sanitizer_runtime_required"}),
+        "standalone_spirv": frozenset(
+            {
+                "sycl_device_export_removed",
+                "sycl_device_function_abi_changed",
+                "sycl_image_target_removed",
+                "sycl_kernel_argument_abi_changed",
+                "sycl_kernel_device_resources_increased",
+                "sycl_kernel_launch_size_required",
+                "sycl_kernel_removed",
+                "var_type_changed",
+            }
+        ),
         "stdlib_impl": frozenset(
             {"libcpp_abi_version_changed", "stdlib_implementation_changed"}
         ),
@@ -453,6 +506,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "base_class_access_narrowed",
                 "base_class_position_changed",
                 "base_class_virtual_changed",
+                "class_template_friend_removed",
                 "field_bitfield_changed",
                 "field_renamed",
                 "flexible_array_member_changed",
@@ -474,6 +528,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "type_removed",
                 "type_size_changed",
                 "type_vtable_changed",
+                "union_field_added",
+                "union_field_removed",
+                "union_field_type_changed",
                 "used_reserved_field",
             }
         ),
@@ -526,6 +583,7 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "abi_relevant_build_flag_changed",
         "api_depends_on_consumer_env",
         "behavioural_default_changed",
+        "build_config_layout_hazard",
         "build_context_changed",
         "build_option_reaches_public_symbol",
         "bundle_duplicate_provider",

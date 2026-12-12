@@ -17,6 +17,8 @@
 test_only_functions:
   - key: abicheck.frontends.cli.registry#LazyGroup.get_command
     reason: "Click Group extension hook: Click dispatch and completion call this override through the third-party base-class interface; the static caller scan cannot resolve that dynamic dispatch"
+  - key: abicheck.model.knowledge.validation#validate_pack
+    reason: "ADR-098 slice 1: consumed outside abicheck by the abiforge pack exporter (abiforge/checkers/abicheck_knowledge.py, abiforge/run/knowledge_export.py), which the production scan does not cover; its compare consumer (prediction and blind-spot checks) lands in a later ADR-098 slice, which makes this entry stale"
 test_only_modules:
   - key: abicheck.workflows.consumer_scope_standalone
     reason: "public Python API: check_appcompat/check_plugin_host_contract (docs/use/appcompat.md, docs/use/plugin-systems.md) for library users; the CLI uses the pre-computed-diff path instead"

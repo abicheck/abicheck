@@ -40,14 +40,16 @@ This module gives the walker what it needs to record them:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Container, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from ..dwarf_utils import attr_bool, attr_int, attr_str, resolve_die_ref
+from ..model.export_index import ExportMatch
 from ..model.fact import Fact
 from ..model.identity import Record
 from ..model.mangled_name import itanium_scope_components
+from ..model.name_decoration.itanium_structors import complete_object_spelling
 
 __all__ = [
     "MemberQualifiers",
@@ -62,6 +64,7 @@ __all__ = [
     "qualifiers_in_scope",
     "is_member_scope",
     "is_pure_virtual_declaration",
+    "is_unemitted_structor",
     "linkage_name",
     "member_declaration",
     "member_pointer_qualifiers",
@@ -128,6 +131,29 @@ def chained_linkage_name(die: Any, CU: Any) -> str:
         except Exception:  # noqa: BLE001
             return ""
     return ""
+
+
+def is_unemitted_structor(
+    die: Any, mangled: str, match: ExportMatch, exports: Container[str]
+) -> bool:
+    """Recognize an addressless abstract GCC variant of an exported ctor/dtor.
+
+    The base-object variant may have a DIE without emitted code. Its shared
+    demangled name then matches the real complete-object export.
+    """
+    if (
+        match is not ExportMatch.DEMANGLED
+        or "DW_AT_abstract_origin" not in die.attributes
+    ):
+        return False
+    complete = complete_object_spelling(mangled)
+    return (
+        complete is not None
+        and complete in exports
+        and die.attributes.keys().isdisjoint(
+            ("DW_AT_low_pc", "DW_AT_entry_pc", "DW_AT_ranges")
+        )
+    )
 
 
 def parameters_and_variadic(die: Any, CU: Any) -> tuple[list[Any], bool]:

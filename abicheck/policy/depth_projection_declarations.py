@@ -52,7 +52,7 @@ from ..elf_symbol_filter import (
     exported_symbol_names,
     is_abi_relevant_elf_symbol,
 )
-from ..model import ElfVisibility, Function, Variable, Visibility
+from ..model import ElfVisibility, Function, Param, Variable, Visibility
 from ..model.entities import RecordType
 from ..model.export_index import build_raw_export_index
 from ..model.fact import Fact
@@ -64,6 +64,7 @@ from ..model.surface_facts import (
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
+    from ..model.dwarf_facts import DwarfFunctionSignature, DwarfVariableSignature
     from ..model.elf_facts import ElfSymbol
 
 __all__ = [
@@ -139,6 +140,7 @@ def binary_level_declarations(
 
     On PE the target section determines whether an exported variable remains data.
     """
+    known = {f.mangled for f in functions} | {v.mangled for v in variables}
     projected = [binary_level_function(f) for f in functions]
     if not snap.from_headers:
         # A binary-derived side keeps its debug declaration's purity, so a
@@ -151,12 +153,127 @@ def binary_level_declarations(
     index = build_raw_export_index(snap)
     if index is not None and index.platform == "pe":
         data = {e.name or f"ordinal:{e.ordinal}" for e in index.entries if e.is_data}
-        return projected_functions + [
+        projected_functions.extend(
             binary_level_function(_as_function(v))
             for v in variables
             if v.mangled not in data
-        ], [binary_level_variable(v) for v in variables if v.mangled in data]
-    return projected_functions, [binary_level_variable(v) for v in variables]
+        )
+        variables = [v for v in variables if v.mangled in data]
+    extra_functions, extra_variables = export_only_declarations(snap, known)
+    projected_functions.extend(extra_functions)
+    signatures = _dwarf_function_signatures(snap)
+    for function in projected_functions:
+        if (signature := signatures.get(function.mangled)) is not None:
+            _apply_dwarf_function_signature(function, signature)
+    variable_signatures = _dwarf_variable_signatures(snap)
+    return projected_functions, [
+        _with_dwarf_variable_signature(variable, variable_signatures[variable.mangled])
+        if variable.mangled in variable_signatures
+        else variable
+        for variable in [*map(binary_level_variable, variables), *extra_variables]
+    ]
+
+
+def _dwarf_function_signatures(snap: AbiSnapshot) -> dict[str, DwarfFunctionSignature]:
+    dwarf = snap.declarations.debug_layout
+    return (dwarf.function_signatures or {}) if dwarf is not None else {}
+
+
+def _dwarf_variable_signatures(snap: AbiSnapshot) -> dict[str, DwarfVariableSignature]:
+    dwarf = snap.declarations.debug_layout
+    return (dwarf.variable_signatures or {}) if dwarf is not None else {}
+
+
+def _with_dwarf_variable_signature(
+    variable: Variable, signature: DwarfVariableSignature
+) -> Variable:
+    return Variable(
+        name=signature.name,
+        mangled=variable.mangled,
+        type=signature.type_name,
+        is_const=signature.is_const,
+        alignment_bits_fact=signature.alignment_bits_fact,
+        type_abi_fact=signature.type_abi_fact,
+        elf_binding=variable.elf_binding,
+        elf_visibility=variable.elf_visibility,
+        binary_exported_fact=variable.binary_exported_fact,
+        **_discarded_surface_facts(),
+    )
+
+
+def _apply_dwarf_function_signature(
+    function: Function, signature: DwarfFunctionSignature
+) -> None:
+    """Overlay debug types while preserving the export-only declaration scope."""
+    function.name = signature.name
+    function.return_type = signature.return_type
+    function.return_pointer_depth = signature.return_pointer_depth
+    function.return_type_abi_fact = signature.return_type_abi_fact
+    function.params = [
+        Param(
+            p.name,
+            p.type_name,
+            pointer_depth=p.pointer_depth,
+            type_abi_fact=p.type_abi_fact,
+        )
+        for p in signature.params
+    ]
+    function.is_variadic = signature.is_variadic
+    function.is_virtual = signature.is_virtual or function.is_virtual
+
+
+def align_projected_dwarf_signatures(
+    left: AbiSnapshot, right: AbiSnapshot, *, enabled: bool
+) -> tuple[AbiSnapshot, AbiSnapshot]:
+    """Use matching DWARF signatures for shared exports at binary depth."""
+    if enabled and (left.elf_only_mode or right.elf_only_mode):
+        shared_signatures = (
+            _dwarf_function_signatures(left).keys()
+            & _dwarf_function_signatures(right).keys()
+        )
+        for snap, peer in ((left, right), (right, left)):
+            functions_missing = (
+                _dwarf_function_signatures(snap).keys()
+                - _dwarf_function_signatures(peer).keys()
+            )
+            variables_missing = (
+                _dwarf_variable_signatures(snap).keys()
+                - _dwarf_variable_signatures(peer).keys()
+            )
+            if functions_missing:
+                functions_missing.intersection_update(
+                    function.mangled for function in peer.declarations.functions
+                )
+            if variables_missing:
+                variables_missing.intersection_update(
+                    variable.mangled for variable in peer.declarations.variables
+                )
+            if shared_signatures or functions_missing:
+                projected_functions = []
+                for function in snap.declarations.functions:
+                    if function.mangled in functions_missing:
+                        function = binary_level_function(function)
+                    elif (
+                        function.visibility is Visibility.ELF_ONLY
+                        and function.mangled in shared_signatures
+                    ):
+                        # This is a typed declaration on both sides, so the
+                        # ordinary signature detectors can compare it.
+                        function.visibility = Visibility.PUBLIC
+                    projected_functions.append(function)
+                snap.declarations.functions = projected_functions
+            if functions_missing:
+                binary_purity_functions(snap, snap.declarations.functions)
+            if variables_missing:
+                snap.declarations.variables = [
+                    binary_level_variable(variable)
+                    if variable.mangled in variables_missing
+                    else variable
+                    for variable in snap.declarations.variables
+                ]
+            if shared_signatures or functions_missing or variables_missing:
+                snap.invalidate_indexes()
+    return left, right
 
 
 def _as_function(var: Variable) -> Function:

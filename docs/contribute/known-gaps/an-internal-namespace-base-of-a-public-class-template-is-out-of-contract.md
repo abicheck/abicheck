@@ -11,7 +11,13 @@ generated: false
 
 Index: [Known gaps](../known-gaps.md)
 
-**Status (2026-12-09): OPEN.** `false-clean`.
+**Status (2026-12-11): PARTIAL.** Both frontends cover the default
+specialization, with or without a member alias naming the base, provided
+that without an alias the probe holds exactly one complete specialization of
+the base template: two or more select none, the default one included. The
+rule is ADR-049's 2026-12-11 amendment. Exported conversion operators and static data members of the
+base are not yet witnessed. Other specialization shapes still depend on
+available evidence.
 
 ## Shape
 
@@ -38,16 +44,29 @@ The library exports only the explicit instantiation
 k-means alone). Every consumer that calls `descriptor<>::set_cluster_count`
 references that exported symbol, so it is ABI.
 
-## What abicheck answers
+## Verified result
 
-`dump` reports `Export resolution: N exports — 0 in contract, N internal`, and
-the snapshot holds none of these members. In a `compare`, retyping
-`set_count_impl(std::int64_t)` to `std::int32_t` produces a
-`func_params_changed` finding that is scope-excluded as non-public:
-`Compatibility: NO_CHANGE`, exit 0. The consumer built against v1 fails on v2
-with `symbol lookup error: undefined symbol: ...descriptor_base<...>::set_count_impl(long)`.
-The disposition audit keeps the finding visible ("1 scope-excluded"); the
-verdict is wrong.
+Clang with Itanium mangling instantiates the default arguments of a public
+template selected by the bounded probe. It records exact accessible member
+names of the selected concrete public base. CastXML carries those names from
+its existing Clang semantics pass and requires the same pass to confirm a
+public definition of the owning template. Both frontends require the binary
+to export each recorded name.
+
+Both frontends report exit 4 when the setter parameter is retyped in the
+ABIForge fixture. A consumer linked against the old library fails to load
+against the modified library with `undefined symbol`. The fixture also
+checks that a sibling specialization and a private method remain outside
+the public contract. Removing the witness from the old saved snapshot
+restores the original gap.
+
+Until 2026-12-11 the witness needed a member alias such as
+`using base_t = detail::descriptor_base<Task>;`. oneDAL declares one; the
+same code without it still read exit 0, because Clang prints a base whose
+arguments equal the defaults as `descriptor_base<>`, which names no record.
+The probe now takes the only complete specialization of that base template
+it instantiated, and selects none when there are several. The ABIForge
+fixture runs both with and without the alias.
 
 ## Root cause
 
@@ -66,12 +85,9 @@ namespace with `using v1::...`, the default template argument, and passing
 every algorithm header with `-H`. PR #2262 (public template instantiations)
 does not cover this shape.
 
-## Closing it
+## Remaining coverage
 
-Either record a public class template's bases (and the internal-namespace
-templates its inline members call) as public-surface edges, so the closure
-reaches the exported base instantiation, or treat an exported instantiation of
-an internal-namespace template whose primary template is declared in a public
-header and named by a public template as in contract. Both need an ADR-049
-contract ruling. Add the shape to `tests/field_shapes/` with the fix.
-Owner: `policy/public_surface_closure.py`, `extract/headers/`.
+The witness covers accessible methods of the compiler-selected base for
+supported defaults. Coverage of non-default specializations and indirect
+calls from arbitrary template bodies requires separate compiler evidence.
+Owner: `policy/public_template_instantiations.py`, `extract/headers/`.

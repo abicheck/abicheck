@@ -19,6 +19,12 @@ sycl_image_target_removed  B:ELF
 sycl_image_coverage_unknown  B:ELF
 sycl_kernel_aspect_required  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
 sycl_kernel_launch_size_required  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
+sycl_kernel_device_resources_increased  B:ELF_X86_64  # Embedded device image execution modes and resource requirements.
+fortran_module_generic_members_changed  B  # Compiler module declarations.
+fortran_module_name_added  B
+fortran_module_name_removed  B
+fortran_module_procedure_changed  B
+fortran_module_record_components_changed  B
 sycl_kernel_removed  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
 sycl_device_global_size_changed  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
 sycl_spec_constant_size_changed  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
@@ -76,6 +82,7 @@ hidden_friend_removed            H
 method_access_changed            H
 overload_ambiguity_introduced    H
 param_became_va_list             H
+param_default_value_added        H
 param_default_value_changed      H   # plan A2.4
 param_default_value_removed      H
 param_lost_va_list               H
@@ -119,6 +126,7 @@ struct_field_removed             DH
 struct_field_type_changed        DH
 struct_packing_changed           DH   # plan A2.2: {B,D},{B,H}
 layout_build_config_unverified   BH   # ADR-095: header-derived layout judged without DWARF or build data
+build_config_layout_hazard       DH   # ADR-098: member types of a public record, from DWARF or headers
 struct_size_changed              DH
 trivially_copyable_lost          DH   # plan A2.4: VALUE_ABI_TRAIT duplicate
 type_alignment_changed           BH_ALIGN
@@ -140,6 +148,7 @@ virtual_method_added             DH
 vptr_introduced                  DH
 # -- types: declaration-only facts (H) -------------------------------------
 aggregate_designator_order_changed H
+class_template_friend_removed H
 base_class_access_narrowed       H
 default_template_arg_changed      H
 enum_became_scoped               H

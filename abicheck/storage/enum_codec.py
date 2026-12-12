@@ -49,6 +49,7 @@ def encode_platform_enums(d: dict[str, Any]) -> None:
     # ``abicheck.elf_vtt_entries`` extension fact.
     if isinstance(d.get("elf"), dict):
         d["elf"].pop("sycl_images", None)
+        d["elf"].pop("sycl_global_linkage", None)
         d["elf"].pop("sycl_kernel_requirements", None)
         d["elf"].pop("rtti_access", None)
         d["elf"].pop("vtt_entries", None)

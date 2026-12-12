@@ -71,6 +71,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from abicheck.model.knowledge.rules import load_pack
+from abicheck.policy.knowledge_hazards import hazard_findings
+
 from ..checker import compare as _diff_pair
 from ..extract.header_export_binding import bind_pe_header_operand
 from ..model.scope_acquisition import (
@@ -247,8 +250,6 @@ def resolve_no_baseline_candidate(
         debug_format=debug_format,
         include_labels=include_labels,
         notify=notify,
-        # ADR-086: a static archive is a valid audit operand here (its
-        # symbol index is the export table), and nowhere else.
         static_archive=True,
     )
 
@@ -482,6 +483,11 @@ def run_no_baseline_compare(
     from .env_matrix_audit import fold as _fold_env_matrix
 
     extra_changes = _fold_env_matrix(None, new, env_matrix)
+    # ADR-098 slice 5: witnessed build-option hazards in this one build, as
+    # candidate-side RISK findings ahead of classification and policy.
+    hazards = hazard_findings(load_pack(), new)
+    if hazards:
+        extra_changes = [*(extra_changes or []), *hazards]
     # Calls the Tier-1 core directly, not the chokepoint: the chokepoint takes
     # a resolved baseline (`old: AbiSnapshot`), and this audit's whole premise
     # is that there is none (`old=None`). It therefore also does not force

@@ -143,7 +143,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 66: plus compare/sycl_kernels' unnameable-kernel test: an Itanium
     # local-entity typeinfo name (_ZTSZ) or the DPC++ runtime's own
     # sycl::_V1::detail mangling -- mangling grammar, not a naming guess.
-    "grammar": 66,
+    # LLVM reserved intrinsic names, C++ global qualification, and SPIR-V ABI attribute grammar.
+    "grammar": 70,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved

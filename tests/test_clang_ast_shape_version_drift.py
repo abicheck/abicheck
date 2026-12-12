@@ -182,7 +182,8 @@ _CORPUS: dict[str, tuple[dict, set[str], set[str]]] = {
         {"mode_t2", "color_t"},
     ),
     # Negative control: a typedef naming an existing *named* tag must not
-    # rename anything, and an anonymous tag nobody owns stays dropped.
+    # rename anything. An unowned record stays absent while enum constants
+    # remain available without an enclosing enum name.
     "named_tag_alias_and_unowned_anon": (
         _tu(
             {
@@ -201,7 +202,7 @@ _CORPUS: dict[str, tuple[dict, set[str], set[str]]] = {
             _anon_enum("0xeorphan", "c.h", ["Q"]),
         ),
         {"node"},
-        set(),
+        {"[enumerator Q]"},
     ),
 }
 

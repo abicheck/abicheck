@@ -111,6 +111,14 @@ CLI_TREE_ROUTING: dict[str, tuple[str, str]] = {
         "out_of_scope",
         "lists recorded runs from storage; it compares nothing new",
     ),
+    "project capture-baselines": (
+        "producer",
+        "captures and packs client baselines for later use by compare-clients",
+    ),
+    "project prepare-frontends": (
+        "out_of_scope",
+        "checks or builds the header frontends a client matrix selects; no comparison",
+    ),
     "project pack-baselines": (
         "producer",
         "packs stored client baselines for later use by compare-clients",

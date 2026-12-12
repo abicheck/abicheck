@@ -56,6 +56,7 @@ from .contract_blocks import add_env_matrix_digest
 from .contract_fields import (
     add_contract_evaluation_fields as _add_contract_evaluation_fields,
 )
+from .policy_facts import knowledge_for
 from .root_cause_lookup import (
     root_cause_evidence_lookup_for_changes as root_cause_evidence_lookup_for_changes,
     root_cause_for_change as root_cause_for_change,
@@ -221,6 +222,11 @@ def add_evidence_fields(d: dict[str, object], result: DiffResult) -> None:
     # build-info/source facts were involved. Additive; lets CI tune mode choice.
     if getattr(result, "evidence_metrics", None):
         d["evidence_metrics"] = result.evidence_metrics
+    # Witnessed knowledge (ADR-098 D5/D6): causes this run's evidence cannot
+    # observe. Report-only; absent when there is nothing to say.
+    knowledge = knowledge_for(result)
+    if knowledge is not None:
+        d["knowledge"] = knowledge
 
 
 def add_policy_overrides(

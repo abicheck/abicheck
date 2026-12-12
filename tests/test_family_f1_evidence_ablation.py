@@ -150,6 +150,13 @@ _ABI_FACT_UNCOVERED = (
 )
 
 UNCOVERED: dict[str, str] = {
+    "AbiSnapshot.fortran_module": "H1 has no standalone Fortran pair; test_fortran_module.py covers live and stored evidence.",
+    "AbiSnapshot.llvm_bitcode": "H1 has no standalone LLVM bitcode pair; test_llvm_bitcode_cli.py covers live and stored evidence.",
+    "AbiSnapshot.standalone_spirv": "H1 has no standalone SPIR-V pair; test_sycl_spirv_linkage.py covers live and stored evidence.",
+    "DwarfFunctionSignature.return_type_abi_fact": _ABI_FACT_UNCOVERED,
+    "DwarfParameterSignature.type_abi_fact": _ABI_FACT_UNCOVERED,
+    "DwarfVariableSignature.type_abi_fact": _ABI_FACT_UNCOVERED,
+    "DwarfVariableSignature.alignment_bits_fact": "H1 has no DWARF object alignment edit; test_dwarf_callable_signatures.py checks the binary-depth finding through storage.",
     "RecordType.base_access_fact": (
         "header-only base access map; the H1 corpus has no record whose base "
         "specifier differs between sides. Unknown-vs-present is covered by "

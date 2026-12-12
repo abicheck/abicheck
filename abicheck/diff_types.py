@@ -20,6 +20,7 @@ import re
 from collections.abc import Collection, Mapping
 
 from .compare.base_class_diff import diff_bases as _diff_bases
+from .compare.embedded_aggregates import embedded_aggregate_changes
 from .compare.embedded_growth_shift import stamp_embedded_growth_shifts
 from .compare.enum_additions import added_enum_changes
 from .compare.enum_members import enum_renames
@@ -39,6 +40,7 @@ from .compare.record_layout import (
     record_layout_index,
 )
 from .compare.template_instance_absence import TemplateInstanceAbsence
+from .compare.type_map_pair import comparable_template_patterns
 from .compare.typedefs import (
     diff_typedefs,
     is_version_stamped_typedef as is_version_stamped_typedef,
@@ -116,6 +118,7 @@ from .model.identity import EntityId, EntityKind
 from .model.lambda_call_kinds import observed_lambda_call_kinds
 from .model.semantic_ir_legacy_adapter import semantic_ir_covers_kind
 from .model.snapshot_reliability import family_reliable
+from .model.unnamed_enums import comparable_enum_declarations
 
 #: Back-compat alias: the ADR-063 Phase 6 typedef cutover moved this
 #: predicate into ``diff_typedefs.py`` with the rest of its family, but
@@ -240,21 +243,23 @@ def _removals_are_unconfirmed(
 @registry.detector("types")
 def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     changes: list[Change] = []
-    # ALL types (incl. unions) for size/alignment/base/vtable; unions' TYPE_FIELD_* is _diff_unions()'.
     excl = _exclude_stdlib_namespaces(old, new)
     directly_referenced = _directly_referenced(old, new)
     od, nd = old.declarations, new.declarations
+    compare_patterns = comparable_template_patterns(old, new)
     old_map = _build_type_map(
         t
         for t in od.types
-        if _is_abi_surface_type(
+        if (compare_patterns or not t.is_template_pattern)
+        and _is_abi_surface_type(
             t, exclude_stdlib=excl, directly_referenced=directly_referenced
         )
     )
     new_map = _build_type_map(
         t
         for t in nd.types
-        if _is_abi_surface_type(
+        if (compare_patterns or not t.is_template_pattern)
+        and _is_abi_surface_type(
             t, exclude_stdlib=excl, directly_referenced=directly_referenced
         )
     )
@@ -263,14 +268,10 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     absence = TemplateInstanceAbsence(new, old)
     old_funcs = old.function_map
     new_funcs = new.function_map
-    # Unfiltered (unlike old_map/new_map above) so a private/internal base
-    # class still resolves when _transitive_bases walks the hierarchy for
+    # Keep private bases resolvable when _transitive_bases walks the hierarchy for
     # vtable_slot_is_override_reuse() (as diff_symbols._diff_functions does).
     old_types = _build_type_map(t for t in od.types)
     new_types = _build_type_map(t for t in nd.types)
-    cv_facts_reliable = family_reliable(old, "header_cv") and family_reliable(
-        new, "header_cv"
-    )
     vtable_facts_reliable = family_reliable(old, "clang_vtable") and family_reliable(
         new, "clang_vtable"
     )
@@ -280,10 +281,8 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         record_layout_index(new.canonical_ir, nd.types, new.elf, nd.functions),
     )
 
-    # Tracked by object identity, not key membership: a legacy-schema-vs-fresh
-    # pair can match through diff_helpers.TypeMap's bare-name alias although
-    # the two sides' canonical keys differ (qualified vs. bare), so a key check
-    # would see no match and manufacture a phantom TYPE_ADDED (PR #608).
+    # A legacy bare-name alias can match a qualified key. Track the matching
+    # object so the different keys cannot produce a spurious TYPE_ADDED.
     matched_new_ids: set[int] = set()
     for t_old in old_map.values():
         t_new = _lookup_matched_type(old_map, new_map, t_old)
@@ -333,7 +332,6 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                     old, new, type_fact_key(name, "is_abstract")
                 )
                 or not (old.from_headers or new.from_headers),
-                cv_facts_reliable=cv_facts_reliable,
                 vtable_facts_reliable=vtable_facts_reliable,
                 layout_indexes=layout_indexes,
             )
@@ -440,14 +438,12 @@ def _diff_type_pair(
     old_types: Mapping[str, RecordType],
     new_types: Mapping[str, RecordType],
     *,
-    castxml_backed: bool = False,
-    cv_facts_reliable: bool = True,
-    vtable_facts_reliable: bool = True,
+    castxml_backed: bool,
+    vtable_facts_reliable: bool,
     layout_indexes: tuple[RecordLayoutIndex, RecordLayoutIndex],
 ) -> list[Change]:
     changes: list[Change] = []
 
-    # TYPE_BECAME_OPAQUE: was complete, now forward-decl only
     if not t_old.is_opaque and t_new.is_opaque:
         changes.append(
             make_change(
@@ -459,13 +455,11 @@ def _diff_type_pair(
                 entity_id=t_old.entity_id or t_new.entity_id,
             )
         )
-        return changes  # no further checks meaningful for opaque type
-
+        return changes
     record_layout_changes(changes, name, t_old, t_new, *layout_indexes)
+    changes.extend(embedded_aggregate_changes(name, t_old, t_new))
     if not t_old.is_union:
-        changes.extend(
-            _diff_type_fields(name, t_old, t_new, cv_facts_reliable=cv_facts_reliable)
-        )
+        changes.extend(_diff_type_fields(name, t_old, t_new))
     changes.extend(_diff_type_bases(name, t_old, t_new))
     changes.extend(
         _diff_type_vtable(
@@ -1057,21 +1051,14 @@ def _diff_type_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Ch
 def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     changes: list[Change] = []
     excl = _exclude_stdlib_namespaces(old, new)
-    # Namespace-qualified matching (build_type_map/lookup_matched_type,
-    # generalized from RecordType in PR #608 follow-up): two distinct enums
-    # sharing a bare leaf name in different namespaces must not cross-match
-    # across old/new the way a plain ``{e.name: e}`` dict would.
-    old_map = _build_type_map(
-        e
-        for e in old.declarations.enums
-        if not _is_non_abi_surface_type(e.name, exclude_stdlib_namespaces=excl)
+    old_map, new_map = (
+        _build_type_map(
+            enum
+            for enum in enums
+            if not _is_non_abi_surface_type(enum.name, exclude_stdlib_namespaces=excl)
+        )
+        for enums in comparable_enum_declarations(old, new)
     )
-    new_map = _build_type_map(
-        e
-        for e in new.declarations.enums
-        if not _is_non_abi_surface_type(e.name, exclude_stdlib_namespaces=excl)
-    )
-    # A wholly-removed (or added) enum is stored in snap.enums, NOT snap.types, so the TYPE_REMOVED loop in _diff_types() never sees it, so the removal went silently undetected (case78). Emit it here, guarded by the same stripped-binary suppression _diff_types uses so a stripped new side can't manufacture phantom removals.
     suppress_removed = _removals_are_unconfirmed(old, new)
     argument_paths = None
 

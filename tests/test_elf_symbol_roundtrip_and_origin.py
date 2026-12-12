@@ -27,12 +27,16 @@ from pathlib import Path
 import pytest
 
 from abicheck.elf_metadata import _guess_symbol_origin
-from abicheck.extract.mangled_foreign_template_args import (
-    has_foreign_template_argument,
-)
+from abicheck.elf_symbol_filter import is_abi_relevant_elf_symbol
 from abicheck.model import AbiSnapshot
 from abicheck.model.elf_facts import ElfImport, ElfMetadata, ElfSymbol
-from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
+from abicheck.model.name_decoration.itanium_template_origin import (
+    has_foreign_template_argument,
+)
+from abicheck.model.surface_facts import is_export_table_only_record
+from abicheck.serialization import load_snapshot, snapshot_from_dict, snapshot_to_dict
+from abiforge.run.dwarf_std_specializations import build, build_variant_lambdas
+from tests._abicheck_subprocess import abicheck_command
 
 
 def _non_default(cls: type, f: dataclasses.Field) -> object:
@@ -190,6 +194,93 @@ def test_generated_binary_against_cxxfilt_oracle(tmp_path: Path) -> None:
     ]
     # Exact agreement with the demangler: reclassified iff it names our type.
     assert not disagreements, disagreements
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux")
+    or not all(shutil.which(tool) for tool in ("g++", "nm", "readelf", "c++filt")),
+    reason="requires Linux, g++ and GNU binutils",
+)
+@pytest.mark.parametrize("dwarf_version", [4, 5])
+@pytest.mark.parametrize("shared", [False, True], ids=["relocatable", "shared"])
+@pytest.mark.parametrize(
+    ("kind", "expected_name", "result", "parameters"),
+    [
+        (
+            "less",
+            "std::less<library_api::Key>::operator()",
+            "bool",
+            ["const Key &", "const Key &"],
+        ),
+        ("allocator", "std::allocator<library_api::Key>::allocator", "void", []),
+        ("rvalue-optional", "std::optional<library_api::Key>::value", "Key &&", []),
+    ],
+)
+def test_dwarf_retains_application_std_specialization(
+    tmp_path: Path,
+    dwarf_version: int,
+    shared: bool,
+    kind: str,
+    expected_name: str,
+    result: str,
+    parameters: list[str],
+) -> None:
+    control = build(tmp_path, dwarf_version=dwarf_version, shared=shared, kind=kind)
+    assert is_abi_relevant_elf_symbol(control.application)
+    assert not is_abi_relevant_elf_symbol(control.runtime)
+    stored = tmp_path / "snapshot.json"
+    subprocess.run(
+        abicheck_command(
+            "dump",
+            "--depth",
+            "binary",
+            control.elf,
+            "-o",
+            stored,
+        ),
+        check=True,
+        timeout=30,
+    )
+    functions = {f.mangled: f for f in load_snapshot(stored).declarations.functions}
+    function = functions[control.application]
+    assert not is_export_table_only_record(function)
+    assert function.name == expected_name
+    assert function.return_type == result
+    assert [p.type for p in function.params] == parameters
+    assert control.runtime not in functions
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux")
+    or not all(shutil.which(tool) for tool in ("g++", "nm", "c++filt")),
+    reason="requires Linux, g++ and GNU binutils",
+)
+def test_local_std_lambda_owners_match_gnu_elf_oracle(tmp_path: Path) -> None:
+    elf, labels = build_variant_lambdas(tmp_path)
+    assert set(labels.values()) == {False, True}
+    assert {name: is_abi_relevant_elf_symbol(name) for name in labels} == labels
+    stored = tmp_path / "variant.json"
+    subprocess.run(
+        abicheck_command(
+            "dump",
+            "--depth",
+            "binary",
+            elf,
+            "-o",
+            stored,
+        ),
+        check=True,
+        timeout=30,
+    )
+    snapshot = load_snapshot(stored)
+    assert snapshot.elf is not None
+    assert labels.keys() <= {symbol.name for symbol in snapshot.elf.symbols}
+    recorded = {function.mangled for function in snapshot.declarations.functions}
+    assert recorded & labels.keys() == {
+        name for name, application in labels.items() if application
+    }
 
 
 # Every std-scoped export of a g++ 13 -O1 build (std::shared_ptr deleters and

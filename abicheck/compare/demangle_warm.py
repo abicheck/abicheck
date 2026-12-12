@@ -16,9 +16,18 @@ the same: ``demangle_batch`` and the single-name path share one cache.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
-__all__ = ["warm_demangle_cache"]
+__all__ = ["comparison_demangle_scope"]
+
+# Bound memory while allowing a full batch for large release pairs such as oneCCL.
+_COMPARISON_CACHE_MAX = 262_144
+_retain_batch: ContextVar[bool] = ContextVar(
+    "retain_comparison_demangle_batch", default=False
+)
 
 
 def comparison_mangled_names(*snapshots: Any) -> list[str]:
@@ -45,18 +54,39 @@ def comparison_mangled_names(*snapshots: Any) -> list[str]:
     return list(seen)
 
 
-def warm_demangle_cache(*snapshots: Any) -> None:
-    """Demangle every name of *snapshots* in one batch.
-
-    Skipped under reference mode, which bypasses the cache, and when the
-    names outnumber the cache: filling it past its bound would evict the
-    first names before any detector asked for them.
-    """
-    from ..demangle import _BATCH_CACHE_MAX, demangle_batch
+@contextmanager
+def comparison_demangle_scope(*snapshots: Any) -> Iterator[None]:
+    """Keep oversized demangle batches alive for one comparison."""
+    from ..demangle import _BATCH_CACHE_MAX, _comparison_demangled, demangle_batch
     from ..model.execution_cache import reference_mode
 
     if reference_mode():
+        yield
         return
     names = comparison_mangled_names(*snapshots)
-    if names and len(names) <= _BATCH_CACHE_MAX:
+    if len(names) <= _BATCH_CACHE_MAX:
         demangle_batch(names)
+    elif len(names) <= _COMPARISON_CACHE_MAX:
+        retain = _retain_batch.get() and _comparison_demangled.get() is None
+        token = _comparison_demangled.set(demangle_batch(names))
+        try:
+            yield
+        finally:
+            if not retain:
+                _comparison_demangled.reset(token)
+        return
+    yield
+
+
+@contextmanager
+def retain_demangled_names() -> Iterator[None]:
+    """Keep the detector batch available to later stages of a comparison."""
+    from ..demangle import _comparison_demangled
+
+    batch_token = _comparison_demangled.set(None)
+    scope_token = _retain_batch.set(True)
+    try:
+        yield
+    finally:
+        _retain_batch.reset(scope_token)
+        _comparison_demangled.reset(batch_token)

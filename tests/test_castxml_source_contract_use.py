@@ -293,7 +293,9 @@ def test_header_unit_reexport_is_distinct_from_named_module(tmp_path: Path) -> N
     )
 
 
-def test_written_graph_keeps_include_parents_and_connects_callback_slots() -> None:
+def test_written_graph_keeps_include_parents_and_connects_callback_slots(
+    tmp_path: Path,
+) -> None:
     root = parse_castxml_text("""
       <CastXML header_graph="1">
         <Namespace id="_0" name="::"/>
@@ -317,12 +319,13 @@ def test_written_graph_keeps_include_parents_and_connects_callback_slots() -> No
       </CastXML>""")
     graph = SourceGraphSummary()
     graph.add_node(GraphNode(id="cu://main", kind="compile_unit"))
-    rows = source_edges(root, "cu://main", "/workspace/example")
+    rows = source_edges(root, "cu://main", str(tmp_path))
     _augment_with_source_abi(graph, SourceAbiSurface(source_edges=rows))
+    include_dir = tmp_path / "include"
     assert any(
         e.kind == "FILE_INCLUDES_FILE"
-        and e.src.endswith("/mid.hpp")
-        and e.dst.endswith("/leaf.hpp")
+        and e.src == f"file://{include_dir / 'mid.hpp'}"
+        and e.dst == f"file://{include_dir / 'leaf.hpp'}"
         for e in graph.edges
     )
     assert any(

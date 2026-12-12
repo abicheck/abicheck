@@ -69,6 +69,12 @@ class TestDumpIsCacheable:
         kwargs = dict(debug_format="dwarf")
         assert dump_is_cacheable(**kwargs) is False
 
+    def test_gnu_fortran_compiler_layout_probe_is_not_cacheable(self, monkeypatch):
+        monkeypatch.delenv("ABICHECK_GFORTRAN", raising=False)
+        assert dump_is_cacheable(binary_fmt="gnu-fortran-module") is True
+        monkeypatch.setenv("ABICHECK_GFORTRAN", "gfortran")
+        assert dump_is_cacheable(binary_fmt="gnu-fortran-module") is False
+
     def test_symbols_only_is_cacheable(self):
         # Keyed rather than gated: the dump reads only the binary, and the
         # key folds the flag in (tests/test_symbols_only_reresolve_cached.py).

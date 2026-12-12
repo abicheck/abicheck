@@ -75,6 +75,7 @@ from ..clang.deleted_comparisons import (
     deleted_comparison_rows,
 )
 from ..clang.functions import _function_qualifiers
+from ..clang.instantiated_bases import WITNESSED_BASE_MEMBERS
 from ..clang.lambda_aliases import (
     LambdaAliasRows,
     lambda_alias_rows,
@@ -113,7 +114,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v97"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v100"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -372,6 +373,7 @@ def _with_semantics(
     alias_evidence: CallableAliasEvidence | None = None,
     callback_noexcept: dict[str, CallableQualifier] | None = None,
     deduction_guides: list[tuple[str, str, str]] | None = None,
+    witnessed_base_members: dict[str, tuple[str, ...]] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -382,6 +384,7 @@ def _with_semantics(
                 "mention_files": sorted(mention_files),
                 "concepts": None if concepts is None else [list(e) for e in concepts],
                 "deduction_guides": deduction_guides,
+                "witnessed_base_members": witnessed_base_members,
                 "template_defaults": _encode_template_defaults(template_defaults),
                 "class_template_arities": arities,
                 "variable_alignment": variable_alignment,
@@ -539,7 +542,14 @@ def join_clang_semantics(
             )
         )
     ):
-        return root
+        if not cxx:
+            return root
+        # No public header spells ``template`` or ``auto`` (the same gate
+        # that skips the join's template scan), so the public headers declare
+        # no template: the table is known and empty, not unread. Without this
+        # a template added to or removed from a header with none on the other
+        # side compared against an unknown table and read as no change.
+        return _with_semantics(root, None, mention_files, None, [], None)
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
     entry = store.path(key)
     cached = (
@@ -567,6 +577,7 @@ def join_clang_semantics(
             alias_evidence,
             callback_noexcept,
             guides,
+            base_members,
         ) = cached
         return _with_semantics(
             root,
@@ -588,6 +599,7 @@ def join_clang_semantics(
             alias_evidence,
             callback_noexcept,
             guides,
+            base_members,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -624,6 +636,7 @@ def join_clang_semantics(
     traits = record_call_traits(clang_root)
     pack_values = pack_index_constant_values(clang_root)
     literal_values = clang_root.get(VALUES_KEY, {})
+    base_members = clang_root.get(WITNESSED_BASE_MEMBERS, {})
     target_triple = None
     if deduced_targets or wants_callbacks:
         target_triple = explicit_target_triple(gcc_options, gcc_option_tokens) or (
@@ -656,6 +669,7 @@ def join_clang_semantics(
                 "noexcept": noexcept,
                 "concepts": [list(e) for e in concepts],
                 "deduction_guides": guides,
+                "witnessed_base_members": base_members,
                 "template_defaults": _encode_template_defaults(template_defaults),
                 "class_template_arities": arities,
                 "variable_alignment": alignment,
@@ -693,4 +707,5 @@ def join_clang_semantics(
         alias_evidence,
         callback_noexcept,
         guides,
+        base_members,
     )

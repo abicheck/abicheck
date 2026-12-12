@@ -22,6 +22,7 @@ RecordType-and-later rows live in ``backend_capability_rows_records``.
 
 from __future__ import annotations
 
+from backend_capability_extension_rows import VARIABLE_AGGREGATE_ROW
 from backend_capability_model import (
     _COMPANION,
     _DYNSYM,
@@ -434,13 +435,15 @@ LEADING_ROWS: tuple[FactRow, ...] = (
         _PARTIAL,
         note=(
             "Both frontends resolve supported concrete pack-index returns "
-            "for stable C-linkage exports. CastXML joins Clang type evidence "
-            "to its own declaration. The declarations-section extension "
+            "for stable C-linkage exports. CastXML reads native selected types "
+            "and callback qualifiers when available and can join Clang type "
+            "evidence for older XML. The declarations-section extension "
             "preserves the resolved spelling in saved snapshots."
         ),
     ),
     # ── Variable ───────────────────────────────────────────────────────────
     FactRow("Variable", "name", _FULL, _FULL),
+    VARIABLE_AGGREGATE_ROW,
     FactRow(
         "Variable",
         "explicit_instantiation_fact",

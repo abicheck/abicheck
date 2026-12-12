@@ -878,10 +878,10 @@ _SHAPES = (
         _replace("x.over", "int pick(int a);", "int pick(int a = 3);"),
         "a parameter gains a default argument: the symbol, the signature and "
         "every existing call are unchanged (the default is substituted at the "
-        "call site), so nothing breaks; a changed default would only reach "
-        "recompiled callers, which source (L4) evidence reports, not headers",
-        expected=frozenset(),
-        verdict_min="NO_CHANGE",
+        "call site), so nothing breaks; the headers show the added default, "
+        "which is reported as compatible API evolution",
+        expected=frozenset({"PARAM_DEFAULT_VALUE_ADDED"}),
+        verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE",
         edit_classes=("function/default_argument_changed",),
     ),
