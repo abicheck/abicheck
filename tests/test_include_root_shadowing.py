@@ -26,10 +26,11 @@ from abicheck.header_utils import _implicit_header_includes
 _LIBC_NAMES = ("endian.h", "string.h", "time.h", "stdint.h", "limits.h", "assert.h")
 
 
+@pytest.mark.parametrize("as_directory", [False, True])
 @pytest.mark.parametrize("root_name", ["include", "inc", "Include"])
 @pytest.mark.parametrize("depth", [1, 2, 3])
 def test_interior_directory_under_a_root_is_not_inferred(
-    tmp_path: Path, root_name: str, depth: int
+    tmp_path: Path, root_name: str, depth: int, as_directory: bool
 ) -> None:
     root = tmp_path / root_name
     interior = root.joinpath(*[f"d{i}" for i in range(depth)])
@@ -38,7 +39,9 @@ def test_interior_directory_under_a_root_is_not_inferred(
     umbrella.write_text("")
     for name in _LIBC_NAMES:
         (interior / name).write_text("")
-    dirs = _implicit_header_includes([umbrella])
+    # The -H input is either the umbrella file or its whole directory: the
+    # rule is about the inferred search path, not the input's shape.
+    dirs = _implicit_header_includes([interior if as_directory else umbrella])
     assert root in dirs
     # No inferred dir may hold a libc-named file the umbrella's tree ships.
     for d in dirs:

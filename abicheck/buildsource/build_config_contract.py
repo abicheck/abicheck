@@ -56,9 +56,7 @@ def contract_findings(value: object) -> list[str]:
         return []
     if not isinstance(value, dict):
         return [f"contract must be a mapping, got {type(value).__name__}: {value!r}"]
-    findings = [
-        f"unknown .abicheck.yml key contract.{k!r}" for k in value if k != "overlays"
-    ]
+    findings = [_unknown_contract_key(k) for k in value if k != "overlays"]
     overlays = value.get("overlays")
     if overlays is None:
         return findings
@@ -75,6 +73,20 @@ def contract_findings(value: object) -> list[str]:
         elif not isinstance(path, str) or not path.strip():
             findings.append(f"contract.overlays.{kind} must be a non-empty path string")
     return findings
+
+
+#: Keys of the resolved ``contract`` namespace a pack sets but this block
+#: does not, mapped to where they are set instead.
+_PACK_ONLY_KEYS = {
+    "unresolved": "set it with a `kind: contract` pack passed to --pack",
+}
+
+
+def _unknown_contract_key(key: object) -> str:
+    """The finding for a ``contract:`` key this block does not accept."""
+    finding = f"unknown .abicheck.yml key contract.{key!r}"
+    hint = _PACK_ONLY_KEYS.get(key) if isinstance(key, str) else None
+    return f"{finding}: {hint}" if hint else finding
 
 
 def parse_contract_post_manifest(top: dict[str, object]) -> str | None:
