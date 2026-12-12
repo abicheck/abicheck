@@ -441,7 +441,9 @@ def _evaluate_and_classify(
     )
     # ADR-090 D4: `.abicheck.yml`'s `assurance.unconfirmed`.
     classify_request = dataclasses.replace(
-        classify_request, unconfirmed=resolved_cfg.unconfirmed_mode
+        classify_request,
+        unconfirmed=resolved_cfg.unconfirmed_mode,
+        unclassified_surface=resolved_cfg.unclassified_surface,  # ADR-096 D3
     )
     try:
         classified = classify_resolved_pair(

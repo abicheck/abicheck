@@ -308,6 +308,7 @@ class ChangeKind(StrEnum):
     HANDLE_TYPE_CHANGED = 'handle_type_changed'
     PUBLIC_SURFACE_GREW = 'public_surface_grew'
     PUBLIC_SURFACE_SHRANK = 'public_surface_shrank'
+    UNCLASSIFIED_SURFACE_CHANGE = 'unclassified_surface_change'
     UNDOCUMENTED_EXPORT_RATIO_INCREASED = 'undocumented_export_ratio_increased'
     BUILD_CONTEXT_CHANGED = 'build_context_changed'
     ABI_RELEVANT_BUILD_FLAG_CHANGED = 'abi_relevant_build_flag_changed'

@@ -397,6 +397,11 @@ KEY_TABLE = KeyTable(
         KeySpec("policy.overrides", Kind.DICT_STR, "policy_overrides", {}),
         KeySpec("assurance.require_complete", Kind.BOOL, "assurance_require_complete"),
         KeySpec(
+            "assurance.unclassified_surface",
+            Kind.BOOL,
+            "assurance_unclassified_surface",
+        ),
+        KeySpec(
             "assurance.unconfirmed",
             Kind.STR,
             "assurance_unconfirmed",
@@ -656,6 +661,10 @@ class BuildConfig:
     #: type-level evidence; ``warn`` keeps the ``UNCONFIRMED`` label and
     #: contributes exit ``0``. No value restores the clean label.
     assurance_unconfirmed: str | None = None
+    #: ``assurance.unclassified_surface`` — ADR-096 D3, opt-in: report each
+    #: recorded surface difference no finding explains as
+    #: ``UNCLASSIFIED_SURFACE_CHANGE``. ``None`` = unset (off).
+    assurance_unclassified_surface: bool | None = None
     #: ``deployment:`` — ADR-020b §4.1 / ADR-068 D5: the former
     #: ``compare --env-matrix FILE``. Embeds ``EnvironmentMatrix``'s YAML
     #: shape inline (parsed via ``EnvironmentMatrix.from_dict``) instead of

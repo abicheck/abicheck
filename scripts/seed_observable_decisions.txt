@@ -323,6 +323,7 @@ public_macro_value_changed       H
 public_not_exported              BH
 public_surface_grew              H
 public_surface_shrank            H
+unclassified_surface_change      B
 public_typedef_removed           H
 public_typedef_target_changed    H
 rtti_for_internal_type           BH

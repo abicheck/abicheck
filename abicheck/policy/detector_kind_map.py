@@ -711,6 +711,7 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "threadsafe_statics_mode_changed",
         "tls_model_changed",
         "toolchain_version_changed",
+        "unclassified_surface_change",
         "undocumented_export_ratio_increased",
         "uninstantiated_template_removed",
         "unresolved_export_ratio_increased",

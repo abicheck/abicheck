@@ -40,6 +40,11 @@ TYPED_OVERRIDE_CHANNELS: tuple[tuple[str, str, str], ...] = (
         "require_complete_analysis",
     ),
     ("assurance.unconfirmed", "unconfirmed", "unconfirmed_mode"),  # ADR-090 D4
+    (
+        "assurance.unclassified_surface",
+        "unclassified_surface",
+        "unclassified_surface",
+    ),  # ADR-096 D3
     ("debug.format", "debug_format", "debug_format"),
     ("debug.dwarf_only", "dwarf_only", "dwarf_only"),
     ("debug.debuginfod", "debuginfod", "debuginfod"),
