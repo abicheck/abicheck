@@ -42,8 +42,8 @@ counted apart from both the explained and the residual, so a deliberate
 exclusion stays visible and never masks a coverage gap (ADR-067's
 record-before-disposing; ADR-096 D3 turns it into a finding later).
 
-Report-free like ``surface_delta``: only
-``scripts/measure_surface_residual.py`` calls it until ADR-096 is accepted.
+The standalone residual audit and ABIForge diagnostics use these rules
+through the comparison workflow (ADR-096).
 """
 
 from __future__ import annotations

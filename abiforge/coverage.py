@@ -52,6 +52,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from abiforge.checkers import kind_catalog as checker
+from abiforge.checkers.protocol import SurfaceResidual
 from abiforge.coverage_scope import (
     HEADER_VISIBLE_SOURCE_KINDS as HEADER_VISIBLE_SOURCE_KINDS,
     SCOPE_BUCKET_BY_ID,
@@ -254,7 +255,7 @@ class CellRecord:
     op: str
     seed: str
     config: str
-    status: str  # "ran" | "not-applicable" | "unavailable"
+    status: str  # "ran" | "not-applicable" | "unavailable" | "control"
     cls: str = ""  # reconciled class (or "known-xfail" in the default matrix)
     verdict: str = ""
     produced: tuple[str, ...] = ()
@@ -266,6 +267,7 @@ class CellRecord:
     # The artifact directory this record was loaded from (``load_records``).
     # Not written to disk: the same record has the same origin wherever it is read.
     origin: str = field(default="", compare=False)
+    surface_residual: SurfaceResidual | None = None
 
     @property
     def ran(self) -> bool:
@@ -295,6 +297,8 @@ class CellRecord:
     def to_json(self) -> dict[str, object]:
         data = asdict(self)
         data.pop("origin", None)
+        if self.surface_residual is None:
+            data.pop("surface_residual")
         return data
 
     @classmethod
@@ -324,6 +328,7 @@ def make_record(
     source: str = "",
     ran_consumers: frozenset[str] = frozenset(),
     reason: str = "",
+    surface_residual: SurfaceResidual | None = None,
 ) -> CellRecord:
     """One cell's record. *source* names the test that ran it when two tests
     of one tier can run the same (op, seed, config) cell, so their records
@@ -349,6 +354,7 @@ def make_record(
         if ran
         else (),
         reason=reason,
+        surface_residual=surface_residual,
     )
 
 
@@ -427,6 +433,8 @@ class TierCoverage:
 def _by_tier(records: Iterable[CellRecord]) -> dict[str, TierCoverage]:
     tiers: dict[str, TierCoverage] = {}
     for r in records:
+        if r.status == "control":
+            continue
         t = tiers.setdefault(r.tier, TierCoverage(r.tier))
         t.cells += 1
         t.expected |= set(r.expected)
@@ -498,6 +506,13 @@ def report(
         "tiers": out_tiers,
         "space": space.coverage(point_from_id(p) for p in all_points),
     }
+    controls = [
+        {"cell": r.cell, **r.surface_residual}
+        for r in records
+        if r.status == "control" and r.surface_residual is not None
+    ]
+    if controls:
+        out["surface_residual_controls"] = controls
     if ledger is not None and check_tiers:
         out["floor_problems"] = {
             name: check_floor(records, ledger, name) for name in check_tiers
@@ -624,6 +639,17 @@ def _edit_class_lines(sp: dict) -> list[str]:
 
 def summary_markdown(rep: dict, title: str = "Edit corpus coverage") -> str:
     lines = [f"### {title}", ""]
+    for control in rep.get("surface_residual_controls", ()):
+        if "error" in control:
+            detail = f"unavailable ({control['error']})"
+        else:
+            count = control["differences"]
+            unit = "difference" if count == 1 else "differences"
+            detail = f"**{count} surface {unit}** (expected 0)"
+        lines += [
+            f"Surface residual no-op control `{control['cell']}` reported {detail}.",
+            "",
+        ]
     lines.append(
         f"ChangeKinds in scope (Linux ELF + DWARF + headers): **{rep['scope_size']}**; "
         f"declared by operators: **{rep['declared_in_scope']}** ({rep['declared_pct_of_scope']}%)."

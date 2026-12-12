@@ -28,11 +28,12 @@ from __future__ import annotations
 
 import os
 import subprocess
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from abiforge.checkers.protocol import Checker, Judgement
+from abiforge.checkers.protocol import Judgement, SurfaceDiagnostic, SurfaceResidual
 from abiforge.model.finding import Finding
 
 if TYPE_CHECKING:
@@ -314,7 +315,11 @@ def _judge(
 
 
 def _judge_pair(
-    old: AbiSnapshot, new: AbiSnapshot, contract: str | None = None
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    contract: str | None = None,
+    *,
+    surface_diagnostic: SurfaceDiagnostic | None = None,
 ) -> Judgement:
     """abicheck's judgement of an old/new pair: its verdict, the kinds it reports,
     the kinds whose ADR-084 downgrade is disclosed, and each finding with the
@@ -343,7 +348,55 @@ def _judge_pair(
         disclosed,
         _findings(result, contract is not None),
         _unresolved_exports(result),
+        (
+            _surface_residual(old, new, result, surface_diagnostic)
+            if surface_diagnostic is not None
+            else None
+        ),
     )
+
+
+def _surface_residual(
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    result: DiffResult,
+    diagnostic: SurfaceDiagnostic,
+) -> SurfaceResidual:
+    from abicheck.storage.snapshot_encode import sectioned_document_for_write
+    from abicheck.workflows.surface_residual import classify_surface_residual
+
+    try:
+        coverage = classify_surface_residual(
+            old,
+            new,
+            sectioned_document_for_write(old),
+            sectioned_document_for_write(new),
+            result.changes,
+        )
+    except Exception as exc:
+        # A diagnostic failure must not replace the checker's judgement.
+        return {"error": f"{type(exc).__name__}: {exc}"}
+    reasons = Counter(c.scope_reason for c in coverage if c.scope_reason is not None)
+    explained = sum(c.explained for c in coverage)
+    out_of_scope = sum(reasons.values())
+    return {
+        "differences": len(coverage),
+        "explained": explained,
+        "out_of_scope": out_of_scope,
+        "unexplained": len(coverage) - explained - out_of_scope,
+        "out_of_scope_by_reason": dict(reasons),
+        "details": [
+            {
+                "entity": list(c.difference.entity),
+                "field": c.difference.field_path,
+                "kind": c.difference.kind,
+                "rule": c.rule,
+                "scope_reason": c.scope_reason,
+            }
+            for c in coverage
+            if diagnostic == "no-op" or (not c.explained and not c.out_of_scope)
+        ],
+    }
 
 
 def _unresolved_exports(result: DiffResult) -> int | None:
@@ -362,9 +415,19 @@ class AbicheckChecker:
     ) -> Judgement:
         return _judge_pair(old, new, contract)
 
+    def judge_with_surface(
+        self,
+        old: AbiSnapshot,
+        new: AbiSnapshot,
+        diagnostic: SurfaceDiagnostic,
+        *,
+        contract: str | None = None,
+    ) -> Judgement:
+        return _judge_pair(old, new, contract, surface_diagnostic=diagnostic)
+
 
 #: The one abicheck adapter instance the harness and the run modules judge with.
-CHECKER: Checker[AbiSnapshot] = AbicheckChecker()
+CHECKER = AbicheckChecker()
 
 
 def _findings(result: DiffResult, contract: bool = False) -> tuple[Finding, ...]:

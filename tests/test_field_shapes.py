@@ -46,6 +46,7 @@ _KNOWN_KEYS = frozenset(
         "cxxflags",
         "parse_defines",
         "parse_includes",
+        "header_dir",
         "suppress",
         "old_generation",
         "live_compare",
@@ -91,19 +92,24 @@ def test_ground_truth_is_well_formed(shape: str) -> None:
     for rel in truth.get("related_tests", []):
         assert (Path(__file__).parent.parent / rel).is_file(), rel
     for side in ("v1", "v2"):
-        assert (CORPUS / shape / side / "api.h").is_file()
+        assert _header(shape, side, truth).is_file()
         assert (CORPUS / shape / side / "api.cpp").is_file()
 
 
 def test_every_corpus_side_file_is_consumed_by_the_runner() -> None:
     """Each file under ``<shape>/v*/`` is one the runner builds or parses:
-    a shape with a ground truth, side ``v1``/``v2``, file ``api.h``/``api.cpp``."""
+    a shape with a ground truth, side ``v1``/``v2``, file ``api.h``/``api.cpp``
+    -- or, for a ``header_dir`` shape, any file in that parsed directory."""
     consumed = {
         CORPUS / shape / side / name
         for shape in SHAPES
         for side in ("v1", "v2")
         for name in SOURCE_FILES
     }
+    for shape in SHAPES:
+        if header_dir := _truth(shape).get("header_dir"):
+            for side in ("v1", "v2"):
+                consumed |= set((CORPUS / shape / side / header_dir).iterdir())
     present = {p for p in CORPUS.glob("*/v*/**/*") if p.is_file()}
     assert present, "corpus has no side files"
     assert present <= consumed, sorted(str(p) for p in present - consumed)
@@ -159,6 +165,11 @@ def test_no_test_embeds_a_corpus_source() -> None:
     assert hits == [], hits
 
 
+def _header(shape: str, side: str, truth: dict) -> Path:
+    """One side's ``api.h``: under ``header_dir`` when the shape sets it."""
+    return CORPUS / shape / side / truth.get("header_dir", "") / "api.h"
+
+
 def _cli(args: list[str]) -> str:
     result = CliRunner().invoke(main, args, catch_exceptions=False)
     assert result.exit_code in (0, 1, 2, 4), (args, result.output[-3000:])
@@ -180,6 +191,9 @@ def _build_and_dump(shape: str, side: str, truth: dict, tmp: Path) -> Path:
         *truth.get("cxxflags", []),
         *(f"-D{d}" for d in defines),
         f"-I{src}",
+        # A header_dir shape's api.cpp includes `<last dir>/api.h` from the
+        # root above it, as a consumer of the installed tree would.
+        *([f"-I{(src / truth['header_dir']).parent}"] if "header_dir" in truth else []),
         *(f"-I{i}" for i in includes),
         str(src / "api.cpp"),
         "-o",
@@ -203,7 +217,12 @@ def _parse_args(shape: str, side: str, truth: dict, label: str = "") -> list[str
     """``-H``/``-I``/``-D`` for one side's header parse; *label* (``old=``/
     ``new=``) scopes ``-H``/``-I`` to one side of a live compare."""
     src = CORPUS / shape / side
-    args = ["-H", f"{label}{src / 'api.h'}", "-I", f"{label}{src}"]
+    if "header_dir" in truth:
+        # The directory itself, with no -I: the include search path is what
+        # abicheck infers from it, which is what such a shape tests.
+        args = ["-H", f"{label}{src / truth['header_dir']}"]
+    else:
+        args = ["-H", f"{label}{src / 'api.h'}", "-I", f"{label}{src}"]
     for inc in truth.get("parse_includes", []):
         args += ["-I", f"{label}{CORPUS / shape / inc}"]
     if side == "v1" or not label:  # defines are shared by both sides
