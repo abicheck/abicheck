@@ -1141,3 +1141,72 @@ through a selected base (a member field, a free function). Closing those
 needs call evidence from function bodies, which the L2 path does not record.
 Owner: `extract/headers/clang/template_base_probe.py`,
 `policy/public_template_instantiations.py`.
+
+## Amendment (2026-12-12, decision): exports reached from public inline and template bodies
+
+The 2026-12-11 amendment left out internal exports that public inline bodies
+reach other than through a selected base. They break consumers the same way:
+a body written in a public header is compiled into every consumer that uses
+it, so each export the body calls, takes the address of or reads becomes an
+undefined reference in the consumer binary. Verified shapes (consumer built
+against v1, run against v2: `undefined symbol`), all of which `compare` read
+as exit 2 or 0 before this amendment:
+
+- a public class template's member calls a member of an exported
+  `detail::ops<T>` instantiation (`detail::ops<T>::apply(v, 1)`);
+- a public class template's member calls an exported instantiation of an
+  internal function template (`detail::apply<T>(v, 1)`);
+- a public constructor template calls a private member template whose
+  exported instantiation takes an internal argument type (oneDAL's
+  `homogen_table::init_impl<detail::default_host_policy, float>`).
+
+A *concrete* internal declaration a public header declares (an exported
+`detail::impl_foo(int)`, a `detail::helper` member, a `detail::counter`
+variable) was already a public root, because the internal-namespace seed veto
+applies to types only; this amendment does not change that.
+
+The `public` domain's roots now also include an export that meets all of the
+following:
+
+1. The snapshot carries the inline-reach fact (`AbiSnapshot.cxx_inline_reach`,
+   extension fact `abicheck.cxx_inline_reach`). The clang backend collects it
+   from the AST it already produced, with no further compiler run:
+   - *Roots* are the bodies written in a public header for a declaration
+     outside every internal namespace (inline functions, in-class member
+     definitions, function templates, members of class templates).
+   - A root's references are followed transitively through other bodies
+     written in any header, because a consumer compiles those too. A body
+     no root reaches is not followed.
+   - A reference is the compiler's own resolution where the AST records one
+     (declaration IDs of `DeclRefExpr`/`MemberExpr`, the candidate set of an
+     `UnresolvedLookupExpr`, a conversion function, the constructor and
+     destructor of a constructed class). Clang's JSON drops the qualifier of
+     a dependent reference and the name of an `UnresolvedMemberExpr`; for
+     those the spelling is read from the header at the recorded range and
+     looked up from the enclosing scopes outwards against the declarations
+     of the same AST. A spelling that names none of them is recorded as
+     unresolved. A member access through an object whose type is a template
+     parameter (`v.size()`) names no library entity and is not recorded.
+2. The export's family name (qualified, template arguments stripped, a
+   constructor read as `Class::Class`) is a reached entity. Every exported
+   instantiation of a reached family is admitted: which instantiation a
+   dependent body selects is the consumer's choice, and a library's
+   explicit instantiations are the ones it offers. Itanium mangling only.
+3. The binary exports the name.
+
+Out of contract, as before: an internal export that is not exported (no
+root), one referenced only from internal bodies no public body reaches, from
+bodies in non-public headers, or from out-of-line `.cpp` code, which no
+consumer compiles.
+
+Evidence. The castxml backend sees no function bodies, so it records no fact
+(`None`, never an empty set) and keeps its earlier answer. When such a side
+has an export the rule could have admitted (an internal-namespace entity or a
+template instantiation) outside the public surface, the run adds the scope
+note `inline-reach-not-collected`, lowers `surface_scope.confidence` to
+`reduced` and states the gap in `coverage_warnings`. A clang collection with
+unresolved references adds `inline-reach-partial` under the same condition.
+A snapshot saved without the fact keeps the earlier answer. The rule reads
+stored facts only, so a live and a stored operand decide the same way, and it
+only adds roots. Owner: `extract/headers/clang/inline_reach.py`,
+`policy/inline_reach_exports.py`, `policy/public_template_instantiations.py`.

@@ -27,6 +27,7 @@ from .fact import Fact
 from .header_spelling import SpellingChoice
 from .header_surface_inputs import CxxFileEvidence, ExportLookup, ParseClass
 from .identity import EntityId
+from .inline_reach import InlineReach
 from .semantic_ir import SemanticIR
 from .template_default_table import TemplateDefaults
 
@@ -49,6 +50,10 @@ class ClangAstTables:
     class_template_defined: dict[str, bool] | None = None
     cxx_witnessed_base_members: dict[str, tuple[str, ...]] | None = None
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
+    #: Entities the public headers' inline/template bodies reach (ADR-049
+    #: 2026-12-12, ``model/inline_reach.py``); ``None`` when not modelled
+    #: (castxml, a C parse, or no declared public set).
+    cxx_inline_reach: InlineReach | None = None
     #: The public headers' ``using std::X;`` re-exports
     #: (``extract/headers/std_reexports.py``); ``None`` when not modelled.
     std_reexports: dict[str, str] | None = None
@@ -71,6 +76,7 @@ class ClangAstTables:
             "cxx_deduction_guides": self.cxx_deduction_guides,
             "cxx_witnessed_base_members": self.cxx_witnessed_base_members,
             "cxx_template_defaults": self.cxx_template_defaults,
+            "cxx_inline_reach": self.cxx_inline_reach,
             "class_template_min_args": self.class_template_min_args,
             "class_template_defined": self.class_template_defined,
             "std_reexports": self.std_reexports,

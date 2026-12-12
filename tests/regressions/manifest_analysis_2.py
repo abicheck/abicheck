@@ -604,4 +604,51 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
         },
         known_gaps=(),
     ),
+    BugClass(
+        id="scoping.internal_export_reached_from_public_inline_body",
+        invariant=(
+            "An export that a body written in a public header calls, takes "
+            "the address of or reads -- directly or through other header "
+            "bodies it reaches -- is in the public contract, whatever "
+            "namespace it lives in and whether or not a public declaration "
+            "names it, because every consumer that uses the body references "
+            "it. An internal export no public body reaches, or one not "
+            "exported, stays out. A frontend that cannot see bodies never "
+            "claims that answer complete: it keeps its earlier answer and "
+            "states that inline-reach evidence was not collected. Oracle: a "
+            "consumer built against v1 and run against v2 (undefined symbol)."
+        ),
+        fixed_by=(2311,),
+        seed_tests=(
+            "tests/test_inline_reach.py",
+            "tests/test_inline_reach_internal_contract_integration.py",
+            "tests/test_field_shapes.py",
+        ),
+        public_surfaces=("cli",),
+        axes={
+            "frontend": ("clang", "castxml"),
+            "operand": ("live", "stored"),
+            "reference_form": (
+                "dependent_member",
+                "unresolved_lookup",
+                "dependent_decl_ref",
+                "unresolved_member",
+                "decl_ref",
+                "transitive_body",
+            ),
+            "control": ("unreferenced", "not_exported"),
+        },
+        known_gaps=(
+            KnownGap(
+                description=(
+                    "A call to an inherited member of a dependent base names "
+                    "no declaration until instantiation; the collector "
+                    "records it as unresolved (inline-reach-partial) and the "
+                    "default-base witness covers only the default "
+                    "specialization. MSVC-decorated exports are not matched."
+                ),
+                reference="docs/contribute/known-gaps/an-internal-namespace-base-of-a-public-class-template-is-out-of-contract.md",
+            ),
+        ),
+    ),
 )

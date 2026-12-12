@@ -30,6 +30,7 @@ from ..model.identity import (
     Namespace,
     Record,
 )
+from ..model.inline_reach import InlineReach
 from ..model.member_kind import MemberKind
 from ..model.semantic_ir import SemanticIR
 from ..model.vocabulary import (
@@ -53,6 +54,7 @@ _CACHE_BACKEND = "header-observation-v3"
 # A fixed registry keeps cache reads data-only. Every unknown shape is a miss.
 _RECORDS = (
     AbiFundamental,
+    InlineReach,
     Anonymous,
     CxxFileEvidence,
     EntityId,

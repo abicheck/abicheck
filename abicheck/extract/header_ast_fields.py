@@ -25,6 +25,7 @@ from ..model.abi_fundamental import AbiFundamental
 from ..model.fact import Fact
 from ..model.header_observation import HeaderAstFields as HeaderAstFields
 from ..model.identity import EntityId
+from ..model.inline_reach import InlineReach
 from ..model.lambda_call_kinds import legacy_static_flags
 from ..model.semantic_ir import SemanticIR
 from ..model.template_default_table import TemplateDefaults
@@ -46,6 +47,7 @@ from .headers.clang.deduction_guides import (
     deduction_guide_entries,
     public_deduction_guides,
 )
+from .headers.clang.inline_reach import collect_inline_reach
 from .headers.clang.module_exports import stamp_module_exports
 from .headers.clang.nested_callable_aliases import (
     clang_nested_callable_alias_signatures,
@@ -340,6 +342,30 @@ def _record_reexports(parser: object, producer: str) -> dict[str, str] | None:
     )
 
 
+def _inline_reach(parser: object, producer: str) -> InlineReach | None:
+    """Clang only: the castxml backend sees no function bodies, so its
+    snapshot leaves the fact uncollected (``None``), never empty."""
+    root = getattr(parser, "_root", None)
+    if (
+        producer != "clang"
+        or not isinstance(root, dict)
+        or not getattr(parser, "_is_cxx", False)
+        or not getattr(parser, "_have_public_set", False)
+    ):
+        return None
+    headers = getattr(parser, "_pub_header_segs", [])
+    directories = getattr(parser, "_pub_dir_segs", [])
+
+    def origin(file: str) -> ScopeOrigin:
+        return classify_origin(file, headers, directories, have_public_set=True)
+
+    return collect_inline_reach(
+        root,
+        lambda file: origin(file) is ScopeOrigin.PUBLIC_HEADER,
+        lambda file: origin(file) is ScopeOrigin.SYSTEM_HEADER,
+    )
+
+
 def _castxml_witnessed_base_members(
     root: object, producer: str, public_templates: dict[str, bool] | None
 ) -> dict[str, tuple[str, ...]] | None:
@@ -439,6 +465,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
             root, producer, defined
         ),
         std_reexports=_std_reexports(parser, producer),
+        cxx_inline_reach=_inline_reach(parser, producer),
         # What the parse could not read stays visible (ADR-063/064): its own
         # failed optional passes, and type spellings it left unresolved.
         extraction_provenance=provenance_with_limitations(

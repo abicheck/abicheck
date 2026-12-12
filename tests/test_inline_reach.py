@@ -1,0 +1,419 @@
+"""Unit tests for the inline-reach fact (ADR-049's 2026-12-12 amendment):
+the clang collector, the model merge, the policy admission and scope note,
+and the snapshot round-trip.
+
+The collector is exercised over an exhaustive small domain -- every
+reference form the AST can carry, times every kind of body that holds it --
+against an oracle stated from the rule itself: an entity is reached exactly
+when the referring body is written in a public header for a declaration
+outside every internal namespace, or is reached from such a body.
+"""
+
+from __future__ import annotations
+
+import itertools
+from typing import Any
+
+import pytest
+
+from abicheck.extract.headers.clang.inline_reach import collect_inline_reach
+from abicheck.model.inline_reach import (
+    NOT_COLLECTED_IN_ONE_UNIT,
+    InlineReach,
+    family_name,
+    merge_inline_reach,
+)
+
+PUBLIC = "/inc/lib.hpp"
+PRIVATE = "/src/private.hpp"
+SYSTEM = "/usr/include/sys.h"
+
+
+def _is_public(file: str) -> bool:
+    return file == PUBLIC
+
+
+def _is_system(file: str) -> bool:
+    return file.startswith("/usr/")
+
+
+def _body(*refs: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "kind": "CompoundStmt",
+        "inner": [{"kind": "CallExpr", "inner": list(refs)}],
+    }
+
+
+def _ns(name: str, *inner: dict[str, Any], file: str | None = None) -> dict[str, Any]:
+    node: dict[str, Any] = {"kind": "NamespaceDecl", "name": name, "inner": list(inner)}
+    if file:
+        node["loc"] = {"file": file, "offset": 0}
+    return node
+
+
+def _fn(
+    ident: str, name: str, *body: dict[str, Any], file: str | None = None
+) -> dict[str, Any]:
+    node: dict[str, Any] = {"kind": "FunctionDecl", "id": ident, "name": name}
+    if body:
+        node["inner"] = list(body)
+    if file:
+        node["loc"] = {"file": file, "offset": 0}
+    return node
+
+
+#: The declarations every case references: lib::detail::impl (a concrete
+#: function), lib::detail::apply (a function template),
+#: lib::detail::ops::run (a member of a class template), and
+#: lib::detail::helper (a class whose construction reaches its ctor/dtor).
+def _targets(file: str) -> dict[str, Any]:
+    return _ns(
+        "lib",
+        _ns(
+            "detail",
+            _fn("0xI", "impl"),
+            {
+                "kind": "FunctionTemplateDecl",
+                "id": "0xA",
+                "name": "apply",
+                "inner": [_fn("0xAp", "apply")],
+            },
+            {
+                "kind": "ClassTemplateDecl",
+                "id": "0xO",
+                "name": "ops",
+                "inner": [
+                    {
+                        "kind": "CXXRecordDecl",
+                        "id": "0xOr",
+                        "name": "ops",
+                        "inner": [
+                            {"kind": "CXXMethodDecl", "id": "0xR", "name": "run"}
+                        ],
+                    }
+                ],
+            },
+            {"kind": "CXXRecordDecl", "id": "0xH", "name": "helper", "inner": []},
+        ),
+        file=file,
+    )
+
+
+_SPELLED = "detail::ops<T>::run"
+
+#: reference form -> (AST node, the family name it reaches)
+_FORMS: dict[str, tuple[dict[str, Any], str]] = {
+    "decl_ref": (
+        {
+            "kind": "DeclRefExpr",
+            "referencedDecl": {"id": "0xI", "kind": "FunctionDecl"},
+        },
+        "lib::detail::impl",
+    ),
+    "unresolved_lookup": (
+        {"kind": "UnresolvedLookupExpr", "name": "apply", "lookups": [{"id": "0xA"}]},
+        "lib::detail::apply",
+    ),
+    "member_expr": (
+        {"kind": "MemberExpr", "referencedMemberDecl": "0xR"},
+        "lib::detail::ops::run",
+    ),
+    "dependent_spelling": (
+        {
+            "kind": "DependentScopeDeclRefExpr",
+            "range": {
+                "begin": {"offset": 0},
+                "end": {"offset": len(_SPELLED) - 3, "tokLen": 3},
+            },
+        },
+        "lib::detail::ops::run",
+    ),
+    "construct": (
+        {"kind": "CXXConstructExpr", "type": {"qualType": "lib::detail::helper"}},
+        "lib::detail::helper::helper",
+    ),
+}
+
+#: body kind -> (namespace path of the owner, file, the oracle's answer)
+_BODIES: dict[str, tuple[tuple[str, ...], str, bool]] = {
+    "public_api": (("lib",), PUBLIC, True),
+    "public_internal": (("lib", "detail"), PUBLIC, False),
+    "private_api": (("lib",), PRIVATE, False),
+}
+
+
+def _tree(form: str, body_kind: str) -> dict[str, Any]:
+    path, file, _ = _BODIES[body_kind]
+    ref, _ = _FORMS[form]
+    user = _fn("0xU", "user", _body(ref))
+    for name in reversed(path):
+        user = _ns(name, user)
+    user["loc"] = {"file": file, "offset": 0}
+    return {"kind": "TranslationUnitDecl", "inner": [_targets(PUBLIC), user]}
+
+
+def _reader(path: str) -> bytes:
+    return _SPELLED.encode() if path in (PUBLIC, PRIVATE) else b""
+
+
+@pytest.mark.parametrize(
+    ("form", "body_kind"), list(itertools.product(sorted(_FORMS), sorted(_BODIES)))
+)
+def test_collector_reaches_exactly_what_public_api_bodies_reference(
+    form: str, body_kind: str
+) -> None:
+    reach = collect_inline_reach(
+        _tree(form, body_kind), _is_public, _is_system, read_source=_reader
+    )
+    expected = _BODIES[body_kind][2]
+    target = _FORMS[form][1]
+    assert (target in reach.reached) is expected
+    assert reach.complete
+    if expected:
+        assert reach.reached[target] == "lib::user"
+
+
+def test_reach_is_followed_through_internal_inline_bodies() -> None:
+    bridge = _fn(
+        "0xB",
+        "bridge",
+        _body({"kind": "DeclRefExpr", "referencedDecl": {"id": "0xI"}}),
+    )
+    unreached = _fn(
+        "0xX",
+        "orphan",
+        _body({"kind": "MemberExpr", "referencedMemberDecl": "0xR"}),
+    )
+    api = _fn(
+        "0xU", "api", _body({"kind": "DeclRefExpr", "referencedDecl": {"id": "0xB"}})
+    )
+    tree = {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            _targets(PUBLIC),
+            _ns("lib", _ns("detail", bridge, unreached), api, file=PUBLIC),
+        ],
+    }
+    reach = collect_inline_reach(tree, _is_public, _is_system)
+    assert reach.reached == {
+        "lib::detail::bridge": "lib::api",
+        "lib::detail::impl": "lib::api",
+    }
+
+
+def test_unresolvable_spelling_is_recorded_not_dropped() -> None:
+    node = dict(_FORMS["dependent_spelling"][0])
+    tree = _tree("decl_ref", "public_api")
+    tree["inner"][1]["inner"][0]["inner"][0]["inner"][0]["inner"].append(node)
+    reach = collect_inline_reach(
+        tree, _is_public, _is_system, read_source=lambda _: b"other::thing<T>::go"
+    )
+    assert reach.unresolved == ("other::thing<T>::go",)
+    assert not reach.complete
+    assert "lib::detail::impl" in reach.reached
+
+
+def test_member_of_a_template_parameter_object_is_not_a_reference() -> None:
+    text = b"value.size"
+    node = {
+        "kind": "CXXDependentScopeMemberExpr",
+        "member": "size",
+        "range": {"begin": {"offset": 0}, "end": {"offset": 6, "tokLen": 4}},
+    }
+    tree = {
+        "kind": "TranslationUnitDecl",
+        "inner": [_ns("lib", _fn("0xU", "api", _body(node)), file=PUBLIC)],
+    }
+    reach = collect_inline_reach(
+        tree, _is_public, _is_system, read_source=lambda _: text
+    )
+    assert reach == InlineReach({}, ())
+
+
+def test_unreadable_source_is_recorded_as_unresolved() -> None:
+    def missing(_: str) -> bytes:
+        raise OSError("gone")
+
+    reach = collect_inline_reach(
+        _tree("dependent_spelling", "public_api"),
+        _is_public,
+        _is_system,
+        read_source=missing,
+    )
+    assert reach.reached == {}
+    assert reach.unresolved == ("<source unavailable>",)
+
+
+def test_system_header_targets_are_not_recorded() -> None:
+    tree = _tree("decl_ref", "public_api")
+    tree["inner"][0] = _ns("lib", _ns("detail", _fn("0xI", "impl")), file=SYSTEM)
+    reach = collect_inline_reach(tree, _is_public, _is_system)
+    assert reach.reached == {}
+
+
+def test_out_of_line_definition_takes_its_declaring_scope() -> None:
+    out_of_line = _fn(
+        "0xD",
+        "impl",
+        _body({"kind": "MemberExpr", "referencedMemberDecl": "0xR"}),
+        file=PUBLIC,
+    )
+    out_of_line["parentDeclContextId"] = "0xDetail"
+    detail = _ns("detail", _fn("0xI", "impl"))
+    detail["id"] = "0xDetail"
+    api = _fn(
+        "0xU", "api", _body({"kind": "DeclRefExpr", "referencedDecl": {"id": "0xI"}})
+    )
+    tree = {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            _targets(PUBLIC),
+            _ns("lib", detail, api, file=PUBLIC),
+            out_of_line,
+        ],
+    }
+    reach = collect_inline_reach(tree, _is_public, _is_system)
+    assert reach.reached == {
+        "lib::detail::impl": "lib::api",
+        "lib::detail::ops::run": "lib::api",
+    }
+
+
+@pytest.mark.parametrize(
+    ("components", "expected"),
+    [
+        (("lib", "detail", "ops", "apply"), "lib::detail::ops::apply"),
+        (("lib", "helper", "{ctor}"), "lib::helper::helper"),
+        (("lib", "helper", "{dtor}"), "lib::helper::~helper"),
+        (("lib", "{op:pl}"), None),
+        (("{subst}", "f"), None),
+        (("{ctor}",), None),
+    ],
+)
+def test_family_name(components: tuple[str, ...], expected: str | None) -> None:
+    assert family_name(components) == expected
+
+
+def test_merge_distinguishes_not_collected_from_partial() -> None:
+    a = InlineReach({"x::f": "x::g"}, ())
+    b = InlineReach({"x::h": "x::k"}, ("y::z",))
+    assert merge_inline_reach([None, None]) is None
+    assert merge_inline_reach([]) is None
+    merged = merge_inline_reach([a, b])
+    assert merged == InlineReach({"x::f": "x::g", "x::h": "x::k"}, ("y::z",))
+    partial = merge_inline_reach([a, None])
+    assert partial is not None and not partial.complete
+    assert partial.unresolved == (NOT_COLLECTED_IN_ONE_UNIT,)
+
+
+def test_json_round_trip_and_rejects_malformed() -> None:
+    reach = InlineReach({"b::f": "b::g", "a::f": "a::g"}, ("z", "y", "z"))
+    assert InlineReach.from_json(reach.to_json()) == InlineReach(
+        {"a::f": "a::g", "b::f": "b::g"}, ("y", "z")
+    )
+    for bad in ([], {"reached": {"": "x"}}, {"reached": {}, "unresolved": [1]}):
+        with pytest.raises(TypeError):
+            InlineReach.from_json(bad)
+
+
+# -- Policy: admission and the coverage note ----------------------------------
+
+_OPS_APPLY = "_ZN3lib6detail3opsIiE5applyEii"  # lib::detail::ops<int>::apply(int, int)
+_OPS_APPLY_D = "_ZN3lib6detail3opsIdE5applyEdi"  # the double instantiation
+_HELPER_CTOR = "_ZN3lib6detail6helperC1Ei"  # lib::detail::helper::helper(int)
+_UNREACHED = "_ZN3lib6detail5otherIiE3getEv"  # lib::detail::other<int>::get()
+_PLAIN = "lib_init"
+
+
+def _snapshot(reach: InlineReach | None, *exports: str) -> Any:
+    from abicheck.elf_metadata import ElfMetadata, ElfSymbol
+    from abicheck.model import AbiSnapshot
+
+    return AbiSnapshot(
+        library="lib",
+        version="1",
+        elf=ElfMetadata(
+            soname="",
+            needed=[],
+            symbols=[ElfSymbol(name=n, is_default=True) for n in exports],
+            imports=[],
+        ),
+        cxx_inline_reach=reach,
+    )
+
+
+_REACH = InlineReach(
+    {
+        "lib::detail::ops::apply": "lib::box::run",
+        "lib::detail::helper::helper": "lib::f",
+    }
+)
+
+
+def test_every_exported_instantiation_of_a_reached_family_is_admitted() -> None:
+    from abicheck.policy.inline_reach_exports import inline_reached_exports
+
+    exports = (_OPS_APPLY, _OPS_APPLY_D, _HELPER_CTOR, _UNREACHED, _PLAIN)
+    assert inline_reached_exports(_snapshot(_REACH, *exports)) == {
+        _OPS_APPLY: "lib::box::run",
+        _OPS_APPLY_D: "lib::box::run",
+        _HELPER_CTOR: "lib::f",
+    }
+    # Not collected or empty: nothing is admitted.
+    assert inline_reached_exports(_snapshot(None, *exports)) == {}
+    assert inline_reached_exports(_snapshot(InlineReach(), *exports)) == {}
+
+
+def test_reached_exports_join_the_public_surface_only_with_header_provenance() -> None:
+    from abicheck.policy.public_surface_index import PublicSurface
+    from abicheck.policy.public_template_instantiations import (
+        admit_public_template_instantiations,
+    )
+
+    snap = _snapshot(_REACH, _OPS_APPLY, _UNREACHED)
+    for resolvable, admitted in ((True, {_OPS_APPLY}), (False, set())):
+        surface = PublicSurface(public_symbols={_PLAIN}, resolvable=resolvable)
+        got = admit_public_template_instantiations(snap, surface).public_symbols
+        assert got == {_PLAIN} | admitted
+
+
+@pytest.mark.parametrize(
+    ("reach", "outside", "note"),
+    [
+        # castxml: nothing collected, an internal template export is outside.
+        (None, _UNREACHED, "inline-reach-not-collected"),
+        # clang with an unresolved reference: partial.
+        (InlineReach({}, ("x<T>::y",)), _UNREACHED, "inline-reach-partial"),
+        # complete clang evidence: the outside export is a proven exclusion.
+        (InlineReach({}, ()), _UNREACHED, None),
+        # nothing the rule could admit is outside the surface.
+        (None, _PLAIN, None),
+    ],
+)
+def test_scope_note_names_missing_evidence_only_where_it_matters(
+    reach: InlineReach | None, outside: str, note: str | None
+) -> None:
+    from abicheck.policy.inline_reach_exports import inline_reach_scope_note
+    from abicheck.policy.public_surface_index import PublicSurface
+    from abicheck.policy.scope_notes import scope_note_coverage_warnings
+
+    snap = _snapshot(reach, outside)
+    surface = PublicSurface(public_symbols=set(), resolvable=True, has_provenance=True)
+    assert inline_reach_scope_note(snap, surface) == note
+    unprovenanced = PublicSurface(public_symbols=set(), resolvable=True)
+    assert inline_reach_scope_note(snap, unprovenanced) is None
+    warnings = scope_note_coverage_warnings([note] if note else [])
+    assert len(warnings) == (1 if note else 0)
+    assert all(note in w for w in warnings)
+
+
+def test_snapshot_round_trip_keeps_not_collected_apart_from_empty(
+    tmp_path: Any,
+) -> None:
+    from abicheck.serialization import load_snapshot
+    from abicheck.storage.snapshot_codec import save_snapshot
+
+    for reach in (None, InlineReach(), _REACH, InlineReach({}, ("a<T>::b",))):
+        path = tmp_path / "snap.json"
+        save_snapshot(_snapshot(reach, _OPS_APPLY), path)
+        assert load_snapshot(path).cxx_inline_reach == reach

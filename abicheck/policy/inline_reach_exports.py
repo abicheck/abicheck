@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Exports public inline and template bodies reach belong to the ``public``
+contract (ADR-049's 2026-12-12 amendment).
+
+A body written in a public header is compiled into each consumer that uses
+it, so every export the body calls, takes the address of or reads is
+referenced by consumer binaries. The internal-namespace rule and the
+2026-12-06 template-instantiation tests keep such exports out of the
+contract when they are not themselves public declarations:
+``detail::ops<int>::apply`` reached from ``box<T>::run``, or the
+``table::init_impl<detail::default_host_policy, float>`` instantiation a
+public constructor template calls. Retyping one broke consumers
+(``undefined symbol``) while ``compare`` exited 0 or 2.
+
+An export is admitted when all of the following hold:
+
+1. The snapshot carries the inline-reach fact
+   (:attr:`~abicheck.model.snapshot.AbiSnapshot.cxx_inline_reach`). Only
+   the clang backend records it; ``None`` admits nothing.
+2. The export's family name (qualified, template arguments stripped; a
+   constructor reads as ``Class::Class``) is a reached entity. Every
+   exported instantiation of a reached template family is admitted: which
+   instantiation a dependent body selects is the consumer's choice, and the
+   library's explicit instantiations are the ones it offers.
+3. The binary exports the name.
+
+Read from the stored snapshot alone, so a live and a stored operand decide
+the same way. It only adds roots.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from ..compare.export_names import default_export_names
+from ..model.export_entity_name import entity_name_components
+from ..model.inline_reach import family_name
+from ..model.symbol_ownership import DEFAULT_INTERNAL_NAMESPACES
+
+if TYPE_CHECKING:
+    from ..model.snapshot import AbiSnapshot
+    from .public_surface_index import PublicSurface
+
+__all__ = [
+    "INLINE_REACH_NOT_COLLECTED",
+    "INLINE_REACH_PARTIAL",
+    "inline_reach_scope_note",
+    "inline_reached_exports",
+]
+
+#: Scope notes (``surface_scope.notes``) for a side whose undeclared internal
+#: or template exports were judged without complete inline-reach evidence.
+INLINE_REACH_NOT_COLLECTED = "inline-reach-not-collected"
+INLINE_REACH_PARTIAL = "inline-reach-partial"
+
+
+def _export_family(symbol: str) -> tuple[str, bool] | None:
+    """The family name of an Itanium export and whether it is a template
+    instantiation; ``None`` for a form the parser does not model."""
+    if symbol.startswith("__Z"):
+        symbol = symbol[1:]  # Mach-O's extra C-level underscore
+    parsed = entity_name_components(symbol)
+    if parsed is None:
+        return None
+    family = family_name(parsed.components)
+    return None if family is None else (family, bool(parsed.template_positions))
+
+
+def inline_reached_exports(snap: AbiSnapshot) -> dict[str, str]:
+    """Each export a public inline/template body reaches, and that body."""
+    reach = getattr(snap, "cxx_inline_reach", None)
+    if reach is None or not reach.reached:
+        return {}
+    reached = reach.reached
+    leaves = {name.rsplit("::", 1)[-1].lstrip("~") for name in reached}
+    admitted: dict[str, str] = {}
+    for symbol in default_export_names(snap) or ():
+        # Cheap pre-filter: an Itanium name spells each source name with its
+        # length, so a reached family's leaf must occur in the symbol.
+        if not any(leaf in symbol for leaf in leaves):
+            continue
+        parsed = _export_family(symbol)
+        if parsed is not None and (body := reached.get(parsed[0])) is not None:
+            admitted[symbol] = body
+    return admitted
+
+
+def _is_inline_reach_candidate(symbol: str) -> bool:
+    parsed = _export_family(symbol)
+    if parsed is None:
+        return False
+    family, templated = parsed
+    scopes = family.split("::")[:-1]
+    return templated or any(s in DEFAULT_INTERNAL_NAMESPACES for s in scopes)
+
+
+def inline_reach_scope_note(snap: AbiSnapshot, surface: PublicSurface) -> str | None:
+    """The scope note for *snap* when its inline-reach evidence is missing or
+    partial and it matters: an export stayed outside the public surface that
+    the amendment could have admitted (an internal-namespace entity or a
+    template instantiation). ``None`` otherwise."""
+    if not (surface.resolvable and surface.has_provenance):
+        return None
+    reach = getattr(snap, "cxx_inline_reach", None)
+    if reach is not None and reach.complete:
+        return None
+    outside = (default_export_names(snap) or set()) - surface.public_symbols
+    if not any(_is_inline_reach_candidate(sym) for sym in outside):
+        return None
+    return INLINE_REACH_NOT_COLLECTED if reach is None else INLINE_REACH_PARTIAL

@@ -14,6 +14,7 @@ from ..model.entities import (
     RecordType,
 )
 from ..model.fact import Fact
+from ..model.inline_reach import InlineReach
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
 __all__ = [
@@ -261,6 +262,28 @@ CXX_WITNESSED_BASE_MEMBERS: ExtensionFact[dict[str, tuple[str, ...]]] = Extensio
     owner="ADR-062",
     encode=_instantiated_base_patterns,
     decode=_instantiated_base_patterns,
+)
+
+
+def _encode_inline_reach(value: InlineReach) -> dict[str, object]:
+    if not isinstance(value, InlineReach):
+        raise TypeError("expected an InlineReach")
+    return value.to_json()
+
+
+#: ADR-049's 2026-12-12 amendment: entities public inline/template bodies
+#: reach (``AbiSnapshot.cxx_inline_reach``, ``model/inline_reach.py``).
+CXX_INLINE_REACH: ExtensionFact[InlineReach] = ExtensionFact(
+    name="abicheck.cxx_inline_reach",
+    section="declarations",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as=(
+        "inline-reach evidence was not collected: no export is admitted on "
+        "the strength of a public inline or template body"
+    ),
+    owner="ADR-049",
+    encode=_encode_inline_reach,
+    decode=InlineReach.from_json,
 )
 
 

@@ -80,8 +80,10 @@ from .policy.export_surface_changes import (
     keep_method_removal,
     public_rtti_access_loss,
 )
+from .policy.inline_reach_exports import inline_reach_scope_note
 from .policy.public_surface_index import PublicSurface as PublicSurface
 from .policy.public_surface_query import PublicSurfaceQuery
+from .policy.scope_notes import SCOPE_NOTE_HEADER_ORIGIN_UNKNOWN
 from .policy.type_named_finding import names_a_known_type
 
 if TYPE_CHECKING:
@@ -308,10 +310,6 @@ def is_symbol_level_finding(change: Change) -> bool:
 SCOPE_NOTE_MANGLING_FALLBACK = "mangling-fallback"  # MSVC C++ name-mangling gap
 SCOPE_NOTE_HEADER_BACKEND_UNAVAILABLE = "header-backend-unavailable"
 SCOPE_NOTE_NO_PROVENANCE = "no-provenance"  # surface resolved without provenance
-# A finding was demoted through a type whose header origin was not read
-# (``PublicSurface.header_origin_unknown_types``): the demotion rests on
-# missing evidence, not on a confirmed non-public origin.
-SCOPE_NOTE_HEADER_ORIGIN_UNKNOWN = "header-origin-unknown"
 
 
 def surface_scope_confidence(
@@ -371,23 +369,10 @@ def surface_scope_confidence(
             c.surface_exclusion_reason == REASON_HEADER_ORIGIN_UNKNOWN for c in demoted
         ):
             _add(SCOPE_NOTE_HEADER_ORIGIN_UNKNOWN)
+        for snap, side in ((old, s_old), (new, s_new)):
+            _add(inline_reach_scope_note(snap, side))  # ADR-049 2026-12-12
 
     return ("reduced" if notes else "high"), notes
-
-
-def scope_note_coverage_warnings(notes: Iterable[str]) -> list[str]:
-    """Human-readable ``coverage_warnings`` for the scope notes that mean a
-    finding may have been hidden on missing evidence (today:
-    :data:`SCOPE_NOTE_HEADER_ORIGIN_UNKNOWN`), so every report format states
-    the gap, not only the structured ``surface_scope`` block."""
-    if SCOPE_NOTE_HEADER_ORIGIN_UNKNOWN in notes:
-        return [
-            "public-surface scoping demoted finding(s) through type(s) whose "
-            "header origin was not collected (header-origin-unknown): those "
-            "findings are listed out-of-surface, but whether the types are "
-            "public could not be established"
-        ]
-    return []
 
 
 # Exclusion reasons recorded on the surface ledger (ADR-024 §D5.1).

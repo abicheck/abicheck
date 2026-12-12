@@ -1,0 +1,19 @@
+{
+  "description": "A public constructor template calls a private member template whose only exported instantiations take an internal-namespace policy type. Retyping the member template's parameter breaks every consumer that constructs the table (undefined symbol), but the instantiation is named by no public declaration and its argument is internal, so before ADR-049's 2026-12-12 amendment it was outside the public contract (exit 2 on clang, 0 on castxml).",
+  "field_report": "oneDAL 2026.3.0 homogen_table::init_impl<detail::default_host_policy, float> (ADR-049 2026-12-06 amendment, internal templates that public inline code calls)",
+  "bug_class": "scoping.internal_export_reached_from_public_inline_body",
+  "related_tests": [
+    "tests/test_inline_reach_internal_contract_integration.py"
+  ],
+  "parse_frontend": "clang",
+  "depths": [
+    "headers"
+  ],
+  "expected": "BREAKING",
+  "expected_kinds": [
+    "func_params_changed"
+  ],
+  "coverage_absent": [
+    "inline-reach-not-collected"
+  ]
+}

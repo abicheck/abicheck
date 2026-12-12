@@ -88,6 +88,18 @@ does not cover this shape.
 ## Remaining coverage
 
 The witness covers accessible methods of the compiler-selected base for
-supported defaults. Coverage of non-default specializations and indirect
-calls from arbitrary template bodies requires separate compiler evidence.
-Owner: `policy/public_template_instantiations.py`, `extract/headers/`.
+supported defaults. Coverage of non-default specializations still requires
+separate compiler evidence: a call to an inherited member of a dependent
+base (`set_cluster_count_impl(v)` inside `descriptor<...>`) names no
+declaration until the template is instantiated, so the inline-reach
+collector records it as unresolved (scope note `inline-reach-partial`)
+rather than guessing the base.
+
+Internal exports reached from public inline bodies *other than* through a
+base (a free function, a member of a non-base helper template, a static data
+member, an internal-argument member template instantiation) are in contract
+on the clang frontend since ADR-049's 2026-12-12 amendment
+(`extract/headers/clang/inline_reach.py`). The castxml frontend sees no
+bodies: it keeps the earlier answer and reports `inline-reach-not-collected`.
+Owner: `policy/public_template_instantiations.py`, `policy/inline_reach_exports.py`,
+`extract/headers/`.

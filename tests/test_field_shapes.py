@@ -47,6 +47,7 @@ _KNOWN_KEYS = frozenset(
         "cxxflags",
         "parse_defines",
         "parse_includes",
+        "parse_frontend",
         "header_dir",
         "suppress",
         "old_generation",
@@ -90,6 +91,7 @@ def test_ground_truth_is_well_formed(shape: str) -> None:
     assert truth["depths"] and set(truth["depths"]) <= {"headers", "build", "source"}
     assert not (truth.get("live_compare") and truth.get("old_generation"))
     assert set(truth.get("platforms", ["linux"])) <= {"linux", "darwin", "win32"}
+    assert truth.get("parse_frontend", "clang") in {"clang", "castxml"}
     for rel in truth.get("related_tests", []):
         assert (Path(__file__).parent.parent / rel).is_file(), rel
     for side in ("v1", "v2"):
@@ -230,9 +232,11 @@ def _parse_args(shape: str, side: str, truth: dict, label: str = "") -> list[str
         args = ["-H", f"{label}{src / 'api.h'}", "-I", f"{label}{src}"]
     for inc in truth.get("parse_includes", []):
         args += ["-I", f"{label}{CORPUS / shape / inc}"]
-    if side == "v1" or not label:  # defines are shared by both sides
+    if side == "v1" or not label:  # defines and frontend are shared by both sides
         for d in truth.get("parse_defines", []):
             args += ["-D", d]
+        if frontend := truth.get("parse_frontend"):
+            args += ["--set", f"compile.frontend={frontend}"]
     return args
 
 
@@ -363,6 +367,8 @@ def test_field_shape_matches_ground_truth(shape: str, tmp_path: Path) -> None:
     platforms = truth.get("platforms")
     if platforms and not any(sys.platform.startswith(p) for p in platforms):
         pytest.skip(f"shape runs on {platforms} only")
+    if truth.get("parse_frontend") == "clang" and not shutil.which("clang++"):
+        pytest.skip("the shape parses with the clang frontend")
     old = _build_and_dump(shape, "v1", truth, tmp_path)
     new = _build_and_dump(shape, "v2", truth, tmp_path)
     if truth.get("old_generation"):
