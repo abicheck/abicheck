@@ -67,6 +67,10 @@ from abicheck.compare.surface_names import (
     strip_return_type,
 )
 from abicheck.compare.surface_reparam import is_reparam_successor, reparam_signatures
+from abicheck.compare.surface_typedef_scope import (
+    is_bare_typedef_index_collision,
+    library_typedef_leaves,
+)
 from abicheck.demangle import demangle
 from abicheck.model.change_catalog.assembled import REGISTRY
 from abicheck.model.change_catalog.dimensions import ChangeEntity
@@ -160,9 +164,6 @@ _TYPEDEF_NAME_MAPS = (
     "typedef_entity_ids",
     "extensions.abicheck.typedef_origins",
 )
-
-#: Typedef indexes keyed by the alias's bare (unqualified) name.
-_BARE_TYPEDEF_INDEXES = frozenset({"typedefs", "extensions.abicheck.typedef_origins"})
 
 #: Typedef indexes recorded for every alias the extractor saw, unfiltered
 #: by the library's declared typedef surface.
@@ -275,14 +276,47 @@ def finding_names(changes: Iterable[Any]) -> frozenset[str]:
     without scope matches any entity of that leaf name, because the
     finding carries nothing to tell those entities apart.
     """
+    return _finding_name_sets(changes)[0]
+
+
+def _finding_name_sets(
+    changes: Iterable[Any],
+) -> tuple[frozenset[str], frozenset[str]]:
+    """``(names, exact-only spellings)`` of a set of findings.
+
+    ``symbol`` and ``qualified_name`` spell one subject: when one is a less
+    qualified form of the other, the shorter spelling would match any scope
+    by name key, so it is kept only for an exact label match (an extern-C
+    ``dispatch`` still names the ELF symbol ``dispatch``). ``caused_by_type``
+    and every ``affected_symbols`` entry name entities of their own and are
+    all kept.
+    """
     names: set[str] = set()
+    exact: set[str] = set()
     for c in changes:
-        for value in (c.symbol, getattr(c, "qualified_name", None), c.caused_by_type):
-            if value:
-                names.add(str(value))
-        for sym in c.affected_symbols or ():
-            names.add(str(sym))
-    return frozenset(names)
+        subject = [str(v) for v in (c.symbol, getattr(c, "qualified_name", None)) if v]
+        kept = _most_qualified(subject)
+        names.update(kept)
+        exact.update(s for s in subject if s not in kept)
+        names.update(
+            str(v) for v in (c.caused_by_type, *(c.affected_symbols or ())) if v
+        )
+    return frozenset(names), frozenset(exact - names)
+
+
+def _most_qualified(spellings: list[str]) -> list[str]:
+    """*spellings* without one whose key is a proper suffix of another's.
+
+    A finding that gives both ``Widget`` and ``a::Widget`` names
+    ``a::Widget``; its bare spelling must not also explain ``b::Widget``.
+    """
+    keys = {s: name_key(s) for s in spellings}
+    longer = [k for k in keys.values() if k]
+    return [
+        s
+        for s, k in keys.items()
+        if not any(len(o) > len(k) and o[len(o) - len(k) :] == k for o in longer)
+    ]
 
 
 def _owner_of(label: str) -> str | None:
@@ -608,13 +642,7 @@ def _scope_reason(
     ):
         return "outside_public_surface"
     entry = _typedef_map_entry(diff)
-    if (
-        qualified_typedef_leaves is not None
-        and entry is not None
-        and entry[0] in _BARE_TYPEDEF_INDEXES
-        and "::" not in entry[1]
-        and entry[1] not in qualified_typedef_leaves
-    ):
+    if is_bare_typedef_index_collision(entry, qualified_typedef_leaves):
         return "bare_typedef_index_collision"
     return None
 
@@ -642,23 +670,6 @@ def _is_unexported_member_of_nonpublic_record(
     ):
         return False
     return any(name_key(o) in nonpublic_keys for o in owner_names(diff))
-
-
-def _library_typedef_leaves(
-    differences: list[SurfaceDifference], *, exclude_stdlib_namespaces: bool
-) -> frozenset[str]:
-    """Leaf names of the library aliases the qualified index changed."""
-    out: set[str] = set()
-    for diff in differences:
-        entry = _typedef_map_entry(diff)
-        if entry is None or entry[0] != "typedefs_qualified":
-            continue
-        if is_non_abi_surface_type(
-            entry[1], exclude_stdlib_namespaces=exclude_stdlib_namespaces
-        ):
-            continue
-        out.add(entry[1].rsplit("::", 1)[-1])
-    return frozenset(out)
 
 
 def _sentinel_successors(
@@ -716,7 +727,7 @@ def classify_coverage(
     instantiated; a removal of one, or of a member it owns, is out of
     scope."""
     change_list = list(changes)
-    named = finding_names(change_list)
+    named, exact_only = _finding_name_sets(change_list)
     named_keys = keys_of(named)
     record_keys = keys_of(record_finding_names(change_list))
     ctor_owner_keys = keys_of(o for o in (synthetic_ctor_owner(n) for n in named) if o)
@@ -729,8 +740,10 @@ def classify_coverage(
     # The bare index is judged against the qualified one only when the
     # qualified index moved at all: a snapshot without it says nothing.
     typedef_leaves = (
-        _library_typedef_leaves(
-            diff_list, exclude_stdlib_namespaces=exclude_stdlib_namespaces
+        library_typedef_leaves(
+            _typedef_map_entry,
+            diff_list,
+            exclude_stdlib_namespaces=exclude_stdlib_namespaces,
         )
         if any(
             (e := _typedef_map_entry(d)) is not None and e[0] == "typedefs_qualified"
@@ -743,6 +756,7 @@ def classify_coverage(
         entry = _typedef_map_entry(diff) if successors else None
         if (
             entity_names(diff) & named
+            or exact_only.intersection(diff.entity[2:])
             or (entry is not None and entry[1] in successors)
             or is_reparam_successor(diff, reparams)
         ) or any(

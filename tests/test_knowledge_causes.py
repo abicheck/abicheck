@@ -23,6 +23,7 @@ from abicheck.compare.knowledge_causes import (
     SHAPES,
     match_default_visibility_hidden,
     match_glibcxx_dual_abi,
+    match_rtti_dropped,
 )
 from abicheck.model.change import Change
 from abicheck.model.elf_facts import ElfMetadata
@@ -331,3 +332,59 @@ class TestVisibilityGroupingProperties:
     def test_one_symbol_reported_twice_is_still_one(self):
         recorded = [_change(ChangeKind.FUNC_VISIBILITY_CHANGED, "x")] * 2
         assert match_default_visibility_hidden(recorded) == []
+
+
+# --- rtti_dropped ------------------------------------------------------------
+
+#: What a release did to one class's Itanium special names, and which of
+#: them the comparison then reports removed.
+_CLASS_STATES = {
+    "kept": (),
+    "rtti_off": ("_ZTI", "_ZTS"),
+    "class_gone": ("_ZTI", "_ZTS", "_ZTV"),
+    "name_only": ("_ZTS",),
+}
+
+
+def _class_removals(states: dict[str, str]) -> list[Change]:
+    return [
+        _change(ChangeKind.VAR_REMOVED_ELF_ONLY, f"{prefix}{name}")
+        for name, state in states.items()
+        for prefix in _CLASS_STATES[state]
+    ]
+
+
+@pytest.mark.parametrize(
+    "combo",
+    list(itertools.product(_CLASS_STATES, repeat=3)),
+    ids=lambda c: "-".join(c),
+)
+def test_rtti_dropped_explains_typeinfo_lost_by_still_polymorphic_classes(combo):
+    """Exhaustive over three classes and four fates each. Oracle, read off the
+    fates: a class whose vtable is still exported but whose typeinfo left is
+    an RTTI loss; the cause fires iff some class lost its ``_ZTI`` that way,
+    and explains exactly the typeinfo removals of classes that kept their
+    vtable."""
+    states = dict(zip(("1A", "1B", "1C"), combo, strict=True))
+    groups = match_rtti_dropped(_class_removals(states))
+    fires = "rtti_off" in combo
+    assert len(groups) == int(fires)
+    if fires:
+        expected = {
+            f"{prefix}{name}"
+            for name, state in states.items()
+            if state in ("rtti_off", "name_only")
+            for prefix in _CLASS_STATES[state]
+        }
+        assert {c.symbol for c in groups[0]} == expected
+        assert groups[0][0].symbol.startswith("_ZTI")
+
+
+def test_rtti_dropped_ignores_imports_alone():
+    recorded = [
+        _change(
+            ChangeKind.IMPORTED_SYMBOL_REMOVED,
+            "_ZTVN10__cxxabiv117__class_type_infoE",
+        )
+    ]
+    assert match_rtti_dropped(recorded) == []
