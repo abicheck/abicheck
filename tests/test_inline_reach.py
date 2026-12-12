@@ -514,6 +514,57 @@ def test_library_headers_under_a_system_prefix_are_not_dependencies() -> None:
     assert _inline_reach(parser, "castxml") is None
 
 
+def test_a_chain_starting_at_an_unindexed_declaration_keeps_its_name() -> None:
+    """A redeclaration chain can start at a friend or block-scope declaration
+    the index does not hold (libstdc++'s ``make_exception_ptr``); the chain
+    still resolves through its indexed members instead of failing."""
+    friend = {
+        "kind": "FriendDecl",
+        "inner": [{"kind": "FunctionDecl", "id": "0xF", "name": "impl"}],
+    }
+    impl = _fn(
+        "0xI2", "impl", _body({"kind": "DeclRefExpr", "referencedDecl": {"id": "0xI"}})
+    )
+    impl["previousDecl"] = "0xF"
+    record = {"kind": "CXXRecordDecl", "id": "0xR", "name": "R", "inner": [friend]}
+    api = _fn(
+        "0xU", "api", _body({"kind": "DeclRefExpr", "referencedDecl": {"id": "0xF"}})
+    )
+    tree = {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            _targets(PUBLIC),
+            _ns("lib", record, _ns("detail", impl), api, file=PUBLIC),
+        ],
+    }
+    reach = collect_inline_reach(tree, _is_public, _is_system)
+    assert set(reach.reached) == {"lib::detail::impl"}
+
+
+def test_a_failed_collection_is_an_explicit_partial_fact(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    import abicheck.extract.header_ast_fields as fields
+
+    def broken(*_: object, **__: object) -> InlineReach:
+        raise KeyError("0xdead")
+
+    monkeypatch.setattr(fields, "collect_inline_reach", broken)
+    parser = SimpleNamespace(
+        _root={"kind": "TranslationUnitDecl"},
+        _is_cxx=True,
+        _have_public_set=True,
+        _pub_header_segs=[("inc", "api.h")],
+        _pub_dir_segs=[],
+    )
+    reach = fields._inline_reach(parser, "clang")
+    assert reach is not None and reach.reached == {}
+    assert not reach.complete
+    assert reach.unresolved[0].startswith("<inline-reach collection failed")
+
+
 def test_header_observation_cache_rejects_a_malformed_inline_reach() -> None:
     from abicheck.storage.header_observation_cache import _decode, _encode
 

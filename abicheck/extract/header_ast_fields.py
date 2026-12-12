@@ -371,9 +371,14 @@ def _inline_reach(parser: object, producer: str) -> InlineReach | None:
             for root in own_roots
         )
 
-    return collect_inline_reach(
-        root, lambda file: origin(file) is ScopeOrigin.PUBLIC_HEADER, is_dependency
-    )
+    try:
+        return collect_inline_reach(
+            root, lambda file: origin(file) is ScopeOrigin.PUBLIC_HEADER, is_dependency
+        )
+    except (KeyError, TypeError, ValueError, RecursionError) as exc:
+        # A failed collection is an explicit partial fact, never an empty
+        # complete one, and never aborts the header parse it rides on.
+        return InlineReach(unresolved=(f"<inline-reach collection failed: {exc!r}>",))
 
 
 def _castxml_witnessed_base_members(

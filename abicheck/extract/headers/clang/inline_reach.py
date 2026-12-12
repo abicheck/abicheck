@@ -253,6 +253,12 @@ class _Index:
                 self.canonical(i) for i in inner
             )
         self.patterns = patterns
+        # A chain can start at a declaration this index does not hold (a
+        # friend declaration, a block-scope one); its name comes from any
+        # indexed member of the chain.
+        self.chain_names: dict[str, str] = {}
+        for ident, name in self.names.items():
+            self.chain_names.setdefault(self.canonical(ident), name)
 
 
 class _SourceReader:
@@ -384,16 +390,18 @@ class _Collector:
         """The declaration IDs *body* odr-uses."""
         start, scope, nodes = body
         found: set[str] = set()
-        names = self.index.names
-        by_name = self.index.ids_by_name
+        index = self.index
+        by_name = index.ids_by_name
 
         def take(ident: object) -> None:
-            if isinstance(ident, str) and ident in names:
-                found.add(ident)
+            if isinstance(ident, str):
+                chain = index.canonical(ident)
+                if chain in index.chain_names:
+                    found.add(chain)
 
         def take_name(name: str | None) -> None:
             if name is not None:
-                found.update(by_name.get(name, ()))
+                found.update(index.canonical(i) for i in by_name.get(name, ()))
 
         def walk(node: _Node, file: str) -> str:
             file = _loc_file(node, file)
@@ -474,13 +482,19 @@ def collect_inline_reach(
     index.finish()
     collector = _Collector(index, _SourceReader(read_source))
 
+    names = index.chain_names
+
     def root_of(ident: str) -> bool:
-        name = index.names[ident]
-        return not _is_internal(name) and any(
-            file and is_public_header(file) for file, _, _ in index.bodies[ident]
+        name = names.get(ident)
+        return (
+            name is not None
+            and not _is_internal(name)
+            and any(
+                file and is_public_header(file) for file, _, _ in index.bodies[ident]
+            )
         )
 
-    roots = sorted((index.names[i], i) for i in index.bodies if root_of(i))
+    roots = sorted((names[i], i) for i in index.bodies if root_of(i))
     reached: dict[str, str] = {}
     followed: set[str] = set()
     queue: list[tuple[str, str]] = [(ident, name) for name, ident in roots]
@@ -491,9 +505,9 @@ def collect_inline_reach(
         followed.add(ident)
         targets: set[str] = set()
         for body in index.bodies.get(ident, ()):
-            targets |= {index.canonical(t) for t in collector.references(body)}
-        for target in sorted(targets, key=lambda t: (index.names[t], t)):
-            name = index.names[target]
+            targets |= collector.references(body)
+        for target in sorted(targets, key=lambda t: (names[t], t)):
+            name = names[target]
             if _skipped_target(name):
                 continue
             decl_file = index.files.get(name, "")
