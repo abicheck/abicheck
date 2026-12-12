@@ -341,3 +341,122 @@ def test_artifact_name_must_be_exact(bad: str) -> None:
         ],
     )
     assert result.exit_code == 2
+
+
+# ── in-process: the resolver and the CLI commands ──────────────────────────
+
+_BASE = "b" * 40
+
+
+def _cli(
+    tmp_path: Path, artifacts: list[Any], runs: list[Any]
+) -> tuple[int, dict[str, str]]:
+    a, r, out = tmp_path / "a.json", tmp_path / "r.json", tmp_path / "out"
+    a.write_text(json.dumps(artifacts))
+    r.write_text(json.dumps({"workflow_runs": runs}))
+    result = CliRunner().invoke(
+        action_cli,
+        [
+            "resolve-base-artifact",
+            str(a),
+            str(r),
+            "--repository",
+            "o/r",
+            "--workflow",
+            _WF,
+            "--branch",
+            "main",
+            "--base-sha",
+            _BASE,
+            "--artifact-name",
+            _NAME,
+            "--github-output",
+            str(out),
+        ],
+    )
+    fields = dict(line.partition("=")[::2] for line in out.read_text().splitlines())
+    return result.exit_code, fields
+
+
+@pytest.mark.parametrize(
+    ("status", "conclusion", "exit_code", "outcome"),
+    [
+        ("completed", "success", 0, "resolved"),
+        ("in_progress", "", 0, "resolved"),  # uploaded before the tests finish
+        ("completed", "failure", 3, "base_failed"),
+        ("completed", "cancelled", 3, "base_failed"),
+    ],
+)
+def test_cli_resolve_base_artifact(
+    tmp_path: Path, status: str, conclusion: str, exit_code: int, outcome: str
+) -> None:
+    code, fields = _cli(
+        tmp_path,
+        [_art(7, 70)],
+        [_producer(70, _BASE, status=status, conclusion=conclusion)],
+    )
+    assert (code, fields["outcome"]) == (exit_code, outcome)
+    if outcome == "resolved":
+        assert (fields["artifact-id"], fields["run-id"]) == ("7", "70")
+        assert fields["message"].startswith(
+            f"Using artifact `{_NAME}` built from `main@bbbbbbb`"
+        )
+    else:
+        assert fields["artifact-id"] == ""
+
+
+def test_snapshot_lookup_still_needs_a_finished_run(tmp_path: Path) -> None:
+    """accept_in_progress is the base-artifact rule only: fetch-main-snapshot's
+    resolver keeps refusing an in-progress run's upload."""
+    from abicheck.frontends.action.main_snapshot import (
+        SnapshotExpectation,
+        resolve_snapshot,
+    )
+
+    expected = SnapshotExpectation("o/r", _WF, "main", _BASE, _NAME)
+    rows = [_art(7, 70)]
+    runs = [_producer(70, _BASE, status="in_progress", conclusion="")]
+    assert resolve_snapshot(rows, runs, expected).outcome is DeltaOutcome.BASE_PENDING
+    assert (
+        resolve_snapshot(rows, runs, expected, accept_in_progress=True).outcome
+        is DeltaOutcome.RESOLVED
+    )
+
+
+@pytest.mark.parametrize("outcome", ["download_failed", "base_pending"])
+def test_cli_base_artifact_message(outcome: str) -> None:
+    result = CliRunner().invoke(
+        action_cli,
+        [
+            "base-artifact-message",
+            "--outcome",
+            outcome,
+            "--artifact-name",
+            _NAME,
+            "--workflow",
+            _WF,
+            "--base-sha",
+            _BASE,
+            "--run-id",
+            "70",
+        ],
+    )
+    assert result.exit_code == 0
+    assert result.output.startswith("Base artifact unavailable:")
+    assert "build.yml" in result.output or "run 70" in result.output
+
+
+def test_cli_base_artifact_message_refuses_unknown() -> None:
+    result = CliRunner().invoke(
+        action_cli,
+        [
+            "base-artifact-message",
+            "--outcome",
+            "clean",
+            "--artifact-name",
+            _NAME,
+            "--workflow",
+            _WF,
+        ],
+    )
+    assert result.exit_code == 2
