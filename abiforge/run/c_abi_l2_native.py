@@ -37,6 +37,8 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "aggregate_return_class": ("type_field_type_changed", "Packet"),
     "aggregate_register_exhaustion": ("type_field_type_changed", "Packet"),
     "packed": ("type_alignment_changed", "Packet"),
+    "pack_struct_option": ("type_field_offset_changed", "Packet"),
+    "pack_enum_options": ("type_field_offset_changed", "Packet"),
     "zero_width_bit_field": ("type_field_offset_changed", "Packet"),
     "straddling_bit_field": ("type_field_offset_changed", "Packet"),
     "union": ("type_size_changed", "Packet"),
@@ -44,6 +46,7 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "flexible_matrix": ("flexible_array_member_changed", "Packet"),
     "flexible_callback": ("flexible_array_member_changed", "Packet"),
     "enum_width": ("enum_underlying_size_changed", "Packet"),
+    "short_enums_option": ("enum_underlying_size_changed", "Mode"),
     "c23_fixed_enum": ("enum_underlying_size_changed", "Packet"),
     "c23_typeof_unqual": ("func_return_changed", "entry"),
     "c23_typeof_expression": ("func_return_changed", "entry"),
@@ -83,6 +86,29 @@ _C23_FAMILIES = frozenset(
         "c23_typeof_unqual_expression",
     }
 )
+
+
+_OPTION_TRANSITIONS = {
+    "pack_struct_option": {
+        "control": ("-fpack-struct=8",),
+        "break": ("-fpack-struct=1",),
+    },
+    "short_enums_option": {
+        "control": ("-fno-short-enums",),
+        "break": ("-fshort-enums",),
+    },
+    "pack_enum_options": {
+        "control": ("-fpack-struct=8", "-fno-short-enums"),
+        "pack_only": ("-fpack-struct=1", "-fno-short-enums"),
+        "enum_only": ("-fpack-struct=8", "-fshort-enums"),
+        "break": ("-fpack-struct=1", "-fshort-enums"),
+    },
+}
+
+
+def compiler_options(family: str, variant: str) -> tuple[str, ...]:
+    """Flags applied to both the provider and its header parse."""
+    return _OPTION_TRANSITIONS.get(family, {}).get(variant, ())
 
 
 def language_standard(family: str) -> str:
@@ -540,6 +566,48 @@ def _elf_fixture(
     return None
 
 
+def _option_fixture(
+    family: str, changed: bool, _control: bool, _stable: str
+) -> Probe | None:
+    if family == "pack_struct_option":
+        return Probe(
+            "struct Packet { char tag; int value; };\nint entry(const struct Packet *);",
+            "int entry(const struct Packet *p) {\n"
+            "    const unsigned char *bytes = (const unsigned char *)p;\n"
+            "    return bytes[__builtin_offsetof(struct Packet, value)];\n"
+            "}\nint witness(void) { return __builtin_offsetof(struct Packet, value) == 4 ? 17 : 29; }",
+            client=(
+                "int main(void) {\n"
+                "    struct Packet packet = {.tag = 0, .value = 17};\n"
+                "    ((unsigned char *)&packet)[1] = 29;\n"
+                "    return entry(&packet);\n}\n"
+            ),
+        )
+    if family == "pack_enum_options":
+        return Probe(
+            "enum Mode { MODE_OFF = 0, MODE_ON = 127 };\n"
+            "struct Packet { unsigned char tag; enum Mode mode; unsigned int value; };\n"
+            "int entry(const struct Packet *);",
+            "int entry(const struct Packet *packet) { return packet->tag; }\n"
+            "int witness(void) {\n"
+            "    unsigned int width = sizeof(enum Mode);\n"
+            "    unsigned int offset = __builtin_offsetof(struct Packet, value);\n"
+            "    if (width == 4 && offset == 8) return 17;\n"
+            "    if (width == 4 && offset == 5) return 29;\n"
+            "    if (width == 1 && offset == 4) return 30;\n"
+            "    if (width == 1 && offset == 2) return 31;\n"
+            "    return 99;\n}\n",
+        )
+    if family == "short_enums_option":
+        return Probe(
+            "enum Mode { MODE_OFF = 0, MODE_ON = 127 };\nenum Mode entry(void);",
+            "enum Mode entry(void) { return MODE_ON; }\n"
+            "int witness(void) { return sizeof(enum Mode) == 1 ? 29 : 17; }",
+            ir_check=("entry", r"^define [^\n]*\bi8 @entry\(", changed),
+        )
+    return None
+
+
 def _fixture(family: str, changed: bool, control: bool) -> Probe:
     stable = "16 + 1" if control else "17"
     for build in (
@@ -547,6 +615,7 @@ def _fixture(family: str, changed: bool, control: bool) -> Probe:
         _layout_fixture,
         _typeof_fixture,
         _declaration_fixture,
+        _option_fixture,
         _elf_fixture,
     ):
         if probe := build(family, changed, control, stable):
@@ -570,6 +639,7 @@ def build_native(folder: Path, family: str, variant: str, cc: str) -> Probe:
             "-shared",
             "-fPIC",
             "-s",
+            *compiler_options(family, variant),
             "api.c",
             *probe.flags,
             "-o",
@@ -581,7 +651,9 @@ def build_native(folder: Path, family: str, variant: str, cc: str) -> Probe:
     return probe
 
 
-def check_lowering(folder: Path, family: str, cc: str, probe: Probe) -> str | None:
+def check_lowering(
+    folder: Path, family: str, variant: str, cc: str, probe: Probe
+) -> str | None:
     if probe.ir_check is None:
         return None
     name, pattern, expected = probe.ir_check
@@ -591,6 +663,7 @@ def check_lowering(folder: Path, family: str, cc: str, probe: Probe) -> str | No
             f"-std={language_standard(family)}",
             "-S",
             "-emit-llvm",
+            *compiler_options(family, variant),
             "api.c",
             "-o",
             "-",

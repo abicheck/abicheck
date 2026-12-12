@@ -2687,6 +2687,7 @@ endianness to agree.
 | C23 fixed enum types and expression-based `typeof` and `typeof_unqual` returns | Explicit enum size and LLVM return lowering. An unchanged operand expression whose underlying type changes is paired with a direct, equivalent type spelling. |
 | Same-size aggregate classification and integer register exhaustion | Clang lowering of INTEGER/SSE versus INTEGER/INTEGER argument and return values. With five prior integer arguments, the latter aggregate goes to memory. |
 | Packed records, unions, enum representation, flexible arrays and flexible matrices | Compiler-measured field offset, aggregate size, enum width and element stride |
+| `-fpack-struct=1` and `-fshort-enums` with identical public headers | A frozen client observes the field offset after packing. Clang reports an eight-bit enum return and the runtime witness measures the enum width. The four packing and short-enum combinations measure both enum width and record offset. ABI-equivalent explicit options serve as controls. |
 | Array parameters, pointer-to-array returns, exported arrays, atomic qualifiers and TLS objects | Array index stride and object extent, equivalent adjusted parameters, declared object alignment, atomic LLVM load, and TLS object size |
 | ELF version nodes, export visibility, weak binding and IFUNC | The old client is rejected by the loader for the removed version or hidden export. A resolver returning the same C implementation preserves the client result. Changing the sole function provider to weak preserves the call and produces a binding finding. |
 
@@ -2694,7 +2695,10 @@ Pass each side's shipped headers to L2, including dependency headers that
 define types the public contract promises. Preserve the consumer target,
 language mode, include search order and ABI-affecting defines/options with
 the snapshot. `--follow-deps` separately follows loader edges and checks
-import resolution. Comparing every dependency member's ABI requires its own
+import resolution. For compiler-option transitions, the campaign compares two
+saved snapshots and replays each operand live against the other snapshot.
+This preserves each side's flags because the inline CLI compile context
+applies to the invocation. Comparing every dependency member's ABI requires its own
 headers and binaries or a release comparison that includes those members.
 The default header scope retains directly referenced system types.
 Use `--include-system-declarations` symmetrically when deep changes in

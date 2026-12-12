@@ -20,6 +20,7 @@ from abiforge.run.c_abi_l2_native import (
     NATIVE_FINDINGS,
     build_native,
     check_lowering,
+    compiler_options,
     language_standard,
 )
 
@@ -29,6 +30,7 @@ FAMILIES = {
     "dependency_record": ("private_layout", "field_order"),
     "go_bridge": ("private_layout", "argument_width"),
     **dict.fromkeys(NATIVE_FINDINGS, ("control", "break")),
+    "pack_enum_options": ("control", "pack_only", "enum_only", "break"),
 }
 _C_LINKAGE = """#ifdef __cplusplus
 extern "C" {
@@ -53,6 +55,12 @@ _EXPECTED = {
     ("dependency_record", "field_order"): {("type_field_offset_changed", "Packet")},
     ("go_bridge", "argument_width"): {("func_params_changed", "bridge_value")},
     **{(family, "break"): {finding} for family, finding in NATIVE_FINDINGS.items()},
+    ("pack_enum_options", "pack_only"): {("type_field_offset_changed", "Packet")},
+    ("pack_enum_options", "enum_only"): {("enum_underlying_size_changed", "Mode")},
+    ("pack_enum_options", "break"): {
+        ("type_field_offset_changed", "Packet"),
+        ("enum_underlying_size_changed", "Mode"),
+    },
 }
 
 
@@ -339,7 +347,7 @@ def _build_case(
 ) -> tuple[str, str | None]:
     if family in NATIVE_FINDINGS:
         probe = build_native(folder, family, variant, cc)
-        return probe.client, check_lowering(folder, family, cc, probe)
+        return probe.client, check_lowering(folder, family, variant, cc, probe)
     if family == "callback_object":
         return _build_callback(folder, variant, cc), None
     if family == "bit_field":
@@ -363,7 +371,11 @@ def _client_witness(
         check=False,
     )
     witness: dict[str, object] = {"client_exit": result.returncode}
-    expected = 29 if verdict == "BREAKING" else 17
+    layout_exits = {
+        ("pack_enum_options", "enum_only"): 30,
+        ("pack_enum_options", "break"): 31,
+    }
+    expected = layout_exits.get((family, variant), 29 if verdict == "BREAKING" else 17)
     loader_failures = {
         "symbol_version": (1, "WITNESS_1"),
         "visibility": (127, "undefined symbol: entry"),
@@ -380,15 +392,21 @@ def _client_witness(
     return witness
 
 
+def _header_options(options: tuple[str, ...]) -> list[str]:
+    return ["--set", f"compile.options={json.dumps(options)}"] if options else []
+
+
 def _capture_case(
     folder: Path, family: str, config: list[str], deps: list[str]
 ) -> Path:
     snapshot = folder / "snapshot.json"
+    options = compiler_options(family, folder.name)
     _cli(
         "dump",
         folder / "libbridge.so",
         *_operand_args(folder, family),
         *config,
+        *_header_options(options),
         *deps,
         "-o",
         snapshot,
@@ -408,7 +426,43 @@ def _capture_case(
         raise ValueError(
             f"{snapshot}: ELF and headers must establish the Linux x86-64 LP64 profile"
         )
+    recorded_options = iter(captured.ast_compile_args)
+    if not all(option in recorded_options for option in options):
+        raise ValueError(f"{snapshot}: header parse did not retain {options}")
     return snapshot
+
+
+def _check_live_options(
+    folder: Path,
+    baseline: Path,
+    family: str,
+    snapshot: Path,
+    config: list[str],
+    verdict: str,
+    required: set[tuple[str, str]],
+    stored: set[tuple[str, str]],
+) -> None:
+    # The CLI's compile context applies to the invocation. Use each binary
+    # once as the live side without applying its flags to the other side.
+    for side, operand, other in (
+        ("old", baseline, snapshot),
+        ("new", folder, baseline / "snapshot.json"),
+    ):
+        live_binary = operand / "libbridge.so"
+        pair = [live_binary, other] if side == "old" else [other, live_binary]
+        live = _check_report(
+            folder / f"report-live-{side}.json",
+            verdict,
+            required,
+            [
+                *pair,
+                *_operand_args(operand, family, f"{side}="),
+                *config,
+                *_header_options(compiler_options(family, operand.name)),
+            ],
+        )
+        if live != stored:
+            raise ValueError(f"{folder}: live {side} and stored findings differ")
 
 
 def _compare_case(
@@ -427,6 +481,12 @@ def _compare_case(
         required,
         [baseline / "snapshot.json", snapshot],
     )
+    options = compiler_options(family, folder.name)
+    if options:
+        _check_live_options(
+            folder, baseline, family, snapshot, config, verdict, required, stored
+        )
+        return sorted(stored)
     live = _check_report(
         folder / "report-live.json",
         verdict,
@@ -463,6 +523,17 @@ def _replay_with_unchanged_bridge(
         return _client_witness(exe, runtime, "dependency_record", variant, verdict)
 
 
+def _option_witness(folder: Path, baseline: Path, family: str) -> dict[str, object]:
+    options = compiler_options(family, folder.name)
+    if not options:
+        return {}
+    if (folder / "api.h").read_bytes() != (baseline / "api.h").read_bytes():
+        raise ValueError(
+            f"{folder}: a compiler-option witness must retain the original header"
+        )
+    return {"compiler_options": options}
+
+
 def _run_family(
     out: Path, frontend: str, family: str, cc: str, cxx: str, go: str
 ) -> dict[str, object]:
@@ -497,6 +568,7 @@ def _run_family(
         witness: dict[str, object] = {"language_standard": standard}
         if lowering:
             witness["llvm_definition"] = lowering
+        witness.update(_option_witness(folder, baseline, family))
         if family == "callback_object":
             provider_cc = _callback_convention(folder, cc, "api.c", call=False)
             if _callback_convention(
