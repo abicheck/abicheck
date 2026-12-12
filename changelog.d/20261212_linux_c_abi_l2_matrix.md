@@ -9,7 +9,8 @@
 - Retyping a retained flexible array member now reports a field ABI change
   even when the fixed-size record layout stays the same.
 - Flexible arrays of C callback pointers now retain their element signature
-  and recognize equivalent unspecified and GNU zero bounds.
+  and recognize equivalent unspecified and GNU zero bounds. Renaming the
+  member keeps an element signature change visible.
 - L2 resolves direct C23 `typeof` and `typeof_unqual` expressions in
   returns, parameters, fields and exported objects. It detects changes to the
   resolved type even when the expression text stays the same. Nested pointer
@@ -28,4 +29,5 @@
   reachable record field, including through typedef chains.
 - On SysV x86-64, comparisons with `--follow-deps` report when a provider
   drops a mandatory GNU version that a retained import still requires.
-  This includes weak bindings and sectionless transitive dependencies.
+  This includes weak bindings, sectionless transitive dependencies, and a
+  provider reached through the requested name with a different SONAME.

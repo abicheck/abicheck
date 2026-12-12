@@ -44,6 +44,8 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
     tools = {"clang", frontend}
     if family == "dependency_record":
         tools.add("c++")
+    if family == "dependency_weak_version":
+        tools.add("readelf")
     if family == "fortran_bridge":
         tools.add("gfortran")
     for tool in tools:

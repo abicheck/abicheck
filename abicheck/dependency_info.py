@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from .model import AbiSnapshot
-    from .workflows.elf_dependency_resolver import DependencyGraph, ResolvedDSO
+    from .workflows.elf_dependency_resolver import DependencyGraph
     from .workflows.request_inputs import InputSpec
     from .workflows.service_requests import CompareRequest
 
@@ -44,10 +44,6 @@ if TYPE_CHECKING:
 def _versioned_imports(graph: DependencyGraph) -> list[dict[str, str]]:
     """Check mandatory version requirements against their DT_NEEDED providers."""
     consumers = Counter(node.soname for node in graph.nodes.values())
-    providers: dict[str, list[ResolvedDSO]] = {}
-    for consumer_key, provider_key in graph.edges:
-        if provider_node := graph.nodes.get(provider_key):
-            providers.setdefault(consumer_key, []).append(provider_node)
 
     checks: set[tuple[str, str, str, str, str]] = set()
     for key, consumer in graph.nodes.items():
@@ -64,14 +60,11 @@ def _versioned_imports(graph: DependencyGraph) -> list[dict[str, str]]:
                 or (soname, version) not in metadata.strong_version_needs
             ):
                 continue
-            peers = [
-                node.elf_metadata
-                for node in providers.get(key, ())
-                if soname in {node.soname, node.path.name}
-            ]
-            if len(peers) != 1:
-                continue
-            provider = peers[0]
+            provider_key = graph.requested_providers.get((key, soname))
+            provider_node = (
+                graph.nodes.get(provider_key) if provider_key is not None else None
+            )
+            provider = provider_node.elf_metadata if provider_node is not None else None
             if (
                 provider is None
                 or provider.export_read is not ExportReadState.COMPLETE

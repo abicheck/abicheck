@@ -70,6 +70,13 @@ class DependencyGraph:
         default_factory=list
     )  # (consumer_path, missing_soname)
 
+    requested_providers: dict[tuple[str, str], str] = field(default_factory=dict)
+
+    def link(self, consumer: str, requested: str, provider: str) -> None:
+        """Keep the original DT_NEEDED name alongside the canonical edge."""
+        self.edges.append((consumer, provider))
+        self.requested_providers[consumer, requested] = provider
+
     @property
     def node_count(self) -> int:
         return len(self.nodes)
@@ -163,6 +170,7 @@ def resolve_dependencies(
     root_path, root_key, root_soname, default_dirs, platform_token, lib_token = seed
 
     visited_sonames: set[str] = {root_soname, root_path.name}
+    resolved_sonames = dict.fromkeys(visited_sonames, root_key)
     queue: deque[tuple[str, str | None, int]] = deque()
     root_node = graph.nodes[root_key]
     for needed in root_node.needed:
@@ -183,9 +191,11 @@ def resolve_dependencies(
         soname, requester_path, depth = queue.popleft()
 
         if soname in visited_sonames:
-            resolved_key = _find_resolved_key(graph, soname)
+            resolved_key = resolved_sonames.get(soname) or _find_resolved_key(
+                graph, soname
+            )
             if resolved_key and requester_path:
-                graph.edges.append((requester_path, resolved_key))
+                graph.link(requester_path, soname, resolved_key)
             continue
 
         visited_sonames.add(soname)
@@ -213,10 +223,11 @@ def resolve_dependencies(
 
         resolved_path, reason = resolved
         resolved_key = str(resolved_path)
+        resolved_sonames[soname] = resolved_key
 
         if resolved_key in graph.nodes:
             if requester_path:
-                graph.edges.append((requester_path, resolved_key))
+                graph.link(requester_path, soname, resolved_key)
             continue
 
         _register_resolved_dso(
@@ -265,7 +276,7 @@ def _register_resolved_dso(
     )
     graph.nodes[resolved_key] = node
     if requester_path:
-        graph.edges.append((requester_path, resolved_key))
+        graph.link(requester_path, soname, resolved_key)
 
     # Propagate RPATH: merge with ancestor RPATHs.
     if meta.rpath and not meta.runpath:

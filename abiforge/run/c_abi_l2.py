@@ -15,6 +15,11 @@ import tempfile
 from pathlib import Path
 
 from abiforge.checkers.abicheck_readers import c_abi_profile, dependency_witness
+from abiforge.run.c_abi_l2_elf_versions import (
+    build_dependency_version,
+    remove_elf_section_table,
+    weak_version_witness,
+)
 from abiforge.run.c_abi_l2_fortran import build_fortran
 from abiforge.run.c_abi_l2_native import (
     NATIVE_COMPATIBLE,
@@ -27,11 +32,21 @@ from abiforge.run.c_abi_l2_native import (
     language_standard,
 )
 
+_VERSION_FAMILIES = frozenset({"dependency_version", "dependency_weak_version"})
+
+
 FAMILIES = {
     "callback_object": ("control", "explicit_default", "convention"),
     "bit_field": ("control", "field_order"),
     "dependency_record": ("private_layout", "field_order"),
-    "dependency_version": ("control", "unversioned", "break"),
+    "dependency_version": (
+        "control",
+        "unversioned",
+        "break",
+        "alias_control",
+        "alias_break",
+    ),
+    "dependency_weak_version": ("control", "break"),
     "go_bridge": ("private_layout", "argument_width"),
     "fortran_bridge": ("private_layout", "field_order"),
     **dict.fromkeys(NATIVE_FINDINGS, ("control", "break")),
@@ -60,6 +75,8 @@ _EXPECTED = {
     ("bit_field", "field_order"): {("type_field_offset_changed", "Packet")},
     ("dependency_record", "field_order"): {("type_field_offset_changed", "Packet")},
     ("dependency_version", "break"): {("imported_symbol_unprovided", "bias")},
+    ("dependency_version", "alias_break"): {("imported_symbol_unprovided", "bias")},
+    ("dependency_weak_version", "break"): {("imported_symbol_unprovided", "bias")},
     ("go_bridge", "argument_width"): {("func_params_changed", "bridge_value")},
     ("fortran_bridge", "field_order"): {("type_field_offset_changed", "packet")},
     **{(family, "break"): {finding} for family, finding in NATIVE_FINDINGS.items()},
@@ -183,59 +200,6 @@ def _build_dependency(folder: Path, variant: str, cxx: str) -> str:
     return _DEP_CLIENT
 
 
-def _build_dependency_version(folder: Path, variant: str, cc: str) -> str:
-    (folder / "api.h").write_text("int entry(void);\n")
-    if variant == "control":
-        body = (
-            "int bias_v1(void) { return 17; }\n"
-            "int bias_v2(void) { return 29; }\n"
-            '__asm__(".symver bias_v1,bias@BIAS_1");\n'
-            '__asm__(".symver bias_v2,bias@@BIAS_2");\n'
-        )
-        versions = "BIAS_1 {};\nBIAS_2 { global: bias; local: *; } BIAS_1;\n"
-    else:
-        body = "int bias(void) { return 17; }\n"
-        name = "BIAS_2" if variant == "break" else "BIAS_1"
-        versions = f"{name} {{ global: bias; local: *; }};\n"
-    (folder / "bias.c").write_text(body)
-    (folder / "bias.map").write_text(versions)
-    provider_flags = ["-Wl,-soname,libbias.so"]
-    if variant != "unversioned":
-        provider_flags.append("-Wl,--version-script=bias.map")
-    build = [cc, "-shared", "-fPIC", "-s"]
-    subprocess.run(
-        [*build, "bias.c", *provider_flags, "-o", "libbias.so"], cwd=folder, check=True
-    )
-    if variant == "old":
-        (folder / "codec.c").write_text(
-            "int bias(void);\nint codec(void) { return bias(); }\n"
-        )
-        (folder / "bridge.c").write_text(
-            '#include "api.h"\nint codec(void);\nint entry(void) { return codec(); }\n'
-        )
-        for source, library, dependency in (
-            ("codec.c", "libcodec.so", "-lbias"),
-            ("bridge.c", "libbridge.so", "-lcodec"),
-        ):
-            subprocess.run(
-                [
-                    *build,
-                    source,
-                    "-L.",
-                    dependency,
-                    "-Wl,-rpath,$ORIGIN",
-                    "-o",
-                    library,
-                ],
-                cwd=folder,
-                check=True,
-            )
-    else:
-        for library in ("libbridge.so", "libcodec.so"):
-            shutil.copyfile(folder.parent / "old" / library, folder / library)
-    return "int main(void) { return entry(); }\n"
-
-
 def _build_go(folder: Path, variant: str, cc: str, go: str) -> str:
     c_type = "long long" if variant == "argument_width" else "int"
     go_type = "C.longlong" if variant == "argument_width" else "C.int"
@@ -339,7 +303,9 @@ def _check_dependency_version(snapshot: Path, variant: str) -> list[dict[str, st
                 "provider": "libbias.so",
                 "symbol": "bias",
                 "version": "BIAS_1",
-                "status": "missing" if variant == "break" else "provided",
+                "status": "missing"
+                if variant in {"break", "alias_break"}
+                else "provided",
             }
         ]
     )
@@ -433,8 +399,10 @@ def _build_case(
         return _build_bit_field(folder, variant, cc), None
     if family == "dependency_record":
         return _build_dependency(folder, variant, cxx), None
-    if family == "dependency_version":
-        return _build_dependency_version(folder, variant, cc), None
+    if family in _VERSION_FAMILIES:
+        return build_dependency_version(
+            folder, variant, cc, weak_sectionless=family == "dependency_weak_version"
+        ), None
     if family == "fortran_bridge":
         return build_fortran(folder, variant, cc), None
     return _build_go(folder, variant, cc, go), None
@@ -461,11 +429,11 @@ def _client_witness(
     changed = verdict in {"BREAKING", "COMPATIBLE_WITH_RISK"}
     expected = layout_exits.get((family, variant), 29 if changed else 17)
     loader_failures = {
-        "dependency_version": (1, "version `BIAS_1' not found"),
+        **dict.fromkeys(_VERSION_FAMILIES, (1, "version `BIAS_1' not found")),
         "symbol_version": (1, "WITNESS_1"),
         "visibility": (127, "undefined symbol: entry"),
     }
-    if variant == "break" and family in loader_failures:
+    if variant in {"break", "alias_break"} and family in loader_failures:
         expected, message = loader_failures[family]
         if message not in result.stderr:
             raise ValueError(f"{folder}: expected loader failure: {result.stderr}")
@@ -637,7 +605,7 @@ def _run_family(
     baseline = exe.parent / "old"
     deps = (
         ["--follow-deps"]
-        if family in {"dependency_record", "dependency_version"}
+        if family == "dependency_record" or family in _VERSION_FAMILIES
         else []
     )
     rows: dict[str, object] = {}
@@ -652,6 +620,10 @@ def _run_family(
                 cwd=folder,
                 check=True,
             )
+            if family == "dependency_weak_version":
+                # Only the runtime fixture drops section headers. GNU ld
+                # needs them while linking the frozen client.
+                remove_elf_section_table(folder / "libcodec.so")
         required = _EXPECTED.get((family, variant), set())
         verdict = "NO_CHANGE"
         if required:
@@ -675,8 +647,10 @@ def _run_family(
             witness["provider_convention"] = "win64" if provider_cc else "sysv"
         witness.update(_client_witness(exe, folder, family, variant, verdict))
         snapshot = _capture_case(folder, family, config, deps)
-        if family == "dependency_version":
+        if family in _VERSION_FAMILIES:
             witness["version_imports"] = _check_dependency_version(snapshot, variant)
+        if family == "dependency_weak_version":
+            witness.update(weak_version_witness(folder / "libcodec.so"))
         if family == "dependency_record":
             witness["dependency"] = _check_dependency(snapshot)
             witness["dependency_members"] = _check_dependency_members(

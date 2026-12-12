@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Native Linux ELF witnesses for retained GNU version requirements."""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import struct
+import subprocess
+from pathlib import Path
+
+
+def remove_elf_section_table(binary: Path) -> None:
+    image = bytearray(binary.read_bytes())
+    if image[:6] != b"\x7fELF\x02\x01":
+        raise ValueError(f"{binary}: expected little-endian ELF64")
+    # The ELF64 loader uses program headers. Clear e_shoff, e_shentsize,
+    # e_shnum and e_shstrndx without moving any of the program data.
+    struct.pack_into("<Q", image, 40, 0)
+    struct.pack_into("<HHH", image, 58, 0, 0, 0)
+    binary.write_bytes(image)
+
+
+def weak_version_witness(binary: Path) -> dict[str, object]:
+    symbols = subprocess.check_output(
+        ["readelf", "-sDW", binary], text=True, env={**os.environ, "LC_ALL": "C"}
+    )
+    symbol = re.search(r"^.*\bWEAK\s+DEFAULT\s+UND\s+bias@BIAS_1\b.*$", symbols, re.M)
+    if symbol is None:
+        raise ValueError(f"{binary}: expected weak bias@BIAS_1 in the loader view")
+    image = binary.read_bytes()
+    if struct.unpack_from("<Q", image, 40)[0] != 0:
+        raise ValueError(f"{binary}: section table was retained")
+    return {"weak_import": symbol[0].strip(), "sectionless_intermediate": True}
+
+
+def build_dependency_version(
+    folder: Path, variant: str, cc: str, *, weak_sectionless: bool
+) -> str:
+    (folder / "api.h").write_text("int entry(void);\n")
+    breaks = variant in {"break", "alias_break"}
+    alias = variant in {"alias_control", "alias_break"}
+    if variant in {"control", "alias_control"}:
+        body = (
+            "int bias_v1(void) { return 17; }\n"
+            "int bias_v2(void) { return 29; }\n"
+            '__asm__(".symver bias_v1,bias@BIAS_1");\n'
+            '__asm__(".symver bias_v2,bias@@BIAS_2");\n'
+        )
+        versions = "BIAS_1 {};\nBIAS_2 { global: bias; local: *; } BIAS_1;\n"
+    else:
+        body = "int bias(void) { return 17; }\n"
+        name = "BIAS_2" if breaks else "BIAS_1"
+        versions = f"{name} {{ global: bias; local: *; }};\n"
+    (folder / "bias.c").write_text(body)
+    (folder / "bias.map").write_text(versions)
+    provider = "provider-file.so" if alias else "libbias.so"
+    soname = "libreplacement.so" if alias else "libbias.so"
+    provider_flags = [f"-Wl,-soname,{soname}"]
+    if variant != "unversioned":
+        provider_flags.append("-Wl,--version-script=bias.map")
+    build = [cc, "-shared", "-fPIC", "-s"]
+    subprocess.run(
+        [*build, "bias.c", *provider_flags, "-o", provider], cwd=folder, check=True
+    )
+    if alias:
+        link = folder / "libbias.so"
+        link.unlink(missing_ok=True)
+        link.symlink_to(provider)
+    if variant == "old":
+        binding = " __attribute__((weak))" if weak_sectionless else ""
+        call = "bias ? bias() : 99" if weak_sectionless else "bias()"
+        (folder / "codec.c").write_text(
+            f"int bias(void){binding};\nint codec(void) {{ return {call}; }}\n"
+        )
+        (folder / "bridge.c").write_text(
+            '#include "api.h"\nint codec(void);\nint entry(void) { return codec(); }\n'
+        )
+        codec_links = (
+            ["-Wl,--no-as-needed", "-lbias", "-Wl,--as-needed"]
+            if weak_sectionless
+            else ["-lbias"]
+        )
+        for source, library, dependency in (
+            ("codec.c", "libcodec.so", codec_links),
+            ("bridge.c", "libbridge.so", ["-lcodec"]),
+        ):
+            subprocess.run(
+                [
+                    *build,
+                    source,
+                    "-L.",
+                    *dependency,
+                    "-Wl,-rpath,$ORIGIN",
+                    "-o",
+                    library,
+                ],
+                cwd=folder,
+                check=True,
+            )
+    else:
+        for library in ("libbridge.so", "libcodec.so"):
+            shutil.copyfile(folder.parent / "old" / library, folder / library)
+    return "int main(void) { return entry(); }\n"

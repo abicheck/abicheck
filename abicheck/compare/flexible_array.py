@@ -3,15 +3,15 @@
 
 from __future__ import annotations
 
-from ..diff_helpers import make_change
-from ..model import RecordType, TypeField
-from ..model.c_array_declarators import (
+from abicheck.diff_helpers import make_change
+from abicheck.model.c_array_declarators import (
     flexible_array_element_spelling,
     is_flexible_array_member,
 )
-from ..model.change import Change
-from ..model.change_catalog.kinds import ChangeKind
-from ..name_classification import canonicalize_type_name
+from abicheck.model.change import Change
+from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.entities import RecordType, TypeField
+from abicheck.name_classification import canonicalize_type_name
 
 
 def flexible_element_type(field: TypeField) -> str | None:
@@ -79,5 +79,27 @@ def diff_flexible_array_member(
                     entity_id=t_old.entity_id or t_new.entity_id,
                 )
             )
+
+            # The general field matcher skips the two trailing flexible
+            # members when their names differ. An element retype still changes
+            # the ABI of clients indexing that tail at the retained offset.
+            if (
+                old_fam.name != new_fam.name
+                and old_fam.offset_bits is not None
+                and old_fam.offset_bits == new_fam.offset_bits
+            ):
+                changes.append(
+                    make_change(
+                        ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+                        symbol=name,
+                        name=name,
+                        detail=f"{old_fam.name} → {new_fam.name}",
+                        old=old_fam.type,
+                        new=new_fam.type,
+                        qualified_name=t_new.qualified_name or t_old.qualified_name,
+                        field_name=old_fam.name,
+                        entity_id=t_old.entity_id or t_new.entity_id,
+                    )
+                )
 
     return changes

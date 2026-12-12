@@ -363,12 +363,12 @@
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
       "abicheck/workflows/compare/resolve.py": "12f83b5ca7d61074267a3760865886bba9c9d2dad3cee3bc554914d982690685",
-      "abicheck/workflows/elf_dependency_resolver.py": "5620d7466559a16992d702c24e1f100fc6a7507628ee40263a367f9b4579a0ab"
+      "abicheck/workflows/elf_dependency_resolver.py": "14830b4261bc76726bc74df071198ff3bb6a95f0a8479ac1f7535d6601171ee7"
     },
-    "fingerprint": "c8b66593cb78e9134d32e7b330273437cfa1dc0389fffb4e8d3e44fd23e19553",
+    "fingerprint": "cda97488fb6a2a8b6981f35d721d92bf9f322d1f1dbe2167cfe84dff3e0d1b68",
     "generation": 9,
     "pending_release": true,
-    "reason": "Preserve main resolver semantics and resolve explicit ELF artifacts outside the sysroot."
+    "reason": "Retain each DT_NEEDED name and its canonical provider for mandatory ELF version checks."
   },
   "source": {
     "files": {

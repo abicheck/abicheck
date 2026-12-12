@@ -597,11 +597,11 @@ STEPS: tuple[Step, ...] = (
             _py("pytest", "tests/test_abiforge_c_abi_l2.py", "--tb=short"),
             frozenset({FULL}),
             env_defaults={
-                "ABICHECK_MIN_EXECUTED": "135",
+                "ABICHECK_MIN_EXECUTED": "139",
                 "ABICHECK_REQUIRE_C_ABI_L2": "1",
             },
             precondition=_need_linux_and_all_bins(
-                "clang", "c++", "castxml", "go", "gfortran", machine="x86_64"
+                "clang", "c++", "castxml", "go", "gfortran", "readelf", machine="x86_64"
             ),
             description="Linux C ABI witnesses through Clang and CastXML",
         ),

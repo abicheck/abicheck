@@ -42,6 +42,7 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "flexible_array": ("flexible_array_member_changed", "Packet"),
     "flexible_matrix": ("flexible_array_member_changed", "Packet"),
     "flexible_callback": ("flexible_array_member_changed", "Packet"),
+    "renamed_flexible_callback": ("type_field_type_changed", "Packet"),
     "enum_width": ("enum_underlying_size_changed", "Packet"),
     "short_enums_option": ("enum_underlying_size_changed", "Mode"),
     "plain_char_parameter_option": ("char_signedness_changed", "<char>"),
@@ -274,7 +275,12 @@ def _call_fixture(
             f"{decl} {{ return value > 0; }}\nint witness(void) {{ return {marker}; }}",
             ir_check=("entry", r"^define [^\n]*@entry\(float\b", changed),
         )
-    if family in {"callback_parameter", "callback_return", "flexible_callback"}:
+    if family in {
+        "callback_parameter",
+        "callback_return",
+        "flexible_callback",
+        "renamed_flexible_callback",
+    }:
         arg = "double" if changed else "int"
         if family == "callback_return":
             decl = f"int (*entry(void))({arg})"
@@ -289,11 +295,16 @@ def _call_fixture(
             lowering = ("entry", r"\bcall i32 %\w+\(double\b", changed)
         else:
             extent = "0" if control else ""
+            field = (
+                "entries"
+                if family == "renamed_flexible_callback" and (control or changed)
+                else "callbacks"
+            )
             header = (
-                f"struct Packet {{ int count; int (*callbacks[{extent}])({arg}); }};\n"
+                f"struct Packet {{ int count; int (*{field}[{extent}])({arg}); }};\n"
                 "int entry(const struct Packet *p);"
             )
-            body = "int entry(const struct Packet *p) { return p->callbacks[0](17); }"
+            body = f"int entry(const struct Packet *p) {{ return p->{field}[0](17); }}"
             lowering = ("entry", r"\bcall i32 %\w+\(double\b", changed)
         return Probe(
             header,

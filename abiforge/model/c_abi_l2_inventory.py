@@ -66,6 +66,7 @@ OBLIGATIONS = {
             "flexible_array",
             "flexible_matrix",
             "flexible_callback",
+            "renamed_flexible_callback",
         ),
         (
             "Allocation-unit changes across signedness and base-type boundaries",
@@ -141,7 +142,13 @@ OBLIGATIONS = {
     ),
     "dependency_boundary": Obligation(
         "ELF gABI Dynamic Linking, C23 6.2.2 and 6.2.7",
-        ("dependency_record", "dependency_version", "go_bridge", "fortran_bridge"),
+        (
+            "dependency_record",
+            "dependency_version",
+            "dependency_weak_version",
+            "go_bridge",
+            "fortran_bridge",
+        ),
         (
             "Changed providers, unversioned missing imports and missing shared objects",
             "Validate additional producer-generated C contracts against the exported ABI",
