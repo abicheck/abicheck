@@ -79,7 +79,7 @@ def reparam_signatures(changes: Iterable[Any]) -> frozenset[Signature]:
         if str(getattr(c.kind, "value", c.kind)) not in _REPARAM_KINDS:
             continue
         symbol, new = str(c.symbol or ""), getattr(c, "new_value", None)
-        text = demangle(symbol) if symbol.startswith("_Z") else None
+        text = demangle(symbol) if symbol else None
         if not text or text == symbol or not isinstance(new, str):
             continue
         old = _split(text)
@@ -97,7 +97,7 @@ def is_reparam_successor(
     if diff.entity[:2] not in _SYMBOL_SECTIONS or len(diff.entity) < 3:
         return False
     label = diff.entity[2]
-    text = demangle(label) if label.startswith("_Z") else None
+    text = demangle(label) if label else None
     if not text or text == label:
         return False
     return _split(text) in signatures

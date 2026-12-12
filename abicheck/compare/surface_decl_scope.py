@@ -92,7 +92,7 @@ def is_unemitted_inline_instantiation(diff: SurfaceDifference) -> bool:
     if _fact_value(record, "binary_exported_fact") is not False:
         return False
     label = diff.entity[2]
-    text = demangle(label) if label.startswith("_Z") else None
+    text = demangle(label) if label else None
     if not text or text == label:
         return False
     return any("<" in part for part in name_key(strip_return_type(text)))
