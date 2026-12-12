@@ -222,3 +222,41 @@ def test_sentinel_credit_never_reaches_a_same_named_non_typedef() -> None:
     sentinel = _change("typedef_version_sentinel", "png_libpng_version_1_6_58")
     covs = classify_coverage([successor, function], [sentinel])
     assert [c.rule for c in covs] == ["named", None]
+
+
+@pytest.mark.parametrize(
+    "diff",
+    [
+        # not a function record
+        SurfaceDifference(
+            ("declarations", "variables", "_ZN2ns4Impl1xE"),
+            "",
+            None,
+            {"binary_exported_fact": {"value": False}},
+        ),
+        # changed, not added or removed
+        SurfaceDifference(
+            ("declarations", "functions", "_ZN2ns4ImplC2Ev"),
+            "",
+            {"binary_exported_fact": {"value": False}},
+            {"binary_exported_fact": {"value": False}, "x": 1},
+        ),
+        # not a record
+        SurfaceDifference(
+            ("declarations", "functions", "_ZN2ns4ImplC2Ev"), "", None, "opaque"
+        ),
+    ],
+)
+def test_only_a_whole_added_or_removed_function_record_takes_the_member_rule(
+    diff: SurfaceDifference,
+) -> None:
+    cov = _cov(diff, nonpublic_types={"ns::Impl"})
+    assert cov.scope_reason != "outside_public_surface"
+
+
+def test_malformed_params_never_supply_an_owner_spelling() -> None:
+    diff = _generated("fmt::detail::buffer<char>")
+    record = {**diff.new, "params": ["junk", *diff.new["params"]]}
+    diff = SurfaceDifference(diff.entity, "", None, record)
+    change = _change("type_added", "fmt::detail::buffer<char>")
+    assert _cov(diff, change).rule == "owner"
