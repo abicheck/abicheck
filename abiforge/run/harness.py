@@ -25,7 +25,7 @@ from pathlib import Path
 
 from abiforge.checkers import abicheck as checker
 from abiforge.checkers.abicheck import CHECKER
-from abiforge.checkers.protocol import Judgement
+from abiforge.checkers.protocol import Judgement, SurfaceDiagnostic, SurfaceResidual
 from abiforge.model.config import (
     Config,
     Flags,
@@ -100,6 +100,7 @@ class Outcome:
     findings: tuple[str, ...] = ()
     #: Per-side debug evidence and dSYM presence; filled only for a failing cell.
     evidence: tuple[str, ...] = ()
+    surface_residual: SurfaceResidual | None = None
 
 
 def label_toolchain(label: str) -> Toolchain:
@@ -546,11 +547,19 @@ REFUSED = "REFUSED"
 
 
 def abicheck_judgement(
-    old: Built, new: Built, contract: str | None = None
+    old: Built,
+    new: Built,
+    contract: str | None = None,
+    *,
+    surface_diagnostic: SurfaceDiagnostic | None = None,
 ) -> Judgement:
     """The checker's judgement of the pair: verdict, kinds, disclosed kinds and
     structured findings, from the checker adapter; under *contract* (an
     operator's ``EditOp.contract``) when given."""
+    if surface_diagnostic is not None and sys.platform == "linux":
+        return CHECKER.judge_with_surface(
+            old.snapshot, new.snapshot, surface_diagnostic, contract=contract
+        )
     return CHECKER.judge(old.snapshot, new.snapshot, contract=contract)
 
 
@@ -565,26 +574,40 @@ def _no_oracle() -> ExecTruth:
 
 
 def run_operator(
-    op: EditOp, seed: Seed, config: Config | str, cache: BaselineCache, root: Path
+    op: EditOp,
+    seed: Seed,
+    config: Config | str,
+    cache: BaselineCache,
+    root: Path,
+    *,
+    surface_diagnostic: SurfaceDiagnostic | None = None,
 ) -> Outcome:
     """Build and compare one cell; check it against ``op.expect(config)``."""
     cfg = _as_config(seed, config)
     old = cache.get(seed, cfg)
     new = build_new(op, seed, cfg, root)
-    judgement = abicheck_judgement(old, new, op.contract)
+    judgement = abicheck_judgement(
+        old, new, op.contract, surface_diagnostic=surface_diagnostic
+    )
     # The same expectation run_cell judges by (facts, witnesses), without the
     # execution oracle: the failures are the expectation's problems either way.
     judged = judge_cell(op, seed, cfg, (old.so, new.so), judgement, _no_oracle)
     verdict, kinds = judgement.verdict, judgement.kinds
     failures = judged.reconciled.problems
     if not failures:
-        return Outcome(verdict=verdict, kinds=kinds, failures=failures)
+        return Outcome(
+            verdict=verdict,
+            kinds=kinds,
+            failures=failures,
+            surface_residual=judgement.surface_residual,
+        )
     return Outcome(
         verdict=verdict,
         kinds=kinds,
         failures=failures,
         findings=checker.function_findings(old.snapshot, new.snapshot),
         evidence=(_side_evidence("old", old), _side_evidence("new", new)),
+        surface_residual=judgement.surface_residual,
     )
 
 

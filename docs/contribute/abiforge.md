@@ -38,6 +38,24 @@ per-case JSON, compare `expected` and `produced`: both should contain
 A record marked `unavailable` identifies a missing prerequisite. A run
 marked `ran` records the observed verdict and the compiler configuration.
 
+Linux coverage receipts also include a `surface_residual` diagnostic for
+each compared edit. It counts total, explained, out-of-scope, and unexplained
+surface differences. The receipt includes scope reasons and the entity and
+field of each unexplained difference. These counts do not affect the
+checker verdict or the coverage floor.
+
+Run the Linux no-op control with the same output directory:
+
+```bash
+ABICHECK_EDIT_CORPUS_COVERAGE_DIR="$results" python -m pytest -q \
+  tests/test_abi_edit_corpus.py::test_surface_residual_noop_control
+python -m abiforge.coverage report "$results"
+```
+
+The control rebuilds and snapshots the unchanged seed independently. The
+report prints the observed count (expected zero), and the control receipt
+retains the entity and field of every difference if the count is nonzero.
+
 ## Interpret a campaign
 
 Each result applies to a seed, edit, toolchain and evidence configuration.
