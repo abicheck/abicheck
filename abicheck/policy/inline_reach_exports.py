@@ -45,6 +45,7 @@ __all__ = [
     "INLINE_REACH_NOT_COLLECTED",
     "INLINE_REACH_PARTIAL",
     "inline_reach_scope_note",
+    "inline_reach_scope_notes",
     "inline_reached_exports",
 ]
 
@@ -107,3 +108,14 @@ def inline_reach_scope_note(snap: AbiSnapshot, surface: PublicSurface) -> str | 
     if not any(_is_inline_reach_candidate(sym) for sym in outside):
         return None
     return INLINE_REACH_NOT_COLLECTED if reach is None else INLINE_REACH_PARTIAL
+
+
+def inline_reach_scope_notes(
+    *sides: tuple[AbiSnapshot, PublicSurface],
+) -> list[str]:
+    """The notes of :func:`inline_reach_scope_note` that apply, per side."""
+    return [
+        note
+        for snap, surface in sides
+        if (note := inline_reach_scope_note(snap, surface))
+    ]

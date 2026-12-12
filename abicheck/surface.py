@@ -80,7 +80,7 @@ from .policy.export_surface_changes import (
     keep_method_removal,
     public_rtti_access_loss,
 )
-from .policy.inline_reach_exports import inline_reach_scope_note
+from .policy.inline_reach_exports import inline_reach_scope_notes
 from .policy.public_surface_index import PublicSurface as PublicSurface
 from .policy.public_surface_query import PublicSurfaceQuery
 from .policy.scope_notes import SCOPE_NOTE_HEADER_ORIGIN_UNKNOWN
@@ -369,8 +369,8 @@ def surface_scope_confidence(
             c.surface_exclusion_reason == REASON_HEADER_ORIGIN_UNKNOWN for c in demoted
         ):
             _add(SCOPE_NOTE_HEADER_ORIGIN_UNKNOWN)
-        for snap, side in ((old, s_old), (new, s_new)):
-            _add(inline_reach_scope_note(snap, side))  # ADR-049 2026-12-12
+        for note in inline_reach_scope_notes((old, s_old), (new, s_new)):
+            _add(note)  # ADR-049 2026-12-12 inline-reach evidence gap
 
     return ("reduced" if notes else "high"), notes
 
