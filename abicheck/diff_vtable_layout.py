@@ -50,6 +50,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from .compare.native_record_layout import (
+    observed_virtual_base_change,
+    observed_vtable_changes,
+)
 from .compare.type_map_pair import TypeMap
 from .detector_registry import registry
 from .diff_helpers import build_type_map, lookup_matched_type, make_change
@@ -404,12 +408,19 @@ def _diff_vtable_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         n_bases = resolved_fact_value(n.bases_fact, [])
         o_virtual_bases = resolved_fact_value(o.virtual_bases_fact, [])
         n_virtual_bases = resolved_fact_value(n.virtual_bases_fact, [])
+        native_offsets, offset_change = observed_virtual_base_change(o, n)
+        if offset_change is not None:
+            changes.append(offset_change)
+        native_tables = observed_vtable_changes(o, n)
+        if native_tables is not None:
+            changes.extend(native_tables)
 
         # ── virtual_base_offset_changed ──────────────────────────────────────
         # A same-set reorder of virtual bases; not covered by the non-virtual
         # base_class_position_changed check.
         if (
-            len(o_virtual_bases) > 1
+            not native_offsets
+            and len(o_virtual_bases) > 1
             and set(o_virtual_bases) == set(n_virtual_bases)
             and o_virtual_bases != n_virtual_bases
         ):
@@ -439,7 +450,11 @@ def _diff_vtable_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         # residual asymmetric-capture case would need cross-CU completeness
         # tracking to resolve, and the *real* change (if any) is independently
         # reported on the base type itself.
-        if o_bases == n_bases and o_virtual_bases == n_virtual_bases:
+        if (
+            native_tables is None
+            and o_bases == n_bases
+            and o_virtual_bases == n_virtual_bases
+        ):
             og = _secondary_groups(
                 o,
                 old_types,
