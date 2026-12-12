@@ -601,6 +601,15 @@ def release_json_document(report: ReleaseReport) -> ReportDocument:
             ev.contract_coverage_exit_contribution
         )
         summary["contract_coverage_failure_count"] = ev.contract_coverage_failure_count
+        # Schema 3.5: one release resolves one configuration, so the first
+        # member's `contract.unresolved` block (value + source) is the run's.
+        unresolved = [
+            lib["contract_unresolved"]
+            for lib in library_results
+            if "contract_unresolved" in lib
+        ]
+        if unresolved:
+            summary["contract_unresolved"] = unresolved[0]
     if ev.env_matrix_source_sha256 is not None:
         # Computed once at release scope, so a release with zero completed
         # pairs still records a configured `deployment:` contract.
