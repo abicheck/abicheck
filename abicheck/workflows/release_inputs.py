@@ -571,10 +571,15 @@ def resolve_release_side(
     # `includes` by the caller -- survives a per-side value through
     # `includes` itself. It is still composed in explicitly because a caller
     # may pass it without having folded it in.
-    side_includes = compose_sided_paths(
-        list(includes) + list(config_includes), side_includes_only
-    )
-    side_includes.extend([*extra, *discover_include_roots(header_dir)])
+    # The package's own roots come first: an `#include <pkg/x.h>` must read
+    # this side's copy, never a same-named file under a shared --include.
+    side_includes = [
+        *extra,
+        *discover_include_roots(header_dir),
+        *compose_sided_paths(
+            list(includes) + list(config_includes), side_includes_only
+        ),
+    ]
     # ADR-065 S3: the declared component inventory, built from the members
     # this run selected out of a container it unpacked *in full*. Only a
     # live package operand has one -- a stored `ProjectSnapshot` side

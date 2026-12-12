@@ -19,6 +19,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..header_utils import iter_directory_headers
+
 
 def find_tar_include_root(root: Path) -> Path | None:
     """The ``include/`` search root of an unpacked binary tarball, or ``None``.
@@ -43,7 +45,13 @@ def find_tar_include_root(root: Path) -> Path | None:
     if len(tops) == 1 and tops[0].name != "usr":
         candidates.append(tops[0] / "include")
     for candidate in candidates:
-        if candidate.is_dir() and not candidate.is_symlink():
+        # An include/ with no recognised header (only a README, say) is no
+        # header tree: adding it would make the -H expansion reject the run.
+        if (
+            candidate.is_dir()
+            and not candidate.is_symlink()
+            and iter_directory_headers(candidate)
+        ):
             return candidate
     return None
 

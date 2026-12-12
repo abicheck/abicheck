@@ -38,6 +38,7 @@ def _tar(src: Path, out: Path) -> Path:
         (["pkg-1.0/include/sub/a.h"], "pkg-1.0/include"),
         (["a/include/a.h", "b/lib/x"], None),  # two roots: not regular
         (["pkg/lib/x"], None),  # no headers shipped
+        (["include/README", "lib/x"], None),  # include/ holds no header
         (["pkg/usr/include/a.h"], None),  # devel layouts: discover_include_roots
         (["pkg-1.0/include/a.h", "LICENSE"], "pkg-1.0/include"),  # root file ok
         (["usr/include/a.h", "usr/local/include/b.h"], None),  # usr/ is a prefix
@@ -152,8 +153,9 @@ def test_compare_two_tarballs_uses_nested_headers(
 
 @pytest.mark.parametrize("user_headers", [(), ("extra.h",)])
 @pytest.mark.parametrize("wrapped", [True, False])
+@pytest.mark.parametrize("readme_only", [False, True])
 def test_release_side_adds_tar_include_without_dropping_user_headers(
-    tmp_path: Path, user_headers: tuple[str, ...], wrapped: bool
+    tmp_path: Path, user_headers: tuple[str, ...], wrapped: bool, readme_only: bool
 ) -> None:
     """The discovered include/ is additive: every -H survives beside it, and it
     is a -I root. A devel package (header_dir set) keeps its replacement rule."""
@@ -170,7 +172,12 @@ def test_release_side_adds_tar_include_without_dropping_user_headers(
     src = tmp_path / "src"
     base = src / "pkg-1" if wrapped else src
     (base / "include" / "p").mkdir(parents=True)
-    (base / "include" / "p" / "a.h").write_text("int a(void);\n")
+    if readme_only:  # an include/ with no header is no header tree
+        (base / "include" / "p" / "README").write_text("docs\n")
+    else:
+        (base / "include" / "p" / "a.h").write_text("int a(void);\n")
+    shared = tmp_path / "shared"
+    shared.mkdir()
     archive = _tar(src, tmp_path / "p.tar.gz")
     hdrs = tuple(tmp_path / h for h in user_headers)
     for h in hdrs:
@@ -193,7 +200,7 @@ def test_release_side_adds_tar_include_without_dropping_user_headers(
         dso_only=False,
         headers=hdrs,
         side_headers_only=(),
-        includes=(),
+        includes=(shared,),
         side_includes_only=(),
         config_includes=(),
         extract_if_package=lambda p, d, v: extract_if_package(
@@ -205,10 +212,18 @@ def test_release_side_adds_tar_include_without_dropping_user_headers(
         is_elf_shared_object=_is_elf_shared_object,
     )
     inc = [p for p in side.includes if p.name == "include"]
-    assert len(inc) == 1 and (inc[0] / "p" / "a.h").is_file()
-    assert inc[0] in side.headers
     for h in hdrs:
         assert h in side.headers
+    assert shared in side.includes
+    if readme_only:
+        assert inc == []
+        assert list(side.headers) == list(hdrs)
+        return
+    assert len(inc) == 1 and (inc[0] / "p" / "a.h").is_file()
+    assert inc[0] in side.headers
+    # The package's own root precedes the shared --include: `<p/a.h>` must
+    # resolve to this side's copy.
+    assert side.includes.index(inc[0]) < side.includes.index(shared)
 
 
 def test_missing_root_has_no_include_root(tmp_path: Path) -> None:
