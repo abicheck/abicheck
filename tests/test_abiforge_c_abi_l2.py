@@ -41,9 +41,12 @@ def _need_tool(message: str) -> None:
 @pytest.mark.parametrize("frontend", ["clang", "castxml"])
 @pytest.mark.parametrize("family", tuple(FAMILIES))
 def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
-    for tool in {"clang", frontend} | (
-        {"c++"} if family == "dependency_record" else set()
-    ):
+    tools = {"clang", frontend}
+    if family == "dependency_record":
+        tools.add("c++")
+    if family == "fortran_bridge":
+        tools.add("gfortran")
+    for tool in tools:
         if not shutil.which(tool):
             _need_tool(f"requires {tool}")
     if family == "go_bridge":

@@ -590,7 +590,7 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
     _E(
         "long_double_abi_changed",
         _B,
-        impact="A function's `long double` parameter or return representation "
+        impact="A function's real or complex `long double` parameter or return representation "
         "changed — e.g. ppc64 migrating IBM double-double ↔ IEEE binary128, "
         "or `-mlong-double-64` shrinking 80-bit x87 to 64-bit. The source "
         "signature is unchanged, but the floating-point format differs, so "

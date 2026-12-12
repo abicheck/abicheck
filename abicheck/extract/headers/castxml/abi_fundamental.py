@@ -26,8 +26,8 @@ set of builtin names. The one name that depends on the target is a plain
 the same compiler and options the header parse used (``__CHAR_UNSIGNED__``).
 
 Native vector nodes carry element type, lane count, storage size and alignment.
-Legacy XML uses the Clang-derived vector spelling where available. Complex
-and bit-precise integers have no lossless encoding in this ABI fact.
+Legacy XML uses the Clang-derived spelling where available. On Linux AMD64
+LP64 the joined spelling also identifies complex long double.
 """
 
 from __future__ import annotations
@@ -43,6 +43,7 @@ from ....model.fact import Fact
 from ...builtin_abi import (
     builtin_encoding,
     plain_char_is_unsigned,
+    sysv_complex_long_double_fact,
     sysv_long_double_encoding,
 )
 from ..ast_config import _resolve_compiler_binary
@@ -168,6 +169,11 @@ def _fact_of(ctx: Any, type_id: str, depth: int) -> AbiFundamental | None:
         ):
             return AbiFundamental(element.encoding, size, align, int(lanes))
         return None
+    if tag == "Unimplemented" and el.get("type_class") == "Complex":
+        return sysv_complex_long_double_fact(
+            ctx.vector_spellings.get(type_id, ""),
+            getattr(ctx, "sysv_long_double_encoding", None),
+        )
     if tag == "Unimplemented" and el.get("type_class") in {"Vector", "ExtVector"}:
         return _vector_fact(ctx.vector_spellings.get(type_id), plain_char)
     return None

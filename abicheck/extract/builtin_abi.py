@@ -336,6 +336,34 @@ def _encoding(name: str, abi: BuiltinAbi) -> FundamentalEncoding | None:
     )
 
 
+_SYSV_COMPLEX_LONG_DOUBLE = {
+    FundamentalEncoding.FLOAT: (FundamentalEncoding.COMPLEX_BINARY64, 8),
+    FundamentalEncoding.X87_EXTENDED: (FundamentalEncoding.COMPLEX_X87, 16),
+    FundamentalEncoding.IEEE_BINARY128: (FundamentalEncoding.COMPLEX_BINARY128, 16),
+}
+
+
+def sysv_complex_long_double_fact(
+    spelling: str, encoding: FundamentalEncoding | None
+) -> AbiFundamental | None:
+    """A complex value has the layout of two adjacent real components.
+
+    The element size and alignment follow the compiler-selected AMD64 LP64
+    long double mode. The complex passing class is distinct from both arrays
+    and vectors.
+    """
+    if encoding is None or spelling not in {
+        "long double _Complex",
+        "_Complex long double",
+    }:
+        return None
+    layout = _SYSV_COMPLEX_LONG_DOUBLE.get(encoding)
+    if layout is None:
+        return None
+    complex_encoding, component_bytes = layout
+    return AbiFundamental(complex_encoding, 2 * component_bytes, component_bytes)
+
+
 def _scalar(name: str, abi: BuiltinAbi) -> AbiFundamental | None:
     encoding = _encoding(name, abi)
     layout = abi.layout.get(name)
@@ -457,7 +485,9 @@ def builtin_type_fact(
             )
         )
     else:
-        fact = _scalar(text, abi)
+        fact = _scalar(text, abi) or sysv_complex_long_double_fact(
+            text, abi.sysv_long_double_encoding
+        )
     return None if fact is None else Fact.present(fact)
 
 

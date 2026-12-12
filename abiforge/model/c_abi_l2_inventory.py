@@ -27,8 +27,12 @@ OBLIGATIONS = {
             "long_double",
             "long_double_option",
             "long_double_binary128_option",
+            "complex_long_double_option",
+            "complex_long_double_binary128_option",
             "float128_typedef",
             "bit_precise",
+            "bit_precise_eightbytes",
+            "bit_precise_same_storage",
             "vector",
             "enum_width",
             "short_enums_option",
@@ -44,7 +48,7 @@ OBLIGATIONS = {
         (
             "Signed and unsigned boundary values in parameters and returns",
             "Plain char signedness through arrays and callbacks",
-            "Bit-precise integers across eightbytes",
+            "Bit-precise integers in mixed aggregates and variadic calls",
             "Extended floating-point formats through nested aggregates, arrays and callbacks",
             "ISA-dependent vector widths in registers and memory",
         ),
@@ -137,7 +141,7 @@ OBLIGATIONS = {
     ),
     "dependency_boundary": Obligation(
         "ELF gABI Dynamic Linking, C23 6.2.2 and 6.2.7",
-        ("dependency_record", "dependency_version", "go_bridge"),
+        ("dependency_record", "dependency_version", "go_bridge", "fortran_bridge"),
         (
             "Changed providers, unversioned missing imports and missing shared objects",
             "Validate additional producer-generated C contracts against the exported ABI",

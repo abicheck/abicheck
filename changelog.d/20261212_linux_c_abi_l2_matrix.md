@@ -2,7 +2,9 @@
 
 - Linux x86-64 L2 detects changes to public C `long double` parameters and
   returns caused by storage-width or floating-point mode options. Header
-  facts distinguish padded x87 and IEEE binary128 types of equal size.
+  facts distinguish padded x87 and IEEE binary128 types of equal size. The
+  same check covers complex long double parameters and returns, whose calling
+  convention differs from a real scalar.
 
 - Retyping a retained flexible array member now reports a field ABI change
   even when the fixed-size record layout stays the same.

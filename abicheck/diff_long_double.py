@@ -37,7 +37,7 @@ DWARF is present on both sides this detector picks it up from the ``long
 double`` base-type byte size (L1): a persisting exported symbol whose demangled
 signature mentions ``long double`` is reported when that size differs between
 the two snapshots. On SysV AMD64, L2 can also read the width observed by
-the header frontend for a C-linkage value parameter or return.
+the header frontend for a real or complex C-linkage value parameter or return.
 
 Accepted limitation — ppc64 IBM double-double ↔ IEEE binary128 at EQUAL width:
 both representations are 16 bytes, so a return-only function (whose return type
@@ -141,10 +141,10 @@ def _slot_format(
     if fact is None or fact.status is not FactStatus.PRESENT or fact.value is None:
         return None
     abi = fact.value
-    if (
+    if abi.indirection is not Indirection.NONE or abi.lanes:
+        return None
+    if abi.encoding.is_complex or (
         abi.encoding.is_float
-        and abi.indirection is Indirection.NONE
-        and abi.lanes == 0
         and resolves_to_unqualified_type(spelling, "long double", snapshot, aliases)
     ):
         return abi
@@ -179,16 +179,21 @@ def _diff_header_format(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
         ):
             if previous is None or current is None:
                 continue
+            if previous.encoding.is_complex != current.encoding.is_complex:
+                continue
+            name = (
+                "complex long double" if previous.encoding.is_complex else "long double"
+            )
             if previous.size != current.size:
-                detail = (
-                    f"public long double byte size {previous.size} → {current.size}"
-                )
+                detail = f"public {name} byte size {previous.size} → {current.size}"
             elif (
                 previous.encoding != current.encoding
                 and FundamentalEncoding.FLOAT
                 not in (previous.encoding, current.encoding)
             ):
-                detail = f"public long double format {previous.encoding} → {current.encoding}"
+                detail = (
+                    f"public {name} format {previous.encoding} → {current.encoding}"
+                )
             else:
                 continue
             yield make_change(

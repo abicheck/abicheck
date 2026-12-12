@@ -21,7 +21,7 @@
       "abicheck/extract/binary_format.py": "8e52ae9369fd96416daaf8ff612d733343141679f1d1b2a5711fba3935ef9653",
       "abicheck/extract/binary_identity.py": "6e4f7c0e55443ab906c75d67b5ca11629e2e6fcd59ea0f28976b8eb6651a392b",
       "abicheck/extract/build_mode_capture.py": "3240d14ece169053c94b532f1a15c23fb70f3b7d02f09af8080a57260d06e3be",
-      "abicheck/extract/builtin_abi.py": "cf74b101b753ba7bce48ff691486179b406c7a4d94360067a83793ccb2cbf1fc",
+      "abicheck/extract/builtin_abi.py": "6079f0888720053846c2bc9da27fe5b4f9c1a00dd8e1c781f9f8fe0900514b92",
       "abicheck/extract/cache_dep_manifest.py": "22293d4f231056252fa5792347eed2a5b9d68eb76be576d54bee066e56e6758a",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
       "abicheck/extract/cache_header_scan.py": "04fc927afed680495c7f8112c230cf4f5d93966dd398a7472533648657eff994",
@@ -109,7 +109,7 @@
       "abicheck/extract/headers/backend_protocol.py": "3564ff5b06e393006c7c3e27d3854c75dd9ecb757e4dd56075b2bd6484af7472",
       "abicheck/extract/headers/backend_registry.py": "5223cf34abe3322c36cf70d9381f22a8c079408aca80a1559b82f7d007c7cccb",
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
-      "abicheck/extract/headers/castxml/abi_fundamental.py": "585aa2c62fd4a3b8672098fbf90144ef362b42eea43232b98188e4e38234c3c4",
+      "abicheck/extract/headers/castxml/abi_fundamental.py": "925a6d9232856269067f816be805debf94d3e336a8884e79ad0e0fd8954dc51f",
       "abicheck/extract/headers/castxml/backend.py": "01c0a19a9e5f3374e7d342e9f3b89a95b6e64ca5857b5a0cf6de98af9e86ec74",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
@@ -340,10 +340,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "e556d62bd856c833c3264e1c8285d425b909285083491434a88d2c5a482f3e16",
+    "fingerprint": "5425dbc783e465f2d3a9a05ecd646b272c46780c0eea6b38076f458cf12a6840",
     "generation": 149,
     "pending_release": true,
-    "reason": "Preserve native CastXML layout, compiler-resolved C typeof and explicit targets. Capture Linux AMD64 x87 and binary128 header facts and preserve GNU version flags in sectionless dependencies."
+    "reason": "Preserve native CastXML layout, compiler-resolved C typeof and explicit targets. Capture mandatory ELF version requirements and Linux AMD64 real and complex long double formats."
   },
   "resolver": {
     "files": {

@@ -81,7 +81,7 @@ def member_class(member: TypeField) -> tuple[int, str] | None:
     if fact is None or not fact.is_present or fact.value is None:
         return None
     abi = fact.value
-    if abi.lanes:
+    if abi.lanes or abi.encoding.is_complex:
         return None
     if abi.encoding.is_float:
         return (abi.size, "SSE") if abi.size <= 8 else None

@@ -15,6 +15,7 @@ import tempfile
 from pathlib import Path
 
 from abiforge.checkers.abicheck_readers import c_abi_profile, dependency_witness
+from abiforge.run.c_abi_l2_fortran import build_fortran
 from abiforge.run.c_abi_l2_native import (
     NATIVE_COMPATIBLE,
     NATIVE_EQUIVALENT,
@@ -32,6 +33,7 @@ FAMILIES = {
     "dependency_record": ("private_layout", "field_order"),
     "dependency_version": ("control", "unversioned", "break"),
     "go_bridge": ("private_layout", "argument_width"),
+    "fortran_bridge": ("private_layout", "field_order"),
     **dict.fromkeys(NATIVE_FINDINGS, ("control", "break")),
     **NATIVE_EQUIVALENT,
     "pack_enum_options": ("control", "pack_only", "enum_only", "break"),
@@ -59,6 +61,7 @@ _EXPECTED = {
     ("dependency_record", "field_order"): {("type_field_offset_changed", "Packet")},
     ("dependency_version", "break"): {("imported_symbol_unprovided", "bias")},
     ("go_bridge", "argument_width"): {("func_params_changed", "bridge_value")},
+    ("fortran_bridge", "field_order"): {("type_field_offset_changed", "packet")},
     **{(family, "break"): {finding} for family, finding in NATIVE_FINDINGS.items()},
     ("pack_enum_options", "pack_only"): {("type_field_offset_changed", "Packet")},
     ("pack_enum_options", "enum_only"): {("enum_underlying_size_changed", "Mode")},
@@ -432,6 +435,8 @@ def _build_case(
         return _build_dependency(folder, variant, cxx), None
     if family == "dependency_version":
         return _build_dependency_version(folder, variant, cc), None
+    if family == "fortran_bridge":
+        return build_fortran(folder, variant, cc), None
     return _build_go(folder, variant, cc, go), None
 
 

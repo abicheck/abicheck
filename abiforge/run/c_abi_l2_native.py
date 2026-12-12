@@ -5,20 +5,10 @@ from __future__ import annotations
 
 import re
 import subprocess
-from dataclasses import dataclass
 from pathlib import Path
 
-
-@dataclass(frozen=True)
-class Probe:
-    header: str
-    body: str
-    client: str = "int main(void) { return witness(); }\n"
-    # For incompatible call signatures, inspect the compiler's lowering.
-    # The frozen caller only invokes the stable witness function.
-    ir_check: tuple[str, str, bool] | None = None
-    flags: tuple[str, ...] = ()
-
+from .c_abi_l2_probe import Probe
+from .c_abi_l2_scalar import scalar_fixture
 
 NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "scalar_return": ("func_return_changed", "entry"),
@@ -26,8 +16,12 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "long_double": ("func_return_changed", "entry"),
     "long_double_option": ("long_double_abi_changed", "entry"),
     "long_double_binary128_option": ("long_double_abi_changed", "entry"),
+    "complex_long_double_option": ("long_double_abi_changed", "entry"),
+    "complex_long_double_binary128_option": ("long_double_abi_changed", "entry"),
     "float128_typedef": ("typedef_base_changed", "Real"),
     "bit_precise": ("func_return_changed", "entry"),
+    "bit_precise_eightbytes": ("typedef_base_changed", "Wide"),
+    "bit_precise_same_storage": ("typedef_base_changed", "Wide"),
     "vector": ("typedef_base_changed", "Vec"),
     "variadic": ("func_variadic_added", "entry"),
     "variadic_register_save": ("func_params_changed", "entry"),
@@ -94,6 +88,8 @@ NATIVE_EQUIVALENT = {
 _C23_FAMILIES = frozenset(
     {
         "bit_precise",
+        "bit_precise_eightbytes",
+        "bit_precise_same_storage",
         "c23_fixed_enum",
         "c23_typeof_unqual",
         "c23_typeof_expression",
@@ -115,6 +111,14 @@ _OPTION_TRANSITIONS = {
         "break": ("-mlong-double-64",),
     },
     "long_double_binary128_option": {
+        "control": ("-mlong-double-80",),
+        "break": ("-mlong-double-128",),
+    },
+    "complex_long_double_option": {
+        "control": ("-mlong-double-80",),
+        "break": ("-mlong-double-64",),
+    },
+    "complex_long_double_binary128_option": {
         "control": ("-mlong-double-80",),
         "break": ("-mlong-double-128",),
     },
@@ -244,36 +248,6 @@ def _call_fixture(
     family: str, changed: bool, control: bool, stable: str
 ) -> Probe | None:
     marker = "29" if changed else stable
-    scalar_returns = {
-        "scalar_return": ("int", "long long", 4, r"\bi64 @entry\("),
-        "scalar_complex": (
-            "float _Complex",
-            "double _Complex",
-            8,
-            r"^define [^\n]*\bdouble\b",
-        ),
-        "long_double": (
-            "double",
-            "long double",
-            8,
-            r"^define [^\n]*\bx86_fp80 @entry",
-        ),
-        "bit_precise": (
-            "_BitInt(15)",
-            "_BitInt(40)",
-            2,
-            r"^define [^\n]*\bi(?:40|64) @entry",
-        ),
-    }
-    if family in scalar_returns:
-        old_type, new_type, old_size, ir_pattern = scalar_returns[family]
-        result = new_type if changed else old_type
-        return Probe(
-            f"{result} entry(void);",
-            f"{result} entry(void) {{ return 0; }}\n"
-            f"int witness(void) {{ return sizeof(entry()) > {old_size} ? 29 : {stable}; }}",
-            ir_check=("entry", ir_pattern, changed),
-        )
     if family == "vector":
         size = 16 if changed else 8
         return Probe(
@@ -503,16 +477,6 @@ def _declaration_fixture(
     family: str, changed: bool, control: bool, stable: str
 ) -> Probe | None:
     marker = "29" if changed else stable
-    if family == "float128_typedef":
-        target = "__float128" if changed else "long double"
-        ir_type = "fp128" if changed else "x86_fp80"
-        return Probe(
-            f"typedef {target} Real;\nReal entry(Real value);",
-            '_Static_assert(sizeof(Real) == 16 && _Alignof(Real) == 16, "Real layout");\n'
-            "Real entry(Real value) { return value; }\n"
-            f"int witness(void) {{ return {marker}; }}",
-            ir_check=("entry", rf"^define [^\n]*\b{ir_type} @entry\({ir_type}", True),
-        )
     if family == "c23_fixed_enum":
         underlying = "unsigned int" if changed else "unsigned char"
         return Probe(
@@ -614,23 +578,6 @@ def _elf_fixture(
 def _option_fixture(
     family: str, changed: bool, _control: bool, _stable: str
 ) -> Probe | None:
-    if family in {"long_double_option", "long_double_binary128_option"}:
-        alias = family == "long_double_binary128_option"
-        decl = (
-            "Real entry(Real value)"
-            if alias
-            else "long double entry(long double value)"
-        )
-        prefix = "typedef long double Real;\n" if alias else ""
-        ir_type = "x86_fp80"
-        if changed:
-            ir_type = "double" if family == "long_double_option" else "fp128"
-        return Probe(
-            f"{prefix}{decl};",
-            f"{decl} {{ return value; }}\n"
-            "int witness(void) { return __LDBL_MANT_DIG__ == 64 ? 17 : 29; }",
-            ir_check=("entry", rf"^define [^\n]*\b{ir_type} @entry\({ir_type}", True),
-        )
     if family == "plain_char_parameter_option":
         return Probe(
             "int entry(char value);",
@@ -744,6 +691,7 @@ def _fixture(family: str, changed: bool, control: bool) -> Probe:
     stable = "16 + 1" if control else "17"
     for build in (
         _call_fixture,
+        scalar_fixture,
         _layout_fixture,
         _typeof_fixture,
         _declaration_fixture,

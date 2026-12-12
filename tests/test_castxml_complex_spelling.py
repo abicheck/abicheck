@@ -74,6 +74,8 @@ def test_castxml_unimplemented_classes_recovered_by_the_clang_join() -> None:
         "Complex",
         "BitInt",
         "PackIndexing",
+        "TypeOf",
+        "TypeOfExpr",
     } == UNEXPRESSIBLE_TYPE_CLASSES
 
 
