@@ -62,6 +62,7 @@ from ..extract.archive_integrity import (
     CorruptPackageArchiveError,
     require_readable_archive,
 )
+from ..extract.tar_layout import find_tar_include_root
 from ..model.sided_inputs import compose_sided_paths
 
 if TYPE_CHECKING:
@@ -323,6 +324,7 @@ def discover_include_roots(header_dir: Path | None) -> list[Path]:
         return []
     candidates = [
         header_dir,
+        find_tar_include_root(header_dir) or header_dir,
         header_dir / "usr" / "include",
         header_dir / "usr" / "local" / "include",
     ]
@@ -555,7 +557,14 @@ def resolve_release_side(
         f"[{side}] {line}"
         for line in debian_symbols_binary_conflict_lines(symbols_file, lib_dir)
     ]
-    side_headers = release_side_headers(headers, side_headers_only, header_dir)
+    # A release tarball's own include/ (top level or under its one wrapper
+    # directory) is both a header tree and the `#include` root. Additive to
+    # the user's -H, never the devel-package replacement below.
+    pkg_inc = find_tar_include_root(lib_dir) if whole and not header_dir else None
+    extra = [pkg_inc] if pkg_inc else []
+    side_headers = release_side_headers(
+        [*headers, *extra], side_headers_only, header_dir
+    )
     # `--include old=` adds to the both-sides `--include` rather than
     # replacing it (`model.sided_inputs`), so config_includes -- the project
     # .abicheck.yml compile.include_dirs suffix, already folded into
@@ -565,7 +574,7 @@ def resolve_release_side(
     side_includes = compose_sided_paths(
         list(includes) + list(config_includes), side_includes_only
     )
-    side_includes.extend(discover_include_roots(header_dir))
+    side_includes.extend([*extra, *discover_include_roots(header_dir)])
     # ADR-065 S3: the declared component inventory, built from the members
     # this run selected out of a container it unpacked *in full*. Only a
     # live package operand has one -- a stored `ProjectSnapshot` side

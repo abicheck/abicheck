@@ -27,12 +27,18 @@ def find_tar_include_root(root: Path) -> Path | None:
     root or under one top-level ``<name>-<version>/`` directory. That
     directory is the ``#include`` search root (``-I``), so a public header's
     own ``#include "pkg/sub/x.h"`` resolves. Anything less regular (several
-    top-level directories, no ``include/``) yields ``None`` -- the archive is
+    top-level directories, no ``include/``, a ``usr/`` prefix) yields ``None`` -- the archive is
     then compared exactly as before, binary-only unless headers are given.
     """
     candidates = [root / "include"]
-    tops = [p for p in root.iterdir() if not p.name.startswith(".")]
-    if len(tops) == 1 and tops[0].is_dir() and not tops[0].is_symlink():
+    tops = [
+        p
+        for p in root.iterdir()
+        if not p.name.startswith(".") and p.is_dir() and not p.is_symlink()
+    ]
+    # `usr/` is an install prefix (a devel-package layout), not a wrapper:
+    # `discover_include_roots` already owns `usr/include` and its children.
+    if len(tops) == 1 and tops[0].name != "usr":
         candidates.append(tops[0] / "include")
     for candidate in candidates:
         if candidate.is_dir() and not candidate.is_symlink():

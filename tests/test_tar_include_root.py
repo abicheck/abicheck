@@ -17,7 +17,9 @@ from pathlib import Path
 
 import pytest
 
-from abicheck.extract.packages import TarExtractor, find_tar_include_root
+from abicheck.extract.packages import TarExtractor
+from abicheck.extract.tar_layout import find_tar_include_root
+from abicheck.workflows.release_inputs import discover_include_roots
 
 
 def _tar(src: Path, out: Path) -> Path:
@@ -36,6 +38,9 @@ def _tar(src: Path, out: Path) -> Path:
         (["a/include/a.h", "b/lib/x"], None),  # two roots: not regular
         (["pkg/lib/x"], None),  # no headers shipped
         (["pkg/usr/include/a.h"], None),  # devel layouts: discover_include_roots
+        (["pkg-1.0/include/a.h", "LICENSE"], "pkg-1.0/include"),  # root file ok
+        (["usr/include/a.h", "usr/local/include/b.h"], None),  # usr/ is a prefix
+        (["include/a.h", "usr/include/b.h"], "include"),
     ],
 )
 def test_tar_include_root_detected(
@@ -49,8 +54,16 @@ def test_tar_include_root_detected(
     out.mkdir()
     result = TarExtractor().extract(_tar(src, tmp_path / "p.tar.gz"), out)
     want = None if expected is None else out / expected
-    assert result.header_dir == want
+    # Discovery lives in the release workflow: the extractor stays layout-blind,
+    # so a devel package's own header_dir fallback (its whole tree) is intact.
+    assert result.header_dir is None
     assert find_tar_include_root(out) == want
+    roots = discover_include_roots(out)
+    # Prior devel roots are kept; a found include/ is added, never substituted.
+    for prior in (out, out / "usr" / "include", out / "usr" / "local" / "include"):
+        assert (prior in roots) == prior.is_dir()
+    if want is not None:
+        assert want in roots
 
 
 _CONFIG = """#pragma once
@@ -113,8 +126,21 @@ def test_compare_two_tarballs_uses_nested_headers(
     old = _package(tmp_path, "old", "")
     new = _package(tmp_path, "new", extra)
     report = tmp_path / "r.json"
+    # A user -H stays in the header set beside the discovered include/:
+    # its declaration's change must still be reported.
+    extra_h = tmp_path / "extra.h"
+    extra_h.write_text("#pragma once\nstruct user_only { long z; };\n")
     proc = subprocess.run(
-        ["abicheck", "compare", str(old), str(new), "-o", f"json={report}"],
+        [
+            "abicheck",
+            "compare",
+            str(old),
+            str(new),
+            "-H",
+            str(extra_h),
+            "-o",
+            f"json={report}",
+        ],
         capture_output=True,
         text=True,
     )
@@ -129,3 +155,64 @@ def test_compare_two_tarballs_uses_nested_headers(
         assert "type_size_changed" not in kinds
     else:
         assert kind in kinds
+
+
+@pytest.mark.parametrize("user_headers", [(), ("extra.h",)])
+@pytest.mark.parametrize("wrapped", [True, False])
+def test_release_side_adds_tar_include_without_dropping_user_headers(
+    tmp_path: Path, user_headers: tuple[str, ...], wrapped: bool
+) -> None:
+    """The discovered include/ is additive: every -H survives beside it, and it
+    is a -I root. A devel package (header_dir set) keeps its replacement rule."""
+    from abicheck.extract.packages import (
+        _is_elf_shared_object,
+        detect_extractor,
+        is_package,
+    )
+    from abicheck.workflows.release_inputs import (
+        extract_if_package,
+        resolve_release_side,
+    )
+
+    src = tmp_path / "src"
+    base = src / "pkg-1" if wrapped else src
+    (base / "include" / "p").mkdir(parents=True)
+    (base / "include" / "p" / "a.h").write_text("int a(void);\n")
+    archive = _tar(src, tmp_path / "p.tar.gz")
+    hdrs = tuple(tmp_path / h for h in user_headers)
+    for h in hdrs:
+        h.write_text("int z(void);\n")
+    lib = tmp_path / "libp.so"
+    lib.write_bytes(b"x")
+    counter = iter(range(100))
+
+    def mk(prefix: str) -> Path:
+        d = tmp_path / f"{prefix}{next(counter)}"
+        d.mkdir()
+        return d
+
+    side = resolve_release_side(
+        archive,
+        side="old",
+        debug_pkg=None,
+        devel_pkg=None,
+        include_private_dso=False,
+        dso_only=False,
+        headers=hdrs,
+        side_headers_only=(),
+        includes=(),
+        side_includes_only=(),
+        config_includes=(),
+        extract_if_package=lambda p, d, v: extract_if_package(
+            p, d, v, mk, is_package, detect_extractor
+        ),
+        # The library itself is not under test: only header resolution is.
+        discover_shared_libraries=lambda *_a, **_k: [lib],
+        is_package=is_package,
+        is_elf_shared_object=_is_elf_shared_object,
+    )
+    inc = [p for p in side.includes if p.name == "include"]
+    assert len(inc) == 1 and (inc[0] / "p" / "a.h").is_file()
+    assert inc[0] in side.headers
+    for h in hdrs:
+        assert h in side.headers
