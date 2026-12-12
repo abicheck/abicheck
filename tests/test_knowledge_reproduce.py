@@ -143,6 +143,7 @@ def test_any_flipped_probe_is_reported(fake_compiler, probe):
         ("default", 4),
         ("flags", ["-fother"]),
         ("error", ["cc: error: unknown argument"]),  # rejected where it measured
+        ("error", None),  # a field present as null is not an absent field
     ],
 )
 def test_any_differing_measurement_is_reported(fake_compiler, field, value):

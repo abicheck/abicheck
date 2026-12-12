@@ -83,13 +83,15 @@ def verify(key: str, receipt: dict[str, Any], lock: dict[str, Any]) -> list[str]
         # different flag spelling, or a rejection where the receipt measured
         # (or the reverse) is a different witness.
         differing = sorted(
-            f for f in set(live) | set(recorded) if live.get(f) != recorded.get(f)
+            f
+            for f in set(live) | set(recorded)
+            if (f in live) != (f in recorded) or live.get(f) != recorded.get(f)
         )
         if differing:
             problems.append(
                 f"{key}: {probe.id} differs in {', '.join(differing)}: observed "
-                f"{ {f: live.get(f) for f in differing} }, the receipt has "
-                f"{ {f: recorded.get(f) for f in differing} }"
+                f"{ {f: live.get(f, '<absent>') for f in differing} }, the receipt has "
+                f"{ {f: recorded.get(f, '<absent>') for f in differing} }"
             )
     return problems
 
