@@ -52,17 +52,18 @@ generated: false
       overall because the evidence needed to trust that picture was
       incomplete. See [Exit Codes](exit-codes.md).
 
-    Outside both `--contract` and a selected `--pack`, a
-    `compare` run resolves nothing from this object at all and every
-    other command is unaffected — contract evaluation is still an opt-in
-    feature, not a default-on one. A selected `--pack` **alone** (no
-    `--contract`) still resolves and applies its own fields,
-    though: a `kind: policy` pack overriding a `ChangeKind` moves the
+    Contract evaluation runs on every `compare`: without
+    `--contract` the domain is chosen from the evidence — `public` when every
+    side carries public-header evidence, else `exports` when every side carries
+    an observed export table, else `all`. A selected
+    `--pack` resolves and applies its own fields the same way, with or
+    without `--contract`: a `kind: policy` pack overriding a `ChangeKind` moves the
     verdict and the exit code the same way an equivalent `--policy`
     override would (see "Selecting a pack" below), independent of contract
-    evaluation. (A `kind: contract` pack's `contract.unresolved` is the one
-    field that specifically needs `--contract` too, since nothing
-    consumes it otherwise — see "Pack manifests" below.)
+    evaluation. A `kind: contract` pack's `contract.unresolved` applies
+    whether or not `--contract` is given: contract evaluation runs on every
+    `compare`, with the domain chosen from the evidence when no `--contract`
+    states one.
 
     The historical shadow/advisory design this feature shipped with first —
     where relevance was computed but never consulted by policy — is recorded in the contributor documentation, not repeated here. Today's live behaviour is also documented in
@@ -250,8 +251,7 @@ On a directory/package (release) `compare`, a
 `gate.severity.<category>` all
 apply to every library uniformly (CLI cleanup phase two, "PR B" slices 1
 and 2, and Track 2's 7B residual) — the gate half is folded into the
-release fan-out's own resolved `GateOptions` object, and `contract.unresolved` still needs `--contract` on that
-release comparison, exactly as it does everywhere else (see the "7B's
+release fan-out's own resolved `GateOptions` object (see the "7B's
 release-fan-out investigation landed" section of
 [the one-semantic-pipeline plan](../contribute/plans/one-semantic-pipeline.md)
 for the history of that rejection's own removal). `gate.exit_code_scheme`

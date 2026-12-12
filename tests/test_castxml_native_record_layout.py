@@ -10,7 +10,9 @@ from pathlib import Path
 import pytest
 
 from abicheck.checker import compare
+from abicheck.extract.headers.castxml.context import CastxmlParserContext
 from abicheck.extract.headers.castxml.dumper import _CastxmlParser
+from abicheck.extract.headers.castxml.return_by_value import parameter_call_trait
 from abicheck.model import AbiSnapshot, FactStatus, RecordType
 from abicheck.serialization import load_snapshot
 from abicheck.storage.castxml_xml import parse_castxml_text
@@ -108,6 +110,62 @@ def test_native_data_size_feeds_layout_comparison_when_no_virtual_base(
     legacy = _owner(_snapshot(tmp_path / "legacy.json", virtual=None, native=False))
     assert native.data_size_bits == 48
     assert legacy.data_size_bits is None
+
+
+@pytest.mark.parametrize(("deleted", "expected"), [("1", None), ("0", 40)])
+def test_deleted_copy_keeps_compiler_specific_data_size_out_of_tail_padding(
+    tmp_path: Path,
+    deleted: str,
+    expected: int | None,
+) -> None:
+    header = tmp_path / "public.hpp"
+    root = parse_castxml_text(f"""
+      <CastXML>
+        <File id="f" name="{header}"/>
+        <Namespace id="global" name="::"/>
+        <Struct id="record" name="DeletedCopy" context="global" members="copy a b"
+          file="f" line="1" size="64" align="32" dsize="40"/>
+        <Constructor id="copy" name="DeletedCopy" context="record" deleted="{deleted}"
+          access="public" file="f" line="1"/>
+        <Field id="a" name="a" context="record" access="public" type="int" offset="0"/>
+        <Field id="b" name="b" context="record" access="public" type="char" offset="32"/>
+        <FundamentalType id="int" name="int" size="32" align="32"/>
+        <FundamentalType id="char" name="char" size="8" align="8"/>
+      </CastXML>""")
+    (record,) = _CastxmlParser(root, set(), set(), [str(header)]).parse_types()
+    assert record.native_record_layout is not None
+    assert record.native_record_layout.data_size_bits == 40
+    assert record.data_size_bits == expected
+
+
+def test_multiple_primary_address_offsets_do_not_assert_a_unique_vptr(
+    tmp_path: Path,
+) -> None:
+    point = '<AddressPoint type="record" offset="0"/>'
+    secondary = '<AddressPoint type="base" offset="8"/>'
+    record = _owner(
+        _snapshot(tmp_path / "ambiguous.json", xml_edit=(point, point + secondary))
+    )
+    assert record.native_record_layout is not None
+    assert record.native_record_layout.vtable_groups[0].points == (
+        ("Owner", 0),
+        ("Base", 8),
+    )
+    assert record.vptr_offset_bits_fact.status is FactStatus.PARTIAL
+
+
+def test_cyclic_alias_does_not_get_a_by_value_record_trait() -> None:
+    root = parse_castxml_text("""
+      <CastXML>
+        <Typedef id="a" name="A" type="b"/>
+        <ElaboratedType id="b" type="a"/>
+        <Struct id="record" name="Record" arg_passing="can-pass-in-registers"/>
+      </CastXML>""")
+    ctx = CastxmlParserContext(root, set(), set())
+    ctx.build_id_map()
+    assert parameter_call_trait(ctx, "a", ("Record",)) is None
+    trait = parameter_call_trait(ctx, "record", ("Record",))
+    assert trait is not None and trait.value is True
 
 
 @pytest.mark.parametrize("abi", ["itanium", "microsoft"])

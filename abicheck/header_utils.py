@@ -209,9 +209,9 @@ def split_public_header_inputs(
 def _implicit_header_includes(headers: list[Path]) -> list[Path]:
     """Include directories implied by the ``-H`` inputs themselves.
 
-    A ``-H`` *directory* is its own include root; a ``-H`` *file* contributes
-    any ancestor conventionally named ``include``/``inc``, and its own parent
-    directory only when it has no such ancestor. Adding these to the search
+    A ``-H`` input contributes any ancestor named ``include``/``inc``, and
+    its own directory (itself, or a file's parent) only when that is such a
+    root or has no such ancestor. Adding these to the search
     path lets quote/angle includes written relative to the public-header root resolve without a separate ``-I``
     (the abicheck P3 finding) — both the umbrella-at-root case (oneDNN's
     ``include/dnnl.hpp``) and the nested-umbrella case (oneTBB's
@@ -231,12 +231,12 @@ def _implicit_header_includes(headers: list[Path]) -> list[Path]:
             dirs.append(d)
 
     for h in headers:
-        # A directory is its own root; so is any conventional include root
-        # above the input. A file's own interior directory under such a root
-        # is not inferred: its flat names (protobuf's endian.h) shadow libc.
+        # The input's own dir is inferred only if it is a root or none is
+        # above it: interior flat names (endian.h, cpuid.h) shadow libc.
+        own = h if h.is_dir() else h.parent
         roots = [a for a in h.parents if a.name.lower() in _INCLUDE_ROOT_NAMES]
-        if h.is_dir() or not roots or h.parent.name.lower() in _INCLUDE_ROOT_NAMES:
-            _add(h if h.is_dir() else h.parent)
+        if not roots or own.name.lower() in _INCLUDE_ROOT_NAMES:
+            _add(own)
         for ancestor in roots:
             _add(ancestor)
     return dirs

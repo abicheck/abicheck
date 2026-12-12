@@ -443,10 +443,9 @@ there is no exit-code-scheme field for a gate pack to assign at all: the
 scheme is fully automatic, purely derived from whether a severity setting is
 in effect, see [CI Gating → the two exit-code
 schemes](ci-gating.md#the-two-exit-code-schemes)). `contract.unresolved`
-needs `--contract` to have any effect — it configures the contract-coverage
-exit, which is only computed when a domain is selected to measure coverage
-of — so assigning it without that flag is a usage error rather than a
-silently inert setting.
+configures the contract-coverage exit, which every `compare` computes — with
+`--contract`, or with the domain chosen from the evidence when it is omitted —
+so a pack assigning it applies with or without that flag.
 
 Where each form is accepted follows from what a command has to configure:
 a `kind: gate` pack applies to `scan --against` the same way
@@ -457,8 +456,8 @@ is one more source for that same gate.
 A `kind: policy`/`kind: contract`/`kind: gate` pack's `policy.overrides`/
 `surface.internal_namespaces`/`contract.unresolved`/`gate.*`, similarly, all
 apply uniformly to every library on a directory/package (release) `compare`
-— the gate half folds into the release fan-out's own resolved `GateOptions` object, and `contract.unresolved` still needs
-`--contract` on that same release comparison, exactly as above (see the
+— the gate half folds into the release fan-out's own resolved `GateOptions` object, and `contract.unresolved` applies there as it
+does on a single-pair `compare` (see the
 "7B's release-fan-out investigation landed" section of
 [the one-semantic-pipeline plan](../contribute/plans/one-semantic-pipeline.md)
 for the history of that rejection's own removal).

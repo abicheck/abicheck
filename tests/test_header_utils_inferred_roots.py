@@ -42,18 +42,26 @@ class TestImplicitHeaderIncludes:
         assert nested not in dirs
         assert root in dirs
 
-    def test_namespace_directory_adds_include_root_ancestor(self, tmp_path):
+    def test_namespace_directory_adds_only_include_root_ancestor(self, tmp_path):
         # A -H *directory* nested under a conventional root, e.g.
-        # `-H include/oneapi`, must add BOTH itself and the include root —
-        # headers inside still `#include "oneapi/..."` relative to include/.
+        # `-H include/oneapi`, adds the include root -- headers inside
+        # `#include "oneapi/..."` relative to it -- but not itself: its flat
+        # names would shadow system headers (test_include_root_shadowing.py).
         from abicheck.header_utils import _implicit_header_includes
 
         root = tmp_path / "include"
         nested = root / "oneapi"
         nested.mkdir(parents=True)
         dirs = _implicit_header_includes([nested])
-        assert nested in dirs
+        assert nested not in dirs
         assert root in dirs
+
+    def test_flat_directory_without_root_is_its_own_root(self, tmp_path):
+        from abicheck.header_utils import _implicit_header_includes
+
+        flat = tmp_path / "headers"
+        flat.mkdir()
+        assert _implicit_header_includes([flat]) == [flat]
 
     def test_deduplicates(self, tmp_path):
         from abicheck.header_utils import _implicit_header_includes

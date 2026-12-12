@@ -72,8 +72,8 @@ def pack_option(f: F) -> F:
         "assigns ChangeKind slugs to break/warn/risk/ignore, exactly as "
         "--policy's overrides do; 'kind: contract' assigns "
         "surface.internal_namespaces and contract.unresolved (the "
-        "latter needs --contract, which is what computes "
-        "the coverage it configures); 'kind: gate' assigns "
+        "latter configures the contract-coverage exit, which every "
+        "compare computes, with or without --contract); 'kind: gate' assigns "
         "gate.severity.<category> (gate.exit_code_scheme was removed along "
         "with --exit-code-scheme, CLI cleanup phase two PR G2 -- the one "
         "automatic gate algorithm is fully determined by whether a "
@@ -90,8 +90,7 @@ def pack_option(f: F) -> F:
         "policy.overrides/surface.internal_namespaces/contract.unresolved/"
         "gate.severity.<category> all apply to every "
         "library uniformly (folded into the release's own resolved "
-        "GateOptions); contract.unresolved still needs --contract on that "
-        "release comparison, same as everywhere else.",
+        "GateOptions).",
     )(f)
     return f
 
