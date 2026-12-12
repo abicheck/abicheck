@@ -154,3 +154,33 @@ def test_release_route_notes_discovered_contract_unresolved(
         cfg, Path(".abicheck.yml"), config_explicit=explicit, notify=notes.append
     )
     assert any("contract.unresolved is not applied" in n for n in notes) is noted
+
+
+def test_set_override_rejects_a_non_string_path() -> None:
+    from abicheck.buildsource.build_config import KEY_TABLE
+    from abicheck.buildsource.build_config_overrides import (
+        ConfigOverrideError,
+        validated_config_overrides,
+    )
+
+    with pytest.raises(ConfigOverrideError):
+        validated_config_overrides({3: "warn"}, KEY_TABLE)
+
+
+@pytest.mark.parametrize(
+    ("overlays", "expected"),
+    [
+        (None, []),
+        ([], ["contract.overlays must be a mapping"]),
+        ({"post_manifest": "c.yml"}, []),
+        ({"post_manifest": ""}, ["contract.overlays.post_manifest must be"]),
+        ({"bogus": "c.yml"}, ["unknown contract overlay 'bogus'"]),
+    ],
+)
+def test_overlays_findings_shape(overlays: object, expected: list[str]) -> None:
+    from abicheck.buildsource.build_config_contract import overlays_findings
+
+    findings = overlays_findings(overlays)
+    assert len(findings) == len(expected)
+    for got, want in zip(findings, expected):
+        assert want in got

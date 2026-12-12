@@ -245,3 +245,20 @@ def test_with_vendored_roots_follows_the_lexical_include_ancestor(
     (tmp_path / "pkg" / "include" / "svs").symlink_to(tmp_path / "elsewhere" / "svs")
     got = with_vendored_roots(None, [tmp_path / "pkg" / "include" / "svs"])
     assert [p.name for p in got] == ["eve-1.0"]
+
+
+def test_vendored_child_roots_skip_an_unlistable_child(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import abicheck.extract.vendored_include_roots as mod
+
+    _tree(tmp_path, ["eve-1.0/eve/a.h", "fmt-2.0/fmt/b.h"])
+    real = mod._is_namespaced
+
+    def flaky(directory: Path) -> bool:
+        if directory.name == "eve-1.0":
+            raise PermissionError(directory)
+        return real(directory)
+
+    monkeypatch.setattr(mod, "_is_namespaced", flaky)
+    assert [p.name for p in vendored_child_roots(tmp_path)] == ["fmt-2.0"]
