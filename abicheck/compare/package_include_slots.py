@@ -94,16 +94,22 @@ def drop_one_sided_package_slots(
     survivors are still compared position by position; every other token is
     kept untouched for the caller's own checks.
     """
-    old_pkg = Counter(t for t in old if t.startswith(PACKAGE_SLOT_PREFIX))
-    new_pkg = Counter(t for t in new if t.startswith(PACKAGE_SLOT_PREFIX))
+    old_pkg = Counter(t for t in old if _is_package_slot(t))
+    new_pkg = Counter(t for t in new if _is_package_slot(t))
     return _keep(old, old_pkg & new_pkg), _keep(new, old_pkg & new_pkg)
+
+
+def _is_package_slot(token: str) -> bool:
+    """Whether *token*'s slot kind (the field before its first ``:``) is
+    the package-root kind."""
+    return token.partition(":")[0] + ":" == PACKAGE_SLOT_PREFIX
 
 
 def _keep(tokens: Sequence[str], shared: Counter[str]) -> list[str]:
     budget = Counter(shared)
     kept: list[str] = []
     for token in tokens:
-        if token.startswith(PACKAGE_SLOT_PREFIX):
+        if _is_package_slot(token):
             if budget[token] <= 0:
                 continue
             budget[token] -= 1
