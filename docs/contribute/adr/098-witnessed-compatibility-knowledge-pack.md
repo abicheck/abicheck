@@ -464,5 +464,14 @@ into a build failure, not a silent no-op.
    plain-`char` DWARF encodings differ and neither side spells the flag, the
    finding stands but no prediction is made.
 
+   *RTTI exports (after slice 6).* Export probes can be compiled as C++.
+   Rule `cxx.fno-rtti.typeinfo-exports` (ELF) cites probe `fno-rtti`: a
+   polymorphic class's `_ZTI5Shape` leaves the dynamic symbol table under
+   `-fno-rtti` on all eleven compilers. It predicts `VAR_REMOVED_ELF_ONLY`
+   from build data (`rtti:CXX`); consumers that use `typeid`,
+   `dynamic_cast` or `catch` on such a class fail to load. DWARF producer
+   extraction does not record `-fno-rtti`, so a binary-plus-DWARF run makes
+   no prediction for it.
+
 Each slice follows "Finish the workflow": it is wired through `compare` and the
 rendered report, with stored-snapshot operands, before it is claimed.

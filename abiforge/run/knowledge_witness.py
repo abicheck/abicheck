@@ -110,12 +110,14 @@ class MangleProbe:
 
 @dataclass(frozen=True)
 class ExportProbe:
-    """Whether a shared library exports *marker* with and without *flags*."""
+    """Whether a shared library exports *marker* with and without *flags*,
+    compiled as C or C++."""
 
     id: str
     flags: tuple[str, ...]
     source: str
     marker: str
+    cxx: bool = False
 
 
 Probe = SizeProbe | ValueProbe | MangleProbe | ExportProbe
@@ -187,6 +189,14 @@ PROBES: tuple[Probe, ...] = (
         "int probe_api(void) { return 1; }\n",
         "probe_api",
     ),
+    ExportProbe(
+        "fno-rtti",
+        ("-fno-rtti",),
+        "struct Shape { virtual ~Shape(); virtual int area() const; };\n"
+        "Shape::~Shape() {}\nint Shape::area() const { return 0; }\n",
+        "_ZTI5Shape",
+        cxx=True,
+    ),
     MangleProbe(
         "fabi-version-vector",
         ("-fabi-version=2",),
@@ -250,7 +260,7 @@ def _symbols(
 
 
 def _exports(cc: str, probe: ExportProbe, flags: tuple[str, ...], work: Path) -> bool:
-    src = work / "probe.c"
+    src = work / ("probe.cc" if probe.cxx else "probe.c")
     src.write_text(probe.source, encoding="utf-8")
     lib = work / "libprobe.so"
     _run([cc, *flags, "-shared", "-fPIC", "-o", str(lib), str(src)], work)
@@ -267,7 +277,7 @@ def _measure(
     if isinstance(probe, ValueProbe):
         return _value(cc, probe, flags, work)
     if isinstance(probe, ExportProbe):
-        return _exports(cc, probe, flags, work)
+        return _exports(cxx if probe.cxx else cc, probe, flags, work)
     return _symbols(cxx, probe, flags, work)
 
 

@@ -443,6 +443,56 @@
     "remedy": "Mark every public function and variable with __attribute__((visibility(\"default\"))) (an export macro) before building with -fvisibility=hidden."
   },
   {
+    "id": "cxx.fno-rtti.typeinfo-exports",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-fno-rtti",
+        "spellings": [
+          "-fno-rtti",
+          "-frtti"
+        ],
+        "build_options": [
+          "rtti:CXX"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "platform": [
+        "elf"
+      ]
+    },
+    "predicts": [
+      "VAR_REMOVED_ELF_ONLY"
+    ],
+    "observable_at": [
+      "{B}"
+    ],
+    "oracle": {
+      "consumer_outcome": "load_failure",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "family": "gcc",
+          "probe": "fno-rtti"
+        },
+        {
+          "receipt": "knowledge",
+          "family": "clang",
+          "probe": "fno-rtti"
+        }
+      ]
+    },
+    "remedy": "Keep RTTI on for a library whose public classes consumers may use with typeid, dynamic_cast or catch; a consumer built against the old library needs their _ZTI/_ZTS typeinfo exports and fails to load without them."
+  },
+  {
     "id": "symbols.default-visibility-hidden.unexported",
     "trigger": {
       "finding_signature": {

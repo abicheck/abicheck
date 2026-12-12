@@ -240,3 +240,86 @@ def test_an_unrecorded_command_line_is_not_a_flag_change(
     report = json.loads(report_path.read_text(encoding="utf-8"))
     assert "toolchain_flag_drift" not in {c["kind"] for c in report["changes"]}
     assert not (report.get("knowledge") or {}).get("predictions")
+
+
+_SHAPE_HEADER = "struct Shape { virtual ~Shape(); virtual int area() const; };\n"
+_SHAPE_SOURCE = (
+    '#include "s.h"\nShape::~Shape() {}\nint Shape::area() const { return 0; }\n'
+)
+
+
+@pytest.mark.skipif(shutil.which("g++") is None, reason="needs g++")
+@pytest.mark.parametrize("headers", [True, False], ids=["headers", "dwarf"])
+def test_dropping_rtti_is_predicted_and_its_typeinfo_removals_confirm_it(
+    tmp_path, headers
+):
+    """``-fno-rtti`` drops a polymorphic class's ``_ZTI``/``_ZTS`` exports.
+    The flag change is read from each side's compile database (DWARF
+    extraction does not record ``-fno-rtti``). The oracle is the dynamic
+    symbol table of the two libraries the test built, read with ``nm``, not
+    abicheck's own reader."""
+    (tmp_path / "s.h").write_text(_SHAPE_HEADER, encoding="utf-8")
+    src = tmp_path / "s.cc"
+    src.write_text(_SHAPE_SOURCE, encoding="utf-8")
+    libs = {}
+    for name, flags in (("old", []), ("new", ["-fno-rtti"])):
+        libs[name] = tmp_path / f"{name}.so"
+        argv = ["g++", "-g", "-shared", "-fPIC", *flags, str(src)]
+        subprocess.run([*argv, "-o", str(libs[name])], check=True)
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "compile_commands.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "directory": str(tmp_path),
+                        "file": str(src),
+                        "arguments": [*argv, "-c", "-o", f"{name}.o"],
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+
+    def typeinfo(lib: Path) -> set[str]:
+        out = subprocess.run(
+            ["nm", "-D", "--defined-only", str(lib)],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        return {
+            line.split()[-1]
+            for line in out.splitlines()
+            if line.split()[-1].startswith(("_ZTI", "_ZTS"))
+        }
+
+    gone = typeinfo(libs["old"]) - typeinfo(libs["new"])
+    assert gone
+    report_path = tmp_path / "r.json"
+    args = [
+        "compare",
+        str(libs["old"]),
+        str(libs["new"]),
+        "--build-info",
+        f"old={tmp_path / 'old' / 'compile_commands.json'}",
+        "--build-info",
+        f"new={tmp_path / 'new' / 'compile_commands.json'}",
+    ]
+    if headers:
+        args += ["--header", str(tmp_path / "s.h")]
+    res = CliRunner().invoke(main, [*args, "-o", f"json={report_path}"])
+    assert res.exit_code in (0, 1, 2, 4), res.output
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    (entry,) = [
+        p
+        for p in report["knowledge"]["predictions"]
+        if p["rule"] == "cxx.fno-rtti.typeinfo-exports"
+    ]
+    assert entry["build_changes"] == [{"option": "rtti:CXX", "old": "on", "new": "off"}]
+    assert entry["predicted"] == [
+        {"kind": "VAR_REMOVED_ELF_ONLY", "outcome": "confirmed"}
+    ]
+    removed = {
+        c["symbol"] for c in report["changes"] if c["kind"] == "var_removed_elf_only"
+    }
+    assert removed == gone
