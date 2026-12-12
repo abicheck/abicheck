@@ -60,8 +60,8 @@ The last column gives the same option on the other surfaces, read from `architec
 
 | Sub-key | Type | Same option on other surfaces |
 |---|---|---|
-| `overlays` | unspecified | — |
-| `unresolved` | str | — |
+| `overlays` | unspecified | --set: `--set contract.overlays=VALUE` |
+| `unresolved` | str | --set: `--set contract.unresolved=VALUE` |
 
 ### `debug:`
 
