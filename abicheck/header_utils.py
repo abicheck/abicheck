@@ -39,12 +39,12 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ._compiler_options import split_gcc_options
+from .extract.vendored_include_roots import vendored_roots_under
+from .model.vendored_include_roots import INCLUDE_ROOT_NAMES as _INCLUDE_ROOT_NAMES
 
-#: Conventional include-root directory names. A ``-H`` umbrella that lives
-#: *under* such a directory (e.g. ``include/oneapi/tbb.h``) writes its own
-#: includes relative to that root (``#include "oneapi/tbb/..."``), so the root —
-#: not the file's immediate parent — is what must be on the search path.
-_INCLUDE_ROOT_NAMES = frozenset({"include", "inc"})
+#: Conventional include-root names. A ``-H`` umbrella under one (``include/
+#: oneapi/tbb.h``) includes relative to that root (``"oneapi/tbb/..."``), so the
+#: root -- not the file's immediate parent -- must be on the search path.
 
 #: Recognised C/C++ header file suffixes for directory ``-H`` *expansion*
 #: (``dry_run_estimate``). Deliberately conservative — these become standalone
@@ -209,15 +209,13 @@ def split_public_header_inputs(
 def _implicit_header_includes(headers: list[Path]) -> list[Path]:
     """Include directories implied by the ``-H`` inputs themselves.
 
-    A ``-H`` input contributes any ancestor named ``include``/``inc``, and
-    its own directory (itself, or a file's parent) only when that is such a
-    root or has no such ancestor. Adding these to the search
-    path lets quote/angle includes written relative to the public-header root resolve without a separate ``-I``
-    (the abicheck P3 finding) — both the umbrella-at-root case (oneDNN's
-    ``include/dnnl.hpp``) and the nested-umbrella case (oneTBB's
-    ``include/oneapi/tbb.h`` doing ``#include "oneapi/tbb/blocked_range.h"``).
-    Returns existing directories, de-duplicated in discovery order; the user's
-    ``-I``/``--include`` entries still take precedence (they are listed first).
+    A ``-H`` input contributes any ancestor named ``include``/``inc``, its
+    own directory (itself, or a file's parent) only when that is such a root
+    or has no such ancestor, and each root's versioned vendored children
+    (``model.vendored_include_roots``). So includes written relative to the
+    public-header root resolve without ``-I`` (P3: oneDNN's
+    ``include/dnnl.hpp``, oneTBB's ``#include "oneapi/tbb/..."``). Existing
+    dirs, de-duplicated in order; the user's ``-I`` entries come first.
     """
     dirs: list[Path] = []
     seen: set[str] = set()
@@ -239,6 +237,8 @@ def _implicit_header_includes(headers: list[Path]) -> list[Path]:
             _add(own)
         for ancestor in roots:
             _add(ancestor)
+    for vendored in vendored_roots_under(dirs, _INCLUDE_ROOT_NAMES):
+        _add(vendored)
     return dirs
 
 

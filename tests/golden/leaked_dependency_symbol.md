@@ -53,6 +53,7 @@ Compatibility causes witnessed by real compiler runs that this comparison's evid
 
 | Cause | Would show as | Add to observe |
 |---|---|---|
+| `abi.funsigned-char.char-sign` | `CHAR_SIGNEDNESS_CHANGED` | build data |
 | `cxx.glibcxx-debug.container-layout` | `TYPE_SIZE_CHANGED` | debug info |
 | `layout.fpack-struct.record-size` | `TYPE_SIZE_CHANGED` | build data |
 | `layout.fshort-enums.enum-width` | `ENUM_UNDERLYING_SIZE_CHANGED`, `TYPE_SIZE_CHANGED` | debug info |

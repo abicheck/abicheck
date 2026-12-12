@@ -1,0 +1,20 @@
+{
+  "description": "An installed tree whose public header (include/svs/api.h) includes a vendored dependency shipped under a versioned root beside it (include/eve-1.0/eve/wide.h). v2 re-versions that root (eve-2.0) and adds a second one only it has (fmt-3.1). The vendored roots were not inferred, so the header failed to parse without a hand-written -I per root, and a root present on one side only made compare refuse the pair as incomparable (exit 16). v2 adds svs_width, which must be reported from the parsed headers.",
+  "field_report": "intel/ScalableVectorSearch#387 (harness globbed include/*-[0-9]* and intersected the roots of both sides to avoid exit 16)",
+  "bug_class": "extraction.vendored_include_root_not_inferred_or_one_sided",
+  "related_tests": [
+    "tests/test_vendored_include_roots.py"
+  ],
+  "header_dir": "include/svs",
+  "live_compare": true,
+  "platforms": [
+    "linux"
+  ],
+  "depths": [
+    "headers"
+  ],
+  "expected": "COMPATIBLE",
+  "expected_kinds": [
+    "func_added"
+  ]
+}

@@ -52,6 +52,7 @@ from abicheck.model import (
     AbiSnapshot,
     AccessLevel,
     ElfVisibility,
+    EnumType,
     Function,
     Param,
     RecordType,
@@ -526,6 +527,64 @@ class TestPairLayoutScope:
         old, new = _header_pair_with_layouts({"A": 4, "B": 4}, {"A": 4, "B": 4})
         records, _ = pair_layout_scope(frozenset({"A"}), None, old, new)
         assert records <= {"A"}
+
+
+@pytest.mark.parametrize(
+    ("new_members", "new_private_size", "expected"),
+    [
+        ({"RED": 0, "BLUE": 1, "GREEN": 2}, 4, set()),
+        ({"RED": 0}, 4, {("enum_member_removed", "Color::BLUE")}),
+        ({"RED": 0, "BLUE": 1}, 8, {("struct_size_changed", "Private")}),
+    ],
+    ids=["enum-addition", "enum-removal", "private-pdb-layout"],
+)
+@pytest.mark.parametrize("platform", ["pe", None], ids=["tagged", "legacy"])
+def test_pe_binary_projection_uses_pdb_layout_channel(
+    new_members: dict[str, int],
+    new_private_size: int,
+    expected: set[tuple[str, str]],
+    platform: str | None,
+) -> None:
+    def snap(version: str, *, headers: bool) -> AbiSnapshot:
+        members = {"RED": 0, "BLUE": 1} if version == "1" else new_members
+        return AbiSnapshot(
+            library="w.dll",
+            version=version,
+            platform=platform,
+            from_headers=headers,
+            elf_only_mode=not headers,
+            pe=PeMetadata(machine="IMAGE_FILE_MACHINE_AMD64"),
+            types=[RecordType(name="Public", kind="struct")] if headers else [],
+            enums=[EnumType(name="Color")] if headers else [],
+            dwarf=DwarfMetadata(
+                has_dwarf=True,
+                structs={
+                    "Public": StructLayout(name="Public", byte_size=4),
+                    "Private": StructLayout(
+                        name="Private",
+                        byte_size=4 if version == "1" else new_private_size,
+                    ),
+                },
+                enums={
+                    "Color": EnumInfo(
+                        name="Color", underlying_byte_size=4, members=members
+                    )
+                },
+            ),
+        )
+
+    direct = snap("1", headers=False), snap("2", headers=False)
+    rich = snap("1", headers=True), snap("2", headers=True)
+    projected = project_pair_to_depth(*rich, "binary")
+
+    def findings(pair: tuple[AbiSnapshot, AbiSnapshot]) -> set[tuple[str, str]]:
+        return {(c.kind.value, c.symbol) for c in checker.compare(*pair).changes}
+
+    assert findings(direct) == expected
+    assert findings(projected) == expected
+    for actual, before in zip(projected, rich, strict=True):
+        assert actual.declarations.types == actual.declarations.enums == []
+        assert actual.declarations.debug_layout == before.declarations.debug_layout
 
 
 class TestPeHasNoDataExports:

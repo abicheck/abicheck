@@ -122,6 +122,7 @@ def resolve_release_pack_application_from_ctx(
     policy_path: Path | None,
     policy_sha256: str | None,
     headers: tuple[Path, ...] = (),
+    project_trusted: bool = False,
 ) -> Any:
     """``resolve_release_pack_application``, but reading "was this typed?"
     (and a best-effort ``--policy-file`` pre-read) off the real Click *ctx*
@@ -175,6 +176,7 @@ def resolve_release_pack_application_from_ctx(
             policy_sha256=policy_sha256,
             project_sha256=project_sha256,
             symbols_list=None,
+            project_trusted=project_trusted,
         )
     except (
         # A D7 same-tier / D8 pack conflict is a `ValueError` subclass of the

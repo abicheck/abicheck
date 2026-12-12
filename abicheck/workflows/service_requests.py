@@ -375,13 +375,13 @@ class CompareRequest:
     severity_quality_issues: str | None = field(default=None, kw_only=True)
     severity_addition: str | None = field(default=None, kw_only=True)
     require_complete_analysis: bool = field(default=False, kw_only=True)
-    #: ADR-090 D4 ``assurance.unconfirmed``; ``warn`` keeps the label, exit 0.
+    #: ADR-090 D4 ``assurance.unconfirmed`` (``warn``: label kept, exit 0); ADR-096 D3 below.
     unconfirmed: Literal["fail", "warn"] = field(default="fail", kw_only=True)
+    unclassified_surface: bool = field(default=False, kw_only=True)
     #: ADR-068 / plan §3 #12 (Phase 2c): the resolved changed-path seed (``compare --changed-path``, or ``--since`` after its ``git diff``).
     #: Scoping input only -- it produces no finding of its own; it narrows
     #: the L4/L5 points of interest a ``--depth source`` run examines, per
-    #: ADR-043 D7 (changed-path scope when a seed exists, else the current
-    #: library target -- never a zero-TU no-op). Empty = no seed.
+    #: ADR-043 D7 (changed-path scope if seeded, else the library target). Empty = no seed.
     changed_paths: tuple[str, ...] = field(default=(), kw_only=True)
     #: ADR-068 D3 / plan §3 #15 (Phase 2d): the target ``Py_LIMITED_API``
     #: floor for the candidate-side stable-ABI audit (``compare --abi3-floor``),

@@ -97,6 +97,7 @@ from ..extract.declaration_provenance import (
     classify_origin,
     split_include_roots,
 )
+from ..extract.vendored_include_roots import with_vendored_roots
 from ..fact_provenance import func_fact_key, var_fact_key
 from ..model import AbiSnapshot, ScopeOrigin, resolved_fact_value
 from ..model.graph_entity_identity import (
@@ -470,7 +471,9 @@ def build_header_only_graph(
         public_header_paths, public_dir_paths
     )
     dir_segs, compile_only_dir_segs = split_include_roots(
-        header_segs, dir_segs, include_search_dirs
+        header_segs,
+        dir_segs,
+        with_vendored_roots(include_search_dirs, public_header_paths, public_dir_paths),
     )
     # Bound once, here, because every consumer below must answer a header's
     # origin identically -- `extract.public_root_ownership`'s own contract.

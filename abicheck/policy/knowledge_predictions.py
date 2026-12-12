@@ -67,8 +67,9 @@ def scope_of(rule: Rule, toolchain: Toolchain) -> str:
 PRODUCER_OPTION = "DW_AT_producer"
 #: The producer-flag findings, by the symbol ``compare/toolchain_flags`` gives
 #: them: a comma-joined flag set on each side (``-fshort-wchar`` is reported
-#: on its own, with a label that names it).
-_PRODUCER_SYMBOLS = ("<toolchain>", "<wchar_t>")
+#: on its own, and ``-funsigned-char``/``-fsigned-char`` as ``<char>``, each
+#: with a label that names the flag when one was given).
+_PRODUCER_SYMBOLS = ("<toolchain>", "<wchar_t>", "<char>")
 
 
 def _spelled(flags: str | None, spellings: Iterable[str]) -> str | None:

@@ -1731,8 +1731,18 @@
    "default": "None"
   },
   {
+   "id": "contract.overlays",
+   "kind": "custom",
+   "default": "None"
+  },
+  {
+   "id": "contract.unresolved",
+   "kind": "str",
+   "default": "None"
+  },
+  {
    "id": "contract",
-   "kind": "whole",
+   "kind": "group",
    "default": "None"
   },
   {
@@ -1917,6 +1927,11 @@
   },
   {
    "id": "assurance.require_complete",
+   "kind": "bool",
+   "default": "None"
+  },
+  {
+   "id": "assurance.unclassified_surface",
    "kind": "bool",
    "default": "None"
   },
@@ -5910,6 +5925,14 @@
     "warn"
    ],
    "default": "'fail'"
+  },
+  {
+   "id": "CompareRequest.unclassified_surface",
+   "owner": "CompareRequest",
+   "name": "unclassified_surface",
+   "annotation": "bool",
+   "choices": null,
+   "default": "False"
   },
   {
    "id": "CompareRequest.changed_paths",

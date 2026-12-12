@@ -81,14 +81,20 @@ def validated_config_overrides(
     """
     nested: dict[str, Any] = {}
     for path, value in overrides.items():
+        flag = CORE_CONFIG_FLAGS.get(path) if isinstance(path, str) else None
+        if flag is not None:
+            raise ConfigOverrideError(
+                f"{path!r} is a core option with its own flag; use {flag} instead of a config override"
+            )
         if not isinstance(path, str) or not table.has_path(path):
             raise ConfigOverrideError(
                 f"unknown config key {path!r} in --set/config_overrides"
             )
-        flag = CORE_CONFIG_FLAGS.get(path)
-        if flag is not None:
+        if path.startswith("contract."):
+            # Gate-relaxing/narrowing keys apply only from a --config file.
             raise ConfigOverrideError(
-                f"{path!r} is a core option with its own flag; use {flag} instead of a config override"
+                f"{path!r} applies only from a config named with --config; "
+                "set it there instead of a config override"
             )
         block, _, sub = path.partition(".")
         if sub:

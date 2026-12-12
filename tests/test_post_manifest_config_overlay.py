@@ -230,8 +230,8 @@ def test_the_config_key_is_noted_not_applied_on_a_no_baseline_audit(
         ("contract: 3", "contract must be a mapping"),
         ("contract:\n  bogus: 1", "unknown .abicheck.yml key contract.'bogus'"),
         (
-            "contract:\n  unresolved: warn",
-            "contract.'unresolved': set it with a `kind: contract` pack",
+            "contract:\n  unresolved: fail",
+            "contract.unresolved must be one of not_checkable, warn",
         ),
         ("contract:\n  overlays: [m.json]", "contract.overlays must be a mapping"),
         (

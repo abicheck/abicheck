@@ -377,6 +377,11 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     ),
     ("PUBLIC_SURFACE_SHRANK", "public_surface_shrank", None),
     (
+        "UNCLASSIFIED_SURFACE_CHANGE",
+        "unclassified_surface_change",
+        "ADR-096 D3: a recorded surface difference no finding explains; opt-in via assurance.unclassified_surface -> COMPATIBLE_WITH_RISK",
+    ),
+    (
         "UNDOCUMENTED_EXPORT_RATIO_INCREASED",
         "undocumented_export_ratio_increased",
         None,
@@ -631,6 +636,16 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
         "VTT_ENTRY_TARGET_CHANGED",
         "vtt_entry_target_changed",
         "an entry of a same-size Itanium VTT (_ZTT) points at a different address point (another vtable or construction vtable, or another offset in it): construction-time virtual dispatch of old clients changes -> BREAKING",
+    ),
+    (
+        "FIELD_ACCESS_WIDENED",
+        "field_access_widened",
+        "private/protected->protected/public field: grants new source-level access, breaks nothing -> COMPATIBLE",
+    ),
+    (
+        "METHOD_ACCESS_WIDENED",
+        "method_access_widened",
+        "private/protected->protected/public method: grants new source-level access, breaks nothing -> COMPATIBLE",
     ),
     (
         "PARAM_DEFAULT_VALUE_ADDED",

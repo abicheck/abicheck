@@ -11,6 +11,8 @@ from typing import Any
 from abicheck.compare.surface_coverage import Coverage, classify_coverage
 from abicheck.compare.surface_delta import surface_differences
 from abicheck.compare.template_instance_absence import TemplateInstanceAbsence
+from abicheck.model.change import Change
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.entities import EnumType, RecordType
 from abicheck.model.snapshot import AbiSnapshot
 from abicheck.model.stdlib_surface import stdlib_namespaces_excluded
@@ -75,13 +77,19 @@ def entity_id_spelling(entity_id: Any) -> str | None:
 
 def uninstantiated_specializations(old: AbiSnapshot, new: AbiSnapshot) -> set[str]:
     """Old specializations the compare pipeline does not call removed
-    (``TemplateInstanceAbsence``), by canonical identity."""
+    (``TemplateInstanceAbsence``), by canonical identity and by the
+    entity-id spelling the structural diff uses."""
     absence = TemplateInstanceAbsence(new, old)
-    return {
-        rec.qualified_name or rec.name
-        for rec in old.declarations.types
-        if absence.specialization_vanished(rec)
-    }
+    out: set[str] = set()
+    for rec in old.declarations.types:
+        if not absence.specialization_vanished(rec):
+            continue
+        out.add(rec.qualified_name or rec.name)
+        # The structural diff labels the removed record by its entity id,
+        # whose scope omits inline namespaces, as nonpublic_type_identities.
+        if (spelling := entity_id_spelling(rec.entity_id)) is not None:
+            out.add(spelling)
+    return out
 
 
 def classify_surface_residual(
@@ -115,3 +123,51 @@ def classify_surface_residual(
         ),
         uninstantiated_specializations=uninstantiated_specializations(old, new),
     )
+
+
+#: Longest before/after value a residual finding quotes; a whole record's
+#: projection can run to kilobytes.
+_VALUE_LIMIT = 240
+
+
+def _quote(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = value if isinstance(value, str) else repr(value)
+    return text if len(text) <= _VALUE_LIMIT else text[: _VALUE_LIMIT - 1] + "…"
+
+
+def residual_findings(
+    old: AbiSnapshot, new: AbiSnapshot, changes: Iterable[Any]
+) -> list[Change]:
+    """ADR-096 D3: one ``UNCLASSIFIED_SURFACE_CHANGE`` per surface difference
+    that no finding in *changes* explains and no scope rule excludes.
+
+    Only the residual becomes a finding; an out-of-scope difference carries
+    its own reason and stays a coverage diagnostic. The findings join the
+    raw changes before disposition, so a suppression or acknowledgment rule
+    can dispose of them and the ledger keeps that visible.
+    """
+    from abicheck.storage.snapshot_codec import sectioned_document_for_write as doc
+
+    coverage = classify_surface_residual(old, new, doc(old), doc(new), list(changes))
+    out: list[Change] = []
+    for entry in coverage:
+        if entry.rule is not None:
+            continue
+        diff = entry.difference
+        subject = diff.entity[-1] if diff.entity else "<snapshot>"
+        where = ".".join(p for p in (*diff.entity[1:-1], diff.field_path) if p)
+        # One finding per (entity, field): the field joins the symbol so two
+        # residual fields of one entity stay two findings.
+        symbol = f"{subject}#{where}" if where else subject
+        out.append(
+            Change(
+                kind=ChangeKind.UNCLASSIFIED_SURFACE_CHANGE,
+                symbol=symbol,
+                description=f"Unclassified surface change: {symbol} {diff.kind}",
+                old_value=_quote(diff.old),
+                new_value=_quote(diff.new),
+            )
+        )
+    return out

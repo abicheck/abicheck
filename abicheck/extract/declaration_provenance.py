@@ -69,10 +69,10 @@ from .system_header_layout import (  # noqa: F401 -- _TARGET_TRIPLE_RE re-read b
     _cross_sysroot_includes,
     _looks_like_multiarch_component,
 )
+from .vendored_include_roots import with_vendored_roots
 
-# The private spellings this module has exported since before
-# ``extract.path_aliases`` owned them. Kept so no call site or test moves;
-# new code should import from the owner.
+# Private spellings kept from before ``extract.path_aliases`` owned them, so
+# no call site or test moves; new code imports from the owner.
 _segments = segments
 _dedup_segments = dedup_segments
 _absolutize_header_root = absolutize_header_root
@@ -630,7 +630,9 @@ def apply_provenance(
         public_headers, public_header_dirs
     )
     dir_segs, compile_only = split_include_roots(
-        header_segs, dir_segs, include_search_dirs
+        header_segs,
+        dir_segs,
+        with_vendored_roots(include_search_dirs, public_headers, public_header_dirs),
     )
     # Reuse a header's classification across all its declarations.
     origin_cache: dict[tuple[str | None, bool], ScopeOrigin] = {}

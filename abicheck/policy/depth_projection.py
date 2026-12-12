@@ -233,6 +233,10 @@ def _exported_symbol_names(snap: AbiSnapshot) -> frozenset[str] | None:
     return default_versioned_names(index)
 
 
+def _is_pe_snapshot(snap: AbiSnapshot) -> bool:
+    return snap.platform == "pe" or snap.pe is not None
+
+
 def _public_dwarf_scope(
     old: AbiSnapshot, new: AbiSnapshot
 ) -> tuple[frozenset[str] | None, frozenset[str] | None]:
@@ -316,6 +320,7 @@ def _strip_header_and_above_evidence(
     :func:`project_snapshot_to_depth` call (no comparison partner, so no
     scope to pass) leaves ``snap.dwarf`` exactly as untouched as before —
     this only ever narrows, never widens, what a caller already saw.
+    PE snapshots keep the raw PDB layout just as a direct binary-only dump does.
 
     A function/variable with ``Visibility.HIDDEN`` (a real, non-exported
     header-only declaration, never a fact a binary-only view could see at
@@ -404,29 +409,20 @@ def _strip_header_and_above_evidence(
         snap.declarations.typedefs_qualified = {}
         snap.declarations.typedef_entity_ids = {}
 
-        # See this function's own docstring ("Why a caller ever passes
-        # *dwarf_struct_scope*/*dwarf_enum_scope* explicitly"): pre-scope
-        # the raw DWARF layout pool to what was genuinely publicly known
-        # before `types`/`enums` above were just cleared, so
-        # `diff_platform._diff_dwarf`'s own later fallback-to-everything
-        # (triggered because its own scope derivation now sees empty
-        # `types`/`enums` on both sides) falls back to a pool that was
-        # already reduced, not the raw, unscoped DWARF universe.
-        from ..compare.debug_layout_view import restrict_debug_layout
-        from .depth_projection_declarations import binary_purity_layout
+        # A binary-only PE dump keeps the complete PDB layout in the debug
+        # channel. Promoting it to model declarations changes which detectors
+        # run, and filtering it by discarded headers hides binary findings.
+        if not _is_pe_snapshot(snap):
+            from ..compare.debug_layout_view import restrict_debug_layout
+            from .depth_projection_declarations import binary_purity_layout
 
-        restrict_debug_layout(snap, dwarf_struct_scope, dwarf_enum_scope)
-        # Rebuild layout-only records/enums from the (scoped) debug layout:
-        # a binary-only dump of the same library carries its debug-info
-        # records in `types`/`enums`, so its type detectors (type_size_changed,
-        # type_field_added_compatible, ...) judge a layout change. Leaving
-        # them empty sent the projected pair to the raw-layout fallback
-        # instead, which spells the same change struct_size_changed/
-        # struct_field_removed -- a different finding set from dumping at
-        # the requested depth (bug class
-        # `evidence.depth_projection_diverges_from_shallow_dump`). These are
-        # debug-info facts, not the discarded header spellings.
-        snap.declarations.types, snap.declarations.enums = binary_purity_layout(snap)
+            # Other binary dumps materialize debug-backed declarations.
+            # Restore those from the pre-scoped layouts, after the header
+            # declarations have been cleared.
+            restrict_debug_layout(snap, dwarf_struct_scope, dwarf_enum_scope)
+            snap.declarations.types, snap.declarations.enums = binary_purity_layout(
+                snap
+            )
 
     snap.declarations.constants = {}
     # Sidecar keyed exactly like `constants` (same docstring as above) --
@@ -754,7 +750,9 @@ def project_pair_to_depth(
             dwarf_sourced = _structural_facts_are_dwarf_confirmed(
                 old
             ) and _structural_facts_are_dwarf_confirmed(new)
-            if not dwarf_sourced:
+            if not dwarf_sourced and not (
+                _is_pe_snapshot(old) and _is_pe_snapshot(new)
+            ):
                 dwarf_struct_scope, dwarf_enum_scope = pair_layout_scope(
                     *_public_dwarf_scope(old, new), old, new
                 )

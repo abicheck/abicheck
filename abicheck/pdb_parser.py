@@ -37,23 +37,25 @@ import struct
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 from .errors import ValidationError
 from .extract.pdb_codeview_types import (
     CvArray,
     CvBitfield,
     CvEnum,
-    CvEnumerator,
-    CvMember,
     CvMemberFunction,
     CvModifier,
-    CvOneMethod,
     CvPointer,
     CvProcedure,
     CvStruct,
 )
-from .extract.pdb_fieldlist import read_cstring, read_numeric_leaf, walk_fieldlist
+from .extract.pdb_fieldlist import (
+    FieldList,
+    FieldMember,
+    parse_fieldlist,
+    read_cstring,
+    read_numeric_leaf,
+)
 from .extract.pdb_procedure_spelling import _CC_NAMES, procedure_spelling
 
 log = logging.getLogger(__name__)
@@ -85,7 +87,6 @@ LF_MFUNCTION = 0x1009
 LF_ARGLIST = 0x1201
 LF_FIELDLIST = 0x1203
 LF_BITFIELD = 0x1205
-LF_INDEX = 0x1602
 LF_ENUMERATE = 0x1502
 LF_ARRAY = 0x1503
 LF_CLASS = 0x1504
@@ -668,9 +669,7 @@ class TypeDatabase:
         self._arrays: dict[int, CvArray] = {}
         self._modifiers: dict[int, CvModifier] = {}
         self._bitfields: dict[int, CvBitfield] = {}
-        self._fieldlists: dict[
-            int, list[Any]
-        ] = {}  # ti → list of CvMember/CvEnumerator/etc.
+        self._fieldlists: dict[int, FieldList] = {}
         self._arglists: dict[int, list[int]] = {}  # ti → list of type indices
         # Forward-ref → definition mapping
         self._fwd_to_def: dict[int, int] = {}
@@ -731,9 +730,13 @@ class TypeDatabase:
         # at a sub-record boundary still parses, so the count is the only check.
         for cv in self._enums.values():
             got = self._fieldlists.get(cv.field_list_ti)
-            if not cv.is_forward_ref and got is not None and len(got) != cv.count:
+            if (
+                not cv.is_forward_ref
+                and got is not None
+                and got.member_count != cv.count
+            ):
                 self.parse_failures.append(
-                    f"LF_ENUM ti=0x{cv.type_index:x}: {len(got)} of {cv.count} enumerators"
+                    f"LF_ENUM ti=0x{cv.type_index:x}: {got.member_count} of {cv.count} enumerators"
                 )
 
     def _parse_record(self, rec: TpiRecord) -> None:
@@ -748,7 +751,7 @@ class TypeDatabase:
         elif leaf == LF_ENUM:
             self._parse_enum(ti, d)
         elif leaf == LF_FIELDLIST:
-            self._parse_fieldlist(ti, d)
+            parse_fieldlist(ti, d, self._get_fieldlist_data, self._fieldlists)
         elif leaf == LF_PROCEDURE:
             self._parse_procedure(ti, d)
         elif leaf == LF_MFUNCTION:
@@ -810,37 +813,11 @@ class TypeDatabase:
             count=count,
         )
 
-    def _parse_fieldlist(
-        self,
-        ti: int,
-        d: bytes,
-        _visited: set[int] | None = None,
-    ) -> None:
-        """Parse an LF_FIELDLIST strictly (``extract/pdb_fieldlist.py``): a
-        truncated sub-record or a dangling ``LF_INDEX`` raises, so the
-        record is a parse failure rather than a list missing its tail."""
-        if _visited is None:
-            _visited = set()
-        if ti in _visited:
-            log.warning("Circular LF_INDEX reference at ti=0x%x, skipping", ti)
-            return
-        _visited.add(ti)
-        members: list[Any] = []
-        for e in walk_fieldlist(d):
-            if e.kind == "member":
-                members.append(CvMember(e.name, e.type_ti, e.value, e.attr & 0x03))
-            elif e.kind == "enumerate":
-                members.append(CvEnumerator(name=e.name, value=e.value))
-            elif e.kind == "onemethod":
-                if e.name:
-                    members.append(CvOneMethod(name=e.name, type_ti=e.type_ti))
-            else:  # LF_INDEX continuation
-                cont = self._tpi.get(e.type_ti)
-                if cont is None or cont.leaf != LF_FIELDLIST:
-                    raise ValueError(f"LF_INDEX to missing field list 0x{e.type_ti:x}")
-                self._parse_fieldlist(e.type_ti, cont.data, _visited)
-                members.extend(self._fieldlists.get(e.type_ti, []))
-        self._fieldlists[ti] = members
+    def _get_fieldlist_data(self, ti: int) -> bytes:
+        record = self._tpi.get(ti)
+        if record is None or record.leaf != LF_FIELDLIST:
+            raise ValueError(f"LF_INDEX to missing field list 0x{ti:x}")
+        return record.data
 
     def _parse_procedure(self, ti: int, d: bytes) -> None:
         if len(d) < 12:
@@ -956,9 +933,10 @@ class TypeDatabase:
         """:meth:`resolve_struct` for enums."""
         return self._enums.get(self._fwd_to_def.get(ti, ti)) or self._enums.get(ti)
 
-    def get_fieldlist(self, ti: int) -> list[Any]:
+    def get_fieldlist(self, ti: int) -> list[FieldMember]:
         """Get the parsed fieldlist members for type index *ti*."""
-        return self._fieldlists.get(ti, [])
+        fieldlist = self._fieldlists.get(ti)
+        return fieldlist.members() if fieldlist is not None else []
 
     def get_procedure(self, ti: int) -> CvProcedure | None:
         return self._procedures.get(ti)

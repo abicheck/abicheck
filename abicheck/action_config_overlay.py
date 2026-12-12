@@ -227,7 +227,9 @@ def strip_untrusted_execution_keys(base: dict[str, object]) -> dict[str, object]
     withhold that from anything but an operator's own explicit
     ``--config``), strips ``contract.overlays.post_manifest`` (it narrows
     what gates; ``workflows/compare/project_inputs.py`` applies it only from
-    an explicit ``--config``, and this overlay is always explicit), and
+    an explicit ``--config``, and this overlay is always explicit), strips
+    ``contract.unresolved`` (it relaxes the contract-coverage gate, same
+    trust rule), and
     caps (never strips -- a lower value is never a
     decode-bomb risk) ``resource_limits.max_bundle_facts_decode_nodes`` via
     the identical
@@ -287,6 +289,18 @@ def strip_untrusted_execution_keys(base: dict[str, object]) -> dict[str, object]
                 "you reviewed) to opt in.",
                 file=sys.stderr,
             )
+
+    contract = base.get("contract")
+    if isinstance(contract, dict) and "unresolved" in contract:
+        base["contract"] = {k: v for k, v in contract.items() if k != "unresolved"}
+        print(
+            "::warning::the discovered .abicheck.yml's contract.unresolved was "
+            "dropped from this synthesized --config overlay -- an "
+            "auto-discovered config is never trusted to accept incomplete "
+            "contract coverage (a pull request can edit it); set build-config "
+            "explicitly (naming a config you reviewed) to opt in.",
+            file=sys.stderr,
+        )
 
     # ADR-067 D5/G5: the acknowledgment records file and the `breaks` policy
     # are trusted only from an operator's explicit --config, exactly as the

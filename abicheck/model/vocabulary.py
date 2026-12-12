@@ -125,3 +125,8 @@ EVIDENCE_PROVENANCE_TAGS: frozenset[str] = frozenset(
         "both:l0:elf_header",
     }
 )
+
+
+#: The ``contract.unresolved`` values: ``not_checkable`` (an unplaceable
+#: export fails the contract-coverage gate) or ``warn`` (it is reported only).
+VALID_UNRESOLVED_BEHAVIORS: frozenset[str] = frozenset({"not_checkable", "warn"})

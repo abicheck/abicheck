@@ -211,6 +211,10 @@ EXCLUDED: dict[str, tuple[str, str]] = {
         "abicheck.workflows.compare_finalize",
         "exit-gate axis applied by effective_gate_for_compare at finalize",
     ),
+    "unclassified_surface": (
+        "abicheck.workflows.compare_classify",
+        "ADR-096 D3 opt-in forwarded to compare_snapshots(surface_residual=)",
+    ),
     "unconfirmed": (
         "abicheck.workflows.compare_classify",
         "ADR-090 exit-gate mode stamped on DiffResult.unconfirmed_mode at classification",

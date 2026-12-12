@@ -221,8 +221,9 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         "comparison_policy_input",
         False,
         "decided against an input the corpus never gives compare: a policy "
-        "file's require_evidence, a suppression file, or a probe environment "
-        "matrix (across configurations or releases)",
+        "file's require_evidence, a suppression file, a probe environment "
+        "matrix (across configurations or releases), or the opt-in "
+        "assurance.unclassified_surface setting",
         names=frozenset(
             {
                 "api_depends_on_consumer_env",
@@ -230,6 +231,7 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
                 "evidence_required_missing",
                 "suppression_reachability_unknown",
                 "suppression_would_hide_public_break",
+                "unclassified_surface_change",
             }
         ),
     ),

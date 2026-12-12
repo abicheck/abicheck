@@ -248,6 +248,7 @@ def classify_resolved_pair(
         # the typed request no longer carries an opt-out to forward.
         contract_evaluation=True,
         contract_mode=request.contract,
+        surface_residual=request.unclassified_surface,
     )
     if folded.layer_coverage_rows:
         result.layer_coverage = folded.layer_coverage_rows

@@ -51,8 +51,9 @@ from .build_config_acknowledgment import (
 )
 from .build_config_contract import (
     contract_block,
-    contract_findings,
-    parse_contract_post_manifest,
+    contract_group,
+    normalize_contract_unresolved,
+    overlays_findings,
 )
 from .build_config_overrides import apply_config_overrides
 from .build_config_schema import (
@@ -273,14 +274,15 @@ KEY_TABLE = KeyTable(
             read=lambda scope: {"ownership": parse_ownership_rules(scope)},
             write=ownership_block,
         ),
+        KeySpec("contract.overlays", Kind.CUSTOM, validate=overlays_findings),
         KeySpec(
-            "contract",
-            Kind.WHOLE,
-            "contract_post_manifest",
-            validate=contract_findings,
-            read=parse_contract_post_manifest,
-            write=contract_block,
+            "contract.unresolved",
+            Kind.STR,
+            "contract_unresolved",
+            None,
+            normalize=normalize_contract_unresolved,
         ),
+        KeySpec("contract", Kind.GROUP, read=contract_group, write=contract_block),
         KeySpec(
             "acknowledgments",
             Kind.WHOLE,
@@ -394,6 +396,11 @@ KEY_TABLE = KeyTable(
         ),
         KeySpec("policy.overrides", Kind.DICT_STR, "policy_overrides", {}),
         KeySpec("assurance.require_complete", Kind.BOOL, "assurance_require_complete"),
+        KeySpec(
+            "assurance.unclassified_surface",
+            Kind.BOOL,
+            "assurance_unclassified_surface",
+        ),
         KeySpec(
             "assurance.unconfirmed",
             Kind.STR,
@@ -514,6 +521,8 @@ class BuildConfig:
     ownership: OwnershipRules = field(default_factory=OwnershipRules)
     #: ``contract.overlays.post_manifest`` (Phase 9c); see ``build_config_contract.py``.
     contract_post_manifest: str | None = None
+    #: ``contract.unresolved``; applied only from a ``--config``-named file.
+    contract_unresolved: str | None = None
     #: ``acknowledgments:`` (ADR-067 D5/D6); see ``build_config_acknowledgment.py``.
     acknowledgment: AcknowledgmentConfig | None = None
     #: ``scope.show_redundant`` — a reporting/FP-tuning toggle demoted off the CLI
@@ -652,6 +661,10 @@ class BuildConfig:
     #: type-level evidence; ``warn`` keeps the ``UNCONFIRMED`` label and
     #: contributes exit ``0``. No value restores the clean label.
     assurance_unconfirmed: str | None = None
+    #: ``assurance.unclassified_surface`` — ADR-096 D3, opt-in: report each
+    #: recorded surface difference no finding explains as
+    #: ``UNCLASSIFIED_SURFACE_CHANGE``. ``None`` = unset (off).
+    assurance_unclassified_surface: bool | None = None
     #: ``deployment:`` — ADR-020b §4.1 / ADR-068 D5: the former
     #: ``compare --env-matrix FILE``. Embeds ``EnvironmentMatrix``'s YAML
     #: shape inline (parsed via ``EnvironmentMatrix.from_dict``) instead of

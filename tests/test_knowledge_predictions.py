@@ -473,6 +473,31 @@ def test_producer_flag_changes_are_matched_by_the_rules_spellings(old, new, rows
     assert all(r["option"] == "DW_AT_producer" for r in got)
 
 
+@pytest.mark.parametrize(
+    ("old", "new", "rows"),
+    [
+        # Labels as compare/toolchain_flags spells them for ``<char>``.
+        (
+            "signed (default for x64)",
+            "unsigned (-funsigned-char)",
+            [(None, "-funsigned-char")],
+        ),
+        (
+            "unsigned (-funsigned-char)",
+            "signed (-fsigned-char)",
+            [("-funsigned-char", "-fsigned-char")],
+        ),
+        # Only the DWARF encodings differ: no flag spelled on either side.
+        ("signed (DWARF char encoding)", "unsigned (DWARF char encoding)", []),
+    ],
+)
+def test_a_char_signedness_finding_is_a_producer_change(old, new, rows):
+    got = _producer_rows(
+        _drift(old, new, symbol="<char>"), "abi.funsigned-char.char-sign"
+    )
+    assert [(r["old"], r["new"]) for r in got] == rows
+
+
 def test_a_drift_on_another_symbol_is_not_a_producer_change():
     assert (
         _producer_rows(

@@ -1,7 +1,7 @@
 # ADR-096: Every Observed Surface Difference Is Explained or Reported — the Unexplained Surface Delta
 
 **Date:** 2026-12-06
-**Status:** Proposed — design only; no behaviour change until accepted.
+**Status:** Accepted (2026-12-12), with the S3 amendment below: D3 ships opt-in, off by default.
 Extends ADR-067 ("record before disposing") from policy back to detection,
 and ADR-093 (declared observability) from kinds to the snapshot diff.
 
@@ -341,7 +341,7 @@ public headers, castxml):
 | fmt | 12.1.0 → 12.2.0 | 415 | 133 | 1 |
 | oneTBB | 2023.1.0 → 2023.2.0 | 115 | 1 (of 47: duplicate keys hid 68) | 0 |
 | oneDAL | 2026.2.0 → 2026.3.0 | 179 | 0 | 0 |
-| spdlog | 1.16.0 → 1.17.0 | 20 | 2 | 1 |
+| spdlog | 1.16.0 → 1.17.0 | 20 | 2 | 0 (1 before the access-widening kinds) |
 
 Closed classes: records sharing one identity key are compared as a
 multiset instead of the last one winning (oneTBB); a
@@ -363,7 +363,35 @@ spdlog adds two: `elf.soname` was not in the kind-field table although
 from `private` to `protected` (`ansicolor_sink<>::target_file_`) has no
 finding at all -- `FIELD_ACCESS_CHANGED` reports narrowing only, and
 widening has no kind for fields or methods (only `var_access_widened`).
-That is a description gap, left in the residual for a follow-up kind.
+That description gap is closed by the COMPATIBLE kinds
+`field_access_widened` and `method_access_widened` (2026-12-12), which
+bring the spdlog residual to 0.
+
+## Amendment 2026-12-12 — S3 ships opt-in
+
+Accepted by the maintainer on the measured residual (catalog: 11 of 2255
+differences; six real libraries: 1). D3's finding is built but reached only
+through the `.abicheck.yml` key `assurance.unclassified_surface: true`
+(`--set assurance.unclassified_surface=true`, typed
+`CompareRequest.unclassified_surface`); the default stays off, so the
+Consequences' behaviour change does not happen yet. The default flips in a
+later amendment, on residual data from real libraries.
+
+What S3 built:
+
+- `UNCLASSIFIED_SURFACE_CHANGE` (`COMPATIBLE_WITH_RISK`), one finding per
+  residual `(entity, field)`; the symbol is `<entity>#<field path>` and the
+  before/after values are quoted (cut at 240 characters).
+- `workflows.surface_residual.residual_findings` computes it inside
+  `compare()` after the detectors and cross-source checks, before the
+  disposition ledger, so suppression and acknowledgment rules apply to it
+  and stay visible.
+- An out-of-scope difference keeps its reason as a coverage diagnostic and
+  does not become a finding.
+
+Not built yet: release/package members (the key is pairwise only), D5's
+`surface_delta` report counts (no report schema change in S3) and D6's
+per-family collection status.
 
 ## Alternatives considered
 

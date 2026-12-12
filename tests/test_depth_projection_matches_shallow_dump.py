@@ -248,6 +248,7 @@ ONLY_BINARY_DUMP: dict[str, str] = {
     # the export entry.
     "virtual_method_added": _DEBUG_DECLARATIONS,
     "method_access_changed": _DEBUG_DECLARATIONS,
+    "method_access_widened": _DEBUG_DECLARATIONS,
     "experimental_graduated": _DEBUG_DECLARATIONS,
     "experimental_removed_without_replacement": _DEBUG_DECLARATIONS,
     "inline_namespace_version_bumped": _DEBUG_DECLARATIONS,
@@ -259,6 +260,7 @@ ONLY_BINARY_DUMP: dict[str, str] = {
     "base_class_offset_changed": _RECORD_RELATIONS,
     "base_class_virtual_changed": _RECORD_RELATIONS,
     "field_access_changed": _RECORD_RELATIONS,
+    "field_access_widened": _RECORD_RELATIONS,
     "field_became_const": _RECORD_RELATIONS,
     "field_became_volatile": _RECORD_RELATIONS,
     "secondary_vtable_group_changed": _RECORD_RELATIONS,

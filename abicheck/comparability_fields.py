@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 
+from .compare.package_include_slots import package_slot_token
 from .errors import SnapshotError
 from .model.execution_cache import request_key
 from .model.execution_cache_scoped import ScopedCache
@@ -526,9 +527,14 @@ def _include_slot_tokens(
     through it.
     """
     slot_tokens: list[str] = []
+    owned = [
+        i.path for i, o in zip(declared_includes, ownership) if o and i.label is None
+    ]
     for idx, inc in enumerate(declared_includes):
         if not ownership[idx]:
-            token = _external_slot_token(inc, per_slot_files[idx])
+            token = package_slot_token(inc.path, owned) or _external_slot_token(
+                inc, per_slot_files[idx]
+            )
         elif inc.label is not None:
             token = f"label:{inc.label}"
         else:
