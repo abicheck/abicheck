@@ -444,8 +444,15 @@ into a build failure, not a silent no-op.
    10.5.0–14.2.0 and clang 14.0.6–19.1.1 (`-fabi-version`: gcc only); a run
    built by a version of those families outside it reads `extrapolated`. The
    integration test re-runs the probes on every installed compiler the receipt
-   names. Pinned containers per version (so CI can re-run the whole matrix)
-   remain open.
+   names. CI re-runs the whole matrix in a pinned environment:
+   `abiforge/receipts/knowledge/toolchains.lock.json` pins the container
+   image by digest, an Ubuntu apt snapshot, and every toolchain's exact
+   package versions (each the version its receipt banner names), and the
+   `knowledge-witness` workflow installs each locked toolchain in that image
+   and runs `python3 -m abiforge.run.knowledge_reproduce verify <toolchain>`.
+   A toolchain whose banner differs from the receipt, or whose probe outcome
+   differs from the committed observation, fails it. It runs on changes to
+   the probes, the receipt or the lock, and weekly.
 
 Each slice follows "Finish the workflow": it is wired through `compare` and the
 rendered report, with stored-snapshot operands, before it is claimed.

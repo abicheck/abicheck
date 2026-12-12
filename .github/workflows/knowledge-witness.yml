@@ -1,0 +1,68 @@
+name: Knowledge witness reproduction
+# Re-runs the knowledge pack's witness probes on every compiler version the
+# committed receipt names (ADR-098 D8), each in the same pinned image with the
+# same pinned packages: abiforge/receipts/knowledge/toolchains.lock.json holds
+# the image digest, the Ubuntu apt snapshot and every package version. A
+# toolchain whose banner or any probe outcome differs from the receipt fails.
+on:
+  pull_request:
+    paths:
+      - 'abiforge/run/knowledge_witness.py'
+      - 'abiforge/run/knowledge_reproduce.py'
+      - 'abiforge/receipts/knowledge/**'
+      - '.github/workflows/knowledge-witness.yml'
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: knowledge-witness-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.lock.outputs.matrix }}
+      snapshot: ${{ steps.lock.outputs.snapshot }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+      - id: lock
+        run: |
+          {
+            echo "matrix=$(python3 -m abiforge.run.knowledge_reproduce matrix)"
+            echo "snapshot=$(python3 -c 'import json;print(json.load(open("abiforge/receipts/knowledge/toolchains.lock.json"))["apt_snapshot"])')"
+          } >> "$GITHUB_OUTPUT"
+  reproduce:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Must equal the lock's "image" (tests/test_knowledge_reproduce.py).
+    container: ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain from the apt snapshot
+        env:
+          SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          for attempt in 1 2 3; do
+            timeout 600 apt-get update --snapshot "$SNAPSHOT" && break
+            sleep $((attempt * 15))
+          done
+          # shellcheck disable=SC2086 # PACKAGES is a space-separated list
+          timeout 900 apt-get install -y --no-install-recommends --snapshot "$SNAPSHOT" \
+            python3 binutils libc6-dev $PACKAGES
+      - name: Re-run every probe and compare with the receipt
+        env:
+          TOOLCHAIN: ${{ matrix.toolchain }}
+        run: python3 -m abiforge.run.knowledge_reproduce verify "$TOOLCHAIN"
