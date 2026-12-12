@@ -208,7 +208,6 @@ jobs:
           # floor; the step's own default is the host-agnostic '1'. Each shard
           # runs enough tests to set a higher floor.
           ABICHECK_MIN_EXECUTED: '20'
-          ABICHECK_REQUIRE_C_ABI_L2: '1'
           # Recorded per test so the shard weights can be refreshed from the
           # artifact below (tests/pytest_shards.py's docstring).
           ABICHECK_DURATIONS_JSON: integration-durations-shard${{ matrix.shard }}.json

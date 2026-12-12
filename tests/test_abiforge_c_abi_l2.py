@@ -25,7 +25,10 @@ def test_linux_c_abi_l2_families_have_abi_obligations() -> None:
 
 
 def _need_tool(message: str) -> None:
-    if os.environ.get("ABICHECK_REQUIRE_C_ABI_L2") == "1":
+    if (
+        os.environ.get("ABICHECK_REQUIRE_C_ABI_L2") == "1"
+        or os.environ.get("GITHUB_ACTIONS") == "true"
+    ):
         pytest.fail(message)
     pytest.skip(message)
 
