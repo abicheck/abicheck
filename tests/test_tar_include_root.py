@@ -216,3 +216,11 @@ def test_release_side_adds_tar_include_without_dropping_user_headers(
     assert inc[0] in side.headers
     for h in hdrs:
         assert h in side.headers
+
+
+def test_missing_root_has_no_include_root(tmp_path: Path) -> None:
+    """A header_dir that does not exist (a recorded path, a stub) is not an
+    error: discovery answers "no include root" and the prior roots stand."""
+    missing = tmp_path / "absent"
+    assert find_tar_include_root(missing) is None
+    assert discover_include_roots(missing) == []

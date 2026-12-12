@@ -308,7 +308,7 @@
       "abicheck/extract/sycl_spirv_specialization.py": "9453f31fa2dd6149d5b315ae2f38e275d7777c8c258756b8ffa20f2c77cb0c31",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
-      "abicheck/extract/tar_layout.py": "06bd2f2f7022172f8a1b02028fdc8969df6eba269858c4908688621a67e4ff51",
+      "abicheck/extract/tar_layout.py": "3c7492cb03707c354492ff95de3e1d498b2cd9ecc567706ee419e08e63b0094c",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
       "abicheck/extract/target_platform_probe.py": "b463d1c3003460b99120e94071727cfabbd2b45379305f788b513c5a4c7dafb9",
       "abicheck/extract/toolchain_identity.py": "a695a96ce37cc859a048d7cde13d2b28ca5b2509c0a800d238cb268248cf1d1f",
@@ -337,7 +337,7 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "8272b368206a299b939a00ab26363936eaed3ee366444bf87f6e36360b68b131",
+    "fingerprint": "9c1b6b39fbb6a9387eb6ac059d0e56bd2aafdc9ba867979b786d26b092038e8d",
     "generation": 149,
     "pending_release": true,
     "reason": "include_sequence gains pkg: slots for package-shipped roots; header inference and origin classification add versioned vendored roots; a release tarball's include/ is discovered as an additive header tree and -I root"

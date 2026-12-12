@@ -30,6 +30,8 @@ def find_tar_include_root(root: Path) -> Path | None:
     top-level directories, no ``include/``, a ``usr/`` prefix) yields ``None`` -- the archive is
     then compared exactly as before, binary-only unless headers are given.
     """
+    if not root.is_dir():
+        return None
     candidates = [root / "include"]
     tops = [
         p
