@@ -57,8 +57,7 @@ INLINE_REACH_PARTIAL = "inline-reach-partial"
 def _export_family(symbol: str) -> tuple[str, bool] | None:
     """The family name of an Itanium export and whether it is a template
     instantiation; ``None`` for a form the parser does not model."""
-    if symbol.startswith("__Z"):
-        symbol = symbol[1:]  # Mach-O's extra C-level underscore
+    # default_export_names already strips Mach-O's extra leading underscore.
     parsed = entity_name_components(symbol)
     if parsed is None:
         return None
