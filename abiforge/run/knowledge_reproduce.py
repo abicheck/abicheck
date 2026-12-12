@@ -68,7 +68,7 @@ def verify(key: str, receipt: dict[str, Any], lock: dict[str, Any]) -> list[str]
             f"{receipt['toolchains'][key]!r}"
         ]
     committed = {
-        o["probe"]: o["changed"]
+        o["probe"]: {k: v for k, v in o.items() if k != "toolchain"}
         for o in receipt.get("observations", [])
         if o.get("toolchain") == key
     }
@@ -77,10 +77,19 @@ def verify(key: str, receipt: dict[str, Any], lock: dict[str, Any]) -> list[str]
         if probe.id not in committed:
             problems.append(f"{key}: the receipt has no observation of {probe.id}")
             continue
-        changed = knowledge_witness.observe(compiler, probe)["changed"]
-        if changed is not committed[probe.id]:
+        live = knowledge_witness.observe(compiler, probe)
+        recorded = committed[probe.id]
+        # The whole observation, not only ``changed``: a different size, a
+        # different flag spelling, or a rejection where the receipt measured
+        # (or the reverse) is a different witness.
+        differing = sorted(
+            f for f in set(live) | set(recorded) if live.get(f) != recorded.get(f)
+        )
+        if differing:
             problems.append(
-                f"{key}: {probe.id} changed={changed}, the receipt says {committed[probe.id]}"
+                f"{key}: {probe.id} differs in {', '.join(differing)}: observed "
+                f"{ {f: live.get(f) for f in differing} }, the receipt has "
+                f"{ {f: recorded.get(f) for f in differing} }"
             )
     return problems
 

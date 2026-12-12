@@ -16,9 +16,9 @@ import re
 from pathlib import Path
 
 import pytest
-import yaml
 
 from abiforge.run import knowledge_reproduce, knowledge_witness
+from tests import _yaml_fast
 
 ROOT = Path(__file__).resolve().parents[1]
 RECEIPT = json.loads(
@@ -29,7 +29,7 @@ LOCK = json.loads(
         encoding="utf-8"
     )
 )
-WORKFLOW = yaml.safe_load(
+WORKFLOW = _yaml_fast.safe_load(
     (ROOT / ".github/workflows/knowledge-witness.yml").read_text(encoding="utf-8")
 )
 
@@ -88,12 +88,21 @@ _LOCK = {
 }
 
 
+def _obs(probe: str, changed: bool, size: int = 5) -> dict:
+    return {
+        "probe": probe,
+        "family": "gcc",
+        "flags": ["-f" + probe],
+        "default": 8,
+        "with_flags": size if changed else 8,
+        "changed": changed,
+    }
+
+
 def _receipt(changed: dict[str, bool]) -> dict:
     return {
         "toolchains": {_KEY: _BANNER},
-        "observations": [
-            {"toolchain": _KEY, "probe": p, "changed": c} for p, c in changed.items()
-        ],
+        "observations": [{"toolchain": _KEY, **_obs(p, c)} for p, c in changed.items()],
     }
 
 
@@ -102,7 +111,7 @@ _ALL = {p.id: True for p in knowledge_witness.PROBES}
 
 @pytest.fixture
 def fake_compiler(monkeypatch):
-    outcomes = dict(_ALL)
+    outcomes = {p: _obs(p, c) for p, c in _ALL.items()}
     banner = {"value": _BANNER}
     monkeypatch.setattr(
         knowledge_witness, "toolchain_key", lambda c: (_KEY, banner["value"])
@@ -110,7 +119,7 @@ def fake_compiler(monkeypatch):
     monkeypatch.setattr(
         knowledge_witness,
         "observe",
-        lambda c, probe: {"probe": probe.id, "changed": outcomes[probe.id]},
+        lambda c, probe: dict(outcomes[probe.id]),
     )
     return outcomes, banner
 
@@ -122,9 +131,26 @@ def test_a_reproducing_compiler_has_no_problems(fake_compiler):
 @pytest.mark.parametrize("probe", sorted(_ALL))
 def test_any_flipped_probe_is_reported(fake_compiler, probe):
     outcomes, _ = fake_compiler
-    outcomes[probe] = False
+    outcomes[probe] = _obs(probe, False)
     (problem,) = knowledge_reproduce.verify(_KEY, _receipt(_ALL), _LOCK)
-    assert probe in problem
+    assert probe in problem and "changed" in problem
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("with_flags", 6),  # same verdict, different measurement
+        ("default", 4),
+        ("flags", ["-fother"]),
+        ("error", ["cc: error: unknown argument"]),  # rejected where it measured
+    ],
+)
+def test_any_differing_measurement_is_reported(fake_compiler, field, value):
+    outcomes, _ = fake_compiler
+    probe = sorted(outcomes)[0]
+    outcomes[probe] = {**outcomes[probe], field: value}
+    (problem,) = knowledge_reproduce.verify(_KEY, _receipt(_ALL), _LOCK)
+    assert probe in problem and field in problem
 
 
 def test_another_compiler_build_is_reported(fake_compiler):
