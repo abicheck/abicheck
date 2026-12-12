@@ -1,0 +1,120 @@
+# Copyright 2026 Nikolay Petrov
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""The exact-base CI artifact a pull request's ABI check compares against.
+
+``actions/fetch-base-artifact`` reuses ``fetch-main-snapshot``'s base-commit
+rule (:func:`~.main_snapshot.select_base_commit`) and provenance checks
+(:func:`~.main_snapshot.resolve_snapshot`) for an ordinary build artifact --
+a release tarball the default-branch build already uploads under a fixed
+name -- instead of a published ``snapshot.json``. This module owns what
+differs: the artifact name's validation and the outcome wording, which
+names the artifact and states every reason the base is unavailable.
+"""
+
+from __future__ import annotations
+
+from .main_snapshot import DeltaOutcome
+
+__all__ = [
+    "DOWNLOAD_FAILED",
+    "artifact_outcome_message",
+    "validate_artifact_name",
+]
+
+#: The artifact was found and trusted, but downloading or unpacking it
+#: failed. Decided by the Action's shell after the lookup, so it is not a
+#: :class:`DeltaOutcome` member (which the delta comment renders).
+DOWNLOAD_FAILED = "download_failed"
+
+_MESSAGES: dict[str, str] = {
+    DeltaOutcome.RESOLVED: "Using artifact `{name}` built from `{branch}@{sha7}` (run {run}).",
+    DeltaOutcome.BASE_UNKNOWN: (
+        "Base artifact unavailable: the base commit could not be determined from "
+        "this checkout. Check out the pull request merge commit with "
+        "`fetch-depth: 2` (or `0` with mode: head)."
+    ),
+    DeltaOutcome.BASE_AMBIGUOUS: (
+        "Base artifact unavailable: this branch has several merge-bases with "
+        "`{branch}`. Rebase onto or merge `{branch}`."
+    ),
+    DeltaOutcome.BASE_PENDING: (
+        "Base artifact unavailable: the `{workflow}` run for `{branch}@{sha7}` "
+        "has not uploaded `{name}` yet (waiting for publication timed out)."
+    ),
+    DeltaOutcome.BASE_FAILED: (
+        "Base artifact unavailable: the `{workflow}` run for `{branch}@{sha7}` "
+        "failed before uploading `{name}`."
+    ),
+    DeltaOutcome.BASE_NOT_SNAPSHOTTED: (
+        "Base artifact unavailable: `{workflow}` did not run for `{branch}@{sha7}`."
+    ),
+    DeltaOutcome.BASE_EXPIRED: (
+        "Base artifact unavailable: `{name}` for `{branch}@{sha7}` has expired. "
+        "Re-run `{workflow}` for that commit or update this branch."
+    ),
+    DeltaOutcome.SNAPSHOT_MISSING: (
+        "Base artifact unavailable: the `{workflow}` run for `{branch}@{sha7}` "
+        "lists no artifact `{name}` (expired, deleted, or never uploaded)."
+    ),
+    DeltaOutcome.UNTRUSTED_SOURCE: (
+        "Base artifact unavailable: an artifact `{name}` for `{branch}@{sha7}` "
+        "exists but was not uploaded by `{workflow}` on `{branch}` at that commit."
+    ),
+    DeltaOutcome.LOOKUP_FAILED: (
+        "Base artifact unavailable: the artifact or run lookup failed (API error)."
+    ),
+    DOWNLOAD_FAILED: (
+        "Base artifact unavailable: `{name}` from run {run} was found but "
+        "downloading or unpacking it failed."
+    ),
+}
+
+
+def artifact_outcome_message(
+    outcome: str,
+    *,
+    name: str,
+    workflow: str,
+    sha: str = "",
+    branch: str = "main",
+    run: str = "",
+) -> str:
+    """The one-line summary for *outcome* (a :class:`DeltaOutcome` value or
+    :data:`DOWNLOAD_FAILED`). An unknown outcome is refused."""
+    try:
+        template = _MESSAGES[outcome]
+    except KeyError as exc:
+        raise ValueError(f"unknown base-artifact outcome {outcome!r}") from exc
+    return template.format(
+        name=name, workflow=workflow, sha7=sha[:7] or "?", branch=branch, run=run or "?"
+    )
+
+
+def validate_artifact_name(name: str) -> str:
+    """*name*, or :class:`ValueError` when it cannot be an exact artifact name.
+
+    The lookup matches names exactly, so a wildcard or a path is a
+    configuration error rather than a pattern.
+    """
+    if not name or name != name.strip():
+        raise ValueError("artifact-name is empty or has surrounding whitespace")
+    bad = set('"*?:<>|/\\\r\n') & set(name)
+    if bad:
+        raise ValueError(
+            f"artifact-name {name!r} has characters an artifact name cannot hold: "
+            + " ".join(sorted(repr(ch) for ch in bad))
+        )
+    return name

@@ -573,6 +573,7 @@ def prepare_baseline_set_cmd(
 # the group and the shared helpers it uses are defined, the same way
 # `abicheck/cli.py` registers its own `cli_*` siblings.
 from . import (  # noqa: E402
+    cli_base_artifact as _cli_base_artifact,  # noqa: F401
     cli_bundle_scope as _cli_bundle_scope,  # noqa: F401
     cli_integration as _cli_integration,  # noqa: F401
     cli_main_snapshot as _cli_main_snapshot,  # noqa: F401
