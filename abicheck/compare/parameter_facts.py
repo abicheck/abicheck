@@ -49,7 +49,7 @@ from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.execution_cache import memoized
 from ..model.member_pointer_reference import member_pointer_value_cv
-from ..model.type_indirection import unresolved_pair_verdict
+from ..model.type_indirection import grouped_array_declarator, unresolved_pair_verdict
 from ..name_classification import (
     canonicalize_type_name,
     cv_qualifiers_only_differ,
@@ -391,8 +391,12 @@ def pointee_qualifier_changes(
         )
         if delta is None:
             continue
+        # C before C23 has no qualification conversion to a pointer to an
+        # array of more-qualified elements (C17 6.7.3p10), so a gained
+        # qualifier there breaks direct C callers.
         widening_only = (
             not delta.removed
+            and not grouped_array_declarator(t_new)
             and not delta.loses_rvalue_binding
             and (delta.levels == 1 or pair is not None)
             and (
@@ -477,10 +481,14 @@ def _pointee_qualifier_delta(
                     slot_old.pointer_field_value_type,
                     slot_new.pointer_field_value_type,
                 )
-    # Grouped array declarators also use this scan when both types are resolved.
+    # A grouped array declarator (``char (*)[2]``, a pointer or reference to
+    # an array) has no top-level sigil, so cv_qualifiers_only_differ declines
+    # it; the cv-insensitive comparison decides there instead. Resolved member
+    # pointers take the same scan.
     cv_only_differs = (
         func_signature_cv_only_differ
         if resolved_member_pointer
+        or (grouped_array_declarator(old) and grouped_array_declarator(new))
         else cv_qualifiers_only_differ
     )
     if not cv_only_differs(old, new):
@@ -517,6 +525,8 @@ def _qualification_converts(
         return False
     depth = d[1]
     if c_rule:
+        if grouped_array_declarator(src) or grouped_array_declarator(dst):
+            return False  # C17 6.7.3p10: no array-element qualification conversion
         return all(level == depth - 1 for _, level in d[0] - s[0])
     return all(
         ("const", above) in d[0]

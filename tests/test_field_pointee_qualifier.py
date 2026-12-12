@@ -28,6 +28,7 @@ import itertools
 import pytest
 
 from abicheck.checker import ChangeKind, Verdict, compare
+from abicheck.compare.finding_identity import report_canonical_finding_id
 from abicheck.model import AbiSnapshot, RecordType, TypeField
 from abicheck.model.fact import Fact
 
@@ -43,6 +44,16 @@ _DOMAIN: dict[str, tuple[str, frozenset[tuple[str, int]]]] = {
     "char **": ("**", frozenset()),
     "const char **": ("**", frozenset({("const", 0)})),
     "char * const *": ("**", frozenset({("const", 1)})),
+    # Grouped declarators: a pointer/reference to an array, as clang spells
+    # it. The array bound and element base type belong to the shape.
+    "char (*)[2]": ("(*)[2]", frozenset()),
+    "const char (*)[2]": ("(*)[2]", frozenset({("const", 0)})),
+    "volatile char (*)[2]": ("(*)[2]", frozenset({("volatile", 0)})),
+    "char (* const)[2]": ("(*)[2]", frozenset()),  # top-level const only
+    "const char (*)[3]": ("(*)[3]", frozenset({("const", 0)})),
+    "int (*)[2]": ("int (*)[2]", frozenset()),
+    "char (&)[2]": ("(&)[2]", frozenset()),
+    "const char (&)[2]": ("(&)[2]", frozenset({("const", 0)})),
 }
 
 _PAIRS = [(a, b) for a, b in itertools.permutations(_DOMAIN, 2)]
@@ -177,3 +188,46 @@ def test_surface_coverage_credits_the_field_type_difference() -> None:
     kinds = {c.kind for c in compare(old, new, surface_residual=True).changes}
     assert ChangeKind.FIELD_POINTEE_QUALIFIER_CHANGED in kinds
     assert ChangeKind.UNCLASSIFIED_SURFACE_CHANGE not in kinds
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [("char (*)[2]", "int (*)[2]"), ("char (*)[2]", "const char (*)[3]")],
+)
+def test_grouped_array_type_change_is_not_a_pointee_change(old: str, new: str) -> None:
+    """A different element type or bound behind the grouped declarator is a
+    genuine field type change, never hidden as a qualifier change."""
+    kinds = {c.kind for c in _changes(old, new)}
+    assert ChangeKind.TYPE_FIELD_TYPE_CHANGED in kinds
+    assert ChangeKind.FIELD_POINTEE_QUALIFIER_CHANGED not in kinds
+
+
+def _finding_ids(old: str, new: str, field: str = "model") -> list[str]:
+    def snap(v: str, t: str) -> AbiSnapshot:
+        rec = RecordType(
+            name="uv_cpu_info_s",
+            kind="struct",
+            size_bits=64,
+            fields=[TypeField(field, t, 0)],
+        )
+        return AbiSnapshot(library="libuv.so", version=v, types=[rec])
+
+    return [
+        report_canonical_finding_id(c)
+        for c in compare(snap("1", old), snap("2", new)).changes
+        if c.kind == ChangeKind.FIELD_POINTEE_QUALIFIER_CHANGED
+    ]
+
+
+def test_finding_id_is_stable_across_backend_spellings() -> None:
+    """CastXML spells ``char const*``, clang ``const char *``: one finding."""
+    castxml = _finding_ids("char*", "char const*")
+    clang = _finding_ids("char *", "const char *")
+    assert len(castxml) == 1
+    assert castxml == clang
+
+
+def test_finding_id_keeps_field_and_direction_distinct() -> None:
+    gained = _finding_ids("char *", "const char *")
+    assert gained != _finding_ids("const char *", "char *")
+    assert gained != _finding_ids("char *", "const char *", field="name")

@@ -18,7 +18,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 - Total kinds: **474**
 - Kinds with at least one real source: **275**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
-- Kinds per source: catalog 161, field_shapes 10, integration 179
+- Kinds per source: catalog 161, field_shapes 11, integration 179
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -234,7 +234,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_became_const` | API_BREAK | 1 | 0 | 0 |
 | `field_became_volatile` | RISK | 1 | 0 | 0 |
 | `field_bitfield_changed` | BREAKING | 1 | 0 | 0 |
-| `field_pointee_qualifier_changed` | API_BREAK | 0 | 0 | 1 |
+| `field_pointee_qualifier_changed` | API_BREAK | 0 | 1 | 1 |
 | `field_renamed` | API_BREAK | 1 | 0 | 1 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |

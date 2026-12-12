@@ -145,6 +145,11 @@ def test_three_levels(old: tuple, new: tuple) -> None:
         ("const Widget &", "Widget &", _REMOVED),
         ("const char *", "char const *", None),  # respelling only
         ("char *", "char * const", None),  # top-level, not in the function type
+        # Pointer to an array (grouped declarator).
+        ("char (*)[2]", "const char (*)[2]", _ADDED),
+        ("const char (*)[2]", "char (*)[2]", _REMOVED),
+        ("char (*)[2]", "char (* const)[2]", None),
+        ("char (*)[2]", "int (*)[2]", None),
     ],
 )
 def test_spellings(old: str, new: str, want: ChangeKind | None) -> None:
@@ -191,3 +196,10 @@ def test_c_and_cxx_rules_differ_on_the_known_case() -> None:
     old, new = "const char * const *", "char * const *"
     assert _REMOVED in _kinds(old, new)  # C++: converts
     assert _CHANGED in _kinds(old, new, mangled="get_name")  # C: rejected
+
+
+def test_c_callable_grouped_array_loss_breaks_callers() -> None:
+    """C17 6.7.3p10: ``char (*)[2]`` does not convert to ``const char (*)[2]``,
+    so a C caller binding the result to the old type breaks."""
+    kinds = _kinds("const char (*)[2]", "char (*)[2]", mangled="get_name")
+    assert kinds & {_ADDED, _REMOVED, _CHANGED} == {_CHANGED}
