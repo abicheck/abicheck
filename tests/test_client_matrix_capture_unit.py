@@ -995,3 +995,11 @@ def test_capture_validates_under_the_client_config_decode_budget(
     result = capture.capture_client_baselines(spec, sdk, root / "o.zip", label=None)
     assert (root / "o.zip").is_file()
     assert {c.client for c in result.clients} == {c.name for c in spec.clients}
+
+
+def test_decode_budget_names_the_client_for_a_malformed_config(tmp_path):
+    bad = tmp_path / "bad.yml"
+    bad.write_text("resource_limits: {max_bundle_facts_decode_nodes: lots}\n")
+    client = client_matrix.ClientProfile("c1", tmp_path / "o.zip", bad)
+    with pytest.raises(capture.BaselineCaptureError, match="client c1: "):
+        capture.decode_budget(client)
