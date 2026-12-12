@@ -75,13 +75,19 @@ def entity_id_spelling(entity_id: Any) -> str | None:
 
 def uninstantiated_specializations(old: AbiSnapshot, new: AbiSnapshot) -> set[str]:
     """Old specializations the compare pipeline does not call removed
-    (``TemplateInstanceAbsence``), by canonical identity."""
+    (``TemplateInstanceAbsence``), by canonical identity and by the
+    entity-id spelling the structural diff uses."""
     absence = TemplateInstanceAbsence(new, old)
-    return {
-        rec.qualified_name or rec.name
-        for rec in old.declarations.types
-        if absence.specialization_vanished(rec)
-    }
+    out: set[str] = set()
+    for rec in old.declarations.types:
+        if not absence.specialization_vanished(rec):
+            continue
+        out.add(rec.qualified_name or rec.name)
+        # The structural diff labels the removed record by its entity id,
+        # whose scope omits inline namespaces, as nonpublic_type_identities.
+        if (spelling := entity_id_spelling(rec.entity_id)) is not None:
+            out.add(spelling)
+    return out
 
 
 def classify_surface_residual(
