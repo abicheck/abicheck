@@ -29,61 +29,48 @@ from pathlib import Path
 import pytest
 
 from tests._abicheck_subprocess import abicheck_command
+from tests._field_shapes import materialize
 
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
-        shutil.which("gcc") is None or shutil.which("castxml") is None,
-        reason="needs gcc and castxml",
+        shutil.which("g++") is None or shutil.which("castxml") is None,
+        reason="needs g++ and castxml",
     ),
 ]
-
-_HEADER = """typedef struct uv_cpu_info_s {{
-    {field_type} model;
-    int speed;
-}} uv_cpu_info_t;
-int uv_cpu_info(uv_cpu_info_t **infos, int *count);
-"""
-
-_SOURCE = """#include <stdlib.h>
-#include "uv.h"
-int uv_cpu_info(uv_cpu_info_t **infos, int *count) {
-    *infos = calloc(1, sizeof **infos);
-    *count = 1;
-    return 0;
-}
-"""
 
 #: A consumer that reads the field into a mutable pointer (breaks when the
 #: field gains const) and one that stores a const pointer (breaks when it
 #: loses it).
 _READER = (
-    '#include "uv.h"\nchar *f(uv_cpu_info_t *s) { char *p = s->model; return p; }\n'
+    '#include "api.h"\nchar *f(uv_cpu_info_t *s) { char *p = s->model; return p; }\n'
 )
-_WRITER = '#include "uv.h"\nvoid f(uv_cpu_info_t *s, const char *m) { s->model = m; }\n'
+_WRITER = (
+    '#include "api.h"\nvoid f(uv_cpu_info_t *s, const char *m) { s->model = m; }\n'
+)
+
+_SHAPE = "field_pointee_const_added"
 
 
-def _build(root: Path, field_type: str) -> tuple[Path, Path]:
-    root.mkdir(parents=True)
-    header = root / "uv.h"
-    header.write_text(_HEADER.format(field_type=field_type))
-    (root / "uv.c").write_text(_SOURCE)
+def _build(root: Path, version: str) -> tuple[Path, Path]:
+    """Build one side of the corpus shape (sources loaded, not embedded)."""
+    materialize(_SHAPE, version, root)
     lib = root / "libuv.so"
     proc = subprocess.run(
-        ["gcc", "-g", "-shared", "-fPIC", "-o", str(lib), str(root / "uv.c")],
+        ["g++", "-g", "-shared", "-fPIC", "-o", str(lib), str(root / "api.cpp")],
         capture_output=True,
         text=True,
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
-    return lib, header
+    return lib, root / "api.h"
 
 
 def _compiles(root: Path, consumer: str) -> bool:
-    src = root / "consumer.c"
+    src = root / "consumer.cpp"
     src.write_text(consumer)
     proc = subprocess.run(
-        ["gcc", "-std=c11", "-Werror", "-fsyntax-only", "-I", str(root), str(src)],
+        ["g++", "-Werror", "-fsyntax-only", "-I", str(root), str(src)],
         capture_output=True,
         text=True,
         check=False,
@@ -92,23 +79,23 @@ def _compiles(root: Path, consumer: str) -> bool:
 
 
 @pytest.mark.parametrize(
-    ("old_type", "new_type", "consumer"),
+    ("old_side", "new_side", "consumer"),
     [
-        ("char *", "const char *", _READER),
-        ("const char *", "char *", _WRITER),
+        ("v1", "v2", _READER),
+        ("v2", "v1", _WRITER),
     ],
     ids=["gained_const", "lost_const"],
 )
 def test_cli_reports_field_pointee_qualifier_change(
-    tmp_path: Path, old_type: str, new_type: str, consumer: str
+    tmp_path: Path, old_side: str, new_side: str, consumer: str
 ) -> None:
-    old_lib, old_h = _build(tmp_path / "v1", old_type)
-    new_lib, new_h = _build(tmp_path / "v2", new_type)
+    old_lib, old_h = _build(tmp_path / "old", old_side)
+    new_lib, new_h = _build(tmp_path / "new", new_side)
 
     # Independent oracle: the compiler accepts the consumer against v1 and
     # rejects it against v2.
-    assert _compiles(tmp_path / "v1", consumer)
-    assert not _compiles(tmp_path / "v2", consumer)
+    assert _compiles(tmp_path / "old", consumer)
+    assert not _compiles(tmp_path / "new", consumer)
 
     report = tmp_path / "r.json"
     proc = subprocess.run(
