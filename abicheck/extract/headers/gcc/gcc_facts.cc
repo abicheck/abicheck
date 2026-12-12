@@ -2,6 +2,7 @@
 #include "gcc-plugin.h"
 #include "plugin-version.h"
 #include "tree.h"
+#include "options.h"
 #ifdef GCC_CPP
 #include "cp/cp-tree.h"
 #else
@@ -179,6 +180,20 @@ static bool local_scope(tree ctx) {
     ctx=TYPE_P(ctx)?TYPE_CONTEXT(ctx):DECL_CONTEXT(ctx);
   }return false;
 }
+// GCC changes wide vector transport with the effective target options of a
+// declaration, including options inherited from a pragma or attribute.
+static void sysv_vector_register_bytes(tree d) {
+#if !defined(GCC_CPP) && defined(OPTION_MASK_ISA_AVX) && defined(OPTION_MASK_ISA_AVX512F) && defined(OPTION_MASK_ABI_X32)
+  const auto *opts = target_opts_for_fn(d);
+  if (!opts || !TARGET_64BIT_OPTS_P(opts) || TARGET_ABI_X32_OPTS_P(opts)
+      || opts->x_ix86_abi != SYSV_ABI || !TARGET_SSE2_OPTS_P(opts))
+    return;
+  unsigned width = TARGET_AVX512F_OPTS_P(opts) ? 64 : TARGET_AVX_OPTS_P(opts) ? 32 : 16;
+  fprintf(out, ",\"sysv_vector_register_bytes\":%u", width);
+#else
+  (void)d;
+#endif
+}
 static void decl(void *data,void *) {
   tree d=(tree)data; if(!d||!DECL_P(d)||!DECL_NAME(d)||local_scope(DECL_CONTEXT(d))||DECL_SOURCE_LOCATION(d)<=BUILTINS_LOCATION||seen_decls.count(DECL_UID(d)))return;
   seen_decls.insert(DECL_UID(d));
@@ -199,6 +214,7 @@ static void decl(void *data,void *) {
 #endif
   }
   if(code==FUNCTION_DECL) {
+    sysv_vector_register_bytes(d);
     tree ft=TREE_TYPE(d); abi("return_abi",TREE_TYPE(ft));fprintf(out,",\"return_pointer_depth\":%u",pointer_depth(TREE_TYPE(ft)));
 #ifdef GCC_CPP
     exception_spec(ft);

@@ -87,6 +87,7 @@ from verify_preconditions import (  # noqa: E402 -- sibling leaf, see that modul
     _need_castxml_and_system_zlib,
     _need_linux_and_all_bins,
     _need_modules,
+    _need_native_c_abi,
     _need_platform_and_bins,
     _origin_main_available,
 )
@@ -597,13 +598,11 @@ STEPS: tuple[Step, ...] = (
             _py("pytest", "tests/test_abiforge_c_abi_l2.py", "--tb=short"),
             frozenset({FULL}),
             env_defaults={
-                "ABICHECK_MIN_EXECUTED": "159",
+                "ABICHECK_MIN_EXECUTED": "174",
                 "ABICHECK_REQUIRE_C_ABI_L2": "1",
             },
-            precondition=_need_linux_and_all_bins(
-                "clang", "c++", "castxml", "go", "gfortran", "readelf", machine="x86_64"
-            ),
-            description="Linux C ABI witnesses through Clang and CastXML",
+            precondition=_need_native_c_abi,
+            description="Linux C ABI witnesses through Clang, CastXML and native GCC",
         ),
         Step(
             # Each supported host builds its native binaries and runs at least five tests.

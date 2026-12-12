@@ -7,8 +7,25 @@ from .c_abi_l2_probe import Probe
 
 
 def vector_fixture(
-    family: str, changed: bool, _control: bool, _stable: str
+    family: str, changed: bool, control: bool, _stable: str
 ) -> Probe | None:
+    if family == "gcc_vector_target_option":
+        declaration = "Wide entry(Wide value);"
+        if control:
+            prototype = (
+                '#pragma GCC push_options\n#pragma GCC target("no-avx")\n'
+                + declaration
+                + "\n#pragma GCC pop_options"
+            )
+        else:
+            target = "avx" if changed else "no-avx"
+            prototype = f'__attribute__((target("{target}"))) {declaration}'
+        return Probe(
+            "typedef float Wide __attribute__((vector_size(32)));\n" + prototype,
+            "Wide entry(Wide value) { return value; }\n"
+            f"int witness(void) {{ return {29 if changed else 17}; }}",
+            asm_check=r"%ymm0\b" if changed else r"%rdi\b",
+        )
     if family == "avx512_vector_return":
         return Probe(
             "typedef float Wide __attribute__((vector_size(64)));\nWide entry(const Wide *p);",
@@ -17,15 +34,32 @@ def vector_fixture(
             f"int witness(void) {{ return {29 if changed else 17}; }}",
             asm_check=r"%zmm0\b" if changed else r"%xmm3\b",
         )
+    if family in {"avx_vector_aggregate_parameter", "avx_vector_aggregate_return"}:
+        return _vector_aggregate(family, changed)
+    if family == "avx_vector_unnamed_variadic":
+        return Probe(
+            "typedef float Wide __attribute__((vector_size(32)));\nfloat entry(const Wide *value);",
+            "#include <stdarg.h>\n"
+            "static float read_tail(int marker, ...) {\n"
+            "    va_list args; va_start(args, marker);\n"
+            "    Wide value = va_arg(args, Wide); va_end(args);\n"
+            "    return value[7];\n"
+            "}\n"
+            "float entry(const Wide *value) { return read_tail(1, *value); }\n"
+            "int witness(void) { return 17; }",
+            asm_check=r"(?s)mov(?:ups|aps)\s+%[xy]mm\d+,\s*(?:\d+)?\(%rsp\).*?movb\s+[$]0,\s*%al",
+        )
     counts = {
         "avx_vector_parameter": 0,
+        "avx_vector_named_variadic": 0,
         "avx_vector_last_register": 7,
         "avx_vector_exhausted": 8,
     }
     if family not in counts:
         return None
     args = "".join(f"double v{i}, " for i in range(counts[family]))
-    declaration = f"float entry({args}Wide value)"
+    variadic = ", ..." if family == "avx_vector_named_variadic" else ""
+    declaration = f"float entry({args}Wide value{variadic})"
     header = f"typedef float Wide __attribute__((vector_size(32)));\n{declaration};"
     body = (
         '_Static_assert(sizeof(Wide) == 32, "vector width");\n'
@@ -45,4 +79,29 @@ def vector_fixture(
         header,
         body,
         ir_check=("entry", rf"^define [^\n]*@entry\([^\n]*{pattern}", True),
+    )
+
+
+def _vector_aggregate(family: str, changed: bool) -> Probe:
+    returning = family == "avx_vector_aggregate_return"
+    declaration = (
+        "struct Packet entry(void)" if returning else "float entry(struct Packet value)"
+    )
+    body = "return (struct Packet){0};" if returning else "return value.data[7];"
+    qualifier = "sret" if returning else "byval"
+    if changed:
+        pattern = (
+            r"^define [^\n]*<8 x float> @entry\("
+            if returning
+            else r"^define [^\n]*@entry\(<8 x float>"
+        )
+    else:
+        pattern = rf"^define [^\n]*@entry\([^\n]*\b{qualifier}\(%struct[.]Packet\)"
+    return Probe(
+        "typedef float Wide __attribute__((vector_size(32)));\n"
+        f"struct Packet {{ Wide data; }};\n{declaration};",
+        '_Static_assert(sizeof(struct Packet) == 32 && _Alignof(struct Packet) == 32, "vector aggregate layout");\n'
+        f"{declaration} {{ {body} }}\n"
+        f"int witness(void) {{ return {29 if changed else 17}; }}",
+        ir_check=("entry", pattern, True),
     )

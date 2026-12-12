@@ -48,7 +48,7 @@ def compiler_witness(
         result["llvm_definition"] = definition[0]
     if probe.asm_check is not None:
         asm = subprocess.check_output(cmd, cwd=folder, text=True)
-        entry = re.search(r"^entry:.*?^[.]Lfunc_end", asm, re.M | re.S)
+        entry = re.search(r"^entry:.*?(?=^[ \t]*[.]size[ \t]+entry,)", asm, re.M | re.S)
         if entry is None or not re.search(probe.asm_check, entry[0], re.M):
             raise ValueError(f"{folder}: assembly did not establish {probe.asm_check}")
         result["assembly"] = entry[0]

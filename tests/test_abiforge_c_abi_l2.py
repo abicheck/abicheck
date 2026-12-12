@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
-from abiforge.run.c_abi_l2 import FAMILIES, run
+from abiforge.run.c_abi_l2 import FAMILIES, frontend_families, run
 
 
 def test_linux_c_abi_l2_families_have_abi_obligations() -> None:
@@ -39,16 +39,32 @@ def _need_tool(message: str) -> None:
     (sys.platform, platform.machine()) != ("linux", "x86_64"),
     reason="ABI witnesses require native Linux x86-64",
 )
-@pytest.mark.parametrize("frontend", ["clang", "castxml"])
-@pytest.mark.parametrize("family", tuple(FAMILIES))
+@pytest.mark.parametrize(
+    ("family", "frontend"),
+    [
+        (family, frontend)
+        for frontend in ("clang", "castxml", "gcc")
+        for family in frontend_families(frontend)
+    ],
+)
 def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
-    tools = {"clang", frontend}
+    tools = {frontend} if frontend == "gcc" else {"clang", frontend}
+    if frontend == "gcc":
+        from abicheck.errors import SnapshotError
+        from abicheck.extract.headers.gcc.discovery import find_plugin, resolve_compiler
+
+        try:
+            find_plugin(resolve_compiler("gcc"), "c")
+        except SnapshotError as exc:
+            _need_tool(str(exc))
     if family == "dependency_record":
         tools.add("c++")
     if family == "dependency_weak_version":
         tools.add("readelf")
     if family == "fortran_bridge":
         tools.add("gfortran")
+    if family == "rust_bridge":
+        tools.update(("rustc", "cbindgen"))
     for tool in tools:
         if not shutil.which(tool):
             _need_tool(f"requires {tool}")
@@ -67,6 +83,7 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
     char_roots = {
         "plain_char_array_option": {"entry", "table"},
         "plain_char_callback_option": {"entry", "hook"},
+        "plain_char_callback_array_option": {"packet"},
     }
     if family in char_roots:
         report = json.loads((tmp_path / family / "break" / "report.json").read_text())

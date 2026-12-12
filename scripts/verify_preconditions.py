@@ -100,6 +100,20 @@ def _need_linux_and_all_bins(
     return check
 
 
+_need_native_c_abi = _need_linux_and_all_bins(
+    "clang",
+    "c++",
+    "castxml",
+    "gcc",
+    "go",
+    "gfortran",
+    "rustc",
+    "cbindgen",
+    "readelf",
+    machine="x86_64",
+)
+
+
 def _need_castxml_and_system_zlib() -> str | None:
     """castxml plus the distro zlib that scripts/demo_libz.py dumps."""
     if shutil.which("castxml") is None:

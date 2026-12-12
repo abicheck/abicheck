@@ -43,11 +43,17 @@ if TYPE_CHECKING:
     from .workflows.service_requests import CompareRequest
 
 
-def _versioned_imports(graph: DependencyGraph) -> list[dict[str, str]]:
+def _versioned_imports(
+    graph: DependencyGraph, bindings: list[SymbolBinding]
+) -> list[dict[str, str]]:
     """Check mandatory version requirements against their DT_NEEDED providers."""
-    consumers = Counter(node.soname for node in graph.nodes.values())
+    from .binder import BindingStatus
 
-    checks: set[tuple[str, str, str, str, str]] = set()
+    consumers = Counter(node.soname for node in graph.nodes.values())
+    complete = _has_complete_exports(graph)
+    lookup = {(b.consumer, b.symbol, b.version): b for b in bindings}
+
+    checks: set[tuple[str, str, str, str, str, str]] = set()
     for key, consumer in graph.nodes.items():
         metadata = consumer.elf_metadata
         if metadata is None or metadata.export_read is not ExportReadState.COMPLETE:
@@ -74,7 +80,26 @@ def _versioned_imports(graph: DependencyGraph) -> list[dict[str, str]]:
             ):
                 continue
             status = "provided" if version in provider.versions_defined else "missing"
-            checks.add((consumer_name, soname, imported.name, version, status))
+            symbol_status = ""
+            binding = lookup.get((key, imported.name, version))
+            if (
+                complete
+                and binding is not None
+                and imported.binding != ElfSymbolBinding.WEAK
+            ):
+                if binding.status in (
+                    BindingStatus.RESOLVED_OK,
+                    BindingStatus.INTERPOSED,
+                ):
+                    symbol_status = "provided"
+                elif binding.required_version_unavailable or binding.status in (
+                    BindingStatus.MISSING,
+                    BindingStatus.VISIBILITY_BLOCKED,
+                ):
+                    symbol_status = "missing"
+            checks.add(
+                (consumer_name, soname, imported.name, version, status, symbol_status)
+            )
     return [
         {
             "consumer": consumer,
@@ -82,9 +107,18 @@ def _versioned_imports(graph: DependencyGraph) -> list[dict[str, str]]:
             "symbol": symbol,
             "version": version,
             "status": status,
+            "symbol_status": symbol_status,
         }
-        for consumer, provider, symbol, version, status in sorted(checks)
+        for consumer, provider, symbol, version, status, symbol_status in sorted(checks)
     ]
+
+
+def _has_complete_exports(graph: DependencyGraph) -> bool:
+    return not graph.unresolved and all(
+        node.elf_metadata is not None
+        and node.elf_metadata.export_read is ExportReadState.COMPLETE
+        for node in graph.nodes.values()
+    )
 
 
 def _unversioned_imports(
@@ -92,11 +126,7 @@ def _unversioned_imports(
 ) -> list[dict[str, str]] | None:
     from .binder import BindingStatus
 
-    if graph.unresolved or any(
-        node.elf_metadata is None
-        or node.elf_metadata.export_read is not ExportReadState.COMPLETE
-        for node in graph.nodes.values()
-    ):
+    if not _has_complete_exports(graph):
         return None
     names = Counter(node.soname for node in graph.nodes.values())
     consumers = {
@@ -122,6 +152,7 @@ def _unversioned_imports(
             consumers[b.consumer],
             b.symbol,
             "provided" if b.status in resolved else "missing",
+            consumers.get(b.provider or "", "") if b.status in resolved else "",
         )
         for b in bindings
         if not b.version
@@ -129,8 +160,8 @@ def _unversioned_imports(
         and b.status in resolved | missing
     }
     return [
-        {"consumer": consumer, "symbol": symbol, "status": status}
-        for consumer, symbol, status in sorted(rows)
+        {"consumer": consumer, "symbol": symbol, "status": status, "provider": provider}
+        for consumer, symbol, status, provider in sorted(rows)
     ]
 
 
@@ -193,7 +224,7 @@ def populate_dependency_info(
         ],
         bindings_summary=summary,
         missing_symbols=missing,
-        version_imports=_versioned_imports(graph),
+        version_imports=_versioned_imports(graph, bindings),
         unversioned_imports=_unversioned_imports(graph, bindings),
     )
 

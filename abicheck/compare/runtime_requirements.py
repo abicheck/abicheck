@@ -242,7 +242,7 @@ def _unprovided_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     return changes
 
 
-def _retained_unprovided_imports(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+def _retained_import_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
         return []
     old_info, new_info = old.dependency_info, new.dependency_info
@@ -256,25 +256,40 @@ def _retained_unprovided_imports(old: AbiSnapshot, new: AbiSnapshot) -> list[Cha
         )
         return []
     provided = {
-        (row["consumer"], row["symbol"])
+        (row["consumer"], row["symbol"]): row.get("provider", "")
         for row in before
         if row["status"] == "provided"
     }
-    return [
-        make_change(
-            ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,
-            symbol=symbol,
-            description=f"{consumer} still imports {symbol}, but its resolved dependency closure no longer provides it",
-            old_value=symbol,
-            entity_discriminator=consumer,
-        )
-        for row in after
-        if row["status"] == "missing"
-        and (consumer := row["consumer"])
-        and (symbol := row["symbol"])
-        and (consumer, symbol) in provided
-        and _reserved_family(symbol) is None
-    ]
+    changes = []
+    for row in after:
+        consumer, symbol = row["consumer"], row["symbol"]
+        key = (consumer, symbol)
+        if key not in provided or _reserved_family(symbol) is not None:
+            continue
+        if row["status"] == "missing":
+            changes.append(
+                make_change(
+                    ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,
+                    symbol=symbol,
+                    description=f"{consumer} still imports {symbol}, but its resolved dependency closure no longer provides it",
+                    old_value=symbol,
+                    entity_discriminator=consumer,
+                )
+            )
+            continue
+        old_provider, new_provider = provided[key], row.get("provider", "")
+        if old_provider and new_provider and old_provider != new_provider:
+            changes.append(
+                make_change(
+                    ChangeKind.RUNTIME_SYMBOL_PROVIDER_CHANGED,
+                    symbol=symbol,
+                    name=consumer,
+                    old=old_provider,
+                    new=new_provider,
+                    entity_discriminator=consumer,
+                )
+            )
+    return changes
 
 
 def _unprovided_versions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
@@ -293,16 +308,22 @@ def _unprovided_versions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         return []
     identity = ("consumer", "provider", "symbol", "version")
     provided = {
-        tuple(row.get(field) for field in identity)
+        tuple(row.get(field) for field in identity): row.get("symbol_status")
         for row in old_versions
         if row.get("status") == "provided"
     }
     changes: list[Change] = []
     for row in new_versions:
-        if row.get("status") != "missing":
-            continue
         key = tuple(row.get(field, "") for field in identity)
         if not all(key) or key not in provided:
+            continue
+        if row["status"] == "missing":
+            detail = "the named dependency no longer defines that version"
+        elif provided[key] == "provided" and row.get("symbol_status") == "missing":
+            detail = (
+                "the resolved dependency closure no longer exports that symbol version"
+            )
+        else:
             continue
         consumer, provider, symbol, version = key
         changes.append(
@@ -310,8 +331,7 @@ def _unprovided_versions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,
                 symbol=symbol,
                 description=(
-                    f"{consumer} requires {symbol}@{version} from {provider}, "
-                    "which no longer defines that version"
+                    f"{consumer} requires {symbol}@{version} from {provider}, but {detail}"
                 ),
                 old_value=f"{provider}:{version}",
                 entity_discriminator=f"{consumer}:{provider}:{version}",
@@ -342,5 +362,5 @@ def _diff_imported_symbols_unprovided(
     return (
         _unprovided_changes(old, new)
         + _unprovided_versions(old, new)
-        + _retained_unprovided_imports(old, new)
+        + _retained_import_changes(old, new)
     )

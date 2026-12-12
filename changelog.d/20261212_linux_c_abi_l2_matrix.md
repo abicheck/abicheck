@@ -38,3 +38,11 @@
   transport changes caused by AVX and AVX-512 options.
 - Plain char signedness checks also cover array elements and ordinary
   callback types exposed through C declarations.
+
+- Dependency comparisons also check retained versioned symbols whose GNU
+  version node remains and report when a retained unversioned import binds to
+  a different provider in the resolved closure.
+- Wide-vector checks cover single-vector aggregate calls, named variadic
+  arguments and an x86-64 GCC return affected by per-function target options.
+- The ABI Forge matrix exercises native GCC target options and C-facing Rust
+  cdylibs. Its frozen C client uses the cbindgen output of the producer source.

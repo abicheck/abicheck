@@ -136,6 +136,19 @@ def scalar_fixture(
             "}\n",
             ir_check=("entry", r"\bzext i8 .* to i32", changed),
         )
+    if family == "plain_char_callback_array_option":
+        return Probe(
+            "typedef char Cell;\n"
+            "typedef Cell (*Leaf)(Cell);\n"
+            "typedef int (*Forward)(Leaf);\n"
+            "struct Packet { Forward slots[2]; };\n"
+            "extern struct Packet packet;",
+            "static Cell echo(Cell value) { return value; }\n"
+            "static int relay(Leaf leaf) { return leaf((Cell)0xff) < 0 ? 17 : 29; }\n"
+            "struct Packet packet = { { relay, relay } };\n"
+            "int witness(void) { return packet.slots[1](echo); }",
+            ir_check=("relay", r"call zeroext i8", changed),
+        )
     if family == "plain_char_callback_option":
         return Probe(
             "typedef char Cell;\n"

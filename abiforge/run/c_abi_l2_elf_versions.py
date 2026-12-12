@@ -42,15 +42,21 @@ def build_dependency_version(
     *,
     weak_sectionless: bool,
     unversioned: bool = False,
+    interpose: bool = False,
 ) -> str:
     (folder / "api.h").write_text("int entry(void);\n")
     breaks = variant in {"break", "alias_break"}
     alias = variant in {"alias_control", "alias_break"}
     if unversioned:
-        body = "int bias(void) { return 17; }\n" if not breaks else ""
+        body = "int bias(void) { return 17; }\n" if interpose or not breaks else ""
         if variant != "old":
             body += "int replacement(void) { return 29; }\n"
         versions = ""
+    elif variant == "symbol_break":
+        body = "int anchor(void) { return 37; }\nint bias(void) { return 29; }\n"
+        versions = (
+            "BIAS_1 { global: anchor; };\nBIAS_2 { global: bias; local: *; } BIAS_1;\n"
+        )
     elif variant in {"control", "alias_control"}:
         body = (
             "int bias_v1(void) { return 17; }\n"
@@ -74,6 +80,18 @@ def build_dependency_version(
     subprocess.run(
         [*build, "bias.c", *provider_flags, "-o", provider], cwd=folder, check=True
     )
+    if interpose:
+        shadow = "int marker(void) { return 9; }\n"
+        if breaks:
+            shadow += "int bias(void) { return 29; }\n"
+        elif variant == "control":
+            shadow += "int extra(void) { return 37; }\n"
+        (folder / "shadow.c").write_text(shadow)
+        subprocess.run(
+            [*build, "shadow.c", "-Wl,-soname,libshadow.so", "-o", "libshadow.so"],
+            cwd=folder,
+            check=True,
+        )
     if alias:
         link = folder / "libbias.so"
         link.unlink(missing_ok=True)
@@ -92,6 +110,13 @@ def build_dependency_version(
             if weak_sectionless
             else ["-lbias"]
         )
+        if interpose:
+            codec_links = [
+                "-Wl,--no-as-needed",
+                "-lshadow",
+                "-Wl,--as-needed",
+                *codec_links,
+            ]
         for source, library, dependency in (
             ("codec.c", "libcodec.so", codec_links),
             ("bridge.c", "libbridge.so", ["-lcodec"]),

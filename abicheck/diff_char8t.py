@@ -107,7 +107,7 @@ def _plain_char_encoding(
 _ARRAY_SUFFIX = re.compile(r"(?:\s*\[\s*\d*\s*\])+\s*$")
 
 
-_CALLBACK_TYPE = re.compile(r"([^()]+?)\s*\(\s*\*\s*\)\s*\((.*)\)")
+_CALLBACK_TYPE = re.compile(r"([^()]+?)\s*\(\s*\*\s*(?:\[\s*\d*\s*\]\s*)*\)\s*\((.*)\)")
 
 
 def _plain_char_data_encoding(
@@ -121,28 +121,42 @@ def _plain_char_data_encoding(
     observed = (snapshot.ast_toolchain or {}).get("sysv_plain_char_encoding")
     if observed not in {FundamentalEncoding.SIGNED, FundamentalEncoding.UNSIGNED}:
         return None
+    if _uses_plain_char(spelling, snapshot, aliases):
+        return FundamentalEncoding(observed)
+    return None
+
+
+def _uses_plain_char(
+    spelling: str,
+    snapshot: AbiSnapshot,
+    aliases: TypedefSpellingIndex,
+    *,
+    value_slot: bool = False,
+    depth: int = 0,
+) -> bool:
+    if depth == 16:
+        return False
     seen: set[str] = set()
-    is_array = False
     while True:
         spelling = " ".join(
             word for word in spelling.split() if word not in {"const", "volatile"}
         )
         if suffix := _ARRAY_SUFFIX.search(spelling):
-            is_array = True
+            value_slot = True
             spelling = spelling[: suffix.start()].strip()
-        if spelling == "char" and is_array:
-            return FundamentalEncoding(observed)
+        if spelling == "char":
+            return value_slot
         if callback := _CALLBACK_TYPE.fullmatch(spelling):
             slots = [callback[1], *_split_top_level_commas(callback[2])]
-            if any(
-                resolves_to_unqualified_type(slot, "char", snapshot, aliases)
+            return any(
+                _uses_plain_char(
+                    slot, snapshot, aliases, value_slot=True, depth=depth + 1
+                )
                 for slot in slots
-            ):
-                return FundamentalEncoding(observed)
-            return None
+            )
         keys = aliases.keys_for(spelling)
         if len(keys) != 1 or keys[0] in seen:
-            return None
+            return False
         seen.add(keys[0])
         spelling = typedef_target(snapshot, keys[0])
 

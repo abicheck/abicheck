@@ -301,7 +301,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             {"glibcxx_dual_abi_changed", "toolchain_flag_drift"}
         ),
         "header_char_signedness": frozenset({"char_signedness_changed"}),
-        "imported_symbols_unprovided": frozenset({"imported_symbol_unprovided"}),
+        "imported_symbols_unprovided": frozenset(
+            {"imported_symbol_unprovided", "runtime_symbol_provider_changed"}
+        ),
         "inline_namespace": frozenset({"inline_namespace_moved"}),
         "integer_model": frozenset({"integer_model_changed"}),
         "kabi": frozenset(
@@ -692,7 +694,6 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "public_virtual_dispatch_set_changed",
         "rtti_for_internal_type",
         "rtti_mode_changed",
-        "runtime_symbol_provider_changed",
         "runtime_weak_resolution_changed",
         "sanitizer_mode_changed",
         "serialization_tag_changed",

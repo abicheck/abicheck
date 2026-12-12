@@ -15,6 +15,7 @@ from ....model import Fact
 from ....model.export_index import match_export
 from ...header_ast_fields import HeaderAstFields, PrenormalizedHeaderAst
 from ...surface_fact_producers import binary_exported_fact_for
+from ...target_platform import target_platform_metadata
 from ..backend_protocol import HeaderParseRequest
 from .acquisition import acquire
 from .discovery import find_plugin, resolve_compiler
@@ -165,6 +166,24 @@ class GccBackend:
             if any(f.startswith("-std=") for f in flags)
             else "0",
         }
+        target = info["target"].split("-")
+        if (
+            language == "c"
+            and target[0] == "x86_64"
+            and "linux" in target
+            and info.get("pointer_bits") == 64
+        ):
+            metadata.update(target_platform_metadata(info["target"], 64, "little"))
+            metadata.update(
+                {
+                    f"gcc_sysv_vector_register_bytes:{row['mangled']}": str(width)
+                    for row in rows[1:]
+                    if row.get("kind") == "function_decl"
+                    and row.get("mangled")
+                    and (width := row.get("sysv_vector_register_bytes")) in {16, 32, 64}
+                    and row["mangled"] in request.exported_dynamic
+                }
+            )
         return NativeGccParser(fields, metadata)
 
 

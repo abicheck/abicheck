@@ -32,6 +32,7 @@ from abiforge.run.c_abi_l2_native import (
     language_standard,
 )
 from abiforge.run.c_abi_l2_probe import compiler_witness
+from abiforge.run.c_abi_l2_rust import build_rust
 
 _VERSION_FAMILIES = frozenset({"dependency_version", "dependency_weak_version"})
 
@@ -43,18 +44,33 @@ FAMILIES = {
     "dependency_version": (
         "control",
         "unversioned",
+        "symbol_break",
         "break",
         "alias_control",
         "alias_break",
     ),
     "dependency_weak_version": ("control", "break"),
     "dependency_unversioned": ("control", "break"),
+    "dependency_interpose": ("control", "break"),
     "go_bridge": ("private_layout", "argument_width"),
     "fortran_bridge": ("private_layout", "field_order"),
+    "rust_bridge": ("private_layout", "field_order"),
     **dict.fromkeys(NATIVE_FINDINGS, ("control", "break")),
     **NATIVE_EQUIVALENT,
     "pack_enum_options": ("control", "pack_only", "enum_only", "break"),
 }
+_GCC_FAMILIES = frozenset({"gcc_vector_target_option"})
+
+
+def frontend_families(frontend: str) -> tuple[str, ...]:
+    """Families supported by the named compiler acquisition path."""
+    return tuple(
+        family
+        for family in FAMILIES
+        if (family in _GCC_FAMILIES) == (frontend == "gcc")
+    )
+
+
 _C_LINKAGE = """#ifdef __cplusplus
 extern "C" {
 #endif
@@ -77,11 +93,14 @@ _EXPECTED = {
     ("bit_field", "field_order"): {("type_field_offset_changed", "Packet")},
     ("dependency_record", "field_order"): {("type_field_offset_changed", "Packet")},
     ("dependency_version", "break"): {("imported_symbol_unprovided", "bias")},
+    ("dependency_version", "symbol_break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_version", "alias_break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_weak_version", "break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_unversioned", "break"): {("imported_symbol_unprovided", "bias")},
+    ("dependency_interpose", "break"): {("runtime_symbol_provider_changed", "bias")},
     ("go_bridge", "argument_width"): {("func_params_changed", "bridge_value")},
     ("fortran_bridge", "field_order"): {("type_field_offset_changed", "packet")},
+    ("rust_bridge", "field_order"): {("type_field_offset_changed", "Packet")},
     **{(family, "break"): {finding} for family, finding in NATIVE_FINDINGS.items()},
     ("pack_enum_options", "pack_only"): {("type_field_offset_changed", "Packet")},
     ("pack_enum_options", "enum_only"): {("enum_underlying_size_changed", "Mode")},
@@ -288,7 +307,9 @@ def _check_dependency(snapshot: Path) -> dict[str, object]:
     }
 
 
-def _check_dependency_version(snapshot: Path, variant: str) -> list[dict[str, str]]:
+def _check_dependency_version(
+    snapshot: Path, family: str, variant: str
+) -> list[dict[str, str]]:
     info = dependency_witness(snapshot)
     if info is None or info.unresolved or info.version_imports is None:
         raise ValueError(f"{snapshot}: expected a fully resolved dependency graph")
@@ -297,6 +318,13 @@ def _check_dependency_version(snapshot: Path, variant: str) -> list[dict[str, st
         for row in info.version_imports
         if row["consumer"] == "libcodec.so" and row["symbol"] == "bias"
     ]
+    symbol_status = ""
+    if family == "dependency_version":
+        symbol_status = (
+            "missing"
+            if variant in {"symbol_break", "break", "alias_break"}
+            else "provided"
+        )
     expected = (
         []
         if variant == "unversioned"
@@ -305,6 +333,7 @@ def _check_dependency_version(snapshot: Path, variant: str) -> list[dict[str, st
                 "consumer": "libcodec.so",
                 "provider": "libbias.so",
                 "symbol": "bias",
+                "symbol_status": symbol_status,
                 "version": "BIAS_1",
                 "status": "missing"
                 if variant in {"break", "alias_break"}
@@ -334,8 +363,16 @@ def _check_report(
     changes = {(row["kind"], row["symbol"]) for row in data["changes"]}
     if data["verdict"] != verdict or required - changes or (not required and changes):
         raise ValueError(f"{report}: {data['verdict']}, {sorted(changes)}")
-    layers = {row["layer"]: row["status"] for row in data["layer_coverage"]}
-    if layers.get("L2") != "present" or layers.get("L1") != "not_collected":
+    layers = {row["layer"]: row["status"] for row in data.get("layer_coverage", ())}
+    has_headers_only = (
+        layers.get("L2") == "present" and layers.get("L1") == "not_collected"
+        if layers
+        else data.get("old_evidence_depth")
+        == data.get("new_evidence_depth")
+        == "headers"
+        and set(data.get("evidence_tiers", ())) == {"elf", "header"}
+    )
+    if not has_headers_only:
         raise ValueError(f"{report}: expected L2 headers and no L1 debug info")
     return changes
 
@@ -412,12 +449,19 @@ def _build_case(
         return build_dependency_version(
             folder, variant, cc, weak_sectionless=family == "dependency_weak_version"
         ), {}
-    if family == "dependency_unversioned":
+    if family in {"dependency_unversioned", "dependency_interpose"}:
         return build_dependency_version(
-            folder, variant, cc, weak_sectionless=False, unversioned=True
+            folder,
+            variant,
+            cc,
+            weak_sectionless=False,
+            unversioned=True,
+            interpose=family == "dependency_interpose",
         ), {}
     if family == "fortran_bridge":
         return build_fortran(folder, variant, cc), {}
+    if family == "rust_bridge":
+        return build_rust(folder, variant), {}
     return _build_go(folder, variant, cc, go), {}
 
 
@@ -447,8 +491,13 @@ def _client_witness(
         "symbol_version": (1, "WITNESS_1"),
         "visibility": (127, "undefined symbol: entry"),
     }
-    if variant in {"break", "alias_break"} and family in loader_failures:
-        expected, message = loader_failures[family]
+    failure = None
+    if variant in {"break", "alias_break"}:
+        failure = loader_failures.get(family)
+    elif (family, variant) == ("dependency_version", "symbol_break"):
+        failure = (127, "undefined symbol: bias, version BIAS_1")
+    if failure is not None:
+        expected, message = failure
         if message not in result.stderr:
             raise ValueError(f"{folder}: expected loader failure: {result.stderr}")
         witness["loader_error"] = result.stderr.strip()
@@ -615,13 +664,16 @@ def _run_family(
         "--set",
         f"compile.std={standard}",
     ]
+    if family in _GCC_FAMILIES:
+        cc = "gcc"
     if family.startswith(("avx_vector_", "avx512_vector_")):
         config.extend(["--set", f"compile.compiler={shutil.which(cc) or cc}"])
     exe = out / family / "client"
     baseline = exe.parent / "old"
     deps = (
         ["--follow-deps"]
-        if family in {"dependency_record", "dependency_unversioned"}
+        if family
+        in {"dependency_record", "dependency_unversioned", "dependency_interpose"}
         or family in _VERSION_FAMILIES
         else []
     )
@@ -644,7 +696,7 @@ def _run_family(
         required = _EXPECTED.get((family, variant), set())
         verdict = "NO_CHANGE"
         if required:
-            if family in NATIVE_RISK:
+            if family in NATIVE_RISK or family == "dependency_interpose":
                 verdict = "COMPATIBLE_WITH_RISK"
             elif family in NATIVE_COMPATIBLE:
                 verdict = "COMPATIBLE"
@@ -664,7 +716,9 @@ def _run_family(
         witness.update(_client_witness(exe, folder, family, variant, verdict))
         snapshot = _capture_case(folder, family, config, deps)
         if family in _VERSION_FAMILIES:
-            witness["version_imports"] = _check_dependency_version(snapshot, variant)
+            witness["version_imports"] = _check_dependency_version(
+                snapshot, family, variant
+            )
         if family == "dependency_weak_version":
             witness.update(weak_version_witness(folder / "libcodec.so"))
         if family == "dependency_record":
@@ -688,7 +742,7 @@ def _run_family(
 def run(
     out: Path,
     frontend: str,
-    families: tuple[str, ...] = tuple(FAMILIES),
+    families: tuple[str, ...] | None = None,
     *,
     cc: str = "clang",
     cxx: str = "c++",
@@ -697,6 +751,11 @@ def run(
     """Check compiler/runtime witnesses, L2 findings, and the public exit code."""
     if (sys.platform, platform.machine()) != ("linux", "x86_64"):
         raise ValueError("the witnesses require native Linux x86-64")
+    supported = frontend_families(frontend)
+    if families is None:
+        families = supported
+    if unsupported := set(families) - set(supported):
+        raise ValueError(f"{frontend} does not support families: {sorted(unsupported)}")
     out = out.resolve()
     receipt_path = out / "receipt.json"
     receipt_path.unlink(missing_ok=True)
@@ -708,7 +767,7 @@ def run(
         "target": "linux-x86_64",
         "inventory": {
             "tested_families": sorted(set(families)),
-            "untested_families": sorted(FAMILIES.keys() - set(families)),
+            "untested_families": sorted(set(supported) - set(families)),
             "open_obligations": {
                 key: list(obligation.pending)
                 for key, obligation in OBLIGATIONS.items()
@@ -724,7 +783,9 @@ def run(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--frontend", choices=("castxml", "clang"), required=True)
+    parser.add_argument(
+        "--frontend", choices=("castxml", "clang", "gcc"), required=True
+    )
     parser.add_argument("--family", choices=tuple(FAMILIES), action="append")
     parser.add_argument("--cc", default="clang")
     parser.add_argument("--cxx", default="c++")
@@ -733,7 +794,7 @@ def main() -> None:
     run(
         args.out,
         args.frontend,
-        tuple(args.family or FAMILIES),
+        tuple(args.family) if args.family else None,
         cc=args.cc,
         cxx=args.cxx,
         go=args.go,

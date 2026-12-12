@@ -461,6 +461,7 @@ def _decode_version_imports(rows: Any) -> list[dict[str, str]] | None:
             for field in ("consumer", "provider", "symbol", "version")
         )
         or row.get("status") not in ("provided", "missing")
+        or row.get("symbol_status", "") not in ("", "provided", "missing")
         for row in rows
     ):
         raise SnapshotError(
@@ -478,6 +479,7 @@ def _decode_unversioned_imports(rows: Any) -> list[dict[str, str]] | None:
             not isinstance(row.get(field), str) or not row[field]
             for field in ("consumer", "symbol", "status")
         )
+        or not isinstance(row.get("provider", ""), str)
         or row.get("status") not in ("provided", "missing")
         for row in rows
     ):

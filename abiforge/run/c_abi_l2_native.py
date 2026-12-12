@@ -26,6 +26,10 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "bit_precise_same_storage": ("typedef_base_changed", "Wide"),
     "vector": ("typedef_base_changed", "Vec"),
     "avx_vector_parameter": ("calling_convention_changed", "entry"),
+    "avx_vector_named_variadic": ("calling_convention_changed", "entry"),
+    "avx_vector_aggregate_parameter": ("calling_convention_changed", "entry"),
+    "avx_vector_aggregate_return": ("calling_convention_changed", "entry"),
+    "gcc_vector_target_option": ("calling_convention_changed", "entry"),
     "avx_vector_last_register": ("calling_convention_changed", "entry"),
     "avx512_vector_return": ("calling_convention_changed", "entry"),
     "variadic": ("func_variadic_added", "entry"),
@@ -57,6 +61,7 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "plain_char_field_option": ("char_signedness_changed", "<char>"),
     "plain_char_array_option": ("char_signedness_changed", "<char>"),
     "plain_char_callback_option": ("char_signedness_changed", "<char>"),
+    "plain_char_callback_array_option": ("char_signedness_changed", "<char>"),
     "c23_fixed_enum": ("enum_underlying_size_changed", "Packet"),
     "c23_typeof_unqual": ("func_return_changed", "entry"),
     "c23_typeof_expression": ("func_return_changed", "entry"),
@@ -89,10 +94,12 @@ NATIVE_RISK = frozenset(
         "plain_char_field_option",
         "plain_char_array_option",
         "plain_char_callback_option",
+        "plain_char_callback_array_option",
     }
 )
 NATIVE_EQUIVALENT = {
     "avx_vector_exhausted": ("control",),
+    "avx_vector_unnamed_variadic": ("control",),
     "explicit_char_array_option": ("control",),
     "explicit_char_option": ("control",),
     "plain_char_unreachable_field": ("control",),
@@ -118,9 +125,17 @@ _C23_FAMILIES = frozenset(
 
 
 _OPTION_TRANSITIONS = {
-    "avx_vector_exhausted": {"control": ("-mavx",)},
     **dict.fromkeys(
-        ("avx_vector_parameter", "avx_vector_last_register"),
+        ("avx_vector_exhausted", "avx_vector_unnamed_variadic"), {"control": ("-mavx",)}
+    ),
+    **dict.fromkeys(
+        (
+            "avx_vector_parameter",
+            "avx_vector_last_register",
+            "avx_vector_named_variadic",
+            "avx_vector_aggregate_parameter",
+            "avx_vector_aggregate_return",
+        ),
         {"control": ("-mno-avx",), "break": ("-mavx",)},
     ),
     "avx512_vector_return": {
