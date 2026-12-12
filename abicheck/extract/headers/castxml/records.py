@@ -60,7 +60,7 @@ from ....name_classification import strip_anonymous_type_location
 from ..scope_segments import flat_names
 from .abi_fundamental import castxml_type_abi_fact
 from .context import CastxmlParserContext
-from .data_size import data_size_bits
+from .data_size import data_size_bits, pod_for_layout
 from .location import (
     access_level,
     decl_is_public,
@@ -74,6 +74,7 @@ from .names import (
     _virtual_method_mangled_name,
     _vt_sort_key,
 )
+from .native_record_layout import native_call_trait, native_layout
 from .record_traits import standard_layout, trivially_copyable
 from .scope import scope_path
 from .specialization import specialization_declared
@@ -239,10 +240,33 @@ def build_record_type(
                 off = optional_int_attr(b, "offset")
                 if off is not None:
                     base_offsets[_base_name(ctx, b.get("type", ""))] = off * 8
-    # data_size_bits is the Itanium dsize derived from POD-for-layout and the member/base offsets (data_size.py), None where a fact it needs is unknown. is_standard_layout is derived from the C++ rules over the fields, access specifiers, bases and virtual members CastXML emits, tri-state (record_traits.py); "not polymorphic and no virtual bases" alone is still not used as a standard-layout signal (a mixed-access class is non-standard-layout whatever its vtable). is_trivially_copyable is derived from the special members CastXML emits, tri-state (record_traits.py).
+    # Retain the legacy layout and trait inference for older XML.
     standard = standard_layout(ctx, el)  # None for an incomplete record
-    dsize = None if is_opaque else data_size_bits(ctx, el)
-    trivially = trivially_copyable(ctx, el)  # None for an incomplete record
+    size = optional_int_attr(el, "size")
+    layout = native_layout(ctx, el)
+    dsize = None if layout is None else layout.data_size_bits
+    # A complete-object dsize includes virtual bases. CastXML's Clang can
+    # also disagree with GCC on tail padding for non-portable POD cases.
+    if (
+        dsize is None
+        or virtual_bases
+        or (layout is not None and layout.virtual_base_offsets_bits)
+        or pod_for_layout(ctx, el) is None
+    ):
+        dsize = None if is_opaque else data_size_bits(ctx, el)
+    copyable = el.get("trivially_copyable")
+    trivially = (
+        copyable == "1"
+        if not is_opaque and copyable in {"0", "1"}
+        else trivially_copyable(ctx, el)
+    )
+    call_trait = None if is_opaque else native_call_trait(el)
+    vptr_fact = Fact.partial(vptr_offset_bits)
+    if layout is not None and layout.vtable_groups:
+        offsets = {offset for _, offset in layout.vtable_groups[0].points}
+        if len(offsets) == 1:
+            vptr_offset_bits = offsets.pop() * 8
+            vptr_fact = Fact.present(vptr_offset_bits)
     # CastXML's GetDeclAttributes appends final after the other record
     # attributes. Annotation payloads can contain spaces and parentheses,
     # so only the last token can be the record's final specifier.
@@ -264,7 +288,7 @@ def build_record_type(
     return RecordType(
         name=name,
         kind=el.tag.lower(),
-        size_bits=optional_int_attr(el, "size"),
+        size_bits=size,
         alignment_bits=optional_int_attr(el, "align"),
         fields=[] if is_opaque else parse_record_fields(ctx, el),
         embedded_aggregates=None if is_opaque else _embedded_aggregates(ctx, el),
@@ -286,8 +310,7 @@ def build_record_type(
         virtual_bases_fact=Fact.present(virtual_bases),
         base_access_fact=base_access_fact,
         vtable_fact=Fact.present(vtable),
-        # 0-if-vtable-else-None is the Itanium primary-base heuristic above, not a real offset read -- partial, not present (Codex review; matches vptr_offset_bits's own PARTIAL row).
-        vptr_offset_bits_fact=Fact.partial(vptr_offset_bits),
+        vptr_offset_bits_fact=vptr_fact,
         # ADR-063 Phase 2: resolved from the typed `context`-chain walk,
         # which keeps each parent's own XML tag -- never reconstructed from
         # the flattened `qualified_name` on the next line, which cannot say
@@ -301,9 +324,12 @@ def build_record_type(
             ctx, el, el.get("name", "")
         ),
         is_trivially_copyable=trivially,
-        trivial_for_calls=ctx.clang_semantics.record_call_traits.get(
-            qualified_name or name
+        trivial_for_calls=(
+            call_trait
+            if call_trait is not None
+            else ctx.clang_semantics.record_call_traits.get(qualified_name or name)
         ),
+        native_record_layout=layout,
         cxx_designator_order=ctx.clang_semantics.designator_orders.get(
             qualified_name or name
         ),

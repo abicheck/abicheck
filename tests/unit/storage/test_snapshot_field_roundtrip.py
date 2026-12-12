@@ -89,6 +89,11 @@ from abicheck.model.extraction_scope import EntityOwnership, ExtractionScope
 from abicheck.model.fact import Fact
 from abicheck.model.header_exclusion_record import KNOWN_MATCHING_RULES
 from abicheck.model.llvm_bitcode import LlvmBitcodeModule, LlvmFunctionAbi, LlvmValueAbi
+from abicheck.model.native_record_layout import (
+    NativeRecordLayout,
+    VirtualTableGroup,
+    VirtualTableSlot,
+)
 from abicheck.model.snapshot_reliability import FACT_FAMILIES
 from abicheck.serialization import snapshot_from_dict, snapshot_to_json
 from abicheck.storage.generation_ledger import (
@@ -239,6 +244,14 @@ def _synth(hint: Any, avoid: Any = _NO_AVOID, depth: int = 0) -> Any:
     if hint is EmbeddedAggregate:
         return EmbeddedAggregate(
             "union", (EmbeddedAggregateMember("bits", "unsigned", 7),)
+        )
+    if hint is NativeRecordLayout:
+        slot = VirtualTableSlot(
+            2, "function", "Record::f()", (("this_adjustment", -8),)
+        )
+        group = VirtualTableGroup("itanium", 0, 2, (("Record", 0),), (slot,))
+        return NativeRecordLayout(
+            "cannot-pass-in-registers", (("Base", 128),), (group,), 192
         )
     if isinstance(hint, type):
         if issubclass(hint, enum.Enum):

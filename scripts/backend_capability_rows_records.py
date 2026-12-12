@@ -216,7 +216,8 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
         _COMPANION,
         hybrid_backfilled=True,
         note=(
-            "The tail-padding-excluded size. castxml's parse derives it "
+            "The tail-padding-excluded size. CastXML consumes native `dsize` "
+            "when emitted; otherwise its parser derives it "
             "from the emitted size and member/base offsets under the Itanium "
             "POD-for-layout rule (`extract/headers/castxml/data_size.py`), "
             "leaving it unknown where GCC and Clang disagree (a constructor "
@@ -278,7 +279,7 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
         "trivial_for_calls",
         _PARTIAL,
         _PARTIAL,
-        note="Confirmed C++ call triviality of a complete record. CastXML joins the Clang semantic pass.",
+        note="CastXML uses the native argument-passing classification when available and otherwise joins the Clang semantic pass.",
     ),
     FactRow(
         "RecordType",
@@ -287,7 +288,7 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
         _FULL,
         hybrid_backfilled=True,
         note=(
-            "clang computes the trait; castxml derives it tri-state from the "
+            "CastXML reads the native trait when emitted; on older builds it derives it from the "
             "special members it emits (`extract/headers/castxml/"
             "record_traits.py`); a first-declaration `= default` member is trivial. Activated "
             "`TRIVIALLY_COPYABLE_LOST`."
@@ -307,10 +308,10 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
         _PARTIAL,
         hybrid_backfilled=True,
         note=(
-            "Both backends apply the same `0`-if-polymorphic heuristic — the "
-            "Itanium primary-base rule — so neither tracks a secondary "
-            "vtable's placement under multiple inheritance. Only DWARF reads "
-            "the compiler's own artificial vptr member for a real offset."
+            "CastXML reads a uniquely located primary vtable address point "
+            "when available. Otherwise both backends use a zero-offset "
+            "polymorphic-record heuristic. Secondary locations are retained "
+            "in `native_record_layout`."
         ),
     ),
     FactRow(
@@ -320,15 +321,8 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
         _PARTIAL,
         note=(
             "`Fact[int | None]` sibling of `vptr_offset_bits`. "
-            "Unlike `bases_fact`/`virtual_bases_fact`/`vtable_fact`, this one is "
-            "`PARTIAL` on both backends, not `FULL` — `Fact.partial(...)`, not "
-            "`Fact.present(...)` — matching `vptr_offset_bits`'s own row exactly: "
-            "the wrapped value is still the `0`-if-polymorphic Itanium "
-            "primary-base heuristic, which does not track a secondary vtable's "
-            "placement under multiple inheritance, so the wrapper states that "
-            "caveat rather than asserting full determination (a review round on "
-            "the PR that added this row caught the earlier `FULL` claim "
-            "contradicting the legacy field's own row one line above it)."
+            "A unique native address-point offset is `PRESENT`; the older "
+            "heuristic is `PARTIAL`."
         ),
     ),
     FactRow(

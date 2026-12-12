@@ -248,6 +248,20 @@ _SHAPE_SOURCE = (
 )
 
 
+def _typeinfo_exports(lib: Path) -> set[str]:
+    out = subprocess.run(
+        ["nm", "-D", "--defined-only", str(lib)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return {
+        line.split()[-1]
+        for line in out.splitlines()
+        if line.split()[-1].startswith(("_ZTI", "_ZTS"))
+    }
+
+
 @pytest.mark.skipif(shutil.which("g++") is None, reason="needs g++")
 @pytest.mark.parametrize("headers", [True, False], ids=["headers", "dwarf"])
 def test_dropping_rtti_is_predicted_and_its_typeinfo_removals_confirm_it(
@@ -280,20 +294,7 @@ def test_dropping_rtti_is_predicted_and_its_typeinfo_removals_confirm_it(
             encoding="utf-8",
         )
 
-    def typeinfo(lib: Path) -> set[str]:
-        out = subprocess.run(
-            ["nm", "-D", "--defined-only", str(lib)],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout
-        return {
-            line.split()[-1]
-            for line in out.splitlines()
-            if line.split()[-1].startswith(("_ZTI", "_ZTS"))
-        }
-
-    gone = typeinfo(libs["old"]) - typeinfo(libs["new"])
+    gone = _typeinfo_exports(libs["old"]) - _typeinfo_exports(libs["new"])
     assert gone
     report_path = tmp_path / "r.json"
     args = [
@@ -323,3 +324,27 @@ def test_dropping_rtti_is_predicted_and_its_typeinfo_removals_confirm_it(
         c["symbol"] for c in report["changes"] if c["kind"] == "var_removed_elf_only"
     }
     assert removed == gone
+
+
+@pytest.mark.skipif(shutil.which("g++") is None, reason="needs g++")
+def test_rtti_loss_is_named_as_the_cause_from_the_binaries_alone(tmp_path):
+    """No headers, no build data: the binaries and their DWARF alone. The
+    oracle is ``nm``'s view of which typeinfo exports left."""
+    (tmp_path / "s.h").write_text(_SHAPE_HEADER, encoding="utf-8")
+    src = tmp_path / "s.cc"
+    src.write_text(_SHAPE_SOURCE, encoding="utf-8")
+    libs = {}
+    for name, flags in (("old", []), ("new", ["-fno-rtti"])):
+        libs[name] = tmp_path / f"{name}.so"
+        subprocess.run(
+            ["g++", "-g", "-shared", "-fPIC", *flags, str(src), "-o", str(libs[name])],
+            check=True,
+        )
+    gone = _typeinfo_exports(libs["old"]) - _typeinfo_exports(libs["new"])
+    assert gone
+    report = _compare(tmp_path, libs["old"], libs["new"], headers=False)
+    cause = _causes(report)["cxx.rtti-dropped.typeinfo-exports"]
+    explained = {f["symbol"] for f in cause["findings"]}
+    assert gone <= explained
+    assert cause["findings"][0]["symbol"].startswith("_ZTI")
+    assert cause["consumer_outcome"] == "load_failure"
