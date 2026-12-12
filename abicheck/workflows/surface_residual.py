@@ -142,7 +142,7 @@ def residual_findings(
     raw changes before disposition, so a suppression or acknowledgment rule
     can dispose of them and the ledger keeps that visible.
     """
-    from abicheck.storage.snapshot_encode import sectioned_document_for_write as doc
+    from abicheck.storage.snapshot_codec import sectioned_document_for_write as doc
 
     coverage = classify_surface_residual(old, new, doc(old), doc(new), list(changes))
     out: list[Change] = []

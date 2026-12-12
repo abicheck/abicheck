@@ -87,7 +87,7 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         "unclassified_surface_change",
         _R,
         impact="The two snapshots differ in a recorded surface fact that no "
-        "other finding explains (ADR-096). abicheck cannot say what the "
+        "other finding explains. abicheck cannot say what the "
         "change means, so it is neither a proven break nor a clean "
         "compatible result: review the before/after values. Reported only "
         "when `assurance.unclassified_surface` is enabled.",
