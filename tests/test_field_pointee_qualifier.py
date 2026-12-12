@@ -29,6 +29,7 @@ import pytest
 
 from abicheck.checker import ChangeKind, Verdict, compare
 from abicheck.model import AbiSnapshot, RecordType, TypeField
+from abicheck.model.fact import Fact
 
 # spelling -> (indirection shape, {(qualifier, pointee level)}); level 0 is the
 # innermost pointee. Top-level qualifiers of the field itself are excluded.
@@ -47,13 +48,18 @@ _DOMAIN: dict[str, tuple[str, frozenset[tuple[str, int]]]] = {
 _PAIRS = [(a, b) for a, b in itertools.permutations(_DOMAIN, 2)]
 
 
-def _snap(version: str, field_type: str, *, union: bool = False, **kw) -> AbiSnapshot:
+def _snap(
+    version: str, field_type: str, *, union: bool = False, header: bool = False, **kw
+) -> AbiSnapshot:
+    if header:
+        kw.setdefault("from_headers", True)
     rec = RecordType(
         name="uv_cpu_info_s",
         kind="union" if union else "struct",
         size_bits=64,
         fields=[TypeField("model", field_type, 0)],
         is_union=union,
+        **({"source_header_fact": Fact.present("uv.h")} if header else {}),
     )
     return AbiSnapshot(library="libuv.so", version=version, types=[rec], **kw)
 
@@ -83,8 +89,19 @@ def test_pointee_qualifier_matrix(old: str, new: str) -> None:
     ("old", "new"), [("char *", "const char *"), ("const char *", "char *")]
 )
 def test_both_directions_are_api_break(old: str, new: str) -> None:
-    result = compare(_snap("1", old), _snap("2", new))
+    result = compare(_snap("1", old, header=True), _snap("2", new, header=True))
     assert result.verdict == Verdict.API_BREAK
+
+
+@pytest.mark.parametrize(
+    ("old", "new"), [("char *", "const char *"), ("const char *", "char *")]
+)
+def test_binary_only_evidence_is_capped_at_risk(old: str, new: str) -> None:
+    """ADR-084: debug info alone cannot back a source-contract claim."""
+    result = compare(_snap("1", old), _snap("2", new))
+    kinds = {c.kind for c in result.changes}
+    assert ChangeKind.FIELD_POINTEE_QUALIFIER_CHANGED in kinds
+    assert result.verdict == Verdict.COMPATIBLE_WITH_RISK
 
 
 @pytest.mark.parametrize(

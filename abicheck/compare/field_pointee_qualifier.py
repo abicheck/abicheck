@@ -31,16 +31,18 @@ manufacture a qualifier change from a tool upgrade.
 
 from __future__ import annotations
 
-from ..diff_helpers import lookup_matched_type, make_change
-from ..diff_types_surface import surface_type_maps
+from functools import lru_cache
+
+from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.snapshot import AbiSnapshot
+from ..model.identity import EntityId
 from .parameter_facts import _pointee_qualifier_delta
 
-__all__ = ["field_pointee_qualifier_changes", "field_pointee_qualifier_changed"]
+__all__ = ["field_pointee_qualifier_change", "field_pointee_qualifier_changed"]
 
 
+@lru_cache(maxsize=4096)
 def field_pointee_qualifier_changed(old_type: str, new_type: str) -> bool:
     """True when two field type spellings share their indirection depth and
     differ only in a cv-qualifier on a pointed-to/referenced level."""
@@ -48,32 +50,22 @@ def field_pointee_qualifier_changed(old_type: str, new_type: str) -> bool:
     return delta is not None and bool(delta.added or delta.removed)
 
 
-def field_pointee_qualifier_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """``FIELD_POINTEE_QUALIFIER_CHANGED`` for every matched record or union
-    field pair whose pointee cv-qualification changed."""
-    changes: list[Change] = []
-    old_map, new_map = surface_type_maps(old, new)
-    for t_old in old_map.values():
-        t_new = lookup_matched_type(old_map, new_map, t_old)
-        if t_new is None:
-            continue
-        new_fields = {f.name: f for f in t_new.fields}
-        entity_id = t_old.entity_id or t_new.entity_id
-        for f_old in t_old.fields:
-            f_new = new_fields.get(f_old.name)
-            if f_new is None or not f_old.name:
-                continue
-            if not field_pointee_qualifier_changed(f_old.type, f_new.type):
-                continue
-            changes.append(
-                make_change(
-                    ChangeKind.FIELD_POINTEE_QUALIFIER_CHANGED,
-                    symbol=t_old.name,
-                    name=t_old.name,
-                    detail=f_old.name,
-                    old=f_old.type,
-                    new=f_new.type,
-                    entity_id=entity_id,
-                )
-            )
-    return changes
+def field_pointee_qualifier_change(
+    record: str, field: str, old_type: str, new_type: str, *, entity_id: EntityId | None
+) -> Change | None:
+    """``FIELD_POINTEE_QUALIFIER_CHANGED`` for one matched record or union
+    field pair, or ``None`` when its pointee cv-qualification is unchanged.
+
+    The caller walks the matched surface types once (the ``field_qualifiers``
+    detector) and owns the ``header_cv`` gate."""
+    if not field or not field_pointee_qualifier_changed(old_type, new_type):
+        return None
+    return make_change(
+        ChangeKind.FIELD_POINTEE_QUALIFIER_CHANGED,
+        symbol=record,
+        name=record,
+        detail=field,
+        old=old_type,
+        new=new_type,
+        entity_id=entity_id,
+    )
