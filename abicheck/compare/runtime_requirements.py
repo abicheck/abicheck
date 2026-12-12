@@ -36,6 +36,9 @@ Two findings, each read from evidence that proves the load fails:
   plugin) is not judged: the host may provide the new symbol as well. This
   is a separate detector behind an evidence gate, so a run without that
   evidence records the analysis as not evaluated rather than as a zero.
+  On SysV AMD64 the same kind covers a retained strong versioned import
+  whose version node disappears from its resolved direct provider, even
+  when the import belongs to a transitive dependency of the root.
 """
 
 from __future__ import annotations
@@ -45,8 +48,11 @@ from typing import TYPE_CHECKING, Any
 
 from ..detector_registry import registry
 from ..diff_helpers import make_change
+from ..model.call_interface import SYSV_AMD64
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import SymbolBinding
+from .call_axis_shadow import abi_of
+from .declined_comparisons import record_declined
 from .elf_capture_identity import both_captured_elf_identity
 
 if TYPE_CHECKING:
@@ -235,6 +241,49 @@ def _unprovided_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     return changes
 
 
+def _unprovided_versions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    """Detect a retained GNU version requirement dropped by its provider."""
+    if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
+        return []
+    old_info, new_info = old.dependency_info, new.dependency_info
+    if old_info is None or new_info is None:
+        return []
+    old_versions, new_versions = old_info.version_imports, new_info.version_imports
+    if old_versions is None or new_versions is None:
+        record_declined(
+            "<versioned-dependency-providers>",
+            "versioned provider evidence is missing from one or both snapshots",
+        )
+        return []
+    identity = ("consumer", "provider", "symbol", "version")
+    provided = {
+        tuple(row.get(field) for field in identity)
+        for row in old_versions
+        if row.get("status") == "provided"
+    }
+    changes: list[Change] = []
+    for row in new_versions:
+        if row.get("status") != "missing":
+            continue
+        key = tuple(row.get(field, "") for field in identity)
+        if not all(key) or key not in provided:
+            continue
+        consumer, provider, symbol, version = key
+        changes.append(
+            make_change(
+                ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,
+                symbol=symbol,
+                description=(
+                    f"{consumer} requires {symbol}@{version} from {provider}, "
+                    "which no longer defines that version"
+                ),
+                old_value=f"{provider}:{version}",
+                entity_discriminator=f"{consumer}:{provider}:{version}",
+            )
+        )
+    return changes
+
+
 @registry.detector("runtime_requirements")
 def _diff_runtime_requirements(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Report a sanitizer runtime no existing consumer process provides."""
@@ -254,4 +303,4 @@ def _diff_imported_symbols_unprovided(
         return []
     if not both_captured_elf_identity(old.elf, new.elf):
         return []
-    return _unprovided_changes(old, new)
+    return _unprovided_changes(old, new) + _unprovided_versions(old, new)

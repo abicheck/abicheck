@@ -467,6 +467,7 @@ def decode_provenance_section(d: dict[str, Any], schema_version: int) -> dict[st
                 unresolved=dep_data.get("unresolved", []),
                 bindings_summary=dep_data.get("bindings_summary", {}),
                 missing_symbols=dep_data.get("missing_symbols", []),
+                version_imports=dep_data.get("version_imports"),
             )
             if isinstance(dep_data, dict)
             else None

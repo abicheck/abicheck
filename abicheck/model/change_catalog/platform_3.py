@@ -260,7 +260,9 @@ PLATFORM_ENTRIES_3: list[ChangeKindMeta] = [
         "fails to load it (`undefined symbol`) in every process that does "
         "not itself define the symbol. Weak imports never count; a library "
         "that already relied on symbols from its host (a plugin) is not "
-        "judged, because its host may provide the new one too.",
+        "judged, because its host may provide the new one too. On SysV AMD64, "
+        "the check also reports when a versioned provider in the closure "
+        "drops a named version that a retained strong import still requires.",
         description_template="Imported symbol has no provider: {name}{detail}",
         entity=_ENT.BINARY,
         contract_subject=_CS.DEPENDENCY_EDGE,

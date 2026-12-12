@@ -49,6 +49,9 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "short_enums_option": ("enum_underlying_size_changed", "Mode"),
     "plain_char_parameter_option": ("char_signedness_changed", "<char>"),
     "plain_char_return_option": ("char_signedness_changed", "<char>"),
+    "plain_char_alias_option": ("char_signedness_changed", "<char>"),
+    "plain_char_object_option": ("char_signedness_changed", "<char>"),
+    "plain_char_field_option": ("char_signedness_changed", "<char>"),
     "c23_fixed_enum": ("enum_underlying_size_changed", "Packet"),
     "c23_typeof_unqual": ("func_return_changed", "entry"),
     "c23_typeof_expression": ("func_return_changed", "entry"),
@@ -72,8 +75,19 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "weak_binding": ("symbol_binding_changed", "entry"),
 }
 NATIVE_COMPATIBLE = frozenset({"ifunc", "weak_binding"})
-NATIVE_RISK = frozenset({"plain_char_parameter_option", "plain_char_return_option"})
-NATIVE_EQUIVALENT = {"explicit_char_option": ("control",)}
+NATIVE_RISK = frozenset(
+    {
+        "plain_char_parameter_option",
+        "plain_char_return_option",
+        "plain_char_alias_option",
+        "plain_char_object_option",
+        "plain_char_field_option",
+    }
+)
+NATIVE_EQUIVALENT = {
+    "explicit_char_option": ("control",),
+    "plain_char_unreachable_field": ("control",),
+}
 _C23_FAMILIES = frozenset(
     {
         "bit_precise",
@@ -98,6 +112,7 @@ _OPTION_TRANSITIONS = {
         {"control": ("-fsigned-char",), "break": ("-funsigned-char",)},
     ),
     "explicit_char_option": {"control": ("-funsigned-char",)},
+    "plain_char_unreachable_field": {"control": ("-funsigned-char",)},
     "pack_struct_option": {
         "control": ("-fpack-struct=8",),
         "break": ("-fpack-struct=1",),
@@ -593,6 +608,48 @@ def _option_fixture(
             "int witness(void) { return 17; }",
             client="int main(void) { return entry(); }\n",
             ir_check=("entry", r"^define [^\n]*\bzeroext i8 @entry\(", changed),
+        )
+    if family == "plain_char_alias_option":
+        return Probe(
+            "typedef char Byte;\ntypedef Byte Alias;\nint entry(Alias value);",
+            "int entry(Alias value) { return value < 0 ? 17 : 29; }\n"
+            "int witness(void) { return 17; }",
+            client="int main(void) { return entry((Alias)0xff); }\n",
+            ir_check=("entry", r"^define [^\n]*@entry\(i8[^\n]*\bzeroext\b", changed),
+        )
+    if family == "plain_char_object_option":
+        return Probe(
+            "extern char public_byte;\nint entry(void);",
+            "char public_byte;\n"
+            "int entry(void) { return public_byte < 0 ? 17 : 29; }\n"
+            "int witness(void) { return 17; }",
+            client="int main(void) { public_byte = (char)0xff; return entry(); }\n",
+            ir_check=("entry", r"\bzext i8 .* to i32", changed),
+        )
+    if family == "plain_char_field_option":
+        return Probe(
+            "struct Packet { char code; };\nint entry(const struct Packet *);",
+            "int entry(const struct Packet *packet) { return packet->code < 0 ? 17 : 29; }\n"
+            "int witness(void) { return 17; }",
+            client=(
+                "int main(void) {\n"
+                "    struct Packet packet = {.code = (char)0xff};\n"
+                "    return entry(&packet);\n}\n"
+            ),
+            ir_check=("entry", r"\bzext i8 .* to i32", changed),
+        )
+    if family == "plain_char_unreachable_field":
+        return Probe(
+            "struct Unused { char code; };\nint entry(void);",
+            "__attribute__((used)) static int internal(const struct Unused *value) {\n"
+            "    return value->code < 0 ? 17 : 29;\n"
+            "}\nint entry(void) { return 17; }\nint witness(void) { return entry(); }",
+            client="int main(void) { return entry(); }\n",
+            ir_check=(
+                "internal",
+                r"\bzext i8 .* to i32",
+                _control,
+            ),
         )
     if family == "explicit_char_option":
         return Probe(

@@ -554,8 +554,7 @@ STEPS: tuple[Step, ...] = (
             # - tests/test_cross_platform_integration.py: every test in it needs
             #   Apple clang or MinGW gcc and skips on Linux, so it is the separate
             #   `native-compare` step below, with its own floor.
-            # - tests/test_abiforge_c_abi_l2.py: the dedicated `c-abi-linux` step
-            #   checks every family against both frontends on one native host.
+            # - tests/test_abiforge_c_abi_l2.py: the dedicated `c-abi-linux` step.
             "integration",
             _py(
                 "pytest",
@@ -598,7 +597,7 @@ STEPS: tuple[Step, ...] = (
             _py("pytest", "tests/test_abiforge_c_abi_l2.py", "--tb=short"),
             frozenset({FULL}),
             env_defaults={
-                "ABICHECK_MIN_EXECUTED": "109",
+                "ABICHECK_MIN_EXECUTED": "119",
                 "ABICHECK_REQUIRE_C_ABI_L2": "1",
             },
             precondition=_need_linux_and_all_bins(

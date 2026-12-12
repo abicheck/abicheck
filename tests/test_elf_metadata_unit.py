@@ -492,10 +492,12 @@ class TestParseVersionNeed:
         verneed.name = "libc.so.6"
         vernaux = MagicMock()
         vernaux.name = "GLIBC_2.17"
+        vernaux.entry.vna_flags = 0
         section = MagicMock()
         section.iter_versions.return_value = [(verneed, [vernaux])]
         _parse_version_need(section, meta)
         assert meta.versions_required == {"libc.so.6": ["GLIBC_2.17"]}
+        assert meta.strong_version_needs == {("libc.so.6", "GLIBC_2.17")}
 
     def test_multiple_versions_same_lib(self):
         meta = ElfMetadata()
@@ -503,12 +505,15 @@ class TestParseVersionNeed:
         verneed.name = "libc.so.6"
         v1 = MagicMock()
         v1.name = "GLIBC_2.17"
+        v1.entry.vna_flags = 0
         v2 = MagicMock()
         v2.name = "GLIBC_2.34"
+        v2.entry.vna_flags = 0x2
         section = MagicMock()
         section.iter_versions.return_value = [(verneed, [v1, v2])]
         _parse_version_need(section, meta)
         assert meta.versions_required["libc.so.6"] == ["GLIBC_2.17", "GLIBC_2.34"]
+        assert meta.strong_version_needs == {("libc.so.6", "GLIBC_2.17")}
 
     def test_duplicate_version_not_added(self):
         meta = ElfMetadata()

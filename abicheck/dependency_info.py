@@ -27,14 +27,71 @@ it lived in ``cli_resolve`` with only CLI callers.
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import TYPE_CHECKING
+
+from .model.elf_facts import SymbolBinding
+from .model.export_read import ExportReadState
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from .model import AbiSnapshot
+    from .workflows.elf_dependency_resolver import DependencyGraph, ResolvedDSO
     from .workflows.request_inputs import InputSpec
     from .workflows.service_requests import CompareRequest
+
+
+def _versioned_imports(graph: DependencyGraph) -> list[dict[str, str]]:
+    """Check strong imports against their specific versioned DT_NEEDED peers."""
+    consumers = Counter(node.soname for node in graph.nodes.values())
+    providers: dict[str, list[ResolvedDSO]] = {}
+    for consumer_key, provider_key in graph.edges:
+        if provider_node := graph.nodes.get(provider_key):
+            providers.setdefault(consumer_key, []).append(provider_node)
+
+    checks: set[tuple[str, str, str, str, str]] = set()
+    for key, consumer in graph.nodes.items():
+        metadata = consumer.elf_metadata
+        if metadata is None or metadata.export_read is not ExportReadState.COMPLETE:
+            continue
+        if consumer.depth != 0 and consumers[consumer.soname] != 1:
+            continue
+        consumer_name = "<root>" if consumer.depth == 0 else consumer.soname
+        for imported in metadata.imports:
+            soname, version = imported.version_soname, imported.version
+            if (
+                imported.binding is SymbolBinding.WEAK
+                or soname not in consumer.needed
+                or (soname, version) not in metadata.strong_version_needs
+            ):
+                continue
+            peers = [
+                node.elf_metadata
+                for node in providers.get(key, ())
+                if soname in {node.soname, node.path.name}
+            ]
+            if len(peers) != 1:
+                continue
+            provider = peers[0]
+            if (
+                provider is None
+                or provider.export_read is not ExportReadState.COMPLETE
+                or not provider.versions_defined
+            ):
+                continue
+            status = "provided" if version in provider.versions_defined else "missing"
+            checks.add((consumer_name, soname, imported.name, version, status))
+    return [
+        {
+            "consumer": consumer,
+            "provider": provider,
+            "symbol": symbol,
+            "version": version,
+            "status": status,
+        }
+        for consumer, provider, symbol, version, status in sorted(checks)
+    ]
 
 
 def populate_dependency_info(
@@ -96,6 +153,7 @@ def populate_dependency_info(
         ],
         bindings_summary=summary,
         missing_symbols=missing,
+        version_imports=_versioned_imports(graph),
     )
 
 

@@ -337,6 +337,12 @@ class ElfMetadata:
         default=None, kw_only=True, metadata={"wire": False}
     )
 
+    # Non-weak version requirements read from .gnu.version_r. The dependency
+    # walker persists the results of checking these against resolved providers.
+    strong_version_needs: set[tuple[str, str]] = field(
+        default_factory=set, kw_only=True, compare=False, metadata={"wire": False}
+    )
+
     def __post_init__(self) -> None:
         self.dynamic_flags, self.dynamic_flags_fact = bridge_legacy_and_fact(
             self.dynamic_flags, self.dynamic_flags_fact, None, None

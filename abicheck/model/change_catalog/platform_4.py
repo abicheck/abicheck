@@ -224,7 +224,7 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
                 ("B", "BD"),
                 ("B", "H"),
                 condition=ELF_X86_64,
-                rationale="The public C function value slots, DWARF or build flags record plain-char signedness.",
+                rationale="Public C value slots, including reachable record fields, DWARF or build flags record plain-char signedness.",
             ),
             replace(
                 _OBS_DBD,

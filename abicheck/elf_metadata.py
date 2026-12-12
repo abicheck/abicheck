@@ -63,6 +63,7 @@ from .extract.elf_symbol_origin import guess_symbol_origin as _guess_symbol_orig
 from .extract.elf_symbol_versions import (
     build_verdef_index,
     correlate_symbol_versions,
+    parse_version_need as _parse_version_need,
 )
 from .extract.elf_vtt_entries import read_vtt_entries
 from .extract.parse_failures import (
@@ -762,21 +763,6 @@ def _parse_version_def(section: GNUVerDefSection, meta: ElfMetadata) -> None:
             name = verdaux.name
             if name and not is_base and name not in meta.versions_defined:
                 meta.versions_defined.append(name)
-
-
-def _parse_version_need(section: GNUVerNeedSection, meta: ElfMetadata) -> None:
-    for verneed, vernaux_iter in section.iter_versions():
-        lib = verneed.name
-        # pyelftools' .name fields are str | None; skip entries with no
-        # library name rather than indexing the dict with None.
-        if not lib:
-            continue
-        if lib not in meta.versions_required:
-            meta.versions_required[lib] = []
-        for vernaux in vernaux_iter:
-            ver = vernaux.name
-            if ver and ver not in meta.versions_required[lib]:
-                meta.versions_required[lib].append(ver)
 
 
 # Alignment derived from a symbol address is only meaningful up to the page

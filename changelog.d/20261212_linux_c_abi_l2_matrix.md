@@ -17,5 +17,9 @@
   the sysroot.
 - ABI Forge exercises Linux x86-64 C ABI differences with
   compiler and loader witnesses and checks live and stored L2 results.
-- On SysV x86-64, L2 reports a compatibility risk when a public C function
-  passes or returns plain `char` with different signedness across builds.
+- On SysV x86-64, L2 reports a compatibility risk when the signedness of plain
+  `char` changes in a public C function signature, an exported object or a
+  reachable record field, including through typedef chains.
+- On SysV x86-64, comparisons with `--follow-deps` report when a versioned
+  provider drops a version a retained strong import still requires, including
+  imports in transitive dependencies.
