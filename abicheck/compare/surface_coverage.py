@@ -241,12 +241,33 @@ def finding_names(changes: Iterable[Any]) -> frozenset[str]:
     """
     names: set[str] = set()
     for c in changes:
-        for value in (c.symbol, getattr(c, "qualified_name", None), c.caused_by_type):
-            if value:
-                names.add(str(value))
-        for sym in c.affected_symbols or ():
-            names.add(str(sym))
+        own = [
+            str(v)
+            for v in (
+                c.symbol,
+                getattr(c, "qualified_name", None),
+                c.caused_by_type,
+                *(c.affected_symbols or ()),
+            )
+            if v
+        ]
+        names.update(_most_qualified(own))
     return frozenset(names)
+
+
+def _most_qualified(spellings: list[str]) -> list[str]:
+    """*spellings* without one whose key is a proper suffix of another's.
+
+    A finding that gives both ``Widget`` and ``a::Widget`` names
+    ``a::Widget``; its bare spelling must not also explain ``b::Widget``.
+    """
+    keys = {s: name_key(s) for s in spellings}
+    longer = [k for k in keys.values() if k]
+    return [
+        s
+        for s, k in keys.items()
+        if not any(len(o) > len(k) and o[len(o) - len(k) :] == k for o in longer)
+    ]
 
 
 def _owner_of(label: str) -> str | None:
