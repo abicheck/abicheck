@@ -30,6 +30,7 @@ from .fact import (
     retire_bridge_fields,
 )
 from .identity import EntityId
+from .native_record_layout import NativeRecordLayout
 from .vocabulary import AccessLevel, ScopeOrigin
 
 # ADR-063 Phase 0: private omission sentinels for RecordType's Fact[T]-backed
@@ -238,6 +239,9 @@ class RecordType:
     # The C++ ABI includes eligible copy/move constructors and the destructor.
     # Clang's trivial_abi attribute can override the ordinary classification.
     trivial_for_calls: bool | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+    native_record_layout: NativeRecordLayout | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
     # Namespace class templates granted access by this defined record.

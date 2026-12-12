@@ -221,6 +221,10 @@ def _member_pod(
     if member.get("artificial") == "1":
         return True
     if tag == "Constructor":
+        if member.get("deleted") == "1":
+            return (
+                None  # Clang and GCC may lay out deleted special members differently.
+            )
         provided = _user_provided(ctx, member)
         # A defaulted constructor: compilers disagree (module docstring).
         return None if provided is not True else False
