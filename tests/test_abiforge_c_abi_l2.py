@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import platform
 import shutil
 import subprocess
@@ -11,7 +12,22 @@ from pathlib import Path
 
 import pytest
 
+from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
 from abiforge.run.c_abi_l2 import FAMILIES, run
+
+
+def test_linux_c_abi_l2_families_have_abi_obligations() -> None:
+    mapped = [
+        family for obligation in OBLIGATIONS.values() for family in obligation.families
+    ]
+    assert len(set(mapped)) == len(mapped)
+    assert set(FAMILIES) == set(mapped)
+
+
+def _need_tool(message: str) -> None:
+    if os.environ.get("ABICHECK_REQUIRE_C_ABI_L2") == "1":
+        pytest.fail(message)
+    pytest.skip(message)
 
 
 @pytest.mark.integration
@@ -26,13 +42,13 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
         {"c++"} if family == "dependency_record" else set()
     ):
         if not shutil.which(tool):
-            pytest.skip(f"requires {tool}")
+            _need_tool(f"requires {tool}")
     if family == "go_bridge":
         go = shutil.which("go")
         if not go or not subprocess.run(
             [go, "version"], capture_output=True, check=False
         ).stdout.startswith(b"go version "):
-            pytest.skip("requires the Go compiler")
+            _need_tool("requires the Go compiler")
     receipt = run(tmp_path, frontend, (family,))
     assert set(receipt["cases"]) == {
         f"{family}/{variant}" for variant in ("old", *FAMILIES[family])

@@ -4,8 +4,9 @@
   even when the fixed-size record layout stays the same.
 - Flexible arrays of C callback pointers now retain their element signature
   and recognize equivalent unspecified and GNU zero bounds.
-- L2 recognizes equivalent scalar return types written with C23
-  `typeof_unqual` and reports actual scalar-width changes.
+- L2 resolves direct C23 `typeof` and `typeof_unqual` expressions in
+  returns, parameters, fields and exported objects. It detects changes to the
+  resolved type even when the expression text stays the same.
 - CastXML snapshots retain an explicit cross target when the emulated
   compiler cannot accept the parser's target flag.
 - Vector-size expressions no longer appear as renamed declarations or

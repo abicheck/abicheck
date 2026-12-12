@@ -50,6 +50,7 @@ from __future__ import annotations
 from typing import Any
 
 from ....model import AccessLevel, ScopeOrigin, Visibility
+from ....model.c_typeof import direct_typeof_desugaring
 from ....model.export_index import ExportMatch
 from ....model.header_surface_inputs import ExportLookup, ExportTable
 from ....model.identity import ScopePath
@@ -178,7 +179,11 @@ def qualtype(node: dict[str, Any]) -> str:
     """
     type_obj = node.get("type")
     if isinstance(type_obj, dict):
-        return strip_anonymous_type_location(str(type_obj.get("qualType", "")))
+        spelled = str(type_obj.get("qualType", ""))
+        resolved = direct_typeof_desugaring(
+            spelled, str(type_obj.get("desugaredQualType", ""))
+        )
+        return strip_anonymous_type_location(resolved or spelled)
     return ""
 
 

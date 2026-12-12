@@ -49,7 +49,6 @@ from ....dumper_clang_errors import (
 )
 from ....errors import SnapshotError
 from ....model.header_surface_inputs import CxxAbiTarget, ExportTable
-from ....storage.derived_ast import carries_superseded_ast
 from ....storage.header_ast_cache import (
     _cache_path,
     ast_acquisition_active,
@@ -97,6 +96,10 @@ from ..toolchain import (
     _tool_identity,
 )
 from .abi_target import exported_cxx_abi, with_binary_abi_target
+from .c_typeof_probe import (
+    C_TYPEOF_GAP_KEY,
+    C_TYPEOF_RETURN_GAP,
+)
 from .concrete_template_arguments import (
     TEMPLATE_ARGUMENT_GAP,
     probe_concrete_template_arguments,
@@ -108,12 +111,9 @@ from .explicit_instantiation import (
     apply_explicit_instantiations as _apply_explicit_instantiations,
 )
 from .explicit_instantiation_pass import _explicit_instantiation_facts
-from .literal_constant_probe import record_literal_values
+from .header_probes import record_header_probes
 from .locations import materialize_locations
-from .module_import_targets import record_import_targets
 from .module_reexports import collect_module_reexports
-from .noexcept_observations import record_noexcept_values
-from .template_base_probe import record_template_base_witnesses
 
 # The orchestrator's logger name, kept from before the move so callers and
 # tests capturing "abicheck.dumper" logging see no change.
@@ -390,26 +390,18 @@ def clang_header_dump(
         sysinc: tuple[str, ...],
         manifest: cache_dep_manifest.DepManifest | None,
     ) -> None:
-        # A derived cache consumer can take the result without reading an AST.
-        if fcpp and not carries_superseded_ast(root):
-            command = partial(_command, fcpp=fcpp, fcpp20=fcpp20, sysinc=sysinc)
-            ordinary_manifest = manifest if resolved_kind is None else None
-            record_noexcept_values(root, active, command, run_ast, ordinary_manifest)
-            if ordinary_manifest is not None:
-                record_literal_values(root, active, command, run_ast, ordinary_manifest)
-                record_import_targets(root, active, command, run_ast, ordinary_manifest)
-                if clang_module_input(active) is None and not is_adaptivecpp_driver(
-                    clang_bin
-                ):
-                    record_template_base_witnesses(
-                        root,
-                        active,
-                        pruning_header_roots or tuple(map(str, active)),
-                        command,
-                        run_ast,
-                        ordinary_manifest,
-                        include_roots=tuple(map(str, extra_includes)),
-                    )
+        record_header_probes(
+            root,
+            active,
+            partial(_command, fcpp=fcpp, fcpp20=fcpp20, sysinc=sysinc),
+            run_ast,
+            manifest,
+            clang_bin=clang_bin,
+            force_cpp=fcpp,
+            ordinary_driver=resolved_kind is None,
+            pruning_roots=pruning_header_roots,
+            include_roots=tuple(map(str, extra_includes)),
+        )
 
     _memoize = resolve_request_memoization(memoize)
     cache_dep_manifest.take_verified()  # a hit names only what it verified
@@ -711,6 +703,8 @@ class ClangBackend:
         )
 
         def prepare() -> None:
+            if ast_root.get(C_TYPEOF_GAP_KEY):
+                note_parser_limitation(parser, C_TYPEOF_RETURN_GAP)
             if not concrete_complete:
                 note_parser_limitation(parser, TEMPLATE_ARGUMENT_GAP)
                 cache_dep_manifest.note_uncacheable()

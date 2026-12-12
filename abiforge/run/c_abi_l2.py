@@ -8,10 +8,8 @@ import json
 import os
 import platform
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from abicheck.serialization import load_snapshot
@@ -46,7 +44,6 @@ _DEP_CLIENT = """int main(void) {
 }
 """
 _GO_CLIENT = "int main(void) { return bridge_value(-1); }\n"
-_CODEC_DECL = 'extern "C" __attribute__((visibility("default"))) int codec_bias(void)'
 
 _EXPECTED = {
     ("callback_object", "convention"): {("var_type_changed", "hook")},
@@ -126,28 +123,36 @@ def _build_dependency(folder: Path, variant: str, cxx: str) -> str:
     fields = (
         "int right; int left;" if variant == "field_order" else "int left; int right;"
     )
-    (folder / "dependency" / "codec.h").write_text(
+    (folder / "dependency" / "packet.h").write_text(
         f"#pragma once\nstruct Packet {{ {fields} }};\n"
     )
+    (folder / "dependency" / "codec.h").write_text(
+        '#include "packet.h"\n'
+        + _C_LINKAGE % "int codec_read(const struct Packet *packet);\n"
+    )
+    (folder / "dependency" / "bias.h").write_text(_C_LINKAGE % "int bias(void);\n")
     (folder / "api.h").write_text(
-        '#include "dependency/codec.h"\n'
+        '#include "dependency/packet.h"\n'
         + _C_LINKAGE % "int read_left(const struct Packet *packet);"
     )
     private_field = "long extra;" if variant == "private_layout" else ""
     (folder / "codec.cpp").write_text(
         '#include "dependency/codec.h"\n'
-        'extern "C" int bias(void);\n'
+        '#include "dependency/bias.h"\n'
         f"namespace {{ struct State {{ int bias; {private_field} }}; }}\n"
-        f"{_CODEC_DECL} {{ State state{{bias()}}; return state.bias; }}\n"
+        '__attribute__((visibility("default"))) '
+        "int codec_read(const struct Packet *packet) {\n"
+        "    State state{bias()}; return packet->left + state.bias;\n}\n"
     )
     (folder / "bias.cpp").write_text(
-        'extern "C" __attribute__((visibility("default"))) int bias(void) { return 0; }\n'
+        '#include "dependency/bias.h"\n'
+        '__attribute__((visibility("default"))) int bias(void) { return 0; }\n'
     )
     (folder / "bridge.cpp").write_text(
         '#include "api.h"\n'
-        f"{_CODEC_DECL};\n"
+        '#include "dependency/codec.h"\n'
         '__attribute__((visibility("default"))) '
-        "int read_left(const struct Packet *packet) { return packet->left + codec_bias(); }\n"
+        "int read_left(const struct Packet *packet) { return codec_read(packet); }\n"
     )
     build = [cxx, "-shared", "-fPIC", "-fvisibility=hidden", "-s"]
     rpath = "-Wl,-rpath,$ORIGIN"
@@ -166,7 +171,9 @@ def _build_go(folder: Path, variant: str, cc: str, go: str) -> str:
     (folder / "api.h").write_text(f"int bridge_value({c_type} value);\n")
     extra = "count uint64" if variant == "private_layout" else ""
     (folder / "bridge.go").write_text(
-        'package main\nimport "C"\n'
+        "package main\n"
+        "// #cgo LDFLAGS: -Wl,--version-script=${SRCDIR}/exports.map\n"
+        'import "C"\n'
         f"type state struct {{ marker C.int; {extra} }}\n"
         "//export bridge_value\n"
         f"func bridge_value(value {go_type}) C.int {{\n"
@@ -176,29 +183,26 @@ def _build_go(folder: Path, variant: str, cc: str, go: str) -> str:
     )
     export_map = folder / "exports.map"
     export_map.write_text("{ global: bridge_value; local: *; };\n")
-    # Go invokes its external linker from a build directory. Use an absolute
-    # script path without quoting it through two separate Go flag parsers.
-    with tempfile.TemporaryDirectory(prefix="abiforge-cgo-", dir="/tmp") as temp:
-        link_map = shutil.copyfile(export_map, Path(temp) / export_map.name)
-        subprocess.run(
-            [
-                go,
-                "build",
-                "-buildmode=c-shared",
-                f"-ldflags=-s -w -extldflags=-Wl,--version-script={link_map}",
-                "-o",
-                "libbridge.so",
-                "bridge.go",
-            ],
-            env={
-                **os.environ,
-                "CGO_ENABLED": "1",
-                "GOCACHE": os.environ.get("GOCACHE")
-                or str(folder.parent.parent / "go-cache"),
-            },
-            cwd=folder,
-            check=True,
-        )
+    subprocess.run(
+        [
+            go,
+            "build",
+            "-buildmode=c-shared",
+            "-ldflags=-s -w",
+            "-o",
+            "libbridge.so",
+            "bridge.go",
+        ],
+        env={
+            **os.environ,
+            "CGO_ENABLED": "1",
+            "CGO_LDFLAGS_ALLOW": r"-Wl,--version-script=.*",
+            "GOCACHE": os.environ.get("GOCACHE")
+            or str(folder.parent.parent / "go-cache"),
+        },
+        cwd=folder,
+        check=True,
+    )
     # The compiler rejects a facade declaration that disagrees with cgo's export.
     (folder / "verify.c").write_text('#include "libbridge.h"\n#include "api.h"\n')
     subprocess.run([cc, "-fsyntax-only", "verify.c"], cwd=folder, check=True)
@@ -223,7 +227,7 @@ def _callback_convention(folder: Path, cc: str, source: str, call: bool) -> bool
 def _operand_args(folder: Path, family: str, prefix: str = "") -> list[str | Path]:
     args: list[str | Path] = ["-H", f"{prefix}{folder / 'api.h'}"]
     if family == "dependency_record":
-        args.extend(["-H", f"{prefix}{folder / 'dependency' / 'codec.h'}"])
+        args.extend(["-H", f"{prefix}{folder / 'dependency' / 'packet.h'}"])
     return args
 
 
@@ -278,6 +282,229 @@ def _check_report(
     return changes
 
 
+def _check_dependency_members(
+    folder: Path, baseline: Path, config: list[str], record_changed: bool
+) -> dict[str, list[tuple[str, str]]]:
+    """Compare the public headers and ELF of each provider as its own L2 operand."""
+    checked = {}
+    for member in ("codec", "bias"):
+        binary = f"lib{member}.so"
+        headers = [Path("dependency") / f"{member}.h"]
+        if member == "codec":
+            headers.append(Path("dependency/packet.h"))
+        dump_headers = [arg for header in headers for arg in ("-H", folder / header)]
+        snapshot = folder / f"{member}-snapshot.json"
+        _cli("dump", folder / binary, *dump_headers, *config, "-o", snapshot)
+        if folder == baseline:
+            continue
+        required = (
+            {("type_field_offset_changed", "Packet")}
+            if member == "codec" and record_changed
+            else set()
+        )
+        verdict = "BREAKING" if required else "NO_CHANGE"
+        stored = _check_report(
+            folder / f"{member}-report.json",
+            verdict,
+            required,
+            [baseline / snapshot.name, snapshot],
+        )
+        live_headers = [
+            arg
+            for side, root in (("old", baseline), ("new", folder))
+            for header in headers
+            for arg in ("-H", f"{side}={root / header}")
+        ]
+        live = _check_report(
+            folder / f"{member}-report-live.json",
+            verdict,
+            required,
+            [
+                baseline / binary,
+                folder / binary,
+                *live_headers,
+                *config,
+            ],
+        )
+        if live != stored:
+            raise ValueError(f"{member}: live and stored dependency findings differ")
+        checked[binary] = sorted(live)
+    return checked
+
+
+def _build_case(
+    folder: Path, family: str, variant: str, cc: str, cxx: str, go: str
+) -> tuple[str, str | None]:
+    if family in NATIVE_FINDINGS:
+        probe = build_native(folder, family, variant, cc)
+        return probe.client, check_lowering(folder, family, cc, probe)
+    if family == "callback_object":
+        return _build_callback(folder, variant, cc), None
+    if family == "bit_field":
+        return _build_bit_field(folder, variant, cc), None
+    if family == "dependency_record":
+        return _build_dependency(folder, variant, cxx), None
+    return _build_go(folder, variant, cc, go), None
+
+
+def _client_witness(
+    exe: Path, folder: Path, family: str, variant: str, verdict: str
+) -> dict[str, object]:
+    # A mismatched indirect call is undefined. Only the IR is its oracle.
+    if variant == "convention":
+        return {}
+    result = subprocess.run(
+        [exe],
+        env={**os.environ, "LD_LIBRARY_PATH": str(folder)},
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    witness: dict[str, object] = {"client_exit": result.returncode}
+    expected = 29 if verdict == "BREAKING" else 17
+    loader_failures = {
+        "symbol_version": (1, "WITNESS_1"),
+        "visibility": (127, "undefined symbol: entry"),
+    }
+    if variant == "break" and family in loader_failures:
+        expected, message = loader_failures[family]
+        if message not in result.stderr:
+            raise ValueError(f"{folder}: expected loader failure: {result.stderr}")
+        witness["loader_error"] = result.stderr.strip()
+    if result.returncode != expected:
+        raise ValueError(
+            f"{folder}: frozen C client returned {result.returncode}, expected {expected}"
+        )
+    return witness
+
+
+def _capture_case(
+    folder: Path, family: str, config: list[str], deps: list[str]
+) -> Path:
+    snapshot = folder / "snapshot.json"
+    _cli(
+        "dump",
+        folder / "libbridge.so",
+        *_operand_args(folder, family),
+        *config,
+        *deps,
+        "-o",
+        snapshot,
+    )
+    captured = load_snapshot(snapshot)
+    profile = captured.ast_toolchain or {}
+    target = profile.get("target_triple_effective", "").split("-")
+    if (
+        captured.elf is None
+        or captured.elf.machine != "EM_X86_64"
+        or captured.elf.elf_class != 64
+        or target[0] != "x86_64"
+        or "linux" not in target
+        or profile.get("target_pointer_width") != "64"
+        or profile.get("target_endianness") != "little"
+    ):
+        raise ValueError(
+            f"{snapshot}: ELF and headers must establish the Linux x86-64 LP64 profile"
+        )
+    return snapshot
+
+
+def _compare_case(
+    snapshot: Path,
+    baseline: Path,
+    family: str,
+    config: list[str],
+    deps: list[str],
+    verdict: str,
+    required: set[tuple[str, str]],
+) -> list[tuple[str, str]]:
+    folder = snapshot.parent
+    stored = _check_report(
+        folder / "report.json",
+        verdict,
+        required,
+        [baseline / "snapshot.json", snapshot],
+    )
+    live = _check_report(
+        folder / "report-live.json",
+        verdict,
+        required,
+        [
+            baseline / "libbridge.so",
+            folder / "libbridge.so",
+            *_operand_args(baseline, family, "old="),
+            *_operand_args(folder, family, "new="),
+            *config,
+            *deps,
+        ],
+    )
+    if live != stored:
+        raise ValueError(f"{folder}: live and stored findings differ")
+    if family == "vector" and {"handle_type_changed", "declaration_renamed"} & {
+        kind for kind, _ in live
+    }:
+        raise ValueError(f"{folder}: a vector size is not a declaration or handle")
+    return sorted(live)
+
+
+def _run_family(
+    out: Path, frontend: str, family: str, cc: str, cxx: str, go: str
+) -> dict[str, object]:
+    standard = language_standard(family)
+    config = [
+        "--set",
+        f"compile.frontend={frontend}",
+        "--set",
+        "compile.lang=c",
+        "--set",
+        f"compile.std={standard}",
+    ]
+    exe = out / family / "client"
+    baseline = exe.parent / "old"
+    deps = ["--follow-deps"] if family == "dependency_record" else []
+    rows: dict[str, object] = {}
+    for variant in ("old", *FAMILIES[family]):
+        folder = exe.parent / variant
+        folder.mkdir(parents=True, exist_ok=True)
+        client, lowering = _build_case(folder, family, variant, cc, cxx, go)
+        if variant == "old":
+            (folder / "client.c").write_text('#include "api.h"\n' + client)
+            subprocess.run(
+                [cc, f"-std={standard}", "client.c", "-L.", "-lbridge", "-o", exe],
+                cwd=folder,
+                check=True,
+            )
+        required = _EXPECTED.get((family, variant), set())
+        verdict = "NO_CHANGE"
+        if required:
+            verdict = "COMPATIBLE" if family in NATIVE_COMPATIBLE else "BREAKING"
+        witness: dict[str, object] = {"language_standard": standard}
+        if lowering:
+            witness["llvm_definition"] = lowering
+        if family == "callback_object":
+            provider_cc = _callback_convention(folder, cc, "api.c", call=False)
+            if _callback_convention(
+                baseline, cc, "client.c", call=True
+            ) or provider_cc != bool(required):
+                raise ValueError(f"{folder}: unexpected LLVM calling convention")
+            witness["client_convention"] = "sysv"
+            witness["provider_convention"] = "win64" if provider_cc else "sysv"
+        witness.update(_client_witness(exe, folder, family, variant, verdict))
+        snapshot = _capture_case(folder, family, config, deps)
+        if deps:
+            witness["dependency"] = _check_dependency(snapshot)
+            witness["dependency_members"] = _check_dependency_members(
+                folder, baseline, config, record_changed=variant == "field_order"
+            )
+        if variant != "old":
+            witness["verdict"] = verdict
+            witness["findings"] = _compare_case(
+                snapshot, baseline, family, config, deps, verdict, required
+            )
+        rows[f"{family}/{variant}"] = witness
+    return rows
+
+
 def run(
     out: Path,
     frontend: str,
@@ -295,157 +522,7 @@ def run(
     receipt_path.unlink(missing_ok=True)
     rows: dict[str, object] = {}
     for family in families:
-        standard = language_standard(family)
-        config = [
-            "--set",
-            f"compile.frontend={frontend}",
-            "--set",
-            "compile.lang=c",
-            "--set",
-            f"compile.std={standard}",
-        ]
-        exe = out / family / "client"
-        baseline = exe.parent / "old"
-        deps = ["--follow-deps"] if family == "dependency_record" else []
-        for variant in ("old", *FAMILIES[family]):
-            folder = exe.parent / variant
-            folder.mkdir(parents=True, exist_ok=True)
-            probe = None
-            if family in NATIVE_FINDINGS:
-                probe = build_native(folder, family, variant, cc)
-                client = probe.client
-            elif family == "callback_object":
-                client = _build_callback(folder, variant, cc)
-            elif family == "bit_field":
-                client = _build_bit_field(folder, variant, cc)
-            elif family == "dependency_record":
-                client = _build_dependency(folder, variant, cxx)
-            else:
-                client = _build_go(folder, variant, cc, go)
-            if variant == "old":
-                (folder / "client.c").write_text('#include "api.h"\n' + client)
-                subprocess.run(
-                    [
-                        cc,
-                        f"-std={standard}",
-                        "client.c",
-                        "-L.",
-                        "-lbridge",
-                        "-o",
-                        exe,
-                    ],
-                    cwd=folder,
-                    check=True,
-                )
-            required = _EXPECTED.get((family, variant), set())
-            verdict = "NO_CHANGE"
-            if required:
-                verdict = "COMPATIBLE" if family in NATIVE_COMPATIBLE else "BREAKING"
-            witness: dict[str, object] = {"language_standard": standard}
-            if probe is not None and (
-                lowering := check_lowering(folder, family, cc, probe)
-            ):
-                witness["llvm_definition"] = lowering
-            if family == "callback_object":
-                provider_cc = _callback_convention(folder, cc, "api.c", call=False)
-                client_cc = _callback_convention(baseline, cc, "client.c", call=True)
-                if client_cc or provider_cc != bool(required):
-                    raise ValueError(
-                        f"{family}/{variant}: unexpected LLVM calling convention"
-                    )
-                witness["client_convention"] = "sysv"
-                witness["provider_convention"] = "win64" if provider_cc else "sysv"
-            # A mismatched indirect call is undefined. The IR is its oracle.
-            if variant != "convention":
-                result = subprocess.run(
-                    [exe],
-                    env={**os.environ, "LD_LIBRARY_PATH": str(folder)},
-                    text=True,
-                    capture_output=True,
-                    check=False,
-                )
-                code = result.returncode
-                expected = 29 if verdict == "BREAKING" else 17
-                if variant == "break" and family in {"symbol_version", "visibility"}:
-                    expected = 1 if family == "symbol_version" else 127
-                    message = (
-                        "WITNESS_1"
-                        if family == "symbol_version"
-                        else "undefined symbol: entry"
-                    )
-                    if message not in result.stderr:
-                        raise ValueError(
-                            f"{folder}: expected loader failure: {result.stderr}"
-                        )
-                    witness["loader_error"] = result.stderr.strip()
-                if code != expected:
-                    raise ValueError(
-                        f"{family}/{variant}: frozen C client returned {code}, expected {expected}"
-                    )
-                witness["client_exit"] = code
-
-            snapshot = folder / "snapshot.json"
-            _cli(
-                "dump",
-                folder / "libbridge.so",
-                *_operand_args(folder, family),
-                *config,
-                *deps,
-                "-o",
-                snapshot,
-            )
-            captured = load_snapshot(snapshot)
-            profile = captured.ast_toolchain or {}
-            if (
-                captured.elf is None
-                or captured.elf.machine != "EM_X86_64"
-                or captured.elf.elf_class != 64
-                or profile.get("target_triple_effective", "").partition("-")[0]
-                != "x86_64"
-                or profile.get("target_pointer_width") != "64"
-                or profile.get("target_endianness") != "little"
-            ):
-                raise ValueError(
-                    f"{snapshot}: ELF and headers must establish the x86-64 LP64 profile"
-                )
-            if deps:
-                witness["dependency"] = _check_dependency(snapshot)
-            if variant != "old":
-                stored = _check_report(
-                    folder / "report.json",
-                    verdict,
-                    required,
-                    [baseline / "snapshot.json", snapshot],
-                )
-                live = _check_report(
-                    folder / "report-live.json",
-                    verdict,
-                    required,
-                    [
-                        baseline / "libbridge.so",
-                        folder / "libbridge.so",
-                        *_operand_args(baseline, family, "old="),
-                        *_operand_args(folder, family, "new="),
-                        *config,
-                        *deps,
-                    ],
-                )
-                if live != stored:
-                    raise ValueError(
-                        f"{family}/{variant}: live and stored findings differ"
-                    )
-                if family == "vector" and {
-                    "handle_type_changed",
-                    "declaration_renamed",
-                } & {kind for kind, _ in live}:
-                    raise ValueError(
-                        f"{family}/{variant}: a vector size is not a declaration or handle"
-                    )
-                witness.update(
-                    verdict=verdict,
-                    findings=sorted(live),
-                )
-            rows[f"{family}/{variant}"] = witness
+        rows.update(_run_family(out, frontend, family, cc, cxx, go))
     receipt: dict[str, object] = {
         "frontend": frontend,
         "target": "linux-x86_64",

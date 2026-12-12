@@ -27,11 +27,15 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "bit_precise": ("func_return_changed", "entry"),
     "vector": ("typedef_base_changed", "Vec"),
     "variadic": ("func_variadic_added", "entry"),
+    "variadic_register_save": ("func_params_changed", "entry"),
     "old_style_parameter": ("func_params_changed", "entry"),
     "callback_parameter": ("func_params_changed", "entry"),
     "callback_return": ("func_return_changed", "entry"),
     "aggregate_argument": ("type_size_changed", "Packet"),
     "aggregate_return": ("type_size_changed", "Packet"),
+    "aggregate_argument_class": ("type_field_type_changed", "Packet"),
+    "aggregate_return_class": ("type_field_type_changed", "Packet"),
+    "aggregate_register_exhaustion": ("type_field_type_changed", "Packet"),
     "packed": ("type_alignment_changed", "Packet"),
     "union": ("type_size_changed", "Packet"),
     "flexible_array": ("flexible_array_member_changed", "Packet"),
@@ -40,6 +44,11 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "enum_width": ("enum_underlying_size_changed", "Packet"),
     "c23_fixed_enum": ("enum_underlying_size_changed", "Packet"),
     "c23_typeof_unqual": ("func_return_changed", "entry"),
+    "c23_typeof_expression": ("func_return_changed", "entry"),
+    "c23_typeof_unqual_expression": ("func_return_changed", "entry"),
+    "c23_typeof_parameter": ("func_params_changed", "entry"),
+    "c23_typeof_field": ("type_field_type_changed", "Packet"),
+    "c23_typeof_object": ("var_type_changed", "payload"),
     "atomic": ("atomic_qualifier_changed", "entry"),
     "array_object": ("var_type_changed", "payload"),
     "array_parameter": ("func_params_changed", "entry"),
@@ -50,15 +59,117 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "ifunc": ("ifunc_introduced", "entry"),
 }
 NATIVE_COMPATIBLE = frozenset({"ifunc"})
-_C23_FAMILIES = frozenset({"bit_precise", "c23_fixed_enum", "c23_typeof_unqual"})
+_C23_FAMILIES = frozenset(
+    {
+        "bit_precise",
+        "c23_fixed_enum",
+        "c23_typeof_unqual",
+        "c23_typeof_expression",
+        "c23_typeof_parameter",
+        "c23_typeof_field",
+        "c23_typeof_object",
+        "c23_typeof_unqual_expression",
+    }
+)
 
 
 def language_standard(family: str) -> str:
     return "c2x" if family in _C23_FAMILIES else "c11"
 
 
-def _fixture(family: str, changed: bool, control: bool) -> Probe:
-    stable = "16 + 1" if control else "17"
+def _aggregate_call_probe(family: str, changed: bool, stable: str) -> Probe:
+    # Both records occupy two naturally aligned eightbytes. Only the class of
+    # the second one changes. With five INTEGER arguments already used, the
+    # mixed INTEGER/SSE record fits while the INTEGER/INTEGER record rolls
+    # back to the stack and leaves the last integer register for the sentinel.
+    element = "long" if changed else "double"
+    prefix = "long a, long b, long c, long d, long e, "
+    verify_layout = (
+        "_Static_assert(sizeof(struct Packet) == 16 && _Alignof(struct Packet) == 8,"
+        ' "layout must remain fixed");'
+    )
+    if family == "aggregate_return_class":
+        decl = "struct Packet entry(void)"
+        action = "return (struct Packet){17, 29};"
+        lowering = r"^define [^\n]*\{ i64, i64 \} @entry\("
+    elif family == "aggregate_register_exhaustion":
+        decl = f"int entry({prefix}struct Packet value, long sentinel)"
+        action = "return value.tag + sentinel;"
+        lowering = r"^define [^\n]*ptr [^\n]*byval[^\n]*i64 [^\n]*\)"
+    else:
+        decl = "int entry(struct Packet value)"
+        action = "return value.tag;"
+        lowering = r"^define [^\n]*@entry\(i64 [^,]+, i64 [^,)]+\)"
+    return Probe(
+        f"struct Packet {{ long tag; {element} value; }};\n{decl};",
+        f"{verify_layout}\n{decl} {{ {action} }}\n"
+        "int witness(void) { return "
+        f"_Generic(((struct Packet *)0)->value, long: 29, default: {stable}); }}",
+        ir_check=("entry", lowering, changed),
+    )
+
+
+def _typeof_declaration_probe(
+    family: str, changed: bool, control: bool, stable: str
+) -> Probe:
+    base = "long long" if changed else "int"
+    header = f"struct Hidden {{ const {base} field; }};\n"
+    value = "int" if control else "typeof_unqual(((struct Hidden *)0)->field)"
+    if family == "c23_typeof_parameter":
+        decl = f"int entry({value} number)"
+        return Probe(
+            header + decl + ";",
+            f"{decl} {{ return sizeof(number) > 4 ? 29 : {stable}; }}\n"
+            "int witness(void) { return entry(0); }",
+            ir_check=("entry", r"^define [^\n]*@entry\(i64\b", changed),
+        )
+    if family == "c23_typeof_field":
+        return Probe(
+            header + f"struct Packet {{ char tag; {value} payload; }};\n"
+            "int entry(struct Packet *);",
+            "int entry(struct Packet *p) { return "
+            f"sizeof(p->payload) > 4 ? 29 : {stable}; }}\n"
+            "int witness(void) { return entry(0); }",
+        )
+    return Probe(
+        header + f"extern {value} payload;",
+        f"{value} payload;\n"
+        f"int witness(void) {{ return sizeof(payload) > 4 ? 29 : {stable}; }}",
+    )
+
+
+def _variadic_register_save_probe(changed: bool, stable: str) -> Probe:
+    fixed = "double" if changed else "long"
+    decl = f"int entry(long a, long b, long c, long d, long e, {fixed} last, ...)"
+    return Probe(
+        decl + ";",
+        f"{decl} {{\n"
+        "    __builtin_va_list ap;\n"
+        "    __builtin_va_start(ap, last);\n"
+        "    unsigned int offset[2];\n"
+        "    __builtin_memcpy(offset, ap, sizeof(offset));\n"
+        "    int ok = __builtin_va_arg(ap, long) == 17;\n"
+        "    for (int i = 1; i <= 8; ++i) {\n"
+        "        double item = __builtin_va_arg(ap, double);\n"
+        "        ok &= item == i;\n"
+        "    }\n"
+        "    ok &= __builtin_va_arg(ap, long) == 23;\n"
+        "    __builtin_va_end(ap);\n"
+        "    if (!ok) return 99;\n"
+        f"    if (offset[0] == 48 && offset[1] == 48) return {stable};\n"
+        "    if (offset[0] == 40 && offset[1] == 64) return 29;\n"
+        "    return 99;\n"
+        "}\n"
+        "int witness(void) {\n"
+        "    return entry(0, 0, 0, 0, 0, 0, 17L, 1., 2., 3., 4., 5., 6., 7., 8., 23L);\n"
+        "}",
+        ir_check=("entry", r"^define [^\n]*double [^,]+, \.\.\.\)", changed),
+    )
+
+
+def _call_fixture(
+    family: str, changed: bool, control: bool, stable: str
+) -> Probe | None:
     marker = "29" if changed else stable
     scalar_returns = {
         "scalar_return": ("int", "long long", 4, r"\bi64 @entry\("),
@@ -106,6 +217,8 @@ def _fixture(family: str, changed: bool, control: bool) -> Probe:
             f"int witness(void) {{ return {marker}; }}",
             ir_check=("entry", r"\.\.\.", changed),
         )
+    if family == "variadic_register_save":
+        return _variadic_register_save_probe(changed, stable)
     if family == "old_style_parameter":
         proto = "int entry(float);" if changed else "int entry();"
         decl = "int entry(float value)" if changed else "int entry(value) float value;"
@@ -140,6 +253,12 @@ def _fixture(family: str, changed: bool, control: bool) -> Probe:
             body + f"\nint witness(void) {{ return {marker}; }}",
             ir_check=lowering,
         )
+    return None
+
+
+def _layout_fixture(
+    family: str, changed: bool, _control: bool, stable: str
+) -> Probe | None:
     if family in {"aggregate_argument", "aggregate_return"}:
         bound = 5 if changed else 1
         decl = (
@@ -163,6 +282,12 @@ def _fixture(family: str, changed: bool, control: bool) -> Probe:
             f"int witness(void) {{ return sizeof(struct Packet) > sizeof(long) ? 29 : {stable}; }}",
             ir_check=("entry", ir_pattern, changed),
         )
+    if family in {
+        "aggregate_argument_class",
+        "aggregate_return_class",
+        "aggregate_register_exhaustion",
+    }:
+        return _aggregate_call_probe(family, changed, stable)
     if family == "packed":
         attr = "__attribute__((packed)) " if changed else ""
         return Probe(
@@ -198,6 +323,13 @@ def _fixture(family: str, changed: bool, control: bool) -> Probe:
             "int entry(enum Packet p) { return p == FIRST; }\n"
             f"int witness(void) {{ return sizeof(enum Packet) > 1 ? 29 : {stable}; }}",
         )
+    return None
+
+
+def _declaration_fixture(
+    family: str, changed: bool, control: bool, stable: str
+) -> Probe | None:
+    marker = "29" if changed else stable
     if family == "c23_fixed_enum":
         underlying = "unsigned int" if changed else "unsigned char"
         return Probe(
@@ -214,6 +346,27 @@ def _fixture(family: str, changed: bool, control: bool) -> Probe:
             f"int witness(void) {{ return sizeof(entry()) > 4 ? 29 : {stable}; }}",
             ir_check=("entry", r"\bi64 @entry\(", changed),
         )
+    if family in {"c23_typeof_expression", "c23_typeof_unqual_expression"}:
+        qualified = family == "c23_typeof_unqual_expression"
+        base = "long long" if changed else "int"
+        operator = "typeof_unqual" if qualified else "typeof"
+        operand = (
+            "((struct Hidden *)0)->field"
+            if qualified
+            else "((struct Hidden *)0)->field + 0"
+        )
+        result = "int" if control else f"{operator}({operand})"
+        # The operand has identical spelling in old and new, but depends on a
+        # private record. The ABI witness observes the actual return lowering.
+        return Probe(
+            f"struct Hidden {{ {'const ' if qualified else ''}{base} field; }};\n"
+            f"{result} entry(void);",
+            f"{result} entry(void) {{ return 0; }}\n"
+            f"int witness(void) {{ return sizeof(entry()) > 4 ? 29 : {stable}; }}",
+            ir_check=("entry", r"\bi64 @entry\(", changed),
+        )
+    if family in {"c23_typeof_parameter", "c23_typeof_field", "c23_typeof_object"}:
+        return _typeof_declaration_probe(family, changed, control, stable)
     if family == "atomic":
         param = "_Atomic(int) *p" if changed else "int *p"
         return Probe(
@@ -246,6 +399,12 @@ def _fixture(family: str, changed: bool, control: bool) -> Probe:
             f"{decl} {{ static int row[{bound}]; return &row; }}\n"
             f"int witness(void) {{ return sizeof(*entry()) > 2 * sizeof(int) ? 29 : {stable}; }}",
         )
+    return None
+
+
+def _elf_fixture(
+    family: str, changed: bool, _control: bool, stable: str
+) -> Probe | None:
     if family == "symbol_version":
         version = 2 if changed else 1
         return Probe(
@@ -274,6 +433,14 @@ def _fixture(family: str, changed: bool, control: bool) -> Probe:
             entry + "int witness(void) { return 17; }",
             client="int main(void) { return entry(); }\n",
         )
+    return None
+
+
+def _fixture(family: str, changed: bool, control: bool) -> Probe:
+    stable = "16 + 1" if control else "17"
+    for build in (_call_fixture, _layout_fixture, _declaration_fixture, _elf_fixture):
+        if probe := build(family, changed, control, stable):
+            return probe
     raise ValueError(f"unknown native C ABI witness {family!r}")
 
 

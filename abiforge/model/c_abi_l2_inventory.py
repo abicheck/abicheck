@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: Apache-2.0
+"""C ABI obligations for L2 on native glibc Linux, SysV AMD64 LP64.
+
+The ABI references describe the contract. A mapped family is a witness for
+part of an obligation. Pending subcases keep that distinction visible until
+there are executable tests for them too.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class Obligation:
+    reference: str
+    families: tuple[str, ...]
+    pending: tuple[str, ...]
+
+
+OBLIGATIONS = {
+    "scalar_representation": Obligation(
+        "AMD64 psABI 3.1.2 and 3.2.3, C23 6.2.5 and 6.7.2",
+        (
+            "scalar_return",
+            "scalar_complex",
+            "long_double",
+            "bit_precise",
+            "vector",
+            "enum_width",
+            "c23_fixed_enum",
+        ),
+        (
+            "Signed and unsigned boundary values in parameters and returns",
+            "Bit-precise integers across eightbytes",
+            "ISA-dependent vector widths in registers and memory",
+        ),
+    ),
+    "aggregate_representation": Obligation(
+        "AMD64 psABI 3.1.2, C23 6.7.2.1",
+        (
+            "bit_field",
+            "packed",
+            "union",
+            "flexible_array",
+            "flexible_matrix",
+            "flexible_callback",
+        ),
+        (
+            "Zero-width and straddling bit-fields",
+            "Nested aggregate padding and over-alignment",
+            "Anonymous members and recursive declaration reachability",
+        ),
+    ),
+    "declarator_types": Obligation(
+        "C23 6.7.3–6.7.6",
+        (
+            "c23_typeof_unqual",
+            "c23_typeof_expression",
+            "c23_typeof_parameter",
+            "c23_typeof_field",
+            "c23_typeof_object",
+            "c23_typeof_unqual_expression",
+            "array_parameter",
+            "array_return",
+            "atomic",
+        ),
+        (
+            "Expression-derived types in typedef chains and nested pointers",
+            "Nested qualifiers and typeof declarators, including variable length arrays",
+            "Atomic object representation and alignment across scalar and aggregate sizes",
+        ),
+    ),
+    "calling_conventions": Obligation(
+        "AMD64 psABI 3.2.2 and 3.2.3, GCC x86 Function Attributes",
+        (
+            "callback_object",
+            "callback_parameter",
+            "callback_return",
+            "aggregate_argument",
+            "aggregate_return",
+            "aggregate_argument_class",
+            "aggregate_return_class",
+            "aggregate_register_exhaustion",
+        ),
+        (
+            "SSE and integer register-bank boundaries, mixed and memory-class returns",
+            "Stack alignment and argument placement after spills",
+            "Calling-convention, target-ISA and packing option combinations",
+            "Source-only signature edits with a preserved binary call (ADR-094)",
+        ),
+    ),
+    "variadic_calls": Obligation(
+        "AMD64 psABI 3.5.7, C23 6.5.2.2 and 7.16",
+        ("variadic", "variadic_register_save", "old_style_parameter"),
+        (
+            "Default argument promotions at enum and floating-point boundaries",
+            "Variadic vector count and ISA-dependent overflow alignment",
+        ),
+    ),
+    "objects_and_tls": Obligation(
+        "AMD64 psABI 3.1.2 and 10.3, ELF gABI Symbol Table",
+        ("array_object", "tls"),
+        (
+            "Object and array alignment",
+            "Per-thread addresses, contents and TLS model transitions",
+        ),
+    ),
+    "loader_binding": Obligation(
+        "ELF gABI Symbol Table and Dynamic Linking, GNU ld VERSION",
+        ("symbol_version", "visibility", "ifunc"),
+        (
+            "Weak binding, interposition and symbol kind changes",
+            "Aliases, resolver selection and version-default changes",
+        ),
+    ),
+    "dependency_boundary": Obligation(
+        "ELF gABI Dynamic Linking, C23 6.2.2 and 6.2.7",
+        ("dependency_record", "go_bridge"),
+        (
+            "Replay provider-only changes against an unchanged facade",
+            "Changed providers and unresolved transitive imports",
+            "Validate additional producer-generated C contracts against the exported ABI",
+        ),
+    ),
+}
