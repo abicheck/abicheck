@@ -55,8 +55,15 @@ jobs:
           PACKAGES: ${{ matrix.packages }}
         run: |
           export DEBIAN_FRONTEND=noninteractive
+          # The bare image has no CA bundle, and the snapshot service is
+          # HTTPS-only: take ca-certificates from the image's own (plain
+          # HTTP, signed) mirror first. Every package below comes from the
+          # pinned snapshot.
+          timeout 600 apt-get update -o APT::Update::Error-Mode=any
+          timeout 600 apt-get install -y --no-install-recommends ca-certificates
           for attempt in 1 2 3; do
-            timeout 600 apt-get update --snapshot "$SNAPSHOT" && break
+            timeout 600 apt-get update -o APT::Update::Error-Mode=any --snapshot "$SNAPSHOT" && break
+            [ "$attempt" = 3 ] && exit 1
             sleep $((attempt * 15))
           done
           # shellcheck disable=SC2086 # PACKAGES is a space-separated list
