@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""char8_t migration detection (C++20: char-family <-> char8_t).
+"""Detect public char-family changes in C and C++ headers.
 
 C++20 introduced ``char8_t`` as a distinct type (not an alias for ``char`` or
 ``unsigned char``). Because it participates in overload resolution and name
@@ -24,11 +24,18 @@ symbol: an old binary fails to resolve it.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
+from .compare.call_axis_shadow import abi_of
+from .compare.debug_layout_view import debug_layout_view
+from .compare.template_surface import reconciled_public_function_maps
+from .compare.toolchain_flags import toolchain_flag_changes
 from .detector_registry import registry
 from .diff_helpers import make_change
 from .diff_type_spellings import iter_type_slot_changes
-from .model import AbiSnapshot
+from .model import AbiSnapshot, Fact, FactStatus, Function
+from .model.abi_fundamental import AbiFundamental, FundamentalEncoding, Indirection
+from .model.call_interface import SYSV_AMD64
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
 
@@ -63,3 +70,77 @@ def _diff_char8t(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             )
         )
     return changes
+
+
+def _plain_char_encoding(
+    spelling: str, fact: Fact[AbiFundamental] | None
+) -> FundamentalEncoding | None:
+    if fact is None or fact.status is not FactStatus.PRESENT or fact.value is None:
+        return None
+    if [word for word in spelling.split() if word not in {"const", "volatile"}] != [
+        "char"
+    ]:
+        return None
+    abi = fact.value
+    if (
+        (abi.size, abi.align, abi.lanes) == (1, 1, 0)
+        and abi.indirection is Indirection.NONE
+        and abi.encoding in {FundamentalEncoding.SIGNED, FundamentalEncoding.UNSIGNED}
+    ):
+        return abi.encoding
+    return None
+
+
+def _plain_char_slots(
+    function: Function,
+) -> Iterator[FundamentalEncoding | None]:
+    yield _plain_char_encoding(function.return_type, function.return_type_abi_fact)
+    for param in function.params:
+        yield _plain_char_encoding(param.type, param.type_abi_fact)
+
+
+@registry.detector("header_char_signedness")
+def _diff_header_char_signedness(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    """Compare by-value plain char in matched public SysV AMD64 C functions."""
+    if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
+        return []
+    old_functions, new_functions = reconciled_public_function_maps(old, new)
+    affected: set[str] = set()
+    transitions: set[tuple[str, str]] = set()
+    for symbol in old_functions.keys() & new_functions.keys():
+        before, after = old_functions[symbol], new_functions[symbol]
+        if not (before.is_extern_c and after.is_extern_c):
+            continue
+        for old_sign, new_sign in zip(
+            _plain_char_slots(before), _plain_char_slots(after), strict=False
+        ):
+            if old_sign is not None and new_sign is not None and old_sign != new_sign:
+                affected.add(symbol)
+                transitions.add((old_sign.value, new_sign.value))
+    if not affected:
+        return []
+
+    kind = ChangeKind.CHAR_SIGNEDNESS_CHANGED
+    old_debug, new_debug = debug_layout_view(old), debug_layout_view(new)
+    if (
+        old_debug.advanced_collected
+        and new_debug.advanced_collected
+        and any(
+            row[0] == kind.value
+            for row in toolchain_flag_changes(old_debug.advanced, new_debug.advanced)
+        )
+    ):
+        return []
+
+    old_signs, new_signs = zip(*sorted(transitions), strict=True)
+    detail = ", ".join(f"{before} → {after}" for before, after in sorted(transitions))
+    return [
+        make_change(
+            ChangeKind.CHAR_SIGNEDNESS_CHANGED,
+            symbol="<char>",
+            description=f"Plain char signedness changed in public headers: {detail}",
+            old=", ".join(old_signs),
+            new=", ".join(new_signs),
+            affected_symbols=sorted(affected),
+        )
+    ]

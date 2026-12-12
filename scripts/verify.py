@@ -544,7 +544,7 @@ STEPS: tuple[Step, ...] = (
             # This is the one definition of the integration lane: integration.yml
             # calls this step on every OS (adding xdist/coverage through
             # PYTEST_ADDOPTS) rather than keeping its own pytest line.
-            # Two files are excluded, everywhere:
+            # Three files are excluded, everywhere:
             # - tests/test_abi_examples.py: the legacy cases 01-18 list, superseded
             #   by tests/test_example_autodiscovery.py, which runs the same 18
             #   cases with the same expected verdicts (read from
@@ -554,6 +554,8 @@ STEPS: tuple[Step, ...] = (
             # - tests/test_cross_platform_integration.py: every test in it needs
             #   Apple clang or MinGW gcc and skips on Linux, so it is the separate
             #   `native-compare` step below, with its own floor.
+            # - tests/test_abiforge_c_abi_l2.py: the dedicated `c-abi-linux` step
+            #   checks every family against both frontends on one native host.
             "integration",
             _py(
                 "pytest",
@@ -569,6 +571,7 @@ STEPS: tuple[Step, ...] = (
                 "--durations=30",
                 "--ignore=tests/test_abi_examples.py",
                 "--ignore=tests/test_cross_platform_integration.py",
+                "--ignore=tests/test_abiforge_c_abi_l2.py",
             ),
             frozenset({FULL}),
             env_defaults={"ABICHECK_MIN_EXECUTED": "1"},
@@ -595,11 +598,11 @@ STEPS: tuple[Step, ...] = (
             _py("pytest", "tests/test_abiforge_c_abi_l2.py", "--tb=short"),
             frozenset({FULL}),
             env_defaults={
-                "ABICHECK_MIN_EXECUTED": "102",
+                "ABICHECK_MIN_EXECUTED": "109",
                 "ABICHECK_REQUIRE_C_ABI_L2": "1",
             },
             precondition=_need_linux_and_all_bins(
-                "clang", "c++", "castxml", machine="x86_64"
+                "clang", "c++", "castxml", "go", machine="x86_64"
             ),
             description="Linux C ABI witnesses through Clang and CastXML",
         ),

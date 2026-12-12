@@ -17,7 +17,9 @@ from pathlib import Path
 from abicheck.serialization import load_snapshot
 from abiforge.run.c_abi_l2_native import (
     NATIVE_COMPATIBLE,
+    NATIVE_EQUIVALENT,
     NATIVE_FINDINGS,
+    NATIVE_RISK,
     build_native,
     check_lowering,
     compiler_options,
@@ -30,6 +32,7 @@ FAMILIES = {
     "dependency_record": ("private_layout", "field_order"),
     "go_bridge": ("private_layout", "argument_width"),
     **dict.fromkeys(NATIVE_FINDINGS, ("control", "break")),
+    **NATIVE_EQUIVALENT,
     "pack_enum_options": ("control", "pack_only", "enum_only", "break"),
 }
 _C_LINKAGE = """#ifdef __cplusplus
@@ -345,7 +348,7 @@ def _check_dependency_members(
 def _build_case(
     folder: Path, family: str, variant: str, cc: str, cxx: str, go: str
 ) -> tuple[str, str | None]:
-    if family in NATIVE_FINDINGS:
+    if family in NATIVE_FINDINGS or family in NATIVE_EQUIVALENT:
         probe = build_native(folder, family, variant, cc)
         return probe.client, check_lowering(folder, family, variant, cc, probe)
     if family == "callback_object":
@@ -375,7 +378,8 @@ def _client_witness(
         ("pack_enum_options", "enum_only"): 30,
         ("pack_enum_options", "break"): 31,
     }
-    expected = layout_exits.get((family, variant), 29 if verdict == "BREAKING" else 17)
+    changed = verdict in {"BREAKING", "COMPATIBLE_WITH_RISK"}
+    expected = layout_exits.get((family, variant), 29 if changed else 17)
     loader_failures = {
         "symbol_version": (1, "WITNESS_1"),
         "visibility": (127, "undefined symbol: entry"),
@@ -564,7 +568,12 @@ def _run_family(
         required = _EXPECTED.get((family, variant), set())
         verdict = "NO_CHANGE"
         if required:
-            verdict = "COMPATIBLE" if family in NATIVE_COMPATIBLE else "BREAKING"
+            if family in NATIVE_RISK:
+                verdict = "COMPATIBLE_WITH_RISK"
+            elif family in NATIVE_COMPATIBLE:
+                verdict = "COMPATIBLE"
+            else:
+                verdict = "BREAKING"
         witness: dict[str, object] = {"language_standard": standard}
         if lowering:
             witness["llvm_definition"] = lowering

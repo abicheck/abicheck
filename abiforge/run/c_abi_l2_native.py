@@ -47,6 +47,8 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "flexible_callback": ("flexible_array_member_changed", "Packet"),
     "enum_width": ("enum_underlying_size_changed", "Packet"),
     "short_enums_option": ("enum_underlying_size_changed", "Mode"),
+    "plain_char_parameter_option": ("char_signedness_changed", "<char>"),
+    "plain_char_return_option": ("char_signedness_changed", "<char>"),
     "c23_fixed_enum": ("enum_underlying_size_changed", "Packet"),
     "c23_typeof_unqual": ("func_return_changed", "entry"),
     "c23_typeof_expression": ("func_return_changed", "entry"),
@@ -70,6 +72,8 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "weak_binding": ("symbol_binding_changed", "entry"),
 }
 NATIVE_COMPATIBLE = frozenset({"ifunc", "weak_binding"})
+NATIVE_RISK = frozenset({"plain_char_parameter_option", "plain_char_return_option"})
+NATIVE_EQUIVALENT = {"explicit_char_option": ("control",)}
 _C23_FAMILIES = frozenset(
     {
         "bit_precise",
@@ -89,6 +93,11 @@ _C23_FAMILIES = frozenset(
 
 
 _OPTION_TRANSITIONS = {
+    **dict.fromkeys(
+        NATIVE_RISK,
+        {"control": ("-fsigned-char",), "break": ("-funsigned-char",)},
+    ),
+    "explicit_char_option": {"control": ("-funsigned-char",)},
     "pack_struct_option": {
         "control": ("-fpack-struct=8",),
         "break": ("-fpack-struct=1",),
@@ -569,6 +578,34 @@ def _elf_fixture(
 def _option_fixture(
     family: str, changed: bool, _control: bool, _stable: str
 ) -> Probe | None:
+    if family == "plain_char_parameter_option":
+        return Probe(
+            "int entry(char value);",
+            "int entry(char value) { return value < 0 ? 17 : 29; }\n"
+            "int witness(void) { return 17; }",
+            client="int main(void) { return entry((char)0xff); }\n",
+            ir_check=("entry", r"^define [^\n]*@entry\(i8[^\n]*\bzeroext\b", changed),
+        )
+    if family == "plain_char_return_option":
+        return Probe(
+            "char entry(void);",
+            "char entry(void) { return (char)0xff < 0 ? 17 : 29; }\n"
+            "int witness(void) { return 17; }",
+            client="int main(void) { return entry(); }\n",
+            ir_check=("entry", r"^define [^\n]*\bzeroext i8 @entry\(", changed),
+        )
+    if family == "explicit_char_option":
+        return Probe(
+            "unsigned char entry(signed char value);",
+            "unsigned char entry(signed char value) { return value < 0 ? 17 : 29; }\n"
+            "int witness(void) { return 17; }",
+            client="int main(void) { return entry(-1); }\n",
+            ir_check=(
+                "entry",
+                r"^define [^\n]*\bzeroext i8 @entry\(i8[^\n]*\bsignext\b",
+                True,
+            ),
+        )
     if family == "pack_struct_option":
         return Probe(
             "struct Packet { char tag; int value; };\nint entry(const struct Packet *);",

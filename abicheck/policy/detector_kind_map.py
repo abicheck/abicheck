@@ -300,6 +300,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "glibcxx_dual_abi_selection": frozenset(
             {"glibcxx_dual_abi_changed", "toolchain_flag_drift"}
         ),
+        "header_char_signedness": frozenset({"char_signedness_changed"}),
         "imported_symbols_unprovided": frozenset({"imported_symbol_unprovided"}),
         "inline_namespace": frozenset({"inline_namespace_moved"}),
         "integer_model": frozenset({"integer_model_changed"}),

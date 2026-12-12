@@ -121,6 +121,11 @@ jobs:
         uses: ./.github/actions/install-system-deps
         with:
           packages: gcc g++ cmake clang clang-19 lld llvm zlib1g-dev curl ca-certificates gcc-multilib g++-multilib libc6-dev-i386 libc6-x32 libx32gcc-13-dev libx32stdc++-13-dev gcc-14-multilib g++-14-multilib lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev ${{ matrix.shard == 4 && 'abi-compliance-checker abi-dumper gfortran' || '' }}
+      - name: Install Go for the C facade checks
+        if: matrix.shard == 4
+        uses: ./.github/actions/install-system-deps
+        with:
+          packages: golang-go
       - name: Select Clang 19 for specialization checks
         if: runner.os == 'Linux' && matrix.shard == 4
         run: |
@@ -184,6 +189,13 @@ jobs:
           disable_search: true
           flags: integration
           fail_ci_if_error: false
+
+      - name: Linux x86-64 C ABI at L2
+        if: (success() || failure()) && matrix.shard == 4
+        timeout-minutes: 25
+        env:
+          PYTEST_ADDOPTS: -n 4 --dist worksteal
+        run: python scripts/verify.py --profile full --only c-abi-linux --require-complete --junit-dir .
 
       # Every step below runs whatever an earlier *test* step concluded
       # (`success() || failure()` is "not cancelled"): they are independent
@@ -283,6 +295,7 @@ jobs:
           path: |
             integration-durations-shard${{ matrix.shard }}.json
             test-results-integration.xml
+            test-results-c-abi-linux.xml
           if-no-files-found: ignore
       - name: libabigail parity
         # Marker-scoped, and the step sets its own ABICHECK_MIN_EXECUTED.
