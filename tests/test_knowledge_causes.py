@@ -26,6 +26,7 @@ from abicheck.compare.knowledge_causes import (
     match_rtti_dropped,
 )
 from abicheck.model.change import Change
+from abicheck.model.change_catalog.observability import EvidenceSource
 from abicheck.model.elf_facts import ElfMetadata
 from abicheck.model.knowledge import load_pack, parse_pack
 from abicheck.model.knowledge.rules import rules_digest
@@ -48,6 +49,13 @@ from tests.unit.compare.test_glibcxx_dual_abi_detector import (
 _RULE = "cxx.glibcxx-dual-abi.remangle"
 _UNRELATED_OLD = ("drop", "_ZN3lib4dropEi")
 _UNRELATED_NEW = ("give", "_ZN3lib4giveEi")
+
+#: Every evidence atom: these tests pin shapes and scope, not evidence gating.
+_FULL = frozenset(EvidenceSource)
+
+
+def _causes(pack, recorded, platforms, *rest):
+    return probable_causes(pack, recorded, platforms, _FULL, *rest)
 
 
 def _pair(old_abi: int, new_abi: int):
@@ -131,21 +139,14 @@ def _anchor_only() -> list[Change]:
 
 def test_platform_and_compiler_conditions_filter_causes():
     pack = load_pack()
-    assert [
-        c["rule"] for c in probable_causes(pack, _anchor_only(), frozenset({"elf"}))
-    ] == [_RULE]
-    assert probable_causes(pack, _anchor_only(), frozenset({"pe"})) == []
-    assert (
-        probable_causes(pack, _anchor_only(), frozenset({"elf"}), ("msvc", (19, 3)))
-        == []
-    )
-    (gcc,) = probable_causes(
-        pack, _anchor_only(), frozenset({"elf"}), ("gcc", (13, 3, 0))
-    )
+    assert [c["rule"] for c in _causes(pack, _anchor_only(), frozenset({"elf"}))] == [
+        _RULE
+    ]
+    assert _causes(pack, _anchor_only(), frozenset({"pe"})) == []
+    assert _causes(pack, _anchor_only(), frozenset({"elf"}), ("msvc", (19, 3))) == []
+    (gcc,) = _causes(pack, _anchor_only(), frozenset({"elf"}), ("gcc", (13, 3, 0)))
     assert gcc["toolchain_scope"] == "witnessed"
-    (newer,) = probable_causes(
-        pack, _anchor_only(), frozenset({"elf"}), ("gcc", (15, 1))
-    )
+    (newer,) = _causes(pack, _anchor_only(), frozenset({"elf"}), ("gcc", (15, 1)))
     assert newer["toolchain_scope"] in {"witnessed", "extrapolated"}
 
 
@@ -159,6 +160,10 @@ _SHAPE_INPUTS = {
     "cxx.rtti-dropped.typeinfo-exports": lambda: [
         _change(ChangeKind.VAR_REMOVED_ELF_ONLY, "_ZTI5Shape"),
         _change(ChangeKind.VAR_REMOVED_ELF_ONLY, "_ZTS5Shape"),
+    ],
+    "symbols.undeclared-exports.removed": lambda: [
+        _change(ChangeKind.FUNC_REMOVED_ELF_ONLY, "detail_a"),
+        _change(ChangeKind.VAR_REMOVED_ELF_ONLY, "detail_b"),
     ],
 }
 
@@ -175,7 +180,7 @@ def test_an_intel_icx_build_keeps_each_cause_as_extrapolated(rule_id):
     """Intel oneAPI icx is clang-based and links against the same ELF and
     libstdc++ ABI; no cause rule is witnessed on it, so a cause on an
     icx-built binary is kept and marked ``extrapolated``, never dropped."""
-    causes = probable_causes(
+    causes = _causes(
         load_pack(),
         _SHAPE_INPUTS[rule_id](),
         frozenset({"elf"}),
@@ -191,7 +196,7 @@ def test_cause_scope_follows_the_witnessed_and_declared_families(rule_id):
     ``witnessed`` and an undeclared family (msvc) drops the cause."""
 
     def scope(toolchain):
-        causes = probable_causes(
+        causes = _causes(
             load_pack(), _SHAPE_INPUTS[rule_id](), frozenset({"elf"}), toolchain
         )
         return [c["toolchain_scope"] for c in causes if c["rule"] == rule_id]
@@ -313,8 +318,8 @@ def test_visibility_shape_takes_companions_on_the_same_symbols_only():
 def test_visibility_cause_is_elf_only():
     recorded = [_change(ChangeKind.FUNC_VISIBILITY_CHANGED, s) for s in ("a", "b")]
     pack = load_pack()
-    elf = [c["rule"] for c in probable_causes(pack, recorded, frozenset({"elf"}))]
-    pe = [c["rule"] for c in probable_causes(pack, recorded, frozenset({"pe"}))]
+    elf = [c["rule"] for c in _causes(pack, recorded, frozenset({"elf"}))]
+    pe = [c["rule"] for c in _causes(pack, recorded, frozenset({"pe"}))]
     assert _VIS_RULE in elf
     assert _VIS_RULE not in pe
 

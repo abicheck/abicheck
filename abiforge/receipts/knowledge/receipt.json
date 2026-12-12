@@ -136,6 +136,23 @@
     },
     {
       "changed": true,
+      "default": {
+        "consumer_runs": true,
+        "exports_marker": true
+      },
+      "family": "clang",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "hide-undeclared-exports",
+      "toolchain": "clang14",
+      "with_flags": {
+        "consumer_runs": true,
+        "exports_marker": false
+      }
+    },
+    {
+      "changed": true,
       "default": 1,
       "family": "clang",
       "flags": [
@@ -416,6 +433,23 @@
       ],
       "probe": "fabi-version-vector",
       "toolchain": "clang15"
+    },
+    {
+      "changed": true,
+      "default": {
+        "consumer_runs": true,
+        "exports_marker": true
+      },
+      "family": "clang",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "hide-undeclared-exports",
+      "toolchain": "clang15",
+      "with_flags": {
+        "consumer_runs": true,
+        "exports_marker": false
+      }
     },
     {
       "changed": true,
@@ -702,6 +736,23 @@
     },
     {
       "changed": true,
+      "default": {
+        "consumer_runs": true,
+        "exports_marker": true
+      },
+      "family": "clang",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "hide-undeclared-exports",
+      "toolchain": "clang16",
+      "with_flags": {
+        "consumer_runs": true,
+        "exports_marker": false
+      }
+    },
+    {
+      "changed": true,
       "default": 1,
       "family": "clang",
       "flags": [
@@ -982,6 +1033,23 @@
       ],
       "probe": "fabi-version-vector",
       "toolchain": "clang17"
+    },
+    {
+      "changed": true,
+      "default": {
+        "consumer_runs": true,
+        "exports_marker": true
+      },
+      "family": "clang",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "hide-undeclared-exports",
+      "toolchain": "clang17",
+      "with_flags": {
+        "consumer_runs": true,
+        "exports_marker": false
+      }
     },
     {
       "changed": true,
@@ -1268,6 +1336,23 @@
     },
     {
       "changed": true,
+      "default": {
+        "consumer_runs": true,
+        "exports_marker": true
+      },
+      "family": "clang",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "hide-undeclared-exports",
+      "toolchain": "clang18",
+      "with_flags": {
+        "consumer_runs": true,
+        "exports_marker": false
+      }
+    },
+    {
+      "changed": true,
       "default": 1,
       "family": "clang",
       "flags": [
@@ -1551,6 +1636,23 @@
     },
     {
       "changed": true,
+      "default": {
+        "consumer_runs": true,
+        "exports_marker": true
+      },
+      "family": "clang",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "hide-undeclared-exports",
+      "toolchain": "clang19",
+      "with_flags": {
+        "consumer_runs": true,
+        "exports_marker": false
+      }
+    },
+    {
+      "changed": true,
       "default": 1,
       "family": "clang",
       "flags": [
@@ -1835,6 +1937,23 @@
     },
     {
       "changed": true,
+      "default": {
+        "consumer_runs": true,
+        "exports_marker": true
+      },
+      "family": "gcc",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "hide-undeclared-exports",
+      "toolchain": "gcc10",
+      "with_flags": {
+        "consumer_runs": true,
+        "exports_marker": false
+      }
+    },
+    {
+      "changed": true,
       "default": 1,
       "family": "gcc",
       "flags": [
@@ -2119,6 +2238,23 @@
     },
     {
       "changed": true,
+      "default": {
+        "consumer_runs": true,
+        "exports_marker": true
+      },
+      "family": "gcc",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "hide-undeclared-exports",
+      "toolchain": "gcc11",
+      "with_flags": {
+        "consumer_runs": true,
+        "exports_marker": false
+      }
+    },
+    {
+      "changed": true,
       "default": 1,
       "family": "gcc",
       "flags": [
@@ -2403,6 +2539,23 @@
     },
     {
       "changed": true,
+      "default": {
+        "consumer_runs": true,
+        "exports_marker": true
+      },
+      "family": "gcc",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "hide-undeclared-exports",
+      "toolchain": "gcc12",
+      "with_flags": {
+        "consumer_runs": true,
+        "exports_marker": false
+      }
+    },
+    {
+      "changed": true,
       "default": 1,
       "family": "gcc",
       "flags": [
@@ -2687,6 +2840,23 @@
     },
     {
       "changed": true,
+      "default": {
+        "consumer_runs": true,
+        "exports_marker": true
+      },
+      "family": "gcc",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "hide-undeclared-exports",
+      "toolchain": "gcc13",
+      "with_flags": {
+        "consumer_runs": true,
+        "exports_marker": false
+      }
+    },
+    {
+      "changed": true,
       "default": 1,
       "family": "gcc",
       "flags": [
@@ -2968,6 +3138,23 @@
         "_Z5probeDv4_i",
         "_Z5probeU8__vectori"
       ]
+    },
+    {
+      "changed": true,
+      "default": {
+        "consumer_runs": true,
+        "exports_marker": true
+      },
+      "family": "gcc",
+      "flags": [
+        "-fvisibility=hidden"
+      ],
+      "probe": "hide-undeclared-exports",
+      "toolchain": "gcc14",
+      "with_flags": {
+        "consumer_runs": true,
+        "exports_marker": false
+      }
     },
     {
       "changed": true,

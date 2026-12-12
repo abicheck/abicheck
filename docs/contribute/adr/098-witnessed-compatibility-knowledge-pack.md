@@ -490,5 +490,21 @@ into a build failure, not a silent no-op.
    shapes matched (674 and 664 findings) but the rules were `out_of_scope`,
    so the report named no cause.
 
+   *Fourth cause shape: `undeclared_exports_removed`, and the first consumer
+   witness.* Rule `symbols.undeclared-exports.removed` (ELF, `{B,H}` only)
+   groups the `FUNC_REMOVED_ELF_ONLY`/`VAR_REMOVED_ELF_ONLY` findings of a run
+   that had the public headers: exports no header declares. Its witness is a
+   `ConsumerProbe` (`hide-undeclared-exports`): abiforge builds a consumer
+   against the default library from the header alone, rebuilds the library
+   with `-fvisibility=hidden` (the undeclared helper leaves the export table)
+   and runs the old consumer against it. It ran on all eleven compilers, so
+   `consumer_outcome` is `none`; the exporter refuses a consumer witness whose
+   recorded run disagrees with the rule's outcome. Causes are now gated on
+   evidence like predictions: a cause rule none of whose `observable_at`
+   configurations the run covers is not attributed (without headers every
+   removal is `*_ELF_ONLY`, so "undeclared" would be unfounded) and stays a
+   blind spot. On oneDAL 2025.0 → 2026.1 it explains the ~82k removed
+   internal exports.
+
 Each slice follows "Finish the workflow": it is wired through `compare` and the
 rendered report, with stored-snapshot operands, before it is claimed.

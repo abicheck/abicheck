@@ -73,11 +73,25 @@ def resolve_toolchain(receipts: Path, receipt: str, key: str) -> tuple[str, str]
     return family.group(1), (matching or versions)[-1]
 
 
-def check_observation(receipts: Path, receipt: str, toolchain: str, probe: str) -> None:
-    """Refuse a witness unless *receipt* saw *probe* change something on *toolchain*."""
+def check_observation(
+    receipts: Path, receipt: str, toolchain: str, probe: str, outcome: str = ""
+) -> None:
+    """Refuse a witness unless *receipt* saw *probe* change something on *toolchain*.
+
+    A consumer probe also ran a consumer: its result must agree with the
+    rule's *outcome* (``none`` means the consumer still ran; anything else
+    means it did not)."""
     data = json.loads((receipts / receipt / "receipt.json").read_text(encoding="utf-8"))
     for obs in data.get("observations", []):
         if obs.get("toolchain") == toolchain and obs.get("probe") == probe:
+            ran = (obs.get("with_flags") or {}) if obs.get("changed") is True else {}
+            if isinstance(ran, dict) and "consumer_runs" in ran:
+                if ran["consumer_runs"] is not (outcome == "none"):
+                    raise LookupError(
+                        f"receipt {receipt!r}: on {toolchain!r} the {probe!r} consumer "
+                        f"{'ran' if ran['consumer_runs'] else 'failed'}, "
+                        f"not consumer_outcome {outcome!r}"
+                    )
             if obs.get("changed") is True:
                 return
             raise LookupError(
@@ -153,7 +167,13 @@ def _export_rule(raw: dict[str, Any], receipts: Path) -> dict[str, Any]:
             family, version = resolve_toolchain(receipts, w["receipt"], key)
             entry = {"receipt": w["receipt"], "family": family, "version": version}
             if "probe" in w:
-                check_observation(receipts, w["receipt"], key, w["probe"])
+                check_observation(
+                    receipts,
+                    w["receipt"],
+                    key,
+                    w["probe"],
+                    oracle.get("consumer_outcome", ""),
+                )
                 entry["probe"] = w["probe"]
             resolved.append(entry)
     for family, probes in observed.items():

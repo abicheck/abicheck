@@ -18,6 +18,8 @@ import pytest
 
 from abicheck.checker import compare
 from abicheck.model import AbiSnapshot, Function, Visibility
+from abicheck.model.change_catalog.assembled import REGISTRY
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.change_catalog.observability import EvidenceSource
 from abicheck.model.elf_facts import ElfMetadata
 from abicheck.model.knowledge import load_pack, parse_pack
@@ -57,6 +59,17 @@ def test_blind_exactly_when_no_configuration_fits(evidence):
         for cfg in rule.observable_at:  # oracle: atom-by-atom membership
             if all(atom in evidence for atom in cfg):
                 observable = True
+        if rule.trigger_form == "finding_signature":
+            # A cause whose findings the run still observes only loses its
+            # attribution: no blind spot. Oracle: the catalog's alternatives.
+            observable = observable or all(
+                any(
+                    all(atom in evidence for atom in alt)
+                    for o in REGISTRY.get(ChangeKind[k]).observable_at
+                    for alt in o.alternatives
+                )
+                for k in rule.predicts
+            )
         assert (rule.id not in blind) is observable, (rule.id, sorted(evidence))
         if rule.id in blind:
             missing = frozenset(EvidenceSource(a) for a in blind[rule.id]["missing"])
@@ -66,7 +79,10 @@ def test_blind_exactly_when_no_configuration_fits(evidence):
                 for s in blind_spots(pack, evidence | missing, frozenset())
                 if s["rule"] != rule.id
             ]
-            # ... and no strictly smaller addition does
+            # ... and no strictly smaller addition does (a cause rule can
+            # also leave the list once its findings become observable)
+            if rule.trigger_form == "finding_signature":
+                continue
             for smaller in _subsets(sorted(missing)):
                 if len(smaller) < len(missing):
                     still = {

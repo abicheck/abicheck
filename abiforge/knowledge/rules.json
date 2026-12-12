@@ -869,5 +869,52 @@
       ]
     },
     "remedy": "Keep libstdc++ containers out of public records (use a pimpl or an opaque handle), or ship and consume only builds without _GLIBCXX_DEBUG."
+  },
+  {
+    "id": "symbols.undeclared-exports.removed",
+    "trigger": {
+      "finding_signature": {
+        "shape": "undeclared_exports_removed"
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        },
+        {
+          "family": "icx"
+        }
+      ],
+      "platform": [
+        "elf"
+      ]
+    },
+    "predicts": [
+      "FUNC_REMOVED_ELF_ONLY",
+      "VAR_REMOVED_ELF_ONLY"
+    ],
+    "observable_at": [
+      "{B,H}"
+    ],
+    "oracle": {
+      "consumer_outcome": "none",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "family": "gcc",
+          "probe": "hide-undeclared-exports"
+        },
+        {
+          "receipt": "knowledge",
+          "family": "clang",
+          "probe": "hide-undeclared-exports"
+        }
+      ]
+    },
+    "remedy": "These exports were never declared in the public headers, so a consumer built from those headers does not bind to them and keeps loading (the witness consumer ran unchanged). Usual causes: -fvisibility=hidden, a linker version script, or -Wl,--exclude-libs for a statically linked dependency. Still breaks: a consumer that reached them through inline or template code in the headers, dlsym(), or private declarations; check those, or keep the symbols exported for one more release."
   }
 ]

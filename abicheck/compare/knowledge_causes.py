@@ -155,10 +155,37 @@ def match_rtti_dropped(recorded: Sequence[Change]) -> list[list[Change]]:
     return [[c for *_, c in lost]]
 
 
+#: Removals of exports that no public header declares on either side.
+_UNDECLARED_REMOVALS = frozenset(
+    {ChangeKind.FUNC_REMOVED_ELF_ONLY, ChangeKind.VAR_REMOVED_ELF_ONLY}
+)
+
+
+def match_undeclared_exports_removed(
+    recorded: Sequence[Change],
+) -> list[list[Change]]:
+    """The removed exports that no public header declares, as one group.
+
+    Read only when the run had the public headers (the rule's
+    ``observable_at``): only then does ``*_ELF_ONLY`` mean "undeclared", not
+    "no headers given". At least :data:`MIN_UNEXPORTED` distinct symbols, so
+    a single stray export does not read as an export cleanup. Sorted by
+    symbol; the first anchors the group.
+    """
+    gone = sorted(
+        (c for c in recorded if c.kind in _UNDECLARED_REMOVALS),
+        key=lambda c: c.symbol,
+    )
+    if len({c.symbol for c in gone}) < MIN_UNEXPORTED:
+        return []
+    return [gone]
+
+
 #: Every shape a ``finding_signature`` rule may name. The pack validator
 #: refuses a rule naming any other.
 SHAPES: Mapping[str, Matcher] = {
     "glibcxx_dual_abi": match_glibcxx_dual_abi,
     "default_visibility_hidden": match_default_visibility_hidden,
     "rtti_dropped": match_rtti_dropped,
+    "undeclared_exports_removed": match_undeclared_exports_removed,
 }
