@@ -103,12 +103,30 @@ def nonpublic_type_identities(snaps: Any, surfaces: Any) -> set[str]:
     spellings, and a record public under either is public.
     """
     public: set[str] = set().union(*(s.public_types for s in surfaces))
-    return {
-        rec.qualified_name or rec.name
-        for snap in snaps
-        for rec in (*snap.declarations.types, *snap.declarations.enums)
-        if (rec.qualified_name or rec.name) not in public and rec.name not in public
-    }
+    out: set[str] = set()
+    for snap in snaps:
+        for rec in (*snap.declarations.types, *snap.declarations.enums):
+            if (rec.qualified_name or rec.name) in public or rec.name in public:
+                continue
+            out.add(rec.qualified_name or rec.name)
+            # The structural diff labels a record by its entity id, whose
+            # scope omits inline namespaces (``fmt::detail`` for
+            # ``fmt::v12::detail``); name the record that way too.
+            if (
+                spelling := entity_id_spelling(getattr(rec, "entity_id", None))
+            ) is not None:
+                out.add(spelling)
+    return out
+
+
+def entity_id_spelling(entity_id: Any) -> str | None:
+    """``scope::leaf`` of a named-scope entity id, else ``None``."""
+    if entity_id is None or not entity_id.leaf_name:
+        return None
+    names = [getattr(seg, "name", None) for seg in entity_id.scope]
+    if not all(isinstance(n, str) and n for n in names):
+        return None
+    return "::".join((*names, entity_id.leaf_name))
 
 
 def measure(name: str, old_path: Path, new_path: Path) -> PairResult:

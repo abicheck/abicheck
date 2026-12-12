@@ -329,6 +329,42 @@ Catalog: **11 unexplained in 5 pairs** (named 1218, owner 82, kind_field
 - a vtable slot now resolving to a new override (`case185`);
 - `has_stack_canary` (`case116`).
 
+## Real-library measurement (2026-12-11)
+
+`measure_surface_residual.py --pair` on released library pairs (binary +
+public headers, castxml):
+
+| Library | Versions | Differences | Unexplained before | Unexplained after |
+|---|---|---|---|---|
+| zstd | 1.5.7 → 1.6.0 | 245 | 0 | 0 |
+| libpng | 1.6.58 → 1.6.59 | 10 | 5 | 0 |
+| fmt | 12.1.0 → 12.2.0 | 415 | 133 | 1 |
+| oneTBB | 2023.1.0 → 2023.2.0 | 115 | 1 (of 47: duplicate keys hid 68) | 0 |
+| oneDAL | 2026.2.0 → 2026.3.0 | 179 | 0 | 0 |
+| spdlog | 1.16.0 → 1.17.0 | 20 | 2 | 1 |
+
+Closed classes: records sharing one identity key are compared as a
+multiset instead of the last one winning (oneTBB); a
+compiler-generated member is owned by its parameter's header spelling of
+the record (fmt, oneTBB); an unexported or placeholder member of a record
+the public-surface closure does not reach is `outside_public_surface`
+(fmt); a change to `noexcept_unobserved` is `evidence_collection_changed`
+(fmt); a `typedef_version_sentinel` rotation explains its successor
+typedef's own map entries as well (libpng). Integer-literal suffixes
+are deliberately *not* normalized in name keys: for `template<auto N>`,
+`Tag<1>` and `Tag<1u>` are distinct specializations. The catalog residual is unchanged (11).
+
+The fmt remainder is the removal of a non-exported inline function
+template instance in `fmt::detail` (`to_unsigned<long long>`): a free
+function, so no record closure applies. It is kept as an honest residual.
+
+spdlog adds two: `elf.soname` was not in the kind-field table although
+`soname_changed` reports it (closed), and a field whose access widened
+from `private` to `protected` (`ansicolor_sink<>::target_file_`) has no
+finding at all -- `FIELD_ACCESS_CHANGED` reports narrowing only, and
+widening has no kind for fields or methods (only `var_access_widened`).
+That is a description gap, left in the residual for a follow-up kind.
+
 ## Alternatives considered
 
 - **Only add more detectors.** Never reaches a guarantee: without an

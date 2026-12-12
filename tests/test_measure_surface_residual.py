@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 TOOL = (
     Path(__file__).resolve().parent.parent / "scripts" / "measure_surface_residual.py"
 )
@@ -68,3 +70,23 @@ def test_reachability_scoping_needs_typed_roots_on_every_side() -> None:
     assert not tool.reachability_scoping_available(
         [surface(False, True), surface(True, True)]
     )
+
+
+@pytest.mark.parametrize(
+    ("scope", "leaf", "spelling"),
+    [
+        (["fmt", "detail"], "buffer", "fmt::detail::buffer"),
+        ([], "Widget", "Widget"),
+        (["ns", None], "X", None),  # an anonymous scope has no spelling
+        (["ns"], "", None),
+    ],
+)
+def test_entity_id_spelling_skips_inline_namespaces_by_construction(
+    scope: list, leaf: str, spelling: str | None
+) -> None:
+    tool = _tool()
+    eid = SimpleNamespace(
+        scope=[SimpleNamespace(name=n) for n in scope], leaf_name=leaf
+    )
+    assert tool.entity_id_spelling(eid) == spelling
+    assert tool.entity_id_spelling(None) is None

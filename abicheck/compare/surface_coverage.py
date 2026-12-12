@@ -52,6 +52,7 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from abicheck.compare.naming_conventions import TYPEDEF_VERSION_STAMP
 from abicheck.compare.surface_delta import SurfaceDifference, entity_names
 from abicheck.compare.surface_names import (
     NameKey,
@@ -111,7 +112,8 @@ SCOPE_REASONS: Mapping[str, str] = {
     ),
     "evidence_collection_changed": (
         "a header-extension fact is collected on one side only, with no "
-        "entries on the side that holds it; the producer started or stopped "
+        "entries on the side that holds it, or a list of the entities a fact "
+        "went unobserved for changed; the producer started or stopped "
         "observing the fact, and no entity's value changed"
     ),
 }
@@ -167,6 +169,7 @@ def _typedef_map_entry(diff: SurfaceDifference) -> tuple[str, str] | None:
 #: differences that carry no entity name. A location covers itself and every
 #: field below it. Every entry is a field the kind's detector reads.
 KIND_FIELD_COVERAGE: Mapping[str, tuple[tuple[str, str], ...]] = {
+    "soname_changed": (("binary", "elf.soname"),),
     "needed_added": (("binary", "elf.needed"),),
     "needed_removed": (("binary", "elf.needed"),),
     "needed_order_changed": (("binary", "elf.needed"),),
@@ -293,7 +296,46 @@ def owner_names(diff: SurfaceDifference) -> frozenset[str]:
     # A name-keyed map (``elf_rtti_access._ZTI6Circle``) puts the entity in
     # the field path.
     labels = (*diff.entity[2:], *path_parts)
-    return frozenset(o for o in (_owner_of(label) for label in labels) if o)
+    owners = {o for o in (_owner_of(label) for label in labels) if o}
+    return frozenset(owners | _generated_member_owner_spellings(diff, owners))
+
+
+def _family(name: str) -> str:
+    key = name_key(name)
+    return key[-1].split("<", 1)[0] if key else ""
+
+
+def _generated_member_owner_spellings(
+    diff: SurfaceDifference, owners: Collection[str]
+) -> set[str]:
+    """The header spelling of a compiler-generated member's owner.
+
+    The demangled owner spells template arguments as the mangler does
+    (inline namespaces, defaulted trailing arguments, ``char const*``); a
+    finding spells them as the header does. A generated copy/move member's
+    parameter is its own class, recorded in the header's spelling, so a
+    parameter type of the same template family as the demangled owner is
+    the same record spelled the finding's way.
+    """
+    if diff.field_path or not owners:
+        return set()
+    record = diff.new if diff.old is None else diff.old
+    if (
+        not isinstance(record, Mapping)
+        or record.get("is_compiler_generated") is not True
+    ):
+        return set()
+    families = {_family(o) for o in owners} - {""}
+    spellings: set[str] = set()
+    for param in record.get("params") or ():
+        if not isinstance(param, Mapping):
+            continue
+        fact = param.get("type_identities_fact")
+        values = fact.get("value") if isinstance(fact, Mapping) else None
+        for identity in values or ():
+            if isinstance(identity, str) and _family(identity) in families:
+                spellings.add(identity)
+    return spellings
 
 
 def _bare_label(label: str) -> str:
@@ -427,10 +469,21 @@ def _is_weak_dependency_instantiation(
     )
 
 
+#: Header-extension fields that list which entities a fact was *not*
+#: observed for: per-entity evidence availability, not an entity's value.
+EVIDENCE_AVAILABILITY_EXTENSIONS: frozenset[tuple[str, ...]] = frozenset(
+    {("abicheck", "noexcept_unobserved")}
+)
+
+
 def _is_evidence_collection_change(diff: SurfaceDifference) -> bool:
-    """Absent ("not collected") against present-but-empty below an extension."""
+    """Absent ("not collected") against present-but-empty below an extension,
+    or a change to an extension that records where a fact went unobserved."""
     if diff.field_path.split(".", 1)[0] != "extensions":
         return False
+    path = diff.field_path.split(".")[1:]
+    if any(path[: len(ext)] == list(ext) for ext in EVIDENCE_AVAILABILITY_EXTENSIONS):
+        return True
     if (diff.old is None) == (diff.new is None):
         return False
     present = diff.new if diff.old is None else diff.old
@@ -470,6 +523,7 @@ def _scope_reason(
     typedef_surface: Collection[str] | None,
     nonpublic_types: Collection[str] | None = None,
     specialization_keys: frozenset[NameKey] = frozenset(),
+    nonpublic_keys: frozenset[NameKey] = frozenset(),
 ) -> str | None:
     if _is_weak_dependency_instantiation(
         diff, exclude_stdlib_namespaces=exclude_stdlib_namespaces
@@ -488,6 +542,8 @@ def _scope_reason(
         )
     ):
         return "specialization_not_instantiated"
+    if _is_unexported_member_of_nonpublic_record(diff, nonpublic_keys):
+        return "outside_public_surface"
     subject = scope_subject(diff)
     if subject is None:
         return None
@@ -509,6 +565,61 @@ def _scope_reason(
     ):
         return "outside_public_surface"
     return None
+
+
+def _is_unexported_member_of_nonpublic_record(
+    diff: SurfaceDifference, nonpublic_keys: frozenset[NameKey]
+) -> bool:
+    """A whole function record, not exported, owned by a record the public
+    surface reaches on neither side: the member is as private as its owner."""
+    if not nonpublic_keys or diff.field_path:
+        return False
+    if diff.entity[:2] != ("declarations", "functions"):
+        return False
+    record = diff.new if diff.old is None else diff.old
+    if diff.old is not None and diff.new is not None:
+        return False
+    if not isinstance(record, Mapping):
+        return False
+    exported = record.get("binary_exported_fact")
+    label = diff.entity[2] if len(diff.entity) > 2 else ""
+    # A synthetic key names a member that has no symbol of its own.
+    synthetic = bool(synthetic_ctor_owner(label)) or is_synthetic_dtor_key(label)
+    if not synthetic and not (
+        isinstance(exported, Mapping) and exported.get("value") is False
+    ):
+        return False
+    return any(name_key(o) in nonpublic_keys for o in owner_names(diff))
+
+
+def _sentinel_successors(
+    differences: list[SurfaceDifference], changes: list[Any]
+) -> frozenset[str]:
+    """Added version-stamped typedefs a ``typedef_version_sentinel`` rotation
+    already reports -- typedef-map entries only: the finding names only the
+    removed sentinel, but the
+    rotation it records is both halves -- the same pairing
+    ``compare.typedef_additions`` uses to withhold ``typedef_added``."""
+    rotated = [
+        str(c.symbol)
+        for c in changes
+        if _kind_value(c) == "typedef_version_sentinel" and c.symbol
+    ]
+    if not rotated:
+        return frozenset()
+    out: set[str] = set()
+    for diff in differences:
+        entry = _typedef_map_entry(diff)
+        if entry is None or diff.old is not None:
+            continue
+        name = entry[1]
+        bare = name.rsplit("::", 1)[-1]
+        if any(
+            TYPEDEF_VERSION_STAMP.confirmed(gone, (gone, frozenset({bare})))
+            for gone in rotated
+        ):
+            out.add(name)
+    return frozenset(out)
 
 
 def classify_coverage(
@@ -541,10 +652,16 @@ def classify_coverage(
     record_keys = keys_of(record_finding_names(change_list))
     ctor_owner_keys = keys_of(o for o in (synthetic_ctor_owner(n) for n in named) if o)
     specialization_keys = keys_of(uninstantiated_specializations or ())
+    nonpublic_keys = keys_of(nonpublic_types or ())
     kinds = frozenset(_kind_value(c) for c in change_list)
+    diff_list = list(differences)
+    successors = _sentinel_successors(diff_list, change_list)
     out: list[Coverage] = []
-    for diff in differences:
-        if entity_names(diff) & named or any(
+    for diff in diff_list:
+        entry = _typedef_map_entry(diff) if successors else None
+        if (
+            entity_names(diff) & named or (entry is not None and entry[1] in successors)
+        ) or any(
             key_matches(k, named_keys)
             for k in (*entity_keys(diff), *_type_spelling_keys(diff))
         ):
@@ -562,6 +679,7 @@ def classify_coverage(
                 typedef_surface=typedef_surface,
                 nonpublic_types=nonpublic_types,
                 specialization_keys=specialization_keys,
+                nonpublic_keys=nonpublic_keys,
             )
             out.append(Coverage(diff, "scope" if reason else None, reason))
             continue
