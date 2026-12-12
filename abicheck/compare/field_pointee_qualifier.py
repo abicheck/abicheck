@@ -31,18 +31,17 @@ manufacture a qualifier change from a tool upgrade.
 
 from __future__ import annotations
 
-from functools import lru_cache
-
 from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.execution_cache import memoized
 from ..model.identity import EntityId
 from .parameter_facts import _pointee_qualifier_delta
 
 __all__ = ["field_pointee_qualifier_change", "field_pointee_qualifier_changed"]
 
 
-@lru_cache(maxsize=4096)
+@memoized(maxsize=4096)
 def field_pointee_qualifier_changed(old_type: str, new_type: str) -> bool:
     """True when two field type spellings share their indirection depth and
     differ only in a cv-qualifier on a pointed-to/referenced level."""
