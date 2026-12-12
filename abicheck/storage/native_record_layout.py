@@ -14,6 +14,8 @@ from ..model.native_record_layout import (
 )
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
+__all__ = ["NATIVE_RECORD_LAYOUT"]
+
 
 def _pairs(rows: Any, *, optional_name: bool = False) -> tuple[tuple[Any, int], ...]:
     if not isinstance(rows, (list, tuple)):
