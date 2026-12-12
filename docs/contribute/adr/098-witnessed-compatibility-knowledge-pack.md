@@ -454,5 +454,15 @@ into a build failure, not a silent no-op.
    differs from the committed observation, fails it. It runs on changes to
    the probes, the receipt or the lock, and weekly.
 
+   *Plain `char` signedness (after slice 6).* `knowledge_witness` gained a
+   value probe, which prints an integer expression at run time, for effects
+   that keep every size. Rule `abi.funsigned-char.char-sign` cites probe
+   `funsigned-char`: `(char)-1 < 0` is 1 by default and 0 under
+   `-funsigned-char` on all eleven compilers. It predicts
+   `CHAR_SIGNEDNESS_CHANGED` from build data (`char_signedness`) or from the
+   `<char>` producer finding, whose label names the flag. When only the
+   plain-`char` DWARF encodings differ and neither side spells the flag, the
+   finding stands but no prediction is made.
+
 Each slice follows "Finish the workflow": it is wired through `compare` and the
 rendered report, with stored-snapshot operands, before it is claimed.

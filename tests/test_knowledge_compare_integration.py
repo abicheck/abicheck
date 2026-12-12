@@ -151,6 +151,22 @@ def _enum_build(tmp: Path, name: str, flags: list[str]) -> Path:
             "-fpack-struct=1",
             {"TYPE_SIZE_CHANGED"},
         ),
+        (
+            [],
+            ["-funsigned-char"],
+            "abi.funsigned-char.char-sign",
+            None,
+            "-funsigned-char",
+            {"CHAR_SIGNEDNESS_CHANGED"},
+        ),
+        (
+            ["-funsigned-char"],
+            ["-fsigned-char"],
+            "abi.funsigned-char.char-sign",
+            "-funsigned-char",
+            "-fsigned-char",
+            {"CHAR_SIGNEDNESS_CHANGED"},
+        ),
     ],
 )
 def test_a_flag_change_the_producer_recorded_is_predicted_without_build_data(
@@ -160,7 +176,8 @@ def test_a_flag_change_the_producer_recorded_is_predicted_without_build_data(
     comparison, with no build data, predicts from them. The oracle is the
     flags the test compiled with, and the source's layout: `Cfg` holds
     unfixed enums before an `int` (``-fshort-enums`` shrinks it) and `Pk` a
-    `char` before an `int` (``-fpack-struct`` drops its padding)."""
+    `char` before an `int` (``-fpack-struct`` drops its padding, and
+    ``-funsigned-char`` flips the plain `char`'s DWARF encoding)."""
     old_so = _enum_build(tmp_path, "old", old_flags)
     new_so = _enum_build(tmp_path, "new", new_flags)
     report_path = tmp_path / "r.json"

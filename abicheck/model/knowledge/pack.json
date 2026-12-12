@@ -1,6 +1,110 @@
 {
-  "pack_digest": "d68de9bcb596e420",
+  "pack_digest": "2ddf72a446cf48f3",
   "rules": [
+    {
+      "conditions": {
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ]
+      },
+      "id": "abi.funsigned-char.char-sign",
+      "observable_at": [
+        "{B,D}",
+        "{B,BD}"
+      ],
+      "oracle": {
+        "consumer_outcome": "runtime_divergence",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "funsigned-char",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "funsigned-char",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "funsigned-char",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "funsigned-char",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "funsigned-char",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "funsigned-char",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "funsigned-char",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "funsigned-char",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "funsigned-char",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "funsigned-char",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "funsigned-char",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          }
+        ]
+      },
+      "predicts": [
+        "CHAR_SIGNEDNESS_CHANGED"
+      ],
+      "remedy": "Keep -funsigned-char/-fsigned-char identical across releases and consumers, or spell signed char/unsigned char (or int8_t/uint8_t) in the public API instead of plain char.",
+      "trigger": {
+        "flag_delta": {
+          "build_options": [
+            "char_signedness"
+          ],
+          "flag": "-funsigned-char",
+          "spellings": [
+            "-funsigned-char",
+            "-fsigned-char"
+          ]
+        }
+      }
+    },
     {
       "conditions": {
         "compiler": [

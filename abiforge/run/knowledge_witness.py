@@ -82,6 +82,22 @@ class SizeProbe:
     cxx: bool = False
 
 
+_VALUE_MAIN = '#include <stdio.h>\n{decl}\nint main(void) {{ printf("%d", (int)({expr})); return 0; }}\n'
+
+
+@dataclass(frozen=True)
+class ValueProbe:
+    """The integer value of *expr* at run time, with and without *flags*.
+
+    For effects that keep every size but change a value, such as the
+    signedness of plain ``char``."""
+
+    id: str
+    flags: tuple[str, ...]
+    decl: str
+    expr: str
+
+
 @dataclass(frozen=True)
 class MangleProbe:
     """The C++ symbols a translation unit exports with and without *flags*."""
@@ -102,7 +118,7 @@ class ExportProbe:
     marker: str
 
 
-Probe = SizeProbe | MangleProbe | ExportProbe
+Probe = SizeProbe | ValueProbe | MangleProbe | ExportProbe
 
 #: libstdc++ templates probed under ``-D_GLIBCXX_DEBUG``, with the header
 #: and a spelling of one specialization. ``string`` and ``array`` are probed
@@ -177,6 +193,12 @@ PROBES: tuple[Probe, ...] = (
         "typedef int v4si __attribute__((vector_size(16)));\nvoid probe(v4si) {}\n",
         "U8__vector",
     ),
+    ValueProbe(
+        "funsigned-char",
+        ("-funsigned-char",),
+        "",
+        "(char)-1 < 0",
+    ),
     *(
         SizeProbe(
             f"glibcxx-debug-{name}",
@@ -200,6 +222,16 @@ def _sizeof(cc: str, probe: SizeProbe, flags: tuple[str, ...], work: Path) -> in
     src = work / ("probe.cc" if probe.cxx else "probe.c")
     src.write_text(
         _SIZEOF_MAIN.format(decl=probe.decl, expr=probe.expr), encoding="utf-8"
+    )
+    exe = work / "probe"
+    _run([cc, *flags, "-o", str(exe), str(src)], work)
+    return int(_run([str(exe)], work))
+
+
+def _value(cc: str, probe: ValueProbe, flags: tuple[str, ...], work: Path) -> int:
+    src = work / "probe.c"
+    src.write_text(
+        _VALUE_MAIN.format(decl=probe.decl, expr=probe.expr), encoding="utf-8"
     )
     exe = work / "probe"
     _run([cc, *flags, "-o", str(exe), str(src)], work)
@@ -232,6 +264,8 @@ def _measure(
     cc, cxx = compiler.cc, compiler.cxx
     if isinstance(probe, SizeProbe):
         return _sizeof(cxx if probe.cxx else cc, probe, flags, work)
+    if isinstance(probe, ValueProbe):
+        return _value(cc, probe, flags, work)
     if isinstance(probe, ExportProbe):
         return _exports(cc, probe, flags, work)
     return _symbols(cxx, probe, flags, work)
