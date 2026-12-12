@@ -102,6 +102,7 @@ __all__ = [
     "POST_MANIFEST_CONFIG_KEY",
     "note_untrusted_contract_unresolved",
     "compare_acknowledgments_for",
+    "note_release_route_config",
     "note_unapplied_post_manifest",
     "post_manifest_allowlist_for",
     "release_acknowledgment_inputs",
@@ -158,6 +159,21 @@ def note_untrusted_contract_unresolved(
             "applied: a discovered config is not trusted to relax the contract "
             "gate. Name the config with --config to apply it."
         )
+
+
+def note_release_route_config(
+    project_cfg: object, cfg_path: Path | None, *, config_explicit: bool, notify: Notify
+) -> None:
+    """The directory/package route's notes on the ``contract:`` block."""
+    note_unapplied_post_manifest(
+        project_cfg,
+        route="a directory/package comparison",
+        reason="the per-library fan-out has no contract-overlay channel",
+        notify=notify,
+    )
+    note_untrusted_contract_unresolved(
+        project_cfg, cfg_path, config_explicit=config_explicit, notify=notify
+    )
 
 
 def post_manifest_allowlist_for(

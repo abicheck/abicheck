@@ -74,7 +74,7 @@ from .report.report_modes import normalize_report_mode
 from .serialization import run_scoped_digest_cache
 from .workflows.compare.configuration import resolve_required_symbol_policy
 from .workflows.compare.project_inputs import (
-    note_unapplied_post_manifest,
+    note_release_route_config,
     release_acknowledgment_inputs,
 )
 from .workflows.compare.use_case_attribution import (
@@ -381,11 +381,8 @@ def run_compare(
             use_cases_manifest=use_cases_manifest,
             pdb_path=pdb_path,
         )
-        note_unapplied_post_manifest(
-            project_cfg,
-            route="a directory/package comparison",
-            reason="the per-library fan-out has no contract-overlay channel",
-            notify=_echo_err,
+        note_release_route_config(
+            project_cfg, cfg_path, config_explicit=config is not None, notify=_echo_err
         )
         # A dry run exits before dispatch. Check the same release-only view
         # restrictions here so it cannot approve an invalid live invocation.

@@ -80,3 +80,77 @@ def test_set_override_is_refused() -> None:
 
     with pytest.raises(ConfigOverrideError, match="only from a config named"):
         validated_config_overrides({"contract.unresolved": "warn"}, KEY_TABLE)
+
+
+def _two_disagreeing_contract_packs(tmp_path: Path) -> tuple[str, str]:
+    from _compat_eval_fixtures import write_pack
+
+    a = write_pack(
+        tmp_path / "a.yml",
+        pack_id="a",
+        kind="contract",
+        assignments="contract.unresolved: warn\n",
+    )
+    b = write_pack(
+        tmp_path / "b.yml",
+        pack_id="b",
+        kind="contract",
+        assignments="contract.unresolved: not_checkable\n",
+    )
+    return str(a), str(b)
+
+
+@pytest.mark.parametrize(
+    ("project_value", "conflicts"), [("warn", False), (None, True)]
+)
+def test_trusted_project_value_settles_a_pack_conflict(
+    tmp_path: Path, project_value: str | None, conflicts: bool
+) -> None:
+    from abicheck.compatibility_evaluation_frontend import (
+        ExplicitCompatibilityInputs,
+        resolve_compatibility_evaluation_config,
+    )
+    from abicheck.compatibility_evaluation_resolver import PackConflictError
+
+    explicit = ExplicitCompatibilityInputs(
+        pack_paths=_two_disagreeing_contract_packs(tmp_path)
+    )
+    cfg = BuildConfig.from_dict(
+        {"contract": {"unresolved": project_value}} if project_value else {}
+    )
+    project = ProjectCompatibilityInputs.from_build_config(cfg, trusted=True)
+    if conflicts:
+        with pytest.raises(PackConflictError):
+            resolve_compatibility_evaluation_config(explicit=explicit, project=project)
+    else:
+        resolved = resolve_compatibility_evaluation_config(
+            explicit=explicit, project=project
+        )
+        assert resolved.contract.unresolved == "warn"
+        assert (
+            resolved.provenance["contract.unresolved"].source_kind == "project_config"
+        )
+
+
+def test_action_overlay_strips_discovered_contract_unresolved(capsys) -> None:
+    from abicheck.action_config_overlay import strip_untrusted_execution_keys
+
+    base = {"contract": {"unresolved": "warn", "overlays": {"other": 1}}}
+    out = strip_untrusted_execution_keys(base)
+    assert out["contract"] == {"overlays": {"other": 1}}
+    assert base["contract"]["unresolved"] == "warn"  # input not mutated
+    assert "contract.unresolved was dropped" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("explicit", "noted"), [(False, True), (True, False)])
+def test_release_route_notes_discovered_contract_unresolved(
+    explicit: bool, noted: bool
+) -> None:
+    from abicheck.workflows.compare.project_inputs import note_release_route_config
+
+    notes: list[str] = []
+    cfg = BuildConfig.from_dict({"contract": {"unresolved": "warn"}})
+    note_release_route_config(
+        cfg, Path(".abicheck.yml"), config_explicit=explicit, notify=notes.append
+    )
+    assert any("contract.unresolved is not applied" in n for n in notes) is noted

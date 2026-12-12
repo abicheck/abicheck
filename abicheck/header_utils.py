@@ -39,12 +39,12 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ._compiler_options import split_gcc_options
-from .model.vendored_include_roots import INCLUDE_ROOT_NAMES, vendored_roots_under
+from .extract.vendored_include_roots import vendored_roots_under
+from .model.vendored_include_roots import INCLUDE_ROOT_NAMES as _INCLUDE_ROOT_NAMES
 
 #: Conventional include-root names. A ``-H`` umbrella under one (``include/
 #: oneapi/tbb.h``) includes relative to that root (``"oneapi/tbb/..."``), so the
 #: root -- not the file's immediate parent -- must be on the search path.
-_INCLUDE_ROOT_NAMES = INCLUDE_ROOT_NAMES
 
 #: Recognised C/C++ header file suffixes for directory ``-H`` *expansion*
 #: (``dry_run_estimate``). Deliberately conservative — these become standalone

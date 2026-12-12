@@ -97,6 +97,7 @@ from ..extract.declaration_provenance import (
     classify_origin,
     split_include_roots,
 )
+from ..extract.vendored_include_roots import with_vendored_roots
 from ..fact_provenance import func_fact_key, var_fact_key
 from ..model import AbiSnapshot, ScopeOrigin, resolved_fact_value
 from ..model.graph_entity_identity import (
@@ -119,7 +120,6 @@ from ..model.source_graph_coverage import (
     HEADER_DECLARATIONS_PASS,
     HEADER_INCLUDE_GRAPH_PASS as _HEADER_INCLUDE_GRAPH_PASS,
 )
-from ..model.vendored_include_roots import with_vendored_roots
 from .header_graph_ast_projection import (
     _PROVENANCE,
     HEADER_TYPE_GRAPH_PASS,

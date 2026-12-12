@@ -52,7 +52,6 @@ from ..model.surface_facts import (
     is_export_table_only_record,
     public_header_contract_fact,
 )
-from ..model.vendored_include_roots import with_vendored_roots
 from ..model.vocabulary import NON_PUBLIC_ORIGINS
 from .path_aliases import (
     absolutize_header_root,
@@ -70,6 +69,7 @@ from .system_header_layout import (  # noqa: F401 -- _TARGET_TRIPLE_RE re-read b
     _cross_sysroot_includes,
     _looks_like_multiarch_component,
 )
+from .vendored_include_roots import with_vendored_roots
 
 # Private spellings kept from before ``extract.path_aliases`` owned them, so
 # no call site or test moves; new code imports from the owner.

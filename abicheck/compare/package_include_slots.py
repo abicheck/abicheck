@@ -74,9 +74,12 @@ def package_slot_token(path: Path, owned_roots: Sequence[Path]) -> str | None:
     *owned_roots* are the include roots that own a declared header. *path*
     is package-shipped when it lies strictly inside one of them.
     """
-    if any(_is_strictly_inside(path, root) for root in owned_roots):
-        return PACKAGE_SLOT_PREFIX + package_root_name(path)
-    return None
+    if not any(_is_strictly_inside(path, root) for root in owned_roots):
+        return None
+    name = package_root_name(path)
+    # A name the gate cannot carry (``vendor:compat``) keeps the content-hashed
+    # external token rather than emitting a slot every comparison refuses.
+    return PACKAGE_SLOT_PREFIX + name if is_package_slot_payload(name) else None
 
 
 def is_package_slot_payload(payload: str) -> bool:

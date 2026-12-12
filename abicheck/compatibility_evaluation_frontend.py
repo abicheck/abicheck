@@ -780,10 +780,13 @@ def resolve_compatibility_evaluation_config(
     # and what a front end treats as shadowing cannot drift apart.
     if policy_file_pins_internal_namespaces(explicit.policy_file):
         pinned_contract[INTERNAL_NAMESPACES_FIELD] = _STATED_ELSEWHERE
-    # No `gate.exit_code_scheme` pinning any more (CLI cleanup phase two PR
-    # G2): the manual algorithm selector is not a pack-assignable field at
-    # all (`compatibility_evaluation_wiring.GATE_PACK_FIELD_ROUTES`), so
-    # there is nothing for a pack to conflict about here.
+    for pinned_field, stated in (
+        (CONTRACT_UNRESOLVED_FIELD, project and project.contract_unresolved),
+        (CONTRACT_OVERLAYS_FIELD, project and project.contract_overlays),
+    ):
+        if stated:  # a trusted project value settles a pack-vs-pack dispute
+            pinned_contract[pinned_field] = _STATED_ELSEWHERE
+    # No `gate.exit_code_scheme` pin: it is not pack-assignable at all.
     pinned_gate: dict[str, Hashable] = {}
     # A stated preset owns *every* category it expands into, so those fields
     # are exempt too: without this, two gate packs disagreeing about a

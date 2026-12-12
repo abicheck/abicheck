@@ -278,7 +278,7 @@
     },
     {
       "path": "abicheck/cli_compare_helpers.py",
-      "baseline_lines": 835,
+      "baseline_lines": 832,
       "target": "workflows-or-frontends",
       "rule": "no_growth",
       "disposition": "migrate",

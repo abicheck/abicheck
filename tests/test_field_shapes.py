@@ -33,7 +33,7 @@ from _field_shapes import CORPUS, SOURCE_FILES
 from click.testing import CliRunner
 
 from abicheck.cli import main
-from abicheck.model.vendored_include_roots import vendored_child_roots
+from abicheck.extract.vendored_include_roots import vendored_child_roots
 
 SHAPES = sorted(p.name for p in CORPUS.iterdir() if (p / "ground_truth.json").is_file())
 

@@ -21,11 +21,9 @@ from abicheck.compare.package_include_slots import (
     is_package_slot_payload,
     package_slot_token,
 )
+from abicheck.extract.vendored_include_roots import vendored_child_roots
 from abicheck.header_utils import _implicit_header_includes
-from abicheck.model.vendored_include_roots import (
-    vendored_child_roots,
-    vendored_root_name,
-)
+from abicheck.model.vendored_include_roots import vendored_root_name
 
 
 @pytest.mark.parametrize(
@@ -149,7 +147,7 @@ def test_vendored_declarations_are_not_private(
         classify_origin,
         split_include_roots,
     )
-    from abicheck.model.vendored_include_roots import with_vendored_roots
+    from abicheck.extract.vendored_include_roots import with_vendored_roots
 
     _tree(tmp_path, ["include/svs/api.h", "include/eve-1.0/eve/wide.h"])
     public_dirs = [tmp_path / "include" / "svs"]
@@ -168,7 +166,7 @@ def test_vendored_declarations_are_not_private(
 
 
 def test_with_vendored_roots_keeps_explicit_dirs_first(tmp_path: Path) -> None:
-    from abicheck.model.vendored_include_roots import with_vendored_roots
+    from abicheck.extract.vendored_include_roots import with_vendored_roots
 
     _tree(tmp_path, ["include/svs/api.h", "include/eve-1.0/eve/wide.h"])
     vendored = (tmp_path / "include" / "eve-1.0").resolve()
@@ -179,3 +177,65 @@ def test_with_vendored_roots_keeps_explicit_dirs_first(tmp_path: Path) -> None:
     ]
     # an explicit -I of the same root is not repeated
     assert with_vendored_roots([vendored], [tmp_path / "include" / "svs"]) == [vendored]
+
+
+class TestDropOneSidedPackageSlotsContract:
+    """``drop_one_sided_package_slots`` stated as invariants over every
+    sequence of up to three tokens from a small alphabet (exhaustive)."""
+
+    ALPHABET = ("pkg:eve", "pkg:fmt", "ext:" + "a" * 64, "hdrs:<single-header>")
+
+    @classmethod
+    def _sequences(cls) -> list[tuple[str, ...]]:
+        from itertools import product
+
+        return [seq for n in range(4) for seq in product(cls.ALPHABET, repeat=n)]
+
+    @staticmethod
+    def _non_pkg(seq: list[str] | tuple[str, ...]) -> list[str]:
+        return [t for t in seq if not t.startswith("pkg:")]
+
+    @staticmethod
+    def _oracle_pkg_count(old: tuple[str, ...], new: tuple[str, ...], t: str) -> int:
+        return min(old.count(t), new.count(t))
+
+    def test_invariants(self) -> None:
+        seqs = self._sequences()
+        for old in seqs:
+            for new in seqs:
+                kept_old, kept_new = drop_one_sided_package_slots(old, new)
+                # non-package tokens survive untouched, in order
+                assert self._non_pkg(kept_old) == self._non_pkg(old)
+                assert self._non_pkg(kept_new) == self._non_pkg(new)
+                # each package token survives exactly min(old, new) times
+                for t in ("pkg:eve", "pkg:fmt"):
+                    want = self._oracle_pkg_count(old, new, t)
+                    assert kept_old.count(t) == want
+                    assert kept_new.count(t) == want
+                # kept tokens are a subsequence of the input
+                it = iter(old)
+                assert all(any(x == y for y in it) for x in kept_old)
+                # symmetry and idempotence
+                assert drop_one_sided_package_slots(new, old) == (kept_new, kept_old)
+                assert drop_one_sided_package_slots(kept_old, kept_new) == (
+                    kept_old,
+                    kept_new,
+                )
+
+
+def test_unsupported_package_name_keeps_the_external_token(tmp_path: Path) -> None:
+    owned = tmp_path / "include"
+    assert package_slot_token(owned / "vendor:compat", [owned]) is None
+
+
+def test_with_vendored_roots_follows_the_lexical_include_ancestor(
+    tmp_path: Path,
+) -> None:
+    from abicheck.extract.vendored_include_roots import with_vendored_roots
+
+    # pkg/include/svs is a symlink to elsewhere/svs: resolving it alone loses
+    # the lexical pkg/include ancestor that holds the vendored root.
+    _tree(tmp_path, ["elsewhere/svs/api.h", "pkg/include/eve-1.0/eve/wide.h"])
+    (tmp_path / "pkg" / "include" / "svs").symlink_to(tmp_path / "elsewhere" / "svs")
+    got = with_vendored_roots(None, [tmp_path / "pkg" / "include" / "svs"])
+    assert [p.name for p in got] == ["eve-1.0"]

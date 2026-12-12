@@ -383,7 +383,8 @@ contract:
 
 Like the overlays below, it **applies only from a config named with
 `--config`**: it relaxes a gate, so a discovered `.abicheck.yml` (one a pull
-request can edit) is noted on stderr and not applied. An explicit
+request can edit) is noted on stderr and not applied, and the composite
+Action drops it from a discovered config. An explicit
 `--policy-file` or pack value of the field conflicts with it the same way two
 configuration layers do.
 
