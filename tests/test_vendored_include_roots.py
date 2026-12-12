@@ -110,8 +110,14 @@ def _seq(*slots: str) -> str:
         # a version bump keeps the name: identical tokens
         (_seq(H, "pkg:eve"), _seq(H, "pkg:eve"), True),
         # environment roots still refuse
-        (_seq(H), _seq(H, "ext:" + "a" * 64), False),
-        (_seq(H, "ext:" + "1" * 64), _seq(H, "ext:" + "2" * 64), False),
+        (_seq(H), _seq(H, "ext:sha256:" + "a" * 64), False),
+        # a valid, unchanged external root beside a one-sided vendored root
+        (
+            _seq(H, "ext:sha256:" + "a" * 64),
+            _seq(H, "ext:sha256:" + "a" * 64, "pkg:eve"),
+            True,
+        ),
+        (_seq(H, "ext:sha256:" + "1" * 64), _seq(H, "ext:sha256:" + "2" * 64), False),
         # malformed package slot refuses
         (_seq(H), _seq(H, "pkg:a/b"), False),
         (_seq(H), _seq(H, "pkg:"), False),
@@ -122,11 +128,11 @@ def test_include_sequence_package_slot_carve_out(old: str, new: str, ok: bool) -
 
 
 def test_drop_one_sided_package_slots_keeps_shared_multiplicity() -> None:
-    old = [H, "pkg:eve", "pkg:eve", "ext:" + "1" * 64]
-    new = [H, "pkg:eve", "ext:" + "1" * 64, "pkg:fmt"]
+    old = [H, "pkg:eve", "pkg:eve", "ext:sha256:" + "1" * 64]
+    new = [H, "pkg:eve", "ext:sha256:" + "1" * 64, "pkg:fmt"]
     assert drop_one_sided_package_slots(old, new) == (
-        [H, "pkg:eve", "ext:" + "1" * 64],
-        [H, "pkg:eve", "ext:" + "1" * 64],
+        [H, "pkg:eve", "ext:sha256:" + "1" * 64],
+        [H, "pkg:eve", "ext:sha256:" + "1" * 64],
     )
 
 
@@ -183,7 +189,7 @@ class TestDropOneSidedPackageSlotsContract:
     """``drop_one_sided_package_slots`` stated as invariants over every
     sequence of up to three tokens from a small alphabet (exhaustive)."""
 
-    ALPHABET = ("pkg:eve", "pkg:fmt", "ext:" + "a" * 64, "hdrs:<single-header>")
+    ALPHABET = ("pkg:eve", "pkg:fmt", "ext:sha256:" + "a" * 64, "hdrs:<single-header>")
 
     @classmethod
     def _sequences(cls) -> list[tuple[str, ...]]:
