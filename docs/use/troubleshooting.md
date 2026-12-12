@@ -54,6 +54,13 @@ If castxml runs but reports parse errors or an empty surface, the inputs usually
 don't match the build environment of the analyzed `.so`:
 
 - Pass the same include dirs the library was built with: `-I include/ -I deps/include/`.
+  A vendored dependency installed under a versioned directory beside the
+  library's own headers (`include/eve-2023.2.15/eve/...`) is found without
+  `-I`: abicheck adds each versioned child of an inferred `include/` root
+  whose entries are all directories. A release that gains, drops or
+  re-versions such a vendored root still compares; it is not reported as an
+  incomparable include configuration. A root from outside the package (a
+  system or toolchain prefix) present on one side only still is.
 - Pass the same preprocessor macros with `-D` (repeatable, and applied
   to both sides of a `compare`): `-DFEATURE_X=1 -DNDEBUG`. For a stable
   project/CI contract, record them in `.abicheck.yml` instead — see

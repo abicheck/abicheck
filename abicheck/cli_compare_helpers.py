@@ -74,7 +74,7 @@ from .report.report_modes import normalize_report_mode
 from .serialization import run_scoped_digest_cache
 from .workflows.compare.configuration import resolve_required_symbol_policy
 from .workflows.compare.project_inputs import (
-    note_unapplied_post_manifest,
+    note_release_route_config,
     release_acknowledgment_inputs,
 )
 from .workflows.compare.use_case_attribution import (
@@ -96,14 +96,12 @@ if TYPE_CHECKING:
     from .model.consumer_spec import ConsumerAppInput
 
 
-# Plan slice 7m: ``_reject_incoherent_compare_flags`` is gone. Both rules it
-# enforced -- a dry run asked to write a report, and two reports aimed at one
-# file -- are now properties of the one export request, checked by
-# ``frontends.cli.options.export`` while the operand is parsed: collision
-# detection runs across *every* target rather than only between the primary
-# and the repeats of one flag, and ``reject_dry_run_with_exports`` covers the
-# dry run at ``compare``'s own callback boundary. Two flags with two grammars
-# needed a coherence check between them; one grammar does not.
+# Plan slice 7m: ``_reject_incoherent_compare_flags`` is gone. Its two rules
+# (a dry run asked to write a report; two reports aimed at one file) are now
+# properties of the one export request, checked by
+# ``frontends.cli.options.export`` while the operand is parsed, across *every*
+# target; ``reject_dry_run_with_exports`` covers the dry run at ``compare``'s
+# own callback boundary.
 
 
 @run_scoped_digest_cache
@@ -383,11 +381,8 @@ def run_compare(
             use_cases_manifest=use_cases_manifest,
             pdb_path=pdb_path,
         )
-        note_unapplied_post_manifest(
-            project_cfg,
-            route="a directory/package comparison",
-            reason="the per-library fan-out has no contract-overlay channel",
-            notify=_echo_err,
+        note_release_route_config(
+            project_cfg, cfg_path, config_explicit=config is not None, notify=_echo_err
         )
         # A dry run exits before dispatch. Check the same release-only view
         # restrictions here so it cannot approve an invalid live invocation.
@@ -414,6 +409,7 @@ def run_compare(
             contract_evaluation=contract_evaluation,
             project_cfg=project_cfg,
             project_path=cfg_path,
+            project_trusted=config is not None,
             project_sha256=cfg_sha,
             policy_option=policy_selected_by,
             policy_path=policy_selected_path,

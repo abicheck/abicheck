@@ -33,6 +33,7 @@ from _field_shapes import CORPUS, SOURCE_FILES
 from click.testing import CliRunner
 
 from abicheck.cli import main
+from abicheck.extract.vendored_include_roots import vendored_child_roots
 
 SHAPES = sorted(p.name for p in CORPUS.iterdir() if (p / "ground_truth.json").is_file())
 
@@ -99,7 +100,8 @@ def test_ground_truth_is_well_formed(shape: str) -> None:
 def test_every_corpus_side_file_is_consumed_by_the_runner() -> None:
     """Each file under ``<shape>/v*/`` is one the runner builds or parses:
     a shape with a ground truth, side ``v1``/``v2``, file ``api.h``/``api.cpp``
-    -- or, for a ``header_dir`` shape, any file in that parsed directory."""
+    -- or, for a ``header_dir`` shape, any file in that parsed directory or
+    in a vendored root its inferred include root adds (``eve-1.0/eve/...``)."""
     consumed = {
         CORPUS / shape / side / name
         for shape in SHAPES
@@ -109,7 +111,10 @@ def test_every_corpus_side_file_is_consumed_by_the_runner() -> None:
     for shape in SHAPES:
         if header_dir := _truth(shape).get("header_dir"):
             for side in ("v1", "v2"):
-                consumed |= set((CORPUS / shape / side / header_dir).iterdir())
+                parsed = CORPUS / shape / side / header_dir
+                consumed |= set(parsed.iterdir())
+                for root in vendored_child_roots(parsed.parent):
+                    consumed |= {p for p in root.rglob("*") if p.is_file()}
     present = {p for p in CORPUS.glob("*/v*/**/*") if p.is_file()}
     assert present, "corpus has no side files"
     assert present <= consumed, sorted(str(p) for p in present - consumed)
