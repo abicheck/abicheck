@@ -417,23 +417,40 @@ def _compare_snapshots(old: Path, new: Path, report: Path, *extra: str) -> int:
     return result.exit_code
 
 
-def _without_inline_reach(snapshot: Path, dest: Path) -> Path:
+#: Ablation mode -> the scope note a run that reads cleaner must state.
+_ABLATION_NOTES = {
+    "missing": "inline-reach-not-collected",
+    "partial": "inline-reach-partial",
+}
+
+
+def _ablate_inline_reach(snapshot: Path, dest: Path, mode: str) -> Path:
+    """*snapshot* with its inline-reach fact removed (``missing``) or
+    replaced by a partial collection that resolved nothing (``partial``)."""
     doc = json.loads(snapshot.read_text())
-    doc["sections"]["declarations"]["extensions"].pop("abicheck.cxx_inline_reach")
+    extensions = doc["sections"]["declarations"]["extensions"]
+    if mode == "missing":
+        extensions.pop("abicheck.cxx_inline_reach")
+    else:
+        extensions["abicheck.cxx_inline_reach"] = {
+            "reached": {},
+            "unresolved": ["detail::ops<T>::apply"],
+        }
     dest.write_text(json.dumps(doc))
     return dest
 
 
+@pytest.mark.parametrize("mode", sorted(_ABLATION_NOTES))
 @pytest.mark.parametrize("ablated", ["old", "new", "both"])
 @pytest.mark.parametrize(
     "shape", ["dependent_member_of_internal_template", _CORPUS_SHAPE]
 )
 def test_removing_inline_reach_from_a_side_never_adds_a_break(
-    tmp_path: Path, shape: str, ablated: str
+    tmp_path: Path, shape: str, ablated: str, mode: str
 ) -> None:
-    """F1 on a real pair: without the fact on one side (or both), every
-    gating finding is one the full-evidence run also gates, and a run that
-    reads cleaner than the full one states the evidence gap."""
+    """F1 on a real pair: with the fact missing or partial on one side (or
+    both), every gating finding is one the full-evidence run also gates, and
+    a run that reads cleaner than the full one states the evidence gap."""
     _need("g++", "clang++")
     sides, _ = _shape(shape, tmp_path)
     old, new = (_dump(sides[s], "clang") for s in ("v1", "v2"))
@@ -441,15 +458,15 @@ def test_removing_inline_reach_from_a_side_never_adds_a_break(
     full_exit = _compare_snapshots(old, new, full_report)
     assert full_exit == 4
     if ablated in ("old", "both"):
-        old = _without_inline_reach(old, tmp_path / "old-ablated.json")
+        old = _ablate_inline_reach(old, tmp_path / "old-ablated.json", mode)
     if ablated in ("new", "both"):
-        new = _without_inline_reach(new, tmp_path / "new-ablated.json")
+        new = _ablate_inline_reach(new, tmp_path / "new-ablated.json", mode)
     report = tmp_path / "ablated.json"
     exit_code = _compare_snapshots(old, new, report)
     full, doc = json.loads(full_report.read_text()), json.loads(report.read_text())
     assert _gating(doc) <= _gating(full)
     if exit_code < full_exit:
-        assert "inline-reach-not-collected" in doc["surface_scope"]["notes"]
+        assert _ABLATION_NOTES[mode] in doc["surface_scope"]["notes"]
         assert doc["surface_scope"]["confidence"] == "reduced"
 
 
