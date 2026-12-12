@@ -42,6 +42,7 @@ from .compare.variables import (
 )
 from .diff_helpers import make_change
 from .model import AbiSnapshot, AccessLevel, Function, Variable
+from .model.cc_attributes import header_default_callback_abi
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
 from .model.semantic_ir_variable_payload import variable_canonical_entity
@@ -261,6 +262,10 @@ def _check_variable(
         new_entity,
         entity_id=entity_id,
         cv_facts_reliable=cv_facts_reliable,
+        default_callback_abis=(
+            old_index.default_callback_abi,
+            new_index.default_callback_abi,
+        ),
     )
     if not any(change.kind == ChangeKind.VAR_TYPE_CHANGED for change in type_changes):
         type_changes += variable_aggregate_changes(mangled, v_old, v_new)
@@ -284,4 +289,8 @@ def variable_type_index_for(
     placement = memoized(
         "variable_placement_bits", snap, None, lambda: placement_bits(snap)
     )
-    return replace(index, placement=placement)
+    return replace(
+        index,
+        placement=placement,
+        default_callback_abi=header_default_callback_abi(snap),
+    )

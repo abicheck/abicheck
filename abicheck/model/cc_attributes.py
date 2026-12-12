@@ -28,6 +28,12 @@ change) -- the same shared-leaf shape ``qualified_name_segments.py`` and
 
 from __future__ import annotations
 
+import re
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .snapshot import AbiSnapshot
+
 #: Calling-convention attribute base names. When one of these flips inside
 #: ``contract_attributes`` it is a parameter-passing change, not a semantic
 #: contract change, so ``diff_symbols.py`` routes it to the existing
@@ -93,3 +99,34 @@ def function_type_text(
     if pointer:
         return f"{return_name} (*){suffix}"
     return f"{return_name} {suffix}"
+
+
+def header_default_callback_abi(snap: AbiSnapshot) -> str | None:
+    """Use the header compiler's effective target and explicit ABI options."""
+    if snap.ast_producer not in {"castxml", "clang"}:
+        return None
+    target = (snap.ast_toolchain or {}).get("target_triple_effective", "").split("-")
+    if target[0] not in {"x86_64", "amd64"} or "linux" not in target:
+        return None
+    # An explicit C ABI override or an indirect compiler configuration may
+    # select another default even when the architecture stays the same.
+    overrides = (
+        "-mabi",
+        "-fdefault-calling-conv",
+        "-Xclang",
+        "-Xarch",
+        "--config",
+        "@",
+        "-specs",
+        "--specs",
+    )
+    if any(arg.startswith(overrides) for arg in snap.ast_compile_args):
+        return None
+    return "sysv_abi"
+
+
+def without_default_callback_abi(spelling: str, convention: str) -> str:
+    """A trailing explicit default on a function pointer preserves its ABI."""
+    if re.search(r"\(\s*\*", spelling):
+        return spelling.removesuffix(f" __attribute__(({convention}))")
+    return spelling

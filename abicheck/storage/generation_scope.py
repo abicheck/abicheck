@@ -80,6 +80,7 @@ EXTRACTOR_ROOT_GLOBS: tuple[str, ...] = (
 #: ``-H`` directory expansion decides which headers are parsed and in what order.
 EXTRACTOR_EXTRA_FILES: tuple[str, ...] = (
     "model/arithmetic_type_spellings.py",
+    "model/c_typeof.py",
     "header_utils.py",
     # The native GCC plugin's source: it decides which facts that backend
     # records, as much as the Python projection does.

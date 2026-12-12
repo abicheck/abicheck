@@ -30,6 +30,7 @@ from typing import Any, TypedDict
 
 from abicheck.model import Fact
 from abicheck.model.abi_fundamental import AbiFundamental
+from abicheck.model.c_typeof import builtin_typeof_spelling
 from abicheck.model.identity_literals import quoted_literal_spans
 from abicheck.model.return_evidence import CLANG_CONTEXTUAL_RETURN
 
@@ -441,7 +442,8 @@ def return_type(qualtype: str) -> str:
         if not _EXCEPTION_SPEC_KEYWORD_RE.search(qualtype[:start]):
             real_start = start
             break
-    return qualtype[:real_start].strip()
+    spelling = qualtype[:real_start].strip()
+    return builtin_typeof_spelling(spelling) or spelling
 
 
 def typedef_return_fact(

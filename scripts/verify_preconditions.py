@@ -9,6 +9,7 @@ module with no import back into it.
 
 from __future__ import annotations
 
+import platform
 import shutil
 import subprocess
 import sys
@@ -73,7 +74,9 @@ def _need_all_bins(*names: str) -> Callable[[], str | None]:
     return check
 
 
-def _need_linux_and_all_bins(*names: str) -> Callable[[], str | None]:
+def _need_linux_and_all_bins(
+    *names: str, machine: str | None = None
+) -> Callable[[], str | None]:
     """Like :func:`_need_all_bins`, but also requires a Linux host.
 
     A step whose *script* self-restricts to Linux (its own module docstring,
@@ -90,6 +93,8 @@ def _need_linux_and_all_bins(*names: str) -> Callable[[], str | None]:
     def check() -> str | None:
         if not sys.platform.startswith("linux"):
             return f"Linux only (host platform is {sys.platform!r})"
+        if machine is not None and platform.machine() != machine:
+            return f"requires Linux {machine}"
         return bins_check()
 
     return check

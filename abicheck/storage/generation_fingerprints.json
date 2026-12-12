@@ -126,7 +126,7 @@
       "abicheck/extract/headers/castxml/enum_using.py": "9a54ffa4a4970b5aa7f25f0db8b963fddf40ea3fc57242614c60be1d8d8197b5",
       "abicheck/extract/headers/castxml/enums.py": "eb04e6b426bfb4c0c881d3f88012940d1e153020df4e9af07f36346f2f706512",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "d4c178cb8eaa1bf7096ed661f1dfe299b54cd5db3c5cf9bf9dc883923679d3be",
-      "abicheck/extract/headers/castxml/function_type_cc.py": "629328f9a0e9c3842ef43c05e11ef3f781b9f5c351e3f14638ce54b91e36405a",
+      "abicheck/extract/headers/castxml/function_type_cc.py": "fc1d93d3348f73017f81aea89dcd3c864809dc546cd7cdca92087594b1aee540",
       "abicheck/extract/headers/castxml/functions.py": "d064250e6741b530a33a612f6883cc02ec0d870a1ad86b6a759676af30be8338",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
@@ -153,8 +153,8 @@
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
       "abicheck/extract/headers/castxml/variable_alignment.py": "f6ac94a93f1c9c1fac888e69753a7e40a9a9848c66e2d38cb5a894b1baeca1f5",
       "abicheck/extract/headers/castxml/variable_template_join.py": "ac1fe5ec2ae04a12390b64121c76ee1155c4f918871d457929d43dfe8ad0bf20",
-      "abicheck/extract/headers/castxml/vector_join.py": "dce927acdce68aede54e333110b214369105f63196621b9157553769d504d249",
-      "abicheck/extract/headers/castxml/vector_spellings.py": "2ce0984cfedbd177aa89b9ecfe62c856c7acdaa5b909d89d5073179e9dc35db3",
+      "abicheck/extract/headers/castxml/vector_join.py": "73710ce2a513cba35e6843020d12b3c03336a3bf0502969803b14453d93afc1d",
+      "abicheck/extract/headers/castxml/vector_spellings.py": "5cc739a10fff99396a1cd664fca0ff145c4b5848d98cc845bd4e9ce66e0cac05",
       "abicheck/extract/headers/castxml_fallback.py": "a781b2735f27afb0ea4404321ab0ee91b1feff50df85e600b54352c7d74709b0",
       "abicheck/extract/headers/clang/__init__.py": "538add12f3ff39e1c1b39e6f5def93b50a584b78b30c4e7e59058207222757d0",
       "abicheck/extract/headers/clang/abi_target.py": "2332941ddd9977c3f887b9ae3316bee3555e32ecd85a955ed45d5e7ab11adb16",
@@ -216,7 +216,7 @@
       "abicheck/extract/headers/clang/records.py": "cb893659365a2eb35158db124bc2dff539f63885d2b83581be07aba19a508ea1",
       "abicheck/extract/headers/clang/redeclarations.py": "a721440b183b81c24d1faad4c75dbb2241d28bc29c64792d79f99863b56029c8",
       "abicheck/extract/headers/clang/restrict_spelling.py": "309efe53d934303354ef102e0b223363a099c164b2000727e4f591998afa2ec7",
-      "abicheck/extract/headers/clang/return_type.py": "6d4388b022d03180f3fcf17dc4e01c2d8b97f00e92a1f38ec7e753abd8cc92bd",
+      "abicheck/extract/headers/clang/return_type.py": "c9510076965455701282a66386f26e9e45fabc8a469097497e0741a8bce164cd",
       "abicheck/extract/headers/clang/scalar_member_aliases.py": "2bb037efc18c8a46c8bb016777acb9433a2f43b0d8fd58e3399f5227339879de",
       "abicheck/extract/headers/clang/scope.py": "5b7bf471b1e95184c97da44aed88c8f4b29b36f77699a44255c33a889ea3a4b3",
       "abicheck/extract/headers/clang/source_spans.py": "7a40b08411a26babd0eca83c6325a3631df7bac84cd76c0ab9f0f5690abd08e7",
@@ -309,7 +309,7 @@
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
-      "abicheck/extract/target_platform_probe.py": "b463d1c3003460b99120e94071727cfabbd2b45379305f788b513c5a4c7dafb9",
+      "abicheck/extract/target_platform_probe.py": "8f653a246ff9b70f478d667484510cb397e07509314c8fa523ce9aa16e7b5a7a",
       "abicheck/extract/toolchain_identity.py": "a695a96ce37cc859a048d7cde13d2b28ca5b2509c0a800d238cb268248cf1d1f",
       "abicheck/extract/tu_jobs.py": "6ed530395738f83bc46664a6ae9e91fa7286a2a6bb81e4fbb723447f6524b070",
       "abicheck/extract/unparseable_header_fallback.py": "f67ec8d1f757f168b0ff8e9af6fc28665c14f72329fd2ae38e8d2549a810ae2d",
@@ -319,6 +319,7 @@
       "abicheck/header_utils.py": "d2f2d6888b84984e31b9388fcc08a6393229aa5be9c78fde697c842dbb0d79f3",
       "abicheck/macho_metadata.py": "002115ba2e956218205cb34ff5a7afb12f0661e7fe942ba1f628bd813daf99f8",
       "abicheck/model/arithmetic_type_spellings.py": "790e6049cf5607e20d987d2151bacc4ba331f76e24c486b0305102f79f4ae726",
+      "abicheck/model/c_typeof.py": "e36485207d616eee15901758cb0981907af03ed97bfcbbed9e013b59618f5def",
       "abicheck/model/callback_noexcept.py": "0c6c6b3bdb93761c06dd3a48bbabbdd10c8bdbbe6714fca832b8b563114a7bff",
       "abicheck/model/member_pointer_reference.py": "75e397b1ed266f6061bc8a4e2f554be50205bb0bd717b976332462e4b13de3e9",
       "abicheck/model/sycl_aspect_layout.py": "2abbdc2596713cec29809f34e8cc4f055837cefd4911e6299d9915985f349ee9",
@@ -336,10 +337,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "7c629007b65bfc8b02c56662d2c748fbaeca2929d821fae531077acfe711c63a",
+    "fingerprint": "4ec165ee4476cd945995b5194dbf5f21c05034949b65700860ab8f4ce439d3ed",
     "generation": 149,
     "pending_release": true,
-    "reason": "Decode and validate CodeView LF_INDEX continuations, prevent inferred include paths from shadowing system headers, and recognize package-shipped include roots"
+    "reason": "Recover callback conventions, explicit targets and scalar C typeof spellings"
   },
   "resolver": {
     "files": {
@@ -359,11 +360,12 @@
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
       "abicheck/workflows/compare/resolve.py": "12f83b5ca7d61074267a3760865886bba9c9d2dad3cee3bc554914d982690685",
-      "abicheck/workflows/elf_dependency_resolver.py": "69cdd9d8129410f824768fdc67ab14b2836761552fe300b63ebb0e290ee3a0b5"
+      "abicheck/workflows/elf_dependency_resolver.py": "5620d7466559a16992d702c24e1f100fc6a7507628ee40263a367f9b4579a0ab"
     },
-    "fingerprint": "b9e0b08bf6f4c4a8904d62275c046192b1c35dc26653a5b84b765b57e7330e8d",
+    "fingerprint": "c8b66593cb78e9134d32e7b330273437cfa1dc0389fffb4e8d3e44fd23e19553",
     "generation": 9,
-    "reason": "Re-record after merging main into PR #2288."
+    "pending_release": true,
+    "reason": "Resolve explicit ELF artifacts outside the sysroot"
   },
   "source": {
     "files": {
@@ -422,12 +424,13 @@
       "abicheck/buildsource/template_graph_value_decls.py": "d50b5cd979744d4ecb4ae2ad859faf99689d6af50d0e0d0a24d867f99a83931c",
       "abicheck/buildsource/type_graph.py": "7f9b20e7762f67eeedd598989d0cfd7abce20763526cf2246b5d9068083985d9",
       "abicheck/buildsource/type_graph_index.py": "c4e0f9493fe1da27d1da1fe13fdaa638c258c5c88942927058b00af407d60369",
-      "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342",
+      "abicheck/buildsource/type_graph_names.py": "88b43c48aee20b2d4105071656bc70980d3444945de0af554a4057d022be702c",
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "410768dab323486113bf806530858b4b8eedf2f48f07cba2a76ce0551063c4d4",
+    "fingerprint": "bec4c08f09ae8477a45d4b17b844358e148e0605b96ecbe267a108121c7b92eb",
     "generation": 25,
-    "reason": "Merge main's source generation 24; the PR's unnamed-type location step becomes 25."
+    "pending_release": true,
+    "reason": "Ignore GNU vector-size attributes when scanning type references"
   }
 }

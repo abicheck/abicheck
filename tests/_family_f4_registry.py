@@ -374,7 +374,6 @@ HEURISTICS: dict[str, str] = {
     "abicheck.diff_templates::_canonical_identity_name::affix.startswith:'_Z'": "grammar",
     "abicheck.diff_templates::_normalize_mach_o_mangled::affix.startswith:'__Z'": "grammar",
     "abicheck.diff_time64::<module>::re:'[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*'": "spelling",
-    "abicheck.diff_types::<module>::re:'^(.+)\\\\s*\\\\[\\\\s*0?\\\\s*\\\\]$'": "spelling",
     "abicheck.diff_types::_diff_overload_additions::affix.endswith:'{ctor}'": "own_format",
     "abicheck.diff_types::_diff_overload_additions::affix.endswith:'{dtor}'": "own_format",
     "abicheck.diff_types_surface::_is_abi_surface_type::affix.startswith:STDLIB_TYPE_NAMESPACE_PREFIXES": "platform",

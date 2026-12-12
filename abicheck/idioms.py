@@ -40,6 +40,7 @@ from .model import ParamKind, RecordType, resolved_fact_value
 from .model.castxml_spelling_artifacts import is_castxml_opaque_function_type
 from .model.change_catalog.kinds import ChangeKind
 from .model.evidence_status import Confidence
+from .model.fundamental_type import is_fundamental_type_spelling
 from .model.surface_facts import in_public_surface
 from .model.vocabulary import NON_PUBLIC_ORIGINS
 from .policy.public_use_index import (
@@ -92,29 +93,6 @@ def _is_pointer(type_str: str) -> bool:
     return "*" in type_str
 
 
-# Primitive/builtin type words; a pointer to one of these is not an opaque
-# handle token. ``_strip_ptr`` already removes struct/class/union/cv keywords,
-# so the pointee is just the core type spelling here.
-_PRIMITIVE_WORDS = frozenset(
-    {
-        "void",
-        "bool",
-        "char",
-        "wchar_t",
-        "char8_t",
-        "char16_t",
-        "char32_t",
-        "short",
-        "int",
-        "long",
-        "float",
-        "double",
-        "signed",
-        "unsigned",
-        "_Bool",
-        "__int128",
-    }
-)
 _STDINT_RE = re.compile(
     r"^(u?int(_least|_fast)?(8|16|32|64|max|ptr)_t|size_t|ssize_t|ptrdiff_t)$"
 )
@@ -127,12 +105,7 @@ def _is_builtin_type(pointee: str) -> bool:
     opaque handle token — so it must not be tagged HANDLE (ADR-027 review).
     """
     name = pointee.strip()
-    if not name:
-        return False
-    if _STDINT_RE.match(name):
-        return True
-    words = name.split()
-    return bool(words) and all(w in _PRIMITIVE_WORDS for w in words)
+    return bool(_STDINT_RE.fullmatch(name)) or is_fundamental_type_spelling(name)
 
 
 def _record_is_incomplete(rec: RecordType | None) -> bool:

@@ -261,17 +261,42 @@ def test_added_trailing_fam_is_not_reported_as_added_field():
     assert not [c for c in changes if c.field_name == "p"]
 
 
-def test_shared_trailing_fam_type_change_is_not_a_field_type_change():
-    # Both sides keep "p" as the trailing FAM: its type is handled by the
-    # flexible-array-member detector, not by the per-field type comparison.
+def test_retained_trailing_fam_element_type_changes_the_field_type():
     old = _rec([_f("n", "int", 0), _f("p", "char []", 32)])
     new = _rec([_f("n", "int", 0), _f("p", "long []", 32)])
     changes = _diff_type_fields("S", old, new)
-    assert not [
+    assert [
         c
         for c in changes
         if c.kind == ChangeKind.TYPE_FIELD_TYPE_CHANGED and c.field_name == "p"
     ]
+
+
+def test_fam_zero_length_spelling_preserves_the_element_type():
+    old = _rec([_f("n", "int", 0), _f("p", "char []", 32)])
+    new = _rec([_f("n", "int", 0), _f("p", "char [0]", 32)])
+    assert not _diff_type_fields("S", old, new)
+
+
+@pytest.mark.parametrize("spelling", ("int (*[])(int)", "int (*[0])(int)"))
+def test_flexible_callback_distinguishes_bound_spelling_from_signature(spelling):
+    old = _rec([_f("n", "int", 0), _f("p", spelling, 64)])
+    same = _rec([_f("n", "int", 0), _f("p", "int (*[])(int)", 64)])
+    changed = _rec([_f("n", "int", 0), _f("p", "int (*[])(double)", 64)])
+    assert not _diff_type_fields("S", old, same)
+    assert [c.kind for c in _diff_type_fields("S", old, changed)] == [
+        ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+        ChangeKind.FLEXIBLE_ARRAY_MEMBER_CHANGED,
+    ]
+
+
+def test_pointer_to_incomplete_array_is_an_ordinary_field():
+    old = _rec([_f("n", "int", 0), _f("p", "char (*)[]", 64)])
+    new = _rec([_f("n", "int", 0)])
+    assert any(
+        change.kind == ChangeKind.TYPE_FIELD_REMOVED and change.field_name == "p"
+        for change in _diff_type_fields("S", old, new)
+    )
 
 
 def test_demoted_trailing_fam_type_change_is_reported():

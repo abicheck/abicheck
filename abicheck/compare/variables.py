@@ -64,6 +64,7 @@ from typing import TYPE_CHECKING
 
 from ..diff_helpers import bool_transition, make_change
 from ..model.castxml_spelling_artifacts import has_unresolved_component
+from ..model.cc_attributes import without_default_callback_abi
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.identity import EntityId, EntityKind
 from ..model.semantic_ir import CanonicalEntity, SemanticIR
@@ -101,6 +102,7 @@ class VariableTypeIndex:
     #: Each exported object's address alignment (bits), an upper bound on its
     #: alignment (``compare.declared_alignment.placement_bits``).
     placement: Mapping[str, int] = field(default_factory=dict)
+    default_callback_abi: str | None = None
 
     def placement_bits(self, mangled: str) -> int | None:
         """The upper bound *mangled*'s address puts on its alignment, if any."""
@@ -224,6 +226,7 @@ def variable_type_changes(
     *,
     entity_id: EntityId | None,
     cv_facts_reliable: bool = True,
+    default_callback_abis: tuple[str | None, str | None] = (None, None),
 ) -> list[Change]:
     """``VAR_TYPE_CHANGED``/``VAR_BECAME_CONST``/``VAR_LOST_CONST`` for one
     matched variable pair, from each side's IR entity.
@@ -258,6 +261,10 @@ def variable_type_changes(
             + ("both sides" if canon_old is None and canon_new is None else "one side"),
         )
         return []
+    old_abi, new_abi = default_callback_abis
+    if canon_old != canon_new and old_abi is not None and old_abi == new_abi:
+        canon_old = without_default_callback_abi(canon_old, old_abi)
+        canon_new = without_default_callback_abi(canon_new, old_abi)
     if canon_old != canon_new:
         # A pure TOP-LEVEL const flip is a const transition (below), not a
         # base-type change; a pointee-level const (`int *` -> `const int *`)

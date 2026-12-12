@@ -308,15 +308,15 @@ def _seed_root(
     Returns (root_path, root_key, root_soname, default_dirs,
     platform_token, lib_token) or None if the binary doesn't exist.
 
-    When *prefix* (sysroot) is non-empty and *binary* is an absolute path
-    that doesn't already start with the prefix, the root binary is looked
-    up under the sysroot.
+    An absolute target path may name a binary inside the sysroot. An
+    explicit build artifact outside that tree can also be the root.
     """
     # When a sysroot is active, resolve the binary under it.
+    root_path = binary
     if prefix and binary.is_absolute() and not binary.is_relative_to(Path(prefix)):
-        root_path = Path(prefix) / str(binary).lstrip("/")
-    else:
-        root_path = binary
+        target_path = Path(prefix) / str(binary).lstrip("/")
+        if target_path.is_file():
+            root_path = target_path
     root_path = root_path.resolve()
     if not root_path.exists():
         log.warning("resolve_dependencies: root binary not found: %s", root_path)

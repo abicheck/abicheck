@@ -35,6 +35,7 @@ import re
 from typing import Any
 from xml.etree.ElementTree import Element
 
+from ....model.c_typeof import builtin_typeof_spelling
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ..clang.ast_inner import ast_inner
 from ..clang.typedefs import pack_index_alias_target
@@ -62,7 +63,7 @@ VECTOR_SPELLINGS_ATTR = "abicheck-vector-spellings"
 #: left as the literal ``Unimplemented``. Pack indexing uses a qualified
 #: alias anchor and a concrete target supplied by the Clang AST.
 UNEXPRESSIBLE_TYPE_CLASSES: frozenset[str] = frozenset(
-    {"Vector", "ExtVector", "Complex", "BitInt", "PackIndexing"}
+    {"Vector", "ExtVector", "Complex", "BitInt", "PackIndexing", "TypeOf"}
 )
 
 #: Byte size of each element type a vector may carry (LP64 / common ABIs). An
@@ -158,6 +159,8 @@ def parse_unexpressible_qualtype(qual_type: str) -> str | None:
     if vector is not None:
         return vector
     text = " ".join(qual_type.split())
+    if scalar := builtin_typeof_spelling(text):
+        return scalar
     if _BITINT_RE.fullmatch(text):
         return text
     if not text or any(ch in text for ch in "*&[]()"):

@@ -591,11 +591,17 @@ STEPS: tuple[Step, ...] = (
             description="Full native AbiForge compiler profile matrices",
         ),
         Step(
-            # G1: native PE/Mach-O `compare` workflows over binaries the host's own
-            # toolchain builds (Apple clang -> .dylib, MinGW gcc -> .dll). Every
-            # test needs that compiler, so if it is missing they all skip and the
-            # floor fails the step — '5' because each platform contributes ~7-9
-            # native tests. macOS/Windows only: on Linux all 20 skip by design.
+            "c-abi-linux",
+            _py("pytest", "tests/test_abiforge_c_abi_l2.py", "--tb=short"),
+            frozenset({FULL}),
+            env_defaults={"ABICHECK_MIN_EXECUTED": "60"},
+            precondition=_need_linux_and_all_bins(
+                "clang", "c++", "castxml", machine="x86_64"
+            ),
+            description="Linux C ABI witnesses through Clang and CastXML",
+        ),
+        Step(
+            # Each supported host builds its native binaries and runs at least five tests.
             "native-compare",
             _py(
                 "pytest",
@@ -612,9 +618,7 @@ STEPS: tuple[Step, ...] = (
             description="Native PE/Mach-O compare workflows (macOS clang / Windows MinGW)",
         ),
         Step(
-            # MSVC + PDB end-to-end (tests/test_msvc_pdb_e2e.py). Experimental:
-            # the tests self-skip when layout cannot be extracted, and CI runs the
-            # step with `continue-on-error` while the PDB parser matures.
+            # Experimental PDB integration, informational in CI.
             "msvc",
             _py("pytest", "tests/test_msvc_pdb_e2e.py", "-m", "msvc", "--tb=short"),
             frozenset({FULL}),
@@ -630,13 +634,8 @@ STEPS: tuple[Step, ...] = (
             description="Real-compiler SYCL lane (icpx, acpp) + sycl coverage floor",
         ),
         Step(
-            # Marker-scoped over all of tests/ (not a hardcoded file list): matches
-            # `pixi run -e parity test-libabigail` — a hardcoded list silently misses
-            # any file added later that also carries @pytest.mark.libabigail (this
-            # already happened: tests/test_abidiff_parity_extended.py and
-            # tests/test_surface_scope_parity.py both carry the marker but were never
-            # in the old 3-file list). ABICHECK_MIN_EXECUTED='5' matches the floor
-            # ci.yml's libabigail-parity job uses for the same marker-scoped run.
+            # Marker selection includes new parity tests wherever they are added.
+            # The execution floor matches the CI lane.
             "libabigail-parity",
             _py(
                 "pytest",
@@ -652,10 +651,7 @@ STEPS: tuple[Step, ...] = (
             description="libabigail parity lane (marker-scoped)",
         ),
         Step(
-            # Marker-scoped for the same reason as libabigail-parity above. Checks
-            # native `compare` verdicts against the real abi-compliance-checker
-            # (tests/test_abicc_parity.py); ABICHECK_MIN_EXECUTED='10' matches
-            # ci.yml's abicc-parity job floor.
+            # Marker-selected ABICC verdict parity with the CI execution floor.
             "abicc-parity",
             _py(
                 "pytest",

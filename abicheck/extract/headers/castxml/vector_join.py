@@ -42,11 +42,11 @@ from .vector_spellings import (
 log = logging.getLogger(__name__)
 
 #: The AST-cache namespace of the sidecar, distinct from the castxml XML entry.
-VECTOR_SIDECAR_BACKEND = "castxml-vectors-v5"
+VECTOR_SIDECAR_BACKEND = "castxml-vectors-v7"
 
 #: The limitation a failed join leaves on the castxml root.
 VECTOR_JOIN_GAP = (
-    "vector, complex, _BitInt and pack-index type spellings and function-type "
+    "vector, complex, _BitInt, typeof and pack-index type spellings and function-type "
     "calling conventions: castxml could not record them and its clang join failed"
 )
 

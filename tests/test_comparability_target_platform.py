@@ -239,6 +239,30 @@ def test_recorded_target_platform_msvc_records_nothing(monkeypatch):
     )
 
 
+def test_castxml_records_parser_target_when_gcc_does_not_accept_target_flag(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        target_platform_probe,
+        "_probe_target_platform",
+        lambda *a: pytest.fail("host GCC macros do not describe the selected target"),
+    )
+    result = target_platform_probe.recorded_target_platform(
+        {
+            "compiler_selected": "/usr/bin/gcc",
+            "compiler_target_triple": "x86_64-linux-gnu",
+        },
+        "castxml",
+        "castxml",
+        "gnu",
+        None,
+        ("--target=i686-linux-gnu",),
+        None,
+        False,
+    )
+    assert result == {"target_triple_effective": "i686-linux-gnu"}
+
+
 def test_selected_sycl_device_platform_precedes_explicit_host(monkeypatch):
     monkeypatch.setattr(
         target_platform_probe,

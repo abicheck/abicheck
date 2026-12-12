@@ -2654,6 +2654,62 @@ python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-compact.json --re
 python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-artifacts.json --reference /tmp/clang-bitfields-full.json --artifacts
 ```
 
+### C ABI at L2 on Linux x86-64
+
+Run the same campaign with both header frontends.
+
+```sh
+python -m abiforge.run.c_abi_l2 /tmp/c-abi-clang --frontend clang
+python -m abiforge.run.c_abi_l2 /tmp/c-abi-castxml --frontend castxml
+```
+
+Use `--family` to select individual families. The campaign runs on native
+Linux x86-64 with little-endian LP64 and needs Clang, a C++ compiler, a
+cgo-enabled Go toolchain and the selected header frontend. It writes
+generated sources, stripped libraries, frozen C11 and C23 clients, snapshots, live
+and stored comparison reports, and a checked `receipt.json`. The receipt
+requires the ELF architecture and the header target, pointer width, and
+endianness to agree.
+
+| C-facing contract | Change and independent witness | Compatible control |
+| --- | --- | --- |
+| C library that exports a callback pointer as data | The frozen caller emits a SysV indirect call and the new provider defines a Win64 callee in LLVM IR. L2 must report `var_type_changed` on the exported object. | An implementation-only edit and an explicit spelling of the default SysV convention both preserve the frozen result and produce an empty ABI diff. |
+| C record with bit-fields | Swapping equal-width bit-fields preserves the record size and changes the old client's result from 17 to 29. L2 must report `type_field_offset_changed`. | Rewriting only the getter preserves the frozen result. |
+| C++ library that exposes a C record from a dependency | Swapping equally sized fields changes the old client's result from 17 to 29. L2 must report `type_field_offset_changed` on the public record. The dependency ledger must include both ELF edges and their resolved imports. | A private C++ layout change preserves the C result and produces an empty ABI diff. |
+| Go c-shared library with a C facade | The argument grows from `int` to `long long`. The C compiler checks the facade against the cgo-generated header, and the frozen C client observes the mismatch. L2 must report `func_params_changed` on the C export. | A private Go layout change preserves the frozen result. A linker export list gives the DSO the same public symbol boundary as the facade. |
+
+| Native C mechanism | Independent observation |
+| --- | --- |
+| Integer, complex, extended floating point, bit-precise integer and vector returns | LLVM return lowering and provider-side size |
+| Variadic prototypes, by-value aggregates and hidden return buffers | LLVM fixed versus variadic prototype, indirect parameter and `sret` lowering |
+| Old-style definitions and default argument promotions | LLVM entry type changes from promoted `double` to prototype `float` |
+| C callbacks in parameters, return types and flexible arrays | LLVM distinguishes integer and floating-point arguments. Function-to-pointer adjustment and an equivalent GNU zero bound serve as controls. |
+| C23 fixed enum types and scalar `typeof_unqual` | Explicit enum size and LLVM return lowering. A direct scalar spelling serves as the equivalent type control. |
+| Packed records, unions, enum representation, flexible arrays and flexible matrices | Compiler-measured field offset, aggregate size, enum width and element stride |
+| Array parameters, pointer-to-array returns, exported arrays, atomic qualifiers and TLS objects | Array index stride and object extent, equivalent adjusted parameters, atomic LLVM load, and TLS object size |
+| ELF version nodes, export visibility and IFUNC | The old client is rejected by the loader for the removed version or hidden export. A resolver returning the same C implementation preserves the client result. |
+
+Pass each side's shipped headers to L2, including dependency headers that
+define types the public contract promises. Preserve the consumer target,
+language mode, include search order and ABI-affecting defines/options with
+the snapshot. `--follow-deps` separately follows loader edges and checks
+import resolution. Comparing every dependency member's ABI requires its own
+headers and binaries or a release comparison that includes those members.
+The default header scope retains directly referenced system types.
+Use `--include-system-declarations` symmetrically when deep changes in
+system-header declarations are part of the contract being measured.
+
+The matrix covers the listed mechanisms for Linux SysV AMD64. Other Linux
+targets, ILP32, big-endian variants, musl and additional compiler-specific
+ABI modes require their own profiles. The `typeof` witness covers spelled
+scalar types. Expression operands and more complex declarators require
+separate evidence.
+Header evidence uses the declarations and compile options supplied to the
+scan. It cannot establish that a foreign-language
+implementation matches stale headers, that an opaque handle obeys its
+ownership contract, or that a runtime plugin loaded by name remains
+compatible. Those cases need producer evidence or an independent client.
+
 ### oneDAL-relevant L2 representatives on Linux x86-64
 
 Run `python -m abiforge.run.l2_representatives OUT --frontend clang` or

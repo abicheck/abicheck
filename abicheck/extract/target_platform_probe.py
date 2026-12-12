@@ -32,6 +32,7 @@ from .castxml_compiler_emulation import emulation_arguments
 from .dpcpp_jobs import sycl_context_replay_jobs
 from .target_platform import (
     effective_triple,
+    explicit_target,
     platform_from_macros,
     target_platform_metadata,
 )
@@ -62,9 +63,19 @@ def recorded_target_platform(
     if producer == "clang" and frontend_context == "device":
         platform = _probe_sycl_device_platform(cc, tuple(args), cxx)
         return {**platform, "target_frontend_context": "device"} if platform else {}
+    probe_args = args
     if producer != "clang":
-        args = emulation_arguments(args, cc_bin=cc, cc_id=dialect)
-    width, endian = _probe_target_platform(cc, tuple(args), cxx)
+        probe_args = emulation_arguments(args, cc_bin=cc, cc_id=dialect)
+        requested = explicit_target(args)
+        if (
+            requested
+            and explicit_target(probe_args) is None
+            and requested != metadata.get("compiler_target_triple")
+        ):
+            # The CastXML parser still receives the explicit target. Host
+            # compiler macros cannot establish properties of that target.
+            return target_platform_metadata(requested, None, None)
+    width, endian = _probe_target_platform(cc, tuple(probe_args), cxx)
     resolved = target_triple or metadata.get("compiler_target_triple")
     return target_platform_metadata(
         effective_triple(resolved, args, width), width, endian

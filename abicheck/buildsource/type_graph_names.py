@@ -262,6 +262,22 @@ _PTR_TO_MEMBER_DATA_RE = re.compile(
 
 
 _BIT_INT_WIDTH_RE = re.compile(r"\b_BitInt\s*\(\s*\d+\s*\)")
+_VECTOR_ATTRIBUTE_RE = re.compile(
+    r"\b__attribute__(?P<args>\s*\(\s*\(\s*(?:__)?(?:vector_size|ext_vector_type)(?:__)?\s*\()"
+)
+
+
+def _strip_vector_attributes(raw: str) -> str:
+    """Remove vector sizes before looking for nested declaration names."""
+    if "__attribute__" not in raw:
+        return raw
+    while match := _VECTOR_ATTRIBUTE_RE.search(raw):
+        start = raw.index("(", match.start("args"))
+        end = _matching_close_paren(raw, start)
+        if end == -1:
+            break
+        raw = raw[: match.start()] + " " + raw[end + 1 :]
+    return raw
 
 
 def _resolve_nested_type_names(raw: str) -> list[str]:
@@ -280,6 +296,7 @@ def _resolve_nested_type_names(raw: str) -> list[str]:
     only as a callback *parameter* — not the whole instantiation, not the
     return type — produced no edge at all (Codex review).
     """
+    raw = _strip_vector_attributes(raw)
     ptm = _PTR_TO_MEMBER_DATA_RE.match(raw.strip())
     if ptm:
         names: list[str] = []
