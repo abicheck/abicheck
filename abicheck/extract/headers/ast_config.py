@@ -59,7 +59,7 @@ from .source_identifiers import identifier_tokens
 #: Version 6 selects the host pass using the configured SYCL offload driver.
 #: Version 7 requires the host DPC++ depfile to cover system headers.
 #: Version 8 collects system headers even with a forwarded -MMD option.
-_CLANG_CACHE_SCHEMA_VERSION = 9
+_CLANG_CACHE_SCHEMA_VERSION = 10
 
 #: Salts every castxml header-parse cache key. Bumped to 2 when castxml's
 #: emulated compiler started receiving the run's standard/sysroot/target

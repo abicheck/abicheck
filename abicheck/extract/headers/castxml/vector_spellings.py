@@ -38,7 +38,7 @@ from xml.etree.ElementTree import Element
 from ....model.c_typeof import builtin_typeof_spelling, direct_typeof_desugaring
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ..clang.ast_inner import ast_inner
-from ..clang.return_type import C_TYPEOF_RETURN_KEY
+from ..clang.return_type import C_TYPEOF_RETURN_BASE_KEY
 from ..clang.typedefs import pack_index_alias_target
 from .context import CastxmlParserContext
 
@@ -319,7 +319,7 @@ def _vector_of_function_return(
     node: dict[str, Any], typedefs: dict[str, str]
 ) -> str | None:
     """The unexpressible return spelling of a function, from its ``T (args)`` qualType."""
-    if resolved := node.get(C_TYPEOF_RETURN_KEY):
+    if resolved := node.get(C_TYPEOF_RETURN_BASE_KEY):
         return str(resolved)
     qual_type = (node.get("type") or {}).get("qualType", "")
     head = _before_parameter_list(qual_type)

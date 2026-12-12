@@ -2674,7 +2674,7 @@ endianness to agree.
 | C-facing contract | Change and independent witness | Compatible control |
 | --- | --- | --- |
 | C library that exports a callback pointer as data | The frozen caller emits a SysV indirect call and the new provider defines a Win64 callee in LLVM IR. L2 must report `var_type_changed` on the exported object. | An implementation-only edit and an explicit spelling of the default SysV convention both preserve the frozen result and produce an empty ABI diff. |
-| C record with bit-fields | Swapping equal-width bit-fields preserves the record size and changes the old client's result from 17 to 29. L2 must report `type_field_offset_changed`. | Rewriting only the getter preserves the frozen result. |
+| C record with bit-fields | Swapping equal-width bit-fields preserves the record size and changes the old client's result from 17 to 29. Separate probes cross a zero-width barrier and move a packed field across a 32-bit allocation-unit boundary. L2 must report `type_field_offset_changed`. | Rewriting only the getter preserves the frozen result. |
 | C++ library that exposes a C record from a dependency | Swapping equally sized fields changes the old client's result from 17 to 29. L2 must report `type_field_offset_changed` on the public record. The dependency ledger must include both ELF edges and their resolved imports. Separate provider L2 comparisons check both `libcodec.so` and `libbias.so` against their own headers. The frozen client also replays the replacement with the original bridge still installed. | A private C++ layout change preserves the C result and produces an empty ABI diff. |
 | Go c-shared library with a C facade | The argument grows from `int` to `long long`. The C compiler checks the facade against the cgo-generated header, and the frozen C client observes the mismatch. L2 must report `func_params_changed` on the C export. | A private Go layout change preserves the frozen result. A linker export list gives the DSO the same public symbol boundary as the facade. |
 
@@ -2687,8 +2687,8 @@ endianness to agree.
 | C23 fixed enum types and expression-based `typeof` and `typeof_unqual` returns | Explicit enum size and LLVM return lowering. An unchanged operand expression whose underlying type changes is paired with a direct, equivalent type spelling. |
 | Same-size aggregate classification and integer register exhaustion | Clang lowering of INTEGER/SSE versus INTEGER/INTEGER argument and return values. With five prior integer arguments, the latter aggregate goes to memory. |
 | Packed records, unions, enum representation, flexible arrays and flexible matrices | Compiler-measured field offset, aggregate size, enum width and element stride |
-| Array parameters, pointer-to-array returns, exported arrays, atomic qualifiers and TLS objects | Array index stride and object extent, equivalent adjusted parameters, atomic LLVM load, and TLS object size |
-| ELF version nodes, export visibility and IFUNC | The old client is rejected by the loader for the removed version or hidden export. A resolver returning the same C implementation preserves the client result. |
+| Array parameters, pointer-to-array returns, exported arrays, atomic qualifiers and TLS objects | Array index stride and object extent, equivalent adjusted parameters, declared object alignment, atomic LLVM load, and TLS object size |
+| ELF version nodes, export visibility, weak binding and IFUNC | The old client is rejected by the loader for the removed version or hidden export. A resolver returning the same C implementation preserves the client result. Changing the sole function provider to weak preserves the call and produces a binding finding. |
 
 Pass each side's shipped headers to L2, including dependency headers that
 define types the public contract promises. Preserve the consumer target,
@@ -2707,7 +2707,8 @@ maps generator families to C, SysV AMD64 and ELF obligations and lists the
 subcases still open. The integration test checks the mapping and requires every
 selected family to run in CI, including the Go provider. The `typeof` witnesses
 cover scalar type operands and expressions in direct returns, parameters,
-fields and exported objects. Nested declarators and typedef chains have
+fields and exported objects. The matrix also checks typedef chains and
+nested pointer returns. Nested parameter and object declarators have
 separate obligations.
 Header evidence uses the declarations and compile options supplied to the
 scan. It cannot establish that a foreign-language

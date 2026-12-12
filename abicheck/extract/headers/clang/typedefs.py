@@ -28,6 +28,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Protocol
 
 from ....model.abi_fundamental import AbiFundamental
+from ....model.c_typeof import direct_typeof_desugaring
 from ....model.fact import Fact
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ...builtin_abi import builtin_type_fact
@@ -65,8 +66,13 @@ def typedef_underlying(node: dict[str, Any]) -> str:
     type_obj = node.get("type")
     if not isinstance(type_obj, dict):
         return ""
-    return pack_index_alias_target(node) or str(
-        type_obj.get("qualType") or type_obj.get("desugaredQualType") or ""
+    written = str(type_obj.get("qualType") or "")
+    desugared = str(type_obj.get("desugaredQualType") or "")
+    return (
+        pack_index_alias_target(node)
+        or direct_typeof_desugaring(written, desugared)
+        or written
+        or desugared
     )
 
 

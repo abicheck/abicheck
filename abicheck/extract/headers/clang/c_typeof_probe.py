@@ -18,7 +18,7 @@ from ... import cache_dep_manifest
 from ..ast_config import clang_aggregate_text
 from .ast_inner import ast_inner
 from .context import qualtype, qualtype_desugared
-from .return_type import C_TYPEOF_RETURN_KEY, return_type
+from .return_type import C_TYPEOF_RETURN_BASE_KEY, C_TYPEOF_RETURN_KEY, return_type
 
 log = logging.getLogger(__name__)
 C_TYPEOF_RETURN_GAP = "C typeof return type: the compiler-resolved type was unavailable"
@@ -42,7 +42,34 @@ def _children(node: _Node) -> list[_Node]:
     return [child for child in ast_inner(node) if isinstance(child, dict)]
 
 
-def _return_typeof(alias: _Node) -> tuple[str, str] | None:
+def _resolved_typeof(node: _Node) -> tuple[str, str] | None:
+    """Return the declared type and the separately resolved typeof leaf."""
+    suffixes: list[str] = []
+    while node.get("kind") in {"PointerType", "QualType"}:
+        children = _children(node)
+        if len(children) != 1:
+            return None
+        child = children[0]
+        # Clang spells these wrappers after their child. Stop on unfamiliar
+        # forms, such as a function-pointer declarator with infix parentheses.
+        outer, inner = qualtype(node), qualtype(child)
+        if not inner or not outer.startswith(inner):
+            return None
+        suffixes.append(outer[len(inner) :])
+        node = child
+    if node.get("kind") not in {"TypeOfExprType", "TypeOfType"}:
+        return None
+    underlying = _children(node)
+    if not underlying or not str(underlying[-1].get("kind", "")).endswith("Type"):
+        return None
+    base = qualtype_desugared(underlying[-1])
+    # Array and function declarators need a spiral rewrite to add a pointer.
+    if not base or (suffixes and any(token in base for token in "()[]")):
+        return None
+    return base + "".join(reversed(suffixes)), base
+
+
+def _return_typeof(alias: _Node) -> tuple[str, str, str] | None:
     # The alias exposes a TypeOfExprType whose last child is the function
     # type. The first child of that type is its return type, even for an
     # unprototyped declaration. The last child of the return's TypeOfExprType
@@ -57,26 +84,11 @@ def _return_typeof(alias: _Node) -> tuple[str, str] | None:
     }:
         return None
     function = _children(operand[-1])
-    if not function or function[0].get("kind") not in {"TypeOfExprType", "TypeOfType"}:
-        return None
-    underlying = _children(function[0])
-    if not underlying:
-        return None
-    kind = str(underlying[-1].get("kind", ""))
-    if not kind.endswith("Type"):
-        return None
-    spelling = qualtype_desugared(underlying[-1])
-    return (qualtype(operand[-1]), spelling) if spelling else None
+    resolved = _resolved_typeof(function[0]) if function else None
+    return (qualtype(operand[-1]), *resolved) if resolved is not None else None
 
 
-def record_c_typeof_returns(
-    root: _Node,
-    headers: list[Path],
-    command: Callable[[Path], list[str]],
-    run_ast: Callable[..., subprocess.CompletedProcess[str]],
-    manifest: cache_dep_manifest.DepManifest | None,
-) -> None:
-    """Resolve file-scope C functions in one syntax-only pass with the same flags."""
+def _typeof_functions(root: _Node) -> dict[str, list[_Node]]:
     functions: dict[str, list[_Node]] = defaultdict(list)
     for node in _children(root):
         name = node.get("name")
@@ -89,6 +101,31 @@ def record_c_typeof_returns(
             and _TYPEOF.match(return_type(spelling))
         ):
             functions[name].append(node)
+    return functions
+
+
+def _bind_return_types(
+    text: str, aliases: dict[str, str], functions: dict[str, list[_Node]]
+) -> None:
+    for alias in _read_nodes(text):
+        name = aliases.get(alias.get("name", ""))
+        if name is not None and (result_type := _return_typeof(alias)):
+            function_type, spelling, base = result_type
+            for node in functions[name]:
+                if qualtype(node) == function_type:
+                    node[C_TYPEOF_RETURN_KEY] = spelling
+                    node[C_TYPEOF_RETURN_BASE_KEY] = base
+
+
+def record_c_typeof_returns(
+    root: _Node,
+    headers: list[Path],
+    command: Callable[[Path], list[str]],
+    run_ast: Callable[..., subprocess.CompletedProcess[str]],
+    manifest: cache_dep_manifest.DepManifest | None,
+) -> None:
+    """Resolve file-scope C functions in one syntax-only pass with the same flags."""
+    functions = _typeof_functions(root)
     if not functions:
         return
 
@@ -117,13 +154,9 @@ def record_c_typeof_returns(
                 or not cache_dep_manifest.verify(manifest)
             ):
                 raise ValueError("Clang did not establish the C typeof return types")
-            for alias in _read_nodes(outputs[-1].read_text(encoding="utf-8")):
-                name = aliases.get(alias.get("name", ""))
-                if name is not None and (result_type := _return_typeof(alias)):
-                    function_type, spelling = result_type
-                    for node in functions[name]:
-                        if qualtype(node) == function_type:
-                            node[C_TYPEOF_RETURN_KEY] = spelling
+            _bind_return_types(
+                outputs[-1].read_text(encoding="utf-8"), aliases, functions
+            )
             if all(
                 C_TYPEOF_RETURN_KEY in node
                 for nodes in functions.values()

@@ -40,6 +40,7 @@ from .context import qualtype_desugared
 from .type_identity import TypeIdentityIndex
 
 C_TYPEOF_RETURN_KEY = "_abicheck_c_typeof_return"
+C_TYPEOF_RETURN_BASE_KEY = "_abicheck_c_typeof_return_base"
 
 __all__ = ["return_type", "trailing_return_arrow_end", "typedef_return_fact"]
 

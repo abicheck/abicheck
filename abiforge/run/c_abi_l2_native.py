@@ -37,6 +37,8 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "aggregate_return_class": ("type_field_type_changed", "Packet"),
     "aggregate_register_exhaustion": ("type_field_type_changed", "Packet"),
     "packed": ("type_alignment_changed", "Packet"),
+    "zero_width_bit_field": ("type_field_offset_changed", "Packet"),
+    "straddling_bit_field": ("type_field_offset_changed", "Packet"),
     "union": ("type_size_changed", "Packet"),
     "flexible_array": ("flexible_array_member_changed", "Packet"),
     "flexible_matrix": ("flexible_array_member_changed", "Packet"),
@@ -49,16 +51,20 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "c23_typeof_parameter": ("func_params_changed", "entry"),
     "c23_typeof_field": ("type_field_type_changed", "Packet"),
     "c23_typeof_object": ("var_type_changed", "payload"),
+    "c23_typeof_nested_return": ("func_return_changed", "entry"),
+    "c23_typeof_typedef_chain": ("typedef_base_changed", "Element"),
     "atomic": ("atomic_qualifier_changed", "entry"),
     "array_object": ("var_type_changed", "payload"),
+    "object_alignment": ("var_alignment_changed", "payload"),
     "array_parameter": ("func_params_changed", "entry"),
     "array_return": ("func_return_changed", "entry"),
     "tls": ("tls_var_size_changed", "payload"),
     "symbol_version": ("symbol_version_node_removed", "WITNESS_1"),
     "visibility": ("func_visibility_changed", "entry"),
     "ifunc": ("ifunc_introduced", "entry"),
+    "weak_binding": ("symbol_binding_changed", "entry"),
 }
-NATIVE_COMPATIBLE = frozenset({"ifunc"})
+NATIVE_COMPATIBLE = frozenset({"ifunc", "weak_binding"})
 _C23_FAMILIES = frozenset(
     {
         "bit_precise",
@@ -68,6 +74,8 @@ _C23_FAMILIES = frozenset(
         "c23_typeof_parameter",
         "c23_typeof_field",
         "c23_typeof_object",
+        "c23_typeof_nested_return",
+        "c23_typeof_typedef_chain",
         "c23_typeof_unqual_expression",
     }
 )
@@ -256,6 +264,30 @@ def _call_fixture(
     return None
 
 
+def _bit_field_layout_probe(family: str, changed: bool, stable: str) -> Probe:
+    marker, value = ("value", "marker") if changed else ("marker", "value")
+    if family == "zero_width_bit_field":
+        record = f"struct Packet {{ unsigned {marker}:5; unsigned :0; unsigned {value}:5; }};"
+        size = 8
+    else:
+        record = (
+            "struct __attribute__((packed)) Packet { unsigned prefix:30; "
+            f"unsigned {value}:5; unsigned {marker}:5; }};"
+        )
+        size = 5
+    return Probe(
+        record + "\nint entry(const struct Packet *);",
+        f'_Static_assert(sizeof(struct Packet) == {size}, "size must stay fixed");\n'
+        "int entry(const struct Packet *p) { return p->value; }\n"
+        f"int witness(void) {{ return {stable}; }}",
+        client=(
+            "int main(void) {\n"
+            "    struct Packet packet = { .marker = 29, .value = 17 };\n"
+            "    return entry(&packet);\n}\n"
+        ),
+    )
+
+
 def _layout_fixture(
     family: str, changed: bool, _control: bool, stable: str
 ) -> Probe | None:
@@ -288,6 +320,8 @@ def _layout_fixture(
         "aggregate_register_exhaustion",
     }:
         return _aggregate_call_probe(family, changed, stable)
+    if family in {"zero_width_bit_field", "straddling_bit_field"}:
+        return _bit_field_layout_probe(family, changed, stable)
     if family == "packed":
         attr = "__attribute__((packed)) " if changed else ""
         return Probe(
@@ -326,17 +360,27 @@ def _layout_fixture(
     return None
 
 
-def _declaration_fixture(
+def _typeof_wrapped_probe(
+    family: str, changed: bool, control: bool, stable: str
+) -> Probe:
+    base = "long long" if changed else "int"
+    header = f"struct Hidden {{ const {base} field; }};\n"
+    value = "int" if control else "typeof_unqual(((struct Hidden *)0)->field)"
+    if family == "c23_typeof_nested_return":
+        decl = f"{value} **entry(void)"
+    else:
+        header += f"typedef {value} Element;\ntypedef Element *Pointer;\n"
+        decl = "Pointer *entry(void)"
+    return Probe(
+        header + decl + ";",
+        f"{decl} {{ static {base} item; static {base} *pointer = &item; return &pointer; }}\n"
+        f"int witness(void) {{ return sizeof(**entry()) > 4 ? 29 : {stable}; }}",
+    )
+
+
+def _typeof_fixture(
     family: str, changed: bool, control: bool, stable: str
 ) -> Probe | None:
-    marker = "29" if changed else stable
-    if family == "c23_fixed_enum":
-        underlying = "unsigned int" if changed else "unsigned char"
-        return Probe(
-            f"enum Packet : {underlying} {{ FIRST = 0 }};\nint entry(enum Packet);",
-            "int entry(enum Packet p) { return p == FIRST; }\n"
-            f"int witness(void) {{ return sizeof(enum Packet) > 1 ? 29 : {stable}; }}",
-        )
     if family == "c23_typeof_unqual":
         base = "long long" if changed else "int"
         result = "int" if control else f"typeof_unqual(const {base})"
@@ -367,6 +411,22 @@ def _declaration_fixture(
         )
     if family in {"c23_typeof_parameter", "c23_typeof_field", "c23_typeof_object"}:
         return _typeof_declaration_probe(family, changed, control, stable)
+    if family in {"c23_typeof_nested_return", "c23_typeof_typedef_chain"}:
+        return _typeof_wrapped_probe(family, changed, control, stable)
+    return None
+
+
+def _declaration_fixture(
+    family: str, changed: bool, control: bool, stable: str
+) -> Probe | None:
+    marker = "29" if changed else stable
+    if family == "c23_fixed_enum":
+        underlying = "unsigned int" if changed else "unsigned char"
+        return Probe(
+            f"enum Packet : {underlying} {{ FIRST = 0 }};\nint entry(enum Packet);",
+            "int entry(enum Packet p) { return p == FIRST; }\n"
+            f"int witness(void) {{ return sizeof(enum Packet) > 1 ? 29 : {stable}; }}",
+        )
     if family == "atomic":
         param = "_Atomic(int) *p" if changed else "int *p"
         return Probe(
@@ -382,6 +442,20 @@ def _declaration_fixture(
             f"extern {storage}int payload[{bound}];",
             f"{storage}int payload[{bound}] = {{17}};\n"
             f"int witness(void) {{ return sizeof(payload) > 2 * sizeof(int) ? 29 : payload[0]; }}",
+        )
+    if family == "object_alignment":
+        alignment = 16 if changed else 64
+        specifier = (
+            f"__attribute__((aligned({alignment})))"
+            if control
+            else f"_Alignas({alignment})"
+        )
+        decl = f"{specifier} unsigned char payload[16]"
+        return Probe(
+            f"extern {decl};",
+            f"{decl} = {{17}};\n"
+            '_Static_assert(sizeof(payload) == 16, "object size must stay fixed");\n'
+            f"int witness(void) {{ return __alignof__(payload) == 64 ? {stable} : 29; }}",
         )
     if family == "array_parameter":
         bound = 4 if changed else 2
@@ -420,6 +494,14 @@ def _elf_fixture(
             f"int entry(void) {{ return {stable}; }}\nint witness(void) {{ return 17; }}",
             client="int main(void) { return entry(); }\n",
         )
+    if family == "weak_binding":
+        attr = "__attribute__((weak)) " if changed else ""
+        return Probe(
+            "int entry(void);",
+            f"{attr}int entry(void) {{ return {stable}; }}\nint witness(void) {{ return 17; }}",
+            client="int main(void) { return entry(); }\n",
+            ir_check=("entry", r"^define weak [^\n]*@entry\(", changed),
+        )
     if family == "ifunc":
         entry = f"int entry(void) {{ return {stable}; }}\n"
         if changed:
@@ -438,7 +520,13 @@ def _elf_fixture(
 
 def _fixture(family: str, changed: bool, control: bool) -> Probe:
     stable = "16 + 1" if control else "17"
-    for build in (_call_fixture, _layout_fixture, _declaration_fixture, _elf_fixture):
+    for build in (
+        _call_fixture,
+        _layout_fixture,
+        _typeof_fixture,
+        _declaration_fixture,
+        _elf_fixture,
+    ):
         if probe := build(family, changed, control, stable):
             return probe
     raise ValueError(f"unknown native C ABI witness {family!r}")

@@ -40,6 +40,8 @@ OBLIGATIONS = {
         "AMD64 psABI 3.1.2, C23 6.7.2.1",
         (
             "bit_field",
+            "zero_width_bit_field",
+            "straddling_bit_field",
             "packed",
             "union",
             "flexible_array",
@@ -47,7 +49,7 @@ OBLIGATIONS = {
             "flexible_callback",
         ),
         (
-            "Zero-width and straddling bit-fields",
+            "Allocation-unit changes across signedness and base-type boundaries",
             "Nested aggregate padding and over-alignment",
             "Anonymous members and recursive declaration reachability",
         ),
@@ -60,13 +62,15 @@ OBLIGATIONS = {
             "c23_typeof_parameter",
             "c23_typeof_field",
             "c23_typeof_object",
+            "c23_typeof_nested_return",
+            "c23_typeof_typedef_chain",
             "c23_typeof_unqual_expression",
             "array_parameter",
             "array_return",
             "atomic",
         ),
         (
-            "Expression-derived types in typedef chains and nested pointers",
+            "Nested expression-derived pointers in parameters and objects",
             "Nested qualifiers and typeof declarators, including variable length arrays",
             "Atomic object representation and alignment across scalar and aggregate sizes",
         ),
@@ -100,17 +104,17 @@ OBLIGATIONS = {
     ),
     "objects_and_tls": Obligation(
         "AMD64 psABI 3.1.2 and 10.3, ELF gABI Symbol Table",
-        ("array_object", "tls"),
+        ("array_object", "object_alignment", "tls"),
         (
-            "Object and array alignment",
+            "Alignment for nested arrays and vector objects",
             "Per-thread addresses, contents and TLS model transitions",
         ),
     ),
     "loader_binding": Obligation(
         "ELF gABI Symbol Table and Dynamic Linking, GNU ld VERSION",
-        ("symbol_version", "visibility", "ifunc"),
+        ("symbol_version", "visibility", "ifunc", "weak_binding"),
         (
-            "Weak binding, interposition and symbol kind changes",
+            "Interposition with multiple providers and symbol kind changes",
             "Aliases, resolver selection and version-default changes",
         ),
     ),
