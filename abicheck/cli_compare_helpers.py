@@ -96,14 +96,12 @@ if TYPE_CHECKING:
     from .model.consumer_spec import ConsumerAppInput
 
 
-# Plan slice 7m: ``_reject_incoherent_compare_flags`` is gone. Both rules it
-# enforced -- a dry run asked to write a report, and two reports aimed at one
-# file -- are now properties of the one export request, checked by
-# ``frontends.cli.options.export`` while the operand is parsed: collision
-# detection runs across *every* target rather than only between the primary
-# and the repeats of one flag, and ``reject_dry_run_with_exports`` covers the
-# dry run at ``compare``'s own callback boundary. Two flags with two grammars
-# needed a coherence check between them; one grammar does not.
+# Plan slice 7m: ``_reject_incoherent_compare_flags`` is gone. Its two rules
+# (a dry run asked to write a report; two reports aimed at one file) are now
+# properties of the one export request, checked by
+# ``frontends.cli.options.export`` while the operand is parsed, across *every*
+# target; ``reject_dry_run_with_exports`` covers the dry run at ``compare``'s
+# own callback boundary.
 
 
 @run_scoped_digest_cache
@@ -414,6 +412,7 @@ def run_compare(
             contract_evaluation=contract_evaluation,
             project_cfg=project_cfg,
             project_path=cfg_path,
+            project_trusted=config is not None,
             project_sha256=cfg_sha,
             policy_option=policy_selected_by,
             policy_path=policy_selected_path,

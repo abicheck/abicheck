@@ -56,6 +56,13 @@ The last column gives the same option on the other surfaces, read from `architec
 | `manifests` | list[str] (or a single str) | Action: `used-by-manifest`; --set: `--set consumers.manifests=VALUE` |
 | `required_symbols` | list[str] (or a single str) | Action: `required-symbol`, `required-symbols`; --set: `--set consumers.required_symbols=VALUE` |
 
+### `contract:`
+
+| Sub-key | Type | Same option on other surfaces |
+|---|---|---|
+| `overlays` | unspecified | — |
+| `unresolved` | str | — |
+
 ### `debug:`
 
 | Sub-key | Type | Same option on other surfaces |
@@ -193,7 +200,6 @@ Recognized (so they don't trigger the unknown-key warning) but parsed by a sibli
 - `baseline`
 - `bundle_variants`
 - `bundles`
-- `contract`
 - `profiles`
 - `risk_rules`
 - `targets`

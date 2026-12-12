@@ -119,6 +119,7 @@ from ..model.source_graph_coverage import (
     HEADER_DECLARATIONS_PASS,
     HEADER_INCLUDE_GRAPH_PASS as _HEADER_INCLUDE_GRAPH_PASS,
 )
+from ..model.vendored_include_roots import with_vendored_roots
 from .header_graph_ast_projection import (
     _PROVENANCE,
     HEADER_TYPE_GRAPH_PASS,
@@ -470,7 +471,9 @@ def build_header_only_graph(
         public_header_paths, public_dir_paths
     )
     dir_segs, compile_only_dir_segs = split_include_roots(
-        header_segs, dir_segs, include_search_dirs
+        header_segs,
+        dir_segs,
+        with_vendored_roots(include_search_dirs, public_header_paths, public_dir_paths),
     )
     # Bound once, here, because every consumer below must answer a header's
     # origin identically -- `extract.public_root_ownership`'s own contract.

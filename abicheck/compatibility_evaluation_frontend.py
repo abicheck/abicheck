@@ -293,22 +293,16 @@ class ProjectCompatibilityInputs:
     severity_potential_breaking: str | None = None
     severity_quality_issues: str | None = None
     severity_addition: str | None = None
-    #: ``policy.overrides`` -- raw ``{slug: severity}`` pairs from
-    #: ``.abicheck.yml``'s ``policy:`` block (``BuildConfig.policy_
-    #: overrides``, ADR-068 §3 #23), stated at ``project_config`` tier.
-    #: Findings-analysis-fixes review round 3, finding 1: this field used
-    #: to reach only the *scoring* ``PolicyFile`` (out-of-band, after this
-    #: resolver already ran), never this typed config/receipt. Kept as raw
-    #: strings at this layer, mirroring ``_policy_file_override_slugs``'s
-    #: own shape -- parsing/validation stays the caller's job.
+    #: ``policy.overrides`` -- raw ``{slug: severity}`` pairs from the
+    #: ``policy:`` block (ADR-068 §3 #23), at ``project_config`` tier; kept
+    #: raw here, parsing/validation stays the caller's job.
     policy_overrides: Mapping[str, str] = field(default_factory=dict)
     ownership: OwnershipRules | None = None  # ADR-075 D7, as the config spells it
-    #: ``contract.overlays`` -- the overlay kinds (``post_manifest``) the
-    #: config selects *and this route applies*: :meth:`from_build_config`
-    #: fills it only when told so, since a discovered config's narrowing
-    #: overlay is not trusted and a set-input route applies none -- stating
-    #: one there would record an overlay the run never used.
+    #: ``contract.overlays`` kinds the config selects *and this route
+    #: applies*, and ``contract.unresolved``: both only from a config named
+    #: with ``--config`` -- a discovered one sits in the checkout a PR edits.
     contract_overlays: tuple[str, ...] = ()
+    contract_unresolved: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -334,6 +328,7 @@ class ProjectCompatibilityInputs:
         path: str | Path | None = None,
         sha256: str | None = None,
         overlays_applied: bool = False,
+        trusted: bool = False,
     ) -> ProjectCompatibilityInputs | None:
         """Project a loaded ``.abicheck.yml`` onto the fields this resolver
         understands, or ``None`` when there is no config at all.
@@ -342,7 +337,8 @@ class ProjectCompatibilityInputs:
         caller that read the file should pass so a composed receipt can catch
         drift in it (see the field's own note on why it is not computed here).
         *overlays_applied* is the caller's statement that its route applies
-        the config's ``contract.overlays`` (see that field).
+        the config's ``contract.overlays``; *trusted*, that it was named
+        with ``--config`` (see ``contract_unresolved``).
         """
         if cfg is None:
             return None
@@ -362,6 +358,9 @@ class ProjectCompatibilityInputs:
                 ("post_manifest",)
                 if overlays_applied and getattr(cfg, "contract_post_manifest", None)
                 else ()
+            ),
+            contract_unresolved=(
+                getattr(cfg, "contract_unresolved", None) if trusted else None
             ),
         )
 
@@ -422,6 +421,28 @@ def _default(value: Hashable, *, source_kind: str | None = None) -> FieldCandida
         ),
         value=value,
     )
+
+
+def _project_contract_candidates(
+    project: ProjectCompatibilityInputs | None,
+    value: Hashable,
+    option: str,
+    *,
+    source_kind: str = "project_config",
+) -> list[FieldCandidate]:
+    """The one ``project_config`` candidate for a ``contract.*`` key, if set."""
+    if project is None or not value:
+        return []
+    return [
+        _candidate(
+            SelectorLayer.PROJECT_CONFIG,
+            value,
+            option=option,
+            source_kind=source_kind,
+            sha256=project.sha256,
+            path=project.path,
+        )
+    ]
 
 
 def _resolve(
@@ -865,7 +886,9 @@ def resolve_compatibility_evaluation_config(
 
     unresolved, prov[CONTRACT_UNRESOLVED_FIELD] = _resolve(
         CONTRACT_UNRESOLVED_FIELD,
-        [],
+        _project_contract_candidates(
+            project, project and project.contract_unresolved, CONTRACT_UNRESOLVED_FIELD
+        ),
         default=_default("not_checkable"),
         pack=contract_pack_fields.get(CONTRACT_UNRESOLVED_FIELD),
         pack_layer=layer,
@@ -873,19 +896,13 @@ def resolve_compatibility_evaluation_config(
     )
     overlays, prov[CONTRACT_OVERLAYS_FIELD] = _resolve(
         CONTRACT_OVERLAYS_FIELD,
-        [
-            _candidate(
-                SelectorLayer.PROJECT_CONFIG,
-                project.contract_overlays,
-                # Today's one overlay kind; its key, for a replay to re-read.
-                option="contract.overlays.post_manifest",
-                source_kind="contract_overlay",
-                sha256=project.sha256,
-                path=project.path,
-            )
-        ]
-        if project is not None and project.contract_overlays
-        else [],
+        _project_contract_candidates(
+            project,
+            project and project.contract_overlays,
+            # Today's one overlay kind; its key, for a replay to re-read.
+            "contract.overlays.post_manifest",
+            source_kind="contract_overlay",
+        ),
         default=_default(()),
         pack=contract_pack_fields.get(CONTRACT_OVERLAYS_FIELD),
         pack_layer=layer,
@@ -999,30 +1016,16 @@ def resolve_compatibility_evaluation_config(
     policy_overrides = resolve_policy_pack_overrides(
         pack_paths, explicit_overrides=policy_overrides_explicit, loaded=loaded_packs
     )
-    # CodeRabbit review, round 8: the strict subset of the merge above that
-    # is genuinely pack-contributed, captured *before* the project-config
-    # fold below can add its own kinds -- `CompatibilityPolicyConfig.
-    # pack_overrides`'s own docstring has the full account of why
-    # `pack_application.pack_application()` needs this instead of
-    # re-deriving "pack-contributed" from the fully-merged `overrides` minus
-    # the explicit file's kinds (that re-derivation misreads a
-    # project-contributed kind neither the file nor a pack claims as
-    # pack-sourced).
+    # The pack-contributed subset, captured before the project-config fold
+    # below adds its own kinds (`CompatibilityPolicyConfig.pack_overrides`).
     policy_pack_overrides_only = {
         slug: verdict
         for slug, verdict in policy_overrides.items()
         if slug not in policy_overrides_explicit
     }
-    # One entry per pack that actually supplied a surviving override, each
-    # naming its own manifest: a pack whose every assignment the policy file
-    # also overrides contributed nothing, and a contract/gate pack in the same
-    # `--pack` list never could. Collapsing them into a single pathless hop
-    # left the receipt unable to say which manifest supplied which value
-    # (Codex review, two rounds).
-    # Deduplicated: naming one path twice selects one pack, exactly as
-    # `resolve_selected_packs` already treats it, so repeating it must not
-    # make an otherwise identical resolution unequal (Codex review, fresh
-    # evidence).
+    # One entry per pack that supplied a surviving override, each naming its
+    # own manifest so the receipt says which supplied which value;
+    # deduplicated, as `resolve_selected_packs` treats a repeated path.
     override_pack_contributors = list(
         dict.fromkeys(
             (path, pack.identity)
@@ -1031,16 +1034,10 @@ def resolve_compatibility_evaluation_config(
             and set(pack.assignments) - set(policy_overrides_explicit)
         )
     )
-    # Findings-analysis-fixes review round 3, finding 1: `.abicheck.yml`'s
-    # own `policy.overrides` (ADR-068 §3 #23) folds in here too, at the
-    # weakest (`project_config`) D7 tier -- only for a kind neither an
-    # explicit `--policy <file>` nor a selected `--pack` already claims,
-    # mirroring `policy.policy_file_project_overrides.apply_lower_
-    # precedence_overrides`'s own merge rule (which this module's own
-    # callers previously had to apply a second time, out-of-band, onto the
-    # scoring `PolicyFile` alone -- this is that same rule, run once, inside
-    # the canonical resolver, so the receipt this function returns and the
-    # `PolicyFile` a caller builds from it can no longer disagree).
+    # `.abicheck.yml`'s `policy.overrides` (ADR-068 §3 #23) folds in at the
+    # weakest (`project_config`) tier, only for a kind neither `--policy` nor
+    # a `--pack` claims -- `apply_lower_precedence_overrides`'s rule, run once
+    # here so the receipt and the caller's `PolicyFile` cannot disagree.
     project_overrides_all = _project_config_override_slugs(project)
     project_overrides_contributed = {
         slug: verdict

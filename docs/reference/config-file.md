@@ -369,6 +369,24 @@ at all contributes `1` under either setting. See
 
 ### `contract:`
 
+`unresolved:` accepts the contract-coverage gap: `warn` zeroes the exit
+contribution of exports the `--contract` domain cannot place
+(`contract_coverage_failures` stays listed in the report); `not_checkable`,
+the default, keeps it failing. It is the same setting as a `kind: contract`
+pack's `contract.unresolved` assignment, without a separate pack file, and it
+takes effect only on a run with `--contract`.
+
+```yaml
+contract:
+  unresolved: warn
+```
+
+Like the overlays below, it **applies only from a config named with
+`--config`**: it relaxes a gate, so a discovered `.abicheck.yml` (one a pull
+request can edit) is noted on stderr and not applied. An explicit
+`--policy-file` or pack value of the field conflicts with it the same way two
+configuration layers do.
+
 Contract overlays: concrete documents that decide part of the `public`
 contract domain beside the headers. `overlays:` maps an overlay kind to a
 document path; `post_manifest` is the only kind today — a POST Python export

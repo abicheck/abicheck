@@ -100,6 +100,7 @@ if TYPE_CHECKING:
 __all__ = [
     "ACKNOWLEDGMENT_CONFIG_KEY",
     "POST_MANIFEST_CONFIG_KEY",
+    "note_untrusted_contract_unresolved",
     "compare_acknowledgments_for",
     "note_unapplied_post_manifest",
     "post_manifest_allowlist_for",
@@ -139,6 +140,23 @@ def note_unapplied_post_manifest(
         notify(
             f"Note: .abicheck.yml's {POST_MANIFEST_CONFIG_KEY} is not applied on {route} "
             f"({reason}); it applies to a single-pair compare."
+        )
+
+
+def note_untrusted_contract_unresolved(
+    project_cfg: object, cfg_path: Path | None, *, config_explicit: bool, notify: Notify
+) -> None:
+    """A stderr note when a discovered config sets ``contract.unresolved``.
+
+    The setting relaxes the contract-coverage gate, and a discovered
+    ``.abicheck.yml`` sits in the checkout a pull request edits, so only a
+    config named with ``--config`` applies it.
+    """
+    if not config_explicit and getattr(project_cfg, "contract_unresolved", None):
+        notify(
+            f"Note: the auto-discovered {cfg_path}'s contract.unresolved is not "
+            "applied: a discovered config is not trusted to relax the contract "
+            "gate. Name the config with --config to apply it."
         )
 
 

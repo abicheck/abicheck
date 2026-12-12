@@ -331,7 +331,11 @@ def _evaluate_and_classify(
     from ..gate import effective_gate_for_resolved_compare_config
     from ..policy_file import pending_validate_overrides_warnings
     from .invocation import build_resolved_compare_request
-    from .project_inputs import compare_acknowledgments_for, post_manifest_allowlist_for
+    from .project_inputs import (
+        compare_acknowledgments_for,
+        note_untrusted_contract_unresolved,
+        post_manifest_allowlist_for,
+    )
 
     notify = host.notify
     pol, cfg, ev = request.policy, request.project, request.evidence
@@ -382,6 +386,9 @@ def _evaluate_and_classify(
     pair = with_out_of_band_packs(pair, inline.out_of_band(resolution_request), notify)
     # contract.overlays.post_manifest: narrowing, so only an explicitly
     # named --config is trusted to apply it.
+    note_untrusted_contract_unresolved(
+        cfg.document, cfg.path, config_explicit=cfg.config_explicit, notify=notify
+    )
     post_manifest_allowlist = post_manifest_allowlist_for(
         cfg.document,
         cfg.path,
