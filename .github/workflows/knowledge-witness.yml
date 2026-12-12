@@ -59,16 +59,19 @@ jobs:
           # HTTPS-only: take ca-certificates from the image's own (plain
           # HTTP, signed) mirror first. Every package below comes from the
           # pinned snapshot.
-          timeout 600 apt-get update -o APT::Update::Error-Mode=any
+          # `update` is advisory and `install` is the gate (repository rule,
+          # tests/test_apt_install_hardening.py): an install from the pinned
+          # snapshot fails on its own when an index is missing.
+          timeout 600 apt-get update || true
           timeout 600 apt-get install -y --no-install-recommends ca-certificates
           for attempt in 1 2 3; do
-            timeout 600 apt-get update -o APT::Update::Error-Mode=any --snapshot "$SNAPSHOT" && break
-            [ "$attempt" = 3 ] && exit 1
+            timeout 600 apt-get update --snapshot "$SNAPSHOT" || true
+            # shellcheck disable=SC2086 # PACKAGES is a space-separated list
+            timeout 900 apt-get install -y --no-install-recommends --snapshot "$SNAPSHOT" \
+              python3 binutils libc6-dev $PACKAGES && exit 0
             sleep $((attempt * 15))
           done
-          # shellcheck disable=SC2086 # PACKAGES is a space-separated list
-          timeout 900 apt-get install -y --no-install-recommends --snapshot "$SNAPSHOT" \
-            python3 binutils libc6-dev $PACKAGES
+          exit 1
       - name: Re-run every probe and compare with the receipt
         env:
           TOOLCHAIN: ${{ matrix.toolchain }}
