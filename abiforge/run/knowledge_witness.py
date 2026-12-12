@@ -82,6 +82,22 @@ class SizeProbe:
     cxx: bool = False
 
 
+_VALUE_MAIN = '#include <stdio.h>\n{decl}\nint main(void) {{ printf("%d", (int)({expr})); return 0; }}\n'
+
+
+@dataclass(frozen=True)
+class ValueProbe:
+    """The integer value of *expr* at run time, with and without *flags*.
+
+    For effects that keep every size but change a value, such as the
+    signedness of plain ``char``."""
+
+    id: str
+    flags: tuple[str, ...]
+    decl: str
+    expr: str
+
+
 @dataclass(frozen=True)
 class MangleProbe:
     """The C++ symbols a translation unit exports with and without *flags*."""
@@ -94,15 +110,17 @@ class MangleProbe:
 
 @dataclass(frozen=True)
 class ExportProbe:
-    """Whether a shared library exports *marker* with and without *flags*."""
+    """Whether a shared library exports *marker* with and without *flags*,
+    compiled as C or C++."""
 
     id: str
     flags: tuple[str, ...]
     source: str
     marker: str
+    cxx: bool = False
 
 
-Probe = SizeProbe | MangleProbe | ExportProbe
+Probe = SizeProbe | ValueProbe | MangleProbe | ExportProbe
 
 #: libstdc++ templates probed under ``-D_GLIBCXX_DEBUG``, with the header
 #: and a spelling of one specialization. ``string`` and ``array`` are probed
@@ -171,11 +189,25 @@ PROBES: tuple[Probe, ...] = (
         "int probe_api(void) { return 1; }\n",
         "probe_api",
     ),
+    ExportProbe(
+        "fno-rtti",
+        ("-fno-rtti",),
+        "struct Shape { virtual ~Shape(); virtual int area() const; };\n"
+        "Shape::~Shape() {}\nint Shape::area() const { return 0; }\n",
+        "_ZTI5Shape",
+        cxx=True,
+    ),
     MangleProbe(
         "fabi-version-vector",
         ("-fabi-version=2",),
         "typedef int v4si __attribute__((vector_size(16)));\nvoid probe(v4si) {}\n",
         "U8__vector",
+    ),
+    ValueProbe(
+        "funsigned-char",
+        ("-funsigned-char",),
+        "",
+        "(char)-1 < 0",
     ),
     *(
         SizeProbe(
@@ -206,6 +238,16 @@ def _sizeof(cc: str, probe: SizeProbe, flags: tuple[str, ...], work: Path) -> in
     return int(_run([str(exe)], work))
 
 
+def _value(cc: str, probe: ValueProbe, flags: tuple[str, ...], work: Path) -> int:
+    src = work / "probe.c"
+    src.write_text(
+        _VALUE_MAIN.format(decl=probe.decl, expr=probe.expr), encoding="utf-8"
+    )
+    exe = work / "probe"
+    _run([cc, *flags, "-o", str(exe), str(src)], work)
+    return int(_run([str(exe)], work))
+
+
 def _symbols(
     cxx: str, probe: MangleProbe, flags: tuple[str, ...], work: Path
 ) -> list[str]:
@@ -218,7 +260,7 @@ def _symbols(
 
 
 def _exports(cc: str, probe: ExportProbe, flags: tuple[str, ...], work: Path) -> bool:
-    src = work / "probe.c"
+    src = work / ("probe.cc" if probe.cxx else "probe.c")
     src.write_text(probe.source, encoding="utf-8")
     lib = work / "libprobe.so"
     _run([cc, *flags, "-shared", "-fPIC", "-o", str(lib), str(src)], work)
@@ -232,8 +274,10 @@ def _measure(
     cc, cxx = compiler.cc, compiler.cxx
     if isinstance(probe, SizeProbe):
         return _sizeof(cxx if probe.cxx else cc, probe, flags, work)
+    if isinstance(probe, ValueProbe):
+        return _value(cc, probe, flags, work)
     if isinstance(probe, ExportProbe):
-        return _exports(cc, probe, flags, work)
+        return _exports(cxx if probe.cxx else cc, probe, flags, work)
     return _symbols(cxx, probe, flags, work)
 
 

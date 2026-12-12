@@ -59,6 +59,7 @@ A fully-specified comparison request — the single input to ``run_compare``.
 | `severity_addition` | `str \| None` | `None` |
 | `require_complete_analysis` | `bool` | `False` |
 | `unconfirmed` | `Literal[fail, warn]` | `'fail'` |
+| `unclassified_surface` | `bool` | `False` |
 | `changed_paths` | `tuple[str, ...]` | `()` |
 | `abi3_floor` | `tuple[int, int] \| None` | `None` |
 | `collapse_versioned_symbols` | `bool` | `False` |
@@ -312,6 +313,7 @@ Classify two already-resolved snapshots — the Tier-2 snapshot verb.
 | `contract_mode` | `str \| None` | `None` |
 | `acknowledgments` | `AcknowledgmentList \| None` | `None` |
 | `acknowledgment_policy` | `AcknowledgmentPolicy \| None` | `None` |
+| `surface_residual` | `bool` | `False` |
 
 **Returns:** `DiffResult`
 

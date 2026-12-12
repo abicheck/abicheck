@@ -40,6 +40,11 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.CTOR_EXPLICIT_CONDITION_CHANGED,
     ChangeKind.VARIABLE_TEMPLATE_PATTERN_CHANGED,
     ChangeKind.MODULE_DECLARATION_VISIBILITY_CHANGED,
+    # tests/test_unclassified_surface_change.py
+    ChangeKind.UNCLASSIFIED_SURFACE_CHANGE,
+    # tests/test_access_widened_kinds.py
+    ChangeKind.FIELD_ACCESS_WIDENED,
+    ChangeKind.METHOD_ACCESS_WIDENED,
     # tests/test_runtime_requirements.py
     ChangeKind.SANITIZER_RUNTIME_REQUIRED,
     ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,

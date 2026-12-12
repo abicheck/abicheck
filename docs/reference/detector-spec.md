@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (470 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (473 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -108,6 +108,7 @@ One row per `ChangeKind` (470 total). Columns fuse the verdict partition (`check
 | `exported_object_alignment_reduced` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `exported_object_alignment_reduced` | — |
 | `exported_symbol_source_owner_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `exported_symbol_source_owner_changed` | [case162](examples/case162_symbol_source_owner_changed.md) |
 | `field_access_changed` | api_break | `API_BREAK` | `warning` | unspecified | `field_access_changed` | — |
+| `field_access_widened` | quality | `COMPATIBLE` | `warning` | L2 | `field_access_widened` | — |
 | `field_became_const` | api_break | `API_BREAK` | `warning` | L1 | `field_became_const` | [case30](examples/case30_field_qualifiers.md) |
 | `field_became_mutable` | quality | `COMPATIBLE` | `warning` | unspecified | `field_became_mutable` | — |
 | `field_became_volatile` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `field_became_volatile` | [case30](examples/case30_field_qualifiers.md) |
@@ -222,6 +223,7 @@ One row per `ChangeKind` (470 total). Columns fuse the verdict partition (`check
 | `macos_deployment_target_raised` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `macos_deployment_target_raised` | — |
 | `mandatory_template_param_added` | api_break | `API_BREAK` | `warning` | unspecified | `mandatory_template_param_added` | — |
 | `method_access_changed` | api_break | `API_BREAK` | `warning` | L2 | `method_access_changed` | [case34](examples/case34_access_level.md) |
+| `method_access_widened` | quality | `COMPATIBLE` | `warning` | L2 | `method_access_widened` | — |
 | `module_declaration_visibility_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_declaration_visibility_changed` | — |
 | `module_reexport_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_reexport_added` | — |
 | `module_reexport_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_reexport_removed` | — |
@@ -429,6 +431,7 @@ One row per `ChangeKind` (470 total). Columns fuse the verdict partition (`check
 | `typedef_base_changed` | breaking | `BREAKING` | `error` | L1 | `typedef_base_changed` | [case73](examples/case73_typedef_underlying_changed.md) |
 | `typedef_removed` | api_break | `API_BREAK` | `warning` | L1 | `typedef_removed` | [case109](examples/case109_flow_graph_policy_renames.md), [case95](examples/case95_allocator_nested_typedef_removed.md) |
 | `typedef_version_sentinel` | quality | `COMPATIBLE` | `warning` | unspecified | `typedef_version_sentinel` | — |
+| `unclassified_surface_change` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `unclassified_surface_change` | — |
 | `undocumented_export_ratio_increased` | quality | `COMPATIBLE` | `warning` | unspecified | `undocumented_export_ratio_increased` | — |
 | `uninstantiated_template_removed` | api_break | `API_BREAK` | `warning` | unspecified | `uninstantiated_template_removed` | — |
 | `union_field_added` | addition | `COMPATIBLE` | `warning` | L1 | `union_field_added` | [case26](examples/case26_union_field_added.md), [case26b](examples/case26b_union_field_added_compatible.md) |

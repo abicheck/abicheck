@@ -256,7 +256,7 @@
     },
     {
       "path": "abicheck/checker.py",
-      "baseline_lines": 1364,
+      "baseline_lines": 1363,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -663,7 +663,7 @@
     },
     {
       "path": "abicheck/pdb_parser.py",
-      "baseline_lines": 1213,
+      "baseline_lines": 1191,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -1521,7 +1521,7 @@
     },
     {
       "path": "tests/test_pdb_parser.py",
-      "baseline_lines": 1453,
+      "baseline_lines": 1452,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",

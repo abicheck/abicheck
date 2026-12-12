@@ -830,7 +830,7 @@ def _check_field_access_changes(
     old_types: Any,
     new_types: Any,
 ) -> list[Change]:
-    """Emit FIELD_ACCESS_CHANGED for narrowing field access transitions."""
+    """Emit FIELD_ACCESS_CHANGED (narrowing) or FIELD_ACCESS_WIDENED."""
     changes: list[Change] = []
     for t_old in old_types.values():
         t_new = lookup_matched_type(old_types, new_types, t_old)
@@ -845,12 +845,12 @@ def _check_field_access_changes(
             f_new_f = new_fields.get(fname)
             if f_new_f is None:
                 continue
-            if f_old_f.access != f_new_f.access and _is_access_narrowing(
-                f_old_f.access, f_new_f.access
-            ):
+            if f_old_f.access != f_new_f.access:
                 changes.append(
                     make_change(
-                        ChangeKind.FIELD_ACCESS_CHANGED,
+                        ChangeKind.FIELD_ACCESS_CHANGED
+                        if _is_access_narrowing(f_old_f.access, f_new_f.access)
+                        else ChangeKind.FIELD_ACCESS_WIDENED,
                         symbol=name,
                         name=name,
                         detail=fname,
@@ -864,10 +864,10 @@ def _check_field_access_changes(
 
 @registry.detector("access_levels")
 def _diff_access_levels(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """Detect narrowing access level changes on methods and fields.
+    """Detect access level changes on methods and fields.
 
-    Only flags narrowing transitions (public→protected/private, protected→private).
-    Widening (e.g., private→public) is backward-compatible and not reported.
+    Narrowing is a source break (``*_ACCESS_CHANGED``); widening is a
+    compatible addition, reported as ``*_ACCESS_WIDENED`` (ADR-096).
     """
     changes: list[Change] = []
     changes.extend(

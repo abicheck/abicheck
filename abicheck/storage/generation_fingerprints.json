@@ -277,7 +277,7 @@
       "abicheck/extract/path_aliases.py": "e4df448bdadc691475adfca99c567df6aa76e5cb421d6faf5de1307d368d1560",
       "abicheck/extract/path_segments.py": "c96f59df6fc126e26c6ca2052c6040d3180aa49f6c1265029eeb7206f0466b22",
       "abicheck/extract/pdb_codeview_types.py": "1bad7440b2b2aa734ee4c292781905eaec8c8c6b34f27bc743a6e5a0705e57d1",
-      "abicheck/extract/pdb_fieldlist.py": "38b2a11c7f21eb447efb50d382e8933447727e8e07e64dd7971e4c74f4ed3be0",
+      "abicheck/extract/pdb_fieldlist.py": "602fe3a1a9725bf6005edeed06daa5e18993c7b3668ac9dd2bb56cd7c77d40a4",
       "abicheck/extract/pdb_procedure_spelling.py": "548f5ba703610142184fbc0fc49ce6a3bfe855638582d42c40718f1e895dac02",
       "abicheck/extract/pdb_scope.py": "d5c551c9ceec500c76670cf9ecf4a76f844e4aad2c4ed37f91ab7fc630988753",
       "abicheck/extract/pe_image.py": "39dbb1e2b0ddd22b8bc160f1e6713286eef1e38b83fc1c6d975f1bdcff93e939",
@@ -325,7 +325,7 @@
       "abicheck/model/sycl_aspect_layout.py": "2abbdc2596713cec29809f34e8cc4f055837cefd4911e6299d9915985f349ee9",
       "abicheck/pdb_metadata.py": "d9e3674206483d001ebfd2853748b657a33d1f36cf9c99d63ed4c7a9669cf353",
       "abicheck/pdb_model.py": "c42cf25e4e3bd4d098575989cec9de94ab9795e171dde08e7b9a93d155a7ebe8",
-      "abicheck/pdb_parser.py": "cfcb071ded9843b10834a236b6d61ca2db9522fb6d18d535a0f3861cb8a6caf6",
+      "abicheck/pdb_parser.py": "d063bcee1cb4449499130363eacb5219df1c5bf3aa75af866aa2c0554fec2167",
       "abicheck/pdb_utils.py": "c170ddb97ffa41a4fd4add3057cbebedc032116408252453c65f3be3b7117817",
       "abicheck/pe_metadata.py": "51282f8d0e8809e10883b0121368e40c5da1246c1060654cc4f7d6e7becd4722",
       "abicheck/sycl_metadata.py": "f24d8b76e7299432f14357f2a596122ee02ff81369f41536453de3e35fc737a8",
@@ -337,10 +337,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "9c1b6b39fbb6a9387eb6ac059d0e56bd2aafdc9ba867979b786d26b092038e8d",
+    "fingerprint": "b349afaf2a5b6f8b753cbf735196485c230655218167c3cc1668ad79343d92b0",
     "generation": 149,
     "pending_release": true,
-    "reason": "include_sequence gains pkg: slots for package-shipped roots; header inference and origin classification add versioned vendored roots; a release tarball's include/ is discovered as an additive header tree and -I root"
+    "reason": "Decode and validate CodeView LF_INDEX continuations, prevent inferred include paths from shadowing system headers, and recognize package-shipped include roots; a release tarball's include/ is discovered as an additive header tree and -I root"
   },
   "resolver": {
     "files": {

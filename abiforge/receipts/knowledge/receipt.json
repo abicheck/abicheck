@@ -109,6 +109,17 @@
       "with_flags": false
     },
     {
+      "changed": true,
+      "default": true,
+      "family": "clang",
+      "flags": [
+        "-fno-rtti"
+      ],
+      "probe": "fno-rtti",
+      "toolchain": "clang14",
+      "with_flags": false
+    },
+    {
       "changed": false,
       "default": [
         "_Z5probeDv4_i"
@@ -122,6 +133,17 @@
       ],
       "probe": "fabi-version-vector",
       "toolchain": "clang14"
+    },
+    {
+      "changed": true,
+      "default": 1,
+      "family": "clang",
+      "flags": [
+        "-funsigned-char"
+      ],
+      "probe": "funsigned-char",
+      "toolchain": "clang14",
+      "with_flags": 0
     },
     {
       "changed": true,
@@ -366,6 +388,17 @@
         "-fvisibility=hidden"
       ],
       "probe": "fvisibility-hidden",
+      "toolchain": "clang15",
+      "with_flags": false
+    },
+    {
+      "changed": true,
+      "default": true,
+      "family": "clang",
+      "flags": [
+        "-fno-rtti"
+      ],
+      "probe": "fno-rtti",
       "toolchain": "clang15",
       "with_flags": false
     },
@@ -386,6 +419,17 @@
     },
     {
       "changed": true,
+      "default": 1,
+      "family": "clang",
+      "flags": [
+        "-funsigned-char"
+      ],
+      "probe": "funsigned-char",
+      "toolchain": "clang15",
+      "with_flags": 0
+    },
+    {
+      "changed": true,
       "default": 24,
       "family": "clang",
       "flags": [
@@ -627,6 +671,17 @@
         "-fvisibility=hidden"
       ],
       "probe": "fvisibility-hidden",
+      "toolchain": "clang16",
+      "with_flags": false
+    },
+    {
+      "changed": true,
+      "default": true,
+      "family": "clang",
+      "flags": [
+        "-fno-rtti"
+      ],
+      "probe": "fno-rtti",
       "toolchain": "clang16",
       "with_flags": false
     },
@@ -647,6 +702,17 @@
     },
     {
       "changed": true,
+      "default": 1,
+      "family": "clang",
+      "flags": [
+        "-funsigned-char"
+      ],
+      "probe": "funsigned-char",
+      "toolchain": "clang16",
+      "with_flags": 0
+    },
+    {
+      "changed": true,
       "default": 24,
       "family": "clang",
       "flags": [
@@ -888,6 +954,17 @@
         "-fvisibility=hidden"
       ],
       "probe": "fvisibility-hidden",
+      "toolchain": "clang17",
+      "with_flags": false
+    },
+    {
+      "changed": true,
+      "default": true,
+      "family": "clang",
+      "flags": [
+        "-fno-rtti"
+      ],
+      "probe": "fno-rtti",
       "toolchain": "clang17",
       "with_flags": false
     },
@@ -908,6 +985,17 @@
     },
     {
       "changed": true,
+      "default": 1,
+      "family": "clang",
+      "flags": [
+        "-funsigned-char"
+      ],
+      "probe": "funsigned-char",
+      "toolchain": "clang17",
+      "with_flags": 0
+    },
+    {
+      "changed": true,
       "default": 24,
       "family": "clang",
       "flags": [
@@ -1149,6 +1237,17 @@
         "-fvisibility=hidden"
       ],
       "probe": "fvisibility-hidden",
+      "toolchain": "clang18",
+      "with_flags": false
+    },
+    {
+      "changed": true,
+      "default": true,
+      "family": "clang",
+      "flags": [
+        "-fno-rtti"
+      ],
+      "probe": "fno-rtti",
       "toolchain": "clang18",
       "with_flags": false
     },
@@ -1169,6 +1268,17 @@
     },
     {
       "changed": true,
+      "default": 1,
+      "family": "clang",
+      "flags": [
+        "-funsigned-char"
+      ],
+      "probe": "funsigned-char",
+      "toolchain": "clang18",
+      "with_flags": 0
+    },
+    {
+      "changed": true,
       "default": 24,
       "family": "clang",
       "flags": [
@@ -1410,6 +1520,17 @@
         "-fvisibility=hidden"
       ],
       "probe": "fvisibility-hidden",
+      "toolchain": "clang19",
+      "with_flags": false
+    },
+    {
+      "changed": true,
+      "default": true,
+      "family": "clang",
+      "flags": [
+        "-fno-rtti"
+      ],
+      "probe": "fno-rtti",
       "toolchain": "clang19",
       "with_flags": false
     },
@@ -1430,6 +1551,17 @@
     },
     {
       "changed": true,
+      "default": 1,
+      "family": "clang",
+      "flags": [
+        "-funsigned-char"
+      ],
+      "probe": "funsigned-char",
+      "toolchain": "clang19",
+      "with_flags": 0
+    },
+    {
+      "changed": true,
       "default": 24,
       "family": "clang",
       "flags": [
@@ -1676,6 +1808,17 @@
     },
     {
       "changed": true,
+      "default": true,
+      "family": "gcc",
+      "flags": [
+        "-fno-rtti"
+      ],
+      "probe": "fno-rtti",
+      "toolchain": "gcc10",
+      "with_flags": false
+    },
+    {
+      "changed": true,
       "default": [
         "_Z5probeDv4_i"
       ],
@@ -1689,6 +1832,17 @@
         "_Z5probeDv4_i",
         "_Z5probeU8__vectori"
       ]
+    },
+    {
+      "changed": true,
+      "default": 1,
+      "family": "gcc",
+      "flags": [
+        "-funsigned-char"
+      ],
+      "probe": "funsigned-char",
+      "toolchain": "gcc10",
+      "with_flags": 0
     },
     {
       "changed": true,
@@ -1938,6 +2092,17 @@
     },
     {
       "changed": true,
+      "default": true,
+      "family": "gcc",
+      "flags": [
+        "-fno-rtti"
+      ],
+      "probe": "fno-rtti",
+      "toolchain": "gcc11",
+      "with_flags": false
+    },
+    {
+      "changed": true,
       "default": [
         "_Z5probeDv4_i"
       ],
@@ -1951,6 +2116,17 @@
         "_Z5probeDv4_i",
         "_Z5probeU8__vectori"
       ]
+    },
+    {
+      "changed": true,
+      "default": 1,
+      "family": "gcc",
+      "flags": [
+        "-funsigned-char"
+      ],
+      "probe": "funsigned-char",
+      "toolchain": "gcc11",
+      "with_flags": 0
     },
     {
       "changed": true,
@@ -2200,6 +2376,17 @@
     },
     {
       "changed": true,
+      "default": true,
+      "family": "gcc",
+      "flags": [
+        "-fno-rtti"
+      ],
+      "probe": "fno-rtti",
+      "toolchain": "gcc12",
+      "with_flags": false
+    },
+    {
+      "changed": true,
       "default": [
         "_Z5probeDv4_i"
       ],
@@ -2213,6 +2400,17 @@
         "_Z5probeDv4_i",
         "_Z5probeU8__vectori"
       ]
+    },
+    {
+      "changed": true,
+      "default": 1,
+      "family": "gcc",
+      "flags": [
+        "-funsigned-char"
+      ],
+      "probe": "funsigned-char",
+      "toolchain": "gcc12",
+      "with_flags": 0
     },
     {
       "changed": true,
@@ -2462,6 +2660,17 @@
     },
     {
       "changed": true,
+      "default": true,
+      "family": "gcc",
+      "flags": [
+        "-fno-rtti"
+      ],
+      "probe": "fno-rtti",
+      "toolchain": "gcc13",
+      "with_flags": false
+    },
+    {
+      "changed": true,
       "default": [
         "_Z5probeDv4_i"
       ],
@@ -2475,6 +2684,17 @@
         "_Z5probeDv4_i",
         "_Z5probeU8__vectori"
       ]
+    },
+    {
+      "changed": true,
+      "default": 1,
+      "family": "gcc",
+      "flags": [
+        "-funsigned-char"
+      ],
+      "probe": "funsigned-char",
+      "toolchain": "gcc13",
+      "with_flags": 0
     },
     {
       "changed": true,
@@ -2724,6 +2944,17 @@
     },
     {
       "changed": true,
+      "default": true,
+      "family": "gcc",
+      "flags": [
+        "-fno-rtti"
+      ],
+      "probe": "fno-rtti",
+      "toolchain": "gcc14",
+      "with_flags": false
+    },
+    {
+      "changed": true,
       "default": [
         "_Z5probeDv4_i"
       ],
@@ -2737,6 +2968,17 @@
         "_Z5probeDv4_i",
         "_Z5probeU8__vectori"
       ]
+    },
+    {
+      "changed": true,
+      "default": 1,
+      "family": "gcc",
+      "flags": [
+        "-funsigned-char"
+      ],
+      "probe": "funsigned-char",
+      "toolchain": "gcc14",
+      "with_flags": 0
     },
     {
       "changed": true,

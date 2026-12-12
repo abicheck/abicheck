@@ -1251,6 +1251,13 @@ concepts:
     python:
       - CompareRequest.unconfirmed
       - run_compare(unconfirmed)
+  - concept: assurance.unclassified_surface
+    tier: config
+    renames: []
+    config:
+      - assurance.unclassified_surface
+    python:
+      - CompareRequest.unclassified_surface
   - concept: action.gate
     tier: action
     workflow:

@@ -325,6 +325,7 @@ def compare_snapshots(
     contract_mode: str | None = None,
     acknowledgments: AcknowledgmentList | None = None,
     acknowledgment_policy: AcknowledgmentPolicy | None = None,
+    surface_residual: bool = False,
 ) -> DiffResult:
     """Classify two already-resolved snapshots — the Tier-2 snapshot verb.
 
@@ -422,6 +423,7 @@ def compare_snapshots(
         public_surfaces=surfaces,
         acknowledgments=acknowledgments,
         acknowledgment_policy=acknowledgment_policy,
+        surface_residual=surface_residual,
     )
     if any(s.binary_sha256 or s.ast_toolchain or s.dump_provenance for s in (old, new)):
         result.input_provenance = comparison_input_pair(old, new)
