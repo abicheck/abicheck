@@ -9,6 +9,7 @@ import pytest
 
 from abicheck.buildsource.source_graph import GraphNode, SourceGraphSummary
 from abicheck.model import AbiSnapshot, Fact, RecordType
+from abicheck.model.identity import Anonymous, EntityId, EntityKind, Namespace
 from abicheck.storage.snapshot_codec import sectioned_document_for_write
 from abicheck.workflows.surface_residual import (
     classify_surface_residual,
@@ -159,13 +160,14 @@ def test_a_nonpublic_record_is_also_named_by_its_entity_id_spelling() -> None:
     }
 
 
-def _box(fact: Fact[bool]) -> RecordType:
+def _box(fact: Fact[bool], scope: str = "ns", entity_id: object = None) -> RecordType:
     return RecordType(
         name="Box<double>",
         kind="struct",
         size_bits=64,
-        qualified_name="ns::Box<double>",
+        qualified_name=f"{scope}::Box<double>",
         specialization_declared_fact=fact,
+        entity_id=entity_id,
     )
 
 
@@ -191,6 +193,34 @@ def test_uninstantiated_specializations_need_a_still_declared_primary(
 ) -> None:
     old = _abi("1", [_box(Fact.present(False))])
     new = _abi("2", [], *(("ns::Box",) if primary_declared else ()))
+    assert uninstantiated_specializations(old, new) == expected
+
+
+@pytest.mark.parametrize(
+    ("scope", "entity_scope", "expected"),
+    [
+        # inline namespace: the entity id omits ``v12``
+        (
+            "fmt::v12",
+            (Namespace("fmt"),),
+            {"fmt::v12::Box<double>", "fmt::Box<double>"},
+        ),
+        # no inline namespace: both spellings coincide
+        ("ns", (Namespace("ns"),), {"ns::Box<double>"}),
+        # an anonymous scope segment has no entity-id spelling
+        (
+            "ns",
+            (Namespace("ns"), Anonymous(kind="namespace", ordinal=0)),
+            {"ns::Box<double>"},
+        ),
+    ],
+)
+def test_uninstantiated_specializations_include_the_entity_id_spelling(
+    scope: str, entity_scope: tuple[Namespace | Anonymous, ...], expected: set[str]
+) -> None:
+    eid = EntityId(scope=entity_scope, kind=EntityKind.TYPE, leaf_name="Box<double>")
+    old = _abi("1", [_box(Fact.present(False), scope, eid)])
+    new = _abi("2", [], f"{scope}::Box")
     assert uninstantiated_specializations(old, new) == expected
 
 
