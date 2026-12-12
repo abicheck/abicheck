@@ -30,6 +30,7 @@ from typing import Any
 from xml.etree.ElementTree import Element
 
 from ....model.fact import Fact
+from .native_record_layout import native_call_trait
 
 __all__ = ["castxml_return_by_value_fact"]
 
@@ -157,9 +158,16 @@ def parameter_call_trait(
     ctx: Any, type_id: str, identities: tuple[str, ...]
 ) -> Fact[bool] | None:
     """Join only a record passed by value to Clang's classification."""
-    if len(identities) != 1:
+    for _ in range(_MAX_DEPTH):
+        node = ctx.resolve(type_id)
+        if node is None or node.tag not in _WRAPPER_TAGS:
+            break
+        type_id = node.get("type", "")
+    else:
         return None
-    trait = ctx.clang_semantics.record_call_traits.get(identities[0])
-    if trait is None or _by_value(ctx.resolve, type_id, 0) is not True:
+    if node is None or node.tag not in _RECORD_TAGS or node.get("incomplete") == "1":
         return None
-    return Fact.present(trait)
+    trait = native_call_trait(node)
+    if trait is None and len(identities) == 1:
+        trait = ctx.clang_semantics.record_call_traits.get(identities[0])
+    return None if trait is None else Fact.present(trait)
