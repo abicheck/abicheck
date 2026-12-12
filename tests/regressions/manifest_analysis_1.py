@@ -658,6 +658,10 @@ ANALYSIS_1_BUG_CLASSES: tuple[BugClass, ...] = (
             # over an exhaustive evidence-shape domain, and gcc-built pairs
             # judged by build flags and filecmp.
             "tests/test_unconfirmed_compatibility.py",
+            # A release tarball shipping include/ was compared ELF-only: its
+            # headers never reached AST. Oracle: both sides' recorded frontend
+            # plus the gcc-built struct change, nested #include included.
+            "tests/test_tar_include_root.py",
             "tests/test_unconfirmed_compatibility_matrix.py",
             "tests/test_invariant_oracles_reduced_evidence.py",
             "tests/test_action_unconfirmed_verdict.py",

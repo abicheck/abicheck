@@ -1,0 +1,134 @@
+# Copyright 2026 Nikolay Petrov
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Commands behind ``actions/fetch-base-artifact``.
+
+A sibling of :mod:`abicheck.frontends.action.cli`, registered on the same
+group. No network I/O: the Action's shell runs ``git`` and the GitHub API
+calls; the base commit is chosen by the shared ``select-base`` command and
+every artifact decision is :func:`~.main_snapshot.resolve_snapshot`'s.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import click
+
+from .base_artifact import (
+    artifact_outcome_message,
+    validate_artifact_name,
+)
+from .cli_base import EXIT_REFUSED, action_cli
+from .cli_main_snapshot import _emit, _rows
+from .main_snapshot import DeltaOutcome, SnapshotExpectation, resolve_snapshot
+
+
+@action_cli.command("resolve-base-artifact")
+@click.argument("artifacts", type=click.Path(exists=True, path_type=Path))
+@click.argument("runs", type=click.Path(exists=True, path_type=Path))
+@click.option("--repository", required=True)
+@click.option("--workflow", required=True)
+@click.option("--branch", required=True)
+@click.option("--base-sha", required=True)
+@click.option("--artifact-name", required=True)
+@click.option("--lookup-failed", is_flag=True, default=False)
+@click.option("--github-output", type=click.Path(path_type=Path), default=None)
+def resolve_base_artifact_cmd(
+    artifacts: Path,
+    runs: Path,
+    repository: str,
+    workflow: str,
+    branch: str,
+    base_sha: str,
+    artifact_name: str,
+    lookup_failed: bool,
+    github_output: Path | None,
+) -> None:
+    """Pick the CI artifact --artifact-name built from --base-sha.
+
+    ARTIFACTS is an ``actions/artifacts?name=`` response, RUNS the producer
+    workflow's runs at that SHA in every status. An artifact a trusted run
+    already uploaded is accepted while that run is still in progress (its
+    tests may run after the upload). Exit 3 with an outcome when none.
+    """
+    try:
+        validate_artifact_name(artifact_name)
+    except ValueError as exc:
+        raise click.UsageError(str(exc)) from exc
+    resolution = resolve_snapshot(
+        _rows(artifacts, "artifacts"),
+        _rows(runs, "workflow_runs"),
+        SnapshotExpectation(
+            repository=repository,
+            workflow=workflow,
+            branch=branch,
+            base_sha=base_sha,
+            artifact_name=artifact_name,
+        ),
+        lookup_failed=lookup_failed,
+        accept_in_progress=True,
+    )
+    for line in resolution.rejected:
+        click.echo(f"  rejected {line}", err=True)
+    _emit(
+        github_output,
+        outcome=resolution.outcome.value,
+        artifact_id=resolution.artifact_id,
+        run_id=resolution.run_id,
+        message=artifact_outcome_message(
+            resolution.outcome.value,
+            name=artifact_name,
+            workflow=Path(workflow).name,
+            sha=base_sha,
+            branch=branch,
+            run=resolution.run_id,
+        ),
+    )
+    click.echo(resolution.message)
+    if resolution.outcome is not DeltaOutcome.RESOLVED:
+        sys.exit(EXIT_REFUSED)
+
+
+@action_cli.command("base-artifact-message")
+@click.option("--outcome", required=True)
+@click.option("--artifact-name", required=True)
+@click.option("--workflow", required=True)
+@click.option("--base-sha", default="")
+@click.option("--branch", default="main")
+@click.option("--run-id", default="")
+def base_artifact_message_cmd(
+    outcome: str,
+    artifact_name: str,
+    workflow: str,
+    base_sha: str,
+    branch: str,
+    run_id: str,
+) -> None:
+    """Print the one-line message for OUTCOME (e.g. ``download_failed``)."""
+    try:
+        click.echo(
+            artifact_outcome_message(
+                outcome,
+                name=artifact_name,
+                workflow=Path(workflow).name,
+                sha=base_sha,
+                branch=branch,
+                run=run_id,
+            )
+        )
+    except ValueError as exc:
+        raise click.UsageError(str(exc)) from exc

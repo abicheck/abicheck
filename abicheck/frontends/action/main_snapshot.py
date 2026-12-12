@@ -326,6 +326,7 @@ def resolve_snapshot(
     expected: SnapshotExpectation,
     *,
     lookup_failed: bool = False,
+    accept_in_progress: bool = False,
 ) -> SnapshotResolution:
     """Pick the snapshot artifact for ``expected.base_sha``.
 
@@ -341,6 +342,11 @@ def resolve_snapshot(
     other one is listed in ``rejected`` as superseded. Their archive digests
     cannot be compared instead: an artifact zip records upload timestamps, so
     two uploads of identical content never share one.
+
+    *accept_in_progress* (``fetch-base-artifact``) also accepts an artifact
+    uploaded by a trusted run that has not finished yet -- a build job that
+    publishes its package before the test jobs run. A *completed* run must
+    still have succeeded.
     """
     if lookup_failed:
         return SnapshotResolution(
@@ -368,7 +374,10 @@ def resolve_snapshot(
             saw_untrusted = True
             rejected.append(f"{label}: {problem}")
             continue
-        if entry[1].conclusion != "success":
+        in_progress = entry[1].status != "completed" and not entry[1].conclusion
+        if entry[1].conclusion != "success" and not (
+            accept_in_progress and in_progress
+        ):
             rejected.append(
                 f"{label}: run {run_id} concluded {entry[1].conclusion or '(none yet)'!r}"
             )

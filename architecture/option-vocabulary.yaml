@@ -68,6 +68,9 @@ out_of_scope:
   - pattern: actions/main-snapshot:*
     reason: Default-branch snapshot upload for PR deltas, no CLI counterpart.
     until: permanent
+  - pattern: actions/fetch-base-artifact:*
+    reason: Exact-base CI artifact download for PR checks, no CLI counterpart.
+    until: permanent
   - pattern: actions/fetch-main-snapshot:*
     reason: Base-commit snapshot lookup for PR deltas, no CLI counterpart.
     until: permanent
