@@ -32,12 +32,19 @@ from __future__ import annotations
 
 import logging
 import struct
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 from typing import NamedTuple
+
+from .pdb_codeview_types import CvEnumerator, CvMember, CvOneMethod
 
 log = logging.getLogger(__name__)
 
 __all__ = [
     "FieldEntry",
+    "FieldList",
+    "FieldMember",
+    "parse_fieldlist",
     "read_cstring",
     "read_numeric_leaf",
     "walk_fieldlist",
@@ -54,7 +61,7 @@ _LF_STMEMBER = 0x150E
 _LF_METHOD = 0x150F
 _LF_NESTTYPE = 0x1510
 _LF_ONEMETHOD = 0x1511
-_LF_INDEX = 0x1602
+_LF_INDEX = 0x1404
 
 # Numeric leaf tag -> struct format of the value that follows it.
 _NUMERIC_FORMATS = {
@@ -194,3 +201,83 @@ def walk_fieldlist(d: bytes) -> list[FieldEntry]:
             entries.append(entry)
         pos = (end + 3) & ~3  # 4-byte alignment within a field list
     return entries
+
+
+FieldMember = CvMember | CvEnumerator | CvOneMethod
+
+
+@dataclass
+class FieldList:
+    """A validated field list sharing its continuation records with other lists."""
+
+    entries: list[FieldMember | FieldList] = field(default_factory=list)
+    member_count: int = 0
+
+    def append(self, entry: FieldMember | FieldList) -> None:
+        self.entries.append(entry)
+        self.member_count += entry.member_count if isinstance(entry, FieldList) else 1
+
+    def members(self) -> list[FieldMember]:
+        members: list[FieldMember] = []
+        stack = [iter(self.entries)]
+        while stack:
+            entry = next(stack[-1], None)
+            if entry is None:
+                stack.pop()
+            elif isinstance(entry, FieldList):
+                stack.append(iter(entry.entries))
+            else:
+                members.append(entry)
+        return members
+
+
+@dataclass
+class _FieldListFrame:
+    type_index: int
+    entries: Iterator[FieldEntry]
+    result: FieldList = field(default_factory=FieldList)
+
+
+def parse_fieldlist(
+    type_index: int,
+    data: bytes,
+    get_fieldlist_data: Callable[[int], bytes],
+    completed: dict[int, FieldList],
+) -> None:
+    """Expand continuations in wire order, caching only complete field lists."""
+    if type_index in completed:
+        return
+    stack = [_FieldListFrame(type_index, iter(walk_fieldlist(data)))]
+    active = {type_index}
+    while stack:
+        frame = stack[-1]
+        entry = next(frame.entries, None)
+        if entry is None:
+            completed[frame.type_index] = frame.result
+            active.remove(frame.type_index)
+            stack.pop()
+            if stack:
+                stack[-1].result.append(frame.result)
+        elif entry.kind == "index":
+            target = entry.type_ti
+            if target in active:
+                raise ValueError(
+                    f"circular LF_INDEX reference to field list 0x{target:x}"
+                )
+            if target in completed:
+                frame.result.append(completed[target])
+            else:
+                stack.append(
+                    _FieldListFrame(
+                        target, iter(walk_fieldlist(get_fieldlist_data(target)))
+                    )
+                )
+                active.add(target)
+        elif entry.kind == "member":
+            frame.result.append(
+                CvMember(entry.name, entry.type_ti, entry.value, entry.attr & 0x03)
+            )
+        elif entry.kind == "enumerate":
+            frame.result.append(CvEnumerator(name=entry.name, value=entry.value))
+        elif entry.kind == "onemethod" and entry.name:
+            frame.result.append(CvOneMethod(name=entry.name, type_ti=entry.type_ti))

@@ -40,7 +40,6 @@ from abicheck.pdb_parser import (
     LF_ENUM,
     LF_ENUMERATE,
     LF_FIELDLIST,
-    LF_INDEX,
     LF_LONG,
     LF_MEMBER,
     LF_METHOD,
@@ -74,6 +73,7 @@ from abicheck.pdb_parser import (
 
 _BLOCK_SIZE = 4096
 _MSF_MAGIC = b"Microsoft C/C++ MSF 7.00\r\n\x1a\x44\x53\x00\x00\x00"
+LF_INDEX = 0x1404  # CodeView wire tag, independent of the reader's constant.
 
 
 def _pad_block(data: bytes, block_size: int = _BLOCK_SIZE) -> bytes:
@@ -1245,13 +1245,12 @@ class TestFieldlistExtended:
         assert "b" in names
 
     def test_circular_lf_index(self) -> None:
-        """Circular LF_INDEX reference should be detected and skipped."""
+        """Circular LF_INDEX references fail without publishing partial members."""
         # Fieldlist with LF_INDEX pointing to itself (0x1000)
         fl_data = struct.pack("<HHI", LF_INDEX, 0, 0x1000)
         db = self._make_db([(LF_FIELDLIST, fl_data)])
-        # Should not raise (infinite recursion guarded)
-        members = db.get_fieldlist(0x1000)
-        assert members == []
+        assert any("circular LF_INDEX" in failure for failure in db.parse_failures)
+        assert db.get_fieldlist(0x1000) == []
 
     def test_padding_bytes(self) -> None:
         """Padding bytes (>= 0xF0) should be skipped correctly."""
