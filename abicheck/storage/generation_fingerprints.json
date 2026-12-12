@@ -118,7 +118,7 @@
       "abicheck/extract/headers/castxml/clang_semantics_join.py": "079b8f3cbbfbfa38ec5ca8b24cd8c3eac462fd3a7dbe216bed0c94844797f4a2",
       "abicheck/extract/headers/castxml/context.py": "11fdf1f76ae52e3cd34da659c237c7d8661af993ca77960fc3c90a7d5bf3de3d",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
-      "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
+      "abicheck/extract/headers/castxml/data_size.py": "f7e02c40306a3487735e85943e3db48817cc05597af064ea622ab4989373cc6c",
       "abicheck/extract/headers/castxml/deduced_returns.py": "67c501d2a31ca6c8e7f6b387ef24e5fdc5b7fe71a3559dfdacefe43d5d2fe7ce",
       "abicheck/extract/headers/castxml/deleted_comparison_join.py": "33b7b8fa5927b0b5e4cb84c0244ea2e4651d3e89dd903a7ca55c4c499edb3aac",
       "abicheck/extract/headers/castxml/dumper.py": "56ab85a7c04fc424cabaa3a4dcc8a35e3404e81d46fb7c11ff2c25daac8277d1",
@@ -133,6 +133,7 @@
       "abicheck/extract/headers/castxml/location.py": "1a637950cf96049a78473b1fed09a7ef57fac29a5261f9197328c48269995b35",
       "abicheck/extract/headers/castxml/names.py": "038abc55f72f11185c0a5ec48d57bff95a1ab894380f7978b6187cd76b044796",
       "abicheck/extract/headers/castxml/native_contracts.py": "b912390be4ccf6e70f788516b902d9043012e75e311cb1589394b4b55deac3e2",
+      "abicheck/extract/headers/castxml/native_record_layout.py": "d32448fc2566c3f332c15be9e3d4b2c95533062d3dbcca0ba2d972d351617bc5",
       "abicheck/extract/headers/castxml/native_type_spelling.py": "20b8f6b2feae76d9d71ba6e7290e6692573cf4648c4e1df114ea8c39e47b1ad7",
       "abicheck/extract/headers/castxml/out_of_line_inline.py": "5d147378a8af0c49c94f470493fcedce7925d651525b013e65d07b769d00f69f",
       "abicheck/extract/headers/castxml/pack_index_parameters.py": "a9c3b0ab2669a5e1334b452ff6c820cf2317c0142c69c50ade2a361e241f0116",
@@ -140,8 +141,8 @@
       "abicheck/extract/headers/castxml/preprocessed_text.py": "a682017a07e4a6fcd7e7a3e6f4956e071959e6aec586bf617d0694ba89ccc164",
       "abicheck/extract/headers/castxml/probe.py": "c9e8cdf4d4e20a6bf715dfd25fae75eccf17609f0282c19adcdce9371131a181",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
-      "abicheck/extract/headers/castxml/records.py": "8d1c919592c71515855112c4595521bcf13c9c976655ce9eb8a1047c6f992b4c",
-      "abicheck/extract/headers/castxml/return_by_value.py": "ae971f623115ab52d426302bccff7a825b0dfea42578b3a54d571d46982e5c8c",
+      "abicheck/extract/headers/castxml/records.py": "bd7dbcf953d6a58ae041c31bfd3e92ceeb11d407a9bb54128b2e93180364965e",
+      "abicheck/extract/headers/castxml/return_by_value.py": "abc15501dad2277d55fd93cfd763b8fb39a4a53941a9a9869bf6e16e0a0876b6",
       "abicheck/extract/headers/castxml/scope.py": "41cecc8dd996c10a58c022e5dca4003cce9d7775adf674b339cc199fb59297c7",
       "abicheck/extract/headers/castxml/source_contracts.py": "c802072275cca42b3248b16310a41f256911348a92a86e5287b0dcf7516d177b",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
@@ -335,10 +336,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "eede78f8dacae9f17cc702d2726e5007c6a90d5d68338a28442fd94627b933ab",
+    "fingerprint": "b5cdc246d7d68607b84b59ed06716bfdb0308c016fc25f61f365e6320d795bd6",
     "generation": 149,
     "pending_release": true,
-    "reason": "Witness the sole complete specialization as an internal template base without a member alias."
+    "reason": "Use compiler-observed CastXML record layout and keep GCC-sensitive size estimates conservative."
   },
   "resolver": {
     "files": {
