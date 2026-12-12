@@ -37,7 +37,6 @@ from dataclasses import replace
 from typing import Protocol
 
 from ..diff_helpers import make_change
-from ..model.abi_fundamental import FundamentalEncoding
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
@@ -84,7 +83,7 @@ def member_class(member: TypeField) -> tuple[int, str] | None:
     abi = fact.value
     if abi.lanes:
         return None
-    if abi.encoding is FundamentalEncoding.FLOAT:
+    if abi.encoding.is_float:
         return (abi.size, "SSE") if abi.size <= 8 else None
     return abi.size, "INTEGER"
 

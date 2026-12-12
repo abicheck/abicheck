@@ -181,6 +181,7 @@ return 0;
 _TARGET_GUARDED = {
     "__int128": "__SIZEOF_INT128__",
     "unsigned __int128": "__SIZEOF_INT128__",
+    "__float128": "__SIZEOF_FLOAT128__",
 }
 
 
@@ -200,6 +201,25 @@ class BuiltinAbi:
 
     plain_char_unsigned: bool
     layout: Mapping[str, tuple[int, int]]
+    sysv_long_double_encoding: FundamentalEncoding | None = None
+
+
+def builtin_encoding(
+    name: str,
+    plain_char_unsigned: bool | None,
+    sysv_long_double_encoding: FundamentalEncoding | None,
+) -> FundamentalEncoding | None:
+    """Encoding of a canonical builtin in the captured compiler profile."""
+    if name == "char":
+        if plain_char_unsigned is None:
+            return None
+        return _UNSIGNED if plain_char_unsigned else _SIGNED
+    if sysv_long_double_encoding is not None:
+        if name == "long double":
+            return sysv_long_double_encoding
+        if name in {"__float128", "_Float128"}:
+            return FundamentalEncoding.IEEE_BINARY128
+    return BUILTIN_ENCODING.get(name)
 
 
 def _compiler_witness(cc_bin: str, option_tokens: tuple[str, ...]) -> object:
@@ -216,19 +236,36 @@ def _compiler_witness(cc_bin: str, option_tokens: tuple[str, ...]) -> object:
 @memoized(witness=_compiler_witness)
 def _plain_char_probe(
     cc_bin: str, option_tokens: tuple[str, ...]
-) -> tuple[bool | None, bool]:
+) -> tuple[bool | None, bool, FundamentalEncoding | None]:
     proc = _run([cc_bin, *option_tokens, "-dM", "-E", "-x", "c", os.devnull])
     if proc is None:
-        return None, False
+        return None, False, None
     if proc.returncode != 0:
-        return None, any(
+        sycl_rejected = any(
             line.endswith(
                 "error: '-x c' must not be used in conjunction with '-fsycl', "
                 "which expects C++ source"
             )
             for line in proc.stderr.splitlines()
         )
-    return "#define __CHAR_UNSIGNED__" in proc.stdout, False
+        return None, sycl_rejected, None
+    macros = frozenset(proc.stdout.splitlines())
+    encoding = None
+    if {"#define __linux__ 1", "#define __x86_64__ 1", "#define __LP64__ 1"} <= macros:
+        if "#define __LDBL_MANT_DIG__ 64" in macros:
+            encoding = FundamentalEncoding.X87_EXTENDED
+        elif "#define __LDBL_MANT_DIG__ 113" in macros:
+            encoding = FundamentalEncoding.IEEE_BINARY128
+        elif "#define __LDBL_MANT_DIG__ 53" in macros:
+            encoding = _FLOAT
+    return "#define __CHAR_UNSIGNED__ 1" in macros, False, encoding
+
+
+def sysv_long_double_encoding(
+    cc_bin: str, option_tokens: tuple[str, ...]
+) -> FundamentalEncoding | None:
+    """Compiler-reported long double format on Linux x86-64 LP64."""
+    return _plain_char_probe(cc_bin, option_tokens)[2]
 
 
 def dpcpp_rejects_c_probe(cc_bin: str, option_tokens: tuple[str, ...]) -> bool:
@@ -258,7 +295,9 @@ def probe_builtin_abi(cc_bin: str, option_tokens: tuple[str, ...]) -> BuiltinAbi
     plain_char = plain_char_is_unsigned(cc_bin, option_tokens)
     if plain_char is None:
         return None
-    body = "\n".join(_probe_line(name) for name in _PROBED)
+    encoding = sysv_long_double_encoding(cc_bin, option_tokens)
+    types = _PROBED if encoding is None else (*_PROBED, "__float128")
+    body = "\n".join(_probe_line(name) for name in types)
     with tempfile.TemporaryDirectory(prefix="abicheck-builtin-abi-") as tmp:
         src = Path(tmp) / "probe.c"
         exe = Path(tmp) / "probe"
@@ -278,7 +317,7 @@ def probe_builtin_abi(cc_bin: str, option_tokens: tuple[str, ...]) -> BuiltinAbi
         if not (size.isdigit() and align.isdigit()):
             return None
         layout[name] = (int(size), int(align))
-    return BuiltinAbi(plain_char_unsigned=plain_char, layout=layout)
+    return BuiltinAbi(plain_char, layout, encoding)
 
 
 def _run(argv: list[str]) -> subprocess.CompletedProcess[str] | None:
@@ -292,14 +331,19 @@ def _run(argv: list[str]) -> subprocess.CompletedProcess[str] | None:
 
 
 def _encoding(name: str, abi: BuiltinAbi) -> FundamentalEncoding | None:
-    if name == "char":
-        return _UNSIGNED if abi.plain_char_unsigned else _SIGNED
-    return BUILTIN_ENCODING.get(name)
+    return builtin_encoding(
+        name, abi.plain_char_unsigned, abi.sysv_long_double_encoding
+    )
 
 
 def _scalar(name: str, abi: BuiltinAbi) -> AbiFundamental | None:
     encoding = _encoding(name, abi)
     layout = abi.layout.get(name)
+    if encoding is FundamentalEncoding.IEEE_BINARY128 and name in {
+        "_Float128",
+        "__float128",
+    }:
+        layout = abi.layout.get("__float128")
     if encoding is None or layout is None:
         return None
     size, align = layout

@@ -33,8 +33,8 @@ from .compare.template_surface import reconciled_public_function_maps
 from .compare.toolchain_flags import toolchain_flag_changes
 from .compare.typedef_spelling_keys import (
     TypedefSpellingIndex,
+    resolves_to_unqualified_type,
     typedef_spelling_index,
-    typedef_target,
 )
 from .detector_registry import registry
 from .diff_helpers import build_type_map, lookup_matched_type, make_change
@@ -94,25 +94,12 @@ def _plain_char_encoding(
         and abi.indirection is Indirection.NONE
         and abi.encoding in {FundamentalEncoding.SIGNED, FundamentalEncoding.UNSIGNED}
     ):
-        return abi.encoding if _spells_plain_char(spelling, snapshot, aliases) else None
-    return None
-
-
-def _spells_plain_char(
-    spelling: str, snapshot: AbiSnapshot, aliases: TypedefSpellingIndex
-) -> bool:
-    seen: set[str] = set()
-    while True:
-        base = " ".join(
-            word for word in spelling.split() if word not in {"const", "volatile"}
+        return (
+            abi.encoding
+            if resolves_to_unqualified_type(spelling, "char", snapshot, aliases)
+            else None
         )
-        if base == "char":
-            return True
-        keys = aliases.keys_for(base)
-        if len(keys) != 1 or keys[0] in seen:
-            return False
-        seen.add(keys[0])
-        spelling = typedef_target(snapshot, keys[0])
+    return None
 
 
 def _plain_char_slots(

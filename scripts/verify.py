@@ -597,7 +597,7 @@ STEPS: tuple[Step, ...] = (
             _py("pytest", "tests/test_abiforge_c_abi_l2.py", "--tb=short"),
             frozenset({FULL}),
             env_defaults={
-                "ABICHECK_MIN_EXECUTED": "119",
+                "ABICHECK_MIN_EXECUTED": "125",
                 "ABICHECK_REQUIRE_C_ABI_L2": "1",
             },
             precondition=_need_linux_and_all_bins(

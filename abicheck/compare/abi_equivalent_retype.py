@@ -56,7 +56,13 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import cast
 
-from ..model.abi_fundamental import AbiFundamental, Indirection, abi_equivalent
+from ..model.abi_fundamental import (
+    AbiFundamental,
+    FundamentalEncoding,
+    Indirection,
+    abi_equivalent,
+)
+from ..model.call_interface import SYSV_AMD64
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function, Param, Variable
@@ -64,6 +70,7 @@ from ..model.entities import RecordType, TypeField
 from ..model.execution_cache import memoized
 from ..model.fact import Fact
 from ..model.snapshot import AbiSnapshot
+from .call_axis_shadow import abi_of
 from .fact_comparison import FactComparison, compare_facts
 
 __all__ = ["refine_abi_equivalent_retypes"]
@@ -88,7 +95,9 @@ _RETYPE_KINDS = frozenset(
 _UNREAD_DEFAULT: AbiFundamental = cast(AbiFundamental, None)
 
 
-def _comparable_equal(comparison: FactComparison[AbiFundamental]) -> bool:
+def _comparable_equal(
+    comparison: FactComparison[AbiFundamental], *, sysv_amd64: bool = False
+) -> bool:
     """Whether a comparable, fully PRESENT pair of slots is ABI-equal.
 
     A pointer or reference slot is never equal by fact: its fact records the
@@ -107,11 +116,20 @@ def _comparable_equal(comparison: FactComparison[AbiFundamental]) -> bool:
         or new.indirection is not Indirection.NONE
     ):
         return False
+    # Legacy AMD64 snapshots use FLOAT for both padded x87 and IEEE binary128.
+    # Size and alignment alone cannot prove either format equivalent.
+    if sysv_amd64 and any(
+        fact.encoding is FundamentalEncoding.FLOAT
+        and fact.size == 16
+        and fact.lanes == 0
+        for fact in (old, new)
+    ):
+        return False
     return abi_equivalent(old, new)
 
 
 def _params_retyped_only(
-    old_params: Sequence[Param], new_params: Sequence[Param]
+    old_params: Sequence[Param], new_params: Sequence[Param], index: _Index
 ) -> bool:
     """Whether the parameter lists differ only in slots ABI-equal by fact.
 
@@ -126,7 +144,7 @@ def _params_retyped_only(
             return False
         if old_p.type == new_p.type:
             continue
-        if not _comparable_equal(
+        if not index.equal(
             compare_facts(old_p.type_abi_fact, new_p.type_abi_fact, _UNREAD_DEFAULT),
         ):
             return False
@@ -134,20 +152,22 @@ def _params_retyped_only(
     return differing
 
 
-def _function_retype(change: Change, old: AbiSnapshot, new: AbiSnapshot) -> bool:
+def _function_retype(
+    change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
+) -> bool:
     old_fn: Function | None = old.function_map.get(change.symbol)
     new_fn: Function | None = new.function_map.get(change.symbol)
     if old_fn is None or new_fn is None:
         return False
     if change.kind is ChangeKind.FUNC_RETURN_CHANGED:
-        return old_fn.return_type != new_fn.return_type and _comparable_equal(
+        return old_fn.return_type != new_fn.return_type and index.equal(
             compare_facts(
                 old_fn.return_type_abi_fact,
                 new_fn.return_type_abi_fact,
                 _UNREAD_DEFAULT,
             ),
         )
-    return _params_retyped_only(old_fn.params, new_fn.params)
+    return _params_retyped_only(old_fn.params, new_fn.params, index)
 
 
 def _field_retype(
@@ -168,7 +188,7 @@ def _field_retype(
         return False
     if _pointee_renamed(old_f, new_f, old, new):
         return True
-    return _comparable_equal(
+    return index.equal(
         compare_facts(old_f.type_abi_fact, new_f.type_abi_fact, _UNREAD_DEFAULT),
     )
 
@@ -247,9 +267,13 @@ class _Index:
     stays linear: a record's fields by name, and each side's typedefs by bare
     name (a name shared by two typedefs maps to None: not one slot)."""
 
-    def __init__(self) -> None:
+    def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self._fields: dict[int, dict[str, TypeField]] = {}
         self._typedefs: dict[int, dict[str, str | None]] = {}
+        self._sysv_amd64 = abi_of(old) == abi_of(new) == SYSV_AMD64
+
+    def equal(self, comparison: FactComparison[AbiFundamental]) -> bool:
+        return _comparable_equal(comparison, sysv_amd64=self._sysv_amd64)
 
     def field(self, record: RecordType, field_name: str) -> TypeField | None:
         by_name = self._fields.get(id(record))
@@ -275,12 +299,14 @@ class _Index:
         return by_bare.get(bare)
 
 
-def _variable_retype(change: Change, old: AbiSnapshot, new: AbiSnapshot) -> bool:
+def _variable_retype(
+    change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
+) -> bool:
     old_var: Variable | None = old.var_by_mangled(change.symbol)
     new_var: Variable | None = new.var_by_mangled(change.symbol)
     if old_var is None or new_var is None or old_var.type == new_var.type:
         return False
-    return _comparable_equal(
+    return index.equal(
         compare_facts(old_var.type_abi_fact, new_var.type_abi_fact, _UNREAD_DEFAULT),
     )
 
@@ -303,7 +329,7 @@ def _typedef_retype(
 ) -> bool:
     if change.old_value == change.new_value:
         return False
-    return _comparable_equal(
+    return index.equal(
         compare_facts(
             _typedef_fact(old, change.symbol, index),
             _typedef_fact(new, change.symbol, index),
@@ -320,13 +346,13 @@ def _retyped(change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index) 
         ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
         ChangeKind.FUNC_RETURN_CHANGED,
     ):
-        return _function_retype(change, old, new)
+        return _function_retype(change, old, new, index)
     if change.kind in (
         ChangeKind.TYPE_FIELD_TYPE_CHANGED,
         ChangeKind.STRUCT_FIELD_TYPE_CHANGED,
     ):
         return _field_retype(change, old, new, index)
-    return _variable_retype(change, old, new)
+    return _variable_retype(change, old, new, index)
 
 
 def refine_abi_equivalent_retypes(
@@ -339,7 +365,7 @@ def refine_abi_equivalent_retypes(
     old/new spellings; only its kind and description change.
     """
     result: list[Change] = []
-    index = _Index()
+    index = _Index(old, new)
     for change in changes:
         if change.kind in _RETYPE_KINDS and _retyped(change, old, new, index):
             result.append(

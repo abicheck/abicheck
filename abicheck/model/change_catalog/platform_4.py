@@ -67,6 +67,29 @@ _OBS_DBD = observable(
     rationale="compiler-flag fact: the header never carries it; DWARF and build data do",
 )
 
+_OBS_DBDH_AMD64 = (
+    observable(
+        ("B", "D"),
+        ("B", "BD"),
+        ("B", "H"),
+        condition=ELF_X86_64,
+        rationale="Public C header slots, DWARF or build data establish the scalar representation.",
+    ),
+    replace(
+        _OBS_DBD,
+        condition=ObservabilityCondition(
+            platform=frozenset({Platform.ELF}),
+            arch=frozenset(set(Arch) - {Arch.X86_64}),
+        ),
+    ),
+    replace(
+        _OBS_DBD,
+        condition=ObservabilityCondition(
+            platform=frozenset(set(Platform) - {Platform.ELF}),
+        ),
+    ),
+)
+
 PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
     _E(
         "abi_tag_changed",
@@ -218,28 +241,7 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
         entity=_ENT.BINARY,
         contract_subject=_CS.BUILD_FACT,
         operation=_OP.MODIFIED,
-        observable_at=(
-            observable(
-                ("B", "D"),
-                ("B", "BD"),
-                ("B", "H"),
-                condition=ELF_X86_64,
-                rationale="Public C value slots, including reachable record fields, DWARF or build flags record plain-char signedness.",
-            ),
-            replace(
-                _OBS_DBD,
-                condition=ObservabilityCondition(
-                    platform=frozenset({Platform.ELF}),
-                    arch=frozenset(set(Arch) - {Arch.X86_64}),
-                ),
-            ),
-            replace(
-                _OBS_DBD,
-                condition=ObservabilityCondition(
-                    platform=frozenset(set(Platform) - {Platform.ELF}),
-                ),
-            ),
-        ),
+        observable_at=_OBS_DBDH_AMD64,
     ),
     _E(
         "dt_relr_introduced",
@@ -595,12 +597,12 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
         "old binaries pass/return the value in the wrong size and bit layout, "
         "silently corrupting it. Detected from the Itanium long-double "
         "mangling token (`e`/`g`/`u9__ieee128`) on a removed↔added pair, or "
-        "from the `long double` DWARF byte size on a persisting symbol.",
+        "from the `long double` DWARF byte size or SysV AMD64 public C header facts on a persisting symbol.",
         description_template="long double ABI changed: {detail} — floating-point representation differs (symbol {old} → {new})",
         entity=_ENT.BINARY,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_DBD,),
+        observable_at=_OBS_DBDH_AMD64,
     ),
     _E(
         "lto_mode_changed",

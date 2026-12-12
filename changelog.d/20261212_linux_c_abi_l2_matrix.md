@@ -1,5 +1,9 @@
 ### Fixed
 
+- Linux x86-64 L2 detects changes to public C `long double` parameters and
+  returns caused by storage-width or floating-point mode options. Header
+  facts distinguish padded x87 and IEEE binary128 types of equal size.
+
 - Retyping a retained flexible array member now reports a field ABI change
   even when the fixed-size record layout stays the same.
 - Flexible arrays of C callback pointers now retain their element signature

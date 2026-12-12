@@ -24,6 +24,9 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "scalar_return": ("func_return_changed", "entry"),
     "scalar_complex": ("func_return_changed", "entry"),
     "long_double": ("func_return_changed", "entry"),
+    "long_double_option": ("long_double_abi_changed", "entry"),
+    "long_double_binary128_option": ("long_double_abi_changed", "entry"),
+    "float128_typedef": ("typedef_base_changed", "Real"),
     "bit_precise": ("func_return_changed", "entry"),
     "vector": ("typedef_base_changed", "Vec"),
     "variadic": ("func_variadic_added", "entry"),
@@ -107,6 +110,14 @@ _C23_FAMILIES = frozenset(
 
 
 _OPTION_TRANSITIONS = {
+    "long_double_option": {
+        "control": ("-mlong-double-80",),
+        "break": ("-mlong-double-64",),
+    },
+    "long_double_binary128_option": {
+        "control": ("-mlong-double-80",),
+        "break": ("-mlong-double-128",),
+    },
     **dict.fromkeys(
         NATIVE_RISK,
         {"control": ("-fsigned-char",), "break": ("-funsigned-char",)},
@@ -492,6 +503,16 @@ def _declaration_fixture(
     family: str, changed: bool, control: bool, stable: str
 ) -> Probe | None:
     marker = "29" if changed else stable
+    if family == "float128_typedef":
+        target = "__float128" if changed else "long double"
+        ir_type = "fp128" if changed else "x86_fp80"
+        return Probe(
+            f"typedef {target} Real;\nReal entry(Real value);",
+            '_Static_assert(sizeof(Real) == 16 && _Alignof(Real) == 16, "Real layout");\n'
+            "Real entry(Real value) { return value; }\n"
+            f"int witness(void) {{ return {marker}; }}",
+            ir_check=("entry", rf"^define [^\n]*\b{ir_type} @entry\({ir_type}", True),
+        )
     if family == "c23_fixed_enum":
         underlying = "unsigned int" if changed else "unsigned char"
         return Probe(
@@ -593,6 +614,23 @@ def _elf_fixture(
 def _option_fixture(
     family: str, changed: bool, _control: bool, _stable: str
 ) -> Probe | None:
+    if family in {"long_double_option", "long_double_binary128_option"}:
+        alias = family == "long_double_binary128_option"
+        decl = (
+            "Real entry(Real value)"
+            if alias
+            else "long double entry(long double value)"
+        )
+        prefix = "typedef long double Real;\n" if alias else ""
+        ir_type = "x86_fp80"
+        if changed:
+            ir_type = "double" if family == "long_double_option" else "fp128"
+        return Probe(
+            f"{prefix}{decl};",
+            f"{decl} {{ return value; }}\n"
+            "int witness(void) { return __LDBL_MANT_DIG__ == 64 ? 17 : 29; }",
+            ir_check=("entry", rf"^define [^\n]*\b{ir_type} @entry\({ir_type}", True),
+        )
     if family == "plain_char_parameter_option":
         return Probe(
             "int entry(char value);",

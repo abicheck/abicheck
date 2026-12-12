@@ -36,8 +36,8 @@ The same-mangling case (``-mlong-double-64``/``-mabi=ibmlongdouble`` keeps the
 DWARF is present on both sides this detector picks it up from the ``long
 double`` base-type byte size (L1): a persisting exported symbol whose demangled
 signature mentions ``long double`` is reported when that size differs between
-the two snapshots. Without DWARF the same-mangling flip stays invisible (an L3
-build-flag flip would be needed).
+the two snapshots. On SysV AMD64, L2 can also read the width observed by
+the header frontend for a C-linkage value parameter or return.
 
 Accepted limitation — ppc64 IBM double-double ↔ IEEE binary128 at EQUAL width:
 both representations are 16 bytes, so a return-only function (whose return type
@@ -52,11 +52,22 @@ transitions (which DO change size or mangling) are covered above.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
+from .compare.call_axis_shadow import abi_of
+from .compare.template_surface import reconciled_public_function_maps
+from .compare.typedef_spelling_keys import (
+    TypedefSpellingIndex,
+    resolves_to_unqualified_type,
+    typedef_spelling_index,
+)
 from .demangle import demangle, demangle_batch
 from .detector_registry import registry
 from .diff_helpers import make_change
 from .elf_symbol_filter import is_abi_relevant_elf_symbol
-from .model import AbiSnapshot, stdlib_namespaces_excluded
+from .model import AbiSnapshot, Fact, FactStatus, Function, stdlib_namespaces_excluded
+from .model.abi_fundamental import AbiFundamental, FundamentalEncoding, Indirection
+from .model.call_interface import SYSV_AMD64
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
 
@@ -119,6 +130,76 @@ def _ld_base_size(snap: AbiSnapshot) -> int | None:
     if not view.present:
         return None
     return view.base_type_sizes.get("long double")
+
+
+def _slot_format(
+    spelling: str,
+    fact: Fact[AbiFundamental] | None,
+    snapshot: AbiSnapshot,
+    aliases: TypedefSpellingIndex,
+) -> AbiFundamental | None:
+    if fact is None or fact.status is not FactStatus.PRESENT or fact.value is None:
+        return None
+    abi = fact.value
+    if (
+        abi.encoding.is_float
+        and abi.indirection is Indirection.NONE
+        and abi.lanes == 0
+        and resolves_to_unqualified_type(spelling, "long double", snapshot, aliases)
+    ):
+        return abi
+    return None
+
+
+def _slot_formats(
+    function: Function, snapshot: AbiSnapshot, aliases: TypedefSpellingIndex
+) -> Iterator[AbiFundamental | None]:
+    yield _slot_format(
+        function.return_type, function.return_type_abi_fact, snapshot, aliases
+    )
+    for param in function.params:
+        yield _slot_format(param.type, param.type_abi_fact, snapshot, aliases)
+
+
+def _diff_header_format(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
+    if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
+        return
+    old_functions, new_functions = reconciled_public_function_maps(old, new)
+    old_aliases = typedef_spelling_index(old)
+    new_aliases = typedef_spelling_index(new)
+    persisting = _exported(old, cxx_only=False) & _exported(new, cxx_only=False)
+    for symbol in sorted(old_functions.keys() & new_functions.keys() & persisting):
+        before, after = old_functions[symbol], new_functions[symbol]
+        if not (before.is_extern_c and after.is_extern_c):
+            continue
+        for previous, current in zip(
+            _slot_formats(before, old, old_aliases),
+            _slot_formats(after, new, new_aliases),
+            strict=False,
+        ):
+            if previous is None or current is None:
+                continue
+            if previous.size != current.size:
+                detail = (
+                    f"public long double byte size {previous.size} → {current.size}"
+                )
+            elif (
+                previous.encoding != current.encoding
+                and FundamentalEncoding.FLOAT
+                not in (previous.encoding, current.encoding)
+            ):
+                detail = f"public long double format {previous.encoding} → {current.encoding}"
+            else:
+                continue
+            yield make_change(
+                ChangeKind.LONG_DOUBLE_ABI_CHANGED,
+                symbol=symbol,
+                name=before.name,
+                old=symbol,
+                new=symbol,
+                detail=detail,
+            )
+            break
 
 
 def _diff_same_mangling(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
@@ -185,10 +266,14 @@ def _diff_long_double(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     new_syms = _exported(new, filter_runtime=filter_runtime)
     removed = old_syms - new_syms
     added = new_syms - old_syms
-    # Persisting symbols (present on both sides) can only reveal a width change
-    # through the DWARF base-type size; this is disjoint from the removed↔added
-    # pairing below, so it always runs.
+    # The persisting-symbol paths read DWARF and native header facts.
     changes: list[Change] = _diff_same_mangling(old, new)
+    reported = {change.symbol for change in changes}
+    changes.extend(
+        change
+        for change in _diff_header_format(old, new)
+        if change.symbol not in reported
+    )
     if not removed or not added:
         return changes
 

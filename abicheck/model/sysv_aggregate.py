@@ -104,7 +104,7 @@ def _fundamental(f: TypeField) -> tuple[int, int, ArgClass] | None:
     v = fact.value
     if v.lanes or v.encoding is FundamentalEncoding.BOOLEAN:
         return None
-    if v.encoding is FundamentalEncoding.FLOAT:
+    if v.encoding.is_float:
         # Only double: float pairs share an eightbyte, long double is X87.
         return (64, 64, ArgClass.SSE) if v.size == v.align == 8 else None
     if v.size > 8:

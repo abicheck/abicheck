@@ -40,7 +40,11 @@ from xml.etree.ElementTree import Element
 from ....model.abi_fundamental import AbiFundamental, FundamentalEncoding, Indirection
 from ....model.execution_cache import memoized
 from ....model.fact import Fact
-from ...builtin_abi import BUILTIN_ENCODING as _BUILTIN_ENCODING, plain_char_is_unsigned
+from ...builtin_abi import (
+    builtin_encoding,
+    plain_char_is_unsigned,
+    sysv_long_double_encoding,
+)
 from ..ast_config import _resolve_compiler_binary
 from .vector_spellings import _ELEMENT_BYTES
 
@@ -54,7 +58,6 @@ __all__ = [
 
 _SIGNED = FundamentalEncoding.SIGNED
 _UNSIGNED = FundamentalEncoding.UNSIGNED
-_FLOAT = FundamentalEncoding.FLOAT
 
 _VECTOR_SPELLING = re.compile(
     r"^\s*(?P<element>.+?)\s*__attribute__\(\(vector_size\((?P<bytes>\d+)\)\)\)\s*$"
@@ -68,11 +71,7 @@ _MAX_DEPTH = 16
 def _builtin_encoding(
     name: str, plain_char_unsigned: bool | None
 ) -> FundamentalEncoding | None:
-    if name == "char":
-        if plain_char_unsigned is None:
-            return None
-        return _UNSIGNED if plain_char_unsigned else _SIGNED
-    return _BUILTIN_ENCODING.get(name)
+    return builtin_encoding(name, plain_char_unsigned, None)
 
 
 def _bytes(bits: str | None) -> int | None:
@@ -121,7 +120,11 @@ def _fact_of(ctx: Any, type_id: str, depth: int) -> AbiFundamental | None:
     if tag == "FundamentalType":
         return _fact(
             el,
-            encoding=_builtin_encoding(el.get("name", ""), plain_char),
+            encoding=builtin_encoding(
+                el.get("name", ""),
+                plain_char,
+                getattr(ctx, "sysv_long_double_encoding", None),
+            ),
             align_bits=el.get("align"),
         )
     # ElaboratedType is the `enum E` / `struct S` keyword wrapper castxml puts
@@ -231,3 +234,14 @@ def probe_target_triple(
     from ..sysinc import _probe_compiler_triple
 
     return _probe_compiler_triple(shutil.which(cc_bin) or cc_bin)
+
+
+def probe_sysv_long_double_encoding(
+    compiler: str,
+    gcc_path: str | None,
+    gcc_prefix: str | None,
+    option_tokens: tuple[str, ...],
+) -> FundamentalEncoding | None:
+    """Read the floating-point mode of the compiler CastXML emulates."""
+    cc_bin, _cc_id = _resolve_compiler_binary(compiler, gcc_path, gcc_prefix)
+    return sysv_long_double_encoding(shutil.which(cc_bin) or cc_bin, option_tokens)
