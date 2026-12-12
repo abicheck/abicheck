@@ -86,3 +86,75 @@ def test_spellings_of_different_entities_are_all_kept() -> None:
     assert finding_names([change]) == frozenset(
         {"a::Widget", "a::Gadget", "_ZN1a6WidgetC1Ev"}
     )
+
+
+def test_independently_affected_entities_are_all_kept() -> None:
+    """``affected_symbols`` names separate entities, even suffix-related ones
+    (a dual-ABI flip affects global ``Widget`` and ``a::Widget`` alike)."""
+    change = _finding("a::Widget")
+    change.affected_symbols = ["Widget", "a::Widget"]
+    assert {"Widget", "a::Widget"} <= finding_names([change])
+
+
+def test_a_linker_name_still_matches_its_own_symbol_exactly() -> None:
+    """An extern-C ``dispatch`` enriched with ``ns::dispatch`` still names the
+    ELF symbol ``dispatch``, but not ``other::dispatch``."""
+    change = _finding("ns::dispatch")
+    own = SurfaceDifference(("binary", "elf.symbols", "dispatch"), "", {}, None)
+    other = SurfaceDifference(
+        ("types", "record", "other::dispatch"), "size_bits", 8, 16
+    )
+    rules = [c.rule for c in classify_coverage([own, other], [change])]
+    assert rules == ["named", None]
+
+
+_SPELLINGS = ["W", "a::W", "x::a::W", "b::W", "x::b::W"]
+
+
+class TestFindingNamesFilter:
+    """Contract of the per-finding qualification filter, as invariants."""
+
+    @staticmethod
+    def _one(symbol: str, qualified: str | None) -> SimpleNamespace:
+        return SimpleNamespace(
+            kind=SimpleNamespace(value="type_size_changed"),
+            symbol=symbol,
+            qualified_name=qualified,
+            caused_by_type=None,
+            affected_symbols=None,
+        )
+
+    @pytest.mark.parametrize("symbol", _SPELLINGS)
+    @pytest.mark.parametrize("qualified", _SPELLINGS)
+    def test_order_of_the_two_spellings_does_not_matter(
+        self, symbol: str, qualified: str
+    ) -> None:
+        assert finding_names([self._one(symbol, qualified)]) == finding_names(
+            [self._one(qualified, symbol)]
+        )
+
+    @pytest.mark.parametrize("symbol", _SPELLINGS)
+    @pytest.mark.parametrize("qualified", _SPELLINGS)
+    def test_the_kept_name_is_the_longer_of_a_qualification_chain(
+        self, symbol: str, qualified: str
+    ) -> None:
+        names = finding_names([self._one(symbol, qualified)])
+        s, q = symbol.split("::"), qualified.split("::")
+        # Oracle on the component lists, not the name-key helper.
+        if len(s) < len(q) and q[-len(s) :] == s:
+            assert names == {qualified}
+        elif len(q) < len(s) and s[-len(q) :] == q:
+            assert names == {symbol}
+        else:
+            assert names == {symbol, qualified}
+
+    @pytest.mark.parametrize("symbol", _SPELLINGS)
+    @pytest.mark.parametrize("qualified", _SPELLINGS)
+    def test_filtering_is_idempotent(self, symbol: str, qualified: str) -> None:
+        once = finding_names([self._one(symbol, qualified)])
+        again = finding_names([self._one(n, None) for n in once])
+        assert again == once
+
+    def test_separate_findings_never_filter_each_other(self) -> None:
+        bare, qualified = self._one("W", None), self._one("a::W", None)
+        assert finding_names([bare, qualified]) == {"W", "a::W"}
