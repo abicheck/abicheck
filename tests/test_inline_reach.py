@@ -677,3 +677,35 @@ def test_snapshot_round_trip_keeps_not_collected_apart_from_empty(
         path = tmp_path / "snap.json"
         save_snapshot(_snapshot(reach, _OPS_APPLY), path)
         assert load_snapshot(path).cxx_inline_reach == reach
+
+
+@pytest.mark.parametrize(
+    ("reach", "reachable"), [(_REACH, True), (InlineReach(), False), (None, False)]
+)
+def test_an_admitted_export_is_tagged_public_reachable(
+    reach: InlineReach | None, reachable: bool
+) -> None:
+    """A finding on an export a public inline body reaches is public itself,
+    so a broad suppression rule cannot hide it without ``allow_public_break``;
+    without the fact (or with nothing reached) the tag is not invented."""
+    from abicheck.model.change import Change
+    from abicheck.model.change_catalog.kinds import ChangeKind
+    from abicheck.policy.finding_disposition import PipelineContext
+    from abicheck.policy.suppression.rules import Suppression, SuppressionList
+    from abicheck.post_processing_reachability import MarkReachability
+
+    old, new = _snapshot(reach, _OPS_APPLY), _snapshot(reach)
+    change = Change(
+        kind=ChangeKind.FUNC_REMOVED, symbol=_OPS_APPLY, description="removed"
+    )
+    # A broad namespace rule: the step runs only when a rule needs the evidence.
+    rules = SuppressionList(
+        suppressions=[Suppression(namespace="lib::detail::**", reason="internal")]
+    )
+    MarkReachability().run(
+        [change], PipelineContext(old=old, new=new, suppression=rules)
+    )
+    assert change.public_reachable is reachable
+    if reachable:
+        assert change.reachability_kind == "direct_public_symbol"
+        assert change.reachability_proof_path == "lib::box::run (public inline body)"
