@@ -50,9 +50,7 @@ _OBS_H = observable(
 _OBS_L4 = observable(
     ("B", "H", "BD", "S"), rationale="needs the source translation unit (S)"
 )
-_OBS_B_ANY = observable(
-    ("B",), rationale="a structural snapshot diff: any recorded fact can differ"
-)
+_OBS_B = observable(("B",))
 _OBS_L5 = observable(("B", "H", "BD", "S", "G"), rationale="needs the source graph (G)")
 
 SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
@@ -95,7 +93,7 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_B_ANY,),
+        observable_at=(_OBS_B,),
     ),
     _E(
         "suppression_reachability_unknown",
