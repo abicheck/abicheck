@@ -72,8 +72,50 @@ def match_glibcxx_dual_abi(recorded: Sequence[Change]) -> list[list[Change]]:
     return groups
 
 
+#: The findings a lost export of a still-declared entity produces.
+_UNEXPORTED = frozenset(
+    {ChangeKind.FUNC_VISIBILITY_CHANGED, ChangeKind.VAR_VISIBILITY_CHANGED}
+)
+#: Findings about the same symbol that the lost export also explains.
+_UNEXPORTED_COMPANIONS = frozenset(
+    {
+        ChangeKind.PUBLIC_NOT_EXPORTED,
+        ChangeKind.FUNC_REMOVED_ELF_ONLY,
+        ChangeKind.VAR_REMOVED_ELF_ONLY,
+    }
+)
+#: How many declared entities must lose their export together. One hidden
+#: function is an ordinary deliberate change; a default-visibility switch
+#: hides every entity without an explicit export attribute at once.
+MIN_UNEXPORTED = 2
+
+
+def match_default_visibility_hidden(
+    recorded: Sequence[Change],
+) -> list[list[Change]]:
+    """The declared entities that lost their export together, as one group.
+
+    Each such finding says the declaration is still there but the binary no
+    longer exports it: the definition was compiled hidden. When at least
+    :data:`MIN_UNEXPORTED` distinct symbols do so in one comparison, the
+    group also takes the findings on those symbols that the lost export
+    explains. The first symbol in sorted order anchors the group.
+    """
+    hidden = sorted(
+        (c for c in recorded if c.kind in _UNEXPORTED), key=lambda c: c.symbol
+    )
+    symbols = {c.symbol for c in hidden}
+    if len(symbols) < MIN_UNEXPORTED:
+        return []
+    companions = [
+        c for c in recorded if c.kind in _UNEXPORTED_COMPANIONS and c.symbol in symbols
+    ]
+    return [[*hidden, *companions]]
+
+
 #: Every shape a ``finding_signature`` rule may name. The pack validator
 #: refuses a rule naming any other.
 SHAPES: Mapping[str, Matcher] = {
     "glibcxx_dual_abi": match_glibcxx_dual_abi,
+    "default_visibility_hidden": match_default_visibility_hidden,
 }

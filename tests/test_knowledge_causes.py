@@ -9,6 +9,7 @@ matcher under test.
 
 from __future__ import annotations
 
+import itertools
 import json
 from pathlib import Path
 
@@ -18,7 +19,11 @@ from click.testing import CliRunner
 from abicheck.checker import compare
 from abicheck.checker_policy import ChangeKind
 from abicheck.cli import main
-from abicheck.compare.knowledge_causes import SHAPES, match_glibcxx_dual_abi
+from abicheck.compare.knowledge_causes import (
+    SHAPES,
+    match_default_visibility_hidden,
+    match_glibcxx_dual_abi,
+)
 from abicheck.model.change import Change
 from abicheck.model.elf_facts import ElfMetadata
 from abicheck.model.knowledge import load_pack, parse_pack
@@ -210,3 +215,119 @@ def test_markdown_lists_at_most_five_findings_and_escapes_cells():
     assert "(compiler version not witnessed)" in row
     assert "fail to link" in row and "a\\|b" in row
     assert render_knowledge_section({"probable_causes": []}) == []
+
+
+# --- default_visibility_hidden ----------------------------------------------
+
+_VIS_RULE = "symbols.default-visibility-hidden.unexported"
+
+
+@pytest.mark.parametrize(
+    ("hidden", "grouped"),
+    [
+        ((), False),
+        (("f1",), False),  # one hidden function: an ordinary deliberate change
+        (("f1", "f1"), False),  # two findings, one symbol
+        (("f1", "f2"), True),
+        (("f1", "f2", "f3"), True),
+    ],
+)
+def test_visibility_shape_needs_several_declared_symbols_unexported(hidden, grouped):
+    recorded = [_change(ChangeKind.FUNC_VISIBILITY_CHANGED, s) for s in hidden]
+    groups = SHAPES["default_visibility_hidden"](recorded)
+    assert bool(groups) is grouped
+    if grouped:
+        assert {c.symbol for c in groups[0]} == set(hidden)
+
+
+def test_visibility_shape_takes_companions_on_the_same_symbols_only():
+    recorded = [
+        _change(ChangeKind.FUNC_VISIBILITY_CHANGED, "f2"),
+        _change(ChangeKind.VAR_VISIBILITY_CHANGED, "gv"),
+        _change(ChangeKind.PUBLIC_NOT_EXPORTED, "gv"),
+        _change(ChangeKind.PUBLIC_NOT_EXPORTED, "other"),
+        _change(ChangeKind.FUNC_REMOVED, "f2"),  # not a companion kind
+        _change(ChangeKind.FUNC_REMOVED_ELF_ONLY, "f2"),
+    ]
+    (group,) = SHAPES["default_visibility_hidden"](recorded)
+    assert [(c.kind, c.symbol) for c in group] == [
+        (ChangeKind.FUNC_VISIBILITY_CHANGED, "f2"),
+        (ChangeKind.VAR_VISIBILITY_CHANGED, "gv"),
+        (ChangeKind.PUBLIC_NOT_EXPORTED, "gv"),
+        (ChangeKind.FUNC_REMOVED_ELF_ONLY, "f2"),
+    ]
+
+
+def test_visibility_cause_is_elf_only():
+    recorded = [_change(ChangeKind.FUNC_VISIBILITY_CHANGED, s) for s in ("a", "b")]
+    pack = load_pack()
+    elf = [c["rule"] for c in probable_causes(pack, recorded, frozenset({"elf"}))]
+    pe = [c["rule"] for c in probable_causes(pack, recorded, frozenset({"pe"}))]
+    assert _VIS_RULE in elf
+    assert _VIS_RULE not in pe
+
+
+# --- the visibility grouping primitive, over an exhaustive small domain ------
+
+_LOST_EXPORT = (ChangeKind.FUNC_VISIBILITY_CHANGED, ChangeKind.VAR_VISIBILITY_CHANGED)
+_COMPANION = (
+    ChangeKind.PUBLIC_NOT_EXPORTED,
+    ChangeKind.FUNC_REMOVED_ELF_ONLY,
+    ChangeKind.VAR_REMOVED_ELF_ONLY,
+)
+_DOMAIN = [
+    _change(kind, sym)
+    for kind in (*_LOST_EXPORT, *_COMPANION, ChangeKind.FUNC_REMOVED)
+    for sym in ("a", "b", "c")
+]
+_INPUTS = [
+    list(combo) for n in range(4) for combo in itertools.combinations(_DOMAIN, n)
+]
+
+
+class TestVisibilityGroupingProperties:
+    """``match_default_visibility_hidden`` against an oracle written from the
+    rule's definition, over every input of up to three findings."""
+
+    @staticmethod
+    def _oracle(recorded: list[Change]) -> list[tuple[str, str]] | None:
+        lost = {c.symbol for c in recorded if c.kind in _LOST_EXPORT}
+        if len(lost) < 2:
+            return None
+        return sorted(
+            (c.kind.value, c.symbol)
+            for c in recorded
+            if c.kind in _LOST_EXPORT or (c.kind in _COMPANION and c.symbol in lost)
+        )
+
+    @pytest.mark.parametrize("recorded", _INPUTS)
+    def test_matches_the_oracle(self, recorded):
+        groups = match_default_visibility_hidden(recorded)
+        expected = self._oracle(recorded)
+        if expected is None:
+            assert groups == []
+            return
+        (group,) = groups
+        assert sorted((c.kind.value, c.symbol) for c in group) == expected
+
+    @pytest.mark.parametrize("recorded", _INPUTS)
+    def test_input_is_left_untouched(self, recorded):
+        before = [(c.kind, c.symbol) for c in recorded]
+        match_default_visibility_hidden(recorded)
+        assert [(c.kind, c.symbol) for c in recorded] == before
+
+    @pytest.mark.parametrize(
+        "kinds",
+        [
+            (ChangeKind.FUNC_VISIBILITY_CHANGED, ChangeKind.FUNC_VISIBILITY_CHANGED),
+            (ChangeKind.VAR_VISIBILITY_CHANGED, ChangeKind.VAR_VISIBILITY_CHANGED),
+            (ChangeKind.FUNC_VISIBILITY_CHANGED, ChangeKind.VAR_VISIBILITY_CHANGED),
+        ],
+    )
+    def test_functions_and_variables_count_alike(self, kinds):
+        recorded = [_change(k, s) for k, s in zip(kinds, ("x", "y"), strict=True)]
+        assert len(match_default_visibility_hidden(recorded)) == 1
+
+    def test_one_symbol_reported_twice_is_still_one(self):
+        recorded = [_change(ChangeKind.FUNC_VISIBILITY_CHANGED, "x")] * 2
+        assert match_default_visibility_hidden(recorded) == []

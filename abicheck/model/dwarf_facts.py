@@ -190,6 +190,21 @@ class ToolchainInfo:
         """
         return any(token.startswith("-") for token in self.producer_string.split())
 
+    @property
+    def switches_known(self) -> bool:
+        """Whether an absent flag on this side means the build did not use it.
+
+        False only on positive evidence of an unrecorded command line: a
+        producer string with no switches and no flag parsed from anywhere
+        (clang; gcc ``-gno-record-gcc-switches``; an MSVC producer label). A
+        side with no producer string keeps the flags it was given.
+        """
+        return (
+            self.records_switches
+            or not self.producer_string
+            or bool(self.abi_flags or self.vector_abi_flags or self.wchar_flags)
+        )
+
 
 class AdvancedExtractionStatus(StrEnum):
     """What the advanced DWARF extraction did, recorded by the extraction.

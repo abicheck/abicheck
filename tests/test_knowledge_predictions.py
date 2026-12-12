@@ -43,7 +43,11 @@ from abicheck.model.change_catalog.observability import EvidenceSource
 from abicheck.model.elf_facts import ElfMetadata
 from abicheck.model.knowledge import load_pack, parse_pack
 from abicheck.model.knowledge.rules import rules_digest
-from abicheck.policy.knowledge_predictions import predictions
+from abicheck.policy.knowledge_predictions import (
+    observed_kinds,
+    predictions,
+    producer_changes,
+)
 from abicheck.report.knowledge_markdown import render_knowledge_section
 from abicheck.schemas import load_compare_report_schema
 from abicheck.serialization import save_snapshot
@@ -427,3 +431,75 @@ def test_markdown_escapes_option_values_and_labels_scope():
     assert row.startswith("| `r` (build compiler not recorded) | ")
     assert "1\\|2" in row and "a b" in row
     assert row.replace("\\|", "").count("|") == 5
+
+
+# --- producer-string trigger and catalog relations --------------------------
+
+
+def _drift(old: str | None, new: str | None, symbol: str = "<toolchain>") -> Change:
+    return Change(
+        kind=ChangeKind.TOOLCHAIN_FLAG_DRIFT,
+        symbol=symbol,
+        description="",
+        old_value=old,
+        new_value=new,
+    )
+
+
+def _producer_rows(change: Change, rule_id: str) -> list[dict]:
+    (rule,) = [r for r in load_pack().rules if r.id == rule_id]
+    return producer_changes(rule, {change.symbol: [change]})
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "rows"),
+    [
+        (None, "-fpack-struct", [(None, "-fpack-struct")]),
+        (None, "-fpack-struct=1", [(None, "-fpack-struct=1")]),
+        (
+            "-fpack-struct=1",
+            "-fpack-struct=2",
+            [("-fpack-struct=1", "-fpack-struct=2")],
+        ),
+        ("-fpack-struct=1,-m64", None, [("-fpack-struct=1", None)]),
+        ("-m64", "-fno-common,-m64", []),  # an unrelated flag changed
+        ("-fpack-struct=1", "-fpack-struct=1,-m64", []),  # the rule's flag did not
+        (None, "-fpack-structure", []),  # a prefix that is not the flag
+    ],
+)
+def test_producer_flag_changes_are_matched_by_the_rules_spellings(old, new, rows):
+    got = _producer_rows(_drift(old, new), "layout.fpack-struct.record-size")
+    assert [(r["old"], r["new"]) for r in got] == rows
+    assert all(r["option"] == "DW_AT_producer" for r in got)
+
+
+def test_a_drift_on_another_symbol_is_not_a_producer_change():
+    assert (
+        _producer_rows(
+            _drift(None, "-fpack-struct", symbol="build-option:x"),
+            "layout.fpack-struct.record-size",
+        )
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    ("recorded", "establishes"),
+    [
+        (ChangeKind.TYPE_SIZE_CHANGED, {"TYPE_SIZE_CHANGED"}),
+        (ChangeKind.STRUCT_SIZE_CHANGED, {"STRUCT_SIZE_CHANGED", "TYPE_SIZE_CHANGED"}),
+        (
+            ChangeKind.STRUCT_FIELD_OFFSET_CHANGED,
+            {"STRUCT_FIELD_OFFSET_CHANGED", "TYPE_FIELD_OFFSET_CHANGED"},
+        ),
+    ],
+)
+def test_a_recorded_kind_establishes_the_kinds_its_relations_name(
+    recorded, establishes
+):
+    """Oracle: the catalog's own relation targets, read independently."""
+    from abicheck.model.change_catalog.assembled import REGISTRY
+
+    targets = {ChangeKind(t).name for t in REGISTRY.get(recorded).relations.targets()}
+    got = observed_kinds([Change(kind=recorded, symbol="S", description="")])
+    assert got == establishes == {recorded.name, *targets}

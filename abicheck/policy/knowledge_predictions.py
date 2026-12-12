@@ -61,6 +61,43 @@ def scope_of(rule: Rule, toolchain: Toolchain) -> str:
     return toolchain_scope(rule, *toolchain).value
 
 
+#: The ``option`` a prediction's ``build_changes`` entry names when the flag
+#: change was read from the binaries' DWARF producer strings rather than from
+#: build data.
+PRODUCER_OPTION = "DW_AT_producer"
+#: The producer-flag findings, by the symbol ``compare/toolchain_flags`` gives
+#: them: a comma-joined flag set on each side (``-fshort-wchar`` is reported
+#: on its own, with a label that names it).
+_PRODUCER_SYMBOLS = ("<toolchain>", "<wchar_t>")
+
+
+def _spelled(flags: str | None, spellings: Iterable[str]) -> str | None:
+    """The flags in a comma-joined producer set that spell one of *spellings*,
+    with or without a value (``-fpack-struct`` also matches
+    ``-fpack-struct=1``), comma-joined."""
+    names = set(spellings)
+    words = (
+        w.strip().strip("()") for w in str(flags or "").replace(" ", ",").split(",")
+    )
+    hits = sorted({w for w in words if w and w.partition("=")[0] in names})
+    return ",".join(hits) or None
+
+
+def producer_changes(
+    rule: Rule, by_symbol: dict[str, list[Change]]
+) -> list[dict[str, object]]:
+    """*rule*'s flag changes the DWARF producer strings recorded."""
+    spellings = rule.trigger.get("spellings", ())
+    out: list[dict[str, object]] = []
+    for symbol in _PRODUCER_SYMBOLS:
+        for c in by_symbol.get(symbol, ()):
+            old = _spelled(c.old_value, spellings)
+            new = _spelled(c.new_value, spellings)
+            if old != new:
+                out.append({"option": PRODUCER_OPTION, "old": old, "new": new})
+    return out
+
+
 def applies(rule: Rule, platforms: frozenset[str]) -> bool:
     """A rule applies unless it names platforms and the run saw only others."""
     named = rule.conditions.get("platform", ())
@@ -91,6 +128,23 @@ def _outcomes(
     return out
 
 
+def observed_kinds(changes: Iterable[Change]) -> frozenset[str]:
+    """The kind names *changes* establish: each recorded kind, plus every kind
+    its catalog relations say it is a form of or implies (``STRUCT_SIZE_CHANGED``
+    from header evidence is the same fact as ``TYPE_SIZE_CHANGED``, ADR-093 D4).
+    """
+    from abicheck.model.change_catalog.assembled import REGISTRY
+    from abicheck.model.change_catalog.kinds import ChangeKind
+
+    out: set[str] = set()
+    for kind in {c.kind for c in changes}:
+        out.add(kind.name)
+        meta = REGISTRY.get(kind)
+        for target in meta.relations.targets() if meta is not None else ():
+            out.add(ChangeKind(target).name)
+    return frozenset(out)
+
+
 def predictions(
     pack: KnowledgePack,
     recorded: Iterable[Change],
@@ -98,14 +152,18 @@ def predictions(
     platforms: frozenset[str],
     toolchain: Toolchain = UNKNOWN_TOOLCHAIN,
 ) -> list[dict[str, object]]:
-    """One entry per applicable rule whose build-data option change was recorded.
+    """One entry per applicable rule whose flag change was recorded.
+
+    The change is read from build data (``build-option:`` findings) and from
+    the flags the binaries' DWARF producer strings record
+    (:func:`producer_changes`); either suffices.
 
     A rule known not to cover the run's compiler is left out; every other
     entry carries its ``toolchain_scope``, so an extrapolated or unknown
     scope is visible rather than read as witnessed (ADR-098 D8).
     """
     changes = list(recorded)
-    kinds = frozenset(c.kind.name for c in changes)
+    kinds = observed_kinds(changes)
     by_symbol: dict[str, list[Change]] = {}
     for c in changes:
         by_symbol.setdefault(c.symbol, []).append(c)
@@ -121,6 +179,7 @@ def predictions(
             for key in rule.trigger.get("build_options", ())
             for c in by_symbol.get(BUILD_OPTION_PREFIX + key, ())
         ]
+        seen += producer_changes(rule, by_symbol)
         if not seen:
             continue
         entry: dict[str, object] = {

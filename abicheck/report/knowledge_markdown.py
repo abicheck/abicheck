@@ -68,7 +68,8 @@ def _render_predictions(data: Mapping[str, Any]) -> list[str]:
     lines = [
         "## Predictions vs observations",
         "",
-        "Build data shows a flag change whose effect real compiler runs "
+        "Build data or the binaries' DWARF producer strings show a flag "
+        "change whose effect real compiler runs "
         "witnessed. Each row says what that change should cause and whether "
         "this comparison shows it. These rows are not findings and do not "
         "change the verdict.",

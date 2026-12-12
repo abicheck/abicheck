@@ -99,7 +99,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_language_linkage_changed` | BREAKING | 1 | 0 | 0 |
 | `func_removed` | BREAKING | 15 | 1 | 30 |
 | `func_removed_elf_only` | BREAKING | 5 | 0 | 12 |
-| `func_visibility_changed` | BREAKING | 2 | 0 | 3 |
+| `func_visibility_changed` | BREAKING | 2 | 0 | 5 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
 | `glibcxx_dual_abi_changed` | BREAKING | 0 | 0 | 3 |
 | `glibcxx_dual_abi_flip_detected` | COMPATIBLE | 1 | 0 | 0 |
@@ -258,7 +258,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `suppression_would_hide_public_break` | RISK | 0 | 0 | 0 |
 | `time64_abi_changed` | BREAKING | 0 | 0 | 0 |
 | `tls_var_size_changed` | BREAKING | 1 | 0 | 0 |
-| `toolchain_flag_drift` | COMPATIBLE | 1 | 0 | 3 |
+| `toolchain_flag_drift` | COMPATIBLE | 1 | 0 | 4 |
 | `type_alignment_changed` | BREAKING | 1 | 0 | 2 |
 | `type_base_changed` | BREAKING | 3 | 0 | 0 |
 | `type_became_opaque` | BREAKING | 1 | 0 | 0 |

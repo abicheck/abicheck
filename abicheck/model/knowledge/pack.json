@@ -1,5 +1,5 @@
 {
-  "pack_digest": "4efb62d5965d2558",
+  "pack_digest": "d68de9bcb596e420",
   "rules": [
     {
       "conditions": {
@@ -24,7 +24,31 @@
             "family": "gcc",
             "probe": "fabi-version-vector",
             "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fabi-version-vector",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fabi-version-vector",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fabi-version-vector",
+            "receipt": "knowledge",
             "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fabi-version-vector",
+            "receipt": "knowledge",
+            "version": "14.2.0"
           }
         ]
       },
@@ -70,13 +94,67 @@
             "family": "clang",
             "probe": "glibcxx-debug",
             "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
             "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "12.4.0"
           },
           {
             "family": "gcc",
             "probe": "glibcxx-debug",
             "receipt": "knowledge",
             "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "14.2.0"
           }
         ]
       },
@@ -121,13 +199,67 @@
             "family": "clang",
             "probe": "glibcxx-dual-abi",
             "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-dual-abi",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-dual-abi",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-dual-abi",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-dual-abi",
+            "receipt": "knowledge",
             "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-dual-abi",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-dual-abi",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-dual-abi",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-dual-abi",
+            "receipt": "knowledge",
+            "version": "12.4.0"
           },
           {
             "family": "gcc",
             "probe": "glibcxx-dual-abi",
             "receipt": "knowledge",
             "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-dual-abi",
+            "receipt": "knowledge",
+            "version": "14.2.0"
           }
         ]
       },
@@ -169,6 +301,294 @@
             "family": "clang",
             "probe": "glibcxx-debug",
             "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-list",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-forward_list",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-deque",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-map",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-multimap",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-set",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-multiset",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_map",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_multimap",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_set",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_multiset",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-list",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-forward_list",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-deque",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-map",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-multimap",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-set",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-multiset",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_map",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_multimap",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_set",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_multiset",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-list",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-forward_list",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-deque",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-map",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-multimap",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-set",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-multiset",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_map",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_multimap",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_set",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_multiset",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-list",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-forward_list",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-deque",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-map",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-multimap",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-set",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-multiset",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_map",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_multimap",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_set",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_multiset",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
             "version": "18.1.3"
           },
           {
@@ -236,6 +656,294 @@
             "probe": "glibcxx-debug-unordered_multiset",
             "receipt": "knowledge",
             "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-list",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-forward_list",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-deque",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-map",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-multimap",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-set",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-multiset",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_map",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_multimap",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_set",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "clang",
+            "probe": "glibcxx-debug-unordered_multiset",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-list",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-forward_list",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-deque",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-map",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-multimap",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-set",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-multiset",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_map",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_multimap",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_set",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_multiset",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-list",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-forward_list",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-deque",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-map",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-multimap",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-set",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-multiset",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_map",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_multimap",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_set",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_multiset",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-list",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-forward_list",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-deque",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-map",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-multimap",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-set",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-multiset",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_map",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_multimap",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_set",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_multiset",
+            "receipt": "knowledge",
+            "version": "12.4.0"
           },
           {
             "family": "gcc",
@@ -308,6 +1016,78 @@
             "probe": "glibcxx-debug-unordered_multiset",
             "receipt": "knowledge",
             "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-list",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-forward_list",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-deque",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-map",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-multimap",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-set",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-multiset",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_map",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_multimap",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_set",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "glibcxx-debug-unordered_multiset",
+            "receipt": "knowledge",
+            "version": "14.2.0"
           }
         ]
       },
@@ -347,13 +1127,67 @@
             "family": "clang",
             "probe": "mlong-double-64",
             "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
             "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "12.4.0"
           },
           {
             "family": "gcc",
             "probe": "mlong-double-64",
             "receipt": "knowledge",
             "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "14.2.0"
           }
         ]
       },
@@ -390,13 +1224,67 @@
             "family": "clang",
             "probe": "fshort-wchar",
             "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
             "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "12.4.0"
           },
           {
             "family": "gcc",
             "probe": "fshort-wchar",
             "receipt": "knowledge",
             "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "14.2.0"
           }
         ]
       },
@@ -431,13 +1319,67 @@
             "family": "clang",
             "probe": "fpack-struct",
             "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fpack-struct",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "fpack-struct",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fpack-struct",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fpack-struct",
+            "receipt": "knowledge",
             "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "fpack-struct",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "fpack-struct",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fpack-struct",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fpack-struct",
+            "receipt": "knowledge",
+            "version": "12.4.0"
           },
           {
             "family": "gcc",
             "probe": "fpack-struct",
             "receipt": "knowledge",
             "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fpack-struct",
+            "receipt": "knowledge",
+            "version": "14.2.0"
           }
         ]
       },
@@ -482,13 +1424,67 @@
             "family": "clang",
             "probe": "fshort-enums",
             "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-enums",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-enums",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-enums",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-enums",
+            "receipt": "knowledge",
             "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-enums",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-enums",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-enums",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-enums",
+            "receipt": "knowledge",
+            "version": "12.4.0"
           },
           {
             "family": "gcc",
             "probe": "fshort-enums",
             "receipt": "knowledge",
             "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-enums",
+            "receipt": "knowledge",
+            "version": "14.2.0"
           }
         ]
       },
@@ -532,13 +1528,67 @@
             "family": "clang",
             "probe": "fshort-wchar",
             "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
             "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "12.4.0"
           },
           {
             "family": "gcc",
             "probe": "fshort-wchar",
             "receipt": "knowledge",
             "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fshort-wchar",
+            "receipt": "knowledge",
+            "version": "14.2.0"
           }
         ]
       },
@@ -585,13 +1635,67 @@
             "family": "clang",
             "probe": "mlong-double-64",
             "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
             "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "12.4.0"
           },
           {
             "family": "gcc",
             "probe": "mlong-double-64",
             "receipt": "knowledge",
             "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "mlong-double-64",
+            "receipt": "knowledge",
+            "version": "14.2.0"
           }
         ]
       },
@@ -642,13 +1746,67 @@
             "family": "clang",
             "probe": "mms-bitfields",
             "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "mms-bitfields",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "mms-bitfields",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "mms-bitfields",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "mms-bitfields",
+            "receipt": "knowledge",
             "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "mms-bitfields",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "mms-bitfields",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "mms-bitfields",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "mms-bitfields",
+            "receipt": "knowledge",
+            "version": "12.4.0"
           },
           {
             "family": "gcc",
             "probe": "mms-bitfields",
             "receipt": "knowledge",
             "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "mms-bitfields",
+            "receipt": "knowledge",
+            "version": "14.2.0"
           }
         ]
       },
@@ -684,6 +1842,106 @@
           "elf"
         ]
       },
+      "id": "symbols.default-visibility-hidden.unexported",
+      "observable_at": [
+        "{B,H}",
+        "{B,D}"
+      ],
+      "oracle": {
+        "consumer_outcome": "link_failure",
+        "witnesses": [
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "12.4.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "14.2.0"
+          }
+        ]
+      },
+      "predicts": [
+        "FUNC_VISIBILITY_CHANGED"
+      ],
+      "remedy": "The new build compiled these declared entities hidden: -fvisibility=hidden without an export macro on them, or the export macro not defined while building the library. Mark each public entity __attribute__((visibility(\"default\"))) through an export macro defined during the library build.",
+      "trigger": {
+        "finding_signature": {
+          "shape": "default_visibility_hidden"
+        }
+      }
+    },
+    {
+      "conditions": {
+        "compiler": [
+          {
+            "family": "gcc"
+          },
+          {
+            "family": "clang"
+          }
+        ],
+        "platform": [
+          "elf"
+        ]
+      },
       "id": "symbols.fvisibility-hidden.exports",
       "observable_at": [
         "{B,D}",
@@ -696,13 +1954,67 @@
             "family": "clang",
             "probe": "fvisibility-hidden",
             "receipt": "knowledge",
+            "version": "14.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "15.0.7"
+          },
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "16.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "17.0.6"
+          },
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
             "version": "18.1.3"
+          },
+          {
+            "family": "clang",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "19.1.1"
+          },
+          {
+            "family": "gcc",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "10.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "11.5.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "12.4.0"
           },
           {
             "family": "gcc",
             "probe": "fvisibility-hidden",
             "receipt": "knowledge",
             "version": "13.3.0"
+          },
+          {
+            "family": "gcc",
+            "probe": "fvisibility-hidden",
+            "receipt": "knowledge",
+            "version": "14.2.0"
           }
         ]
       },

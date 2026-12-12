@@ -172,12 +172,13 @@ class TestWcharModelChanged:
 
     def test_short_wchar_introduced(self):
         old = AdvancedDwarfMetadata(
-            has_dwarf=True, toolchain=ToolchainInfo(producer_string="GNU C++")
+            has_dwarf=True,
+            toolchain=ToolchainInfo(producer_string="GNU C++17 13.2.0 -O2"),
         )
         new = AdvancedDwarfMetadata(
             has_dwarf=True,
             toolchain=ToolchainInfo(
-                producer_string="GNU C++", wchar_flags={"-fshort-wchar"}
+                producer_string="GNU C++17 13.2.0 -O2", wchar_flags={"-fshort-wchar"}
             ),
         )
         r = compare(self._dwarf_snap(old), self._dwarf_snap(new))
