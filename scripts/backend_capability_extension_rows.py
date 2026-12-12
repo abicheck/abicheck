@@ -31,6 +31,17 @@ VARIABLE_AGGREGATE_ROW = FactRow(
 RECORD_EXTENSION_ROWS: tuple[FactRow, ...] = (
     FactRow(
         "RecordType",
+        "native_record_layout",
+        _PARTIAL,
+        _NONE,
+        note=(
+            "Supported CastXML builds report the declared argument-passing kind, "
+            "virtual-base adjustments and complete-object Itanium or Microsoft "
+            "vtable groups, including address points, slots and thunk adjustments."
+        ),
+    ),
+    FactRow(
+        "RecordType",
         "embedded_aggregates",
         _PARTIAL,
         _PARTIAL,

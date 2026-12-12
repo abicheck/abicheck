@@ -15,6 +15,7 @@ from ..model.entities import (
 )
 from ..model.fact import Fact
 from .extension_fact_types import ExtensionFact, ReaderSemantics
+from .native_record_layout import NATIVE_RECORD_LAYOUT
 
 __all__ = [
     "CXX_DESIGNATOR_ORDERS",
@@ -287,6 +288,7 @@ CXX_FRIEND_TEMPLATES: ExtensionFact[dict[str, tuple[str, ...]]] = ExtensionFact(
 
 RECORD_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("trivial_for_calls", RECORD_CALL_TRAITS),
+    ("native_record_layout", NATIVE_RECORD_LAYOUT),
     ("cxx_designator_order", CXX_DESIGNATOR_ORDERS),
     ("cxx_friend_templates", CXX_FRIEND_TEMPLATES),
     ("cxx_direct_bases_fact", CXX_DIRECT_BASES),

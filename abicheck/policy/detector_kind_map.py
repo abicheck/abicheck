@@ -570,7 +570,11 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "visibility_leak": frozenset({"visibility_leak"}),
         "vtable_identity": frozenset({"vtable_symbol_identity_changed"}),
         "vtable_layout": frozenset(
-            {"secondary_vtable_group_changed", "virtual_base_offset_changed"}
+            {
+                "secondary_vtable_group_changed",
+                "type_vtable_changed",
+                "virtual_base_offset_changed",
+            }
         ),
     }
 )
