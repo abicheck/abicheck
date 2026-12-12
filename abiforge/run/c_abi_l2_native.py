@@ -52,6 +52,8 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "c23_typeof_field": ("type_field_type_changed", "Packet"),
     "c23_typeof_object": ("var_type_changed", "payload"),
     "c23_typeof_nested_return": ("func_return_changed", "entry"),
+    "c23_typeof_nested_parameter": ("func_params_changed", "entry"),
+    "c23_typeof_nested_object": ("var_type_changed", "payload"),
     "c23_typeof_typedef_chain": ("typedef_base_changed", "Element"),
     "atomic": ("atomic_qualifier_changed", "entry"),
     "array_object": ("var_type_changed", "payload"),
@@ -75,6 +77,8 @@ _C23_FAMILIES = frozenset(
         "c23_typeof_field",
         "c23_typeof_object",
         "c23_typeof_nested_return",
+        "c23_typeof_nested_parameter",
+        "c23_typeof_nested_object",
         "c23_typeof_typedef_chain",
         "c23_typeof_unqual_expression",
     }
@@ -366,6 +370,19 @@ def _typeof_wrapped_probe(
     base = "long long" if changed else "int"
     header = f"struct Hidden {{ const {base} field; }};\n"
     value = "int" if control else "typeof_unqual(((struct Hidden *)0)->field)"
+    if family == "c23_typeof_nested_parameter":
+        decl = f"int entry({value} **pointer)"
+        return Probe(
+            header + decl + ";",
+            f"{decl} {{ return sizeof(**pointer) > 4 ? 29 : {stable}; }}\n"
+            "int witness(void) { return entry(0); }",
+        )
+    if family == "c23_typeof_nested_object":
+        decl = f"{value} **payload"
+        return Probe(
+            header + f"extern {decl};",
+            f"{decl};\nint witness(void) {{ return sizeof(**payload) > 4 ? 29 : {stable}; }}",
+        )
     if family == "c23_typeof_nested_return":
         decl = f"{value} **entry(void)"
     else:
@@ -411,7 +428,12 @@ def _typeof_fixture(
         )
     if family in {"c23_typeof_parameter", "c23_typeof_field", "c23_typeof_object"}:
         return _typeof_declaration_probe(family, changed, control, stable)
-    if family in {"c23_typeof_nested_return", "c23_typeof_typedef_chain"}:
+    if family in {
+        "c23_typeof_nested_return",
+        "c23_typeof_nested_parameter",
+        "c23_typeof_nested_object",
+        "c23_typeof_typedef_chain",
+    }:
         return _typeof_wrapped_probe(family, changed, control, stable)
     return None
 

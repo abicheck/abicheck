@@ -7,7 +7,8 @@
 - L2 resolves direct C23 `typeof` and `typeof_unqual` expressions in
   returns, parameters, fields and exported objects. It detects changes to the
   resolved type even when the expression text stays the same. Nested pointer
-  returns and typedef targets keep the compiler-resolved type.
+  declarators in function signatures and exported data keep the compiler-
+  resolved type, as do typedef targets.
 - CastXML snapshots retain an explicit cross target when the emulated
   compiler cannot accept the parser's target flag.
 - Vector-size expressions no longer appear as renamed declarations or

@@ -2708,8 +2708,8 @@ subcases still open. The integration test checks the mapping and requires every
 selected family to run in CI, including the Go provider. The `typeof` witnesses
 cover scalar type operands and expressions in direct returns, parameters,
 fields and exported objects. The matrix also checks typedef chains and
-nested pointer returns. Nested parameter and object declarators have
-separate obligations.
+nested pointer declarators in returns, parameters and exported objects.
+Expression-derived pointers to arrays and function types have separate obligations.
 Header evidence uses the declarations and compile options supplied to the
 scan. It cannot establish that a foreign-language
 implementation matches stale headers, that an opaque handle obeys its

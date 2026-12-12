@@ -38,6 +38,7 @@ from xml.etree.ElementTree import Element
 from ....model.c_typeof import builtin_typeof_spelling, direct_typeof_desugaring
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ..clang.ast_inner import ast_inner
+from ..clang.context import C_TYPEOF_DECLARATOR_BASE_KEY
 from ..clang.return_type import C_TYPEOF_RETURN_BASE_KEY
 from ..clang.typedefs import pack_index_alias_target
 from .context import CastxmlParserContext
@@ -224,6 +225,8 @@ def _declared_spelling(qual_type: str, typedefs: dict[str, str]) -> str | None:
 
 
 def _typeof_node_spelling(node: dict[str, Any]) -> str | None:
+    if resolved := node.get(C_TYPEOF_DECLARATOR_BASE_KEY):
+        return str(resolved)
     type_obj = node.get("type") or {}
     return direct_typeof_desugaring(
         type_obj.get("qualType", ""), type_obj.get("desugaredQualType", "")

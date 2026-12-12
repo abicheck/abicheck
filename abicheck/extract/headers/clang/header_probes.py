@@ -12,7 +12,7 @@ from ....storage.derived_ast import carries_superseded_ast
 from ...cache_dep_manifest import DepManifest
 from ...compiler_driver import is_adaptivecpp_driver
 from ..ast_config import clang_module_input
-from .c_typeof_probe import record_c_typeof_returns
+from .c_typeof_probe import record_c_typeof_declarators
 from .literal_constant_probe import record_literal_values
 from .module_import_targets import record_import_targets
 from .noexcept_observations import record_noexcept_values
@@ -36,7 +36,7 @@ def record_header_probes(
         return
     if not force_cpp:
         if ordinary_driver:
-            record_c_typeof_returns(root, headers, command, run_ast, manifest)
+            record_c_typeof_declarators(root, headers, command, run_ast, manifest)
         return
     ordinary_manifest = manifest if ordinary_driver else None
     record_noexcept_values(root, headers, command, run_ast, ordinary_manifest)

@@ -151,6 +151,10 @@ def is_builtin_file(file: str) -> bool:
     return file in BUILTIN_FILES
 
 
+C_TYPEOF_DECLARATOR_KEY = "_abicheck_c_typeof_declarator"
+C_TYPEOF_DECLARATOR_BASE_KEY = "_abicheck_c_typeof_declarator_base"
+
+
 def qualtype(node: dict[str, Any]) -> str:
     """A declaration's own ``type.qualType`` spelling -- the single choke
     point every field/param/variable/function type string in this module is
@@ -177,6 +181,8 @@ def qualtype(node: dict[str, Any]) -> str:
     template specialization's own `name` node stays the bare template name,
     e.g. ``"Guard"``, never ``"Guard<(lambda at ...)>"``).
     """
+    if resolved := node.get(C_TYPEOF_DECLARATOR_KEY):
+        return strip_anonymous_type_location(str(resolved))
     type_obj = node.get("type")
     if isinstance(type_obj, dict):
         spelled = str(type_obj.get("qualType", ""))
@@ -212,6 +218,8 @@ def qualtype_desugared(node: dict[str, Any]) -> str:
     :func:`qualtype` for that, so the alias name a user wrote is still what
     a report shows.
     """
+    if C_TYPEOF_DECLARATOR_KEY in node:
+        return qualtype(node)
     type_obj = node.get("type")
     if isinstance(type_obj, dict):
         desugared = type_obj.get("desugaredQualType")

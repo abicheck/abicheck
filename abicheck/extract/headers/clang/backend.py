@@ -98,7 +98,7 @@ from ..toolchain import (
 from .abi_target import exported_cxx_abi, with_binary_abi_target
 from .c_typeof_probe import (
     C_TYPEOF_GAP_KEY,
-    C_TYPEOF_RETURN_GAP,
+    C_TYPEOF_TYPE_GAP,
 )
 from .concrete_template_arguments import (
     TEMPLATE_ARGUMENT_GAP,
@@ -704,7 +704,7 @@ class ClangBackend:
 
         def prepare() -> None:
             if ast_root.get(C_TYPEOF_GAP_KEY):
-                note_parser_limitation(parser, C_TYPEOF_RETURN_GAP)
+                note_parser_limitation(parser, C_TYPEOF_TYPE_GAP)
             if not concrete_complete:
                 note_parser_limitation(parser, TEMPLATE_ARGUMENT_GAP)
                 cache_dep_manifest.note_uncacheable()
