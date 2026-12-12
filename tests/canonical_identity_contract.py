@@ -252,6 +252,7 @@ UNVERIFIED = frozenset(
         "field_lost_const",
         "field_lost_mutable",
         "field_lost_volatile",
+        "field_pointee_qualifier_changed",
         "field_renamed",
         "flexible_array_member_changed",
         "float_abi_changed",

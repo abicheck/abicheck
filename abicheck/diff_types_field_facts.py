@@ -35,6 +35,7 @@ from __future__ import annotations
 from .compare.enum_members import enum_renames
 from .compare.fact_comparison import compare_facts
 from .compare.fact_gate import both_facts_present
+from .compare.field_pointee_qualifier import field_pointee_qualifier_changes
 from .compare.type_map_pair import type_map_key
 from .detector_registry import registry
 from .diff_helpers import (
@@ -250,7 +251,8 @@ def _diff_field_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """
     if not (family_reliable(old, "header_cv") and family_reliable(new, "header_cv")):
         return []
-    changes: list[Change] = []
+    # Pointee cv behind a record or union field: same gate, its own walk.
+    changes: list[Change] = field_pointee_qualifier_changes(old, new)
     old_map, new_map = surface_type_maps(old, new, records_only=True)
 
     for t_old in old_map.values():

@@ -462,6 +462,22 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
+        "field_pointee_qualifier_changed",
+        _A,
+        impact="A field's pointer or reference type gained or lost "
+        "const/volatile on the data it points to (`char *name` -> "
+        "`const char *name`). Size, alignment and offset are unchanged, so "
+        "built binaries keep working, but source code breaks in either "
+        "direction: with a gained qualifier, `char *p = s.name;` no longer "
+        "compiles; with a lost one, storing a pointer to const data into "
+        "the field no longer compiles.",
+        description_template="Field pointee qualifier changed: {name}::{detail}: {old} → {new}",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_DH,),
+    ),
+    _E(
         "field_lost_volatile",
         _R,
         impact="A field lost volatile. This detector matches fields by "
