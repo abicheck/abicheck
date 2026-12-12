@@ -9,7 +9,7 @@ import pytest
 
 from abicheck.buildsource.source_graph import GraphNode, SourceGraphSummary
 from abicheck.model import AbiSnapshot, Fact, RecordType
-from abicheck.storage.snapshot_encode import sectioned_document_for_write
+from abicheck.storage.snapshot_codec import sectioned_document_for_write
 from abicheck.workflows.surface_residual import (
     classify_surface_residual,
     entity_id_spelling,
