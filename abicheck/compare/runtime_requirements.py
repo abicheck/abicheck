@@ -36,9 +36,10 @@ Two findings, each read from evidence that proves the load fails:
   plugin) is not judged: the host may provide the new symbol as well. This
   is a separate detector behind an evidence gate, so a run without that
   evidence records the analysis as not evaluated rather than as a zero.
-  On SysV AMD64 the same kind covers a retained strong versioned import
-  whose version node disappears from its resolved direct provider, even
-  when the import belongs to a transitive dependency of the root.
+  On SysV AMD64 the same kind covers a retained import with a mandatory GNU
+  version that disappears from its resolved direct provider, including imports
+  in transitive dependencies. The version requirement applies to weak bindings
+  as well.
 """
 
 from __future__ import annotations

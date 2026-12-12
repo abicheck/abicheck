@@ -14,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from abicheck.serialization import load_snapshot
+from abiforge.checkers.abicheck_readers import c_abi_profile, dependency_witness
 from abiforge.run.c_abi_l2_native import (
     NATIVE_COMPATIBLE,
     NATIVE_EQUIVALENT,
@@ -300,22 +300,13 @@ def _operand_args(folder: Path, family: str, prefix: str = "") -> list[str | Pat
 
 
 def _check_dependency(snapshot: Path) -> dict[str, object]:
-    info = load_snapshot(snapshot).dependency_info
+    info = dependency_witness(snapshot)
     root = snapshot.parent
     links = [("libbridge.so", "libcodec.so"), ("libcodec.so", "libbias.so")]
-    observed = (
-        set()
-        if info is None
-        else {(edge["consumer"], edge["provider"]) for edge in info.edges}
-    )
     paths = {
         (str(root / consumer), str(root / provider)) for consumer, provider in links
     }
-    if (
-        info is None
-        or not paths <= observed
-        or info.bindings_summary.get("resolved_ok") != len(links)
-    ):
+    if info is None or not paths <= info.edges or info.resolved_imports != len(links):
         raise ValueError(
             f"{snapshot}: codec dependency or its imported symbol did not resolve"
         )
@@ -328,7 +319,7 @@ def _check_dependency(snapshot: Path) -> dict[str, object]:
 
 
 def _check_dependency_version(snapshot: Path, variant: str) -> list[dict[str, str]]:
-    info = load_snapshot(snapshot).dependency_info
+    info = dependency_witness(snapshot)
     if info is None or info.unresolved or info.version_imports is None:
         raise ValueError(f"{snapshot}: expected a fully resolved dependency graph")
     imports = [
@@ -504,22 +495,20 @@ def _capture_case(
         "-o",
         snapshot,
     )
-    captured = load_snapshot(snapshot)
-    profile = captured.ast_toolchain or {}
-    target = profile.get("target_triple_effective", "").split("-")
+    captured = c_abi_profile(snapshot)
+    target = captured.target.split("-")
     if (
-        captured.elf is None
-        or captured.elf.machine != "EM_X86_64"
-        or captured.elf.elf_class != 64
+        captured.machine != "EM_X86_64"
+        or captured.elf_class != 64
         or target[0] != "x86_64"
         or "linux" not in target
-        or profile.get("target_pointer_width") != "64"
-        or profile.get("target_endianness") != "little"
+        or captured.pointer_width != "64"
+        or captured.endianness != "little"
     ):
         raise ValueError(
             f"{snapshot}: ELF and headers must establish the Linux x86-64 LP64 profile"
         )
-    recorded_options = iter(captured.ast_compile_args)
+    recorded_options = iter(captured.options)
     if not all(option in recorded_options for option in options):
         raise ValueError(f"{snapshot}: header parse did not retain {options}")
     return snapshot

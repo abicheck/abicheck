@@ -30,7 +30,6 @@ from __future__ import annotations
 from collections import Counter
 from typing import TYPE_CHECKING
 
-from .model.elf_facts import SymbolBinding
 from .model.export_read import ExportReadState
 
 if TYPE_CHECKING:
@@ -43,7 +42,7 @@ if TYPE_CHECKING:
 
 
 def _versioned_imports(graph: DependencyGraph) -> list[dict[str, str]]:
-    """Check strong imports against their specific versioned DT_NEEDED peers."""
+    """Check mandatory version requirements against their DT_NEEDED providers."""
     consumers = Counter(node.soname for node in graph.nodes.values())
     providers: dict[str, list[ResolvedDSO]] = {}
     for consumer_key, provider_key in graph.edges:
@@ -61,8 +60,7 @@ def _versioned_imports(graph: DependencyGraph) -> list[dict[str, str]]:
         for imported in metadata.imports:
             soname, version = imported.version_soname, imported.version
             if (
-                imported.binding is SymbolBinding.WEAK
-                or soname not in consumer.needed
+                soname not in consumer.needed
                 or (soname, version) not in metadata.strong_version_needs
             ):
                 continue

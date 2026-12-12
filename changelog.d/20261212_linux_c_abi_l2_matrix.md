@@ -24,6 +24,6 @@
 - On SysV x86-64, L2 reports a compatibility risk when the signedness of plain
   `char` changes in a public C function signature, an exported object or a
   reachable record field, including through typedef chains.
-- On SysV x86-64, comparisons with `--follow-deps` report when a versioned
-  provider drops a version a retained strong import still requires, including
-  imports in transitive dependencies.
+- On SysV x86-64, comparisons with `--follow-deps` report when a provider
+  drops a mandatory GNU version that a retained import still requires.
+  This includes weak bindings and sectionless transitive dependencies.
