@@ -241,6 +241,54 @@
     "remedy": "Keep -fshort-wchar identical across releases and consumers, or use char16_t/char32_t in the public API instead of wchar_t."
   },
   {
+    "id": "abi.funsigned-char.char-sign",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-funsigned-char",
+        "spellings": [
+          "-funsigned-char",
+          "-fsigned-char"
+        ],
+        "build_options": [
+          "char_signedness"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ]
+    },
+    "predicts": [
+      "CHAR_SIGNEDNESS_CHANGED"
+    ],
+    "observable_at": [
+      "{B,D}",
+      "{B,BD}"
+    ],
+    "oracle": {
+      "consumer_outcome": "runtime_divergence",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "family": "gcc",
+          "probe": "funsigned-char"
+        },
+        {
+          "receipt": "knowledge",
+          "family": "clang",
+          "probe": "funsigned-char"
+        }
+      ]
+    },
+    "remedy": "Keep -funsigned-char/-fsigned-char identical across releases and consumers, or spell signed char/unsigned char (or int8_t/uint8_t) in the public API instead of plain char."
+  },
+  {
     "id": "layout.mlong-double-64.long-double-size",
     "trigger": {
       "flag_delta": {
@@ -393,6 +441,56 @@
       ]
     },
     "remedy": "Mark every public function and variable with __attribute__((visibility(\"default\"))) (an export macro) before building with -fvisibility=hidden."
+  },
+  {
+    "id": "cxx.fno-rtti.typeinfo-exports",
+    "trigger": {
+      "flag_delta": {
+        "flag": "-fno-rtti",
+        "spellings": [
+          "-fno-rtti",
+          "-frtti"
+        ],
+        "build_options": [
+          "rtti:CXX"
+        ]
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "platform": [
+        "elf"
+      ]
+    },
+    "predicts": [
+      "VAR_REMOVED_ELF_ONLY"
+    ],
+    "observable_at": [
+      "{B}"
+    ],
+    "oracle": {
+      "consumer_outcome": "load_failure",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "family": "gcc",
+          "probe": "fno-rtti"
+        },
+        {
+          "receipt": "knowledge",
+          "family": "clang",
+          "probe": "fno-rtti"
+        }
+      ]
+    },
+    "remedy": "Keep RTTI on for a library whose public classes consumers may use with typeid, dynamic_cast or catch; a consumer built against the old library needs their _ZTI/_ZTS typeinfo exports and fails to load without them."
   },
   {
     "id": "symbols.default-visibility-hidden.unexported",
