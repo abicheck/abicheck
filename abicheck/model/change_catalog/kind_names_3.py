@@ -630,6 +630,11 @@ KIND_NAMES_3: tuple[tuple[str, str, str | None], ...] = (
         "a weak symbol reference flipped between resolved and unresolved across environments → RISK",
     ),
     (
+        "RUNTIME_NEEDED_UNRESOLVED",
+        "runtime_needed_unresolved",
+        "A retained ELF dependency could no longer be resolved in the captured search environment",
+    ),
+    (
         "NEEDED_ORDER_CHANGED",
         "needed_order_changed",
         "DT_NEEDED entries reordered with the dependency set unchanged — can silently change which DSO wins a non-versioned lookup → RISK",

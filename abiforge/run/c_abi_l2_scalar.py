@@ -39,6 +39,26 @@ def scalar_fixture(
             f"int witness(void) {{ return sizeof(entry()) > {old_size} ? 29 : {stable}; }}",
             ir_check=("entry", ir_pattern, changed),
         )
+    if family.startswith("gcc_decimal"):
+        size = int(family.removeprefix("gcc_decimal")) // 8
+        decimal = f"_Decimal{8 * size}"
+        binary = {4: "float", 8: "double", 16: "__float128"}[size]
+        spelling = (
+            binary if changed else f"__typeof__({decimal})" if control else decimal
+        )
+        return Probe(
+            f"typedef {spelling} Amount;\nAmount entry(Amount);",
+            f'_Static_assert(sizeof(Amount) == {size} && _Alignof(Amount) == {size}, "format layout");\n'
+            "Amount entry(Amount value) { (void)value; return (Amount)17; }\n"
+            "int witness(void) { return 17; }",
+            client=(
+                "#include <string.h>\n"
+                "int main(void) {\n"
+                "    Amount actual = entry((Amount)16), expected = 17;\n"
+                "    return memcmp(&actual, &expected, sizeof actual) == 0 ? 17 : 29;\n"
+                "}\n"
+            ),
+        )
     if family == "bit_precise_eightbytes":
         width = "129" if changed else "64 + 1" if control else "65"
         ir = (

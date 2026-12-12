@@ -486,6 +486,7 @@ class ChangeKind(StrEnum):
     FIELD_DEPRECATED_REMOVED = 'field_deprecated_removed'
     RUNTIME_SYMBOL_PROVIDER_CHANGED = 'runtime_symbol_provider_changed'
     RUNTIME_WEAK_RESOLUTION_CHANGED = 'runtime_weak_resolution_changed'
+    RUNTIME_NEEDED_UNRESOLVED = 'runtime_needed_unresolved'
     NEEDED_ORDER_CHANGED = 'needed_order_changed'
     SYMBOLIC_BINDING_MODE_CHANGED = 'symbolic_binding_mode_changed'
     TEXT_RELOCATION_INTRODUCED = 'text_relocation_introduced'

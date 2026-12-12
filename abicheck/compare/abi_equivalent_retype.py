@@ -338,6 +338,54 @@ def _typedef_retype(
     )
 
 
+def _c_record_field_target(
+    snap: AbiSnapshot, change: Change, index: _Index
+) -> tuple[tuple[str, ...], str, bool] | None:
+    owner = snap.type_by_name(change.qualified_name or change.symbol)
+    if owner is None or not change.field_name:
+        return None
+    field = index.field(owner, change.field_name)
+    if field is None:
+        return None
+    identity = field.type_identities_fact
+    if identity is None or not identity.is_present or not identity.value:
+        return None
+    spelling = field.type.strip()
+    followed: set[str] = set()
+    while spelling.isidentifier():
+        target = snap.declarations.typedefs.get(spelling)
+        if target is None:
+            break
+        if spelling in followed:
+            return None
+        followed.add(spelling)
+        spelling = target.strip()
+    record = spelling.removeprefix("struct ").removeprefix("union ")
+    if not record.isidentifier() or snap.type_by_name(record) is None:
+        return None
+    return identity.value, record, bool(followed)
+
+
+def _c_field_typedef_respelling(
+    change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
+) -> bool:
+    if (
+        change.kind is not ChangeKind.TYPE_FIELD_TYPE_CHANGED
+        or old.language_profile != "c"
+        or new.language_profile != "c"
+        or change.old_value == change.new_value
+    ):
+        return False
+    before = _c_record_field_target(old, change, index)
+    after = _c_record_field_target(new, change, index)
+    return (
+        before is not None
+        and after is not None
+        and before[:2] == after[:2]
+        and (before[2] or after[2])
+    )
+
+
 def _retyped(change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index) -> bool:
     if change.kind is ChangeKind.TYPEDEF_BASE_CHANGED:
         return _typedef_retype(change, old, new, index)
@@ -360,6 +408,7 @@ def refine_abi_equivalent_retypes(
 ) -> list[Change]:
     """*changes* with each provably ABI-equal retype re-kinded.
 
+    A C field respelling through a typedef to the same record is filtered.
     Every other change, and every change this pass cannot prove, passes through
     unchanged and in order. The re-kinded change keeps its symbol, names and
     old/new spellings; only its kind and description change.
@@ -367,6 +416,8 @@ def refine_abi_equivalent_retypes(
     result: list[Change] = []
     index = _Index(old, new)
     for change in changes:
+        if _c_field_typedef_respelling(change, old, new, index):
+            continue
         if change.kind in _RETYPE_KINDS and _retyped(change, old, new, index):
             result.append(
                 replace(

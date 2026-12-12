@@ -251,6 +251,19 @@ PLATFORM_ENTRIES_3: list[ChangeKindMeta] = [
         operation=_OP.ADDED,
     ),
     _E(
+        "runtime_needed_unresolved",
+        _R,
+        impact="The comparison resolved a retained DT_NEEDED edge in the "
+        "baseline closure but could not resolve it in the candidate search "
+        "environment. A loader with the same library search paths cannot "
+        "load the consumer. Resolution can differ in other deployments.",
+        description_template="{name} still needs {symbol}, which the candidate search did not resolve",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.DEPENDENCY_EDGE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF,),
+    ),
+    _E(
         "imported_symbol_unprovided",
         _B,
         impact="With resolved-dependency evidence (--follow-deps) on both "

@@ -107,7 +107,7 @@ static void abi(const char *key,tree t) {
   switch(TREE_CODE(base)) {
     case BOOLEAN_TYPE:enc="boolean";break;
     case INTEGER_TYPE:case ENUMERAL_TYPE:enc=TYPE_UNSIGNED(base)?"unsigned":"signed";break;
-    case REAL_TYPE:enc="float";break;
+    case REAL_TYPE:enc=DECIMAL_FLOAT_MODE_P(TYPE_MODE(base))?"decimal_float":"float";break;
     default:break;
   }
   if(!enc||!TYPE_SIZE_UNIT(t)||!tree_fits_uhwi_p(TYPE_SIZE_UNIT(t))||!TYPE_SIZE(t)||!tree_fits_uhwi_p(TYPE_SIZE(t))||tree_to_uhwi(TYPE_SIZE(t))%BITS_PER_UNIT) {fprintf(out,",\"%s\":null",key);return;}

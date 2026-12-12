@@ -348,6 +348,7 @@ UNVERIFIED = frozenset(
         "musllinux_glibc_dependency_detected",
         "needed_added",
         "needed_order_changed",
+        "runtime_needed_unresolved",
         "needed_removed",
         "numpy_abi_major_incompatible",
         "numpy_capi_consumption_added",

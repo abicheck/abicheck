@@ -26,6 +26,18 @@ def vector_fixture(
             f"int witness(void) {{ return {29 if changed else 17}; }}",
             asm_check=r"%ymm0\b" if changed else r"%rdi\b",
         )
+    if family == "avx_vector_ms_abi_parameter":
+        prototype = "__attribute__((ms_abi)) float entry(Wide value)"
+        return Probe(
+            "typedef float Wide __attribute__((vector_size(32)));\n" + prototype + ";",
+            prototype + " { return value[0] + value[7]; }\n"
+            f"int witness(void) {{ return {29 if changed else 17}; }}",
+            asm_check=(
+                r"(?s)\A(?!.*%rdx\b)(?=.*\(%rcx\))(?=.*%ymm\d+\b)"
+                if changed
+                else r"(?s)\A(?=.*\(%rcx\))(?=.*\(%rdx\))"
+            ),
+        )
     if family == "avx512_vector_return":
         return Probe(
             "typedef float Wide __attribute__((vector_size(64)));\nWide entry(const Wide *p);",
@@ -34,8 +46,33 @@ def vector_fixture(
             f"int witness(void) {{ return {29 if changed else 17}; }}",
             asm_check=r"%zmm0\b" if changed else r"%xmm3\b",
         )
-    if family in {"avx_vector_aggregate_parameter", "avx_vector_aggregate_return"}:
+    if family in {
+        "avx_vector_aggregate_parameter",
+        "avx_vector_aggregate_return",
+        "avx_vector_nested_aggregate_parameter",
+        "avx_vector_nested_aggregate_return",
+    }:
         return _vector_aggregate(family, changed)
+    if family == "avx_vector_mixed_aggregate":
+        return Probe(
+            "typedef float Wide __attribute__((vector_size(32)));\n"
+            "struct Packet { Wide data; long tag; };\n"
+            "struct Packet entry(struct Packet value);",
+            '_Static_assert(sizeof(struct Packet) == 64 && _Alignof(struct Packet) == 32, "mixed vector layout");\n'
+            "struct Packet entry(struct Packet value) { return value; }\n"
+            "int witness(void) { return 17; }",
+            client=(
+                "int main(void) {\n"
+                '    if (!__builtin_cpu_supports("avx")) return witness();\n'
+                "    struct Packet p = { .tag = 17 }; return entry(p).tag;\n"
+                "}\n"
+            ),
+            ir_check=(
+                "entry",
+                r"^define [^\n]*sret\(%struct[.]Packet\)[^\n]*byval\(%struct[.]Packet\)",
+                True,
+            ),
+        )
     if family == "avx_vector_unnamed_variadic":
         return Probe(
             "typedef float Wide __attribute__((vector_size(32)));\nfloat entry(const Wide *value);",
@@ -83,11 +120,22 @@ def vector_fixture(
 
 
 def _vector_aggregate(family: str, changed: bool) -> Probe:
-    returning = family == "avx_vector_aggregate_return"
+    returning = family.endswith("_return")
+    nested = "_nested_" in family
+    member = "inner.data" if nested else "data"
+    layout = (
+        "struct Inner { Wide data; };\n"
+        "typedef struct Inner InnerAlias;\n"
+        "struct Packet { InnerAlias inner; };"
+        if nested
+        else "struct Packet { Wide data; };"
+    )
     declaration = (
         "struct Packet entry(void)" if returning else "float entry(struct Packet value)"
     )
-    body = "return (struct Packet){0};" if returning else "return value.data[7];"
+    if nested and not returning:
+        declaration = "__attribute__((sysv_abi)) " + declaration
+    body = "return (struct Packet){0};" if returning else f"return value.{member}[7];"
     qualifier = "sret" if returning else "byval"
     if changed:
         pattern = (
@@ -99,7 +147,7 @@ def _vector_aggregate(family: str, changed: bool) -> Probe:
         pattern = rf"^define [^\n]*@entry\([^\n]*\b{qualifier}\(%struct[.]Packet\)"
     return Probe(
         "typedef float Wide __attribute__((vector_size(32)));\n"
-        f"struct Packet {{ Wide data; }};\n{declaration};",
+        f"{layout}\n{declaration};",
         '_Static_assert(sizeof(struct Packet) == 32 && _Alignof(struct Packet) == 32, "vector aggregate layout");\n'
         f"{declaration} {{ {body} }}\n"
         f"int witness(void) {{ return {29 if changed else 17}; }}",

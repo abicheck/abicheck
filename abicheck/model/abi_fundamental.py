@@ -88,6 +88,7 @@ class FundamentalEncoding(StrEnum):
     UNSIGNED = "unsigned"
     BOOLEAN = "boolean"
     FLOAT = "float"
+    DECIMAL_FLOAT = "decimal_float"
     X87_EXTENDED = "x87_extended"
     IEEE_BINARY128 = "ieee_binary128"
     COMPLEX_BINARY64 = "complex_binary64"
@@ -96,7 +97,12 @@ class FundamentalEncoding(StrEnum):
 
     @property
     def is_float(self) -> bool:
-        return self in (self.FLOAT, self.X87_EXTENDED, self.IEEE_BINARY128)
+        return self in (
+            self.FLOAT,
+            self.DECIMAL_FLOAT,
+            self.X87_EXTENDED,
+            self.IEEE_BINARY128,
+        )
 
     @property
     def is_complex(self) -> bool:

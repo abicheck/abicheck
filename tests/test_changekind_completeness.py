@@ -48,6 +48,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     # tests/test_runtime_requirements.py
     ChangeKind.SANITIZER_RUNTIME_REQUIRED,
     ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,
+    ChangeKind.RUNTIME_NEEDED_UNRESOLVED,
     # tests/test_concept_constraint_direction.py
     ChangeKind.CONCEPT_CONSTRAINT_CHANGED,
     # tests/test_concept_constraints_l2.py

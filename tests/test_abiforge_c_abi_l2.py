@@ -5,16 +5,14 @@ from __future__ import annotations
 
 import json
 import os
-import platform
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
-from abiforge.run.c_abi_l2 import FAMILIES, frontend_families, run
+from abiforge.run.c_abi_l2 import FAMILIES, frontend_families, native_glibc_version, run
 
 
 def test_linux_c_abi_l2_families_have_abi_obligations() -> None:
@@ -36,8 +34,8 @@ def _need_tool(message: str) -> None:
 
 @pytest.mark.integration
 @pytest.mark.skipif(
-    (sys.platform, platform.machine()) != ("linux", "x86_64"),
-    reason="ABI witnesses require native Linux x86-64",
+    native_glibc_version() is None,
+    reason="ABI witnesses require native glibc Linux x86-64 LP64",
 )
 @pytest.mark.parametrize(
     ("family", "frontend"),
@@ -59,7 +57,7 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
             _need_tool(str(exc))
     if family == "dependency_record":
         tools.add("c++")
-    if family == "dependency_weak_version":
+    if family in {"dependency_weak_version", "tls_model"}:
         tools.add("readelf")
     if family == "fortran_bridge":
         tools.add("gfortran")
@@ -75,6 +73,8 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
         ).stdout.startswith(b"go version "):
             _need_tool("requires the Go compiler")
     receipt = run(tmp_path, frontend, (family,))
+    assert receipt["abi"] == "sysv-amd64-lp64"
+    assert receipt["libc"] == native_glibc_version()
     assert set(receipt["cases"]) == {
         f"{family}/{variant}" for variant in ("old", *FAMILIES[family])
     }

@@ -570,6 +570,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "target_isa_changed": "L0",
     "sanitizer_runtime_required": "L0",
     "imported_symbol_unprovided": "L0",
+    "runtime_needed_unresolved": "L0",
     "x86_isa_baseline_raised": "L0",
     "os_deployment_floor_raised": "L0",
     "dynamic_loading_flags_changed": "L0",

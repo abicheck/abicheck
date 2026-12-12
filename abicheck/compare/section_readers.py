@@ -228,6 +228,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "symbol_version_alias": frozenset(["binary"]),
     "target_isa": frozenset(["binary"]),
     "type_visibility": frozenset(["binary", "types"]),
+    "runtime_needed_unresolved": frozenset(["binary", "provenance"]),
     "runtime_requirements": frozenset(["binary"]),
     "imported_symbols_unprovided": frozenset(["binary", "provenance"]),
     "castxml_source_contracts": frozenset(["debug"]),

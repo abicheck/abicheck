@@ -46,3 +46,12 @@
   arguments and an x86-64 GCC return affected by per-function target options.
 - The ABI Forge matrix exercises native GCC target options and C-facing Rust
   cdylibs. Its frozen C client uses the cbindgen output of the producer source.
+
+- Report a deployment risk when a retained ELF dependency resolves in the
+  complete baseline graph and is missing from the candidate search.
+- Preserve native GCC decimal floating-point formats and distinguish equal-size
+  binary replacements. Recognize equivalent C record typedef spellings for
+  fields while preserving ABI changes to atomic aggregates.
+- ABI Forge verifies the native glibc profile and covers late-loaded TLS,
+  nested wide-vector aggregates and an explicit Microsoft calling convention
+  on Linux. CI publishes a digest index with the per-family witness receipts.

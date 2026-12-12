@@ -246,7 +246,7 @@
       "abicheck/extract/headers/gcc/build.py": "bf7006f34efe0ed83940be6bd53d6eb2cf390796a6dba3223c37321001050289",
       "abicheck/extract/headers/gcc/contracts.py": "419ad694249c1477e89a60d8432bfeed202bf818c4bd4aa62361834ff452a2cf",
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
-      "abicheck/extract/headers/gcc/gcc_facts.cc": "40a4b0314305b695488aa857f65b45fcdb38b7fd5f6b457a8247f4f22efe60e2",
+      "abicheck/extract/headers/gcc/gcc_facts.cc": "498391eadd299de79608cdcf9ffd7fc3db597a8f137489b5e50b1d97aa36710d",
       "abicheck/extract/headers/gcc/projection.py": "fcd61d05bc4d7eb546d2b1d4b4238e7a736c94c576454e30e4a1dad22f9a5031",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
       "abicheck/extract/headers/manifest.py": "1ad72595cd53f1dc80b53a58a2aeca05c06d5c6ef3494090f2c8ea3d7136e062",
@@ -340,10 +340,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "874420e32b7d215a30ab3ed5af88558f3a54493d112331183d4976a7d3ab69fe",
+    "fingerprint": "a47cb5e175db22d5ee636df735b2d013334dd5cc0021d5a8e8d26ab7136635fa",
     "generation": 149,
     "pending_release": true,
-    "reason": "Capture effective native GCC target options for wide-vector calls and keep the new L2 language and ELF evidence."
+    "reason": "Capture AMD64 C ABI options, GCC vector targets and decimal floating-point formats"
   },
   "resolver": {
     "files": {

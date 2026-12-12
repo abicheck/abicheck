@@ -15,7 +15,7 @@
 
 """Load-time requirements a new ELF build places on every consumer process.
 
-Two findings, each read from evidence that proves the load fails:
+ELF runtime findings read from the binary or its resolved dependency graph:
 
 * ``SANITIZER_RUNTIME_REQUIRED`` — the library gained a DT_NEEDED on a
   sanitizer runtime that must be the first library in the process (ASan,
@@ -40,11 +40,14 @@ Two findings, each read from evidence that proves the load fails:
   version that disappears from its resolved direct provider, including imports
   in transitive dependencies. The version requirement applies to weak bindings
   as well.
+* ``RUNTIME_NEEDED_UNRESOLVED`` — a retained DT_NEEDED edge loses its target
+  in the captured search environment, so the loader cannot start there.
 """
 
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import TYPE_CHECKING, Any
 
 from ..detector_registry import registry
@@ -59,6 +62,7 @@ from .elf_capture_identity import both_captured_elf_identity
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
     from ..model.change import Change
+    from ..model.extraction_contract import DependencyInfo
 
 __all__ = ["preload_runtime", "sanitizer_runtime_name"]
 
@@ -338,6 +342,77 @@ def _unprovided_versions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             )
         )
     return changes
+
+
+def _dependency_graph_support(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str]:
+    if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
+        return False, "requires SysV AMD64 ELF evidence"
+    for side, snapshot in (("old", old), ("new", new)):
+        if snapshot.dependency_info is None or not snapshot.dependency_info.nodes:
+            return False, f"no --follow-deps dependency graph on the {side} side"
+    if old.dependency_info is not None and old.dependency_info.unresolved:
+        return False, "incomplete baseline dependency closure"
+    return True, ""
+
+
+def _needed_consumers(info: DependencyInfo) -> dict[str, tuple[str, set[str]]]:
+    counts = Counter(
+        node.get("soname") for node in info.nodes if node.get("depth") != 0
+    )
+    consumers = {}
+    for node in info.nodes:
+        path, soname, needed = node.get("path"), node.get("soname"), node.get("needed")
+        if not isinstance(path, str) or not isinstance(needed, list):
+            continue
+        if node.get("depth") == 0:
+            consumer = "<root>"
+        elif isinstance(soname, str) and soname and counts[soname] == 1:
+            consumer = soname
+        else:
+            continue
+        consumers[path] = (consumer, {name for name in needed if isinstance(name, str)})
+    return consumers
+
+
+@registry.detector(
+    "runtime_needed_unresolved", requires_support=_dependency_graph_support
+)
+def _diff_unresolved_needed(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    before, after = old.dependency_info, new.dependency_info
+    if before is None or after is None or not after.unresolved:
+        return []
+    if (
+        old.elf is None
+        or new.elf is None
+        or not both_captured_elf_identity(old.elf, new.elf)
+    ):
+        return []
+    retained = {
+        (consumer, soname)
+        for consumer, needed in _needed_consumers(before).values()
+        for soname in needed
+    }
+    new_consumers = _needed_consumers(after)
+    unresolved = set()
+    for row in after.unresolved:
+        captured = new_consumers.get(row.get("consumer", ""))
+        if captured is None:
+            continue
+        consumer, needed = captured
+        soname = row.get("soname", "")
+        if soname in needed and (consumer, soname) in retained:
+            unresolved.add((consumer, soname))
+    return [
+        make_change(
+            ChangeKind.RUNTIME_NEEDED_UNRESOLVED,
+            symbol=soname,
+            name=consumer,
+            old="resolved",
+            new="unresolved",
+            entity_discriminator=consumer,
+        )
+        for consumer, soname in sorted(unresolved)
+    ]
 
 
 @registry.detector("runtime_requirements")

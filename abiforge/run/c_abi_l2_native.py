@@ -26,10 +26,16 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "bit_precise_same_storage": ("typedef_base_changed", "Wide"),
     "vector": ("typedef_base_changed", "Vec"),
     "avx_vector_parameter": ("calling_convention_changed", "entry"),
+    "avx_vector_ms_abi_parameter": ("calling_convention_changed", "entry"),
     "avx_vector_named_variadic": ("calling_convention_changed", "entry"),
     "avx_vector_aggregate_parameter": ("calling_convention_changed", "entry"),
     "avx_vector_aggregate_return": ("calling_convention_changed", "entry"),
+    "avx_vector_nested_aggregate_parameter": ("calling_convention_changed", "entry"),
+    "avx_vector_nested_aggregate_return": ("calling_convention_changed", "entry"),
     "gcc_vector_target_option": ("calling_convention_changed", "entry"),
+    "gcc_decimal32": ("typedef_base_changed", "Amount"),
+    "gcc_decimal64": ("typedef_base_changed", "Amount"),
+    "gcc_decimal128": ("typedef_base_changed", "Amount"),
     "avx_vector_last_register": ("calling_convention_changed", "entry"),
     "avx512_vector_return": ("calling_convention_changed", "entry"),
     "variadic": ("func_variadic_added", "entry"),
@@ -74,6 +80,7 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "c23_typeof_nested_object": ("var_type_changed", "payload"),
     "c23_typeof_typedef_chain": ("typedef_base_changed", "Element"),
     "atomic": ("atomic_qualifier_changed", "entry"),
+    "atomic_record_field": ("type_field_offset_changed", "Bucket"),
     "array_object": ("var_type_changed", "payload"),
     "object_alignment": ("var_alignment_changed", "payload"),
     "array_parameter": ("func_params_changed", "entry"),
@@ -100,6 +107,7 @@ NATIVE_RISK = frozenset(
 NATIVE_EQUIVALENT = {
     "avx_vector_exhausted": ("control",),
     "avx_vector_unnamed_variadic": ("control",),
+    "avx_vector_mixed_aggregate": ("control",),
     "explicit_char_array_option": ("control",),
     "explicit_char_option": ("control",),
     "plain_char_unreachable_field": ("control",),
@@ -126,15 +134,23 @@ _C23_FAMILIES = frozenset(
 
 _OPTION_TRANSITIONS = {
     **dict.fromkeys(
-        ("avx_vector_exhausted", "avx_vector_unnamed_variadic"), {"control": ("-mavx",)}
+        (
+            "avx_vector_exhausted",
+            "avx_vector_unnamed_variadic",
+            "avx_vector_mixed_aggregate",
+        ),
+        {"control": ("-mavx",)},
     ),
     **dict.fromkeys(
         (
             "avx_vector_parameter",
+            "avx_vector_ms_abi_parameter",
             "avx_vector_last_register",
             "avx_vector_named_variadic",
             "avx_vector_aggregate_parameter",
             "avx_vector_aggregate_return",
+            "avx_vector_nested_aggregate_parameter",
+            "avx_vector_nested_aggregate_return",
         ),
         {"control": ("-mno-avx",), "break": ("-mavx",)},
     ),
@@ -196,6 +212,8 @@ def compiler_options(family: str, variant: str) -> tuple[str, ...]:
 
 
 def language_standard(family: str) -> str:
+    if family.startswith("gcc_decimal"):
+        return "gnu11"
     return "c2x" if family in _C23_FAMILIES else "c11"
 
 
@@ -546,6 +564,41 @@ def _declaration_fixture(
             f"int entry({param}) {{ return *p; }}\n"
             f"int witness(void) {{ return {marker}; }}",
             ir_check=("entry", r"\bload atomic\b", changed),
+        )
+    if family == "atomic_record_field":
+        member = (
+            "_Atomic(struct Pair)"
+            if changed
+            else "PairAlias"
+            if control
+            else "struct Pair"
+        )
+        initialize = (
+            "atomic_store(&bucket.pair, ((struct Pair){17, 29}));"
+            if changed
+            else "bucket.pair = (struct Pair){17, 29};"
+        )
+        offset = 8 if changed else 4
+        return Probe(
+            "struct Pair { int first; int second; };\n"
+            "typedef struct Pair PairAlias;\n"
+            f"struct Bucket {{ unsigned char prefix; {member} pair; }};\n"
+            "const struct Bucket *entry(void);",
+            "#include <stdatomic.h>\n"
+            f'_Static_assert(__builtin_offsetof(struct Bucket, pair) == {offset}, "member offset");\n'
+            "static struct Bucket bucket;\n"
+            f"static void __attribute__((constructor)) init(void) {{ {initialize} }}\n"
+            "const struct Bucket *entry(void) { return &bucket; }\n"
+            "int witness(void) { return 17; }",
+            client=(
+                "#include <stddef.h>\n#include <string.h>\n"
+                "int main(void) {\n"
+                "    int observed;\n"
+                "    const char *bytes = (const char *)entry();\n"
+                "    memcpy(&observed, bytes + offsetof(struct Bucket, pair), sizeof observed);\n"
+                "    return observed == 17 ? 17 : 29;\n"
+                "}\n"
+            ),
         )
     if family in {"array_object", "tls"}:
         storage = "_Thread_local " if family == "tls" else ""

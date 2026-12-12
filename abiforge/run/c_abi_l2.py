@@ -33,12 +33,14 @@ from abiforge.run.c_abi_l2_native import (
 )
 from abiforge.run.c_abi_l2_probe import compiler_witness
 from abiforge.run.c_abi_l2_rust import build_rust
+from abiforge.run.c_abi_l2_tls import build_tls_model
 
 _VERSION_FAMILIES = frozenset({"dependency_version", "dependency_weak_version"})
 
 
 FAMILIES = {
     "callback_object": ("control", "explicit_default", "convention"),
+    "tls_model": ("control", "break"),
     "bit_field": ("control", "field_order"),
     "dependency_record": ("private_layout", "field_order"),
     "dependency_version": (
@@ -52,6 +54,7 @@ FAMILIES = {
     "dependency_weak_version": ("control", "break"),
     "dependency_unversioned": ("control", "break"),
     "dependency_interpose": ("control", "break"),
+    "dependency_needed": ("control", "break"),
     "go_bridge": ("private_layout", "argument_width"),
     "fortran_bridge": ("private_layout", "field_order"),
     "rust_bridge": ("private_layout", "field_order"),
@@ -59,7 +62,9 @@ FAMILIES = {
     **NATIVE_EQUIVALENT,
     "pack_enum_options": ("control", "pack_only", "enum_only", "break"),
 }
-_GCC_FAMILIES = frozenset({"gcc_vector_target_option"})
+_GCC_FAMILIES = frozenset(
+    {"gcc_vector_target_option", "gcc_decimal32", "gcc_decimal64", "gcc_decimal128"}
+)
 
 
 def frontend_families(frontend: str) -> tuple[str, ...]:
@@ -98,9 +103,11 @@ _EXPECTED = {
     ("dependency_weak_version", "break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_unversioned", "break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_interpose", "break"): {("runtime_symbol_provider_changed", "bias")},
+    ("dependency_needed", "break"): {("runtime_needed_unresolved", "libbias.so")},
     ("go_bridge", "argument_width"): {("func_params_changed", "bridge_value")},
     ("fortran_bridge", "field_order"): {("type_field_offset_changed", "packet")},
     ("rust_bridge", "field_order"): {("type_field_offset_changed", "Packet")},
+    ("tls_model", "break"): {("static_tls_introduced", "DF_STATIC_TLS")},
     **{(family, "break"): {finding} for family, finding in NATIVE_FINDINGS.items()},
     ("pack_enum_options", "pack_only"): {("type_field_offset_changed", "Packet")},
     ("pack_enum_options", "enum_only"): {("enum_underlying_size_changed", "Mode")},
@@ -439,6 +446,8 @@ def _build_case(
             compiler_options(family, variant),
             probe,
         )
+    if family == "tls_model":
+        return build_tls_model(folder, variant, cc)
     if family == "callback_object":
         return _build_callback(folder, variant, cc), {}
     if family == "bit_field":
@@ -449,6 +458,13 @@ def _build_case(
         return build_dependency_version(
             folder, variant, cc, weak_sectionless=family == "dependency_weak_version"
         ), {}
+    if family == "dependency_needed":
+        client = build_dependency_version(
+            folder, variant, cc, weak_sectionless=False, unversioned=True
+        )
+        if variant == "break":
+            (folder / "libbias.so").unlink()
+        return client, {}
     if family in {"dependency_unversioned", "dependency_interpose"}:
         return build_dependency_version(
             folder,
@@ -471,9 +487,12 @@ def _client_witness(
     # A mismatched indirect call is undefined. Only the IR is its oracle.
     if variant == "convention":
         return {}
+    env = {**os.environ, "LD_LIBRARY_PATH": str(folder)}
+    if family == "tls_model":
+        env["GLIBC_TUNABLES"] = "glibc.rtld.optional_static_tls=0"
     result = subprocess.run(
         [exe],
-        env={**os.environ, "LD_LIBRARY_PATH": str(folder)},
+        env=env,
         text=True,
         capture_output=True,
         check=False,
@@ -488,8 +507,10 @@ def _client_witness(
     loader_failures = {
         **dict.fromkeys(_VERSION_FAMILIES, (1, "version `BIAS_1' not found")),
         "dependency_unversioned": (127, "undefined symbol: bias"),
+        "dependency_needed": (127, "libbias.so: cannot open shared object file"),
         "symbol_version": (1, "WITNESS_1"),
         "visibility": (127, "undefined symbol: entry"),
+        "tls_model": (29, "cannot allocate memory in static TLS block"),
     }
     failure = None
     if variant in {"break", "alias_break"}:
@@ -673,7 +694,12 @@ def _run_family(
     deps = (
         ["--follow-deps"]
         if family
-        in {"dependency_record", "dependency_unversioned", "dependency_interpose"}
+        in {
+            "dependency_record",
+            "dependency_unversioned",
+            "dependency_interpose",
+            "dependency_needed",
+        }
         or family in _VERSION_FAMILIES
         else []
     )
@@ -684,8 +710,11 @@ def _run_family(
         client, lowering = _build_case(folder, family, variant, cc, cxx, go)
         if variant == "old":
             (folder / "client.c").write_text('#include "api.h"\n' + client)
+            libraries = (
+                ["-pthread", "-ldl"] if family == "tls_model" else ["-L.", "-lbridge"]
+            )
             subprocess.run(
-                [cc, f"-std={standard}", "client.c", "-L.", "-lbridge", "-o", exe],
+                [cc, f"-std={standard}", "client.c", *libraries, "-o", exe],
                 cwd=folder,
                 check=True,
             )
@@ -696,7 +725,11 @@ def _run_family(
         required = _EXPECTED.get((family, variant), set())
         verdict = "NO_CHANGE"
         if required:
-            if family in NATIVE_RISK or family == "dependency_interpose":
+            if family in NATIVE_RISK or family in {
+                "dependency_interpose",
+                "dependency_needed",
+                "tls_model",
+            }:
                 verdict = "COMPATIBLE_WITH_RISK"
             elif family in NATIVE_COMPATIBLE:
                 verdict = "COMPATIBLE"
@@ -739,6 +772,20 @@ def _run_family(
     return rows
 
 
+def native_glibc_version() -> str | None:
+    if (sys.platform, platform.machine(), sys.maxsize) != (
+        "linux",
+        "x86_64",
+        2**63 - 1,
+    ):
+        return None
+    try:
+        libc = os.confstr("CS_GNU_LIBC_VERSION")
+    except (OSError, ValueError):
+        return None
+    return libc if libc and libc.startswith("glibc ") else None
+
+
 def run(
     out: Path,
     frontend: str,
@@ -749,8 +796,9 @@ def run(
     go: str = "go",
 ) -> dict[str, object]:
     """Check compiler/runtime witnesses, L2 findings, and the public exit code."""
-    if (sys.platform, platform.machine()) != ("linux", "x86_64"):
-        raise ValueError("the witnesses require native Linux x86-64")
+    libc = native_glibc_version()
+    if libc is None:
+        raise ValueError("the witnesses require native glibc Linux x86-64 LP64")
     supported = frontend_families(frontend)
     if families is None:
         families = supported
@@ -765,6 +813,8 @@ def run(
     receipt: dict[str, object] = {
         "frontend": frontend,
         "target": "linux-x86_64",
+        "abi": "sysv-amd64-lp64",
+        "libc": libc,
         "inventory": {
             "tested_families": sorted(set(families)),
             "untested_families": sorted(set(supported) - set(families)),
