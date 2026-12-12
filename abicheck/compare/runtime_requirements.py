@@ -242,6 +242,41 @@ def _unprovided_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     return changes
 
 
+def _retained_unprovided_imports(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
+        return []
+    old_info, new_info = old.dependency_info, new.dependency_info
+    if old_info is None or new_info is None:
+        return []
+    before, after = old_info.unversioned_imports, new_info.unversioned_imports
+    if before is None or after is None:
+        record_declined(
+            "<unversioned-dependency-providers>",
+            "unversioned binding evidence is missing from one or both snapshots",
+        )
+        return []
+    provided = {
+        (row["consumer"], row["symbol"])
+        for row in before
+        if row["status"] == "provided"
+    }
+    return [
+        make_change(
+            ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,
+            symbol=symbol,
+            description=f"{consumer} still imports {symbol}, but its resolved dependency closure no longer provides it",
+            old_value=symbol,
+            entity_discriminator=consumer,
+        )
+        for row in after
+        if row["status"] == "missing"
+        and (consumer := row["consumer"])
+        and (symbol := row["symbol"])
+        and (consumer, symbol) in provided
+        and _reserved_family(symbol) is None
+    ]
+
+
 def _unprovided_versions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Detect a retained GNU version requirement dropped by its provider."""
     if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
@@ -304,4 +339,8 @@ def _diff_imported_symbols_unprovided(
         return []
     if not both_captured_elf_identity(old.elf, new.elf):
         return []
-    return _unprovided_changes(old, new) + _unprovided_versions(old, new)
+    return (
+        _unprovided_changes(old, new)
+        + _unprovided_versions(old, new)
+        + _retained_unprovided_imports(old, new)
+    )

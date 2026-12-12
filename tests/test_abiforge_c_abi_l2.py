@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import platform
 import shutil
@@ -61,3 +62,17 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
     assert set(receipt["cases"]) == {
         f"{family}/{variant}" for variant in ("old", *FAMILIES[family])
     }
+    assert receipt["inventory"]["tested_families"] == [family]
+
+    char_roots = {
+        "plain_char_array_option": {"entry", "table"},
+        "plain_char_callback_option": {"entry", "hook"},
+    }
+    if family in char_roots:
+        report = json.loads((tmp_path / family / "break" / "report.json").read_text())
+        char = next(
+            change
+            for change in report["changes"]
+            if change["kind"] == "char_signedness_changed"
+        )
+        assert char_roots[family] <= set(char["affected_symbols"])

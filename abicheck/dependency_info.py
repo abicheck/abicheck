@@ -30,11 +30,13 @@ from __future__ import annotations
 from collections import Counter
 from typing import TYPE_CHECKING
 
+from .model.elf_facts import SymbolBinding as ElfSymbolBinding
 from .model.export_read import ExportReadState
 
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from .binder import SymbolBinding
     from .model import AbiSnapshot
     from .workflows.elf_dependency_resolver import DependencyGraph
     from .workflows.request_inputs import InputSpec
@@ -82,6 +84,53 @@ def _versioned_imports(graph: DependencyGraph) -> list[dict[str, str]]:
             "status": status,
         }
         for consumer, provider, symbol, version, status in sorted(checks)
+    ]
+
+
+def _unversioned_imports(
+    graph: DependencyGraph, bindings: list[SymbolBinding]
+) -> list[dict[str, str]] | None:
+    from .binder import BindingStatus
+
+    if graph.unresolved or any(
+        node.elf_metadata is None
+        or node.elf_metadata.export_read is not ExportReadState.COMPLETE
+        for node in graph.nodes.values()
+    ):
+        return None
+    names = Counter(node.soname for node in graph.nodes.values())
+    consumers = {
+        path: "<root>" if node.depth == 0 else node.soname
+        for path, node in graph.nodes.items()
+        if node.depth == 0 or (node.soname and names[node.soname] == 1)
+    }
+    strong = {
+        (path, imported.name)
+        for path in consumers
+        if (metadata := graph.nodes[path].elf_metadata) is not None
+        for imported in metadata.imports
+        if not imported.version and imported.binding is not ElfSymbolBinding.WEAK
+    }
+    resolved = {BindingStatus.RESOLVED_OK, BindingStatus.INTERPOSED}
+    missing = {
+        BindingStatus.MISSING,
+        BindingStatus.VISIBILITY_BLOCKED,
+        BindingStatus.VERSION_MISMATCH,
+    }
+    rows = {
+        (
+            consumers[b.consumer],
+            b.symbol,
+            "provided" if b.status in resolved else "missing",
+        )
+        for b in bindings
+        if not b.version
+        and (b.consumer, b.symbol) in strong
+        and b.status in resolved | missing
+    }
+    return [
+        {"consumer": consumer, "symbol": symbol, "status": status}
+        for consumer, symbol, status in sorted(rows)
     ]
 
 
@@ -145,6 +194,7 @@ def populate_dependency_info(
         bindings_summary=summary,
         missing_symbols=missing,
         version_imports=_versioned_imports(graph),
+        unversioned_imports=_unversioned_imports(graph, bindings),
     )
 
 

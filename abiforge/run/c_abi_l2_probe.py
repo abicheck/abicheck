@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import re
+import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -15,3 +18,38 @@ class Probe:
     # The frozen caller only invokes the stable witness function.
     ir_check: tuple[str, str, bool] | None = None
     flags: tuple[str, ...] = ()
+    asm_check: str | None = None
+
+
+def compiler_witness(
+    folder: Path,
+    cc: str,
+    standard: str,
+    options: tuple[str, ...],
+    probe: Probe,
+) -> dict[str, str]:
+    if probe.ir_check is None and probe.asm_check is None:
+        return {}
+    cmd = [cc, f"-std={standard}", "-S", *options, "api.c", "-o", "-"]
+    result: dict[str, str] = {}
+    if probe.ir_check is not None:
+        name, pattern, expected = probe.ir_check
+        ir = subprocess.check_output([*cmd, "-emit-llvm"], cwd=folder, text=True)
+        definition = re.search(
+            rf"^define [^\n]*@{name}\([^\n]*\n.*?^}}", ir, re.M | re.S
+        )
+        if (
+            definition is None
+            or bool(re.search(pattern, definition[0], re.M)) != expected
+        ):
+            raise ValueError(
+                f"{folder}: compiler IR did not establish {name}: {pattern}"
+            )
+        result["llvm_definition"] = definition[0]
+    if probe.asm_check is not None:
+        asm = subprocess.check_output(cmd, cwd=folder, text=True)
+        entry = re.search(r"^entry:.*?^[.]Lfunc_end", asm, re.M | re.S)
+        if entry is None or not re.search(probe.asm_check, entry[0], re.M):
+            raise ValueError(f"{folder}: assembly did not establish {probe.asm_check}")
+        result["assembly"] = entry[0]
+    return result

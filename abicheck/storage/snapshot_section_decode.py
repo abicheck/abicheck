@@ -469,6 +469,24 @@ def _decode_version_imports(rows: Any) -> list[dict[str, str]] | None:
     return rows
 
 
+def _decode_unversioned_imports(rows: Any) -> list[dict[str, str]] | None:
+    if rows is None:
+        return None
+    if not isinstance(rows, list) or any(
+        not isinstance(row, dict)
+        or any(
+            not isinstance(row.get(field), str) or not row[field]
+            for field in ("consumer", "symbol", "status")
+        )
+        or row.get("status") not in ("provided", "missing")
+        for row in rows
+    ):
+        raise SnapshotError(
+            "snapshot dependency_info.unversioned_imports must contain valid binding checks"
+        )
+    return rows
+
+
 def decode_provenance_section(d: dict[str, Any], schema_version: int) -> dict[str, Any]:
     """``provenance``: identity and capture metadata. ``library``/``version``
     are required; a missing one raises ``KeyError`` as it always did."""
@@ -487,6 +505,9 @@ def decode_provenance_section(d: dict[str, Any], schema_version: int) -> dict[st
                 missing_symbols=dep_data.get("missing_symbols", []),
                 version_imports=_decode_version_imports(
                     dep_data.get("version_imports")
+                ),
+                unversioned_imports=_decode_unversioned_imports(
+                    dep_data.get("unversioned_imports")
                 ),
             )
             if isinstance(dep_data, dict)

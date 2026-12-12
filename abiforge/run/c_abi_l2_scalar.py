@@ -111,4 +111,71 @@ def scalar_fixture(
             " && __LDBL_MANT_DIG__ == 64 ? 17 : 29; }",
             ir_check=("entry", lowering, True),
         )
+    if family in {"long_double_object_format", "complex_long_double_field_format"}:
+        return _floating_point_data(family)
+    if family in {"plain_char_array_option", "explicit_char_array_option"}:
+        ctype = "char" if family == "plain_char_array_option" else "signed char"
+        return Probe(
+            f"typedef {ctype} Cell;\n"
+            "typedef Cell Storage[2][3];\n"
+            "struct Packet { Storage bytes; };\n"
+            "extern Storage table;\n"
+            "int entry(const struct Packet *p);",
+            "Storage table;\n"
+            "int entry(const struct Packet *p) {\n"
+            "  int values = p->bytes[1][2] + table[1][2];\n"
+            "  return values < 0 ? 17 : 29;\n"
+            "}\n"
+            "int witness(void) { return 17; }",
+            "#include <string.h>\n"
+            "int main(void) {\n"
+            "  struct Packet p;\n"
+            "  memset(p.bytes, 255, sizeof p.bytes);\n"
+            "  memset(table, 255, sizeof table);\n"
+            "  return entry(&p);\n"
+            "}\n",
+            ir_check=("entry", r"\bzext i8 .* to i32", changed),
+        )
+    if family == "plain_char_callback_option":
+        return Probe(
+            "typedef char Cell;\n"
+            "typedef Cell (*Hook)(Cell);\n"
+            "extern Hook hook;\n"
+            "Hook entry(void);",
+            "static Cell echo(Cell value) { return value; }\n"
+            "Hook hook = echo;\n"
+            "Hook entry(void) { return echo; }\n"
+            "int witness(void) { return hook((Cell)0xff) < 0 ? 17 : 29; }",
+            ir_check=("witness", r"call zeroext i8", changed),
+        )
     return None
+
+
+def _floating_point_data(family: str) -> Probe:
+    if family == "long_double_object_format":
+        header = "typedef long double Real;\nextern Real value;"
+        body = (
+            '_Static_assert(sizeof(Real) == 16 && _Alignof(Real) == 16, "real layout");\n'
+            "Real value = 1.0L;"
+        )
+        address = "&value"
+    else:
+        header = (
+            "struct Payload { int tag; _Complex long double sample; };\n"
+            "struct Packet { struct Payload inner; };\n"
+            "const struct Packet *entry(void);"
+        )
+        body = (
+            '_Static_assert(sizeof(struct Packet) == 48 && _Alignof(struct Packet) == 16, "record layout");\n'
+            "static struct Packet value = {{17, 1.0L + 2.0Li}};\n"
+            "const struct Packet *entry(void) { return &value; }"
+        )
+        address = "&entry()->inner.sample"
+    # Compare the significant bytes of the consumer's x87 value. Reading
+    # object bytes through character storage is defined for either provider.
+    client = (
+        "#include <string.h>\n"
+        "static const long double expected = 1.0L;\n"
+        f"int main(void) {{ return memcmp(&expected, {address}, 10) == 0 ? 17 : 29; }}\n"
+    )
+    return Probe(header, body + "\nint witness(void) { return 17; }", client)

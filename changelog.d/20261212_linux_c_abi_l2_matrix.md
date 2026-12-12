@@ -4,7 +4,8 @@
   returns caused by storage-width or floating-point mode options. Header
   facts distinguish padded x87 and IEEE binary128 types of equal size. The
   same check covers complex long double parameters and returns, whose calling
-  convention differs from a real scalar.
+  convention differs from a real scalar. The checker also observes format
+  changes in exported data and reachable fields when size stays fixed.
 
 - Retyping a retained flexible array member now reports a field ABI change
   even when the fixed-size record layout stays the same.
@@ -31,3 +32,9 @@
   drops a mandatory GNU version that a retained import still requires.
   This includes weak bindings, sectionless transitive dependencies, and a
   provider reached through the requested name with a different SONAME.
+  L2 also reports a retained unversioned import that loses its provider in
+  a fully resolved dependency graph.
+- On the Clang SysV AMD64 C profile, L2 reports wide vector register
+  transport changes caused by AVX and AVX-512 options.
+- Plain char signedness checks also cover array elements and ordinary
+  callback types exposed through C declarations.

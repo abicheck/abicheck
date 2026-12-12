@@ -35,6 +35,7 @@ from .compare.typedef_spelling_keys import (
     TypedefSpellingIndex,
     resolves_to_unqualified_type,
     typedef_spelling_index,
+    typedef_target,
 )
 from .detector_registry import registry
 from .diff_helpers import build_type_map, lookup_matched_type, make_change
@@ -44,6 +45,7 @@ from .model.abi_fundamental import AbiFundamental, FundamentalEncoding, Indirect
 from .model.call_interface import SYSV_AMD64
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.signature_token_scan import _split_top_level_commas
 from .model.surface_facts import is_binary_exported, is_header_declared
 from .surface_graph import build_surface_graph
 
@@ -102,14 +104,59 @@ def _plain_char_encoding(
     return None
 
 
+_ARRAY_SUFFIX = re.compile(r"(?:\s*\[\s*\d*\s*\])+\s*$")
+
+
+_CALLBACK_TYPE = re.compile(r"([^()]+?)\s*\(\s*\*\s*\)\s*\((.*)\)")
+
+
+def _plain_char_data_encoding(
+    spelling: str,
+    fact: Fact[AbiFundamental] | None,
+    snapshot: AbiSnapshot,
+    aliases: TypedefSpellingIndex,
+) -> FundamentalEncoding | None:
+    if direct := _plain_char_encoding(spelling, fact, snapshot, aliases):
+        return direct
+    observed = (snapshot.ast_toolchain or {}).get("sysv_plain_char_encoding")
+    if observed not in {FundamentalEncoding.SIGNED, FundamentalEncoding.UNSIGNED}:
+        return None
+    seen: set[str] = set()
+    is_array = False
+    while True:
+        spelling = " ".join(
+            word for word in spelling.split() if word not in {"const", "volatile"}
+        )
+        if suffix := _ARRAY_SUFFIX.search(spelling):
+            is_array = True
+            spelling = spelling[: suffix.start()].strip()
+        if spelling == "char" and is_array:
+            return FundamentalEncoding(observed)
+        if callback := _CALLBACK_TYPE.fullmatch(spelling):
+            slots = [callback[1], *_split_top_level_commas(callback[2])]
+            if any(
+                resolves_to_unqualified_type(slot, "char", snapshot, aliases)
+                for slot in slots
+            ):
+                return FundamentalEncoding(observed)
+            return None
+        keys = aliases.keys_for(spelling)
+        if len(keys) != 1 or keys[0] in seen:
+            return None
+        seen.add(keys[0])
+        spelling = typedef_target(snapshot, keys[0])
+
+
 def _plain_char_slots(
     function: Function, snapshot: AbiSnapshot, aliases: TypedefSpellingIndex
 ) -> Iterator[FundamentalEncoding | None]:
-    yield _plain_char_encoding(
+    yield _plain_char_data_encoding(
         function.return_type, function.return_type_abi_fact, snapshot, aliases
     )
     for param in function.params:
-        yield _plain_char_encoding(param.type, param.type_abi_fact, snapshot, aliases)
+        yield _plain_char_data_encoding(
+            param.type, param.type_abi_fact, snapshot, aliases
+        )
 
 
 def _plain_char_field_changes(
@@ -129,10 +176,10 @@ def _plain_char_field_changes(
             new_field = new_fields.get(old_field.name)
             if new_field is None:
                 continue
-            old_sign = _plain_char_encoding(
+            old_sign = _plain_char_data_encoding(
                 old_field.type, old_field.type_abi_fact, old, old_aliases
             )
-            new_sign = _plain_char_encoding(
+            new_sign = _plain_char_data_encoding(
                 new_field.type, new_field.type_abi_fact, new, new_aliases
             )
             if old_sign is not None and new_sign is not None and old_sign != new_sign:
@@ -181,10 +228,10 @@ def _diff_header_char_signedness(old: AbiSnapshot, new: AbiSnapshot) -> list[Cha
         c_roots[symbol] = old_variable.name, new_variable.name
         track(
             symbol,
-            _plain_char_encoding(
+            _plain_char_data_encoding(
                 old_variable.type, old_variable.type_abi_fact, old, old_aliases
             ),
-            _plain_char_encoding(
+            _plain_char_data_encoding(
                 new_variable.type, new_variable.type_abi_fact, new, new_aliases
             ),
         )

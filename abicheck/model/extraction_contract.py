@@ -40,6 +40,7 @@ class DependencyInfo:
     # Required versions checked against their specific DT_NEEDED providers.
     # None means the snapshot did not collect this evidence.
     version_imports: list[dict[str, str]] | None = None
+    unversioned_imports: list[dict[str, str]] | None = None
 
 
 @dataclass

@@ -20,6 +20,7 @@ from .function_signature import (
     function_signature_changes,
     function_signature_index,
 )
+from .vector_calling_convention import vector_calling_convention_change
 
 if TYPE_CHECKING:
     from ..model.change import Change
@@ -153,5 +154,9 @@ def compare_function_pair(
         is_llp64=is_llp64,
         old_declaration=(f_old, snapshots[0] if snapshots is not None else None),
     )
+    if snapshots is not None:
+        change = vector_calling_convention_change(mangled, f_old, f_new, *snapshots)
+        if change is not None:
+            changes.append(change)
     changes.extend(_export_transition.check_function(mangled, f_old, f_new))
     return _export_transition.regrade_unexported_params(changes, f_old, f_new)

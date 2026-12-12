@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Native Linux ELF witnesses for retained GNU version requirements."""
+"""Native Linux ELF witnesses for retained dependency imports."""
 
 from __future__ import annotations
 
@@ -36,12 +36,22 @@ def weak_version_witness(binary: Path) -> dict[str, object]:
 
 
 def build_dependency_version(
-    folder: Path, variant: str, cc: str, *, weak_sectionless: bool
+    folder: Path,
+    variant: str,
+    cc: str,
+    *,
+    weak_sectionless: bool,
+    unversioned: bool = False,
 ) -> str:
     (folder / "api.h").write_text("int entry(void);\n")
     breaks = variant in {"break", "alias_break"}
     alias = variant in {"alias_control", "alias_break"}
-    if variant in {"control", "alias_control"}:
+    if unversioned:
+        body = "int bias(void) { return 17; }\n" if not breaks else ""
+        if variant != "old":
+            body += "int replacement(void) { return 29; }\n"
+        versions = ""
+    elif variant in {"control", "alias_control"}:
         body = (
             "int bias_v1(void) { return 17; }\n"
             "int bias_v2(void) { return 29; }\n"
@@ -58,7 +68,7 @@ def build_dependency_version(
     provider = "provider-file.so" if alias else "libbias.so"
     soname = "libreplacement.so" if alias else "libbias.so"
     provider_flags = [f"-Wl,-soname,{soname}"]
-    if variant != "unversioned":
+    if not unversioned and variant != "unversioned":
         provider_flags.append("-Wl,--version-script=bias.map")
     build = [cc, "-shared", "-fPIC", "-s"]
     subprocess.run(

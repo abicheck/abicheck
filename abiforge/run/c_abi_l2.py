@@ -15,6 +15,7 @@ import tempfile
 from pathlib import Path
 
 from abiforge.checkers.abicheck_readers import c_abi_profile, dependency_witness
+from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
 from abiforge.run.c_abi_l2_elf_versions import (
     build_dependency_version,
     remove_elf_section_table,
@@ -27,10 +28,10 @@ from abiforge.run.c_abi_l2_native import (
     NATIVE_FINDINGS,
     NATIVE_RISK,
     build_native,
-    check_lowering,
     compiler_options,
     language_standard,
 )
+from abiforge.run.c_abi_l2_probe import compiler_witness
 
 _VERSION_FAMILIES = frozenset({"dependency_version", "dependency_weak_version"})
 
@@ -47,6 +48,7 @@ FAMILIES = {
         "alias_break",
     ),
     "dependency_weak_version": ("control", "break"),
+    "dependency_unversioned": ("control", "break"),
     "go_bridge": ("private_layout", "argument_width"),
     "fortran_bridge": ("private_layout", "field_order"),
     **dict.fromkeys(NATIVE_FINDINGS, ("control", "break")),
@@ -77,6 +79,7 @@ _EXPECTED = {
     ("dependency_version", "break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_version", "alias_break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_weak_version", "break"): {("imported_symbol_unprovided", "bias")},
+    ("dependency_unversioned", "break"): {("imported_symbol_unprovided", "bias")},
     ("go_bridge", "argument_width"): {("func_params_changed", "bridge_value")},
     ("fortran_bridge", "field_order"): {("type_field_offset_changed", "packet")},
     **{(family, "break"): {finding} for family, finding in NATIVE_FINDINGS.items()},
@@ -389,23 +392,33 @@ def _check_dependency_members(
 
 def _build_case(
     folder: Path, family: str, variant: str, cc: str, cxx: str, go: str
-) -> tuple[str, str | None]:
+) -> tuple[str, dict[str, str]]:
     if family in NATIVE_FINDINGS or family in NATIVE_EQUIVALENT:
         probe = build_native(folder, family, variant, cc)
-        return probe.client, check_lowering(folder, family, variant, cc, probe)
+        return probe.client, compiler_witness(
+            folder,
+            cc,
+            language_standard(family),
+            compiler_options(family, variant),
+            probe,
+        )
     if family == "callback_object":
-        return _build_callback(folder, variant, cc), None
+        return _build_callback(folder, variant, cc), {}
     if family == "bit_field":
-        return _build_bit_field(folder, variant, cc), None
+        return _build_bit_field(folder, variant, cc), {}
     if family == "dependency_record":
-        return _build_dependency(folder, variant, cxx), None
+        return _build_dependency(folder, variant, cxx), {}
     if family in _VERSION_FAMILIES:
         return build_dependency_version(
             folder, variant, cc, weak_sectionless=family == "dependency_weak_version"
-        ), None
+        ), {}
+    if family == "dependency_unversioned":
+        return build_dependency_version(
+            folder, variant, cc, weak_sectionless=False, unversioned=True
+        ), {}
     if family == "fortran_bridge":
-        return build_fortran(folder, variant, cc), None
-    return _build_go(folder, variant, cc, go), None
+        return build_fortran(folder, variant, cc), {}
+    return _build_go(folder, variant, cc, go), {}
 
 
 def _client_witness(
@@ -430,6 +443,7 @@ def _client_witness(
     expected = layout_exits.get((family, variant), 29 if changed else 17)
     loader_failures = {
         **dict.fromkeys(_VERSION_FAMILIES, (1, "version `BIAS_1' not found")),
+        "dependency_unversioned": (127, "undefined symbol: bias"),
         "symbol_version": (1, "WITNESS_1"),
         "visibility": (127, "undefined symbol: entry"),
     }
@@ -601,11 +615,14 @@ def _run_family(
         "--set",
         f"compile.std={standard}",
     ]
+    if family.startswith(("avx_vector_", "avx512_vector_")):
+        config.extend(["--set", f"compile.compiler={shutil.which(cc) or cc}"])
     exe = out / family / "client"
     baseline = exe.parent / "old"
     deps = (
         ["--follow-deps"]
-        if family == "dependency_record" or family in _VERSION_FAMILIES
+        if family in {"dependency_record", "dependency_unversioned"}
+        or family in _VERSION_FAMILIES
         else []
     )
     rows: dict[str, object] = {}
@@ -634,8 +651,7 @@ def _run_family(
             else:
                 verdict = "BREAKING"
         witness: dict[str, object] = {"language_standard": standard}
-        if lowering:
-            witness["llvm_definition"] = lowering
+        witness.update(lowering)
         witness.update(_option_witness(folder, baseline, family))
         if family == "callback_object":
             provider_cc = _callback_convention(folder, cc, "api.c", call=False)
@@ -690,6 +706,15 @@ def run(
     receipt: dict[str, object] = {
         "frontend": frontend,
         "target": "linux-x86_64",
+        "inventory": {
+            "tested_families": sorted(set(families)),
+            "untested_families": sorted(FAMILIES.keys() - set(families)),
+            "open_obligations": {
+                key: list(obligation.pending)
+                for key, obligation in OBLIGATIONS.items()
+                if obligation.pending
+            },
+        },
         "cases": rows,
     }
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")

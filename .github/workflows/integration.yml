@@ -72,7 +72,7 @@ jobs:
   integration:
     name: integration (${{ matrix.os }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
+    timeout-minutes: ${{ matrix.shard == 4 && 90 || 75 }}
     permissions:
       contents: read
       id-token: write  # Codecov OIDC upload (Linux)
@@ -192,7 +192,7 @@ jobs:
 
       - name: Linux x86-64 C ABI at L2
         if: (success() || failure()) && matrix.shard == 4
-        timeout-minutes: 25
+        timeout-minutes: 35
         env:
           PYTEST_ADDOPTS: -n 4 --dist worksteal
         run: python scripts/verify.py --profile full --only c-abi-linux --require-complete --junit-dir .

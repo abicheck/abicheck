@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-import re
 import subprocess
 from pathlib import Path
 
 from .c_abi_l2_probe import Probe
 from .c_abi_l2_scalar import scalar_fixture
+from .c_abi_l2_vector import vector_fixture
 
 NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "scalar_return": ("func_return_changed", "entry"),
@@ -16,6 +16,8 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "long_double": ("func_return_changed", "entry"),
     "long_double_option": ("long_double_abi_changed", "entry"),
     "long_double_binary128_option": ("long_double_abi_changed", "entry"),
+    "long_double_object_format": ("var_type_changed", "value"),
+    "complex_long_double_field_format": ("type_field_type_changed", "Payload"),
     "complex_long_double_option": ("long_double_abi_changed", "entry"),
     "complex_long_double_binary128_option": ("long_double_abi_changed", "entry"),
     "float128_typedef": ("typedef_base_changed", "Real"),
@@ -23,6 +25,9 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "bit_precise_eightbytes": ("typedef_base_changed", "Wide"),
     "bit_precise_same_storage": ("typedef_base_changed", "Wide"),
     "vector": ("typedef_base_changed", "Vec"),
+    "avx_vector_parameter": ("calling_convention_changed", "entry"),
+    "avx_vector_last_register": ("calling_convention_changed", "entry"),
+    "avx512_vector_return": ("calling_convention_changed", "entry"),
     "variadic": ("func_variadic_added", "entry"),
     "variadic_register_save": ("func_params_changed", "entry"),
     "old_style_parameter": ("func_params_changed", "entry"),
@@ -50,6 +55,8 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "plain_char_alias_option": ("char_signedness_changed", "<char>"),
     "plain_char_object_option": ("char_signedness_changed", "<char>"),
     "plain_char_field_option": ("char_signedness_changed", "<char>"),
+    "plain_char_array_option": ("char_signedness_changed", "<char>"),
+    "plain_char_callback_option": ("char_signedness_changed", "<char>"),
     "c23_fixed_enum": ("enum_underlying_size_changed", "Packet"),
     "c23_typeof_unqual": ("func_return_changed", "entry"),
     "c23_typeof_expression": ("func_return_changed", "entry"),
@@ -80,9 +87,13 @@ NATIVE_RISK = frozenset(
         "plain_char_alias_option",
         "plain_char_object_option",
         "plain_char_field_option",
+        "plain_char_array_option",
+        "plain_char_callback_option",
     }
 )
 NATIVE_EQUIVALENT = {
+    "avx_vector_exhausted": ("control",),
+    "explicit_char_array_option": ("control",),
     "explicit_char_option": ("control",),
     "plain_char_unreachable_field": ("control",),
 }
@@ -107,9 +118,26 @@ _C23_FAMILIES = frozenset(
 
 
 _OPTION_TRANSITIONS = {
+    "avx_vector_exhausted": {"control": ("-mavx",)},
+    **dict.fromkeys(
+        ("avx_vector_parameter", "avx_vector_last_register"),
+        {"control": ("-mno-avx",), "break": ("-mavx",)},
+    ),
+    "avx512_vector_return": {
+        "control": ("-mno-avx",),
+        "break": ("-mavx512f",),
+    },
     "long_double_option": {
         "control": ("-mlong-double-80",),
         "break": ("-mlong-double-64",),
+    },
+    "long_double_object_format": {
+        "control": ("-mlong-double-80",),
+        "break": ("-mlong-double-128",),
+    },
+    "complex_long_double_field_format": {
+        "control": ("-mlong-double-80",),
+        "break": ("-mlong-double-128",),
     },
     "long_double_binary128_option": {
         "control": ("-mlong-double-80",),
@@ -128,6 +156,7 @@ _OPTION_TRANSITIONS = {
         {"control": ("-fsigned-char",), "break": ("-funsigned-char",)},
     ),
     "explicit_char_option": {"control": ("-funsigned-char",)},
+    "explicit_char_array_option": {"control": ("-funsigned-char",)},
     "plain_char_unreachable_field": {"control": ("-funsigned-char",)},
     "pack_struct_option": {
         "control": ("-fpack-struct=8",),
@@ -703,6 +732,7 @@ def _fixture(family: str, changed: bool, control: bool) -> Probe:
     for build in (
         _call_fixture,
         scalar_fixture,
+        vector_fixture,
         _layout_fixture,
         _typeof_fixture,
         _declaration_fixture,
@@ -740,29 +770,3 @@ def build_native(folder: Path, family: str, variant: str, cc: str) -> Probe:
         check=True,
     )
     return probe
-
-
-def check_lowering(
-    folder: Path, family: str, variant: str, cc: str, probe: Probe
-) -> str | None:
-    if probe.ir_check is None:
-        return None
-    name, pattern, expected = probe.ir_check
-    ir = subprocess.check_output(
-        [
-            cc,
-            f"-std={language_standard(family)}",
-            "-S",
-            "-emit-llvm",
-            *compiler_options(family, variant),
-            "api.c",
-            "-o",
-            "-",
-        ],
-        cwd=folder,
-        text=True,
-    )
-    definition = re.search(rf"^define [^\n]*@{name}\([^\n]*\n.*?^}}", ir, re.M | re.S)
-    if definition is None or bool(re.search(pattern, definition[0], re.M)) != expected:
-        raise ValueError(f"{folder}: compiler IR did not establish {name}: {pattern}")
-    return definition[0]

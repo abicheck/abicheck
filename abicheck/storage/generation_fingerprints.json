@@ -312,7 +312,7 @@
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
-      "abicheck/extract/target_platform_probe.py": "8f653a246ff9b70f478d667484510cb397e07509314c8fa523ce9aa16e7b5a7a",
+      "abicheck/extract/target_platform_probe.py": "f393ae1df3f123638f39bb9a74ff18230e6b6a89dcffaf6735f84e207f1ff232",
       "abicheck/extract/toolchain_identity.py": "a695a96ce37cc859a048d7cde13d2b28ca5b2509c0a800d238cb268248cf1d1f",
       "abicheck/extract/tu_jobs.py": "6ed530395738f83bc46664a6ae9e91fa7286a2a6bb81e4fbb723447f6524b070",
       "abicheck/extract/unparseable_header_fallback.py": "f67ec8d1f757f168b0ff8e9af6fc28665c14f72329fd2ae38e8d2549a810ae2d",
@@ -340,10 +340,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "5425dbc783e465f2d3a9a05ecd646b272c46780c0eea6b38076f458cf12a6840",
+    "fingerprint": "84495834154f9773a1f4c62f56f9915309471be4a215c3ef8b64a5ca9842bd71",
     "generation": 149,
     "pending_release": true,
-    "reason": "Preserve native CastXML layout, compiler-resolved C typeof and explicit targets. Capture mandatory ELF version requirements and Linux AMD64 real and complex long double formats."
+    "reason": "Capture SysV AMD64 C plain-char signedness and Clang vector register width from the selected header compiler."
   },
   "resolver": {
     "files": {
@@ -368,7 +368,7 @@
     "fingerprint": "cda97488fb6a2a8b6981f35d721d92bf9f322d1f1dbe2167cfe84dff3e0d1b68",
     "generation": 9,
     "pending_release": true,
-    "reason": "Retain each DT_NEEDED name and its canonical provider for mandatory ELF version checks."
+    "reason": "Retain requested sonames and unversioned bindings for ELF dependency checks."
   },
   "source": {
     "files": {

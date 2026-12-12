@@ -77,9 +77,21 @@ def recorded_target_platform(
             return target_platform_metadata(requested, None, None)
     width, endian = _probe_target_platform(cc, tuple(probe_args), cxx)
     resolved = target_triple or metadata.get("compiler_target_triple")
-    return target_platform_metadata(
+    platform = target_platform_metadata(
         effective_triple(resolved, args, width), width, endian
     )
+    if not cxx and width == 64 and endian == "little":
+        macros = frozenset(
+            _probe_target_macros(cc, tuple(probe_args), cxx).splitlines()
+        )
+        sysv = {"#define __linux__ 1", "#define __x86_64__ 1", "#define __LP64__ 1"}
+        if sysv <= macros:
+            platform["sysv_plain_char_encoding"] = (
+                "unsigned" if "#define __CHAR_UNSIGNED__ 1" in macros else "signed"
+            )
+        if vector_width := _clang_sysv_vector_width(macros):
+            platform["clang_sysv_vector_register_bytes"] = str(vector_width)
+    return platform
 
 
 def _option_file_contents(args: tuple[str, ...]) -> tuple[tuple[str, str], ...]:
@@ -125,14 +137,28 @@ def _probe_target_platform(
     cc: str, args: tuple[str, ...], cxx: bool
 ) -> tuple[int | None, str | None]:
     """``(pointer_width, endianness)`` *cc* predefines under *args*."""
+    return platform_from_macros(_probe_target_macros(cc, args, cxx))
+
+
+@memoized(maxsize=32, witness=_probe_witness)
+def _probe_target_macros(cc: str, args: tuple[str, ...], cxx: bool) -> str:
     cmd = [cc, *args, "-E", "-dM", "-x", "c++" if cxx else "c", "-"]
     try:
         r = run_bounded(
             cmd, input="", capture_output=True, text=True, timeout=PROBE_HANG_TIMEOUT_S
         )
     except (OSError, subprocess.TimeoutExpired):
-        return None, None
-    return platform_from_macros(r.stdout) if r.returncode == 0 else (None, None)
+        return ""
+    return r.stdout if r.returncode == 0 else ""
+
+
+def _clang_sysv_vector_width(definitions: frozenset[str]) -> int | None:
+    required = ("__clang__", "__linux__", "__x86_64__", "__LP64__", "__SSE2__")
+    if any(f"#define {name} 1" not in definitions for name in required):
+        return None
+    if "#define __AVX512F__ 1" in definitions:
+        return 64
+    return 32 if "#define __AVX__ 1" in definitions else 16
 
 
 @memoized(maxsize=32, witness=_probe_witness)
