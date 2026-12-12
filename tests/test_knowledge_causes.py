@@ -185,6 +185,21 @@ def test_an_intel_icx_build_keeps_each_cause_as_extrapolated(rule_id):
     assert cause["toolchain_scope"] == "extrapolated"
 
 
+@pytest.mark.parametrize("rule_id", sorted(_SHAPE_INPUTS))
+def test_cause_scope_follows_the_witnessed_and_declared_families(rule_id):
+    """Negative controls for the icx case: a witnessed clang build reads
+    ``witnessed`` and an undeclared family (msvc) drops the cause."""
+
+    def scope(toolchain):
+        causes = probable_causes(
+            load_pack(), _SHAPE_INPUTS[rule_id](), frozenset({"elf"}), toolchain
+        )
+        return [c["toolchain_scope"] for c in causes if c["rule"] == rule_id]
+
+    assert scope(("clang", (18, 1, 3))) == ["witnessed"]
+    assert scope(("msvc", (19, 40, 0))) == []
+
+
 def _cli_compare(tmp_path: Path, old, new):
     save_snapshot(old, tmp_path / "old.json")
     save_snapshot(new, tmp_path / "new.json")
