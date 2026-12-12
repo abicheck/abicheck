@@ -52,7 +52,7 @@ generated: false
       overall because the evidence needed to trust that picture was
       incomplete. See [Exit Codes](exit-codes.md).
 
-    Contract evaluation runs on every `compare` (ADR-049 Phase 7): without
+    Contract evaluation runs on every `compare`: without
     `--contract` the domain is chosen from the evidence — `public` when every
     side carries public-header evidence, `exports` otherwise. A selected
     `--pack` resolves and applies its own fields the same way, with or
