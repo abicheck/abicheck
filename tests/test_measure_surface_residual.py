@@ -7,10 +7,15 @@ from types import SimpleNamespace
 
 import pytest
 
+from abicheck.buildsource.source_graph import GraphNode, SourceGraphSummary
+from abicheck.model import AbiSnapshot, Fact, RecordType
+from abicheck.storage.snapshot_encode import sectioned_document_for_write
 from abicheck.workflows.surface_residual import (
+    classify_surface_residual,
     entity_id_spelling,
     nonpublic_type_identities,
     reachability_scoping_available,
+    uninstantiated_specializations,
 )
 from abiforge import coverage as cov
 
@@ -134,3 +139,69 @@ def test_entity_id_spelling_skips_inline_namespaces_by_construction(
     )
     assert entity_id_spelling(eid) == spelling
     assert entity_id_spelling(None) is None
+
+
+def test_a_nonpublic_record_is_also_named_by_its_entity_id_spelling() -> None:
+    # ``fmt::v12::detail::buffer``: the entity id's scope omits the inline
+    # namespace, and the structural diff labels the record that way.
+    rec = SimpleNamespace(
+        name="buffer",
+        qualified_name="fmt::v12::detail::buffer",
+        entity_id=SimpleNamespace(
+            scope=[SimpleNamespace(name="fmt"), SimpleNamespace(name="detail")],
+            leaf_name="buffer",
+        ),
+    )
+    surface = SimpleNamespace(public_types=set())
+    assert nonpublic_type_identities([_snap(rec)], [surface]) == {
+        "fmt::v12::detail::buffer",
+        "fmt::detail::buffer",
+    }
+
+
+def _box(fact: Fact[bool]) -> RecordType:
+    return RecordType(
+        name="Box<double>",
+        kind="struct",
+        size_bits=64,
+        qualified_name="ns::Box<double>",
+        specialization_declared_fact=fact,
+    )
+
+
+def _abi(version: str, types: list[RecordType], *templates: str) -> AbiSnapshot:
+    graph = SourceGraphSummary()
+    for name in templates:
+        graph.add_node(GraphNode(id=f"type://{name}", kind="record_type"))
+    return AbiSnapshot(
+        library="libx.so",
+        version=version,
+        types=types,
+        from_headers=True,
+        surface_graph=graph,
+    )
+
+
+@pytest.mark.parametrize(
+    ("primary_declared", "expected"),
+    [(True, {"ns::Box<double>"}), (False, set())],
+)
+def test_uninstantiated_specializations_need_a_still_declared_primary(
+    primary_declared: bool, expected: set[str]
+) -> None:
+    old = _abi("1", [_box(Fact.present(False))])
+    new = _abi("2", [], *(("ns::Box",) if primary_declared else ()))
+    assert uninstantiated_specializations(old, new) == expected
+
+
+def test_classify_surface_residual_reports_each_recorded_difference() -> None:
+    old = _abi("1", [_box(Fact.present(True))])
+    new = _abi("2", [])
+    old_doc = sectioned_document_for_write(old)
+    new_doc = sectioned_document_for_write(new)
+    assert classify_surface_residual(old, old, old_doc, old_doc, []) == []
+    coverage = classify_surface_residual(old, new, old_doc, new_doc, [])
+    # the removed record is a difference; with no finding to explain it,
+    # nothing may count as explained
+    assert coverage
+    assert not any(c.explained for c in coverage)
