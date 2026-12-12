@@ -347,7 +347,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "var_visibility_changed",
             }
         ),
-        "long_double": frozenset({"long_double_abi_changed"}),
+        "long_double": frozenset(
+            {"long_double_abi_changed", "type_field_type_changed", "var_type_changed"}
+        ),
         "macho": frozenset(
             {
                 "compat_version_changed",
