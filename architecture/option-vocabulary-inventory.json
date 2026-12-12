@@ -1921,6 +1921,11 @@
    "default": "None"
   },
   {
+   "id": "assurance.unclassified_surface",
+   "kind": "bool",
+   "default": "None"
+  },
+  {
    "id": "assurance.unconfirmed",
    "kind": "str",
    "default": "None"
@@ -5910,6 +5915,14 @@
     "warn"
    ],
    "default": "'fail'"
+  },
+  {
+   "id": "CompareRequest.unclassified_surface",
+   "owner": "CompareRequest",
+   "name": "unclassified_surface",
+   "annotation": "bool",
+   "choices": null,
+   "default": "False"
   },
   {
    "id": "CompareRequest.changed_paths",

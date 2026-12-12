@@ -370,6 +370,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "public_reachability_changed",
         "public_surface_grew",
         "public_surface_shrank",
+        "unclassified_surface_change",
         "public_to_internal_dependency",
         "public_typedef_removed",
         "public_typedef_target_changed",

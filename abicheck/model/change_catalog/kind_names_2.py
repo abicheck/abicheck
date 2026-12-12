@@ -377,6 +377,11 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     ),
     ("PUBLIC_SURFACE_SHRANK", "public_surface_shrank", None),
     (
+        "UNCLASSIFIED_SURFACE_CHANGE",
+        "unclassified_surface_change",
+        "ADR-096 D3: a recorded surface difference no finding explains; opt-in via assurance.unclassified_surface -> COMPATIBLE_WITH_RISK",
+    ),
+    (
         "UNDOCUMENTED_EXPORT_RATIO_INCREASED",
         "undocumented_export_ratio_increased",
         None,

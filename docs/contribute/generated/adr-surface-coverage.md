@@ -7,8 +7,8 @@ Which public surface reaches each ADR, which use cases it serves, and whether a 
 | Disposition | ADRs |
 |---|---|
 | surfaced | 52 |
-| partial | 16 |
-| gap | 9 |
+| partial | 17 |
+| gap | 8 |
 | internal | 23 |
 
 ## ADRs
@@ -112,7 +112,7 @@ Which public surface reaches each ADR, which use cases it serves, and whether a 
 | [ADR-093](../adr/093-declared-change-kind-relations-and-observability.md) | gap | — | — | Design only; observable_at, kind relations and the policy resolution pass are not implemented yet (plan abicheck-abiforge-completeness WS-1, WS-5). |
 | [ADR-094](../adr/094-one-change-assessment-across-axes.md) | gap | — | — | Proposed roadmap ADR, partially implemented; only D8's call evaluator (compare/call_interface.py) exists, with no verdict effect. No ChangeAssessment or compare_report.assessments field exists yet. |
 | [ADR-095](../adr/095-header-layout-without-build-flag-evidence.md) | surfaced | — | `cli: compare` | — |
-| [ADR-096](../adr/096-surface-delta-completeness.md) | gap | — | — | Proposed, not yet implemented; no structural surface diff, residual kind or surface_delta report field exists yet. |
+| [ADR-096](../adr/096-surface-delta-completeness.md) | partial | UC-WF-compare | `cli: compare`<br>`api: abicheck.workflows.service_requests.CompareRequest` | D3's residual kind ships opt-in (assurance.unclassified_surface, off by default) for pairwise compare; release members, D5's surface_delta report counts and D6's per-family collection status are not built. |
 | [ADR-097](../adr/097-header-surface-parsed-once-bound-per-binary.md) | internal | — | — | Internal extractor architecture; no CLI flag, Action input, API symbol or report field changes. |
 | [ADR-098](../adr/098-witnessed-compatibility-knowledge-pack.md) | partial | UC-WF-compare | `report: compare_report.knowledge` | Toolchain-delta predictions, probable causes and the compiler-version matrix (slices 1-5 are built). |
 

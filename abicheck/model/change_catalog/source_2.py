@@ -50,6 +50,9 @@ _OBS_H = observable(
 _OBS_L4 = observable(
     ("B", "H", "BD", "S"), rationale="needs the source translation unit (S)"
 )
+_OBS_B_ANY = observable(
+    ("B",), rationale="a structural snapshot diff: any recorded fact can differ"
+)
 _OBS_L5 = observable(("B", "H", "BD", "S", "G"), rationale="needs the source graph (G)")
 
 SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
@@ -79,6 +82,20 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         entity=_ENT.SOURCE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
+    ),
+    _E(
+        "unclassified_surface_change",
+        _R,
+        impact="The two snapshots differ in a recorded surface fact that no "
+        "other finding explains (ADR-096). abicheck cannot say what the "
+        "change means, so it is neither a proven break nor a clean "
+        "compatible result: review the before/after values. Reported only "
+        "when `assurance.unclassified_surface` is enabled.",
+        description_template="Unclassified surface change: {symbol} {detail}",
+        entity=_ENT.ANALYSIS,
+        contract_subject=_CS.ANALYSIS,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ANY,),
     ),
     _E(
         "suppression_reachability_unknown",

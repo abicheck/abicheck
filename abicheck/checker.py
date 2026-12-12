@@ -747,6 +747,7 @@ def compare(
     acknowledgments: AcknowledgmentList | None = None,
     acknowledgment_policy: AcknowledgmentPolicy | None = None,
     acknowledgment_breaks: str | None = None,
+    surface_residual: bool = False,
 ) -> DiffResult:
     """Compare a candidate snapshot against a baseline and return a DiffResult.
 
@@ -880,6 +881,7 @@ def compare(
         acknowledgments: ADR-067 D5/C-S3 optional :class:`~abicheck.policy.acknowledgment.AcknowledgmentList`; ``None`` is a no-op.
         acknowledgment_policy: ADR-067 D6 gate policy; outranks *policy_file*'s own (D7 resolves it before this call).
         acknowledgment_breaks: ADR-067 D5 ``"gate"`` (default) or ``"accept"``, folded into *acknowledgment_policy* (or *policy_file*'s own). ``accept`` stops an acknowledged break from contributing to the exit code; the verdict and report still show it.
+        surface_residual: ADR-096 D3 (``assurance.unclassified_surface``): report each surface difference no finding explains as ``UNCLASSIFIED_SURFACE_CHANGE``.
 
     Raises:
         ProfileMismatchError: *old* and *new* were extracted under
@@ -923,14 +925,8 @@ def compare(
     # --diagnostic-comparison) and E-S2's per-dimension breakdown; both are
     # facts about a ComparabilityMismatch, so comparability.py owns them.
     assurance, comparability_assurance = comparability_outcome(mismatch)
-    # Propagate *why* a diagnostic-mode comparison is untrustworthy into the
-    # existing human-readable coverage_warnings disclosure (CodeRabbit
-    # review, PR #624): the non-diagnostic (raising) path already surfaces
-    # mismatch.reason via the exception message, but the diagnostic escape
-    # hatch previously reduced it to a bare assurance == "none" with no
-    # explanation of which axis mismatched -- undermining the stated purpose
-    # of the escape hatch ("the caller can still see a result but knows not
-    # to trust it").
+    # Say *why* a diagnostic-mode comparison is untrustworthy, as the raising
+    # path's exception message does (PR #624).
     comparability_warnings = [mismatch.reason] if mismatch is not None else []
     contract_coverage = _contract_coverage_status(old, new) if old is not None else None
 
@@ -948,10 +944,8 @@ def compare(
     )
     memory_trace.mark("compare.detectors:done")
 
-    # Merge externally-computed findings (e.g. build-configuration / probe-matrix
-    # findings from diff_matrix(), which need multi-config inputs compare() does
-    # not have). They join the normal pipeline so suppression, reporting, and
-    # verdict composition treat them uniformly (G2: probe → compare).
+    # Externally-computed findings (e.g. diff_matrix()'s probe-matrix ones)
+    # join the normal pipeline so policy treats them uniformly (G2).
     if extra_changes:
         changes.extend(extra_changes)
 
@@ -960,6 +954,10 @@ def compare(
         from .workflows.cross_source_hygiene import cross_source_findings
 
         changes.extend(cross_source_findings(old, new, changes))
+    if surface_residual and old is not None:  # ADR-096 D3, opt-in
+        from .workflows.surface_residual import residual_findings
+
+        changes.extend(residual_findings(old, new, changes))
 
     # ADR-067 C-S1: one conserved policy-disposition ledger per comparison,
     # built before the first disposition can be applied and threaded into every

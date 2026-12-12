@@ -784,10 +784,12 @@ adrs:
       - cli: compare
   - id: ADR-096
     file: 096-surface-delta-completeness.md
-    disposition: gap
-    use_cases: []
-    surfaces: []
-    missing: Proposed, not yet implemented; no structural surface diff, residual kind or surface_delta report field exists yet.
+    disposition: partial
+    use_cases: [UC-WF-compare]
+    surfaces:
+      - cli: compare
+      - api: abicheck.workflows.service_requests.CompareRequest
+    missing: D3's residual kind ships opt-in (assurance.unclassified_surface, off by default) for pairwise compare; release members, D5's surface_delta report counts and D6's per-family collection status are not built.
   - id: ADR-097
     file: 097-header-surface-parsed-once-bound-per-binary.md
     disposition: internal

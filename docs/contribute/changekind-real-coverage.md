@@ -15,7 +15,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **472**
+- Total kinds: **473**
 - Kinds with at least one real source: **273**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
 - Kinds per source: catalog 161, field_shapes 10, integration 177
@@ -28,7 +28,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 120 | 86 |
+| unmapped | 121 | 87 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -547,6 +547,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_field_removed` | BREAKING | 0 | 0 | 2 |
 | `type_lost_final` | RISK | 0 | 0 | 0 |
 | `typedef_version_sentinel` | COMPATIBLE | 0 | 0 | 0 |
+| `unclassified_surface_change` | RISK | 0 | 0 | 0 |
 | `undocumented_export_ratio_increased` | COMPATIBLE | 0 | 0 | 2 |
 | `uninstantiated_template_removed` | API_BREAK | 0 | 0 | 0 |
 | `union_field_type_changed` | BREAKING | 0 | 0 | 0 |
