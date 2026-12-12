@@ -8,8 +8,10 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from abicheck.serialization import load_snapshot
@@ -447,6 +449,20 @@ def _compare_case(
     return sorted(live)
 
 
+def _replay_with_unchanged_bridge(
+    exe: Path, baseline: Path, providers: Path, variant: str, verdict: str
+) -> dict[str, object]:
+    """Replace only the private DSOs while the facade and client stay frozen."""
+    with tempfile.TemporaryDirectory(
+        prefix="provider-replacement-", dir=providers
+    ) as work:
+        runtime = Path(work)
+        shutil.copyfile(baseline / "libbridge.so", runtime / "libbridge.so")
+        for name in ("libcodec.so", "libbias.so"):
+            shutil.copyfile(providers / name, runtime / name)
+        return _client_witness(exe, runtime, "dependency_record", variant, verdict)
+
+
 def _run_family(
     out: Path, frontend: str, family: str, cc: str, cxx: str, go: str
 ) -> dict[str, object]:
@@ -496,6 +512,10 @@ def _run_family(
             witness["dependency_members"] = _check_dependency_members(
                 folder, baseline, config, record_changed=variant == "field_order"
             )
+            if variant != "old":
+                witness["frozen_bridge"] = _replay_with_unchanged_bridge(
+                    exe, baseline, folder, variant, verdict
+                )
         if variant != "old":
             witness["verdict"] = verdict
             witness["findings"] = _compare_case(

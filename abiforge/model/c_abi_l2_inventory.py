@@ -118,7 +118,6 @@ OBLIGATIONS = {
         "ELF gABI Dynamic Linking, C23 6.2.2 and 6.2.7",
         ("dependency_record", "go_bridge"),
         (
-            "Replay provider-only changes against an unchanged facade",
             "Changed providers and unresolved transitive imports",
             "Validate additional producer-generated C contracts against the exported ABI",
         ),
