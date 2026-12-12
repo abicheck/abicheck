@@ -428,6 +428,7 @@ from .archive_integrity import (  # noqa: E402
     CorruptPackageArchiveError,
     _zip_entry_names,
 )
+from .tar_layout import find_tar_include_root  # noqa: E402
 
 
 def _zip_members_for_sniff(path: Path) -> list[str]:
@@ -490,14 +491,13 @@ class TarExtractor:
 
     def extract(self, pkg_path: Path, target_dir: Path) -> ExtractResult:
         _log.info("Extracting tar archive: %s", pkg_path)
-        # Content, not name: a zstd-compressed tar reaches this extractor
-        # whatever it is called, and picking the codec off the suffix would
-        # hand the whole stream to `tarfile`, which has none for zstd.
+        # Codec by content, not suffix: `tarfile` has no zstd codec.
         if looks_like_zstd(pkg_path):
             self._safe_extract_zst_tar(pkg_path, target_dir)
         else:
             self._safe_extract(pkg_path, target_dir)
-        return ExtractResult(lib_dir=target_dir, container_complete=True)
+        inc = find_tar_include_root(target_dir)
+        return ExtractResult(target_dir, header_dir=inc, container_complete=True)
 
     @staticmethod
     def _safe_extract(archive_path: Path, target_dir: Path) -> None:

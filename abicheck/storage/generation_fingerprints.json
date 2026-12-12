@@ -272,7 +272,7 @@
       "abicheck/extract/occurrence_dependency_scope.py": "d28ca573fecaecec3c67b784c9d44d516d039824e744179f852f5a89dc135d8e",
       "abicheck/extract/ownership.py": "9285bfc00b5dc3948749004cbe9881b5eb034696b59d405bd0e579f9664fb036",
       "abicheck/extract/ownership_stamp.py": "07e5714eac1e1770aa53f09479b7ae240f2f123ee2b7bf223241f6880233d8d7",
-      "abicheck/extract/packages.py": "247d879a111bddde7a7c8fdabcae9964622913469faca1ad854e42ef24aa5eca",
+      "abicheck/extract/packages.py": "61032bad7a6136e2d9cdeeb8175620d858d5d0bec61f40d66461eb3e070d9946",
       "abicheck/extract/parse_failures.py": "9e526f3cd1a732fa83d1b5e83af06a00c5572034c8416119c8743c5522f4e8c4",
       "abicheck/extract/path_aliases.py": "e4df448bdadc691475adfca99c567df6aa76e5cb421d6faf5de1307d368d1560",
       "abicheck/extract/path_segments.py": "c96f59df6fc126e26c6ca2052c6040d3180aa49f6c1265029eeb7206f0466b22",
@@ -308,6 +308,7 @@
       "abicheck/extract/sycl_spirv_specialization.py": "9453f31fa2dd6149d5b315ae2f38e275d7777c8c258756b8ffa20f2c77cb0c31",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
+      "abicheck/extract/tar_layout.py": "1f76c7f9e28dac992567cc9dab8c1579d68d50e3b80d903ec93a0ee286330c49",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
       "abicheck/extract/target_platform_probe.py": "b463d1c3003460b99120e94071727cfabbd2b45379305f788b513c5a4c7dafb9",
       "abicheck/extract/toolchain_identity.py": "a695a96ce37cc859a048d7cde13d2b28ca5b2509c0a800d238cb268248cf1d1f",
@@ -336,10 +337,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "80f00f63fe9936c6ea0c86448f29751abbdfc9d199ac5185b29607eb046a0ebb",
+    "fingerprint": "f2b726fb5368e3c35d561175ca90835ea66535b024a94359b3155747cc75e9a8",
     "generation": 149,
     "pending_release": true,
-    "reason": "include_sequence gains pkg: slots for package-shipped roots; header inference and origin classification add versioned vendored roots"
+    "reason": "TarExtractor now reports the tarball's include/ root as header_dir, so tarball compares gain header AST evidence"
   },
   "resolver": {
     "files": {
