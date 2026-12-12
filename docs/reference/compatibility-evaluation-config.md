@@ -54,7 +54,8 @@ generated: false
 
     Contract evaluation runs on every `compare`: without
     `--contract` the domain is chosen from the evidence — `public` when every
-    side carries public-header evidence, `exports` otherwise. A selected
+    side carries public-header evidence, else `exports` when every side carries
+    an observed export table, else `all`. A selected
     `--pack` resolves and applies its own fields the same way, with or
     without `--contract`: a `kind: policy` pack overriding a `ChangeKind` moves the
     verdict and the exit code the same way an equivalent `--policy`

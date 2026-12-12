@@ -1,0 +1,21 @@
+{
+  "description": "A public header directory below an include/ root (--header include/svs) that ships a file named like a system header (svs/stdint.h, itself including <stdint.h>). abicheck put include/svs itself on the include path, so the angle include resolved to the package file, #pragma once made it empty, uint32_t was undeclared and the header parse failed. Only the include/ root may be inferred; v2 adds svs_added, which must be reported from the parsed headers.",
+  "field_report": "intel/ScalableVectorSearch#387 (svs/cpuid.h shadowing <cpuid.h>; harness excluded the header to work around it)",
+  "bug_class": "extraction.inferred_include_root_shadows_system_header",
+  "related_tests": [
+    "tests/test_include_root_shadowing.py",
+    "tests/test_header_utils_inferred_roots.py"
+  ],
+  "header_dir": "include/svs",
+  "live_compare": true,
+  "platforms": [
+    "linux"
+  ],
+  "depths": [
+    "headers"
+  ],
+  "expected": "COMPATIBLE",
+  "expected_kinds": [
+    "func_added"
+  ]
+}

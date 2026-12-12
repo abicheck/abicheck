@@ -456,8 +456,8 @@ is one more source for that same gate.
 A `kind: policy`/`kind: contract`/`kind: gate` pack's `policy.overrides`/
 `surface.internal_namespaces`/`contract.unresolved`/`gate.*`, similarly, all
 apply uniformly to every library on a directory/package (release) `compare`
-— the gate half folds into the release fan-out's own resolved `GateOptions` object, and `contract.unresolved` still needs
-`--contract` on that same release comparison, exactly as above (see the
+— the gate half folds into the release fan-out's own resolved `GateOptions` object, and `contract.unresolved` applies there as it
+does on a single-pair `compare` (see the
 "7B's release-fan-out investigation landed" section of
 [the one-semantic-pipeline plan](../contribute/plans/one-semantic-pipeline.md)
 for the history of that rejection's own removal).
