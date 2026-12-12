@@ -28,6 +28,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 __all__ = [
+    "OPERATOR_SPELLINGS",
     "InlineReach",
     "family_name",
     "merge_inline_reach",
@@ -54,10 +55,14 @@ class InlineReach:
 
     @classmethod
     def from_json(cls, value: object) -> InlineReach:
-        if not isinstance(value, Mapping):
-            raise TypeError("expected an inline-reach object")
-        reached = value.get("reached", {})
-        unresolved = value.get("unresolved", [])
+        # Both fields are required: a writer always emits both, and a
+        # truncated ``{}`` must not read as a complete, empty collection.
+        if not isinstance(value, Mapping) or set(value) != {"reached", "unresolved"}:
+            raise TypeError(
+                "expected an inline-reach object with reached and unresolved"
+            )
+        reached = value["reached"]
+        unresolved = value["unresolved"]
         if not isinstance(reached, Mapping) or not all(
             isinstance(k, str) and k and isinstance(v, str) for k, v in reached.items()
         ):
@@ -98,6 +103,21 @@ def merge_inline_reach(parts: Iterable[InlineReach | None]) -> InlineReach | Non
     return InlineReach(dict(sorted(reached.items())), tuple(sorted(unresolved)))
 
 
+#: Itanium operator codes (``<operator-name>``) and the spelling Clang gives
+#: the declaration after ``operator`` (unary and binary forms share a name).
+OPERATOR_SPELLINGS: dict[str, str] = {
+    "nw": " new", "na": " new[]", "dl": " delete", "da": " delete[]",
+    "aw": " co_await", "ps": "+", "ng": "-", "ad": "&", "de": "*", "co": "~",
+    "pl": "+", "mi": "-", "ml": "*", "dv": "/", "rm": "%", "an": "&", "or": "|",
+    "eo": "^", "aS": "=", "pL": "+=", "mI": "-=", "mL": "*=", "dV": "/=",
+    "rM": "%=", "aN": "&=", "oR": "|=", "eO": "^=", "ls": "<<", "rs": ">>",
+    "lS": "<<=", "rS": ">>=", "eq": "==", "ne": "!=", "lt": "<", "gt": ">",
+    "le": "<=", "ge": ">=", "ss": "<=>", "nt": "!", "aa": "&&", "oo": "||",
+    "pp": "++", "mm": "--", "cm": ",", "pm": "->*", "pt": "->", "cl": "()",
+    "ix": "[]",
+}  # fmt: skip
+
+
 def _strip_template_arguments(spelling: str) -> str:
     out: list[str] = []
     depth = 0
@@ -114,8 +134,9 @@ def _strip_template_arguments(spelling: str) -> str:
 def family_name(components: Iterable[str]) -> str | None:
     """The family name of a structurally parsed export (bare components,
     template arguments already stripped): a constructor reads as its class's
-    leaf, a destructor as ``~leaf``. ``None`` for an operator or an
-    unresolved substitution, which this fact never names."""
+    leaf, a destructor as ``~leaf``, an operator as Clang names its
+    declaration (``{op:pl}`` -> ``operator+``). ``None`` for a conversion
+    operator, a literal operator or an unresolved substitution."""
     parts: list[str] = []
     for comp in components:
         if comp == "{ctor}":
@@ -126,6 +147,8 @@ def family_name(components: Iterable[str]) -> str | None:
             if not parts:
                 return None
             parts.append("~" + parts[-1])
+        elif comp.startswith("{op:") and comp[4:-1] in OPERATOR_SPELLINGS:
+            parts.append("operator" + OPERATOR_SPELLINGS[comp[4:-1]])
         elif comp.startswith("{"):
             return None
         else:

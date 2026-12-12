@@ -7,7 +7,9 @@
   from `box<T>::run`, `detail::apply<int>` reached from a dependent call, or the
   `table::init_impl<detail::default_host_policy, float>` instantiation a public
   constructor template calls broke consumers (`undefined symbol`) while
-  `compare` exited 2 or 0; on the clang frontend it now exits 4. The clang
+  `compare` exited 2 or 0; on the clang frontend it now exits 4. Operator
+  templates reached through argument-dependent lookup are covered too, and a
+  broad suppression rule no longer hides a reached export's break. The clang
   header backend records the reached entities as the
   `abicheck.cxx_inline_reach` snapshot fact. The castxml frontend, which sees
   no function bodies, keeps its earlier answer and reports the scope note

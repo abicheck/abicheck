@@ -93,7 +93,15 @@ def _targets(file: str) -> dict[str, Any]:
                     }
                 ],
             },
-            {"kind": "CXXRecordDecl", "id": "0xH", "name": "helper", "inner": []},
+            {
+                "kind": "CXXRecordDecl",
+                "id": "0xH",
+                "name": "helper",
+                "inner": [
+                    {"kind": "CXXConstructorDecl", "id": "0xHc", "name": "helper"},
+                    {"kind": "CXXDestructorDecl", "id": "0xHd", "name": "~helper"},
+                ],
+            },
         ),
         file=file,
     )
@@ -219,6 +227,7 @@ def test_member_of_a_template_parameter_object_is_not_a_reference() -> None:
         "kind": "CXXDependentScopeMemberExpr",
         "member": "size",
         "range": {"begin": {"offset": 0}, "end": {"offset": 6, "tokLen": 4}},
+        "inner": [{"kind": "DeclRefExpr", "type": {"qualType": "T"}}],
     }
     tree = {
         "kind": "TranslationUnitDecl",
@@ -259,6 +268,7 @@ def test_out_of_line_definition_takes_its_declaring_scope() -> None:
         file=PUBLIC,
     )
     out_of_line["parentDeclContextId"] = "0xDetail"
+    out_of_line["previousDecl"] = "0xI"  # the definition of the declaration
     detail = _ns("detail", _fn("0xI", "impl"))
     detail["id"] = "0xDetail"
     api = _fn(
@@ -285,7 +295,10 @@ def test_out_of_line_definition_takes_its_declaring_scope() -> None:
         (("lib", "detail", "ops", "apply"), "lib::detail::ops::apply"),
         (("lib", "helper", "{ctor}"), "lib::helper::helper"),
         (("lib", "helper", "{dtor}"), "lib::helper::~helper"),
-        (("lib", "{op:pl}"), None),
+        (("lib", "detail", "{op:pl}"), "lib::detail::operator+"),
+        (("lib", "box", "{op:ix}"), "lib::box::operator[]"),
+        (("lib", "{op:nw}"), "lib::operator new"),
+        (("lib", "box", "{op:cv}"), None),
         (("{subst}", "f"), None),
         (("{ctor}",), None),
     ],
@@ -311,9 +324,205 @@ def test_json_round_trip_and_rejects_malformed() -> None:
     assert InlineReach.from_json(reach.to_json()) == InlineReach(
         {"a::f": "a::g", "b::f": "b::g"}, ("y", "z")
     )
-    for bad in ([], {"reached": {"": "x"}}, {"reached": {}, "unresolved": [1]}):
+    assert InlineReach.from_json({"reached": {}, "unresolved": []}) == InlineReach()
+    for bad in (
+        [],
+        {},  # a truncated payload is not a complete, empty collection
+        {"reached": {}},
+        {"unresolved": []},
+        {"reached": {"": "x"}, "unresolved": []},
+        {"reached": {}, "unresolved": [1]},
+        {"reached": ["lib::f"], "unresolved": []},
+    ):
         with pytest.raises(TypeError):
             InlineReach.from_json(bad)
+
+
+def _ctor_with_initializer(init: dict[str, Any]) -> dict[str, Any]:
+    ctor = {
+        "kind": "CXXConstructorDecl",
+        "id": "0xC",
+        "name": "Widget",
+        "inner": [
+            {"kind": "CXXCtorInitializer", "inner": [init]},
+            {"kind": "CompoundStmt", "inner": []},
+        ],
+    }
+    widget = {"kind": "CXXRecordDecl", "id": "0xW", "name": "Widget", "inner": [ctor]}
+    return {
+        "kind": "TranslationUnitDecl",
+        "inner": [_targets(PUBLIC), _ns("lib", widget, file=PUBLIC)],
+    }
+
+
+def test_constructor_member_initializers_are_part_of_the_body() -> None:
+    init = {"kind": "DeclRefExpr", "referencedDecl": {"id": "0xI"}}
+    reach = collect_inline_reach(_ctor_with_initializer(init), _is_public, _is_system)
+    assert reach.reached == {"lib::detail::impl": "lib::Widget::Widget"}
+
+
+@pytest.mark.parametrize(
+    "node",
+    [
+        # a declaration the language does not odr-use
+        {
+            "kind": "DeclRefExpr",
+            "referencedDecl": {"id": "0xI"},
+            "nonOdrUseReason": "unevaluated",
+        },
+        # the unevaluated operand of sizeof
+        {
+            "kind": "UnaryExprOrTypeTraitExpr",
+            "name": "sizeof",
+            "inner": [{"kind": "DeclRefExpr", "referencedDecl": {"id": "0xI"}}],
+        },
+        {
+            "kind": "CXXNoexceptExpr",
+            "inner": [{"kind": "DeclRefExpr", "referencedDecl": {"id": "0xI"}}],
+        },
+    ],
+    ids=["non_odr_use", "sizeof", "noexcept"],
+)
+def test_unevaluated_references_create_no_reach(node: dict[str, Any]) -> None:
+    tree = {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            _targets(PUBLIC),
+            _ns("lib", _fn("0xU", "api", _body(node)), file=PUBLIC),
+        ],
+    }
+    assert collect_inline_reach(tree, _is_public, _is_system).reached == {}
+
+
+def test_a_public_overload_does_not_pull_in_a_private_overload() -> None:
+    """Two overloads share a family name; only the one defined in the public
+    header is a root, so the private overload's call stays unreached."""
+    public = _fn("0xPub", "api", _body(), file=PUBLIC)
+    private = _fn(
+        "0xPriv",
+        "api",
+        _body({"kind": "DeclRefExpr", "referencedDecl": {"id": "0xI"}}),
+        file=PRIVATE,
+    )
+    tree = {
+        "kind": "TranslationUnitDecl",
+        "inner": [_targets(PUBLIC), _ns("lib", public), _ns("lib", private)],
+    }
+    assert collect_inline_reach(tree, _is_public, _is_system).reached == {}
+
+
+def test_redeclarations_share_the_definition_body() -> None:
+    """A public inline body calls a declaration whose definition (with its
+    own body) is a later redeclaration; the definition's references count."""
+    decl = _fn("0xD1", "bridge")
+    definition = _fn(
+        "0xD2",
+        "bridge",
+        _body({"kind": "DeclRefExpr", "referencedDecl": {"id": "0xI"}}),
+    )
+    definition["previousDecl"] = "0xD1"
+    api = _fn(
+        "0xU", "api", _body({"kind": "DeclRefExpr", "referencedDecl": {"id": "0xD1"}})
+    )
+    tree = {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            _targets(PUBLIC),
+            _ns("lib", _ns("detail", decl, definition), api, file=PUBLIC),
+        ],
+    }
+    reach = collect_inline_reach(tree, _is_public, _is_system)
+    assert set(reach.reached) == {"lib::detail::bridge", "lib::detail::impl"}
+
+
+@pytest.mark.parametrize(
+    ("receiver_type", "expected"),
+    [
+        # a known library record: resolved through the object's type
+        ("const detail::ops<T> &", ({"lib::detail::ops::run"}, ())),
+        # a template parameter: the consumer picks the type
+        ("T &", (set(), ())),
+        ("<dependent type>", (set(), ())),
+        # a qualified record the tree does not declare: kept visible
+        ("other::thing<T>", (set(), ("o.template run<int>",))),
+    ],
+)
+def test_member_call_through_an_object_is_judged_by_its_type(
+    receiver_type: str, expected: tuple[set[str], tuple[str, ...]]
+) -> None:
+    text = b"o.template run<int>"
+    node = {
+        "kind": "CXXDependentScopeMemberExpr",
+        "member": "run",
+        "range": {
+            "begin": {"offset": 0},
+            "end": {"offset": len(text) - 1, "tokLen": 1},
+        },
+        "inner": [{"kind": "DeclRefExpr", "type": {"qualType": receiver_type}}],
+    }
+    tree = {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            _targets(PUBLIC),
+            _ns("lib", _fn("0xU", "api", _body(node)), file=PUBLIC),
+        ],
+    }
+    reach = collect_inline_reach(
+        tree, _is_public, _is_system, read_source=lambda _: text
+    )
+    assert (set(reach.reached), reach.unresolved) == expected
+
+
+def test_library_headers_under_a_system_prefix_are_not_dependencies() -> None:
+    """``-H /usr/include/lib/api.h``: a sibling ``detail.h`` there is the
+    library's own header, a real toolchain header is not."""
+    from types import SimpleNamespace
+
+    from abicheck.extract.declaration_provenance import build_public_set
+    from abicheck.extract.header_ast_fields import _inline_reach
+
+    api = "/usr/include/lib/api.h"
+    headers, dirs, have = build_public_set([api], [])
+    for target_file, expected in (
+        ("/usr/include/lib/detail.h", {"lib::detail::impl": "lib::api"}),
+        ("/usr/include/c++/13/bits/x.h", {}),
+    ):
+        tree = {
+            "kind": "TranslationUnitDecl",
+            "inner": [
+                _ns("lib", _ns("detail", _fn("0xI", "impl")), file=target_file),
+                _ns(
+                    "lib",
+                    _fn(
+                        "0xU",
+                        "api",
+                        _body({"kind": "DeclRefExpr", "referencedDecl": {"id": "0xI"}}),
+                    ),
+                    file=api,
+                ),
+            ],
+        }
+        parser = SimpleNamespace(
+            _root=tree,
+            _is_cxx=True,
+            _have_public_set=have,
+            _pub_header_segs=headers,
+            _pub_dir_segs=dirs,
+        )
+        reach = _inline_reach(parser, "clang")
+        assert reach is not None and reach.reached == expected
+    assert _inline_reach(parser, "castxml") is None
+
+
+def test_header_observation_cache_rejects_a_malformed_inline_reach() -> None:
+    from abicheck.storage.header_observation_cache import _decode, _encode
+
+    reach = InlineReach({"lib::f": "lib::g"}, ("x",))
+    assert _decode(_encode(reach)) == reach
+    malformed = _encode(reach)
+    malformed["record"][1][0] = {"tuple": ["lib::f"]}
+    with pytest.raises(TypeError):
+        _decode(malformed)
 
 
 # -- Policy: admission and the coverage note ----------------------------------

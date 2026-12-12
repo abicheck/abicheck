@@ -34,7 +34,7 @@ from typing import TYPE_CHECKING
 
 from ..compare.export_names import default_export_names
 from ..model.export_entity_name import entity_name_components
-from ..model.inline_reach import family_name
+from ..model.inline_reach import OPERATOR_SPELLINGS, family_name
 from ..model.symbol_ownership import DEFAULT_INTERNAL_NAMESPACES
 
 if TYPE_CHECKING:
@@ -66,17 +66,35 @@ def _export_family(symbol: str) -> tuple[str, bool] | None:
     return None if family is None else (family, bool(parsed.template_positions))
 
 
+#: ``operator+`` -> its Itanium codes (unary and binary forms share a name).
+_OPERATOR_CODES: dict[str, set[str]] = {}
+for _code, _spelling in OPERATOR_SPELLINGS.items():
+    _OPERATOR_CODES.setdefault("operator" + _spelling, set()).add(_code)
+
+
+def _mangled_leaf(leaf: str) -> str:
+    """The part of an Itanium name a source leaf always contributes: its
+    identifier (a destructor's class name), or an operator's one code. An
+    operator spelled by two codes falls back to the empty text, which every
+    symbol contains."""
+    codes = _OPERATOR_CODES.get(leaf)
+    if codes is not None:
+        return next(iter(codes)) if len(codes) == 1 else ""
+    return leaf.lstrip("~")
+
+
 def inline_reached_exports(snap: AbiSnapshot) -> dict[str, str]:
     """Each export a public inline/template body reaches, and that body."""
     reach = getattr(snap, "cxx_inline_reach", None)
     if reach is None or not reach.reached:
         return {}
     reached = reach.reached
-    leaves = {name.rsplit("::", 1)[-1].lstrip("~") for name in reached}
+    leaves = {_mangled_leaf(name.rsplit("::", 1)[-1]) for name in reached}
     admitted: dict[str, str] = {}
     for symbol in default_export_names(snap) or ():
         # Cheap pre-filter: an Itanium name spells each source name with its
-        # length, so a reached family's leaf must occur in the symbol.
+        # length (an operator by its code), so a reached family's leaf must
+        # occur in the symbol.
         if not any(leaf in symbol for leaf in leaves):
             continue
         parsed = _export_family(symbol)

@@ -91,28 +91,32 @@ template struct codec<int>;
 """,
         "int main() { return lib::encode(2) == 7 ? 0 : 1; }",
     ),
-    # A public constructor template calls a private member template whose
-    # exported instantiation takes an internal type (UnresolvedMemberExpr).
-    "member_template_with_internal_argument": (
+    # A public function template applies an internal operator template to a
+    # template-dependent operand: Clang records a dependent ``BinaryOperator``
+    # the operator is found for by argument-dependent lookup at instantiation.
+    # v2 passes the first operand by reference (``PARAM`` is 8 bytes).
+    "internal_operator_template_instantiation": (
         """
-namespace lib { namespace detail { struct cpu_policy {}; }
-class LIB_EXPORT buffer {
-public:
-  template <class D> buffer(const D* p, long n) { load(detail::cpu_policy{}, p, n); }
-  long size() const { return n_; }
-private:
-  template <class P, class D> void load(const P&, const D*, PARAM);
-  long n_ = 0;
-};
+#include <type_traits>
+namespace lib { namespace detail {
+struct num { long v; };
+template <class T>
+LIB_EXPORT num operator+(std::conditional_t<sizeof(PARAM) == 8, const num&, num>, T);
+}
+template <class T> long bump(detail::num n, T x) { return (n + x).v; }
 }
 """,
         """
-namespace lib {
-template <class P, class D> void buffer::load(const P&, const D*, PARAM n) { n_ = n; }
-template void buffer::load(const detail::cpu_policy&, const float*, PARAM);
+namespace lib { namespace detail {
+template <class T>
+num operator+(std::conditional_t<sizeof(PARAM) == 8, const num&, num> n, T x) {
+  return num{n.v + (long)x};
 }
+template LIB_EXPORT num operator+<int>(
+    std::conditional_t<sizeof(PARAM) == 8, const num&, num>, int);
+} }
 """,
-        "int main() { float d[2]; lib::buffer b(d, 2); return b.size() == 2 ? 0 : 1; }",
+        "int main() { lib::detail::num n{1}; return lib::bump(n, 2) == 3 ? 0 : 1; }",
     ),
     # A concrete internal function reached through an internal inline body
     # that the public inline function calls (transitive reach).
@@ -185,6 +189,15 @@ template struct ops<int>;
 
 _PARAMS = {"v1": "int", "v2": "long"}
 
+#: The oneDAL ``init_impl`` shape, read from the field-shapes corpus rather
+#: than copied (tests/CLAUDE.md): a public constructor template calls a
+#: private member template whose exported instantiation takes an internal
+#: argument type.
+_CORPUS_SHAPE = "inline_reach_internal_member_template"
+_CORPUS_CONSUMER = (
+    "int main() { float d[2]; api::table t(d, 2); return t.count() == 2 ? 0 : 1; }"
+)
+
 
 def _need(*tools: str) -> None:
     if sys.platform != "linux":
@@ -192,6 +205,24 @@ def _need(*tools: str) -> None:
     missing = [t for t in tools if shutil.which(t) is None]
     if missing:
         pytest.skip(f"needs {', '.join(missing)}")
+
+
+def _compile_library(out: Path) -> None:
+    subprocess.run(
+        [
+            "g++",
+            "-std=c++17",
+            "-shared",
+            "-fPIC",
+            "-fvisibility=hidden",
+            "-o",
+            str(out / "liblib.so"),
+            str(out / "lib.cpp"),
+            f"-I{out}",
+        ],
+        check=True,
+        capture_output=True,
+    )
 
 
 def _build(root: Path, header: str, impl: str) -> dict[str, Path]:
@@ -203,23 +234,38 @@ def _build(root: Path, header: str, impl: str) -> dict[str, Path]:
         (out / "lib.cpp").write_text(
             '#include "lib.hpp"\n' + impl.replace("PARAM", param)
         )
-        subprocess.run(
-            [
-                "g++",
-                "-std=c++17",
-                "-shared",
-                "-fPIC",
-                "-fvisibility=hidden",
-                "-o",
-                str(out / "liblib.so"),
-                str(out / "lib.cpp"),
-                f"-I{out}",
-            ],
-            check=True,
-            capture_output=True,
-        )
+        _compile_library(out)
         sides[side] = out
     return sides
+
+
+def _build_corpus(root: Path) -> dict[str, Path]:
+    """Both sides of the corpus shape, as ``lib.hpp``/``lib.cpp``."""
+    from tests._field_shapes import replace_once, shape_sources
+
+    sides = {}
+    for side in _PARAMS:
+        sources = shape_sources(_CORPUS_SHAPE, side)
+        out = root / side
+        out.mkdir(parents=True)
+        (out / "lib.hpp").write_text(sources["api.h"])
+        (out / "lib.cpp").write_text(
+            replace_once(sources["api.cpp"], '#include "api.h"', '#include "lib.hpp"')
+        )
+        _compile_library(out)
+        sides[side] = out
+    return sides
+
+
+#: Every shape: name -> (builder, consumer).
+def _shape(name: str, root: Path) -> tuple[dict[str, Path], str]:
+    if name == _CORPUS_SHAPE:
+        return _build_corpus(root), _CORPUS_CONSUMER
+    header, impl, consumer = _SHAPES[name]
+    return _build(root, header, impl), consumer
+
+
+_ALL_SHAPES = sorted([*_SHAPES, _CORPUS_SHAPE])
 
 
 def _assert_consumer_breaks(sides: dict[str, Path], consumer: str) -> None:
@@ -304,25 +350,23 @@ def _compare_stored(sides: dict[str, Path], frontend: str) -> int:
     return CliRunner().invoke(main, ["compare", str(old), str(new)]).exit_code
 
 
-@pytest.mark.parametrize("shape", sorted(_SHAPES))
+@pytest.mark.parametrize("shape", _ALL_SHAPES)
 def test_reached_internal_export_change_is_an_abi_break_on_clang(
     tmp_path: Path, shape: str
 ) -> None:
     _need("g++", "clang++")
-    header, impl, consumer = _SHAPES[shape]
-    sides = _build(tmp_path, header, impl)
+    sides, consumer = _shape(shape, tmp_path)
     _assert_consumer_breaks(sides, consumer)
     assert _compare_live(sides, "clang", tmp_path / "live.json") == 4
     assert _compare_stored(sides, "clang") == 4
 
 
-@pytest.mark.parametrize("shape", sorted(_SHAPES))
+@pytest.mark.parametrize("shape", _ALL_SHAPES)
 def test_castxml_reports_a_break_or_the_missing_inline_reach_evidence(
     tmp_path: Path, shape: str
 ) -> None:
     _need("g++", "castxml")
-    header, impl, _ = _SHAPES[shape]
-    sides = _build(tmp_path, header, impl)
+    sides, _ = _shape(shape, tmp_path)
     report = tmp_path / "castxml.json"
     code = _compare_live(sides, "castxml", report)
     doc = json.loads(report.read_text())
@@ -355,3 +399,83 @@ def test_internal_export_outside_inline_reach_gains_no_abi_finding(
         assert "lib::detail::ops::apply" not in reached
     else:
         assert reached["lib::detail::ops::apply"] == "lib::box::run"
+
+
+def _gating(report: dict) -> set[tuple[str, str]]:
+    return {
+        (c["kind"], c.get("symbol") or "")
+        for c in report["changes"]
+        if c.get("gate_contribution") == 4
+    }
+
+
+def _compare_snapshots(old: Path, new: Path, report: Path, *extra: str) -> int:
+    result = CliRunner().invoke(
+        main, ["compare", str(old), str(new), "-o", f"json={report}", *extra]
+    )
+    assert result.exit_code in (0, 1, 2, 4), result.output[-2000:]
+    return result.exit_code
+
+
+def _without_inline_reach(snapshot: Path, dest: Path) -> Path:
+    doc = json.loads(snapshot.read_text())
+    doc["sections"]["declarations"]["extensions"].pop("abicheck.cxx_inline_reach")
+    dest.write_text(json.dumps(doc))
+    return dest
+
+
+@pytest.mark.parametrize("ablated", ["old", "new", "both"])
+@pytest.mark.parametrize(
+    "shape", ["dependent_member_of_internal_template", _CORPUS_SHAPE]
+)
+def test_removing_inline_reach_from_a_side_never_adds_a_break(
+    tmp_path: Path, shape: str, ablated: str
+) -> None:
+    """F1 on a real pair: without the fact on one side (or both), every
+    gating finding is one the full-evidence run also gates, and a run that
+    reads cleaner than the full one states the evidence gap."""
+    _need("g++", "clang++")
+    sides, _ = _shape(shape, tmp_path)
+    old, new = (_dump(sides[s], "clang") for s in ("v1", "v2"))
+    full_report = tmp_path / "full.json"
+    full_exit = _compare_snapshots(old, new, full_report)
+    assert full_exit == 4
+    if ablated in ("old", "both"):
+        old = _without_inline_reach(old, tmp_path / "old-ablated.json")
+    if ablated in ("new", "both"):
+        new = _without_inline_reach(new, tmp_path / "new-ablated.json")
+    report = tmp_path / "ablated.json"
+    exit_code = _compare_snapshots(old, new, report)
+    full, doc = json.loads(full_report.read_text()), json.loads(report.read_text())
+    assert _gating(doc) <= _gating(full)
+    if exit_code < full_exit:
+        assert "inline-reach-not-collected" in doc["surface_scope"]["notes"]
+        assert doc["surface_scope"]["confidence"] == "reduced"
+
+
+def test_a_broad_namespace_suppression_does_not_hide_a_reached_export_break(
+    tmp_path: Path,
+) -> None:
+    """A reached export is public itself (``direct_public_symbol``): a
+    broad ``detail`` namespace rule, which defaults to unreachable-only, must
+    not hide its break."""
+    _need("g++", "clang++")
+    header, impl, _ = _SHAPES["dependent_member_of_internal_template"]
+    sides = _build(tmp_path, header, impl)
+    old, new = (_dump(sides[s], "clang") for s in ("v1", "v2"))
+    rules = tmp_path / "suppress.yaml"
+    rules.write_text(
+        "version: 1\nsuppressions:\n"
+        '  - namespace: "lib::detail::**"\n'
+        '    reason: "internal implementation"\n'
+    )
+    report = tmp_path / "suppressed.json"
+    assert _compare_snapshots(old, new, report, "--suppress", str(rules)) == 4
+    doc = json.loads(report.read_text())
+    reached = [
+        c
+        for c in doc["changes"]
+        if c.get("gate_contribution") == 4 and "detail" in (c.get("symbol") or "")
+    ]
+    assert reached
+    assert all(c.get("reachability_kind") == "direct_public_symbol" for c in reached)

@@ -1171,24 +1171,41 @@ following:
 1. The snapshot carries the inline-reach fact (`AbiSnapshot.cxx_inline_reach`,
    extension fact `abicheck.cxx_inline_reach`). The clang backend collects it
    from the AST it already produced, with no further compiler run:
-   - *Roots* are the bodies written in a public header for a declaration
-     outside every internal namespace (inline functions, in-class member
-     definitions, function templates, members of class templates).
-   - A root's references are followed transitively through other bodies
-     written in any header, because a consumer compiles those too. A body
-     no root reaches is not followed.
+   - *Roots* are the definitions written in a public header for a
+     declaration outside every internal namespace (inline functions, in-class
+     member definitions, function templates, members of class templates). A
+     definition's body includes a constructor's member initializers.
+   - A root's references are followed transitively through other definitions
+     written in any header, because a consumer compiles those too. A
+     definition no root reaches is not followed. Traversal follows
+     declaration identity (the first declaration of a redeclaration chain),
+     never a bare name, so a public overload does not pull in a same-named
+     overload defined in a private header.
    - A reference is the compiler's own resolution where the AST records one
      (declaration IDs of `DeclRefExpr`/`MemberExpr`, the candidate set of an
      `UnresolvedLookupExpr`, a conversion function, the constructor and
-     destructor of a constructed class). Clang's JSON drops the qualifier of
-     a dependent reference and the name of an `UnresolvedMemberExpr`; for
-     those the spelling is read from the header at the recorded range and
-     looked up from the enclosing scopes outwards against the declarations
-     of the same AST. A spelling that names none of them is recorded as
-     unresolved. A member access through an object whose type is a template
-     parameter (`v.size()`) names no library entity and is not recorded.
+     destructor of a constructed class). A reference the language does not
+     odr-use (`nonOdrUseReason`, the operand of `sizeof`/`alignof`/
+     `noexcept`) creates no linkage dependency and is not recorded.
+   - Clang's JSON drops the qualifier of a dependent reference and the name
+     of an `UnresolvedMemberExpr`; for those the spelling is read from the
+     header at the recorded range and looked up from the enclosing scopes
+     outwards against the declarations of the same AST. A member called
+     through an explicit object is looked up in the object's record type. A
+     dependent operator expression or a call with no visible candidates is
+     resolved by argument-dependent lookup over the operands' library record
+     types (a member or hidden friend of the record, a function of its
+     namespace). A spelling that names none of these is recorded as
+     unresolved. A member access through an object whose type depends on a
+     template parameter (`v.size()`, `T& v`) names no library entity and is
+     not recorded.
+   - A reached target declared in a toolchain or dependency header is
+     dropped; one in the library's own tree (a public header's directory or a
+     public directory) is kept even under a system prefix such as
+     `/usr/include`.
 2. The export's family name (qualified, template arguments stripped, a
-   constructor read as `Class::Class`) is a reached entity. Every exported
+   constructor read as `Class::Class`, an operator as Clang names it,
+   `operator+`) is a reached entity. Every exported
    instantiation of a reached family is admitted: which instantiation a
    dependent body selects is the consumer's choice, and a library's
    explicit instantiations are the ones it offers. Itanium mangling only.
@@ -1206,7 +1223,12 @@ template instantiation) outside the public surface, the run adds the scope
 note `inline-reach-not-collected`, lowers `surface_scope.confidence` to
 `reduced` and states the gap in `coverage_warnings`. A clang collection with
 unresolved references adds `inline-reach-partial` under the same condition.
-A snapshot saved without the fact keeps the earlier answer. The rule reads
+A snapshot saved without the fact keeps the earlier answer; a stored fact
+must carry both its `reached` and `unresolved` fields, so a truncated value
+is refused rather than read as a complete, empty collection. An admitted
+export is public itself: reachability tagging marks its findings
+`direct_public_symbol`, so a broad suppression rule (unreachable-only by
+default) does not hide its break without `allow_public_break`. The rule reads
 stored facts only, so a live and a stored operand decide the same way, and it
 only adds roots. Owner: `extract/headers/clang/inline_reach.py`,
 `policy/inline_reach_exports.py`, `policy/public_template_instantiations.py`.

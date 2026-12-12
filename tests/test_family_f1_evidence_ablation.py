@@ -168,7 +168,9 @@ UNCOVERED: dict[str, str] = {
         "2026-12-12); the H1 corpus has no internal export reached from an "
         "inline body. Not-modelled, partial and complete states are ablated in "
         "tests/test_inline_reach.py (scope note only where it matters, nothing "
-        "admitted without the fact) and against real binaries in "
+        "admitted without the fact); the pair-level asymmetric ablation (fact "
+        "removed from OLD, NEW or both: gating findings stay a subset, a "
+        "cleaner run states the gap) runs on real binaries in "
         "tests/test_inline_reach_internal_contract_integration.py"
     ),
     "AbiSnapshot.binary_purity": (

@@ -168,6 +168,9 @@ def _decode(value: Any) -> Any:
             name, members = data
             cls = _RECORD_NAMES[name]
             values = dict(zip(_RECORD_FIELDS[cls], map(_decode, members), strict=True))
+            if cls is InlineReach:
+                # Validated like the stored fact, so a malformed entry misses.
+                return InlineReach.from_json(values)
             return cls(**values)
         case _:
             raise ValueError("unknown header observation tag")

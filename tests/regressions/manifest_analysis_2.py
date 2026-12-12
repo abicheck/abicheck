@@ -635,8 +635,18 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
                 "unresolved_member",
                 "decl_ref",
                 "transitive_body",
+                "dependent_operator_adl",
+                "ctor_member_initializer",
+                "explicit_object_receiver",
             ),
-            "control": ("unreferenced", "not_exported"),
+            "control": (
+                "unreferenced",
+                "not_exported",
+                "unevaluated_operand",
+                "private_overload",
+            ),
+            "policy": ("none", "broad_namespace_suppression"),
+            "evidence": ("both_sides", "old_ablated", "new_ablated", "both_ablated"),
         },
         known_gaps=(
             KnownGap(

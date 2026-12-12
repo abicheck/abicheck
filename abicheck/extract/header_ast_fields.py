@@ -60,6 +60,7 @@ from .headers.clang.template_default_entries import (
     template_default_entries,
 )
 from .headers.clang.typedefs import resolved_record_alias_targets
+from .path_aliases import source_header_alias_segments
 from .semantic_normalizer import normalize_header_ast
 
 __all__ = ["AST_SCOPE_ATTRIBUTES", "HeaderAstFields", "PrenormalizedHeaderAst"]
@@ -356,13 +357,22 @@ def _inline_reach(parser: object, producer: str) -> InlineReach | None:
     headers = getattr(parser, "_pub_header_segs", [])
     directories = getattr(parser, "_pub_dir_segs", [])
 
+    # The library's own tree: a public header's directory or a public
+    # directory. A sibling there is the library's even under /usr/include.
+    own_roots = [segs[:-1] for segs in headers if len(segs) > 1] + list(directories)
+
     def origin(file: str) -> ScopeOrigin:
         return classify_origin(file, headers, directories, have_public_set=True)
 
+    def is_dependency(file: str) -> bool:
+        return origin(file) is ScopeOrigin.SYSTEM_HEADER and not any(
+            alias[: len(root)] == root
+            for alias in source_header_alias_segments(file)
+            for root in own_roots
+        )
+
     return collect_inline_reach(
-        root,
-        lambda file: origin(file) is ScopeOrigin.PUBLIC_HEADER,
-        lambda file: origin(file) is ScopeOrigin.SYSTEM_HEADER,
+        root, lambda file: origin(file) is ScopeOrigin.PUBLIC_HEADER, is_dependency
     )
 
 
