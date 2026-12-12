@@ -20,6 +20,7 @@ import pytest
 from abicheck.extract.packages import TarExtractor
 from abicheck.extract.tar_layout import find_tar_include_root
 from abicheck.workflows.release_inputs import discover_include_roots
+from tests._abicheck_subprocess import abicheck_command, abicheck_env
 
 
 def _tar(src: Path, out: Path) -> Path:
@@ -131,16 +132,8 @@ def test_compare_two_tarballs_uses_nested_headers(
     extra_h = tmp_path / "extra.h"
     extra_h.write_text("#pragma once\nstruct user_only { long z; };\n")
     proc = subprocess.run(
-        [
-            "abicheck",
-            "compare",
-            str(old),
-            str(new),
-            "-H",
-            str(extra_h),
-            "-o",
-            f"json={report}",
-        ],
+        abicheck_command("compare", old, new, "-H", extra_h, "-o", f"json={report}"),
+        env=abicheck_env(),
         capture_output=True,
         text=True,
     )
