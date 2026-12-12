@@ -21,7 +21,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "access_levels": frozenset(
             {
                 "field_access_changed",
+                "field_access_widened",
                 "method_access_changed",
+                "method_access_widened",
                 "var_access_changed",
                 "var_access_widened",
             }
@@ -549,7 +551,12 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "unnamed_types": frozenset({"unnamed_type_in_public_abi"}),
         "var_access": frozenset(
-            {"method_access_changed", "var_access_changed", "var_access_widened"}
+            {
+                "method_access_changed",
+                "method_access_widened",
+                "var_access_changed",
+                "var_access_widened",
+            }
         ),
         "var_deprecated": frozenset({"var_deprecated_added", "var_deprecated_removed"}),
         "var_values": frozenset({"var_value_changed"}),

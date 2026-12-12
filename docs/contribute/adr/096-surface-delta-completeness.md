@@ -341,7 +341,7 @@ public headers, castxml):
 | fmt | 12.1.0 → 12.2.0 | 415 | 133 | 1 |
 | oneTBB | 2023.1.0 → 2023.2.0 | 115 | 1 (of 47: duplicate keys hid 68) | 0 |
 | oneDAL | 2026.2.0 → 2026.3.0 | 179 | 0 | 0 |
-| spdlog | 1.16.0 → 1.17.0 | 20 | 2 | 1 |
+| spdlog | 1.16.0 → 1.17.0 | 20 | 2 | 0 (1 before the access-widening kinds) |
 
 Closed classes: records sharing one identity key are compared as a
 multiset instead of the last one winning (oneTBB); a
@@ -363,7 +363,9 @@ spdlog adds two: `elf.soname` was not in the kind-field table although
 from `private` to `protected` (`ansicolor_sink<>::target_file_`) has no
 finding at all -- `FIELD_ACCESS_CHANGED` reports narrowing only, and
 widening has no kind for fields or methods (only `var_access_widened`).
-That is a description gap, left in the residual for a follow-up kind.
+That description gap is closed by the COMPATIBLE kinds
+`field_access_widened` and `method_access_widened` (2026-12-12), which
+bring the spdlog residual to 0.
 
 ## Alternatives considered
 
