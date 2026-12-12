@@ -832,7 +832,7 @@ Every JSON report carries a top-level `report_schema_version` field
 
 ```json
 {
-  "report_schema_version": "7.12",
+  "report_schema_version": "7.15",
   "library": "libfoo.so.1",
   "verdict": "BREAKING"
 }
@@ -1664,6 +1664,128 @@ metric names:
 `source-only` and `build-context-drift` come from the optional L3–L5 layers and
 never override an artifact-backed verdict. Both blocks are additive and present
 only when build-info/source facts were involved in the compare.
+
+### Blind spots (`knowledge`)
+
+Some compatibility causes are known from real compiler runs: `-fpack-struct`
+shrinks records, `-fshort-enums` narrows enums, and so on. abicheck ships
+those causes as a witnessed knowledge pack. When a cause needs evidence the
+comparison did not have, the JSON report lists it under `knowledge.blind_spots`
+(schema 7.13), and the Markdown report adds a **Blind spots** table:
+
+```json
+"knowledge": {
+  "pack_digest": "025ffcc1b5f650d8",
+  "evidence": ["B", "H"],
+  "blind_spots": [
+    {
+      "rule": "layout.fshort-enums.enum-width",
+      "predicts": ["ENUM_UNDERLYING_SIZE_CHANGED", "TYPE_SIZE_CHANGED"],
+      "observable_at": ["{B,D}"],
+      "missing": ["D"]
+    }
+  ]
+}
+```
+
+`evidence` uses the atoms `B` (binary), `D` (debug info), `H` (public headers),
+`BD` (build data), `S` (sources) and `G` (source graph). An atom counts as
+present when either side carried it. `missing` is the smallest set of atoms
+that would let the run observe the cause. A blind spot is not a finding: it
+never changes the verdict or the exit code, and a clean result says nothing
+about the causes it lists. The key is absent when nothing is blind, for
+example when both sides carry DWARF, and on a comparison with no binary on
+either side, where binary-level causes are out of scope rather than blind.
+
+### Predictions vs observations (`knowledge.predictions`)
+
+When a comparison records a change to a flag the pack knows, for example
+`-fpack-struct` added, the report says which findings that change should
+cause and whether this comparison shows them (schema 7.14). The flag change
+is read from build data (each `build_changes` entry names the build option)
+or from the compiler switches the binaries' DWARF `DW_AT_producer` strings
+record, which gcc writes by default with `-g` (the entry's `option` is
+`DW_AT_producer` and `old`/`new` are the matching switches, `null` when
+absent). So a plain binary-plus-DWARF comparison gets predictions too. The Markdown report adds a **Predictions vs
+observations** table.
+
+```json
+"predictions": [
+  {
+    "rule": "layout.fshort-enums.enum-width",
+    "flag": "-fshort-enums",
+    "build_changes": [{"option": "enum_size", "old": "int", "new": "short"}],
+    "predicted": [
+      {"kind": "ENUM_UNDERLYING_SIZE_CHANGED", "outcome": "unobservable_here", "missing": ["D"]},
+      {"kind": "TYPE_SIZE_CHANGED", "outcome": "unobservable_here", "missing": ["D"]}
+    ],
+    "toolchain_scope": "unknown"
+  }
+]
+```
+
+`toolchain_scope` says how far the rule's witnesses reach for the run's
+compiler: `witnessed` (a witnessed version), `extrapolated` (declared for
+that compiler, but not run on that version) or `unknown` (the comparison
+does not know which compiler built the library). The Markdown table labels
+the last two next to the rule. A rule that does not cover the run's compiler
+gives no entry. The run's compiler is the one the new library records in its
+DWARF producer or `.comment`.
+
+Each predicted kind gets one outcome:
+
+- `confirmed`: the comparison recorded a finding of that kind, or one the
+  catalog relates to it (`STRUCT_SIZE_CHANGED` from header evidence is the same
+  fact as `TYPE_SIZE_CHANGED`).
+- `not_observed`: the comparison could see that kind and recorded none. The
+  flag changes only the types it affects, such as records with padding or
+  enums without a fixed underlying type, so this does not contradict the
+  rule: no affected type surfaced.
+- `unobservable_here`: no evidence the comparison had can show that kind;
+  `missing` names what to add. abicheck expected a change it cannot see, and
+  does not claim that the change is absent.
+
+A build-flag finding triggers its prediction even when a policy suppressed
+it. Predictions never add, remove or reclassify a finding and never change the
+verdict or the exit code. When the section holds only predictions,
+`blind_spots` is an empty list.
+
+### Probable causes (`knowledge.probable_causes`)
+
+When recorded findings match the pattern of a cause that abiforge witnessed
+on real compilers, the `knowledge` object lists that cause (schema 7.15). The
+Markdown report adds a **Probable causes** section above the predictions.
+
+```json
+"probable_causes": [
+  {
+    "rule": "cxx.glibcxx-dual-abi.remangle",
+    "findings": [
+      {"kind": "GLIBCXX_DUAL_ABI_CHANGED", "symbol": "<glibcxx-dual-abi>"},
+      {"kind": "FUNC_REMOVED", "symbol": "_ZN3lib4makeB5cxx11Ev"},
+      {"kind": "FUNC_ADDED", "symbol": "_ZN3lib4makeEv"}
+    ],
+    "consumer_outcome": "link_failure",
+    "remedy": "Build every release with the same _GLIBCXX_USE_CXX11_ABI value; consumers must match it.",
+    "toolchain_scope": "unknown"
+  }
+]
+```
+
+Two causes are known. `cxx.glibcxx-dual-abi.remangle` explains a libstdc++
+dual-ABI flip: the re-mangled exports, their added twins and the `cxx11` tag
+changes. `symbols.default-visibility-hidden.unexported` explains several
+declared functions or variables losing their export in one release
+(`FUNC_VISIBILITY_CHANGED`/`VAR_VISIBILITY_CHANGED`, at least two symbols):
+the new build compiled them hidden, by `-fvisibility=hidden` without an export
+macro on them or an export macro left undefined. One hidden function is an
+ordinary deliberate change and is not attributed.
+
+`findings` lists the explained findings, the anchor finding first, whatever
+their disposition. `consumer_outcome` is what the witness showed for
+consumers built against the old release. `toolchain_scope` is as for
+predictions. A cause never adds, removes or reclassifies a finding and never
+changes the verdict or the exit code.
 
 ### What is being checked — and what is not, and why
 

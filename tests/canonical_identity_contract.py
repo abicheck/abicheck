@@ -138,6 +138,10 @@ VALUE_INSENSITIVE = frozenset(
 #: See the module docstring — a backlog that may only shrink deliberately.
 UNVERIFIED = frozenset(
     {
+        # ADR-098 slice 5: new_value is the citing knowledge-pack rule id, not a
+        # type spelling, so two hazards on one record (wchar_t and long double)
+        # stay distinct findings. Spelling-sensitive by design.
+        "build_config_layout_hazard",
         "imported_symbol_unprovided",
         "sanitizer_runtime_required",
         "abi_relevant_build_flag_changed",
@@ -355,6 +359,7 @@ UNVERIFIED = frozenset(
         "overload_added",
         "overload_set_rerouted",
         "param_became_va_list",
+        "param_default_value_added",
         "param_default_value_changed",
         "param_default_value_removed",
         "param_lost_va_list",

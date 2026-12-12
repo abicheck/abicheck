@@ -1,0 +1,78 @@
+name: Capture client baselines
+description: >-
+  Capture, validate and pack every client baseline a compare-clients matrix
+  declares, into one archive compare-clients reads directly. Thin wrapper
+  over `abicheck project capture-baselines`; uploading the archive, naming
+  the release asset and choosing the tag stay with the calling workflow.
+inputs:
+  sdk:
+    description: Installed SDK directory
+    required: true
+  matrix:
+    description: The compare-clients YAML matrix (shared config, clients, profile-map)
+    required: true
+  output:
+    description: Archive path, written only after every client capture is validated
+    required: true
+  label:
+    description: Source revision recorded in every capture (tag or exact commit)
+  receipt:
+    description: Optional JSON coverage receipt path (per client and library)
+  prepare-gcc-plugin:
+    description: >-
+      'true' installs GCC plugin headers (Debian/Ubuntu) and builds or reuses
+      the native GCC plugin when a selected profile uses native GCC.
+    default: 'true'
+  python-version:
+    description: 'Python version for setup-python.'
+    default: '3.14'
+outputs:
+  baseline:
+    description: Path of the validated baseline archive
+    value: ${{ steps.capture.outputs.baseline }}
+runs:
+  using: composite
+  steps:
+    - name: Set up Python for abicheck
+      id: python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      with:
+        python-version: ${{ inputs.python-version }}
+        update-environment: false
+    - shell: bash
+      id: capture
+      env:
+        BASE_PYTHON: ${{ steps.python.outputs.python-path }}
+        PYTHON_VERSION: ${{ steps.python.outputs.python-version }}
+        SDK: ${{ inputs.sdk }}
+        MATRIX: ${{ inputs.matrix }}
+        OUTPUT: ${{ inputs.output }}
+        LABEL: ${{ inputs.label }}
+        RECEIPT: ${{ inputs.receipt }}
+        PREPARE_GCC: ${{ inputs.prepare-gcc-plugin }}
+      run: |
+        root="$GITHUB_ACTION_PATH/../.."
+        case "$OUTPUT" in
+          *$'\n'*|*$'\r'*) echo "::error::output must be a single-line path" >&2; exit 1 ;;
+        esac
+        python_key="$("$BASE_PYTHON" -I -c 'import hashlib, sys; print(hashlib.sha256(sys.executable.encode()).hexdigest()[:16])')"
+        venv="$RUNNER_TEMP/abicheck-compare-clients-$PYTHON_VERSION-$python_key"
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          python="$venv/Scripts/python.exe"
+        else
+          python="$venv/bin/python"
+        fi
+        if [[ ! -f "$venv/.ready" || ! -x "$python" ]]; then
+          "$BASE_PYTHON" -I -m venv "$venv"
+          touch "$venv/.ready"
+        fi
+        PIP_USER=0 bash "$root/action/install-abicheck.sh" "$root" "$python"
+        export PATH="$PATH:$(cd "${python%/*}" && pwd)"
+        if [[ "$PREPARE_GCC" == true ]]; then
+          bash "$root/action/prepare-gcc-plugin.sh" "$python" "$MATRIX"
+        fi
+        args=()
+        if [[ -n "$LABEL" ]]; then args+=(--label "$LABEL"); fi
+        if [[ -n "$RECEIPT" ]]; then args+=(--receipt "$RECEIPT"); fi
+        "$python" -I -m abicheck project capture-baselines "$SDK" "$MATRIX" --output "$OUTPUT" ${args[@]+"${args[@]}"}
+        echo "baseline=$OUTPUT" >> "$GITHUB_OUTPUT"

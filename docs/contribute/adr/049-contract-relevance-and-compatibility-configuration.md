@@ -1089,3 +1089,55 @@ Consumer imports and `--required-symbol` remain roots under D2.
 The rule reads only stored snapshot facts, so a live and a stored operand
 decide the same way. It only adds roots, so it can move a finding into the
 contract but never out of it. Owner: `policy/public_template_instantiations.py`.
+
+## Amendment (2026-12-11, decision): the selected internal base of a public class template
+
+Test 3 of the 2026-12-06 amendment keeps an internal-namespace template out
+of the roots. One shape overrides it, because consumers reference its exports
+directly: a public class template whose inline members call accessible
+members of a base template declared in an internal namespace, where the
+library exports only the base's explicit instantiation. A consumer that
+calls `descriptor<>::set_cluster_count` references
+`detail::descriptor_base<clustering>::set_cluster_count_impl`, so that symbol
+is ABI (oneDAL 2026.3.0; known gap
+[an internal-namespace base of a public class template](../known-gaps/an-internal-namespace-base-of-a-public-class-template-is-out-of-contract.md)).
+
+The `public` domain's roots now also include an export that meets all of
+the following:
+
+1. A public, non-internal class template whose template parameters all have
+   defaults publicly derives from a specialization of a template in an
+   internal namespace. The default probe currently samples only templates
+   whose parameters are all non-pack *type* parameters, and only bases whose
+   arguments name those parameters: a non-type parameter
+   (`template<int N = 3> struct D : detail::B<N> {}`) is not sampled. It
+   also samples only a public template that a public header re-exports with
+   a namespace using-declaration (as oneDAL's `using v1::descriptor;`); a
+   public `Derived<T = int> : detail::Base<T>` with no such re-export is not
+   sampled.
+2. The compiler, instantiating the public template with its defaults,
+   selects that specialization as the base. The base is identified from the
+   compiler's own instantiation: through a member alias of the public
+   template that names it, or, when none exists, as the only complete
+   specialization of the base template in the probe (Clang prints a base
+   whose arguments equal the defaults as `family<>`, which names no record).
+   Two or more candidate specializations select none.
+3. The export is an accessible (public or protected) member of that selected
+   specialization, by exact name. Private members and sibling
+   specializations stay out. The witness collector currently records
+   constructors, destructors and ordinary member functions; an exported
+   conversion operator (`CXXConversionDecl`) or public static data member
+   (`VarDecl`) of the selected base is not yet witnessed.
+4. The binary exports the name.
+
+The witness is a stored snapshot fact (`witnessed_base_members` for Clang,
+`cxx_witnessed_base_members` for CastXML), so a live and a stored operand
+decide the same way, and a snapshot saved without it keeps the earlier
+answer. The rule only adds roots.
+
+Not covered, and left to the known gap: non-default specializations of the
+public template, and internal exports reached from inline bodies other than
+through a selected base (a member field, a free function). Closing those
+needs call evidence from function bodies, which the L2 path does not record.
+Owner: `extract/headers/clang/template_base_probe.py`,
+`policy/public_template_instantiations.py`.

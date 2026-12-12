@@ -323,6 +323,21 @@ history, and an imported legacy snapshot preserves its
 audits stay honest instead of accumulating one special case per newly
 discovered historical producer defect.
 
+Extractor, resolver, and source generations advance at release preparation.
+In ordinary PRs, record semantic changes with
+`record_generation_fingerprints --defer-to-release --reason` at the current
+generation. A scoped refactor uses `--no-semantic-change --reason` and preserves
+pending changes. The generation identifies the released epoch. Development
+snapshots within that epoch can reflect different producer builds.
+
+For each pending axis, release preparation declares one audited generation
+step covering the accumulated changes and runs
+`record_generation_fingerprints --axis AXIS --bump`. Freeze the retired
+generation from a revision that used it before deferred changes, such as the
+previous release tag if it carried that generation.
+The publish workflow runs `record_generation_fingerprints --check-release`
+to reject stale fingerprints and pending semantic changes.
+
 ### D3 — Fact availability is explicit, never inferred from a default value
 
 Every comparison-relevant fact family carries a `FactAvailability` record:

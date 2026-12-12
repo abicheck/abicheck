@@ -25,9 +25,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "27e6c848d (#1599): captures build_mode from detached debug and Mach-O and records compiler-family switch bounds. Header backend imports were renamed. Type spellings unchanged."
     ),
     4: GenerationSpellingChange(
-        "9245b872f (#1649): malformed DW_OP member locations read as unknown "
-        "offsets instead of values; the castxml/clang edits are module moves "
-        "-- offsets changed, no stored type spelling changed"
+        "9245b872f (#1649): malformed DW_OP member locations read as unknown offsets instead of values; the castxml/clang edits are module moves -- offsets changed, no stored type spelling changed"
     ),
     5: GenerationSpellingChange(
         "362976812 (#1684): new castxml specialization_declared_fact on records -- a new fact, no stored type spelling changed"
@@ -797,4 +795,6 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     145: GenerationSpellingChange("Deduction guide details and standalone SPIR-V."),
     146: GenerationSpellingChange("Record constants from unnamed public enums."),
     147: GenerationSpellingChange("Read link names from regular COFF archives."),
+    148: GenerationSpellingChange("Empty CastXML template tables."),
+    149: GenerationSpellingChange("Native CastXML template and header facts."),
 }

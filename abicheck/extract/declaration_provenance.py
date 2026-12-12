@@ -44,7 +44,8 @@ from itertools import chain
 from pathlib import Path
 from typing import Any, cast
 
-from ..model import AbiSnapshot, Fact, ScopeOrigin
+from ..model import AbiSnapshot, Fact, RecordType, ScopeOrigin
+from ..model.castxml_source_contract import PATTERN_INVENTORY
 from ..model.declaration_headers import declaring_header_set, has_attribution
 from ..model.surface_facts import (
     SurfaceFactBearing,
@@ -611,7 +612,8 @@ def apply_provenance(
     ``source_header`` is always derived from the existing ``source_location``
     (cheap, additive metadata).  ``origin`` is only classified when a
     public-header set is supplied; otherwise it stays ``UNKNOWN`` so default
-    invocations are unaffected (decision D4).
+    invocations are unaffected (decision D4). Native CastXML patterns already
+    passed the extractor's public-header filter.
 
     ``include_search_dirs`` -- the ``-I`` roots a header-AST dump was given
     -- are split in two (``extract.public_root_ownership``, which carries
@@ -630,15 +632,9 @@ def apply_provenance(
     dir_segs, compile_only = split_include_roots(
         header_segs, dir_segs, include_search_dirs
     )
-    # A large surface has far fewer distinct declaring headers than
-    # declarations (e.g. thousands of oneDAL functions share a handful of
-    # umbrella headers) — reuse each header's classification across every
-    # declaration it produced instead of re-running classify_origin per decl.
+    # Reuse a header's classification across all its declarations.
     origin_cache: dict[tuple[str | None, bool], ScopeOrigin] = {}
-    # One bound call for all four declaration kinds: the trailing arguments
-    # are fixed for the batch, and four hand-repeated call sites is where
-    # "these four classify identically" silently stops being true. `chain`
-    # rather than a combined list, which would materialise for one pass.
+    # Use the same scope inputs for every declaration kind.
     tag = partial(
         tag_provenance,
         header_segs=header_segs,
@@ -648,8 +644,18 @@ def apply_provenance(
         compile_only_dir_segs=compile_only,
     )
     decls = snapshot.declarations
+    from_public_patterns = (snapshot.castxml_source_contracts or {}).get(
+        PATTERN_INVENTORY
+    ) == "1"
     for decl in chain(decls.functions, decls.variables, decls.types, decls.enums):
         tag(decl)
+        if (
+            not have_set
+            and from_public_patterns
+            and isinstance(decl, RecordType)
+            and decl.is_template_pattern
+        ):
+            decl.origin = ScopeOrigin.PUBLIC_HEADER
     if have_set:
         classify = partial(
             classify_origin,

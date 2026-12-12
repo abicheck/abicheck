@@ -24,7 +24,10 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from ..compare.template_default_table import detect_template_default_table_changes
+from ..compare.template_default_table import (
+    detect_class_template_inventory_changes,
+    detect_template_default_table_changes,
+)
 from ..compare.template_param_defaults import (
     _pattern_records,
     detect_default_template_arg_changed,
@@ -182,4 +185,5 @@ def detect_template_default_changes(
         *header_findings,
         *function_findings,
         *table_findings,
+        *detect_class_template_inventory_changes(old, new),
     ]

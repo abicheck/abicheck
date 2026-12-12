@@ -5,7 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from abicheck.workflows.surface_residual import (
+    entity_id_spelling,
     nonpublic_type_identities,
     reachability_scoping_available,
 )
@@ -112,3 +115,22 @@ def test_surface_residual_control_is_reported_without_affecting_the_floor(
     assert rep["tiers"] == regular["tiers"]
     assert rep["floor_problems"] == regular["floor_problems"] == {"pr": []}
     assert "**1 surface difference** (expected 0)" in cov.summary_markdown(rep)
+
+
+@pytest.mark.parametrize(
+    ("scope", "leaf", "spelling"),
+    [
+        (["fmt", "detail"], "buffer", "fmt::detail::buffer"),
+        ([], "Widget", "Widget"),
+        (["ns", None], "X", None),  # an anonymous scope has no spelling
+        (["ns"], "", None),
+    ],
+)
+def test_entity_id_spelling_skips_inline_namespaces_by_construction(
+    scope: list, leaf: str, spelling: str | None
+) -> None:
+    eid = SimpleNamespace(
+        scope=[SimpleNamespace(name=n) for n in scope], leaf_name=leaf
+    )
+    assert entity_id_spelling(eid) == spelling
+    assert entity_id_spelling(None) is None

@@ -123,10 +123,12 @@ concepts:
       - compare-clients --new-label
       - dump --label
       - project history --label
+      - project capture-baselines --label
     action:
       - action:old-label
       - action:new-label
       - actions/compare-clients:new-label
+      - actions/capture-baselines:label
     python:
       - InputSpec.version
       - run_compare(old_label)
@@ -1282,11 +1284,52 @@ concepts:
     renames: []
     action:
       - actions/compare-clients:matrix
+      - actions/capture-baselines:matrix
   - concept: client_matrix.sdk
     tier: action
     renames: []
     action:
       - actions/compare-clients:sdk
+      - actions/capture-baselines:sdk
+  - concept: client_matrix.capture.output
+    tier: core
+    renames: []
+    cli:
+      - project capture-baselines --output
+    action:
+      - actions/capture-baselines:output
+  - concept: client_matrix.receipt
+    tier: core
+    renames: []
+    cli:
+      - project capture-baselines --receipt
+    action:
+      - actions/capture-baselines:receipt
+  - concept: client_matrix.allow_breaking
+    tier: core
+    renames: []
+    cli:
+      - compare-clients --allow-breaking
+    action:
+      - actions/compare-clients:allow-breaking
+  - concept: client_matrix.build_gcc_plugin
+    tier: core
+    renames: []
+    cli:
+      - compare-clients --build-gcc-plugin
+      - project capture-baselines --build-gcc-plugin
+      - project prepare-frontends --build-gcc-plugin
+  - concept: client_matrix.prepare_gcc_plugin
+    tier: action
+    renames: []
+    action:
+      - actions/compare-clients:prepare-gcc-plugin
+      - actions/capture-baselines:prepare-gcc-plugin
+  - concept: client_matrix.list_gcc
+    tier: core
+    renames: []
+    cli:
+      - project prepare-frontends --list-gcc
   - concept: client_matrix.jobs
     tier: core
     renames: []
@@ -1505,6 +1548,7 @@ concepts:
       - actions/collect-facts:install-deps
       - actions/collect-facts:python-version
       - actions/compare-clients:python-version
+      - actions/capture-baselines:python-version
   - concept: aggregate.record_analysis_context
     tier: action
     renames: []

@@ -506,8 +506,11 @@ def resolve_release_interfaces(
     release_dir: Path,
     members: dict[str, Path],
     base_compile: CompileContext | None,
+    profile_map: Mapping[str, str] | None = None,
 ) -> BundleFactsLibraryOverrides:
-    profile_map: dict[str, str] = {}
+    """Resolve ``release.libraries``; *profile_map* is a client's map, given
+    directly (capture) or through *manifest* (comparison worker)."""
+    profile_map = dict(profile_map or {})
     if manifest is not None:
         raw = _read_library_manifest(manifest)
         if (
@@ -522,10 +525,10 @@ def resolve_release_interfaces(
                 selected_paths=members,
             )
         profile_map = _release_profile_map(raw)
-        if not explicit or config is None or not config.release_libraries:
-            raise BundleFactsLibraryOverridesError(
-                "release profile selection requires explicit --config with release.libraries"
-            )
+    if profile_map and (not explicit or config is None or not config.release_libraries):
+        raise BundleFactsLibraryOverridesError(
+            "release profile selection requires explicit --config with release.libraries"
+        )
     if config is None or not config.release_libraries:
         return BundleFactsLibraryOverrides()
     if not release_dir.is_dir() or config_path is None:
@@ -536,25 +539,24 @@ def resolve_release_interfaces(
         profiles = release_header_profiles(config_path)
     except ValueError as exc:
         raise BundleFactsLibraryOverridesError(str(exc)) from exc
-    unused = profile_map.keys() - {
-        spec["profiles"][0]
-        for spec in config.release_libraries.values()
-        if "profiles" in spec
-    }
-    if unused:
-        raise BundleFactsLibraryOverridesError(
-            f"profile-map source profiles not assigned in release.libraries: {', '.join(sorted(unused))}"
-        )
+    from .release_profile_selection import (
+        ProfileSelectionError,
+        select_release_profiles,
+    )
+
+    try:
+        selected = select_release_profiles(config.release_libraries, dict(profile_map))
+    except ProfileSelectionError as exc:
+        raise BundleFactsLibraryOverridesError(str(exc)) from exc
     contexts = {}
     roots: dict[str, object] = {}
 
     for library, spec in config.release_libraries.items():
         roots[library] = {k: v for k, v in spec.items() if k != "profiles"}
-        if "profiles" not in spec:
+        if library not in selected:
             continue
-        name = spec["profiles"][0]
         contexts[library] = header_profile_context(
-            profile_map.get(name, name),
+            selected[library][1],
             profiles,
             config.release_bindings,
             explicit=explicit,

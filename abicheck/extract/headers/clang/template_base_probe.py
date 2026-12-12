@@ -296,6 +296,22 @@ def _accessible_members(record: _Node) -> set[str]:
     return names
 
 
+def _sole_specialization(
+    family: str | None, instances: dict[str, set[str]]
+) -> str | None:
+    """The one complete specialization of *family*, or ``None`` when there is
+    none or more than one (never a guess between siblings)."""
+    if not family:
+        return None
+    found = {
+        name
+        for names in instances.values()
+        for name in names
+        if specialized_template(name) == family
+    }
+    return found.pop() if len(found) == 1 else None
+
+
 def _observed_base_members(
     probe: _Node, scope: str, samples: list[tuple[str, str]], witness: Path
 ) -> dict[str, tuple[str, ...]]:
@@ -343,6 +359,14 @@ def _observed_base_members(
                 if len(exact) != 1 or selected not in (None, *exact):
                     continue
                 selected = next(iter(exact))
+            elif selected is None and canonical:
+                # Clang prints a canonical base whose arguments all equal the
+                # template's defaults as ``family<>``, which names no record.
+                # A base is a complete specialization of its family, so when
+                # the probe holds exactly one, it is the base.
+                selected = _sole_specialization(
+                    specialized_template(canonical), instances
+                )
             if (
                 selected is not None
                 and (family := specialized_template(selected))

@@ -476,7 +476,7 @@
     },
     {
       "path": "abicheck/diff_platform_elf_dynamic.py",
-      "baseline_lines": 1012,
+      "baseline_lines": 997,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -751,7 +751,7 @@
     },
     {
       "path": "abicheck/surface.py",
-      "baseline_lines": 1056,
+      "baseline_lines": 1052,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

@@ -202,6 +202,25 @@ def test_sc_ci_gate_breaking(tmp_path: Path) -> None:
     assert "BREAKING" in res.output
 
 
+def test_sc_ci_knowledge_blind_spots(tmp_path: Path) -> None:
+    from abicheck.model.elf_facts import ElfMetadata
+
+    out = tmp_path / "report.json"
+    res = _compare(
+        tmp_path,
+        _lib("1", [_fn("a"), _fn("b")], elf=ElfMetadata()),
+        _lib("2", [_fn("a")], elf=ElfMetadata()),
+        "-o",
+        f"json={out}",
+    )
+    assert res.exit_code == 4
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["verdict"] == "BREAKING"
+    spots = {s["rule"]: s for s in report["knowledge"]["blind_spots"]}
+    assert report["knowledge"]["evidence"] == ["B"]
+    assert spots["layout.fshort-enums.enum-width"]["missing"] == ["D"]
+
+
 def test_sc_ci_gate_additive(tmp_path: Path) -> None:
     res = _compare(tmp_path, _lib("1", [_fn("a")]), _lib("2", [_fn("a"), _fn("c")]))
     assert res.exit_code == 0

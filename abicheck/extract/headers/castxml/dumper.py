@@ -99,6 +99,7 @@ from ...header_binding import bind_export, bind_spelling
 from ..scope_segments import (
     entity_is_record_member as entity_is_record_member,
 )
+from ..using_enum import EnumUsingRows
 from . import (
     context as _castxml_context,
     enums as _castxml_enums,
@@ -310,6 +311,11 @@ class _CastxmlParser:
 
     def native_lambda_aliases(self) -> dict[str, tuple[str, str]] | None:
         return source_contracts.native_lambda_aliases(self._ctx)
+
+    def native_enum_using_rows(self) -> EnumUsingRows:
+        from .enum_using import enum_using_rows
+
+        return enum_using_rows(self._ctx)
 
     def parse_functions(self) -> list[Function]:
         functions = _castxml_functions.parse_functions(self._ctx)

@@ -8,7 +8,7 @@
 | **Classification** | Rule |
 | **Platforms** | Linux |
 | **Flags** | API break |
-| **Detected `ChangeKind`s** | `param_default_value_changed`, `param_default_value_removed` |
+| **Detected `ChangeKind`s** | `param_default_value_added`, `param_default_value_changed`, `param_default_value_removed` |
 | **Source files** | `catalog/cases/case32_param_defaults/` |
 | **Rule family** | [`param-defaults`](by-rule/param-defaults.md) |
 | **Subject** | [Function-signature and source-API changes](by-subject/function-signature-and-source-api-changes.md) |

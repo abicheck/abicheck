@@ -257,14 +257,14 @@ def test_hybrid_is_castxml_for_a_fact_the_merge_does_not_backfill(caps) -> None:
     assert caps.hybrid_capability(row) is caps.Capability.NONE
 
 
-def test_hybrid_takes_clang_for_a_backfilled_castxml_gap(caps) -> None:
+def test_hybrid_uses_the_fuller_clang_pattern_inventory(caps) -> None:
     row = next(
         r
         for r in caps.FACT_ROWS
         if (r.owner, r.field) == ("RecordType", "is_template_pattern")
     )
     assert row.hybrid_backfilled
-    assert row.castxml is caps.Capability.NONE
+    assert row.castxml is caps.Capability.PARTIAL
     assert caps.hybrid_capability(row) is caps.Capability.FULL
 
 

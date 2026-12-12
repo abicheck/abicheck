@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **468**
-- Kinds with at least one real source: **268**
-- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **337**
-- Kinds per source: catalog 160, field_shapes 9, integration 173
+- Total kinds: **470**
+- Kinds with at least one real source: **270**
+- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
+- Kinds per source: catalog 161, field_shapes 9, integration 174
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 149 | 58 |
-| L1 | 68 | 7 |
-| L2 | 90 | 36 |
+| L1 | 69 | 7 |
+| L2 | 91 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
@@ -99,7 +99,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_language_linkage_changed` | BREAKING | 1 | 0 | 0 |
 | `func_removed` | BREAKING | 15 | 1 | 30 |
 | `func_removed_elf_only` | BREAKING | 5 | 0 | 12 |
-| `func_visibility_changed` | BREAKING | 2 | 0 | 3 |
+| `func_visibility_changed` | BREAKING | 2 | 0 | 5 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
 | `glibcxx_dual_abi_changed` | BREAKING | 0 | 0 | 3 |
 | `glibcxx_dual_abi_flip_detected` | COMPATIBLE | 1 | 0 | 0 |
@@ -219,6 +219,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `base_class_position_changed` | BREAKING | 1 | 0 | 0 |
 | `base_class_virtual_changed` | BREAKING | 1 | 0 | 0 |
 | `bit_int_width_changed` | BREAKING | 1 | 0 | 0 |
+| `build_config_layout_hazard` | RISK | 0 | 0 | 1 |
 | `calling_convention_changed` | BREAKING | 4 | 0 | 3 |
 | `char8t_migration` | BREAKING | 1 | 0 | 0 |
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |
@@ -257,7 +258,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `suppression_would_hide_public_break` | RISK | 0 | 0 | 0 |
 | `time64_abi_changed` | BREAKING | 0 | 0 | 0 |
 | `tls_var_size_changed` | BREAKING | 1 | 0 | 0 |
-| `toolchain_flag_drift` | COMPATIBLE | 1 | 0 | 3 |
+| `toolchain_flag_drift` | COMPATIBLE | 1 | 0 | 4 |
 | `type_alignment_changed` | BREAKING | 1 | 0 | 2 |
 | `type_base_changed` | BREAKING | 3 | 0 | 0 |
 | `type_became_opaque` | BREAKING | 1 | 0 | 0 |
@@ -338,6 +339,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `module_reexport_added` | RISK | 0 | 0 | 2 |
 | `module_reexport_removed` | RISK | 0 | 0 | 3 |
 | `overload_ambiguity_introduced` | RISK | 1 | 0 | 0 |
+| `param_default_value_added` | COMPATIBLE | 1 | 0 | 0 |
 | `param_default_value_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `param_default_value_removed` | API_BREAK | 2 | 0 | 0 |
 | `param_pointee_qualifier_added` | RISK | 1 | 0 | 1 |

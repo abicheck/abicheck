@@ -104,9 +104,18 @@ def _identity_text(value: Any) -> str:
 
 
 def _identity_key(*sides: Sequence[Mapping[str, Any]]) -> str | None:
-    """First identity key present and unique within each side's records."""
+    """The identity key every record on each side carries.
+
+    A key unique within each side is preferred. When none is, the first key
+    every record carries is used anyway: a snapshot can hold one name twice
+    (a function emitted in several translation units), and keying by name
+    with repeats still pairs every other record, where an unkeyed list would
+    read the whole family as a single changed value.
+    """
+    present: str | None = None
     for key in _IDENTITY_KEYS:
         usable = True
+        unique = True
         for records in sides:
             values = [r.get(key) for r in records]
             if any(v is None or v == "" for v in values):
@@ -114,11 +123,14 @@ def _identity_key(*sides: Sequence[Mapping[str, Any]]) -> str | None:
                 break
             texts = [_identity_text(v) for v in values]
             if len(set(texts)) != len(texts):
-                usable = False
-                break
-        if usable:
+                unique = False
+        if not usable:
+            continue
+        if unique:
             return key
-    return None
+        if present is None:
+            present = key
+    return present
 
 
 def _all_records(items: Sequence[Any]) -> bool:
@@ -192,19 +204,30 @@ def _diff_lists(
     ):
         key = _identity_key(old, new)
         if key is not None:
-            old_by = {_record_label(r, key): r for r in old}
-            new_by = {_record_label(r, key): r for r in new}
-            if len(old_by) == len(old) and len(new_by) == len(new):
-                base = (*entity, path) if path else entity
-                for label in sorted(old_by.keys() | new_by.keys()):
+            old_by: dict[str, list[Any]] = {}
+            new_by: dict[str, list[Any]] = {}
+            for r in old:
+                old_by.setdefault(_record_label(r, key), []).append(r)
+            for r in new:
+                new_by.setdefault(_record_label(r, key), []).append(r)
+            base = (*entity, path) if path else entity
+            for label in sorted(old_by.keys() | new_by.keys()):
+                olds, news = old_by.get(label, []), new_by.get(label, [])
+                if len(olds) <= 1 and len(news) <= 1:
                     yield from _diff_values(
-                        old_by.get(label),
-                        new_by.get(label),
+                        olds[0] if olds else None,
+                        news[0] if news else None,
                         (*base, label),
                         "",
                         record=True,
                     )
-                return
+                elif sorted(map(_canonical, olds)) != sorted(map(_canonical, news)):
+                    # A repeated name: its copies have no identity of their
+                    # own, so they compare as a multiset under that name.
+                    yield SurfaceDifference(
+                        (*base, label), "", olds or None, news or None
+                    )
+            return
     # Unkeyed list: compare as a multiset of canonical values, so element
     # order (an unordered set serialized as a list) never reads as a change.
     old_c = sorted(_canonical(v) for v in old)

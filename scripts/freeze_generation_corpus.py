@@ -13,12 +13,12 @@ that leaves no entry (or recorded skip) for the generation it retires.
     Export ``abicheck/`` at REF (``git archive``, no worktree), build the
     corpus library with ``g++``, dump it with that code, and write
     ``gen<N>/corpus.json.gz`` plus its ``manifest.json`` entry. N is the
-    ``EXTRACTOR_GENERATION`` REF declares. Run it *before* raising the
-    constant, with ``--ref HEAD``.
+    ``EXTRACTOR_GENERATION`` REF declares. Use the released producer revision
+    for that generation, or a revision from before its deferred changes.
 
 ``--skip N --reason TEXT``
     Record that generation N has no frozen snapshot, and why (it never
-    shipped on main, or its code cannot run any more).
+    shipped in a release, or its code cannot run any more).
 
 Needs castxml and g++ on PATH.
 """

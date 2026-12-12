@@ -606,6 +606,15 @@ RULINGS_BY_COMMAND: dict[str, dict[str, OptionRuling]] = {
         "--new-label": _keep(
             "The CI job supplies the candidate revision for this run so every client capture records the same build."
         ),
+        "--allow-breaking": _keep(
+            "A per-run approval: the calling workflow decides from its own review state (for example a label) whether "
+            "this run's ABI/API break is accepted. It changes only the matrix gate status; every report keeps its "
+            "verdict and findings, and analysis, coverage and report failures still fail, so it disables no analysis."
+        ),
+        "--build-gcc-plugin": _keep(
+            "A per-run permission to compile the native GCC plugin a selected profile needs on this runner. "
+            "Without it a missing plugin is a preflight error; it never changes what is analysed."
+        ),
     },
     "dump": DUMP_OPTION_RULINGS,
     "aggregate": AGGREGATE_OPTION_RULINGS,
@@ -613,6 +622,30 @@ RULINGS_BY_COMMAND: dict[str, dict[str, OptionRuling]] = {
     "project plan": PROJECT_PLAN_OPTION_RULINGS,
     "project history": PROJECT_HISTORY_OPTION_RULINGS,
     "project capture-variants": PROJECT_CAPTURE_VARIANTS_OPTION_RULINGS,
+    "project capture-baselines": {
+        "--output": _keep(
+            "The release job names where this run's validated baseline archive is written; publishing it stays with the caller."
+        ),
+        "--label": _keep(
+            "The release job records the source revision of this capture, like `dump --label`."
+        ),
+        "--build-gcc-plugin": _keep(
+            "A per-run permission to compile the native GCC plugin a selected profile needs on this runner. "
+            "Without it a missing plugin is a preflight error; it never changes what is captured."
+        ),
+        "--receipt": _keep(
+            "The release job names where this run's capture receipt (clients, libraries, frontends, depth) is written."
+        ),
+    },
+    "project prepare-frontends": {
+        "--build-gcc-plugin": _keep(
+            "A per-run permission to compile the native GCC plugin a selected profile needs on this runner."
+        ),
+        "--list-gcc": _keep(
+            "A per-run query: print the native GCC compilers the matrix selects instead of checking them, "
+            "so a runner script can install their plugin headers first."
+        ),
+    },
     "project pack-baselines": {
         "--max-json-nodes": _keep(
             "A release job sets the JSON allocation budget for its input snapshots. "

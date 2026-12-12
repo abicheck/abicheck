@@ -13,6 +13,7 @@ SPECIALIZATION_PATTERN = "selected pattern "
 INSTANTIATION = "instantiation "
 MODULE_MEMBER = "module member "
 PRIMARY_TEMPLATE = "primary template "
+PATTERN_INVENTORY = "castxml:class-template-definitions"
 
 _FAMILIES = (
     CONSTRAINT,

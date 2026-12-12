@@ -78,6 +78,7 @@ from .record_traits import standard_layout, trivially_copyable
 from .scope import scope_path
 from .specialization import specialization_declared
 from .specialization_names import complete_specialization_leaf
+from .template_records import friend_templates, template_records
 from .type_resolution import (
     qualified_type_name,
     resolve_cv_restrict,
@@ -131,7 +132,7 @@ def parse_types(ctx: CastxmlParserContext) -> list[RecordType]:
             override_name = typedef_name_for.get(eid)
             if override_name and not is_builtin_element(ctx, el):
                 types.append(build_record_type(ctx, el, override_name=override_name))
-    return types
+    return [*types, *template_records(ctx)]
 
 
 def is_public_record_type(ctx: CastxmlParserContext, el: Any) -> bool:
@@ -267,6 +268,8 @@ def build_record_type(
         alignment_bits=optional_int_attr(el, "align"),
         fields=[] if is_opaque else parse_record_fields(ctx, el),
         embedded_aggregates=None if is_opaque else _embedded_aggregates(ctx, el),
+        anonymous_aggregates=None if is_opaque else _anonymous_groups(ctx, el),
+        cxx_friend_templates=friend_templates(ctx, el),
         bases=bases,
         virtual_bases=virtual_bases,
         cxx_direct_bases_fact=Fact.not_collected()
@@ -375,6 +378,39 @@ def _embedded_shape(ctx: CastxmlParserContext, tag: Any) -> EmbeddedAggregate | 
     if any(not member.type or "?" in member.type for member in members):
         return None
     return EmbeddedAggregate(tag.tag.lower(), members)
+
+
+def _anonymous_groups(
+    ctx: CastxmlParserContext, record: Any, depth: int = 0
+) -> dict[str, EmbeddedAggregate] | None:
+    """Keep the nesting of the injected fields alongside the flat ABI layout."""
+    groups: dict[str, EmbeddedAggregate] = {}
+    for field in _record_field_elements(ctx, record):
+        if field.get("name"):
+            continue
+        tag = ctx.resolve(field.get("type", ""))
+        if (
+            depth >= 16
+            or tag is None
+            or tag.tag not in ("Struct", "Union")
+            or tag.get("name")
+            or tag.get("incomplete") == "1"
+            or tag.get("context") != record.get("id")
+        ):
+            continue
+        flat = expand_anonymous_field(ctx, field)
+        if not flat or len({member.name for member in flat}) != len(flat):
+            continue
+        anchor = min(member.name for member in flat)
+        groups[anchor] = EmbeddedAggregate(
+            tag.tag.lower(),
+            tuple(
+                EmbeddedAggregateMember(m.name, m.type, m.bitfield_bits) for m in flat
+            ),
+        )
+        for key, shape in (_anonymous_groups(ctx, tag, depth + 1) or {}).items():
+            groups[f"{anchor}/{key}"] = shape
+    return groups or None
 
 
 def variable_embedded_aggregate(

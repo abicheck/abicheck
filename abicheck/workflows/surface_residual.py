@@ -10,6 +10,7 @@ from typing import Any
 
 from abicheck.compare.surface_coverage import Coverage, classify_coverage
 from abicheck.compare.surface_delta import surface_differences
+from abicheck.compare.template_instance_absence import TemplateInstanceAbsence
 from abicheck.model.entities import EnumType, RecordType
 from abicheck.model.snapshot import AbiSnapshot
 from abicheck.model.stdlib_surface import stdlib_namespaces_excluded
@@ -44,10 +45,42 @@ def nonpublic_type_identities(
         for snap in snaps
         for table in (snap.declarations.types, snap.declarations.enums)
     )
+    out: set[str] = set()
+    for rec in declarations:
+        if (rec.qualified_name or rec.name) in public or rec.name in public:
+            continue
+        out.add(rec.qualified_name or rec.name)
+        # The structural diff labels a record by its entity id, whose scope
+        # omits inline namespaces (``fmt::detail`` for ``fmt::v12::detail``);
+        # name the record that way too.
+        if (
+            spelling := entity_id_spelling(getattr(rec, "entity_id", None))
+        ) is not None:
+            out.add(spelling)
+    return out
+
+
+def entity_id_spelling(entity_id: Any) -> str | None:
+    """``scope::leaf`` of a named-scope entity id, else ``None``."""
+    if entity_id is None or not entity_id.leaf_name:
+        return None
+    names: list[str] = []
+    for seg in entity_id.scope:
+        name = getattr(seg, "name", None)
+        if not isinstance(name, str) or not name:
+            return None
+        names.append(name)
+    return "::".join((*names, entity_id.leaf_name))
+
+
+def uninstantiated_specializations(old: AbiSnapshot, new: AbiSnapshot) -> set[str]:
+    """Old specializations the compare pipeline does not call removed
+    (``TemplateInstanceAbsence``), by canonical identity."""
+    absence = TemplateInstanceAbsence(new, old)
     return {
         rec.qualified_name or rec.name
-        for rec in declarations
-        if (rec.qualified_name or rec.name) not in public and rec.name not in public
+        for rec in old.declarations.types
+        if absence.specialization_vanished(rec)
     }
 
 
@@ -80,4 +113,5 @@ def classify_surface_residual(
             if reachability_scoping_available(surfaces)
             else None
         ),
+        uninstantiated_specializations=uninstantiated_specializations(old, new),
     )

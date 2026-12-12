@@ -306,6 +306,7 @@ include = ["abicheck*"]
 [tool.setuptools.package-data]
 "abicheck.extract.headers.gcc" = ["gcc_facts.cc"]
 "abicheck.schemas" = ["*.json"]
+"abicheck.model.knowledge" = ["pack.json"]
 "abicheck.policies" = ["*.yaml"]
 # kinds.pyi (the ChangeKind mypy stub -- see kinds.py's own docstring) needs
 # an explicit entry: automatic .pyi inclusion was only added in setuptools 69,
