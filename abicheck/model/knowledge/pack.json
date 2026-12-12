@@ -1,5 +1,5 @@
 {
-  "pack_digest": "fbc7d36da7565cfa",
+  "pack_digest": "153495c77200992d",
   "rules": [
     {
       "conditions": {
@@ -392,6 +392,9 @@
           },
           {
             "family": "clang"
+          },
+          {
+            "family": "icx"
           }
         ],
         "platform": [
@@ -491,6 +494,9 @@
           },
           {
             "family": "clang"
+          },
+          {
+            "family": "icx"
           }
         ],
         "platform": [
@@ -2145,6 +2151,9 @@
           },
           {
             "family": "clang"
+          },
+          {
+            "family": "icx"
           }
         ],
         "platform": [

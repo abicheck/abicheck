@@ -149,6 +149,42 @@ def test_platform_and_compiler_conditions_filter_causes():
     assert newer["toolchain_scope"] in {"witnessed", "extrapolated"}
 
 
+#: A representative finding set per cause rule, each matching its shape.
+_SHAPE_INPUTS = {
+    "cxx.glibcxx-dual-abi.remangle": lambda: _anchor_only(),
+    "symbols.default-visibility-hidden.unexported": lambda: [
+        _change(ChangeKind.FUNC_VISIBILITY_CHANGED, "a"),
+        _change(ChangeKind.FUNC_VISIBILITY_CHANGED, "b"),
+    ],
+    "cxx.rtti-dropped.typeinfo-exports": lambda: [
+        _change(ChangeKind.VAR_REMOVED_ELF_ONLY, "_ZTI5Shape"),
+        _change(ChangeKind.VAR_REMOVED_ELF_ONLY, "_ZTS5Shape"),
+    ],
+}
+
+
+def test_every_cause_rule_has_a_matching_input():
+    signature = {
+        r.id for r in load_pack().rules if r.trigger_form == "finding_signature"
+    }
+    assert signature == set(_SHAPE_INPUTS)
+
+
+@pytest.mark.parametrize("rule_id", sorted(_SHAPE_INPUTS))
+def test_an_intel_icx_build_keeps_each_cause_as_extrapolated(rule_id):
+    """Intel oneAPI icx is clang-based and links against the same ELF and
+    libstdc++ ABI; no cause rule is witnessed on it, so a cause on an
+    icx-built binary is kept and marked ``extrapolated``, never dropped."""
+    causes = probable_causes(
+        load_pack(),
+        _SHAPE_INPUTS[rule_id](),
+        frozenset({"elf"}),
+        ("icx", (2026, 2, 0)),
+    )
+    (cause,) = [c for c in causes if c["rule"] == rule_id]
+    assert cause["toolchain_scope"] == "extrapolated"
+
+
 def _cli_compare(tmp_path: Path, old, new):
     save_snapshot(old, tmp_path / "old.json")
     save_snapshot(new, tmp_path / "new.json")

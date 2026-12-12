@@ -163,6 +163,9 @@
         },
         {
           "family": "clang"
+        },
+        {
+          "family": "icx"
         }
       ],
       "platform": [
@@ -506,6 +509,9 @@
         },
         {
           "family": "clang"
+        },
+        {
+          "family": "icx"
         }
       ],
       "platform": [
@@ -550,6 +556,9 @@
         },
         {
           "family": "clang"
+        },
+        {
+          "family": "icx"
         }
       ],
       "platform": [

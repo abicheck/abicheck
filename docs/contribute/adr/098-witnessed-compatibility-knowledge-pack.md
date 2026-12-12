@@ -482,5 +482,13 @@ into a build failure, not a silent no-op.
    hidden class, not an RTTI loss, and is not counted. A real g++ pair with
    neither headers nor build data pins it.
 
+   *Intel icx on the ABI-level cause rules.* The three cause rules
+   (`glibcxx_dual_abi`, `default_visibility_hidden`, `rtti_dropped`) also
+   declare `icx` (Intel oneAPI, clang-based, same Itanium ABI and ELF export
+   model). No icx witness exists, so an icx build reads `extrapolated`, never
+   `witnessed`. Found on real oneDAL 2025.0 → 2026.1 (icpx-built): both
+   shapes matched (674 and 664 findings) but the rules were `out_of_scope`,
+   so the report named no cause.
+
 Each slice follows "Finish the workflow": it is wired through `compare` and the
 rendered report, with stored-snapshot operands, before it is claimed.
