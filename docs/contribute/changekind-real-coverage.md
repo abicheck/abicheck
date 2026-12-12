@@ -15,20 +15,20 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **470**
-- Kinds with at least one real source: **270**
+- Total kinds: **472**
+- Kinds with at least one real source: **273**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
-- Kinds per source: catalog 161, field_shapes 10, integration 174
+- Kinds per source: catalog 161, field_shapes 10, integration 177
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 149 | 58 |
 | L1 | 69 | 7 |
-| L2 | 91 | 36 |
+| L2 | 93 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 120 | 87 |
+| unmapped | 120 | 86 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -304,6 +304,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `enum_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `enum_lost_scoped` | RISK | 0 | 0 | 0 |
 | `exported_not_public` | RISK | 2 | 0 | 12 |
+| `field_access_widened` | COMPATIBLE | 0 | 0 | 2 |
 | `field_default_initializer_changed` | COMPATIBLE | 0 | 0 | 0 |
 | `field_default_initializer_removed` | RISK | 0 | 0 | 0 |
 | `field_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
@@ -334,7 +335,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `instantiation_missing_from_binary` | BREAKING | 1 | 0 | 1 |
 | `internal_template_leaks_via_public_api` | BREAKING | 1 | 0 | 1 |
 | `internal_type_leaks_via_public_api` | BREAKING | 3 | 0 | 0 |
-| `method_access_changed` | API_BREAK | 1 | 0 | 1 |
+| `method_access_changed` | API_BREAK | 1 | 0 | 3 |
+| `method_access_widened` | COMPATIBLE | 0 | 0 | 2 |
 | `module_declaration_visibility_changed` | RISK | 0 | 0 | 1 |
 | `module_reexport_added` | RISK | 0 | 0 | 2 |
 | `module_reexport_removed` | RISK | 0 | 0 | 3 |
@@ -462,7 +464,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `dwarf_info_missing` | COMPATIBLE | 0 | 0 | 0 |
 | `evidence_required_missing` | API_BREAK | 0 | 0 | 0 |
 | `executable_stack` | COMPATIBLE | 0 | 0 | 0 |
-| `field_access_changed` | API_BREAK | 0 | 0 | 0 |
+| `field_access_changed` | API_BREAK | 0 | 0 | 2 |
 | `field_became_mutable` | COMPATIBLE | 0 | 0 | 0 |
 | `field_lost_const` | COMPATIBLE | 0 | 0 | 0 |
 | `field_lost_mutable` | API_BREAK | 0 | 0 | 0 |

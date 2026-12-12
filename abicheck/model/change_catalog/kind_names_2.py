@@ -633,6 +633,16 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
         "an entry of a same-size Itanium VTT (_ZTT) points at a different address point (another vtable or construction vtable, or another offset in it): construction-time virtual dispatch of old clients changes -> BREAKING",
     ),
     (
+        "FIELD_ACCESS_WIDENED",
+        "field_access_widened",
+        "private/protected->protected/public field: grants new source-level access, breaks nothing -> COMPATIBLE",
+    ),
+    (
+        "METHOD_ACCESS_WIDENED",
+        "method_access_widened",
+        "private/protected->protected/public method: grants new source-level access, breaks nothing -> COMPATIBLE",
+    ),
+    (
         "PARAM_DEFAULT_VALUE_ADDED",
         "param_default_value_added",
         "a parameter gained a default argument: call sites may now omit it; binaries are unaffected, and existing source still compiles unless the shortened call becomes ambiguous with another overload -> COMPATIBLE",

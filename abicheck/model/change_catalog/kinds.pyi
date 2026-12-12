@@ -360,6 +360,8 @@ class ChangeKind(StrEnum):
     FUNC_BECAME_FINAL = 'func_became_final'
     FUNC_LOST_FINAL = 'func_lost_final'
     VTT_ENTRY_TARGET_CHANGED = 'vtt_entry_target_changed'
+    FIELD_ACCESS_WIDENED = 'field_access_widened'
+    METHOD_ACCESS_WIDENED = 'method_access_widened'
     PARAM_DEFAULT_VALUE_ADDED = 'param_default_value_added'
     BUILD_CONFIG_LAYOUT_HAZARD = 'build_config_layout_hazard'
     CLASS_TEMPLATE_FRIEND_REMOVED = 'class_template_friend_removed'

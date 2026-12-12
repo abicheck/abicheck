@@ -62,6 +62,7 @@ variable_template_pattern_changed H
 ctor_explicit_removed            H
 ctor_overload_ambiguity_risk     H
 field_access_changed             BH_BD_ACCESS
+field_access_widened             BH_BD_ACCESS
 func_constexpr_removed           H
 func_contract_attribute_added    H
 func_contract_attribute_removed  H
@@ -80,6 +81,7 @@ func_virtual_noexcept_added      H
 hidden_friend_added              H
 hidden_friend_removed            H
 method_access_changed            H
+method_access_widened            H
 overload_ambiguity_introduced    H
 param_became_va_list             H
 param_default_value_added        H

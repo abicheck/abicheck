@@ -164,7 +164,7 @@ def access_changes(
     is_variable: bool,
 ) -> list[Change]:
     """``VAR_ACCESS_CHANGED``/``VAR_ACCESS_WIDENED`` for a variable, or
-    ``METHOD_ACCESS_CHANGED`` for a narrowing method transition."""
+    ``METHOD_ACCESS_CHANGED``/``METHOD_ACCESS_WIDENED`` for a method."""
     if old is None or new is None:
         return []
     cmp = compare_facts(old.access, new.access, AccessLevel.PUBLIC.value)
@@ -175,9 +175,11 @@ def access_changes(
         return []
     narrowing = is_access_narrowing(o or "public", n or "public")
     if not is_variable:
-        if not narrowing:
-            return []
-        kind = ChangeKind.METHOD_ACCESS_CHANGED
+        kind = (
+            ChangeKind.METHOD_ACCESS_CHANGED
+            if narrowing
+            else ChangeKind.METHOD_ACCESS_WIDENED
+        )
     else:
         kind = (
             ChangeKind.VAR_ACCESS_CHANGED

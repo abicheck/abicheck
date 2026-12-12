@@ -166,7 +166,7 @@ def test_an_unestablished_deprecation_is_not_compared(status_fact) -> None:
     assert len(declined) == 1
 
 
-def test_method_access_reports_only_narrowing() -> None:
+def test_method_access_reports_narrowing_and_widening() -> None:
     def fn(access):
         return Function(
             name="m",
@@ -187,7 +187,11 @@ def test_method_access_reports_only_narrowing() -> None:
         for c in access_changes("m", "m", pub, priv, entity_id=None, is_variable=False)
     ]
     assert kinds == [ChangeKind.METHOD_ACCESS_CHANGED]
-    assert not access_changes("m", "m", priv, pub, entity_id=None, is_variable=False)
+    widened = [
+        c.kind
+        for c in access_changes("m", "m", priv, pub, entity_id=None, is_variable=False)
+    ]
+    assert widened == [ChangeKind.METHOD_ACCESS_WIDENED]
 
 
 def test_end_to_end_compare_and_codec_round_trip() -> None:

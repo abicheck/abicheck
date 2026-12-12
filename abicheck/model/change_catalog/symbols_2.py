@@ -43,6 +43,11 @@ from .registry import (
     Verdict,
 )
 
+_OBS_H_OR_D = observable(
+    ("B", "H"),
+    ("B", "D"),
+    rationale="access level: the public header declares it, DWARF carries it as DW_AT_accessibility",
+)
 _OBS_H = observable(
     ("B", "H"), rationale="declaration-only fact: visible in the public header"
 )
@@ -56,6 +61,31 @@ _OP = ChangeOperation
 _CS = ContractSubject
 
 SYMBOLS_ENTRIES_2: list[ChangeKindMeta] = [
+    _E(
+        "field_access_widened",
+        _C,
+        impact="A field's access level widened (e.g. private→protected or "
+        "protected→public); this only grants new source-level access, so "
+        "derived or outside code may now use it, and nothing that already "
+        "compiled can break.",
+        description_template="Field access level widened: {name}::{detail} ({old} → {new})",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H_OR_D,),
+    ),
+    _E(
+        "method_access_widened",
+        _C,
+        impact="A method's access level widened (e.g. private→public); this "
+        "only grants new source-level access and cannot break anything that "
+        "already compiled.",
+        description_template="Method access level widened: {name} ({old} → {new})",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
     _E(
         "func_constexpr_removed",
         _A,
