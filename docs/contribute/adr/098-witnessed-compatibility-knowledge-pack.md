@@ -473,5 +473,14 @@ into a build failure, not a silent no-op.
    extraction does not record `-fno-rtti`, so a binary-plus-DWARF run makes
    no prediction for it.
 
+   *Third cause shape: `rtti_dropped`.* Rule
+   `cxx.rtti-dropped.typeinfo-exports` (ELF) cites the same `fno-rtti`
+   witness and needs no flag evidence: it groups the removed `_ZTI`/`_ZTS`
+   exports of classes whose `_ZTV` export was not removed (still polymorphic
+   and exported, but without typeinfo), anchored on a `_ZTI`. Special names are
+   classified by `model/cxx_artifact_symbols`. A class whose vtable left too is a removed or
+   hidden class, not an RTTI loss, and is not counted. A real g++ pair with
+   neither headers nor build data pins it.
+
 Each slice follows "Finish the workflow": it is wired through `compare` and the
 rendered report, with stored-snapshot operands, before it is claimed.
