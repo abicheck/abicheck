@@ -389,3 +389,25 @@ def test_a_non_ascii_storage_digit_is_compared_not_raised(storage):
         ),
     )
     assert [c.kind for c in changes] == [TYPE_CHANGED]
+
+
+def test_an_unchanged_import_beside_a_moved_one_is_not_reported():
+    name = "__spirv_BuiltInGlobalInvocationId"
+    old = _row(_module(name, CROSS_WORKGROUP, builtin=28))
+    new = _row(_module(name, INPUT, builtin=28))
+    for row in (old, new):
+        row["imports"]["stable_global"] = "i32 storage=5"
+    changes = compare_image_global_linkage([old], [new])
+    assert [(c.kind, c.symbol) for c in changes] == [(CHANGED, name)]
+
+
+def test_a_non_opencl_module_yields_no_global_linkage():
+    image = bytearray(_module("__spirv_BuiltInSubgroupSize", INPUT, builtin=36))
+    # OpMemoryModel sits after the header (5 words) and four capabilities (8 words);
+    # its third word is the memory model: 2 = OpenCL, 1 = GLSL450.
+    struct.pack_into("<I", image, (5 + 8 + 2) * 4, 1)
+    assert read_global_linkage(bytes(image)) is None
+    assert (
+        read_global_linkage(_module("__spirv_BuiltInSubgroupSize", INPUT, builtin=36))
+        is not None
+    )
