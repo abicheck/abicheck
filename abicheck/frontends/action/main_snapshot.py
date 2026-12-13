@@ -434,6 +434,21 @@ def resolve_snapshot(
         run_id = str(run_ref.get("id", "")) if isinstance(run_ref, Mapping) else ""
         entry = by_id.get(run_id)
         if entry is None:
+            # The artifact API reports the producer's commit. A same-name
+            # build of a *different* commit says nothing about the base: it
+            # is recorded, but it is not evidence that an untrusted source
+            # built the base (the runs list was filtered by the base SHA).
+            # A matching or unreported SHA keeps the provenance refusal.
+            built = (
+                str(run_ref.get("head_sha") or "").lower()
+                if isinstance(run_ref, Mapping)
+                else ""
+            )
+            if built and built != expected.base_sha.lower():
+                rejected.append(
+                    f"{label}: other-commit: run {run_id or '?'} built {built[:7]}, not {expected.base_sha[:7]}"
+                )
+                continue
             saw_untrusted = True
             rejected.append(
                 f"{label}: unknown-producer: run {run_id or '?'} is not a run of {expected.workflow} at {expected.base_sha[:7]}"
