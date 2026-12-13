@@ -691,13 +691,13 @@ def apply_model_extension_facts(snap: Any) -> None:
             raise SnapshotError(
                 "snapshot's elf_rtti_access extension fact is unreadable"
             )
-        for attr, fact in _ELF_STORAGE_ALIAS_FACTS:
-            aliases = read_extension_fact(snap, fact)
+        for attr, alias_descriptor in _ELF_STORAGE_ALIAS_FACTS:
+            aliases = read_extension_fact(snap, alias_descriptor)
             if aliases.status is FactStatus.PRESENT:
                 setattr(elf, attr, aliases.value)
             elif aliases.status is not FactStatus.NOT_COLLECTED:
                 raise SnapshotError(
-                    f"snapshot's {fact.name} extension fact is unreadable"
+                    f"snapshot's {alias_descriptor.name} extension fact is unreadable"
                 )
         apply_sycl_elf_facts(elf, lambda f: read_extension_fact(snap, f))
     apply_vtt_entries_fact(snap)

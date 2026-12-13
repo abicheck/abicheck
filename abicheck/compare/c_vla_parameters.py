@@ -24,7 +24,9 @@ _BINARY_OPERATORS = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod)
 _UNARY_OPERATORS = (ast.UAdd, ast.USub)
 
 
-def _expression_key(node: ast.AST, names: dict[str, int], text: str) -> tuple | None:
+def _expression_key(
+    node: ast.AST, names: dict[str, int], text: str
+) -> tuple[object, ...] | None:
     if isinstance(node, ast.Name) and node.id in names:
         return ("parameter", names[node.id])
     if isinstance(node, ast.Constant) and type(node.value) is int:
@@ -40,7 +42,7 @@ def _expression_key(node: ast.AST, names: dict[str, int], text: str) -> tuple | 
     return None
 
 
-def _bound_expression(text: str, names: dict[str, int]) -> tuple | None:
+def _bound_expression(text: str, names: dict[str, int]) -> tuple[object, ...] | None:
     text = text.strip()
     if not _SIMPLE_C_EXPRESSION.fullmatch(text) or any(
         token in text for token in ("++", "--", "//", "/*", "**")
@@ -54,7 +56,7 @@ def _bound_expression(text: str, names: dict[str, int]) -> tuple | None:
         return None
 
 
-def _parameter_key(spelling: str, names: dict[str, int]) -> tuple | None:
+def _parameter_key(spelling: str, names: dict[str, int]) -> tuple[object, ...] | None:
     match = _GROUPED.fullmatch(spelling.strip()) or _POSTFIX.fullmatch(spelling.strip())
     if match is None:
         return None
