@@ -124,15 +124,10 @@ from .execution_cache_scoped import SharedScopedCache
 #: ``test_bare_marker_normalization_known_limitation_marker_text_in_path``
 #: rather than silently left unrecorded.
 #:
-#: ``anonymous\s+\w+`` (fresh evidence, real corpus): a real L5 graph node
-#: was observed spelled bare as ``"anonymous union at /abs/.../x.h:649:9"``
-#: -- a legitimate anonymous-tag vocabulary this regex's original
-#: ``lambda``/``unnamed <kind>`` alternation didn't cover, so the whole
-#: match failed and the checkout-dependent absolute path survived straight
-#: into the node id: two builds of the identical, unedited declaration
-#: produced two different ids, read downstream as a spurious
-#: ``declaration_renamed``.
-_CLOSURE_MARKER = r"lambda|unnamed(?:\s+\w+)?|anonymous\s+\w+"
+#: Clang and CastXML can omit the kind in a bare anonymous tag marker.
+#: Keep the header and coordinates even when the spelling is just
+#: "anonymous at /checkout/api.h:1:17".
+_CLOSURE_MARKER = r"lambda|unnamed(?:\s+\w+)?|anonymous(?:\s+\w+)?"
 _BARE_ANON_TYPE_LOCATION_RE = re.compile(
     rf"\b({_CLOSURE_MARKER})\s+at\s+"
     rf'((?:(?!(?:{_CLOSURE_MARKER})\s+at\s)[^"])*):(\d+):(\d+)\b'

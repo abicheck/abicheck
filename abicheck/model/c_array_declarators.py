@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Recognition of flexible arrays in C type spellings."""
+
+from __future__ import annotations
+
+import re
+
+from .execution_cache import memoized
+
+_FAM_TYPE_RE = re.compile(
+    r"^(?P<base>.+?)(?P<bound>\[\s*0?\s*\])(?:\s*\[\s*\d+\s*\])*$"
+)
+_GROUPED_POINTER_RE = re.compile(r"\(\s*[*&][^()]*\)\s*$")
+_ARRAY_OF_POINTERS_RE = re.compile(
+    r"^[^(\[\]]+\(\s*(?:\*\s*(?:(?:const|volatile|restrict)\b\s*)*)+"
+    r"(?P<bound>\[\s*0?\s*\])(?:\s*\[\s*\d+\s*\])*\s*\)\s*(?:\(|\[)"
+)
+
+
+@memoized(maxsize=4096)
+def is_flexible_array_member(spelling: str) -> bool:
+    """Recognize an incomplete outer array dimension, including GNU zero size."""
+    return _flexible_array_match(spelling) is not None
+
+
+@memoized(maxsize=4096)
+def _flexible_array_match(spelling: str) -> re.Match[str] | None:
+    match = _FAM_TYPE_RE.fullmatch(spelling)
+    if (
+        match
+        and "[" not in match["base"]
+        and not _GROUPED_POINTER_RE.search(match["base"])
+    ):
+        return match
+    # A C array of callbacks has its outer bound inside the pointer
+    # declarator, as in int (*[])(int) or int (*[0])(int).
+    return _ARRAY_OF_POINTERS_RE.match(spelling)
+
+
+def flexible_array_element_spelling(spelling: str) -> str | None:
+    match = _flexible_array_match(spelling)
+    if match is None:
+        return None
+    start, end = match.span("bound")
+    return spelling[:start].rstrip() + spelling[end:]

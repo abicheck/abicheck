@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ....model.cc_attributes import CLANG_X86_CALLING_CONVENTIONS
 from .ast_inner import ast_inner
 
 
@@ -155,6 +156,10 @@ def clang_contract_attributes(
                 token = f"{token}({','.join(arg_tokens)})"
             tokens.add(token)
 
+    conventions = {"ms_abi", "sysv_abi"}
+    target = (target_triple or "").split("-")
+    if target[0] == "x86_64" and "linux" in target:
+        conventions |= CLANG_X86_CALLING_CONVENTIONS
     type_obj = node.get("type")
     if isinstance(type_obj, dict):
         effective_type = type_obj.get("desugaredQualType")
@@ -162,7 +167,7 @@ def clang_contract_attributes(
             effective_type = type_obj.get("qualType")
         if isinstance(effective_type, str):
             qualifiers = _function_qualifiers(effective_type)
-            for spelling in ("ms_abi", "sysv_abi"):
+            for spelling in conventions:
                 if re.search(rf"__attribute__\s*\(\(\s*{spelling}\s*\)\)", qualifiers):
                     tokens.add(spelling)
 

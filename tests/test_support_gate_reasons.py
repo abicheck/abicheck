@@ -81,6 +81,16 @@ def _debug(snap: AbiSnapshot) -> bool:
 _PRECONDITIONS: tuple[tuple[str, Predicate], ...] = (
     ("missing ELF metadata", lambda o, n: o.elf is None or n.elf is None),
     (
+        "requires SysV AMD64 ELF evidence",
+        lambda o, n: any(
+            s.platform not in (None, "elf")
+            or s.elf is None
+            or s.elf.machine != "EM_X86_64"
+            or s.elf.elf_class != 64
+            for s in (o, n)
+        ),
+    ),
+    (
         "requires native CastXML source contracts on both sides",
         lambda o, n: (
             o.castxml_source_contracts is None or n.castxml_source_contracts is None
@@ -138,6 +148,19 @@ _PRECONDITIONS: tuple[tuple[str, Predicate], ...] = (
             ),
         )
         for i, side in enumerate(("old", "new"))
+    ),
+    *(
+        (
+            f"no --follow-deps dependency graph on the {side} side",
+            lambda o, n, i=i: (
+                (o, n)[i].dependency_info is None or not (o, n)[i].dependency_info.nodes
+            ),
+        )
+        for i, side in enumerate(("old", "new"))
+    ),
+    (
+        "incomplete baseline dependency closure",
+        lambda o, n: bool(o.dependency_info and o.dependency_info.unresolved),
     ),
     ("missing Mach-O metadata", lambda o, n: o.macho is None or n.macho is None),
     (

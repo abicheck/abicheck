@@ -21,10 +21,12 @@ from pathlib import Path
 
 import pytest
 
-from abicheck.compare.abi_equivalent_retype import _comparable_equal
+from abicheck.compare.abi_equivalent_retype import _Index
 from abicheck.compare.fact_comparison import compare_facts
 from abicheck.dumper import dump
 from abicheck.model.abi_fundamental import AbiFundamental, Indirection
+from abicheck.model.fact import Fact
+from abicheck.model.snapshot import AbiSnapshot
 
 pytestmark = [
     pytest.mark.integration,
@@ -91,24 +93,25 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
 
 def _dumped_facts(
     backend: str, built: tuple[Path, Path]
-) -> dict[str, AbiFundamental | None]:
+) -> tuple[AbiSnapshot, dict[str, Fact[AbiFundamental] | None]]:
     header, lib = built
     compiler = _clangxx() if backend == "clang" else _gxx()
     snap = dump(lib, headers=[header], header_backend=backend, compiler=compiler)
     record = next(r for r in snap.declarations.types if r.name == "G")
-    return {field.name: field.type_abi_fact for field in record.fields}
+    return snap, {field.name: field.type_abi_fact for field in record.fields}
 
 
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 def test_each_member_reports_its_c_plus_plus_indirection(
     backend: str, built: tuple[Path, Path]
 ) -> None:
-    facts = _dumped_facts(backend, built)
+    _, facts = _dumped_facts(backend, built)
     for name, (ctype, expected) in _FIELDS.items():
         fact = facts[name]
         assert fact is not None and fact.is_present, (
             f"{backend}: no fact for {name} ({ctype})"
         )
+        assert fact.value is not None
         assert fact.value.indirection is expected, f"{backend}: {name} ({ctype})"
 
 
@@ -116,19 +119,23 @@ def test_each_member_reports_its_c_plus_plus_indirection(
 def test_equal_dumped_indirect_facts_are_never_equivalent(
     backend: str, built: tuple[Path, Path]
 ) -> None:
-    facts = _dumped_facts(backend, built)
+    snap, facts = _dumped_facts(backend, built)
+    index = _Index(snap, snap)
     for name, (_, expected) in _FIELDS.items():
         fact = facts[name]
         assert fact is not None
         comparison = compare_facts(fact, fact, fact)
-        assert _comparable_equal(comparison) is (expected is Indirection.NONE), name
+        assert index.equal(comparison, None, None) is (expected is Indirection.NONE), (
+            name
+        )
 
 
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 def test_a_scalar_with_equal_dumped_facts_stays_equivalent(
     backend: str, built: tuple[Path, Path]
 ) -> None:
-    facts = _dumped_facts(backend, built)
+    snap, facts = _dumped_facts(backend, built)
+    index = _Index(snap, snap)
     fact = facts["scalar_long"]
     assert fact is not None
-    assert _comparable_equal(compare_facts(fact, fact, fact)) is True
+    assert index.equal(compare_facts(fact, fact, fact), "long", "long") is True

@@ -337,6 +337,53 @@ class ElfMetadata:
         default=None, kw_only=True, metadata={"wire": False}
     )
 
+    # Non-weak version requirements read from .gnu.version_r. The dependency
+    # walker persists the results of checking these against resolved providers.
+    strong_version_needs: set[tuple[str, str]] = field(
+        default_factory=set,
+        kw_only=True,
+        compare=False,
+        metadata={"wire": False, "capture_only": True},
+    )
+
+    # GNU Vernaux's hidden bit governs unversioned fallbacks at load time.
+    # It is separate from the matching dynamic symbol's VERSYM bit.
+    version_need_hidden: dict[tuple[str, str], bool] = field(
+        default_factory=dict,
+        kw_only=True,
+        compare=False,
+        metadata={"wire": False, "capture_only": True},
+    )
+
+    # Unversioned public objects sharing one address in this ELF. The group
+    # contains only names, so relocating a complete group preserves the fact.
+    # None means no dynamic storage observation was captured.
+    object_alias_groups: tuple[tuple[str, ...], ...] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
+    # Groups containing a public weak definition, with any strong peers.
+    # Older snapshots never observed weak aliases.
+    weak_object_alias_groups: tuple[tuple[str, ...], ...] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
+    # Groups keyed by the exact loader name and version, regardless of the
+    # default selector. Absence means that only unversioned aliases may be known.
+    versioned_object_alias_groups: tuple[tuple[str, ...], ...] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
+    # TLS offsets identify storage within each thread's instance of this DSO.
+    tls_alias_groups: tuple[tuple[str, ...], ...] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
+    # Transient indexes into symbols. Resolved after GNU version correlation.
+    _object_alias_ordinals: tuple[tuple[int, ...], ...] | None = field(
+        default=None, init=False, compare=False, repr=False, metadata={"wire": False}
+    )
+
     def __post_init__(self) -> None:
         self.dynamic_flags, self.dynamic_flags_fact = bridge_legacy_and_fact(
             self.dynamic_flags, self.dynamic_flags_fact, None, None

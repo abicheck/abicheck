@@ -15,14 +15,14 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **474**
-- Kinds with at least one real source: **275**
+- Total kinds: **476**
+- Kinds with at least one real source: **277**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
-- Kinds per source: catalog 161, field_shapes 11, integration 179
+- Kinds per source: catalog 161, field_shapes 11, integration 181
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
-| L0 | 150 | 58 |
+| L0 | 152 | 58 |
 | L1 | 70 | 7 |
 | L2 | 93 | 36 |
 | L3 | 16 | 5 |
@@ -87,6 +87,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `elf_machine_changed` | BREAKING | 0 | 0 | 1 |
 | `elf_osabi_changed` | RISK | 0 | 0 | 0 |
 | `executable_stack_removed` | COMPATIBLE | 2 | 0 | 0 |
+| `exported_object_alias_changed` | BREAKING | 0 | 0 | 1 |
 | `exported_object_alignment_reduced` | RISK | 0 | 0 | 6 |
 | `fortran_module_generic_members_changed` | RISK | 0 | 0 | 1 |
 | `fortran_module_name_added` | COMPATIBLE | 0 | 0 | 1 |
@@ -149,6 +150,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `rtti_inheritance_changed` | BREAKING | 0 | 0 | 2 |
 | `runpath_changed` | COMPATIBLE | 2 | 0 | 0 |
 | `runtime_floor_raised` | RISK | 1 | 0 | 3 |
+| `runtime_needed_unresolved` | RISK | 0 | 0 | 1 |
 | `runtime_symbol_provider_changed` | RISK | 0 | 0 | 0 |
 | `runtime_weak_resolution_changed` | RISK | 0 | 0 | 0 |
 | `sanitizer_runtime_required` | BREAKING | 0 | 0 | 5 |

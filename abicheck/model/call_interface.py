@@ -77,6 +77,9 @@ __all__ = [
 
 #: The one ABI this module models (ELF64 x86-64, not x32).
 SYSV_AMD64 = "sysv_amd64"
+CLANG_VECTOR_RETURN_WIDTH_PREFIX = "clang_sysv_vector_return_register_bytes:"
+CLANG_SYSV_UNION_ARGUMENT_PREFIX = "clang_sysv_union_arguments:"
+CLANG_SYSV_UNION_RESULT_PREFIX = "clang_sysv_union_result:"
 
 #: Registers per class. Beyond them arguments go on the stack, which is not
 #: modelled.

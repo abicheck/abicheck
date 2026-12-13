@@ -15,6 +15,7 @@ from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.declarations import Function, Param, Variable
+from abicheck.model.elf_facts import ElfMetadata
 from abicheck.model.entities import RecordType, TypeField
 from abicheck.model.fact import Fact
 
@@ -280,3 +281,25 @@ def test_pointer_to_renamed_record_is_refined_only_for_a_pure_rename(
             [change], _snap(types=old_types), _snap(types=new_types)
         )
         assert (out.kind is _RETYPED) is refined, (kind, old_t, new_t)
+
+
+@pytest.mark.parametrize(
+    ("new_type", "new_encoding", "expected"),
+    [
+        ("double", FundamentalEncoding.FLOAT, ChangeKind.FUNC_PARAMS_CHANGED),
+        ("_Decimal64", FundamentalEncoding.DECIMAL_FLOAT, _RETYPED),
+    ],
+)
+def test_legacy_gcc_decimal_argument(new_type, new_encoding, expected) -> None:
+    legacy = AbiFundamental(FundamentalEncoding.FLOAT, 8, 8)
+    current = AbiFundamental(new_encoding, 8, 8)
+    old = _snap(functions=[_fn("amount", _param("LegacyAmount", legacy))])
+    new = _snap(functions=[_fn("amount", _param(new_type, current))])
+    old.declarations.typedefs["LegacyAmount"] = "_Decimal64"
+    for snapshot in (old, new):
+        snapshot.language_profile = "c"
+        snapshot.ast_producer = "gcc-experimental"
+        snapshot.elf = ElfMetadata(machine="EM_X86_64", elf_class=64)
+    change = _change(ChangeKind.FUNC_PARAMS_CHANGED, "amount", "LegacyAmount", new_type)
+    (out,) = refine_abi_equivalent_retypes([change], old, new)
+    assert out.kind is expected

@@ -30,6 +30,7 @@ from typing import Any, TypedDict
 
 from abicheck.model import Fact
 from abicheck.model.abi_fundamental import AbiFundamental
+from abicheck.model.c_typeof import builtin_typeof_spelling
 from abicheck.model.identity_literals import quoted_literal_spans
 from abicheck.model.return_evidence import CLANG_CONTEXTUAL_RETURN
 
@@ -37,6 +38,9 @@ from ...builtin_abi import BuiltinAbi, builtin_type_fact
 from .ast_inner import ast_inner
 from .context import qualtype_desugared
 from .type_identity import TypeIdentityIndex
+
+C_TYPEOF_RETURN_KEY = "_abicheck_c_typeof_return"
+C_TYPEOF_RETURN_BASE_KEY = "_abicheck_c_typeof_return_base"
 
 __all__ = ["return_type", "trailing_return_arrow_end", "typedef_return_fact"]
 
@@ -131,7 +135,9 @@ def _top_level_paren_spans(s: str) -> list[tuple[int, int]]:
 
 _EXCEPTION_SPEC_KEYWORD_RE = re.compile(r"\b(?:noexcept|throw|__attribute__)\s*$")
 _LEADING_EXCEPTION_SPEC_RE = re.compile(r"^\s*\b(?:noexcept|throw)\b")
-_DECLTYPE_OPERAND_RE = re.compile(r"\bdecltype\s*$")
+_TYPE_OPERATOR_OPERAND_RE = re.compile(
+    r"\b(?:decltype|typeof|typeof_unqual|__typeof|__typeof__|__typeof_unqual__)\s*$"
+)
 
 
 def trailing_return_arrow_end(s: str) -> int | None:
@@ -229,7 +235,7 @@ def _is_spiral_wrapper_prefix(interior: str, leading: str) -> bool:
     # prefix reveals the group is an operand (Codex review, PR #943, on a
     # later round, the address-of sibling of the dereferenced-cast case
     # already closed below).
-    if _DECLTYPE_OPERAND_RE.search(leading):
+    if _TYPE_OPERATOR_OPERAND_RE.search(leading):
         return False
     spans = _top_level_paren_spans(interior)
     if not spans:
@@ -441,7 +447,8 @@ def return_type(qualtype: str) -> str:
         if not _EXCEPTION_SPEC_KEYWORD_RE.search(qualtype[:start]):
             real_start = start
             break
-    return qualtype[:real_start].strip()
+    spelling = qualtype[:real_start].strip()
+    return builtin_typeof_spelling(spelling) or spelling
 
 
 def typedef_return_fact(
@@ -537,7 +544,11 @@ def return_type_facts(
     identity index to answer it.
     """
     contextual = _contextual_template_return(node, ret_type)
-    desugared = contextual or return_type(qualtype_desugared(node))
+    desugared = (
+        contextual
+        or node.get(C_TYPEOF_RETURN_KEY)
+        or return_type(qualtype_desugared(node))
+    )
     return ReturnTypeFacts(
         return_type_identities_fact=Fact.present(
             (contextual,), producer=CLANG_CONTEXTUAL_RETURN

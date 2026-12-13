@@ -484,7 +484,7 @@ def _same_anonymous_member_type(old_type: str, new_type: str) -> bool:
 
 @memoized(maxsize=65536)
 def _field_type_genuinely_changed(
-    old_type: str, new_type: str, *, cv_facts_reliable: bool
+    old_type: str, new_type: str, *, cv_facts_reliable: bool = True
 ) -> bool:
     """True when a struct/union field's type spelling differs in a way that
     should be reported as a field *type* change.

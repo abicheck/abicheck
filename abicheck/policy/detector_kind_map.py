@@ -110,6 +110,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "elf_osabi_changed",
                 "executable_stack",
                 "executable_stack_removed",
+                "exported_object_alias_changed",
                 "exported_object_alignment_reduced",
                 "fortify_source_weakened",
                 "func_visibility_protected_changed",
@@ -301,7 +302,14 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "glibcxx_dual_abi_selection": frozenset(
             {"glibcxx_dual_abi_changed", "toolchain_flag_drift"}
         ),
-        "imported_symbols_unprovided": frozenset({"imported_symbol_unprovided"}),
+        "header_char_signedness": frozenset({"char_signedness_changed"}),
+        "imported_symbols_unprovided": frozenset(
+            {
+                "imported_symbol_unprovided",
+                "runtime_symbol_provider_changed",
+                "runtime_weak_resolution_changed",
+            }
+        ),
         "inline_namespace": frozenset({"inline_namespace_moved"}),
         "integer_model": frozenset({"integer_model_changed"}),
         "kabi": frozenset(
@@ -347,7 +355,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "var_visibility_changed",
             }
         ),
-        "long_double": frozenset({"long_double_abi_changed"}),
+        "long_double": frozenset(
+            {"long_double_abi_changed", "type_field_type_changed", "var_type_changed"}
+        ),
         "macho": frozenset(
             {
                 "compat_version_changed",
@@ -446,6 +456,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "reserved_fields": frozenset({"used_reserved_field"}),
+        "runtime_needed_unresolved": frozenset({"runtime_needed_unresolved"}),
         "runtime_requirements": frozenset({"sanitizer_runtime_required"}),
         "standalone_spirv": frozenset(
             {
@@ -690,8 +701,6 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "public_virtual_dispatch_set_changed",
         "rtti_for_internal_type",
         "rtti_mode_changed",
-        "runtime_symbol_provider_changed",
-        "runtime_weak_resolution_changed",
         "sanitizer_mode_changed",
         "serialization_tag_changed",
         "soname_bump_recommended",

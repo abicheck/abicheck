@@ -44,6 +44,7 @@ from __future__ import annotations
 import json
 from xml.etree.ElementTree import Element
 
+from ....model.abi_fundamental import FundamentalEncoding
 from ....model.header_spelling import SpellingChoice
 from ....model.header_surface_inputs import (
     CxxFileEvidence,
@@ -124,6 +125,7 @@ class CastxmlParserContext:
         #: the header parse used (``abi_fundamental.probe_plain_char_unsigned``);
         #: None when unprobed, which leaves every plain ``char`` without a fact.
         self.plain_char_unsigned: bool | None = None
+        self.sysv_long_double_encoding: FundamentalEncoding | None = None
         #: ``FunctionType`` node id -> calling-convention name clang spells on
         #: the declaration reaching it (``ms_abi``); castxml drops it from the
         #: XML (``function_type_cc``). Empty when no convention was joined.

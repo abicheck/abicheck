@@ -80,6 +80,7 @@ EXTRACTOR_ROOT_GLOBS: tuple[str, ...] = (
 #: ``-H`` directory expansion decides which headers are parsed and in what order.
 EXTRACTOR_EXTRA_FILES: tuple[str, ...] = (
     "model/arithmetic_type_spellings.py",
+    "model/c_typeof.py",
     "header_utils.py",
     # The native GCC plugin's source: it decides which facts that backend
     # records, as much as the Python projection does.
@@ -177,6 +178,13 @@ SOURCE_TIER_FILES: tuple[str, ...] = (
 #: Resolver-named modules that do not decide resolver semantics, each with the
 #: reason a reviewer can check against the file.
 RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
+    "abicheck/compare/elf_storage_aliases.py": (
+        "compares recorded ELF object-alias groups; derives no snapshot fact or graph"
+    ),
+    "abicheck/storage/elf_object_alias_fact.py": (
+        "wire codec for ELF object-alias groups the extractor already recorded; "
+        "resolves nothing"
+    ),
     "abicheck/buildsource/export_resolution.py": (
         "compare-time accounting of exports against the contract already "
         "resolved; derives no snapshot fact or graph"

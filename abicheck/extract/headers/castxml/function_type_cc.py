@@ -12,11 +12,9 @@ convention decides the argument registers: ``%rcx`` against ``%rdi``).
 
 The clang AST of the same header keeps the convention: its ``qualType`` of
 the declaration ends in ``__attribute__((ms_abi))``. This module keys each
-castxml ``FunctionType`` node by the declaration that reaches it -- a field
-(``field:``), a typedef (``typedef:``) or a parameter (``param:``), in the
-same key grammar :mod:`.vector_spellings` uses -- and reads the matching
-convention from the clang declaration. The mapping is node id -> convention
-name and is carried on the parsed root, exactly like the vector spellings.
+castxml ``FunctionType`` node by a declaration that reaches it, such as a
+field, typedef, parameter, return, or variable. The mapping is node id ->
+convention name and is carried on the parsed root, like the vector spellings.
 
 A pointer reached through a typedef is keyed by the typedef: its convention
 is read from the typedef's own qualType, so the parameter that names the typedef
@@ -68,6 +66,16 @@ _DECLARATOR_WRAPPERS = frozenset(
     }
 )
 
+_CLANG_METHOD_KINDS = frozenset(
+    {
+        "CXXMethodDecl",
+        "CXXConstructorDecl",
+        "CXXDestructorDecl",
+        "CXXConversionDecl",
+        "BlockDecl",
+    }
+)
+
 #: A declaration qualType's trailing ``__attribute__((name))`` -- the
 #: attribute clang prints after the function type it applies to.
 _TRAILING_ATTRIBUTE = re.compile(
@@ -113,7 +121,8 @@ def castxml_function_type_keys(root: Element) -> dict[str, str]:
     """castxml ``FunctionType`` node id -> the key of the declaration reaching it.
 
     Keys use the grammar of :func:`.vector_spellings.clang_vector_spellings`:
-    ``typedef:<name>``, ``field:<scope>::<name>`` and ``param:<function>#<index>``.
+    Variable keys use the qualified declaration name because CastXML may
+    synthesize a mangling even for a variable declared with C linkage.
     """
     index: dict[str, Element] = {el.get("id", ""): el for el in root.iter()}
     keyed: dict[str, str] = {}
@@ -122,11 +131,17 @@ def castxml_function_type_keys(root: Element) -> dict[str, str]:
             target = _function_type_id(index, el.get("type", ""))
             if target:
                 keyed.setdefault(target, f"typedef:{el.get('name')}")
-        elif el.tag == "Field" and el.get("name"):
+        elif el.tag in {"Field", "Variable"} and el.get("name"):
             target = _function_type_id(index, el.get("type", ""))
             if target:
                 scope = _castxml_scope(el, index)
-                keyed.setdefault(target, f"field:{scope}::{el.get('name')}")
+                if el.tag == "Field":
+                    key = f"field:{scope}::{el.get('name')}"
+                else:
+                    name = el.get("name") or ""
+                    qualified = f"{scope}::{name}" if scope else name
+                    key = f"variable:{qualified}"
+                keyed.setdefault(target, key)
         elif el.tag == "Function":
             fn_key = _castxml_function_key(el, index)
             arguments = [child for child in el if child.tag == "Argument"]
@@ -182,7 +197,7 @@ def has_function_type_nodes(root: Element) -> bool:
     """Whether a declaration in *root* reaches a ``FunctionType`` node.
 
     The gate for the clang pass: a header with no function-type declaration
-    (no callback field, typedef or parameter) never needs the clang AST.
+    never needs the clang AST.
     """
     return bool(castxml_function_type_keys(root))
 
@@ -214,20 +229,21 @@ def _record_function(
 def _record_declaration(
     node: dict[str, Any], scope: list[str], function: str | None, out: dict[str, str]
 ) -> None:
-    """Key a typedef's or a member field's own trailing convention."""
+    """Key a typedef's, field's or non-local variable's trailing convention."""
     kind, name = node.get("kind"), node.get("name") or ""
-    if not name or kind not in ("TypedefDecl", "FieldDecl"):
+    if not name or kind not in ("TypedefDecl", "FieldDecl", "VarDecl"):
         return
-    if kind == "FieldDecl" and function is not None:
+    if kind in ("FieldDecl", "VarDecl") and function is not None:
         return
     cc = trailing_calling_convention((node.get("type") or {}).get("qualType", ""))
     if cc is None:
         return
-    key = (
-        f"typedef:{name}"
-        if kind == "TypedefDecl"
-        else f"field:{_clang_qualified(scope, '')}::{name}"
-    )
+    if kind == "VarDecl":
+        key = f"variable:{_clang_qualified(scope, name)}"
+    elif kind == "FieldDecl":
+        key = f"field:{_clang_qualified(scope, '')}::{name}"
+    else:
+        key = f"typedef:{name}"
     out.setdefault(key, cc)
 
 
@@ -251,9 +267,12 @@ def clang_function_type_cc(clang_root: dict[str, Any]) -> dict[str, str]:
         if kind == "FunctionDecl" and name:
             walk(ast_inner(node), scope, _record_function(node, scope, out))
             return
+        if kind in _CLANG_METHOD_KINDS:
+            walk(ast_inner(node), scope, name)
+            return
         _record_declaration(node, scope, function, out)
         if kind in ("NamespaceDecl", "RecordDecl", "CXXRecordDecl") and name:
-            walk(ast_inner(node), [*scope, name], None)
+            walk(ast_inner(node), [*scope, name], function)
             return
         walk(ast_inner(node), scope, function)
 

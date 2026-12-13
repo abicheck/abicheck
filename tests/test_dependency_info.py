@@ -22,7 +22,6 @@ through a CLI path that needs a real ELF and a real dependency graph.
 
 from __future__ import annotations
 
-import types
 from pathlib import Path
 
 import pytest
@@ -32,54 +31,79 @@ from abicheck.dependency_info import (
     populate_dependency_info,
     populate_pair_dependency_info,
 )
+from abicheck.errors import SnapshotError
 from abicheck.model import AbiSnapshot
 from abicheck.service import CompareRequest, InputSpec
+from abicheck.storage.snapshot_codec import SCHEMA_VERSION, decode_snapshot
+from abicheck.workflows.elf_dependency_resolver import DependencyGraph, ResolvedDSO
 
 
-class _FakeGraph:
-    """Minimal stand-in for resolver.resolve_dependencies' return value."""
+def test_snapshot_rejects_malformed_version_import_rows() -> None:
+    with pytest.raises(SnapshotError, match=r"dependency_info\.version_imports"):
+        decode_snapshot(
+            {
+                "schema_version": SCHEMA_VERSION,
+                "library": "liba.so",
+                "version": "1",
+                "dependency_info": {"version_imports": [None]},
+            }
+        )
 
-    def __init__(self):
-        self.nodes = {
-            "libb": types.SimpleNamespace(
+
+def _dependency_graph() -> DependencyGraph:
+    return DependencyGraph(
+        root="liba.so.1",
+        nodes={
+            "libb.so.1": ResolvedDSO(
                 path=Path("/usr/lib/libb.so.1"),
                 soname="libb.so.1",
                 needed=["libc.so.6"],
+                rpath="",
+                runpath="",
                 depth=1,
                 resolution_reason="needed",
             ),
-            "liba": types.SimpleNamespace(
+            "liba.so.1": ResolvedDSO(
                 path=Path("/usr/lib/liba.so.1"),
                 soname="liba.so.1",
                 needed=[],
+                rpath="",
+                runpath="",
                 depth=0,
                 resolution_reason="root",
             ),
-        }
-        self.edges = [("liba.so.1", "libb.so.1")]
-        self.unresolved = [("liba.so.1", "libmissing.so.2")]
+        },
+        edges=[("liba.so.1", "libb.so.1")],
+        unresolved=[("liba.so.1", "libmissing.so.2")],
+    )
 
 
 def _stub_resolution(monkeypatch, *, missing_symbol: bool = True):
     from abicheck import binder
     from abicheck.workflows import elf_dependency_resolver as resolver
 
-    monkeypatch.setattr(resolver, "resolve_dependencies", lambda *a, **k: _FakeGraph())
+    monkeypatch.setattr(
+        resolver, "resolve_dependencies", lambda *a, **k: _dependency_graph()
+    )
     bindings = [
-        types.SimpleNamespace(
+        binder.SymbolBinding(
             consumer="liba.so.1",
             symbol="ok",
-            version=None,
+            version="",
+            provider="libb.so.1",
             status=binder.BindingStatus.RESOLVED_OK,
+            explanation="provided",
         )
     ]
     if missing_symbol:
         bindings.append(
-            types.SimpleNamespace(
+            binder.SymbolBinding(
                 consumer="liba.so.1",
                 symbol="gone",
                 version="V1",
+                provider=None,
                 status=binder.BindingStatus.MISSING,
+                explanation="missing",
             )
         )
     monkeypatch.setattr(binder, "compute_bindings", lambda graph: bindings)
@@ -132,7 +156,7 @@ class TestPopulateDependencyInfo:
                     "ld_library_path": ld_library_path,
                 }
             )
-            return _FakeGraph()
+            return _dependency_graph()
 
         monkeypatch.setattr(resolver, "resolve_dependencies", _spy)
         monkeypatch.setattr(binder, "compute_bindings", lambda graph: [])
@@ -156,7 +180,7 @@ class TestPopulateDependencyInfo:
 
         def _spy(so_path, *, search_paths=None, **kwargs):
             captured["search_paths"] = search_paths
-            return _FakeGraph()
+            return _dependency_graph()
 
         monkeypatch.setattr(resolver, "resolve_dependencies", _spy)
         monkeypatch.setattr(binder, "compute_bindings", lambda graph: [])

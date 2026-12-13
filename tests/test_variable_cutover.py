@@ -132,6 +132,29 @@ def _run(old: AbiSnapshot, new: AbiSnapshot) -> list[ChangeKind]:
     return [c.kind for c in got]
 
 
+@pytest.mark.parametrize(
+    ("new_target", "options", "is_break"),
+    [
+        ("x86_64-linux-gnu", (), False),
+        ("x86_64-linux-gnu", ("-mabi=ms",), True),
+        (None, (), True),
+        ("x86_64-pc-windows-msvc", (), True),
+    ],
+)
+def test_explicit_callback_default_requires_target_and_options(
+    new_target: str | None, options: tuple[str, ...], is_break: bool
+) -> None:
+    implicit = "int (*)(int)"
+    explicit = f"{implicit} __attribute__((sysv_abi))"
+    old = _snap([_var(implicit)], with_ir=True)
+    new = _snap([_var(explicit)], with_ir=True)
+    old.ast_toolchain = {"target_triple_effective": "x86_64-linux-gnu"}
+    new.ast_toolchain = {"target_triple_effective": new_target} if new_target else None
+    new.ast_compile_args = options
+    kinds = {change.kind for change in compare(old, new).changes}
+    assert (ChangeKind.VAR_TYPE_CHANGED in kinds) is is_break
+
+
 @settings(max_examples=400, deadline=None)
 @given(
     old_t=_SPELLINGS,

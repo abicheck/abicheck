@@ -27,6 +27,7 @@ import shutil
 import time
 from pathlib import Path
 from typing import Any
+from xml.etree.ElementTree import Element
 
 import pytest
 
@@ -3788,7 +3789,7 @@ def test_header_ast_parser_clang_branch_records_msvc_abi_dialect(
 
 
 def test_header_ast_parser_castxml_branch(monkeypatch: pytest.MonkeyPatch) -> None:
-    sentinel = object()
+    sentinel = Element("CastXML")
     parser_cls = dumper._CastxmlParser
     parser_sentinel = parser_cls.__new__(parser_cls)
     monkeypatch.setattr(cxb, "castxml_dump", lambda *a, **k: sentinel)
@@ -3820,7 +3821,7 @@ def test_header_ast_parser_castxml_branch_records_abi_dialect(
     # _resolve_compiler_binary(...) already resolves (host_cc, cc_id) -- this
     # pins that cc_id reaches ast_toolchain["abi_dialect"] instead of being
     # discarded as `_`.
-    sentinel = object()
+    sentinel = Element("CastXML")
     parser_cls = dumper._CastxmlParser
     parser_sentinel = parser_cls.__new__(parser_cls)
     monkeypatch.setattr(cxb, "castxml_dump", lambda *a, **k: sentinel)
@@ -3852,7 +3853,7 @@ def test_header_ast_parser_castxml_branch_records_the_force_cpp_aware_compiler(
     must record *that* resolved identity, not a re-derivation from the
     caller's original, unresolved ``"c++"`` (which would record g++'s
     identity even though castxml actually ran gcc)."""
-    sentinel = object()
+    sentinel = Element("CastXML")
     parser_cls = dumper._CastxmlParser
     parser_sentinel = parser_cls.__new__(parser_cls)
 
@@ -3891,7 +3892,7 @@ def test_header_ast_parser_castxml_branch_records_the_force_cpp_aware_compiler(
 def test_header_ast_parser_castxml_branch_records_msvc_abi_dialect(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    sentinel = object()
+    sentinel = Element("CastXML")
     parser_cls = dumper._CastxmlParser
     parser_sentinel = parser_cls.__new__(parser_cls)
     monkeypatch.setattr(cxb, "castxml_dump", lambda *a, **k: sentinel)
@@ -3918,7 +3919,7 @@ def test_header_ast_parser_castxml_branch_records_msvc_abi_dialect(
 def test_header_ast_parser_stamps_castxml_supported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    sentinel = object()
+    sentinel = Element("CastXML")
     parser_cls = dumper._CastxmlParser
     parser_sentinel = parser_cls.__new__(parser_cls)
     monkeypatch.setattr(cxb, "castxml_dump", lambda *a, **k: sentinel)
@@ -3956,7 +3957,7 @@ def test_header_ast_parser_stamps_castxml_unsupported(
 ) -> None:
     parser_cls = dumper._CastxmlParser
     parser_sentinel = parser_cls.__new__(parser_cls)
-    monkeypatch.setattr(cxb, "castxml_dump", lambda *a, **k: object())
+    monkeypatch.setattr(cxb, "castxml_dump", lambda *a, **k: Element("CastXML"))
     monkeypatch.setattr(cxb, "_CastxmlParser", lambda *a, **k: parser_sentinel)
     monkeypatch.setattr(
         dumper_toolchain,
@@ -4225,15 +4226,14 @@ def test_clang_header_dump_streams_stdout_to_file_not_memory(
     monkeypatch.setattr(
         clang_backend, "_cache_path", lambda *a, **k: tmp_path / "c.json"
     )
-    # Isolate the single clang AST-dump call from the (also run_bounded-based,
-    # Codex review follow-up) system-include probe — otherwise its capture_
-    # output=True call leaks into `seen` alongside the AST-dump call's kwargs.
     monkeypatch.setenv("ABICHECK_AUTO_SYSTEM_INCLUDES", "0")
     seen: dict[str, object] = {}
 
     def _run(cmd, **kwargs):
-        seen.update(kwargs)
-        _write_stdout_file(kwargs, '{"kind": "TranslationUnitDecl", "inner": []}')
+        # Target and layout probes use the same subprocess runner.
+        if "-ast-dump=json" in cmd:
+            seen.update(kwargs)
+            _write_stdout_file(kwargs, '{"kind": "TranslationUnitDecl", "inner": []}')
         return _fake_proc()
 
     monkeypatch.setattr(dumper_clang_errors.deadline, "run_bounded", _run)

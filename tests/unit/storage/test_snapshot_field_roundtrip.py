@@ -23,7 +23,7 @@ picked. ``ownership_fact`` is enumerated like any other field, inside an
 non-``PRESENT`` status is its own case as well.
 
 Fields the encoder does not persist by design (the ``_``-prefixed lookup
-caches and the ``snapshot_encode._SNAPSHOT_SKIP_FIELDS`` owners) are imported
+caches, capture-only extraction facts and the ``snapshot_encode._SNAPSHOT_SKIP_FIELDS`` owners) are imported
 from the encoder rather than hard-coded, and are not enumerated.
 
 Known lossy cases live in :data:`KNOWN_LOSSY`, keyed by field id
@@ -276,9 +276,20 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
     hints = _hints(cls)
     out: dict[str, Any] = {}
     for f in dataclasses.fields(cls):
-        if f.init and not f.name.startswith("_") and f.name not in _STR_DOMAINS:
+        if (
+            f.init
+            and not f.name.startswith("_")
+            and f.name not in _STR_DOMAINS
+            and not f.metadata.get("capture_only")
+        ):
             if f.name in {
                 "rtti_access",
+                "version_imports",
+                "unversioned_imports",
+                "object_alias_groups",
+                "tls_alias_groups",
+                "weak_object_alias_groups",
+                "versioned_object_alias_groups",
                 "sycl_entry_points",
                 "sycl_global_linkage",
                 "sycl_images",
@@ -318,6 +329,32 @@ def _default_of(f: dataclasses.Field[Any]) -> Any:
 def _nondefault_value(cls: type, fname: str) -> Any:
     f = next(x for x in dataclasses.fields(cls) if x.name == fname)
     avoid = _default_of(f)
+    if fname == "versioned_object_alias_groups":
+        return (("mirror@ALIAS_1", "primary"),)
+    if fname in {"object_alias_groups", "weak_object_alias_groups", "tls_alias_groups"}:
+        return (("mirror", "primary"),)
+    if fname == "version_imports":
+        return [
+            {
+                "consumer": "libbridge.so",
+                "provider": "libdependency.so",
+                "version": "DEPENDENCY_1",
+                "symbol": "entry",
+                "status": "provided",
+                "symbol_status": "provided",
+                "binding": "strong",
+            }
+        ]
+    if fname == "unversioned_imports":
+        return [
+            {
+                "consumer": "libbridge.so",
+                "provider": "libdependency.so",
+                "symbol": "entry",
+                "status": "provided",
+                "binding": "weak",
+            }
+        ]
     if fname == "sycl_images":
         return [{"section": "spir64", "target": "spir64", "format": "SPIR-V"}]
     if fname == "sycl_entry_points":
@@ -441,7 +478,7 @@ def _edges_from(cls: type) -> list[_Edge]:
     if cls is AbiSnapshot:
         out.append((cls, _DECLARATIONS, (), Declarations))
     for f in dataclasses.fields(cls):
-        if f.name.startswith("_"):
+        if f.name.startswith("_") or f.metadata.get("capture_only"):
             continue
         if cls is AbiSnapshot and f.name in _SNAPSHOT_SKIP_FIELDS:
             continue
@@ -472,7 +509,7 @@ def _enumerated_fields() -> list[tuple[type, str]]:
     out: list[tuple[type, str]] = []
     for cls in _PATHS:
         for f in dataclasses.fields(cls):
-            if not f.init or f.name.startswith("_"):
+            if not f.init or f.name.startswith("_") or f.metadata.get("capture_only"):
                 continue
             if cls is AbiSnapshot and f.name in _SNAPSHOT_SKIP_FIELDS:
                 continue

@@ -59,6 +59,12 @@ from .debug_extension_values import (
     char_encodings as _char_encodings,
     stack_protector_census as _stack_protector_census,
 )
+from .elf_object_alias_fact import (
+    ELF_OBJECT_ALIAS_GROUPS,
+    ELF_TLS_ALIAS_GROUPS,
+    ELF_VERSIONED_OBJECT_ALIAS_GROUPS,
+    ELF_WEAK_OBJECT_ALIAS_GROUPS,
+)
 from .extension_fact_types import ExtensionFact, ExtensionFactRegistry, ReaderSemantics
 from .fact_payload_validation import validated_str_map
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
@@ -95,6 +101,10 @@ __all__ = [
     "MACHO_OBJECT_SIZES",
     "ELF_RTTI_ACCESS",
     "ELF_VTT_ENTRIES",
+    "ELF_OBJECT_ALIAS_GROUPS",
+    "ELF_WEAK_OBJECT_ALIAS_GROUPS",
+    "ELF_VERSIONED_OBJECT_ALIAS_GROUPS",
+    "ELF_TLS_ALIAS_GROUPS",
     "FINAL_MEMBER_FUNCTIONS",
     "RECORD_CALL_TRAITS",
     "RESOLVED_PACK_INDEX_PARAMETERS",
@@ -761,6 +771,10 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CLASS_TEMPLATE_MIN_ARGS,
         CLASS_TEMPLATE_DEFINED,
         ELF_RTTI_ACCESS,
+        ELF_OBJECT_ALIAS_GROUPS,
+        ELF_WEAK_OBJECT_ALIAS_GROUPS,
+        ELF_VERSIONED_OBJECT_ALIAS_GROUPS,
+        ELF_TLS_ALIAS_GROUPS,
         *ELF_SYCL_FACTS,
         *(fact for _, fact in STANDALONE_MODULE_FACTS),
         ELF_VTT_ENTRIES,

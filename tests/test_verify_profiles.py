@@ -1068,6 +1068,7 @@ class TestUnitTestJobLogVolume:
 _INTEGRATION_WORKFLOW_STEPS = {
     "integration",
     "standalone-module-coverage",
+    "c-abi-linux",
     "intel-fortran-module",
     "native-compare",
     "msvc",
@@ -1125,6 +1126,7 @@ def test_integration_linux_leg_is_sharded_without_dropping_a_lane() -> None:
     assert weights and (ROOT / weights.group(1)).is_file(), addopts
     for name, lane in (
         ("Measure native CLI integration coverage", "standalone-module-coverage"),
+        ("Linux x86-64 C ABI at L2", "c-abi-linux"),
         ("libabigail parity", "libabigail-parity"),
         ("ABICC parity", "abicc-parity"),
         ("End-to-end demo (libz)", "demo-libz"),
@@ -1139,7 +1141,9 @@ def test_integration_step_excludes_the_files_other_lanes_own() -> None:
     cmd = _step("integration").cmd
     assert "--ignore=tests/test_abi_examples.py" in cmd
     assert "--ignore=tests/test_cross_platform_integration.py" in cmd
+    assert "--ignore=tests/test_abiforge_c_abi_l2.py" in cmd
     assert "tests/test_cross_platform_integration.py" in _step("native-compare").cmd
+    assert "tests/test_abiforge_c_abi_l2.py" in _step("c-abi-linux").cmd
 
 
 def test_env_defaults_yield_to_the_caller_but_env_does_not(

@@ -43,7 +43,6 @@ from elftools.elf.gnuversions import (
 from elftools.elf.sections import SymbolTableSection
 
 from .extract.elf_abi_flags import _decode_abi_flags as _decode_abi_flags
-from .extract.elf_bulk_entries import symbols_of
 from .extract.elf_code_hash import CodeHasher
 from .extract.elf_loader_view import read_loader_view
 from .extract.elf_notes import (
@@ -51,6 +50,11 @@ from .extract.elf_notes import (
     decode_abi_tag_desc,
     decode_gnu_property_desc,
     iter_gnu_property_descs,
+)
+from .extract.elf_public_symbols import (
+    _value_alignment as _value_alignment,
+    finalize_object_aliases,
+    parse_dynsym_entries,
 )
 from .extract.elf_rtti_access import read_rtti_access
 from .extract.elf_static_tls import has_static_tls_relocation
@@ -63,6 +67,7 @@ from .extract.elf_symbol_origin import guess_symbol_origin as _guess_symbol_orig
 from .extract.elf_symbol_versions import (
     build_verdef_index,
     correlate_symbol_versions,
+    parse_version_need as _parse_version_need,
 )
 from .extract.elf_vtt_entries import read_vtt_entries
 from .extract.parse_failures import (
@@ -185,6 +190,7 @@ def _parse(f: IO[bytes], so_path: Path) -> ElfMetadata:
     correlate_symbol_versions(
         ver_sym_section, dynsym_section, meta, ver_index_map, so_path
     )
+    finalize_object_aliases(meta)
 
     _postprocess_metadata(meta)
     # DF_STATIC_TLS: AArch64 ld omits it; the relocation is the requirement.
@@ -486,7 +492,9 @@ def _parse_loader_view(
             _parse_version_need(view.verneed, meta)
             _build_verneed_index(view.verneed, verneed_index_map)
         meta.hash_styles = meta.hash_styles | view.hash_styles
-        _parse_dynsym_entries(view.symbols, meta, CodeHasher(elf, by_segment=True))
+        parse_dynsym_entries(
+            view.symbols, meta, CodeHasher(elf, by_segment=True), dynamic=True
+        )
     except Exception as exc:  # noqa: BLE001
         log.warning(
             "parse_elf_metadata: dynamic table of %s not read: %s", so_path, exc
@@ -764,37 +772,6 @@ def _parse_version_def(section: GNUVerDefSection, meta: ElfMetadata) -> None:
                 meta.versions_defined.append(name)
 
 
-def _parse_version_need(section: GNUVerNeedSection, meta: ElfMetadata) -> None:
-    for verneed, vernaux_iter in section.iter_versions():
-        lib = verneed.name
-        # pyelftools' .name fields are str | None; skip entries with no
-        # library name rather than indexing the dict with None.
-        if not lib:
-            continue
-        if lib not in meta.versions_required:
-            meta.versions_required[lib] = []
-        for vernaux in vernaux_iter:
-            ver = vernaux.name
-            if ver and ver not in meta.versions_required[lib]:
-                meta.versions_required[lib].append(ver)
-
-
-# Alignment derived from a symbol address is only meaningful up to the page
-# size — PT_LOAD segments map page-aligned, so intra-page alignment survives
-# relocation while anything larger is a load-address accident.
-_PAGE_ALIGNMENT_CAP = 4096
-
-
-def _value_alignment(st_value: int) -> int:
-    """Power-of-two alignment of *st_value*, capped at the page size.
-
-    0 means unknown (st_value of 0 carries no alignment information).
-    """
-    if st_value <= 0:
-        return 0
-    return min(st_value & -st_value, _PAGE_ALIGNMENT_CAP)
-
-
 def _parse_dynsym(section: SymbolTableSection, meta: ElfMetadata) -> None:
     # Every `sym.name` below is a seek plus a chunked read of the linked
     # string table; buffering that table for the duration of the walk turns
@@ -802,93 +779,11 @@ def _parse_dynsym(section: SymbolTableSection, meta: ElfMetadata) -> None:
     # which also explains why this is scoped rather than cached). Measured
     # on a real oneDAL build below in that module's docstring.
     with buffered_string_table(string_table_of(section)):
-        _parse_dynsym_entries(
-            section, meta, CodeHasher(getattr(section, "elffile", None))
-        )
-
-
-def _parse_dynsym_entries(
-    section: SymbolTableSection, meta: ElfMetadata, hasher: CodeHasher
-) -> None:
-    """The symbol walk itself, with the string table already buffered.
-
-    Split from :func:`_parse_dynsym` only so the buffering wraps the whole
-    walk in one ``with`` block; the classification logic is unchanged.
-    """
-    for sym in symbols_of(section):
-        binding_str = sym.entry.st_info.bind
-        type_str = sym.entry.st_info.type
-        vis_str = sym.entry.st_other.visibility
-        binding = _BINDING_MAP.get(binding_str, SymbolBinding.OTHER)
-        name = sym.name
-
-        # Any STT_TLS entry (defined or undefined import) means the library
-        # participates in TLS — used to gate the DF_STATIC_TLS finding so a
-        # TLS-free library is never flagged (G23-A1).
-        if type_str == "STT_TLS":
-            meta.has_tls_symbols = True
-
-        # Collect undefined symbols as imports.
-        if sym.entry.st_shndx == "SHN_UNDEF":
-            if not name or binding == SymbolBinding.LOCAL:
-                continue
-            sym_type = _TYPE_MAP.get(type_str, SymbolType.NOTYPE)
-            meta.imports.append(
-                ElfImport(
-                    name=name,
-                    binding=binding,
-                    sym_type=sym_type,
-                    version="",  # correlated later via .gnu.version
-                    is_default=True,
-                )
-            )
-            continue
-
-        # Skip absolute (version-def markers).
-        if sym.entry.st_shndx == "SHN_ABS":
-            continue
-
-        # Skip local symbols — not part of public ABI surface
-        if binding == SymbolBinding.LOCAL:
-            continue
-
-        # Skip hidden/internal — not exported from DSO
-        if vis_str in _HIDDEN_VISIBILITIES:
-            continue
-
-        sym_type = _TYPE_MAP.get(type_str, SymbolType.OTHER)
-        if not name:
-            # A defined, global, visible entry with no name is a corrupt
-            # .dynsym entry (its st_name points outside .dynstr), not an export.
-            note_export_read_failure(
-                "malformed .dynsym entry: exported symbol has no name"
-            )
-
-        # NOTE: pyelftools does NOT embed version suffixes (@@/@ notation) in
-        # sym.name — that's a readelf text-output artifact. Symbol version info
-        # comes from the .gnu.version section correlated with .gnu.version_d/r,
-        # which is parsed separately in _parse_version_def/_parse_version_need.
-        # We leave version="" here; callers correlate via versions_defined/required.
-
-        meta.symbols.append(
-            ElfSymbol(
-                name=name,
-                binding=binding,
-                sym_type=sym_type,
-                size=sym.entry.st_size,
-                version="",
-                is_default=True,
-                visibility=vis_str.replace("STV_", "").lower(),
-                origin_lib=_guess_symbol_origin(name, meta.needed),
-                value_alignment=_value_alignment(int(sym.entry.st_value)),
-                code_hash=(
-                    hasher.hash(
-                        int(sym.entry.st_value), sym.entry.st_size, sym.entry.st_shndx
-                    )
-                    if type_str == "STT_FUNC"
-                    else ""
-                ),
-            )
+        parse_dynsym_entries(
+            section,
+            meta,
+            CodeHasher(getattr(section, "elffile", None)),
+            dynamic=section.name == ".dynsym",
         )
 
 

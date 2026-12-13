@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
+from ..errors import SnapshotError
+from ..model.availability import FactStatus
 from ..model.declarations import Variable
 from ..model.entities import (
     DirectBase,
@@ -320,3 +322,27 @@ RECORD_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("instantiated_base_patterns", INSTANTIATED_BASE_PATTERNS),
     ("witnessed_base_members", WITNESSED_BASE_MEMBERS),
 )
+
+
+def sync_inline_reach(
+    snap: Any,
+    write: Callable[[ExtensionFact[InlineReach], InlineReach], None],
+    drop: Callable[[ExtensionFact[InlineReach]], None],
+    *,
+    blocked: bool,
+) -> None:
+    # An observed but empty reach is persisted too.
+    if blocked:
+        return
+    if (reach := getattr(snap, "cxx_inline_reach", None)) is not None:
+        write(CXX_INLINE_REACH, reach)
+    else:
+        drop(CXX_INLINE_REACH)
+
+
+def apply_inline_reach(snap: Any, fact: Fact[InlineReach], *, blocked: bool) -> None:
+    """Restore inline reach; an undecodable stored value is refused."""
+    if fact.status is FactStatus.PRESENT:
+        snap.cxx_inline_reach = fact.value
+    elif fact.status is FactStatus.FAILED and not blocked:
+        raise SnapshotError("snapshot's cxx_inline_reach extension fact is unreadable")

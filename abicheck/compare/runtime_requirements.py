@@ -15,7 +15,7 @@
 
 """Load-time requirements a new ELF build places on every consumer process.
 
-Two findings, each read from evidence that proves the load fails:
+ELF runtime findings read from the binary or its resolved dependency graph:
 
 * ``SANITIZER_RUNTIME_REQUIRED`` — the library gained a DT_NEEDED on a
   sanitizer runtime that must be the first library in the process (ASan,
@@ -36,22 +36,33 @@ Two findings, each read from evidence that proves the load fails:
   plugin) is not judged: the host may provide the new symbol as well. This
   is a separate detector behind an evidence gate, so a run without that
   evidence records the analysis as not evaluated rather than as a zero.
+  On SysV AMD64 the same kind covers a retained import with a mandatory GNU
+  version that disappears from its resolved direct provider, including imports
+  in transitive dependencies. The version requirement applies to weak bindings
+  as well.
+* ``RUNTIME_NEEDED_UNRESOLVED`` — a retained DT_NEEDED edge loses its target
+  in the captured search environment, so the loader cannot start there.
 """
 
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import TYPE_CHECKING, Any
 
 from ..detector_registry import registry
 from ..diff_helpers import make_change
+from ..model.call_interface import SYSV_AMD64
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import SymbolBinding
+from .call_axis_shadow import abi_of
+from .declined_comparisons import record_declined
 from .elf_capture_identity import both_captured_elf_identity
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
     from ..model.change import Change
+    from ..model.extraction_contract import DependencyInfo
 
 __all__ = ["preload_runtime", "sanitizer_runtime_name"]
 
@@ -235,6 +246,232 @@ def _unprovided_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     return changes
 
 
+def _retained_import_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
+        return []
+    old_info, new_info = old.dependency_info, new.dependency_info
+    if old_info is None or new_info is None:
+        return []
+    before, after = old_info.unversioned_imports, new_info.unversioned_imports
+    if before is None or after is None:
+        record_declined(
+            "<unversioned-dependency-providers>",
+            "unversioned binding evidence is missing from one or both snapshots",
+        )
+        return []
+
+    def identity(row: dict[str, str]) -> tuple[str, str, str]:
+        return row["consumer"], row["symbol"], row.get("binding", "strong")
+
+    old_rows = {identity(row): row for row in before}
+    changes = []
+    for row in after:
+        consumer, symbol, strength = identity(row)
+        previous = old_rows.get((consumer, symbol, strength))
+        if previous is None or _reserved_family(symbol) is not None:
+            continue
+        if strength == "weak" and previous["status"] != row["status"]:
+            changes.append(
+                make_change(
+                    ChangeKind.RUNTIME_WEAK_RESOLUTION_CHANGED,
+                    symbol=symbol,
+                    name=consumer,
+                    old=previous["status"],
+                    new=row["status"],
+                    entity_discriminator=consumer,
+                )
+            )
+            continue
+        if previous["status"] != "provided":
+            continue
+        if row["status"] == "missing":
+            changes.append(
+                make_change(
+                    ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,
+                    symbol=symbol,
+                    description=f"{consumer} still imports {symbol}, but its resolved dependency closure no longer provides it",
+                    old_value=symbol,
+                    entity_discriminator=consumer,
+                )
+            )
+            continue
+        old_provider, new_provider = (
+            previous.get("provider", ""),
+            row.get("provider", ""),
+        )
+        if old_provider and new_provider and old_provider != new_provider:
+            changes.append(
+                make_change(
+                    ChangeKind.RUNTIME_SYMBOL_PROVIDER_CHANGED,
+                    symbol=symbol,
+                    name=consumer,
+                    old=old_provider,
+                    new=new_provider,
+                    entity_discriminator=consumer,
+                )
+            )
+    return changes
+
+
+def _unprovided_versions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    """Detect a retained GNU version requirement dropped by its provider."""
+    if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
+        return []
+    old_info, new_info = old.dependency_info, new.dependency_info
+    if old_info is None or new_info is None:
+        return []
+    old_versions, new_versions = old_info.version_imports, new_info.version_imports
+    if old_versions is None or new_versions is None:
+        record_declined(
+            "<versioned-dependency-providers>",
+            "versioned provider evidence is missing from one or both snapshots",
+        )
+        return []
+    identity = ("consumer", "provider", "symbol", "version")
+    provided = {
+        tuple(row.get(field) for field in identity): row
+        for row in old_versions
+        if row.get("status") == "provided"
+    }
+    changes: list[Change] = []
+    for row in new_versions:
+        key = tuple(row.get(field, "") for field in identity)
+        if not all(key) or key not in provided:
+            continue
+        consumer, provider, symbol, version = key
+        previous = provided[key]
+        if row["status"] == "missing":
+            detail = "the named dependency no longer defines that version"
+        elif (
+            previous.get("binding") != "weak"
+            and row.get("binding") != "weak"
+            and previous.get("symbol_status") == "provided"
+            and row.get("symbol_status") == "missing"
+        ):
+            detail = (
+                "the resolved dependency closure no longer exports that symbol version"
+            )
+        else:
+            if change := _version_binding_change(
+                previous, row, f"{consumer}:{provider}:{version}"
+            ):
+                changes.append(change)
+            continue
+        changes.append(
+            make_change(
+                ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,
+                symbol=symbol,
+                description=(
+                    f"{consumer} requires {symbol}@{version} from {provider}, but {detail}"
+                ),
+                old_value=f"{provider}:{version}",
+                entity_discriminator=f"{consumer}:{provider}:{version}",
+            )
+        )
+    return changes
+
+
+def _version_binding_change(
+    before: dict[str, str], after: dict[str, str], identity: str
+) -> Change | None:
+    strength = before.get("binding")
+    if not strength or strength != after.get("binding"):
+        return None
+    old_status, new_status = before.get("symbol_status"), after.get("symbol_status")
+    if strength == "weak" and old_status and new_status and old_status != new_status:
+        return make_change(
+            ChangeKind.RUNTIME_WEAK_RESOLUTION_CHANGED,
+            symbol=after["symbol"],
+            name=after["consumer"],
+            old=old_status,
+            new=new_status,
+            entity_discriminator=identity,
+        )
+    old_provider = before.get("resolved_provider")
+    new_provider = after.get("resolved_provider")
+    if old_provider and new_provider and old_provider != new_provider:
+        return make_change(
+            ChangeKind.RUNTIME_SYMBOL_PROVIDER_CHANGED,
+            symbol=after["symbol"],
+            name=after["consumer"],
+            old=old_provider,
+            new=new_provider,
+            entity_discriminator=identity,
+        )
+    return None
+
+
+def _dependency_graph_support(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str]:
+    if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
+        return False, "requires SysV AMD64 ELF evidence"
+    for side, snapshot in (("old", old), ("new", new)):
+        if snapshot.dependency_info is None or not snapshot.dependency_info.nodes:
+            return False, f"no --follow-deps dependency graph on the {side} side"
+    if old.dependency_info is not None and old.dependency_info.unresolved:
+        return False, "incomplete baseline dependency closure"
+    return True, ""
+
+
+def _needed_consumers(info: DependencyInfo) -> dict[str, tuple[str, set[str]]]:
+    counts = Counter(
+        node.get("soname") for node in info.nodes if node.get("depth") != 0
+    )
+    consumers = {}
+    for node in info.nodes:
+        path, soname, needed = node.get("path"), node.get("soname"), node.get("needed")
+        if not isinstance(path, str) or not isinstance(needed, list):
+            continue
+        if node.get("depth") == 0:
+            consumer = "<root>"
+        elif isinstance(soname, str) and soname and counts[soname] == 1:
+            consumer = soname
+        else:
+            continue
+        consumers[path] = (consumer, {name for name in needed if isinstance(name, str)})
+    return consumers
+
+
+@registry.detector(
+    "runtime_needed_unresolved", requires_support=_dependency_graph_support
+)
+def _diff_unresolved_needed(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    before, after = old.dependency_info, new.dependency_info
+    if before is None or after is None or not after.unresolved:
+        return []
+    if (
+        old.elf is None
+        or new.elf is None
+        or not both_captured_elf_identity(old.elf, new.elf)
+    ):
+        return []
+    retained = {
+        (consumer, soname)
+        for consumer, needed in _needed_consumers(before).values()
+        for soname in needed
+    }
+    new_consumers = _needed_consumers(after)
+    unresolved = set()
+    for row in after.unresolved:
+        captured = new_consumers.get(row.get("consumer", ""))
+        if captured is None:
+            continue
+        consumer, needed = captured
+        soname = row.get("soname", "")
+        if soname in needed and (consumer, soname) in retained:
+            unresolved.add((consumer, soname))
+    return [
+        make_change(
+            ChangeKind.RUNTIME_NEEDED_UNRESOLVED,
+            symbol=soname,
+            name=consumer,
+            old="resolved",
+            new="unresolved",
+            entity_discriminator=consumer,
+        )
+        for consumer, soname in sorted(unresolved)
+    ]
+
+
 @registry.detector("runtime_requirements")
 def _diff_runtime_requirements(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Report a sanitizer runtime no existing consumer process provides."""
@@ -254,4 +491,8 @@ def _diff_imported_symbols_unprovided(
         return []
     if not both_captured_elf_identity(old.elf, new.elf):
         return []
-    return _unprovided_changes(old, new)
+    return (
+        _unprovided_changes(old, new)
+        + _unprovided_versions(old, new)
+        + _retained_import_changes(old, new)
+    )
