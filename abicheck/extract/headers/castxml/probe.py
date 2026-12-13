@@ -43,7 +43,10 @@ from xml.etree.ElementTree import (
 import abicheck.deadline as deadline
 
 from ....dumper_ast_config_cpp20 import _detect_cpp20_headers
-from ....dumper_clang_errors import diagnose_header_compile_failure
+from ....dumper_clang_errors import (
+    _is_missing_cpp_stdlib_header_error,
+    diagnose_header_compile_failure,
+)
 from ....errors import (
     HeaderToolchainError,
     SnapshotError,
@@ -499,11 +502,18 @@ def _castxml_cpp_retry_allowed(
     header is valid C, so a C-mode failure there is real and must NOT be masked
     by re-parsing as C++, which would skip the ``#ifndef __cplusplus`` branches —
     Codex review).
+
+    A C-mode failure on a missing C++ ``<cXXX>`` standard header is also
+    C++ proof, as in the clang backend's self-heal: a pure-``#include``
+    umbrella (oneDAL's ``daal.h``) shows no C++ syntax of its own, and only
+    its includes reach ``#include <cstddef>``.
     """
     if force_cpp or _is_toolchain_version_failure(str(primary)):
         return False
-    return _detect_cpp_headers(headers, _CPP_ONLY_PATTERNS) or _detect_cpp20_headers(
-        headers
+    return (
+        _detect_cpp_headers(headers, _CPP_ONLY_PATTERNS)
+        or _detect_cpp20_headers(headers)
+        or _is_missing_cpp_stdlib_header_error(getattr(primary, "stderr", "") or "")
     )
 
 

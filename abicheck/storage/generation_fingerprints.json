@@ -110,7 +110,7 @@
       "abicheck/extract/headers/backend_registry.py": "5223cf34abe3322c36cf70d9381f22a8c079408aca80a1559b82f7d007c7cccb",
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "0a7f16217363b67395d9e68a385cbd0936fa9952866e0fec1a13953b5c588985",
-      "abicheck/extract/headers/castxml/backend.py": "6de9b3343557e50a78c5f09f2467377e81596f2d0adf3db6eb929af131cdcefc",
+      "abicheck/extract/headers/castxml/backend.py": "cfae3a881327c6f42a4195431a6ec07341310d2b6aca00445c4da59e53945571",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "9c83c343773d4c4c60834a40fc72038031b3782f22a3e01edc10cf2f2494a0a0",
@@ -139,7 +139,7 @@
       "abicheck/extract/headers/castxml/pack_index_parameters.py": "a9c3b0ab2669a5e1334b452ff6c820cf2317c0142c69c50ade2a361e241f0116",
       "abicheck/extract/headers/castxml/policy.py": "b27a307ee46d795782c19935581f69cda9f092e89225e2a2582043147967daa5",
       "abicheck/extract/headers/castxml/preprocessed_text.py": "a682017a07e4a6fcd7e7a3e6f4956e071959e6aec586bf617d0694ba89ccc164",
-      "abicheck/extract/headers/castxml/probe.py": "c9e8cdf4d4e20a6bf715dfd25fae75eccf17609f0282c19adcdce9371131a181",
+      "abicheck/extract/headers/castxml/probe.py": "c07f76aa77445ba5fec0f11fcb4b2af04826f1b9ebee89de95980be0a6ab7766",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
       "abicheck/extract/headers/castxml/records.py": "bd7dbcf953d6a58ae041c31bfd3e92ceeb11d407a9bb54128b2e93180364965e",
       "abicheck/extract/headers/castxml/return_by_value.py": "abc15501dad2277d55fd93cfd763b8fb39a4a53941a9a9869bf6e16e0a0876b6",
@@ -339,10 +339,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "5dc1070e93f13675a333d451e27a50d926c99c779092a12c1659d467a2cb36fd",
+    "fingerprint": "a13bdb7d20af11d1b891edec7ffa22a0b9f3d64120ac53623676b157561d03fc",
     "generation": 149,
     "pending_release": true,
-    "reason": "Decode and validate CodeView LF_INDEX continuations, prevent inferred include paths from shadowing system headers, recognize package-shipped include roots, and use compiler-observed CastXML record layout with conservative GCC-sensitive size estimates; a release tarball's include/ (when it holds headers) is discovered as an additive header tree and -I root ahead of shared include paths; clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment; SPIR-V global imports record their BuiltIn decoration (abicheck.elf_sycl_global_linkage import_builtins, standalone global_import_builtins)"
+    "reason": "Decode and validate CodeView LF_INDEX continuations, prevent inferred include paths from shadowing system headers, recognize package-shipped include roots, and use compiler-observed CastXML record layout with conservative GCC-sensitive size estimates; a release tarball's include/ (when it holds headers) is discovered as an additive header tree and -I root ahead of shared include paths; clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment; castxml C->C++ retry also fires on a missing C++ std header; only turns a previously failing parse into a parse; SPIR-V global imports record their BuiltIn decoration (abicheck.elf_sycl_global_linkage import_builtins, standalone global_import_builtins)"
   },
   "resolver": {
     "files": {
