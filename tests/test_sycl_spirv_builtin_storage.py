@@ -374,7 +374,7 @@ def test_same_named_imports_must_all_agree_on_their_builtin(
     assert _kinds(old, _twin_imports(INPUT, (40, 40))) == [kind]
 
 
-@pytest.mark.parametrize("storage", ["²", "٥", "1⁵"])
+@pytest.mark.parametrize("storage", ["²", "٥", "1⁵", "9" * 5000, "1" * 11])
 def test_a_non_ascii_storage_digit_is_compared_not_raised(storage):
     old = {"N": "i32 storage=5"}
     new = {"N": f"i32 storage={storage}"}

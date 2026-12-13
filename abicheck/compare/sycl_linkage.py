@@ -98,7 +98,8 @@ def _storage(signature: str) -> tuple[str, int] | None:
     shape, separator, storage = signature.rpartition(" storage=")
     return (
         (shape, int(storage))
-        if separator and storage.isascii() and storage.isdigit()
+        # A SPIR-V StorageClass is a 32-bit word: at most ten decimal digits.
+        if separator and len(storage) <= 10 and storage.isascii() and storage.isdigit()
         else None
     )
 
