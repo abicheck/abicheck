@@ -41,7 +41,7 @@ def _register_profile(snapshot: AbiSnapshot, fn: Function) -> _RegisterProfile |
         or elf is None
         or elf.elf_class != 64
         or elf.machine != "EM_X86_64"
-        or fn.mangled not in elf.symbol_map
+        or fn.mangled not in elf.symbol_aliases
         or len(conventions) > 1
         or conventions - {"sysv_abi", "ms_abi"}
     ):

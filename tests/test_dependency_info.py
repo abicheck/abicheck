@@ -34,19 +34,19 @@ from abicheck.dependency_info import (
 from abicheck.errors import SnapshotError
 from abicheck.model import AbiSnapshot
 from abicheck.service import CompareRequest, InputSpec
-from abicheck.storage.snapshot_section_decode import decode_provenance_section
+from abicheck.storage.snapshot_codec import SCHEMA_VERSION, decode_snapshot
 from abicheck.workflows.elf_dependency_resolver import DependencyGraph, ResolvedDSO
 
 
 def test_snapshot_rejects_malformed_version_import_rows() -> None:
     with pytest.raises(SnapshotError, match=r"dependency_info\.version_imports"):
-        decode_provenance_section(
+        decode_snapshot(
             {
+                "schema_version": SCHEMA_VERSION,
                 "library": "liba.so",
                 "version": "1",
                 "dependency_info": {"version_imports": [None]},
-            },
-            schema_version=72,
+            }
         )
 
 

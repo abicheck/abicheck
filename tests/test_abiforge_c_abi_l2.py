@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abiforge.model.c_abi_l2_inventory import OBLIGATIONS, SOURCE_REFERENCES
 from abiforge.run.c_abi_l2 import FAMILIES, frontend_families, native_glibc_version, run
 from abiforge.run.c_abi_l2_receipts import family_obligations
@@ -98,6 +99,13 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
         f"{family}/{variant}" for variant in ("old", *FAMILIES[family])
     }
     assert receipt["inventory"]["tested_families"] == [family]
+
+    if family == "object_storage_alias":
+        findings = receipt["cases"]["object_storage_alias/break"]["findings"]
+        assert (ChangeKind.EXPORTED_OBJECT_ALIAS_CHANGED.value, "mirror") in findings
+    if family == "dependency_needed":
+        findings = receipt["cases"]["dependency_needed/break"]["findings"]
+        assert (ChangeKind.RUNTIME_NEEDED_UNRESOLVED.value, "libbias.so") in findings
 
     if family == "trailing_parameter_call_preserved":
         candidate = tmp_path / family / "break"
