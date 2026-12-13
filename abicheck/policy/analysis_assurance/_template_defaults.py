@@ -47,8 +47,9 @@ __all__ = [
 TEMPLATE_DEFAULTS_DIMENSION = "template parameter defaults"
 
 
-def _unrecorded_pattern_count(snap: AbiSnapshot) -> int:
-    """Class-template patterns of *snap* whose defaults are not PRESENT.
+def _unrecorded_patterns(snap: AbiSnapshot) -> list[str]:
+    """Qualified names of class-template patterns of *snap* whose defaults
+    are not PRESENT, sorted and deduplicated.
 
     The clang walk marks every declaration nested inside a pattern as a
     pattern too. A record whose qualified name sits under another pattern's
@@ -56,15 +57,25 @@ def _unrecorded_pattern_count(snap: AbiSnapshot) -> int:
     """
     patterns = [rec for rec in snap.declarations.types if rec.is_template_pattern]
     names = {(rec.qualified_name or rec.name) for rec in patterns}
-    count = 0
+    unrecorded: set[str] = set()
     for rec in patterns:
         qualified = rec.qualified_name or rec.name
         if any(_is_nested_in(qualified, parent) for parent in names):
             continue
         fact = rec.template_param_defaults_fact
         if fact is None or fact.status is not FactStatus.PRESENT:
-            count += 1
-    return count
+            unrecorded.add(qualified)
+    return sorted(unrecorded)
+
+
+#: How many template names a note spells before summarising the rest.
+_NAMED_LIMIT = 5
+
+
+def _named(names: list[str]) -> str:
+    shown = ", ".join(f"`{n}`" for n in names[:_NAMED_LIMIT])
+    rest = len(names) - _NAMED_LIMIT
+    return shown + (f" and {rest} more" if rest > 0 else "")
 
 
 def _unrecorded_function_pattern_count(snap: AbiSnapshot) -> tuple[int, int]:
@@ -144,7 +155,7 @@ def _clang_alias_variable_note(label: str) -> str:
     )
 
 
-def _side_note(label: str, snap: AbiSnapshot, count: int) -> str:
+def _side_note(label: str, snap: AbiSnapshot, names: list[str]) -> str:
     if snap.ast_producer == "castxml":
         reason = "castxml cannot record them"
     else:
@@ -153,9 +164,10 @@ def _side_note(label: str, snap: AbiSnapshot, count: int) -> str:
             "default in the pattern could not be spelled)"
         )
     return (
-        f"template-parameter defaults ({reason}): {count} class template "
-        f"pattern(s) in the {label} snapshot carry no recorded defaults, so "
-        "a default-argument change in them is not assessed"
+        f"template-parameter defaults ({reason}): {len(names)} class template "
+        f"pattern(s) in the {label} snapshot carry no recorded defaults "
+        f"({_named(names)}), so a default-argument change in them is not "
+        "assessed"
     )
 
 
@@ -207,9 +219,9 @@ def template_default_findings(
                     notes.append(_table_note(label, unknown))
             elif snap.template_default_header_scan:
                 notes.append(_clang_alias_variable_note(label))
-        count = _unrecorded_pattern_count(snap)
-        if count:
-            notes.append(_side_note(label, snap, count))
+        unrecorded = _unrecorded_patterns(snap)
+        if unrecorded:
+            notes.append(_side_note(label, snap, unrecorded))
         unspellable, failed = _unrecorded_function_pattern_count(snap)
         if unspellable:
             notes.append(

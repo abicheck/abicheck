@@ -40,6 +40,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from .baseline_source import required_job_failures
 from .run_selection import (
     RunExpectation,
     SourceRun,
@@ -320,6 +321,56 @@ def _producer_problem(run: SourceRun, expected: SnapshotExpectation) -> str:
     return ""
 
 
+_PUBLISHED, _PENDING, _FAILED = "published", "pending", "failed"
+
+
+def _publication_state(
+    run: SourceRun,
+    *,
+    accept_in_progress: bool,
+    publisher_jobs: Sequence[str],
+    jobs_by_run: Mapping[str, Any] | None,
+) -> tuple[str, str]:
+    """``(state, reason)``: may an artifact of trusted *run* be used yet?
+
+    Without *publisher_jobs* the run's own conclusion decides: ``success``
+    publishes; an unfinished run is pending (and publishes when
+    *accept_in_progress*); any other conclusion failed.
+
+    With *publisher_jobs* only those jobs' conclusions in the run's latest
+    attempt decide, whatever the run concluded: the artifact API links an
+    artifact to its **run** only (``workflow_run.id``, no attempt, no job),
+    so "the jobs that upload the package all succeeded" is the strongest
+    statement the evidence supports. Every named job ``success`` publishes;
+    one that failed, or is absent from a finished run, failed; one not yet
+    concluded, or absent from a running run (not started), is pending.
+    """
+    in_progress = run.status != "completed" and not run.conclusion
+    if not publisher_jobs:
+        if run.conclusion == "success" or (accept_in_progress and in_progress):
+            return _PUBLISHED, ""
+        if in_progress and run.status:
+            return _PENDING, "run concluded '(none yet)'"
+        return _FAILED, f"run concluded {run.conclusion!r}"
+    jobs = (jobs_by_run or {}).get(run.run_id)
+    if jobs is None:
+        return _FAILED, "jobs-unavailable: this run's job list was not supplied"
+    failed, absent, unfinished = required_job_failures(jobs, publisher_jobs)
+    if failed:
+        return _FAILED, f"publisher job(s) did not succeed: {', '.join(failed)}"
+    if absent and not in_progress:
+        return (
+            _FAILED,
+            f"publisher job(s) absent from the finished run: {', '.join(absent)}",
+        )
+    if absent or unfinished:
+        return (
+            _PENDING,
+            f"publisher job(s) not finished: {', '.join(absent + unfinished)}",
+        )
+    return _PUBLISHED, ""
+
+
 def resolve_snapshot(
     artifacts: Sequence[Any],
     runs: Sequence[Any],
@@ -327,6 +378,8 @@ def resolve_snapshot(
     *,
     lookup_failed: bool = False,
     accept_in_progress: bool = False,
+    publisher_jobs: Sequence[str] = (),
+    jobs_by_run: Mapping[str, Any] | None = None,
 ) -> SnapshotResolution:
     """Pick the snapshot artifact for ``expected.base_sha``.
 
@@ -335,24 +388,41 @@ def resolve_snapshot(
     so a run still in progress can be told apart from one that never ran.
 
     An artifact is eligible only when its name matches exactly, it has not
-    expired, and the run that uploaded it is one of *runs* and passes
-    :func:`_producer_problem` with conclusion ``success``. Several eligible
-    artifacts (a re-run of the snapshot workflow for the same commit) were all
-    built from the base by the trusted workflow; the newest is taken and every
-    other one is listed in ``rejected`` as superseded. Their archive digests
-    cannot be compared instead: an artifact zip records upload timestamps, so
-    two uploads of identical content never share one.
+    expired, and the run that uploaded it is one of *runs*, passes
+    :func:`_producer_problem`, and has published (:func:`_publication_state`:
+    conclusion ``success`` by default). Several eligible artifacts (a re-run
+    of the snapshot workflow for the same commit) were all built from the
+    base by the trusted workflow; the newest is taken and every other one is
+    listed in ``rejected`` as superseded. Their archive digests cannot be
+    compared instead: an artifact zip records upload timestamps, so two
+    uploads of identical content never share one.
 
     *accept_in_progress* (``fetch-base-artifact``) also accepts an artifact
     uploaded by a trusted run that has not finished yet -- a build job that
     publishes its package before the test jobs run. A *completed* run must
     still have succeeded.
+
+    *publisher_jobs* (``fetch-base-artifact``'s ``publisher-jobs``) replaces
+    the run-level conclusion with the conclusions of the named jobs in the
+    run's latest attempt, read from *jobs_by_run* (run id -> ``GET
+    .../runs/{id}/jobs?filter=latest`` response): a package whose build job
+    succeeded is used even when an unrelated test job of the same run
+    failed, and is not used while that build job is still running.
     """
     if lookup_failed:
         return SnapshotResolution(
             DeltaOutcome.LOOKUP_FAILED, message="artifact or run lookup failed"
         )
     by_id = _runs_by_id(runs)
+
+    def state(run: SourceRun) -> tuple[str, str]:
+        return _publication_state(
+            run,
+            accept_in_progress=accept_in_progress,
+            publisher_jobs=publisher_jobs,
+            jobs_by_run=jobs_by_run,
+        )
+
     rejected: list[str] = []
     eligible: list[Mapping[str, Any]] = []
     saw_expired = saw_untrusted = False
@@ -374,13 +444,9 @@ def resolve_snapshot(
             saw_untrusted = True
             rejected.append(f"{label}: {problem}")
             continue
-        in_progress = entry[1].status != "completed" and not entry[1].conclusion
-        if entry[1].conclusion != "success" and not (
-            accept_in_progress and in_progress
-        ):
-            rejected.append(
-                f"{label}: run {run_id} concluded {entry[1].conclusion or '(none yet)'!r}"
-            )
+        published, reason = state(entry[1])
+        if published != _PUBLISHED:
+            rejected.append(f"{label}: run {run_id}: {reason}")
             continue
         if row.get("expired"):
             saw_expired = True
@@ -404,17 +470,26 @@ def resolve_snapshot(
             rejected=tuple(rejected),
         )
 
-    trusted_runs = [
-        run for _raw, run in by_id.values() if not _producer_problem(run, expected)
+    trusted = [
+        state(run)
+        for _raw, run in by_id.values()
+        if not _producer_problem(run, expected)
     ]
-    if any(run.status and run.status != "completed" for run in trusted_runs):
+    if any(s == _PENDING for s, _ in trusted) or (
+        not publisher_jobs
+        and any(
+            run.status and run.status != "completed"
+            for _raw, run in by_id.values()
+            if not _producer_problem(run, expected)
+        )
+    ):
         outcome = DeltaOutcome.BASE_PENDING
     elif saw_expired:
         outcome = DeltaOutcome.BASE_EXPIRED
-    elif trusted_runs and not any(run.conclusion == "success" for run in trusted_runs):
+    elif trusted and not any(s == _PUBLISHED for s, _ in trusted):
         outcome = DeltaOutcome.BASE_FAILED
-    elif trusted_runs and not saw_untrusted:
-        # A trusted run succeeded for this exact commit, yet no artifact is
+    elif trusted and not saw_untrusted:
+        # A trusted run published for this exact commit, yet no artifact is
         # listed. Expired artifacts are no longer listed (2026-09), but a
         # deleted or never-uploaded one looks the same, so this is not
         # reported as `base_expired`.

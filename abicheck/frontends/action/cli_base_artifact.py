@@ -30,9 +30,10 @@ import click
 
 from .base_artifact import (
     artifact_outcome_message,
+    unseen_producer_runs,
     validate_artifact_name,
 )
-from .cli_base import EXIT_REFUSED, action_cli
+from .cli_base import EXIT_REFUSED, _read_json, action_cli
 from .cli_main_snapshot import _emit, _rows
 from .main_snapshot import DeltaOutcome, SnapshotExpectation, resolve_snapshot
 
@@ -46,6 +47,18 @@ from .main_snapshot import DeltaOutcome, SnapshotExpectation, resolve_snapshot
 @click.option("--base-sha", required=True)
 @click.option("--artifact-name", required=True)
 @click.option("--lookup-failed", is_flag=True, default=False)
+@click.option(
+    "--publisher-job",
+    "publisher_jobs",
+    multiple=True,
+    help="Job name (as the jobs API reports it) whose success publishes the artifact.",
+)
+@click.option(
+    "--jobs-dir",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    default=None,
+    help="Directory of <run-id>.json jobs responses (needed with --publisher-job).",
+)
 @click.option("--github-output", type=click.Path(path_type=Path), default=None)
 def resolve_base_artifact_cmd(
     artifacts: Path,
@@ -56,6 +69,8 @@ def resolve_base_artifact_cmd(
     base_sha: str,
     artifact_name: str,
     lookup_failed: bool,
+    publisher_jobs: tuple[str, ...],
+    jobs_dir: Path | None,
     github_output: Path | None,
 ) -> None:
     """Pick the CI artifact --artifact-name built from --base-sha.
@@ -63,12 +78,24 @@ def resolve_base_artifact_cmd(
     ARTIFACTS is an ``actions/artifacts?name=`` response, RUNS the producer
     workflow's runs at that SHA in every status. An artifact a trusted run
     already uploaded is accepted while that run is still in progress (its
-    tests may run after the upload). Exit 3 with an outcome when none.
+    tests may run after the upload). With --publisher-job, the named jobs'
+    conclusions in each run's latest attempt (JOBS_DIR/<run-id>.json) decide
+    instead of the run's. Exit 3 with an outcome when none.
     """
     try:
         validate_artifact_name(artifact_name)
     except ValueError as exc:
         raise click.UsageError(str(exc)) from exc
+    jobs = [job.strip() for job in publisher_jobs if job.strip()]
+    if jobs and jobs_dir is None:
+        raise click.UsageError("--publisher-job needs --jobs-dir")
+    jobs_by_run: dict[str, object] = {}
+    if jobs_dir is not None:
+        for path in sorted(jobs_dir.glob("*.json")):
+            try:
+                jobs_by_run[path.stem] = _read_json(path)
+            except click.ClickException:
+                continue  # unreadable == not supplied: that run cannot publish
     resolution = resolve_snapshot(
         _rows(artifacts, "artifacts"),
         _rows(runs, "workflow_runs"),
@@ -81,6 +108,8 @@ def resolve_base_artifact_cmd(
         ),
         lookup_failed=lookup_failed,
         accept_in_progress=True,
+        publisher_jobs=tuple(jobs),
+        jobs_by_run=jobs_by_run,
     )
     for line in resolution.rejected:
         click.echo(f"  rejected {line}", err=True)
@@ -132,3 +161,20 @@ def base_artifact_message_cmd(
         )
     except ValueError as exc:
         raise click.UsageError(str(exc)) from exc
+
+
+@action_cli.command("unseen-producer-runs")
+@click.argument("artifacts", type=click.Path(exists=True, path_type=Path))
+@click.argument("runs", type=click.Path(exists=True, path_type=Path))
+@click.option("--base-sha", required=True)
+def unseen_producer_runs_cmd(artifacts: Path, runs: Path, base_sha: str) -> None:
+    """Exit 0 (printing the run ids) when an artifact built from --base-sha
+    names a run RUNS does not list -- a producer that started after the runs
+    lookup -- else exit 3. Artifacts of other commits never count."""
+    unseen = unseen_producer_runs(
+        _rows(artifacts, "artifacts"), _rows(runs, "workflow_runs"), base_sha
+    )
+    for run_id in unseen:
+        click.echo(run_id)
+    if not unseen:
+        sys.exit(EXIT_REFUSED)

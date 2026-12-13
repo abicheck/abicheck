@@ -200,7 +200,7 @@ def test_renamed_parameters_produce_the_same_positional_defaults() -> None:
 
 def test_nested_declaration_under_a_pattern_is_not_counted_as_a_gap() -> None:
     from abicheck.policy.analysis_assurance._template_defaults import (
-        _unrecorded_pattern_count,
+        _unrecorded_patterns,
     )
 
     pattern = RecordType(
@@ -216,7 +216,7 @@ def test_nested_declaration_under_a_pattern_is_not_counted_as_a_gap() -> None:
         qualified_name="mylib::Box::Impl",
         is_template_pattern=True,
     )
-    assert _unrecorded_pattern_count(_snap(pattern, nested)) == 0
+    assert _unrecorded_patterns(_snap(pattern, nested)) == []
 
 
 # -- Coverage of the helpers the public workflow reaches only through

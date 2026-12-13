@@ -293,6 +293,16 @@ def _build_record(
             is_standard_layout=None,
             is_trivially_copyable=None,
             is_template_pattern=entry.in_template,
+            # ADR-085 D1: a declaration-only class template (``template <class
+            # T> struct Traits;`` completed only by explicit specializations)
+            # still spells its whole parameter list, defaults included, so it
+            # carries the fact exactly like a defined pattern. Dropping it
+            # here made such a pattern read "not recorded" (assurance gap).
+            template_param_defaults_fact=(
+                Fact.present(tuple(template_param_defaults))
+                if template_param_defaults is not None
+                else None
+            ),
             has_anonymous_aggregate_fields=False,
             source_location=source_location(entry),
             deprecated=deprecated,

@@ -10,7 +10,9 @@ description: >-
   the configured workflow, in this repository, on the base branch, for that
   commit. An artifact the producer already uploaded is accepted while its
   later jobs (tests) still run. Every way the base is unavailable is a named
-  `outcome`, never a substitute commit. Read-only. Requires the checkout to
+  `outcome`, never a substitute commit. On push or workflow_dispatch pass
+  the base with `base-sha`. With `publisher-jobs`, the named jobs' success
+  (not the whole run's) decides whether the artifact is usable. Read-only. Requires the checkout to
   contain the base: `fetch-depth: 2` for a merge commit, `0` in head mode.
 
 branding:
@@ -45,6 +47,27 @@ inputs:
       `merge-commit`), `merge-commit`, or `head`.
     required: false
     default: 'auto'
+  base-sha:
+    description: >
+      The exact base commit, as a full 40- or 64-character hex SHA, for
+      events without a PR merge commit: `github.event.before` on push, the
+      first parent or the default branch's tip on workflow_dispatch. Empty =
+      choose by `mode`. Needs `mode: auto`. A ref, abbreviation or expression
+      is refused (the step fails); the all-zero SHA of a branch-creating push
+      is `base_unknown`.
+    required: false
+    default: ''
+  publisher-jobs:
+    description: >
+      Optional newline-separated names of the producer jobs that build and
+      upload the artifact, exactly as the jobs API reports them (a matrix job
+      includes its matrix suffix, e.g. `Build (with static library)`). When
+      set, the artifact is usable once every named job of the run's latest
+      attempt succeeded, even if another job of that run failed, and not
+      before; a named job that failed or is missing from a finished run is
+      `base_failed`. Empty = the run's own conclusion decides (default).
+    required: false
+    default: ''
   branch:
     description: >
       Branch the producer must have run on. Empty = the pull request's base
@@ -105,6 +128,8 @@ runs:
         INPUT_WORKFLOW: ${{ inputs.workflow }}
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
         INPUT_MODE: ${{ inputs.mode }}
+        INPUT_BASE_SHA: ${{ inputs.base-sha }}
+        INPUT_PUBLISHER_JOBS: ${{ inputs.publisher-jobs }}
         INPUT_BRANCH: ${{ inputs.branch || github.base_ref || github.event.repository.default_branch }}
         INPUT_WAIT_TIMEOUT: ${{ inputs.wait-timeout }}
         INPUT_DESTINATION: ${{ inputs.destination }}
