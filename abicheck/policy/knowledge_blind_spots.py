@@ -19,8 +19,10 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 
 from abicheck.model.change import Change
+from abicheck.model.change_catalog.assembled import REGISTRY
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.change_catalog.observability import EvidenceConfig, EvidenceSource
-from abicheck.model.knowledge.rules import KnowledgePack
+from abicheck.model.knowledge.rules import KnowledgePack, Rule
 from abicheck.policy.knowledge_causes import probable_causes
 from abicheck.policy.knowledge_predictions import (
     UNKNOWN_TOOLCHAIN,
@@ -68,6 +70,19 @@ def _spell(cfg: EvidenceConfig) -> str:
     return "{" + ",".join(sorted(s.value for s in cfg)) + "}"
 
 
+def _findings_observable(rule: Rule, evidence: EvidenceConfig) -> bool:
+    """True when the run observes every kind a cause rule explains: only the
+    attribution is missing then, not a finding, so it is no blind spot."""
+    for name in rule.predicts:
+        meta = REGISTRY.get(ChangeKind[name])
+        declared = meta.observable_at if meta is not None else None
+        if not isinstance(declared, tuple) or not any(
+            o.observes(evidence) for o in declared
+        ):
+            return False
+    return True
+
+
 def blind_spots(
     pack: KnowledgePack, evidence: EvidenceConfig, platforms: frozenset[str]
 ) -> list[dict[str, object]]:
@@ -83,6 +98,10 @@ def blind_spots(
         if rule.trigger_form == "surface" or not applies(rule, platforms):
             continue
         if any(cfg <= evidence for cfg in rule.observable_at):
+            continue
+        if rule.trigger_form == "finding_signature" and _findings_observable(
+            rule, evidence
+        ):
             continue
         closest = min(rule.observable_at, key=lambda c: (len(c - evidence), _spell(c)))
         entry: dict[str, object] = {
@@ -119,7 +138,7 @@ def knowledge_section(
     spots = blind_spots(pack, evidence, platforms)
     changes = list(recorded)
     predicted = predictions(pack, changes, evidence, platforms, toolchain)
-    causes = probable_causes(pack, changes, platforms, toolchain)
+    causes = probable_causes(pack, changes, platforms, evidence, toolchain)
     if not spots and not predicted and not causes:
         return None
     return {

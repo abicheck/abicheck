@@ -7,7 +7,7 @@ import copy
 import gzip
 import itertools
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import pytest
@@ -71,7 +71,8 @@ def _members(recorded: dict[str, Any]) -> dict[str, tuple[str, ...]]:
         recorded["probe"],
         recorded["scope"],
         [tuple(sample) for sample in recorded["samples"]],
-        Path(recorded["witness"]),
+        # Recorded on POSIX: keep the separator so str() matches the AST on Windows.
+        PurePosixPath(recorded["witness"]),  # type: ignore[arg-type]
     )
 
 
