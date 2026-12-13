@@ -367,6 +367,69 @@ That description gap is closed by the COMPATIBLE kinds
 `field_access_widened` and `method_access_widened` (2026-12-12), which
 bring the spdlog residual to 0.
 
+## Second real-library measurement (2026-12-12)
+
+Thirteen more released pairs from conda-forge linux-64 (binary + public
+headers, castxml), measured against `main` and again with the rules below:
+
+| Library | Versions | Differences | Unexplained before | Unexplained after |
+|---|---|---|---|---|
+| sqlite | 3.54.1 → 3.55.0 | 1 | 0 | 0 |
+| lz4 | 1.10.0 → 1.11.1 | 126 | 0 | 0 |
+| libuv | 1.51.0 → 1.52.1 | 22 | 2 | 1 |
+| libcurl | 8.23.0 → 8.24.0 | 473 | 0 | 0 |
+| libxml2 | 2.15.3 → 2.15.4 | 17 | 0 | 0 |
+| OpenSSL libssl | 4.0.4 → 4.1.0 | 117 | 6 | 0 |
+| spdlog | 1.16.0 → 1.17.0 | 20 | 0 | 0 |
+| yaml-cpp | 0.7.0 → 0.8.0 | 1007 | 5 | 0 |
+| jsoncpp | 1.9.6 → 1.9.7 | 116 | 2 | 0 |
+| snappy | 1.2.2 → 1.3.1 | 44 | 1 | 0 |
+| abseil libabsl_strings | 20260107.1 → 20260526.0 | 1807 | 0 | 0 |
+| re2 | 2025.08.12 → 2025.11.05 | 387 | 105 | 9 |
+| protobuf | 7.35.1 → 7.36.2 | 1775 | 77 | 2 |
+
+Total 198 → 12. The fmt remainder of the first round is also closed (0).
+The catalog residual drops from 11 to 9: case229's two removed
+`mylib::Box<int, long>::operator=` records are inline, unexported template
+instance members (`inline_instantiation_not_emitted`).
+
+Closed classes:
+
+- `hidden_unexported_declaration` (out of scope): a function or variable
+  record on one side only that the header backend resolved to `hidden`,
+  the binary does not export, and no public-contract evidence places in
+  the surface -- a dependency's or internal header's declaration (abseil
+  inside re2 and protobuf). All three facts are read from the record; an
+  unknown one is never taken as the negative.
+- `inline_instantiation_not_emitted` (out of scope): an inline,
+  unexported template instance (a function template's or a class template
+  specialization member's) the library stopped or started emitting. Every
+  consumer that uses it emits its own copy (protobuf, fmt).
+- `deprecation_message_only` (out of scope): deprecated on both sides,
+  only the message text changed (OpenSSL).
+- `bare_typedef_index_collision` (out of scope): an entry of the
+  bare-name typedef indexes (`typedefs`, `typedef_origins`) whose leaf no
+  library alias in the qualified index changed; the bare key merges
+  same-named standard-library member typedefs (`other`, `type`,
+  `string_view`). Judged only when the qualified index moved at all.
+- `rpath_changed`, `runpath_changed` and `rpath_type_changed` explain
+  their `elf.rpath`/`elf.runpath` fields (libuv, yaml-cpp, jsoncpp).
+- A `func_params_changed` finding explains the added record and ELF symbol
+  of the function's new mangling when that symbol demangles to the same
+  name with exactly the finding's new parameter list; an overload added in
+  the same release stays unexplained (protobuf).
+
+Remaining: libuv's `uv_cpu_info_s::model` changed from `char *` to
+`const char *`, a source break no kind reports (a field's pointee
+qualifier; closed by `field_pointee_qualifier_changed`). re2's nine rows
+are typedefs and designator orders of abseil's headers, which changed
+because the two conda builds link different abseil releases: an input
+difference, kept as an honest residual. protobuf's two rows are removed
+inline instances of `TaggedInternalMetadataResolver<1>::FindArena<...>`
+whose mangled names (a pointer-to-member non-type template argument) the
+demangler does not decode, so the instance rule cannot read them; they stay
+residual rather than being guessed.
+
 ## Amendment 2026-12-12 — S3 ships opt-in
 
 Accepted by the maintainer on the measured residual (catalog: 11 of 2255

@@ -3947,6 +3947,70 @@
    "default": "3.14"
   },
   {
+   "id": "actions/fetch-base-artifact:workflow",
+   "action": "actions/fetch-base-artifact",
+   "input": "workflow",
+   "status": "live",
+   "required": true,
+   "default": null
+  },
+  {
+   "id": "actions/fetch-base-artifact:artifact-name",
+   "action": "actions/fetch-base-artifact",
+   "input": "artifact-name",
+   "status": "live",
+   "required": true,
+   "default": null
+  },
+  {
+   "id": "actions/fetch-base-artifact:destination",
+   "action": "actions/fetch-base-artifact",
+   "input": "destination",
+   "status": "live",
+   "required": false,
+   "default": "${{ runner.temp }}/abicheck-base-artifact"
+  },
+  {
+   "id": "actions/fetch-base-artifact:wait-timeout",
+   "action": "actions/fetch-base-artifact",
+   "input": "wait-timeout",
+   "status": "live",
+   "required": false,
+   "default": "1800"
+  },
+  {
+   "id": "actions/fetch-base-artifact:mode",
+   "action": "actions/fetch-base-artifact",
+   "input": "mode",
+   "status": "live",
+   "required": false,
+   "default": "auto"
+  },
+  {
+   "id": "actions/fetch-base-artifact:branch",
+   "action": "actions/fetch-base-artifact",
+   "input": "branch",
+   "status": "live",
+   "required": false,
+   "default": ""
+  },
+  {
+   "id": "actions/fetch-base-artifact:github-token",
+   "action": "actions/fetch-base-artifact",
+   "input": "github-token",
+   "status": "live",
+   "required": false,
+   "default": "${{ github.token }}"
+  },
+  {
+   "id": "actions/fetch-base-artifact:python-version",
+   "action": "actions/fetch-base-artifact",
+   "input": "python-version",
+   "status": "live",
+   "required": false,
+   "default": "3.14"
+  },
+  {
    "id": "actions/fetch-main-snapshot:workflow",
    "action": "actions/fetch-main-snapshot",
    "input": "workflow",

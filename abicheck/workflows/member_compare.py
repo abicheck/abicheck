@@ -271,3 +271,28 @@ def stamp_member_exit_contributions(
         entry["contract_coverage_exit_contribution"] = (
             decision.contract_coverage_contribution
         )
+        if (unresolved := contract_unresolved_block(result)) is not None:
+            entry["contract_unresolved"] = unresolved
+
+
+def contract_unresolved_block(result: Any) -> dict[str, object] | None:
+    """``contract.unresolved``'s resolved value and the layer that set it.
+
+    ``{"value": "warn", "source": {...}}``: ``source`` is the same field
+    provenance a scalar report's ``contract_context.evaluation_context.
+    field_provenance`` carries (``layer``, ``path``, ``sha256``,
+    ``selected_by``), so a reader can tell a ``--config`` file from a
+    ``kind: contract`` pack or the built-in default. ``None`` when the
+    member carries no resolved configuration.
+    """
+    config = getattr(result, "evaluation_config", None)
+    if config is None or not getattr(config, "provenance", None):
+        return None
+    provenance = config.provenance
+    from ..compatibility_evaluation_frontend import CONTRACT_UNRESOLVED_FIELD
+    from ..contract_context_io import _provenance_to_dict as provenance_to_dict
+
+    prov = provenance.get(CONTRACT_UNRESOLVED_FIELD)
+    if prov is None:
+        return None
+    return {"value": config.contract.unresolved, "source": provenance_to_dict(prov)}
