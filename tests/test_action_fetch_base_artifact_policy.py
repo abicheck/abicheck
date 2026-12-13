@@ -141,6 +141,7 @@ def test_select_explicit_base_accepts_full_shas(sha: str) -> None:
 # ── 2. publisher-jobs ───────────────────────────────────────────────────────
 
 _BASE = "b" * 40
+_UPLOAD = "Upload native package"
 
 
 def _job(
@@ -154,6 +155,8 @@ def _resolve(
     runs: list[Any],
     jobs: dict[str, list[Any]] | None,
     publisher: tuple[str, ...] = (_BUILD,),
+    *,
+    publisher_step: str = "",
 ) -> DeltaOutcome:
     return resolve_snapshot(
         artifacts,
@@ -161,6 +164,7 @@ def _resolve(
         SnapshotExpectation("o/r", _WF, "main", _BASE, _NAME),
         accept_in_progress=True,
         publisher_jobs=publisher,
+        publisher_step=publisher_step,
         jobs_by_run={k: {"jobs": v} for k, v in (jobs or {}).items()},
     ).outcome
 
@@ -288,6 +292,134 @@ def test_default_policy_still_needs_a_successful_run() -> None:
     jobs = {"70": [_job(_BUILD, "success"), _job(_TEST, "failure")]}
     run = [_p(70, conclusion="failure")]
     assert _resolve([_art(7, 70)], run, jobs, ()) is DeltaOutcome.BASE_FAILED
+
+
+def _upload(
+    conclusion: str | None, status: str = "completed", name: str = _UPLOAD
+) -> dict[str, Any]:
+    return {"name": name, "status": status, "conclusion": conclusion}
+
+
+@pytest.mark.parametrize(
+    ("job", "steps", "outcome"),
+    [
+        (_job(_BUILD, "failure"), [_upload("success")], DeltaOutcome.RESOLVED),
+        (
+            _job(_BUILD, None, "in_progress"),
+            [_upload("success")],
+            DeltaOutcome.RESOLVED,
+        ),
+        (_job(_BUILD, None, "in_progress"), [], DeltaOutcome.BASE_PENDING),
+        (
+            _job(_BUILD, None, "in_progress"),
+            [_upload(None, "in_progress")],
+            DeltaOutcome.BASE_PENDING,
+        ),
+        (_job(_BUILD, "failure"), [_upload("failure")], DeltaOutcome.BASE_FAILED),
+        (_job(_BUILD, "failure"), [_upload("skipped")], DeltaOutcome.BASE_FAILED),
+        (
+            _job(_BUILD, "failure"),
+            [_upload("success", name="Other upload")],
+            DeltaOutcome.BASE_FAILED,
+        ),
+        (_job(_BUILD, "failure"), [_upload(None)], DeltaOutcome.BASE_FAILED),
+        (_job(_BUILD, "failure"), [_upload(None, "queued")], DeltaOutcome.BASE_FAILED),
+    ],
+)
+def test_publisher_step_decides(
+    job: dict[str, Any], steps: list[Any], outcome: DeltaOutcome
+) -> None:
+    run = (
+        _p(70, conclusion="failure")
+        if job["status"] == "completed"
+        else _p(70, status="in_progress", conclusion="")
+    )
+    jobs = {"70": [{**job, "steps": steps}]}
+    assert _resolve([_art(7, 70)], [run], jobs, publisher_step=_UPLOAD) is outcome
+
+
+def test_publisher_step_still_requires_the_exact_base() -> None:
+    jobs = {"70": [{**_job(_BUILD, "failure"), "steps": [_upload("success")]}]}
+    run = [_producer(70, "c" * 40, conclusion="failure")]
+    assert (
+        _resolve([_art(7, 70)], run, jobs, publisher_step=_UPLOAD)
+        is DeltaOutcome.UNTRUSTED_SOURCE
+    )
+
+
+def test_publisher_step_must_succeed_in_every_matching_job() -> None:
+    rows = [
+        {**_job(_BUILD, "failure"), "steps": [_upload("success")]},
+        {**_job(_BUILD, "failure"), "steps": [_upload("failure")]},
+    ]
+    run = [_p(70, conclusion="failure")]
+    assert (
+        _resolve([_art(7, 70)], run, {"70": rows}, publisher_step=_UPLOAD)
+        is DeltaOutcome.BASE_FAILED
+    )
+
+
+@pytest.mark.parametrize("run_conclusion", ["failure", "success", "cancelled"])
+def test_publisher_step_waits_for_a_running_job_of_a_rerun(run_conclusion: str) -> None:
+    # The run list was read before a re-run started; the later jobs read
+    # shows the newer attempt's job still running. The newer fact decides.
+    rows = [{**_job(_BUILD, None, "in_progress"), "steps": []}]
+    run = [_p(70, conclusion=run_conclusion)]
+    assert (
+        _resolve([_art(7, 70)], run, {"70": rows}, publisher_step=_UPLOAD)
+        is DeltaOutcome.BASE_PENDING
+    )
+
+
+def test_publisher_step_requires_job_names_in_resolver() -> None:
+    with pytest.raises(ValueError, match="publisher_jobs"):
+        _resolve([_art(7, 70)], [_p(70)], {}, (), publisher_step=_UPLOAD)
+
+
+@needs_git
+@pytest.mark.parametrize(
+    ("conclusion", "outcome"), [("success", "resolved"), ("failure", "base_failed")]
+)
+def test_run_sh_publisher_step_end_to_end(
+    tmp_path: Path, conclusion: str, outcome: str
+) -> None:
+    repo, before, _head = _push_history(tmp_path)
+    fields = _fetch(
+        tmp_path,
+        repo,
+        "auto",
+        [_art(8, 80)],
+        [_producer(80, before, conclusion="failure")],
+        event="push",
+        base_sha=before,
+        publisher_jobs=_BUILD,
+        publisher_step=_UPLOAD,
+        jobs={80: [{**_job(_BUILD, "failure"), "steps": [_upload(conclusion)]}]},
+    )
+    assert fields["outcome"] == outcome
+    if outcome == "resolved":
+        assert (
+            Path(fields["artifact-path"]) / "svs-1.0.tar.gz"
+        ).read_text() == "tarball"
+    else:
+        assert "artifact-path" not in fields
+        assert "https://github.com/o/r/actions/runs/80" in fields["message"]
+
+
+@needs_git
+def test_run_sh_publisher_step_requires_jobs(tmp_path: Path) -> None:
+    repo, before, _head = _push_history(tmp_path)
+    fields = _fetch(
+        tmp_path,
+        repo,
+        "auto",
+        [],
+        [],
+        base_sha=before,
+        publisher_step=_UPLOAD,
+        expect_ok=False,
+    )
+    assert "publisher-step requires publisher-jobs" in fields["stdout"]
 
 
 @needs_git

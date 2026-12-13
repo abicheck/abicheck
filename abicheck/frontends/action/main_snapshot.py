@@ -281,6 +281,7 @@ class SnapshotResolution:
     run_id: str = ""
     message: str = ""
     rejected: tuple[str, ...] = field(default=())
+    producer_run_id: str = ""
 
     @property
     def ok(self) -> bool:
@@ -329,6 +330,7 @@ def _publication_state(
     *,
     accept_in_progress: bool,
     publisher_jobs: Sequence[str],
+    publisher_step: str,
     jobs_by_run: Mapping[str, Any] | None,
 ) -> tuple[str, str]:
     """``(state, reason)``: may an artifact of trusted *run* be used yet?
@@ -344,6 +346,9 @@ def _publication_state(
     statement the evidence supports. Every named job ``success`` publishes;
     one that failed, or is absent from a finished run, failed; one not yet
     concluded, or absent from a running run (not started), is pending.
+    A named *publisher_step* instead requires that step in each publisher job;
+    a job still running is pending even when the run read earlier looked
+    finished (the jobs list is read later, so a re-run's newer attempt wins).
     """
     in_progress = run.status != "completed" and not run.conclusion
     if not publisher_jobs:
@@ -355,8 +360,15 @@ def _publication_state(
     jobs = (jobs_by_run or {}).get(run.run_id)
     if jobs is None:
         return _FAILED, "jobs-unavailable: this run's job list was not supplied"
-    failed, absent, unfinished = required_job_failures(jobs, publisher_jobs)
+    failed, absent, unfinished = required_job_failures(
+        jobs, publisher_jobs, step_name=publisher_step
+    )
     if failed:
+        if publisher_step:
+            return (
+                _FAILED,
+                f"publisher step {publisher_step!r} did not succeed in: {', '.join(failed)}",
+            )
         return _FAILED, f"publisher job(s) did not succeed: {', '.join(failed)}"
     if absent and not in_progress:
         return (
@@ -379,6 +391,7 @@ def resolve_snapshot(
     lookup_failed: bool = False,
     accept_in_progress: bool = False,
     publisher_jobs: Sequence[str] = (),
+    publisher_step: str = "",
     jobs_by_run: Mapping[str, Any] | None = None,
 ) -> SnapshotResolution:
     """Pick the snapshot artifact for ``expected.base_sha``.
@@ -407,8 +420,12 @@ def resolve_snapshot(
     run's latest attempt, read from *jobs_by_run* (run id -> ``GET
     .../runs/{id}/jobs?filter=latest`` response): a package whose build job
     succeeded is used even when an unrelated test job of the same run
-    failed, and is not used while that build job is still running.
+    failed, and is not used while that build job is still running. When
+    *publisher_step* is given, each named job must have completed that step
+    successfully, regardless of what happens in its subsequent steps.
     """
+    if publisher_step and (not publisher_step.strip() or not publisher_jobs):
+        raise ValueError("publisher_step needs a step name and publisher_jobs")
     if lookup_failed:
         return SnapshotResolution(
             DeltaOutcome.LOOKUP_FAILED, message="artifact or run lookup failed"
@@ -420,6 +437,7 @@ def resolve_snapshot(
             run,
             accept_in_progress=accept_in_progress,
             publisher_jobs=publisher_jobs,
+            publisher_step=publisher_step,
             jobs_by_run=jobs_by_run,
         )
 
@@ -470,12 +488,12 @@ def resolve_snapshot(
             rejected=tuple(rejected),
         )
 
-    trusted = [
-        state(run)
-        for _raw, run in by_id.values()
+    trusted = {
+        run_id: state(run)[0]
+        for run_id, (_raw, run) in by_id.items()
         if not _producer_problem(run, expected)
-    ]
-    if any(s == _PENDING for s, _ in trusted) or (
+    }
+    if _PENDING in trusted.values() or (
         not publisher_jobs
         and any(
             run.status and run.status != "completed"
@@ -486,7 +504,7 @@ def resolve_snapshot(
         outcome = DeltaOutcome.BASE_PENDING
     elif saw_expired:
         outcome = DeltaOutcome.BASE_EXPIRED
-    elif trusted and not any(s == _PUBLISHED for s, _ in trusted):
+    elif trusted and _PUBLISHED not in trusted.values():
         outcome = DeltaOutcome.BASE_FAILED
     elif trusted and not saw_untrusted:
         # A trusted run published for this exact commit, yet no artifact is
@@ -498,7 +516,14 @@ def resolve_snapshot(
         outcome = DeltaOutcome.UNTRUSTED_SOURCE
     else:
         outcome = DeltaOutcome.BASE_NOT_SNAPSHOTTED
-    return SnapshotResolution(outcome, message=outcome.value, rejected=tuple(rejected))
+    return SnapshotResolution(
+        outcome,
+        message=outcome.value,
+        rejected=tuple(rejected),
+        producer_run_id=max(
+            (run_id for run_id in trusted if run_id.isdecimal()), key=int, default=""
+        ),
+    )
 
 
 # ── the PR comment's notes ──────────────────────────────────────────────────

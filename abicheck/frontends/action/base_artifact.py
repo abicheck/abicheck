@@ -65,7 +65,7 @@ _MESSAGES: dict[str, str] = {
     ),
     DeltaOutcome.BASE_FAILED: (
         "Base artifact unavailable: the `{workflow}` run for `{branch}@{sha7}` "
-        "failed before uploading `{name}`."
+        "did not successfully publish `{name}` under the configured requirements."
     ),
     DeltaOutcome.BASE_NOT_SNAPSHOTTED: (
         "Base artifact unavailable: `{workflow}` did not run for `{branch}@{sha7}`."

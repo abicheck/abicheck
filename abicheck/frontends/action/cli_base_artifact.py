@@ -54,6 +54,11 @@ from .main_snapshot import DeltaOutcome, SnapshotExpectation, resolve_snapshot
     help="Job name (as the jobs API reports it) whose success publishes the artifact.",
 )
 @click.option(
+    "--publisher-step",
+    default="",
+    help="Step name whose success in each --publisher-job publishes the artifact.",
+)
+@click.option(
     "--jobs-dir",
     type=click.Path(exists=True, file_okay=False, path_type=Path),
     default=None,
@@ -70,6 +75,7 @@ def resolve_base_artifact_cmd(
     artifact_name: str,
     lookup_failed: bool,
     publisher_jobs: tuple[str, ...],
+    publisher_step: str,
     jobs_dir: Path | None,
     github_output: Path | None,
 ) -> None:
@@ -80,13 +86,19 @@ def resolve_base_artifact_cmd(
     already uploaded is accepted while that run is still in progress (its
     tests may run after the upload). With --publisher-job, the named jobs'
     conclusions in each run's latest attempt (JOBS_DIR/<run-id>.json) decide
-    instead of the run's. Exit 3 with an outcome when none.
+    instead of the run's. --publisher-step selects a required step inside
+    each named job. Exit 3 with an outcome when none.
     """
     try:
         validate_artifact_name(artifact_name)
     except ValueError as exc:
         raise click.UsageError(str(exc)) from exc
     jobs = [job.strip() for job in publisher_jobs if job.strip()]
+    step = publisher_step.strip()
+    if publisher_step and not step:
+        raise click.UsageError("--publisher-step needs a nonblank step name")
+    if step and not jobs:
+        raise click.UsageError("--publisher-step needs --publisher-job")
     if jobs and jobs_dir is None:
         raise click.UsageError("--publisher-job needs --jobs-dir")
     jobs_by_run: dict[str, object] = {}
@@ -109,23 +121,27 @@ def resolve_base_artifact_cmd(
         lookup_failed=lookup_failed,
         accept_in_progress=True,
         publisher_jobs=tuple(jobs),
+        publisher_step=step,
         jobs_by_run=jobs_by_run,
     )
     for line in resolution.rejected:
         click.echo(f"  rejected {line}", err=True)
+    message = artifact_outcome_message(
+        resolution.outcome.value,
+        name=artifact_name,
+        workflow=Path(workflow).name,
+        sha=base_sha,
+        branch=branch,
+        run=resolution.run_id,
+    )
+    if resolution.producer_run_id:
+        message += f" Check https://github.com/{repository}/actions/runs/{resolution.producer_run_id}."
     _emit(
         github_output,
         outcome=resolution.outcome.value,
         artifact_id=resolution.artifact_id,
         run_id=resolution.run_id,
-        message=artifact_outcome_message(
-            resolution.outcome.value,
-            name=artifact_name,
-            workflow=Path(workflow).name,
-            sha=base_sha,
-            branch=branch,
-            run=resolution.run_id,
-        ),
+        message=message,
     )
     click.echo(resolution.message)
     if resolution.outcome is not DeltaOutcome.RESOLVED:

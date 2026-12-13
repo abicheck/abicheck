@@ -143,6 +143,21 @@ def test_resolve_with_publisher_job(
     assert code == (0 if outcome == "resolved" else EXIT_REFUSED), output
 
 
+def test_resolve_rejects_whitespace_only_publisher_step(tmp_path: Path) -> None:
+    code, fields, output = _resolve(
+        tmp_path,
+        _producer(70, _BASE),
+        [_job(_BUILD, "success")],
+        "--publisher-job",
+        _BUILD,
+        "--publisher-step",
+        "  ",
+    )
+    assert code == 2
+    assert not fields
+    assert "nonblank step name" in output
+
+
 def test_unreadable_jobs_file_is_skipped(tmp_path: Path) -> None:
     jobs_dir = tmp_path / "pre"
     jobs_dir.mkdir()

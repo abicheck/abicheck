@@ -252,7 +252,7 @@ class ProducerSelection:
 
 
 def required_job_failures(
-    jobs_document: Any, required: Sequence[str]
+    jobs_document: Any, required: Sequence[str], *, step_name: str = ""
 ) -> tuple[list[str], list[str], list[str]]:
     """``(failed, absent, unfinished)`` among *required* job names.
 
@@ -277,6 +277,10 @@ def required_job_failures(
       drops the run-level conclusion check, that let a run whose capture job
       never concluded be selected as an eligible producer. An unchecked
       requirement is not a satisfied one.
+
+    With *step_name*, classify the named step inside each required job. A
+    finished job with no successful matching step cannot publish, while a
+    running job that has not reached the step may still do so.
     """
     if isinstance(jobs_document, Mapping):
         rows = jobs_document.get("jobs")
@@ -290,9 +294,12 @@ def required_job_failures(
             if isinstance(row, Mapping):
                 name = str(row.get("name", "") or "")
                 if name:
-                    by_name.setdefault(name, []).append(
-                        str(row.get("conclusion", "") or "")
+                    conclusions = (
+                        _step_conclusions(row, step_name)
+                        if step_name
+                        else [str(row.get("conclusion", "") or "")]
                     )
+                    by_name.setdefault(name, []).extend(conclusions)
     absent = [name for name in required if name not in by_name]
     unfinished = [name for name in required if "" in by_name.get(name, ())]
     failed = [
@@ -301,6 +308,25 @@ def required_job_failures(
         if any(c not in ("", "success") for c in by_name.get(name, ()))
     ]
     return failed, absent, unfinished
+
+
+def _step_conclusions(job: Mapping[str, Any], step_name: str) -> list[str]:
+    steps = job.get("steps")
+    matching = (
+        [
+            str(
+                step.get("conclusion")
+                or ("failure" if step.get("status") == "completed" else "")
+            )
+            for step in steps
+            if isinstance(step, Mapping) and step.get("name") == step_name
+        ]
+        if isinstance(steps, list)
+        else []
+    )
+    if job.get("status") == "completed" or job.get("conclusion"):
+        return [conclusion or "failure" for conclusion in matching] or ["failure"]
+    return matching or [""]
 
 
 def select_producer_run(

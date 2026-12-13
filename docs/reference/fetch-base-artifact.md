@@ -127,6 +127,19 @@ a matrix job's name includes its matrix values, e.g.
       Build and unit tests for C++ runtime bindings (with static library)
 ```
 
+Add `publisher-step` when a job uploads the artifact before running tests.
+The Action requires that exact step to conclude `success` in each named job.
+A test failure later in the same job still permits the upload to be used. A
+queued or running upload keeps the Action waiting. A failed or skipped upload,
+or one missing from a finished job or run, produces `base_failed`. The same
+run-level provenance checks apply because the artifact API identifies only
+the workflow run.
+
+```yaml
+    publisher-jobs: Build and unit tests for C API (with static library)
+    publisher-step: Upload C API bindings artifacts
+```
+
 ## Inputs
 
 | Input | Default | Meaning |
@@ -138,21 +151,25 @@ a matrix job's name includes its matrix values, e.g.
 | `mode` | `auto` | `merge-commit`, `head`, or `merge-group` (`auto` picks `merge-group` on `merge_group` events). |
 | `base-sha` | empty | Exact base commit for push / `workflow_dispatch`; full SHA only. |
 | `publisher-jobs` | empty | Newline-separated producer job names whose success makes the artifact usable instead of the run's conclusion. |
+| `publisher-step` | empty | Exact name of the upload step that must succeed in each named `publisher-jobs` job. Requires `publisher-jobs`. |
 | `branch` | PR base branch | Branch the producer must have run on. |
 | `github-token` | `github.token` | Needs `actions: read`. |
 
 ## Outputs
 
 `outcome`, `base-sha`, `run-id`, `artifact-path`, `message`. `artifact-path`
-is set only when `outcome` is `resolved`; `message` always states the
-outcome, or why the base is unavailable.
+is set only when `outcome` is `resolved`. For an unavailable base,
+`message` explains the outcome; when the resolver found a trusted producer
+run but no usable artifact (for example `base_pending` or `base_failed`), it
+also links that run. `run-id` is set only for `resolved`
+and `download_failed` (whose `message` names the run number without a link).
 
 | `outcome` | Meaning |
 |---|---|
 | `resolved` | The artifact was downloaded and unpacked. |
 | `base_unknown` / `base_ambiguous` | No exact base could be chosen from the checkout (shallow history, not a merge commit and no `base-sha`, several merge-bases, all-zero `base-sha`). |
 | `base_pending` | The producer run for the base has not uploaded the artifact yet and `wait-timeout` ran out: still waiting for publication. |
-| `base_failed` | The producer run finished without success and no usable artifact (with `publisher-jobs`: a named job failed or is missing). |
+| `base_failed` | The producer run failed, or a required publisher job or step failed or is missing. |
 | `base_not_snapshotted` | The producer workflow never ran for the base. |
 | `snapshot_missing` | The producer run succeeded but lists no such artifact (expired, deleted, or never uploaded). |
 | `base_expired` | The artifact exists but has expired. |
