@@ -183,7 +183,7 @@ def standalone_spirv_entries(data: bytes) -> SpirvEntryPoints | None:
     if arguments is not None:
         arguments = {kernel: arguments.get(kernel) for kernel in sorted(kernels)}
     linkage = read_kernel_linkage(data, parameter_extensions=True)
-    global_imports, global_exports = read_global_linkage(data) or (None, None)
+    global_linkage = read_global_linkage(data)
     exports = (
         {name: linkage.export_signatures.get(name) for name in linkage.exports}
         if linkage is not None
@@ -196,8 +196,11 @@ def standalone_spirv_entries(data: bytes) -> SpirvEntryPoints | None:
         arguments,
         exports,
         modes,
-        global_imports=global_imports,
-        global_exports=global_exports,
+        global_imports=global_linkage.imports if global_linkage else None,
+        global_exports=global_linkage.exports if global_linkage else None,
+        global_import_builtins=(
+            global_linkage.import_builtins if global_linkage else None
+        ),
     )
 
 
@@ -311,13 +314,16 @@ def _inventory(
                     row["image_indexed"] = "yes"
                 images.append(row)
                 if global_linkage is not None and entries is not None:
-                    imports, exports = read_global_linkage(code) or (None, None)
+                    image_linkage = read_global_linkage(code)
                     global_linkage.append(
                         {
                             "target": target,
                             "kernels": sorted(entries),
-                            "imports": imports,
-                            "exports": exports,
+                            "imports": image_linkage.imports if image_linkage else None,
+                            "exports": image_linkage.exports if image_linkage else None,
+                            "import_builtins": (
+                                image_linkage.import_builtins if image_linkage else None
+                            ),
                         }
                     )
                 if (not indexed and not legacy) or entries is None:

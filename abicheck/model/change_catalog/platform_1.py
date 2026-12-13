@@ -370,6 +370,37 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
+        "sycl_spirv_builtin_storage_class_changed",
+        _C,
+        is_informational=True,
+        impact=(
+            "None for consumers: the device compiler now declares a SPIR-V "
+            "built-in import in the Input storage class instead of "
+            "CrossWorkgroup. Both images carry the same BuiltIn decoration and "
+            "value type, and the driver supplies the variable either way."
+        ),
+        description_template="SPIR-V built-in import {symbol} moved from CrossWorkgroup to Input storage with the same BuiltIn and type.",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF_X86_64,),
+    ),
+    _E(
+        "sycl_spirv_builtin_storage_class_unverified",
+        _R,
+        impact=(
+            "The new image declares this import as a SPIR-V BuiltIn in Input "
+            "storage, but the old snapshot did not record BuiltIn decorations, "
+            "so the old import cannot be proven to be the same built-in. "
+            "Re-capture the baseline to prove or rule out a break."
+        ),
+        description_template="SPIR-V import {symbol} moved from CrossWorkgroup to Input storage; the old snapshot lacks its BuiltIn decoration fact.",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF_X86_64,),
+    ),
+    _E(
         "sycl_image_coverage_unknown",
         _C,
         is_informational=True,

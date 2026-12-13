@@ -148,6 +148,8 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sycl_spec_constant_default_changed",
                 "sycl_spec_constant_removed",
                 "sycl_spec_constant_size_changed",
+                "sycl_spirv_builtin_storage_class_changed",
+                "sycl_spirv_builtin_storage_class_unverified",
                 "symbol_binding_became_unique",
                 "symbol_binding_changed",
                 "symbol_binding_lost_unique",
@@ -455,6 +457,8 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sycl_kernel_device_resources_increased",
                 "sycl_kernel_launch_size_required",
                 "sycl_kernel_removed",
+                "sycl_spirv_builtin_storage_class_changed",
+                "sycl_spirv_builtin_storage_class_unverified",
                 "var_type_changed",
             }
         ),

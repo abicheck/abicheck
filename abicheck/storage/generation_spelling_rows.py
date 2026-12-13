@@ -691,8 +691,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "header backends record Function.member_kind_fact (free, instance, static, "
         "constructor, destructor) from the declaration's AST node kind. "
         "An older snapshot carries no such fact, which reads as not collected, and the "
-        "call axis keeps a function that is not provably C linkage UNKNOWN; no rewrite "
-        "applies."
+        "call axis keeps a function that is not provably C linkage UNKNOWN; no rewrite applies."
     ),
     86: GenerationSpellingChange(
         "castxml header backend: an explicit specialization is recorded as "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     147: GenerationSpellingChange("Read link names from regular COFF archives."),
     148: GenerationSpellingChange("Empty CastXML template tables."),
     149: GenerationSpellingChange("Native CastXML template and header facts."),
+    150: GenerationSpellingChange("Record SPIR-V BuiltIn decorations of imports."),
 }
