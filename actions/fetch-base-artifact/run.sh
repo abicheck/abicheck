@@ -104,6 +104,14 @@ for r in json.load(open(sys.argv[1])): print(int(r["id"]))' "$WORK/runs.json" 2>
   fi
   _lookup "repos/$REPO/actions/artifacts" '.artifacts' "$WORK/artifacts.json" \
     -f "name=$NAME" || lookup=(--lookup-failed)
+  # An artifact built from the base by a run the runs list did not show yet
+  # (it started after that lookup) is not judged against stale run facts:
+  # poll again while the wait is open.
+  if [[ ${#lookup[@]} -eq 0 && $(date +%s) -lt $deadline ]] \
+     && "${CLI[@]}" unseen-producer-runs "$WORK/artifacts.json" "$WORK/runs.json" \
+          --base-sha "$BASE" >/dev/null; then
+    echo "an artifact for $BASE names a $WORKFLOW run not listed yet; waiting"; sleep "$POLL"; continue
+  fi
   : > "$WORK/resolve.out"
   rc=0
   "${CLI[@]}" resolve-base-artifact "$WORK/artifacts.json" "$WORK/runs.json" \

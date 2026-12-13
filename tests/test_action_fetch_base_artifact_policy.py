@@ -394,3 +394,71 @@ def test_artifacts_are_listed_after_runs_and_jobs(
         for c in calls
     ]
     assert kinds == ["runs", *(["jobs"] if publisher else []), "artifacts"], calls
+
+
+def _art_at(art_id: int, run_id: int, sha: str) -> dict[str, Any]:
+    """An artifact row as the API lists it, with ``workflow_run.head_sha``."""
+    row = _art(art_id, run_id)
+    row["workflow_run"] = {"id": run_id, "head_sha": sha}
+    return row
+
+
+@needs_git
+@pytest.mark.parametrize("publisher", ["", _BUILD])
+def test_artifact_of_a_run_not_listed_yet_waits_then_resolves(
+    tmp_path: Path, publisher: str
+) -> None:
+    """The producer starts between the runs and artifacts lookups: its upload
+    names a run the runs list lacks. That is not an untrusted producer while
+    the wait is open; the next poll sees the run and resolves."""
+    repo, before, _head = _push_history(tmp_path)
+    art = [_art_at(8, 80, before)]
+    running = [_producer(80, before, status="in_progress", conclusion="")]
+    fields = _fetch(
+        tmp_path,
+        repo,
+        "auto",
+        art,
+        running,
+        polls=[(art, [])],  # poll 0: artifact listed, run not yet
+        wait=600,
+        base_sha=before,
+        publisher_jobs=publisher,
+        jobs={80: [_job(_BUILD, "success"), _job(_TEST, None, "in_progress")]},
+    )
+    assert (fields["outcome"], fields["run-id"]) == ("resolved", "80")
+    assert int((tmp_path / "data" / "polls").read_text()) == 2
+
+
+@needs_git
+def test_artifact_of_another_commit_never_makes_it_wait(tmp_path: Path) -> None:
+    repo, before, head = _push_history(tmp_path)
+    fields = _fetch(
+        tmp_path,
+        repo,
+        "auto",
+        [_art_at(9, 90, head)],  # a PR/other-commit build of the same name
+        [],
+        wait=600,
+        base_sha=before,
+    )
+    assert fields["outcome"] == "untrusted_source"
+    assert int((tmp_path / "data" / "polls").read_text()) == 1
+
+
+@pytest.mark.parametrize(
+    ("artifacts", "runs", "expected"),
+    [
+        ([_art_at(8, 80, _BASE)], [], ["80"]),
+        ([_art_at(8, 80, _BASE)], [_p(80)], []),
+        ([_art_at(8, 80, "c" * 40)], [], []),  # other commit
+        ([_art(8, 80)], [], []),  # no head_sha reported
+        ([_art_at(8, 80, _BASE), _art_at(9, 80, _BASE)], [], ["80"]),
+    ],
+)
+def test_unseen_producer_runs(
+    artifacts: list[Any], runs: list[Any], expected: list[str]
+) -> None:
+    from abicheck.frontends.action.base_artifact import unseen_producer_runs
+
+    assert unseen_producer_runs(artifacts, runs, _BASE) == expected

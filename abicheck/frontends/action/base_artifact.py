@@ -27,6 +27,8 @@ names the artifact and states every reason the base is unavailable.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from .main_snapshot import BaseSelection, DeltaOutcome
 
@@ -34,6 +36,7 @@ __all__ = [
     "DOWNLOAD_FAILED",
     "artifact_outcome_message",
     "select_explicit_base",
+    "unseen_producer_runs",
     "validate_artifact_name",
 ]
 
@@ -153,3 +156,30 @@ def select_explicit_base(sha: str) -> BaseSelection:
             message="base-sha is the all-zero SHA (the push created the branch, so it has no previous commit)",
         )
     return BaseSelection(DeltaOutcome.RESOLVED, value, "explicit")
+
+
+def unseen_producer_runs(
+    artifacts: Sequence[Any], runs: Sequence[Any], base_sha: str
+) -> list[str]:
+    """Run ids that an artifact built from *base_sha* names but *runs* omits.
+
+    The runs are read before the artifacts, so a producer that starts in
+    between uploads an artifact whose run is not in the runs list yet. Such
+    an artifact is not refused as an unknown producer while the wait is
+    open: the caller polls again. An artifact of another commit (the
+    ``workflow_run.head_sha`` the API reports) is never a reason to wait.
+    """
+    known = {
+        str(row.get("id", ""))
+        for row in runs
+        if isinstance(row, Mapping) and row.get("id") is not None
+    }
+    unseen: dict[str, None] = {}  # ordered, deduplicated
+    for row in artifacts:
+        ref = row.get("workflow_run") if isinstance(row, Mapping) else None
+        if not isinstance(ref, Mapping) or ref.get("head_sha") != base_sha:
+            continue
+        run_id = str(ref.get("id", "") or "")
+        if run_id and run_id not in known:
+            unseen[run_id] = None
+    return list(unseen)

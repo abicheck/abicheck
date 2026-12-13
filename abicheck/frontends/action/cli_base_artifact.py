@@ -30,6 +30,7 @@ import click
 
 from .base_artifact import (
     artifact_outcome_message,
+    unseen_producer_runs,
     validate_artifact_name,
 )
 from .cli_base import EXIT_REFUSED, _read_json, action_cli
@@ -160,3 +161,20 @@ def base_artifact_message_cmd(
         )
     except ValueError as exc:
         raise click.UsageError(str(exc)) from exc
+
+
+@action_cli.command("unseen-producer-runs")
+@click.argument("artifacts", type=click.Path(exists=True, path_type=Path))
+@click.argument("runs", type=click.Path(exists=True, path_type=Path))
+@click.option("--base-sha", required=True)
+def unseen_producer_runs_cmd(artifacts: Path, runs: Path, base_sha: str) -> None:
+    """Exit 0 (printing the run ids) when an artifact built from --base-sha
+    names a run RUNS does not list -- a producer that started after the runs
+    lookup -- else exit 3. Artifacts of other commits never count."""
+    unseen = unseen_producer_runs(
+        _rows(artifacts, "artifacts"), _rows(runs, "workflow_runs"), base_sha
+    )
+    for run_id in unseen:
+        click.echo(run_id)
+    if not unseen:
+        sys.exit(EXIT_REFUSED)
