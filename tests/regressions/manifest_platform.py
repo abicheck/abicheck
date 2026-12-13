@@ -96,7 +96,7 @@ PLATFORM_BUG_CLASSES: tuple[BugClass, ...] = (
             "var_type_changed. Oracle: SPIR-V spec BuiltIn numbers and "
             "hand-assembled modules. Family F4."
         ),
-        fixed_by=(),
+        fixed_by=(2334,),
         seed_tests=(
             "tests/test_sycl_spirv_builtin_storage.py",
             "tests/test_sycl_builtin_storage_icpx.py",
