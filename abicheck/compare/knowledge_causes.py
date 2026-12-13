@@ -17,7 +17,10 @@ from collections.abc import Callable, Mapping, Sequence
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.cxx_artifact_symbols import cxx_class_artifact_kind
+from ..model.cxx_artifact_symbols import (
+    cxx_class_artifact_kind,
+    is_cxx_class_artifact_symbol,
+)
 from .glibcxx_dual_abi import normalize_dual_abi_spelling
 
 Matcher = Callable[[Sequence[Change]], list[list[Change]]]
@@ -168,12 +171,21 @@ def match_undeclared_exports_removed(
 
     Read only when the run had the public headers (the rule's
     ``observable_at``): only then does ``*_ELF_ONLY`` mean "undeclared", not
-    "no headers given". At least :data:`MIN_UNEXPORTED` distinct symbols, so
-    a single stray export does not read as an export cleanup. Sorted by
-    symbol; the first anchors the group.
+    "no headers given". A compiler-emitted class artifact (vtable, typeinfo,
+    VTT, thunk, constructor, destructor) is never counted: no header spells
+    it, yet a consumer of the declared class binds it (``typeid``,
+    ``dynamic_cast``, an inlined constructor), so its removal is no cleanup.
+    At least :data:`MIN_UNEXPORTED` distinct symbols, so a single stray
+    export does not read as an export cleanup. Sorted by symbol; the first
+    anchors the group.
     """
     gone = sorted(
-        (c for c in recorded if c.kind in _UNDECLARED_REMOVALS),
+        (
+            c
+            for c in recorded
+            if c.kind in _UNDECLARED_REMOVALS
+            and not is_cxx_class_artifact_symbol(c.symbol)
+        ),
         key=lambda c: c.symbol,
     )
     if len({c.symbol for c in gone}) < MIN_UNEXPORTED:

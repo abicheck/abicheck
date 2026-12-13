@@ -44,6 +44,11 @@ _OTHER = (
 )
 
 
+#: A public class's typeinfo object: no header spells it, but ``typeid`` on
+#: the declared class binds it.
+_ARTIFACT = "_ZTI3Foo"
+
+
 def _c(kind: ChangeKind, symbol: str) -> Change:
     return Change(kind=kind, symbol=symbol, description="d")
 
@@ -53,13 +58,17 @@ def _c(kind: ChangeKind, symbol: str) -> Change:
 )
 def test_shape_groups_exactly_the_undeclared_removals(kinds):
     """Exhaustive over three symbols, each absent or recorded with one of six
-    kinds. Oracle, from the kinds alone: the group is the undeclared removals
-    in symbol order, present iff at least two distinct symbols have one."""
-    recorded = [_c(k, f"s{i}") for i, k in enumerate(kinds) if k is not None]
-    expected = [c for c in recorded if c.kind in _UNDECLARED]
+    kinds; the third symbol is a public class's typeinfo object. Oracle, from
+    the kinds and the hand-listed artifact: the group is the undeclared
+    removals other than the class artifact, in symbol order, present iff at
+    least two distinct symbols have one."""
+    names = ("s0", "s1", _ARTIFACT)
+    recorded = [_c(k, names[i]) for i, k in enumerate(kinds) if k is not None]
+    expected = [c for c in recorded if c.kind in _UNDECLARED and c.symbol != _ARTIFACT]
     groups = match_undeclared_exports_removed(recorded)
     if len(expected) >= MIN_UNEXPORTED:
         assert groups == [sorted(expected, key=lambda c: c.symbol)]
+        assert _ARTIFACT not in {c.symbol for c in groups[0]}
     else:
         assert groups == []
 
@@ -204,3 +213,28 @@ def test_compare_names_the_undeclared_export_cleanup(tmp_path, with_headers):
     else:
         assert causes == []
         assert _RULE not in {s["rule"] for s in knowledge.get("blind_spots", [])}
+
+
+@pytest.mark.parametrize(
+    "artifact",
+    [
+        "_ZTV3Foo",
+        "_ZTI3Foo",
+        "_ZTS3Foo",
+        "_ZTT3Foo",
+        "_ZThn8_N3Foo1fEv",
+        "_ZN3FooC1Ev",
+        "_ZN3FooD2Ev",
+    ],
+)
+def test_class_artifacts_of_a_declared_class_are_no_cleanup(artifact):
+    """Every compiler-emitted class artifact family stays out of the group,
+    so a lost typeinfo or vtable is never called harmless for header
+    consumers (a ``typeid`` consumer of a declared class binds ``_ZTI``)."""
+    recorded = [
+        _c(ChangeKind.VAR_REMOVED_ELF_ONLY, artifact),
+        _c(ChangeKind.FUNC_REMOVED_ELF_ONLY, "detail_a"),
+        _c(ChangeKind.FUNC_REMOVED_ELF_ONLY, "detail_b"),
+    ]
+    (group,) = match_undeclared_exports_removed(recorded)
+    assert [c.symbol for c in group] == ["detail_a", "detail_b"]

@@ -503,8 +503,11 @@ into a build failure, not a silent no-op.
    evidence like predictions: a cause rule none of whose `observable_at`
    configurations the run covers is not attributed (without headers every
    removal is `*_ELF_ONLY`, so "undeclared" would be unfounded) and stays a
-   blind spot. On oneDAL 2025.0 → 2026.1 it explains the ~82k removed
-   internal exports.
+   blind spot. Compiler-emitted class artifacts (vtables, typeinfo, VTT,
+   thunks, constructors, destructors) are never counted: no header spells
+   them, yet a `typeid` or `dynamic_cast` consumer of a declared class binds
+   them. On oneDAL 2025.0 → 2026.1 it explains 54,112 removed exports; with
+   the other causes, 62% of 89,628 findings carry a cause.
 
 Each slice follows "Finish the workflow": it is wired through `compare` and the
 rendered report, with stored-snapshot operands, before it is claimed.

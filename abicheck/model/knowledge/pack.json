@@ -1,5 +1,5 @@
 {
-  "pack_digest": "e69e0c35ccf91ab6",
+  "pack_digest": "6a83c69d37ac0541",
   "rules": [
     {
       "conditions": {
@@ -2449,7 +2449,7 @@
         "FUNC_REMOVED_ELF_ONLY",
         "VAR_REMOVED_ELF_ONLY"
       ],
-      "remedy": "These exports were never declared in the public headers, so a consumer built from those headers does not bind to them and keeps loading (the witness consumer ran unchanged). Usual causes: -fvisibility=hidden, a linker version script, or -Wl,--exclude-libs for a statically linked dependency. Still breaks: a consumer that reached them through inline or template code in the headers, dlsym(), or private declarations; check those, or keep the symbols exported for one more release.",
+      "remedy": "No public header declares these exports, and compiler-emitted class artifacts (vtables, typeinfo, constructors) are not counted here. The witness consumer, built from the header alone, kept loading after such an export was hidden. Usual causes: -fvisibility=hidden, a linker version script, or -Wl,--exclude-libs for a statically linked dependency. A consumer still breaks if it reached these symbols through inline or template code in the headers (including implicit template instantiations), dlsym(), or private declarations; check those, or keep the symbols exported for one more release.",
       "trigger": {
         "finding_signature": {
           "shape": "undeclared_exports_removed"
