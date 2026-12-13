@@ -3,7 +3,7 @@
 
 oneAPI 2026 emits ``__spirv_BuiltIn*`` imports in the Input storage class
 where oneAPI 2025 used CrossWorkgroup. The driver supplies a BuiltIn-decorated
-variable whatever its storage class, so the move is informational when both
+variable whatever its storage class, so the move is compatible when both
 images prove the same ``BuiltIn`` and value type. The name prefix proves
 nothing: only the ``OpDecorate ... BuiltIn`` fact does.
 """
@@ -131,7 +131,7 @@ def test_builtin_decoration_is_read_only_from_the_decoration():
 
 
 @pytest.mark.parametrize(("suffix", "spec"), sorted(ONEDAL_BUILTINS.items()))
-def test_every_onedal_builtin_move_is_informational_with_both_facts(suffix, spec):
+def test_every_onedal_builtin_move_is_compatible_with_both_facts(suffix, spec):
     number, value = spec
     name = f"__spirv_BuiltIn{suffix}"
     old = _module(name, CROSS_WORKGROUP, builtin=number, value=value)

@@ -372,7 +372,6 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "sycl_spirv_builtin_storage_class_changed",
         _C,
-        is_informational=True,
         impact=(
             "None for consumers: the device compiler now declares a SPIR-V "
             "built-in import in the Input storage class instead of "

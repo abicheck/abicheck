@@ -89,7 +89,7 @@ PLATFORM_BUG_CLASSES: tuple[BugClass, ...] = (
             "A SPIR-V import's storage-class move is judged from its BuiltIn "
             "decoration, never from its name: a same-type CrossWorkgroup -> "
             "Input move of an import both images decorate with the same "
-            "BuiltIn is informational, a move against facts that did not "
+            "BuiltIn is compatible, a move against facts that did not "
             "record decorations is a named-missing-fact risk, and an "
             "undecorated import (whatever its name), a changed BuiltIn, a "
             "changed value type, an export or any other storage move stays "

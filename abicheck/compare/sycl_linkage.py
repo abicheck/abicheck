@@ -111,7 +111,7 @@ def _builtin_storage_change(
 
     The rule needs the new image to decorate the import ``BuiltIn b`` with
     the same value type. When the old image is proven to carry the same
-    ``BuiltIn b``, the move is informational. When the old snapshot predates
+    ``BuiltIn b``, the move is compatible. When the old snapshot predates
     the BuiltIn read, the missing fact is reported as a risk. Any other case
     (undecorated import, different BuiltIn, type change) stays a type change.
     """

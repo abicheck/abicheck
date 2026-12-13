@@ -22,13 +22,13 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
-| L0 | 150 | 58 |
+| L0 | 152 | 58 |
 | L1 | 69 | 7 |
 | L2 | 93 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 122 | 86 |
+| unmapped | 120 | 86 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -174,6 +174,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `sycl_spec_constant_default_changed` | RISK | 0 | 0 | 1 |
 | `sycl_spec_constant_removed` | RISK | 0 | 0 | 1 |
 | `sycl_spec_constant_size_changed` | BREAKING | 0 | 0 | 1 |
+| `sycl_spirv_builtin_storage_class_changed` | COMPATIBLE | 0 | 0 | 1 |
+| `sycl_spirv_builtin_storage_class_unverified` | RISK | 0 | 0 | 1 |
 | `symbol_binding_became_unique` | RISK | 0 | 0 | 0 |
 | `symbol_binding_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `symbol_binding_lost_unique` | RISK | 1 | 0 | 3 |
@@ -530,8 +532,6 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `sycl_plugin_removed` | BREAKING | 0 | 0 | 0 |
 | `sycl_plugin_search_path_changed` | RISK | 0 | 0 | 0 |
 | `sycl_runtime_version_changed` | COMPATIBLE | 0 | 0 | 1 |
-| `sycl_spirv_builtin_storage_class_changed` | COMPATIBLE | 0 | 0 | 1 |
-| `sycl_spirv_builtin_storage_class_unverified` | RISK | 0 | 0 | 1 |
 | `symbol_leaked_from_dependency_changed` | RISK | 0 | 0 | 1 |
 | `symbol_moved_version_node` | BREAKING | 0 | 0 | 1 |
 | `symbol_renamed_batch` | BREAKING | 0 | 0 | 0 |

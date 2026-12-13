@@ -676,6 +676,7 @@ class TestABinaryEntityIsNotADeclarationFinding:
         "dwarf_info_missing": "an evidence fact about the binary; names struct/enum only to say what can no longer be compared",
         "vector_abi_changed": "a toolchain-wide ABI trait of the binary, not of one declaration",
         "sycl_device_function_abi_changed": "a linkage name and compiled signature in a registered device image",
+        "sycl_spirv_builtin_storage_class_changed": "an import in a device image's SPIR-V module, read from the image, not a header declaration",
         "sycl_device_export_removed": "a name in a device image's property set, read from host data, not a header declaration",
         "sycl_pi_entrypoint_removed": "a plugin-interface fact keyed by plugin, not a C++ declaration",
         "integer_model_changed": "a whole-binary data-model trait (LP64/LLP64)",

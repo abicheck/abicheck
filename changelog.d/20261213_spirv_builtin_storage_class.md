@@ -2,7 +2,7 @@
 
 - A SPIR-V import that both device images decorate with the same `BuiltIn` and
   value type, and that moved from `CrossWorkgroup` to `Input` storage (the
-  oneAPI 2025 -> 2026 compiler change), is now the informational
+  oneAPI 2025 -> 2026 compiler change), is now the compatible
   `sycl_spirv_builtin_storage_class_changed` instead of a breaking
   `var_type_changed`. Embedded and standalone SPIR-V facts now record the
   `BuiltIn` decoration of each import (extractor generation 150). Against a
