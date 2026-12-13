@@ -13,6 +13,7 @@ import itertools
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -162,6 +163,7 @@ def _exports(lib: Path) -> set[str]:
 
 @pytest.mark.integration
 @pytest.mark.skipif(shutil.which("gcc") is None, reason="needs gcc")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="ELF only")
 @pytest.mark.parametrize("with_headers", [True, False])
 def test_compare_names_the_undeclared_export_cleanup(tmp_path, with_headers):
     """Real gcc pair: the new library is built ``-fvisibility=hidden``, so the
