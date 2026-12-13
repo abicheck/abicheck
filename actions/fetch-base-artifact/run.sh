@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Copyright 2026 Nikolay Petrov
+# SPDX-License-Identifier: Apache-2.0
+#
+# The git + GitHub API half of actions/fetch-base-artifact. Every DECISION is
+# in abicheck.frontends.action (select-base, resolve-base-artifact); this
+# script only gathers facts and keeps "the call failed" (lookup_failed,
+# download_failed) apart from "nothing is there". A non-resolved outcome is a
+# normal result: the step succeeds and reports it.
+set -euo pipefail
+
+_fail() { echo "::error::$*"; exit 1; }
+CLI=(python -m abicheck.frontends.action.cli)
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+BRANCH="${INPUT_BRANCH:-main}"
+WORKFLOW="$(basename "${INPUT_WORKFLOW:?workflow is required}")"
+NAME="${INPUT_ARTIFACT_NAME:?artifact-name is required}"
+POLL="${ABICHECK_POLL_SECONDS:-30}"
+
+MODE="${INPUT_MODE:-auto}"
+if [[ "$MODE" == auto ]]; then
+  if [[ "${EVENT_NAME:-}" == merge_group ]]; then MODE=merge-group; else MODE=merge-commit; fi
+fi
+PARENTS="" MERGE_BASES=""
+case "$MODE" in
+  merge-commit)
+    PARENTS=$(git rev-list --parents -n1 HEAD 2>/dev/null | cut -d' ' -f2- || true)
+    for p in $PARENTS; do git cat-file -e "$p^{commit}" 2>/dev/null || PARENTS=""; done
+    ;;
+  head)
+    REF="origin/$BRANCH"
+    git rev-parse -q --verify "$REF" >/dev/null \
+      || git fetch -q origin "$BRANCH:refs/remotes/origin/$BRANCH" 2>/dev/null \
+      || REF="$BRANCH"
+    MERGE_BASES=$(git merge-base --all "$REF" HEAD 2>/dev/null | tr '\n' ' ' || true)
+    ;;
+  merge-group) ;;
+  *) _fail "mode must be auto, merge-commit, head or merge-group (got '$MODE')." ;;
+esac
+
+_field() { grep "^$1=" "$2" | tail -n1 | cut -d= -f2- || true; }
+_finish() {
+  echo "::notice::abicheck base artifact: $(_field message "$GITHUB_OUTPUT")"
+  exit 0
+}
+
+rc=0
+"${CLI[@]}" select-base --mode "$MODE" --head-parents "$PARENTS" \
+  --merge-bases "$MERGE_BASES" --merge-group-base "${MERGE_GROUP_BASE:-}" \
+  --branch "$BRANCH" --github-output "$WORK/base.out" || rc=$?
+[[ "$rc" == 0 || "$rc" == 3 ]] || _fail "select-base failed with exit $rc."
+BASE=$(_field base-sha "$WORK/base.out")
+echo "base-sha=$BASE" >> "$GITHUB_OUTPUT"
+if [[ "$rc" != 0 ]]; then
+  outcome=$(_field outcome "$WORK/base.out")
+  printf 'outcome=%s\nmessage=%s\n' "$outcome" "$("${CLI[@]}" base-artifact-message \
+    --outcome "$outcome" --artifact-name "$NAME" --workflow "$WORKFLOW" --branch "$BRANCH") $(_field message "$WORK/base.out")" \
+    >> "$GITHUB_OUTPUT"
+  _finish
+fi
+
+_lookup() {  # $1 = endpoint, $2 = jq path, $3 = output; paginated, flattened
+  if gh api -X GET "$1" "${@:4}" -f per_page=100 --paginate --jq "$2" \
+       > "$WORK/pages.json" 2>"$WORK/err"; then
+    "${CLI[@]}" flatten-pages "$WORK/pages.json" "$3"
+  else
+    cat "$WORK/err" >&2; echo '[]' > "$3"; return 1
+  fi
+}
+
+deadline=$(( $(date +%s) + ${INPUT_WAIT_TIMEOUT:-0} ))
+while :; do
+  lookup=()
+  _lookup "repos/$REPO/actions/artifacts" '.artifacts' "$WORK/artifacts.json" \
+    -f "name=$NAME" || lookup=(--lookup-failed)
+  _lookup "repos/$REPO/actions/workflows/$WORKFLOW/runs" '.workflow_runs' "$WORK/runs.json" \
+    -f "head_sha=$BASE" || lookup=(--lookup-failed)
+  : > "$WORK/resolve.out"
+  rc=0
+  "${CLI[@]}" resolve-base-artifact "$WORK/artifacts.json" "$WORK/runs.json" \
+    --repository "$REPO" --workflow ".github/workflows/$WORKFLOW" --branch "$BRANCH" \
+    --base-sha "$BASE" --artifact-name "$NAME" ${lookup[@]+"${lookup[@]}"} \
+    --github-output "$WORK/resolve.out" || rc=$?
+  [[ "$rc" == 0 || "$rc" == 3 ]] || _fail "resolve-base-artifact failed with exit $rc."
+  OUTCOME=$(_field outcome "$WORK/resolve.out")
+  [[ -n "$OUTCOME" ]] || _fail "resolve-base-artifact wrote no outcome."
+  if [[ "$OUTCOME" == base_pending && $(date +%s) -lt $deadline ]]; then
+    echo "$WORKFLOW for $BASE has not uploaded $NAME yet; waiting"; sleep "$POLL"; continue
+  fi
+  break
+done
+if [[ "$OUTCOME" != resolved ]]; then
+  cat "$WORK/resolve.out" >> "$GITHUB_OUTPUT"
+  _finish
+fi
+
+ARTIFACT_ID=$(_field artifact-id "$WORK/resolve.out")
+RUN_ID=$(_field run-id "$WORK/resolve.out")
+_download_failed() {
+  echo "::warning::$1"
+  printf 'outcome=download_failed\nrun-id=%s\nmessage=%s\n' "$RUN_ID" "$("${CLI[@]}" base-artifact-message \
+    --outcome download_failed --artifact-name "$NAME" --workflow "$WORKFLOW" \
+    --base-sha "$BASE" --branch "$BRANCH" --run-id "$RUN_ID")" >> "$GITHUB_OUTPUT"
+  _finish
+}
+gh api "repos/$REPO/actions/artifacts/$ARTIFACT_ID/zip" > "$WORK/artifact.zip" 2>"$WORK/err" \
+  || { cat "$WORK/err" >&2; _download_failed "downloading artifact $ARTIFACT_ID failed."; }
+mkdir -p "${INPUT_DESTINATION:?}"
+DEST=$(mktemp -d "$INPUT_DESTINATION/artifact.XXXXXX")
+"${CLI[@]}" extract-artifact "$WORK/artifact.zip" "$DEST" \
+  --max-total-bytes 4294967296 --max-entry-bytes 4294967296 \
+  || _download_failed "artifact $ARTIFACT_ID could not be extracted safely."
+cat "$WORK/resolve.out" >> "$GITHUB_OUTPUT"
+echo "artifact-path=$DEST" >> "$GITHUB_OUTPUT"
+_finish

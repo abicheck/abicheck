@@ -239,14 +239,47 @@ def finding_names(changes: Iterable[Any]) -> frozenset[str]:
     without scope matches any entity of that leaf name, because the
     finding carries nothing to tell those entities apart.
     """
+    return _finding_name_sets(changes)[0]
+
+
+def _finding_name_sets(
+    changes: Iterable[Any],
+) -> tuple[frozenset[str], frozenset[str]]:
+    """``(names, exact-only spellings)`` of a set of findings.
+
+    ``symbol`` and ``qualified_name`` spell one subject: when one is a less
+    qualified form of the other, the shorter spelling would match any scope
+    by name key, so it is kept only for an exact label match (an extern-C
+    ``dispatch`` still names the ELF symbol ``dispatch``). ``caused_by_type``
+    and every ``affected_symbols`` entry name entities of their own and are
+    all kept.
+    """
     names: set[str] = set()
+    exact: set[str] = set()
     for c in changes:
-        for value in (c.symbol, getattr(c, "qualified_name", None), c.caused_by_type):
-            if value:
-                names.add(str(value))
-        for sym in c.affected_symbols or ():
-            names.add(str(sym))
-    return frozenset(names)
+        subject = [str(v) for v in (c.symbol, getattr(c, "qualified_name", None)) if v]
+        kept = _most_qualified(subject)
+        names.update(kept)
+        exact.update(s for s in subject if s not in kept)
+        names.update(
+            str(v) for v in (c.caused_by_type, *(c.affected_symbols or ())) if v
+        )
+    return frozenset(names), frozenset(exact - names)
+
+
+def _most_qualified(spellings: list[str]) -> list[str]:
+    """*spellings* without one whose key is a proper suffix of another's.
+
+    A finding that gives both ``Widget`` and ``a::Widget`` names
+    ``a::Widget``; its bare spelling must not also explain ``b::Widget``.
+    """
+    keys = {s: name_key(s) for s in spellings}
+    longer = [k for k in keys.values() if k]
+    return [
+        s
+        for s, k in keys.items()
+        if not any(len(o) > len(k) and o[len(o) - len(k) :] == k for o in longer)
+    ]
 
 
 def _owner_of(label: str) -> str | None:
@@ -647,7 +680,7 @@ def classify_coverage(
     instantiated; a removal of one, or of a member it owns, is out of
     scope."""
     change_list = list(changes)
-    named = finding_names(change_list)
+    named, exact_only = _finding_name_sets(change_list)
     named_keys = keys_of(named)
     record_keys = keys_of(record_finding_names(change_list))
     ctor_owner_keys = keys_of(o for o in (synthetic_ctor_owner(n) for n in named) if o)
@@ -660,7 +693,9 @@ def classify_coverage(
     for diff in diff_list:
         entry = _typedef_map_entry(diff) if successors else None
         if (
-            entity_names(diff) & named or (entry is not None and entry[1] in successors)
+            entity_names(diff) & named
+            or exact_only.intersection(diff.entity[2:])
+            or (entry is not None and entry[1] in successors)
         ) or any(
             key_matches(k, named_keys)
             for k in (*entity_keys(diff), *_type_spelling_keys(diff))

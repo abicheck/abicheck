@@ -311,6 +311,7 @@
       "abicheck/extract/sycl_spirv_specialization.py": "9453f31fa2dd6149d5b315ae2f38e275d7777c8c258756b8ffa20f2c77cb0c31",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
+      "abicheck/extract/tar_layout.py": "eb1450c6a7dabf3c868cdb66320e1819d90760fba71d9757ca8732c0b6e9053d",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
       "abicheck/extract/target_platform_probe.py": "f393ae1df3f123638f39bb9a74ff18230e6b6a89dcffaf6735f84e207f1ff232",
       "abicheck/extract/toolchain_identity.py": "a695a96ce37cc859a048d7cde13d2b28ca5b2509c0a800d238cb268248cf1d1f",
@@ -340,10 +341,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a47cb5e175db22d5ee636df735b2d013334dd5cc0021d5a8e8d26ab7136635fa",
+    "fingerprint": "307829bc0ea81664fe74d7062143b47137b3c0399cb872e0066f8015b7170c3b",
     "generation": 149,
     "pending_release": true,
-    "reason": "Capture AMD64 C ABI options, GCC vector targets and decimal floating-point formats"
+    "reason": "Merge upstream package header discovery and CodeView changes with native AMD64 C ABI evidence"
   },
   "resolver": {
     "files": {
@@ -368,7 +369,7 @@
     "fingerprint": "cda97488fb6a2a8b6981f35d721d92bf9f322d1f1dbe2167cfe84dff3e0d1b68",
     "generation": 9,
     "pending_release": true,
-    "reason": "Retain requested sonames and unversioned bindings for ELF dependency checks."
+    "reason": "Preserve exact ELF dependency names and runtime binding facts on the merged tree"
   },
   "source": {
     "files": {
@@ -434,6 +435,6 @@
     "fingerprint": "bec4c08f09ae8477a45d4b17b844358e148e0605b96ecbe267a108121c7b92eb",
     "generation": 25,
     "pending_release": true,
-    "reason": "Preserve main source semantics and ignore GNU vector-size attribute tokens as type references."
+    "reason": "Preserve upstream source extraction and C vector declaration handling on the merged tree"
   }
 }

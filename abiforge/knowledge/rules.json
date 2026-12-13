@@ -537,6 +537,49 @@
     "remedy": "The new build compiled these declared entities hidden: -fvisibility=hidden without an export macro on them, or the export macro not defined while building the library. Mark each public entity __attribute__((visibility(\"default\"))) through an export macro defined during the library build."
   },
   {
+    "id": "cxx.rtti-dropped.typeinfo-exports",
+    "trigger": {
+      "finding_signature": {
+        "shape": "rtti_dropped"
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        }
+      ],
+      "platform": [
+        "elf"
+      ]
+    },
+    "predicts": [
+      "VAR_REMOVED_ELF_ONLY"
+    ],
+    "observable_at": [
+      "{B}"
+    ],
+    "oracle": {
+      "consumer_outcome": "load_failure",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "family": "gcc",
+          "probe": "fno-rtti"
+        },
+        {
+          "receipt": "knowledge",
+          "family": "clang",
+          "probe": "fno-rtti"
+        }
+      ]
+    },
+    "remedy": "These classes are still exported with their vtables but lost their typeinfo: the new build turned RTTI off (-fno-rtti). Rebuild with RTTI on; consumers that use typeid, dynamic_cast or catch on these classes need the _ZTI/_ZTS exports and fail to load without them."
+  },
+  {
     "id": "cxx.fabi-version.vector-mangle",
     "trigger": {
       "flag_delta": {
