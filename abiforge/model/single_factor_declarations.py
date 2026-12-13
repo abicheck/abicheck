@@ -238,12 +238,12 @@ HEADERS += (
         "explicit-enum-argument",
         "explicit-specialization",
         "namespace ns { enum class Tag { red, blue }; } "
-        "inline constexpr unsigned long Max = static_cast<unsigned long>(-1); "
+        "constexpr unsigned long Max = static_cast<unsigned long>(-1); "
         "template<ns::Tag T, unsigned long N> struct S; "
         "template<> struct S<ns::Tag::red, Max> { int keep; int removed; }; "
         "template<> struct S<ns::Tag::blue, Max> { int keep; int removed; };",
         "namespace ns { enum class Tag { red, blue }; } "
-        "inline constexpr unsigned long Max = static_cast<unsigned long>(-1); "
+        "constexpr unsigned long Max = static_cast<unsigned long>(-1); "
         "template<ns::Tag T, unsigned long N> struct S; "
         "template<> struct S<static_cast<ns::Tag>(0), static_cast<unsigned long>(-1)> { int keep; }; "
         "template<> struct S<ns::Tag::blue, Max> { int keep; int removed; };",
