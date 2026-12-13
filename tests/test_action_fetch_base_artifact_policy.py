@@ -359,12 +359,15 @@ def test_publisher_step_must_succeed_in_every_matching_job() -> None:
     )
 
 
-def test_publisher_step_does_not_wait_for_a_finished_run() -> None:
+@pytest.mark.parametrize("run_conclusion", ["failure", "success", "cancelled"])
+def test_publisher_step_waits_for_a_running_job_of_a_rerun(run_conclusion: str) -> None:
+    # The run list was read before a re-run started; the later jobs read
+    # shows the newer attempt's job still running. The newer fact decides.
     rows = [{**_job(_BUILD, None, "in_progress"), "steps": []}]
-    run = [_p(70, conclusion="failure")]
+    run = [_p(70, conclusion=run_conclusion)]
     assert (
         _resolve([_art(7, 70)], run, {"70": rows}, publisher_step=_UPLOAD)
-        is DeltaOutcome.BASE_FAILED
+        is DeltaOutcome.BASE_PENDING
     )
 
 

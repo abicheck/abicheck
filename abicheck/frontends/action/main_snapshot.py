@@ -346,7 +346,9 @@ def _publication_state(
     statement the evidence supports. Every named job ``success`` publishes;
     one that failed, or is absent from a finished run, failed; one not yet
     concluded, or absent from a running run (not started), is pending.
-    A named *publisher_step* instead requires that step in each publisher job.
+    A named *publisher_step* instead requires that step in each publisher job;
+    a job still running is pending even when the run read earlier looked
+    finished (the jobs list is read later, so a re-run's newer attempt wins).
     """
     in_progress = run.status != "completed" and not run.conclusion
     if not publisher_jobs:
@@ -368,11 +370,6 @@ def _publication_state(
                 f"publisher step {publisher_step!r} did not succeed in: {', '.join(failed)}",
             )
         return _FAILED, f"publisher job(s) did not succeed: {', '.join(failed)}"
-    if publisher_step and unfinished and not in_progress:
-        return (
-            _FAILED,
-            f"publisher step {publisher_step!r} did not finish in: {', '.join(unfinished)}",
-        )
     if absent and not in_progress:
         return (
             _FAILED,

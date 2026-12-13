@@ -159,7 +159,8 @@ the workflow run.
 
 `outcome`, `base-sha`, `run-id`, `artifact-path`, `message`. `artifact-path`
 is set only when `outcome` is `resolved`. For an unavailable base,
-`message` explains the outcome and links to the producer run when known.
+`message` explains the outcome, and `run-id` names the producer run when one
+was identified (for example on `download_failed`).
 
 | `outcome` | Meaning |
 |---|---|
