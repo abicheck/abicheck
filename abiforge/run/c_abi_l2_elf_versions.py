@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Native Linux ELF witnesses for retained dependency imports."""
+"""Native Linux ELF witnesses for versioned definitions and dependency imports."""
 
 from __future__ import annotations
 
@@ -9,6 +9,67 @@ import shutil
 import struct
 import subprocess
 from pathlib import Path
+
+
+def build_default_version(
+    folder: Path, variant: str, cc: str
+) -> tuple[str, dict[str, str]]:
+    if variant in {"old", "control"}:
+        v1, v2 = "entry@@WITNESS_1", "entry@WITNESS_2"
+    else:
+        v1 = "" if variant == "break" else "entry@WITNESS_1"
+        v2 = "entry@@WITNESS_2"
+    (folder / "api.h").write_text("int entry(void);\nint marker(void);\n")
+    (folder / "api.map").write_text(
+        "WITNESS_1 { global: entry; marker; };\n"
+        "WITNESS_2 { global: entry; local: *; } WITNESS_1;\n"
+    )
+    old_alias = f'__asm__(".symver orig,{v1}");\n' if v1 else ""
+    (folder / "api.c").write_text(
+        '#include "api.h"\n'
+        f"int orig(void) {{ return {'16 + 1' if variant == 'control' else '17'}; }}\n"
+        "int curr(void) { return 29; }\n"
+        "int marker(void) { return 0; }\n"
+        f'{old_alias}__asm__(".symver curr,{v2}");\n'
+    )
+    subprocess.run(
+        [
+            cc,
+            "-std=c11",
+            "-shared",
+            "-fPIC",
+            "-s",
+            "api.c",
+            "-Wl,-soname,libbridge.so",
+            "-Wl,--version-script=api.map",
+            "-o",
+            "libbridge.so",
+        ],
+        cwd=folder,
+        check=True,
+    )
+    symbols = subprocess.check_output(
+        ["readelf", "--dyn-syms", "--wide", "libbridge.so"],
+        cwd=folder,
+        text=True,
+    )
+    observed = set(re.findall(r"\b(?:entry|marker)@{1,2}WITNESS_[12]\b", symbols))
+    expected = {v2, "marker@@WITNESS_1"} | ({v1} if v1 else set())
+    if observed != expected:
+        raise ValueError(f"{folder}: expected versioned exports {sorted(expected)}")
+    return (
+        "#include <dlfcn.h>\n"
+        "int main(void) {\n"
+        "    if (entry() != 17) return 96;\n"
+        '    void *library = dlopen("libbridge.so", RTLD_NOW);\n'
+        "    if (!library) return 98;\n"
+        '    int (*current)(void) = (int (*)(void))dlsym(library, "entry");\n'
+        "    if (!current) return 97;\n"
+        "    int value = current();\n"
+        "    return value == 17 ? 17 : value == 29 ? 30 : 99;\n"
+        "}\n",
+        {"elf_versioned_exports": " ".join(sorted(observed))},
+    )
 
 
 def remove_elf_section_table(binary: Path) -> None:

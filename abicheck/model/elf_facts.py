@@ -340,13 +340,19 @@ class ElfMetadata:
     # Non-weak version requirements read from .gnu.version_r. The dependency
     # walker persists the results of checking these against resolved providers.
     strong_version_needs: set[tuple[str, str]] = field(
-        default_factory=set, kw_only=True, compare=False, metadata={"wire": False}
+        default_factory=set,
+        kw_only=True,
+        compare=False,
+        metadata={"wire": False, "capture_only": True},
     )
 
     # GNU Vernaux's hidden bit governs unversioned fallbacks at load time.
     # It is separate from the matching dynamic symbol's VERSYM bit.
     version_need_hidden: dict[tuple[str, str], bool] = field(
-        default_factory=dict, kw_only=True, compare=False, metadata={"wire": False}
+        default_factory=dict,
+        kw_only=True,
+        compare=False,
+        metadata={"wire": False, "capture_only": True},
     )
 
     def __post_init__(self) -> None:

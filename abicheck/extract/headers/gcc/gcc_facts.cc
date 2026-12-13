@@ -180,15 +180,30 @@ static bool local_scope(tree ctx) {
     ctx=TYPE_P(ctx)?TYPE_CONTEXT(ctx):DECL_CONTEXT(ctx);
   }return false;
 }
+#if !defined(GCC_CPP) && defined(OPTION_MASK_ABI_X32) && defined(OPTION_MASK_ISA_AVX)
+extern enum calling_abi ix86_function_type_abi(const_tree);
+#endif
+static void x86_64_c_calling_abi(tree d) {
+#if !defined(GCC_CPP) && defined(OPTION_MASK_ABI_X32) && defined(OPTION_MASK_ISA_AVX)
+  const auto *opts = target_opts_for_fn(d);
+  if (!opts || !TARGET_64BIT_P(opts->x_ix86_isa_flags) || TARGET_ABI_X32_P(opts->x_ix86_isa_flags))
+    return;
+  const auto abi = ix86_function_type_abi(TREE_TYPE(d));
+  if (abi == SYSV_ABI || abi == MS_ABI)
+    fprintf(out, ",\"x86_64_c_calling_abi\":\"%s\"", abi == MS_ABI ? "ms_abi" : "sysv_abi");
+#else
+  (void)d;
+#endif
+}
 // GCC changes wide vector transport with the effective target options of a
 // declaration, including options inherited from a pragma or attribute.
 static void sysv_vector_register_bytes(tree d) {
 #if !defined(GCC_CPP) && defined(OPTION_MASK_ISA_AVX) && defined(OPTION_MASK_ISA_AVX512F) && defined(OPTION_MASK_ABI_X32)
   const auto *opts = target_opts_for_fn(d);
-  if (!opts || !TARGET_64BIT_OPTS_P(opts) || TARGET_ABI_X32_OPTS_P(opts)
-      || opts->x_ix86_abi != SYSV_ABI || !TARGET_SSE2_OPTS_P(opts))
+  if (!opts || !TARGET_64BIT_P(opts->x_ix86_isa_flags) || TARGET_ABI_X32_P(opts->x_ix86_isa_flags)
+      || opts->x_ix86_abi != SYSV_ABI || !TARGET_SSE2_P(opts->x_ix86_isa_flags))
     return;
-  unsigned width = TARGET_AVX512F_OPTS_P(opts) ? 64 : TARGET_AVX_OPTS_P(opts) ? 32 : 16;
+  unsigned width = TARGET_AVX512F_P(opts->x_ix86_isa_flags) ? 64 : TARGET_AVX_P(opts->x_ix86_isa_flags) ? 32 : 16;
   fprintf(out, ",\"sysv_vector_register_bytes\":%u", width);
 #else
   (void)d;
@@ -214,6 +229,7 @@ static void decl(void *data,void *) {
 #endif
   }
   if(code==FUNCTION_DECL) {
+    x86_64_c_calling_abi(d);
     sysv_vector_register_bytes(d);
     tree ft=TREE_TYPE(d); abi("return_abi",TREE_TYPE(ft));fprintf(out,",\"return_pointer_depth\":%u",pointer_depth(TREE_TYPE(ft)));
 #ifdef GCC_CPP

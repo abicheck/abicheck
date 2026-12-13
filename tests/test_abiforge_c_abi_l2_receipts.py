@@ -24,6 +24,7 @@ from abiforge.run.c_abi_l2_receipts import comparison_reports
         "wrong-operand",
         "wrong-frontend",
         "wrong-exit",
+        "wrong-standard",
     ],
 )
 def test_case_reports_require_the_live_artifact_and_witness(
@@ -57,6 +58,7 @@ def test_case_reports_require_the_live_artifact_and_witness(
             operand = {
                 "frontend": "clang",
                 "from_headers": True,
+                "standard": "c11",
                 "toolchain": {
                     "resolved_lang_mode": "c",
                     "target_pointer_width": "64",
@@ -98,12 +100,14 @@ def test_case_reports_require_the_live_artifact_and_witness(
         changed = json.loads(report_paths[-1].read_text())
         changed["layer_coverage"][1]["status"] = "present"
         report_paths[-1].write_text(json.dumps(changed))
-    if failure in {"wrong-operand", "wrong-frontend", "wrong-exit"}:
+    if failure in {"wrong-operand", "wrong-frontend", "wrong-exit", "wrong-standard"}:
         changed = json.loads(report_paths[-1].read_text())
         if failure == "wrong-operand":
             changed["input_provenance"]["old"]["dump"] = {"frontend": "clang"}
         elif failure == "wrong-frontend":
             changed["input_provenance"]["old"]["frontend"] = "castxml"
+        elif failure == "wrong-standard":
+            changed["input_provenance"]["old"]["standard"] = "c2x"
         else:
             changed["exit"]["code"] = 0
         report_paths[-1].write_text(json.dumps(changed))

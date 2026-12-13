@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,14 @@ _LIVE_SIDES = {
 _DEPENDENCY_MEMBERS = ("codec", "bias")
 
 
+@dataclass(frozen=True, slots=True)
+class _HeaderProfile:
+    frontend: str
+    standard: str
+    old_options: tuple[str, ...] = ()
+    new_options: tuple[str, ...] = ()
+
+
 def _has_independent_witness(case: dict[str, Any]) -> bool:
     return (
         type(case.get("client_exit")) is int
@@ -32,19 +41,24 @@ def _has_independent_witness(case: dict[str, Any]) -> bool:
 
 
 def _operands_match(
-    report: dict[str, Any], frontend: str, live_sides: frozenset[str]
+    report: dict[str, Any], profile: _HeaderProfile, live_sides: frozenset[str]
 ) -> bool:
     provenance = report.get("input_provenance", {})
-    actual_frontend = "gcc-experimental" if frontend == "gcc" else frontend
-    for side in ("old", "new"):
+    actual_frontend = (
+        "gcc-experimental" if profile.frontend == "gcc" else profile.frontend
+    )
+    for side, options in (("old", profile.old_options), ("new", profile.new_options)):
         source = provenance.get(side, {})
         toolchain = source.get("toolchain", {})
         target = toolchain.get("target_triple_effective", "").split("-")
         live = side in live_sides
         dump_frontend = (source.get("dump") or {}).get("frontend")
+        recorded_options = iter(source.get("compiler_arguments") or ())
         if (
             source.get("frontend") != actual_frontend
             or source.get("from_headers") is not True
+            or source.get("standard") != profile.standard
+            or not all(flag in recorded_options for flag in options)
             or source.get("revision_label") != (side if live else "unknown")
             or dump_frontend != (None if live else actual_frontend)
             or toolchain.get("resolved_lang_mode") != "c"
@@ -62,7 +76,7 @@ def _validate_report(
     path: Path,
     expected: str,
     findings: set[tuple[str, str]],
-    frontend: str,
+    profile: _HeaderProfile,
     live_sides: frozenset[str],
 ) -> dict[str, str]:
     raw = path.read_bytes()
@@ -73,7 +87,7 @@ def _validate_report(
         or report.get("exit", {}).get("code") != (4 if expected == "BREAKING" else 0)
         or findings != observed
         or not report_has_l2_header_evidence(report)
-        or not _operands_match(report, frontend, live_sides)
+        or not _operands_match(report, profile, live_sides)
     ):
         raise ValueError(f"{path}: comparison report differs from its L2 receipt")
     return {
@@ -89,6 +103,7 @@ def _dependency_reports(
     if set(members) != {f"lib{name}.so" for name in _DEPENDENCY_MEMBERS}:
         raise ValueError(f"{folder}: missing public dependency comparisons")
     reports = []
+    profile = _HeaderProfile(frontend, language_standard("dependency_record"))
     for name in _DEPENDENCY_MEMBERS:
         findings = {tuple(row) for row in members[f"lib{name}.so"]}
         breaking = variant == "field_order" and name == "codec"
@@ -105,7 +120,7 @@ def _dependency_reports(
                     folder / f"{name}-{filename}",
                     expect,
                     findings,
-                    frontend,
+                    profile,
                     _LIVE_SIDES[filename],
                 )
             )
@@ -134,15 +149,20 @@ def comparison_reports(
             or (not required and findings)
         ):
             raise ValueError(f"{folder}: unexpected comparison receipt")
+        old_options = compiler_options(family, "old")
+        new_options = compiler_options(family, variant)
+        profile = _HeaderProfile(
+            frontend, language_standard(family), old_options, new_options
+        )
         live_reports = (
             ("report-live-old.json", "report-live-new.json")
-            if compiler_options(family, variant) != compiler_options(family, "old")
+            if new_options != old_options
             else ("report-live.json",)
         )
         for name in ("report.json", *live_reports):
             reports.append(
                 _validate_report(
-                    root, folder / name, expected, findings, frontend, _LIVE_SIDES[name]
+                    root, folder / name, expected, findings, profile, _LIVE_SIDES[name]
                 )
             )
         if family == "dependency_record":
@@ -150,7 +170,22 @@ def comparison_reports(
     return reports
 
 
+def family_obligations() -> dict[str, str]:
+    mapped = {}
+    for name, obligation in OBLIGATIONS.items():
+        for family in obligation.families:
+            if family in mapped:
+                raise ValueError(f"multiple C ABI obligations for {family}")
+            mapped[family] = name
+    if unmatched := FAMILIES.keys() ^ mapped.keys():
+        raise ValueError(
+            f"families missing a generator or obligation: {sorted(unmatched)}"
+        )
+    return mapped
+
+
 def summarize_receipts(root: Path) -> dict[str, object]:
+    obligation_for = family_obligations()
     expected = {
         (frontend, family)
         for frontend in ("clang", "castxml", "gcc")
@@ -184,6 +219,12 @@ def summarize_receipts(root: Path) -> dict[str, object]:
         seen[pair] = {
             "frontend": frontend,
             "family": family,
+            "obligation": obligation_for[family],
+            "language_standard": language_standard(family),
+            "variant_verdicts": {
+                variant: cases[f"{family}/{variant}"]["verdict"]
+                for variant in FAMILIES[family]
+            },
             "comparisons": len(variants) - 1,
             "libc": receipt["libc"],
             "receipt": path.relative_to(root).as_posix(),
@@ -204,8 +245,17 @@ def summarize_receipts(root: Path) -> dict[str, object]:
     }
     return {
         "target": "linux-x86_64",
+        "abi": "sysv-amd64-lp64",
         "implemented_matrix_complete": True,
         "target_profile_complete": not open_obligations,
+        "obligations": {
+            name: {
+                "reference": obligation.reference,
+                "families": list(obligation.families),
+                "open_subcases": list(obligation.pending),
+            }
+            for name, obligation in OBLIGATIONS.items()
+        },
         "open_obligations": open_obligations,
         "family_receipts": [seen[pair] for pair in sorted(seen)],
     }

@@ -26,6 +26,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
+from .compare.c_value_slots import has_nested_c_value_type
 from .compare.call_axis_shadow import abi_of
 from .compare.debug_layout_view import debug_layout_view
 from .compare.public_surface import reconciled_variable_surfaces
@@ -35,7 +36,6 @@ from .compare.typedef_spelling_keys import (
     TypedefSpellingIndex,
     resolves_to_unqualified_type,
     typedef_spelling_index,
-    typedef_target,
 )
 from .detector_registry import registry
 from .diff_helpers import build_type_map, lookup_matched_type, make_change
@@ -45,7 +45,6 @@ from .model.abi_fundamental import AbiFundamental, FundamentalEncoding, Indirect
 from .model.call_interface import SYSV_AMD64
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
-from .model.signature_token_scan import _find_matching_paren, _split_top_level_commas
 from .model.surface_facts import is_binary_exported, is_header_declared
 from .surface_graph import build_surface_graph
 
@@ -104,34 +103,6 @@ def _plain_char_encoding(
     return None
 
 
-_ARRAY_SUFFIX = re.compile(r"(?:\s*\[\s*\d*\s*\])+\s*$")
-
-
-def _callback_slots(spelling: str) -> list[str]:
-    """Read callback slots in Clang declarators and CastXML's flattened spelling."""
-    opening = re.search(r"\(\s*\*", spelling)
-    if opening is None:
-        return []
-    declarator_end = _find_matching_paren(spelling, opening.start())
-    args = spelling[declarator_end + 1 :].lstrip()
-    if not args.startswith("("):
-        return []
-    args_end = _find_matching_paren(args, 0)
-    if args_end == len(args):
-        return []
-    slots = [
-        spelling[: opening.start()].strip(),
-        *_split_top_level_commas(args[1:args_end]),
-    ]
-    declarator = spelling[opening.end() : declarator_end].strip()
-    if declarator.startswith("("):
-        slots.append(f"void {declarator}")
-    tail = args[args_end + 1 :].strip()
-    if tail.startswith("("):
-        slots.append(f"void {tail}")
-    return slots
-
-
 def _plain_char_data_encoding(
     spelling: str,
     fact: Fact[AbiFundamental] | None,
@@ -143,43 +114,9 @@ def _plain_char_data_encoding(
     observed = (snapshot.ast_toolchain or {}).get("sysv_plain_char_encoding")
     if observed not in {FundamentalEncoding.SIGNED, FundamentalEncoding.UNSIGNED}:
         return None
-    if _uses_plain_char(spelling, snapshot, aliases):
+    if has_nested_c_value_type(spelling, snapshot, aliases, "char"):
         return FundamentalEncoding(observed)
     return None
-
-
-def _uses_plain_char(
-    spelling: str,
-    snapshot: AbiSnapshot,
-    aliases: TypedefSpellingIndex,
-    *,
-    value_slot: bool = False,
-    depth: int = 0,
-) -> bool:
-    if depth == 16:
-        return False
-    seen: set[str] = set()
-    while True:
-        spelling = " ".join(
-            word for word in spelling.split() if word not in {"const", "volatile"}
-        )
-        if suffix := _ARRAY_SUFFIX.search(spelling):
-            value_slot = True
-            spelling = spelling[: suffix.start()].strip()
-        if spelling == "char":
-            return value_slot
-        if slots := _callback_slots(spelling):
-            return any(
-                _uses_plain_char(
-                    slot, snapshot, aliases, value_slot=True, depth=depth + 1
-                )
-                for slot in slots
-            )
-        keys = aliases.keys_for(spelling)
-        if len(keys) != 1 or keys[0] in seen:
-            return False
-        seen.add(keys[0])
-        spelling = typedef_target(snapshot, keys[0])
 
 
 def _plain_char_slots(

@@ -21,6 +21,7 @@ from abiforge.checkers.abicheck_readers import (
 )
 from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
 from abiforge.run.c_abi_l2_elf_versions import (
+    build_default_version,
     build_dependency_version,
     build_version_interposition,
     remove_elf_section_table,
@@ -44,7 +45,9 @@ from abiforge.run.c_abi_l2_probe import compiler_witness
 from abiforge.run.c_abi_l2_rust import build_rust
 from abiforge.run.c_abi_l2_tls import build_tls_case
 
-_TLS_FAMILIES = frozenset({"tls_model", "tls_desc", "tls_symbol_kind"})
+_TLS_FAMILIES = frozenset(
+    {"tls_model", "tls_desc", "tls_symbol_kind", "tls_object_alignment"}
+)
 _VERSION_INTERPOSITION = {
     "dependency_version_interpose": (
         "control",
@@ -76,6 +79,8 @@ FAMILIES = {
     "tls_model": ("control", "break"),
     "tls_desc": ("descriptor",),
     "tls_symbol_kind": ("control", "break"),
+    "tls_object_alignment": ("control", "break"),
+    "symbol_version_default": ("control", "retained", "break"),
     "bit_field": ("control", "field_order"),
     "dependency_record": ("private_layout", "field_order"),
     "dependency_version": (
@@ -101,7 +106,15 @@ FAMILIES = {
     "pack_enum_options": ("control", "pack_only", "enum_only", "break"),
 }
 _GCC_FAMILIES = frozenset(
-    {"gcc_vector_target_option", "gcc_decimal32", "gcc_decimal64", "gcc_decimal128"}
+    {
+        "gcc_vector_target_option",
+        "gcc_decimal32",
+        "gcc_decimal64",
+        "gcc_decimal128",
+        "gcc_bitfield_signedness",
+        "gcc_default_call_abi",
+        "gcc_explicit_sysv_call_abi",
+    }
 )
 
 
@@ -165,6 +178,9 @@ _EXPECTED = {
     ("tls_model", "break"): {("static_tls_introduced", "DF_STATIC_TLS")},
     ("tls_desc", "descriptor"): {("imported_symbol_removed", "__tls_get_addr")},
     ("tls_symbol_kind", "break"): {("symbol_type_changed", "payload")},
+    ("tls_object_alignment", "break"): {("var_alignment_changed", "payload")},
+    ("symbol_version_default", "retained"): {("symbol_version_alias_changed", "entry")},
+    ("symbol_version_default", "break"): {("symbol_moved_version_node", "entry")},
     **{(family, "break"): {finding} for family, finding in NATIVE_FINDINGS.items()},
     ("pack_enum_options", "pack_only"): {("type_field_offset_changed", "Packet")},
     ("pack_enum_options", "enum_only"): {("enum_underlying_size_changed", "Mode")},
@@ -180,6 +196,8 @@ def case_expectation(family: str, variant: str) -> tuple[str, set[tuple[str, str
     if not required:
         return "NO_CHANGE", required
     if family in _VERSION_INTERPOSITION and variant != "break":
+        return "COMPATIBLE_WITH_RISK", required
+    if (family, variant) == ("symbol_version_default", "retained"):
         return "COMPATIBLE_WITH_RISK", required
     if family in NATIVE_RISK or family in {
         "dependency_interpose",
@@ -521,6 +539,8 @@ def _build_case(
         )
     if family in _TLS_FAMILIES:
         return build_tls_case(folder, family, variant, cc)
+    if family == "symbol_version_default":
+        return build_default_version(folder, variant, cc)
     if family == "callback_object":
         return _build_callback(folder, variant, cc), {}
     if family == "bit_field":
@@ -574,6 +594,8 @@ def _client_witness(
     env = {**os.environ, "LD_LIBRARY_PATH": str(folder)}
     if family in _VERSION_INTERPOSITION:
         env.update(LD_DEBUG="bindings", LD_BIND_NOW="1", LC_ALL="C")
+    if family == "symbol_version_default":
+        env.update(LD_BIND_NOW="1", LC_ALL="C")
     if family in _TLS_FAMILIES:
         env["GLIBC_TUNABLES"] = "glibc.rtld.optional_static_tls=0"
     result = subprocess.run(
@@ -595,6 +617,8 @@ def _client_witness(
         witness["loader_binding"] = version_binding_witness(result.stderr, provider)
 
     layout_exits = {
+        ("transparent_union", "break"): 17,
+        ("symbol_version_default", "retained"): 30,
         ("pack_enum_options", "enum_only"): 30,
         ("pack_enum_options", "break"): 31,
     }
@@ -605,6 +629,7 @@ def _client_witness(
         "dependency_unversioned": (127, "undefined symbol: bias"),
         "dependency_needed": (127, "libbias.so: cannot open shared object file"),
         "symbol_version": (1, "WITNESS_1"),
+        "symbol_version_default": (127, "undefined symbol: entry, version WITNESS_1"),
         "visibility": (127, "undefined symbol: entry"),
         "tls_model": (29, "cannot allocate memory in static TLS block"),
     }
@@ -814,6 +839,8 @@ def _run_family(
             libraries = (
                 ["-pthread", "-ldl"] if family in _TLS_FAMILIES else ["-L.", "-lbridge"]
             )
+            if family == "symbol_version_default":
+                libraries.append("-ldl")
             subprocess.run(
                 [cc, f"-std={standard}", "client.c", *libraries, "-o", exe],
                 cwd=folder,

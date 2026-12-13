@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import re
 
+from .execution_cache import memoized
+
 _FAM_TYPE_RE = re.compile(
     r"^(?P<base>.+?)(?P<bound>\[\s*0?\s*\])(?:\s*\[\s*\d+\s*\])*$"
 )
@@ -15,11 +17,13 @@ _ARRAY_OF_POINTERS_RE = re.compile(
 )
 
 
+@memoized(maxsize=4096)
 def is_flexible_array_member(spelling: str) -> bool:
     """Recognize an incomplete outer array dimension, including GNU zero size."""
     return _flexible_array_match(spelling) is not None
 
 
+@memoized(maxsize=4096)
 def _flexible_array_match(spelling: str) -> re.Match[str] | None:
     match = _FAM_TYPE_RE.fullmatch(spelling)
     if (

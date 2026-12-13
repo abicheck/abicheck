@@ -20,7 +20,7 @@ from abicheck.extract.headers.castxml.context import PACK_CALLBACK_RETURNS_ATTR
 from abicheck.extract.headers.castxml.vector_join import (
     VECTOR_SIDECAR_BACKEND,
     _valid_sidecar,
-    castxml_c_target_metadata,
+    castxml_c_abi_metadata,
     join_vector_spellings,
 )
 from abicheck.extract.headers.castxml.vector_spellings import (
@@ -236,7 +236,7 @@ def test_well_formed_sidecar_is_a_hit() -> None:
         "spellings": {"_19": _F8},
         "function_cc": {"_35": "ms_abi"},
         "pack_callback_returns": {"make": "int (*)(char) noexcept"},
-        "c_target_vector_widths": {},
+        "c_abi_metadata": {},
     }
     assert _valid_sidecar(payload) == (
         {"_19": _F8},
@@ -312,14 +312,14 @@ def test_sidecar_hit_skips_clang(monkeypatch: pytest.MonkeyPatch) -> None:
             "spellings": {"_19": _F8},
             "function_cc": {},
             "pack_callback_returns": callback_returns,
-            "c_target_vector_widths": {"entry": "32"},
+            "c_abi_metadata": {"clang_sysv_vector_return_register_bytes:entry": "32"},
         }
     )
     root = _join(monkeypatch, store, calls)
     assert calls == []
     assert root.get(VECTOR_SPELLINGS_ATTR) is not None
     assert json.loads(root.get(PACK_CALLBACK_RETURNS_ATTR, "{}")) == callback_returns
-    assert castxml_c_target_metadata(root) == {
+    assert castxml_c_abi_metadata(root) == {
         "clang_sysv_vector_return_register_bytes:entry": "32"
     }
 
@@ -336,7 +336,7 @@ def test_missing_sidecar_runs_clang_and_publishes(
             "spellings": {"_19": _F8, "_26": _F8},
             "function_cc": {},
             "pack_callback_returns": {},
-            "c_target_vector_widths": {},
+            "c_abi_metadata": {},
         }
     ]
 
@@ -355,7 +355,7 @@ def test_corrupt_sidecar_is_a_miss_that_reruns_clang(
             "spellings": {"_19": _F8, "_26": _F8},
             "function_cc": {},
             "pack_callback_returns": {},
-            "c_target_vector_widths": {},
+            "c_abi_metadata": {},
         }
     ]
 

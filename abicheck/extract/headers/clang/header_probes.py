@@ -14,6 +14,7 @@ from ...compiler_driver import is_adaptivecpp_driver
 from ..ast_config import clang_module_input
 from .c_target_vector_probe import record_c_target_vector_widths
 from .c_typeof_probe import record_c_typeof_declarators
+from .c_union_transport_probe import record_c_union_arguments
 from .literal_constant_probe import record_literal_values
 from .module_import_targets import record_import_targets
 from .noexcept_observations import record_noexcept_values
@@ -39,6 +40,7 @@ def record_header_probes(
         if ordinary_driver:
             record_c_typeof_declarators(root, headers, command, run_ast, manifest)
             record_c_target_vector_widths(root, headers, command, run_ast, manifest)
+            record_c_union_arguments(root, headers, command, manifest)
         return
     ordinary_manifest = manifest if ordinary_driver else None
     record_noexcept_values(root, headers, command, run_ast, ordinary_manifest)

@@ -28,6 +28,7 @@ from .._compiler_options import split_gcc_options
 from ..deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ..errors import SnapshotError
 from ..model.execution_cache import memoized, path_witness
+from .builtin_abi import sysv_long_double_from_macros
 from .castxml_compiler_emulation import emulation_arguments
 from .dpcpp_jobs import sycl_context_replay_jobs
 from .target_platform import (
@@ -89,6 +90,12 @@ def recorded_target_platform(
             platform["sysv_plain_char_encoding"] = (
                 "unsigned" if "#define __CHAR_UNSIGNED__ 1" in macros else "signed"
             )
+            if encoding := sysv_long_double_from_macros(macros):
+                for size in ("8", "16"):
+                    if f"#define __SIZEOF_LONG_DOUBLE__ {size}" in macros:
+                        platform["sysv_long_double_encoding"] = encoding.value
+                        platform["sysv_long_double_bytes"] = size
+                        break
         if vector_width := _clang_sysv_vector_width(macros):
             platform["clang_sysv_vector_register_bytes"] = str(vector_width)
     return platform

@@ -76,3 +76,9 @@
 - Check the generated Fortran C descriptor boundary against native compiler
   lowering. Index CI's live and stored comparison reports and verify their
   evidence and results against the independent generator witnesses.
+- Preserve VLA element types and compare promoted anonymous fields across
+  checkouts. Observe C union argument transport, nested extended floating
+  formats, Clang register conventions and the effective native GCC calling ABI.
+- Witness exported TLS alignment and default ELF version changes with frozen
+  clients. Check half-precision and bit-precise integer register boundaries
+  and native bit-field allocation under explicit compiler profiles.

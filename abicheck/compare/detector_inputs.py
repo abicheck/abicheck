@@ -103,6 +103,14 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.types": _LOOKUP,
         },
     ),
+    "header_char_signedness": DetectorInputs(
+        tolerates={
+            "declarations.enums": _LOOKUP,
+            "declarations.typedefs": _LOOKUP,
+            "declarations.typedefs_qualified": _LOOKUP,
+            "declarations.types": _LOOKUP,
+        },
+    ),
     "char8t_migration": DetectorInputs(
         tolerates={
             "declarations.types": _LOOKUP,
@@ -253,7 +261,14 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         requires=frozenset(["declarations.types"]),
     ),
     "dwarf_layout_coherence": _NONE,
-    "long_double": _NONE,
+    "long_double": DetectorInputs(
+        tolerates={
+            "declarations.enums": _LOOKUP,
+            "declarations.typedefs": _LOOKUP,
+            "declarations.typedefs_qualified": _LOOKUP,
+            "declarations.types": _LOOKUP,
+        },
+    ),
     "template_inner_types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
     ),

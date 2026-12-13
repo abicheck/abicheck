@@ -49,10 +49,98 @@ int main(void) {
 }
 """
 
+_ALIGNMENT_CLIENT = """\
+#include <dlfcn.h>
+#include <stdint.h>
+
+int main(void) {
+    void *library = dlopen("libbridge.so", RTLD_NOW | RTLD_LOCAL);
+    if (!library)
+        return 99;
+    uintptr_t first = (uintptr_t)dlsym(library, "marker");
+    uintptr_t slot = (uintptr_t)dlsym(library, "payload");
+    if (!first || !slot)
+        return 98;
+    return slot - first == 64 ? 17 : slot - first == 16 ? 29 : 97;
+}
+"""
+
+
+def _build_tls_library(
+    folder: Path, cc: str, header: str, provider: str, flags: list[str]
+) -> None:
+    (folder / "api.h").write_text(header)
+    (folder / "api.c").write_text(provider)
+    subprocess.run(
+        [
+            cc,
+            "-std=c11",
+            "-shared",
+            "-fPIC",
+            "-s",
+            *flags,
+            "api.c",
+            "-Wl,-soname,libbridge.so",
+            "-o",
+            "libbridge.so",
+        ],
+        cwd=folder,
+        check=True,
+    )
+
+
+def _tls_alignment(folder: Path, variant: str, cc: str) -> tuple[str, dict[str, str]]:
+    align = 16 if variant == "break" else 64
+    specifier = (
+        f"__attribute__((aligned({align})))"
+        if variant == "control"
+        else f"_Alignas({align})"
+    )
+    marker = "_Thread_local unsigned char marker[16]"
+    payload = f"{specifier} _Thread_local unsigned char payload[64]"
+    _build_tls_library(
+        folder,
+        cc,
+        f"extern {marker};\nextern {payload};\n",
+        f'#include "api.h"\n{marker} = {{5}};\n{payload} = {{17}};\n',
+        [],
+    )
+    headers = subprocess.check_output(
+        ["readelf", "-lW", "libbridge.so"], cwd=folder, text=True
+    )
+    segment = next(
+        (
+            line.split()
+            for line in headers.splitlines()
+            if line.lstrip().startswith("TLS ")
+        ),
+        (),
+    )
+    symbols = subprocess.check_output(
+        ["readelf", "--dyn-syms", "--wide", "libbridge.so"], cwd=folder, text=True
+    )
+    offset = {}
+    for line in symbols.splitlines():
+        cols = line.split()
+        if len(cols) == 8 and cols[3] == "TLS" and cols[-1] in {"marker", "payload"}:
+            offset[cols[-1]] = int(cols[1], 16)
+    if (
+        not segment
+        or int(segment[-1], 16) != align
+        or offset != {"marker": 0, "payload": align}
+    ):
+        raise ValueError(f"{folder}: ELF did not establish {align}-byte TLS alignment")
+    return _ALIGNMENT_CLIENT, {
+        "tls_segment_alignment": str(align),
+        "tls_symbol_offset": str(offset["payload"]),
+    }
+
 
 def build_tls_case(
     folder: Path, family: str, variant: str, cc: str
 ) -> tuple[str, dict[str, str]]:
+    if family == "tls_object_alignment":
+        return _tls_alignment(folder, variant, cc)
     header = _HEADER
     provider = _PROVIDER
     if family == "tls_model":
@@ -80,24 +168,7 @@ def build_tls_case(
         flags = []
         model = ""
         relocation = ""
-    (folder / "api.h").write_text(header)
-    (folder / "api.c").write_text(provider)
-    subprocess.run(
-        [
-            cc,
-            "-std=c11",
-            "-shared",
-            "-fPIC",
-            "-s",
-            *flags,
-            "api.c",
-            "-Wl,-soname,libbridge.so",
-            "-o",
-            "libbridge.so",
-        ],
-        cwd=folder,
-        check=True,
-    )
+    _build_tls_library(folder, cc, header, provider, flags)
     if family == "tls_symbol_kind":
         symbols = subprocess.check_output(
             ["readelf", "--dyn-syms", "--wide", "libbridge.so"], cwd=folder, text=True

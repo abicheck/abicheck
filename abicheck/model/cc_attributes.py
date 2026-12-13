@@ -34,11 +34,15 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .snapshot import AbiSnapshot
 
+
+GCC_C_CALL_ABI_PREFIX = "gcc_x86_64_c_calling_abi:"
+
 #: Calling-convention attribute base names. When one of these flips inside
 #: ``contract_attributes`` it is a parameter-passing change, not a semantic
 #: contract change, so ``diff_symbols.py`` routes it to the existing
 #: BREAKING ``CALLING_CONVENTION_CHANGED`` kind instead.
-CC_ATTRIBUTE_BASES = frozenset(
+CLANG_X86_CALLING_CONVENTIONS = frozenset({"preserve_most", "preserve_all", "regcall"})
+CC_ATTRIBUTE_BASES = CLANG_X86_CALLING_CONVENTIONS | frozenset(
     {
         "cdecl",
         "stdcall",

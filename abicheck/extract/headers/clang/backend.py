@@ -101,6 +101,7 @@ from .c_typeof_probe import (
     C_TYPEOF_GAP_KEY,
     C_TYPEOF_TYPE_GAP,
 )
+from .c_union_transport_probe import c_union_argument_metadata
 from .concrete_template_arguments import (
     TEMPLATE_ARGUMENT_GAP,
     probe_concrete_template_arguments,
@@ -788,9 +789,10 @@ class ClangBackend:
                 gcc_option_tokens=r.gcc_option_tokens,
                 target_triple=established_triple,
                 frontend_context=resolved_kind,
-                header_metadata=c_target_vector_metadata(
-                    c_target_vector_widths(ast_root)
-                ),
+                header_metadata={
+                    **c_target_vector_metadata(c_target_vector_widths(ast_root)),
+                    **c_union_argument_metadata(ast_root),
+                },
             ),
         )
         setattr(stamped, "_abicheck_frontend_context_kind", resolved_kind)

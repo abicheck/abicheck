@@ -131,11 +131,16 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "glibcxx_dual_abi_selection": frozenset(
         ["binary", "declarations", "layout", "types"]
     ),
+    "header_char_signedness": frozenset(
+        ["binary", "debug", "declarations", "layout", "provenance", "types"]
+    ),
     "inline_namespace": frozenset(["declarations"]),
     "integer_model": frozenset(["binary", "declarations"]),
     "kabi": frozenset(["binary"]),
     "layout_descriptor": frozenset(["debug", "types"]),
-    "long_double": frozenset(["binary", "declarations", "provenance"]),
+    "long_double": frozenset(
+        ["binary", "debug", "declarations", "layout", "provenance", "types"]
+    ),
     "macho": frozenset(["binary", "layout"]),
     "method_qualifiers": frozenset(
         ["binary", "declarations", "layout", "provenance", "types"]

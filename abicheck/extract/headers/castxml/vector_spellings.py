@@ -65,7 +65,16 @@ VECTOR_SPELLINGS_ATTR = "abicheck-vector-spellings"
 #: left as the literal ``Unimplemented``. Pack indexing uses a qualified
 #: alias anchor and a concrete target supplied by the Clang AST.
 UNEXPRESSIBLE_TYPE_CLASSES: frozenset[str] = frozenset(
-    {"Vector", "ExtVector", "Complex", "BitInt", "PackIndexing", "TypeOf", "TypeOfExpr"}
+    {
+        "Vector",
+        "ExtVector",
+        "Complex",
+        "BitInt",
+        "PackIndexing",
+        "TypeOf",
+        "TypeOfExpr",
+        "VariableArray",
+    }
 )
 
 #: Byte size of each element type a vector may carry (LP64 / common ABIs). An
@@ -224,6 +233,23 @@ def _declared_spelling(qual_type: str, typedefs: dict[str, str]) -> str | None:
     return parse_unexpressible_qualtype(base)
 
 
+_VARIABLE_ARRAY_PARAMETER = re.compile(
+    r"(?P<element>[^()\[\]*&]+?)"
+    r"\s*\(\s*(?:\*\s*)+\)\s*"
+    r"(?P<bounds>(?:\s*\[[^\[\]]+\])+)"
+)
+
+
+def _variable_array_pointee(qual_type: str) -> str | None:
+    """The array under an adjusted C parameter's pointer declarator."""
+    match = _VARIABLE_ARRAY_PARAMETER.fullmatch(qual_type.strip())
+    if match is None:
+        return None
+    # The XML retains the pointer levels and places a VariableArray inside.
+    # Recover only that array, without applying the adjustment twice.
+    return f"{match['element'].strip()}{match['bounds']}"
+
+
 def _typeof_node_spelling(node: dict[str, Any]) -> str | None:
     if resolved := node.get(C_TYPEOF_DECLARATOR_BASE_KEY):
         return str(resolved)
@@ -287,6 +313,8 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
                     )
                     if spelling is not None and qual_type not in typedefs:
                         keyed.append((f"param:{fn_key}#{index}", spelling))
+                    if pointee := _variable_array_pointee(qual_type):
+                        keyed.append((f"vla:param:{fn_key}#{index}", pointee))
                     index += 1
             walk(inner, scope, fn_key)
             return
@@ -404,6 +432,8 @@ def castxml_declaration_keys(root: Element) -> dict[str, list[str]]:
             if pack_key is None:
                 return
             key = pack_key
+        if index[node].get("type_class") == "VariableArray":
+            key = f"vla:{key}"
         found = keys.setdefault(node, [])
         if key not in found:
             found.append(key)

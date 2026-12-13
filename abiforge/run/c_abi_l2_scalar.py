@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from .c_abi_l2_probe import Probe
+from .c_abi_l2_probe import Probe, frozen_register_client
 
 
 def scalar_fixture(
@@ -38,6 +38,33 @@ def scalar_fixture(
             f"{result} entry(void) {{ return 0; }}\n"
             f"int witness(void) {{ return sizeof(entry()) > {old_size} ? 29 : {stable}; }}",
             ir_check=("entry", ir_pattern, changed),
+        )
+    if family == "half_precision_return":
+        spelling = (
+            "unsigned short"
+            if changed
+            else "__typeof__(_Float16)"
+            if control
+            else "_Float16"
+        )
+        lowering = r"\bzeroext i16 @entry\(" if changed else r"\bhalf @entry\("
+        return Probe(
+            f"{spelling} entry(void);",
+            f'_Static_assert(sizeof({spelling}) == 2, "fixed scalar size");\n'
+            f"{spelling} entry(void) {{ return 1; }}\n"
+            "int witness(void) { return 17; }",
+            client=frozen_register_client(
+                ("pxor %xmm0, %xmm0",),
+                (
+                    "movd %xmm0, %ecx",
+                    "movl $29, %eax",
+                    "cmpw $0x3c00, %cx",
+                    "jne 1f",
+                    "movl $17, %eax",
+                    "1:",
+                ),
+            ),
+            ir_check=("entry", lowering, True),
         )
     if family in {"signed_short_argument", "signed_short_return"}:
         returning = family.endswith("_return")
@@ -125,6 +152,19 @@ def scalar_fixture(
             "int witness(void) { return sizeof(Wide) == 16 ? 17 : 29; }",
             ir_check=("entry", ir, True),
         )
+    if family == "bit_precise_integer_boundary":
+        width = "65" if changed else "8 * 8" if control else "64"
+        ir = (
+            r"^define [^\n]*\{ i64, i64 \} @entry\(i64[^\n]*, i64"
+            if changed
+            else r"^define [^\n]*\bi64 @entry\(i64[^,)]*\)"
+        )
+        return Probe(
+            f"typedef unsigned _BitInt({width}) Wide;\nWide entry(Wide);",
+            "Wide entry(Wide value) { return value + 1; }\n"
+            "int witness(void) { return sizeof(Wide) == 8 ? 17 : 29; }",
+            ir_check=("entry", ir, True),
+        )
     if family == "bit_precise_same_storage":
         width = "65" if changed else "128 - 1" if control else "127"
         ir_width = 65 if changed else 127
@@ -186,6 +226,13 @@ def scalar_fixture(
         )
     if family in {"long_double_object_format", "complex_long_double_field_format"}:
         return _floating_point_data(family)
+    if family in {
+        "long_double_array_format",
+        "long_double_callback_format",
+        "long_double_aggregate_argument",
+        "long_double_aggregate_return",
+    }:
+        return _nested_long_double(family, changed)
     if family in {"plain_char_array_option", "explicit_char_array_option"}:
         ctype = "char" if family == "plain_char_array_option" else "signed char"
         return Probe(
@@ -274,3 +321,54 @@ def _floating_point_data(family: str) -> Probe:
         f"int main(void) {{ return memcmp(&expected, {address}, 10) == 0 ? 17 : 29; }}\n"
     )
     return Probe(header, body + "\nint witness(void) { return 17; }", client)
+
+
+def _nested_long_double(family: str, changed: bool) -> Probe:
+    llvm_type = "fp128" if changed else "x86_fp80"
+    if family == "long_double_array_format":
+        return Probe(
+            "typedef long double Element;\nextern Element payload[2];\nint entry(void);",
+            '_Static_assert(sizeof(payload) == 32, "fixed array extent");\n'
+            "Element payload[2];\n"
+            "int entry(void) { return payload[0] == 1.0L ? 17 : 29; }\n"
+            "int witness(void) { return 17; }",
+            "#include <string.h>\n"
+            "int main(void) {\n"
+            "    static const long double expected = 1.0L;\n"
+            "    memcpy(payload, &expected, sizeof(expected));\n"
+            "    return entry();\n"
+            "}\n",
+            ir_check=("entry", rf"\bfcmp oeq {llvm_type}\b", True),
+        )
+    witness = (
+        "int witness(void) {\n"
+        "    static const long double expected = 1.0L;\n"
+        "    const unsigned char *data = (const unsigned char *)&expected;\n"
+        "    return data[7] == 0x80 && data[8] == 0xff && data[9] == 0x3f ? 17 : 29;\n"
+        "}"
+    )
+    if family == "long_double_callback_format":
+        return Probe(
+            "extern long double (*callback)(void);",
+            "static long double calculate(void) { return 1.0L; }\n"
+            "long double (*callback)(void) = calculate;\n" + witness,
+            ir_check=("calculate", rf"^define [^\n]*\b{llvm_type} @calculate\(", True),
+        )
+    if family == "long_double_aggregate_argument":
+        declaration = "int entry(struct Packet packet)"
+        body = "return packet.value == 1.0L;"
+        pattern = (
+            r"@entry\(fp128 "
+            if changed
+            else r"@entry\(ptr [^)]+byval\(%struct.Packet\)"
+        )
+    else:
+        declaration = "struct Packet entry(void)"
+        body = "return (struct Packet){1.0L};"
+        pattern = rf"^define [^\n]*\b{llvm_type} @entry\("
+    return Probe(
+        f"struct Packet {{ long double value; }};\n{declaration};",
+        '_Static_assert(sizeof(struct Packet) == 16 && _Alignof(struct Packet) == 16, "fixed aggregate layout");\n'
+        f"{declaration} {{ {body} }}\n{witness}",
+        ir_check=("entry", pattern, True),
+    )

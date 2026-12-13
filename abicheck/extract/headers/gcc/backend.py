@@ -12,6 +12,7 @@ from typing import Any
 from ...._compiler_options import split_command_line
 from ....errors import SnapshotError
 from ....model import Fact
+from ....model.cc_attributes import GCC_C_CALL_ABI_PREFIX
 from ....model.export_index import match_export
 from ...header_ast_fields import HeaderAstFields, PrenormalizedHeaderAst
 from ...surface_fact_producers import binary_exported_fact_for
@@ -174,6 +175,16 @@ class GccBackend:
             and info.get("pointer_bits") == 64
         ):
             metadata.update(target_platform_metadata(info["target"], 64, "little"))
+            metadata.update(
+                {
+                    GCC_C_CALL_ABI_PREFIX + row["mangled"]: abi
+                    for row in rows[1:]
+                    if row.get("kind") == "function_decl"
+                    and row.get("mangled") in request.exported_dynamic
+                    and (abi := row.get("x86_64_c_calling_abi"))
+                    in {"ms_abi", "sysv_abi"}
+                }
+            )
             metadata.update(
                 {
                     f"gcc_sysv_vector_register_bytes:{row['mangled']}": str(width)

@@ -11,16 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
 from abiforge.run.c_abi_l2 import FAMILIES, frontend_families, native_glibc_version, run
+from abiforge.run.c_abi_l2_receipts import family_obligations
 
 
 def test_linux_c_abi_l2_families_have_abi_obligations() -> None:
-    mapped = [
-        family for obligation in OBLIGATIONS.values() for family in obligation.families
-    ]
-    assert len(set(mapped)) == len(mapped)
-    assert set(FAMILIES) == set(mapped)
+    assert set(family_obligations()) == set(FAMILIES)
 
 
 def _need_tool(message: str) -> None:
@@ -63,6 +59,8 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
         "tls_model",
         "tls_desc",
         "tls_symbol_kind",
+        "tls_object_alignment",
+        "symbol_version_default",
     }:
         tools.add("readelf")
     if family == "tls_desc":

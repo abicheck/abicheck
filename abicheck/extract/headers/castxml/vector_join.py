@@ -28,6 +28,7 @@ from ..clang.c_target_vector_probe import (
     c_target_vector_metadata,
     c_target_vector_widths,
 )
+from ..clang.c_union_transport_probe import c_union_argument_metadata
 from ..clang.pack_index_callback_returns import clang_pack_callback_returns
 from .context import PACK_CALLBACK_RETURNS_ATTR
 from .function_type_cc import (
@@ -46,8 +47,8 @@ from .vector_spellings import (
 log = logging.getLogger(__name__)
 
 #: The AST-cache namespace of the sidecar, distinct from the castxml XML entry.
-VECTOR_SIDECAR_BACKEND = "castxml-vectors-v12"
-_VECTOR_TARGET_ATTR = "abicheck-c-target-vector-widths"
+VECTOR_SIDECAR_BACKEND = "castxml-vectors-v13"
+_C_ABI_METADATA_ATTR = "abicheck-c-abi-metadata"
 
 #: The limitation a failed join leaves on the castxml root.
 VECTOR_JOIN_GAP = (
@@ -76,15 +77,15 @@ def _valid_sidecar(
     spellings = _string_map(payload.get("spellings"))
     conventions = _string_map(payload.get("function_cc"))
     callback_returns = _string_map(payload.get("pack_callback_returns"))
-    widths = _string_map(payload.get("c_target_vector_widths"))
+    metadata = _string_map(payload.get("c_abi_metadata"))
     if (
         spellings is None
         or conventions is None
         or callback_returns is None
-        or widths is None
+        or metadata is None
     ):
         return None
-    return spellings, conventions, callback_returns, widths
+    return spellings, conventions, callback_returns, metadata
 
 
 def _with_joined_types(
@@ -92,21 +93,37 @@ def _with_joined_types(
     spellings: dict[str, str],
     conventions: dict[str, str],
     callback_returns: dict[str, str],
-    widths: dict[str, str],
+    metadata: dict[str, str],
 ) -> Element:
     carried = with_function_type_cc(with_vector_spellings(root, spellings), conventions)
     if callback_returns:
         carried.set(
             PACK_CALLBACK_RETURNS_ATTR, json.dumps(callback_returns, sort_keys=True)
         )
-    if widths:
-        carried.set(_VECTOR_TARGET_ATTR, json.dumps(widths, sort_keys=True))
+    if metadata:
+        carried.set(_C_ABI_METADATA_ATTR, json.dumps(metadata, sort_keys=True))
     return carried
 
 
-def castxml_c_target_metadata(root: Element) -> dict[str, str]:
-    raw = root.get(_VECTOR_TARGET_ATTR, "{}")
-    return c_target_vector_metadata(_string_map(json.loads(raw)) or {})
+def castxml_c_abi_metadata(root: Element) -> dict[str, str]:
+    raw = root.get(_C_ABI_METADATA_ATTR, "{}")
+    return _string_map(json.loads(raw)) or {}
+
+
+def _has_union_arguments(root: Element) -> bool:
+    index = {node.get("id"): node for node in root}
+    for function in root.iter("Function"):
+        for argument in function.iter("Argument"):
+            node = index.get(argument.get("type"))
+            seen: set[str | None] = set()
+            while node is not None and node.get("id") not in seen:
+                if node.tag == "Union":
+                    return True
+                if node.tag not in {"Typedef", "CvQualifiedType", "ElaboratedType"}:
+                    break
+                seen.add(node.get("id"))
+                node = index.get(node.get("type"))
+    return False
 
 
 def join_vector_spellings(
@@ -136,7 +153,8 @@ def join_vector_spellings(
     published for it, so the next run tries again.
     """
     if not has_vector_nodes(root) and not (
-        has_function_type_nodes(root) and files_mention_calling_convention(root)
+        (has_function_type_nodes(root) and files_mention_calling_convention(root))
+        or (resolved_lang_mode == "c" and _has_union_arguments(root))
     ):
         return root
     store = ast_cache_store(key, VECTOR_SIDECAR_BACKEND)
@@ -176,7 +194,10 @@ def join_vector_spellings(
         )
         cache_dep_manifest.note_uncacheable()
         return with_join_gap(root, VECTOR_JOIN_GAP)
-    widths = c_target_vector_widths(clang_root)
+    metadata = {
+        **c_target_vector_metadata(c_target_vector_widths(clang_root)),
+        **c_union_argument_metadata(clang_root),
+    }
     resolved = resolve_vector_spellings(root, clang_root)
     conventions = resolve_function_type_cc(root, clang_root)
     callback_returns = (
@@ -192,8 +213,8 @@ def join_vector_spellings(
                 "spellings": resolved,
                 "function_cc": conventions,
                 "pack_callback_returns": callback_returns,
-                "c_target_vector_widths": widths,
+                "c_abi_metadata": metadata,
             },
             (),
         )
-    return _with_joined_types(root, resolved, conventions, callback_returns, widths)
+    return _with_joined_types(root, resolved, conventions, callback_returns, metadata)

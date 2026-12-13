@@ -110,7 +110,7 @@ from .variable_template_join import (
     attach_native_variable_templates,
     join_variable_templates,
 )
-from .vector_join import castxml_c_target_metadata, join_vector_spellings
+from .vector_join import castxml_c_abi_metadata, join_vector_spellings
 
 # The orchestrator's logger name, kept from before the move.
 log = logging.getLogger("abicheck.dumper")
@@ -793,7 +793,7 @@ class CastxmlBackend:
                     resolved_force_cpp=meta[1],
                     gcc_options=r.gcc_options,
                     gcc_option_tokens=r.gcc_option_tokens,
-                    header_metadata=castxml_c_target_metadata(xml_root),
+                    header_metadata=castxml_c_abi_metadata(xml_root),
                 ),
                 unparseable,
             ),

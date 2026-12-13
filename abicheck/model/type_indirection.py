@@ -49,6 +49,7 @@ import re
 from dataclasses import dataclass
 
 from .castxml_spelling_artifacts import has_unresolved_component
+from .execution_cache import memoized
 from .fundamental_type import CV_QUALIFIER_TOKENS, FUNDAMENTAL_KEYWORDS
 from .signature_token_scan import _find_matching_paren
 
@@ -213,6 +214,7 @@ _POSTFIX_ARRAY_POINTER = re.compile(
 )
 
 
+@memoized(maxsize=4096)
 def pointer_to_fixed_array(spelling: str | None) -> tuple[str, int] | None:
     """Canonical spelling and outer pointer depth for a direct fixed-array pointer."""
     if not spelling or "[" not in spelling or "*" not in spelling:
@@ -236,6 +238,7 @@ _FUNCTION_POINTER_HEAD = re.compile(
 )
 
 
+@memoized(maxsize=4096)
 def pointer_to_function_or_fixed_array(
     spelling: str | None,
 ) -> tuple[str, int] | None:

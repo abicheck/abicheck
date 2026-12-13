@@ -10,12 +10,13 @@
     "abicheck/buildsource/source_inputs.py(SourceInputSet.sufficient)": 56,
     "abicheck/buildsource/source_inputs.py(SourceReadLicence.to_dict)": 14,
     "abicheck/comparability_profile.py(_toolchain_identity_status)": 14,
+    "abicheck/compare/call_axis_shadow.py(abi_of)": 38,
     "abicheck/compare/call_interface.py(_convention)": 191,
     "abicheck/compare/call_interface.py(_unknown)": 93,
     "abicheck/compare/debug_function_surface.py(is_stripped_symbols_only)": 28,
     "abicheck/compare/debug_layout_view.py(_layout_channel)": 140,
     "abicheck/compare/debug_layout_view.py(debug_layout_view)": 140,
-    "abicheck/compare/declined_comparisons.py(declined_scope)": 887,
+    "abicheck/compare/declined_comparisons.py(declined_scope)": 901,
     "abicheck/compare/dedup_key.py(hashable_value)": 1661,
     "abicheck/compare/detection_memo.py(detection_memo_scope)": 14,
     "abicheck/compare/detection_memo.py(memoized)": 777,
@@ -155,7 +156,6 @@
     "abicheck/diff_type_spellings.py(_match_record_fields)": 28,
     "abicheck/diff_type_spellings.py(_spelling_differ)": 3105,
     "abicheck/diff_type_spellings.py(iter_type_slot_changes)": 28,
-    "abicheck/diff_types.py(_is_flexible_array_member)": 68,
     "abicheck/diff_types.py(_overload_group_key)": 204,
     "abicheck/diff_types.py(_removals_are_unconfirmed)": 28,
     "abicheck/diff_types_abicc_parity.py(_diff_const_overloads.<locals>._group_key)": 204,
@@ -174,6 +174,7 @@
     "abicheck/model/call_interface.py(slot_rep)": 382,
     "abicheck/model/castxml_spelling_artifacts.py(has_unresolved_component)": 3431,
     "abicheck/model/castxml_spelling_artifacts.py(is_castxml_opaque_function_type)": 78,
+    "abicheck/model/cc_attributes.py(header_default_callback_abi)": 28,
     "abicheck/model/change_catalog/registry.py(ChangeKindRegistry.description_template_for)": 620,
     "abicheck/model/comparison_memo.py(comparison_memo_active)": 176,
     "abicheck/model/contract_finding_relevance.py(contract_relevance_of)": 756,
@@ -326,5 +327,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 230725
+  "total": 230737
 }

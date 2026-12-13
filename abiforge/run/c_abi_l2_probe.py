@@ -19,6 +19,30 @@ class Probe:
     ir_check: tuple[str, str, bool] | None = None
     flags: tuple[str, ...] = ()
     asm_check: str | None = None
+    witness_declaration: str = "int witness(void);"
+
+
+def frozen_register_client(
+    before: tuple[str, ...], after: tuple[str, ...], *, stack_bytes: int = 8
+) -> str:
+    """Observe the callee's registers with the original ABI's call site."""
+    instructions = (
+        ".text",
+        ".globl observe",
+        "observe:",
+        f"subq ${stack_bytes}, %rsp",
+        *before,
+        "call *entry@GOTPCREL(%rip)",
+        *after,
+        f"addq ${stack_bytes}, %rsp",
+        "ret",
+    )
+    # The eager GOT call avoids any register changes by the lazy PLT resolver.
+    asm = "\n".join(f'    "{instruction}\\n"' for instruction in instructions)
+    return (
+        f"int observe(void);\n__asm__(\n{asm});\n"
+        "int main(void) { return observe(); }\n"
+    )
 
 
 def compiler_witness(

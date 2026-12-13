@@ -10,8 +10,10 @@ from ..model.callback_noexcept import (
     direct_callback_exception_spec,
     direct_member_pointer_qualifiers,
 )
+from ..model.cc_attributes import GCC_C_CALL_ABI_PREFIX
 from ..name_classification import canonicalize_type_name
 from . import export_transition as _export_transition
+from .c_union_arguments import union_argument_transport_change
 from .callable_parameter_spellings import with_callable_alias_spellings
 from .declined_comparisons import record_declined
 from .function_signature import (
@@ -33,6 +35,35 @@ _MEMBER_QUALIFIER_COMPONENTS = {
     for ref in ("", " &", " &&")
     for nonthrowing in (False, True)
 }
+
+_X86_64_CALL_ABIS = frozenset({"ms_abi", "sysv_abi"})
+
+
+def _contextual_gcc_calling_abi(
+    mangled: str,
+    old: FunctionSignature,
+    new: FunctionSignature,
+    snapshots: tuple[AbiSnapshot, AbiSnapshot],
+) -> tuple[FunctionSignature, FunctionSignature]:
+    """Compare the compiler's effective ABI when both GCC parses measured it."""
+    key = GCC_C_CALL_ABI_PREFIX + mangled
+    left = (snapshots[0].ast_toolchain or {}).get(key)
+    right = (snapshots[1].ast_toolchain or {}).get(key)
+    if (
+        left is None
+        or right is None
+        or left not in _X86_64_CALL_ABIS
+        or right not in _X86_64_CALL_ABIS
+        or old.contract_attributes is None
+        or new.contract_attributes is None
+    ):
+        return old, new
+    before = set(old.contract_attributes) - _X86_64_CALL_ABIS
+    after = set(new.contract_attributes) - _X86_64_CALL_ABIS
+    return (
+        replace(old, contract_attributes=tuple(sorted((*before, left)))),
+        replace(new, contract_attributes=tuple(sorted((*after, right)))),
+    )
 
 
 def _qualifier_difference_is_observed(
@@ -139,6 +170,7 @@ def compare_function_pair(
     old = signatures[0].signature_for(f_old)
     new = signatures[1].signature_for(f_new)
     if snapshots is not None:
+        old, new = _contextual_gcc_calling_abi(mangled, old, new, snapshots)
         if snapshots[0].from_headers or snapshots[1].from_headers:
             old, new = with_callable_alias_spellings(mangled, old, new, f_old, f_new)
         old, new = _contextual_callback_signatures(
@@ -155,7 +187,9 @@ def compare_function_pair(
         old_declaration=(f_old, snapshots[0] if snapshots is not None else None),
     )
     if snapshots is not None:
-        change = vector_calling_convention_change(mangled, f_old, f_new, *snapshots)
+        change = vector_calling_convention_change(
+            mangled, f_old, f_new, *snapshots
+        ) or union_argument_transport_change(mangled, f_old, f_new, *snapshots)
         if change is not None:
             changes.append(change)
     changes.extend(_export_transition.check_function(mangled, f_old, f_new))

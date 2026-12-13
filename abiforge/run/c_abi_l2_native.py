@@ -6,7 +6,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from .c_abi_l2_probe import Probe
+from .c_abi_l2_probe import Probe, frozen_register_client
 from .c_abi_l2_scalar import scalar_fixture
 from .c_abi_l2_vector import vector_fixture
 
@@ -17,16 +17,22 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "c23_bool_return": ("func_return_changed", "entry"),
     "c23_variadic_promotions": ("enum_underlying_size_changed", "Marker"),
     "scalar_complex": ("func_return_changed", "entry"),
+    "half_precision_return": ("func_return_changed", "entry"),
     "long_double": ("func_return_changed", "entry"),
     "long_double_option": ("long_double_abi_changed", "entry"),
     "long_double_binary128_option": ("long_double_abi_changed", "entry"),
     "long_double_object_format": ("var_type_changed", "value"),
+    "long_double_array_format": ("var_type_changed", "payload"),
+    "long_double_callback_format": ("var_type_changed", "callback"),
+    "long_double_aggregate_argument": ("type_field_type_changed", "Packet"),
+    "long_double_aggregate_return": ("type_field_type_changed", "Packet"),
     "complex_long_double_field_format": ("type_field_type_changed", "Payload"),
     "complex_long_double_option": ("long_double_abi_changed", "entry"),
     "complex_long_double_binary128_option": ("long_double_abi_changed", "entry"),
     "float128_typedef": ("typedef_base_changed", "Real"),
     "bit_precise": ("func_return_changed", "entry"),
     "bit_precise_eightbytes": ("typedef_base_changed", "Wide"),
+    "bit_precise_integer_boundary": ("typedef_base_changed", "Wide"),
     "bit_precise_same_storage": ("typedef_base_changed", "Wide"),
     "vector": ("typedef_base_changed", "Vec"),
     "avx_vector_parameter": ("calling_convention_changed", "entry"),
@@ -45,6 +51,7 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "avx_vector_nested_aggregate_parameter": ("calling_convention_changed", "entry"),
     "avx_vector_nested_aggregate_return": ("calling_convention_changed", "entry"),
     "gcc_vector_target_option": ("calling_convention_changed", "entry"),
+    "gcc_default_call_abi": ("calling_convention_changed", "entry"),
     "gcc_decimal32": ("typedef_base_changed", "Amount"),
     "gcc_decimal64": ("typedef_base_changed", "Amount"),
     "gcc_decimal128": ("typedef_base_changed", "Amount"),
@@ -56,15 +63,23 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "callback_parameter": ("func_params_changed", "entry"),
     "callback_return": ("func_return_changed", "entry"),
     "aggregate_argument": ("type_size_changed", "Packet"),
+    "transparent_union": ("calling_convention_changed", "entry"),
+    "preserve_most_registers": ("calling_convention_changed", "entry"),
+    "preserve_all_registers": ("calling_convention_changed", "entry"),
+    "regcall_parameter": ("calling_convention_changed", "entry"),
     "aggregate_return": ("type_size_changed", "Packet"),
     "aggregate_argument_class": ("type_field_type_changed", "Packet"),
     "aggregate_return_class": ("type_field_type_changed", "Packet"),
     "aggregate_register_exhaustion": ("type_field_type_changed", "Packet"),
     "packed": ("type_alignment_changed", "Packet"),
     "pack_struct_option": ("type_field_offset_changed", "Packet"),
+    "ms_bitfield_option": ("type_field_offset_changed", "Packet"),
     "pack_enum_options": ("type_field_offset_changed", "Packet"),
     "zero_width_bit_field": ("type_field_offset_changed", "Packet"),
     "straddling_bit_field": ("type_field_offset_changed", "Packet"),
+    "anonymous_aggregate": ("type_field_offset_changed", "Packet"),
+    "gcc_bitfield_signedness": ("type_field_type_changed", "Packet"),
+    "vla_parameter": ("func_params_changed", "entry"),
     "union": ("type_size_changed", "Packet"),
     "flexible_array": ("flexible_array_member_changed", "Packet"),
     "flexible_matrix": ("flexible_array_member_changed", "Packet"),
@@ -121,7 +136,9 @@ NATIVE_RISK = frozenset(
     }
 )
 NATIVE_EQUIVALENT = {
+    "gcc_explicit_sysv_call_abi": ("control",),
     "avx_vector_exhausted": ("control",),
+    "transparent_union_equivalent": ("control",),
     "avx_vector_target_parameter": ("control",),
     "avx_vector_target_aggregate_sret": ("control",),
     "avx_vector_complex_exhausted": ("control",),
@@ -140,6 +157,7 @@ _C23_FAMILIES = frozenset(
         "c23_bool_return",
         "c23_variadic_promotions",
         "bit_precise_eightbytes",
+        "bit_precise_integer_boundary",
         "bit_precise_same_storage",
         "c23_fixed_enum",
         "c23_typeof_unqual",
@@ -159,6 +177,10 @@ _C23_FAMILIES = frozenset(
 
 
 _OPTION_TRANSITIONS = {
+    "gcc_bitfield_signedness": {
+        "control": ("-fsigned-bitfields",),
+        "break": ("-funsigned-bitfields",),
+    },
     **dict.fromkeys(
         (
             "avx_vector_target_return",
@@ -171,6 +193,11 @@ _OPTION_TRANSITIONS = {
     "avx_vector_target_aggregate_return": dict.fromkeys(
         ("old", "control", "break"), ("-mavx",)
     ),
+    "gcc_default_call_abi": {
+        "control": ("-mabi=sysv",),
+        "break": ("-mabi=ms",),
+    },
+    "gcc_explicit_sysv_call_abi": {"control": ("-mabi=ms",)},
     **dict.fromkeys(
         (
             "avx_vector_exhausted",
@@ -213,6 +240,15 @@ _OPTION_TRANSITIONS = {
         "control": ("-mlong-double-80",),
         "break": ("-mlong-double-128",),
     },
+    **dict.fromkeys(
+        (
+            "long_double_array_format",
+            "long_double_callback_format",
+            "long_double_aggregate_argument",
+            "long_double_aggregate_return",
+        ),
+        {"control": ("-mlong-double-80",), "break": ("-mlong-double-128",)},
+    ),
     "complex_long_double_field_format": {
         "control": ("-mlong-double-80",),
         "break": ("-mlong-double-128",),
@@ -243,6 +279,10 @@ _OPTION_TRANSITIONS = {
     "short_enums_option": {
         "control": ("-fno-short-enums",),
         "break": ("-fshort-enums",),
+    },
+    "ms_bitfield_option": {
+        "control": ("-mno-ms-bitfields",),
+        "break": ("-mms-bitfields",),
     },
     "pack_enum_options": {
         "control": ("-fpack-struct=8", "-fno-short-enums"),
@@ -354,10 +394,60 @@ def _variadic_register_save_probe(changed: bool, stable: str) -> Probe:
     )
 
 
+def _preserved_register_probe(family: str, changed: bool, control: bool) -> Probe:
+    convention = family.removesuffix("_registers")
+    literal = f"__{convention}__" if control else convention
+    prefix = "" if changed else f"__attribute__(({literal})) "
+    header = f"{prefix}void entry(void);"
+    if convention == "preserve_all":
+        register, load, store = "xmm7", "movd %eax, %xmm7", "movd %xmm7, %eax"
+        clobber = "movd %0, %%xmm7"
+    else:
+        register, load, store = "r10", "movl %eax, %r10d", "movl %r10d, %eax"
+        clobber = "movl %0, %%r10d"
+    return Probe(
+        header,
+        f'{prefix}void entry(void) {{ __asm__ volatile ("{clobber}" '
+        f': : "r"(29) : "{register}"); }}\n'
+        "int witness(void) { return 17; }",
+        client=frozen_register_client(("movl $17, %eax", load), (store,)),
+        ir_check=("entry", rf"^define [^\n]*\b{convention}cc\b", not changed),
+    )
+
+
 def _call_fixture(
     family: str, changed: bool, control: bool, stable: str
 ) -> Probe | None:
     marker = "29" if changed else stable
+    if family in {"preserve_most_registers", "preserve_all_registers"}:
+        return _preserved_register_probe(family, changed, control)
+    if family == "regcall_parameter":
+        spelling = "__regcall__" if control else "regcall"
+        prefix = "" if changed else f"__attribute__(({spelling})) "
+        return Probe(
+            f'{prefix}unsigned int entry(unsigned int value) __asm__("entry");',
+            f"{prefix}unsigned int entry(unsigned int value) {{ return value; }}\n"
+            "int witness(void) { return 17; }",
+            # regcall uses EAX for the first integer. SysV uses EDI.
+            client=frozen_register_client(("movl $17, %eax", "movl $29, %edi"), ()),
+            ir_check=("entry", r"^define [^\n]*\bx86_regcallcc\b", not changed),
+        )
+    if family in {"gcc_default_call_abi", "gcc_explicit_sysv_call_abi"}:
+        prefix = (
+            "__attribute__((sysv_abi)) "
+            if family == "gcc_explicit_sysv_call_abi"
+            else ""
+        )
+        return Probe(
+            f"{prefix}int entry(int value);",
+            f"{prefix}int entry(int value) {{ return value; }}\n"
+            "__attribute__((sysv_abi)) int witness(void) { return 17; }",
+            client=frozen_register_client(
+                ("movl $17, %edi", "movl $29, %ecx"), (), stack_bytes=40
+            ),
+            asm_check=rf"\bmovl[ \t]+%{'ecx' if changed else 'edi'},",
+            witness_declaration="__attribute__((sysv_abi)) int witness(void);",
+        )
     if family == "vector":
         size = 16 if changed else 8
         return Probe(
@@ -447,9 +537,75 @@ def _bit_field_layout_probe(family: str, changed: bool, stable: str) -> Probe:
     )
 
 
+def _anonymous_aggregate_probe(changed: bool, control: bool) -> Probe:
+    first, second = ("high", "low") if changed else ("low", "high")
+    member_type = "unsigned int" if control else "unsigned"
+    return Probe(
+        "struct Packet { union { "
+        f"struct {{ {member_type} {first}; {member_type} {second}; }}; "
+        "unsigned long long raw; }; };\n"
+        "int entry(const struct Packet *);",
+        '_Static_assert(sizeof(struct Packet) == 8, "aggregate size stays fixed");\n'
+        f'_Static_assert(__builtin_offsetof(struct Packet, low) == {4 if changed else 0}, "promoted member offset");\n'
+        "int entry(const struct Packet *p) { return (int)p->low; }\n"
+        "int witness(void) { return 17; }",
+        client=(
+            "int main(void) {\n"
+            "    struct Packet packet = { .low = 17, .high = 29 };\n"
+            "    return entry(&packet);\n}\n"
+        ),
+    )
+
+
+def _gcc_bitfield_signedness_probe() -> Probe:
+    return Probe(
+        "struct Packet { int code : 3; unsigned marker : 5; };\n"
+        "int entry(const struct Packet *);",
+        '_Static_assert(sizeof(struct Packet) == sizeof(int), "aggregate size stays fixed");\n'
+        "int entry(const struct Packet *p) { return p->code < 0 ? 17 : 29; }\n"
+        "int witness(void) { return 17; }",
+        client=(
+            "int main(void) { struct Packet p = { .code = -1, .marker = 9 }; "
+            "return entry(&p); }\n"
+        ),
+    )
+
+
+def _transparent_union_probe(family: str, changed: bool, control: bool) -> Probe:
+    equivalent = family == "transparent_union_equivalent"
+    packed = (
+        ""
+        if equivalent
+        else "struct __attribute__((packed, aligned(16))) Nested { char tag; long value; };\n"
+    )
+    alternate = "long double extended;" if equivalent else "struct Nested nested;"
+    attr = ""
+    if not changed and not (equivalent and control):
+        spelling = "__transparent_union__" if control else "transparent_union"
+        attr = f"__attribute__(({spelling})) "
+    return Probe(
+        f"{packed}union {attr}Packet {{ __int128 integer; {alternate} }};\n"
+        "int entry(union Packet);",
+        '_Static_assert(sizeof(union Packet) == 16, "union extent stays fixed");\n'
+        "int entry(union Packet p) { return p.integer == 17 ? 17 : 29; }\n"
+        "int witness(void) { return entry((union Packet){.integer = 17}); }",
+        ir_check=(
+            "entry",
+            r"^define [^\n]*@entry\([^\n]*\bbyval\(%union.Packet\)",
+            changed,
+        ),
+    )
+
+
 def _layout_fixture(
-    family: str, changed: bool, _control: bool, stable: str
+    family: str, changed: bool, control: bool, stable: str
 ) -> Probe | None:
+    if family == "anonymous_aggregate":
+        return _anonymous_aggregate_probe(changed, control)
+    if family == "gcc_bitfield_signedness":
+        return _gcc_bitfield_signedness_probe()
+    if family in {"transparent_union", "transparent_union_equivalent"}:
+        return _transparent_union_probe(family, changed, control)
     if family in {"aggregate_argument", "aggregate_return"}:
         bound = 5 if changed else 1
         decl = (
@@ -669,6 +825,20 @@ def _declaration_fixture(
             '_Static_assert(sizeof(payload) == 16, "object size must stay fixed");\n'
             f"int witness(void) {{ return __alignof__(payload) == 64 ? {stable} : 29; }}",
         )
+    if family == "vla_parameter":
+        element = "long" if changed else "int"
+        declarator = "rows[][columns]" if control else "(*rows)[columns]"
+        decl = f"int entry(int columns, const {element} {declarator})"
+        return Probe(
+            f"{decl};",
+            f"{decl} {{ return sizeof(rows[0]) == 8 ? 17 : 29; }}\n"
+            "int witness(void) { return 17; }",
+            client=(
+                "int main(void) { const int input[2][2] = {{0}}; "
+                "return entry(2, input); }\n"
+            ),
+            ir_check=("entry", rf"mul nuw i64 {8 if changed else 4},", True),
+        )
     if family == "array_parameter":
         bound = 4 if changed else 2
         declarator = "matrix[]" if control else "(*matrix)"
@@ -757,6 +927,25 @@ def _elf_fixture(
 def _option_fixture(
     family: str, changed: bool, _control: bool, _stable: str
 ) -> Probe | None:
+    if family == "ms_bitfield_option":
+        width, offset = (12, 8) if changed else (4, 1)
+        return Probe(
+            "struct Packet { unsigned char first:3; unsigned second:5; "
+            "unsigned char tail; };\n"
+            "extern struct Packet exemplar;\nint entry(const void *);",
+            f'_Static_assert(sizeof(struct Packet) == {width}, "packet width");\n'
+            f'_Static_assert(__builtin_offsetof(struct Packet, tail) == {offset}, "tail");\n'
+            "struct Packet exemplar;\n"
+            "int entry(const void *packet) {\n"
+            "    return ((const unsigned char *)packet)["
+            "__builtin_offsetof(struct Packet, tail)];\n"
+            "}\nint witness(void) { return 17; }",
+            client=(
+                "int main(void) {\n"
+                "    unsigned char storage[12] = {[1] = 17, [8] = 29};\n"
+                "    return entry(storage);\n}\n"
+            ),
+        )
     if family == "plain_char_parameter_option":
         return Probe(
             "int entry(char value);",
@@ -885,7 +1074,7 @@ def _fixture(family: str, changed: bool, control: bool) -> Probe:
 
 def build_native(folder: Path, family: str, variant: str, cc: str) -> Probe:
     probe = _fixture(family, variant == "break", variant == "control")
-    (folder / "api.h").write_text(probe.header + "\nint witness(void);\n")
+    (folder / "api.h").write_text(f"{probe.header}\n{probe.witness_declaration}\n")
     (folder / "api.c").write_text('#include "api.h"\n' + probe.body + "\n")
     if family == "symbol_version":
         for version in (1, 2):

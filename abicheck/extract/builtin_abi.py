@@ -233,6 +233,22 @@ def _compiler_witness(cc_bin: str, option_tokens: tuple[str, ...]) -> object:
     return path_witness(cc_bin)
 
 
+def sysv_long_double_from_macros(macros: frozenset[str]) -> FundamentalEncoding | None:
+    """Get the selected format from native Linux AMD64 LP64 compiler predefines."""
+    if (
+        not {"#define __linux__ 1", "#define __x86_64__ 1", "#define __LP64__ 1"}
+        <= macros
+    ):
+        return None
+    if "#define __LDBL_MANT_DIG__ 64" in macros:
+        return FundamentalEncoding.X87_EXTENDED
+    if "#define __LDBL_MANT_DIG__ 113" in macros:
+        return FundamentalEncoding.IEEE_BINARY128
+    if "#define __LDBL_MANT_DIG__ 53" in macros:
+        return FundamentalEncoding.FLOAT
+    return None
+
+
 @memoized(witness=_compiler_witness)
 def _plain_char_probe(
     cc_bin: str, option_tokens: tuple[str, ...]
@@ -250,15 +266,11 @@ def _plain_char_probe(
         )
         return None, sycl_rejected, None
     macros = frozenset(proc.stdout.splitlines())
-    encoding = None
-    if {"#define __linux__ 1", "#define __x86_64__ 1", "#define __LP64__ 1"} <= macros:
-        if "#define __LDBL_MANT_DIG__ 64" in macros:
-            encoding = FundamentalEncoding.X87_EXTENDED
-        elif "#define __LDBL_MANT_DIG__ 113" in macros:
-            encoding = FundamentalEncoding.IEEE_BINARY128
-        elif "#define __LDBL_MANT_DIG__ 53" in macros:
-            encoding = _FLOAT
-    return "#define __CHAR_UNSIGNED__ 1" in macros, False, encoding
+    return (
+        "#define __CHAR_UNSIGNED__ 1" in macros,
+        False,
+        sysv_long_double_from_macros(macros),
+    )
 
 
 def sysv_long_double_encoding(

@@ -54,7 +54,9 @@ transitions (which DO change size or mangling) are covered above.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import dataclass
 
+from .compare.c_value_slots import has_nested_c_value_type
 from .compare.call_axis_shadow import abi_of
 from .compare.public_surface import reconciled_variable_surfaces
 from .compare.template_surface import reconciled_public_function_maps
@@ -136,12 +138,18 @@ def _ld_base_size(snap: AbiSnapshot) -> int | None:
     return view.base_type_sizes.get("long double")
 
 
-def _slot_format(
+@dataclass(frozen=True, slots=True)
+class _FloatFormat:
+    encoding: FundamentalEncoding
+    size: int
+
+
+def _direct_slot_format(
     spelling: str,
     fact: Fact[AbiFundamental] | None,
     snapshot: AbiSnapshot,
     aliases: TypedefSpellingIndex,
-) -> AbiFundamental | None:
+) -> _FloatFormat | None:
     if fact is None or fact.status is not FactStatus.PRESENT or fact.value is None:
         return None
     abi = fact.value
@@ -151,13 +159,38 @@ def _slot_format(
         abi.encoding.is_float
         and resolves_to_unqualified_type(spelling, "long double", snapshot, aliases)
     ):
-        return abi
+        return _FloatFormat(abi.encoding, abi.size)
+    return None
+
+
+def _slot_format(
+    spelling: str,
+    fact: Fact[AbiFundamental] | None,
+    snapshot: AbiSnapshot,
+    aliases: TypedefSpellingIndex,
+) -> _FloatFormat | None:
+    if direct := _direct_slot_format(spelling, fact, snapshot, aliases):
+        return direct
+    toolchain = snapshot.ast_toolchain or {}
+    encoding = toolchain.get("sysv_long_double_encoding")
+    size = toolchain.get("sysv_long_double_bytes")
+    if (
+        encoding
+        in (
+            FundamentalEncoding.FLOAT,
+            FundamentalEncoding.X87_EXTENDED,
+            FundamentalEncoding.IEEE_BINARY128,
+        )
+        and size in {"8", "16"}
+        and has_nested_c_value_type(spelling, snapshot, aliases, "long double")
+    ):
+        return _FloatFormat(FundamentalEncoding(encoding), int(size))
     return None
 
 
 def _slot_formats(
     function: Function, snapshot: AbiSnapshot, aliases: TypedefSpellingIndex
-) -> Iterator[AbiFundamental | None]:
+) -> Iterator[_FloatFormat | None]:
     yield _slot_format(
         function.return_type, function.return_type_abi_fact, snapshot, aliases
     )
@@ -166,7 +199,7 @@ def _slot_formats(
 
 
 def _format_changed(
-    previous: AbiFundamental | None, current: AbiFundamental | None
+    previous: _FloatFormat | None, current: _FloatFormat | None
 ) -> bool:
     return (
         previous is not None
