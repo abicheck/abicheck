@@ -119,6 +119,7 @@ field_became_const               DH
 field_became_volatile            DH
 field_lost_const                 DH
 field_lost_volatile              DH
+field_pointee_qualifier_changed  DH  # field type spelling from DWARF or headers; gated on header_cv
 flexible_array_member_changed    DH
 func_cv_changed                  DH
 func_pure_virtual_added          DH

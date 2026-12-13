@@ -154,6 +154,8 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_callable_aliases.py",
                 "tests/test_noexcept_header_backends.py",
                 "tests/test_sycl_spirv_builtin_storage.py",
+                "tests/test_inline_reach.py",
+                "tests/test_inline_reach_internal_contract_integration.py",
             ),
             planned_reason="",
         ),
@@ -645,6 +647,9 @@ _F4 = (
     "scanner.delimiter_inside_a_literal_counted_as_structure",
     "extraction.exception_expression_qualifier_boundaries",
     "classification.name_shape_as_contract_membership",
+    # The `detail` segment decided membership of an export a public inline
+    # body references; the structural fact is the body's reach.
+    "scoping.internal_export_reached_from_public_inline_body",
     "classification.declaration_existence_as_export_obligation",
     "evidence.provenance_requires_exports_for_implicit_functions",
     "classification.demotion_applied_beyond_its_justification",

@@ -113,6 +113,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.FIELD_LOST_CONST,
     ChangeKind.FIELD_LOST_MUTABLE,
     ChangeKind.FIELD_LOST_VOLATILE,
+    ChangeKind.FIELD_POINTEE_QUALIFIER_CHANGED,
     ChangeKind.FIELD_RENAMED,
     ChangeKind.AGGREGATE_DESIGNATOR_ORDER_CHANGED,  # test_aggregate_designators.py
     ChangeKind.CLASS_TEMPLATE_FRIEND_REMOVED,  # test_friend_template_grants.py

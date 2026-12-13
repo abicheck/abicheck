@@ -8,8 +8,8 @@ The old side of each comparison is the same stored dump with its imports
 put back in CrossWorkgroup (5) storage, which is what an oneAPI 2025 build
 records:
 
-* decorations kept (a generation-150 baseline) -> the compatible kind;
-* decorations dropped (a pre-150 baseline, oneDAL's gen7) -> the risk kind;
+* decorations kept (a baseline dumped by this abicheck) -> the compatible kind;
+* decorations dropped (an older baseline, like oneDAL's gen7) -> the risk kind;
 * a decoration value swapped -> still ``var_type_changed`` (exit 4).
 
 Skipped when ``icpx`` is not on PATH (the SYCL lane, ``run_sycl_lane.py``).

@@ -15,15 +15,15 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **475**
-- Kinds with at least one real source: **276**
+- Total kinds: **476**
+- Kinds with at least one real source: **277**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
-- Kinds per source: catalog 161, field_shapes 10, integration 180
+- Kinds per source: catalog 161, field_shapes 11, integration 181
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 152 | 58 |
-| L1 | 69 | 7 |
+| L1 | 70 | 7 |
 | L2 | 93 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
@@ -236,6 +236,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_became_const` | API_BREAK | 1 | 0 | 0 |
 | `field_became_volatile` | RISK | 1 | 0 | 0 |
 | `field_bitfield_changed` | BREAKING | 1 | 0 | 0 |
+| `field_pointee_qualifier_changed` | API_BREAK | 0 | 1 | 1 |
 | `field_renamed` | API_BREAK | 1 | 0 | 1 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |
@@ -268,7 +269,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_field_added` | BREAKING | 2 | 0 | 0 |
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 2 |
 | `type_field_offset_changed` | BREAKING | 6 | 0 | 22 |
-| `type_field_type_changed` | BREAKING | 3 | 0 | 7 |
+| `type_field_type_changed` | BREAKING | 3 | 0 | 8 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 0 |
 | `type_removed` | API_BREAK | 5 | 1 | 3 |
 | `type_size_changed` | BREAKING | 19 | 1 | 10 |

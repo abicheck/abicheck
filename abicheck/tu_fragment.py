@@ -38,6 +38,7 @@ from .model import EnumType, Function, RecordType, Variable
 from .model.abi_fundamental import AbiFundamental
 from .model.fact import Fact
 from .model.identity import EntityId
+from .model.inline_reach import InlineReach, merge_inline_reach
 from .model.semantic_ir import SemanticIR
 from .model.template_default_table import TemplateDefaults
 
@@ -102,6 +103,7 @@ class TuFragment:
     lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
     lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
     cxx_witnessed_base_members: dict[str, tuple[str, ...]] | None = None
+    cxx_inline_reach: InlineReach | None = None
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     castxml_source_contracts: dict[str, str] | None = field(default=None, kw_only=True)
@@ -162,6 +164,7 @@ class MergedTuFragments:
     lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
     lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
     cxx_witnessed_base_members: dict[str, tuple[str, ...]] | None = None
+    cxx_inline_reach: InlineReach | None = None
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     castxml_source_contracts: dict[str, str] | None = field(default=None, kw_only=True)
@@ -233,6 +236,19 @@ def merge_public_tables(
             if merged.setdefault(declared, target) != target:
                 return None
     return dict(sorted(merged.items())) if seen else None
+
+
+def merged_body_evidence(fragments: Sequence[TuFragment]) -> dict[str, Any]:
+    """Per-unit template-body evidence, merged: the witnessed base members
+    (a conflicting table is not modelled) and the inline reach (a unit that
+    did not collect it leaves the union explicitly partial)."""
+    return {
+        "cxx_witnessed_base_members": merge_public_tables(
+            t.cxx_witnessed_base_members or {} for t in fragments
+        )
+        or None,
+        "cxx_inline_reach": merge_inline_reach(t.cxx_inline_reach for t in fragments),
+    }
 
 
 #: Sentinel written into a merged manifest's ``ast_toolchain["resolved_lang_mode"]``

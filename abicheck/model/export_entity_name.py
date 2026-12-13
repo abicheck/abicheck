@@ -150,7 +150,14 @@ def _read_source_name(rest: str, i: int, comps: list[str]) -> int | None:
         return None
     comps.append(rest[j : j + length])
     i = j + length
-    while i < n and rest[i] == "B":  # GNU ABI tags
+    return _skip_abi_tags(rest, i) if i < n and rest[i] == "B" else i
+
+
+def _skip_abi_tags(rest: str, i: int) -> int | None:
+    """The index past any GNU ABI tags (``B<len><tag>``) at *i*; ``None``
+    for a malformed tag."""
+    n = len(rest)
+    while i < n and rest[i] == "B":
         tag = _read_decimal_length(rest, i + 1)
         if tag is None or tag[0] > n - tag[1]:
             return None
@@ -198,7 +205,14 @@ def _read_component(rest: str, i: int, comps: list[str]) -> tuple[int, bool] | N
         code = rest[i : i + 2]
         comps.append(f"{{op:{code}}}")
         # A conversion operator's target type follows; the name ends there.
-        return i + 2, code == "cv"
+        if code == "cv":
+            return i + 2, True
+        # ``<operator-name> <abi-tags>``, like an identifier's.
+        after = i + 2
+        if after < n and rest[after] == "B":
+            tagged = _skip_abi_tags(rest, after)
+            return None if tagged is None else (tagged, False)
+        return after, False
     return None
 
 

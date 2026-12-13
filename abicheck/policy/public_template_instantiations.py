@@ -66,6 +66,7 @@ from ..model.itanium_template_arguments import itanium_template_argument_lists
 from ..model.msvc_template_name import MsvcTemplateEntity, msvc_template_entity
 from ..model.template_default_table import split_template_default_key
 from ..model.vocabulary import ScopeOrigin
+from .inline_reach_exports import inline_reached_exports
 
 if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
@@ -326,6 +327,9 @@ def admitted_template_exports(
     # public template; other specializations do not acquire the same evidence.
     exported = (default_export_names(snap) or set()) if witnessed else set()
     admitted = {name: owner for name, owner in witnessed.items() if name in exported}
+    # ADR-049's 2026-12-12 amendment: exports public inline bodies reach.
+    for name, body in inline_reached_exports(snap).items():
+        admitted.setdefault(name, body)
     candidates = surface.undeclared_export_symbols | _class_artifact_exports(
         snap, surface
     )

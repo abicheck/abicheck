@@ -38,13 +38,15 @@ from abicheck.model import (
 )
 from abicheck.model.change import Change
 from abicheck.policy.public_surface_closure import resolve_public_surface
+from abicheck.policy.scope_notes import (
+    SCOPE_NOTE_HEADER_ORIGIN_UNKNOWN,
+    scope_note_coverage_warnings,
+)
 from abicheck.surface import (
     REASON_HEADER_ORIGIN_UNKNOWN,
     REASON_NO_PROVENANCE,
     REASON_NON_PUBLIC_TYPE,
-    SCOPE_NOTE_HEADER_ORIGIN_UNKNOWN,
     classify_change_surface,
-    scope_note_coverage_warnings,
     surface_scope_confidence,
 )
 

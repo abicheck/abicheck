@@ -197,6 +197,12 @@ PROBES: dict[str, Probe] = {
         'extern "C" int f(const int* p) { return *p; }',
         'extern "C" int f(volatile int* p) { return *p; }',
     ),
+    "field_pointee_qualifier_changed": _inline(
+        'struct S { char* model; };\nextern "C" int use(S* s);',
+        'struct S { const char* model; };\nextern "C" int use(S* s);',
+        'extern "C" int use(S* s) { return s->model != 0; }',
+        'extern "C" int use(S* s) { return s->model != 0; }',
+    ),
     "hidden_friend_removed": Probe(case="case96_hidden_friend_removed"),
     "removed_const_overload": _inline(
         "struct S { int g(); int g() const; int x; };",
@@ -383,6 +389,7 @@ REACHED_BINARY_ONLY: frozenset[str] = frozenset(
         "experimental_removed_without_replacement",
         "field_access_changed",
         "field_became_const",
+        "field_pointee_qualifier_changed",
         "field_renamed",
         "mandatory_template_param_added",
         "method_access_changed",

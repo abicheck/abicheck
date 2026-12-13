@@ -108,7 +108,10 @@ PLATFORM_BUG_CLASSES: tuple[BugClass, ...] = (
                 "NumWorkgroups WorkgroupId WorkgroupSize NumSubgroups SubgroupId "
                 "SubgroupLocalInvocationId SubgroupSize".split()
             ),
-            "old evidence": ("decoration recorded", "pre-gen-150 facts"),
+            "old evidence": (
+                "decoration recorded",
+                "facts without the decoration field",
+            ),
             "control": (
                 "ordinary import",
                 "builtin-like name undecorated",
