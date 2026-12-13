@@ -86,8 +86,8 @@ _lookup() {  # $1 = endpoint, $2 = jq path, $3 = output; paginated, flattened
 deadline=$(( $(date +%s) + ${INPUT_WAIT_TIMEOUT:-0} ))
 while :; do
   lookup=()
-  _lookup "repos/$REPO/actions/artifacts" '.artifacts' "$WORK/artifacts.json" \
-    -f "name=$NAME" || lookup=(--lookup-failed)
+  # Runs, then jobs, then artifacts: a job read as finished uploaded before
+  # the artifact list is read, so that list is never older than the jobs.
   _lookup "repos/$REPO/actions/workflows/$WORKFLOW/runs" '.workflow_runs' "$WORK/runs.json" \
     -f "head_sha=$BASE" || lookup=(--lookup-failed)
   jobs_args=()
@@ -102,6 +102,8 @@ for r in json.load(open(sys.argv[1])): print(int(r["id"]))' "$WORK/runs.json" 2>
     done
     jobs_args=(${PUBLISHER[@]+"${PUBLISHER[@]}"} --jobs-dir "$WORK/jobs")
   fi
+  _lookup "repos/$REPO/actions/artifacts" '.artifacts' "$WORK/artifacts.json" \
+    -f "name=$NAME" || lookup=(--lookup-failed)
   : > "$WORK/resolve.out"
   rc=0
   "${CLI[@]}" resolve-base-artifact "$WORK/artifacts.json" "$WORK/runs.json" \

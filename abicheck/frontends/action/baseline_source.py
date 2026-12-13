@@ -282,19 +282,23 @@ def required_job_failures(
         rows = jobs_document.get("jobs")
     else:
         rows = jobs_document
-    by_name: dict[str, str] = {}
+    # Every row per name: a matrix job with a constant ``name:`` reports one
+    # row per combination, and a later success must not hide a failure.
+    by_name: dict[str, list[str]] = {}
     if isinstance(rows, Sequence) and not isinstance(rows, (str, bytes)):
         for row in rows:
             if isinstance(row, Mapping):
                 name = str(row.get("name", "") or "")
                 if name:
-                    by_name[name] = str(row.get("conclusion", "") or "")
+                    by_name.setdefault(name, []).append(
+                        str(row.get("conclusion", "") or "")
+                    )
     absent = [name for name in required if name not in by_name]
-    unfinished = [name for name in required if by_name.get(name, "x") == ""]
+    unfinished = [name for name in required if "" in by_name.get(name, ())]
     failed = [
         name
         for name in required
-        if name in by_name and by_name[name] not in ("", "success")
+        if any(c not in ("", "success") for c in by_name.get(name, ()))
     ]
     return failed, absent, unfinished
 

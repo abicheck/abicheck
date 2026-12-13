@@ -63,13 +63,14 @@ def _stub(bin_dir: Path, data: Path) -> None:
     stub.write_text(
         "#!/usr/bin/env bash\n"
         f'D="{data}"\n'
+        'echo "$*" >> "$D/calls"\n'
         '[[ -e "$D/fail-lookup" ]] && { echo "HTTP 502" >&2; exit 1; }\n'
         'for a in "$@"; do case "$a" in\n'
         '  */actions/artifacts/*/zip) [[ -f "$D/artifact.zip" ]] || { echo "HTTP 410" >&2; exit 1; }; cat "$D/artifact.zip"; exit 0 ;;\n'
         '  */actions/artifacts) n=$(cat "$D/polls" 2>/dev/null || echo 0); echo $((n+1)) > "$D/polls";\n'
         '     if [[ -f "$D/$n.artifacts.json" ]]; then cat "$D/$n.artifacts.json"; else cat "$D/artifacts.json"; fi; exit 0 ;;\n'
         '  */runs/*/jobs) id=${a%/jobs}; id=${id##*/}; [[ -f "$D/jobs-$id.json" ]] || { echo "HTTP 404" >&2; exit 1; }; cat "$D/jobs-$id.json"; exit 0 ;;\n'
-        '  */runs) n=$(( $(cat "$D/polls") - 1 ));\n'
+        '  */runs) n=$(cat "$D/polls" 2>/dev/null || echo 0);\n'
         '     if [[ -f "$D/$n.runs.json" ]]; then cat "$D/$n.runs.json"; else cat "$D/runs.json"; fi; exit 0 ;;\n'
         "esac; done\n"
         'echo "unexpected: $*" >&2; exit 1\n',

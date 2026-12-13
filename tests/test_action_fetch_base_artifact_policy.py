@@ -336,3 +336,61 @@ def test_run_sh_jobs_lookup_failure_is_lookup_failed(tmp_path: Path) -> None:
         jobs={},  # the jobs endpoint answers 404
     )
     assert fields["outcome"] == "lookup_failed"
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [_job(_BUILD, "failure"), _job(_BUILD, "success")],
+        [_job(_BUILD, "success"), _job(_BUILD, "failure")],
+        [_job(_BUILD, "success"), _job(_BUILD, "cancelled"), _job(_BUILD, "success")],
+    ],
+)
+def test_a_failed_row_of_a_same_named_publisher_job_is_not_masked(
+    rows: list[Any],
+) -> None:
+    """A matrix job with a constant ``name:`` lists one row per combination:
+    any failed row fails publication, whatever order the API lists them."""
+    run = [_p(70, conclusion="failure")]
+    assert _resolve([_art(7, 70)], run, {"70": rows}) is DeltaOutcome.BASE_FAILED
+
+
+def test_a_running_row_of_a_same_named_publisher_job_keeps_waiting() -> None:
+    rows = [_job(_BUILD, "success"), _job(_BUILD, None, "in_progress")]
+    run = [_p(70, status="in_progress", conclusion="")]
+    assert _resolve([_art(7, 70)], run, {"70": rows}) is DeltaOutcome.BASE_PENDING
+
+
+@needs_git
+@pytest.mark.parametrize("publisher", ["", _BUILD])
+def test_artifacts_are_listed_after_runs_and_jobs(
+    tmp_path: Path, publisher: str
+) -> None:
+    """A job read as finished uploaded before the artifact list is read, so
+    a stale list cannot end the wait early: every poll lists artifacts last."""
+    repo, before, _head = _push_history(tmp_path)
+    fields = _fetch(
+        tmp_path,
+        repo,
+        "auto",
+        [_art(8, 80)],
+        [_producer(80, before)],
+        base_sha=before,
+        publisher_jobs=publisher,
+        jobs={80: [_job(_BUILD, "success")]},
+    )
+    assert fields["outcome"] == "resolved"
+    calls = [
+        c
+        for c in (tmp_path / "data" / "calls").read_text().splitlines()
+        if "/zip" not in c
+    ]
+    kinds = [
+        "artifacts"
+        if "/actions/artifacts" in c
+        else "jobs"
+        if c.split()[3].endswith("/jobs")
+        else "runs"
+        for c in calls
+    ]
+    assert kinds == ["runs", *(["jobs"] if publisher else []), "artifacts"], calls
