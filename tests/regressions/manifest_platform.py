@@ -97,7 +97,10 @@ PLATFORM_BUG_CLASSES: tuple[BugClass, ...] = (
             "hand-assembled modules. Family F4."
         ),
         fixed_by=(),
-        seed_tests=("tests/test_sycl_spirv_builtin_storage.py",),
+        seed_tests=(
+            "tests/test_sycl_spirv_builtin_storage.py",
+            "tests/test_sycl_builtin_storage_icpx.py",
+        ),
         public_surfaces=("cli",),
         axes={
             "builtin": tuple(

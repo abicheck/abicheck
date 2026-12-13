@@ -15,10 +15,10 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **473**
-- Kinds with at least one real source: **274**
+- Total kinds: **475**
+- Kinds with at least one real source: **276**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
-- Kinds per source: catalog 161, field_shapes 10, integration 178
+- Kinds per source: catalog 161, field_shapes 10, integration 180
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -28,7 +28,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 120 | 86 |
+| unmapped | 122 | 86 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -279,7 +279,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `used_reserved_field` | COMPATIBLE | 1 | 0 | 0 |
 | `value_abi_trait_changed` | BREAKING | 1 | 0 | 1 |
 | `var_became_const` | BREAKING | 1 | 0 | 0 |
-| `var_type_changed` | BREAKING | 1 | 0 | 4 |
+| `var_type_changed` | BREAKING | 1 | 0 | 5 |
 | `virtual_base_offset_changed` | BREAKING | 0 | 0 | 0 |
 | `vptr_introduced` | BREAKING | 1 | 0 | 0 |
 | `wchar_model_changed` | RISK | 0 | 0 | 1 |
@@ -530,6 +530,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `sycl_plugin_removed` | BREAKING | 0 | 0 | 0 |
 | `sycl_plugin_search_path_changed` | RISK | 0 | 0 | 0 |
 | `sycl_runtime_version_changed` | COMPATIBLE | 0 | 0 | 1 |
+| `sycl_spirv_builtin_storage_class_changed` | COMPATIBLE | 0 | 0 | 1 |
+| `sycl_spirv_builtin_storage_class_unverified` | RISK | 0 | 0 | 1 |
 | `symbol_leaked_from_dependency_changed` | RISK | 0 | 0 | 1 |
 | `symbol_moved_version_node` | BREAKING | 0 | 0 | 1 |
 | `symbol_renamed_batch` | BREAKING | 0 | 0 | 0 |

@@ -23,6 +23,7 @@ from pathlib import Path
 
 TESTS = (
     "tests/test_sycl_icpx.py",
+    "tests/test_sycl_builtin_storage_icpx.py",
     "tests/test_sycl_acpp.py",
     "tests/test_sycl_rev13.py",
 )
