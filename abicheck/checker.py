@@ -1123,7 +1123,7 @@ def compare(
         old if old is not None else new, new, scope_to_public_surface, pp_ctx
     )
     from .model.surface_facts import old_public_symbol_count
-    from .surface import scope_note_coverage_warnings
+    from .policy.scope_notes import scope_note_coverage_warnings
 
     coverage_warnings = [*coverage_warnings, *scope_note_coverage_warnings(scope_notes)]
 

@@ -148,6 +148,10 @@ def test_bound_castxml_members_keep_their_own_mutable_fields(
         ("functions", None),
         ("functions", {"tuple": [None]}),
         ("function_export_lookups", {"tuple": [None, None]}),
+        # an inline-reach slot that bypassed the record decoder
+        ("cxx_inline_reach", []),
+        ("cxx_inline_reach", {"map": []}),
+        ("cxx_inline_reach", "lib::f"),
     ],
 )
 def test_observation_rebuilds_invalid_field_shapes(

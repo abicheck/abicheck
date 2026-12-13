@@ -163,6 +163,16 @@ UNCOVERED: dict[str, str] = {
         "tests/test_base_class_access.py (unknown on either side declines the "
         "comparison) and tests/test_base_class_access_integration.py"
     ),
+    "AbiSnapshot.cxx_inline_reach": (
+        "header-scoped admission of exports public inline bodies reach (ADR-049 "
+        "2026-12-12); the H1 corpus has no internal export reached from an "
+        "inline body. Not-modelled, partial and complete states are ablated in "
+        "tests/test_inline_reach.py (scope note only where it matters, nothing "
+        "admitted without the fact); the pair-level asymmetric ablation (fact "
+        "removed from OLD, NEW or both: gating findings stay a subset, a "
+        "cleaner run states the gap) runs on real binaries in "
+        "tests/test_inline_reach_internal_contract_integration.py"
+    ),
     "AbiSnapshot.binary_purity": (
         "binary purity claims of a header-built ELF snapshot, read from the emitted "
         "vtable slots; the H1 corpus has no pure-virtual pair whose vtable is emitted "

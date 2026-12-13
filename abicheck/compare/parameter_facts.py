@@ -49,7 +49,7 @@ from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.execution_cache import memoized
 from ..model.member_pointer_reference import member_pointer_value_cv
-from ..model.type_indirection import unresolved_pair_verdict
+from ..model.type_indirection import grouped_array_declarator, unresolved_pair_verdict
 from ..name_classification import (
     canonicalize_type_name,
     cv_qualifiers_only_differ,
@@ -391,8 +391,13 @@ def pointee_qualifier_changes(
         )
         if delta is None:
             continue
+        # C before C23 has no qualification conversion to a pointer to an
+        # array of more-qualified elements (C17 6.7.3p10), so a gained
+        # element qualifier there breaks direct C callers. A reference to an
+        # array is C++ only and binds the more-qualified array directly.
         widening_only = (
             not delta.removed
+            and not _gains_array_element_qualifier(t_new, delta.added)
             and not delta.loses_rvalue_binding
             and (delta.levels == 1 or pair is not None)
             and (
@@ -477,10 +482,14 @@ def _pointee_qualifier_delta(
                     slot_old.pointer_field_value_type,
                     slot_new.pointer_field_value_type,
                 )
-    # Grouped array declarators also use this scan when both types are resolved.
+    # A grouped array declarator (``char (*)[2]``, a pointer or reference to
+    # an array) has no top-level sigil, so cv_qualifiers_only_differ declines
+    # it; the cv-insensitive comparison decides there instead. Resolved member
+    # pointers take the same scan.
     cv_only_differs = (
         func_signature_cv_only_differ
         if resolved_member_pointer
+        or (grouped_array_declarator(old) and grouped_array_declarator(new))
         else cv_qualifiers_only_differ
     )
     if not cv_only_differs(old, new):
@@ -493,6 +502,18 @@ def _pointee_qualifier_delta(
         o[0] - n[0],
         n[1],
         binds_converted_member_pointer=binds_converted_member_pointer,
+    )
+
+
+def _gains_array_element_qualifier(
+    spelling: str, added: frozenset[tuple[str, int]] | set[tuple[str, int]]
+) -> bool:
+    """Whether *added* qualifies the element of a pointer-to-array
+    *spelling* (level 0), which C17 6.7.3p10 gives no conversion for."""
+    return (
+        grouped_array_declarator(spelling)
+        and "&" not in spelling
+        and any(level == 0 for _, level in added)
     )
 
 
@@ -517,7 +538,12 @@ def _qualification_converts(
         return False
     depth = d[1]
     if c_rule:
-        return all(level == depth - 1 for _, level in d[0] - s[0])
+        added = d[0] - s[0]
+        if (grouped_array_declarator(src) or grouped_array_declarator(dst)) and any(
+            level == 0 for _, level in added
+        ):
+            return False  # C17 6.7.3p10: no array-element qualification conversion
+        return all(level == depth - 1 for _, level in added)
     return all(
         ("const", above) in d[0]
         for _, level in d[0] - s[0]

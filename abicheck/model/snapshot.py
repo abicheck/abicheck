@@ -54,6 +54,7 @@ if TYPE_CHECKING:
     from .extraction_scope import ExtractionScope
     from .fortran_module import FortranModule
     from .identity import EntityId
+    from .inline_reach import InlineReach
     from .kabi_facts import KabiMetadata
     from .llvm_bitcode import LlvmBitcodeModule
     from .macho_facts import MachoMetadata
@@ -192,6 +193,7 @@ class AbiSnapshot:
     cxx_witnessed_base_members: dict[str, tuple[str, ...]] | None = field(
         default=None, kw_only=True
     )
+    cxx_inline_reach: InlineReach | None = field(default=None, kw_only=True)
     cu_stack_protector: dict[str, int] | None = field(default=None, kw_only=True)
     binary_purity: dict[str, Any] | None = field(default=None, kw_only=True)
     # ADR-015 header origin per typedef. Missing means unknown.

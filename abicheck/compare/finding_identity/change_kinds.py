@@ -443,6 +443,12 @@ _TYPE_BEARING_DISCRIMINATOR_KINDS = frozenset(
         # producers (Codex review, fresh evidence).
         "func_params_changed",
         "header_only_function_params_changed",
+        # compare/field_pointee_qualifier.py: old/new are the field's raw
+        # type spellings (CastXML `char const*`, clang `const char *`), and
+        # the field name is a per-item identity carried in `{detail}` of the
+        # description, which survives canonicalization -- so two fields of one
+        # record stay distinct findings.
+        "field_pointee_qualifier_changed",
     }
 )
 
@@ -472,5 +478,7 @@ _DESCRIPTION_EMBEDS_VALUES_KINDS = frozenset(
         "atomic_qualifier_changed",
         "char8t_migration",
         "bit_int_width_changed",
+        # "Field pointee qualifier changed: {name}::{detail}: {old} → {new}"
+        "field_pointee_qualifier_changed",
     }
 )

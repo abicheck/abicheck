@@ -1,0 +1,27 @@
+{
+  "description": "A struct field keeps its pointer but gains const on the pointee (char *model -> const char *model). Size, alignment and offset are unchanged, so the generic field-type check deliberately ignores it; it must read as one field_pointee_qualifier_changed (API_BREAK: char *p = info->model; no longer compiles), not NO_CHANGE and not a layout break.",
+  "field_report": "libuv 1.51 -> 1.52, uv_cpu_info_s::model (PR #2331)",
+  "bug_class": "evidence.pointee_cv_change_hidden_by_layout_neutral_type_check",
+  "related_tests": [
+    "tests/test_field_pointee_qualifier.py",
+    "tests/test_field_pointee_qualifier_integration.py"
+  ],
+  "depths": [
+    "headers",
+    "source"
+  ],
+  "expected": "API_BREAK",
+  "expected_kinds": [
+    "field_pointee_qualifier_changed"
+  ],
+  "expected_absent_kinds": [
+    "type_field_type_changed",
+    "struct_field_type_changed"
+  ],
+  "expected_findings": [
+    [
+      "field_pointee_qualifier_changed",
+      "uv_cpu_info_s"
+    ]
+  ]
+}
