@@ -31,6 +31,7 @@ from pathlib import Path
 
 import click
 
+from .base_artifact import select_explicit_base
 from .cli_base import EXIT_REFUSED, _read_json, action_cli
 from .delta_base_dump import BaseDumpRefused, base_dump_argv
 from .main_snapshot import (
@@ -94,8 +95,14 @@ def snapshot_name_cmd(sha: str, profile: str) -> None:
 @action_cli.command("select-base")
 @click.option(
     "--mode",
-    type=click.Choice(["merge-commit", "head", "merge-group"]),
+    type=click.Choice(["merge-commit", "head", "merge-group", "explicit"]),
     required=True,
+)
+@click.option(
+    "--base-sha",
+    "explicit_base",
+    default="",
+    help="The exact base commit (mode explicit only).",
 )
 @click.option("--head-parents", default="", help="Space-separated parents of HEAD.")
 @click.option("--merge-bases", default="", help="Space-separated merge-bases.")
@@ -107,16 +114,29 @@ def select_base_cmd(
     head_parents: str,
     merge_bases: str,
     merge_group_base: str,
+    explicit_base: str,
     branch: str,
     github_output: Path | None,
 ) -> None:
-    """Choose the commit the build sits on; exit 3 with an outcome when none."""
-    selection = select_base_commit(
-        mode,
-        head_parents=head_parents.split(),
-        merge_bases=merge_bases.split(),
-        merge_group_base=merge_group_base.strip(),
-    )
+    """Choose the commit the build sits on; exit 3 with an outcome when none.
+
+    ``--mode explicit`` takes the caller's ``--base-sha`` (exit 2 when it is
+    not a full commit SHA); the other modes derive it from the checkout.
+    """
+    if (mode == "explicit") != bool(explicit_base):
+        raise click.UsageError("--base-sha is given exactly when --mode is explicit")
+    if mode == "explicit":
+        try:
+            selection = select_explicit_base(explicit_base)
+        except ValueError as exc:
+            raise click.UsageError(str(exc)) from exc
+    else:
+        selection = select_base_commit(
+            mode,
+            head_parents=head_parents.split(),
+            merge_bases=merge_bases.split(),
+            merge_group_base=merge_group_base.strip(),
+        )
     _emit(
         github_output,
         outcome=selection.outcome.value,
