@@ -55,6 +55,7 @@ from .extension_fact_catalog import (
 from .function_extension_facts import FUNCTION_FACTS
 from .header_extension_tables import HEADER_TABLES as _HEADER_TABLES
 from .record_extension_values import (
+    CXX_INLINE_REACH,
     RECORD_EXTENSION_FIELDS as _RECORD_FACTS,
     VARIABLE_EMBEDDED_AGGREGATES,
     capture_record_values,
@@ -372,6 +373,7 @@ def sync_model_extension_facts(snap: Any) -> None:
     _sync_binary_sha256(snap)
     _sync_typedef_origins(snap)
     _sync_std_reexports(snap)
+    _sync_inline_reach(snap)
     _sync_binary_purity(snap)
     scan = getattr(snap, "cxx_concept_header_scan", None)
     if _blocked_reason(snap, CXX_CONCEPT_HEADER_SCAN.section) is not None:
@@ -462,6 +464,23 @@ def _apply_std_reexports(snap: Any) -> None:
         "snapshot's std_reexports extension fact is unreadable: "
         + "; ".join(str(d) for d in fact.diagnostics)
     )
+
+
+def _sync_inline_reach(snap: Any) -> None:  # an empty reach is persisted too
+    if _blocked_reason(snap, CXX_INLINE_REACH.section) is None:
+        if (reach := getattr(snap, "cxx_inline_reach", None)) is not None:
+            write_extension_fact(snap, CXX_INLINE_REACH, reach)
+        else:
+            _drop_extension_fact(snap, CXX_INLINE_REACH)
+
+
+def _apply_inline_reach(snap: Any) -> None:
+    """Restore inline reach; an undecodable stored value is refused."""
+    fact = read_extension_fact(snap, CXX_INLINE_REACH)
+    if fact.status is FactStatus.PRESENT:
+        snap.cxx_inline_reach = fact.value
+    elif fact.status is FactStatus.FAILED and not _blocked_reason(snap, "declarations"):
+        raise SnapshotError("snapshot's cxx_inline_reach extension fact is unreadable")
 
 
 def _apply_typedef_origins(snap: Any) -> None:
@@ -731,6 +750,7 @@ def apply_model_extension_facts(snap: Any) -> None:
     _apply_binary_purity(snap)
     _apply_typedef_origins(snap)
     _apply_std_reexports(snap)
+    _apply_inline_reach(snap)
     scan = read_extension_fact(snap, CXX_CONCEPT_HEADER_SCAN)
     if scan.status is FactStatus.PRESENT and isinstance(scan.value, bool):
         snap.cxx_concept_header_scan = scan.value
