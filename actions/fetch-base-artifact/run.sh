@@ -100,7 +100,7 @@ for r in json.load(open(sys.argv[1])): print(int(r["id"]))' "$WORK/runs.json" 2>
       _lookup "repos/$REPO/actions/runs/$id/jobs" '.jobs' "$WORK/jobs/$id.json" \
         -f filter=latest || lookup=(--lookup-failed)
     done
-    jobs_args=("${PUBLISHER[@]}" --jobs-dir "$WORK/jobs")
+    jobs_args=(${PUBLISHER[@]+"${PUBLISHER[@]}"} --jobs-dir "$WORK/jobs")
   fi
   : > "$WORK/resolve.out"
   rc=0

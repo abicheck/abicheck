@@ -214,7 +214,7 @@
       "abicheck/extract/headers/clang/qualifiers.py": "5b4649c16b1b33739ba74f6e4b59711be56b8d4998192be1a79c070019dc3c8b",
       "abicheck/extract/headers/clang/record_layout_dump.py": "59752bd281d8f646019ab6fc5f026d1d82d0670e8d5cf53ce5e268877223a58c",
       "abicheck/extract/headers/clang/record_reexports.py": "71829c9c9cb9a42b7620a679f578c1236ec1db0daac939103efc8461c10eed78",
-      "abicheck/extract/headers/clang/records.py": "cb893659365a2eb35158db124bc2dff539f63885d2b83581be07aba19a508ea1",
+      "abicheck/extract/headers/clang/records.py": "c358b85fd40ad2005771232af58b78db74053bcbe6699ece3b5d422fcc078f07",
       "abicheck/extract/headers/clang/redeclarations.py": "a721440b183b81c24d1faad4c75dbb2241d28bc29c64792d79f99863b56029c8",
       "abicheck/extract/headers/clang/restrict_spelling.py": "309efe53d934303354ef102e0b223363a099c164b2000727e4f591998afa2ec7",
       "abicheck/extract/headers/clang/return_type.py": "6d4388b022d03180f3fcf17dc4e01c2d8b97f00e92a1f38ec7e753abd8cc92bd",
@@ -338,10 +338,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "716035a88ef7d72edd3e224de758abf3116721d6d8499647550b1a951e77e67d",
+    "fingerprint": "0f4d4e6fe75e48b24484fdd1603f385838e55200445b5f0716b08125fd23ba2b",
     "generation": 149,
     "pending_release": true,
-    "reason": "Decode and validate CodeView LF_INDEX continuations, prevent inferred include paths from shadowing system headers, recognize package-shipped include roots, and use compiler-observed CastXML record layout with conservative GCC-sensitive size estimates; a release tarball's include/ (when it holds headers) is discovered as an additive header tree and -I root ahead of shared include paths"
+    "reason": "Clang records template-parameter defaults of declaration-only class templates."
   },
   "resolver": {
     "files": {

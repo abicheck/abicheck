@@ -6,5 +6,5 @@
   `template_param_defaults_fact`, so every run over such headers read
   `partial` assurance ("1 class template pattern(s) ... carry no recorded
   defaults") and a changed default on one went unreported. The template-
-  defaults assurance note now also names the templates it counts. Extractor
-  generation 150: re-dump stored clang snapshots to drop the gap.
+  defaults assurance note now also names the templates it counts. The extractor generation change is
+  deferred to release preparation; re-dump stored clang snapshots then.
