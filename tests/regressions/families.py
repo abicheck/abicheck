@@ -153,6 +153,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_source_replay_validation.py",
                 "tests/test_callable_aliases.py",
                 "tests/test_noexcept_header_backends.py",
+                "tests/test_sycl_spirv_builtin_storage.py",
                 "tests/test_inline_reach.py",
                 "tests/test_inline_reach_internal_contract_integration.py",
             ),
@@ -641,6 +642,7 @@ _F3 = (
     "extraction.vtt_entry_target_reduced_to_size",
 )
 _F4 = (
+    "sycl.spirv_builtin_storage_class_read_as_type_change",
     "scanner.dead_preprocessor_branch_read_as_live",
     "scanner.delimiter_inside_a_literal_counted_as_structure",
     "extraction.exception_expression_qualifier_boundaries",

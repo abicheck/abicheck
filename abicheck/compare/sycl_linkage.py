@@ -55,7 +55,12 @@ def compare_standalone_spirv_globals(
     ):
         if old is None or new is None:
             continue
-        changes.extend(_global_type_changes(old, new, before.target, role))
+        builtins = (
+            (before.global_import_builtins, after.global_import_builtins)
+            if role == "import"
+            else None
+        )
+        changes.extend(_global_type_changes(old, new, before.target, role, builtins))
         if role == "export":
             changes.extend(
                 make_change(
@@ -69,26 +74,121 @@ def compare_standalone_spirv_globals(
     return changes
 
 
+_CROSS_WORKGROUP, _INPUT = 5, 1  # SPIR-V StorageClass values
+_BUILTIN_NAMES = {
+    24: "NumWorkgroups",
+    25: "WorkgroupSize",
+    26: "WorkgroupId",
+    27: "LocalInvocationId",
+    28: "GlobalInvocationId",
+    31: "GlobalSize",
+    32: "EnqueuedWorkgroupSize",
+    33: "GlobalOffset",
+    34: "GlobalLinearId",
+    36: "SubgroupSize",
+    37: "SubgroupMaxSize",
+    38: "NumSubgroups",
+    39: "NumEnqueuedSubgroups",
+    40: "SubgroupId",
+    41: "SubgroupLocalInvocationId",
+}
+
+
+def _storage(signature: str) -> tuple[str, int] | None:
+    shape, separator, storage = signature.rpartition(" storage=")
+    return (
+        (shape, int(storage))
+        # A SPIR-V StorageClass is a 32-bit word: at most ten decimal digits.
+        if separator and len(storage) <= 10 and storage.isascii() and storage.isdigit()
+        else None
+    )
+
+
+def _builtin_storage_change(
+    name: str,
+    previous: str,
+    current: str,
+    old_builtins: dict[str, int | None] | None,
+    new_builtins: dict[str, int | None] | None,
+    target: str,
+) -> Change | None:
+    """Classify a CrossWorkgroup -> Input move of one SPIR-V BuiltIn import.
+
+    The rule needs the new image to decorate the import ``BuiltIn b`` with
+    the same value type. When the old image is proven to carry the same
+    ``BuiltIn b``, the move is compatible. When the old snapshot predates
+    the BuiltIn read, the missing fact is reported as a risk. Any other case
+    (undecorated import, different BuiltIn, type change) stays a type change.
+    """
+    old, new = _storage(previous), _storage(current)
+    if (
+        old is None
+        or new is None
+        or old != (new[0], _CROSS_WORKGROUP)
+        or new[1] != _INPUT
+        or new_builtins is None
+        or (builtin := new_builtins.get(name)) is None
+    ):
+        return None
+    label = _BUILTIN_NAMES.get(builtin, str(builtin))
+    if old_builtins is None:
+        kind = ChangeKind.SYCL_SPIRV_BUILTIN_STORAGE_CLASS_UNVERIFIED
+        description = (
+            f"SPIR-V import {name} on {target} moved from CrossWorkgroup (5) to "
+            f"Input (1) storage with unchanged type {new[0]}. The new image "
+            f"decorates it BuiltIn {label}; the old snapshot did not record "
+            "SPIR-V BuiltIn decorations, so it cannot prove the old import was "
+            "the same built-in. Re-capture the baseline to settle it."
+        )
+    elif old_builtins.get(name) == builtin:
+        kind = ChangeKind.SYCL_SPIRV_BUILTIN_STORAGE_CLASS_CHANGED
+        description = (
+            f"SPIR-V import {name} on {target} moved from CrossWorkgroup (5) to "
+            f"Input (1) storage. Both images decorate it BuiltIn {label} with "
+            f"type {new[0]}, so the device runtime supplies the same value."
+        )
+    else:
+        return None
+    return make_change(
+        kind,
+        symbol=name,
+        field_name=target,
+        old=previous,
+        new=current,
+        description=description,
+    )
+
+
 def _global_type_changes(
     old: dict[str, str | None],
     new: dict[str, str | None],
     target: str,
     role: str,
+    builtins: tuple[dict[str, int | None] | None, dict[str, int | None] | None]
+    | None = None,
 ) -> list[Change]:
-    return [
-        make_change(
-            ChangeKind.VAR_TYPE_CHANGED,
-            symbol=name,
-            field_name=target,
-            old=previous,
-            new=current,
-            description=f"SPIR-V global {role} {name} changed its data ABI.",
+    changes = []
+    for name in sorted(old.keys() & new.keys()):
+        previous, current = old[name], new[name]
+        if previous is None or current is None or previous == current:
+            continue
+        reclassified = (
+            _builtin_storage_change(name, previous, current, *builtins, target)
+            if builtins is not None and role == "import"
+            else None
         )
-        for name in sorted(old.keys() & new.keys())
-        if (previous := old[name]) is not None
-        and (current := new[name]) is not None
-        and previous != current
-    ]
+        changes.append(
+            reclassified
+            or make_change(
+                ChangeKind.VAR_TYPE_CHANGED,
+                symbol=name,
+                field_name=target,
+                old=previous,
+                new=current,
+                description=f"SPIR-V global {role} {name} changed its data ABI.",
+            )
+        )
+    return changes
 
 
 def compare_image_global_linkage(
@@ -113,8 +213,15 @@ def compare_image_global_linkage(
             continue
         for part, role in (("imports", "import"), ("exports", "export")):
             if previous[part] is not None and current[part] is not None:
+                builtins = (
+                    (previous.get("import_builtins"), current.get("import_builtins"))
+                    if role == "import"
+                    else None
+                )
                 changes.extend(
-                    _global_type_changes(previous[part], current[part], key[0], role)
+                    _global_type_changes(
+                        previous[part], current[part], key[0], role, builtins
+                    )
                 )
     return changes
 

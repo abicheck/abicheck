@@ -504,6 +504,7 @@ def _standalone_spirv_decode(value: Any) -> SpirvEntryPoints:
     exports = _standalone_signatures(value, "function_exports")
     global_imports = _standalone_signatures(value, "global_imports")
     global_exports = _standalone_signatures(value, "global_exports")
+    builtins = _import_builtins(value, "global_import_builtins")
     modes = _kernel_execution_modes_codec([value.get("execution_modes")])[0]
     if modes is not None and set(modes) - set(kernels):
         raise ValueError("standalone SPIR-V execution modes name an unknown kernel")
@@ -515,7 +516,29 @@ def _standalone_spirv_decode(value: Any) -> SpirvEntryPoints:
         modes,
         global_imports=global_imports,
         global_exports=global_exports,
+        global_import_builtins=builtins,
     )
+
+
+def _import_builtins(
+    document: dict[str, Any], field: str
+) -> dict[str, int | None] | None:
+    """Read BuiltIn decorations; an absent field means they were not read."""
+    builtins = document.get(field)
+    if builtins is not None and (
+        not isinstance(builtins, dict)
+        or not all(
+            isinstance(name, str)
+            and bool(name)
+            and (
+                value is None
+                or (isinstance(value, int) and not isinstance(value, bool))
+            )
+            for name, value in builtins.items()
+        )
+    ):
+        raise ValueError(f"invalid SPIR-V {field}")
+    return builtins
 
 
 def _standalone_signatures(
@@ -550,6 +573,7 @@ def _image_global_linkage_codec(value: Any) -> list[dict[str, Any]]:
             raise ValueError("invalid embedded SPIR-V global linkage row")
         _standalone_signatures(row, "imports")
         _standalone_signatures(row, "exports")
+        _import_builtins(row, "import_builtins")
     return value
 
 
@@ -578,6 +602,11 @@ STANDALONE_SPIRV = ExtensionFact(
         "execution_modes": value.execution_modes,
         "global_imports": value.global_imports,
         "global_exports": value.global_exports,
+        **(
+            {"global_import_builtins": value.global_import_builtins}
+            if value.global_import_builtins is not None
+            else {}
+        ),
     },
     decode=_standalone_spirv_decode,
 )

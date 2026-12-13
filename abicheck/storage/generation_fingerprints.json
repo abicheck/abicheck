@@ -303,14 +303,14 @@
       "abicheck/extract/sycl_cuda_arguments.py": "777950f6076909f1673ba2d9b8e8184668dcec52269c473a2662d05434f023a0",
       "abicheck/extract/sycl_hcf.py": "e04dd70d90033121f550fa37a417d2cca2766d8750a05dc7caf0e6b97491bacc",
       "abicheck/extract/sycl_image_payload.py": "ed6ef6cb556d685c46c3b9fe03585775f1ed57361e9e37a0642a91dddd45845d",
-      "abicheck/extract/sycl_images.py": "ba3f37c948d40171bbfe2038e1aa613dca896abe1ff9b5c13f3cac3aa8bfdac7",
+      "abicheck/extract/sycl_images.py": "2acc67311b810d1fb7a10cd0e2877bf1d0307269cdf5997caa986498d9cdd2b7",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "f53ed3f5f2c334e9a3bec7ba679ac0f7ae61153ef241ea96d7e3454243f9aebe",
       "abicheck/extract/sycl_properties.py": "faaa1652674cc543beac8a12c15edc338fb7f4ff4e6f0a30412c6b414090f658",
       "abicheck/extract/sycl_runtime_versions.py": "33627d1269b241a9d55f9f177e501bd9ce066697202ab38ed8b4c0db2a3a89b2",
       "abicheck/extract/sycl_spirv_arguments.py": "b6b6fb8f228a7cc9e4d3654c6b59039a860362196f150a7ca7503cbeb9a0017a",
       "abicheck/extract/sycl_spirv_execution_modes.py": "215257f7409bfab503d661d7d6272d7ddcf4927129a68ce3a95a3c61550d3966",
-      "abicheck/extract/sycl_spirv_linkage.py": "8af48d92fc36fe71cead3ff5c870311eff6ae0922a13211d39ee3c6d94990810",
+      "abicheck/extract/sycl_spirv_linkage.py": "bd0775a9751f7e17fb7eab11657c096e455da50b054cf994eab039eed18d12ab",
       "abicheck/extract/sycl_spirv_local_memory.py": "1bfa74dd4e0e457d892322e3ef701e52f1a92ec5b145f3e3c3f7ebba465c233b",
       "abicheck/extract/sycl_spirv_specialization.py": "9453f31fa2dd6149d5b315ae2f38e275d7777c8c258756b8ffa20f2c77cb0c31",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
@@ -345,10 +345,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "d46a49cdf6be0150e05f162159291d3dcbbd285f03ede5643068b8debb72fc9b",
+    "fingerprint": "514e0a306b23285c2578653fcd4d67c0fce66e90a78c5e7835a52d77c6435268",
     "generation": 149,
     "pending_release": true,
-    "reason": "Linux x86-64 C ABI L2 coverage (merged with main's pending extractor changes)"
+    "reason": "Linux x86-64 C ABI L2 coverage (merged with main's pending extractor changes); SPIR-V global imports record their BuiltIn decoration (abicheck.elf_sycl_global_linkage import_builtins, standalone global_import_builtins)"
   },
   "resolver": {
     "files": {

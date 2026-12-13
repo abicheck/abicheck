@@ -83,4 +83,47 @@ PLATFORM_BUG_CLASSES: tuple[BugClass, ...] = (
             "fixup encoding": ("classic", "chained"),
         },
     ),
+    BugClass(
+        id="sycl.spirv_builtin_storage_class_read_as_type_change",
+        invariant=(
+            "A SPIR-V import's storage-class move is judged from its BuiltIn "
+            "decoration, never from its name: a same-type CrossWorkgroup -> "
+            "Input move of an import both images decorate with the same "
+            "BuiltIn is compatible, a move against facts that did not "
+            "record decorations is a named-missing-fact risk, and an "
+            "undecorated import (whatever its name), a changed BuiltIn, a "
+            "changed value type, an export or any other storage move stays "
+            "var_type_changed. Oracle: SPIR-V spec BuiltIn numbers and "
+            "hand-assembled modules. Family F4."
+        ),
+        fixed_by=(2334,),
+        seed_tests=(
+            "tests/test_sycl_spirv_builtin_storage.py",
+            "tests/test_sycl_builtin_storage_icpx.py",
+        ),
+        public_surfaces=("cli",),
+        axes={
+            "builtin": tuple(
+                "GlobalInvocationId GlobalOffset GlobalSize LocalInvocationId "
+                "NumWorkgroups WorkgroupId WorkgroupSize NumSubgroups SubgroupId "
+                "SubgroupLocalInvocationId SubgroupSize".split()
+            ),
+            "old evidence": (
+                "decoration recorded",
+                "facts without the decoration field",
+            ),
+            "control": (
+                "ordinary import",
+                "builtin-like name undecorated",
+                "type changed",
+                "BuiltIn changed",
+                "old undecorated",
+                "reverse move",
+                "other storage",
+                "export",
+            ),
+            "image": ("embedded", "standalone"),
+            "operand": ("live", "stored", "gen7-shaped stored"),
+        },
+    ),
 )

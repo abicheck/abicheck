@@ -650,4 +650,14 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "fortran_module_record_components_changed",
         None,
     ),
+    (
+        "SYCL_SPIRV_BUILTIN_STORAGE_CLASS_CHANGED",
+        "sycl_spirv_builtin_storage_class_changed",
+        None,
+    ),
+    (
+        "SYCL_SPIRV_BUILTIN_STORAGE_CLASS_UNVERIFIED",
+        "sycl_spirv_builtin_storage_class_unverified",
+        None,
+    ),
 )

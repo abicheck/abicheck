@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (476 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (478 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -373,6 +373,8 @@ One row per `ChangeKind` (476 total). Columns fuse the verdict partition (`check
 | `sycl_spec_constant_default_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_spec_constant_default_changed` | — |
 | `sycl_spec_constant_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_spec_constant_removed` | — |
 | `sycl_spec_constant_size_changed` | breaking | `BREAKING` | `error` | L0 | `sycl_spec_constant_size_changed` | — |
+| `sycl_spirv_builtin_storage_class_changed` | quality | `COMPATIBLE` | `warning` | L0 | `sycl_spirv_builtin_storage_class_changed` | — |
+| `sycl_spirv_builtin_storage_class_unverified` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_spirv_builtin_storage_class_unverified` | — |
 | `symbol_binding_became_unique` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `symbol_binding_became_unique` | — |
 | `symbol_binding_changed` | quality | `COMPATIBLE` | `warning` | L0 | `symbol_binding_changed` | [case27](examples/case27_symbol_binding_weakened.md) |
 | `symbol_binding_lost_unique` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `symbol_binding_lost_unique` | [case180](examples/case180_symbol_binding_lost_unique.md) |

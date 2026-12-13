@@ -30,6 +30,8 @@ from .sycl_spirv_arguments import (
 )
 
 _LINKAGE_ATTRIBUTES = 41
+_BUILTIN = 11  # SPIR-V Decoration BuiltIn
+_UNDECORATED = -1  # A vote for "no BuiltIn decoration"; never a BuiltIn value.
 _CALL, _LABEL = 57, 248
 _EXPORT, _IMPORT, _LINK_ONCE_ODR = 0, 1, 2
 _VARIABLE, _UNTYPED_POINTER, _UNTYPED_VARIABLE = 59, 4417, 4418
@@ -131,6 +133,8 @@ class _LinkageModule:
     opencl: bool = False
     globals: dict[int, tuple[int, int, int, int | None]] = field(default_factory=dict)
     untyped_pointers: dict[int, int] = field(default_factory=dict)
+    # id -> BuiltIn value; None when one id carries two different values.
+    builtins: dict[int, int | None] = field(default_factory=dict)
 
     def observe(self, op: int, data: bytes, order: str, start: int, end: int) -> None:
         if op in _SIGNATURE_TYPES:
@@ -198,6 +202,30 @@ class _LinkageModule:
             )
         return imports, exports
 
+    def import_builtins(self) -> dict[str, int | None]:
+        """Name -> SPIR-V BuiltIn value of every BuiltIn-decorated global import.
+
+        ``None`` marks a name whose same-named imports disagree on the value.
+        An import absent here carries no BuiltIn decoration.
+        """
+        # Every same-named import votes, undecorated ones included: a name is
+        # recorded only when one of its imports is decorated, and it keeps a
+        # value only when all of them carry that same value.
+        votes: dict[str, set[int | None]] = {}
+        for identifier in self.linkage.keys() & self.globals.keys():
+            name, kind = self.linkage[identifier]
+            if kind == _IMPORT:
+                votes.setdefault(name, set()).add(
+                    self.builtins[identifier]
+                    if identifier in self.builtins
+                    else _UNDECORATED
+                )
+        return {
+            name: next(iter(values)) if len(values) == 1 else None
+            for name, values in votes.items()
+            if values != {_UNDECORATED}
+        }
+
     @staticmethod
     def _operands(data: bytes, order: str, start: int, end: int) -> tuple[int, ...]:
         return struct.unpack_from(f"{order}{(end - start) // 4}I", data, start)
@@ -206,6 +234,11 @@ class _LinkageModule:
         if end - start < 8:
             return
         target, decoration = struct.unpack_from(order + "II", data, start)
+        if decoration == _BUILTIN and end - start == 12 and 0 < target < self.bound:
+            value = struct.unpack_from(order + "I", data, start + 8)[0]
+            self.builtins[target] = (
+                value if self.builtins.get(target, value) == value else None
+            )
         if decoration != _LINKAGE_ATTRIBUTES:
             self.types.instruction(_DECORATE, self._operands(data, order, start, end))
             return
@@ -318,9 +351,21 @@ def read_kernel_linkage(
     )
 
 
-def read_global_linkage(
-    data: bytes,
-) -> tuple[dict[str, str | None], dict[str, str | None]] | None:
+@dataclass(frozen=True)
+class GlobalLinkage:
+    """Program-scope linkage of one image.
+
+    ``import_builtins`` maps each import that carries an ``OpDecorate ...
+    BuiltIn`` to its BuiltIn value. It is read from the same pass, so an
+    import missing from it was observed undecorated.
+    """
+
+    imports: dict[str, str | None]
+    exports: dict[str, str | None]
+    import_builtins: dict[str, int | None]
+
+
+def read_global_linkage(data: bytes) -> GlobalLinkage | None:
     """Read program-scope linkage from an image with validated instruction bounds."""
     order = _spirv_order(data)
     if order is None:
@@ -343,4 +388,7 @@ def read_global_linkage(
                 module.observe(op, data, order, start, end)
     except ValueError:
         return None
-    return module.global_symbols() if module.opencl else None
+    if not module.opencl:
+        return None
+    imports, exports = module.global_symbols()
+    return GlobalLinkage(imports, exports, module.import_builtins())

@@ -691,8 +691,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "header backends record Function.member_kind_fact (free, instance, static, "
         "constructor, destructor) from the declaration's AST node kind. "
         "An older snapshot carries no such fact, which reads as not collected, and the "
-        "call axis keeps a function that is not provably C linkage UNKNOWN; no rewrite "
-        "applies."
+        "call axis keeps a function that is not provably C linkage UNKNOWN; no rewrite applies."
     ),
     86: GenerationSpellingChange(
         "castxml header backend: an explicit specialization is recorded as "
