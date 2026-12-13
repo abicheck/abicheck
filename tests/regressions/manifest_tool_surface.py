@@ -34,6 +34,7 @@ modules. Adding a class here needs no edit to ``manifest.py`` at all.
 from __future__ import annotations
 
 from .bug_class_schema import BugClass, KnownGap
+from .manifest_action_lookup import ACTION_LOOKUP_BUG_CLASSES
 
 __all__ = ["TOOL_SURFACE_BUG_CLASSES"]
 
@@ -1188,4 +1189,4 @@ TOOL_SURFACE_BUG_CLASSES: tuple[BugClass, ...] = (
             "ordering": ("before-gate", "after-gate"),
         },
     ),
-)
+) + ACTION_LOOKUP_BUG_CLASSES
