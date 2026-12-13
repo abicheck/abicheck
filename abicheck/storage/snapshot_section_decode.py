@@ -480,6 +480,7 @@ def _decode_unversioned_imports(rows: Any) -> list[dict[str, str]] | None:
             for field in ("consumer", "symbol", "status")
         )
         or not isinstance(row.get("provider", ""), str)
+        or row.get("binding", "strong") not in ("strong", "weak")
         or row.get("status") not in ("provided", "missing")
         for row in rows
     ):

@@ -39,6 +39,59 @@ def scalar_fixture(
             f"int witness(void) {{ return sizeof(entry()) > {old_size} ? 29 : {stable}; }}",
             ir_check=("entry", ir_pattern, changed),
         )
+    if family in {"signed_short_argument", "signed_short_return"}:
+        returning = family.endswith("_return")
+        spelling = (
+            "unsigned short" if changed else "short int" if control else "signed short"
+        )
+        extension = "zeroext" if changed else "signext"
+        if returning:
+            return Probe(
+                f"{spelling} entry(void);",
+                f"{spelling} entry(void) {{ return ({spelling})-1; }}\n"
+                "int witness(void) { return entry() < 0 ? 17 : 29; }",
+                ir_check=("entry", rf"^define [^\n]*{extension} i16 @entry", True),
+            )
+        return Probe(
+            f"int entry({spelling});",
+            f"int entry({spelling} value) {{ return value < 0 ? 17 : 29; }}\n"
+            "int witness(void) { return 17; }",
+            client="int main(void) { return entry(-1); }",
+            ir_check=("entry", rf"^define [^\n]*@entry\(i16[^\n]*{extension}", True),
+        )
+    if family == "c23_bool_return":
+        spelling = "unsigned char" if changed else "bool" if control else "_Bool"
+        width = 8 if changed else 1
+        return Probe(
+            f"{spelling} entry(void);",
+            f"{spelling} entry(void) {{ return {2 if changed else 1}; }}\n"
+            "int witness(void) { return 17; }",
+            client="int main(void) { return entry() ? 17 : 29; }",
+            ir_check=("entry", rf"^define [^\n]*zeroext i{width} @entry", True),
+        )
+    if family == "c23_variadic_promotions":
+        base = "long long" if changed else "short int" if control else "short"
+        promoted = "long long" if changed else "int"
+        width = 64 if changed else 32
+        forward = "enum Marker marker = NEG; return entry(&marker, marker, 2.25f);"
+        return Probe(
+            f"enum Marker : {base} {{ NEG = -1 }};\n"
+            "int entry(const enum Marker *anchor, ...);",
+            "#include <stdarg.h>\n"
+            "int entry(const enum Marker *anchor, ...) {\n"
+            "    va_list ap; va_start(ap, anchor);\n"
+            f"    {promoted} marker = va_arg(ap, {promoted});\n"
+            "    double value = va_arg(ap, double); va_end(ap);\n"
+            "    return marker == -1 && value == 2.25 ? 17 : 29;\n"
+            "}\n"
+            f"int witness(void) {{ {forward} }}",
+            client=f"int main(void) {{ {forward} }}",
+            ir_check=(
+                "witness",
+                rf"@entry\(ptr noundef %\d+, i{width} noundef %\d+, double noundef 2[.]250000e[+]00\)",
+                True,
+            ),
+        )
     if family.startswith("gcc_decimal"):
         size = int(family.removeprefix("gcc_decimal")) // 8
         decimal = f"_Decimal{8 * size}"
@@ -168,6 +221,15 @@ def scalar_fixture(
             "struct Packet packet = { { relay, relay } };\n"
             "int witness(void) { return packet.slots[1](echo); }",
             ir_check=("relay", r"call zeroext i8", changed),
+        )
+    if family == "plain_char_inline_callback_result":
+        return Probe(
+            "extern int (*(*factory)(void))(char);",
+            "static int leaf(char value) { return value < 0 ? 17 : 29; }\n"
+            "static int (*produce(void))(char) { return leaf; }\n"
+            "int (*(*factory)(void))(char) = produce;\n"
+            "int witness(void) { return factory()((char)255); }",
+            ir_check=("witness", r"call i32 %[^\s(]+\(i8 noundef zeroext", changed),
         )
     if family == "plain_char_callback_option":
         return Probe(

@@ -33,14 +33,17 @@ from abiforge.run.c_abi_l2_native import (
 )
 from abiforge.run.c_abi_l2_probe import compiler_witness
 from abiforge.run.c_abi_l2_rust import build_rust
-from abiforge.run.c_abi_l2_tls import build_tls_model
+from abiforge.run.c_abi_l2_tls import build_tls_case
 
+_TLS_FAMILIES = frozenset({"tls_model", "tls_desc", "tls_symbol_kind"})
 _VERSION_FAMILIES = frozenset({"dependency_version", "dependency_weak_version"})
 
 
 FAMILIES = {
     "callback_object": ("control", "explicit_default", "convention"),
     "tls_model": ("control", "break"),
+    "tls_desc": ("descriptor",),
+    "tls_symbol_kind": ("control", "break"),
     "bit_field": ("control", "field_order"),
     "dependency_record": ("private_layout", "field_order"),
     "dependency_version": (
@@ -53,6 +56,7 @@ FAMILIES = {
     ),
     "dependency_weak_version": ("control", "break"),
     "dependency_unversioned": ("control", "break"),
+    "dependency_weak_unversioned": ("control", "break"),
     "dependency_interpose": ("control", "break"),
     "dependency_needed": ("control", "break"),
     "go_bridge": ("private_layout", "argument_width"),
@@ -102,12 +106,17 @@ _EXPECTED = {
     ("dependency_version", "alias_break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_weak_version", "break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_unversioned", "break"): {("imported_symbol_unprovided", "bias")},
+    ("dependency_weak_unversioned", "break"): {
+        ("runtime_weak_resolution_changed", "bias")
+    },
     ("dependency_interpose", "break"): {("runtime_symbol_provider_changed", "bias")},
     ("dependency_needed", "break"): {("runtime_needed_unresolved", "libbias.so")},
     ("go_bridge", "argument_width"): {("func_params_changed", "bridge_value")},
     ("fortran_bridge", "field_order"): {("type_field_offset_changed", "packet")},
     ("rust_bridge", "field_order"): {("type_field_offset_changed", "Packet")},
     ("tls_model", "break"): {("static_tls_introduced", "DF_STATIC_TLS")},
+    ("tls_desc", "descriptor"): {("imported_symbol_removed", "__tls_get_addr")},
+    ("tls_symbol_kind", "break"): {("symbol_type_changed", "payload")},
     **{(family, "break"): {finding} for family, finding in NATIVE_FINDINGS.items()},
     ("pack_enum_options", "pack_only"): {("type_field_offset_changed", "Packet")},
     ("pack_enum_options", "enum_only"): {("enum_underlying_size_changed", "Mode")},
@@ -446,8 +455,8 @@ def _build_case(
             compiler_options(family, variant),
             probe,
         )
-    if family == "tls_model":
-        return build_tls_model(folder, variant, cc)
+    if family in _TLS_FAMILIES:
+        return build_tls_case(folder, family, variant, cc)
     if family == "callback_object":
         return _build_callback(folder, variant, cc), {}
     if family == "bit_field":
@@ -465,7 +474,11 @@ def _build_case(
         if variant == "break":
             (folder / "libbias.so").unlink()
         return client, {}
-    if family in {"dependency_unversioned", "dependency_interpose"}:
+    if family in {
+        "dependency_unversioned",
+        "dependency_weak_unversioned",
+        "dependency_interpose",
+    }:
         return build_dependency_version(
             folder,
             variant,
@@ -473,6 +486,7 @@ def _build_case(
             weak_sectionless=False,
             unversioned=True,
             interpose=family == "dependency_interpose",
+            weak_unversioned=family == "dependency_weak_unversioned",
         ), {}
     if family == "fortran_bridge":
         return build_fortran(folder, variant, cc), {}
@@ -488,7 +502,7 @@ def _client_witness(
     if variant == "convention":
         return {}
     env = {**os.environ, "LD_LIBRARY_PATH": str(folder)}
-    if family == "tls_model":
+    if family in _TLS_FAMILIES:
         env["GLIBC_TUNABLES"] = "glibc.rtld.optional_static_tls=0"
     result = subprocess.run(
         [exe],
@@ -697,6 +711,7 @@ def _run_family(
         in {
             "dependency_record",
             "dependency_unversioned",
+            "dependency_weak_unversioned",
             "dependency_interpose",
             "dependency_needed",
         }
@@ -711,7 +726,7 @@ def _run_family(
         if variant == "old":
             (folder / "client.c").write_text('#include "api.h"\n' + client)
             libraries = (
-                ["-pthread", "-ldl"] if family == "tls_model" else ["-L.", "-lbridge"]
+                ["-pthread", "-ldl"] if family in _TLS_FAMILIES else ["-L.", "-lbridge"]
             )
             subprocess.run(
                 [cc, f"-std={standard}", "client.c", *libraries, "-o", exe],
@@ -727,11 +742,12 @@ def _run_family(
         if required:
             if family in NATIVE_RISK or family in {
                 "dependency_interpose",
+                "dependency_weak_unversioned",
                 "dependency_needed",
                 "tls_model",
             }:
                 verdict = "COMPATIBLE_WITH_RISK"
-            elif family in NATIVE_COMPATIBLE:
+            elif family in NATIVE_COMPATIBLE or family == "tls_desc":
                 verdict = "COMPATIBLE"
             else:
                 verdict = "BREAKING"

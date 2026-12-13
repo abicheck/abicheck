@@ -55,6 +55,7 @@ __all__ = [
     "IndirectionShape",
     "indirection_provably_differs",
     "indirection_shape",
+    "pointer_to_fixed_array",
     "pointer_depth_provably_differs",
     "unresolved_pair_verdict",
 ]
@@ -190,3 +191,39 @@ def unresolved_pair_verdict(
     if pointer_depth:
         return pointer_depth_provably_differs(old, new)
     return indirection_provably_differs(old, new, decay_arrays=decay_arrays)
+
+
+# Direct abstract declarators only. Keep array extents and each pointer level.
+# CastXML's postfix form and Clang's legacy empty parameter marker encode
+# the same outer pointer in a recorded function result.
+_FIXED_EXTENTS = r"(?P<bounds>(?:\[\s*[0-9]+\s*\]\s*)+)"
+_ARRAY_POINTER_BASE = r"(?P<base>[^()\[\]]+?)\s*"
+_ARRAY_POINTER_STARS = r"(?P<stars>\*(?:\s*\*)*)"
+_GROUPED_ARRAY_POINTER = re.compile(
+    _ARRAY_POINTER_BASE
+    + r"\(\s*"
+    + _ARRAY_POINTER_STARS
+    + r"\s*(?:\(\s*\)\s*)?\)\s*"
+    + _FIXED_EXTENTS
+)
+_POSTFIX_ARRAY_POINTER = re.compile(
+    _ARRAY_POINTER_BASE + _FIXED_EXTENTS + _ARRAY_POINTER_STARS
+)
+
+
+def pointer_to_fixed_array(spelling: str | None) -> tuple[str, int] | None:
+    """Canonical spelling and outer pointer depth for a direct fixed-array pointer."""
+    if not spelling or "[" not in spelling or "*" not in spelling:
+        return None
+    text = spelling.strip()
+    match = _GROUPED_ARRAY_POINTER.fullmatch(text) or _POSTFIX_ARRAY_POINTER.fullmatch(
+        text
+    )
+    if match is None:
+        return None
+    base = match["base"].strip()
+    if not base or "?" in base:
+        return None
+    depth = match["stars"].count("*")
+    bounds = "".join(match["bounds"].split())
+    return f"{base} ({'*' * depth}){bounds}", depth

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from ..diff_symbols_scalar import _abi_equivalent_scalar
 from ..model.return_evidence import CLANG_CONTEXTUAL_RETURN, contextual_return_spelling
+from ..model.type_indirection import pointer_to_fixed_array
 from ..name_classification import (
     canonicalize_type_name,
     cv_qualifiers_only_differ,
@@ -63,6 +64,9 @@ def contextual_signature(
 
 def return_spellings_differ(r_old: str, r_new: str, is_llp64: bool) -> bool:
     """Whether two resolved type spellings differ in an ABI-relevant way."""
+    old_array, new_array = pointer_to_fixed_array(r_old), pointer_to_fixed_array(r_new)
+    if old_array and new_array:
+        r_old, r_new = old_array[0], new_array[0]
     if canonicalize_type_name(r_old) == canonicalize_type_name(r_new):
         return False
     # A pointee/by-value cv change (``char *`` -> ``const char *``) keeps the

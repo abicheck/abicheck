@@ -2686,6 +2686,7 @@ pair and reports the open target obligations.
 | C bridge with an absent retained DT_NEEDED target | A frozen client fails to start when the candidate search cannot resolve the library that the old search provided. L2 reports `runtime_needed_unresolved`. | The retained dependency stays available and the client starts. |
 | C library with a private TLS slot | GNU readelf reports an initial-exec relocation and glibc refuses the late load. L2 reports `static_tls_introduced`. | Both dynamic models preserve the separate TLS values for two threads. |
 | C bridge with a retained unversioned import | Removing the leaf symbol while keeping the bridge and intermediate unchanged makes the frozen client fail to resolve the import. Adding the symbol to a DSO searched earlier changes the observed result and reports `runtime_symbol_provider_changed`. | Adding an unrelated leaf export preserves the binding. |
+| C bridge with a retained weak unversioned import | The frozen C client takes its fallback path when the old provider stops exporting the optional symbol. L2 reports `runtime_weak_resolution_changed` after verifying both dependency closures. | A retained weak provider preserves the binding and client result. |
 | C bridge with a versioned transitive import | With both the bridge and its intermediate DSO frozen, removing `BIAS_1` from the leaf provider stops the glibc loader. Removing the versioned symbol while retaining its version node also prevents the old call. The matrix separately checks a provider symlink with a different SONAME and a weak import in an intermediate without section headers. `--follow-deps` reports `imported_symbol_unprovided` for the affected import. | Adding a new default and retaining `BIAS_1` still works. A provider with no version metadata also permits the old call, with a loader warning. |
 
 | Native C mechanism | Independent observation |
@@ -2697,6 +2698,9 @@ pair and reports the open target obligations.
 | C callbacks in parameters, return types and flexible arrays | LLVM distinguishes integer and floating-point arguments. Function-to-pointer adjustment and an equivalent GNU zero bound serve as controls. Renaming a flexible callback tail does not hide a changed element signature. |
 | C23 fixed enum types and expression-based `typeof` and `typeof_unqual` returns | Explicit enum size and LLVM return lowering. An unchanged operand expression whose underlying type changes is paired with a direct, equivalent type spelling. |
 | Same-size aggregate classification and integer register exhaustion | Clang lowering of INTEGER/SSE versus INTEGER/INTEGER argument and return values. With five prior integer arguments, the latter aggregate goes to memory. |
+| Mixed INTEGER/SSE register allocation | The compiler places the next wide argument in YMM7 when a mixed aggregate rolls back both register allocations. A hidden result pointer can exhaust the integer registers and trigger the same rollback. X87 stack arguments leave the vector register bank available. |
+| Variadic enum promotion and wide vector overflow | A variadic reader observes the width of a fixed-underlying-type enum after the default argument promotions. Compiler output independently verifies alignment for 32-byte and 64-byte vectors passed on the overflow stack. |
+| Dynamic TLS relocation and exported symbol kind | GNU readelf distinguishes the TLS descriptor and traditional dynamic TLS relocations. Glibc preserves distinct thread values across the descriptor transition. Replacing an exported TLS symbol with an ordinary object makes the client observe shared storage and L2 reports `symbol_type_changed`. |
 | Packed records, unions, enum representation, flexible arrays and flexible matrices | Compiler-measured field offset, aggregate size, enum width and element stride |
 | `-fpack-struct=1` and `-fshort-enums` with identical public headers | A frozen client observes the field offset after packing. Clang reports an eight-bit enum return and the runtime witness measures the enum width. The four packing and short-enum combinations measure both enum width and record offset. ABI-equivalent explicit options serve as controls. |
 | `-funsigned-char` with identical public headers | LLVM records the changed extension of a plain `char` parameter or return value. A frozen client observes the provider interpret the sign bit differently. Both frontends report `char_signedness_changed` as `COMPATIBLE_WITH_RISK`. The default and explicit signed options compare cleanly. Explicit `signed char` and `unsigned char` preserve their lowering and runtime result under the flag change. |
@@ -2728,7 +2732,9 @@ selected family to run in CI, including the Go provider. The `typeof` witnesses
 cover scalar type operands and expressions in direct returns, parameters,
 fields and exported objects. The matrix also checks typedef chains and
 nested pointer declarators in returns, parameters and exported objects.
-Expression-derived pointers to arrays and function types have separate obligations.
+The suite resolves expression-derived pointers to fixed arrays in returns,
+including equivalent direct spelling and a change to the array stride. Other
+array and function pointer declarators still have open obligations.
 Header evidence uses the declarations and compile options supplied to the
 scan. It cannot establish that a foreign-language
 implementation matches stale headers, that an opaque handle obeys its

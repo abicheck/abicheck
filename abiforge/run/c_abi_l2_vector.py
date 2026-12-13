@@ -86,8 +86,38 @@ def vector_fixture(
             "int witness(void) { return 17; }",
             asm_check=r"(?s)mov(?:ups|aps)\s+%[xy]mm\d+,\s*(?:\d+)?\(%rsp\).*?movb\s+[$]0,\s*%al",
         )
+    if family.startswith("avx_vector_overflow_"):
+        return _variadic_overflow(int(family.rsplit("_", 1)[1]))
+    if family.startswith("avx_vector_mixed_bank_"):
+        rollback = family.endswith("_rollback")
+        sret = family.endswith("_sret")
+        parameters = (
+            [f"double f{i}" for i in range(7)]
+            + [f"long n{i}" for i in range(6 if rollback else 5)]
+            + ["struct Packet packet", "Wide value"]
+        )
+        returns = "struct Result" if sret else "float"
+        declaration = f"{returns} entry({', '.join(parameters)})"
+        action = (
+            "return (struct Result){(long)value[7], packet.tag, 17};"
+            if sret
+            else "return value[7] + (float)packet.tag;"
+        )
+        in_register = changed and (rollback or sret)
+        return Probe(
+            "typedef float Wide __attribute__((vector_size(32)));\n"
+            "struct Packet { long tag; double weight; };\n"
+            "struct Result { long a, b, c; };\n"
+            f"{declaration};",
+            f"{declaration} {{ {action} }}\n"
+            f"int witness(void) {{ return {29 if changed else 17}; }}",
+            asm_check=(
+                r"%ymm7\b" if in_register else r"(?s)\A(?!.*%ymm7\b).*?16\(%rbp\)"
+            ),
+        )
     counts = {
         "avx_vector_parameter": 0,
+        "avx_vector_after_x87": 0,
         "avx_vector_named_variadic": 0,
         "avx_vector_last_register": 7,
         "avx_vector_exhausted": 8,
@@ -95,6 +125,8 @@ def vector_fixture(
     if family not in counts:
         return None
     args = "".join(f"double v{i}, " for i in range(counts[family]))
+    if family == "avx_vector_after_x87":
+        args = "long double guard, "
     variadic = ", ..." if family == "avx_vector_named_variadic" else ""
     declaration = f"float entry({args}Wide value{variadic})"
     header = f"typedef float Wide __attribute__((vector_size(32)));\n{declaration};"
@@ -112,10 +144,11 @@ def vector_fixture(
             asm_check=r"%ymm7\b" if changed else r"\b(?:leaq|vmovaps)\s+16\(%rbp\)",
         )
     pattern = r"<8 x float> noundef" if changed else r"byval\(<8 x float>\)"
+    prefix = r"x86_fp80 noundef [^,]+, " if family == "avx_vector_after_x87" else ""
     return Probe(
         header,
         body,
-        ir_check=("entry", rf"^define [^\n]*@entry\([^\n]*{pattern}", True),
+        ir_check=("entry", rf"^define [^\n]*@entry\({prefix}[^\n]*{pattern}", True),
     )
 
 
@@ -152,4 +185,53 @@ def _vector_aggregate(family: str, changed: bool) -> Probe:
         f"{declaration} {{ {body} }}\n"
         f"int witness(void) {{ return {29 if changed else 17}; }}",
         ir_check=("entry", pattern, True),
+    )
+
+
+def _variadic_overflow(width: int) -> Probe:
+    lanes = width // 4
+    isa = "avx" if width == 32 else "avx512f"
+    # Six fixed INTEGER parameters and a MEMORY-class record precede the tail.
+    # The first variadic long is at stack offset 24, then the vector and the
+    # last long at twice the vector width.
+    parameters = (
+        "long a, long b, long c, long d, long e, long f, struct Spread spread, ..."
+    )
+    prototype = f"int consume({parameters})"
+    return Probe(
+        f"typedef float Wide __attribute__((vector_size({width})));\n"
+        "struct Spread { long data[3]; };\n"
+        f"{prototype};\n"
+        "int entry(const Wide *input);",
+        "#include <stdarg.h>\n"
+        f"{prototype} {{\n"
+        "    va_list rest; va_start(rest, spread);\n"
+        "    long head = va_arg(rest, long);\n"
+        "    Wide vector = va_arg(rest, Wide);\n"
+        "    long tail = va_arg(rest, long); va_end(rest);\n"
+        f"    return (int)(spread.data[2] + head + vector[{lanes - 1}] + tail);\n"
+        "}\n"
+        "int entry(const Wide *input) {\n"
+        "    return consume(0, 0, 0, 0, 0, 0, (struct Spread){{0, 0, 2}}, 3L, *input, 5L);\n"
+        "}\n"
+        "int witness(void) { return 17; }",
+        client=(
+            "int main(void) {\n"
+            f'    if (!__builtin_cpu_supports("{isa}")) return witness();\n'
+            f"    Wide vector = {{0}}; vector[{lanes - 1}] = 7.0f; return entry(&vector);\n"
+            "}\n"
+        ),
+        ir_check=(
+            "consume",
+            rf"(?s)(?P<aligned>%\d+) = call ptr @llvm[.]ptrmask[.]p0[.]i64\(ptr %\d+, i64 -{width}\)"
+            rf".*?getelementptr i8, ptr (?P=aligned), i32 {width}"
+            rf".*?load <{lanes} x float>, ptr (?P=aligned), align {width}",
+            True,
+        ),
+        asm_check=(
+            rf"(?s)\A(?=.*andq\s+[$]-{width},\s*%rsp)"
+            r"(?=.*movq\s+[$]3,\s*24\(%(?P<stack>rsp|rax)\))"
+            rf"(?=.*movq\s+[$]5,\s*{width * 2}\(%(?P=stack)\))"
+            r"(?=.*(?:movb\s+[$]0,\s*%al|xorl\s+%eax,\s*%eax).*?callq\s+consume\b)"
+        ),
     )

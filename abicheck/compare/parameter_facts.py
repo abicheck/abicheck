@@ -49,7 +49,7 @@ from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.execution_cache import memoized
 from ..model.member_pointer_reference import member_pointer_value_cv
-from ..model.type_indirection import unresolved_pair_verdict
+from ..model.type_indirection import pointer_to_fixed_array, unresolved_pair_verdict
 from ..name_classification import (
     canonicalize_type_name,
     cv_qualifiers_only_differ,
@@ -117,6 +117,10 @@ class ParameterView:
         self.va_list: tuple[str, ...] | None = value("parameter_va_list")
         self.return_type: str | None = value("return_type_spelling")
         self.return_depth: int | None = value("return_pointer_depth")
+        if self.return_depth is not None and (
+            shape := pointer_to_fixed_array(self.return_type)
+        ):
+            self.return_depth = shape[1]
         self.is_override: bool | None = value("is_override")
 
     def label(self, i: int) -> str:

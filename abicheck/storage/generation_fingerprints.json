@@ -150,7 +150,7 @@
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
       "abicheck/extract/headers/castxml/template_evidence.py": "f4aaf565e04a3c52868c354d5cc10e70fa248c2a0d689aebb156e1de3f9270e2",
       "abicheck/extract/headers/castxml/template_records.py": "0ed70086e7d3f0e2a8d85a693f2a0916bef061d6bea8284a36afd8a4a5e138df",
-      "abicheck/extract/headers/castxml/type_resolution.py": "6ab79f23a35d5647e3f1c6a0b3c51ec9d17a020eaa0f16aaea54ac15a6233f7f",
+      "abicheck/extract/headers/castxml/type_resolution.py": "2e95c3eccbfd1ae668987ea41678e113283126a002163107f4ed92106382d779",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
       "abicheck/extract/headers/castxml/variable_alignment.py": "f6ac94a93f1c9c1fac888e69753a7e40a9a9848c66e2d38cb5a894b1baeca1f5",
       "abicheck/extract/headers/castxml/variable_template_join.py": "ac1fe5ec2ae04a12390b64121c76ee1155c4f918871d457929d43dfe8ad0bf20",
@@ -341,10 +341,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "307829bc0ea81664fe74d7062143b47137b3c0399cb872e0066f8015b7170c3b",
+    "fingerprint": "c66e3a0e7bc0d1539ad7454894785d893a5cbf13a68b3438eb94e9ef69521529",
     "generation": 149,
     "pending_release": true,
-    "reason": "Merge upstream package header discovery and CodeView changes with native AMD64 C ABI evidence"
+    "reason": "Record nested C declarators, native scalar modes and package headers on the merged tree"
   },
   "resolver": {
     "files": {
@@ -369,7 +369,7 @@
     "fingerprint": "cda97488fb6a2a8b6981f35d721d92bf9f322d1f1dbe2167cfe84dff3e0d1b68",
     "generation": 9,
     "pending_release": true,
-    "reason": "Preserve exact ELF dependency names and runtime binding facts on the merged tree"
+    "reason": "Record the ELF dependency lookup and retained weak bindings on the merged tree"
   },
   "source": {
     "files": {

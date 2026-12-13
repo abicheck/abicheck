@@ -43,6 +43,7 @@ def build_dependency_version(
     weak_sectionless: bool,
     unversioned: bool = False,
     interpose: bool = False,
+    weak_unversioned: bool = False,
 ) -> str:
     (folder / "api.h").write_text("int entry(void);\n")
     breaks = variant in {"break", "alias_break"}
@@ -97,8 +98,9 @@ def build_dependency_version(
         link.unlink(missing_ok=True)
         link.symlink_to(provider)
     if variant == "old":
-        binding = " __attribute__((weak))" if weak_sectionless else ""
-        call = "bias ? bias() : 99" if weak_sectionless else "bias()"
+        weak = weak_sectionless or weak_unversioned
+        binding = " __attribute__((weak))" if weak else ""
+        call = f"bias ? bias() : {29 if weak_unversioned else 99}" if weak else "bias()"
         (folder / "codec.c").write_text(
             f"int bias(void){binding};\nint codec(void) {{ return {call}; }}\n"
         )
@@ -106,9 +108,7 @@ def build_dependency_version(
             '#include "api.h"\nint codec(void);\nint entry(void) { return codec(); }\n'
         )
         codec_links = (
-            ["-Wl,--no-as-needed", "-lbias", "-Wl,--as-needed"]
-            if weak_sectionless
-            else ["-lbias"]
+            ["-Wl,--no-as-needed", "-lbias", "-Wl,--as-needed"] if weak else ["-lbias"]
         )
         if interpose:
             codec_links = [

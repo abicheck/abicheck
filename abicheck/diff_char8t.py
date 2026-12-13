@@ -45,7 +45,7 @@ from .model.abi_fundamental import AbiFundamental, FundamentalEncoding, Indirect
 from .model.call_interface import SYSV_AMD64
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
-from .model.signature_token_scan import _split_top_level_commas
+from .model.signature_token_scan import _find_matching_paren, _split_top_level_commas
 from .model.surface_facts import is_binary_exported, is_header_declared
 from .surface_graph import build_surface_graph
 
@@ -107,7 +107,29 @@ def _plain_char_encoding(
 _ARRAY_SUFFIX = re.compile(r"(?:\s*\[\s*\d*\s*\])+\s*$")
 
 
-_CALLBACK_TYPE = re.compile(r"([^()]+?)\s*\(\s*\*\s*(?:\[\s*\d*\s*\]\s*)*\)\s*\((.*)\)")
+def _callback_slots(spelling: str) -> list[str]:
+    """Read callback slots in Clang declarators and CastXML's flattened spelling."""
+    opening = re.search(r"\(\s*\*", spelling)
+    if opening is None:
+        return []
+    declarator_end = _find_matching_paren(spelling, opening.start())
+    args = spelling[declarator_end + 1 :].lstrip()
+    if not args.startswith("("):
+        return []
+    args_end = _find_matching_paren(args, 0)
+    if args_end == len(args):
+        return []
+    slots = [
+        spelling[: opening.start()].strip(),
+        *_split_top_level_commas(args[1:args_end]),
+    ]
+    declarator = spelling[opening.end() : declarator_end].strip()
+    if declarator.startswith("("):
+        slots.append(f"void {declarator}")
+    tail = args[args_end + 1 :].strip()
+    if tail.startswith("("):
+        slots.append(f"void {tail}")
+    return slots
 
 
 def _plain_char_data_encoding(
@@ -146,8 +168,7 @@ def _uses_plain_char(
             spelling = spelling[: suffix.start()].strip()
         if spelling == "char":
             return value_slot
-        if callback := _CALLBACK_TYPE.fullmatch(spelling):
-            slots = [callback[1], *_split_top_level_commas(callback[2])]
+        if slots := _callback_slots(spelling):
             return any(
                 _uses_plain_char(
                     slot, snapshot, aliases, value_slot=True, depth=depth + 1

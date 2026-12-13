@@ -259,16 +259,30 @@ def _retained_import_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
             "unversioned binding evidence is missing from one or both snapshots",
         )
         return []
-    provided = {
-        (row["consumer"], row["symbol"]): row.get("provider", "")
-        for row in before
-        if row["status"] == "provided"
-    }
+
+    def identity(row: dict[str, str]) -> tuple[str, str, str]:
+        return row["consumer"], row["symbol"], row.get("binding", "strong")
+
+    old_rows = {identity(row): row for row in before}
     changes = []
     for row in after:
-        consumer, symbol = row["consumer"], row["symbol"]
-        key = (consumer, symbol)
-        if key not in provided or _reserved_family(symbol) is not None:
+        consumer, symbol, strength = identity(row)
+        previous = old_rows.get((consumer, symbol, strength))
+        if previous is None or _reserved_family(symbol) is not None:
+            continue
+        if strength == "weak" and previous["status"] != row["status"]:
+            changes.append(
+                make_change(
+                    ChangeKind.RUNTIME_WEAK_RESOLUTION_CHANGED,
+                    symbol=symbol,
+                    name=consumer,
+                    old=previous["status"],
+                    new=row["status"],
+                    entity_discriminator=consumer,
+                )
+            )
+            continue
+        if previous["status"] != "provided":
             continue
         if row["status"] == "missing":
             changes.append(
@@ -281,7 +295,10 @@ def _retained_import_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
                 )
             )
             continue
-        old_provider, new_provider = provided[key], row.get("provider", "")
+        old_provider, new_provider = (
+            previous.get("provider", ""),
+            row.get("provider", ""),
+        )
         if old_provider and new_provider and old_provider != new_provider:
             changes.append(
                 make_change(

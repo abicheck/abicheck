@@ -55,3 +55,14 @@
 - ABI Forge verifies the native glibc profile and covers late-loaded TLS,
   nested wide-vector aggregates and an explicit Microsoft calling convention
   on Linux. CI publishes a digest index with the per-family witness receipts.
+
+- SysV wide-vector checks follow mixed integer and SSE register rollback,
+  hidden result pointers and stack-passed x87 arguments. Compiler witnesses
+  cover 32-byte and 64-byte vector alignment in variadic overflow and the
+  default promotions of fixed-underlying-type enums.
+- Capture dynamic TLS descriptor and exported TLS symbol changes with
+  glibc thread and loader witnesses. Check retained weak unversioned imports
+  when the client starts using its fallback.
+- Resolve C23 expression-derived fixed array pointers in return types and
+  observe plain char signedness in nested callback results. Recover recorded
+  decimal type encodings in legacy native GCC snapshots.

@@ -134,18 +134,23 @@ def _unversioned_imports(
         for path, node in graph.nodes.items()
         if node.depth == 0 or (node.soname and names[node.soname] == 1)
     }
-    strong = {
-        (path, imported.name)
+    strength = {
+        (path, imported.name): "weak"
+        if imported.binding is ElfSymbolBinding.WEAK
+        else "strong"
         for path in consumers
         if (metadata := graph.nodes[path].elf_metadata) is not None
         for imported in metadata.imports
-        if not imported.version and imported.binding is not ElfSymbolBinding.WEAK
+        if not imported.version
     }
     resolved = {BindingStatus.RESOLVED_OK, BindingStatus.INTERPOSED}
     missing = {
-        BindingStatus.MISSING,
-        BindingStatus.VISIBILITY_BLOCKED,
-        BindingStatus.VERSION_MISMATCH,
+        "strong": {
+            BindingStatus.MISSING,
+            BindingStatus.VISIBILITY_BLOCKED,
+            BindingStatus.VERSION_MISMATCH,
+        },
+        "weak": {BindingStatus.WEAK_UNRESOLVED},
     }
     rows = {
         (
@@ -153,15 +158,22 @@ def _unversioned_imports(
             b.symbol,
             "provided" if b.status in resolved else "missing",
             consumers.get(b.provider or "", "") if b.status in resolved else "",
+            binding,
         )
         for b in bindings
         if not b.version
-        and (b.consumer, b.symbol) in strong
-        and b.status in resolved | missing
+        and (binding := strength.get((b.consumer, b.symbol)))
+        and b.status in resolved | missing[binding]
     }
     return [
-        {"consumer": consumer, "symbol": symbol, "status": status, "provider": provider}
-        for consumer, symbol, status, provider in sorted(rows)
+        {
+            "consumer": consumer,
+            "symbol": symbol,
+            "status": status,
+            "provider": provider,
+            "binding": binding,
+        }
+        for consumer, symbol, status, provider, binding in sorted(rows)
     ]
 
 

@@ -12,6 +12,10 @@ from .c_abi_l2_vector import vector_fixture
 
 NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "scalar_return": ("func_return_changed", "entry"),
+    "signed_short_argument": ("func_params_changed", "entry"),
+    "signed_short_return": ("func_return_changed", "entry"),
+    "c23_bool_return": ("func_return_changed", "entry"),
+    "c23_variadic_promotions": ("enum_underlying_size_changed", "Marker"),
     "scalar_complex": ("func_return_changed", "entry"),
     "long_double": ("func_return_changed", "entry"),
     "long_double_option": ("long_double_abi_changed", "entry"),
@@ -26,7 +30,10 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "bit_precise_same_storage": ("typedef_base_changed", "Wide"),
     "vector": ("typedef_base_changed", "Vec"),
     "avx_vector_parameter": ("calling_convention_changed", "entry"),
+    "avx_vector_after_x87": ("calling_convention_changed", "entry"),
     "avx_vector_ms_abi_parameter": ("calling_convention_changed", "entry"),
+    "avx_vector_mixed_bank_rollback": ("calling_convention_changed", "entry"),
+    "avx_vector_mixed_bank_sret": ("calling_convention_changed", "entry"),
     "avx_vector_named_variadic": ("calling_convention_changed", "entry"),
     "avx_vector_aggregate_parameter": ("calling_convention_changed", "entry"),
     "avx_vector_aggregate_return": ("calling_convention_changed", "entry"),
@@ -67,6 +74,7 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "plain_char_field_option": ("char_signedness_changed", "<char>"),
     "plain_char_array_option": ("char_signedness_changed", "<char>"),
     "plain_char_callback_option": ("char_signedness_changed", "<char>"),
+    "plain_char_inline_callback_result": ("char_signedness_changed", "<char>"),
     "plain_char_callback_array_option": ("char_signedness_changed", "<char>"),
     "c23_fixed_enum": ("enum_underlying_size_changed", "Packet"),
     "c23_typeof_unqual": ("func_return_changed", "entry"),
@@ -76,6 +84,7 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "c23_typeof_field": ("type_field_type_changed", "Packet"),
     "c23_typeof_object": ("var_type_changed", "payload"),
     "c23_typeof_nested_return": ("func_return_changed", "entry"),
+    "c23_typeof_array_return": ("func_return_changed", "entry"),
     "c23_typeof_nested_parameter": ("func_params_changed", "entry"),
     "c23_typeof_nested_object": ("var_type_changed", "payload"),
     "c23_typeof_typedef_chain": ("typedef_base_changed", "Element"),
@@ -101,6 +110,7 @@ NATIVE_RISK = frozenset(
         "plain_char_field_option",
         "plain_char_array_option",
         "plain_char_callback_option",
+        "plain_char_inline_callback_result",
         "plain_char_callback_array_option",
     }
 )
@@ -108,6 +118,9 @@ NATIVE_EQUIVALENT = {
     "avx_vector_exhausted": ("control",),
     "avx_vector_unnamed_variadic": ("control",),
     "avx_vector_mixed_aggregate": ("control",),
+    "avx_vector_mixed_bank_available": ("control",),
+    "avx_vector_overflow_32": ("control",),
+    "avx_vector_overflow_64": ("control",),
     "explicit_char_array_option": ("control",),
     "explicit_char_option": ("control",),
     "plain_char_unreachable_field": ("control",),
@@ -115,6 +128,8 @@ NATIVE_EQUIVALENT = {
 _C23_FAMILIES = frozenset(
     {
         "bit_precise",
+        "c23_bool_return",
+        "c23_variadic_promotions",
         "bit_precise_eightbytes",
         "bit_precise_same_storage",
         "c23_fixed_enum",
@@ -124,6 +139,7 @@ _C23_FAMILIES = frozenset(
         "c23_typeof_field",
         "c23_typeof_object",
         "c23_typeof_nested_return",
+        "c23_typeof_array_return",
         "c23_typeof_nested_parameter",
         "c23_typeof_nested_object",
         "c23_typeof_typedef_chain",
@@ -138,6 +154,7 @@ _OPTION_TRANSITIONS = {
             "avx_vector_exhausted",
             "avx_vector_unnamed_variadic",
             "avx_vector_mixed_aggregate",
+            "avx_vector_mixed_bank_available",
         ),
         {"control": ("-mavx",)},
     ),
@@ -145,7 +162,10 @@ _OPTION_TRANSITIONS = {
         (
             "avx_vector_parameter",
             "avx_vector_ms_abi_parameter",
+            "avx_vector_mixed_bank_rollback",
+            "avx_vector_mixed_bank_sret",
             "avx_vector_last_register",
+            "avx_vector_after_x87",
             "avx_vector_named_variadic",
             "avx_vector_aggregate_parameter",
             "avx_vector_aggregate_return",
@@ -154,6 +174,8 @@ _OPTION_TRANSITIONS = {
         ),
         {"control": ("-mno-avx",), "break": ("-mavx",)},
     ),
+    "avx_vector_overflow_32": {"control": ("-mavx",)},
+    "avx_vector_overflow_64": {"control": ("-mavx512f",)},
     "avx512_vector_return": {
         "control": ("-mno-avx",),
         "break": ("-mavx512f",),
@@ -629,6 +651,19 @@ def _declaration_fixture(
             f"int entry(int {declarator}[{bound}]);",
             f"int entry(int {declarator}[{bound}]) {{ return matrix[1][0]; }}\n"
             f"int witness(void) {{ return sizeof(int[{bound}]) > 2 * sizeof(int) ? 29 : {stable}; }}",
+        )
+    if family == "c23_typeof_array_return":
+        element = "long long" if changed else "int"
+        direct = f"{element} (*entry(void))[3]"
+        declaration = (
+            direct if control else "typeof(&((struct Hidden *)0)->samples) entry(void)"
+        )
+        return Probe(
+            f"struct Hidden {{ {element} samples[3]; }};\n{declaration};",
+            f"static {element} storage[2][3] = {{{{0}}, {{17}}}};\n"
+            f"{direct} {{ return &storage[0]; }}\n"
+            "int witness(void) { return 17; }",
+            client="int main(void) { return entry()[1][0] == 17 ? 17 : 29; }",
         )
     if family == "array_return":
         bound = 4 if changed else 2

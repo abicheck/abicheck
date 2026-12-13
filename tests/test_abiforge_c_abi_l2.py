@@ -57,8 +57,15 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
             _need_tool(str(exc))
     if family == "dependency_record":
         tools.add("c++")
-    if family in {"dependency_weak_version", "tls_model"}:
+    if family in {
+        "dependency_weak_version",
+        "tls_model",
+        "tls_desc",
+        "tls_symbol_kind",
+    }:
         tools.add("readelf")
+    if family == "tls_desc":
+        tools.add("gcc")
     if family == "fortran_bridge":
         tools.add("gfortran")
     if family == "rust_bridge":
@@ -83,6 +90,7 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
     char_roots = {
         "plain_char_array_option": {"entry", "table"},
         "plain_char_callback_option": {"entry", "hook"},
+        "plain_char_inline_callback_result": {"factory"},
         "plain_char_callback_array_option": {"packet"},
     }
     if family in char_roots:

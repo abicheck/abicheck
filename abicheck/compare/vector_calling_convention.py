@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..diff_helpers import make_change
@@ -10,10 +11,13 @@ from ..model.abi_fundamental import AbiFundamental, FundamentalEncoding, Indirec
 from ..model.cc_attributes import header_default_callback_abi, is_cc_attribute
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import Fact
+from ..model.sysv_aggregate import classify_record
+from .record_return_convention import return_convention
 
 if TYPE_CHECKING:
     from ..model.change import Change
-    from ..model.declarations import Function
+    from ..model.declarations import Function, Param
+    from ..model.entities import RecordType
     from ..model.snapshot import AbiSnapshot
 
 
@@ -26,6 +30,7 @@ def _register_profile(
     }
     if (
         not fn.is_extern_c
+        or snapshot.language_profile != "c"
         or elf is None
         or elf.elf_class != 64
         or elf.machine != "EM_X86_64"
@@ -87,53 +92,140 @@ def _aggregate_vector_bytes(snapshot: AbiSnapshot, spelling: str) -> int | None:
     return None
 
 
-def _parameter_widths(snapshot: AbiSnapshot, fn: Function) -> tuple[int, ...] | None:
-    """Vector-register requirements of named parameters within the model."""
+@dataclass(frozen=True, slots=True)
+class _RegisterUse:
+    integer: int = 0
+    sse: int = 0
+    wide_bytes: int = 0
 
-    widths = []
+
+def _record(snapshot: AbiSnapshot, spelling: str) -> RecordType | None:
+    seen: set[str] = set()
+    name = spelling.strip()
+    while name not in seen:
+        if name.startswith(("struct ", "union ")):
+            return snapshot.type_by_name(name.split(None, 1)[1])
+        seen.add(name)
+        underlying = snapshot.declarations.typedefs.get(name)
+        if not underlying:
+            return snapshot.type_by_name(name)
+        name = underlying.strip()
+    return None
+
+
+def _record_register_use(snapshot: AbiSnapshot, spelling: str) -> _RegisterUse | None:
+    width = _aggregate_vector_bytes(snapshot, spelling)
+    if width is not None:
+        return _RegisterUse(sse=1, wide_bytes=width)
+    record = _record(snapshot, spelling)
+    if (
+        record is None
+        or record.kind != "struct"
+        or record.size_bits is None
+        or record.size_bits > 128
+    ):
+        return None
+    shape = return_convention(record.size_bits, record.fields)
+    if shape is None:
+        return None
+    return _RegisterUse(integer=shape.count("INTEGER"), sse=shape.count("SSE"))
+
+
+def _parameter_register_use(snapshot: AbiSnapshot, param: Param) -> _RegisterUse | None:
+    if param.pointer_depth:
+        return _RegisterUse(integer=1)
+    fact = param.type_abi_fact
+    abi = fact.value if fact is not None and fact.is_present else None
+    if abi is None:
+        return _record_register_use(snapshot, param.type)
+    if abi.indirection is not Indirection.NONE:
+        return (
+            _RegisterUse(integer=1) if abi.indirection is Indirection.POINTER else None
+        )
+    if (
+        abi.lanes == 0
+        and abi.encoding is FundamentalEncoding.X87_EXTENDED
+        and abi.size == 16
+    ):
+        # SysV passes X87/X87UP arguments in memory without consuming a register.
+        return _RegisterUse()
+    if abi.lanes and abi.size in {2, 4, 8, 16, 32, 64}:
+        return _RegisterUse(sse=1, wide_bytes=abi.size if abi.size > 16 else 0)
+    if (
+        not abi.lanes
+        and abi.encoding is FundamentalEncoding.FLOAT
+        and abi.size in {2, 4, 8}
+    ):
+        return _RegisterUse(sse=1)
+    if (
+        not abi.lanes
+        and abi.encoding
+        in {
+            FundamentalEncoding.SIGNED,
+            FundamentalEncoding.UNSIGNED,
+            FundamentalEncoding.BOOLEAN,
+        }
+        and abi.size <= 16
+    ):
+        return _RegisterUse(integer=(abi.size + 7) // 8)
+    return None
+
+
+def _integer_bank_size(
+    snapshot: AbiSnapshot, fn: Function, width: int, compiler: str
+) -> int | None:
+    if fn.return_pointer_depth or fn.return_type == "void":
+        return 6
+    vector = _aggregate_vector_bytes(snapshot, fn.return_type)
+    if vector is not None:
+        return 6 if vector <= width else 5
+    fact = fn.return_type_abi_fact
+    if (vector := _vector_bytes(fact)) is not None:
+        return 5 if vector > width and compiler == "gcc" else 6
+    if fact is not None and fact.is_present and fact.value is not None:
+        if fact.value.size <= 16:
+            return 6
+        return None
+    record = _record(snapshot, fn.return_type)
+    if record is None:
+        return None
+    shape = classify_record(
+        record, lambda spelling: _record(snapshot, spelling), c_language=True
+    )
+    if shape is not None:
+        return 5 if shape.shape.is_sret else 6
+    if (
+        record.kind == "struct"
+        and record.size_bits is not None
+        and record.size_bits <= 128
+    ):
+        layout = return_convention(record.size_bits, record.fields)
+        if layout is not None:
+            return 5 if layout == ("memory",) else 6
+    return None
+
+
+def _vector_registers(
+    snapshot: AbiSnapshot, fn: Function, width: int, compiler: str
+) -> tuple[tuple[_RegisterUse, bool], ...]:
+    integer = _integer_bank_size(snapshot, fn, width, compiler)
+    sse = 8
+    result = []
     for param in fn.params:
-        fact = param.type_abi_fact
-        abi = fact.value if fact is not None and fact.is_present else None
-        if abi is None:
-            aggregate = (
-                _aggregate_vector_bytes(snapshot, param.type)
-                if not param.pointer_depth
-                else None
-            )
-            if aggregate is None:
-                return None
-            widths.append(aggregate)
-            continue
-        if abi.indirection is Indirection.REFERENCE:
-            return None
-        if abi.lanes and abi.size in {2, 4, 8, 16, 32, 64}:
-            widths.append(abi.size)
-        elif abi.encoding is FundamentalEncoding.FLOAT and abi.size in {2, 4, 8}:
-            widths.append(abi.size)
-        elif (
-            abi.encoding
-            in {
-                FundamentalEncoding.SIGNED,
-                FundamentalEncoding.UNSIGNED,
-                FundamentalEncoding.BOOLEAN,
-            }
-            and not abi.lanes
-            and abi.size <= 16
-        ):
-            widths.append(0)
-        else:
-            return None
-    return tuple(widths)
-
-
-def _vector_registers(widths: tuple[int, ...], limit: int) -> tuple[bool, ...]:
-    placed = []
-    used = 0
-    for width in widths:
-        in_register = 0 < width <= limit and used < 8
-        placed.append(in_register)
-        used += in_register
-    return tuple(placed)
+        use = _parameter_register_use(snapshot, param)
+        if use is None or (integer is None and use.integer and use.sse):
+            break
+        placed = (
+            use.wide_bytes <= width
+            and use.sse <= sse
+            and (integer is None or use.integer <= integer)
+        )
+        if placed:
+            sse -= use.sse
+            if integer is not None:
+                integer -= use.integer
+        result.append((use, placed))
+    return tuple(result)
 
 
 def _return_transport(size: int, register_width: int, compiler: str) -> str:
@@ -214,17 +306,16 @@ def vector_calling_convention_change(
                     new=right,
                     description=f"Wide vector aggregate return changed from {left} to {right}",
                 )
-    widths = _parameter_widths(old, before)
-    if widths is None or widths != _parameter_widths(new, after):
-        return None
-    left_args = _vector_registers(widths, old_width)
-    right_args = _vector_registers(widths, new_width)
-    for index, (width, old_in_register, new_in_register) in enumerate(
-        zip(widths, left_args, right_args), start=1
+    left_args = _vector_registers(old, before, old_width, old_compiler)
+    right_args = _vector_registers(new, after, new_width, new_compiler)
+    for index, ((old_use, old_in_register), (new_use, new_in_register)) in enumerate(
+        zip(left_args, right_args), start=1
     ):
-        if width <= 16 or old_in_register == new_in_register:
+        if old_use != new_use:
+            break
+        if not old_use.wide_bytes or old_in_register == new_in_register:
             continue
-        register = f"{width * 8}-bit vector register"
+        register = f"{old_use.wide_bytes * 8}-bit vector register"
         old_arg = register if old_in_register else "stack"
         new_arg = register if new_in_register else "stack"
         return make_change(
