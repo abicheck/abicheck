@@ -53,6 +53,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from abicheck.compare.naming_conventions import TYPEDEF_VERSION_STAMP
+from abicheck.compare.surface_decl_scope import (
+    is_deprecation_message_change,
+    is_hidden_unexported_declaration,
+    is_unemitted_inline_instantiation,
+)
 from abicheck.compare.surface_delta import SurfaceDifference, entity_names
 from abicheck.compare.surface_names import (
     NameKey,
@@ -60,6 +65,11 @@ from abicheck.compare.surface_names import (
     keys_of,
     name_key,
     strip_return_type,
+)
+from abicheck.compare.surface_reparam import is_reparam_successor, reparam_signatures
+from abicheck.compare.surface_typedef_scope import (
+    is_bare_typedef_index_collision,
+    library_typedef_leaves,
 )
 from abicheck.demangle import demangle
 from abicheck.model.change_catalog.assembled import REGISTRY
@@ -109,6 +119,30 @@ SCOPE_REASONS: Mapping[str, str] = {
         "instantiating while the template is still declared; it is not a "
         "removed type (compare/template_instance_absence), and an export the "
         "binary lost has its own finding"
+    ),
+    "hidden_unexported_declaration": (
+        "a function or variable added or removed whose declaration the header "
+        "backend resolved to hidden visibility, with no export in the binary "
+        "and no public-contract evidence (an internal or dependency header's "
+        "declaration); the symbol detectors report neither side of it"
+    ),
+    "bare_typedef_index_collision": (
+        "an entry of a typedef index keyed by the bare alias name (typedefs, "
+        "typedef_origins) whose name no library typedef in the qualified "
+        "index changed: the bare key merges same-named aliases, most of them "
+        "standard-library member typedefs, so the entry moved with one of "
+        "those and no library alias changed"
+    ),
+    "inline_instantiation_not_emitted": (
+        "an inline, unexported instance of a template (a function template's "
+        "or a class template specialization's member) whose object code the "
+        "library stopped or started emitting; every consumer that uses it "
+        "emits its own copy, and the template is compared as a declaration"
+    ),
+    "deprecation_message_only": (
+        "a declaration deprecated on both sides whose deprecation message "
+        "text changed; the deprecation state the deprecation detectors read "
+        "is the same"
     ),
     "evidence_collection_changed": (
         "a header-extension fact is collected on one side only, with no "
@@ -179,6 +213,9 @@ KIND_FIELD_COVERAGE: Mapping[str, tuple[tuple[str, str], ...]] = {
     "runtime_floor_raised": (("binary", "elf.versions_required"),),
     "imported_symbol_added": (("binary", "elf.imports"),),
     "imported_symbol_removed": (("binary", "elf.imports"),),
+    "rpath_changed": (("binary", "elf.rpath"),),
+    "runpath_changed": (("binary", "elf.runpath"),),
+    "rpath_type_changed": (("binary", "elf.rpath"), ("binary", "elf.runpath")),
     # The batch finding names no entity; what it changes is every moved
     # record's qualified spelling.
     "inline_namespace_moved": (
@@ -557,6 +594,7 @@ def _scope_reason(
     nonpublic_types: Collection[str] | None = None,
     specialization_keys: frozenset[NameKey] = frozenset(),
     nonpublic_keys: frozenset[NameKey] = frozenset(),
+    qualified_typedef_leaves: frozenset[str] | None = None,
 ) -> str | None:
     if _is_weak_dependency_instantiation(
         diff, exclude_stdlib_namespaces=exclude_stdlib_namespaces
@@ -577,6 +615,12 @@ def _scope_reason(
         return "specialization_not_instantiated"
     if _is_unexported_member_of_nonpublic_record(diff, nonpublic_keys):
         return "outside_public_surface"
+    if is_hidden_unexported_declaration(diff):
+        return "hidden_unexported_declaration"
+    if is_unemitted_inline_instantiation(diff):
+        return "inline_instantiation_not_emitted"
+    if is_deprecation_message_change(diff):
+        return "deprecation_message_only"
     subject = scope_subject(diff)
     if subject is None:
         return None
@@ -597,6 +641,9 @@ def _scope_reason(
         and subject in nonpublic_types
     ):
         return "outside_public_surface"
+    entry = _typedef_map_entry(diff)
+    if is_bare_typedef_index_collision(entry, qualified_typedef_leaves):
+        return "bare_typedef_index_collision"
     return None
 
 
@@ -689,6 +736,21 @@ def classify_coverage(
     kinds = frozenset(_kind_value(c) for c in change_list)
     diff_list = list(differences)
     successors = _sentinel_successors(diff_list, change_list)
+    reparams = reparam_signatures(change_list)
+    # The bare index is judged against the qualified one only when the
+    # qualified index moved at all: a snapshot without it says nothing.
+    typedef_leaves = (
+        library_typedef_leaves(
+            _typedef_map_entry,
+            diff_list,
+            exclude_stdlib_namespaces=exclude_stdlib_namespaces,
+        )
+        if any(
+            (e := _typedef_map_entry(d)) is not None and e[0] == "typedefs_qualified"
+            for d in diff_list
+        )
+        else None
+    )
     out: list[Coverage] = []
     for diff in diff_list:
         entry = _typedef_map_entry(diff) if successors else None
@@ -696,6 +758,7 @@ def classify_coverage(
             entity_names(diff) & named
             or exact_only.intersection(diff.entity[2:])
             or (entry is not None and entry[1] in successors)
+            or is_reparam_successor(diff, reparams)
         ) or any(
             key_matches(k, named_keys)
             for k in (*entity_keys(diff), *_type_spelling_keys(diff))
@@ -715,6 +778,7 @@ def classify_coverage(
                 nonpublic_types=nonpublic_types,
                 specialization_keys=specialization_keys,
                 nonpublic_keys=nonpublic_keys,
+                qualified_typedef_leaves=typedef_leaves,
             )
             out.append(Coverage(diff, "scope" if reason else None, reason))
             continue
