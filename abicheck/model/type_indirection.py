@@ -52,6 +52,7 @@ from .castxml_spelling_artifacts import has_unresolved_component
 from .fundamental_type import CV_QUALIFIER_TOKENS, FUNDAMENTAL_KEYWORDS
 
 __all__ = [
+    "grouped_array_declarator",
     "IndirectionShape",
     "indirection_provably_differs",
     "indirection_shape",
@@ -190,3 +191,15 @@ def unresolved_pair_verdict(
     if pointer_depth:
         return pointer_depth_provably_differs(old, new)
     return indirection_provably_differs(old, new, decay_arrays=decay_arrays)
+
+
+_GROUPED_ARRAY = re.compile(r"\(\s*[*&][^()]*\)\s*(?:\[[^\[\]]*\]\s*)+$")
+
+
+def grouped_array_declarator(spelling: str | None) -> bool:
+    """Whether *spelling* names a pointer or reference to an array, spelled
+    with a grouped declarator (``char (*)[2]``, ``const int (&)[4][4]``).
+
+    A grouped *function* declarator (``void (*)(char *)``) is not one: its
+    parenthesized parameter list follows the group."""
+    return bool(spelling) and _GROUPED_ARRAY.search(spelling or "") is not None

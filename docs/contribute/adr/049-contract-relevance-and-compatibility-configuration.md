@@ -1141,3 +1141,107 @@ through a selected base (a member field, a free function). Closing those
 needs call evidence from function bodies, which the L2 path does not record.
 Owner: `extract/headers/clang/template_base_probe.py`,
 `policy/public_template_instantiations.py`.
+
+## Amendment (2026-12-12, decision): exports reached from public inline and template bodies
+
+The 2026-12-11 amendment left out internal exports that public inline bodies
+reach other than through a selected base. They break consumers the same way:
+a body written in a public header is compiled into every consumer that uses
+it, so each export the body calls, takes the address of or reads becomes an
+undefined reference in the consumer binary. Verified shapes (consumer built
+against v1, run against v2: `undefined symbol`), all of which `compare` read
+as exit 2 or 0 before this amendment:
+
+- a public class template's member calls a member of an exported
+  `detail::ops<T>` instantiation (`detail::ops<T>::apply(v, 1)`);
+- a public class template's member calls an exported instantiation of an
+  internal function template (`detail::apply<T>(v, 1)`);
+- a public constructor template calls a private member template whose
+  exported instantiation takes an internal argument type (oneDAL's
+  `homogen_table::init_impl<detail::default_host_policy, float>`).
+
+A *concrete* internal declaration a public header declares (an exported
+`detail::impl_foo(int)`, a `detail::helper` member, a `detail::counter`
+variable) was already a public root, because the internal-namespace seed veto
+applies to types only; this amendment does not change that.
+
+The `public` domain's roots now also include an export that meets all of the
+following:
+
+1. The snapshot carries the inline-reach fact (`AbiSnapshot.cxx_inline_reach`,
+   extension fact `abicheck.cxx_inline_reach`). The clang backend collects it
+   from the AST it already produced, with no further compiler run:
+   - *Roots* are the definitions written in a public header for a
+     declaration outside every internal namespace (inline functions, in-class
+     member definitions, function templates, members of class templates). A
+     definition's body includes a constructor's member initializers.
+   - A root's references are followed transitively through other definitions
+     written in any header, because a consumer compiles those too. A
+     definition no root reaches is not followed. Traversal follows
+     declaration identity (the first declaration of a redeclaration chain),
+     never a bare name, so a public overload does not pull in a same-named
+     overload defined in a private header.
+   - A reference is the compiler's own resolution where the AST records one
+     (declaration IDs of `DeclRefExpr`/`MemberExpr`, the candidate set of an
+     `UnresolvedLookupExpr`, a conversion function, the constructor and
+     destructor of a constructed class). A reference the language does not
+     odr-use (`nonOdrUseReason`, the operand of `sizeof`/`alignof`/
+     `noexcept`) creates no linkage dependency and is not recorded.
+   - Clang's JSON drops the qualifier of a dependent reference and the name
+     of an `UnresolvedMemberExpr`; for those the spelling is read from the
+     header at the recorded range and looked up from the enclosing scopes
+     outwards against the declarations of the same AST. A member called
+     through an explicit object is looked up in the object's record type. A
+     dependent operator expression, and a dependent call clang marks
+     `usesADL` (whether or not ordinary lookup also found candidates, which
+     are kept), adds the functions of the operands' library record
+     namespaces (argument-dependent lookup); a dependent operator also adds
+     the members of its left operand's record, never the right operand's. A
+     spelling that names none of these is recorded as
+     unresolved. A member access through an object whose type depends on a
+     template parameter (`v.size()`, `T& v`) names no library entity and is
+     not recorded.
+   - A reached target whose own declarations (its redeclaration chain, never
+     a same-named overload's) are all in toolchain or dependency headers is
+     dropped; one in the library's own tree (a public header's directory or a
+     public directory) is kept even under a system prefix such as
+     `/usr/include`. A header installed flat in a bare system directory
+     (`/usr/include/api.h`) does not make that directory the library's tree.
+   - A reached declaration the compiler gave a linkage name (a concrete
+     function, the selected overload, a function or variable template
+     specialization) is recorded by that name (`symbols`). One without a
+     linkage name (a template, a member of a class template) is recorded by
+     its family name (`reached`).
+2. The export is a reached declaration: its linkage name is recorded in
+   `symbols` (so an uncalled overload of a called function stays out), or
+   its family name (qualified, template arguments stripped, a constructor
+   read as `Class::Class`, an operator as Clang names it, `operator+`) is
+   recorded in `reached`. Every exported instantiation of a reached family
+   is admitted: which instantiation a dependent body selects is the
+   consumer's choice, and a library's explicit instantiations are the ones
+   it offers. Family matching reads Itanium names only; a linkage name
+   matches on any platform (on Mach-O, less the platform's extra leading
+   underscore).
+3. The binary exports the name.
+
+Out of contract, as before: an internal export that is not exported (no
+root), one referenced only from internal bodies no public body reaches, from
+bodies in non-public headers, or from out-of-line `.cpp` code, which no
+consumer compiles.
+
+Evidence. The castxml backend sees no function bodies, so it records no fact
+(`None`, never an empty set) and keeps its earlier answer. When such a side
+has an export the rule could have admitted (an internal-namespace entity or a
+template instantiation) outside the public surface, the run adds the scope
+note `inline-reach-not-collected`, lowers `surface_scope.confidence` to
+`reduced` and states the gap in `coverage_warnings`. A clang collection with
+unresolved references adds `inline-reach-partial` under the same condition.
+A snapshot saved without the fact keeps the earlier answer; a stored fact
+must carry all of its `reached`, `symbols` and `unresolved` fields, so a truncated value
+is refused rather than read as a complete, empty collection. An admitted
+export is public itself: reachability tagging marks its findings
+`direct_public_symbol`, so a broad suppression rule (unreachable-only by
+default) does not hide its break without `allow_public_break`. The rule reads
+stored facts only, so a live and a stored operand decide the same way, and it
+only adds roots. Owner: `extract/headers/clang/inline_reach.py`,
+`policy/inline_reach_exports.py`, `policy/public_template_instantiations.py`.

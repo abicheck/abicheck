@@ -117,6 +117,7 @@ L2_ONLY_KINDS: frozenset[str] = frozenset(
         "FIELD_LOST_CONST",
         "FIELD_LOST_MUTABLE",
         "FIELD_LOST_VOLATILE",
+        "FIELD_POINTEE_QUALIFIER_CHANGED",
         "FIELD_RENAMED",
         "FLEXIBLE_ARRAY_MEMBER_CHANGED",
         "FUNC_ADDED",

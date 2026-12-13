@@ -430,6 +430,9 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # case30); headers carry it too, but are not required.
     "field_became_const": "L1",
     "field_became_volatile": "L1",
+    # Pointee cv behind a field's pointer/reference: the field type spelling
+    # DWARF and headers both record.
+    "field_pointee_qualifier_changed": "L1",
     # Pointee const/volatile behind a parameter: the qualifier spelling the
     # header AST records (catalog case186). DWARF-only sides are declined.
     "param_pointee_qualifier_added": "L2",

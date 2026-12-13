@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING
 
 from .model.change_catalog.kinds import ChangeKind
 from .model.evidence_status import ReachabilityState
+from .policy.inline_reach_exports import inline_reached_exports
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -406,6 +407,10 @@ class MarkReachability:
         public_header_names = _public_header_names(old_snap) | _public_header_names(
             ctx.new
         )
+        inline_reached = {
+            **inline_reached_exports(old_snap),
+            **inline_reached_exports(ctx.new),
+        }
         # Codex review, fourth pass: this used to return early here when
         # nothing at all was found reachable (no point tagging
         # public_reachable/reachability_kind — they'd all stay at their
@@ -568,6 +573,15 @@ class MarkReachability:
             ):
                 c.public_reachable = True
                 c.reachability_kind = "direct_public_symbol"
+                c.reachability_state = ReachabilityState.PROVEN_REACHABLE
+                _cache_assessment(c)
+                continue
+            # ADR-049 2026-12-12: an export a public inline body reaches is in
+            # the public contract itself, so a broad rule may not hide it.
+            if (reaching_body := inline_reached.get(c.symbol)) is not None:
+                c.public_reachable = True
+                c.reachability_kind = "direct_public_symbol"
+                c.reachability_proof_path = f"{reaching_body} (public inline body)"
                 c.reachability_state = ReachabilityState.PROVEN_REACHABLE
                 _cache_assessment(c)
                 continue

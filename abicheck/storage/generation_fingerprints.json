@@ -92,7 +92,7 @@
       "abicheck/extract/fortran_record_layout.py": "2fdae2d5caaf3171f5d35c1f9818b158a7e1ff943d78b9d03d94539d83138422",
       "abicheck/extract/header_ast_backend.py": "35c7cf2b9bd46fa0979828280db91a8912d753b0ede27f271213160bd5131934",
       "abicheck/extract/header_ast_cache_producers.py": "28d19282988bcc63a25cf864f4845f7d33f763efc2bb3b659ecddd8bfc8811c2",
-      "abicheck/extract/header_ast_fields.py": "454cb79052dd5399b299d1989e8b50496a6a5be21c9f9f634b119664d3ea3a15",
+      "abicheck/extract/header_ast_fields.py": "b30873d6520b84f824f60fbdaed4b7cc8aa37f5d89c8a757cd23f8211ef951c6",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_binding.py": "f3f1c4c6a0a37c359c39342e97cc170485930c248afc5910e57e18024a7fa4bb",
       "abicheck/extract/header_exclusions.py": "254ca6e4ccf7366b9db516183d6814cb865c279845abe7d05051ac2f72bf0884",
@@ -185,6 +185,7 @@
       "abicheck/extract/headers/clang/friend_template_grants.py": "9a7db79eecdeb1e566d8b4a018d998f3508d7fbcb7c591e5832d5a7c25d3cf22",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
       "abicheck/extract/headers/clang/functions.py": "4ae8cf1371c91cd7660974fe1305e93c30ade3fc14f359660f5dbf08d8174694",
+      "abicheck/extract/headers/clang/inline_reach.py": "81d77058fa3d9906f3d93b9380312d75fc2113cfb4a840b6eebe7d10d3e1a912",
       "abicheck/extract/headers/clang/inline_semantics.py": "faab5c2149830789d7cc75d9ebf677f8cd1df4b9106457a828d776b442311a33",
       "abicheck/extract/headers/clang/instantiated_bases.py": "47c51037eb56914f9e61d881c0d8795b51e386d6c55f006922a6ffd1ef0e1277",
       "abicheck/extract/headers/clang/integer_literal_value.py": "83dc5fa11b58dd48fc3413ddfb67f817a00187a44fe2126f7de603b60791cf8b",
@@ -247,7 +248,7 @@
       "abicheck/extract/headers/gcc/gcc_facts.cc": "8d9557dbb01bb3b45f001889ebce63f43017b8576d1bf90703c646b5e770a246",
       "abicheck/extract/headers/gcc/projection.py": "fcd61d05bc4d7eb546d2b1d4b4238e7a736c94c576454e30e4a1dad22f9a5031",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
-      "abicheck/extract/headers/manifest.py": "1ad72595cd53f1dc80b53a58a2aeca05c06d5c6ef3494090f2c8ea3d7136e062",
+      "abicheck/extract/headers/manifest.py": "53a9d400d8eb2e6a7ca5ca37250c08f78e5ca37c058807e0677f9f63ebd37784",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/pack_index_returns.py": "388e29a08124cd1dc77a8cebb032dd0ce0f9f473f9ba5b062fa5fbd3085935b0",
       "abicheck/extract/headers/preprocessor_branches.py": "d3a409d126b0dd1b19a634d4aad25660d372dad931b310cfbaaefc9d769b244d",
@@ -338,10 +339,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "79ef2b3e2b639b8d45c05c106a0832c338581c7dd8a89f692a773721d62e806b",
+    "fingerprint": "ce0fc47d3e5838ba88d878fa0fb17353c0f44d1153c05e8d7243402f37ec972a",
     "generation": 149,
     "pending_release": true,
-    "reason": "castxml C->C++ retry also fires on a missing C++ std header; only turns a previously failing parse into a parse"
+    "reason": "Decode and validate CodeView LF_INDEX continuations, prevent inferred include paths from shadowing system headers, recognize package-shipped include roots, and use compiler-observed CastXML record layout with conservative GCC-sensitive size estimates; a release tarball's include/ (when it holds headers) is discovered as an additive header tree and -I root ahead of shared include paths; clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment; castxml C->C++ retry also fires on a missing C++ std header; only turns a previously failing parse into a parse"
   },
   "resolver": {
     "files": {
@@ -355,7 +356,7 @@
       "abicheck/model/fundamental_type.py": "c97bb2038bafedf3f21e5819df1d8e1be5bf97adbbb0fca5a16f49287b0aec0a",
       "abicheck/model/type_spelling_resolve.py": "88cdf4eb73070a87e1b806ac1629e58375caca113e9ef7e07331d6ac0e018974",
       "abicheck/policy/use_case_reachability.py": "e21d1b32773ce42e458ec8dfe34d86c3a5c48732a829b4e985ec739cae594bc1",
-      "abicheck/post_processing_reachability.py": "72834fb3631babdfa165a2d894c713d659c67db98646b4c0cef4dca108e1396b",
+      "abicheck/post_processing_reachability.py": "b19dfdf1d77e7bd3b5ae08e57243f57d329dbd3ee290bc778962d754cc96a0aa",
       "abicheck/storage/native_identity_aliases.py": "061e634659b371f1688cfcd4845fdcbe6147b9c2cfddaa4285dd34c757ca80ef",
       "abicheck/type_reachability.py": "1fe18d38eef5ebed444a3aac59247f72bbef677755652be333cb631dceaeb0c2",
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
@@ -363,9 +364,10 @@
       "abicheck/workflows/compare/resolve.py": "12f83b5ca7d61074267a3760865886bba9c9d2dad3cee3bc554914d982690685",
       "abicheck/workflows/elf_dependency_resolver.py": "69cdd9d8129410f824768fdc67ab14b2836761552fe300b63ebb0e290ee3a0b5"
     },
-    "fingerprint": "b9e0b08bf6f4c4a8904d62275c046192b1c35dc26653a5b84b765b57e7330e8d",
+    "fingerprint": "72bc97ee5d5478547ffacf0fb2e58551e89bd47861aada5374b9266696d9698c",
     "generation": 9,
-    "reason": "Re-record after merging main into PR #2288."
+    "pending_release": true,
+    "reason": "clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment"
   },
   "source": {
     "files": {
@@ -430,6 +432,7 @@
     },
     "fingerprint": "410768dab323486113bf806530858b4b8eedf2f48f07cba2a76ce0551063c4d4",
     "generation": 25,
-    "reason": "Merge main's source generation 24; the PR's unnamed-type location step becomes 25."
+    "pending_release": true,
+    "reason": "clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment"
   }
 }

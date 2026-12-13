@@ -714,6 +714,8 @@ def merge_snapshots(castxml_snap: AbiSnapshot, clang_snap: AbiSnapshot) -> AbiSn
         cxx_template_defaults=clang_snap.cxx_template_defaults,
         class_template_min_args=clang_snap.class_template_min_args,
         class_template_defined=clang_snap.class_template_defined,
+        # Only clang sees function bodies.
+        cxx_inline_reach=clang_snap.cxx_inline_reach,
         ast_producer="hybrid",
         ast_toolchain={
             **{

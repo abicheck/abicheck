@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (473 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (474 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -120,6 +120,7 @@ One row per `ChangeKind` (473 total). Columns fuse the verdict partition (`check
 | `field_lost_const` | quality | `COMPATIBLE` | `warning` | unspecified | `field_lost_const` | — |
 | `field_lost_mutable` | api_break | `API_BREAK` | `warning` | unspecified | `field_lost_mutable` | — |
 | `field_lost_volatile` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `field_lost_volatile` | — |
+| `field_pointee_qualifier_changed` | api_break | `API_BREAK` | `warning` | L1 | `field_pointee_qualifier_changed` | — |
 | `field_renamed` | api_break | `API_BREAK` | `warning` | L1 | `field_renamed` | [case35](examples/case35_field_rename.md) |
 | `flexible_array_member_changed` | quality | `COMPATIBLE` | `warning` | L1 | `flexible_array_member_changed` | [case70](examples/case70_flexible_array_member_changed.md) |
 | `float_abi_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `float_abi_changed` | — |

@@ -30,6 +30,7 @@ from ..model.identity import (
     Namespace,
     Record,
 )
+from ..model.inline_reach import InlineReach
 from ..model.member_kind import MemberKind
 from ..model.semantic_ir import SemanticIR
 from ..model.vocabulary import (
@@ -53,6 +54,7 @@ _CACHE_BACKEND = "header-observation-v3"
 # A fixed registry keeps cache reads data-only. Every unknown shape is a miss.
 _RECORDS = (
     AbiFundamental,
+    InlineReach,
     Anonymous,
     CxxFileEvidence,
     EntityId,
@@ -166,6 +168,9 @@ def _decode(value: Any) -> Any:
             name, members = data
             cls = _RECORD_NAMES[name]
             values = dict(zip(_RECORD_FIELDS[cls], map(_decode, members), strict=True))
+            if cls is InlineReach:
+                # Validated like the stored fact, so a malformed entry misses.
+                return InlineReach.from_json(values)
             return cls(**values)
         case _:
             raise ValueError("unknown header observation tag")
@@ -218,6 +223,11 @@ def _decode_observation(payload: Any) -> HeaderAstFields:
             )
         ):
             raise ValueError(f"malformed declaration metadata: {name}")
+    # Checked where the slot is assigned: a list or map that bypassed the
+    # record decoder must miss, not reach policy.
+    reach = decoded["cxx_inline_reach"]
+    if reach is not None and not isinstance(reach, InlineReach):
+        raise TypeError("malformed inline-reach observation")
     ir, _ = semantic_ir_from_document(payload["ir"])
     return HeaderAstFields(
         semantic_ir=ir if ir is not None else SemanticIR(), **decoded
