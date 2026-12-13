@@ -574,8 +574,47 @@ def test_artifact_of_another_commit_never_makes_it_wait(tmp_path: Path) -> None:
         wait=600,
         base_sha=before,
     )
-    assert fields["outcome"] == "untrusted_source"
+    # B's build says nothing about A: the workflow never ran for A.
+    assert fields["outcome"] == "base_not_snapshotted"
+    assert f"did not run for `main@{before[:7]}`" in fields["message"]
     assert int((tmp_path / "data" / "polls").read_text()) == 1
+
+
+_OTHER = "c" * 40
+
+
+def _outcome_without_jobs(artifacts: list[Any], runs: list[Any]) -> DeltaOutcome:
+    return resolve_snapshot(
+        artifacts,
+        runs,
+        SnapshotExpectation("o/r", _WF, "main", _BASE, _NAME),
+        accept_in_progress=True,
+    ).outcome
+
+
+@pytest.mark.parametrize(
+    ("artifacts", "runs", "expected"),
+    [
+        # no run for A; only another commit's build (sha case-insensitive)
+        ([_art_at(9, 90, _OTHER)], [], DeltaOutcome.BASE_NOT_SNAPSHOTTED),
+        ([_art_at(9, 90, _OTHER.upper())], [], DeltaOutcome.BASE_NOT_SNAPSHOTTED),
+        (
+            [_art_at(9, 90, _OTHER), _art_at(7, 70, "d" * 40)],
+            [],
+            DeltaOutcome.BASE_NOT_SNAPSHOTTED,
+        ),
+        # trusted run for A published, only B's archive listed
+        ([_art_at(9, 90, _OTHER)], [_p(80)], DeltaOutcome.SNAPSHOT_MISSING),
+        # A's sha from an unconfirmed run, or no head_sha at all: refused
+        ([_art_at(9, 90, _BASE)], [], DeltaOutcome.UNTRUSTED_SOURCE),
+        ([_art(9, 90)], [], DeltaOutcome.UNTRUSTED_SOURCE),
+        ([_art_at(9, 90, _OTHER), _art(8, 85)], [], DeltaOutcome.UNTRUSTED_SOURCE),
+    ],
+)
+def test_unlisted_producer_is_judged_by_its_commit(
+    artifacts: list[Any], runs: list[Any], expected: DeltaOutcome
+) -> None:
+    assert _outcome_without_jobs(artifacts, runs) == expected
 
 
 @pytest.mark.parametrize(

@@ -907,6 +907,9 @@ for _key, _ids in (
             "action.supplied_code_runs_before_the_gate",
             # A stale report at a destination read as this run's result.
             "tooling.host_tool_output_trusted_by_its_shape",
+            # Another commit's same-named build judged as an untrusted
+            # producer of the base instead of as no build of the base.
+            "action.other_commit_artifact_read_as_untrusted_base",
         ),
     ),
     (
