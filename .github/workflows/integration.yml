@@ -195,6 +195,7 @@ jobs:
         timeout-minutes: 125
         env:
           COVERAGE_FILE: .coverage-c-abi-linux
+          COVERAGE_CORE: sysmon
           C_ABI_WITNESS_DIR: ${{ runner.temp }}/c-abi-linux
         run: |
           PYTEST_ADDOPTS="-n 4 --dist worksteal --cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-c-abi-linux.xml --basetemp \"$C_ABI_WITNESS_DIR\"" \

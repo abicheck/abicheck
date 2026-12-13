@@ -92,7 +92,7 @@
       "abicheck/extract/fortran_module.py": "9062308434b06597046f7ea3e31badde5267ca76350d97d31412116dd6e3f346",
       "abicheck/extract/fortran_record_layout.py": "2fdae2d5caaf3171f5d35c1f9818b158a7e1ff943d78b9d03d94539d83138422",
       "abicheck/extract/header_ast_backend.py": "35c7cf2b9bd46fa0979828280db91a8912d753b0ede27f271213160bd5131934",
-      "abicheck/extract/header_ast_cache_producers.py": "28d19282988bcc63a25cf864f4845f7d33f763efc2bb3b659ecddd8bfc8811c2",
+      "abicheck/extract/header_ast_cache_producers.py": "511d23b9f51526638f7b845d65af7cb44f6cdc1b8adefafffea0503f89e0149d",
       "abicheck/extract/header_ast_fields.py": "454cb79052dd5399b299d1989e8b50496a6a5be21c9f9f634b119664d3ea3a15",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_binding.py": "f3f1c4c6a0a37c359c39342e97cc170485930c248afc5910e57e18024a7fa4bb",
@@ -344,7 +344,7 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "49bd5e9512b159fcb7a0018ac388e23795f0efcea4a0adc06b6845b52d9fd994",
+    "fingerprint": "63491f6dec8d4c7165121e22a3cb1ed618e10ccdb7975313ba05ac40ce6f959d",
     "generation": 149,
     "pending_release": true,
     "reason": "Native Linux x86-64 C layout capture, compiler calling conventions and loader-visible alias evidence"

@@ -12,6 +12,7 @@ from ..model.callback_noexcept import (
     direct_member_pointer_qualifiers,
 )
 from ..model.cc_attributes import GCC_C_CALL_ABI_PREFIX
+from ..model.fact import replace_with_fact_sync
 from ..name_classification import canonicalize_type_name
 from . import export_transition as _export_transition
 from .c_union_arguments import union_argument_transport_change
@@ -64,8 +65,8 @@ def _contextual_gcc_calling_abi(
     before = set(old.contract_attributes) - _X86_64_CALL_ABIS
     after = set(new.contract_attributes) - _X86_64_CALL_ABIS
     return (
-        replace(old, contract_attributes=tuple(sorted((*before, left)))),
-        replace(new, contract_attributes=tuple(sorted((*after, right)))),
+        replace_with_fact_sync(old, contract_attributes=tuple(sorted((*before, left)))),
+        replace_with_fact_sync(new, contract_attributes=tuple(sorted((*after, right)))),
     )
 
 
