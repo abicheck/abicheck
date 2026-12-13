@@ -487,6 +487,7 @@ def _integer_argument_width(width: int, changed: bool, control: bool) -> Probe:
         declaration + " { return value < 0 ? 17 : 29; }\n",
         client=frozen_register_client((f"movabsq $0x{(1 << width) - 1:x}, %rdi",), ()),
         ir_check=("entry", rf"^define [^\n]*@entry\(i{effective_width}\b", True),
+        witness_declaration="",
     )
 
 
