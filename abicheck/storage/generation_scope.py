@@ -178,6 +178,13 @@ SOURCE_TIER_FILES: tuple[str, ...] = (
 #: Resolver-named modules that do not decide resolver semantics, each with the
 #: reason a reviewer can check against the file.
 RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
+    "abicheck/compare/elf_storage_aliases.py": (
+        "compares recorded ELF object-alias groups; derives no snapshot fact or graph"
+    ),
+    "abicheck/storage/elf_object_alias_fact.py": (
+        "wire codec for ELF object-alias groups the extractor already recorded; "
+        "resolves nothing"
+    ),
     "abicheck/buildsource/export_resolution.py": (
         "compare-time accounting of exports against the contract already "
         "resolved; derives no snapshot fact or graph"

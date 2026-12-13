@@ -267,7 +267,11 @@ def _plain_char_probe(
         return None, sycl_rejected, None
     macros = frozenset(proc.stdout.splitlines())
     return (
-        "#define __CHAR_UNSIGNED__ 1" in macros,
+        any(
+            line == "#define __CHAR_UNSIGNED__"
+            or line.startswith("#define __CHAR_UNSIGNED__ ")
+            for line in macros
+        ),
         False,
         sysv_long_double_from_macros(macros),
     )

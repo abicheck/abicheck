@@ -275,13 +275,15 @@ class _Index:
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self._fields: dict[int, dict[str, TypeField]] = {}
         self._typedefs: dict[int, dict[str, str | None]] = {}
-        self._sysv_amd64 = abi_of(old) == abi_of(new) == SYSV_AMD64
+        self._sysv_amd64: bool | None = None
         self._old = old
         self._new = new
         self._spelling_indexes: dict[int, TypedefSpellingIndex] = {}
 
     @property
     def sysv_amd64(self) -> bool:
+        if self._sysv_amd64 is None:
+            self._sysv_amd64 = abi_of(self._old) == abi_of(self._new) == SYSV_AMD64
         return self._sysv_amd64
 
     def _decimal_value(
@@ -291,7 +293,7 @@ class _Index:
         # decimal and binary formats. Repair only an explicitly resolved
         # decimal spelling with the expected storage width.
         if (
-            not self._sysv_amd64
+            not self.sysv_amd64
             or snap.ast_producer != "gcc-experimental"
             or snap.language_profile != "c"
             or not spelling
@@ -323,7 +325,7 @@ class _Index:
         return _values_equal(
             self._decimal_value(self._old, comparison.old_value, old_spelling),
             self._decimal_value(self._new, comparison.new_value, new_spelling),
-            sysv_amd64=self._sysv_amd64,
+            sysv_amd64=self.sysv_amd64,
         )
 
     def field(self, record: RecordType, field_name: str) -> TypeField | None:

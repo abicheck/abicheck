@@ -468,6 +468,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "sycl_plugin_search_path_changed",
         "sycl_runtime_version_changed",
         "symbol_binding_became_unique",
+        "exported_object_alias_changed",
         "symbol_binding_changed",
         "symbol_binding_lost_unique",
         "symbol_binding_strengthened",

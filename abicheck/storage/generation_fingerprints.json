@@ -21,7 +21,7 @@
       "abicheck/extract/binary_format.py": "8e52ae9369fd96416daaf8ff612d733343141679f1d1b2a5711fba3935ef9653",
       "abicheck/extract/binary_identity.py": "6e4f7c0e55443ab906c75d67b5ca11629e2e6fcd59ea0f28976b8eb6651a392b",
       "abicheck/extract/build_mode_capture.py": "3240d14ece169053c94b532f1a15c23fb70f3b7d02f09af8080a57260d06e3be",
-      "abicheck/extract/builtin_abi.py": "12a5cad7edf02098306aabf11241a2bbe617ed8499b5b4e6f51e436f01b60481",
+      "abicheck/extract/builtin_abi.py": "8c97b1c1943157d60802b4cd47328f53cb9145e656dad3e244ecb2506e2159ee",
       "abicheck/extract/cache_dep_manifest.py": "22293d4f231056252fa5792347eed2a5b9d68eb76be576d54bee066e56e6758a",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
       "abicheck/extract/cache_header_scan.py": "04fc927afed680495c7f8112c230cf4f5d93966dd398a7472533648657eff994",
@@ -345,10 +345,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "be339b10c557b3157155d36287c3c6d66efa0aed6bd957510cecedbfb52b0ecd",
+    "fingerprint": "c9ca8b5caff26b5ce4419f0231be70ab9e12aabcaf447248dde9e7729b68b5ca",
     "generation": 149,
     "pending_release": true,
-    "reason": "Native Linux x86-64 C layout capture, compiler calling conventions and loader-visible alias evidence"
+    "reason": "plain-char probe accepts a value-less __CHAR_UNSIGNED__ definition again; real GCC/Clang output reads the same"
   },
   "resolver": {
     "files": {
@@ -368,12 +368,12 @@
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
       "abicheck/workflows/compare/resolve.py": "12f83b5ca7d61074267a3760865886bba9c9d2dad3cee3bc554914d982690685",
-      "abicheck/workflows/elf_dependency_resolver.py": "69cdd9d8129410f824768fdc67ab14b2836761552fe300b63ebb0e290ee3a0b5"
+      "abicheck/workflows/elf_dependency_resolver.py": "14830b4261bc76726bc74df071198ff3bb6a95f0a8479ac1f7535d6601171ee7"
     },
-    "fingerprint": "72bc97ee5d5478547ffacf0fb2e58551e89bd47861aada5374b9266696d9698c",
+    "fingerprint": "7ed1d5c78d9561028268edf68a288a72415b4e35c02392d24c8a0f933fa77e07",
     "generation": 9,
     "pending_release": true,
-    "reason": "clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment"
+    "reason": "ELF dependency resolution now resolves runtime DT_NEEDED entries for SysV AMD64 (runtime_needed_unresolved)"
   },
   "source": {
     "files": {
@@ -432,13 +432,13 @@
       "abicheck/buildsource/template_graph_value_decls.py": "d50b5cd979744d4ecb4ae2ad859faf99689d6af50d0e0d0a24d867f99a83931c",
       "abicheck/buildsource/type_graph.py": "7f9b20e7762f67eeedd598989d0cfd7abce20763526cf2246b5d9068083985d9",
       "abicheck/buildsource/type_graph_index.py": "c4e0f9493fe1da27d1da1fe13fdaa638c258c5c88942927058b00af407d60369",
-      "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342",
+      "abicheck/buildsource/type_graph_names.py": "88b43c48aee20b2d4105071656bc70980d3444945de0af554a4057d022be702c",
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "410768dab323486113bf806530858b4b8eedf2f48f07cba2a76ce0551063c4d4",
+    "fingerprint": "bec4c08f09ae8477a45d4b17b844358e148e0605b96ecbe267a108121c7b92eb",
     "generation": 25,
     "pending_release": true,
-    "reason": "clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment"
+    "reason": "type-graph names spell C flexible callback renames for the L2 C ABI checks"
   }
 }

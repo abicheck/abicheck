@@ -876,7 +876,7 @@ class TestFromHeadersProvenance:
         meta = MagicMock(exports=[MagicMock(name="Foo", ordinal=1)])
         with (
             patch.object(_pe, "parse_pe_metadata", return_value=meta),
-            patch.object(castxml_backend, "castxml_dump", return_value=object()),
+            patch.object(castxml_backend, "castxml_dump", return_value=Element("C")),
             patch.object(
                 castxml_backend, "_CastxmlParser", return_value=self._mock_parser()
             ),
@@ -910,7 +910,7 @@ class TestFromHeadersProvenance:
         meta = MagicMock(exports=[])
         with (
             patch.object(_macho, "parse_macho_metadata", return_value=meta),
-            patch.object(castxml_backend, "castxml_dump", return_value=object()),
+            patch.object(castxml_backend, "castxml_dump", return_value=Element("C")),
             patch.object(
                 castxml_backend, "_CastxmlParser", return_value=self._mock_parser()
             ),
@@ -1047,7 +1047,7 @@ class TestFromHeadersProvenance:
                 "_resolve_debug_metadata",
                 return_value=(DwarfMetadata(), AdvancedDwarfMetadata()),
             ),
-            patch.object(castxml_backend, "castxml_dump", return_value=object()),
+            patch.object(castxml_backend, "castxml_dump", return_value=Element("C")),
             patch.object(
                 castxml_backend, "_CastxmlParser", return_value=self._mock_parser()
             ),

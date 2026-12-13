@@ -259,7 +259,9 @@ _SIGNATURE = re.compile(r"^define .*?(\{[^}]+\}|i\d+|void) @echo_(\w+)\((.*)\)",
 _IR_TYPE = re.compile(r"ptr|i\d+")
 
 
-def _expected_call(record: Record, layout: Layout) -> tuple[str, list[str], bool]:
+def _expected_call(
+    record: Record, layout: Layout, microsoft: bool
+) -> tuple[str, list[str], bool]:
     misaligned = any(
         layout.offsets[m.name] % BASE_BITS[m.ctype]
         for m in record.members
@@ -270,9 +272,31 @@ def _expected_call(record: Record, layout: Layout) -> tuple[str, list[str], bool
     if layout.size <= 64:
         direct = f"i{layout.size}"
         return direct, [direct], False
-    # All fixture members are integer-class. The larger records end with a
-    # single byte in their second SysV eightbyte.
-    return "{ i64, i8 }", ["i64", "i8"], False
+    if layout.size > 128:
+        # SysV passes an aggregate larger than two eightbytes in memory.
+        return "void", ["ptr", "ptr"], True
+    # All fixture members are integer-class: two INTEGER eightbytes. Clang
+    # narrows each to the bits that can hold user data. Only a Microsoft
+    # bit-field unit ends at its declared type's width; a SysV access unit
+    # reaches the next barrier, so the first eightbyte stays i64.
+    spans = [
+        (layout.offsets[m.name], m.width or BASE_BITS[m.ctype], m.width is not None)
+        for m in record.members
+        if m.name is not None
+    ]
+    low = (
+        "i64"
+        if not microsoft or any(o < 64 and o + w > 32 for o, w, _ in spans)
+        else "i32"
+    )
+    high_members = [(o, w, bit) for o, w, bit in spans if o >= 64]
+    if len(high_members) == 1 and not high_members[0][2]:
+        # A lone scalar member: its own IR type.
+        high = f"i{high_members[0][1]}"
+    else:
+        # Bit-field storage: an integer that fits the rest of the record.
+        high = f"i{min(-(-(layout.size - 64) // 8), 8) * 8}"
+    return f"{{ {low}, {high} }}", [low, high], False
 
 
 def observe_calls(driver: str, work: Path, profile: Profile) -> dict[str, Any]:
@@ -293,7 +317,8 @@ def observe_calls(driver: str, work: Path, profile: Profile) -> dict[str, Any]:
         signatures[name] = (ret, arguments, indirect)
     layouts = profile.layouts()
     expected = {
-        record.name: _expected_call(record, layouts[record.name]) for record in RECORDS
+        record.name: _expected_call(record, layouts[record.name], profile.microsoft)
+        for record in RECORDS
     }
     if signatures != expected:
         raise ValueError(

@@ -12,6 +12,16 @@ from ..model.elf_facts import ElfMetadata
 from ..model.fact import Fact
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
+__all__ = [
+    "ELF_OBJECT_ALIAS_GROUPS",
+    "ELF_STORAGE_ALIAS_FACTS",
+    "ELF_TLS_ALIAS_GROUPS",
+    "ELF_VERSIONED_OBJECT_ALIAS_GROUPS",
+    "ELF_WEAK_OBJECT_ALIAS_GROUPS",
+    "apply_elf_storage_alias_facts",
+    "sync_elf_storage_alias_facts",
+]
+
 
 def _object_aliases(value: Any) -> tuple[tuple[str, ...], ...]:
     if not isinstance(value, (tuple, list)):

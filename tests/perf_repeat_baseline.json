@@ -10,7 +10,7 @@
     "abicheck/buildsource/source_inputs.py(SourceInputSet.sufficient)": 56,
     "abicheck/buildsource/source_inputs.py(SourceReadLicence.to_dict)": 14,
     "abicheck/comparability_profile.py(_toolchain_identity_status)": 14,
-    "abicheck/compare/call_axis_shadow.py(abi_of)": 38,
+    "abicheck/compare/call_axis_shadow.py(abi_of)": 19,
     "abicheck/compare/call_interface.py(_convention)": 191,
     "abicheck/compare/call_interface.py(_unknown)": 93,
     "abicheck/compare/debug_function_surface.py(is_stripped_symbols_only)": 28,
@@ -327,5 +327,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 230737
+  "total": 230718
 }
