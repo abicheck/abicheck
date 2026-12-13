@@ -120,7 +120,27 @@ class ExportProbe:
     cxx: bool = False
 
 
-Probe = SizeProbe | ValueProbe | MangleProbe | ExportProbe
+@dataclass(frozen=True)
+class ConsumerProbe:
+    """A consumer built against the default library, then run against the
+    library rebuilt with *flags*.
+
+    The library (``libprobe.so``, C) builds *source* with ``probe.h``
+    (*header*) on the include path; the consumer includes only ``probe.h``
+    and calls what it declares. The observation records whether the library
+    exports *marker* and whether the consumer, linked against the default
+    build, still loads and prints *expect* when run against the rebuilt one."""
+
+    id: str
+    flags: tuple[str, ...]
+    header: str
+    source: str
+    consumer: str
+    marker: str
+    expect: str
+
+
+Probe = SizeProbe | ValueProbe | MangleProbe | ExportProbe | ConsumerProbe
 
 #: libstdc++ templates probed under ``-D_GLIBCXX_DEBUG``, with the header
 #: and a spelling of one specialization. ``string`` and ``array`` are probed
@@ -203,6 +223,19 @@ PROBES: tuple[Probe, ...] = (
         "typedef int v4si __attribute__((vector_size(16)));\nvoid probe(v4si) {}\n",
         "U8__vector",
     ),
+    ConsumerProbe(
+        "hide-undeclared-exports",
+        ("-fvisibility=hidden",),
+        '#define PROBE_API __attribute__((visibility("default")))\n'
+        "PROBE_API int probe_api(void);\n",
+        '#include "probe.h"\n'
+        "int probe_detail(void) { return 41; }\n"
+        "int probe_api(void) { return probe_detail() + 1; }\n",
+        '#include <stdio.h>\n#include "probe.h"\n'
+        'int main(void) { printf("%d", probe_api()); return 0; }\n',
+        "probe_detail",
+        "42",
+    ),
     ValueProbe(
         "funsigned-char",
         ("-funsigned-char",),
@@ -268,6 +301,41 @@ def _exports(cc: str, probe: ExportProbe, flags: tuple[str, ...], work: Path) ->
     return any(line.split()[-1] == probe.marker for line in out.splitlines())
 
 
+def _consumer(
+    cc: str, probe: ConsumerProbe, flags: tuple[str, ...], work: Path
+) -> dict[str, bool]:
+    (work / "probe.h").write_text(probe.header, encoding="utf-8")
+    (work / "probe.c").write_text(probe.source, encoding="utf-8")
+    (work / "consumer.c").write_text(probe.consumer, encoding="utf-8")
+    built = {}
+    for name, extra in (("base", ()), ("new", flags)):
+        (work / name).mkdir(exist_ok=True)
+        lib = work / name / "libprobe.so"
+        soname = "-Wl,-soname,libprobe.so"
+        _run(
+            [cc, *extra, "-shared", "-fPIC", soname, "-I.", "-o", str(lib), "probe.c"],
+            work,
+        )
+        built[name] = lib
+    exe = work / "consumer"
+    _run([cc, "-I.", "-o", str(exe), "consumer.c", "-Lbase", "-lprobe"], work)
+    out = _run(["nm", "-D", "--defined-only", str(built["new"])], work)
+    run = subprocess.run(
+        [str(exe)],
+        cwd=work,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env={**os.environ, "LD_LIBRARY_PATH": str(work / "new")},
+    )
+    return {
+        "exports_marker": any(
+            line.split()[-1] == probe.marker for line in out.splitlines()
+        ),
+        "consumer_runs": run.returncode == 0 and run.stdout == probe.expect,
+    }
+
+
 def _measure(
     compiler: Compiler, probe: Probe, flags: tuple[str, ...], work: Path
 ) -> object:
@@ -278,6 +346,8 @@ def _measure(
         return _value(cc, probe, flags, work)
     if isinstance(probe, ExportProbe):
         return _exports(cxx if probe.cxx else cc, probe, flags, work)
+    if isinstance(probe, ConsumerProbe):
+        return _consumer(cc, probe, flags, work)
     return _symbols(cxx, probe, flags, work)
 
 

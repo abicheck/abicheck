@@ -111,7 +111,7 @@
       "abicheck/extract/headers/backend_registry.py": "5223cf34abe3322c36cf70d9381f22a8c079408aca80a1559b82f7d007c7cccb",
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "709d10b2219dce625ef3237b15483c8ce3a1b8bc5da5e12e1112a90482840a29",
-      "abicheck/extract/headers/castxml/backend.py": "42f5b8557d9865ec75172a4d96a8ef962fe712f9a731a869452abfa657291873",
+      "abicheck/extract/headers/castxml/backend.py": "ee1350768813d7b9bdc57ee454f1eb5886d99be8cd8117e9cd0a5a0bf9f4f3d0",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
@@ -140,7 +140,7 @@
       "abicheck/extract/headers/castxml/pack_index_parameters.py": "a9c3b0ab2669a5e1334b452ff6c820cf2317c0142c69c50ade2a361e241f0116",
       "abicheck/extract/headers/castxml/policy.py": "b27a307ee46d795782c19935581f69cda9f092e89225e2a2582043147967daa5",
       "abicheck/extract/headers/castxml/preprocessed_text.py": "a682017a07e4a6fcd7e7a3e6f4956e071959e6aec586bf617d0694ba89ccc164",
-      "abicheck/extract/headers/castxml/probe.py": "c9e8cdf4d4e20a6bf715dfd25fae75eccf17609f0282c19adcdce9371131a181",
+      "abicheck/extract/headers/castxml/probe.py": "c07f76aa77445ba5fec0f11fcb4b2af04826f1b9ebee89de95980be0a6ab7766",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
       "abicheck/extract/headers/castxml/records.py": "bd7dbcf953d6a58ae041c31bfd3e92ceeb11d407a9bb54128b2e93180364965e",
       "abicheck/extract/headers/castxml/return_by_value.py": "abc15501dad2277d55fd93cfd763b8fb39a4a53941a9a9869bf6e16e0a0876b6",
@@ -345,10 +345,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "c9ca8b5caff26b5ce4419f0231be70ab9e12aabcaf447248dde9e7729b68b5ca",
+    "fingerprint": "655a6e42ec44dc9c7cfc1d01e1f5a002cc08533ae8e8f83dd755e3a8a4a2677b",
     "generation": 149,
     "pending_release": true,
-    "reason": "plain-char probe accepts a value-less __CHAR_UNSIGNED__ definition again; real GCC/Clang output reads the same"
+    "reason": "Linux x86-64 C ABI L2 coverage (merged with main's pending extractor changes)"
   },
   "resolver": {
     "files": {
@@ -368,12 +368,12 @@
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
       "abicheck/workflows/compare/resolve.py": "12f83b5ca7d61074267a3760865886bba9c9d2dad3cee3bc554914d982690685",
-      "abicheck/workflows/elf_dependency_resolver.py": "14830b4261bc76726bc74df071198ff3bb6a95f0a8479ac1f7535d6601171ee7"
+      "abicheck/workflows/elf_dependency_resolver.py": "69cdd9d8129410f824768fdc67ab14b2836761552fe300b63ebb0e290ee3a0b5"
     },
-    "fingerprint": "7ed1d5c78d9561028268edf68a288a72415b4e35c02392d24c8a0f933fa77e07",
+    "fingerprint": "72bc97ee5d5478547ffacf0fb2e58551e89bd47861aada5374b9266696d9698c",
     "generation": 9,
     "pending_release": true,
-    "reason": "ELF dependency resolution now resolves runtime DT_NEEDED entries for SysV AMD64 (runtime_needed_unresolved)"
+    "reason": "clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment"
   },
   "source": {
     "files": {
@@ -432,13 +432,13 @@
       "abicheck/buildsource/template_graph_value_decls.py": "d50b5cd979744d4ecb4ae2ad859faf99689d6af50d0e0d0a24d867f99a83931c",
       "abicheck/buildsource/type_graph.py": "7f9b20e7762f67eeedd598989d0cfd7abce20763526cf2246b5d9068083985d9",
       "abicheck/buildsource/type_graph_index.py": "c4e0f9493fe1da27d1da1fe13fdaa638c258c5c88942927058b00af407d60369",
-      "abicheck/buildsource/type_graph_names.py": "88b43c48aee20b2d4105071656bc70980d3444945de0af554a4057d022be702c",
+      "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342",
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "bec4c08f09ae8477a45d4b17b844358e148e0605b96ecbe267a108121c7b92eb",
+    "fingerprint": "410768dab323486113bf806530858b4b8eedf2f48f07cba2a76ce0551063c4d4",
     "generation": 25,
     "pending_release": true,
-    "reason": "type-graph names spell C flexible callback renames for the L2 C ABI checks"
+    "reason": "clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment"
   }
 }

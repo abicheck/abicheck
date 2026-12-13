@@ -476,8 +476,8 @@ def castxml_dump(
                 raise
             log.warning(
                 "castxml failed to parse the header(s) under compile.lang: c; the header "
-                "contains C++-only constructs (class / namespace / template), so "
-                "retrying in C++ mode. Set compile.lang: c++ in .abicheck.yml to "
+                "needs C++ (class / namespace / template, or <cstddef>-style includes), "
+                "so retrying in C++ mode. Set compile.lang: c++ in .abicheck.yml to "
                 "select this directly and silence this warning."
             )
             try:

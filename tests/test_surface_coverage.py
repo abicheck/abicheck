@@ -562,7 +562,10 @@ def _no_demangler() -> bool:
 def test_recorded_spellings_match_the_real_demangler(symbol: str, text: str) -> None:
     from abicheck.demangle import demangle
 
-    assert demangle(symbol) == text
+    # libc++'s __cxa_demangle (macOS) expands the ``Ss`` abbreviation to
+    # ``std::string``; both spellings are correct demanglings.
+    full = "std::basic_string<char, std::char_traits<char>, std::allocator<char> >"
+    assert demangle(symbol) in {text, text.replace(full, "std::string")}
 
 
 @pytest.mark.parametrize(
