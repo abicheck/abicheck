@@ -35,6 +35,7 @@ from __future__ import annotations
 from .compare.enum_members import enum_renames
 from .compare.fact_comparison import compare_facts
 from .compare.fact_gate import both_facts_present
+from .compare.field_pointee_qualifier import field_pointee_qualifier_change
 from .compare.type_map_pair import type_map_key
 from .detector_registry import registry
 from .diff_helpers import (
@@ -251,7 +252,9 @@ def _diff_field_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     if not (family_reliable(old, "header_cv") and family_reliable(new, "header_cv")):
         return []
     changes: list[Change] = []
-    old_map, new_map = surface_type_maps(old, new, records_only=True)
+    # One walk over records and unions: pointee cv behind any field, and the
+    # by-value qualifier facts for record (non-union) fields only.
+    old_map, new_map = surface_type_maps(old, new)
 
     for t_old in old_map.values():
         t_new = _lookup_matched_type(old_map, new_map, t_old)
@@ -266,6 +269,13 @@ def _diff_field_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         for fname, f_old in old_fields.items():
             f_new = new_fields.get(fname)
             if f_new is None:
+                continue
+            pointee = field_pointee_qualifier_change(
+                name, fname, f_old.type, f_new.type, entity_id=entity_id
+            )
+            if pointee is not None:
+                changes.append(pointee)
+            if t_old.is_union:
                 continue
             changes.extend(
                 _check_field_qualifier_pair(

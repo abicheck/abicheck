@@ -217,6 +217,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "field_lost_const",
                 "field_lost_mutable",
                 "field_lost_volatile",
+                "field_pointee_qualifier_changed",
             }
         ),
         "field_renames": frozenset({"field_renamed"}),
