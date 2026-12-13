@@ -36,4 +36,23 @@ WS1_FORMS: dict[str, tuple[tuple[tuple[str, ...], ...], str, tuple[str, ...], st
         (),
         "_OBS_BD_DWARF",
     ),
+    # plain char and long double: x86-64 SysV public C header slots fix the representation
+    "DBDH:ELF_X86_64": (
+        (("B", "D"), ("B", "BD"), ("B", "H")),
+        "Public C header slots, DWARF or build data establish the scalar representation.",
+        ("elf",),
+        "_OBS_DBDH_AMD64",
+    ),
+    "DBD:ELF_AARCH64": (
+        (("B", "D"), ("B", "BD")),
+        "compiler-flag fact: the header never carries it; DWARF and build data do",
+        ("elf",),
+        "_OBS_DBDH_AMD64",
+    ),
+    "DBD:PE_MACHO": (
+        (("B", "D"), ("B", "BD")),
+        "compiler-flag fact: the header never carries it; DWARF and build data do",
+        ("pe", "macho"),
+        "_OBS_DBDH_AMD64",
+    ),
 }

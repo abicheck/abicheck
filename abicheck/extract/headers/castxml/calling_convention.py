@@ -26,7 +26,11 @@ import re
 from pathlib import Path
 from xml.etree.ElementTree import Element
 
-from ....model.cc_attributes import CC_ATTRIBUTE_BASES, is_cc_attribute
+from ....model.cc_attributes import (
+    CC_ATTRIBUTE_BASES,
+    CLANG_X86_CALLING_CONVENTIONS,
+    is_cc_attribute,
+)
 from ....model.execution_cache import request_key
 from ....model.execution_cache_scoped import InstanceMemo
 from ....model.special_member_identity import split_top_level
@@ -384,4 +388,7 @@ def contract_attributes_with_source(
     if convention := native_calling_convention(el):
         return sorted({*attrs, convention})
     extra = source_calling_conventions(ctx, el, name)
+    target = (ctx.target_triple or "").split("-")
+    if target[0] != "x86_64" or "linux" not in target or ctx.preprocessed is None:
+        extra -= CLANG_X86_CALLING_CONVENTIONS
     return sorted(set(attrs) | extra) if extra else attrs

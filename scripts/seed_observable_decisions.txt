@@ -17,6 +17,7 @@ symbol_renamed_batch  B  # diff_symbols_renames.py:682-690: rename pairs from sy
 sycl_image_packaging_changed  B:ELF
 sycl_image_target_removed  B:ELF
 sycl_image_coverage_unknown  B:ELF
+exported_object_alias_changed  B:ELF_X86_64  # compare/elf_storage_aliases.py: typed ELF object-alias groups (x86-64 ELF)
 sycl_kernel_aspect_required  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
 sycl_kernel_launch_size_required  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
 sycl_kernel_device_resources_increased  B:ELF_X86_64  # Embedded device image execution modes and resource requirements.
@@ -283,16 +284,17 @@ versioned_symbol_scheme_detected B:ELF
 vtable_symbol_identity_changed   B:ELF_MACHO
 writable_executable_segment      B:ELF
 x86_isa_baseline_raised          B:ELF
+runtime_needed_unresolved        B:ELF  # DT_NEEDED entries resolved against the runtime search path from the ELF dynamic section
 # -- platform: compiler-flag facts (DBD) and layout (DH / D1) -------------
 bit_int_width_changed            DH
 char8t_migration                 DH
-char_signedness_changed          DBD  # plan A3
+char_signedness_changed          DBDH:ELF_X86_64+DBD:ELF_AARCH64+DBD:PE_MACHO  # plan A3; x86-64 SysV public C header slots also fix plain-char signedness
 enum_size_flag_changed           DBD
 enum_underlying_size_changed     D1   # header carries it only when explicit
 exceptions_mode_changed          DBD
 float_abi_changed                DBD
 integer_model_changed            DBD
-long_double_abi_changed          DBD  # plan A3
+long_double_abi_changed          DBDH:ELF_X86_64+DBD:ELF_AARCH64+DBD:PE_MACHO  # plan A3; x86-64 SysV public C header slots also fix the long double representation
 lto_mode_changed                 DBD
 struct_packing_mode_changed      DBD
 struct_return_convention_changed  DH:ELF_X86_64  # plan: STRUCT_RETURN_CONVENTION

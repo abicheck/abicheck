@@ -954,7 +954,7 @@ class TestDetectorRegistry:
     def test_all_detectors_registered(self):
         """All built-in detectors are registered via decorators."""
         registry = _get_populated_registry()
-        assert len(registry) == 87
+        assert len(registry) == 89
 
     def test_detector_names_unique(self):
         """No duplicate detector names."""
@@ -1008,6 +1008,7 @@ class TestDetectorRegistry:
             "abi_surface",
             "sycl",
             "fingerprint_renames",
+            "header_char_signedness",
         }
         assert expected <= names
 

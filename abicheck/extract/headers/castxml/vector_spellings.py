@@ -35,8 +35,11 @@ import re
 from typing import Any
 from xml.etree.ElementTree import Element
 
+from ....model.c_typeof import builtin_typeof_spelling, direct_typeof_desugaring
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ..clang.ast_inner import ast_inner
+from ..clang.context import C_TYPEOF_DECLARATOR_BASE_KEY
+from ..clang.return_type import C_TYPEOF_RETURN_BASE_KEY
 from ..clang.typedefs import pack_index_alias_target
 from .context import CastxmlParserContext
 
@@ -62,7 +65,16 @@ VECTOR_SPELLINGS_ATTR = "abicheck-vector-spellings"
 #: left as the literal ``Unimplemented``. Pack indexing uses a qualified
 #: alias anchor and a concrete target supplied by the Clang AST.
 UNEXPRESSIBLE_TYPE_CLASSES: frozenset[str] = frozenset(
-    {"Vector", "ExtVector", "Complex", "BitInt", "PackIndexing"}
+    {
+        "Vector",
+        "ExtVector",
+        "Complex",
+        "BitInt",
+        "PackIndexing",
+        "TypeOf",
+        "TypeOfExpr",
+        "VariableArray",
+    }
 )
 
 #: Byte size of each element type a vector may carry (LP64 / common ABIs). An
@@ -158,6 +170,8 @@ def parse_unexpressible_qualtype(qual_type: str) -> str | None:
     if vector is not None:
         return vector
     text = " ".join(qual_type.split())
+    if scalar := builtin_typeof_spelling(text):
+        return scalar
     if _BITINT_RE.fullmatch(text):
         return text
     if not text or any(ch in text for ch in "*&[]()"):
@@ -219,6 +233,32 @@ def _declared_spelling(qual_type: str, typedefs: dict[str, str]) -> str | None:
     return parse_unexpressible_qualtype(base)
 
 
+_VARIABLE_ARRAY_PARAMETER = re.compile(
+    r"(?P<element>[^()\[\]*&]+?)"
+    r"\s*\(\s*(?:\*\s*)+\)\s*"
+    r"(?P<bounds>(?:\s*\[[^\[\]]+\])+)"
+)
+
+
+def _variable_array_pointee(qual_type: str) -> str | None:
+    """The array under an adjusted C parameter's pointer declarator."""
+    match = _VARIABLE_ARRAY_PARAMETER.fullmatch(qual_type.strip())
+    if match is None:
+        return None
+    # The XML retains the pointer levels and places a VariableArray inside.
+    # Recover only that array, without applying the adjustment twice.
+    return f"{match['element'].strip()}{match['bounds']}"
+
+
+def _typeof_node_spelling(node: dict[str, Any]) -> str | None:
+    if resolved := node.get(C_TYPEOF_DECLARATOR_BASE_KEY):
+        return str(resolved)
+    type_obj = node.get("type") or {}
+    return direct_typeof_desugaring(
+        type_obj.get("qualType", ""), type_obj.get("desugaredQualType", "")
+    )
+
+
 def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
     """Unexpressible-type spellings by declaration key, from a clang ``-ast-dump=json`` root.
 
@@ -242,7 +282,7 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
             if target := pack_index_alias_target(node):
                 keyed.append((f"pack:typedef:{_clang_qualified(scope, name)}", target))
             elif kind == "TypedefDecl":
-                spelling = _declared_spelling(
+                spelling = _typeof_node_spelling(node) or _declared_spelling(
                     (node.get("type") or {}).get("qualType", ""), typedefs
                 )
                 if spelling is not None:
@@ -250,9 +290,14 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
                     keyed.append((f"typedef:{name}", spelling))
         elif kind == "FieldDecl" and name and function is None:
             qual_type = (node.get("type") or {}).get("qualType", "")
-            spelling = _declared_spelling(qual_type, typedefs)
+            spelling = _typeof_node_spelling(node) or _declared_spelling(
+                qual_type, typedefs
+            )
             if spelling is not None and qual_type not in typedefs:
                 keyed.append((f"field:{_clang_qualified(scope, '')}::{name}", spelling))
+        elif kind == "VarDecl" and name and function is None:
+            if spelling := _typeof_node_spelling(node):
+                keyed.append((f"var:{_clang_qualified(scope, name)}", spelling))
         elif kind == "FunctionDecl" and name:
             # The mangled name tells overloads apart; fall back to the scoped name.
             fn_key = node.get("mangledName") or _clang_qualified(scope, name)
@@ -263,9 +308,13 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
             for child in inner:
                 if isinstance(child, dict) and child.get("kind") == "ParmVarDecl":
                     qual_type = (child.get("type") or {}).get("qualType", "")
-                    spelling = _declared_spelling(qual_type, typedefs)
+                    spelling = _typeof_node_spelling(child) or _declared_spelling(
+                        qual_type, typedefs
+                    )
                     if spelling is not None and qual_type not in typedefs:
                         keyed.append((f"param:{fn_key}#{index}", spelling))
+                    if pointee := _variable_array_pointee(qual_type):
+                        keyed.append((f"vla:param:{fn_key}#{index}", pointee))
                     index += 1
             walk(inner, scope, fn_key)
             return
@@ -301,6 +350,8 @@ def _vector_of_function_return(
     node: dict[str, Any], typedefs: dict[str, str]
 ) -> str | None:
     """The unexpressible return spelling of a function, from its ``T (args)`` qualType."""
+    if resolved := node.get(C_TYPEOF_RETURN_BASE_KEY):
+        return str(resolved)
     qual_type = (node.get("type") or {}).get("qualType", "")
     head = _before_parameter_list(qual_type)
     if not head:
@@ -381,6 +432,8 @@ def castxml_declaration_keys(root: Element) -> dict[str, list[str]]:
             if pack_key is None:
                 return
             key = pack_key
+        if index[node].get("type_class") == "VariableArray":
+            key = f"vla:{key}"
         found = keys.setdefault(node, [])
         if key not in found:
             found.append(key)
@@ -394,6 +447,11 @@ def castxml_declaration_keys(root: Element) -> dict[str, list[str]]:
         elif el.tag == "Field" and el.get("name"):
             scope = _castxml_scope(el, index)
             add(el.get("type", ""), f"field:{scope}::{el.get('name')}")
+        elif el.tag == "Variable" and el.get("name"):
+            name = el.get("name", "")
+            scope = _castxml_scope(el, index)
+            qname = f"{scope}::{name}" if scope else name
+            add(el.get("type", ""), f"var:{qname}")
         elif el.tag == "Function":
             fn_key = _castxml_function_key(el, index)
             arguments = [child for child in el if child.tag == "Argument"]

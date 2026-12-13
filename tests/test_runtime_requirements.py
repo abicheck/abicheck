@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from abicheck.checker import Verdict, compare
+from abicheck.checker import ChangeKind, Verdict, compare
 from abicheck.model import AbiSnapshot
 from abicheck.model.elf_facts import ElfImport, ElfMetadata, SymbolBinding
 from abicheck.model.extraction_contract import DependencyInfo
@@ -263,3 +263,53 @@ def test_missing_dependency_evidence_is_not_an_evaluated_zero(missing_side) -> N
         result, f"no --follow-deps dependency evidence on the {missing_side} side"
     )
     assert "sanitizer_runtime_required" in {c.kind.value for c in result.changes}
+
+
+@pytest.mark.parametrize(
+    ("old_needed", "old_unresolved", "expected"),
+    [
+        (["libcodec.so"], False, True),
+        (["libcodec.so"], True, False),
+        (["libalternate.so"], False, False),
+    ],
+)
+def test_retained_runtime_dependency_requires_resolved_baseline(
+    old_needed: list[str], old_unresolved: bool, expected: bool
+) -> None:
+    old_path, new_path = "/old/libx.so", "/new/libx.so"
+    old_problem = {"consumer": old_path, "soname": "libcodec.so"}
+    new_problem = {"consumer": new_path, "soname": "libcodec.so"}
+    old = _snap(
+        "1",
+        deps=DependencyInfo(
+            nodes=[
+                {
+                    "path": old_path,
+                    "soname": "libx.so",
+                    "depth": 0,
+                    "needed": old_needed,
+                }
+            ],
+            unresolved=[old_problem] if old_unresolved else [],
+        ),
+    )
+    new = _snap(
+        "2",
+        deps=DependencyInfo(
+            nodes=[
+                {
+                    "path": new_path,
+                    "soname": "libx.so",
+                    "depth": 0,
+                    "needed": ["libcodec.so"],
+                }
+            ],
+            unresolved=[new_problem],
+        ),
+    )
+    assert old.elf is not None and new.elf is not None
+    old.elf.elf_class = new.elf.elf_class = 64
+    verdict, kinds = _kinds(old, new)
+    assert (ChangeKind.RUNTIME_NEEDED_UNRESOLVED.value in kinds) is expected
+    if expected:
+        assert verdict is Verdict.COMPATIBLE_WITH_RISK

@@ -459,7 +459,10 @@ ENROLLED: tuple[Enrollment, ...] = (
     Enrollment(
         "abicheck.elf_metadata:parse_elf_metadata",
         ("test_elf_fast", "test_elf_slow"),
-        covers=("abicheck.extract.elf_symbol_versions",),
+        covers=(
+            "abicheck.extract.elf_symbol_versions",
+            "abicheck.extract.elf_public_symbols",
+        ),
     ),
     Enrollment(
         "abicheck.pe_metadata:parse_pe_metadata", ("test_pe_fast", "test_pe_slow")

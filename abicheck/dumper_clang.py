@@ -166,6 +166,7 @@ from .extract.headers.clang.typedefs import (
 from .extract.headers.clang.var_alignment import (
     clang_var_alignment_bits,
     clang_var_type_abi_fact,
+    variable_alignment,
 )
 from .extract.headers.scope_segments import record_segment as _record_scope_segment
 from .model import (
@@ -925,6 +926,7 @@ class _ClangAstParser:
                 0
             ],
         )
+        align = variable_alignment(self._variables, self._typedefs, self.builtin_abi)
         redeclared = RedeclarationIdentity()  # out-of-line static member def
         for entry in self._variables:
             node = entry.node
@@ -944,12 +946,7 @@ class _ClangAstParser:
             # un-gated `mangled == name` heuristic below wrongly read that
             # fallback collision as C linkage.
             raw_mangled = node.get("mangledName")
-            # Hoisted here (from just before its original use, near the
-            # `Variable(...)` call below) so `strip_darwin_itanium_
-            # decoration` can reuse this exact boolean for its own
-            # extern-"C" bare-name normalization -- see that function's
-            # own docstring, and `functions.parse_functions`'s identical,
-            # more-fully-commented computation.
+            # Darwin decoration stripping also uses this linkage evidence.
             #
             # The plain `raw_mangled == name` case stays UNGATED -- it
             # holds on every platform for a plain-C declaration clang
@@ -1015,7 +1012,7 @@ class _ClangAstParser:
                         node, type_name, entry.access, self._id_index
                     ),
                     source_location=self._source_location(entry),
-                    alignment_bits=_clang_var_alignment_bits(node, self.builtin_abi),
+                    alignment_bits=align(node),
                     deprecated=_clang_deprecated_message(node),
                     # See Variable.is_static's own comment -- mirrors
                     # `parse_functions`'s identical `storageClass ==

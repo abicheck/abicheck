@@ -37,11 +37,17 @@ from abicheck.extract.headers.castxml.preprocessed_text import (
 from abicheck.model.cc_attributes import CC_ATTRIBUTE_BASES
 
 
-def _ctx(path: Path, table: PreprocessedText | None = None) -> SimpleNamespace:
+def _ctx(
+    path: Path,
+    table: PreprocessedText | None = None,
+    *,
+    target_triple: str | None = None,
+) -> SimpleNamespace:
     return SimpleNamespace(
         id_map={"f1": Element("File", {"id": "f1", "name": str(path)})},
         source_lines_cache={},
         preprocessed=table,
+        target_triple=target_triple,
     )
 
 
@@ -214,7 +220,8 @@ def test_castxml_reported_convention_is_not_second_guessed(tmp_path: Path) -> No
 
     hdr = tmp_path / "h.h"
     hdr.write_text("int __stdcall target(int) __attribute__((ms_abi));\n")
-    ctx = _ctx(hdr)
+    table = PreprocessedText({str(hdr): {1: hdr.read_text().strip()}}, "sysv_abi")
+    ctx = _ctx(hdr, table, target_triple="x86_64-pc-linux-gnu")
     # CastXML reported __stdcall__: kept as is, the source is not read.
     el = Element("Function", {"file": "f1", "line": "1", "attributes": "__stdcall__"})
     reported = _contract_attributes_with_source_cc(ctx, el, "target")

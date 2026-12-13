@@ -20,7 +20,15 @@ Whole entries moved unchanged from ``platform_1.py`` (each gains only its
 
 from __future__ import annotations
 
-from .observability import ObservabilityCondition, Platform, observable
+from dataclasses import replace
+
+from .observability import (
+    ELF_X86_64,
+    Arch,
+    ObservabilityCondition,
+    Platform,
+    observable,
+)
 from .registry import (
     ChangeEntity,
     ChangeKindMeta,
@@ -57,6 +65,29 @@ _OBS_DBD = observable(
     ("B", "D"),
     ("B", "BD"),
     rationale="compiler-flag fact: the header never carries it; DWARF and build data do",
+)
+
+_OBS_DBDH_AMD64 = (
+    observable(
+        ("B", "D"),
+        ("B", "BD"),
+        ("B", "H"),
+        condition=ELF_X86_64,
+        rationale="Public C header slots, DWARF or build data establish the scalar representation.",
+    ),
+    replace(
+        _OBS_DBD,
+        condition=ObservabilityCondition(
+            platform=frozenset({Platform.ELF}),
+            arch=frozenset(set(Arch) - {Arch.X86_64}),
+        ),
+    ),
+    replace(
+        _OBS_DBD,
+        condition=ObservabilityCondition(
+            platform=frozenset(set(Platform) - {Platform.ELF}),
+        ),
+    ),
 )
 
 PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
@@ -204,13 +235,13 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
         "`char`, `signed char` and `unsigned char` are three distinct types, "
         "so a plain-`char` parameter or member reinterprets the same bytes "
         "with the opposite sign, silently changing comparisons and value "
-        "range in consumer code recompiled against the other setting. Symbol "
-        "names are unchanged, so only the captured build flag exposes it. "
+        "range in provider or consumer code. The build setting or a public "
+        "header's observed plain-char encoding exposes it. "
         "Build consumers with the matching char signedness.",
         entity=_ENT.BINARY,
         contract_subject=_CS.BUILD_FACT,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_DBD,),
+        observable_at=_OBS_DBDH_AMD64,
     ),
     _E(
         "dt_relr_introduced",
@@ -559,19 +590,19 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
     _E(
         "long_double_abi_changed",
         _B,
-        impact="A function's `long double` parameter or return representation "
+        impact="A function's real or complex `long double` parameter or return representation "
         "changed — e.g. ppc64 migrating IBM double-double ↔ IEEE binary128, "
         "or `-mlong-double-64` shrinking 80-bit x87 to 64-bit. The source "
         "signature is unchanged, but the floating-point format differs, so "
         "old binaries pass/return the value in the wrong size and bit layout, "
         "silently corrupting it. Detected from the Itanium long-double "
         "mangling token (`e`/`g`/`u9__ieee128`) on a removed↔added pair, or "
-        "from the `long double` DWARF byte size on a persisting symbol.",
+        "from the `long double` DWARF byte size or SysV AMD64 public C header facts on a persisting symbol.",
         description_template="long double ABI changed: {detail} — floating-point representation differs (symbol {old} → {new})",
         entity=_ENT.BINARY,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_DBD,),
+        observable_at=_OBS_DBDH_AMD64,
     ),
     _E(
         "lto_mode_changed",

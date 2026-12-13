@@ -227,6 +227,8 @@ FORM_LANGUAGES: dict[str, tuple[str, ...]] = {"DH:C": ("c",), "B:CXX": ("cxx",)}
 FORM_ARCHES: dict[str, tuple[str, ...]] = {
     "DH:ELF_X86_64": ("x86_64",),
     "B:ELF_X86_64": ("x86_64",),
+    "DBDH:ELF_X86_64": ("x86_64",),
+    "DBD:ELF_AARCH64": ("aarch64",),
 }
 
 

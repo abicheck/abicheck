@@ -56,7 +56,13 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import cast
 
-from ..model.abi_fundamental import AbiFundamental, Indirection, abi_equivalent
+from ..model.abi_fundamental import (
+    AbiFundamental,
+    FundamentalEncoding,
+    Indirection,
+    abi_equivalent,
+)
+from ..model.call_interface import SYSV_AMD64
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function, Param, Variable
@@ -64,7 +70,14 @@ from ..model.entities import RecordType, TypeField
 from ..model.execution_cache import memoized
 from ..model.fact import Fact
 from ..model.snapshot import AbiSnapshot
+from .c_fixed_array_spelling import equivalent_c_complex_arrays
+from .call_axis_shadow import abi_of
 from .fact_comparison import FactComparison, compare_facts
+from .typedef_spelling_keys import (
+    TypedefSpellingIndex,
+    resolves_to_unqualified_type,
+    typedef_spelling_index,
+)
 
 __all__ = ["refine_abi_equivalent_retypes"]
 
@@ -84,22 +97,17 @@ _RETYPE_KINDS = frozenset(
 
 
 #: ``compare_facts``'s ``default``. It is read only for a PARTIAL fact's value,
-#: which :func:`_comparable_equal` rejects, so no value is ever taken from it.
+#: which :meth:`_Index.equal` rejects, so no value is ever taken from it.
 _UNREAD_DEFAULT: AbiFundamental = cast(AbiFundamental, None)
 
 
-def _comparable_equal(comparison: FactComparison[AbiFundamental]) -> bool:
-    """Whether a comparable, fully PRESENT pair of slots is ABI-equal.
-
-    A pointer or reference slot is never equal by fact: its fact records the
-    word it occupies, not the type it points to, so two indirect slots can
-    prove only their size, not their meaning. The check reads the fact's
-    ``indirection`` kind, which the header backend sets from the type's
-    structure, so it needs no spelling.
-    """
-    if not comparison.is_comparable or comparison.degraded:
-        return False
-    old, new = comparison.old_value, comparison.new_value
+def _values_equal(
+    old: AbiFundamental | None,
+    new: AbiFundamental | None,
+    *,
+    sysv_amd64: bool,
+) -> bool:
+    """Compare two available scalar facts, excluding pointer and reference slots."""
     if old is None or new is None:
         return False
     if (
@@ -107,11 +115,20 @@ def _comparable_equal(comparison: FactComparison[AbiFundamental]) -> bool:
         or new.indirection is not Indirection.NONE
     ):
         return False
+    # Legacy AMD64 snapshots use FLOAT for both padded x87 and IEEE binary128.
+    # Size and alignment alone cannot prove either format equivalent.
+    if sysv_amd64 and any(
+        fact.encoding is FundamentalEncoding.FLOAT
+        and fact.size == 16
+        and fact.lanes == 0
+        for fact in (old, new)
+    ):
+        return False
     return abi_equivalent(old, new)
 
 
 def _params_retyped_only(
-    old_params: Sequence[Param], new_params: Sequence[Param]
+    old_params: Sequence[Param], new_params: Sequence[Param], index: _Index
 ) -> bool:
     """Whether the parameter lists differ only in slots ABI-equal by fact.
 
@@ -126,28 +143,34 @@ def _params_retyped_only(
             return False
         if old_p.type == new_p.type:
             continue
-        if not _comparable_equal(
+        if not index.equal(
             compare_facts(old_p.type_abi_fact, new_p.type_abi_fact, _UNREAD_DEFAULT),
+            old_p.type,
+            new_p.type,
         ):
             return False
         differing = True
     return differing
 
 
-def _function_retype(change: Change, old: AbiSnapshot, new: AbiSnapshot) -> bool:
+def _function_retype(
+    change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
+) -> bool:
     old_fn: Function | None = old.function_map.get(change.symbol)
     new_fn: Function | None = new.function_map.get(change.symbol)
     if old_fn is None or new_fn is None:
         return False
     if change.kind is ChangeKind.FUNC_RETURN_CHANGED:
-        return old_fn.return_type != new_fn.return_type and _comparable_equal(
+        return old_fn.return_type != new_fn.return_type and index.equal(
             compare_facts(
                 old_fn.return_type_abi_fact,
                 new_fn.return_type_abi_fact,
                 _UNREAD_DEFAULT,
             ),
+            old_fn.return_type,
+            new_fn.return_type,
         )
-    return _params_retyped_only(old_fn.params, new_fn.params)
+    return _params_retyped_only(old_fn.params, new_fn.params, index)
 
 
 def _field_retype(
@@ -168,8 +191,10 @@ def _field_retype(
         return False
     if _pointee_renamed(old_f, new_f, old, new):
         return True
-    return _comparable_equal(
+    return index.equal(
         compare_facts(old_f.type_abi_fact, new_f.type_abi_fact, _UNREAD_DEFAULT),
+        old_f.type,
+        new_f.type,
     )
 
 
@@ -247,9 +272,61 @@ class _Index:
     stays linear: a record's fields by name, and each side's typedefs by bare
     name (a name shared by two typedefs maps to None: not one slot)."""
 
-    def __init__(self) -> None:
+    def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self._fields: dict[int, dict[str, TypeField]] = {}
         self._typedefs: dict[int, dict[str, str | None]] = {}
+        self._sysv_amd64: bool | None = None
+        self._old = old
+        self._new = new
+        self._spelling_indexes: dict[int, TypedefSpellingIndex] = {}
+
+    @property
+    def sysv_amd64(self) -> bool:
+        if self._sysv_amd64 is None:
+            self._sysv_amd64 = abi_of(self._old) == abi_of(self._new) == SYSV_AMD64
+        return self._sysv_amd64
+
+    def _decimal_value(
+        self, snap: AbiSnapshot, value: AbiFundamental | None, spelling: str | None
+    ) -> AbiFundamental | None:
+        # Earlier native GCC snapshots used the same REAL_TYPE encoding for
+        # decimal and binary formats. Repair only an explicitly resolved
+        # decimal spelling with the expected storage width.
+        if (
+            not self.sysv_amd64
+            or snap.ast_producer != "gcc-experimental"
+            or snap.language_profile != "c"
+            or not spelling
+            or value is None
+            or value.encoding is not FundamentalEncoding.FLOAT
+            or value.indirection is not Indirection.NONE
+            or value.lanes
+            or value.size not in {4, 8, 16}
+        ):
+            return value
+        aliases = self._spelling_indexes.get(id(snap))
+        if aliases is None:
+            aliases = typedef_spelling_index(snap)
+            self._spelling_indexes[id(snap)] = aliases
+        if not resolves_to_unqualified_type(
+            spelling, f"_Decimal{value.size * 8}", snap, aliases
+        ):
+            return value
+        return replace(value, encoding=FundamentalEncoding.DECIMAL_FLOAT)
+
+    def equal(
+        self,
+        comparison: FactComparison[AbiFundamental],
+        old_spelling: str | None,
+        new_spelling: str | None,
+    ) -> bool:
+        if not comparison.is_comparable or comparison.degraded:
+            return False
+        return _values_equal(
+            self._decimal_value(self._old, comparison.old_value, old_spelling),
+            self._decimal_value(self._new, comparison.new_value, new_spelling),
+            sysv_amd64=self.sysv_amd64,
+        )
 
     def field(self, record: RecordType, field_name: str) -> TypeField | None:
         by_name = self._fields.get(id(record))
@@ -275,13 +352,17 @@ class _Index:
         return by_bare.get(bare)
 
 
-def _variable_retype(change: Change, old: AbiSnapshot, new: AbiSnapshot) -> bool:
+def _variable_retype(
+    change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
+) -> bool:
     old_var: Variable | None = old.var_by_mangled(change.symbol)
     new_var: Variable | None = new.var_by_mangled(change.symbol)
     if old_var is None or new_var is None or old_var.type == new_var.type:
         return False
-    return _comparable_equal(
+    return index.equal(
         compare_facts(old_var.type_abi_fact, new_var.type_abi_fact, _UNREAD_DEFAULT),
+        old_var.type,
+        new_var.type,
     )
 
 
@@ -303,12 +384,65 @@ def _typedef_retype(
 ) -> bool:
     if change.old_value == change.new_value:
         return False
-    return _comparable_equal(
+    return index.equal(
         compare_facts(
             _typedef_fact(old, change.symbol, index),
             _typedef_fact(new, change.symbol, index),
             _UNREAD_DEFAULT,
         ),
+        change.old_value,
+        change.new_value,
+    )
+
+
+def _c_record_field_target(
+    snap: AbiSnapshot, change: Change, index: _Index
+) -> tuple[tuple[str, ...], str, bool] | None:
+    owner = snap.type_by_name(change.qualified_name or change.symbol)
+    if owner is None or not change.field_name:
+        return None
+    field = index.field(owner, change.field_name)
+    if field is None:
+        return None
+    identity = field.type_identities_fact
+    if identity is None or not identity.is_present or not identity.value:
+        return None
+    spelling = field.type.strip()
+    followed: set[str] = set()
+    while spelling.isidentifier():
+        target = snap.declarations.typedefs.get(spelling)
+        if target is None:
+            break
+        if spelling in followed:
+            return None
+        followed.add(spelling)
+        spelling = target.strip()
+    record = spelling.removeprefix("struct ").removeprefix("union ")
+    if not record.isidentifier() or snap.type_by_name(record) is None:
+        return None
+    return identity.value, record, bool(followed)
+
+
+def _c_field_typedef_respelling(
+    change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
+) -> bool:
+    if (
+        change.kind is not ChangeKind.TYPE_FIELD_TYPE_CHANGED
+        or old.language_profile != "c"
+        or new.language_profile != "c"
+        or change.old_value == change.new_value
+    ):
+        return False
+    if index.sysv_amd64 and change.old_value and change.new_value:
+        if equivalent_c_complex_arrays(change.old_value, change.new_value, old, new):
+            return True
+    before = _c_record_field_target(old, change, index)
+    after = _c_record_field_target(new, change, index)
+    return (
+        before is not None
+        and after is not None
+        and before[:2] == after[:2]
+        and (before[2] or after[2])
     )
 
 
@@ -320,13 +454,13 @@ def _retyped(change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index) 
         ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
         ChangeKind.FUNC_RETURN_CHANGED,
     ):
-        return _function_retype(change, old, new)
+        return _function_retype(change, old, new, index)
     if change.kind in (
         ChangeKind.TYPE_FIELD_TYPE_CHANGED,
         ChangeKind.STRUCT_FIELD_TYPE_CHANGED,
     ):
         return _field_retype(change, old, new, index)
-    return _variable_retype(change, old, new)
+    return _variable_retype(change, old, new, index)
 
 
 def refine_abi_equivalent_retypes(
@@ -334,13 +468,16 @@ def refine_abi_equivalent_retypes(
 ) -> list[Change]:
     """*changes* with each provably ABI-equal retype re-kinded.
 
+    A C field respelling through a typedef to the same record is filtered.
     Every other change, and every change this pass cannot prove, passes through
     unchanged and in order. The re-kinded change keeps its symbol, names and
     old/new spellings; only its kind and description change.
     """
     result: list[Change] = []
-    index = _Index()
+    index = _Index(old, new)
     for change in changes:
+        if _c_field_typedef_respelling(change, old, new, index):
+            continue
         if change.kind in _RETYPE_KINDS and _retyped(change, old, new, index):
             result.append(
                 replace(

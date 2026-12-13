@@ -37,6 +37,10 @@ class DependencyInfo:
     unresolved: list[dict[str, str]] = field(default_factory=list)
     bindings_summary: dict[str, int] = field(default_factory=dict)
     missing_symbols: list[dict[str, str]] = field(default_factory=list)
+    # Required versions checked against their specific DT_NEEDED providers.
+    # None means the snapshot did not collect this evidence.
+    version_imports: list[dict[str, str]] | None = None
+    unversioned_imports: list[dict[str, str]] | None = None
 
 
 @dataclass

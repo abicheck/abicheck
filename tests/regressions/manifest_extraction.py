@@ -64,6 +64,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_castxml_vector_integration.py",
             "tests/test_castxml_complex_spelling.py",
             "tests/test_graph_reconcile_fundamental_cli.py",
+            "tests/test_abiforge_c_abi_l2.py",
         ),
         axes={
             "backend": ("castxml", "clang"),
@@ -84,6 +85,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_pack_index_callable.py",
             "tests/test_pack_index_returns.py",
             "tests/test_function_type_calling_convention.py",
+            "tests/test_abiforge_c_abi_l2.py",
             "tests/test_dwarf_subroutine_calling_convention.py",
             "tests/test_type_spelling_differential_matrix.py",
             "tests/test_parameter_interactions.py",

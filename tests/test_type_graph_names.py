@@ -79,6 +79,18 @@ def test_graph_keeps_the_owner_and_callback_field_signature(wrapper: str) -> Non
     ) == ["result::Value", "api::D", "element::Record"]
 
 
+@pytest.mark.parametrize(
+    "vector",
+    [
+        "__attribute__((__vector_size__(4 * sizeof(int)))) int",
+        "int __attribute__((vector_size(16)))",
+    ],
+)
+def test_vector_size_is_not_a_type_reference(vector: str) -> None:
+    names = _resolve_nested_type_names(f"void (*)({vector}, struct Packet *)")
+    assert [name for name in names if not _is_excluded_type(name)] == ["Packet"]
+
+
 # --- Builtin exclusion is independent of the producer's spelling ----------
 #
 # Oracle: C11 6.7.2p2's list of valid arithmetic type-specifier multisets,

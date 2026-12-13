@@ -78,7 +78,7 @@ from ....model import (
     Variable,
     Visibility,
 )
-from ....model.abi_fundamental import AbiFundamental
+from ....model.abi_fundamental import AbiFundamental, FundamentalEncoding
 from ....model.arithmetic_type_spellings import is_arithmetic_spelling
 from ....model.declaration_headers import attributed
 from ....model.header_spelling import SpellingChoice, VariableSpelling
@@ -154,6 +154,8 @@ class _CastxmlParser:
         target_triple: str | None = None,
         is_cxx: bool = False,
         module_input: Path | None = None,
+        *,
+        sysv_long_double_encoding: FundamentalEncoding | None = None,
     ):
         # All parser state now lives on a shared context object (ADR-061 D9
         # "context.py") so entity-parsing modules under
@@ -178,6 +180,7 @@ class _CastxmlParser:
             else None
         )
         self._ctx.plain_char_unsigned = plain_char_unsigned
+        self._ctx.sysv_long_double_encoding = sysv_long_double_encoding
         self._ctx.target_triple = target_triple
         self._ctx.vector_spellings = load_vector_spellings(self._ctx)
         self._ctx.function_type_cc = load_function_type_cc(self._ctx.root)

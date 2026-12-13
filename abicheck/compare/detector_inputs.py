@@ -103,6 +103,14 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.types": _LOOKUP,
         },
     ),
+    "header_char_signedness": DetectorInputs(
+        tolerates={
+            "declarations.enums": _LOOKUP,
+            "declarations.typedefs": _LOOKUP,
+            "declarations.typedefs_qualified": _LOOKUP,
+            "declarations.types": _LOOKUP,
+        },
+    ),
     "char8t_migration": DetectorInputs(
         tolerates={
             "declarations.types": _LOOKUP,
@@ -131,6 +139,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "variables": DetectorInputs(
         tolerates={
+            "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "surface_graph": _GRAPH,
@@ -223,6 +232,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "var_deprecated": DetectorInputs(
         tolerates={
+            "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
         },
     ),
@@ -244,6 +254,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "var_access": DetectorInputs(
         tolerates={
+            "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "from_headers": _FROM_HEADERS,
         },
@@ -253,7 +264,14 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         requires=frozenset(["declarations.types"]),
     ),
     "dwarf_layout_coherence": _NONE,
-    "long_double": _NONE,
+    "long_double": DetectorInputs(
+        tolerates={
+            "declarations.enums": _LOOKUP,
+            "declarations.typedefs": _LOOKUP,
+            "declarations.typedefs_qualified": _LOOKUP,
+            "declarations.types": _LOOKUP,
+        },
+    ),
     "template_inner_types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
     ),
@@ -269,6 +287,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "protected_visibility": _NONE,
     "symbol_version_alias": _NONE,
     "glibcxx_dual_abi": _NONE,
+    "runtime_needed_unresolved": _NONE,
     "runtime_requirements": _NONE,
     "imported_symbols_unprovided": _NONE,
     "glibcxx_dual_abi_selection": DetectorInputs(

@@ -530,10 +530,9 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "flexible_array_member_changed",
         _C,
-        impact="Flexible array member (FAM) at end of struct changed: last field with "
-        "zero/unknown array size was added, removed, or changed type. The struct "
-        "binary layout is unchanged (FAM has zero static size), but runtime "
-        "allocation patterns may differ.",
+        impact="A trailing flexible array can change while the fixed-size prefix "
+        "stays stable. Retyping its element can change indexing and the storage "
+        "clients allocate for the array.",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

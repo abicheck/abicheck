@@ -117,7 +117,11 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # (overload_set_key), and the contract rule's demangled entity split
     # past an operator token -- C++ demangled-declarator spelling.
     # One standard associative-container declarator pattern.
-    "spelling": 93,
+    # The flexible-array declarator now belongs to the C spelling model.
+    # Thirteen C declarator sites recognize struct/union tags, callback
+    # punctuation and array bounds. They read type syntax independently of
+    # the spelling of any declared symbol.
+    "spelling": 105,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.

@@ -25,6 +25,7 @@ from abicheck.extract.headers.castxml.function_type_cc import (
     castxml_function_type_keys,
     clang_function_type_cc,
     load_function_type_cc,
+    resolve_function_type_cc,
     trailing_calling_convention,
     with_function_type_cc,
 )
@@ -79,6 +80,47 @@ def test_castxml_keys_reach_the_function_type_through_declarators() -> None:
         "_7": "field:S::m",
         "_13": "typedef:cb_t",
     }
+
+
+def test_callback_variable_joins_by_qualified_name_even_with_c_linkage() -> None:
+    root = fromstring("""<CastXML>
+      <Namespace id="_0" name="::"/>
+      <Namespace id="_1" name="api" context="_0"/>
+      <Class id="_6" name="S" context="_0"/>
+      <Variable name="hook" type="_2" mangled="_Z4hook" context="_1"/>
+      <Variable name="hook" type="_3" context="_0"/>
+      <Variable name="hook" type="_7" context="_6"/>
+      <PointerType id="_2" type="_4"/>
+      <PointerType id="_3" type="_5"/>
+      <PointerType id="_7" type="_8"/>
+      <FunctionType id="_4"/>
+      <FunctionType id="_5"/>
+      <FunctionType id="_8"/>
+    </CastXML>""")
+    callback = {
+        "kind": "VarDecl",
+        "name": "hook",
+        "mangledName": "hook",
+        "type": {"qualType": "int (*)(int) __attribute__((ms_abi))"},
+    }
+    ast = {
+        "inner": [
+            {"kind": "FunctionDecl", "name": "f", "inner": [callback]},
+            {
+                "kind": "CXXRecordDecl",
+                "name": "S",
+                "inner": [{"kind": "CXXMethodDecl", "name": "f", "inner": [callback]}],
+            },
+            {
+                "kind": "NamespaceDecl",
+                "name": "api",
+                "inner": [
+                    {"kind": "LinkageSpecDecl", "inner": [callback]},
+                ],
+            },
+        ]
+    }
+    assert resolve_function_type_cc(root, ast) == {"_4": "ms_abi"}
 
 
 def test_clang_join_keys_each_declaration_with_its_convention() -> None:

@@ -120,6 +120,7 @@ NON_SHAPING_MODULES: dict[str, str] = {
     # the cache's tool identity, so this decision does not shape the stored entry.
     "abicheck.extract.compiler_driver": "pure driver and SYCL-mode decision over inputs already in the cache key",
     "abicheck.extract.headers.ast_config": "rebuilds the command line for a retry (keyed builder)",
+    "abicheck.extract.headers.clang.c_typeof_probe": "replays C typeof evidence after raw AST cache IO",
     "abicheck.extract.headers.clang.explicit_instantiation": "records facts after AST acquisition; its gap constant is only re-exported by the backend",
     "abicheck.extract.headers.clang_header_argv": "the body of that keyed builder, rendering the same argv",
     "abicheck.dumper_clang": "command-line helpers of that keyed builder",

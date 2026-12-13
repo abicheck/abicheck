@@ -44,12 +44,22 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from xml.etree.ElementTree import Element, TreeBuilder
 
 from defusedxml.ElementTree import DefusedXMLParser, parse as _defused_parse
 
-__all__ = ["ARGUMENT_ATTRIBUTES_READ", "parse_castxml_text", "parse_castxml_xml"]
+from .ast_cache_location import AST_DISK_CACHE
+
+if TYPE_CHECKING:
+    from .tu_parse_store import TuParseStore
+
+__all__ = [
+    "ARGUMENT_ATTRIBUTES_READ",
+    "parse_castxml_text",
+    "parse_castxml_xml",
+    "read_cached_castxml",
+]
 
 #: The only ``Argument`` attributes any castxml reader consults
 #: (``extract.headers.castxml.functions.parse_function_params`` and
@@ -118,3 +128,24 @@ def parse_castxml_text(text: str) -> Element:
     parser = DefusedXMLParser(target=_SharingTreeBuilder())
     parser.feed(text)
     return cast(Element, parser.close())
+
+
+def read_cached_castxml(
+    store: TuParseStore, key: str, parse: Callable[[str], Element]
+) -> Element | None:
+    """The parsed castxml tree stored under *key*, or ``None`` on a miss.
+
+    A payload the parser rejects is a miss, never an error: the caller re-runs
+    castxml, and the fresh publish replaces the unusable entry.
+    """
+    payload = store.lookup(key)
+    if payload is None:
+        return None
+    try:
+        root = parse(payload)
+    except Exception:
+        store.evict(key)
+        AST_DISK_CACHE.record(hit=False)
+        return None
+    AST_DISK_CACHE.record(hit=True)
+    return root

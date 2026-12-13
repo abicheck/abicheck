@@ -29,10 +29,10 @@ from .ast_inner import ast_inner
 #: Shared with ``dumper_clang._ClangAstParser._walk``'s own public-surface
 #: qualified-name building and ``dumper_clang_expr.py``'s own scope
 #: tracking (both import it back from here) — kept as ONE definition
-#: rather than independently-drifting copies.
-_SCOPE_NODE_KINDS = frozenset(
-    {"NamespaceDecl", "CXXRecordDecl", "RecordDecl", "LinkageSpecDecl"}
-)
+#: rather than independently-drifting copies. C tags declared within a
+#: record body belong to the enclosing C scope (C17 6.2.1), so a
+#: RecordDecl introduces no scope for tags.
+_SCOPE_NODE_KINDS = frozenset({"NamespaceDecl", "CXXRecordDecl", "LinkageSpecDecl"})
 
 
 #: Every named ``ClassTemplateDecl`` of one AST with its scope-qualified

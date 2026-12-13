@@ -43,17 +43,19 @@ from pathlib import Path
 from typing import Any, cast
 from xml.etree.ElementTree import Element, tostring
 
+from ...._compiler_options import split_gcc_options
 from ....dumper_ast_config_cpp20 import _detect_cpp20_headers
 from ....errors import SnapshotError, UnsupportedCastxmlVersionError
 from ....model.header_surface_inputs import CxxAbiTarget, ExportTable
-from ....storage.ast_cache_location import AST_DISK_CACHE, ast_cache_store
-from ....storage.castxml_xml import parse_castxml_text
+from ....storage.ast_cache_location import ast_cache_store
+from ....storage.castxml_xml import parse_castxml_text, read_cached_castxml
 from ....storage.header_ast_cache import (
     ast_acquisition_active,
     run_ast_acquisition,
 )
 from ....storage.tu_parse_store import TuParseStore
 from ... import cache_dep_manifest
+from ...builtin_abi import builtin_layout_options
 from ...cache_input_digest import compiler_search_dirs, search_dirs_material
 from ...castxml_header_compat import is_aggregate_file, write_castxml_aggregate
 from ...extraction_limitations import join_gaps, note_parser_limitation
@@ -80,7 +82,11 @@ from ..toolchain import (
     _tool_identity,
     _tool_identity_metadata,
 )
-from .abi_fundamental import probe_plain_char_unsigned, probe_target_triple
+from .abi_fundamental import (
+    probe_plain_char_unsigned,
+    probe_sysv_long_double_encoding,
+    probe_target_triple,
+)
 from .calling_convention import calling_conventions_in
 from .clang_semantics_join import join_clang_semantics
 from .dumper import _CastxmlParser
@@ -104,7 +110,7 @@ from .variable_template_join import (
     attach_native_variable_templates,
     join_variable_templates,
 )
-from .vector_join import join_vector_spellings
+from .vector_join import castxml_c_abi_metadata, join_vector_spellings
 
 # The orchestrator's logger name, kept from before the move.
 log = logging.getLogger("abicheck.dumper")
@@ -199,29 +205,14 @@ def _write_castxml_cache(
 
 
 def _read_castxml_cache(store: TuParseStore, key: str) -> Element | None:
-    """The parsed castxml tree stored under *key*, or ``None`` on a miss.
-
-    A payload the parser rejects is a miss, never an error: the caller re-runs
-    castxml, and the fresh publish replaces the unusable entry.
-    """
-    payload = store.lookup(key)
-    if payload is None:
-        return None
-    try:
-        root = parse_castxml_text(payload)
-    except Exception:
-        store.evict(key)
-        AST_DISK_CACHE.record(hit=False)
-        return None
-    AST_DISK_CACHE.record(hit=True)
-    return root
+    return read_cached_castxml(store, key, parse_castxml_text)
 
 
 def _joined_ast_key(
     raw_key: str, force_cpp: bool, clang_tokens: tuple[str, ...]
 ) -> str:
     """Key for a CastXML AST with Clang evidence (ADR-097 D2)."""
-    inputs = ("castxml-clang-joins-v2", raw_key, force_cpp, clang_tokens)
+    inputs = ("castxml-clang-joins-v5", raw_key, force_cpp, clang_tokens)
     return hashlib.sha256(repr(inputs).encode()).hexdigest()
 
 
@@ -756,6 +747,14 @@ class CastxmlBackend:
             public_header_paths=r.public_header_paths,
             public_dir_paths=r.public_dir_paths,
             plain_char_unsigned=plain_char,
+            sysv_long_double_encoding=probe_sysv_long_double_encoding(
+                r.compiler,
+                r.gcc_path,
+                r.gcc_prefix,
+                builtin_layout_options(
+                    (*split_gcc_options(r.gcc_options or ""), *r.gcc_option_tokens)
+                ),
+            ),
             target_triple=triple,
             is_cxx=bool(selected_meta and selected_meta[-1][1]),
             module_input=clang_module_input(r.headers),
@@ -794,6 +793,7 @@ class CastxmlBackend:
                     resolved_force_cpp=meta[1],
                     gcc_options=r.gcc_options,
                     gcc_option_tokens=r.gcc_option_tokens,
+                    header_metadata=castxml_c_abi_metadata(xml_root),
                 ),
                 unparseable,
             ),

@@ -6,9 +6,73 @@ The header campaign uses the same adapter boundary to verify stored layouts.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal, NamedTuple
+
+
+class CAbiProfile(NamedTuple):
+    machine: str | None
+    elf_class: int | None
+    target: str
+    pointer_width: str | None
+    endianness: str | None
+    options: tuple[str, ...]
+
+
+class DependencyWitness(NamedTuple):
+    edges: set[tuple[str, str]]
+    resolved_imports: int | None
+    unresolved: bool
+    missing_symbols: bool
+    version_imports: list[dict[str, str]] | None
+
+
+def report_has_l2_header_evidence(data: Mapping[str, Any]) -> bool:
+    """Establish that the CLI compared ELF and header evidence without DWARF."""
+    layers = {row["layer"]: row["status"] for row in data.get("layer_coverage", ())}
+    if layers:
+        return (
+            layers.get("L0") == "present"
+            and layers.get("L2") == "present"
+            and layers.get("L1") == "not_collected"
+        )
+    return data.get("old_evidence_depth") == data.get(
+        "new_evidence_depth"
+    ) == "headers" and set(data.get("evidence_tiers", ())) == {"elf", "header"}
+
+
+def c_abi_profile(path: Path) -> CAbiProfile:
+    """Return the binary and frontend profile recorded in a snapshot."""
+    from abicheck.serialization import load_snapshot
+
+    snapshot = load_snapshot(path)
+    elf = snapshot.elf
+    profile = snapshot.ast_toolchain or {}
+    return CAbiProfile(
+        elf.machine if elf is not None else None,
+        elf.elf_class if elf is not None else None,
+        profile.get("target_triple_effective", ""),
+        profile.get("target_pointer_width"),
+        profile.get("target_endianness"),
+        tuple(snapshot.ast_compile_args),
+    )
+
+
+def dependency_witness(path: Path) -> DependencyWitness | None:
+    """Return the dependency checks stored by an abicheck run."""
+    from abicheck.serialization import load_snapshot
+
+    info = load_snapshot(path).dependency_info
+    if info is None:
+        return None
+    return DependencyWitness(
+        {(edge["consumer"], edge["provider"]) for edge in info.edges},
+        info.bindings_summary.get("resolved_ok"),
+        bool(info.unresolved),
+        bool(info.missing_symbols),
+        info.version_imports,
+    )
 
 
 def elf_export_names(path: Path) -> tuple[str, set[str]]:

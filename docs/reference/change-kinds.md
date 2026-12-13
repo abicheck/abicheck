@@ -552,6 +552,7 @@ Aggregate roll-up signals computed from the [API surface metrics](../use/api-sur
 | `elf_init_fini_changed` | Load/unload-time code (`DT_INIT`/`DT_FINI`/init- and fini-arrays) appeared or disappeared (`COMPATIBLE_WITH_RISK`). |
 | `allocator_replacement_added` / `allocator_replacement_removed` | The library started/stopped exporting a global `operator new`/`operator delete` replacement, interposing allocation for the whole process (`COMPATIBLE_WITH_RISK`). |
 | `exported_object_alignment_reduced` | An exported data object's address alignment dropped — a copy-relocation / aligned-access hazard (`COMPATIBLE_WITH_RISK`). |
+| `exported_object_alias_changed` | Retained native Linux x86-64 ELF data or TLS exports share storage with different public symbols. An existing client can observe a different address or a write that no longer reaches an alias (`BREAKING`). |
 
 ### Composition Compatibility
 
@@ -564,6 +565,7 @@ retargeted — rather than a single library's own declaration diff.
 |------|-------------|
 | `runtime_symbol_provider_changed` | A consumer's reference to a symbol resolves to a different provider DSO across two resolved environments (baseline vs candidate), even though neither DSO's own export table changed — caused by dependency reordering, a sibling library gaining/losing the export, or interposition drift. Computed by `abicheck deps compare` from the per-environment symbol bindings (`COMPATIBLE_WITH_RISK`). |
 | `runtime_weak_resolution_changed` | A weak symbol reference's resolution status flipped between two resolved environments — a reference that used to resolve is now unresolved, or vice versa (`COMPATIBLE_WITH_RISK`). |
+| `runtime_needed_unresolved` | A retained `DT_NEEDED` edge resolved in the baseline closure and has no target in the captured candidate search environment. Reported with `--follow-deps` as a deployment risk. |
 | `needed_order_changed` | The `DT_NEEDED` dependency list was reordered while the dependency *set* stayed the same. The dynamic linker searches dependencies breadth-first in `DT_NEEDED` order, so a pure reorder can silently change which DSO wins the lookup for a non-versioned symbol defined in more than one dependency (`COMPATIBLE_WITH_RISK`). |
 | `symbolic_binding_mode_changed` | `DT_SYMBOLIC`/`DF_SYMBOLIC` was toggled. When set, the object resolves its own references against its own definitions first, before the global symbol scope — can silently stop honoring an `LD_PRELOAD` or another library's intended interposition (`COMPATIBLE_WITH_RISK`). |
 | `text_relocation_introduced` | `DF_TEXTREL`/`DT_TEXTREL` was gained: the loader must write into the (nominally read-only, shared) text segment to apply relocations, defeating W^X and text-segment sharing; some hardened systems refuse to load the object (`COMPATIBLE_WITH_RISK`, matching the other hardening-regression kinds — gate to break via `--policy security`). The improvement direction is `text_relocation_removed` (`COMPATIBLE`). |

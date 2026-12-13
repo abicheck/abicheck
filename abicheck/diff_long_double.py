@@ -36,8 +36,9 @@ The same-mangling case (``-mlong-double-64``/``-mabi=ibmlongdouble`` keeps the
 DWARF is present on both sides this detector picks it up from the ``long
 double`` base-type byte size (L1): a persisting exported symbol whose demangled
 signature mentions ``long double`` is reported when that size differs between
-the two snapshots. Without DWARF the same-mangling flip stays invisible (an L3
-build-flag flip would be needed).
+the two snapshots. On SysV AMD64, L2 can also read the width observed by
+the header frontend for C-linkage value parameters, returns, exported
+objects and fields reachable through public C declarations.
 
 Accepted limitation — ppc64 IBM double-double ↔ IEEE binary128 at EQUAL width:
 both representations are 16 bytes, so a return-only function (whose return type
@@ -52,13 +53,29 @@ transitions (which DO change size or mangling) are covered above.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+from .compare.c_value_slots import has_nested_c_value_type
+from .compare.call_axis_shadow import abi_of
+from .compare.public_surface import reconciled_variable_surfaces
+from .compare.template_surface import reconciled_public_function_maps
+from .compare.typedef_spelling_keys import (
+    TypedefSpellingIndex,
+    resolves_to_unqualified_type,
+    typedef_spelling_index,
+)
 from .demangle import demangle, demangle_batch
 from .detector_registry import registry
-from .diff_helpers import make_change
+from .diff_helpers import build_type_map, lookup_matched_type, make_change
 from .elf_symbol_filter import is_abi_relevant_elf_symbol
-from .model import AbiSnapshot, stdlib_namespaces_excluded
+from .model import AbiSnapshot, Fact, FactStatus, Function, stdlib_namespaces_excluded
+from .model.abi_fundamental import AbiFundamental, FundamentalEncoding, Indirection
+from .model.call_interface import SYSV_AMD64
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.surface_facts import is_binary_exported, is_header_declared
+from .surface_graph import build_surface_graph
 
 # Human spellings of the long-double family, longest-first so a longer spelling
 # is normalized before a substring of it. ``long double`` is normalized as a
@@ -71,6 +88,15 @@ _LD_SPELLINGS: tuple[str, ...] = (
     "long double",
 )
 _LD_SENTINEL = "\x01LD\x01"
+_REAL_LONG_DOUBLE = frozenset({"long double"})
+_COMPLEX_LONG_DOUBLE = frozenset(
+    {"_Complex long double", "long double _Complex", "__complex__ long double"}
+)
+_COMPLEX_FORMATS = {
+    FundamentalEncoding.FLOAT: FundamentalEncoding.COMPLEX_BINARY64,
+    FundamentalEncoding.X87_EXTENDED: FundamentalEncoding.COMPLEX_X87,
+    FundamentalEncoding.IEEE_BINARY128: FundamentalEncoding.COMPLEX_BINARY128,
+}
 
 
 def _has_ld(dem: str) -> bool:
@@ -119,6 +145,199 @@ def _ld_base_size(snap: AbiSnapshot) -> int | None:
     if not view.present:
         return None
     return view.base_type_sizes.get("long double")
+
+
+@dataclass(frozen=True, slots=True)
+class _FloatFormat:
+    encoding: FundamentalEncoding
+    size: int
+
+
+def _direct_slot_format(
+    spelling: str,
+    fact: Fact[AbiFundamental] | None,
+    snapshot: AbiSnapshot,
+    aliases: TypedefSpellingIndex,
+) -> _FloatFormat | None:
+    if fact is None or fact.status is not FactStatus.PRESENT or fact.value is None:
+        return None
+    abi = fact.value
+    if abi.indirection is not Indirection.NONE or abi.lanes:
+        return None
+    if abi.encoding.is_complex or (
+        abi.encoding.is_float
+        and resolves_to_unqualified_type(spelling, "long double", snapshot, aliases)
+    ):
+        return _FloatFormat(abi.encoding, abi.size)
+    return None
+
+
+def _slot_format(
+    spelling: str,
+    fact: Fact[AbiFundamental] | None,
+    snapshot: AbiSnapshot,
+    aliases: TypedefSpellingIndex,
+) -> _FloatFormat | None:
+    if direct := _direct_slot_format(spelling, fact, snapshot, aliases):
+        return direct
+    toolchain = snapshot.ast_toolchain or {}
+    encoding = toolchain.get("sysv_long_double_encoding")
+    size = toolchain.get("sysv_long_double_bytes")
+    if encoding is None or encoding not in _COMPLEX_FORMATS or size not in {"8", "16"}:
+        return None
+    real = FundamentalEncoding(encoding)
+    if has_nested_c_value_type(
+        spelling, snapshot, aliases, _COMPLEX_LONG_DOUBLE, follow_data_pointers=True
+    ):
+        return _FloatFormat(_COMPLEX_FORMATS[real], 2 * int(size))
+    if has_nested_c_value_type(
+        spelling, snapshot, aliases, _REAL_LONG_DOUBLE, follow_data_pointers=True
+    ):
+        return _FloatFormat(real, int(size))
+    return None
+
+
+def _slot_formats(
+    function: Function, snapshot: AbiSnapshot, aliases: TypedefSpellingIndex
+) -> Iterator[_FloatFormat | None]:
+    yield _slot_format(
+        function.return_type, function.return_type_abi_fact, snapshot, aliases
+    )
+    for param in function.params:
+        yield _slot_format(param.type, param.type_abi_fact, snapshot, aliases)
+
+
+def _format_changed(
+    previous: _FloatFormat | None, current: _FloatFormat | None
+) -> bool:
+    return (
+        previous is not None
+        and current is not None
+        and previous.encoding.is_complex == current.encoding.is_complex
+        and (
+            previous.size != current.size
+            or (
+                previous.encoding != current.encoding
+                and FundamentalEncoding.FLOAT
+                not in (previous.encoding, current.encoding)
+            )
+        )
+    )
+
+
+def _diff_header_objects(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
+    if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
+        return
+    if any(
+        (snap.ast_toolchain or {}).get("resolved_lang_mode") != "c"
+        for snap in (old, new)
+    ):
+        return
+    before, after = reconciled_variable_surfaces(old, new)
+    old_aliases, new_aliases = typedef_spelling_index(old), typedef_spelling_index(new)
+    roots: list[tuple[str, str]] = []
+    for symbol in sorted(before.keys() & after.keys()):
+        var, updated = before[symbol], after[symbol]
+        if not all(
+            is_binary_exported(v) and is_header_declared(v) for v in (var, updated)
+        ):
+            continue
+        roots.append((var.name, updated.name))
+        left = _slot_format(var.type, var.type_abi_fact, old, old_aliases)
+        right = _slot_format(updated.type, updated.type_abi_fact, new, new_aliases)
+        if left is not None and right is not None and _format_changed(left, right):
+            yield make_change(
+                ChangeKind.VAR_TYPE_CHANGED,
+                symbol=symbol,
+                name=var.name,
+                description=f"Floating-point object format changed: {var.name}",
+                old=f"{left.encoding} ({left.size} bytes)",
+                new=f"{right.encoding} ({right.size} bytes)",
+            )
+    old_funcs, new_funcs = reconciled_public_function_maps(old, new)
+    exports = _exported(old, cxx_only=False) & _exported(new, cxx_only=False)
+    for symbol in sorted(old_funcs.keys() & new_funcs.keys() & exports):
+        old_func, new_func = old_funcs[symbol], new_funcs[symbol]
+        if old_func.is_extern_c and new_func.is_extern_c:
+            roots.append((old_func.name, new_func.name))
+    if not roots:
+        return
+    old_graph, new_graph = build_surface_graph(old), build_surface_graph(new)
+    before_reached = set().union(
+        *(old_graph.reachable_types(name) for name, _ in roots)
+    )
+    after_reached = set().union(*(new_graph.reachable_types(name) for _, name in roots))
+    before_records = build_type_map(old.declarations.types)
+    after_records = build_type_map(new.declarations.types)
+    for record in before_records.values():
+        if record.name not in before_reached:
+            continue
+        new_record = lookup_matched_type(before_records, after_records, record)
+        if new_record is None or new_record.name not in after_reached:
+            continue
+        new_fields = {field.name: field for field in new_record.fields if field.name}
+        for field in record.fields:
+            new_field = new_fields.get(field.name)
+            if new_field is None:
+                continue
+            left = _slot_format(field.type, field.type_abi_fact, old, old_aliases)
+            right = _slot_format(
+                new_field.type, new_field.type_abi_fact, new, new_aliases
+            )
+            if left is not None and right is not None and _format_changed(left, right):
+                yield make_change(
+                    ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+                    symbol=record.name,
+                    name=record.name,
+                    detail=field.name,
+                    field_name=field.name,
+                    old=f"{left.encoding} ({left.size} bytes)",
+                    new=f"{right.encoding} ({right.size} bytes)",
+                    qualified_name=record.qualified_name,
+                    entity_id=record.entity_id,
+                )
+
+
+def _diff_header_format(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
+    if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
+        return
+    old_functions, new_functions = reconciled_public_function_maps(old, new)
+    old_aliases = typedef_spelling_index(old)
+    new_aliases = typedef_spelling_index(new)
+    persisting = _exported(old, cxx_only=False) & _exported(new, cxx_only=False)
+    for symbol in sorted(old_functions.keys() & new_functions.keys() & persisting):
+        before, after = old_functions[symbol], new_functions[symbol]
+        if not (before.is_extern_c and after.is_extern_c):
+            continue
+        for previous, current in zip(
+            _slot_formats(before, old, old_aliases),
+            _slot_formats(after, new, new_aliases),
+            strict=False,
+        ):
+            if (
+                previous is None
+                or current is None
+                or not _format_changed(previous, current)
+            ):
+                continue
+            name = (
+                "complex long double" if previous.encoding.is_complex else "long double"
+            )
+            if previous.size != current.size:
+                detail = f"public {name} byte size {previous.size} → {current.size}"
+            else:
+                detail = (
+                    f"public {name} format {previous.encoding} → {current.encoding}"
+                )
+            yield make_change(
+                ChangeKind.LONG_DOUBLE_ABI_CHANGED,
+                symbol=symbol,
+                name=before.name,
+                old=symbol,
+                new=symbol,
+                detail=detail,
+            )
+            break
 
 
 def _diff_same_mangling(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
@@ -185,10 +404,15 @@ def _diff_long_double(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     new_syms = _exported(new, filter_runtime=filter_runtime)
     removed = old_syms - new_syms
     added = new_syms - old_syms
-    # Persisting symbols (present on both sides) can only reveal a width change
-    # through the DWARF base-type size; this is disjoint from the removed↔added
-    # pairing below, so it always runs.
+    # The persisting-symbol paths read DWARF and native header facts.
     changes: list[Change] = _diff_same_mangling(old, new)
+    reported = {change.symbol for change in changes}
+    changes.extend(
+        change
+        for change in _diff_header_format(old, new)
+        if change.symbol not in reported
+    )
+    changes.extend(_diff_header_objects(old, new))
     if not removed or not added:
         return changes
 

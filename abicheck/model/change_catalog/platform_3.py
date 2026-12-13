@@ -251,6 +251,19 @@ PLATFORM_ENTRIES_3: list[ChangeKindMeta] = [
         operation=_OP.ADDED,
     ),
     _E(
+        "runtime_needed_unresolved",
+        _R,
+        impact="The comparison resolved a retained DT_NEEDED edge in the "
+        "baseline closure but could not resolve it in the candidate search "
+        "environment. A loader with the same library search paths cannot "
+        "load the consumer. Resolution can differ in other deployments.",
+        description_template="{name} still needs {symbol}, which the candidate search did not resolve",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.DEPENDENCY_EDGE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF,),
+    ),
+    _E(
         "imported_symbol_unprovided",
         _B,
         impact="With resolved-dependency evidence (--follow-deps) on both "
@@ -258,9 +271,12 @@ PLATFORM_ENTRIES_3: list[ChangeKindMeta] = [
         "provided every strong import), and the new one gained a strong "
         "import that nothing in that closure provides. The dynamic linker "
         "fails to load it (`undefined symbol`) in every process that does "
-        "not itself define the symbol. Weak imports never count; a library "
-        "that already relied on symbols from its host (a plugin) is not "
-        "judged, because its host may provide the new one too.",
+        "not itself define the symbol. This check applies to new strong "
+        "imports of libraries that previously resolved their own imports. "
+        "On SysV AMD64, "
+        "the check also reports when a provider in the closure drops a "
+        "mandatory GNU version that a retained import still requires, "
+        "including imports with weak symbol binding.",
         description_template="Imported symbol has no provider: {name}{detail}",
         entity=_ENT.BINARY,
         contract_subject=_CS.DEPENDENCY_EDGE,

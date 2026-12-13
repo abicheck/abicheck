@@ -318,13 +318,13 @@ def _read_verneed(elf: ELFFile, tags: dict[str, int]) -> _VersionRecords:
         auxes: list[Any] = []
         aux_offset = offset + vn_aux
         for _aux in range(vn_cnt):
-            _hash, _flags, vna_other, vna_name, vna_next = struct.unpack(
+            _hash, vna_flags, vna_other, vna_name, vna_next = struct.unpack(
                 f"{_order(elf)}IHHII", _read_offset(elf, aux_offset, 16)
             )
             auxes.append(
                 SimpleNamespace(
                     name=_string_at(strtab, vna_name),
-                    entry=SimpleNamespace(vna_other=vna_other),
+                    entry=SimpleNamespace(vna_flags=vna_flags, vna_other=vna_other),
                 )
             )
             aux_offset += vna_next

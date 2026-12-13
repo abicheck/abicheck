@@ -38,7 +38,11 @@ from typing import TYPE_CHECKING, Any
 from elftools.elf.enums import ENUM_VERSYM
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
-    from elftools.elf.gnuversions import GNUVerDefSection, GNUVerSymSection
+    from elftools.elf.gnuversions import (
+        GNUVerDefSection,
+        GNUVerNeedSection,
+        GNUVerSymSection,
+    )
     from elftools.elf.sections import SymbolTableSection
 
     from ..model.elf_facts import ElfMetadata
@@ -55,6 +59,7 @@ __all__ = [
     "correlate_symbol_versions",
     "decode_versym",
     "parse_ver_entries",
+    "parse_version_need",
 ]
 
 log = logging.getLogger(__name__)
@@ -62,9 +67,31 @@ log = logging.getLogger(__name__)
 #: ``VER_NDX_GLOBAL``: the index the ``VER_FLG_BASE`` definition carries, and
 #: the one every exported symbol a version script names in no node gets.
 _BASE_INDEX = 1
+_VER_FLG_WEAK = 0x2
 
 #: ``.gnu.version`` values pyelftools names rather than returning as an int.
 _NAMED_VERSYM = {v: k for k, v in ENUM_VERSYM.items() if isinstance(v, int)}
+
+
+def parse_version_need(section: GNUVerNeedSection, meta: ElfMetadata) -> None:
+    """Read version names and the subset the loader requires."""
+    for verneed, auxiliary in section.iter_versions():
+        library = verneed.name
+        if not library:
+            continue
+        names = meta.versions_required.setdefault(library, [])
+        for entry in auxiliary:
+            name = entry.name
+            if not name:
+                continue
+            if name not in names:
+                names.append(name)
+            index = entry.entry.vna_other
+            if isinstance(index, int):
+                meta.version_need_hidden[library, name] = bool(index & 0x8000)
+            flags = entry.entry.vna_flags
+            if isinstance(flags, int) and not flags & _VER_FLG_WEAK:
+                meta.strong_version_needs.add((library, name))
 
 
 def decode_versym(section: Any, count: int) -> list[tuple[int, bool]] | None:

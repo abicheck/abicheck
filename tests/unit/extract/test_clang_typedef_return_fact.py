@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 
 from abicheck.extract.builtin_abi import BuiltinAbi
-from abicheck.extract.headers.clang.return_type import typedef_return_fact
+from abicheck.extract.headers.clang.return_type import return_type, typedef_return_fact
 from abicheck.extract.headers.clang.typedefs import (
     declared_typedef_facts,
     typedef_abi_facts,
@@ -32,6 +32,20 @@ _LP64 = {"int": (4, 4), "long": (8, 8), "unsigned int": (4, 4)}
 _ABI = BuiltinAbi(plain_char_unsigned=False, layout=_LP64)
 _INT = Fact.present(AbiFundamental(FundamentalEncoding.SIGNED, 4, 4))
 _LONG = Fact.present(AbiFundamental(FundamentalEncoding.SIGNED, 8, 8))
+
+
+@pytest.mark.parametrize(
+    ("spelling", "expected"),
+    [
+        ("typeof_unqual(const volatile int)", "int"),
+        ("__typeof__(volatile unsigned long int)", "volatile unsigned long"),
+        ("typeof_unqual(1 + 2L)", "typeof_unqual(1 + 2L)"),
+        ("typeof_unqual(const int *)", "typeof_unqual(const int *)"),
+        ("typeof_unqual(value)", "typeof_unqual(value)"),
+    ],
+)
+def test_c_typeof_return_spelling(spelling: str, expected: str) -> None:
+    assert return_type(f"{spelling} (void)") == expected
 
 
 @dataclass

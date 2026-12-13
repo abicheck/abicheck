@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 476,
+  "count": 478,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -892,6 +892,15 @@
       "min_evidence": "L2",
       "doc_slug": "exported_not_public",
       "examples": "case143_audit_accidental_export,case150_xcheck_export_public_pair"
+    },
+    {
+      "kind": "exported_object_alias_changed",
+      "category": "breaking",
+      "default_verdict": "BREAKING",
+      "severity": "error",
+      "min_evidence": "L0",
+      "doc_slug": "exported_object_alias_changed",
+      "examples": ""
     },
     {
       "kind": "exported_object_alignment_reduced",
@@ -2755,6 +2764,15 @@
       "min_evidence": "L0",
       "doc_slug": "runtime_floor_raised",
       "examples": "case170_env_runtime_floor_raised"
+    },
+    {
+      "kind": "runtime_needed_unresolved",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L0",
+      "doc_slug": "runtime_needed_unresolved",
+      "examples": ""
     },
     {
       "kind": "runtime_symbol_provider_changed",

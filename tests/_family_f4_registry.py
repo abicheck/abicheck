@@ -169,6 +169,20 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
+    # Delimiters, tags and literal bounds in C declarators are C type spelling.
+    "abicheck.compare.abi_equivalent_retype::_c_record_field_target::affix.removeprefix:'struct '": "spelling",
+    "abicheck.compare.abi_equivalent_retype::_c_record_field_target::affix.removeprefix:'union '": "spelling",
+    "abicheck.compare.c_fixed_array_spelling::_complex_array::re:'\\\\[\\\\s*([0-9]+)\\\\s*\\\\]'": "spelling",
+    "abicheck.compare.c_value_slots::_callback_slots::affix.startswith:'('": "spelling",
+    "abicheck.compare.c_value_slots::_callback_slots::re:'\\\\(\\\\s*\\\\*'": "spelling",
+    "abicheck.compare.c_value_slots::has_nested_c_value_type::affix.endswith:'*'": "spelling",
+    "abicheck.compare.c_vla_parameters::<module>::re:'[a-zA-Z0-9_()+*\\\\- /%\\\\t]+'": "spelling",
+    "abicheck.compare.c_vla_parameters::<module>::re:'\\\\[([^\\\\[\\\\]]+)\\\\]'": "spelling",
+    "abicheck.compare.c_vla_parameters::<module>::re:_ELEMENT + '\\\\s*\\\\(\\\\s*' + _POINTER + '\\\\)\\\\s*' + _BOUNDS": "spelling",
+    "abicheck.compare.c_vla_parameters::<module>::re:_ELEMENT + _BOUNDS + '\\\\s*' + _POINTER": "spelling",
+    "abicheck.compare.variables::<module>::re:'(?:\\\\[[1-9][0-9]*\\\\])+'": "spelling",
+    "abicheck.compare.vector_calling_convention::_aggregate_vector_bytes::affix.endswith:'[1]'": "spelling",
+    "abicheck.compare.vector_calling_convention::_record::affix.startswith:('struct ', 'union ')": "spelling",
     # llvm.* is reserved by the LLVM IR language for compiler intrinsics.
     "abicheck.compare.llvm_bitcode::_global_import_changes::affix.startswith:'llvm.'": "grammar",
     "abicheck.compare.llvm_bitcode::_import_changes::affix.startswith:'llvm.'": "grammar",
@@ -374,7 +388,6 @@ HEURISTICS: dict[str, str] = {
     "abicheck.diff_templates::_canonical_identity_name::affix.startswith:'_Z'": "grammar",
     "abicheck.diff_templates::_normalize_mach_o_mangled::affix.startswith:'__Z'": "grammar",
     "abicheck.diff_time64::<module>::re:'[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*'": "spelling",
-    "abicheck.diff_types::<module>::re:'^(.+)\\\\s*\\\\[\\\\s*0?\\\\s*\\\\]$'": "spelling",
     "abicheck.diff_types::_diff_overload_additions::affix.endswith:'{ctor}'": "own_format",
     "abicheck.diff_types::_diff_overload_additions::affix.endswith:'{dtor}'": "own_format",
     "abicheck.diff_types_surface::_is_abi_surface_type::affix.startswith:STDLIB_TYPE_NAMESPACE_PREFIXES": "platform",

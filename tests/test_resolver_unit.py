@@ -314,6 +314,25 @@ class TestBuildSearchOrder:
 
 
 class TestResolveDependencies:
+    def test_sysroot_keeps_explicit_build_artifact(self, tmp_path):
+        binary = tmp_path / "build" / "app.so"
+        binary.parent.mkdir()
+        binary.write_bytes(b"\x7fELF")
+        sysroot = tmp_path / "target"
+        provider = sysroot / "usr/lib/x86_64-linux-gnu/libprovider.so"
+        provider.parent.mkdir(parents=True)
+        provider.write_bytes(b"\x7fELF")
+        with patch(
+            "abicheck.workflows.elf_dependency_resolver.parse_elf_metadata",
+            side_effect=[
+                ElfMetadata(needed=["libprovider.so"]),
+                ElfMetadata(),
+            ],
+        ):
+            graph = resolve_dependencies(binary, sysroot=sysroot)
+        assert graph.edges == [(str(binary), str(provider))]
+        assert graph.unresolved == []
+
     def test_binary_not_found(self, tmp_path):
         """Non-existent binary returns empty graph."""
         result = resolve_dependencies(tmp_path / "nonexistent")

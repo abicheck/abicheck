@@ -31,6 +31,7 @@ from .compare.declared_alignment import (
 )
 from .compare.elf_alias_pairs import pair_elf_aliases
 from .compare.elf_capture_identity import both_captured_elf_identity
+from .compare.elf_storage_aliases import exported_storage_alias_changes
 from .compare.elf_version_floor import (
     _effective_old_floor,
     _new_provider_floor_changes,
@@ -267,6 +268,7 @@ def _diff_elf_symbol_metadata(
 
     for sym_name, s_old, s_new in pair_elf_aliases(old_elf, new_elf):
         changes.extend(_diff_elf_symbol_pair(old, new, sym_name, s_old, s_new))
+    changes.extend(exported_storage_alias_changes(old_elf, new_elf))
 
     # A COMMON alias is risky unless some old alias of the same bare name was
     # already COMMON; checking every alias keeps a non-last one from hiding.
@@ -336,7 +338,14 @@ def _check_gained_gnu_unique(
 
 def _check_ifunc_type_change(sym_name: str, s_old: Any, s_new: Any) -> list[Change]:
     """Detect IFUNC introduction, removal, or generic symbol-type change."""
-    if s_old.sym_type != SymbolType.IFUNC and s_new.sym_type == SymbolType.IFUNC:
+    # Indirection via an IFUNC resolver preserves the callable interface
+    # only when the other side also exposes a callable symbol.
+    data_types = {SymbolType.OBJECT, SymbolType.TLS, SymbolType.COMMON}
+    if (
+        s_old.sym_type not in data_types
+        and s_old.sym_type != SymbolType.IFUNC
+        and s_new.sym_type == SymbolType.IFUNC
+    ):
         return [
             make_change(
                 ChangeKind.IFUNC_INTRODUCED,
@@ -346,7 +355,11 @@ def _check_ifunc_type_change(sym_name: str, s_old: Any, s_new: Any) -> list[Chan
                 new_value="ifunc",
             )
         ]
-    if s_old.sym_type == SymbolType.IFUNC and s_new.sym_type != SymbolType.IFUNC:
+    if (
+        s_old.sym_type == SymbolType.IFUNC
+        and s_new.sym_type != SymbolType.IFUNC
+        and s_new.sym_type not in data_types
+    ):
         return [
             make_change(
                 ChangeKind.IFUNC_REMOVED,

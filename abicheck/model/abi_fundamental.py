@@ -88,6 +88,31 @@ class FundamentalEncoding(StrEnum):
     UNSIGNED = "unsigned"
     BOOLEAN = "boolean"
     FLOAT = "float"
+    DECIMAL_FLOAT = "decimal_float"
+    X87_EXTENDED = "x87_extended"
+    IEEE_BINARY128 = "ieee_binary128"
+    COMPLEX_BINARY32 = "complex_binary32"
+    COMPLEX_BINARY64 = "complex_binary64"
+    COMPLEX_X87 = "complex_x87"
+    COMPLEX_BINARY128 = "complex_binary128"
+
+    @property
+    def is_float(self) -> bool:
+        return self in (
+            self.FLOAT,
+            self.DECIMAL_FLOAT,
+            self.X87_EXTENDED,
+            self.IEEE_BINARY128,
+        )
+
+    @property
+    def is_complex(self) -> bool:
+        return self in (
+            self.COMPLEX_BINARY32,
+            self.COMPLEX_BINARY64,
+            self.COMPLEX_X87,
+            self.COMPLEX_BINARY128,
+        )
 
 
 class RegisterClass(StrEnum):
@@ -128,7 +153,9 @@ def register_class(fact: AbiFundamental) -> RegisterClass:
         return RegisterClass.SSE if fact.size <= 16 else RegisterClass.OPAQUE
     if fact.encoding is FundamentalEncoding.BOOLEAN:
         return RegisterClass.BOOLEAN
-    if fact.encoding is FundamentalEncoding.FLOAT:
+    if fact.encoding.is_complex:
+        return RegisterClass.OPAQUE
+    if fact.encoding.is_float:
         return RegisterClass.SSE if fact.size in (2, 4, 8) else RegisterClass.OPAQUE
     return RegisterClass.INTEGER if fact.size <= 16 else RegisterClass.OPAQUE
 

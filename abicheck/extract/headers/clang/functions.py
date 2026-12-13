@@ -78,6 +78,7 @@ from .qualifiers import (
 from .redeclarations import RedeclarationIdentity
 from .restrict_spelling import without_top_level_restrict
 from .return_type import (
+    C_TYPEOF_RETURN_KEY,
     return_type as _return_type,
     return_type_facts,
     trailing_return_arrow_end,
@@ -507,7 +508,7 @@ def parse_functions(
             has_asm_label=has_asm_label,
         )
         quals = _function_qualifiers(qualtype)
-        ret_type = _return_type(qualtype) or "void"
+        ret_type = node.get(C_TYPEOF_RETURN_KEY) or _return_type(qualtype) or "void"
         params = [
             Param(
                 name=str(p.get("name", "")),

@@ -87,6 +87,24 @@ def typedef_spelling_index(snap: AbiSnapshot) -> TypedefSpellingIndex:
     )
 
 
+def resolves_to_unqualified_type(
+    spelling: str, target: str, snap: AbiSnapshot, index: TypedefSpellingIndex
+) -> bool:
+    """Whether a spelling resolves to *target* through unambiguous typedefs."""
+    seen: set[str] = set()
+    while True:
+        base = " ".join(
+            word for word in spelling.split() if word not in {"const", "volatile"}
+        )
+        if base == target:
+            return True
+        keys = index.keys_for(base)
+        if len(keys) != 1 or keys[0] in seen:
+            return False
+        seen.add(keys[0])
+        spelling = typedef_target(snap, keys[0])
+
+
 def is_tag_self_alias(
     alias: str,
     target: str,

@@ -16,7 +16,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Collection, Mapping
 
 from .compare.base_class_diff import diff_bases as _diff_bases
@@ -27,6 +26,10 @@ from .compare.enum_members import enum_renames
 from .compare.enum_underlying import enum_underlying_size_detector
 from .compare.fact_gate import both_facts_present
 from .compare.field_addition import new_field_change_kind
+from .compare.flexible_array import (
+    diff_flexible_array_member,
+    flexible_element_type,
+)
 from .compare.l2_evidence import enum_path_pair, enum_value_change
 from .compare.live_member_scopes import removal_unconfirmed
 from .compare.method_qualifiers import diff_method_qualifiers
@@ -112,6 +115,7 @@ from .model import (
     is_non_abi_surface_type as _is_non_abi_surface_type,
     stdlib_namespaces_excluded as _exclude_stdlib_namespaces,
 )
+from .model.c_array_declarators import is_flexible_array_member
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
 from .model.identity import EntityId, EntityKind
@@ -658,7 +662,7 @@ def _index_added_fields(
 
 def _trailing_fam_name(fields: list[TypeField]) -> str | None:
     """Return the name of the trailing flexible array member, or None if absent."""
-    if fields and _is_flexible_array_member(fields[-1]):
+    if fields and is_flexible_array_member(fields[-1].type):
         return fields[-1].name
     return None
 
@@ -786,14 +790,13 @@ def _added_field_changes(
     """Emit added-field changes for new fields not consumed by reserved/rename matching."""
     changes: list[Change] = []
     for fname in new_fields:
+        # The flexible-array detector owns trailing member additions.
         if (
             fname not in old_fields
             and fname not in reserved_matched_added
             and fname not in renamed_type_changed_added
+            and fname != new_trailing_fam
         ):
-            # Skip trailing FAM additions — handled by _diff_flexible_array_member
-            if fname == new_trailing_fam:
-                continue
             changes.append(
                 make_change(
                     new_field_change_kind(t_new),
@@ -806,9 +809,7 @@ def _added_field_changes(
     return changes
 
 
-def _diff_type_fields(
-    name: str, t_old: RecordType, t_new: RecordType, *, cv_facts_reliable: bool = True
-) -> list[Change]:
+def _diff_type_fields(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
     """Diff the field lists of two record types, emitting field-level changes."""
     changes: list[Change] = []
     old_fields = {f.name: f for f in t_old.fields}
@@ -827,41 +828,42 @@ def _diff_type_fields(
     reserved_matched_added: set[str] = set()
     renamed_type_changed_added: set[str] = set()
 
-    # Identify trailing FAM fields so we can skip them from generic checks
-    # and let _diff_flexible_array_member handle them exclusively.
+    # Adding a trailing flexible member can preserve the prefix layout.
     old_trailing_fam = _trailing_fam_name(t_old.fields)
     new_trailing_fam = _trailing_fam_name(t_new.fields)
 
     for fname, f_old in old_fields.items():
         f_new = new_fields.get(fname)
         if f_new is None:
-            # Skip trailing FAM removals — handled by _diff_flexible_array_member
-            if fname == old_trailing_fam:
-                continue
-            removed_change = _diff_removed_field(
-                name,
-                fname,
-                f_old,
-                added_by_offset,
-                added_by_type,
-                reserved_matched_added,
-                renamed_type_changed_added,
-                qualified_name=qualified,
-                entity_id=entity_id,
-            )
-            if removed_change is not None:
-                changes.append(removed_change)
+            # The flexible-array detector owns trailing member removals.
+            if fname != old_trailing_fam:
+                removed_change = _diff_removed_field(
+                    name,
+                    fname,
+                    f_old,
+                    added_by_offset,
+                    added_by_type,
+                    reserved_matched_added,
+                    renamed_type_changed_added,
+                    qualified_name=qualified,
+                    entity_id=entity_id,
+                )
+                if removed_change is not None:
+                    changes.append(removed_change)
             continue
-        # Skip trailing FAM type changes — handled by _diff_flexible_array_member
-        if fname == old_trailing_fam and fname == new_trailing_fam:
-            continue
+        # T[0] and T[] have the same stride. A retained member with a new
+        # element type still changes the indexing ABI of existing clients.
+        same_flexible_element = (
+            fname == old_trailing_fam == new_trailing_fam
+            and flexible_element_type(f_old) == flexible_element_type(f_new)
+        )
         changes.extend(
             _diff_type_field_pair(
                 name,
                 fname,
                 f_old,
                 f_new,
-                cv_facts_reliable=cv_facts_reliable,
+                check_type=not same_flexible_element,
                 qualified_name=qualified,
                 entity_id=entity_id,
             )
@@ -882,7 +884,7 @@ def _diff_type_fields(
 
     # FLEXIBLE_ARRAY_MEMBER_CHANGED: detect changes to trailing flexible array members.
     # A FAM is the last field with type matching "T []" or "T [0]" — zero static size.
-    changes.extend(_diff_flexible_array_member(name, t_old, t_new))
+    changes.extend(diff_flexible_array_member(name, t_old, t_new))
 
     return changes
 
@@ -893,7 +895,7 @@ def _diff_type_field_pair(
     f_old: TypeField,
     f_new: TypeField,
     *,
-    cv_facts_reliable: bool = True,
+    check_type: bool = True,
     qualified_name: str | None = None,
     entity_id: EntityId | None = None,
 ) -> list[Change]:
@@ -901,11 +903,8 @@ def _diff_type_field_pair(
     # Use canonical form for type comparison to avoid false positives from
     # "struct Foo" vs "Foo" or "const int" vs "int const". A pointee/by-value
     # cv-qualifier change (``char *`` -> ``const char *``) leaves size/offset
-    # unchanged -- source churn, not a layout break (ISSUE-30/35/65); see
-    # _field_type_genuinely_changed for cv_facts_reliable handling.
-    if _field_type_genuinely_changed(
-        f_old.type, f_new.type, cv_facts_reliable=cv_facts_reliable
-    ):
+    # unchanged -- source churn, not a layout break (ISSUE-30/35/65).
+    if check_type and _field_type_genuinely_changed(f_old.type, f_new.type):
         changes.append(
             make_change(
                 ChangeKind.TYPE_FIELD_TYPE_CHANGED,
@@ -953,89 +952,6 @@ def _diff_type_field_pair(
                 entity_id=entity_id,
             )
         )
-    return changes
-
-
-_FAM_TYPE_RE = re.compile(r"^(.+)\s*\[\s*0?\s*\]$")
-
-
-def _is_flexible_array_member(field: TypeField) -> bool:
-    """Return True if *field* looks like a C99 flexible array member (T[] or T[0])."""
-    return bool(_FAM_TYPE_RE.match(field.type))
-
-
-def _diff_flexible_array_member(
-    name: str,
-    t_old: RecordType,
-    t_new: RecordType,
-) -> list[Change]:
-    """Detect changes to trailing flexible array members.
-
-    libabigail's BENIGN_INFINITE_ARRAY_CHANGE_CATEGORY: array type size changed
-    in a global variable or struct field, but the ELF symbol size is unchanged
-    (typical for flexible array members / zero-length arrays).
-    """
-    changes: list[Change] = []
-    old_fam = (
-        t_old.fields[-1]
-        if t_old.fields and _is_flexible_array_member(t_old.fields[-1])
-        else None
-    )
-    new_fam = (
-        t_new.fields[-1]
-        if t_new.fields and _is_flexible_array_member(t_new.fields[-1])
-        else None
-    )
-
-    if old_fam is None and new_fam is None:
-        return changes
-
-    if old_fam is not None and new_fam is None:
-        # FAM removed — already caught by TYPE_FIELD_REMOVED, but emit specific kind
-        changes.append(
-            make_change(
-                ChangeKind.FLEXIBLE_ARRAY_MEMBER_CHANGED,
-                symbol=name,
-                description=f"Flexible array member removed: {name}::{old_fam.name}",
-                old_value=old_fam.type,
-                new_value="(removed)",
-                entity_id=t_old.entity_id or t_new.entity_id,
-            )
-        )
-    elif old_fam is None and new_fam is not None:
-        # FAM added
-        changes.append(
-            make_change(
-                ChangeKind.FLEXIBLE_ARRAY_MEMBER_CHANGED,
-                symbol=name,
-                description=f"Flexible array member added: {name}::{new_fam.name}",
-                old_value="(none)",
-                new_value=new_fam.type,
-                entity_id=t_old.entity_id or t_new.entity_id,
-            )
-        )
-    elif old_fam is not None and new_fam is not None:
-        # Both have FAM — check if element type changed
-        old_elem = _FAM_TYPE_RE.match(old_fam.type)
-        new_elem = _FAM_TYPE_RE.match(new_fam.type)
-        if old_elem and new_elem:
-            old_base = canonicalize_type_name(old_elem.group(1))
-            new_base = canonicalize_type_name(new_elem.group(1))
-            if old_base != new_base:
-                changes.append(
-                    make_change(
-                        ChangeKind.FLEXIBLE_ARRAY_MEMBER_CHANGED,
-                        symbol=name,
-                        description=(
-                            f"Flexible array member element type changed: "
-                            f"{name}::{old_fam.name} ({old_fam.type} → {new_fam.type})"
-                        ),
-                        old_value=old_fam.type,
-                        new_value=new_fam.type,
-                        entity_id=t_old.entity_id or t_new.entity_id,
-                    )
-                )
-
     return changes
 
 
