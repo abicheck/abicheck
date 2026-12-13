@@ -54,6 +54,7 @@ from .fundamental_type import CV_QUALIFIER_TOKENS, FUNDAMENTAL_KEYWORDS
 from .signature_token_scan import _find_matching_paren
 
 __all__ = [
+    "grouped_array_declarator",
     "IndirectionShape",
     "indirection_provably_differs",
     "indirection_shape",
@@ -269,3 +270,15 @@ def pointer_to_function_or_fixed_array(
     # parameter list inside the result's pointer marker, as in int (*())(int).
     depth = match["stars"].count("*")
     return f"{match['base'].strip()} ({'*' * depth}){arguments}", depth
+
+
+_GROUPED_ARRAY = re.compile(r"\(\s*[*&][^()]*\)\s*(?:\[[^\[\]]*\]\s*)+$")
+
+
+def grouped_array_declarator(spelling: str | None) -> bool:
+    """Whether *spelling* names a pointer or reference to an array, spelled
+    with a grouped declarator (``char (*)[2]``, ``const int (&)[4][4]``).
+
+    A grouped *function* declarator (``void (*)(char *)``) is not one: its
+    parenthesized parameter list follows the group."""
+    return bool(spelling) and _GROUPED_ARRAY.search(spelling or "") is not None

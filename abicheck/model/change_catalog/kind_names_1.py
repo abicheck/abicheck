@@ -421,6 +421,11 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     ("FIELD_BECAME_MUTABLE", "field_became_mutable", None),
     ("FIELD_LOST_MUTABLE", "field_lost_mutable", None),
     (
+        "FIELD_POINTEE_QUALIFIER_CHANGED",
+        "field_pointee_qualifier_changed",
+        "cv behind a field's pointer/reference changed; layout unchanged",
+    ),
+    (
         "FIELD_DEFAULT_INITIALIZER_REMOVED",
         "field_default_initializer_removed",
         "Default member initializer changes (header/castxml only). Gaining one is -- not tracked (matches PARAM_DEFAULT_VALUE_*'s convention: an added default -- is purely additive, never itself flagged). -- lost implicit init → uninitialized-read risk → COMPATIBLE_WITH_RISK",

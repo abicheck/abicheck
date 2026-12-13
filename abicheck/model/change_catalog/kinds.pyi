@@ -148,6 +148,7 @@ class ChangeKind(StrEnum):
     FIELD_LOST_VOLATILE = 'field_lost_volatile'
     FIELD_BECAME_MUTABLE = 'field_became_mutable'
     FIELD_LOST_MUTABLE = 'field_lost_mutable'
+    FIELD_POINTEE_QUALIFIER_CHANGED = 'field_pointee_qualifier_changed'
     FIELD_DEFAULT_INITIALIZER_REMOVED = 'field_default_initializer_removed'
     FIELD_DEFAULT_INITIALIZER_CHANGED = 'field_default_initializer_changed'
     PARAM_POINTER_LEVEL_CHANGED = 'param_pointer_level_changed'

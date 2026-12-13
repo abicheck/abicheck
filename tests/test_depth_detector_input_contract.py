@@ -53,6 +53,7 @@ from abicheck.model import AbiSnapshot, EnumMember, EnumType, RecordType
 from abicheck.model.build_mode_facts import BuildMode
 from abicheck.model.extraction_contract import ExtractionContract
 from abicheck.model.identity import entity_id_for_constant, entity_id_for_typedef
+from abicheck.model.inline_reach import InlineReach
 from abicheck.model.python_facts import PythonApiSurface
 from abicheck.model.semantic_ir import SemanticIR
 from abicheck.policy.depth_fact_availability import (
@@ -98,6 +99,7 @@ def _full_snapshot(version: str, *, pack: bool) -> AbiSnapshot:
     snap.std_reexports = {"lib::abs": "std::abs"}
     snap.public_record_reexports = {"lib::S": "S"}
     snap.cxx_witnessed_base_members = {"Box<int>": ("_ZN3BoxIiE1fEv",)}
+    snap.cxx_inline_reach = InlineReach({"lib::detail::f": "lib::g"})
     snap.module_reexports = {"facade": ("base",)}
     decls = snap.declarations
     decls.typedefs_qualified = {"t": "int"}

@@ -117,6 +117,57 @@ def test_deeper_pointee_qualifier_breaks_direct_callers(old: tuple, new: tuple) 
     assert ChangeKind.FUNC_PARAMS_CHANGED not in kinds
 
 
+_PARAM_POINTEE = {
+    ChangeKind.PARAM_POINTEE_QUALIFIER_ADDED,
+    ChangeKind.PARAM_POINTEE_QUALIFIER_CHANGED,
+}
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "want"),
+    [
+        # Pointer/reference to an array (grouped declarator, clang's spelling).
+        # C17 has no T (*)[N] -> const T (*)[N] conversion (6.7.3p10), so a
+        # gained element qualifier breaks direct C callers.
+        (
+            "char (*)[2]",
+            "const char (*)[2]",
+            ChangeKind.PARAM_POINTEE_QUALIFIER_CHANGED,
+        ),
+        (
+            "const char (*)[2]",
+            "char (*)[2]",
+            ChangeKind.PARAM_POINTEE_QUALIFIER_CHANGED,
+        ),
+        # A reference to an array (C++ only) binds the more-qualified array
+        # directly: gaining a qualifier widens, losing one breaks.
+        (
+            "int (&)[4]",
+            "volatile int (&)[4]",
+            ChangeKind.PARAM_POINTEE_QUALIFIER_ADDED,
+        ),
+        (
+            "volatile int (&)[4]",
+            "int (&)[4]",
+            ChangeKind.PARAM_POINTEE_QUALIFIER_CHANGED,
+        ),
+        # Negative controls: top-level const, different element type or bound.
+        ("char (*)[2]", "char (* const)[2]", None),
+        ("char (*)[2]", "int (*)[2]", None),
+        ("char (*)[2]", "const char (*)[3]", None),
+        ("void (*)(char *)", "void (*)(const char *)", None),
+    ],
+)
+def test_grouped_array_declarator_pointee(
+    old: str, new: str, want: ChangeKind | None
+) -> None:
+    result = compare(
+        _snap(functions=[_fn([Param(name="p", type=old)])]),
+        _snap(functions=[_fn([Param(name="p", type=new)])]),
+    )
+    assert _kinds(result) & _PARAM_POINTEE == ({want} if want else set())
+
+
 def test_reference_binding_widened_is_the_risk_direction() -> None:
     result = compare(
         _snap(functions=[_fn([Param(name="r", type="Widget &")])]),

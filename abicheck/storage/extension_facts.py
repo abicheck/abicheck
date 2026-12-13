@@ -22,6 +22,7 @@ Reads distinguish a decoded value, absence, and a blocked or invalid value.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any, TypeVar
 
 from ..errors import SnapshotError
@@ -59,10 +60,13 @@ from .extension_fact_catalog import (
 from .function_extension_facts import FUNCTION_FACTS
 from .header_extension_tables import HEADER_TABLES as _HEADER_TABLES
 from .record_extension_values import (
+    CXX_INLINE_REACH,
     RECORD_EXTENSION_FIELDS as _RECORD_FACTS,
     VARIABLE_EMBEDDED_AGGREGATES,
+    apply_inline_reach,
     capture_record_values,
     capture_variable_aggregates,
+    sync_inline_reach,
 )
 from .standalone_module_facts import apply_standalone_modules, sync_standalone_modules
 from .sycl_extension_facts import (
@@ -361,26 +365,26 @@ def sync_model_extension_facts(snap: Any) -> None:
     sync_export_read_fact(snap)
     sync_macho_sizes_fact(snap)
     sync_standalone_modules(snap, write_extension_fact)
+    write = partial(write_extension_fact, snap)
+    drop = partial(_drop_extension_fact, snap)
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
         if elf.rtti_access is None:
             _drop_extension_fact(snap, ELF_RTTI_ACCESS)
         else:
             write_extension_fact(snap, ELF_RTTI_ACCESS, elf.rtti_access)
-        sync_elf_storage_alias_facts(
-            elf,
-            lambda f, v: write_extension_fact(snap, f, v),
-            lambda f: _drop_extension_fact(snap, f),
-        )
-        sync_sycl_elf_facts(
-            elf,
-            lambda f, v: write_extension_fact(snap, f, v),
-            lambda f: _drop_extension_fact(snap, f),
-        )
+        sync_elf_storage_alias_facts(elf, write, drop)
+        sync_sycl_elf_facts(elf, write, drop)
     sync_vtt_entries_fact(snap)
     _sync_binary_sha256(snap)
     _sync_typedef_origins(snap)
     _sync_std_reexports(snap)
+    sync_inline_reach(
+        snap,
+        write,
+        drop,
+        blocked=_blocked_reason(snap, CXX_INLINE_REACH.section) is not None,
+    )
     _sync_binary_purity(snap)
     scan = getattr(snap, "cxx_concept_header_scan", None)
     if _blocked_reason(snap, CXX_CONCEPT_HEADER_SCAN.section) is not None:
@@ -741,6 +745,11 @@ def apply_model_extension_facts(snap: Any) -> None:
     _apply_binary_purity(snap)
     _apply_typedef_origins(snap)
     _apply_std_reexports(snap)
+    apply_inline_reach(
+        snap,
+        read_extension_fact(snap, CXX_INLINE_REACH),
+        blocked=_blocked_reason(snap, CXX_INLINE_REACH.section) is not None,
+    )
     scan = read_extension_fact(snap, CXX_CONCEPT_HEADER_SCAN)
     if scan.status is FactStatus.PRESENT and isinstance(scan.value, bool):
         snap.cxx_concept_header_scan = scan.value

@@ -552,6 +552,7 @@ Aggregate roll-up signals computed from the [API surface metrics](../use/api-sur
 | `elf_init_fini_changed` | Load/unload-time code (`DT_INIT`/`DT_FINI`/init- and fini-arrays) appeared or disappeared (`COMPATIBLE_WITH_RISK`). |
 | `allocator_replacement_added` / `allocator_replacement_removed` | The library started/stopped exporting a global `operator new`/`operator delete` replacement, interposing allocation for the whole process (`COMPATIBLE_WITH_RISK`). |
 | `exported_object_alignment_reduced` | An exported data object's address alignment dropped — a copy-relocation / aligned-access hazard (`COMPATIBLE_WITH_RISK`). |
+| `exported_object_alias_changed` | Retained native Linux x86-64 ELF data or TLS exports share storage with different public symbols. An existing client can observe a different address or a write that no longer reaches an alias (`BREAKING`). |
 
 ### Composition Compatibility
 

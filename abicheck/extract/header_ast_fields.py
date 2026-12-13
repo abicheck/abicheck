@@ -25,11 +25,12 @@ from ..model.abi_fundamental import AbiFundamental
 from ..model.fact import Fact
 from ..model.header_observation import HeaderAstFields as HeaderAstFields
 from ..model.identity import EntityId
+from ..model.inline_reach import InlineReach
 from ..model.lambda_call_kinds import legacy_static_flags
 from ..model.semantic_ir import SemanticIR
 from ..model.template_default_table import TemplateDefaults
 from ..model.vocabulary import ScopeOrigin
-from .declaration_provenance import classify_origin
+from .declaration_provenance import _is_bare_system_dir, classify_origin
 from .extraction_limitations import (
     parser_limitations,
     provenance_with_limitations,
@@ -46,6 +47,7 @@ from .headers.clang.deduction_guides import (
     deduction_guide_entries,
     public_deduction_guides,
 )
+from .headers.clang.inline_reach import collect_inline_reach
 from .headers.clang.module_exports import stamp_module_exports
 from .headers.clang.nested_callable_aliases import (
     clang_nested_callable_alias_signatures,
@@ -58,6 +60,7 @@ from .headers.clang.template_default_entries import (
     template_default_entries,
 )
 from .headers.clang.typedefs import resolved_record_alias_targets
+from .path_aliases import source_header_alias_segments
 from .semantic_normalizer import normalize_header_ast
 
 __all__ = ["AST_SCOPE_ATTRIBUTES", "HeaderAstFields", "PrenormalizedHeaderAst"]
@@ -340,6 +343,50 @@ def _record_reexports(parser: object, producer: str) -> dict[str, str] | None:
     )
 
 
+def _inline_reach(parser: object, producer: str) -> InlineReach | None:
+    """Clang only: the castxml backend sees no function bodies, so its
+    snapshot leaves the fact uncollected (``None``), never empty."""
+    root = getattr(parser, "_root", None)
+    if (
+        producer != "clang"
+        or not isinstance(root, dict)
+        or not getattr(parser, "_is_cxx", False)
+        or not getattr(parser, "_have_public_set", False)
+    ):
+        return None
+    headers = getattr(parser, "_pub_header_segs", [])
+    directories = getattr(parser, "_pub_dir_segs", [])
+
+    # The library's own tree: a public header's directory or a public
+    # directory. A sibling there is the library's even under /usr/include,
+    # but a header installed flat in a bare system directory
+    # (``/usr/include/api.h``) does not make that directory the library's.
+    own_roots = [
+        segs[:-1]
+        for segs in headers
+        if len(segs) > 1 and not _is_bare_system_dir(tuple(segs[:-1]))
+    ] + list(directories)
+
+    def origin(file: str) -> ScopeOrigin:
+        return classify_origin(file, headers, directories, have_public_set=True)
+
+    def is_dependency(file: str) -> bool:
+        return origin(file) is ScopeOrigin.SYSTEM_HEADER and not any(
+            alias[: len(root)] == root
+            for alias in source_header_alias_segments(file)
+            for root in own_roots
+        )
+
+    try:
+        return collect_inline_reach(
+            root, lambda file: origin(file) is ScopeOrigin.PUBLIC_HEADER, is_dependency
+        )
+    except (KeyError, TypeError, ValueError, RecursionError) as exc:
+        # A failed collection is an explicit partial fact, never an empty
+        # complete one, and never aborts the header parse it rides on.
+        return InlineReach(unresolved=(f"<inline-reach collection failed: {exc!r}>",))
+
+
 def _castxml_witnessed_base_members(
     root: object, producer: str, public_templates: dict[str, bool] | None
 ) -> dict[str, tuple[str, ...]] | None:
@@ -439,6 +486,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
             root, producer, defined
         ),
         std_reexports=_std_reexports(parser, producer),
+        cxx_inline_reach=_inline_reach(parser, producer),
         # What the parse could not read stays visible (ADR-063/064): its own
         # failed optional passes, and type spellings it left unresolved.
         extraction_provenance=provenance_with_limitations(

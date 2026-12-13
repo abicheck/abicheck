@@ -142,7 +142,7 @@ Public documentation at <https://abicheck.github.io/abicheck/>:
 
 | Goal | Status |
 |------|--------|
-| G1: ABICC drop-in | Done, then retired — 475 ChangeKinds and suppression files remain; the compat CLI and XML reports were removed before 0.6 |
+| G1: ABICC drop-in | Done, then retired — 476 ChangeKinds and suppression files remain; the compat CLI and XML reports were removed before 0.6 |
 | G2: Known gaps | DWARF layout, toolchain flags, AST-DWARF dedup, confidence tracking, canonical evidence tier (ELF_ONLY/DWARF_AWARE/HEADER_AWARE) done |
 | G3: libabigail tests | Done — ~54 parity test functions + 143 example cases |
 | G4: Agent-friendly | Done — JSON, SARIF, exit codes, snapshots, typed Python API, GitHub Action (an MCP server shipped and was later removed) |

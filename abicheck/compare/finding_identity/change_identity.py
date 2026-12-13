@@ -332,17 +332,39 @@ def _change_discriminator(
                 # so raw_new's exact text no longer appears in desc and its
                 # replace becomes a silent no-op, leaving the qualified
                 # side's stale, backend-specific spelling in the discriminator.
-                for raw, canon in sorted(
-                    ((raw_old_str, old_str), (raw_new_str, new_str)),
-                    key=lambda pair: len(pair[0]),
-                    reverse=True,
-                ):
-                    if raw:
-                        desc = desc.replace(raw, canon)
+                desc = _replace_spans_once(
+                    desc, ((raw_old_str, old_str), (raw_new_str, new_str))
+                )
             else:
                 desc = canonicalize_type_name(desc)
         parts.append(desc)
     return "\x1f".join(parts)
+
+
+def _replace_spans_once(text: str, pairs: tuple[tuple[str, str], ...]) -> str:
+    """Replace every occurrence of each raw span with its canonical form in
+    one left-to-right pass, longest raw first at each position, never
+    rescanning inserted text (a canonical form may contain the other raw
+    spelling, e.g. ``const char *`` inside ``volatile const char *``)."""
+    ordered = sorted(
+        ((raw, canon) for raw, canon in pairs if raw),
+        key=lambda pair: len(pair[0]),
+        reverse=True,
+    )
+    if not ordered:
+        return text
+    out: list[str] = []
+    i = 0
+    while i < len(text):
+        for raw, canon in ordered:
+            if text[i : i + len(raw)] == raw:
+                out.append(canon)
+                i += len(raw)
+                break
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
 
 
 def resolve_change_identity(

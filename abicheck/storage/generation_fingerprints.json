@@ -93,7 +93,7 @@
       "abicheck/extract/fortran_record_layout.py": "2fdae2d5caaf3171f5d35c1f9818b158a7e1ff943d78b9d03d94539d83138422",
       "abicheck/extract/header_ast_backend.py": "35c7cf2b9bd46fa0979828280db91a8912d753b0ede27f271213160bd5131934",
       "abicheck/extract/header_ast_cache_producers.py": "511d23b9f51526638f7b845d65af7cb44f6cdc1b8adefafffea0503f89e0149d",
-      "abicheck/extract/header_ast_fields.py": "454cb79052dd5399b299d1989e8b50496a6a5be21c9f9f634b119664d3ea3a15",
+      "abicheck/extract/header_ast_fields.py": "b30873d6520b84f824f60fbdaed4b7cc8aa37f5d89c8a757cd23f8211ef951c6",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_binding.py": "f3f1c4c6a0a37c359c39342e97cc170485930c248afc5910e57e18024a7fa4bb",
       "abicheck/extract/header_exclusions.py": "254ca6e4ccf7366b9db516183d6814cb865c279845abe7d05051ac2f72bf0884",
@@ -190,6 +190,7 @@
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
       "abicheck/extract/headers/clang/functions.py": "8f9f08aee26dc0c4a81d13445b0c11fb3b7f6c21f8bfd4cc2bf76141023de9c9",
       "abicheck/extract/headers/clang/header_probes.py": "57c9fa9b817b7069d7140c03dca5e3fa4cafd41e3abc4430c6624c59f353960c",
+      "abicheck/extract/headers/clang/inline_reach.py": "81d77058fa3d9906f3d93b9380312d75fc2113cfb4a840b6eebe7d10d3e1a912",
       "abicheck/extract/headers/clang/inline_semantics.py": "faab5c2149830789d7cc75d9ebf677f8cd1df4b9106457a828d776b442311a33",
       "abicheck/extract/headers/clang/instantiated_bases.py": "47c51037eb56914f9e61d881c0d8795b51e386d6c55f006922a6ffd1ef0e1277",
       "abicheck/extract/headers/clang/integer_literal_value.py": "83dc5fa11b58dd48fc3413ddfb67f817a00187a44fe2126f7de603b60791cf8b",
@@ -252,7 +253,7 @@
       "abicheck/extract/headers/gcc/gcc_facts.cc": "0c5bb79c4f01f163690d50cd6327f3767e56eadce90be0c8ef82d7cc6185cc58",
       "abicheck/extract/headers/gcc/projection.py": "fcd61d05bc4d7eb546d2b1d4b4238e7a736c94c576454e30e4a1dad22f9a5031",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
-      "abicheck/extract/headers/manifest.py": "1ad72595cd53f1dc80b53a58a2aeca05c06d5c6ef3494090f2c8ea3d7136e062",
+      "abicheck/extract/headers/manifest.py": "53a9d400d8eb2e6a7ca5ca37250c08f78e5ca37c058807e0677f9f63ebd37784",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/pack_index_returns.py": "388e29a08124cd1dc77a8cebb032dd0ce0f9f473f9ba5b062fa5fbd3085935b0",
       "abicheck/extract/headers/preprocessor_branches.py": "d3a409d126b0dd1b19a634d4aad25660d372dad931b310cfbaaefc9d769b244d",
@@ -344,7 +345,7 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "63491f6dec8d4c7165121e22a3cb1ed618e10ccdb7975313ba05ac40ce6f959d",
+    "fingerprint": "be339b10c557b3157155d36287c3c6d66efa0aed6bd957510cecedbfb52b0ecd",
     "generation": 149,
     "pending_release": true,
     "reason": "Native Linux x86-64 C layout capture, compiler calling conventions and loader-visible alias evidence"
@@ -361,18 +362,18 @@
       "abicheck/model/fundamental_type.py": "c97bb2038bafedf3f21e5819df1d8e1be5bf97adbbb0fca5a16f49287b0aec0a",
       "abicheck/model/type_spelling_resolve.py": "88cdf4eb73070a87e1b806ac1629e58375caca113e9ef7e07331d6ac0e018974",
       "abicheck/policy/use_case_reachability.py": "e21d1b32773ce42e458ec8dfe34d86c3a5c48732a829b4e985ec739cae594bc1",
-      "abicheck/post_processing_reachability.py": "72834fb3631babdfa165a2d894c713d659c67db98646b4c0cef4dca108e1396b",
+      "abicheck/post_processing_reachability.py": "b19dfdf1d77e7bd3b5ae08e57243f57d329dbd3ee290bc778962d754cc96a0aa",
       "abicheck/storage/native_identity_aliases.py": "061e634659b371f1688cfcd4845fdcbe6147b9c2cfddaa4285dd34c757ca80ef",
       "abicheck/type_reachability.py": "1fe18d38eef5ebed444a3aac59247f72bbef677755652be333cb631dceaeb0c2",
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
       "abicheck/workflows/compare/resolve.py": "12f83b5ca7d61074267a3760865886bba9c9d2dad3cee3bc554914d982690685",
-      "abicheck/workflows/elf_dependency_resolver.py": "14830b4261bc76726bc74df071198ff3bb6a95f0a8479ac1f7535d6601171ee7"
+      "abicheck/workflows/elf_dependency_resolver.py": "69cdd9d8129410f824768fdc67ab14b2836761552fe300b63ebb0e290ee3a0b5"
     },
-    "fingerprint": "cda97488fb6a2a8b6981f35d721d92bf9f322d1f1dbe2167cfe84dff3e0d1b68",
+    "fingerprint": "72bc97ee5d5478547ffacf0fb2e58551e89bd47861aada5374b9266696d9698c",
     "generation": 9,
     "pending_release": true,
-    "reason": "Preserve the selected normalized glibc dependency binding in native C ABI comparisons"
+    "reason": "clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment"
   },
   "source": {
     "files": {
@@ -431,13 +432,13 @@
       "abicheck/buildsource/template_graph_value_decls.py": "d50b5cd979744d4ecb4ae2ad859faf99689d6af50d0e0d0a24d867f99a83931c",
       "abicheck/buildsource/type_graph.py": "7f9b20e7762f67eeedd598989d0cfd7abce20763526cf2246b5d9068083985d9",
       "abicheck/buildsource/type_graph_index.py": "c4e0f9493fe1da27d1da1fe13fdaa638c258c5c88942927058b00af407d60369",
-      "abicheck/buildsource/type_graph_names.py": "88b43c48aee20b2d4105071656bc70980d3444945de0af554a4057d022be702c",
+      "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342",
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "bec4c08f09ae8477a45d4b17b844358e148e0605b96ecbe267a108121c7b92eb",
+    "fingerprint": "410768dab323486113bf806530858b4b8eedf2f48f07cba2a76ce0551063c4d4",
     "generation": 25,
     "pending_release": true,
-    "reason": "Preserve upstream source extraction and C vector declaration handling on the merged tree"
+    "reason": "clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment"
   }
 }

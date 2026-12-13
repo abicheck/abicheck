@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
+from ..errors import SnapshotError
+from ..model.availability import FactStatus
 from ..model.declarations import Variable
 from ..model.entities import (
     DirectBase,
@@ -14,6 +16,7 @@ from ..model.entities import (
     RecordType,
 )
 from ..model.fact import Fact
+from ..model.inline_reach import InlineReach
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 from .native_record_layout import NATIVE_RECORD_LAYOUT
 
@@ -265,6 +268,28 @@ CXX_WITNESSED_BASE_MEMBERS: ExtensionFact[dict[str, tuple[str, ...]]] = Extensio
 )
 
 
+def _encode_inline_reach(value: InlineReach) -> dict[str, object]:
+    if not isinstance(value, InlineReach):
+        raise TypeError("expected an InlineReach")
+    return value.to_json()
+
+
+#: ADR-049's 2026-12-12 amendment: entities public inline/template bodies
+#: reach (``AbiSnapshot.cxx_inline_reach``, ``model/inline_reach.py``).
+CXX_INLINE_REACH: ExtensionFact[InlineReach] = ExtensionFact(
+    name="abicheck.cxx_inline_reach",
+    section="declarations",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as=(
+        "inline-reach evidence was not collected: no export is admitted on "
+        "the strength of a public inline or template body"
+    ),
+    owner="ADR-049",
+    encode=_encode_inline_reach,
+    decode=InlineReach.from_json,
+)
+
+
 def _friend_template_values(value: Any) -> dict[str, tuple[str, ...]]:
     if not isinstance(value, dict) or not all(
         isinstance(owner, str)
@@ -297,3 +322,27 @@ RECORD_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("instantiated_base_patterns", INSTANTIATED_BASE_PATTERNS),
     ("witnessed_base_members", WITNESSED_BASE_MEMBERS),
 )
+
+
+def sync_inline_reach(
+    snap: Any,
+    write: Callable[[ExtensionFact[InlineReach], InlineReach], None],
+    drop: Callable[[ExtensionFact[InlineReach]], None],
+    *,
+    blocked: bool,
+) -> None:
+    # An observed but empty reach is persisted too.
+    if blocked:
+        return
+    if (reach := getattr(snap, "cxx_inline_reach", None)) is not None:
+        write(CXX_INLINE_REACH, reach)
+    else:
+        drop(CXX_INLINE_REACH)
+
+
+def apply_inline_reach(snap: Any, fact: Fact[InlineReach], *, blocked: bool) -> None:
+    """Restore inline reach; an undecodable stored value is refused."""
+    if fact.status is FactStatus.PRESENT:
+        snap.cxx_inline_reach = fact.value
+    elif fact.status is FactStatus.FAILED and not blocked:
+        raise SnapshotError("snapshot's cxx_inline_reach extension fact is unreadable")
