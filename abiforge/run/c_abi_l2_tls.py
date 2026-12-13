@@ -89,7 +89,9 @@ def _build_tls_library(
     )
 
 
-def _tls_alignment(folder: Path, variant: str, cc: str) -> tuple[str, dict[str, str]]:
+def _tls_alignment(
+    folder: Path, variant: str, cc: str, *, through_typedefs: bool, respell: bool
+) -> tuple[str, dict[str, str]]:
     align = 16 if variant == "break" else 64
     specifier = (
         f"__attribute__((aligned({align})))"
@@ -97,12 +99,25 @@ def _tls_alignment(folder: Path, variant: str, cc: str) -> tuple[str, dict[str, 
         else f"_Alignas({align})"
     )
     marker = "_Thread_local unsigned char marker[16]"
-    payload = f"{specifier} _Thread_local unsigned char payload[64]"
+    if through_typedefs:
+        attribute = "__aligned__" if variant == "control" else "aligned"
+        types = (
+            "typedef unsigned char Bytes[64];\n"
+            f"typedef Bytes Aligned __attribute__(({attribute}({align})));\n"
+            "typedef Aligned Payload;\n"
+        )
+        payload_type = "Aligned" if respell and variant == "old" else "Payload"
+        payload = f"_Thread_local {payload_type} payload"
+        initializer = ""
+    else:
+        types = ""
+        payload = f"{specifier} _Thread_local unsigned char payload[64]"
+        initializer = " = {17}"
     _build_tls_library(
         folder,
         cc,
-        f"extern {marker};\nextern {payload};\n",
-        f'#include "api.h"\n{marker} = {{5}};\n{payload} = {{17}};\n',
+        f"{types}extern {marker};\nextern {payload};\n",
+        f'#include "api.h"\n{marker} = {{5}};\n{payload}{initializer};\n',
         [],
     )
     headers = subprocess.check_output(
@@ -130,17 +145,36 @@ def _tls_alignment(folder: Path, variant: str, cc: str) -> tuple[str, dict[str, 
         or offset != {"marker": 0, "payload": align}
     ):
         raise ValueError(f"{folder}: ELF did not establish {align}-byte TLS alignment")
-    return _ALIGNMENT_CLIENT, {
+    evidence = {
         "tls_segment_alignment": str(align),
         "tls_symbol_offset": str(offset["payload"]),
     }
+    if through_typedefs:
+        section_map = next(
+            (line.strip() for line in headers.splitlines() if ".tdata .tbss" in line),
+            "",
+        )
+        if not section_map:
+            raise ValueError(f"{folder}: TLS segment does not contain both sections")
+        evidence["tls_sections"] = section_map
+    return _ALIGNMENT_CLIENT, evidence
 
 
 def build_tls_case(
     folder: Path, family: str, variant: str, cc: str
 ) -> tuple[str, dict[str, str]]:
-    if family == "tls_object_alignment":
-        return _tls_alignment(folder, variant, cc)
+    if family in {
+        "tls_object_alignment",
+        "tls_typedef_alignment",
+        "tls_typedef_respell",
+    }:
+        return _tls_alignment(
+            folder,
+            variant,
+            cc,
+            through_typedefs=family != "tls_object_alignment",
+            respell=family == "tls_typedef_respell",
+        )
     header = _HEADER
     provider = _PROVIDER
     if family == "tls_model":

@@ -40,7 +40,7 @@ from .model import ParamKind, RecordType, resolved_fact_value
 from .model.castxml_spelling_artifacts import is_castxml_opaque_function_type
 from .model.change_catalog.kinds import ChangeKind
 from .model.evidence_status import Confidence
-from .model.fundamental_type import is_fundamental_type_spelling
+from .model.fundamental_type import FUNDAMENTAL_KEYWORDS, is_fundamental_type_spelling
 from .model.surface_facts import in_public_surface
 from .model.vocabulary import NON_PUBLIC_ORIGINS
 from .policy.public_use_index import (
@@ -98,14 +98,18 @@ _STDINT_RE = re.compile(
 )
 
 
-def _is_builtin_type(pointee: str) -> bool:
+def _is_builtin_type(pointee: str, *, c_profile: bool) -> bool:
     """True when *pointee* names a builtin/primitive (not an opaque user type).
 
     A typedef like ``int *`` / ``int32_t *`` is a pointer to a primitive, not an
     opaque handle token — so it must not be tagged HANDLE (ADR-027 review).
     """
     name = pointee.strip()
-    return bool(_STDINT_RE.fullmatch(name)) or is_fundamental_type_spelling(name)
+    if _STDINT_RE.fullmatch(name):
+        return True
+    if c_profile:
+        return is_fundamental_type_spelling(name)
+    return bool(name) and set(name.split()) <= FUNDAMENTAL_KEYWORDS
 
 
 def _record_is_incomplete(rec: RecordType | None) -> bool:
@@ -162,10 +166,8 @@ def _recognise_pimpl(graph: SurfaceGraph, rec: RecordType) -> IdiomTag | None:
     if not _is_pointer(field0.type):
         return None
     pointee_name = _strip_ptr(field0.type)
-    pointee = graph.types_by_name.get(pointee_name) or graph.types_by_name.get(
-        pointee_name.rsplit("::", 1)[-1]
-    )
-    if not _record_is_incomplete(pointee):
+    pointee, ambiguous = _resolve_pointee(graph, pointee_name)
+    if ambiguous or not _record_is_incomplete(pointee):
         return None
     return IdiomTag(
         idiom=Idiom.PIMPL,
@@ -191,7 +193,7 @@ def _resolve_pointee(
     ``(None, False)``.
     """
     exact = graph.types_by_name.get(pointee)
-    if exact is not None and exact.name == pointee:
+    if exact is not None and (exact.qualified_name or exact.name) == pointee:
         return exact, False
     short = pointee.rsplit("::", 1)[-1]
     matches = [
@@ -199,6 +201,9 @@ def _resolve_pointee(
         for r in graph.snapshot.declarations.types
         if r.name.rsplit("::", 1)[-1] == short
     ]
+    qualified_matches = [r for r in matches if (r.qualified_name or r.name) == pointee]
+    if len(qualified_matches) == 1:
+        return qualified_matches[0], False
     if len(matches) == 1:
         return matches[0], False
     return (None, True) if matches else (None, False)
@@ -206,6 +211,7 @@ def _resolve_pointee(
 
 def _recognise_handle(graph: SurfaceGraph) -> dict[str, IdiomTag]:
     out: dict[str, IdiomTag] = {}
+    c_profile = graph.snapshot.language_profile == "c"
     for alias, target in sorted(graph.snapshot.declarations.typedefs.items()):
         t = target.strip()
         # A function-pointer typedef is a callback, never an opaque token --
@@ -228,7 +234,7 @@ def _recognise_handle(graph: SurfaceGraph) -> dict[str, IdiomTag]:
         is_token = pointee in ("void", "") or (
             not ambiguous
             and _record_is_incomplete(rec)
-            and not _is_builtin_type(pointee)
+            and not _is_builtin_type(pointee, c_profile=c_profile)
         )
         if is_token:
             out[alias] = IdiomTag(

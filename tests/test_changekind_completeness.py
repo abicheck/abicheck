@@ -182,6 +182,8 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.PUBLIC_DEPENDENCY_ROLE_UNKNOWN,
     ChangeKind.TARGET_DEPENDENCY_ADDED,
     ChangeKind.EXPORTED_SYMBOL_SOURCE_OWNER_CHANGED,
+    # ELF loader-visible data storage groups — tests/test_elf_object_alias_storage.py.
+    ChangeKind.EXPORTED_OBJECT_ALIAS_CHANGED,
     # G31 Phase B graph reconciliation (ADR-048) — tests/test_graph_reconcile.py.
     ChangeKind.DECLARATION_RENAMED,
     ChangeKind.DECLARATION_MOVED,

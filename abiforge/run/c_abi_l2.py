@@ -20,6 +20,14 @@ from abiforge.checkers.abicheck_readers import (
     report_has_l2_header_evidence,
 )
 from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
+from abiforge.run.c_abi_l2_bitfields import (
+    MS_BITFIELD_OPTIONS,
+    build_ms_bitfields,
+    ms_bitfield_client,
+    ms_bitfield_findings,
+    verify_ms_bitfield_reports,
+)
+from abiforge.run.c_abi_l2_elf_aliases import build_object_alias
 from abiforge.run.c_abi_l2_elf_versions import (
     build_default_version,
     build_dependency_version,
@@ -30,8 +38,10 @@ from abiforge.run.c_abi_l2_elf_versions import (
 )
 from abiforge.run.c_abi_l2_fortran import (
     build_fortran,
+    build_fortran_complex_argument,
     build_fortran_descriptor,
 )
+from abiforge.run.c_abi_l2_ifunc import build_ifunc_storage
 from abiforge.run.c_abi_l2_native import (
     NATIVE_COMPATIBLE,
     NATIVE_EQUIVALENT,
@@ -41,12 +51,24 @@ from abiforge.run.c_abi_l2_native import (
     compiler_options,
     language_standard,
 )
+from abiforge.run.c_abi_l2_needed_aliases import (
+    build_needed_aliases,
+    check_needed_alias_bindings,
+)
 from abiforge.run.c_abi_l2_probe import compiler_witness
-from abiforge.run.c_abi_l2_rust import build_rust
+from abiforge.run.c_abi_l2_recursive import build_recursive_headers
+from abiforge.run.c_abi_l2_rust import build_rust, build_rust_aggregate
 from abiforge.run.c_abi_l2_tls import build_tls_case
 
 _TLS_FAMILIES = frozenset(
-    {"tls_model", "tls_desc", "tls_symbol_kind", "tls_object_alignment"}
+    {
+        "tls_model",
+        "tls_desc",
+        "tls_symbol_kind",
+        "tls_object_alignment",
+        "tls_typedef_alignment",
+        "tls_typedef_respell",
+    }
 )
 _VERSION_INTERPOSITION = {
     "dependency_version_interpose": (
@@ -80,9 +102,21 @@ FAMILIES = {
     "tls_desc": ("descriptor",),
     "tls_symbol_kind": ("control", "break"),
     "tls_object_alignment": ("control", "break"),
+    "tls_typedef_alignment": ("control", "break"),
+    "tls_typedef_respell": ("control", "break"),
     "symbol_version_default": ("control", "retained", "break"),
+    "object_storage_alias": ("control", "break"),
+    "weak_object_storage_alias": ("control", "break"),
+    "versioned_object_storage_alias": ("control", "break"),
+    "tls_storage_alias": ("control", "break"),
+    "ifunc_to_object": ("control", "break"),
+    "object_to_ifunc": ("control", "break"),
     "bit_field": ("control", "field_order"),
+    "ms_bitfield_profiles": tuple(MS_BITFIELD_OPTIONS),
+    "recursive_public_headers": ("private_layout", "field_order"),
     "dependency_record": ("private_layout", "field_order"),
+    "dependency_shared_aliases": ("control", "break"),
+    "dependency_weak_alias_interposition": ("control", "shadow"),
     "dependency_version": (
         "control",
         "unversioned",
@@ -100,7 +134,9 @@ FAMILIES = {
     "go_bridge": ("private_layout", "argument_width"),
     "fortran_bridge": ("private_layout", "field_order"),
     "fortran_descriptor": ("control", "break"),
+    "fortran_complex_argument": ("control", "break"),
     "rust_bridge": ("private_layout", "field_order"),
+    "rust_aggregate_argument": ("control", "break"),
     **dict.fromkeys(NATIVE_FINDINGS, ("control", "break")),
     **NATIVE_EQUIVALENT,
     "pack_enum_options": ("control", "pack_only", "enum_only", "break"),
@@ -108,9 +144,13 @@ FAMILIES = {
 _GCC_FAMILIES = frozenset(
     {
         "gcc_vector_target_option",
+        "gcc_atomic_aggregate_8",
         "gcc_decimal32",
         "gcc_decimal64",
         "gcc_decimal128",
+        "gcc_long_double_real_format",
+        "gcc_long_double_complex_format",
+        "gcc_long_double_array_format",
         "gcc_bitfield_signedness",
         "gcc_default_call_abi",
         "gcc_explicit_sysv_call_abi",
@@ -147,6 +187,10 @@ _GO_CLIENT = "int main(void) { return bridge_value(-1); }\n"
 _EXPECTED = {
     ("callback_object", "convention"): {("var_type_changed", "hook")},
     ("bit_field", "field_order"): {("type_field_offset_changed", "Packet")},
+    ("dependency_shared_aliases", "break"): {("imported_symbol_unprovided", "west")},
+    ("dependency_weak_alias_interposition", "shadow"): {
+        ("runtime_symbol_provider_changed", "west")
+    },
     ("dependency_record", "field_order"): {("type_field_offset_changed", "Packet")},
     ("dependency_version", "break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_version", "symbol_break"): {("imported_symbol_unprovided", "bias")},
@@ -174,14 +218,46 @@ _EXPECTED = {
     ("go_bridge", "argument_width"): {("func_params_changed", "bridge_value")},
     ("fortran_bridge", "field_order"): {("type_field_offset_changed", "packet")},
     ("fortran_descriptor", "break"): {("func_params_changed", "entry")},
+    ("fortran_complex_argument", "break"): {("func_params_changed", "entry")},
     ("rust_bridge", "field_order"): {("type_field_offset_changed", "Packet")},
+    ("rust_aggregate_argument", "break"): {("type_field_type_changed", "Packet")},
     ("tls_model", "break"): {("static_tls_introduced", "DF_STATIC_TLS")},
     ("tls_desc", "descriptor"): {("imported_symbol_removed", "__tls_get_addr")},
     ("tls_symbol_kind", "break"): {("symbol_type_changed", "payload")},
     ("tls_object_alignment", "break"): {("var_alignment_changed", "payload")},
+    ("tls_typedef_alignment", "break"): {("var_alignment_changed", "payload")},
+    ("tls_typedef_respell", "break"): {("var_alignment_changed", "payload")},
     ("symbol_version_default", "retained"): {("symbol_version_alias_changed", "entry")},
     ("symbol_version_default", "break"): {("symbol_moved_version_node", "entry")},
+    ("object_storage_alias", "break"): {("exported_object_alias_changed", "mirror")},
+    ("weak_object_storage_alias", "break"): {
+        ("exported_object_alias_changed", "mirror")
+    },
+    ("ifunc_to_object", "break"): {("symbol_type_changed", "entry")},
+    ("object_to_ifunc", "break"): {("symbol_type_changed", "entry")},
+    ("tls_storage_alias", "break"): {("exported_object_alias_changed", "mirror")},
+    ("versioned_object_storage_alias", "break"): {
+        ("exported_object_alias_changed", "mirror@ALIAS_1")
+    },
     **{(family, "break"): {finding} for family, finding in NATIVE_FINDINGS.items()},
+    ("long_double_pointer_format", "break"): {
+        ("long_double_abi_changed", "entry"),
+        ("long_double_abi_changed", "get_pointer"),
+        ("type_field_type_changed", "Packet"),
+        ("var_type_changed", "exported"),
+        ("var_type_changed", "rows"),
+    },
+    ("complex_long_double_nested_format", "break"): {
+        ("var_type_changed", "payload"),
+        ("var_type_changed", "callback"),
+    },
+    **{
+        (family, "break"): {
+            ("long_double_abi_changed", "entry"),
+            ("var_type_changed", "payload"),
+        }
+        for family in ("gcc_long_double_real_format", "gcc_long_double_complex_format")
+    },
     ("pack_enum_options", "pack_only"): {("type_field_offset_changed", "Packet")},
     ("pack_enum_options", "enum_only"): {("enum_underlying_size_changed", "Mode")},
     ("pack_enum_options", "break"): {
@@ -192,10 +268,15 @@ _EXPECTED = {
 
 
 def case_expectation(family: str, variant: str) -> tuple[str, set[tuple[str, str]]]:
+    if family == "ms_bitfield_profiles":
+        findings = ms_bitfield_findings(compiler_options(family, variant))
+        return ("BREAKING" if findings else "NO_CHANGE"), findings
     required = _EXPECTED.get((family, variant), set())
     if not required:
         return "NO_CHANGE", required
-    if family in _VERSION_INTERPOSITION and variant != "break":
+    if (
+        family in _VERSION_INTERPOSITION and variant != "break"
+    ) or family == "dependency_weak_alias_interposition":
         return "COMPATIBLE_WITH_RISK", required
     if (family, variant) == ("symbol_version_default", "retained"):
         return "COMPATIBLE_WITH_RISK", required
@@ -382,10 +463,13 @@ def _callback_convention(folder: Path, cc: str, source: str, call: bool) -> bool
 
 
 def _operand_args(folder: Path, family: str, prefix: str = "") -> list[str | Path]:
-    args: list[str | Path] = ["-H", f"{prefix}{folder / 'api.h'}"]
-    if family == "dependency_record":
-        args.extend(["-H", f"{prefix}{folder / 'dependency' / 'packet.h'}"])
-    return args
+    extra = {
+        "dependency_record": ("dependency/packet.h",),
+        "recursive_public_headers": ("node.h", "edge.h"),
+    }.get(family, ())
+    return [
+        arg for name in ("api.h", *extra) for arg in ("-H", f"{prefix}{folder / name}")
+    ]
 
 
 def _check_dependency(snapshot: Path) -> dict[str, object]:
@@ -528,6 +612,8 @@ def _check_dependency_members(
 def _build_case(
     folder: Path, family: str, variant: str, cc: str, cxx: str, go: str
 ) -> tuple[str, dict[str, str]]:
+    if family == "ms_bitfield_profiles":
+        return build_ms_bitfields(folder, cc, compiler_options(family, variant)), {}
     if family in NATIVE_FINDINGS or family in NATIVE_EQUIVALENT:
         probe = build_native(folder, family, variant, cc)
         return probe.client, compiler_witness(
@@ -539,14 +625,39 @@ def _build_case(
         )
     if family in _TLS_FAMILIES:
         return build_tls_case(folder, family, variant, cc)
+    if family in {"ifunc_to_object", "object_to_ifunc"}:
+        return build_ifunc_storage(folder, family, variant, cc)
     if family == "symbol_version_default":
         return build_default_version(folder, variant, cc)
+    if family in {
+        "object_storage_alias",
+        "weak_object_storage_alias",
+        "versioned_object_storage_alias",
+        "tls_storage_alias",
+    }:
+        return build_object_alias(
+            folder,
+            variant,
+            cc,
+            weak=family == "weak_object_storage_alias",
+            versioned=family == "versioned_object_storage_alias",
+            tls=family == "tls_storage_alias",
+        )
     if family == "callback_object":
         return _build_callback(folder, variant, cc), {}
     if family == "bit_field":
         return _build_bit_field(folder, variant, cc), {}
+    if family == "recursive_public_headers":
+        return build_recursive_headers(folder, variant, cc), {}
     if family == "dependency_record":
         return _build_dependency(folder, variant, cxx), {}
+    if family in {"dependency_shared_aliases", "dependency_weak_alias_interposition"}:
+        return build_needed_aliases(
+            folder,
+            variant,
+            cc,
+            weak_interposition=family == "dependency_weak_alias_interposition",
+        )
     if family in _VERSION_INTERPOSITION:
         return build_version_interposition(
             folder, variant, cc, weak=family in _WEAK_VERSION_FAMILIES
@@ -580,8 +691,12 @@ def _build_case(
         return build_fortran(folder, variant, cc), {}
     if family == "fortran_descriptor":
         return build_fortran_descriptor(folder, variant, cc)
+    if family == "fortran_complex_argument":
+        return build_fortran_complex_argument(folder, variant)
     if family == "rust_bridge":
         return build_rust(folder, variant), {}
+    if family == "rust_aggregate_argument":
+        return build_rust_aggregate(folder, variant)
     return _build_go(folder, variant, cc, go), {}
 
 
@@ -591,8 +706,13 @@ def _client_witness(
     # A mismatched indirect call is undefined. Only the IR is its oracle.
     if variant == "convention":
         return {}
+    if family == "ms_bitfield_profiles":
+        return ms_bitfield_client(exe, folder, compiler_options(family, variant))
     env = {**os.environ, "LD_LIBRARY_PATH": str(folder)}
-    if family in _VERSION_INTERPOSITION:
+    if (
+        family in _VERSION_INTERPOSITION
+        or family == "dependency_weak_alias_interposition"
+    ):
         env.update(LD_DEBUG="bindings", LD_BIND_NOW="1", LC_ALL="C")
     if family == "symbol_version_default":
         env.update(LD_BIND_NOW="1", LC_ALL="C")
@@ -615,9 +735,17 @@ def _client_witness(
             else "libbias.so"
         )
         witness["loader_binding"] = version_binding_witness(result.stderr, provider)
+    if family == "dependency_weak_alias_interposition":
+        provider_path = folder / (
+            "libselector.so" if variant == "shadow" else "libwest.so"
+        )
+        witness["loader_binding"] = version_binding_witness(
+            result.stderr, provider_path, symbol="west", version="WEST_1"
+        )
 
     layout_exits = {
         ("transparent_union", "break"): 17,
+        ("trailing_parameter_call_preserved", "break"): 17,
         ("symbol_version_default", "retained"): 30,
         ("pack_enum_options", "enum_only"): 30,
         ("pack_enum_options", "break"): 31,
@@ -627,6 +755,7 @@ def _client_witness(
     loader_failures = {
         **dict.fromkeys(_VERSION_FAMILIES, (1, "version `BIAS_1' not found")),
         "dependency_unversioned": (127, "undefined symbol: bias"),
+        "dependency_shared_aliases": (1, "version `WEST_1' not found"),
         "dependency_needed": (127, "libbias.so: cannot open shared object file"),
         "symbol_version": (1, "WITNESS_1"),
         "symbol_version_default": (127, "undefined symbol: entry, version WITNESS_1"),
@@ -825,6 +954,8 @@ def _run_family(
             "dependency_weak_unversioned",
             "dependency_interpose",
             "dependency_needed",
+            "dependency_shared_aliases",
+            "dependency_weak_alias_interposition",
         }
         or family in _VERSION_FAMILIES
         else []
@@ -839,8 +970,17 @@ def _run_family(
             libraries = (
                 ["-pthread", "-ldl"] if family in _TLS_FAMILIES else ["-L.", "-lbridge"]
             )
-            if family == "symbol_version_default":
+            if family in {
+                "symbol_version_default",
+                "ifunc_to_object",
+                "object_to_ifunc",
+                "object_storage_alias",
+                "weak_object_storage_alias",
+                "versioned_object_storage_alias",
+            }:
                 libraries.append("-ldl")
+            if family == "tls_storage_alias":
+                libraries.extend(("-pthread", "-ldl"))
             subprocess.run(
                 [cc, f"-std={standard}", "client.c", *libraries, "-o", exe],
                 cwd=folder,
@@ -864,6 +1004,15 @@ def _run_family(
             witness["provider_convention"] = "win64" if provider_cc else "sysv"
         witness.update(_client_witness(exe, folder, family, variant, verdict))
         snapshot = _capture_case(folder, family, config, deps)
+        if family in {
+            "dependency_shared_aliases",
+            "dependency_weak_alias_interposition",
+        }:
+            witness["version_imports"] = check_needed_alias_bindings(
+                snapshot,
+                variant,
+                weak_interposition=family == "dependency_weak_alias_interposition",
+            )
         if family in _VERSION_FAMILIES:
             witness["version_imports"] = _check_dependency_version(
                 snapshot, family, variant
@@ -884,6 +1033,8 @@ def _run_family(
             witness["findings"] = _compare_case(
                 snapshot, baseline, family, config, deps, verdict, required
             )
+            if family == "ms_bitfield_profiles":
+                verify_ms_bitfield_reports(folder, compiler_options(family, variant))
         rows[f"{family}/{variant}"] = witness
     return rows
 

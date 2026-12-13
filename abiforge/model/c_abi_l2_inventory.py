@@ -10,12 +10,64 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+SOURCE_REFERENCES = {
+    "amd64-psabi": {
+        "title": "System V AMD64 ABI 1.0, March 12, 2025",
+        "url": (
+            "https://gitlab.com/x86-psABIs/x86-64-ABI/-/jobs/artifacts/master/"
+            "raw/x86-64-ABI/abi.pdf?job=build"
+        ),
+        "sha256": "19f346cc723dbeb6ad80494614291f4e85aba3caca48dcfd537d33f82af6d6ac",
+    },
+    "c23": {
+        "title": "WG14 N3096, C23 working draft",
+        "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3096.pdf",
+    },
+    "elf-gabi": {
+        "title": "ELF Generic ABI",
+        "url": "https://gabi.xinuos.com/elf/",
+    },
+    "elf-tls": {
+        "title": "ELF Handling for Thread-Local Storage",
+        "url": "https://www.akkadia.org/drepper/tls.pdf",
+    },
+    "gnu-symbol-versions": {
+        "title": "GNU ld VERSION command",
+        "url": "https://sourceware.org/binutils/docs/ld/VERSION.html",
+    },
+    "gcc-x86": {
+        "title": "GCC x86 Function Attributes",
+        "url": "https://gcc.gnu.org/onlinedocs/gcc/x86-Function-Attributes.html",
+    },
+    "clang-attributes": {
+        "title": "Clang Attribute Reference",
+        "url": "https://clang.llvm.org/docs/AttributeReference.html",
+    },
+    "cxx-linkage": {
+        "title": "C++ language linkage",
+        "url": "https://eel.is/c++draft/dcl.link",
+    },
+    "cgo": {
+        "title": "Go cgo command",
+        "url": "https://pkg.go.dev/cmd/cgo",
+    },
+    "fortran-c": {
+        "title": "GNU Fortran interoperability with C",
+        "url": "https://gcc.gnu.org/onlinedocs/gfortran/Interoperability-with-C.html",
+    },
+    "rust-repr-c": {
+        "title": "Rust C representation",
+        "url": "https://doc.rust-lang.org/reference/type-layout.html#the-c-representation",
+    },
+}
+
 
 @dataclass(frozen=True, slots=True)
 class Obligation:
     reference: str
     families: tuple[str, ...]
     pending: tuple[str, ...]
+    sources: tuple[str, ...]
 
 
 OBLIGATIONS = {
@@ -26,6 +78,9 @@ OBLIGATIONS = {
             "signed_short_argument",
             "signed_short_return",
             "c23_bool_return",
+            "integer_argument_width_8",
+            "integer_argument_width_16",
+            "integer_argument_width_32",
             "scalar_complex",
             "half_precision_return",
             "long_double",
@@ -35,15 +90,20 @@ OBLIGATIONS = {
             "long_double_object_format",
             "long_double_array_format",
             "long_double_callback_format",
+            "long_double_pointer_format",
+            "long_double_opaque_control",
             "long_double_aggregate_argument",
             "long_double_aggregate_return",
             "complex_long_double_field_format",
+            "complex_long_double_nested_format",
             "complex_long_double_binary128_option",
             "float128_typedef",
             "bit_precise",
             "bit_precise_eightbytes",
             "bit_precise_integer_boundary",
             "bit_precise_same_storage",
+            "bit_precise_mixed_record",
+            "bit_precise_union_boundary",
             "vector",
             "avx_vector_parameter",
             "avx_vector_ms_abi_parameter",
@@ -51,6 +111,12 @@ OBLIGATIONS = {
             "avx_vector_aggregate_return",
             "avx_vector_nested_aggregate_parameter",
             "avx_vector_nested_aggregate_return",
+            "avx_vector_array_parameter",
+            "avx_vector_array_return",
+            "avx_vector_union_parameter",
+            "avx_vector_union_return",
+            "avx_vector_union_integer_control",
+            "avx_mixed_union_result",
             "avx_vector_mixed_aggregate",
             "avx_vector_last_register",
             "avx_vector_exhausted",
@@ -59,6 +125,9 @@ OBLIGATIONS = {
             "gcc_decimal32",
             "gcc_decimal64",
             "gcc_decimal128",
+            "gcc_long_double_real_format",
+            "gcc_long_double_complex_format",
+            "gcc_long_double_array_format",
             "enum_width",
             "short_enums_option",
             "plain_char_parameter_option",
@@ -76,23 +145,27 @@ OBLIGATIONS = {
             "c23_fixed_enum",
         ),
         (
-            "Integer extension at the remaining widths and narrow integer bit-field boundaries",
-            "Bit-precise integers in mixed aggregates and variadic calls",
+            "Integer bit-field boundaries and return-value extraction at narrow widths",
+            "Bit-precise integers in mixed parameter classes across variadic spills",
             "Extended complex floating-point array and callback elements and mixed aggregate transport",
-            "Wide-vector arrays and unions and other ISA interactions with non-default calling conventions",
+            "Wide-vector unions with mixed scalar arrays and ISA interactions with non-default calling conventions",
         ),
+        ("amd64-psabi", "c23", "gcc-x86", "clang-attributes"),
     ),
     "aggregate_representation": Obligation(
         "AMD64 psABI 3.1.2, C23 6.7.2.1",
         (
             "bit_field",
             "anonymous_aggregate",
+            "recursive_public_headers",
+            "nested_aggregate_alignment",
             "gcc_bitfield_signedness",
             "zero_width_bit_field",
             "straddling_bit_field",
             "packed",
             "pack_struct_option",
             "ms_bitfield_option",
+            "ms_bitfield_profiles",
             "pack_enum_options",
             "union",
             "flexible_array",
@@ -100,11 +173,8 @@ OBLIGATIONS = {
             "flexible_callback",
             "renamed_flexible_callback",
         ),
-        (
-            "Signed and unsigned allocation-unit transitions across mixed base types and packing",
-            "Nested aggregate padding and over-alignment",
-            "Recursive declaration reachability across multiple public headers",
-        ),
+        (),
+        ("amd64-psabi", "c23", "gcc-x86", "clang-attributes"),
     ),
     "declarator_types": Obligation(
         "C23 6.7.3–6.7.6",
@@ -123,15 +193,23 @@ OBLIGATIONS = {
             "c23_typeof_unqual_expression",
             "array_parameter",
             "vla_parameter",
+            "vla_parameter_expression",
             "array_return",
             "atomic",
             "atomic_record_field",
+            "atomic_scalar_array",
+            "atomic_scalar_nested_array",
+            "gcc_atomic_aggregate_8",
+            "atomic_aggregate_3",
+            "atomic_aggregate_8",
+            "atomic_aggregate_9",
         ),
         (
             "Expression-derived function pointers and array pointers in parameter, object and nested declarators",
-            "Nested cv qualifiers, typeof in field paths and VLA bounds driven by parameter expressions",
-            "Atomic object representation and alignment across scalar and aggregate sizes",
+            "Nested cv qualifiers, typeof in field paths and compound VLA bound expressions",
+            "GNU atomic aggregate size and alignment outside power-of-two extents",
         ),
+        ("c23", "clang-attributes"),
     ),
     "calling_conventions": Obligation(
         "AMD64 psABI 3.2.2 and 3.2.3, GCC x86 Function Attributes",
@@ -149,8 +227,14 @@ OBLIGATIONS = {
             "regcall_parameter",
             "gcc_default_call_abi",
             "gcc_explicit_sysv_call_abi",
+            "aggregate_mixed_memory_return",
+            "aggregate_sse_return_bank",
+            "aggregate_sse_argument_bank",
             "aggregate_return_class",
             "aggregate_register_exhaustion",
+            "trailing_parameter_call_preserved",
+            "fixed_stack_overaligned",
+            "fixed_stack_overaligned_sret",
             "avx_vector_mixed_bank_available",
             "avx_vector_mixed_bank_rollback",
             "avx_vector_mixed_bank_sret",
@@ -165,31 +249,36 @@ OBLIGATIONS = {
             "avx_vector_extended_prefix",
         ),
         (
-            "SSE and integer register-bank boundaries, mixed and memory-class returns",
-            "Stack alignment and argument placement after spills",
+            "Stack alignment and mixed spill order when SSE registers are exhausted",
             "Interactions of calling-convention and target-ISA options with packing",
-            "Source-only signature edits with a preserved binary call (ADR-094)",
+            "Default policy for binary-preserving signature edits (proposed ADR-094)",
         ),
+        ("amd64-psabi", "gcc-x86", "clang-attributes"),
     ),
     "variadic_calls": Obligation(
         "AMD64 psABI 3.5.7, C23 6.5.2.2 and 7.16",
         (
             "variadic",
             "variadic_register_save",
+            "variadic_overaligned_forwarding",
             "old_style_parameter",
             "c23_variadic_promotions",
+            "c23_variadic_bit_int",
+            "c23_variadic_bitfield",
+            "c23_variadic_half",
+            "c23_variadic_long_double",
             "avx_vector_named_variadic",
             "avx_vector_unnamed_variadic",
             "avx_vector_overflow_32",
             "avx_vector_overflow_64",
         ),
         (
-            "Default argument promotions for bit-fields, bit-precise integers and extended floating-point types",
-            "Variadic overflow for over-aligned aggregates and indirect va_list forwarding",
+            "Variadic promotion interactions with callbacks and separately compiled old-style declarations",
         ),
+        ("amd64-psabi", "c23"),
     ),
     "objects_and_tls": Obligation(
-        "AMD64 psABI 3.1.2 and 10.3, ELF gABI Symbol Table",
+        "AMD64 psABI 3.1.2 and 4.4.1, ELF gABI Symbol Table and Program Header, ELF TLS",
         (
             "array_object",
             "object_alignment",
@@ -198,30 +287,39 @@ OBLIGATIONS = {
             "tls_desc",
             "tls_symbol_kind",
             "tls_object_alignment",
+            "tls_typedef_alignment",
+            "tls_typedef_respell",
         ),
-        (
-            "Alignment for nested arrays and vector objects",
-            "TLS alignment through typedef chains and multiple TLS sections",
-        ),
+        ("Alignment for nested arrays and vector objects",),
+        ("amd64-psabi", "elf-gabi", "elf-tls"),
     ),
     "loader_binding": Obligation(
-        "ELF gABI Symbol Table and Dynamic Linking, GNU ld VERSION",
+        "AMD64 psABI 4.3 and 5.2, ELF gABI Symbol Table and Dynamic Linking, GNU ld VERSION",
         (
             "symbol_version",
             "symbol_version_default",
+            "object_storage_alias",
+            "weak_object_storage_alias",
+            "versioned_object_storage_alias",
+            "tls_storage_alias",
             "visibility",
             "ifunc",
+            "ifunc_to_object",
+            "object_to_ifunc",
             "weak_binding",
         ),
         (
-            "Interposition with multiple providers and symbol kind changes",
-            "Symbol aliases sharing addresses and indirect resolver selection",
+            "Interposition with multiple providers serving different symbol kinds",
+            "Resolver selection across dependency scopes and versioned weak aliases of TLS storage",
         ),
+        ("amd64-psabi", "elf-gabi", "gnu-symbol-versions"),
     ),
     "dependency_boundary": Obligation(
         "ELF gABI Dynamic Linking, C23 6.2.2 and 6.2.7",
         (
             "dependency_record",
+            "dependency_shared_aliases",
+            "dependency_weak_alias_interposition",
             "dependency_version",
             "dependency_weak_version",
             "dependency_version_interpose",
@@ -233,11 +331,21 @@ OBLIGATIONS = {
             "go_bridge",
             "fortran_bridge",
             "fortran_descriptor",
+            "fortran_complex_argument",
             "rust_bridge",
+            "rust_aggregate_argument",
         ),
         (
-            "Provider resolution with multiple SONAME aliases and versioned or weak interposition across the closure",
             "Validate additional producer-generated C contracts against the exported ABI",
+        ),
+        (
+            "c23",
+            "elf-gabi",
+            "gnu-symbol-versions",
+            "cxx-linkage",
+            "cgo",
+            "fortran-c",
+            "rust-repr-c",
         ),
     ),
 }

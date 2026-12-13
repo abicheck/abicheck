@@ -925,6 +925,15 @@ class _ClangAstParser:
                 0
             ],
         )
+        typedefs = (
+            {
+                entry.node["id"]: entry.node
+                for entry in self._typedefs
+                if isinstance(entry.node.get("id"), str)
+            }
+            if any(entry.node.get("tls") for entry in self._variables)
+            else {}
+        )
         redeclared = RedeclarationIdentity()  # out-of-line static member def
         for entry in self._variables:
             node = entry.node
@@ -1015,7 +1024,9 @@ class _ClangAstParser:
                         node, type_name, entry.access, self._id_index
                     ),
                     source_location=self._source_location(entry),
-                    alignment_bits=_clang_var_alignment_bits(node, self.builtin_abi),
+                    alignment_bits=_clang_var_alignment_bits(
+                        node, self.builtin_abi, typedefs=typedefs
+                    ),
                     deprecated=_clang_deprecated_message(node),
                     # See Variable.is_static's own comment -- mirrors
                     # `parse_functions`'s identical `storageClass ==

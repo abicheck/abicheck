@@ -286,6 +286,10 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
                 "rtti_access",
                 "version_imports",
                 "unversioned_imports",
+                "object_alias_groups",
+                "tls_alias_groups",
+                "weak_object_alias_groups",
+                "versioned_object_alias_groups",
                 "sycl_entry_points",
                 "sycl_global_linkage",
                 "sycl_images",
@@ -325,6 +329,10 @@ def _default_of(f: dataclasses.Field[Any]) -> Any:
 def _nondefault_value(cls: type, fname: str) -> Any:
     f = next(x for x in dataclasses.fields(cls) if x.name == fname)
     avoid = _default_of(f)
+    if fname == "versioned_object_alias_groups":
+        return (("mirror@ALIAS_1", "primary"),)
+    if fname in {"object_alias_groups", "weak_object_alias_groups", "tls_alias_groups"}:
+        return (("mirror", "primary"),)
     if fname == "version_imports":
         return [
             {

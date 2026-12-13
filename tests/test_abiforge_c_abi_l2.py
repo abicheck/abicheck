@@ -11,12 +11,17 @@ from pathlib import Path
 
 import pytest
 
+from abiforge.model.c_abi_l2_inventory import OBLIGATIONS, SOURCE_REFERENCES
 from abiforge.run.c_abi_l2 import FAMILIES, frontend_families, native_glibc_version, run
 from abiforge.run.c_abi_l2_receipts import family_obligations
 
 
 def test_linux_c_abi_l2_families_have_abi_obligations() -> None:
     assert set(family_obligations()) == set(FAMILIES)
+    assert all(
+        obligation.sources and set(obligation.sources) <= SOURCE_REFERENCES.keys()
+        for obligation in OBLIGATIONS.values()
+    )
 
 
 def _need_tool(message: str) -> None:
@@ -55,19 +60,27 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
         tools.add("c++")
     if family in {
         "dependency_weak_version",
+        "dependency_shared_aliases",
+        "dependency_weak_alias_interposition",
         "dependency_weak_version_interpose",
         "tls_model",
         "tls_desc",
         "tls_symbol_kind",
         "tls_object_alignment",
         "symbol_version_default",
+        "object_storage_alias",
+        "weak_object_storage_alias",
+        "versioned_object_storage_alias",
+        "tls_storage_alias",
+        "ifunc_to_object",
+        "object_to_ifunc",
     }:
         tools.add("readelf")
     if family == "tls_desc":
         tools.add("gcc")
-    if family in {"fortran_bridge", "fortran_descriptor"}:
+    if family in {"fortran_bridge", "fortran_descriptor", "fortran_complex_argument"}:
         tools.add("gfortran")
-    if family == "rust_bridge":
+    if family in {"rust_bridge", "rust_aggregate_argument"}:
         tools.update(("rustc", "cbindgen"))
     for tool in tools:
         if not shutil.which(tool):
@@ -85,6 +98,17 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
         f"{family}/{variant}" for variant in ("old", *FAMILIES[family])
     }
     assert receipt["inventory"]["tested_families"] == [family]
+
+    if family == "trailing_parameter_call_preserved":
+        candidate = tmp_path / family / "break"
+        for filename in ("report.json", "report-live.json"):
+            report = json.loads((candidate / filename).read_text())
+            (axis,) = report["call_axis_shadow"]
+            assert axis["symbol"] == "entry"
+            assert axis["status"] == "preserved"
+            assert axis["abi"] == "sysv_amd64"
+            assert axis["disagreement"] == "breaking_but_call_preserved"
+            assert report["exit"]["code"] == 4
 
     char_roots = {
         "plain_char_array_option": {"entry", "table"},

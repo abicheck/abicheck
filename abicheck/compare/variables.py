@@ -63,6 +63,7 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from ..diff_helpers import bool_transition, make_change
+from ..model.arithmetic_type_spellings import is_arithmetic_spelling
 from ..model.castxml_spelling_artifacts import has_unresolved_component
 from ..model.cc_attributes import without_default_callback_abi
 from ..model.change_catalog.kinds import ChangeKind
@@ -74,7 +75,11 @@ from ..model.semantic_ir_legacy_adapter import (
     semantic_ir_covers_kind,
 )
 from ..model.type_indirection import indirection_provably_differs
-from ..name_classification import _find_matching_close, func_signature_cv_only_differ
+from ..name_classification import (
+    _find_matching_close,
+    canonicalize_type_name,
+    func_signature_cv_only_differ,
+)
 from .declined_comparisons import record_declined
 from .detection_memo import memoized
 
@@ -103,6 +108,7 @@ class VariableTypeIndex:
     #: alignment (``compare.declared_alignment.placement_bits``).
     placement: Mapping[str, int] = field(default_factory=dict)
     default_callback_abi: str | None = None
+    c_array_typedefs: Mapping[str, str] = field(default_factory=dict)
 
     def placement_bits(self, mangled: str) -> int | None:
         """The upper bound *mangled*'s address puts on its alignment, if any."""
@@ -217,6 +223,24 @@ def _unresolved_structure_differs(
     return indirection_provably_differs(sides[0], sides[1])
 
 
+_FIXED_ARRAY_BOUNDS = re.compile(r"(?:\[[1-9][0-9]*\])+")
+
+
+def _fixed_arithmetic_array(spelling: str, aliases: Mapping[str, str]) -> str | None:
+    seen: set[str] = set()
+    while spelling not in seen and (target := aliases.get(spelling)):
+        seen.add(spelling)
+        spelling = canonicalize_type_name(target)
+    base, bracket, bounds = spelling.partition("[")
+    if (
+        bracket
+        and is_arithmetic_spelling(base.strip())
+        and _FIXED_ARRAY_BOUNDS.fullmatch(bracket + bounds)
+    ):
+        return spelling
+    return None
+
+
 def variable_type_changes(
     mangled: str,
     name: str,
@@ -227,6 +251,7 @@ def variable_type_changes(
     entity_id: EntityId | None,
     cv_facts_reliable: bool = True,
     default_callback_abis: tuple[str | None, str | None] = (None, None),
+    c_array_typedefs: tuple[Mapping[str, str], Mapping[str, str]] | None = None,
 ) -> list[Change]:
     """``VAR_TYPE_CHANGED``/``VAR_BECAME_CONST``/``VAR_LOST_CONST`` for one
     matched variable pair, from each side's IR entity.
@@ -265,6 +290,20 @@ def variable_type_changes(
     if canon_old != canon_new and old_abi is not None and old_abi == new_abi:
         canon_old = without_default_callback_abi(canon_old, old_abi)
         canon_new = without_default_callback_abi(canon_new, old_abi)
+    if (
+        canon_old != canon_new
+        and c_array_typedefs is not None
+        and old_entity is not None
+        and new_entity is not None
+        and old_entity.declared_alignment_bits.is_present
+        and new_entity.declared_alignment_bits.is_present
+        and old_entity.declared_alignment_bits.value
+        == new_entity.declared_alignment_bits.value
+        and old_entity.declared_alignment_bits.value
+        and (old_array := _fixed_arithmetic_array(canon_old, c_array_typedefs[0]))
+        and old_array == _fixed_arithmetic_array(canon_new, c_array_typedefs[1])
+    ):
+        canon_new = canon_old
     if canon_old != canon_new:
         # A pure TOP-LEVEL const flip is a const transition (below), not a
         # base-type change; a pointee-level const (`int *` -> `const int *`)

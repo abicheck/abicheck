@@ -3,6 +3,7 @@
 #include "plugin-version.h"
 #include "tree.h"
 #include "options.h"
+#include "real.h"
 #ifdef GCC_CPP
 #include "cp/cp-tree.h"
 #else
@@ -97,6 +98,34 @@ static bool va_list_parameter(tree type) {
 }
 static unsigned pointer_depth(tree t) {unsigned n=0;while(t&&(POINTER_TYPE_P(t)||TREE_CODE(t)==REFERENCE_TYPE)){n++;t=TREE_TYPE(t);}return n;}
 static const char *param_kind(tree t) {return TREE_CODE(t)==REFERENCE_TYPE?(TYPE_REF_IS_RVALUE(t)?"rvalue_ref":"reference"):POINTER_TYPE_P(t)?"pointer":"value";}
+static bool native_c_glibc_lp64() {
+#if !defined(GCC_CPP) && defined(OPTION_MASK_ABI_X32) && defined(TARGET_GLIBC_MAJOR)
+  return TARGET_64BIT && !TARGET_ABI_X32 && OPTION_GLIBC;
+#else
+  return false;
+#endif
+}
+
+static const char *real_encoding(tree base, bool complex) {
+  auto mode = TYPE_MODE(base);
+  if (DECIMAL_FLOAT_MODE_P(mode))
+    return complex ? nullptr : "decimal_float";
+  if (native_c_glibc_lp64() && GET_MODE_CLASS(mode) == MODE_FLOAT) {
+    const auto *format = REAL_MODE_FORMAT(as_a<scalar_float_mode>(mode));
+    if (format && format->b == 2) {
+      if (format->emax == 16384 && format->p == 64)
+        return complex ? "complex_x87" : "x87_extended";
+      if (format->emax == 16384 && format->p == 113)
+        return complex ? "complex_binary128" : "ieee_binary128";
+      if (complex && format->emax == 128 && format->p == 24)
+        return "complex_binary32";
+      if (complex && format->emax == 1024 && format->p == 53)
+        return "complex_binary64";
+    }
+  }
+  return complex ? nullptr : "float";
+}
+
 static void abi(const char *key,tree t) {
   tree base=t;unsigned HOST_WIDE_INT lanes=0;
   if(TREE_CODE(t)==VECTOR_TYPE) {
@@ -107,7 +136,10 @@ static void abi(const char *key,tree t) {
   switch(TREE_CODE(base)) {
     case BOOLEAN_TYPE:enc="boolean";break;
     case INTEGER_TYPE:case ENUMERAL_TYPE:enc=TYPE_UNSIGNED(base)?"unsigned":"signed";break;
-    case REAL_TYPE:enc=DECIMAL_FLOAT_MODE_P(TYPE_MODE(base))?"decimal_float":"float";break;
+    case REAL_TYPE:enc=real_encoding(base,false);break;
+    case COMPLEX_TYPE:
+      if (TREE_CODE(TREE_TYPE(base)) == REAL_TYPE) enc=real_encoding(TREE_TYPE(base),true);
+      break;
     default:break;
   }
   if(!enc||!TYPE_SIZE_UNIT(t)||!tree_fits_uhwi_p(TYPE_SIZE_UNIT(t))||!TYPE_SIZE(t)||!tree_fits_uhwi_p(TYPE_SIZE(t))||tree_to_uhwi(TYPE_SIZE(t))%BITS_PER_UNIT) {fprintf(out,",\"%s\":null",key);return;}
@@ -466,6 +498,13 @@ static void finish(void *,void *) {
 #ifdef GCC_CPP
   if(!errorcount){visit_decl(global_namespace);walk_specializations(true,explicit_function_specialization,nullptr);}
 #endif
+  if (!errorcount && native_c_glibc_lp64() && long_double_type_node) {
+    auto size = int_size_in_bytes(long_double_type_node);
+    const char *format = real_encoding(long_double_type_node, false);
+    if (format && (size == 8 || (size == 16 && strcmp(format, "float"))))
+      fprintf(out, "{\"kind\":\"long_double_format\",\"encoding\":%s,\"size\":%lld}\n",
+        q(format).c_str(), (long long)size);
+  }
 fprintf(out,"{\"kind\":\"end\",\"errors\":%d}\n",errorcount);fclose(out);}
 int plugin_init(struct plugin_name_args *args,struct plugin_gcc_version *v) {
   if(!plugin_default_version_check(v,&gcc_version))return 1;

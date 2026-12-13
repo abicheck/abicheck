@@ -238,6 +238,7 @@ UNVERIFIED = frozenset(
         "experimental_removed_without_replacement",
         "exported_not_public",
         "exported_object_alignment_reduced",
+        "exported_object_alias_changed",
         "exported_symbol_source_owner_changed",
         "field_access_changed",
         "field_access_widened",

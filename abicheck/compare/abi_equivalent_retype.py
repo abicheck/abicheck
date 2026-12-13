@@ -70,6 +70,7 @@ from ..model.entities import RecordType, TypeField
 from ..model.execution_cache import memoized
 from ..model.fact import Fact
 from ..model.snapshot import AbiSnapshot
+from .c_fixed_array_spelling import equivalent_c_complex_arrays
 from .call_axis_shadow import abi_of
 from .fact_comparison import FactComparison, compare_facts
 from .typedef_spelling_keys import (
@@ -279,6 +280,10 @@ class _Index:
         self._new = new
         self._spelling_indexes: dict[int, TypedefSpellingIndex] = {}
 
+    @property
+    def sysv_amd64(self) -> bool:
+        return self._sysv_amd64
+
     def _decimal_value(
         self, snap: AbiSnapshot, value: AbiFundamental | None, spelling: str | None
     ) -> AbiFundamental | None:
@@ -426,6 +431,9 @@ def _c_field_typedef_respelling(
         or change.old_value == change.new_value
     ):
         return False
+    if index.sysv_amd64 and change.old_value and change.new_value:
+        if equivalent_c_complex_arrays(change.old_value, change.new_value, old, new):
+            return True
     before = _c_record_field_target(old, change, index)
     after = _c_record_field_target(new, change, index)
     return (

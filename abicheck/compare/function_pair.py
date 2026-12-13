@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from ..model.call_interface import SYSV_AMD64
 from ..model.callback_noexcept import (
     direct_callback_exception_spec,
     direct_member_pointer_qualifiers,
@@ -14,6 +15,8 @@ from ..model.cc_attributes import GCC_C_CALL_ABI_PREFIX
 from ..name_classification import canonicalize_type_name
 from . import export_transition as _export_transition
 from .c_union_arguments import union_argument_transport_change
+from .c_vla_parameters import with_equivalent_c_vla_parameters
+from .call_axis_shadow import abi_of
 from .callable_parameter_spellings import with_callable_alias_spellings
 from .declined_comparisons import record_declined
 from .function_signature import (
@@ -176,6 +179,12 @@ def compare_function_pair(
         old, new = _contextual_callback_signatures(
             mangled, (old, f_old, snapshots[0]), (new, f_new, snapshots[1])
         )
+        if (
+            old.param_types != new.param_types
+            and snapshots[0].language_profile == snapshots[1].language_profile == "c"
+            and abi_of(snapshots[0]) == abi_of(snapshots[1]) == SYSV_AMD64
+        ):
+            new = with_equivalent_c_vla_parameters(old, new, f_old, f_new)
     changes = function_signature_changes(
         mangled,
         f_old.name,

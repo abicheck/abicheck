@@ -7,6 +7,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from .c_abi_l2_probe import frozen_register_client
+
 _SOURCE = """\
 module l2_provider
   use iso_c_binding, only: c_int
@@ -191,4 +193,69 @@ def build_fortran_descriptor(
     return "int main(void) { return witness(); }\n", {
         "fortran_lowering": declared[0],
         "fortran_emitted_prototype": prototype[0],
+    }
+
+
+_COMPLEX_SOURCE = """\
+function entry(value) result(code) bind(C, name="entry")
+  use iso_c_binding, only: c_int, c_int64_t, c_float, c_float_complex
+  implicit none
+  {declaration}, value :: value
+  integer(c_int) :: code
+  code = int({expression}, kind=c_int)
+end function
+"""
+
+
+def build_fortran_complex_argument(
+    folder: Path, variant: str
+) -> tuple[str, dict[str, str]]:
+    changed = variant == "break"
+    declaration = "complex(c_float_complex)" if changed else "integer(c_int64_t)"
+    expression = "real(value, kind=c_float)" if changed else "value"
+    if variant == "control":
+        expression += " + 0_c_int"
+    (folder / "api.f90").write_text(
+        _COMPLEX_SOURCE.format(declaration=declaration, expression=expression)
+    )
+    header = subprocess.check_output(
+        ["gfortran", "-fc-prototypes", "-fsyntax-only", "api.f90"],
+        cwd=folder,
+        text=True,
+    )
+    expected_type = (
+        r"(?:__GFORTRAN_FLOAT_COMPLEX|float _Complex|_Complex float)"
+        if changed
+        else r"(?:long(?: int)?|int64_t)"
+    )
+    prototype = re.search(rf"^int entry\s*\({expected_type} value\);$", header, re.M)
+    if prototype is None:
+        raise ValueError(f"{folder}: compiler generated an unexpected C prototype")
+    (folder / "api.h").write_text(header)
+    subprocess.run(
+        ["gfortran", "-O1", "-fPIC", "-S", "api.f90", "-o", "provider.s"],
+        cwd=folder,
+        check=True,
+    )
+    assembly = (folder / "provider.s").read_text()
+    entry = re.search(
+        r"^entry:.*?(?=^[ \t]*[.]size[ \t]+entry,)", assembly, re.M | re.S
+    )
+    expected_register = r"%xmm0\b" if changed else r"%edi\b"
+    if entry is None or not re.search(expected_register, entry[0]):
+        raise ValueError(
+            f"{folder}: compiler did not establish the C argument register"
+        )
+    subprocess.run(
+        ["gfortran", "-shared", "-fPIC", "-s", "provider.s", "-o", "libbridge.so"],
+        cwd=folder,
+        check=True,
+    )
+    client = frozen_register_client(
+        ("movl $17, %edi", "movl $0x41e80000, %eax", "movd %eax, %xmm0"),
+        (),
+    )
+    return client, {
+        "fortran_emitted_prototype": prototype[0],
+        "fortran_argument_assembly": entry[0],
     }

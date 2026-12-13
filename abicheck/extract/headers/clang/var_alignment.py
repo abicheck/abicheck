@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from ....model.abi_fundamental import AbiFundamental
@@ -75,17 +76,40 @@ def _has_unresolved_aligned(node: dict[str, Any]) -> bool:
     return any(_attr_alignment_bits(a) is None for a in _aligned_attrs(node))
 
 
+def _stated_alignment(
+    node: dict[str, Any], typedefs: Mapping[str, dict[str, Any]]
+) -> list[int | None]:
+    """Read the nearest explicit alignment on a variable or TLS typedef."""
+    attrs = _aligned_attrs(node)
+    if attrs or not node.get("tls"):
+        return [_attr_alignment_bits(attr) for attr in attrs]
+    seen: set[str] = set()
+    while isinstance(alias := (node.get("type") or {}).get("typeAliasDeclId"), str):
+        if alias in seen or alias not in typedefs:
+            break
+        seen.add(alias)
+        node = typedefs[alias]
+        if attrs := _aligned_attrs(node):
+            return [_attr_alignment_bits(attr) for attr in attrs]
+    return []
+
+
 def clang_var_alignment_bits(
-    node: dict[str, Any], abi: BuiltinAbi | None = None
+    node: dict[str, Any],
+    abi: BuiltinAbi | None = None,
+    *,
+    typedefs: Mapping[str, dict[str, Any]] | None = None,
 ) -> int | None:
     """Explicit alignment (bits) from an AlignedAttr, else the natural one of a
     builtin type probed from the real compiler (``builtin_abi.
     natural_alignment_bits``, castxml's computed ``align`` for the same
     variable). A bare ``aligned`` and any non-builtin type stay ``None``."""
-    attrs = _aligned_attrs(node)
-    if attrs:
-        return _attr_alignment_bits(attrs[0])
-    # Not through a typedef: an aligned typedef desugars to its plain builtin.
+    values = _stated_alignment(node, typedefs or {})
+    if values and None in values:
+        return None
+    if bits := max((value for value in values if value is not None), default=0):
+        return bits
+    # A desugared type can lose its alignment attribute.
     typ = node.get("type") or {}
     return (
         None
@@ -105,6 +129,7 @@ def clang_variable_alignment_map(clang_root: dict[str, Any]) -> dict[str, int]:
     """
     # Per key, the value each declaration states (None: unresolved).
     stated: dict[str, list[int | None]] = {}
+    typedefs: dict[str, dict[str, Any]] = {}
 
     def walk(node: Any, nested: bool) -> None:
         if isinstance(node, list):
@@ -113,6 +138,8 @@ def clang_variable_alignment_map(clang_root: dict[str, Any]) -> dict[str, int]:
             return
         if not isinstance(node, dict) or node.get("kind") in _BODY_KINDS:
             return
+        if node.get("kind") == "TypedefDecl" and isinstance(node.get("id"), str):
+            typedefs[node["id"]] = node
         if node.get("kind") == "VarDecl" and not node.get("isImplicit"):
             # File-scope: castxml writes no mangled name, so the plain name is its
             # key. Mach-O clang mangles a C global as "_name", so mangledName would
@@ -121,7 +148,7 @@ def clang_variable_alignment_map(clang_root: dict[str, Any]) -> dict[str, int]:
                 key = str(node.get("mangledName") or "")
             else:
                 key = str(node.get("name") or "")
-            values = [_attr_alignment_bits(a) for a in _aligned_attrs(node)]
+            values = _stated_alignment(node, typedefs)
             if key and values:
                 if None in values:
                     stated.setdefault(key, []).append(None)

@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
-from .c_abi_l2_probe import Probe
+from .c_abi_l2_probe import Probe, frozen_register_client
 
 
 def vector_fixture(
     family: str, changed: bool, control: bool, _stable: str
 ) -> Probe | None:
+    if family == "avx_mixed_union_result":
+        return _mixed_union_result(changed)
     if family in {
         "avx_vector_target_return",
         "avx512_vector_target_return",
@@ -100,6 +102,14 @@ def vector_fixture(
             "int witness(void) { return 17; }",
             asm_check=r"(?s)mov(?:ups|aps)\s+%[xy]mm\d+,\s*(?:\d+)?\(%rsp\).*?movb\s+[$]0,\s*%al",
         )
+    if family in {
+        "avx_vector_array_parameter",
+        "avx_vector_array_return",
+        "avx_vector_union_parameter",
+        "avx_vector_union_return",
+        "avx_vector_union_integer_control",
+    }:
+        return _vector_container(family, changed)
     if family.startswith("avx_vector_overflow_"):
         return _variadic_overflow(int(family.rsplit("_", 1)[1]))
     if family.startswith("avx_vector_mixed_bank_"):
@@ -166,6 +176,43 @@ def vector_fixture(
     )
 
 
+def _mixed_union_result(changed: bool) -> Probe:
+    client = frozen_register_client(
+        (
+            "pushq %r12",
+            "movq %rsp, %r12",
+            "andq $-32, %rsp",
+            "subq $32, %rsp",
+            "movl $0x41e80000, (%rsp)",
+            "movq %rsp, %rdi",
+        ),
+        (
+            "cvttss2si (%rsp), %eax",
+            "movq %r12, %rsp",
+            "popq %r12",
+        ),
+    ).replace(
+        "return observe();",
+        'return __builtin_cpu_supports("avx") ? observe() : witness();',
+    )
+    return Probe(
+        "typedef float Wide __attribute__((vector_size(32)));\n"
+        "union Packet { Wide vector; float lanes[8]; };\n"
+        "union Packet entry(void);",
+        '_Static_assert(sizeof(union Packet) == 32, "fixed union extent");\n'
+        "union Packet entry(void) { return (union Packet){.lanes = {17.0f}}; }\n"
+        f"int witness(void) {{ return {29 if changed else 17}; }}",
+        client=client,
+        ir_check=(
+            "entry",
+            r"^define [^\n]*<4 x double> @entry\("
+            if changed
+            else r"sret\(%union.Packet\)",
+            True,
+        ),
+    )
+
+
 def _vector_aggregate(family: str, changed: bool) -> Probe:
     returning = family.endswith("_return")
     nested = "_nested_" in family
@@ -198,6 +245,57 @@ def _vector_aggregate(family: str, changed: bool) -> Probe:
         '_Static_assert(sizeof(struct Packet) == 32 && _Alignof(struct Packet) == 32, "vector aggregate layout");\n'
         f"{declaration} {{ {body} }}\n"
         f"int witness(void) {{ return {29 if changed else 17}; }}",
+        ir_check=("entry", pattern, True),
+    )
+
+
+def _vector_container(family: str, changed: bool) -> Probe:
+    returning = family.endswith("_return")
+    mixed_union = family.endswith("_control")
+    is_union = "_union_" in family
+    kind = "union" if is_union else "struct"
+    record = f"{kind} Packet"
+    fields = (
+        "Wide value; int code;"
+        if mixed_union
+        else "Wide value; Wide alias;"
+        if is_union
+        else "Wide value[1];"
+    )
+    declaration = f"{record} entry(void)" if returning else f"int entry({record} data)"
+    body = (
+        f"return ({record}){{0}};"
+        if returning
+        else "return data.code;"
+        if mixed_union
+        else "return (int)data.value[0];"
+        if is_union
+        else "return (int)data.value[0][0];"
+    )
+    if changed:
+        register = "<4 x double>" if is_union else "<8 x float>"
+        pattern = (
+            rf"^define [^\n]*{register} @entry\("
+            if returning
+            else rf"^define [^\n]*@entry\({register}"
+        )
+    else:
+        indirect = "sret" if returning else "byval"
+        pattern = rf"^define [^\n]*@entry\([^\n]*\b{indirect}\(%{kind}[.]Packet\)"
+    return Probe(
+        "typedef float Wide __attribute__((vector_size(32)));\n"
+        f"{record} {{ {fields} }};\n{declaration};",
+        f'_Static_assert(sizeof({record}) == 32 && _Alignof({record}) == 32, "fixed layout");\n'
+        f"{declaration} {{ {body} }}\n"
+        f"int witness(void) {{ return {29 if changed else 17}; }}",
+        client=(
+            "int main(void) {\n"
+            '    if (!__builtin_cpu_supports("avx")) return witness();\n'
+            "    union Packet data = { .code = 17 }; return entry(data);\n"
+            "}\n"
+            if mixed_union
+            else "int main(void) { return witness(); }\n"
+        ),
         ir_check=("entry", pattern, True),
     )
 

@@ -154,6 +154,30 @@ def test_pimpl_records_wrapper_layout_and_pointee() -> None:
     assert pimpl.layout_signature is not None and "size=64" in pimpl.layout_signature
 
 
+def test_pimpl_legacy_c_snapshot_prefers_complete_file_scope_tag() -> None:
+    snap = AbiSnapshot(
+        library="l",
+        version="1",
+        from_headers=True,
+        types=[
+            RecordType(
+                name="Node",
+                kind="struct",
+                size_bits=64,
+                fields=[TypeField(name="edge", type="struct Edge *")],
+            ),
+            RecordType(
+                name="Edge",
+                kind="struct",
+                qualified_name="Node::Edge",
+                is_opaque=True,
+            ),
+            RecordType(name="Edge", kind="struct", size_bits=128),
+        ],
+    )
+    assert not any(t.idiom == Idiom.PIMPL for t in _tags(snap).get("Node", []))
+
+
 def test_pimpl_rejects_second_member() -> None:
     # A wrapper with a second data member is a real layout type, not PIMPL.
     snap = AbiSnapshot(

@@ -52,7 +52,7 @@ from ..scope_segments import (
 __all__ = ["anonymous_scope_key", "anonymous_scope_kind", "scope_segment_for"]
 
 #: Node kinds that introduce a *record* nesting scope.
-_RECORD_NODE_KINDS = frozenset({"CXXRecordDecl", "RecordDecl"})
+_RECORD_NODE_KIND = "CXXRecordDecl"
 
 
 def anonymous_scope_kind(node: dict[str, Any]) -> str | None:
@@ -79,7 +79,7 @@ def anonymous_scope_kind(node: dict[str, Any]) -> str | None:
     kind = node.get("kind")
     if kind == "NamespaceDecl":
         return ANONYMOUS_NAMESPACE
-    if kind in _RECORD_NODE_KINDS:
+    if kind == _RECORD_NODE_KIND:
         tag = node.get("tagUsed") or ""
         return tag if tag in RECORD_TAG_KINDS else None
     return None
@@ -154,7 +154,7 @@ def scope_segment_for(
     if name:
         if kind == "NamespaceDecl":
             return namespace_segment(name, is_inline=bool(node.get("isInline")))
-        if kind in _RECORD_NODE_KINDS:
+        if kind == _RECORD_NODE_KIND:
             return record_segment(name, access=access)
         return None
     anon_kind = anonymous_scope_kind(node)

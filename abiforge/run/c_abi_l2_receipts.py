@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from abiforge.checkers.abicheck_readers import report_has_l2_header_evidence
-from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
+from abiforge.model.c_abi_l2_inventory import OBLIGATIONS, SOURCE_REFERENCES
 from abiforge.run.c_abi_l2 import FAMILIES, case_expectation, frontend_families
 from abiforge.run.c_abi_l2_native import compiler_options, language_standard
 
@@ -248,9 +248,11 @@ def summarize_receipts(root: Path) -> dict[str, object]:
         "abi": "sysv-amd64-lp64",
         "implemented_matrix_complete": True,
         "target_profile_complete": not open_obligations,
+        "source_references": SOURCE_REFERENCES,
         "obligations": {
             name: {
                 "reference": obligation.reference,
+                "sources": list(obligation.sources),
                 "families": list(obligation.families),
                 "open_subcases": list(obligation.pending),
             }

@@ -266,6 +266,9 @@ def _check_variable(
             old_index.default_callback_abi,
             new_index.default_callback_abi,
         ),
+        c_array_typedefs=(old_index.c_array_typedefs, new_index.c_array_typedefs)
+        if old_index.c_array_typedefs and new_index.c_array_typedefs
+        else None,
     )
     if not any(change.kind == ChangeKind.VAR_TYPE_CHANGED for change in type_changes):
         type_changes += variable_aggregate_changes(mangled, v_old, v_new)
@@ -293,4 +296,12 @@ def variable_type_index_for(
         index,
         placement=placement,
         default_callback_abi=header_default_callback_abi(snap),
+        c_array_typedefs=(
+            snap.declarations.typedefs
+            if snap.language_profile == "c"
+            and snap.elf is not None
+            and snap.elf.machine == "EM_X86_64"
+            and snap.elf.elf_class == 64
+            else {}
+        ),
     )

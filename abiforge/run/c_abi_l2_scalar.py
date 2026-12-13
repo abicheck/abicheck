@@ -9,6 +9,24 @@ from .c_abi_l2_probe import Probe, frozen_register_client
 def scalar_fixture(
     family: str, changed: bool, control: bool, stable: str
 ) -> Probe | None:
+    if family in {"gcc_long_double_real_format", "gcc_long_double_complex_format"}:
+        complex = family == "gcc_long_double_complex_format"
+        return _gcc_long_double_format(complex, changed)
+    if family == "gcc_long_double_array_format":
+        return _gcc_long_double_array(changed)
+    if family == "variadic_overaligned_forwarding":
+        return _variadic_overaligned_forwarding(changed, control)
+    if family in {
+        "c23_variadic_bit_int",
+        "c23_variadic_bitfield",
+        "c23_variadic_half",
+        "c23_variadic_long_double",
+    }:
+        return _variadic_promotions(family, changed, control)
+    if family.startswith("integer_argument_width_"):
+        return _integer_argument_width(int(family.rsplit("_", 1)[-1]), changed, control)
+    if family in {"bit_precise_mixed_record", "bit_precise_union_boundary"}:
+        return _mixed_bit_precise(family, changed, control)
     scalar_returns = {
         "scalar_return": ("int", "long long", 4, r"\bi64 @entry\("),
         "scalar_complex": (
@@ -226,6 +244,10 @@ def scalar_fixture(
         )
     if family in {"long_double_object_format", "complex_long_double_field_format"}:
         return _floating_point_data(family)
+    if family in {"long_double_pointer_format", "long_double_opaque_control"}:
+        return _long_double_pointer(family, changed, control)
+    if family == "complex_long_double_nested_format":
+        return _complex_nested_long_double(changed)
     if family in {
         "long_double_array_format",
         "long_double_callback_format",
@@ -291,6 +313,214 @@ def scalar_fixture(
             ir_check=("witness", r"call zeroext i8", changed),
         )
     return None
+
+
+def _gcc_long_double_format(complex: bool, changed: bool) -> Probe:
+    scalar = "_Complex long double" if complex else "long double"
+    size = 32 if complex else 16
+    if changed:
+        assembly = r"\bmovq\s+%rdi," if complex else r"\bmovaps\s+%xmm0,"
+    else:
+        assembly = r"\bfldt\s+16\(%rbp\)"
+    return Probe(
+        f"extern {scalar} payload;\n{scalar} entry({scalar} value);",
+        f'_Static_assert(sizeof(payload) == {size} && _Alignof({scalar}) == 16, "fixed format layout");\n'
+        f"{scalar} payload = 1.0L;\n"
+        f"{scalar} entry({scalar} value) {{ return value; }}\n"
+        "int witness(void) { return 17; }",
+        client=(
+            "#include <string.h>\n"
+            "int main(void) {\n"
+            "    static const long double expected = 1.0L;\n"
+            "    return memcmp(&expected, &payload, 10) == 0 ? 17 : 29;\n"
+            "}\n"
+        ),
+        asm_check=assembly,
+    )
+
+
+def _gcc_long_double_array(changed: bool) -> Probe:
+    return Probe(
+        "typedef long double Sample;\nextern Sample payload[2];\nint entry(void);",
+        '_Static_assert(sizeof(payload) == 32, "fixed array extent");\n'
+        "Sample payload[2] = {1.0L, 2.0L};\n"
+        "int entry(void) { return payload[0] == 1.0L ? 17 : 29; }\n"
+        "int witness(void) { return entry(); }",
+        client=(
+            "#include <string.h>\n"
+            "int main(void) {\n"
+            "    static const long double expected = 1.0L;\n"
+            "    return memcmp(payload, &expected, 10) == 0 ? 17 : 29;\n"
+            "}\n"
+        ),
+        asm_check=r"\bcall[^\n]*__eqtf2" if changed else r"\bfldt[^\n]*\(",
+    )
+
+
+def _variadic_overaligned_forwarding(changed: bool, control: bool) -> Probe:
+    align = 64 if changed else 32
+    record = (
+        "struct Parcel { _Alignas(32) unsigned long words[8]; };"
+        if control
+        else f"struct __attribute__((aligned({align}))) Parcel {{ unsigned long words[8]; }};"
+    )
+    signature = "int entry(const struct Parcel *anchor, long b, long c, long d, long e, long f, ...)"
+    return Probe(
+        f"{record}\n{signature};",
+        r"""
+#include <stdarg.h>
+#include <stdint.h>
+#include <string.h>
+
+_Static_assert(sizeof(struct Parcel) == 64, "fixed record extent");
+
+static uintptr_t stack_cursor(va_list *values) {
+    uintptr_t cursor;
+    memcpy(&cursor, (const unsigned char *)*values + 8, sizeof(cursor));
+    return cursor;
+}
+
+static int consume(va_list *copy) {
+    long lead = va_arg(*copy, long);
+    uintptr_t before = stack_cursor(copy);
+    struct Parcel payload = va_arg(*copy, struct Parcel);
+    uintptr_t after = stack_cursor(copy);
+    long tail = va_arg(*copy, long);
+    size_t align = _Alignof(struct Parcel);
+    uintptr_t aligned = (before + align - 1) & ~(align - 1);
+    if (after != aligned + sizeof(payload) ||
+        lead != 11 || payload.words[0] != 17 || tail != 23)
+        return 99;
+    return align == 32 ? 17 : 29;
+}
+"""
+        + f"""
+{signature} {{
+    va_list values, copy;
+    va_start(values, f);
+    va_copy(copy, values);
+    int observed = consume(&copy);
+    va_end(copy);
+    va_end(values);
+    return observed;
+}}
+
+int witness(void) {{
+    struct Parcel parcel = {{{{17}}}};
+    return entry(&parcel, 0, 0, 0, 0, 0, 11L, parcel, 23L);
+}}
+""",
+        ir_check=("witness", rf"\bbyval\(%struct.Parcel\) align {align}\b", True),
+    )
+
+
+def _variadic_promotions(family: str, changed: bool, control: bool) -> Probe:
+    if family == "c23_variadic_bitfield":
+        field = (
+            "unsigned long long value : 48"
+            if changed
+            else f"{'unsigned' if control else 'unsigned int'} value : 3"
+        )
+        types = f"struct __attribute__((aligned(8))) Sample {{ {field}; }};"
+        sample = "struct Sample"
+        promoted = "unsigned long long" if changed else "int"
+        expression = "((struct Sample){3}).value"
+        observed = 3
+        lowering = r"i64 noundef 3" if changed else r"i32 noundef 3"
+    else:
+        sample, promoted, expression, observed = "Sample", "Sample", "(Sample)17", 17
+        if family == "c23_variadic_bit_int":
+            width = "129" if changed else "64 + 1" if control else "65"
+            types = f"typedef signed _BitInt({width}) Sample;"
+            lowering = (
+                r"ptr noundef byval\(\[24 x i8\]\) align 8 [^,]+"
+                if changed
+                else r"i64 noundef [^,]+, i64 noundef [^,]+"
+            )
+        else:
+            replacement = "_Float16" if family == "c23_variadic_half" else "long double"
+            spelling = (
+                replacement if changed else "typeof(float)" if control else "float"
+            )
+            types = f"typedef {spelling} Sample;"
+            if changed:
+                lowering = (
+                    r"half noundef [^,]+"
+                    if family == "c23_variadic_half"
+                    else r"x86_fp80 noundef [^,]+"
+                )
+            else:
+                promoted = "double"
+                lowering = r"double noundef [^,]+"
+    signature = f"int entry(const {sample} *anchor, ...)"
+    result = 29 if changed else 17
+    return Probe(
+        f"{types}\n{signature};",
+        f"""\
+#include <stdarg.h>
+{signature} {{
+    va_list values;
+    va_start(values, anchor);
+    {promoted} value = va_arg(values, {promoted});
+    int sentinel = va_arg(values, int);
+    va_end(values);
+    return value == {observed} && sentinel == 23 ? {result} : 98;
+}}
+int witness(void) {{ return entry(0, {expression}, 23); }}
+""",
+        ir_check=("witness", rf"@entry\(ptr [^,]+, {lowering}, i32 noundef 23\)", True),
+    )
+
+
+def _integer_argument_width(width: int, changed: bool, control: bool) -> Probe:
+    forms = {
+        8: ("signed char", "char signed"),
+        16: ("short", "signed short int"),
+        32: ("int", "signed int"),
+        64: ("long", "long int"),
+    }
+    effective_width = width * 2 if changed else width
+    declared_type = forms[effective_width][int(control)]
+    declaration = f"int entry({declared_type} value)"
+    return Probe(
+        declaration + ";",
+        declaration + " { return value < 0 ? 17 : 29; }\n",
+        client=frozen_register_client((f"movabsq $0x{(1 << width) - 1:x}, %rdi",), ()),
+        ir_check=("entry", rf"^define [^\n]*@entry\(i{effective_width}\b", True),
+    )
+
+
+def _mixed_bit_precise(family: str, changed: bool, control: bool) -> Probe:
+    union = family == "bit_precise_union_boundary"
+    before, after = (64, 65) if union else (24, 32)
+    type_width = after if changed else before
+    width = f"{before - 1} + 1" if control else str(type_width)
+    tag = "union Packet" if union else "struct Packet"
+    other_fields = (
+        "unsigned char bytes[16];" if union else "float sample; long sentinel;"
+    )
+    declaration = f"int entry({tag} packet)"
+    sentinel_check = "" if union else "    if (packet.sentinel != 23) return 99;\n"
+    ir_pattern = (
+        r"\bsext i24\b" if not union and not changed else rf"\bicmp slt i{type_width}\b"
+    )
+    return Probe(
+        f"{tag} {{ signed _BitInt({width}) value; {other_fields} }};\n{declaration};",
+        f'_Static_assert(sizeof({tag}) == 16 && _Alignof({tag}) == 8, "fixed layout");\n'
+        f"{declaration} {{\n"
+        f"{sentinel_check}"
+        "    return packet.value < 0 ? 17 : 29;\n"
+        "}",
+        client=frozen_register_client(
+            (
+                f"movabsq $0x{(1 << before) - 1:x}, %rdi",
+                f"movq ${0 if union else 23}, %rsi",
+            ),
+            (),
+        ),
+        ir_check=("entry", ir_pattern, True),
+        witness_declaration="",
+    )
 
 
 def _floating_point_data(family: str) -> Probe:
@@ -371,4 +601,81 @@ def _nested_long_double(family: str, changed: bool) -> Probe:
         '_Static_assert(sizeof(struct Packet) == 16 && _Alignof(struct Packet) == 16, "fixed aggregate layout");\n'
         f"{declaration} {{ {body} }}\n{witness}",
         ir_check=("entry", pattern, True),
+    )
+
+
+def _long_double_pointer(family: str, changed: bool, control: bool) -> Probe:
+    if family == "long_double_opaque_control":
+        llvm_type = "fp128" if control else "x86_fp80"
+        return Probe(
+            "struct Opaque;\n"
+            "const struct Opaque *make_packet(void);\n"
+            "int entry(const struct Opaque *);",
+            "struct Opaque { long double value; };\n"
+            "static const struct Opaque data = {1.0L};\n"
+            "const struct Opaque *make_packet(void) { return &data; }\n"
+            "int entry(const struct Opaque *p) { return p->value == 1.0L ? 17 : 29; }\n"
+            "int witness(void) { return entry(make_packet()); }",
+            client="int main(void) { return entry(make_packet()); }\n",
+            ir_check=("entry", rf"\bfcmp oeq {llvm_type}\b", True),
+        )
+    llvm_type = "fp128" if changed else "x86_fp80"
+    return Probe(
+        "typedef long double Real;\n"
+        "struct Packet { const Real *view; };\n"
+        "extern const Real *exported;\n"
+        "extern const Real (*rows)[2];\n"
+        "int entry(const Real *value);\n"
+        "const Real *get_pointer(void);\n"
+        "const struct Packet *get_packet(void);",
+        '_Static_assert(sizeof(Real) == 16 && _Alignof(Real) == 16, "fixed format extent");\n'
+        "static const Real data[2] = {1.0L, 2.0L};\n"
+        "static const struct Packet packet = {data};\n"
+        "const Real *exported = data;\n"
+        "const Real (*rows)[2] = &data;\n"
+        "int entry(const Real *value) { return *value == 1.0L ? 17 : 29; }\n"
+        "const Real *get_pointer(void) { return data; }\n"
+        "const struct Packet *get_packet(void) { return &packet; }\n"
+        "int witness(void) { return 17; }",
+        client=(
+            "#include <string.h>\n"
+            "int main(void) {\n"
+            "    static const Real expected = 1.0L;\n"
+            "    int matches = (memcmp(exported, &expected, 10) == 0)"
+            " + (memcmp(*rows, &expected, 10) == 0)"
+            " + (memcmp(get_pointer(), &expected, 10) == 0)"
+            " + (memcmp(get_packet()->view, &expected, 10) == 0);\n"
+            "    int status = entry(&expected);\n"
+            "    if (matches == 4 && status == 17) return 17;\n"
+            "    if (matches == 0 && status == 29) return 29;\n"
+            "    return 98;\n"
+            "}\n"
+        ),
+        ir_check=("entry", rf"\bfcmp oeq {llvm_type}\b", True),
+    )
+
+
+def _complex_nested_long_double(changed: bool) -> Probe:
+    lowering = (
+        r"^define [^\n]*void @calculate\([^\n]*\bsret\("
+        if changed
+        else r"^define [^\n]*\{ x86_fp80, x86_fp80 \} @calculate\("
+    )
+    return Probe(
+        "typedef _Complex long double Sample;\n"
+        "extern Sample payload[2];\n"
+        "extern Sample (*callback)(void);",
+        '_Static_assert(sizeof(Sample) == 32 && _Alignof(Sample) == 16, "fixed complex extent");\n'
+        "Sample payload[2] = {1.0L + 2.0Li};\n"
+        "static Sample calculate(void) { return payload[0]; }\n"
+        "Sample (*callback)(void) = calculate;\n"
+        "int witness(void) { return 17; }",
+        client=(
+            "#include <string.h>\n"
+            "int main(void) {\n"
+            "    static const long double expected = 1.0L;\n"
+            "    return memcmp(payload, &expected, 10) == 0 ? 17 : 29;\n"
+            "}\n"
+        ),
+        ir_check=("calculate", lowering, True),
     )

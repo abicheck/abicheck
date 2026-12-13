@@ -88,6 +88,15 @@ _LD_SPELLINGS: tuple[str, ...] = (
     "long double",
 )
 _LD_SENTINEL = "\x01LD\x01"
+_REAL_LONG_DOUBLE = frozenset({"long double"})
+_COMPLEX_LONG_DOUBLE = frozenset(
+    {"_Complex long double", "long double _Complex", "__complex__ long double"}
+)
+_COMPLEX_FORMATS = {
+    FundamentalEncoding.FLOAT: FundamentalEncoding.COMPLEX_BINARY64,
+    FundamentalEncoding.X87_EXTENDED: FundamentalEncoding.COMPLEX_X87,
+    FundamentalEncoding.IEEE_BINARY128: FundamentalEncoding.COMPLEX_BINARY128,
+}
 
 
 def _has_ld(dem: str) -> bool:
@@ -174,17 +183,17 @@ def _slot_format(
     toolchain = snapshot.ast_toolchain or {}
     encoding = toolchain.get("sysv_long_double_encoding")
     size = toolchain.get("sysv_long_double_bytes")
-    if (
-        encoding
-        in (
-            FundamentalEncoding.FLOAT,
-            FundamentalEncoding.X87_EXTENDED,
-            FundamentalEncoding.IEEE_BINARY128,
-        )
-        and size in {"8", "16"}
-        and has_nested_c_value_type(spelling, snapshot, aliases, "long double")
+    if encoding is None or encoding not in _COMPLEX_FORMATS or size not in {"8", "16"}:
+        return None
+    real = FundamentalEncoding(encoding)
+    if has_nested_c_value_type(
+        spelling, snapshot, aliases, _COMPLEX_LONG_DOUBLE, follow_data_pointers=True
     ):
-        return _FloatFormat(FundamentalEncoding(encoding), int(size))
+        return _FloatFormat(_COMPLEX_FORMATS[real], 2 * int(size))
+    if has_nested_c_value_type(
+        spelling, snapshot, aliases, _REAL_LONG_DOUBLE, follow_data_pointers=True
+    ):
+        return _FloatFormat(real, int(size))
     return None
 
 

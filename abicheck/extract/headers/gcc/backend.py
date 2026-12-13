@@ -175,6 +175,10 @@ class GccBackend:
             and info.get("pointer_bits") == 64
         ):
             metadata.update(target_platform_metadata(info["target"], 64, "little"))
+            formats = [row for row in rows if row.get("kind") == "long_double_format"]
+            if len(formats) == 1:
+                metadata["sysv_long_double_encoding"] = formats[0]["encoding"]
+                metadata["sysv_long_double_bytes"] = str(formats[0]["size"])
             metadata.update(
                 {
                     GCC_C_CALL_ABI_PREFIX + row["mangled"]: abi

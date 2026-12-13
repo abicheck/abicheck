@@ -5,14 +5,24 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import permutations, product
 
-from abiforge.model.compiler_packing import NO_PACK, PACK
+from abiforge.model.compiler_packing import NO_PACK, PACK, PACK_LEVELS
 from abiforge.model.layout_model import Layout, Member, Record
 
 MS = "-mms-bitfields"
 NO_MS = "-mno-ms-bitfields"
 PACK_ZERO = f"{PACK}=0"
 PACK_ONE = f"{PACK}=1"
-_SIZES = {"unsigned char": 8, "unsigned short": 16, "unsigned": 32}
+_PACK_BYTES = {f"{PACK}={level}": level for level in (0, *PACK_LEVELS)}
+BASE_BITS = {
+    "unsigned char": 8,
+    "signed char": 8,
+    "unsigned short": 16,
+    "signed short": 16,
+    "unsigned": 32,
+    "signed": 32,
+    "unsigned long": 64,
+    "signed long": 64,
+}
 
 _A = Member("first", "unsigned char", width=3)
 _B = Member("second", "unsigned", width=5)
@@ -41,6 +51,56 @@ RECORDS = (
         "ScalarControl",
         (Member("first", "unsigned char"), Member("second", "unsigned"), _TAIL),
     ),
+    Record(
+        "struct",
+        "SignedMixed",
+        (
+            Member("first", "signed char", width=3),
+            Member("second", "unsigned short", width=6),
+            Member("third", "signed", width=15),
+            _TAIL,
+        ),
+    ),
+    Record(
+        "struct",
+        "SignedSameUnit",
+        (
+            Member("first", "signed", width=3),
+            _B,
+            Member("third", "signed", width=9),
+            _TAIL,
+        ),
+    ),
+    Record(
+        "struct",
+        "SignedCrossUnit",
+        (
+            Member("first", "signed short", width=13),
+            Member("second", "unsigned short", width=5),
+            _TAIL,
+        ),
+    ),
+    Record(
+        "struct",
+        "SignedWideBarrier",
+        (
+            Member("first", "unsigned", width=3),
+            Member(None, "signed long", width=0),
+            Member("second", "unsigned char", width=5),
+            _TAIL,
+        ),
+    ),
+    Record(
+        "struct",
+        "SignedWideMixed",
+        (
+            Member("first", "signed", width=5),
+            Member("second", "signed long", width=37),
+            Member("third", "unsigned long", width=7),
+            Member("fourth", "signed short", width=5),
+            _TAIL,
+        ),
+    ),
 )
 
 
@@ -48,13 +108,14 @@ def _round_up(bits: int, alignment: int) -> int:
     return (bits + alignment - 1) // alignment * alignment
 
 
-def _sysv(record: Record, maximum: int) -> Layout:
+def _sysv(record: Record, packing: int | None) -> Layout:
     cursor = 0
     alignment = 8
     offsets = {}
     widths = {}
+    maximum = packing or max(BASE_BITS.values())
     for member in record.members:
-        base = _SIZES[member.ctype]
+        base = BASE_BITS[member.ctype]
         field_alignment = min(base, maximum)
         if member.name is None:
             cursor = _round_up(cursor, base)
@@ -62,7 +123,7 @@ def _sysv(record: Record, maximum: int) -> Layout:
         alignment = max(alignment, field_alignment)
         if member.width is None:
             cursor = _round_up(cursor, field_alignment)
-        elif maximum != 8 and cursor // base != (cursor + member.width - 1) // base:
+        elif packing is None and cursor // base != (cursor + member.width - 1) // base:
             cursor = _round_up(cursor, base)
         offsets[member.name] = cursor
         if member.width is None:
@@ -80,7 +141,7 @@ def _microsoft(record: Record, maximum: int) -> Layout:
     offsets = {}
     widths = {}
     for member in record.members:
-        base = _SIZES[member.ctype]
+        base = BASE_BITS[member.ctype]
         field_alignment = min(base, maximum)
         if member.name is None:
             # Clang uses the barrier's natural alignment after a bit-field
@@ -132,16 +193,24 @@ class Profile:
         return self._last(MS, NO_MS) == MS
 
     @property
-    def packed(self) -> bool:
-        numeric = self._last(PACK_ZERO, PACK_ONE)
+    def packing_bits(self) -> int | None:
+        numeric = self._last(*_PACK_BYTES)
         if numeric is not None:
-            return numeric == PACK_ONE
-        return self._last(PACK, NO_PACK) == PACK
+            return 8 * _PACK_BYTES[numeric] or None
+        return 8 if self._last(PACK, NO_PACK) == PACK else None
+
+    @property
+    def packed(self) -> bool:
+        return self.packing_bits is not None
 
     def layouts(self) -> dict[str, Layout]:
-        rule = _microsoft if self.microsoft else _sysv
-        maximum = 8 if self.packed else 32
-        return {record.name: rule(record, maximum) for record in RECORDS}
+        packing = self.packing_bits
+        if self.microsoft:
+            return {
+                record.name: _microsoft(record, packing or max(BASE_BITS.values()))
+                for record in RECORDS
+            }
+        return {record.name: _sysv(record, packing) for record in RECORDS}
 
 
 _OPTIONS = (MS, NO_MS, PACK, NO_PACK, PACK_ZERO, PACK_ONE)

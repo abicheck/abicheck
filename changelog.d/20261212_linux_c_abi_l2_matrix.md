@@ -82,3 +82,13 @@
 - Witness exported TLS alignment and default ELF version changes with frozen
   clients. Check half-precision and bit-precise integer register boundaries
   and native bit-field allocation under explicit compiler profiles.
+
+- Native Linux x86-64 L2 compares ELF data and thread-local storage aliases,
+  including weak and GNU-versioned exports. Changing an indirect function
+  into a data export now reports a symbol type break.
+- Replay shared dependency names and weak interposition with glibc. Frozen
+  clients exercise the Rust and Fortran aggregate boundaries, narrow
+  integer widths, variadic promotions, mixed register classes, signed
+  bit-field allocation, and atomic scalar and aggregate layout.
+- Equivalent C VLA expressions and fixed complex array element typedefs
+  compare clean where the compiler and target facts establish equivalence.

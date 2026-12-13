@@ -110,6 +110,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "elf_osabi_changed",
                 "executable_stack",
                 "executable_stack_removed",
+                "exported_object_alias_changed",
                 "exported_object_alignment_reduced",
                 "fortify_source_weakened",
                 "func_visibility_protected_changed",

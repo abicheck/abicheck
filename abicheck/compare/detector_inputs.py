@@ -139,6 +139,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "variables": DetectorInputs(
         tolerates={
+            "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "surface_graph": _GRAPH,

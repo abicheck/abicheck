@@ -76,39 +76,43 @@ def _vector_bytes(fact: Fact[AbiFundamental] | None) -> int | None:
     return value.size if value.size in {32, 64} else None
 
 
-def _aggregate_vector_bytes(snapshot: AbiSnapshot, spelling: str) -> int | None:
-    """Recognize C aggregate wrappers that preserve one wide vector's layout."""
-    aliases = snapshot.declarations.typedefs
-    visited: set[str] = set()
-    name = spelling.strip()
-    layouts: list[tuple[int | None, int | None]] = []
-    while name not in visited:
-        visited.add(name)
-        if name.startswith(("struct ", "union ")):
-            record = snapshot.type_by_name(name.split(None, 1)[1])
-        elif target := aliases.get(name):
-            name = target.strip()
-            continue
-        else:
-            record = snapshot.type_by_name(name)
-        if (
-            record is None
-            or record.kind not in {"struct", "union"}
-            or len(record.fields) != 1
-        ):
-            return None
-        (field,) = record.fields
+def _aggregate_vector_bytes(
+    snapshot: AbiSnapshot,
+    spelling: str,
+    visited: frozenset[int] = frozenset(),
+) -> int | None:
+    """Return the width of a zero-offset vector or identical vector overlays."""
+    record = _record(snapshot, spelling)
+    if (
+        record is None
+        or id(record) in visited
+        or record.kind not in {"struct", "union"}
+        or not record.fields
+        or (record.kind == "struct" and len(record.fields) != 1)
+    ):
+        return None
+    layout = (record.size_bits, record.alignment_bits)
+    widths = set()
+    for field in record.fields:
         if field.offset_bits != 0 or field.is_bitfield:
             return None
-        layouts.append((record.size_bits, record.alignment_bits))
-        if width := _vector_bytes(field.type_abi_fact):
-            return (
-                width
-                if all(layout == (8 * width, 8 * width) for layout in layouts)
-                else None
-            )
-        name = field.type.strip()
-    return None
+        width = _vector_bytes(field.type_abi_fact)
+        if width is None:
+            element = field.type.strip()
+            # Arrays of exactly one element preserve the element register
+            # classes. A larger array has an additional eightbyte sequence.
+            while element.endswith("[1]"):
+                element = element[:-3].rstrip()
+            if element != field.type.strip():
+                width = _vector_bytes((snapshot.typedef_abi_facts or {}).get(element))
+            if width is None:
+                width = _aggregate_vector_bytes(
+                    snapshot, element, visited | {id(record)}
+                )
+        if width is None or layout != (8 * width, 8 * width):
+            return None
+        widths.add(width)
+    return next(iter(widths)) if len(widths) == 1 else None
 
 
 @dataclass(frozen=True, slots=True)

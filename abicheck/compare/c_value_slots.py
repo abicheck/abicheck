@@ -7,6 +7,7 @@ import re
 
 from ..model import AbiSnapshot
 from ..model.signature_token_scan import _find_matching_paren, _split_top_level_commas
+from ..model.type_indirection import pointer_to_fixed_array
 from .typedef_spelling_keys import TypedefSpellingIndex, typedef_target
 
 
@@ -57,12 +58,13 @@ def has_nested_c_value_type(
     spelling: str,
     snapshot: AbiSnapshot,
     aliases: TypedefSpellingIndex,
-    basename: str,
+    base_names: frozenset[str],
     *,
+    follow_data_pointers: bool = False,
     value_slot: bool = False,
     depth: int = 0,
 ) -> bool:
-    """Find an array element or callback slot through C typedefs."""
+    """Find a builtin contract in an array, callback or inspected data pointer."""
     if depth == 16:
         return False
     seen: set[str] = set()
@@ -70,16 +72,30 @@ def has_nested_c_value_type(
         spelling = " ".join(
             word for word in spelling.split() if word not in {"const", "volatile"}
         )
+        if follow_data_pointers and (array := pointer_to_fixed_array(spelling)):
+            spelling = array[0].partition(" (")[0]
+            value_slot = True
+            continue
+        if follow_data_pointers and spelling.endswith("*"):
+            spelling = spelling.rstrip("* ")
+            value_slot = True
+            continue
         suffix_start = _array_suffix_start(spelling)
         if suffix_start < len(spelling):
             value_slot = True
             spelling = spelling[:suffix_start].strip()
-        if spelling == basename:
+        if spelling in base_names:
             return value_slot
         if slots := _callback_slots(spelling):
             return any(
                 has_nested_c_value_type(
-                    slot, snapshot, aliases, basename, value_slot=True, depth=depth + 1
+                    slot,
+                    snapshot,
+                    aliases,
+                    base_names,
+                    follow_data_pointers=follow_data_pointers,
+                    value_slot=True,
+                    depth=depth + 1,
                 )
                 for slot in slots
             )

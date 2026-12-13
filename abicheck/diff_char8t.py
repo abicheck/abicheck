@@ -50,6 +50,7 @@ from .surface_graph import build_surface_graph
 
 # Match char8_t as a whole word (avoid matching a substring of another ident).
 _CHAR8T_RE = re.compile(r"\bchar8_t\b")
+_PLAIN_CHAR = frozenset({"char"})
 
 
 def _has_char8t(type_str: str) -> bool:
@@ -114,7 +115,7 @@ def _plain_char_data_encoding(
     observed = (snapshot.ast_toolchain or {}).get("sysv_plain_char_encoding")
     if observed not in {FundamentalEncoding.SIGNED, FundamentalEncoding.UNSIGNED}:
         return None
-    if has_nested_c_value_type(spelling, snapshot, aliases, "char"):
+    if has_nested_c_value_type(spelling, snapshot, aliases, _PLAIN_CHAR):
         return FundamentalEncoding(observed)
     return None
 

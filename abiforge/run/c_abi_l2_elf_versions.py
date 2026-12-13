@@ -249,17 +249,33 @@ def build_version_interposition(
     return client
 
 
-def version_binding_witness(stderr: str, provider: str | None) -> str:
+def version_binding_witness(
+    stderr: str,
+    provider: str | Path | None,
+    *,
+    symbol: str = "bias",
+    version: str = "BIAS_1",
+) -> str:
     """Verify the actual relocation target in glibc's binding trace."""
     bindings = re.findall(
         r"^.*binding file .*?/libcodec[.]so \[0\] to (.*?)[ ]\[0\]: .*"
-        r" symbol `bias' \[BIAS_1\]$",
+        rf" symbol `{re.escape(symbol)}' \[{re.escape(version)}\]$",
         stderr,
         flags=re.M,
     )
-    expected = [] if provider is None else [provider]
-    if [Path(path).name for path in bindings] != expected:
+    expected = (
+        [provider.resolve()]
+        if isinstance(provider, Path)
+        else []
+        if provider is None
+        else [provider]
+    )
+    actual = [
+        Path(path).resolve() if isinstance(provider, Path) else Path(path).name
+        for path in bindings
+    ]
+    if actual != expected:
         raise ValueError(
-            f"expected glibc to bind bias@BIAS_1 to {provider}: {bindings}"
+            f"expected glibc to bind {symbol}@{version} to {provider}: {bindings}"
         )
     return bindings[0] if bindings else ""

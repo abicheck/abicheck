@@ -11,7 +11,7 @@ from typing import Any
 
 from elftools.elf.elffile import ELFFile
 
-from abiforge.model.clang_ms_bitfields import RECORDS, Profile
+from abiforge.model.clang_ms_bitfields import BASE_BITS, RECORDS, Profile
 from abiforge.model.layout_model import Layout, Record
 from abiforge.run.compiler_option_interactions import dynamic_symbols
 from abiforge.run.single_factors import run
@@ -19,7 +19,6 @@ from abiforge.run.single_factors import run
 LIBRARY = "libclang_bitfields.so"
 _PROBE_NAMES = {"bitfield_size", "bitfield_alignment", "bitfield_byte"}
 _EXPORTS = _PROBE_NAMES | {f"echo_{record.name}" for record in RECORDS}
-_NATURAL_BITS = {"unsigned char": 8, "unsigned short": 16, "unsigned": 32}
 
 
 def _echo(record: Record) -> str:
@@ -29,10 +28,9 @@ def _echo(record: Record) -> str:
 def _byte_probe(index: int, record: Record) -> str:
     writes = []
     for idx, field in enumerate(m for m in record.members if m.name is not None):
-        bits = _NATURAL_BITS[field.ctype] if field.width is None else field.width
-        writes.append(
-            f"case {idx}: value.{field.name} = 0x{(1 << bits) - 1:x}u; break;"
-        )
+        bits = BASE_BITS[field.ctype] if field.width is None else field.width
+        value = "-1" if field.ctype.startswith("signed") else f"0x{(1 << bits) - 1:x}u"
+        writes.append(f"case {idx}: value.{field.name} = {value}; break;")
     return (
         f"case {index}: {{ {record.spelling} value; memset(&value, 0, sizeof(value));\n"
         f"    switch (member) {{ {' '.join(writes)} default: return 0; }}\n"
@@ -171,7 +169,7 @@ def freeze_client(driver: str, work: Path, baseline: Path) -> Path:
 
 def _field_masks(record: Record, layout: Layout) -> list[int]:
     return [
-        ((1 << (m.width if m.width is not None else _NATURAL_BITS[m.ctype])) - 1)
+        ((1 << (m.width if m.width is not None else BASE_BITS[m.ctype])) - 1)
         << layout.offsets[m.name]
         for m in record.members
         if m.name is not None
@@ -263,7 +261,7 @@ _IR_TYPE = re.compile(r"ptr|i\d+")
 
 def _expected_call(record: Record, layout: Layout) -> tuple[str, list[str], bool]:
     misaligned = any(
-        layout.offsets[m.name] % _NATURAL_BITS[m.ctype]
+        layout.offsets[m.name] % BASE_BITS[m.ctype]
         for m in record.members
         if m.width is None and m.name is not None
     )
