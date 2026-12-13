@@ -310,6 +310,7 @@
       "abicheck/extract/sycl_spirv_specialization.py": "9453f31fa2dd6149d5b315ae2f38e275d7777c8c258756b8ffa20f2c77cb0c31",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
+      "abicheck/extract/tar_layout.py": "eb1450c6a7dabf3c868cdb66320e1819d90760fba71d9757ca8732c0b6e9053d",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
       "abicheck/extract/target_platform_probe.py": "b463d1c3003460b99120e94071727cfabbd2b45379305f788b513c5a4c7dafb9",
       "abicheck/extract/toolchain_identity.py": "a695a96ce37cc859a048d7cde13d2b28ca5b2509c0a800d238cb268248cf1d1f",
@@ -338,10 +339,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "5e18b7ad16c5a308c1b545a440238361b1604a4715641d6050d3efa8b331fbc4",
+    "fingerprint": "c8202aa3e8236ee51b3181c93fb75b4895c924e6628ecb8d9ee13d167d54dd32",
     "generation": 149,
     "pending_release": true,
-    "reason": "clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment"
+    "reason": "Decode and validate CodeView LF_INDEX continuations, prevent inferred include paths from shadowing system headers, recognize package-shipped include roots, and use compiler-observed CastXML record layout with conservative GCC-sensitive size estimates; a release tarball's include/ (when it holds headers) is discovered as an additive header tree and -I root ahead of shared include paths; clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment"
   },
   "resolver": {
     "files": {

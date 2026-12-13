@@ -340,4 +340,11 @@ __all__ = ["RELEASE_SCHEMA_VERSION"]
 #:       differently.
 #: - ``3.3`` adds optional consumer_binding for a specified old ELF client.
 #: - ``3.4`` adds per-member export evidence and grouped dependency declaration changes.
-RELEASE_SCHEMA_VERSION = "3.4"
+#: - ``3.5`` adds ``contract_unresolved`` (``{"value", "source"}``) beside
+#:       ``contract_coverage_exit_contribution`` on each ``libraries[]`` entry
+#:       and at the top level: the resolved ``contract.unresolved`` and the
+#:       field provenance of the layer that set it (a ``--config`` file, a
+#:       ``kind: contract`` pack, or the built-in default), the same mapping a
+#:       compare report's ``contract_context.evaluation_context.
+#:       field_provenance`` carries. Additive.
+RELEASE_SCHEMA_VERSION = "3.5"

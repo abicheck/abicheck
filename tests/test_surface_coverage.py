@@ -306,6 +306,10 @@ def test_every_scope_reason_is_documented() -> None:
         "evidence_collection_changed",
         "benign_elf_osabi",
         "specialization_not_instantiated",
+        "hidden_unexported_declaration",
+        "inline_instantiation_not_emitted",
+        "deprecation_message_only",
+        "bare_typedef_index_collision",
     }
     assert all(text.strip() for text in SCOPE_REASONS.values())
 

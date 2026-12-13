@@ -17,6 +17,7 @@ from collections.abc import Callable, Mapping, Sequence
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.cxx_artifact_symbols import cxx_class_artifact_kind
 from .glibcxx_dual_abi import normalize_dual_abi_spelling
 
 Matcher = Callable[[Sequence[Change]], list[list[Change]]]
@@ -113,9 +114,51 @@ def match_default_visibility_hidden(
     return [[*hidden, *companions]]
 
 
+#: Removal findings a lost typeinfo export can produce.
+_EXPORT_REMOVALS = frozenset({ChangeKind.VAR_REMOVED_ELF_ONLY, ChangeKind.VAR_REMOVED})
+#: The special-name families of a class's run-time type information.
+_TYPEINFO_KINDS = frozenset({"typeinfo", "typeinfo name"})
+#: Every Itanium class special name is ``_ZT`` plus one letter, then the
+#: class's mangled type.
+_SPECIAL_PREFIX_LEN = 4
+
+
+def match_rtti_dropped(recorded: Sequence[Change]) -> list[list[Change]]:
+    """The typeinfo exports lost while their classes' vtables stayed.
+
+    A class's typeinfo (``_ZTI``) or typeinfo-name (``_ZTS``) export leaving
+    while its vtable (``_ZTV``) export is not removed means the class is
+    still polymorphic and exported, but its run-time type information is no
+    longer emitted: RTTI was turned off. A class whose vtable left too (the
+    class itself removed or hidden) is not counted. One group per
+    comparison, anchored on the first lost typeinfo object in sorted order.
+    """
+    removed = [
+        (c, cxx_class_artifact_kind(c.symbol))
+        for c in recorded
+        if c.kind in _EXPORT_REMOVALS
+    ]
+    vtables_gone = {
+        c.symbol[_SPECIAL_PREFIX_LEN:] for c, kind in removed if kind == "vtable"
+    }
+    lost = sorted(
+        (
+            (kind != "typeinfo", c.symbol, c)
+            for c, kind in removed
+            if kind in _TYPEINFO_KINDS
+            and c.symbol[_SPECIAL_PREFIX_LEN:] not in vtables_gone
+        ),
+        key=lambda t: t[:2],
+    )
+    if not lost or lost[0][0]:
+        return []
+    return [[c for *_, c in lost]]
+
+
 #: Every shape a ``finding_signature`` rule may name. The pack validator
 #: refuses a rule naming any other.
 SHAPES: Mapping[str, Matcher] = {
     "glibcxx_dual_abi": match_glibcxx_dual_abi,
     "default_visibility_hidden": match_default_visibility_hidden,
+    "rtti_dropped": match_rtti_dropped,
 }

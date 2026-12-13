@@ -1,0 +1,111 @@
+name: 'abicheck fetch-base-artifact'
+description: >-
+  Download the CI artifact (for example a release tarball) that the base
+  branch's own build uploaded for the exact commit a pull request is measured
+  against, so the ABI check compares against that build instead of a
+  separately published snapshot. The base commit is chosen by the same exact
+  rule as fetch-main-snapshot (first parent of the PR merge commit; the
+  unique merge-base in head mode; base_sha for merge_group), and the artifact
+  is accepted only when it carries the configured name and was uploaded by
+  the configured workflow, in this repository, on the base branch, for that
+  commit. An artifact the producer already uploaded is accepted while its
+  later jobs (tests) still run. Every way the base is unavailable is a named
+  `outcome`, never a substitute commit. Read-only. Requires the checkout to
+  contain the base: `fetch-depth: 2` for a merge commit, `0` in head mode.
+
+branding:
+  icon: 'download'
+  color: 'blue'
+
+inputs:
+  workflow:
+    description: "The producer workflow's file name or path (e.g. `build.yml`)."
+    required: true
+  artifact-name:
+    description: >
+      Exact name of the artifact the producer uploads (e.g.
+      `svs-linux-x86_64`). No wildcards.
+    required: true
+  destination:
+    description: >
+      Directory under which the artifact is unpacked, into a new subdirectory
+      of its own (`artifact-path`); existing contents are left untouched.
+    required: false
+    default: '${{ runner.temp }}/abicheck-base-artifact'
+  wait-timeout:
+    description: >
+      Seconds to wait while the producer run for the base is queued or
+      running and has not uploaded the artifact yet (outcome `base_pending`).
+      0 disables waiting.
+    required: false
+    default: '1800'
+  mode:
+    description: >
+      `auto` (default: `merge-group` on merge_group events, otherwise
+      `merge-commit`), `merge-commit`, or `head`.
+    required: false
+    default: 'auto'
+  branch:
+    description: >
+      Branch the producer must have run on. Empty = the pull request's base
+      branch, else the repository default branch.
+    required: false
+    default: ''
+  github-token:
+    description: 'Token with `actions: read`.'
+    required: false
+    default: ${{ github.token }}
+  python-version:
+    description: 'Python used to run abicheck.'
+    required: false
+    default: '3.14'
+
+outputs:
+  outcome:
+    description: >
+      `resolved` | `base_unknown` | `base_ambiguous` | `base_pending` (still
+      waiting for publication) | `base_failed` | `base_not_snapshotted` (the
+      producer did not run for the base) | `base_expired` |
+      `snapshot_missing` (the producer's run lists no such artifact) |
+      `untrusted_source` | `lookup_failed` (API error) | `download_failed`.
+    value: ${{ steps.fetch.outputs.outcome }}
+  base-sha:
+    description: 'The exact base commit (empty when it could not be chosen).'
+    value: ${{ steps.fetch.outputs.base-sha }}
+  run-id:
+    description: 'ID of the producer run whose artifact was used, when `resolved`.'
+    value: ${{ steps.fetch.outputs.run-id }}
+  artifact-path:
+    description: 'Directory holding the unpacked artifact, when `resolved`.'
+    value: ${{ steps.fetch.outputs.artifact-path }}
+  message:
+    description: 'One-line text stating the outcome, or why the base is unavailable.'
+    value: ${{ steps.fetch.outputs.message }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install abicheck
+      shell: bash
+      run: pip install "${{ github.action_path }}/../.."
+
+    - name: Fetch the base artifact
+      id: fetch
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        EVENT_NAME: ${{ github.event_name }}
+        MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        INPUT_WORKFLOW: ${{ inputs.workflow }}
+        INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_BRANCH: ${{ inputs.branch || github.base_ref || github.event.repository.default_branch }}
+        INPUT_WAIT_TIMEOUT: ${{ inputs.wait-timeout }}
+        INPUT_DESTINATION: ${{ inputs.destination }}
+      run: bash "${{ github.action_path }}/run.sh"
