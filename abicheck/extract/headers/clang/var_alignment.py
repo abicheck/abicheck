@@ -16,14 +16,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 from typing import Any
 
 from ....model.abi_fundamental import AbiFundamental
 from ....model.fact import Fact
 from ...builtin_abi import BuiltinAbi, builtin_type_fact, natural_alignment_bits
 from .ast_inner import ast_inner
-from .context import qualtype, qualtype_desugared
+from .context import _Decl, qualtype, qualtype_desugared
 
 __all__ = [
     "clang_var_alignment_bits",
@@ -116,6 +117,22 @@ def clang_var_alignment_bits(
         if "desugaredQualType" in typ
         else natural_alignment_bits(qualtype(node), abi)
     )
+
+
+def variable_alignment(
+    variables: Sequence[_Decl], aliases: Sequence[_Decl], abi: BuiltinAbi | None
+) -> Callable[[dict[str, Any]], int | None]:
+    """Build a TLS typedef index once for this translation unit's variables."""
+    typedefs = (
+        {
+            entry.node["id"]: entry.node
+            for entry in aliases
+            if isinstance(entry.node.get("id"), str)
+        }
+        if any(entry.node.get("tls") for entry in variables)
+        else {}
+    )
+    return partial(clang_var_alignment_bits, abi=abi, typedefs=typedefs)
 
 
 def clang_variable_alignment_map(clang_root: dict[str, Any]) -> dict[str, int]:

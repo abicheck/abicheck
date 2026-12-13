@@ -3,8 +3,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
+from ..errors import SnapshotError
+from ..model.availability import FactStatus
+from ..model.elf_facts import ElfMetadata
+from ..model.fact import Fact
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
 
@@ -72,3 +77,37 @@ ELF_TLS_ALIAS_GROUPS: ExtensionFact[tuple[tuple[str, ...], ...]] = ExtensionFact
     encode=_object_aliases,
     decode=_object_aliases,
 )
+
+
+_AliasGroups = tuple[tuple[str, ...], ...]
+_ELF_STORAGE_ALIAS_FACTS = (
+    ("object_alias_groups", ELF_OBJECT_ALIAS_GROUPS),
+    ("tls_alias_groups", ELF_TLS_ALIAS_GROUPS),
+    ("weak_object_alias_groups", ELF_WEAK_OBJECT_ALIAS_GROUPS),
+    ("versioned_object_alias_groups", ELF_VERSIONED_OBJECT_ALIAS_GROUPS),
+)
+
+
+def sync_elf_storage_alias_facts(
+    elf: ElfMetadata,
+    write: Callable[[ExtensionFact[_AliasGroups], _AliasGroups], None],
+    drop: Callable[[ExtensionFact[_AliasGroups]], None],
+) -> None:
+    for attr, descriptor in _ELF_STORAGE_ALIAS_FACTS:
+        if (groups := getattr(elf, attr)) is None:
+            drop(descriptor)
+        else:
+            write(descriptor, groups)
+
+
+def apply_elf_storage_alias_facts(
+    elf: ElfMetadata, read: Callable[[ExtensionFact[_AliasGroups]], Fact[_AliasGroups]]
+) -> None:
+    for attr, descriptor in _ELF_STORAGE_ALIAS_FACTS:
+        aliases = read(descriptor)
+        if aliases.status is FactStatus.PRESENT:
+            setattr(elf, attr, aliases.value)
+        elif aliases.status is not FactStatus.NOT_COLLECTED:
+            raise SnapshotError(
+                f"snapshot's {descriptor.name} extension fact is unreadable"
+            )

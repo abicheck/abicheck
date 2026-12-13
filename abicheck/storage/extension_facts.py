@@ -31,18 +31,18 @@ from ..model.fact import Fact
 from ..model.vocabulary import ScopeOrigin
 from .canonical import canonical_form
 from .dwarf_layout_facts import collect_bitfield_units, restore_bitfield_units
+from .elf_object_alias_fact import (
+    apply_elf_storage_alias_facts,
+    sync_elf_storage_alias_facts,
+)
 from .extension_fact_catalog import (
     BINARY_PURITY,
     BINARY_SHA256,
     CU_STACK_PROTECTOR,
     CXX_CONCEPT_HEADER_SCAN,
     CXX_TEMPLATE_DEFAULTS,
-    ELF_OBJECT_ALIAS_GROUPS,
     ELF_RTTI_ACCESS,
-    ELF_TLS_ALIAS_GROUPS,
-    ELF_VERSIONED_OBJECT_ALIAS_GROUPS,
     ELF_VTT_ENTRIES,
-    ELF_WEAK_OBJECT_ALIAS_GROUPS,
     EXPORT_READ,
     EXTENSION_FACTS,
     FINAL_MEMBER_FUNCTIONS,
@@ -89,14 +89,6 @@ __all__ = [
 ]
 
 T = TypeVar("T")
-
-
-_ELF_STORAGE_ALIAS_FACTS = (
-    ("object_alias_groups", ELF_OBJECT_ALIAS_GROUPS),
-    ("tls_alias_groups", ELF_TLS_ALIAS_GROUPS),
-    ("weak_object_alias_groups", ELF_WEAK_OBJECT_ALIAS_GROUPS),
-    ("versioned_object_alias_groups", ELF_VERSIONED_OBJECT_ALIAS_GROUPS),
-)
 
 
 def _blocked_reason(snap: Any, section: str) -> str | None:
@@ -375,11 +367,11 @@ def sync_model_extension_facts(snap: Any) -> None:
             _drop_extension_fact(snap, ELF_RTTI_ACCESS)
         else:
             write_extension_fact(snap, ELF_RTTI_ACCESS, elf.rtti_access)
-        for attr, fact in _ELF_STORAGE_ALIAS_FACTS:
-            if (groups := getattr(elf, attr)) is None:
-                _drop_extension_fact(snap, fact)
-            else:
-                write_extension_fact(snap, fact, groups)
+        sync_elf_storage_alias_facts(
+            elf,
+            lambda f, v: write_extension_fact(snap, f, v),
+            lambda f: _drop_extension_fact(snap, f),
+        )
         sync_sycl_elf_facts(
             elf,
             lambda f, v: write_extension_fact(snap, f, v),
@@ -691,14 +683,7 @@ def apply_model_extension_facts(snap: Any) -> None:
             raise SnapshotError(
                 "snapshot's elf_rtti_access extension fact is unreadable"
             )
-        for attr, alias_descriptor in _ELF_STORAGE_ALIAS_FACTS:
-            aliases = read_extension_fact(snap, alias_descriptor)
-            if aliases.status is FactStatus.PRESENT:
-                setattr(elf, attr, aliases.value)
-            elif aliases.status is not FactStatus.NOT_COLLECTED:
-                raise SnapshotError(
-                    f"snapshot's {alias_descriptor.name} extension fact is unreadable"
-                )
+        apply_elf_storage_alias_facts(elf, lambda f: read_extension_fact(snap, f))
         apply_sycl_elf_facts(elf, lambda f: read_extension_fact(snap, f))
     apply_vtt_entries_fact(snap)
     _apply_binary_sha256(snap)
