@@ -232,6 +232,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "var_deprecated": DetectorInputs(
         tolerates={
+            "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
         },
     ),
@@ -253,6 +254,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "var_access": DetectorInputs(
         tolerates={
+            "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "from_headers": _FROM_HEADERS,
         },

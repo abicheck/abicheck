@@ -187,6 +187,9 @@ _GO_CLIENT = "int main(void) { return bridge_value(-1); }\n"
 _EXPECTED = {
     ("callback_object", "convention"): {("var_type_changed", "hook")},
     ("bit_field", "field_order"): {("type_field_offset_changed", "Packet")},
+    ("recursive_public_headers", "field_order"): {
+        ("type_field_offset_changed", "Edge")
+    },
     ("dependency_shared_aliases", "break"): {("imported_symbol_unprovided", "west")},
     ("dependency_weak_alias_interposition", "shadow"): {
         ("runtime_symbol_provider_changed", "west")
