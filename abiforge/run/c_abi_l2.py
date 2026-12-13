@@ -14,14 +14,23 @@ import sys
 import tempfile
 from pathlib import Path
 
-from abiforge.checkers.abicheck_readers import c_abi_profile, dependency_witness
+from abiforge.checkers.abicheck_readers import (
+    c_abi_profile,
+    dependency_witness,
+    report_has_l2_header_evidence,
+)
 from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
 from abiforge.run.c_abi_l2_elf_versions import (
     build_dependency_version,
+    build_version_interposition,
     remove_elf_section_table,
+    version_binding_witness,
     weak_version_witness,
 )
-from abiforge.run.c_abi_l2_fortran import build_fortran
+from abiforge.run.c_abi_l2_fortran import (
+    build_fortran,
+    build_fortran_descriptor,
+)
 from abiforge.run.c_abi_l2_native import (
     NATIVE_COMPATIBLE,
     NATIVE_EQUIVALENT,
@@ -36,7 +45,30 @@ from abiforge.run.c_abi_l2_rust import build_rust
 from abiforge.run.c_abi_l2_tls import build_tls_case
 
 _TLS_FAMILIES = frozenset({"tls_model", "tls_desc", "tls_symbol_kind"})
-_VERSION_FAMILIES = frozenset({"dependency_version", "dependency_weak_version"})
+_VERSION_INTERPOSITION = {
+    "dependency_version_interpose": (
+        "control",
+        "plain_shadow",
+        "exact_shadow",
+        "rescued",
+        "break",
+    ),
+    "dependency_weak_version_interpose": (
+        "control",
+        "exact_shadow",
+        "symbol_break",
+        "break",
+    ),
+}
+_WEAK_VERSION_FAMILIES = frozenset(
+    {"dependency_weak_version", "dependency_weak_version_interpose"}
+)
+_VERSION_FAMILIES = {
+    "dependency_version",
+    *_WEAK_VERSION_FAMILIES,
+    *_VERSION_INTERPOSITION,
+}
+_SHADOW_VARIANTS = frozenset({"plain_shadow", "exact_shadow", "rescued"})
 
 
 FAMILIES = {
@@ -55,12 +87,14 @@ FAMILIES = {
         "alias_break",
     ),
     "dependency_weak_version": ("control", "break"),
+    **_VERSION_INTERPOSITION,
     "dependency_unversioned": ("control", "break"),
     "dependency_weak_unversioned": ("control", "break"),
     "dependency_interpose": ("control", "break"),
     "dependency_needed": ("control", "break"),
     "go_bridge": ("private_layout", "argument_width"),
     "fortran_bridge": ("private_layout", "field_order"),
+    "fortran_descriptor": ("control", "break"),
     "rust_bridge": ("private_layout", "field_order"),
     **dict.fromkeys(NATIVE_FINDINGS, ("control", "break")),
     **NATIVE_EQUIVALENT,
@@ -105,6 +139,19 @@ _EXPECTED = {
     ("dependency_version", "symbol_break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_version", "alias_break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_weak_version", "break"): {("imported_symbol_unprovided", "bias")},
+    **{
+        (family, variant): {("runtime_symbol_provider_changed", "bias")}
+        for family, variants in _VERSION_INTERPOSITION.items()
+        for variant in variants
+        if variant in _SHADOW_VARIANTS
+    },
+    **{
+        (family, "break"): {("imported_symbol_unprovided", "bias")}
+        for family in _VERSION_INTERPOSITION
+    },
+    ("dependency_weak_version_interpose", "symbol_break"): {
+        ("runtime_weak_resolution_changed", "bias")
+    },
     ("dependency_unversioned", "break"): {("imported_symbol_unprovided", "bias")},
     ("dependency_weak_unversioned", "break"): {
         ("runtime_weak_resolution_changed", "bias")
@@ -113,6 +160,7 @@ _EXPECTED = {
     ("dependency_needed", "break"): {("runtime_needed_unresolved", "libbias.so")},
     ("go_bridge", "argument_width"): {("func_params_changed", "bridge_value")},
     ("fortran_bridge", "field_order"): {("type_field_offset_changed", "packet")},
+    ("fortran_descriptor", "break"): {("func_params_changed", "entry")},
     ("rust_bridge", "field_order"): {("type_field_offset_changed", "Packet")},
     ("tls_model", "break"): {("static_tls_introduced", "DF_STATIC_TLS")},
     ("tls_desc", "descriptor"): {("imported_symbol_removed", "__tls_get_addr")},
@@ -125,6 +173,24 @@ _EXPECTED = {
         ("enum_underlying_size_changed", "Mode"),
     },
 }
+
+
+def case_expectation(family: str, variant: str) -> tuple[str, set[tuple[str, str]]]:
+    required = _EXPECTED.get((family, variant), set())
+    if not required:
+        return "NO_CHANGE", required
+    if family in _VERSION_INTERPOSITION and variant != "break":
+        return "COMPATIBLE_WITH_RISK", required
+    if family in NATIVE_RISK or family in {
+        "dependency_interpose",
+        "dependency_weak_unversioned",
+        "dependency_needed",
+        "tls_model",
+    }:
+        return "COMPATIBLE_WITH_RISK", required
+    if family in NATIVE_COMPATIBLE or family == "tls_desc":
+        return "COMPATIBLE", required
+    return "BREAKING", required
 
 
 def _cli(*args: str | Path, expected: int = 0) -> None:
@@ -334,13 +400,12 @@ def _check_dependency_version(
         for row in info.version_imports
         if row["consumer"] == "libcodec.so" and row["symbol"] == "bias"
     ]
-    symbol_status = ""
-    if family == "dependency_version":
-        symbol_status = (
-            "missing"
-            if variant in {"symbol_break", "break", "alias_break"}
-            else "provided"
-        )
+    named_missing = variant in {"break", "alias_break"}
+    symbol_missing = named_missing or variant == "symbol_break"
+    if family in _VERSION_INTERPOSITION and variant == "break":
+        # The shadow still exports the exact symbol, but glibc fails its
+        # separate version-node check before it attempts relocation binding.
+        symbol_missing = False
     expected = (
         []
         if variant == "unversioned"
@@ -349,11 +414,19 @@ def _check_dependency_version(
                 "consumer": "libcodec.so",
                 "provider": "libbias.so",
                 "symbol": "bias",
-                "symbol_status": symbol_status,
                 "version": "BIAS_1",
-                "status": "missing"
-                if variant in {"break", "alias_break"}
-                else "provided",
+                "status": "missing" if named_missing else "provided",
+                "symbol_status": "missing" if symbol_missing else "provided",
+                "binding": "weak" if family in _WEAK_VERSION_FAMILIES else "strong",
+                **(
+                    {
+                        "resolved_provider": "libshadow.so"
+                        if variant in _SHADOW_VARIANTS
+                        else "libbias.so"
+                    }
+                    if not named_missing and not symbol_missing
+                    else {}
+                ),
             }
         ]
     )
@@ -379,16 +452,7 @@ def _check_report(
     changes = {(row["kind"], row["symbol"]) for row in data["changes"]}
     if data["verdict"] != verdict or required - changes or (not required and changes):
         raise ValueError(f"{report}: {data['verdict']}, {sorted(changes)}")
-    layers = {row["layer"]: row["status"] for row in data.get("layer_coverage", ())}
-    has_headers_only = (
-        layers.get("L2") == "present" and layers.get("L1") == "not_collected"
-        if layers
-        else data.get("old_evidence_depth")
-        == data.get("new_evidence_depth")
-        == "headers"
-        and set(data.get("evidence_tiers", ())) == {"elf", "header"}
-    )
-    if not has_headers_only:
+    if not report_has_l2_header_evidence(data):
         raise ValueError(f"{report}: expected L2 headers and no L1 debug info")
     return changes
 
@@ -463,6 +527,10 @@ def _build_case(
         return _build_bit_field(folder, variant, cc), {}
     if family == "dependency_record":
         return _build_dependency(folder, variant, cxx), {}
+    if family in _VERSION_INTERPOSITION:
+        return build_version_interposition(
+            folder, variant, cc, weak=family in _WEAK_VERSION_FAMILIES
+        ), {}
     if family in _VERSION_FAMILIES:
         return build_dependency_version(
             folder, variant, cc, weak_sectionless=family == "dependency_weak_version"
@@ -490,6 +558,8 @@ def _build_case(
         ), {}
     if family == "fortran_bridge":
         return build_fortran(folder, variant, cc), {}
+    if family == "fortran_descriptor":
+        return build_fortran_descriptor(folder, variant, cc)
     if family == "rust_bridge":
         return build_rust(folder, variant), {}
     return _build_go(folder, variant, cc, go), {}
@@ -502,6 +572,8 @@ def _client_witness(
     if variant == "convention":
         return {}
     env = {**os.environ, "LD_LIBRARY_PATH": str(folder)}
+    if family in _VERSION_INTERPOSITION:
+        env.update(LD_DEBUG="bindings", LD_BIND_NOW="1", LC_ALL="C")
     if family in _TLS_FAMILIES:
         env["GLIBC_TUNABLES"] = "glibc.rtld.optional_static_tls=0"
     result = subprocess.run(
@@ -512,6 +584,16 @@ def _client_witness(
         check=False,
     )
     witness: dict[str, object] = {"client_exit": result.returncode}
+    if family in _VERSION_INTERPOSITION:
+        provider = (
+            None
+            if variant in {"break", "symbol_break"}
+            else "libshadow.so"
+            if variant in _SHADOW_VARIANTS
+            else "libbias.so"
+        )
+        witness["loader_binding"] = version_binding_witness(result.stderr, provider)
+
     layout_exits = {
         ("pack_enum_options", "enum_only"): 30,
         ("pack_enum_options", "break"): 31,
@@ -635,7 +717,7 @@ def _compare_case(
         [baseline / "snapshot.json", snapshot],
     )
     options = compiler_options(family, folder.name)
-    if options:
+    if options != compiler_options(family, "old"):
         _check_live_options(
             folder, baseline, family, snapshot, config, verdict, required, stored
         )
@@ -650,6 +732,7 @@ def _compare_case(
             *_operand_args(baseline, family, "old="),
             *_operand_args(folder, family, "new="),
             *config,
+            *_header_options(options),
             *deps,
         ],
     )
@@ -680,7 +763,10 @@ def _option_witness(folder: Path, baseline: Path, family: str) -> dict[str, obje
     options = compiler_options(family, folder.name)
     if not options:
         return {}
-    if (folder / "api.h").read_bytes() != (baseline / "api.h").read_bytes():
+    if (
+        options != compiler_options(family, baseline.name)
+        and (folder / "api.h").read_bytes() != (baseline / "api.h").read_bytes()
+    ):
         raise ValueError(
             f"{folder}: a compiler-option witness must retain the original header"
         )
@@ -733,24 +819,11 @@ def _run_family(
                 cwd=folder,
                 check=True,
             )
-            if family == "dependency_weak_version":
+            if family in _WEAK_VERSION_FAMILIES:
                 # Only the runtime fixture drops section headers. GNU ld
                 # needs them while linking the frozen client.
                 remove_elf_section_table(folder / "libcodec.so")
-        required = _EXPECTED.get((family, variant), set())
-        verdict = "NO_CHANGE"
-        if required:
-            if family in NATIVE_RISK or family in {
-                "dependency_interpose",
-                "dependency_weak_unversioned",
-                "dependency_needed",
-                "tls_model",
-            }:
-                verdict = "COMPATIBLE_WITH_RISK"
-            elif family in NATIVE_COMPATIBLE or family == "tls_desc":
-                verdict = "COMPATIBLE"
-            else:
-                verdict = "BREAKING"
+        verdict, required = case_expectation(family, variant)
         witness: dict[str, object] = {"language_standard": standard}
         witness.update(lowering)
         witness.update(_option_witness(folder, baseline, family))
@@ -768,7 +841,7 @@ def _run_family(
             witness["version_imports"] = _check_dependency_version(
                 snapshot, family, variant
             )
-        if family == "dependency_weak_version":
+        if family in _WEAK_VERSION_FAMILIES:
             witness.update(weak_version_witness(folder / "libcodec.so"))
         if family == "dependency_record":
             witness["dependency"] = _check_dependency(snapshot)

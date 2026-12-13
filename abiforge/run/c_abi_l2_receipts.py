@@ -7,9 +7,147 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
+from abiforge.checkers.abicheck_readers import report_has_l2_header_evidence
 from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
-from abiforge.run.c_abi_l2 import FAMILIES, frontend_families
+from abiforge.run.c_abi_l2 import FAMILIES, case_expectation, frontend_families
+from abiforge.run.c_abi_l2_native import compiler_options, language_standard
+
+_LIVE_SIDES = {
+    "report.json": frozenset(),
+    "report-live.json": frozenset({"old", "new"}),
+    "report-live-old.json": frozenset({"old"}),
+    "report-live-new.json": frozenset({"new"}),
+}
+_DEPENDENCY_MEMBERS = ("codec", "bias")
+
+
+def _has_independent_witness(case: dict[str, Any]) -> bool:
+    return (
+        type(case.get("client_exit")) is int
+        or bool(case.get("llvm_definition") or case.get("assembly"))
+        or all(case.get(name) for name in ("client_convention", "provider_convention"))
+    )
+
+
+def _operands_match(
+    report: dict[str, Any], frontend: str, live_sides: frozenset[str]
+) -> bool:
+    provenance = report.get("input_provenance", {})
+    actual_frontend = "gcc-experimental" if frontend == "gcc" else frontend
+    for side in ("old", "new"):
+        source = provenance.get(side, {})
+        toolchain = source.get("toolchain", {})
+        target = toolchain.get("target_triple_effective", "").split("-")
+        live = side in live_sides
+        dump_frontend = (source.get("dump") or {}).get("frontend")
+        if (
+            source.get("frontend") != actual_frontend
+            or source.get("from_headers") is not True
+            or source.get("revision_label") != (side if live else "unknown")
+            or dump_frontend != (None if live else actual_frontend)
+            or toolchain.get("resolved_lang_mode") != "c"
+            or toolchain.get("target_pointer_width") != "64"
+            or toolchain.get("target_endianness") != "little"
+            or target[0] != "x86_64"
+            or "linux" not in target
+        ):
+            return False
+    return True
+
+
+def _validate_report(
+    root: Path,
+    path: Path,
+    expected: str,
+    findings: set[tuple[str, str]],
+    frontend: str,
+    live_sides: frozenset[str],
+) -> dict[str, str]:
+    raw = path.read_bytes()
+    report = json.loads(raw)
+    observed = {(row["kind"], row["symbol"]) for row in report["changes"]}
+    if (
+        expected != report["verdict"]
+        or report.get("exit", {}).get("code") != (4 if expected == "BREAKING" else 0)
+        or findings != observed
+        or not report_has_l2_header_evidence(report)
+        or not _operands_match(report, frontend, live_sides)
+    ):
+        raise ValueError(f"{path}: comparison report differs from its L2 receipt")
+    return {
+        "report": path.relative_to(root).as_posix(),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }
+
+
+def _dependency_reports(
+    root: Path, folder: Path, case: dict[str, Any], frontend: str, variant: str
+) -> list[dict[str, str]]:
+    members = case.get("dependency_members", {})
+    if set(members) != {f"lib{name}.so" for name in _DEPENDENCY_MEMBERS}:
+        raise ValueError(f"{folder}: missing public dependency comparisons")
+    reports = []
+    for name in _DEPENDENCY_MEMBERS:
+        findings = {tuple(row) for row in members[f"lib{name}.so"]}
+        breaking = variant == "field_order" and name == "codec"
+        required = {("type_field_offset_changed", "Packet")} if breaking else set()
+        if required - findings or (not required and findings):
+            raise ValueError(
+                f"{folder}: unexpected public dependency findings for {name}"
+            )
+        expect = "BREAKING" if breaking else "NO_CHANGE"
+        for filename in ("report.json", "report-live.json"):
+            reports.append(
+                _validate_report(
+                    root,
+                    folder / f"{name}-{filename}",
+                    expect,
+                    findings,
+                    frontend,
+                    _LIVE_SIDES[filename],
+                )
+            )
+    return reports
+
+
+def comparison_reports(
+    root: Path, directory: Path, family: str, cases: dict[str, Any], *, frontend: str
+) -> list[dict[str, str]]:
+    """Index the stored and live JSON evidence for every candidate comparison."""
+    reports = []
+    for variant in ("old", *FAMILIES[family]):
+        folder = directory / family / variant
+        case = cases[f"{family}/{variant}"]
+        if case.get("language_standard") != language_standard(
+            family
+        ) or not _has_independent_witness(case):
+            raise ValueError(f"{folder}: missing independent C ABI evidence")
+        if variant == "old":
+            continue
+        expected, required = case_expectation(family, variant)
+        findings = {tuple(row) for row in case["findings"]}
+        if (
+            case["verdict"] != expected
+            or required - findings
+            or (not required and findings)
+        ):
+            raise ValueError(f"{folder}: unexpected comparison receipt")
+        live_reports = (
+            ("report-live-old.json", "report-live-new.json")
+            if compiler_options(family, variant) != compiler_options(family, "old")
+            else ("report-live.json",)
+        )
+        for name in ("report.json", *live_reports):
+            reports.append(
+                _validate_report(
+                    root, folder / name, expected, findings, frontend, _LIVE_SIDES[name]
+                )
+            )
+        if family == "dependency_record":
+            reports.extend(_dependency_reports(root, folder, case, frontend, variant))
+    return reports
 
 
 def summarize_receipts(root: Path) -> dict[str, object]:
@@ -50,6 +188,9 @@ def summarize_receipts(root: Path) -> dict[str, object]:
             "libc": receipt["libc"],
             "receipt": path.relative_to(root).as_posix(),
             "sha256": hashlib.sha256(raw).hexdigest(),
+            "reports": comparison_reports(
+                root, path.parent, family, cases, frontend=frontend
+            ),
         }
     if missing := expected - seen.keys():
         names = ", ".join(

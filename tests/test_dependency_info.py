@@ -22,7 +22,6 @@ through a CLI path that needs a real ELF and a real dependency graph.
 
 from __future__ import annotations
 
-import types
 from pathlib import Path
 
 import pytest
@@ -87,20 +86,24 @@ def _stub_resolution(monkeypatch, *, missing_symbol: bool = True):
         resolver, "resolve_dependencies", lambda *a, **k: _dependency_graph()
     )
     bindings = [
-        types.SimpleNamespace(
+        binder.SymbolBinding(
             consumer="liba.so.1",
             symbol="ok",
-            version=None,
+            version="",
+            provider="libb.so.1",
             status=binder.BindingStatus.RESOLVED_OK,
+            explanation="provided",
         )
     ]
     if missing_symbol:
         bindings.append(
-            types.SimpleNamespace(
+            binder.SymbolBinding(
                 consumer="liba.so.1",
                 symbol="gone",
                 version="V1",
+                provider=None,
                 status=binder.BindingStatus.MISSING,
+                explanation="missing",
             )
         )
     monkeypatch.setattr(binder, "compute_bindings", lambda graph: bindings)

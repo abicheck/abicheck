@@ -50,12 +50,14 @@ from dataclasses import dataclass
 
 from .castxml_spelling_artifacts import has_unresolved_component
 from .fundamental_type import CV_QUALIFIER_TOKENS, FUNDAMENTAL_KEYWORDS
+from .signature_token_scan import _find_matching_paren
 
 __all__ = [
     "IndirectionShape",
     "indirection_provably_differs",
     "indirection_shape",
     "pointer_to_fixed_array",
+    "pointer_to_function_or_fixed_array",
     "pointer_depth_provably_differs",
     "unresolved_pair_verdict",
 ]
@@ -227,3 +229,40 @@ def pointer_to_fixed_array(spelling: str | None) -> tuple[str, int] | None:
     depth = match["stars"].count("*")
     bounds = "".join(match["bounds"].split())
     return f"{base} ({'*' * depth}){bounds}", depth
+
+
+_FUNCTION_POINTER_HEAD = re.compile(
+    _ARRAY_POINTER_BASE + r"\(\s*" + _ARRAY_POINTER_STARS
+)
+
+
+def pointer_to_function_or_fixed_array(
+    spelling: str | None,
+) -> tuple[str, int] | None:
+    """Canonicalize direct pointers returned by the two C header frontends."""
+    if array := pointer_to_fixed_array(spelling):
+        return array
+    if not spelling or "(" not in spelling or "*" not in spelling:
+        return None
+    text = spelling.strip()
+    match = _FUNCTION_POINTER_HEAD.match(text)
+    if match is None or "?" in match["base"]:
+        return None
+    outer = _find_matching_paren(text, text.index("("))
+    if outer == len(text):
+        return None
+    marker = text[match.end() : outer].strip()
+    if marker and (
+        not marker.startswith("(") or _find_matching_paren(marker, 0) != len(marker) - 1
+    ):
+        return None
+    arguments = text[outer + 1 :].strip()
+    if (
+        not arguments.startswith("(")
+        or _find_matching_paren(arguments, 0) != len(arguments) - 1
+    ):
+        return None
+    # Clang's raw function-result spelling can leave the enclosing function's
+    # parameter list inside the result's pointer marker, as in int (*())(int).
+    depth = match["stars"].count("*")
+    return f"{match['base'].strip()} ({'*' * depth}){arguments}", depth

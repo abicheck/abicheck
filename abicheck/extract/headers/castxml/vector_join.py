@@ -24,6 +24,10 @@ from ....storage.ast_cache_location import ast_cache_store
 from ... import cache_dep_manifest
 from ...extraction_limitations import with_join_gap
 from ..clang.backend import clang_header_dump
+from ..clang.c_target_vector_probe import (
+    c_target_vector_metadata,
+    c_target_vector_widths,
+)
 from ..clang.pack_index_callback_returns import clang_pack_callback_returns
 from .context import PACK_CALLBACK_RETURNS_ATTR
 from .function_type_cc import (
@@ -42,7 +46,8 @@ from .vector_spellings import (
 log = logging.getLogger(__name__)
 
 #: The AST-cache namespace of the sidecar, distinct from the castxml XML entry.
-VECTOR_SIDECAR_BACKEND = "castxml-vectors-v11"
+VECTOR_SIDECAR_BACKEND = "castxml-vectors-v12"
+_VECTOR_TARGET_ATTR = "abicheck-c-target-vector-widths"
 
 #: The limitation a failed join leaves on the castxml root.
 VECTOR_JOIN_GAP = (
@@ -64,16 +69,22 @@ def _string_map(payload: Any) -> dict[str, str] | None:
 
 def _valid_sidecar(
     payload: Any,
-) -> tuple[dict[str, str], dict[str, str], dict[str, str]] | None:
-    """The three joined type maps, or ``None`` if any map is missing or invalid."""
+) -> tuple[dict[str, str], dict[str, str], dict[str, str], dict[str, str]] | None:
+    """The joined type maps, or ``None`` if any map is missing or invalid."""
     if not isinstance(payload, dict):
         return None
     spellings = _string_map(payload.get("spellings"))
     conventions = _string_map(payload.get("function_cc"))
     callback_returns = _string_map(payload.get("pack_callback_returns"))
-    if spellings is None or conventions is None or callback_returns is None:
+    widths = _string_map(payload.get("c_target_vector_widths"))
+    if (
+        spellings is None
+        or conventions is None
+        or callback_returns is None
+        or widths is None
+    ):
         return None
-    return spellings, conventions, callback_returns
+    return spellings, conventions, callback_returns, widths
 
 
 def _with_joined_types(
@@ -81,13 +92,21 @@ def _with_joined_types(
     spellings: dict[str, str],
     conventions: dict[str, str],
     callback_returns: dict[str, str],
+    widths: dict[str, str],
 ) -> Element:
     carried = with_function_type_cc(with_vector_spellings(root, spellings), conventions)
     if callback_returns:
         carried.set(
             PACK_CALLBACK_RETURNS_ATTR, json.dumps(callback_returns, sort_keys=True)
         )
+    if widths:
+        carried.set(_VECTOR_TARGET_ATTR, json.dumps(widths, sort_keys=True))
     return carried
+
+
+def castxml_c_target_metadata(root: Element) -> dict[str, str]:
+    raw = root.get(_VECTOR_TARGET_ATTR, "{}")
+    return c_target_vector_metadata(_string_map(json.loads(raw)) or {})
 
 
 def join_vector_spellings(
@@ -157,6 +176,7 @@ def join_vector_spellings(
         )
         cache_dep_manifest.note_uncacheable()
         return with_join_gap(root, VECTOR_JOIN_GAP)
+    widths = c_target_vector_widths(clang_root)
     resolved = resolve_vector_spellings(root, clang_root)
     conventions = resolve_function_type_cc(root, clang_root)
     callback_returns = (
@@ -172,7 +192,8 @@ def join_vector_spellings(
                 "spellings": resolved,
                 "function_cc": conventions,
                 "pack_callback_returns": callback_returns,
+                "c_target_vector_widths": widths,
             },
             (),
         )
-    return _with_joined_types(root, resolved, conventions, callback_returns)
+    return _with_joined_types(root, resolved, conventions, callback_returns, widths)

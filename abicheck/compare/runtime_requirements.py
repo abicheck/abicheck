@@ -329,7 +329,7 @@ def _unprovided_versions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         return []
     identity = ("consumer", "provider", "symbol", "version")
     provided = {
-        tuple(row.get(field) for field in identity): row.get("symbol_status")
+        tuple(row.get(field) for field in identity): row
         for row in old_versions
         if row.get("status") == "provided"
     }
@@ -338,15 +338,25 @@ def _unprovided_versions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         key = tuple(row.get(field, "") for field in identity)
         if not all(key) or key not in provided:
             continue
+        consumer, provider, symbol, version = key
+        previous = provided[key]
         if row["status"] == "missing":
             detail = "the named dependency no longer defines that version"
-        elif provided[key] == "provided" and row.get("symbol_status") == "missing":
+        elif (
+            previous.get("binding") != "weak"
+            and row.get("binding") != "weak"
+            and previous.get("symbol_status") == "provided"
+            and row.get("symbol_status") == "missing"
+        ):
             detail = (
                 "the resolved dependency closure no longer exports that symbol version"
             )
         else:
+            if change := _version_binding_change(
+                previous, row, f"{consumer}:{provider}:{version}"
+            ):
+                changes.append(change)
             continue
-        consumer, provider, symbol, version = key
         changes.append(
             make_change(
                 ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,
@@ -359,6 +369,36 @@ def _unprovided_versions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             )
         )
     return changes
+
+
+def _version_binding_change(
+    before: dict[str, str], after: dict[str, str], identity: str
+) -> Change | None:
+    strength = before.get("binding")
+    if not strength or strength != after.get("binding"):
+        return None
+    old_status, new_status = before.get("symbol_status"), after.get("symbol_status")
+    if strength == "weak" and old_status and new_status and old_status != new_status:
+        return make_change(
+            ChangeKind.RUNTIME_WEAK_RESOLUTION_CHANGED,
+            symbol=after["symbol"],
+            name=after["consumer"],
+            old=old_status,
+            new=new_status,
+            entity_discriminator=identity,
+        )
+    old_provider = before.get("resolved_provider")
+    new_provider = after.get("resolved_provider")
+    if old_provider and new_provider and old_provider != new_provider:
+        return make_change(
+            ChangeKind.RUNTIME_SYMBOL_PROVIDER_CHANGED,
+            symbol=after["symbol"],
+            name=after["consumer"],
+            old=old_provider,
+            new=new_provider,
+            entity_discriminator=identity,
+        )
+    return None
 
 
 def _dependency_graph_support(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str]:

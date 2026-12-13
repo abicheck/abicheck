@@ -91,6 +91,7 @@ class FundamentalEncoding(StrEnum):
     DECIMAL_FLOAT = "decimal_float"
     X87_EXTENDED = "x87_extended"
     IEEE_BINARY128 = "ieee_binary128"
+    COMPLEX_BINARY32 = "complex_binary32"
     COMPLEX_BINARY64 = "complex_binary64"
     COMPLEX_X87 = "complex_x87"
     COMPLEX_BINARY128 = "complex_binary128"
@@ -106,7 +107,12 @@ class FundamentalEncoding(StrEnum):
 
     @property
     def is_complex(self) -> bool:
-        return self in (self.COMPLEX_BINARY64, self.COMPLEX_X87, self.COMPLEX_BINARY128)
+        return self in (
+            self.COMPLEX_BINARY32,
+            self.COMPLEX_BINARY64,
+            self.COMPLEX_X87,
+            self.COMPLEX_BINARY128,
+        )
 
 
 class RegisterClass(StrEnum):

@@ -52,6 +52,8 @@ class SymbolBinding:
     status: BindingStatus
     explanation: str  # Human-readable reason
     required_version_unavailable: bool = False
+    needed_provider: str = ""
+    glibc_version_lookup: bool = False
 
 
 def compute_bindings(graph: DependencyGraph) -> list[SymbolBinding]:
@@ -88,6 +90,7 @@ def compute_bindings(graph: DependencyGraph) -> list[SymbolBinding]:
     # Determine search order: BFS from root gives the "breadth-first" loaded
     # order that the dynamic linker uses for symbol lookup.
     load_order = _compute_load_order(graph)
+    versioned_dsos = _glibc_versioned_dsos(graph)
 
     # Process each DSO's imports.
     for node_path, node in graph.nodes.items():
@@ -103,10 +106,40 @@ def compute_bindings(graph: DependencyGraph) -> list[SymbolBinding]:
                 is_weak=(imp.binding == ElfSymbolBinding.WEAK),
                 load_order=load_order,
                 export_index=export_index,
+                versioned_dsos=versioned_dsos,
+                version_hidden=meta.version_need_hidden.get(
+                    (imp.version_soname, imp.version)
+                ),
+            )
+            binding.needed_provider = imp.version_soname
+            binding.glibc_version_lookup = versioned_dsos is not None and bool(
+                imp.version
             )
             bindings.append(binding)
 
     return bindings
+
+
+def _glibc_versioned_dsos(graph: DependencyGraph) -> set[str] | None:
+    """Identify captured Linux x86-64 glibc and its objects with GNU versions."""
+    root = next(
+        (node.elf_metadata for node in graph.nodes.values() if node.depth == 0), None
+    )
+    if root is None or (root.machine, root.elf_class) != ("EM_X86_64", 64):
+        return None
+    if not any(
+        "GLIBC_PRIVATE" in meta.versions_defined
+        and node.soname in {"libc.so.6", "ld-linux-x86-64.so.2"}
+        for node in graph.nodes.values()
+        if (meta := node.elf_metadata) is not None
+    ):
+        return None
+    return {
+        path
+        for path, node in graph.nodes.items()
+        if (meta := node.elf_metadata) is not None
+        and (meta.versions_required or meta.versions_defined)
+    }
 
 
 def _compute_load_order(graph: DependencyGraph) -> list[str]:
@@ -307,6 +340,9 @@ def _resolve_import(
     is_weak: bool,
     load_order: list[str],
     export_index: dict[str, dict[str, list[tuple[str, bool, str]]]],
+    *,
+    versioned_dsos: set[str] | None = None,
+    version_hidden: bool | None = None,
 ) -> SymbolBinding:
     """Resolve a single imported symbol against the loaded DSO set, searched
     in the global (breadth-first) load order."""
@@ -362,6 +398,25 @@ def _resolve_import(
             )
             if match is not None:
                 return match
+            # glibc tries a global default on this DSO before moving to a
+            # later DSO. A DSO without a version table also serves hidden needs.
+            if versioned_dsos is not None and (
+                provider_path not in versioned_dsos or version_hidden is False
+            ):
+                defaults = [
+                    vis
+                    for ver, is_default, vis in versions
+                    if not ver and is_default and vis not in ("hidden", "internal")
+                ]
+                if len(defaults) == 1:
+                    return SymbolBinding(
+                        consumer=consumer,
+                        symbol=sym_name,
+                        version=required_version,
+                        provider=provider_path,
+                        status=BindingStatus.RESOLVED_OK,
+                        explanation=f"Resolved {sym_name}@{required_version} from the unversioned definition in {provider_path}",
+                    )
             # Symbol found but version doesn't match — keep searching.
         else:
             match = _try_unversioned_match(
@@ -389,6 +444,8 @@ def _resolve_import(
         unresolved.status == BindingStatus.VERSION_MISMATCH
         and bool(required_version)
         and not is_weak
-        and not unversioned_candidate
+        and not (
+            unversioned_candidate and (versioned_dsos is None or version_hidden is None)
+        )
     )
     return unresolved

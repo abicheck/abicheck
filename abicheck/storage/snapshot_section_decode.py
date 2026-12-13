@@ -462,6 +462,8 @@ def _decode_version_imports(rows: Any) -> list[dict[str, str]] | None:
         )
         or row.get("status") not in ("provided", "missing")
         or row.get("symbol_status", "") not in ("", "provided", "missing")
+        or not isinstance(row.get("resolved_provider", ""), str)
+        or row.get("binding", "") not in ("", "strong", "weak")
         for row in rows
     ):
         raise SnapshotError(

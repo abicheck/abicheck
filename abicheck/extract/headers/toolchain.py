@@ -261,6 +261,7 @@ def _stamp_ast_parser(
     gcc_option_tokens: tuple[str, ...] = (),
     target_triple: str | None = None,
     frontend_context: str | None = None,
+    header_metadata: dict[str, str] | None = None,
 ) -> Any:
     """Attach the frontend/compiler provenance attributes to a built parser.
 
@@ -364,6 +365,8 @@ def _stamp_ast_parser(
     excluded = root.get(HEADER_PARSE_EXCLUDED_KEY) if isinstance(root, dict) else None
     if excluded:
         metadata[HEADER_PARSE_EXCLUDED_METADATA] = json.dumps(sorted(excluded))
+    if header_metadata:
+        metadata.update(header_metadata)
     setattr(parser, "_abicheck_ast_toolchain", metadata)
     setattr(parser, "_abicheck_ast_fallback_reason", fallback_reason)
     if producer == "castxml":

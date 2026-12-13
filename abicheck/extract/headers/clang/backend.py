@@ -96,6 +96,7 @@ from ..toolchain import (
     _tool_identity,
 )
 from .abi_target import exported_cxx_abi, with_binary_abi_target
+from .c_target_vector_probe import c_target_vector_metadata, c_target_vector_widths
 from .c_typeof_probe import (
     C_TYPEOF_GAP_KEY,
     C_TYPEOF_TYPE_GAP,
@@ -787,6 +788,9 @@ class ClangBackend:
                 gcc_option_tokens=r.gcc_option_tokens,
                 target_triple=established_triple,
                 frontend_context=resolved_kind,
+                header_metadata=c_target_vector_metadata(
+                    c_target_vector_widths(ast_root)
+                ),
             ),
         )
         setattr(stamped, "_abicheck_frontend_context_kind", resolved_kind)

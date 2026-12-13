@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 
     from .binder import SymbolBinding
     from .model import AbiSnapshot
+    from .model.elf_facts import ElfMetadata
     from .workflows.elf_dependency_resolver import DependencyGraph
     from .workflows.request_inputs import InputSpec
     from .workflows.service_requests import CompareRequest
@@ -51,9 +52,14 @@ def _versioned_imports(
 
     consumers = Counter(node.soname for node in graph.nodes.values())
     complete = _has_complete_exports(graph)
-    lookup = {(b.consumer, b.symbol, b.version): b for b in bindings}
+    lookup = {(b.consumer, b.symbol, b.version, b.needed_provider): b for b in bindings}
+    stable_providers = {
+        path: "<root>" if node.depth == 0 else node.soname
+        for path, node in graph.nodes.items()
+        if node.depth == 0 or (node.soname and consumers[node.soname] == 1)
+    }
 
-    checks: set[tuple[str, str, str, str, str, str]] = set()
+    checks: set[tuple[str, str, str, str, str, str, str, str]] = set()
     for key, consumer in graph.nodes.items():
         metadata = consumer.elf_metadata
         if metadata is None or metadata.export_read is not ExportReadState.COMPLETE:
@@ -81,24 +87,54 @@ def _versioned_imports(
                 continue
             status = "provided" if version in provider.versions_defined else "missing"
             symbol_status = ""
-            binding = lookup.get((key, imported.name, version))
-            if (
-                complete
-                and binding is not None
-                and imported.binding != ElfSymbolBinding.WEAK
-            ):
-                if binding.status in (
-                    BindingStatus.RESOLVED_OK,
-                    BindingStatus.INTERPOSED,
-                ):
-                    symbol_status = "provided"
-                elif binding.required_version_unavailable or binding.status in (
-                    BindingStatus.MISSING,
-                    BindingStatus.VISIBILITY_BLOCKED,
-                ):
-                    symbol_status = "missing"
+            resolved_provider = ""
+            weak = imported.binding == ElfSymbolBinding.WEAK
+            strength = ""
+            binding = lookup.get((key, imported.name, version, soname))
+            if complete and binding is not None:
+                if binding.glibc_version_lookup:
+                    strength = "weak" if weak else "strong"
+                if not weak or strength:
+                    if binding.status in (
+                        BindingStatus.RESOLVED_OK,
+                        BindingStatus.INTERPOSED,
+                    ):
+                        symbol_status = "provided"
+                        if (
+                            strength
+                            and status == "provided"
+                            and binding.provider is not None
+                        ):
+                            resolved_provider = (
+                                soname
+                                if binding.provider == provider_key
+                                else stable_providers.get(binding.provider, "")
+                            )
+                    elif (
+                        binding.required_version_unavailable
+                        or binding.status
+                        in (
+                            BindingStatus.MISSING,
+                            BindingStatus.VISIBILITY_BLOCKED,
+                            BindingStatus.WEAK_UNRESOLVED,
+                        )
+                        or (
+                            weak
+                            and _weak_version_absent(binding, metadata, soname, version)
+                        )
+                    ):
+                        symbol_status = "missing"
             checks.add(
-                (consumer_name, soname, imported.name, version, status, symbol_status)
+                (
+                    consumer_name,
+                    soname,
+                    imported.name,
+                    version,
+                    status,
+                    symbol_status,
+                    resolved_provider,
+                    strength,
+                )
             )
     return [
         {
@@ -108,9 +144,25 @@ def _versioned_imports(
             "version": version,
             "status": status,
             "symbol_status": symbol_status,
+            **({"resolved_provider": resolved} if resolved else {}),
+            **({"binding": strength} if strength else {}),
         }
-        for consumer, provider, symbol, version, status, symbol_status in sorted(checks)
+        for consumer, provider, symbol, version, status, symbol_status, resolved, strength in sorted(
+            checks
+        )
     ]
+
+
+def _weak_version_absent(
+    binding: SymbolBinding, metadata: ElfMetadata, soname: str, version: str
+) -> bool:
+    from .binder import BindingStatus
+
+    return (
+        binding.glibc_version_lookup
+        and (soname, version) in metadata.version_need_hidden
+        and binding.status == BindingStatus.VERSION_MISMATCH
+    )
 
 
 def _has_complete_exports(graph: DependencyGraph) -> bool:

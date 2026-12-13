@@ -86,6 +86,9 @@ def parse_version_need(section: GNUVerNeedSection, meta: ElfMetadata) -> None:
                 continue
             if name not in names:
                 names.append(name)
+            index = entry.entry.vna_other
+            if isinstance(index, int):
+                meta.version_need_hidden[library, name] = bool(index & 0x8000)
             flags = entry.entry.vna_flags
             if isinstance(flags, int) and not flags & _VER_FLG_WEAK:
                 meta.strong_version_needs.add((library, name))

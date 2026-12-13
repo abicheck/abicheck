@@ -59,6 +59,7 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
         tools.add("c++")
     if family in {
         "dependency_weak_version",
+        "dependency_weak_version_interpose",
         "tls_model",
         "tls_desc",
         "tls_symbol_kind",
@@ -66,7 +67,7 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
         tools.add("readelf")
     if family == "tls_desc":
         tools.add("gcc")
-    if family == "fortran_bridge":
+    if family in {"fortran_bridge", "fortran_descriptor"}:
         tools.add("gfortran")
     if family == "rust_bridge":
         tools.update(("rustc", "cbindgen"))

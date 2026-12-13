@@ -343,25 +343,29 @@ _SYSV_COMPLEX_LONG_DOUBLE = {
 }
 
 
-def sysv_complex_long_double_fact(
-    spelling: str, encoding: FundamentalEncoding | None
+def sysv_complex_fact(
+    spelling: str, long_double_mode: FundamentalEncoding | None
 ) -> AbiFundamental | None:
-    """A complex value has the layout of two adjacent real components.
-
-    The element size and alignment follow the compiler-selected AMD64 LP64
-    long double mode. The complex passing class is distinct from both arrays
-    and vectors.
-    """
-    if encoding is None or spelling not in {
-        "long double _Complex",
-        "_Complex long double",
-    }:
+    """Record the two real components and their passing class on AMD64 LP64."""
+    if long_double_mode is None:
         return None
-    layout = _SYSV_COMPLEX_LONG_DOUBLE.get(encoding)
+    text = " ".join(spelling.replace("__complex__", "_Complex").split())
+    component = text.removeprefix("_Complex ").removesuffix(" _Complex")
+    if component == text:
+        return None
+    if component == "long double":
+        layout = _SYSV_COMPLEX_LONG_DOUBLE.get(long_double_mode)
+    else:
+        layout = {
+            "float": (FundamentalEncoding.COMPLEX_BINARY32, 4),
+            "double": (FundamentalEncoding.COMPLEX_BINARY64, 8),
+            "_Float128": (FundamentalEncoding.COMPLEX_BINARY128, 16),
+            "__float128": (FundamentalEncoding.COMPLEX_BINARY128, 16),
+        }.get(component)
     if layout is None:
         return None
-    complex_encoding, component_bytes = layout
-    return AbiFundamental(complex_encoding, 2 * component_bytes, component_bytes)
+    encoding, component_bytes = layout
+    return AbiFundamental(encoding, 2 * component_bytes, component_bytes)
 
 
 def _scalar(name: str, abi: BuiltinAbi) -> AbiFundamental | None:
@@ -485,7 +489,7 @@ def builtin_type_fact(
             )
         )
     else:
-        fact = _scalar(text, abi) or sysv_complex_long_double_fact(
+        fact = _scalar(text, abi) or sysv_complex_fact(
             text, abi.sysv_long_double_encoding
         )
     return None if fact is None else Fact.present(fact)

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -66,3 +67,128 @@ def build_fortran(folder: Path, variant: str, cc: str) -> str:
         check=True,
     )
     return _CLIENT
+
+
+_FORTRAN_DESCRIPTOR_HEADER = "ISO_Fortran_binding.h"
+
+_DESCRIPTOR_SOURCE = """\
+module l2_descriptor_provider
+  use iso_c_binding, only: c_int
+  implicit none
+contains
+  function entry(a) result(value) bind(C, name="entry")
+    integer(c_int), intent(in) :: a({extent})
+    integer(c_int) :: value
+    value = a(2){expression}
+  end function
+end module
+"""
+
+_DESCRIPTOR_WRAPPER = """\
+#include "api.h"
+int witness(void) {
+    int values[] = {11, 29, 17};
+    CFI_CDESC_T(1) view = {
+        .base_addr = values, .elem_len = sizeof(int), .version = CFI_VERSION,
+        .rank = 1, .attribute = CFI_attribute_other, .type = CFI_type_int,
+        .dim = {{.lower_bound = 0, .extent = 2, .sm = 2 * sizeof(int)}},
+    };
+    return entry((const CFI_cdesc_t *)&view);
+}
+"""
+
+_RAW_WRAPPER = """\
+#include "api.h"
+int witness(void) {
+    const int values[] = {11, 29, 17};
+    return entry(values);
+}
+"""
+
+
+def build_fortran_descriptor(
+    folder: Path, variant: str, cc: str
+) -> tuple[str, dict[str, str]]:
+    """Obtain the C prototype and cross-check it against native Fortran lowering."""
+    descriptor = variant != "break"
+    (folder / "api.f90").write_text(
+        _DESCRIPTOR_SOURCE.format(
+            extent=":" if descriptor else "*",
+            expression=" + 0_c_int" if variant == "control" else "",
+        )
+    )
+    native_header = subprocess.check_output(
+        ["gfortran", "-fc-prototypes", "-fsyntax-only", "api.f90"],
+        cwd=folder,
+        text=True,
+    )
+    (folder / "fortran-prototypes.h").write_text(native_header)
+    subprocess.run(
+        [
+            "gfortran",
+            "-fPIC",
+            "-fdump-tree-original=fortran-lowering.txt",
+            "-c",
+            "api.f90",
+            "-o",
+            "api.o",
+        ],
+        cwd=folder,
+        check=True,
+    )
+    lowering = (folder / "fortran-lowering.txt").read_text()
+    declared = re.search(r"^.* entry \(.*\)$", lowering, re.M)
+    if declared is None or ("struct CFI_cdesc_t" in declared[0]) != descriptor:
+        raise ValueError(f"{folder}: unexpected native Fortran parameter lowering")
+    prototype = re.search(
+        r"^int entry \(const (int|CFI_cdesc_t) [*]a\);$", native_header, re.M
+    )
+    if prototype is None or (not descriptor and prototype[1] != "int"):
+        raise ValueError(f"{folder}: unexpected gfortran C prototype")
+    header = native_header
+    if descriptor:
+        include = (
+            Path(
+                subprocess.check_output(
+                    ["gfortran", "-print-file-name=include"], text=True
+                ).strip()
+            ).resolve()
+            / _FORTRAN_DESCRIPTOR_HEADER
+        )
+        if not include.is_file():
+            raise ValueError(
+                f"{folder}: missing native Fortran descriptor header {include}"
+            )
+        # GCC up to the tested version emits an int pointer for assumed shape.
+        # The native lowering and the compiler's C descriptor header identify it.
+        header = (
+            f'#include "{include}"\n'
+            + native_header[: prototype.start(1)]
+            + "CFI_cdesc_t"
+            + native_header[prototype.end(1) :]
+        )
+    (folder / "api.h").write_text(header + "\nint witness(void);\n")
+    (folder / "wrapper.c").write_text(
+        _DESCRIPTOR_WRAPPER if descriptor else _RAW_WRAPPER
+    )
+    (folder / "exports.map").write_text("{ global: entry; witness; local: *; };\n")
+    subprocess.run(
+        [
+            cc,
+            "-std=c11",
+            "-shared",
+            "-fPIC",
+            "-s",
+            "api.o",
+            "wrapper.c",
+            "-Wl,--version-script=exports.map",
+            "-o",
+            "libbridge.so",
+        ],
+        cwd=folder,
+        check=True,
+    )
+    return "int main(void) { return witness(); }\n", {
+        "fortran_lowering": declared[0],
+        "fortran_emitted_prototype": prototype[0],
+    }

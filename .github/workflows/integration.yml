@@ -72,7 +72,7 @@ jobs:
   integration:
     name: integration (${{ matrix.os }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ matrix.shard == 4 && 105 || 75 }}
+    timeout-minutes: ${{ matrix.shard == 4 && 120 || 75 }}
     permissions:
       contents: read
       id-token: write  # Codecov OIDC upload (Linux)
@@ -192,7 +192,7 @@ jobs:
 
       - name: Linux x86-64 C ABI at L2
         if: (success() || failure()) && matrix.shard == 4
-        timeout-minutes: 45
+        timeout-minutes: 55
         env:
           C_ABI_WITNESS_DIR: ${{ runner.temp }}/c-abi-linux
         run: |
@@ -208,6 +208,7 @@ jobs:
           path: |
             ${{ runner.temp }}/c-abi-linux-inventory.json
             ${{ runner.temp }}/c-abi-linux/**/receipt.json
+            ${{ runner.temp }}/c-abi-linux/**/*report*.json
           if-no-files-found: warn
 
       # Every step below runs whatever an earlier *test* step concluded

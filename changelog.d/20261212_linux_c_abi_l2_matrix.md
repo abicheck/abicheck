@@ -66,3 +66,13 @@
 - Resolve C23 expression-derived fixed array pointers in return types and
   observe plain char signedness in nested callback results. Recover recorded
   decimal type encodings in legacy native GCC snapshots.
+
+- On glibc Linux x86-64, report changed providers for retained GNU-versioned
+  symbols and an optional versioned import that takes a different fallback.
+  Validate the named dependency's mandatory version node independently.
+- Preserve Clang's per-function native vector result features, including
+  distinctions between direct results and hidden aggregate result storage.
+  Track real and complex floating-point arguments in the SysV vector bank.
+- Check the generated Fortran C descriptor boundary against native compiler
+  lowering. Index CI's live and stored comparison reports and verify their
+  evidence and results against the independent generator witnesses.

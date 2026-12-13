@@ -43,7 +43,7 @@ from ....model.fact import Fact
 from ...builtin_abi import (
     builtin_encoding,
     plain_char_is_unsigned,
-    sysv_complex_long_double_fact,
+    sysv_complex_fact,
     sysv_long_double_encoding,
 )
 from ..ast_config import _resolve_compiler_binary
@@ -170,7 +170,7 @@ def _fact_of(ctx: Any, type_id: str, depth: int) -> AbiFundamental | None:
             return AbiFundamental(element.encoding, size, align, int(lanes))
         return None
     if tag == "Unimplemented" and el.get("type_class") == "Complex":
-        return sysv_complex_long_double_fact(
+        return sysv_complex_fact(
             ctx.vector_spellings.get(type_id, ""),
             getattr(ctx, "sysv_long_double_encoding", None),
         )

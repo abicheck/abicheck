@@ -9,6 +9,14 @@ from .c_abi_l2_probe import Probe
 def vector_fixture(
     family: str, changed: bool, control: bool, _stable: str
 ) -> Probe | None:
+    if family in {
+        "avx_vector_target_return",
+        "avx512_vector_target_return",
+        "avx_vector_target_parameter",
+        "avx_vector_target_aggregate_return",
+        "avx_vector_target_aggregate_sret",
+    }:
+        return _clang_target_vector(family, changed, control)
     if family == "gcc_vector_target_option":
         declaration = "Wide entry(Wide value);"
         if control:
@@ -53,6 +61,12 @@ def vector_fixture(
         "avx_vector_nested_aggregate_return",
     }:
         return _vector_aggregate(family, changed)
+    if family in {
+        "avx_vector_complex_prefix",
+        "avx_vector_complex_exhausted",
+        "avx_vector_extended_prefix",
+    }:
+        return _vector_float_prefix(family, changed)
     if family == "avx_vector_mixed_aggregate":
         return Probe(
             "typedef float Wide __attribute__((vector_size(32)));\n"
@@ -233,5 +247,82 @@ def _variadic_overflow(width: int) -> Probe:
             r"(?=.*movq\s+[$]3,\s*24\(%(?P<stack>rsp|rax)\))"
             rf"(?=.*movq\s+[$]5,\s*{width * 2}\(%(?P=stack)\))"
             r"(?=.*(?:movb\s+[$]0,\s*%al|xorl\s+%eax,\s*%eax).*?callq\s+consume\b)"
+        ),
+    )
+
+
+def _clang_target_vector(family: str, changed: bool, control: bool) -> Probe:
+    wide64 = family == "avx512_vector_target_return"
+    fixed_parameter = family == "avx_vector_target_parameter"
+    aggregate = family in {
+        "avx_vector_target_aggregate_return",
+        "avx_vector_target_aggregate_sret",
+    }
+    attr = "no-avx"
+    if wide64:
+        attr = "avx512f" if changed else "avx" if control else "avx,no-avx512f"
+    elif changed or (control and (fixed_parameter or family.endswith("_sret"))):
+        attr = "avx"
+    elif control:
+        attr = "sse2,no-avx"
+    header = (
+        f"typedef float Wide __attribute__((vector_size({64 if wide64 else 32})));\n"
+        "#define ISA(flags) __attribute__((target(flags)))\n"
+    )
+    if aggregate:
+        header += "struct Packet { Wide value; };\n"
+    value_type = "struct Packet" if aggregate else "Wide"
+    declaration = f"{value_type} entry(const {value_type} *value)"
+    if fixed_parameter:
+        declaration = "float entry(Wide value)"
+    header += f'ISA("{attr}") {declaration};'
+    body = (
+        f"{declaration} {{ return {'value[7]' if fixed_parameter else '*value'}; }}\n"
+        f"int witness(void) {{ return {29 if changed else 17}; }}"
+    )
+    if fixed_parameter:
+        return Probe(
+            header,
+            body,
+            ir_check=(
+                "entry",
+                r"^define [^\n]*@entry\([^\n]*\bbyval\(<8 x float>\)",
+                True,
+            ),
+        )
+    if family.endswith("_sret"):
+        return Probe(
+            header,
+            body,
+            ir_check=(
+                "entry",
+                r"^define [^\n]*@entry\([^\n]*\bsret\(%struct[.]Packet\)",
+                True,
+            ),
+        )
+    registers = (
+        (r"%zmm0\b" if changed else r"%ymm1\b")
+        if wide64
+        else (r"%ymm0\b" if changed else r"%xmm1\b")
+    )
+    return Probe(header, body, asm_check=registers)
+
+
+def _vector_float_prefix(family: str, changed: bool) -> Probe:
+    args = "double _Complex a, double _Complex b, double _Complex c, "
+    exhausted = family == "avx_vector_complex_exhausted"
+    extended = family == "avx_vector_extended_prefix"
+    if extended:
+        args = "__float128 quad, long double _Complex wide, " + args
+    else:
+        args += ("double" if exhausted else "float") + " _Complex d, "
+    decl = f"float entry({args}Wide value)"
+    stack_offset = 48 if extended else 16
+    return Probe(
+        f"typedef float Wide __attribute__((vector_size(32)));\n{decl};",
+        f"{decl} {{ return value[7]; }}\n"
+        f"int witness(void) {{ return {29 if changed else 17}; }}",
+        asm_check=(
+            r"%ymm7\b" if changed else rf"(?s)\A(?!.*%ymm7\b).*?{stack_offset}\(%rbp\)"
         ),
     )

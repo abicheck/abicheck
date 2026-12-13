@@ -100,7 +100,8 @@ def build_dependency_version(
     if variant == "old":
         weak = weak_sectionless or weak_unversioned
         binding = " __attribute__((weak))" if weak else ""
-        call = f"bias ? bias() : {29 if weak_unversioned else 99}" if weak else "bias()"
+        fallback = 29 if weak_unversioned or interpose else 99
+        call = f"bias ? bias() : {fallback}" if weak else "bias()"
         (folder / "codec.c").write_text(
             f"int bias(void){binding};\nint codec(void) {{ return {call}; }}\n"
         )
@@ -138,3 +139,66 @@ def build_dependency_version(
         for library in ("libbridge.so", "libcodec.so"):
             shutil.copyfile(folder.parent / "old" / library, folder / library)
     return "int main(void) { return entry(); }\n"
+
+
+def build_version_interposition(
+    folder: Path, variant: str, cc: str, *, weak: bool
+) -> str:
+    named_provider = {
+        "old": "old",
+        "break": "break",
+        "rescued": "symbol_break",
+        "symbol_break": "symbol_break",
+    }.get(variant, "control")
+    client = build_dependency_version(
+        folder, named_provider, cc, weak_sectionless=weak, interpose=True
+    )
+    if variant == "old":
+        return client
+    source = "int marker(void) { return 9; }\n"
+    flags = []
+    if variant == "plain_shadow":
+        source += "int bias(void) { return 29; }\n"
+    else:
+        version = "BIAS_2" if variant in {"control", "symbol_break"} else "BIAS_1"
+        source += (
+            "int alternate(void) { return 29; }\n"
+            f'__asm__(".symver alternate,bias@{version}");\n'
+        )
+        (folder / "shadow.map").write_text(
+            f"{version} {{ global: bias; local: *; }};\n"
+        )
+        flags.append("-Wl,--version-script=shadow.map")
+    (folder / "shadow.c").write_text(source)
+    subprocess.run(
+        [
+            cc,
+            "-shared",
+            "-fPIC",
+            "-s",
+            "shadow.c",
+            "-Wl,-soname,libshadow.so",
+            *flags,
+            "-o",
+            "libshadow.so",
+        ],
+        cwd=folder,
+        check=True,
+    )
+    return client
+
+
+def version_binding_witness(stderr: str, provider: str | None) -> str:
+    """Verify the actual relocation target in glibc's binding trace."""
+    bindings = re.findall(
+        r"^.*binding file .*?/libcodec[.]so \[0\] to (.*?)[ ]\[0\]: .*"
+        r" symbol `bias' \[BIAS_1\]$",
+        stderr,
+        flags=re.M,
+    )
+    expected = [] if provider is None else [provider]
+    if [Path(path).name for path in bindings] != expected:
+        raise ValueError(
+            f"expected glibc to bind bias@BIAS_1 to {provider}: {bindings}"
+        )
+    return bindings[0] if bindings else ""

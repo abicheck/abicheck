@@ -30,7 +30,12 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "bit_precise_same_storage": ("typedef_base_changed", "Wide"),
     "vector": ("typedef_base_changed", "Vec"),
     "avx_vector_parameter": ("calling_convention_changed", "entry"),
+    "avx_vector_target_return": ("calling_convention_changed", "entry"),
+    "avx512_vector_target_return": ("calling_convention_changed", "entry"),
+    "avx_vector_target_aggregate_return": ("calling_convention_changed", "entry"),
     "avx_vector_after_x87": ("calling_convention_changed", "entry"),
+    "avx_vector_complex_prefix": ("calling_convention_changed", "entry"),
+    "avx_vector_extended_prefix": ("calling_convention_changed", "entry"),
     "avx_vector_ms_abi_parameter": ("calling_convention_changed", "entry"),
     "avx_vector_mixed_bank_rollback": ("calling_convention_changed", "entry"),
     "avx_vector_mixed_bank_sret": ("calling_convention_changed", "entry"),
@@ -85,6 +90,7 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "c23_typeof_object": ("var_type_changed", "payload"),
     "c23_typeof_nested_return": ("func_return_changed", "entry"),
     "c23_typeof_array_return": ("func_return_changed", "entry"),
+    "c23_typeof_callback_result": ("func_return_changed", "entry"),
     "c23_typeof_nested_parameter": ("func_params_changed", "entry"),
     "c23_typeof_nested_object": ("var_type_changed", "payload"),
     "c23_typeof_typedef_chain": ("typedef_base_changed", "Element"),
@@ -116,6 +122,9 @@ NATIVE_RISK = frozenset(
 )
 NATIVE_EQUIVALENT = {
     "avx_vector_exhausted": ("control",),
+    "avx_vector_target_parameter": ("control",),
+    "avx_vector_target_aggregate_sret": ("control",),
+    "avx_vector_complex_exhausted": ("control",),
     "avx_vector_unnamed_variadic": ("control",),
     "avx_vector_mixed_aggregate": ("control",),
     "avx_vector_mixed_bank_available": ("control",),
@@ -140,6 +149,7 @@ _C23_FAMILIES = frozenset(
         "c23_typeof_object",
         "c23_typeof_nested_return",
         "c23_typeof_array_return",
+        "c23_typeof_callback_result",
         "c23_typeof_nested_parameter",
         "c23_typeof_nested_object",
         "c23_typeof_typedef_chain",
@@ -151,7 +161,20 @@ _C23_FAMILIES = frozenset(
 _OPTION_TRANSITIONS = {
     **dict.fromkeys(
         (
+            "avx_vector_target_return",
+            "avx512_vector_target_return",
+            "avx_vector_target_parameter",
+            "avx_vector_target_aggregate_sret",
+        ),
+        dict.fromkeys(("old", "control", "break"), ("-mno-avx",)),
+    ),
+    "avx_vector_target_aggregate_return": dict.fromkeys(
+        ("old", "control", "break"), ("-mavx",)
+    ),
+    **dict.fromkeys(
+        (
             "avx_vector_exhausted",
+            "avx_vector_complex_exhausted",
             "avx_vector_unnamed_variadic",
             "avx_vector_mixed_aggregate",
             "avx_vector_mixed_bank_available",
@@ -166,6 +189,8 @@ _OPTION_TRANSITIONS = {
             "avx_vector_mixed_bank_sret",
             "avx_vector_last_register",
             "avx_vector_after_x87",
+            "avx_vector_complex_prefix",
+            "avx_vector_extended_prefix",
             "avx_vector_named_variadic",
             "avx_vector_aggregate_parameter",
             "avx_vector_aggregate_return",
@@ -651,6 +676,17 @@ def _declaration_fixture(
             f"int entry(int {declarator}[{bound}]);",
             f"int entry(int {declarator}[{bound}]) {{ return matrix[1][0]; }}\n"
             f"int witness(void) {{ return sizeof(int[{bound}]) > 2 * sizeof(int) ? 29 : {stable}; }}",
+        )
+    if family == "c23_typeof_callback_result":
+        arg = "double" if changed else "int"
+        direct = f"int (*entry(void))({arg})"
+        declaration = direct if control else f"typeof((int (*)({arg}))0) entry(void)"
+        return Probe(
+            f"{declaration};",
+            f"static int callback({arg} value) {{ return value == 3 ? {marker} : 1; }}\n"
+            f"{direct} {{ return callback; }}\n"
+            "int witness(void) { return entry()(3); }",
+            ir_check=("witness", r"call i32 %[^\s(]+\(double noundef", changed),
         )
     if family == "c23_typeof_array_return":
         element = "long long" if changed else "int"

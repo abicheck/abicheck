@@ -33,7 +33,7 @@ from xml.etree.ElementTree import Element
 
 from ....model import ParamKind
 from ....model.int_spelling import canonical_int_runs
-from ....model.type_indirection import pointer_to_fixed_array
+from ....model.type_indirection import pointer_to_function_or_fixed_array
 from ....name_classification import (
     strip_anonymous_type_location as _strip_anonymous_type_location,
 )
@@ -662,7 +662,7 @@ def pointer_depth_uncached(ctx: CastxmlParserContext, id_: str, depth: int = 0) 
     if el.tag in ("CvQualifiedType", "Typedef", "ElaboratedType"):
         return pointer_depth(ctx, el.get("type", ""), depth + 1)
     if el.tag == "Unimplemented" and (
-        shape := pointer_to_fixed_array(ctx.vector_spellings.get(id_))
+        shape := pointer_to_function_or_fixed_array(ctx.vector_spellings.get(id_))
     ):
         return shape[1]
     return 0

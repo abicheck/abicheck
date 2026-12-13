@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from ..diff_helpers import make_change
 from ..model.abi_fundamental import AbiFundamental, FundamentalEncoding, Indirection
+from ..model.call_interface import CLANG_VECTOR_RETURN_WIDTH_PREFIX
 from ..model.cc_attributes import header_default_callback_abi, is_cc_attribute
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import Fact
@@ -21,9 +22,15 @@ if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
 
 
-def _register_profile(
-    snapshot: AbiSnapshot, fn: Function
-) -> tuple[str, str, int] | None:
+@dataclass(frozen=True, slots=True)
+class _RegisterProfile:
+    convention: str
+    compiler: str
+    arguments: int
+    result: int | None
+
+
+def _register_profile(snapshot: AbiSnapshot, fn: Function) -> _RegisterProfile | None:
     elf = snapshot.elf
     conventions = {
         attr for attr in fn.contract_attributes or () if is_cc_attribute(attr)
@@ -43,11 +50,23 @@ def _register_profile(
     metadata = snapshot.ast_toolchain or {}
     width = metadata.get(f"gcc_sysv_vector_register_bytes:{fn.mangled}")
     if metadata.get("producer") == "gcc-experimental" and width in {"16", "32", "64"}:
-        return (convention, "gcc", int(width)) if convention == "sysv_abi" else None
+        return (
+            _RegisterProfile(convention, "gcc", int(width), int(width))
+            if convention == "sysv_abi"
+            else None
+        )
     if header_default_callback_abi(snapshot) != "sysv_abi":
         return None
     width = metadata.get("clang_sysv_vector_register_bytes")
-    return (convention, "clang", int(width)) if width in {"16", "32", "64"} else None
+    if width not in {"16", "32", "64"}:
+        return None
+    result = metadata.get(CLANG_VECTOR_RETURN_WIDTH_PREFIX + fn.mangled, width)
+    return _RegisterProfile(
+        convention,
+        "clang",
+        int(width),
+        int(result) if result in {"16", "32", "64"} else None,
+    )
 
 
 def _vector_bytes(fact: Fact[AbiFundamental] | None) -> int | None:
@@ -142,13 +161,22 @@ def _parameter_register_use(snapshot: AbiSnapshot, param: Param) -> _RegisterUse
         return (
             _RegisterUse(integer=1) if abi.indirection is Indirection.POINTER else None
         )
-    if (
-        abi.lanes == 0
-        and abi.encoding is FundamentalEncoding.X87_EXTENDED
-        and abi.size == 16
-    ):
-        # SysV passes X87/X87UP arguments in memory without consuming a register.
-        return _RegisterUse()
+    if not abi.lanes:
+        shape = (abi.encoding, abi.size)
+        if shape in {
+            (FundamentalEncoding.X87_EXTENDED, 16),
+            (FundamentalEncoding.COMPLEX_X87, 32),
+            (FundamentalEncoding.COMPLEX_BINARY128, 32),
+        }:
+            # X87 and the two binary128 components pass in memory.
+            return _RegisterUse()
+        if shape in {
+            (FundamentalEncoding.COMPLEX_BINARY32, 8),
+            (FundamentalEncoding.IEEE_BINARY128, 16),
+        }:
+            return _RegisterUse(sse=1)
+        if shape == (FundamentalEncoding.COMPLEX_BINARY64, 16):
+            return _RegisterUse(sse=2)
     if abi.lanes and abi.size in {2, 4, 8, 16, 32, 64}:
         return _RegisterUse(sse=1, wide_bytes=abi.size if abi.size > 16 else 0)
     if (
@@ -183,8 +211,13 @@ def _integer_bank_size(
     if (vector := _vector_bytes(fact)) is not None:
         return 5 if vector > width and compiler == "gcc" else 6
     if fact is not None and fact.is_present and fact.value is not None:
-        if fact.value.size <= 16:
+        if (
+            fact.value.size <= 16
+            or fact.value.encoding is FundamentalEncoding.COMPLEX_X87
+        ):
             return 6
+        if fact.value.encoding is FundamentalEncoding.COMPLEX_BINARY128:
+            return 5
         return None
     record = _record(snapshot, fn.return_type)
     if record is None:
@@ -234,6 +267,16 @@ def _return_transport(size: int, register_width: int, compiler: str) -> str:
     return f"{min(size, register_width) * 8}-bit vector registers"
 
 
+def _aggregate_return_transport(size: int, profile: _RegisterProfile) -> str | None:
+    # Clang first chooses the IR result shape using translation-unit features.
+    # A function target applies later to register legalization of a direct result.
+    if size > profile.arguments:
+        return "hidden result pointer"
+    if profile.result is None:
+        return None
+    return _return_transport(size, profile.result, profile.compiler)
+
+
 def _ms_wide_parameter_change(
     symbol: str, before: Function, after: Function, old_width: int, new_width: int
 ) -> Change | None:
@@ -270,16 +313,23 @@ def vector_calling_convention_change(
     new_profile = _register_profile(new, after)
     if old_profile is None or new_profile is None or old_profile == new_profile:
         return None
-    old_abi, old_compiler, old_width = old_profile
-    new_abi, new_compiler, new_width = new_profile
+    old_abi, new_abi = old_profile.convention, new_profile.convention
+    old_width, new_width = old_profile.arguments, new_profile.arguments
+    old_result, new_result = old_profile.result, new_profile.result
+    old_compiler, new_compiler = old_profile.compiler, new_profile.compiler
     if old_abi != new_abi:
         return None
     if old_abi == "ms_abi":
         return _ms_wide_parameter_change(symbol, before, after, old_width, new_width)
     ret = _vector_bytes(before.return_type_abi_fact)
-    if ret is not None and ret == _vector_bytes(after.return_type_abi_fact):
-        left = _return_transport(ret, old_width, old_compiler)
-        right = _return_transport(ret, new_width, new_compiler)
+    if (
+        ret is not None
+        and ret == _vector_bytes(after.return_type_abi_fact)
+        and old_result is not None
+        and new_result is not None
+    ):
+        left = _return_transport(ret, old_result, old_compiler)
+        right = _return_transport(ret, new_result, new_compiler)
         if left != right:
             return make_change(
                 ChangeKind.CALLING_CONVENTION_CHANGED,
@@ -294,17 +344,16 @@ def vector_calling_convention_change(
         if aggregate is not None and aggregate == _aggregate_vector_bytes(
             new, after.return_type
         ):
-            if (aggregate <= old_width) != (aggregate <= new_width):
-                register = f"{aggregate * 8}-bit vector register"
-                left = register if aggregate <= old_width else "hidden result pointer"
-                right = register if aggregate <= new_width else "hidden result pointer"
+            old_transport = _aggregate_return_transport(aggregate, old_profile)
+            new_transport = _aggregate_return_transport(aggregate, new_profile)
+            if old_transport and new_transport and old_transport != new_transport:
                 return make_change(
                     ChangeKind.CALLING_CONVENTION_CHANGED,
                     symbol=symbol,
                     name=before.name,
-                    old=left,
-                    new=right,
-                    description=f"Wide vector aggregate return changed from {left} to {right}",
+                    old=old_transport,
+                    new=new_transport,
+                    description=f"Wide vector aggregate return changed from {old_transport} to {new_transport}",
                 )
     left_args = _vector_registers(old, before, old_width, old_compiler)
     right_args = _vector_registers(new, after, new_width, new_compiler)

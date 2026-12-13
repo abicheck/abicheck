@@ -6,9 +6,9 @@ The header campaign uses the same adapter boundary to verify stored layouts.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Literal, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 
 class CAbiProfile(NamedTuple):
@@ -26,6 +26,20 @@ class DependencyWitness(NamedTuple):
     unresolved: bool
     missing_symbols: bool
     version_imports: list[dict[str, str]] | None
+
+
+def report_has_l2_header_evidence(data: Mapping[str, Any]) -> bool:
+    """Establish that the CLI compared ELF and header evidence without DWARF."""
+    layers = {row["layer"]: row["status"] for row in data.get("layer_coverage", ())}
+    if layers:
+        return (
+            layers.get("L0") == "present"
+            and layers.get("L2") == "present"
+            and layers.get("L1") == "not_collected"
+        )
+    return data.get("old_evidence_depth") == data.get(
+        "new_evidence_depth"
+    ) == "headers" and set(data.get("evidence_tiers", ())) == {"elf", "header"}
 
 
 def c_abi_profile(path: Path) -> CAbiProfile:
