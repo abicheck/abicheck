@@ -790,14 +790,13 @@ def _added_field_changes(
     """Emit added-field changes for new fields not consumed by reserved/rename matching."""
     changes: list[Change] = []
     for fname in new_fields:
+        # The flexible-array detector owns trailing member additions.
         if (
             fname not in old_fields
             and fname not in reserved_matched_added
             and fname not in renamed_type_changed_added
+            and fname != new_trailing_fam
         ):
-            # Skip trailing FAM additions — handled by diff_flexible_array_member
-            if fname == new_trailing_fam:
-                continue
             changes.append(
                 make_change(
                     new_field_change_kind(t_new),
@@ -810,9 +809,7 @@ def _added_field_changes(
     return changes
 
 
-def _diff_type_fields(
-    name: str, t_old: RecordType, t_new: RecordType, *, cv_facts_reliable: bool = True
-) -> list[Change]:
+def _diff_type_fields(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
     """Diff the field lists of two record types, emitting field-level changes."""
     changes: list[Change] = []
     old_fields = {f.name: f for f in t_old.fields}
@@ -838,22 +835,21 @@ def _diff_type_fields(
     for fname, f_old in old_fields.items():
         f_new = new_fields.get(fname)
         if f_new is None:
-            # Skip trailing FAM removals — handled by diff_flexible_array_member
-            if fname == old_trailing_fam:
-                continue
-            removed_change = _diff_removed_field(
-                name,
-                fname,
-                f_old,
-                added_by_offset,
-                added_by_type,
-                reserved_matched_added,
-                renamed_type_changed_added,
-                qualified_name=qualified,
-                entity_id=entity_id,
-            )
-            if removed_change is not None:
-                changes.append(removed_change)
+            # The flexible-array detector owns trailing member removals.
+            if fname != old_trailing_fam:
+                removed_change = _diff_removed_field(
+                    name,
+                    fname,
+                    f_old,
+                    added_by_offset,
+                    added_by_type,
+                    reserved_matched_added,
+                    renamed_type_changed_added,
+                    qualified_name=qualified,
+                    entity_id=entity_id,
+                )
+                if removed_change is not None:
+                    changes.append(removed_change)
             continue
         # T[0] and T[] have the same stride. A retained member with a new
         # element type still changes the indexing ABI of existing clients.
@@ -867,7 +863,6 @@ def _diff_type_fields(
                 fname,
                 f_old,
                 f_new,
-                cv_facts_reliable=cv_facts_reliable,
                 check_type=not same_flexible_element,
                 qualified_name=qualified,
                 entity_id=entity_id,
@@ -900,7 +895,6 @@ def _diff_type_field_pair(
     f_old: TypeField,
     f_new: TypeField,
     *,
-    cv_facts_reliable: bool = True,
     check_type: bool = True,
     qualified_name: str | None = None,
     entity_id: EntityId | None = None,
@@ -909,11 +903,8 @@ def _diff_type_field_pair(
     # Use canonical form for type comparison to avoid false positives from
     # "struct Foo" vs "Foo" or "const int" vs "int const". A pointee/by-value
     # cv-qualifier change (``char *`` -> ``const char *``) leaves size/offset
-    # unchanged -- source churn, not a layout break (ISSUE-30/35/65); see
-    # _field_type_genuinely_changed for cv_facts_reliable handling.
-    if check_type and _field_type_genuinely_changed(
-        f_old.type, f_new.type, cv_facts_reliable=cv_facts_reliable
-    ):
+    # unchanged -- source churn, not a layout break (ISSUE-30/35/65).
+    if check_type and _field_type_genuinely_changed(f_old.type, f_new.type):
         changes.append(
             make_change(
                 ChangeKind.TYPE_FIELD_TYPE_CHANGED,
