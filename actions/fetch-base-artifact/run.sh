@@ -22,6 +22,11 @@ while IFS= read -r job; do
   job="${job#"${job%%[![:space:]]*}"}"; job="${job%"${job##*[![:space:]]}"}"
   [[ -z "$job" ]] || PUBLISHER+=(--publisher-job "$job")
 done <<< "${INPUT_PUBLISHER_JOBS:-}"
+PUBLISHER_STEP=()
+if [[ -n "${INPUT_PUBLISHER_STEP:-}" ]]; then
+  [[ ${#PUBLISHER[@]} -gt 0 ]] || _fail "publisher-step requires publisher-jobs."
+  PUBLISHER_STEP=(--publisher-step "$INPUT_PUBLISHER_STEP")
+fi
 
 MODE="${INPUT_MODE:-auto}"
 EXPLICIT_BASE="${INPUT_BASE_SHA:-}"
@@ -117,7 +122,7 @@ for r in json.load(open(sys.argv[1])): print(int(r["id"]))' "$WORK/runs.json" 2>
   "${CLI[@]}" resolve-base-artifact "$WORK/artifacts.json" "$WORK/runs.json" \
     --repository "$REPO" --workflow ".github/workflows/$WORKFLOW" --branch "$BRANCH" \
     --base-sha "$BASE" --artifact-name "$NAME" ${lookup[@]+"${lookup[@]}"} \
-    ${jobs_args[@]+"${jobs_args[@]}"} \
+    ${jobs_args[@]+"${jobs_args[@]}"} ${PUBLISHER_STEP[@]+"${PUBLISHER_STEP[@]}"} \
     --github-output "$WORK/resolve.out" || rc=$?
   [[ "$rc" == 0 || "$rc" == 3 ]] || _fail "resolve-base-artifact failed with exit $rc."
   OUTCOME=$(_field outcome "$WORK/resolve.out")

@@ -4003,6 +4003,14 @@
    "default": ""
   },
   {
+   "id": "actions/fetch-base-artifact:publisher-step",
+   "action": "actions/fetch-base-artifact",
+   "input": "publisher-step",
+   "status": "live",
+   "required": false,
+   "default": ""
+  },
+  {
    "id": "actions/fetch-base-artifact:branch",
    "action": "actions/fetch-base-artifact",
    "input": "branch",

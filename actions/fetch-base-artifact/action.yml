@@ -68,6 +68,13 @@ inputs:
       `base_failed`. Empty = the run's own conclusion decides (default).
     required: false
     default: ''
+  publisher-step:
+    description: >-
+      Exact name of the upload step in every listed publisher job. With this
+      input, the artifact is usable when that step succeeded in each job of
+      the latest attempt, regardless of later steps. Requires publisher-jobs.
+    required: false
+    default: ''
   branch:
     description: >
       Branch the producer must have run on. Empty = the pull request's base
@@ -130,6 +137,7 @@ runs:
         INPUT_MODE: ${{ inputs.mode }}
         INPUT_BASE_SHA: ${{ inputs.base-sha }}
         INPUT_PUBLISHER_JOBS: ${{ inputs.publisher-jobs }}
+        INPUT_PUBLISHER_STEP: ${{ inputs.publisher-step }}
         INPUT_BRANCH: ${{ inputs.branch || github.base_ref || github.event.repository.default_branch }}
         INPUT_WAIT_TIMEOUT: ${{ inputs.wait-timeout }}
         INPUT_DESTINATION: ${{ inputs.destination }}

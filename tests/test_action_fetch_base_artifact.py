@@ -93,6 +93,7 @@ def _fetch(
     event: str = "pull_request",
     base_sha: str = "",
     publisher_jobs: str = "",
+    publisher_step: str = "",
     jobs: dict[int, list[Any]] | None = None,
     expect_ok: bool = True,
 ) -> dict[str, str]:
@@ -125,6 +126,7 @@ def _fetch(
             "EVENT_NAME": event,
             "INPUT_BASE_SHA": base_sha,
             "INPUT_PUBLISHER_JOBS": publisher_jobs,
+            "INPUT_PUBLISHER_STEP": publisher_step,
             "INPUT_WORKFLOW": _WF,
             "INPUT_ARTIFACT_NAME": _NAME,
             "INPUT_MODE": mode,
