@@ -87,4 +87,6 @@ class SpirvEntryPoints:
     global_imports: dict[str, str | None] | None = None
     global_exports: dict[str, str | None] | None = None
     # Import name -> SPIR-V BuiltIn value; None when the facts predate the read.
-    global_import_builtins: dict[str, int | None] | None = None
+    global_import_builtins: dict[str, int | None] | None = field(
+        default=None, kw_only=True
+    )

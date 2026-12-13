@@ -305,7 +305,7 @@
       "abicheck/extract/sycl_runtime_versions.py": "33627d1269b241a9d55f9f177e501bd9ce066697202ab38ed8b4c0db2a3a89b2",
       "abicheck/extract/sycl_spirv_arguments.py": "b6b6fb8f228a7cc9e4d3654c6b59039a860362196f150a7ca7503cbeb9a0017a",
       "abicheck/extract/sycl_spirv_execution_modes.py": "215257f7409bfab503d661d7d6272d7ddcf4927129a68ce3a95a3c61550d3966",
-      "abicheck/extract/sycl_spirv_linkage.py": "2b5a29dcfed917002720964a3e2c656b00ecbf4cee75aabbcc08b588b62817f6",
+      "abicheck/extract/sycl_spirv_linkage.py": "bd0775a9751f7e17fb7eab11657c096e455da50b054cf994eab039eed18d12ab",
       "abicheck/extract/sycl_spirv_local_memory.py": "1bfa74dd4e0e457d892322e3ef701e52f1a92ec5b145f3e3c3f7ebba465c233b",
       "abicheck/extract/sycl_spirv_specialization.py": "9453f31fa2dd6149d5b315ae2f38e275d7777c8c258756b8ffa20f2c77cb0c31",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
@@ -339,7 +339,7 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "6bedc5b810efd085e459e754b7c1c593a093510f852c98ced046b4cfd69f72ca",
+    "fingerprint": "5dc1070e93f13675a333d451e27a50d926c99c779092a12c1659d467a2cb36fd",
     "generation": 149,
     "pending_release": true,
     "reason": "Decode and validate CodeView LF_INDEX continuations, prevent inferred include paths from shadowing system headers, recognize package-shipped include roots, and use compiler-observed CastXML record layout with conservative GCC-sensitive size estimates; a release tarball's include/ (when it holds headers) is discovered as an additive header tree and -I root ahead of shared include paths; clang header backend records the inline-reach fact (abicheck.cxx_inline_reach): entities public inline/template bodies reach, ADR-049 2026-12-12 amendment; SPIR-V global imports record their BuiltIn decoration (abicheck.elf_sycl_global_linkage import_builtins, standalone global_import_builtins)"

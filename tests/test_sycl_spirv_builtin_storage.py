@@ -331,3 +331,61 @@ def test_cli_compare_live_stored_and_gen7_shaped(tmp_path: Path):
             (kind.value, "__spirv_BuiltInGlobalInvocationId")
         ]
         assert "BuiltIn GlobalInvocationId" in report["changes"][0]["description"]
+
+
+def _twin_imports(storage: int, decorations: tuple[int | None, int | None]) -> bytes:
+    """Two i32 imports that share one linkage name, decorated per *decorations*."""
+    first, second = 3, 4
+    words = [
+        *_words(17, 4),
+        *_words(17, 5),
+        *_words(17, 6),
+        *_words(14, 2, 2),
+        *_words(71, first, 41, *_string("N"), 1),
+        *_words(71, second, 41, *_string("N"), 1),
+    ]
+    for variable, builtin in zip((first, second), decorations, strict=True):
+        if builtin is not None:
+            words += _words(71, variable, 11, builtin)
+    words += _words(21, 1, 32, 0)
+    words += _words(32, 2, storage, 1)
+    words += _words(59, 2, first, storage)
+    words += _words(59, 2, second, storage)
+    header = [0x07230203, 0x00010000, 0, 5, 0]
+    return struct.pack(f"<{len(header) + len(words)}I", *header, *words)
+
+
+@pytest.mark.parametrize(
+    ("decorations", "recorded", "kind"),
+    [
+        ((40, 40), {"N": 40}, CHANGED),
+        ((40, None), {"N": None}, TYPE_CHANGED),
+        ((None, 40), {"N": None}, TYPE_CHANGED),
+        ((40, 41), {"N": None}, TYPE_CHANGED),
+        ((None, None), {}, TYPE_CHANGED),
+    ],
+)
+def test_same_named_imports_must_all_agree_on_their_builtin(
+    decorations, recorded, kind
+):
+    old = _twin_imports(CROSS_WORKGROUP, decorations)
+    linkage = read_global_linkage(old)
+    assert linkage is not None and linkage.import_builtins == recorded
+    assert _kinds(old, _twin_imports(INPUT, (40, 40))) == [kind]
+
+
+@pytest.mark.parametrize("storage", ["²", "٥", "1⁵"])
+def test_a_non_ascii_storage_digit_is_compared_not_raised(storage):
+    old = {"N": "i32 storage=5"}
+    new = {"N": f"i32 storage={storage}"}
+    changes = compare_standalone_spirv_globals(
+        SpirvEntryPoints("spir64", ("k",), global_imports=old, global_exports={}),
+        SpirvEntryPoints(
+            "spir64",
+            ("k",),
+            global_imports=new,
+            global_exports={},
+            global_import_builtins={"N": 40},
+        ),
+    )
+    assert [c.kind for c in changes] == [TYPE_CHANGED]

@@ -96,7 +96,11 @@ _BUILTIN_NAMES = {
 
 def _storage(signature: str) -> tuple[str, int] | None:
     shape, separator, storage = signature.rpartition(" storage=")
-    return (shape, int(storage)) if separator and storage.isdigit() else None
+    return (
+        (shape, int(storage))
+        if separator and storage.isascii() and storage.isdigit()
+        else None
+    )
 
 
 def _builtin_storage_change(

@@ -31,6 +31,7 @@ from .sycl_spirv_arguments import (
 
 _LINKAGE_ATTRIBUTES = 41
 _BUILTIN = 11  # SPIR-V Decoration BuiltIn
+_UNDECORATED = -1  # A vote for "no BuiltIn decoration"; never a BuiltIn value.
 _CALL, _LABEL = 57, 248
 _EXPORT, _IMPORT, _LINK_ONCE_ODR = 0, 1, 2
 _VARIABLE, _UNTYPED_POINTER, _UNTYPED_VARIABLE = 59, 4417, 4418
@@ -207,14 +208,23 @@ class _LinkageModule:
         ``None`` marks a name whose same-named imports disagree on the value.
         An import absent here carries no BuiltIn decoration.
         """
-        result: dict[str, int | None] = {}
+        # Every same-named import votes, undecorated ones included: a name is
+        # recorded only when one of its imports is decorated, and it keeps a
+        # value only when all of them carry that same value.
+        votes: dict[str, set[int | None]] = {}
         for identifier in self.linkage.keys() & self.globals.keys():
             name, kind = self.linkage[identifier]
-            if kind != _IMPORT or identifier not in self.builtins:
-                continue
-            value = self.builtins[identifier]
-            result[name] = value if result.get(name, value) == value else None
-        return result
+            if kind == _IMPORT:
+                votes.setdefault(name, set()).add(
+                    self.builtins[identifier]
+                    if identifier in self.builtins
+                    else _UNDECORATED
+                )
+        return {
+            name: next(iter(values)) if len(values) == 1 else None
+            for name, values in votes.items()
+            if values != {_UNDECORATED}
+        }
 
     @staticmethod
     def _operands(data: bytes, order: str, start: int, end: int) -> tuple[int, ...]:
