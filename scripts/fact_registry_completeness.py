@@ -208,6 +208,7 @@ MODEL_DIR = PKG / "model"
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from backend_capabilities import FACT_ROWS, Capability  # noqa: E402
+from fact_registry_bindings import registered_extension_bindings  # noqa: E402
 
 #: Marker phrases this codebase already uses, verbatim, to document a
 #: field's own backend/schema-dependent tri-state meaning (drawn directly
@@ -399,20 +400,7 @@ def scan_model_dataclasses(
     non-recursive scan would silently miss a dataclass declared there;
     Codex review).
     """
-    from abicheck.storage.elf_object_alias_fact import ELF_STORAGE_ALIAS_FACTS
-    from abicheck.storage.extension_facts import _HEADER_TABLES, EXTENSION_FACTS
-
-    # These extension facts declare typed availability and share each binding
-    # between save and load. The gate still checks unbound model fields.
-    bound_tables = {
-        (owner, attr)
-        for owner, bindings in (
-            ("AbiSnapshot", _HEADER_TABLES),
-            ("ElfMetadata", ELF_STORAGE_ALIAS_FACTS),
-        )
-        for attr, codec in bindings
-        if codec in EXTENSION_FACTS
-    }
+    bound_tables = registered_extension_bindings()
     found: dict[tuple[str, str], tuple[str, int]] = {}
     for path in sorted(model_dir.glob("**/*.py")):
         rel = _rel(path)
