@@ -238,3 +238,42 @@ def test_class_artifacts_of_a_declared_class_are_no_cleanup(artifact):
     ]
     (group,) = match_undeclared_exports_removed(recorded)
     assert [c.symbol for c in group] == ["detail_a", "detail_b"]
+
+
+class TestUndeclaredRemovalGroupingContract:
+    """The grouping primitive's contract, stated as invariants over every
+    permutation of a small multiset with duplicate symbols. Oracle: count
+    distinct non-artifact undeclared symbols by hand; the group is every such
+    change, ordered by symbol."""
+
+    _POOL = (
+        ("a", ChangeKind.FUNC_REMOVED_ELF_ONLY),
+        ("a", ChangeKind.VAR_REMOVED_ELF_ONLY),
+        ("b", ChangeKind.FUNC_REMOVED_ELF_ONLY),
+        (_ARTIFACT, ChangeKind.VAR_REMOVED_ELF_ONLY),
+        ("c", ChangeKind.FUNC_REMOVED),
+    )
+
+    @pytest.mark.parametrize("size", [1, 2, 3, 4, 5])
+    def test_order_independent_and_counts_distinct_symbols(self, size):
+        for subset in itertools.combinations(self._POOL, size):
+            distinct = {s for s, k in subset if k in _UNDECLARED and s != _ARTIFACT}
+            members = sorted(
+                (s, k.value) for s, k in subset if k in _UNDECLARED and s != _ARTIFACT
+            )
+            for perm in itertools.permutations(subset):
+                groups = match_undeclared_exports_removed([_c(k, s) for s, k in perm])
+                if len(distinct) < MIN_UNEXPORTED:
+                    assert groups == [], perm
+                    continue
+                assert len(groups) == 1
+                got = [c.symbol for c in groups[0]]
+                assert got == sorted(got)
+                assert sorted((c.symbol, c.kind.value) for c in groups[0]) == members
+
+    def test_one_symbol_removed_twice_is_not_a_cleanup(self):
+        dup = [
+            _c(ChangeKind.FUNC_REMOVED_ELF_ONLY, "a"),
+            _c(ChangeKind.VAR_REMOVED_ELF_ONLY, "a"),
+        ]
+        assert match_undeclared_exports_removed(dup) == []
