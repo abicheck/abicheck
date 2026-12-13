@@ -223,6 +223,11 @@ def _decode_observation(payload: Any) -> HeaderAstFields:
             )
         ):
             raise ValueError(f"malformed declaration metadata: {name}")
+    # Checked where the slot is assigned: a list or map that bypassed the
+    # record decoder must miss, not reach policy.
+    reach = decoded["cxx_inline_reach"]
+    if reach is not None and not isinstance(reach, InlineReach):
+        raise TypeError("malformed inline-reach observation")
     ir, _ = semantic_ir_from_document(payload["ir"])
     return HeaderAstFields(
         semantic_ir=ir if ir is not None else SemanticIR(), **decoded

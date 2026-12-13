@@ -31,6 +31,9 @@ import pytest
 from click.testing import CliRunner
 
 from abicheck.cli import main
+from abicheck.extract.headers.clang.inline_reach import collect_inline_reach
+from abicheck.policy.inline_reach_exports import inline_reached_exports
+from abicheck.serialization import load_snapshot
 
 pytestmark = [pytest.mark.integration]
 
@@ -149,6 +152,42 @@ template struct traits<int>;
 """,
         "int main() { return lib::box<int>{}.id() == 4 ? 0 : 1; }",
     ),
+    # A dependent call whose ordinary lookup finds a public candidate while
+    # argument-dependent lookup selects the internal one (``usesADL`` with a
+    # non-empty candidate set).
+    "adl_beside_an_ordinary_candidate": (
+        """
+namespace lib { namespace detail { struct Tag {}; template <class T> LIB_EXPORT int dispatch(Tag, T); }
+LIB_EXPORT int dispatch(int, int);
+template <class T> struct box { T v; int run() const { return dispatch(detail::Tag{}, v); } };
+}
+""",
+        """
+namespace lib {
+namespace detail {
+template <class T> int dispatch(Tag, T x) { return (int)x; }
+template LIB_EXPORT int dispatch<PARAM>(Tag, PARAM);
+}
+int dispatch(int a, int b) { return a + b; }
+}
+""",
+        "int main() { lib::box<int> b{3}; return b.run() == 3 ? 0 : 1; }",
+    ),
+    # The called overload of an overloaded internal function changes.
+    "called_internal_overload": (
+        """
+namespace lib { namespace detail { LIB_EXPORT int f(PARAM); LIB_EXPORT int f(const char*); }
+inline int use() { return detail::f(1); }
+}
+""",
+        """
+namespace lib { namespace detail {
+int f(PARAM x) { return (int)x; }
+int f(const char*) { return 0; }
+} }
+""",
+        "int main() { return lib::use() == 1 ? 0 : 1; }",
+    ),
 }
 
 #: Controls: the internal export changes exactly as above, but no public
@@ -184,6 +223,57 @@ template <class T> int ops<T>::apply(T x, PARAM) { return (int)x; }
 template struct ops<int>;
 } }
 """,
+    ),
+}
+
+#: Controls whose changed export is a sibling of what a public body reaches,
+#: among template instantiations no public declaration places in the
+#: contract: an uncalled overload of the called function template, and a
+#: member operator of a dependent operator's right-hand operand (never a
+#: candidate). Each carries a consumer of the public body, the v1 linkage
+#: name the body does call, and the sibling's, which must stay out.
+_SIBLING_CONTROLS: dict[str, tuple[str, str, str, str, str]] = {
+    "uncalled_internal_overload": (
+        """
+namespace lib { namespace detail {
+template <class T> LIB_EXPORT int f(T);
+template <class T> LIB_EXPORT int f(T, PARAM);
+}
+inline int use() { return detail::f(1); }
+}
+""",
+        """
+namespace lib { namespace detail {
+template <class T> int f(T x) { return x; }
+template <class T> int f(T, PARAM) { return 0; }
+template LIB_EXPORT int f<int>(int);
+template LIB_EXPORT int f<int>(int, PARAM);
+} }
+""",
+        "int main() { return lib::use() == 1 ? 0 : 1; }",
+        "_ZN3lib6detail1fIiEEiT_",
+        "_ZN3lib6detail1fIiEEiT_i",
+    ),
+    "right_operand_member_operator": (
+        """
+namespace lib { namespace detail {
+template <class U> struct LIB_EXPORT X { int operator+(PARAM) const; };
+template <class U> LIB_EXPORT int operator+(int, X<U>);
+}
+template <class T> int add(T v) { return v + detail::X<int>{}; }
+}
+""",
+        """
+namespace lib { namespace detail {
+template <class U> int X<U>::operator+(PARAM) const { return 1; }
+template <class U> int operator+(int a, X<U>) { return a; }
+template struct X<int>;
+template LIB_EXPORT int operator+<int>(int, X<int>);
+} }
+""",
+        "int main() { return lib::add(2) == 2 ? 0 : 1; }",
+        "_ZN3lib6detailplIiEEiiNS0_1XIT_EE",
+        "_ZNK3lib6detail1XIiEplEi",
     ),
 }
 
@@ -359,6 +449,26 @@ def test_reached_internal_export_change_is_an_abi_break_on_clang(
     _assert_consumer_breaks(sides, consumer)
     assert _compare_live(sides, "clang", tmp_path / "live.json") == 4
     assert _compare_stored(sides, "clang") == 4
+    # The exports the consumer binds that v2 lost are what broke it (a
+    # variable it reads may be copy-relocated into the consumer, so every
+    # dynamic symbol of the consumer counts); each must be admitted through
+    # the inline-reach fact, not by another rule.
+    old, new = sides["v1"], sides["v2"]
+    broken = (_nm(old / "app", "--extern-only") & _nm(old / "liblib.so")) - _nm(
+        new / "liblib.so"
+    )
+    assert broken
+    assert broken <= set(inline_reached_exports(load_snapshot(_dump(old, "clang"))))
+
+
+def _nm(binary: Path, mode: str = "--defined-only") -> set[str]:
+    out = subprocess.run(
+        ["nm", "-D", mode, "--format=just-symbols", str(binary)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return {line.strip() for line in out.splitlines() if line.strip()}
 
 
 @pytest.mark.parametrize("shape", _ALL_SHAPES)
@@ -394,11 +504,48 @@ def test_internal_export_outside_inline_reach_gains_no_abi_finding(
     reach = snapshot["sections"]["declarations"]["extensions"][
         "abicheck.cxx_inline_reach"
     ]
-    reached = reach["value"]["reached"] if "value" in reach else reach["reached"]
+    reached = reach.get("value", reach)["reached"]
     if control == "unreferenced":
         assert "lib::detail::ops::apply" not in reached
     else:
         assert reached["lib::detail::ops::apply"] == "lib::box::run"
+
+
+@pytest.mark.parametrize("control", sorted(_SIBLING_CONTROLS))
+def test_a_sibling_of_a_reached_export_is_not_admitted(
+    tmp_path: Path, control: str
+) -> None:
+    """Only the declaration the compiler selected joins the contract.
+
+    Oracle: the consumer of the public body, built against v1, still runs
+    against v2, where the sibling changed, so the sibling is no dependency
+    of the body. The clang verdict must then equal castxml's, which collects
+    no inline reach."""
+    _need("g++", "clang++")
+    header, impl, consumer, called, sibling = _SIBLING_CONTROLS[control]
+    sides = _build(tmp_path, header, impl)
+    old, new = sides["v1"], sides["v2"]
+    (old / "app.cpp").write_text('#include "lib.hpp"\n' + consumer + "\n")
+    subprocess.run(
+        ["g++", "-std=c++17", "-o", str(old / "app"), str(old / "app.cpp"),
+         f"-I{old}", f"-L{old}", "-llib"],
+        check=True,
+        capture_output=True,
+    )  # fmt: skip
+    for side in (old, new):
+        run = subprocess.run(
+            [str(old / "app")],
+            env={"LD_LIBRARY_PATH": str(side)},
+            capture_output=True,
+            text=True,
+        )
+        assert run.returncode == 0, run.stderr
+    admitted = inline_reached_exports(load_snapshot(_dump(old, "clang")))
+    assert called in admitted
+    assert sibling not in admitted
+    assert _compare_live(sides, "clang", tmp_path / "clang.json") == _compare_live(
+        sides, "castxml", tmp_path / "castxml.json"
+    )
 
 
 def _gating(report: dict) -> set[tuple[str, str]]:
@@ -434,6 +581,7 @@ def _ablate_inline_reach(snapshot: Path, dest: Path, mode: str) -> Path:
     else:
         extensions["abicheck.cxx_inline_reach"] = {
             "reached": {},
+            "symbols": {},
             "unresolved": ["detail::ops<T>::apply"],
         }
     dest.write_text(json.dumps(doc))
@@ -496,3 +644,87 @@ def test_a_broad_namespace_suppression_does_not_hide_a_reached_export_break(
     ]
     assert reached
     assert all(c.get("reachability_kind") == "direct_public_symbol" for c in reached)
+
+
+#: Reference forms a public body can bind a library export through, each
+#: called from a consumer: a declaration-valued template argument, a
+#: resolved overload, a variable-template specialization, argument-dependent
+#: lookup beside an ordinary candidate, a dependent operator, a member of an
+#: internal class template.
+_FORMS_HEADER = """
+namespace lib { namespace detail {
+int helper();
+int f(int); int f(double);
+template <class T> extern int var;
+struct Tag {};
+int dispatch(Tag, int);
+struct X { int operator+(int) const; };
+int operator+(int, X);
+template <class T> struct ops { static int apply(T); };
+}
+int dispatch(int, int);
+template <auto F> inline int call() { return F(); }
+inline int a() { return call<&detail::helper>(); }
+inline int b() { return detail::f(1); }
+inline int c() { return detail::var<int>; }
+template <class T> int d(T x) { return dispatch(detail::Tag{}, x); }
+template <class T> int e(T v) { return v + detail::X{}; }
+template <class T> struct box { T v; int run() const { return detail::ops<T>::apply(v); } };
+}
+"""
+_FORMS_CONSUMER = (
+    "int main() { return lib::a() + lib::b() + lib::c() + lib::d(1) + lib::e(1)"
+    " + lib::box<int>{1}.run(); }"
+)
+
+
+def test_the_fact_covers_every_internal_export_a_consumer_object_binds(
+    tmp_path: Path,
+) -> None:
+    """Oracle: the undefined symbols of a consumer object compiled against
+    the header, which name exactly the exports the public bodies bind. Each
+    must be admitted by the fact; the uncalled ``f(double)`` and the
+    right-hand operand's member ``X::operator+`` must not be."""
+    _need("clang++", "nm")
+    from abicheck.policy.inline_reach_exports import _export_family
+
+    header = tmp_path / "lib.hpp"
+    header.write_text(_FORMS_HEADER)
+    (tmp_path / "app.cpp").write_text('#include "lib.hpp"\n' + _FORMS_CONSUMER)
+    obj = tmp_path / "app.o"
+    subprocess.run(
+        ["clang++", "-std=c++20", "-c", "-o", str(obj), str(tmp_path / "app.cpp")],
+        check=True,
+        capture_output=True,
+    )
+    bound = {
+        s
+        for s in subprocess.run(
+            ["nm", "--undefined-only", "--format=just-symbols", str(obj)],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.split()
+        if s.startswith("_ZN3lib6detail") or s.startswith("_ZNK3lib6detail")
+    }
+    assert len(bound) == 6, bound
+    ast = subprocess.run(
+        ["clang++", "-std=c++20", "-fsyntax-only", "-Xclang", "-ast-dump=json",
+         "-x", "c++-header", str(header)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout  # fmt: skip
+    reach = collect_inline_reach(
+        json.loads(ast), lambda f: f == str(header), lambda f: False
+    )
+
+    def admitted(symbol: str) -> bool:
+        family = _export_family(symbol)
+        return symbol in reach.symbols or (
+            family is not None and family[0] in reach.reached
+        )
+
+    assert {s for s in bound if not admitted(s)} == set()
+    assert not admitted("_ZN3lib6detail1fEd")
+    assert not admitted("_ZNK3lib6detail1XplEi")

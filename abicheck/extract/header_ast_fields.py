@@ -30,7 +30,7 @@ from ..model.lambda_call_kinds import legacy_static_flags
 from ..model.semantic_ir import SemanticIR
 from ..model.template_default_table import TemplateDefaults
 from ..model.vocabulary import ScopeOrigin
-from .declaration_provenance import classify_origin
+from .declaration_provenance import _is_bare_system_dir, classify_origin
 from .extraction_limitations import (
     parser_limitations,
     provenance_with_limitations,
@@ -358,8 +358,14 @@ def _inline_reach(parser: object, producer: str) -> InlineReach | None:
     directories = getattr(parser, "_pub_dir_segs", [])
 
     # The library's own tree: a public header's directory or a public
-    # directory. A sibling there is the library's even under /usr/include.
-    own_roots = [segs[:-1] for segs in headers if len(segs) > 1] + list(directories)
+    # directory. A sibling there is the library's even under /usr/include,
+    # but a header installed flat in a bare system directory
+    # (``/usr/include/api.h``) does not make that directory the library's.
+    own_roots = [
+        segs[:-1]
+        for segs in headers
+        if len(segs) > 1 and not _is_bare_system_dir(tuple(segs[:-1]))
+    ] + list(directories)
 
     def origin(file: str) -> ScopeOrigin:
         return classify_origin(file, headers, directories, have_public_set=True)

@@ -1192,23 +1192,36 @@ following:
      header at the recorded range and looked up from the enclosing scopes
      outwards against the declarations of the same AST. A member called
      through an explicit object is looked up in the object's record type. A
-     dependent operator expression or a call with no visible candidates is
-     resolved by argument-dependent lookup over the operands' library record
-     types (a member or hidden friend of the record, a function of its
-     namespace). A spelling that names none of these is recorded as
+     dependent operator expression, and a dependent call clang marks
+     `usesADL` (whether or not ordinary lookup also found candidates, which
+     are kept), adds the functions of the operands' library record
+     namespaces (argument-dependent lookup); a dependent operator also adds
+     the members of its left operand's record, never the right operand's. A
+     spelling that names none of these is recorded as
      unresolved. A member access through an object whose type depends on a
      template parameter (`v.size()`, `T& v`) names no library entity and is
      not recorded.
-   - A reached target declared in a toolchain or dependency header is
+   - A reached target whose own declarations (its redeclaration chain, never
+     a same-named overload's) are all in toolchain or dependency headers is
      dropped; one in the library's own tree (a public header's directory or a
      public directory) is kept even under a system prefix such as
-     `/usr/include`.
-2. The export's family name (qualified, template arguments stripped, a
-   constructor read as `Class::Class`, an operator as Clang names it,
-   `operator+`) is a reached entity. Every exported
-   instantiation of a reached family is admitted: which instantiation a
-   dependent body selects is the consumer's choice, and a library's
-   explicit instantiations are the ones it offers. Itanium mangling only.
+     `/usr/include`. A header installed flat in a bare system directory
+     (`/usr/include/api.h`) does not make that directory the library's tree.
+   - A reached declaration the compiler gave a linkage name (a concrete
+     function, the selected overload, a function or variable template
+     specialization) is recorded by that name (`symbols`). One without a
+     linkage name (a template, a member of a class template) is recorded by
+     its family name (`reached`).
+2. The export is a reached declaration: its linkage name is recorded in
+   `symbols` (so an uncalled overload of a called function stays out), or
+   its family name (qualified, template arguments stripped, a constructor
+   read as `Class::Class`, an operator as Clang names it, `operator+`) is
+   recorded in `reached`. Every exported instantiation of a reached family
+   is admitted: which instantiation a dependent body selects is the
+   consumer's choice, and a library's explicit instantiations are the ones
+   it offers. Family matching reads Itanium names only; a linkage name
+   matches on any platform (on Mach-O, less the platform's extra leading
+   underscore).
 3. The binary exports the name.
 
 Out of contract, as before: an internal export that is not exported (no
@@ -1224,7 +1237,7 @@ note `inline-reach-not-collected`, lowers `surface_scope.confidence` to
 `reduced` and states the gap in `coverage_warnings`. A clang collection with
 unresolved references adds `inline-reach-partial` under the same condition.
 A snapshot saved without the fact keeps the earlier answer; a stored fact
-must carry both its `reached` and `unresolved` fields, so a truncated value
+must carry all of its `reached`, `symbols` and `unresolved` fields, so a truncated value
 is refused rather than read as a complete, empty collection. An admitted
 export is public itself: reachability tagging marks its findings
 `direct_public_symbol`, so a broad suppression rule (unreachable-only by

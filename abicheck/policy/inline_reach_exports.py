@@ -17,11 +17,14 @@ An export is admitted when all of the following hold:
 1. The snapshot carries the inline-reach fact
    (:attr:`~abicheck.model.snapshot.AbiSnapshot.cxx_inline_reach`). Only
    the clang backend records it; ``None`` admits nothing.
-2. The export's family name (qualified, template arguments stripped; a
-   constructor reads as ``Class::Class``) is a reached entity. Every
-   exported instantiation of a reached template family is admitted: which
-   instantiation a dependent body selects is the consumer's choice, and the
-   library's explicit instantiations are the ones it offers.
+2. The export is a reached declaration: its linkage name is one the
+   compiler resolved a body's reference to (``symbols``: the called
+   overload, never an uncalled sibling), or its family name (qualified,
+   template arguments stripped; a constructor reads as ``Class::Class``)
+   is a reached template family (``reached``). Every exported instantiation
+   of a reached template family is admitted: which instantiation a
+   dependent body selects is the consumer's choice, and the library's
+   explicit instantiations are the ones it offers.
 3. The binary exports the name.
 
 Read from the stored snapshot alone, so a live and a stored operand decide
@@ -86,12 +89,20 @@ def _mangled_leaf(leaf: str) -> str:
 def inline_reached_exports(snap: AbiSnapshot) -> dict[str, str]:
     """Each export a public inline/template body reaches, and that body."""
     reach = getattr(snap, "cxx_inline_reach", None)
-    if reach is None or not reach.reached:
+    if reach is None or not (reach.reached or reach.symbols):
         return {}
-    reached = reach.reached
+    reached, symbols = reach.reached, reach.symbols
     leaves = {_mangled_leaf(name.rsplit("::", 1)[-1]) for name in reached}
     admitted: dict[str, str] = {}
     for symbol in default_export_names(snap) or ():
+        # Clang spells a Mach-O linkage name with the platform's extra
+        # leading underscore, which the export names have dropped.
+        body = symbols.get(symbol) or symbols.get("_" + symbol)
+        if body is not None:
+            admitted[symbol] = body
+            continue
+        if not reached:
+            continue
         # Cheap pre-filter: an Itanium name spells each source name with its
         # length (an operator by its code), so a reached family's leaf must
         # occur in the symbol.

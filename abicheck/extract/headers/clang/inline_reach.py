@@ -37,6 +37,12 @@ record type. A spelling that names no declaration is recorded as
 unresolved, never dropped, except a member access through an object whose
 type depends on a template parameter (``v.size()``, ``T& v``), which names
 no library entity until a consumer picks the type.
+
+A reached declaration the compiler gave a linkage name (``mangledName``: a
+concrete function, the selected overload or instantiation, a variable or
+variable-template specialization) is recorded by that name, so an uncalled
+overload of the same name stays out. A declaration without one (a template,
+a member of a class template) is recorded by its family name.
 """
 
 from __future__ import annotations
@@ -72,6 +78,7 @@ _RECORDS = frozenset(
         "ClassTemplatePartialSpecializationDecl",
     }
 )
+_VARIABLES = frozenset({"VarDecl", "VarTemplateSpecializationDecl"})
 _TRANSPARENT = frozenset({"TranslationUnitDecl", "LinkageSpecDecl", "ExportDecl"})
 _BODIES = frozenset({"CompoundStmt", "CXXTryStmt"})
 _TEXT_RESOLVED = frozenset(
@@ -157,7 +164,9 @@ class _Index:
         self.previous: dict[str, str] = {}
         self.ids_by_name: dict[str, set[str]] = {}
         self.records: set[str] = set()
+        #: declaration ID -> its header / its linkage name
         self.files: dict[str, str] = {}
+        self.mangled: dict[str, str] = {}
         #: function template -> the function declarations it holds
         self.patterns: dict[str, list[str]] = {}
         self.bodies: dict[str, list[_Body]] = {}
@@ -178,7 +187,9 @@ class _Index:
             self.previous[ident] = prev
         self.ids_by_name.setdefault(name, set()).add(ident)
         if file:
-            self.files.setdefault(name, file)
+            self.files[ident] = file
+        if isinstance(mangled := node.get("mangledName"), str) and mangled:
+            self.mangled[ident] = mangled
         return ident
 
     def walk(self, node: _Node, scope: tuple[str, ...], file: str) -> str:
@@ -228,8 +239,11 @@ class _Index:
             if ident is not None and any(n.get("kind") in _BODIES for n in nodes):
                 self.bodies.setdefault(ident, []).append((start, scope, nodes))
             return file
-        if kind == "VarDecl" and isinstance(leaf, str):
+        if kind in _VARIABLES and isinstance(leaf, str):
             self.add(node, "::".join((*scope, leaf)), file)
+        elif kind == "VarTemplateDecl" and isinstance(leaf, str):
+            self.add(node, "::".join((*scope, leaf)), file)
+            return self._children(node, scope, file)
         elif kind in _TRANSPARENT:
             return self._children(node, scope, file)
         return _advance(node, file, own=False)
@@ -259,6 +273,13 @@ class _Index:
         self.chain_names: dict[str, str] = {}
         for ident, name in self.names.items():
             self.chain_names.setdefault(self.canonical(ident), name)
+        #: chain -> its linkage name, and the headers declaring its members
+        self.chain_mangled: dict[str, str] = {}
+        for ident, mangled in self.mangled.items():
+            self.chain_mangled.setdefault(self.canonical(ident), mangled)
+        self.chain_files: dict[str, set[str]] = {}
+        for ident, file in self.files.items():
+            self.chain_files.setdefault(self.canonical(ident), set()).add(file)
 
 
 class _SourceReader:
@@ -312,22 +333,28 @@ class _Collector:
                 return candidate
         return None
 
-    def adl(self, name: str, operands: list[_Node], scope: tuple[str, ...]) -> set[str]:
-        """The *name*s argument-dependent lookup can find for *operands*
-        whose type is a library record: a member or hidden friend of the
-        record, or a function of its namespace."""
+    def adl(
+        self,
+        name: str,
+        operands: list[_Node],
+        scope: tuple[str, ...],
+        *,
+        operator: bool = False,
+    ) -> set[str]:
+        """The *name*s lookup at instantiation can find for *operands* whose
+        type is a library record: a function of the record's namespace
+        (argument-dependent lookup) and, for an *operator*, a member of the
+        left operand's record (only the left operand is the receiver)."""
         found: set[str] = set()
-        for operand in operands:
+        for position, operand in enumerate(operands):
             record = self._record(_type_paths(operand), scope)
             if record is None:
                 continue
             namespace = record.rpartition("::")[0]
-            for candidate in (
-                f"{record}::{name}",
-                f"{namespace}::{name}" if namespace else name,
-            ):
-                if candidate in self.index.ids_by_name:
-                    found.add(candidate)
+            candidates = [f"{namespace}::{name}" if namespace else name]
+            if operator and position == 0:
+                candidates.append(f"{record}::{name}")
+            found.update(c for c in candidates if c in self.index.ids_by_name)
         return found
 
     def _record(self, paths: list[str], scope: tuple[str, ...]) -> str | None:
@@ -422,16 +449,25 @@ class _Collector:
                 and node.get("type", {}).get("qualType") == "<dependent type>"
                 and isinstance(opcode := node.get("opcode"), str)
             ):
-                for name in self.adl(f"operator{opcode}", children, scope):
+                for name in self.adl(
+                    f"operator{opcode}", children, scope, operator=True
+                ):
                     take_name(name)
             elif (
                 kind in ("CallExpr", "CXXOperatorCallExpr")
                 and children
                 and children[0].get("kind") == "UnresolvedLookupExpr"
-                and not children[0].get("lookups")
+                and (children[0].get("usesADL") or not children[0].get("lookups"))
                 and isinstance(callee := children[0].get("name"), str)
             ):
-                for name in self.adl(callee, children[1:], scope):
+                # Ordinary candidates are taken below; argument-dependent
+                # lookup adds the operands' namespaces.
+                for name in self.adl(
+                    callee,
+                    children[1:],
+                    scope,
+                    operator=kind == "CXXOperatorCallExpr",
+                ):
                     take_name(name)
             if kind == "UnresolvedLookupExpr":
                 lookups = node.get("lookups") or ()
@@ -496,6 +532,7 @@ def collect_inline_reach(
 
     roots = sorted((names[i], i) for i in index.bodies if root_of(i))
     reached: dict[str, str] = {}
+    symbols: dict[str, str] = {}
     followed: set[str] = set()
     queue: list[tuple[str, str]] = [(ident, name) for name, ident in roots]
     while queue:
@@ -510,14 +547,22 @@ def collect_inline_reach(
             name = names[target]
             if _skipped_target(name):
                 continue
-            decl_file = index.files.get(name, "")
-            if decl_file and is_dependency_header(decl_file):
+            # The target's own declarations decide, never a same-named
+            # overload's: an overload a dependency header declares is not
+            # the library's.
+            files = index.chain_files.get(target, set())
+            if files and all(is_dependency_header(f) for f in sorted(files)):
                 continue
-            reached.setdefault(name, root_name)
+            mangled = index.chain_mangled.get(target)
+            if mangled is not None:
+                symbols.setdefault(mangled, root_name)
+            else:
+                reached.setdefault(name, root_name)
             for nxt in (target, *index.patterns.get(target, ())):
                 if nxt not in followed and nxt in index.bodies:
                     queue.append((nxt, root_name))
     return InlineReach(
         reached=dict(sorted(reached.items())),
         unresolved=tuple(sorted(collector.unresolved)),
+        symbols=dict(sorted(symbols.items())),
     )

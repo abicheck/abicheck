@@ -314,6 +314,10 @@ def test_merge_distinguishes_not_collected_from_partial() -> None:
     assert merge_inline_reach([]) is None
     merged = merge_inline_reach([a, b])
     assert merged == InlineReach({"x::f": "x::g", "x::h": "x::k"}, ("y::z",))
+    exact = merge_inline_reach(
+        [InlineReach(symbols={"_Z1fv": "a"}), InlineReach(symbols={"_Z1gv": "b"})]
+    )
+    assert exact == InlineReach(symbols={"_Z1fv": "a", "_Z1gv": "b"})
     partial = merge_inline_reach([a, None])
     assert partial is not None and not partial.complete
     assert partial.unresolved == (NOT_COLLECTED_IN_ONE_UNIT,)
@@ -324,15 +328,21 @@ def test_json_round_trip_and_rejects_malformed() -> None:
     assert InlineReach.from_json(reach.to_json()) == InlineReach(
         {"a::f": "a::g", "b::f": "b::g"}, ("y", "z")
     )
-    assert InlineReach.from_json({"reached": {}, "unresolved": []}) == InlineReach()
+    exact = InlineReach({}, (), {"_ZN3lib1fEi": "lib::g"})
+    assert InlineReach.from_json(exact.to_json()) == exact
+    empty = {"reached": {}, "symbols": {}, "unresolved": []}
+    assert InlineReach.from_json(empty) == InlineReach()
     for bad in (
         [],
         {},  # a truncated payload is not a complete, empty collection
-        {"reached": {}},
-        {"unresolved": []},
-        {"reached": {"": "x"}, "unresolved": []},
-        {"reached": {}, "unresolved": [1]},
-        {"reached": ["lib::f"], "unresolved": []},
+        {"reached": {}, "unresolved": []},  # no symbols
+        {"reached": {}, "symbols": {}},
+        {"symbols": {}, "unresolved": []},
+        {**empty, "reached": {"": "x"}},
+        {**empty, "unresolved": [1]},
+        {**empty, "reached": ["lib::f"]},
+        {**empty, "symbols": {"_ZN3lib1fEi": 1}},
+        {**empty, "extra": {}},
     ):
         with pytest.raises(TypeError):
             InlineReach.from_json(bad)
@@ -576,6 +586,193 @@ def test_header_observation_cache_rejects_a_malformed_inline_reach() -> None:
         _decode(malformed)
 
 
+# -- Declaration identity, lookup and provenance -------------------------------
+
+
+def _ref(ident: str) -> dict[str, Any]:
+    return {"kind": "DeclRefExpr", "referencedDecl": {"id": ident}}
+
+
+def _mangled(node: dict[str, Any], mangled: str) -> dict[str, Any]:
+    return {**node, "mangledName": mangled}
+
+
+_F_INT, _F_DOUBLE = "_ZN3lib6detail1fEi", "_ZN3lib6detail1fEd"
+
+
+@pytest.mark.parametrize(
+    ("called", "expected"), [("0xFi", _F_INT), ("0xFd", _F_DOUBLE)]
+)
+def test_a_resolved_overload_is_recorded_by_its_linkage_name(
+    called: str, expected: str
+) -> None:
+    """Only the overload the compiler selected is reached; its uncalled
+    sibling of the same name stays out."""
+    overloads = _ns(
+        "detail",
+        _mangled(_fn("0xFi", "f"), _F_INT),
+        _mangled(_fn("0xFd", "f"), _F_DOUBLE),
+    )
+    api = _fn("0xU", "api", _body(_ref(called)))
+    tree = {
+        "kind": "TranslationUnitDecl",
+        "inner": [_ns("lib", overloads, api, file=PUBLIC)],
+    }
+    reach = collect_inline_reach(tree, _is_public, _is_system)
+    assert (reach.symbols, reach.reached) == ({expected: "lib::api"}, {})
+
+
+def _adl_tree(call: dict[str, Any]) -> dict[str, Any]:
+    detail = _ns(
+        "detail",
+        {"kind": "CXXRecordDecl", "id": "0xT", "name": "Tag"},
+        {"kind": "CXXRecordDecl", "id": "0xX", "name": "X", "inner": [
+            {"kind": "CXXMethodDecl", "id": "0xXp", "name": "operator+"}]},
+        _fn("0xD", "dispatch"),
+        _fn("0xOp", "operator+"),
+    )  # fmt: skip
+    return {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            _ns("lib", detail, _fn("0xG", "dispatch"), _fn("0xU", "api", {
+                "kind": "CompoundStmt", "inner": [call]}), file=PUBLIC),
+        ],
+    }  # fmt: skip
+
+
+_TAG = {"kind": "CXXTemporaryObjectExpr", "type": {"qualType": "detail::Tag"}}
+_DEPENDENT = {"kind": "DeclRefExpr", "type": {"qualType": "T"}}
+
+
+@pytest.mark.parametrize(
+    ("uses_adl", "lookups", "expected"),
+    [
+        # ordinary lookup found ::lib::dispatch; ADL adds the Tag's namespace
+        (True, [{"id": "0xG"}], {"lib::dispatch", "lib::detail::dispatch"}),
+        # no candidate recorded: the enclosing scopes are searched too
+        (True, [], {"lib::dispatch", "lib::detail::dispatch"}),
+        # a qualified call does no ADL
+        (False, [{"id": "0xG"}], {"lib::dispatch"}),
+    ],
+)
+def test_argument_dependent_lookup_runs_beside_ordinary_candidates(
+    uses_adl: bool, lookups: list[dict[str, str]], expected: set[str]
+) -> None:
+    callee = {"kind": "UnresolvedLookupExpr", "name": "dispatch",
+              "usesADL": uses_adl, "lookups": lookups}  # fmt: skip
+    call = {"kind": "CallExpr", "inner": [callee, _TAG, _DEPENDENT]}
+    reach = collect_inline_reach(_adl_tree(call), _is_public, _is_system)
+    assert set(reach.reached) == expected
+
+
+@pytest.mark.parametrize(
+    ("operands", "expected"),
+    [
+        # ``v + detail::X{}``: X is the right operand, never the receiver
+        ([_DEPENDENT, {**_TAG, "type": {"qualType": "detail::X"}}],
+         {"lib::detail::operator+"}),
+        # ``detail::X{} + v``: X's member operator is a candidate
+        ([{**_TAG, "type": {"qualType": "detail::X"}}, _DEPENDENT],
+         {"lib::detail::operator+", "lib::detail::X::operator+"}),
+    ],
+)  # fmt: skip
+def test_a_dependent_operator_takes_members_of_its_left_operand_only(
+    operands: list[dict[str, Any]], expected: set[str]
+) -> None:
+    op = {"kind": "BinaryOperator", "opcode": "+",
+          "type": {"qualType": "<dependent type>"}, "inner": operands}  # fmt: skip
+    reach = collect_inline_reach(_adl_tree(op), _is_public, _is_system)
+    assert set(reach.reached) == expected
+
+
+def test_a_variable_template_specialization_is_a_reached_declaration() -> None:
+    var = {
+        "kind": "VarTemplateDecl",
+        "id": "0xV",
+        "name": "var",
+        "inner": [
+            {"kind": "VarDecl", "id": "0xVp", "name": "var"},
+            {"kind": "VarTemplateSpecializationDecl", "id": "0xVs", "name": "var",
+             "mangledName": "_ZN3lib6detail3varIiEE"},
+        ],
+    }  # fmt: skip
+    api = _fn("0xU", "api", _body(_ref("0xVs")))
+    tree = {
+        "kind": "TranslationUnitDecl",
+        "inner": [_ns("lib", _ns("detail", var), api, file=PUBLIC)],
+    }
+    reach = collect_inline_reach(tree, _is_public, _is_system)
+    assert reach.symbols == {"_ZN3lib6detail3varIiEE": "lib::api"}
+
+
+@pytest.mark.parametrize(
+    ("called", "expected"),
+    [("0xP", {"lib::detail::f"}), ("0xS", set())],
+)
+def test_the_dependency_check_reads_the_referenced_declarations_own_header(
+    called: str, expected: set[str]
+) -> None:
+    """A dependency header declares one ``f`` first; the library's own
+    overload of the same name is still the library's."""
+    system = _ns("lib", _ns("detail", _fn("0xS", "f")), file=SYSTEM)
+    project = _ns("lib", _ns("detail", _fn("0xP", "f")), file=PRIVATE)
+    api = _ns("lib", _fn("0xU", "api", _body(_ref(called))), file=PUBLIC)
+    tree = {"kind": "TranslationUnitDecl", "inner": [system, project, api]}
+    assert set(collect_inline_reach(tree, _is_public, _is_system).reached) == expected
+
+
+@pytest.mark.parametrize(
+    ("api", "target_file", "recorded"),
+    [
+        # flat in a bare system directory: its siblings are not the library's
+        ("/usr/include/api.h", "/usr/include/other/detail.h", False),
+        ("/usr/include/api.h", "/usr/include/detail.h", False),
+        # under the library's own subdirectory there: they are
+        ("/usr/include/mylib/api.h", "/usr/include/mylib/detail.h", True),
+    ],
+)
+def test_a_bare_system_directory_is_not_the_librarys_tree(
+    api: str, target_file: str, recorded: bool
+) -> None:
+    from types import SimpleNamespace
+
+    from abicheck.extract.declaration_provenance import build_public_set
+    from abicheck.extract.header_ast_fields import _inline_reach
+
+    headers, dirs, have = build_public_set([api], [])
+    tree = {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            _ns("lib", _ns("detail", _fn("0xI", "impl")), file=target_file),
+            _ns("lib", _fn("0xU", "api", _body(_ref("0xI"))), file=api),
+        ],
+    }
+    parser = SimpleNamespace(_root=tree, _is_cxx=True, _have_public_set=have,
+                             _pub_header_segs=headers, _pub_dir_segs=dirs)  # fmt: skip
+    reach = _inline_reach(parser, "clang")
+    assert reach is not None
+    assert ("lib::detail::impl" in reach.reached) is recorded
+
+
+@pytest.mark.parametrize(
+    ("symbol", "components"),
+    [
+        ("_ZN6detail1XplB2v2Ei", ("detail", "X", "{op:pl}")),
+        ("_ZN6detail1XplB2v2B3abcEi", ("detail", "X", "{op:pl}")),
+        ("_ZN6detail1XplEi", ("detail", "X", "{op:pl}")),
+        ("_ZN6detail1XplBxEi", None),  # a malformed tag is still rejected
+        ("_ZN6detail1XplB9v2Ei", None),  # a tag longer than the name
+    ],
+)
+def test_an_abi_tag_after_an_operator_name_is_parsed(
+    symbol: str, components: tuple[str, ...] | None
+) -> None:
+    from abicheck.model.export_entity_name import entity_name_components
+
+    parsed = entity_name_components(symbol)
+    assert (parsed.components if parsed else None) == components
+
+
 # -- Policy: admission and the coverage note ----------------------------------
 
 _OPS_APPLY = "_ZN3lib6detail3opsIiE5applyEii"  # lib::detail::ops<int>::apply(int, int)
@@ -622,6 +819,31 @@ def test_every_exported_instantiation_of_a_reached_family_is_admitted() -> None:
     # Not collected or empty: nothing is admitted.
     assert inline_reached_exports(_snapshot(None, *exports)) == {}
     assert inline_reached_exports(_snapshot(InlineReach(), *exports)) == {}
+
+
+@pytest.mark.parametrize(
+    "recorded",
+    [
+        _F_INT,
+        # Clang spells a Mach-O linkage name with the platform's extra
+        # leading underscore, which the export names have dropped.
+        "_" + _F_INT,
+    ],
+)
+def test_a_recorded_linkage_name_admits_only_that_export(recorded: str) -> None:
+    from abicheck.policy.inline_reach_exports import inline_reached_exports
+
+    reach = InlineReach(symbols={recorded: "lib::api"})
+    exports = (_F_INT, _F_DOUBLE, _PLAIN)
+    assert inline_reached_exports(_snapshot(reach, *exports)) == {_F_INT: "lib::api"}
+
+
+def test_a_reached_operator_family_admits_its_abi_tagged_export() -> None:
+    from abicheck.policy.inline_reach_exports import inline_reached_exports
+
+    tagged = "_ZN3lib6detail1XplB2v2Ei"  # lib::detail::X::operator+[abi:v2](int)
+    reach = InlineReach({"lib::detail::X::operator+": "lib::add"})
+    assert inline_reached_exports(_snapshot(reach, tagged)) == {tagged: "lib::add"}
 
 
 def test_reached_exports_join_the_public_surface_only_with_header_provenance() -> None:
