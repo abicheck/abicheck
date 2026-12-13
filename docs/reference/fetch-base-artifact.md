@@ -28,7 +28,8 @@ It reuses `fetch-main-snapshot`'s two decisions unchanged:
 - **Base commit.** The first parent of the PR merge commit (`mode:
   merge-commit`, the default for `pull_request`); the unique merge-base with
   the base branch for a head checkout (`mode: head`); `base_sha` for a
-  merge-queue entry. Never a nearby commit.
+  merge-queue entry; or the commit the caller passes as `base-sha` (push,
+  `workflow_dispatch`). Never a nearby commit.
 - **Provenance.** The artifact must have exactly `artifact-name`, and the run
   that uploaded it must be a run of `workflow` in this repository, triggered
   by `push`, `workflow_dispatch` or `schedule` (never `pull_request`), on
@@ -37,7 +38,9 @@ It reuses `fetch-main-snapshot`'s two decisions unchanged:
 
 Unlike a snapshot, the artifact is accepted while its producer run is still
 in progress: a build job typically uploads the package before the test jobs
-start. A run that has *finished* must have succeeded.
+start. By default a run that has *finished* must have succeeded; set
+`publisher-jobs` to judge only the jobs that build and upload the package
+(see [Publisher jobs](#publisher-jobs)).
 
 ```yaml
 - uses: actions/checkout@v6
@@ -56,6 +59,74 @@ start. A run that has *finished* must have succeeded.
 
 The job needs `permissions: actions: read`.
 
+### Push and `workflow_dispatch`
+
+A push checkout has one parent and no PR merge commit, so `mode: auto`
+reports `base_unknown`. Pass the base the workflow already knows:
+
+```yaml
+- uses: actions/checkout@v6
+  with:
+    fetch-depth: 2
+- id: base-sha
+  if: github.event_name != 'pull_request'
+  env:
+    GH_TOKEN: ${{ github.token }}
+    DEFAULT: ${{ github.event.repository.default_branch }}
+    BEFORE: ${{ github.event.before }}
+  run: |
+    if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+      sha=$BEFORE                                   # the branch before the push
+    elif [[ "$GITHUB_REF" == "refs/heads/$DEFAULT" ]]; then
+      sha=$(git rev-parse HEAD^)                    # manual run on main
+    else
+      sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/$DEFAULT" --jq .commit.sha)
+    fi
+    echo "sha=$sha" >> "$GITHUB_OUTPUT"
+- id: base
+  uses: abicheck/abicheck/actions/fetch-base-artifact@v1
+  with:
+    workflow: build.yml
+    artifact-name: svs-linux-x86_64
+    base-sha: ${{ steps.base-sha.outputs.sha }}     # empty on pull_request
+```
+
+`base-sha` must be a full 40- or 64-character lowercase hex SHA; a ref name,
+an abbreviation or `HEAD^` fails the step with an error rather than being
+resolved, so a wrong value never silently becomes the branch tip. The
+all-zero `github.event.before` of a branch-creating push is `base_unknown`.
+`base-sha` needs `mode: auto`; the branch check still applies (`branch`
+defaults to the default branch when there is no PR).
+
+### Publisher jobs
+
+The Actions artifact API links an artifact to its workflow **run** only:
+`workflow_run` carries the run id, `head_sha`, `head_branch` and repository
+ids, but no attempt and no job. With `publisher-jobs` the Action therefore
+reads each candidate run's jobs from its latest attempt
+(`GET /actions/runs/{id}/jobs?filter=latest`, which also lists jobs carried
+over from an earlier attempt by "re-run failed jobs") and uses the artifact
+when every named job concluded `success`, whatever the run concluded:
+
+| Named jobs (latest attempt) | Outcome |
+|---|---|
+| all `success` (another job failed, or still runs) | `resolved` |
+| one `failure`, `cancelled` or `skipped` | `base_failed` |
+| one missing from a finished run | `base_failed` |
+| one queued, running, or not started while the run runs | `base_pending` (waits up to `wait-timeout`) |
+| job list lookup failed | `lookup_failed` |
+
+Repository, workflow, event, branch and head-SHA checks are unchanged, so a
+same-named artifact of another commit or workflow is still
+`untrusted_source`. Names are matched exactly as the jobs API reports them;
+a matrix job's name includes its matrix values, e.g.
+`Build and unit tests for C++ runtime bindings (with static library)`.
+
+```yaml
+    publisher-jobs: |
+      Build and unit tests for C++ runtime bindings (with static library)
+```
+
 ## Inputs
 
 | Input | Default | Meaning |
@@ -65,6 +136,8 @@ The job needs `permissions: actions: read`.
 | `destination` | `$RUNNER_TEMP/abicheck-base-artifact` | The artifact is unpacked into a new subdirectory here. |
 | `wait-timeout` | `1800` | Seconds to wait while the producer run is queued or running without the artifact (`base_pending`). |
 | `mode` | `auto` | `merge-commit`, `head`, or `merge-group` (`auto` picks `merge-group` on `merge_group` events). |
+| `base-sha` | empty | Exact base commit for push / `workflow_dispatch`; full SHA only. |
+| `publisher-jobs` | empty | Newline-separated producer job names whose success makes the artifact usable instead of the run's conclusion. |
 | `branch` | PR base branch | Branch the producer must have run on. |
 | `github-token` | `github.token` | Needs `actions: read`. |
 
@@ -77,9 +150,9 @@ outcome, or why the base is unavailable.
 | `outcome` | Meaning |
 |---|---|
 | `resolved` | The artifact was downloaded and unpacked. |
-| `base_unknown` / `base_ambiguous` | No exact base could be chosen from the checkout (shallow history, not a merge commit, several merge-bases). |
+| `base_unknown` / `base_ambiguous` | No exact base could be chosen from the checkout (shallow history, not a merge commit and no `base-sha`, several merge-bases, all-zero `base-sha`). |
 | `base_pending` | The producer run for the base has not uploaded the artifact yet and `wait-timeout` ran out: still waiting for publication. |
-| `base_failed` | The producer run finished without success and no usable artifact. |
+| `base_failed` | The producer run finished without success and no usable artifact (with `publisher-jobs`: a named job failed or is missing). |
 | `base_not_snapshotted` | The producer workflow never ran for the base. |
 | `snapshot_missing` | The producer run succeeded but lists no such artifact (expired, deleted, or never uploaded). |
 | `base_expired` | The artifact exists but has expired. |

@@ -26,13 +26,18 @@ names the artifact and states every reason the base is unavailable.
 
 from __future__ import annotations
 
-from .main_snapshot import DeltaOutcome
+import re
+
+from .main_snapshot import BaseSelection, DeltaOutcome
 
 __all__ = [
     "DOWNLOAD_FAILED",
     "artifact_outcome_message",
+    "select_explicit_base",
     "validate_artifact_name",
 ]
+
+_FULL_SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 
 #: The artifact was found and trusted, but downloading or unpacking it
 #: failed. Decided by the Action's shell after the lookup, so it is not a
@@ -44,7 +49,8 @@ _MESSAGES: dict[str, str] = {
     DeltaOutcome.BASE_UNKNOWN: (
         "Base artifact unavailable: the base commit could not be determined from "
         "this checkout. Check out the pull request merge commit with "
-        "`fetch-depth: 2` (or `0` with mode: head)."
+        "`fetch-depth: 2` (or `0` with mode: head), or pass `base-sha` "
+        "(e.g. `github.event.before` on push)."
     ),
     DeltaOutcome.BASE_AMBIGUOUS: (
         "Base artifact unavailable: this branch has several merge-bases with "
@@ -118,3 +124,32 @@ def validate_artifact_name(name: str) -> str:
             + " ".join(sorted(repr(ch) for ch in bad))
         )
     return name
+
+
+def select_explicit_base(sha: str) -> BaseSelection:
+    """The base the caller named with the ``base-sha`` input.
+
+    Used on events whose checkout has no PR merge commit (``push``,
+    ``workflow_dispatch``): the workflow knows the base by its own rule
+    (``github.event.before``, ``HEAD^``, the default branch's tip) and
+    passes the exact commit. Only a full lowercase SHA-1 or SHA-256 hex
+    name is accepted -- an abbreviation, a ref name or ``HEAD^`` is refused
+    with :class:`ValueError` rather than resolved, because resolving a name
+    here would be exactly the "nearby commit" substitution the exact-base
+    rule forbids. The all-zero SHA (``github.event.before`` of a push that
+    created the branch) names no commit and is ``base_unknown``.
+    """
+    value = sha.strip()
+    if not _FULL_SHA.fullmatch(value):
+        raise ValueError(
+            f"base-sha {sha!r} is not a full commit SHA (40 or 64 lowercase hex "
+            "characters); pass the exact commit, not a ref, an abbreviation or "
+            "an expression such as HEAD^"
+        )
+    if not value.strip("0"):
+        return BaseSelection(
+            DeltaOutcome.BASE_UNKNOWN,
+            rule="explicit",
+            message="base-sha is the all-zero SHA (the push created the branch, so it has no previous commit)",
+        )
+    return BaseSelection(DeltaOutcome.RESOLVED, value, "explicit")

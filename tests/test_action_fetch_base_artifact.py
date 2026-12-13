@@ -68,6 +68,7 @@ def _stub(bin_dir: Path, data: Path) -> None:
         '  */actions/artifacts/*/zip) [[ -f "$D/artifact.zip" ]] || { echo "HTTP 410" >&2; exit 1; }; cat "$D/artifact.zip"; exit 0 ;;\n'
         '  */actions/artifacts) n=$(cat "$D/polls" 2>/dev/null || echo 0); echo $((n+1)) > "$D/polls";\n'
         '     if [[ -f "$D/$n.artifacts.json" ]]; then cat "$D/$n.artifacts.json"; else cat "$D/artifacts.json"; fi; exit 0 ;;\n'
+        '  */runs/*/jobs) id=${a%/jobs}; id=${id##*/}; [[ -f "$D/jobs-$id.json" ]] || { echo "HTTP 404" >&2; exit 1; }; cat "$D/jobs-$id.json"; exit 0 ;;\n'
         '  */runs) n=$(( $(cat "$D/polls") - 1 ));\n'
         '     if [[ -f "$D/$n.runs.json" ]]; then cat "$D/$n.runs.json"; else cat "$D/runs.json"; fi; exit 0 ;;\n'
         "esac; done\n"
@@ -88,6 +89,11 @@ def _fetch(
     fail_lookup: bool = False,
     polls: list[tuple[list[Any], list[Any]]] = (),  # type: ignore[assignment]
     wait: int = 0,
+    event: str = "pull_request",
+    base_sha: str = "",
+    publisher_jobs: str = "",
+    jobs: dict[int, list[Any]] | None = None,
+    expect_ok: bool = True,
 ) -> dict[str, str]:
     require_bash()
     data = tmp_path / "data"
@@ -99,6 +105,8 @@ def _fetch(
         (data / f"{i}.runs.json").write_text(json.dumps(rns))
     if fail_lookup:
         (data / "fail-lookup").write_text("")
+    for run_id, rows in (jobs or {}).items():
+        (data / f"jobs-{run_id}.json").write_text(json.dumps(rows))
     if download:
         with zipfile.ZipFile(data / "artifact.zip", "w") as zf:
             zf.writestr("svs-1.0.tar.gz", "tarball")
@@ -113,7 +121,9 @@ def _fetch(
             ),
             "GITHUB_OUTPUT": str(out),
             "REPO": "o/r",
-            "EVENT_NAME": "pull_request",
+            "EVENT_NAME": event,
+            "INPUT_BASE_SHA": base_sha,
+            "INPUT_PUBLISHER_JOBS": publisher_jobs,
             "INPUT_WORKFLOW": _WF,
             "INPUT_ARTIFACT_NAME": _NAME,
             "INPUT_MODE": mode,
@@ -131,6 +141,9 @@ def _fetch(
         text=True,
         check=False,
     )
+    if not expect_ok:
+        assert result.returncode != 0, result.stdout
+        return {"stdout": result.stdout, "stderr": result.stderr}
     assert result.returncode == 0, result.stderr
     fields: dict[str, str] = {}
     for line in out.read_text(encoding="utf-8").splitlines():
