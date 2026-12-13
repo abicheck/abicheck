@@ -80,7 +80,7 @@ ELF_TLS_ALIAS_GROUPS: ExtensionFact[tuple[tuple[str, ...], ...]] = ExtensionFact
 
 
 _AliasGroups = tuple[tuple[str, ...], ...]
-_ELF_STORAGE_ALIAS_FACTS = (
+ELF_STORAGE_ALIAS_FACTS = (
     ("object_alias_groups", ELF_OBJECT_ALIAS_GROUPS),
     ("tls_alias_groups", ELF_TLS_ALIAS_GROUPS),
     ("weak_object_alias_groups", ELF_WEAK_OBJECT_ALIAS_GROUPS),
@@ -93,7 +93,7 @@ def sync_elf_storage_alias_facts(
     write: Callable[[ExtensionFact[_AliasGroups], _AliasGroups], None],
     drop: Callable[[ExtensionFact[_AliasGroups]], None],
 ) -> None:
-    for attr, descriptor in _ELF_STORAGE_ALIAS_FACTS:
+    for attr, descriptor in ELF_STORAGE_ALIAS_FACTS:
         if (groups := getattr(elf, attr)) is None:
             drop(descriptor)
         else:
@@ -103,7 +103,7 @@ def sync_elf_storage_alias_facts(
 def apply_elf_storage_alias_facts(
     elf: ElfMetadata, read: Callable[[ExtensionFact[_AliasGroups]], Fact[_AliasGroups]]
 ) -> None:
-    for attr, descriptor in _ELF_STORAGE_ALIAS_FACTS:
+    for attr, descriptor in ELF_STORAGE_ALIAS_FACTS:
         aliases = read(descriptor)
         if aliases.status is FactStatus.PRESENT:
             setattr(elf, attr, aliases.value)

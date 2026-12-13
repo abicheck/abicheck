@@ -399,11 +399,20 @@ def scan_model_dataclasses(
     non-recursive scan would silently miss a dataclass declared there;
     Codex review).
     """
+    from abicheck.storage.elf_object_alias_fact import ELF_STORAGE_ALIAS_FACTS
     from abicheck.storage.extension_facts import _HEADER_TABLES, EXTENSION_FACTS
 
-    # Registered header tables already persist typed availability. Save and
-    # load share these exact bindings, so an unbound sibling is still checked.
-    bound_tables = {("AbiSnapshot", attr) for attr, codec in _HEADER_TABLES if codec in EXTENSION_FACTS}
+    # These extension facts declare typed availability and share each binding
+    # between save and load. The gate still checks unbound model fields.
+    bound_tables = {
+        (owner, attr)
+        for owner, bindings in (
+            ("AbiSnapshot", _HEADER_TABLES),
+            ("ElfMetadata", ELF_STORAGE_ALIAS_FACTS),
+        )
+        for attr, codec in bindings
+        if codec in EXTENSION_FACTS
+    }
     found: dict[tuple[str, str], tuple[str, int]] = {}
     for path in sorted(model_dir.glob("**/*.py")):
         rel = _rel(path)
@@ -437,7 +446,10 @@ def scan_model_dataclasses(
                 field_name = stmt.target.id
                 if field_name.endswith("_fact"):
                     continue
-                if (owner, field_name) in bound_tables or f"{field_name}_fact" in field_names:
+                if (
+                    owner,
+                    field_name,
+                ) in bound_tables or f"{field_name}_fact" in field_names:
                     continue  # already converted
                 annotation = _annotation_text(stmt)
                 if not _is_optional_annotation(annotation):
@@ -611,7 +623,11 @@ _OWNER_FACT_KEY_TUPLES: dict[str, str] = {
 #: Side-table facts are persisted outside per-entity dicts. Each entry names
 #: its codec, fact attribute, and model owners.
 _SIDE_TABLE_CODECS: tuple[tuple[Path, str, tuple[str, ...]], ...] = (
-    (PKG / "storage" / "extraction_scope_codec.py", "ownership_fact", ("Function", "Variable", "RecordType", "EnumType")),
+    (
+        PKG / "storage" / "extraction_scope_codec.py",
+        "ownership_fact",
+        ("Function", "Variable", "RecordType", "EnumType"),
+    ),
     # ADR-062 D19: the functions whose noexcept was not observed, as one extension fact.
     (PKG / "storage" / "extension_facts.py", "is_noexcept_fact", ("Function",)),
 )
@@ -723,7 +739,11 @@ def _decode_wired_fact_attrs() -> set[tuple[str, str]]:
     any owner.
     """
     wired: set[tuple[str, str]] = set()
-    for path in (*sorted(_FACT_CODEC_PATH.parent.glob("fact_codec*.py")), _SERIALIZATION_PATH, _SNAPSHOT_PLATFORM_BLOCKS_PATH):
+    for path in (
+        *sorted(_FACT_CODEC_PATH.parent.glob("fact_codec*.py")),
+        _SERIALIZATION_PATH,
+        _SNAPSHOT_PLATFORM_BLOCKS_PATH,
+    ):
         source = _read(path)
         if not source:
             continue
