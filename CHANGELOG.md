@@ -80,7 +80,9 @@ They are consolidated into a concise release summary when a version ships.
   missing compiler.
 - New `actions/fetch-base-artifact` downloads the base branch's CI artifact
   for the exact base commit (`base-sha`, `publisher-jobs`,
-  `publisher-step`).
+  `publisher-step`). When the base commit has no snapshot, it and
+  `fetch-main-snapshot` report `base_not_snapshotted` instead of
+  `untrusted_source` for a same-named artifact from another commit.
 
 ### Performance
 
