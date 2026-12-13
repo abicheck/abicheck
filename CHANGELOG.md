@@ -22,8 +22,85 @@ They are consolidated into a concise release summary when a version ships.
 
 <!-- scriv-insert-here -->
 
+<a id='changelog-0.10.0'></a>
+## [0.10.0]
+
+### Witnessed compatibility knowledge (ADR-098)
+
+- `compare` links findings to witnessed causes from a new knowledge pack:
+  compiler and build-option rules (`-fno-rtti`, plain `char` signedness,
+  `-fabi-version`, hidden visibility, libstdc++ dual ABI and others),
+  witnessed on gcc 10.5–14.2 and clang 14–19 and applied to Intel icx.
+  Reports show predictions against observations, blind spots, and a
+  `toolchain_scope` of `witnessed`, `extrapolated` or `out_of_scope`.
+  Predictions also fire from DWARF producer strings, without build data.
+- Probable causes name RTTI loss, exports no public header declares, and
+  bulk export loss from `-fvisibility=hidden` builds, with the remedy.
+- Single-build audits lint hazardous build options.
+
+### Surface accounting and reporting
+
+- `compare` reports `export_resolution` (report schema 7.12): each side's
+  exports split into in-contract, internal and unresolved, plus the
+  informational `unresolved_export_ratio_increased` finding.
+- An opt-in report lists surface changes that no finding explains
+  (ADR-096, `assurance.unclassified_surface`).
+- Package and release JSON reports carry `contract_unresolved`, and
+  `.abicheck.yml` accepts `contract: {unresolved: warn}`.
+- Breaking summaries separate removed exports from the findings that
+  explain them.
+
+### New platforms and languages
+
+- GNU Fortran: module imports, derived-type components, formal arguments,
+  callback interfaces, result types and generics; Intel Fortran v13 module
+  imports.
+- SYCL / OpenCL: kernel argument widths in Intel GPU and CPU AOT images,
+  standalone SPIR-V modules, sub-group widths, local memory, device-image
+  properties, and embedded SPIR-V inventory in ELF snapshots.
+- Standalone LLVM bitcode, regular ELF static archives and COFF archives.
+
+### Header analysis (L2)
+
+- Much broader C++ coverage through CastXML and Clang: callable aliases and
+  calling conventions, explicit-object lambdas, fold constraints, concepts,
+  defaulted comparisons, `using enum`, C++26 pack indexing, access widening,
+  `param_default_value_added`, `typedef_added`, and
+  `FIELD_POINTEE_QUALIFIER_CHANGED`.
+- Native CastXML ABI data supplies record data size, copyability, template
+  specializations, deduction guides and evaluated constants.
+- Header facts are observed once and bound to each binary's exports
+  (ADR-097), so releases reuse header observations.
+
+### Release and CI workflows
+
+- `abicheck project capture-baselines`, `prepare-frontends` and
+  `pack-baselines` support a mixed-toolchain client matrix against one SDK;
+  `compare-clients` accepts `--allow-breaking` and fails early on a
+  missing compiler.
+- New `actions/fetch-base-artifact` downloads the base branch's CI artifact
+  for the exact base commit (`base-sha`, `publisher-jobs`,
+  `publisher-step`).
+
+### Performance
+
+- Faster cold dumps, baseline loading and SDK comparisons: shared header
+  observations, bulk ELF table decoding, one `c++filt` per run, and zstd
+  level 11 for snapshots (`ABICHECK_SNAPSHOT_ZSTD_LEVEL`).
+
+### Fixes
+
+- Many detection fixes across ELF, DWARF, RTTI, thunks, PE/MinGW exports,
+  enum changes and source replay. Commit history has the full list.
+
+### Upgrading
+
+- Update the package and GitHub Action pins together after `v0.10.0` is
+  published. The compare report schema moves from 7.9 to 7.15, so check
+  report consumers. Review CI policy for the new informational findings.
+
 <a id='changelog-0.9.0'></a>
-## [0.9.0]
+## [0.9.0] — 2026-11-26
 
 ### Header analysis and public ABI
 
