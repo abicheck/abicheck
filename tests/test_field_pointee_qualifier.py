@@ -227,6 +227,15 @@ def test_finding_id_is_stable_across_backend_spellings() -> None:
     assert castxml == clang
 
 
+@pytest.mark.parametrize("new", ["volatile const char *", "const volatile char *"])
+def test_finding_id_ignores_overlapping_spellings(new: str) -> None:
+    """The new canonical form can contain the old side's raw spelling
+    (``const char *`` inside ``volatile const char *``); the description is
+    rewritten in one pass, so the id does not depend on the old spelling."""
+    ids = {tuple(_finding_ids(old, new)) for old in ("const char *", "char const *")}
+    assert len(ids) == 1
+
+
 def test_finding_id_keeps_field_and_direction_distinct() -> None:
     gained = _finding_ids("char *", "const char *")
     assert gained != _finding_ids("const char *", "char *")

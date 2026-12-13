@@ -203,3 +203,20 @@ def test_c_callable_grouped_array_loss_breaks_callers() -> None:
     so a C caller binding the result to the old type breaks."""
     kinds = _kinds("const char (*)[2]", "char (*)[2]", mangled="get_name")
     assert kinds & {_ADDED, _REMOVED, _CHANGED} == {_CHANGED}
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "want"),
+    [
+        # const on the intervening pointer, not the array element: C converts
+        # char (**)[2] -> char (* const *)[2] (C11 6.5.16.1).
+        ("char (* const *)[2]", "char (**)[2]", _REMOVED),
+        # const on the array element: no conversion in C17 (6.7.3p10).
+        ("const char (**)[2]", "char (**)[2]", _CHANGED),
+    ],
+)
+def test_c_callable_grouped_array_rule_targets_the_element(
+    old: str, new: str, want: ChangeKind
+) -> None:
+    kinds = _kinds(old, new, mangled="get_name")
+    assert kinds & {_ADDED, _REMOVED, _CHANGED} == {want}

@@ -139,9 +139,16 @@ _PARAM_POINTEE = {
             "char (*)[2]",
             ChangeKind.PARAM_POINTEE_QUALIFIER_CHANGED,
         ),
+        # A reference to an array (C++ only) binds the more-qualified array
+        # directly: gaining a qualifier widens, losing one breaks.
         (
             "int (&)[4]",
             "volatile int (&)[4]",
+            ChangeKind.PARAM_POINTEE_QUALIFIER_ADDED,
+        ),
+        (
+            "volatile int (&)[4]",
+            "int (&)[4]",
             ChangeKind.PARAM_POINTEE_QUALIFIER_CHANGED,
         ),
         # Negative controls: top-level const, different element type or bound.

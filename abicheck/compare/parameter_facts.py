@@ -393,10 +393,11 @@ def pointee_qualifier_changes(
             continue
         # C before C23 has no qualification conversion to a pointer to an
         # array of more-qualified elements (C17 6.7.3p10), so a gained
-        # qualifier there breaks direct C callers.
+        # element qualifier there breaks direct C callers. A reference to an
+        # array is C++ only and binds the more-qualified array directly.
         widening_only = (
             not delta.removed
-            and not grouped_array_declarator(t_new)
+            and not _gains_array_element_qualifier(t_new, delta.added)
             and not delta.loses_rvalue_binding
             and (delta.levels == 1 or pair is not None)
             and (
@@ -504,6 +505,18 @@ def _pointee_qualifier_delta(
     )
 
 
+def _gains_array_element_qualifier(
+    spelling: str, added: frozenset[tuple[str, int]] | set[tuple[str, int]]
+) -> bool:
+    """Whether *added* qualifies the element of a pointer-to-array
+    *spelling* (level 0), which C17 6.7.3p10 gives no conversion for."""
+    return (
+        grouped_array_declarator(spelling)
+        and "&" not in spelling
+        and any(level == 0 for _, level in added)
+    )
+
+
 def _qualification_converts(
     src: str | None, dst: str | None, *, c_rule: bool = False
 ) -> bool:
@@ -525,9 +538,12 @@ def _qualification_converts(
         return False
     depth = d[1]
     if c_rule:
-        if grouped_array_declarator(src) or grouped_array_declarator(dst):
+        added = d[0] - s[0]
+        if (grouped_array_declarator(src) or grouped_array_declarator(dst)) and any(
+            level == 0 for _, level in added
+        ):
             return False  # C17 6.7.3p10: no array-element qualification conversion
-        return all(level == depth - 1 for _, level in d[0] - s[0])
+        return all(level == depth - 1 for _, level in added)
     return all(
         ("const", above) in d[0]
         for _, level in d[0] - s[0]
