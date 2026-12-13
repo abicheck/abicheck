@@ -163,6 +163,9 @@
         },
         {
           "family": "clang"
+        },
+        {
+          "family": "icx"
         }
       ],
       "platform": [
@@ -506,6 +509,9 @@
         },
         {
           "family": "clang"
+        },
+        {
+          "family": "icx"
         }
       ],
       "platform": [
@@ -550,6 +556,9 @@
         },
         {
           "family": "clang"
+        },
+        {
+          "family": "icx"
         }
       ],
       "platform": [
@@ -860,5 +869,52 @@
       ]
     },
     "remedy": "Keep libstdc++ containers out of public records (use a pimpl or an opaque handle), or ship and consume only builds without _GLIBCXX_DEBUG."
+  },
+  {
+    "id": "symbols.undeclared-exports.removed",
+    "trigger": {
+      "finding_signature": {
+        "shape": "undeclared_exports_removed"
+      }
+    },
+    "conditions": {
+      "compiler": [
+        {
+          "family": "gcc"
+        },
+        {
+          "family": "clang"
+        },
+        {
+          "family": "icx"
+        }
+      ],
+      "platform": [
+        "elf"
+      ]
+    },
+    "predicts": [
+      "FUNC_REMOVED_ELF_ONLY",
+      "VAR_REMOVED_ELF_ONLY"
+    ],
+    "observable_at": [
+      "{B,H}"
+    ],
+    "oracle": {
+      "consumer_outcome": "none",
+      "witnesses": [
+        {
+          "receipt": "knowledge",
+          "family": "gcc",
+          "probe": "hide-undeclared-exports"
+        },
+        {
+          "receipt": "knowledge",
+          "family": "clang",
+          "probe": "hide-undeclared-exports"
+        }
+      ]
+    },
+    "remedy": "No public header declares these exports, and compiler-emitted class artifacts (vtables, typeinfo, constructors) are not counted here. The witness consumer, built from the header alone, kept loading after such an export was hidden. Usual causes: -fvisibility=hidden, a linker version script, or -Wl,--exclude-libs for a statically linked dependency. A consumer still breaks if it reached these symbols through inline or template code in the headers (including implicit template instantiations), dlsym(), or private declarations; check those, or keep the symbols exported for one more release."
   }
 ]
