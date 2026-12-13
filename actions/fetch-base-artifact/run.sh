@@ -17,9 +17,18 @@ BRANCH="${INPUT_BRANCH:-main}"
 WORKFLOW="$(basename "${INPUT_WORKFLOW:?workflow is required}")"
 NAME="${INPUT_ARTIFACT_NAME:?artifact-name is required}"
 POLL="${ABICHECK_POLL_SECONDS:-30}"
+PUBLISHER=()  # one --publisher-job per non-empty line of publisher-jobs
+while IFS= read -r job; do
+  job="${job#"${job%%[![:space:]]*}"}"; job="${job%"${job##*[![:space:]]}"}"
+  [[ -z "$job" ]] || PUBLISHER+=(--publisher-job "$job")
+done <<< "${INPUT_PUBLISHER_JOBS:-}"
 
 MODE="${INPUT_MODE:-auto}"
-if [[ "$MODE" == auto ]]; then
+EXPLICIT_BASE="${INPUT_BASE_SHA:-}"
+if [[ -n "$EXPLICIT_BASE" ]]; then
+  [[ "$MODE" == auto ]] || _fail "base-sha names the base itself; leave mode at auto (got '$MODE')."
+  MODE=explicit
+elif [[ "$MODE" == auto ]]; then
   if [[ "${EVENT_NAME:-}" == merge_group ]]; then MODE=merge-group; else MODE=merge-commit; fi
 fi
 PARENTS="" MERGE_BASES=""
@@ -35,7 +44,7 @@ case "$MODE" in
       || REF="$BRANCH"
     MERGE_BASES=$(git merge-base --all "$REF" HEAD 2>/dev/null | tr '\n' ' ' || true)
     ;;
-  merge-group) ;;
+  merge-group|explicit) ;;
   *) _fail "mode must be auto, merge-commit, head or merge-group (got '$MODE')." ;;
 esac
 
@@ -46,10 +55,15 @@ _finish() {
 }
 
 rc=0
+explicit=()
+[[ "$MODE" != explicit ]] || explicit=(--base-sha "$EXPLICIT_BASE")
 "${CLI[@]}" select-base --mode "$MODE" --head-parents "$PARENTS" \
   --merge-bases "$MERGE_BASES" --merge-group-base "${MERGE_GROUP_BASE:-}" \
-  --branch "$BRANCH" --github-output "$WORK/base.out" || rc=$?
-[[ "$rc" == 0 || "$rc" == 3 ]] || _fail "select-base failed with exit $rc."
+  ${explicit[@]+"${explicit[@]}"} --branch "$BRANCH" --github-output "$WORK/base.out" \
+  2>"$WORK/select.err" || rc=$?
+cat "$WORK/select.err" >&2
+[[ "$rc" == 0 || "$rc" == 3 ]] \
+  || _fail "$(grep -m1 '^Error: ' "$WORK/select.err" | cut -d' ' -f2- || true) (select-base exit $rc)"
 BASE=$(_field base-sha "$WORK/base.out")
 echo "base-sha=$BASE" >> "$GITHUB_OUTPUT"
 if [[ "$rc" != 0 ]]; then
@@ -72,15 +86,38 @@ _lookup() {  # $1 = endpoint, $2 = jq path, $3 = output; paginated, flattened
 deadline=$(( $(date +%s) + ${INPUT_WAIT_TIMEOUT:-0} ))
 while :; do
   lookup=()
-  _lookup "repos/$REPO/actions/artifacts" '.artifacts' "$WORK/artifacts.json" \
-    -f "name=$NAME" || lookup=(--lookup-failed)
+  # Runs, then jobs, then artifacts: a job read as finished uploaded before
+  # the artifact list is read, so that list is never older than the jobs.
   _lookup "repos/$REPO/actions/workflows/$WORKFLOW/runs" '.workflow_runs' "$WORK/runs.json" \
     -f "head_sha=$BASE" || lookup=(--lookup-failed)
+  jobs_args=()
+  if [[ ${#PUBLISHER[@]} -gt 0 ]]; then
+    # The artifact API links an artifact to its run only, so the publisher
+    # jobs' conclusions come from each candidate run's latest attempt.
+    rm -rf "$WORK/jobs"; mkdir -p "$WORK/jobs"
+    for id in $(python -I -c 'import json,sys
+for r in json.load(open(sys.argv[1])): print(int(r["id"]))' "$WORK/runs.json" 2>/dev/null); do
+      _lookup "repos/$REPO/actions/runs/$id/jobs" '.jobs' "$WORK/jobs/$id.json" \
+        -f filter=latest || lookup=(--lookup-failed)
+    done
+    jobs_args=(${PUBLISHER[@]+"${PUBLISHER[@]}"} --jobs-dir "$WORK/jobs")
+  fi
+  _lookup "repos/$REPO/actions/artifacts" '.artifacts' "$WORK/artifacts.json" \
+    -f "name=$NAME" || lookup=(--lookup-failed)
+  # An artifact built from the base by a run the runs list did not show yet
+  # (it started after that lookup) is not judged against stale run facts:
+  # poll again while the wait is open.
+  if [[ ${#lookup[@]} -eq 0 && $(date +%s) -lt $deadline ]] \
+     && "${CLI[@]}" unseen-producer-runs "$WORK/artifacts.json" "$WORK/runs.json" \
+          --base-sha "$BASE" >/dev/null; then
+    echo "an artifact for $BASE names a $WORKFLOW run not listed yet; waiting"; sleep "$POLL"; continue
+  fi
   : > "$WORK/resolve.out"
   rc=0
   "${CLI[@]}" resolve-base-artifact "$WORK/artifacts.json" "$WORK/runs.json" \
     --repository "$REPO" --workflow ".github/workflows/$WORKFLOW" --branch "$BRANCH" \
     --base-sha "$BASE" --artifact-name "$NAME" ${lookup[@]+"${lookup[@]}"} \
+    ${jobs_args[@]+"${jobs_args[@]}"} \
     --github-output "$WORK/resolve.out" || rc=$?
   [[ "$rc" == 0 || "$rc" == 3 ]] || _fail "resolve-base-artifact failed with exit $rc."
   OUTCOME=$(_field outcome "$WORK/resolve.out")

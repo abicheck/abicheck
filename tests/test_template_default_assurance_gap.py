@@ -443,3 +443,69 @@ def test_alias_variable_templates_without_defaults_name_no_gap(
     )
     assert report["verdict"] == "NO_CHANGE"
     assert _gap_notes(report) == []
+
+
+# --------------------------------------------------------------------------
+# Declaration-only class templates (the SVS runtime shape:
+# ``template <typename T> struct Unspecified;`` completed only by explicit
+# specializations). Its parameter list -- and any default on it -- is spelled
+# in the declaration, so it records defaults like a defined pattern.
+# --------------------------------------------------------------------------
+
+_DECL_ONLY = (
+    "template <class T> struct Traits;\n"
+    "template <> struct Traits<int> { static constexpr int value = 1; };\n"
+    "int use();"
+)
+_DECL_ONLY_DEFAULT = "template <class T, class U = {u}> struct Traits;\nint use();"
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_declaration_only_template_names_no_gap(tmp_path: Path, backend: str) -> None:
+    _require(backend)
+    report = _compare(tmp_path, backend, _DECL_ONLY, _DECL_ONLY)
+    assert report["verdict"] == "NO_CHANGE"
+    assert _gap_notes(report) == []
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize(
+    ("old_u", "new_u", "reported"),
+    [("int", "long", True), ("int", "int", False), ("long", "short", True)],
+)
+def test_declaration_only_template_default_change_is_assessed(
+    tmp_path: Path, backend: str, old_u: str, new_u: str, reported: bool
+) -> None:
+    _require(backend)
+    report = _compare(
+        tmp_path,
+        backend,
+        _DECL_ONLY_DEFAULT.format(u=old_u),
+        _DECL_ONLY_DEFAULT.format(u=new_u),
+    )
+    kinds = {c["kind"] for c in report["changes"]}
+    assert ("template_param_default_changed" in kinds) is reported, sorted(kinds)
+    assert _gap_notes(report) == []
+
+
+def test_unrecorded_class_patterns_are_named() -> None:
+    from abicheck.model import RecordType
+
+    snap = _snap()
+    names = [f"ns::T{i}" for i in range(7)]
+    snap.declarations.types.extend(
+        RecordType(
+            name=n.split("::")[-1],
+            kind="struct",
+            qualified_name=n,
+            is_template_pattern=True,
+        )
+        for n in [*names, names[0]]  # a redeclaration names it once
+    )
+    _, notes = template_default_gap(snap, _snap())
+    (note,) = [n for n in notes if "class template" in n]
+    assert "7 class template pattern(s) in the old snapshot" in note
+    assert all(f"`{n}`" in note for n in names[:5])
+    assert "`ns::T5`" not in note and "and 2 more" in note

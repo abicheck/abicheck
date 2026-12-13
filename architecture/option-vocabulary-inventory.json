@@ -3987,6 +3987,22 @@
    "default": "auto"
   },
   {
+   "id": "actions/fetch-base-artifact:base-sha",
+   "action": "actions/fetch-base-artifact",
+   "input": "base-sha",
+   "status": "live",
+   "required": false,
+   "default": ""
+  },
+  {
+   "id": "actions/fetch-base-artifact:publisher-jobs",
+   "action": "actions/fetch-base-artifact",
+   "input": "publisher-jobs",
+   "status": "live",
+   "required": false,
+   "default": ""
+  },
+  {
    "id": "actions/fetch-base-artifact:branch",
    "action": "actions/fetch-base-artifact",
    "input": "branch",
