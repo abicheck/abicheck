@@ -99,14 +99,14 @@ class GenerationStep:
 
 _RESOLVER_HEAD = GenerationStep(
     GenerationAxis.RESOLVER,
-    9,
-    "Reject mixed-format archive pairs and compare two COFF linker indexes.",
+    10,
+    "Resolve ELF DT_NEEDED dependencies on SysV AMD64.",
 )
 
 _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
-    25,
-    "Normalize Clang's unnamed type locations when the compiler omits the tag kind.",
+    26,
+    "Spell C flexible callback renames in source type graphs.",
 )
 
 #: Every declared generation step, all axes. Extractor steps come from the

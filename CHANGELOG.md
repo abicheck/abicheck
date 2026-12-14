@@ -100,6 +100,8 @@ They are consolidated into a concise release summary when a version ships.
 - Update the package and GitHub Action pins together after `v0.10.0` is
   published. The compare report schema moves from 7.9 to 7.15, so check
   report consumers. Review CI policy for the new informational findings.
+- Producer generations advance to extractor 150, resolver 10 and source 26
+  for the extraction, resolution and source changes in this release.
 
 <a id='changelog-0.9.0'></a>
 ## [0.9.0] — 2026-11-26

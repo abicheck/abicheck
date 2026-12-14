@@ -346,9 +346,8 @@
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
     "fingerprint": "514e0a306b23285c2578653fcd4d67c0fce66e90a78c5e7835a52d77c6435268",
-    "generation": 149,
-    "pending_release": true,
-    "reason": "Linux x86-64 C ABI L2 coverage (merged with main's pending extractor changes); SPIR-V global imports record their BuiltIn decoration (abicheck.elf_sycl_global_linkage import_builtins, standalone global_import_builtins)"
+    "generation": 150,
+    "reason": "Record the C ABI, CastXML layout, CodeView and SPIR-V import changes in 0.10.0."
   },
   "resolver": {
     "files": {
@@ -371,9 +370,8 @@
       "abicheck/workflows/elf_dependency_resolver.py": "14830b4261bc76726bc74df071198ff3bb6a95f0a8479ac1f7535d6601171ee7"
     },
     "fingerprint": "7ed1d5c78d9561028268edf68a288a72415b4e35c02392d24c8a0f933fa77e07",
-    "generation": 9,
-    "pending_release": true,
-    "reason": "ELF dependency resolution now resolves runtime DT_NEEDED entries for SysV AMD64 (runtime_needed_unresolved)"
+    "generation": 10,
+    "reason": "Resolve ELF DT_NEEDED dependencies on SysV AMD64."
   },
   "source": {
     "files": {
@@ -437,8 +435,7 @@
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
     "fingerprint": "bec4c08f09ae8477a45d4b17b844358e148e0605b96ecbe267a108121c7b92eb",
-    "generation": 25,
-    "pending_release": true,
-    "reason": "type-graph names spell C flexible callback renames for the L2 C ABI checks"
+    "generation": 26,
+    "reason": "Spell C flexible callback renames in source type graphs."
   }
 }

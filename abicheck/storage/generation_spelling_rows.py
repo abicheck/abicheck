@@ -796,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     147: GenerationSpellingChange("Read link names from regular COFF archives."),
     148: GenerationSpellingChange("Empty CastXML template tables."),
     149: GenerationSpellingChange("Native CastXML template and header facts."),
+    150: GenerationSpellingChange("Re-dump for C ABI, CodeView, CastXML layouts and SPIR-V imports."),
 }
