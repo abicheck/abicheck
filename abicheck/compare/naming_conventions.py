@@ -31,13 +31,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from ..demangle import demangle
 from ..diff_symbols_renames import find_prefix_rename_pairs
 from ..elf_symbol_filter import is_abi_relevant_elf_symbol
 from ..model.binary_naming import strip_vendor_hash
+from ..model.execution_cache import memoized
 from ..model.export_entity_name import entity_name_components
 from ..model.name_heuristics import (
     NameHeuristicEffect,
@@ -287,7 +287,7 @@ def _strip_param_decorators(type_str: str) -> str:
     return s.strip().rstrip("*&").strip()
 
 
-@lru_cache(maxsize=4096)
+@memoized(maxsize=4096)
 def demangled_signature(mangled: str) -> tuple[str, list[str]] | None:
     """``(callable name, parameter spellings)`` of an Itanium-mangled
     function, fully qualified, from its demangled signature; ``None`` when
@@ -307,7 +307,7 @@ def sycl_entity_stem(fn: Function) -> str:
     return _strip_template_args(name)
 
 
-@lru_cache(maxsize=4096)
+@memoized(maxsize=4096)
 def _mangled_first_param_is_sycl_queue(mangled: str) -> bool:
     sig = demangled_signature(mangled)
     if not sig or not sig[1]:
