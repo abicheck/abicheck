@@ -210,7 +210,8 @@ _SPECIFIERS = (
         rules=(
             Rule(
                 lambda c: (
-                    c.flags.short_enums and bool(BUILD_RECORD & c.evidence_set.atoms)
+                    c.flags.short_enums
+                    and (c.sources or bool(BUILD_RECORD & c.evidence_set.atoms))
                 ),
                 {
                     "expected": frozenset(
