@@ -20,6 +20,7 @@ from abiforge.model.opkit import (
     _OFFSET,
     _REMOVED,
     _SIZE,
+    BUILD_RECORD,
     Edit,
     EditOp,
     Roles,
@@ -208,7 +209,9 @@ _SPECIFIERS = (
         expected=frozenset({"ENUM_BECAME_SCOPED"}),
         rules=(
             Rule(
-                lambda c: c.flags.short_enums,
+                lambda c: (
+                    c.flags.short_enums and bool(BUILD_RECORD & c.evidence_set.atoms)
+                ),
                 {
                     "expected": frozenset(
                         {"ENUM_BECAME_SCOPED", "ENUM_UNDERLYING_SIZE_CHANGED"}
@@ -219,6 +222,12 @@ _SPECIFIERS = (
                 "-fshort-enums packs the unscoped enum into 1 byte; an enum class "
                 "is int-sized whatever the flag, so sizeof(tone) 1 -> 4 also "
                 "breaks every by-value use",
+            ),
+            Rule(
+                lambda c: c.flags.short_enums,
+                {"verdict_max": None},
+                "-fshort-enums makes sizeof(tone) 1 -> 4, a real break, but the "
+                "flag is unrecorded: the header shows the source break only",
             ),
         ),
         **_SOURCE_BREAK,

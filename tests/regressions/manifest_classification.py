@@ -1191,4 +1191,26 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "evidence": ("export-table-only {B}", "header-backed {B,H}"),
         },
     ),
+    BugClass(
+        id="classification.lane_missing_a_fact_another_lane_carries",
+        invariant=(
+            "A detector whose fact one evidence lane encodes reads it there: a "
+            "mangled name's parameter types (SYCL_OVERLOAD_SET_REMOVED at {B}), "
+            "a system typedef or class call trait a public declaration reaches "
+            "(TIME64_ABI_CHANGED, VALUE_ABI_TRAIT_CHANGED on the GCC header "
+            "backend as on CastXML), and a threshold sums every finding shape "
+            "it counts (versioned-scheme pairs and renames)."
+        ),
+        # Found by the nightly edit corpus (2026-12-14).
+        fixed_by=(),
+        seed_tests=(
+            "tests/test_sycl_overload_mangled_evidence.py",
+            "tests/test_gcc_projection_spelled_facts.py",
+            "tests/test_versioned_symbol_scheme.py",
+        ),
+        axes={
+            "lane": ("binary", "dwarf", "gcc headers"),
+            "fact": ("mangled params", "system typedef", "call trait", "rename count"),
+        },
+    ),
 )

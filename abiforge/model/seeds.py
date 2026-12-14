@@ -560,7 +560,9 @@ def sycl_property_sets(
         *entries,
         "};",
     ]
-    return "\n".join(lines)
+    # The offload wrapper emits these tables at pi.h's natural layout,
+    # whatever the user's flags: a cell's -fpack-struct must not repack them.
+    return "\n".join(["#pragma pack(push, 8)", *lines, "#pragma pack(pop)"])
 
 
 _ELF_ROLES: dict[str, RoleText] = {

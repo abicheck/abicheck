@@ -71,14 +71,17 @@ def test_array_grown_into_padding_is_stripped_pack1_without_build_data(
 @pytest.mark.parametrize(
     ("config", "expected"),
     [
+        # No header backend receives the flag: each reads the same gap
+        # (measured on castxml and gcc as well as clang, 2026-12-14).
         (_cfg(pack=1, backend="clang"), True),
-        (_cfg(pack=1, backend="castxml"), False),
-        (_cfg(pack=1, backend="gcc"), False),
+        (_cfg(pack=1, backend="castxml"), True),
+        (_cfg(pack=1, backend="gcc"), True),
         (_cfg(pack=None, backend="clang"), False),
         (_cfg(pack=1, backend="clang", build_data=True), False),
+        (_cfg(pack=1, backend="castxml", stripped=False), False),
     ],
 )
-def test_field_removed_without_shrink_adds_the_clang_backend(config, expected):
+def test_field_removed_without_shrink_covers_every_header_backend(config, expected):
     assert _entry("field_removed_without_shrink").when.matches(config) is expected
 
 

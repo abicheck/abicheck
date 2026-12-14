@@ -38,11 +38,18 @@ ROLES: dict[str, tuple[str, str]] = {
     "tm.fn": ("int tm_count(int v);", "int tm_count(int v) { return v; }"),
 }
 
+# The library exports these whatever -fvisibility the cell builds with (the
+# other seeds' header pragma): "hidden" here means outside the public header.
+_VIS_OPEN = "#pragma GCC visibility push(default)"
+_VIS_CLOSE = "#pragma GCC visibility pop"
+
 HEADER: tuple[str, ...] = (
     "#ifndef EDIT_SEED_TMPL_H",
     "#define EDIT_SEED_TMPL_H",
     f'#include "{UMBRELLA_INCLUDE}"',
+    _VIS_OPEN,
     "@@tm.fn@@",
+    _VIS_CLOSE,
     "#endif",
 )
 
@@ -62,8 +69,10 @@ EXTRA_FILES: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "#ifndef EDIT_SEED_TMPL_BOX_H",
             "#define EDIT_SEED_TMPL_BOX_H",
+            _VIS_OPEN,
             "@@tm.types@@",
             "@@tm.box@@",
+            _VIS_CLOSE,
             "#endif",
         ),
     ),
@@ -73,7 +82,9 @@ EXTRA_FILES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "#ifndef EDIT_SEED_TMPL_HIDDEN_H",
             "#define EDIT_SEED_TMPL_HIDDEN_H",
             f'#include "{UMBRELLA_INCLUDE}"',
+            _VIS_OPEN,
             "@@tm.hid@@",
+            _VIS_CLOSE,
             "#endif",
         ),
     ),

@@ -336,6 +336,9 @@ static void type(void *data,void *) {
     fprintf(out,",\"data_size_bits\":%s",number(CLASSTYPE_SIZE(t)).c_str());
   if(TREE_CODE(t)==RECORD_TYPE && TYPE_LANG_SPECIFIC(t) && !dependent_type_p(t)) {
     fprintf(out,",\"standard_layout\":%s,\"trivially_copyable\":%s,\"abstract\":%s,\"final\":%s",CLASSTYPE_NON_STD_LAYOUT(t)?"false":"true",trivially_copyable_p(t)?"true":"false",ABSTRACT_CLASS_TYPE_P(t)?"true":"false",CLASSTYPE_FINAL(t)?"true":"false");
+    /* GCC passes a TREE_ADDRESSABLE class by invisible reference: the
+       Itanium "non-trivial for the purposes of calls" rule. */
+    if(COMPLETE_TYPE_P(t)) fprintf(out,",\"trivial_for_calls\":%s",TREE_ADDRESSABLE(t)?"false":"true");
     fprintf(out,",\"vtable_initializers\":[");bool comma=false;
     for(tree v=CLASSTYPE_VTABLES(t);v;v=DECL_CHAIN(v)) {
       tree init=DECL_INITIAL(v);

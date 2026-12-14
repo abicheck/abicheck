@@ -32,6 +32,8 @@ from __future__ import annotations
 
 import collections
 
+import pytest
+
 from abicheck.checker import Verdict, compare
 from abicheck.checker_policy import ChangeKind
 from abicheck.model import AbiSnapshot, Function, Param, Visibility
@@ -546,3 +548,51 @@ def test_service_run_compare_shim_forwards_collapse_versioned_symbols(tmp_path):
     kinds = {c.kind.value for c in collapsed_result.changes}
     assert "versioned_symbol_scheme_detected" in kinds
     assert "func_removed" not in kinds and "func_added" not in kinds
+
+
+# --- the floor counts removal pairs and rename findings together ----------
+
+
+def _churn(pairs: int, renames: int) -> list:
+    # Letters, not digits: the scheme key collapses every digit run.
+    leaf = "abcdefgh"
+    from abicheck.model.change import Change
+
+    out: list[Change] = []
+    for i in range(pairs):
+        out.append(
+            Change(
+                kind=ChangeKind.FUNC_REMOVED_ELF_ONLY,
+                symbol=f"api_v1_p{leaf[i]}",
+                description="",
+            )
+        )
+        out.append(
+            Change(
+                kind=ChangeKind.FUNC_ADDED, symbol=f"api_v2_p{leaf[i]}", description=""
+            )
+        )
+    for i in range(renames):
+        out.append(
+            Change(
+                kind=ChangeKind.FUNC_LIKELY_RENAMED,
+                symbol=f"api_v1_r{leaf[i]}",
+                description="",
+                old_value=f"api_v1_r{leaf[i]}",
+                new_value=f"api_v2_r{leaf[i]}",
+            )
+        )
+    return out
+
+
+@pytest.mark.parametrize(
+    ("pairs", "renames"), [(p, r) for p in range(5) for r in range(5)]
+)
+def test_scheme_floor_sums_pairs_and_renames(pairs: int, renames: int) -> None:
+    """-m32 found two of three v1->v2 pairs as likely renames, and the early
+    gate (each count alone below the floor) dropped the scheme."""
+    from abicheck.versioned_symbol_scheme import _MIN_PAIRS, analyze_versioned_scheme
+
+    advisory, _ = analyze_versioned_scheme(_churn(pairs, renames))
+
+    assert (advisory is not None) == (pairs + renames >= _MIN_PAIRS)

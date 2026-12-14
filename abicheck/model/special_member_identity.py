@@ -224,9 +224,9 @@ def _expand_typedefs(param: str, scope: str, typedefs: Mapping[str, str]) -> str
     return param
 
 
-def demangled_params(demangled: str) -> tuple[str, ...] | None:
-    """The parameter list of a demangled function (canonical, scope-unqualified
-    comparison form), or ``None`` when its shape is not ``...(<params>)``."""
+def split_demangled_signature(demangled: str) -> tuple[str, list[str]] | None:
+    """``(callable name, raw parameter spellings)`` of a demangled function,
+    or ``None`` when its shape is not ``name(<params>)``."""
     text = demangled.strip()
     if not text.endswith(")"):
         return None
@@ -240,12 +240,18 @@ def demangled_params(demangled: str) -> tuple[str, ...] | None:
             if depth == 0:
                 if ch != "(":
                     return None
-                inner = text[i + 1 : -1]
-                params = split_top_level(inner)
+                params = split_top_level(text[i + 1 : -1])
                 if params == ["void"]:
                     params = []
-                return _param_signature(params)
+                return text[:i].strip(), params
     return None
+
+
+def demangled_params(demangled: str) -> tuple[str, ...] | None:
+    """The parameter list of a demangled function (canonical, scope-unqualified
+    comparison form), or ``None`` when its shape is not ``...(<params>)``."""
+    split = split_demangled_signature(demangled)
+    return None if split is None else _param_signature(split[1])
 
 
 def _placeholder(
