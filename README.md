@@ -290,7 +290,7 @@ The whole CLI is five root commands. Most single-library projects only ever need
 ### GitHub Action
 
 ```yaml
-- uses: abicheck/abicheck@v0.9.0
+- uses: abicheck/abicheck@v0.10.0
   with:
     old-library: abi-baseline.json
     new-library: build/libfoo.so
