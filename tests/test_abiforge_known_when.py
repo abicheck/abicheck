@@ -88,21 +88,6 @@ def test_field_removed_without_shrink_covers_every_header_backend(config, expect
 @pytest.mark.parametrize(
     ("config", "expected"),
     [
-        (_cfg(short_enums=True), True),
-        (_cfg(short_enums=False), False),
-        (_cfg(short_enums=True, build_data=True), False),
-        (_cfg(short_enums=True, stripped=False), False),
-    ],
-)
-def test_enum_underlying_narrow_is_stripped_short_enums_without_build_data(
-    config, expected
-):
-    assert _entry("enum_underlying_narrow").when.matches(config) is expected
-
-
-@pytest.mark.parametrize(
-    ("config", "expected"),
-    [
         (_cfg(GCC, platform=PE), True),
         (_cfg(GCC, platform=ELF), False),
         (_cfg(CLANG, platform=PE), False),

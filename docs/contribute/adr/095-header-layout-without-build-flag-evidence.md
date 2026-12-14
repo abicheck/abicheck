@@ -1,7 +1,7 @@
 # ADR-095: A Header-Derived Layout Without Build-Flag Evidence Cannot Back a Padding-Dependent Compatible Verdict
 
 **Date:** 2026-11-21
-**Status:** Accepted (2026-11-21) — implemented. New risk kind `LAYOUT_BUILD_CONFIG_UNVERIFIED` (`compare/layout_build_config.py`), abiforge expectation rule `flag_invisible_layout` (`abiforge/model/expect.py`). Plan [abicheck-abiforge-completeness](../plans/abicheck-abiforge-completeness.md) §11.2, WS-2 A3.
+**Status:** Accepted (2026-11-21) — implemented; amended 2026-12-14 (D5). New risk kind `LAYOUT_BUILD_CONFIG_UNVERIFIED` (`compare/layout_build_config.py`), abiforge expectation rule `flag_invisible_layout` (`abiforge/model/expect.py`). Plan [abicheck-abiforge-completeness](../plans/abicheck-abiforge-completeness.md) §11.2, WS-2 A3.
 
 Governed by: [ADR-028](028-source-build-evidence-pack.md) / [ADR-063](063-one-semantic-pipeline.md) (weaker evidence narrows conclusions), [ADR-064](064-canonical-gate-algorithm-and-exit-decision.md) (exit decision), [ADR-090](090-unresolved-surface-is-not-a-clean-verdict.md) (a clean claim needs type-level evidence), [ADR-093](093-declared-change-kind-relations-and-observability.md) (`observable_at`).
 
@@ -24,6 +24,8 @@ The stripped nightly lane (plan §11.2, WS-2 A3) showed the consequence. Built w
 
 **D4. The ground truth follows the evidence.** In abiforge, a stripped `{B,H}` cell without build data or sources whose edit is benign under the default layout but a break under a layout flag owes, at the flagged build, the reduced-assurance kind (or the break itself, where the header parse did see the flag) and at least `COMPATIBLE_WITH_RISK`, judged `evidence-limited`, not `agree`. The same edit's unflagged builds may read `COMPATIBLE_WITH_RISK` (the ceiling rises one step, never to a break).
 
+**D5 (amendment, 2026-12-14). The mirror case is ground truth, not a false positive.** An edit that is benign under a layout flag but a break under the default layout (`record_became_packed` on a `-fpack-struct=1` build, `union_member_raises_alignment`, `enum_underlying_narrow` under `-fshort-enums`) reads as that break from a stripped `{B,H}` header parse, which sees the default layout. The headers cannot tell which build they describe, as in D4, so at the flagged build `flag_invisible_layout` lifts the benign ceiling (the default-layout break is an admissible answer) and keeps the benign floor. With DWARF, build data or sources the flag is recorded and the ceiling stands. The previous position — tracking these as false positives in `abiforge/known.py` — required growing a no-growth inventory for an answer abicheck cannot improve without the build flags.
+
 ## Alternatives considered
 
 - **Degrade every `{B,H}` layout conclusion** (ADR-090 style, exit 1). Rejected: every ordinary L2 run would lose its clean verdict, for edits whose answer the flags cannot change.
@@ -35,5 +37,5 @@ The stripped nightly lane (plan §11.2, WS-2 A3) showed the consequence. Built w
 
 - A stripped `{B,H}` compare that adds a field into padding, or widens an unfixed enum's short-enum range, now reads `COMPATIBLE_WITH_RISK` with a finding naming the assumption, instead of `COMPATIBLE`. Exit code unchanged (0).
 - The `GAP_FLAG_INVISIBLE_LAYOUT` false-clean entries (`field_added_in_tail_padding`, `field_inserted_in_padding`, `enum_append_wide_value`) leave `abiforge/known.py`.
-- Not covered: the wrong-kind cells (`field_removed_without_shrink`, `array_grown_into_padding`, already `BREAKING`) and the `-fshort-enums` false positive (`enum_underlying_narrow`). Those are wrong details or an over-strong verdict, not false-clean, and stay in `known.py` and `known-gaps.md`.
+- Not covered: the wrong-kind cells (`field_removed_without_shrink`, `array_grown_into_padding`, already `BREAKING`). Those are wrong details, not false-clean, and stay in `known.py` and `known-gaps.md`. (The `-fshort-enums` over-strong verdict on `enum_underlying_narrow` left `known.py` with D5.)
 - An edit into padding of a record that is never built with a layout flag now carries one risk finding. That is the trade-off: the header alone cannot tell the two builds apart.

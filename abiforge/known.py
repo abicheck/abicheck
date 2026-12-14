@@ -118,7 +118,7 @@ KNOWN: tuple[Known, ...] = (
         "field_removed_without_shrink",
         frozenset({"cxx_more"}),
         "wrong-kind",
-        # Either header backend: neither parse receives the flag.
+        # Every header backend: none of them receives the flag.
         When(stripped=True, build_data=False, pack=1),
         "-fpack-struct=1 leaves no hole: the header dump lays out the record without "
         "the flag, so the offset and size changes read as the field removal alone",
@@ -139,42 +139,6 @@ KNOWN: tuple[Known, ...] = (
         issues=frozenset(
             {"none-of:TYPE_FIELD_OFFSET_CHANGED", "none-of:TYPE_SIZE_CHANGED"}
         ),
-        verdicts=frozenset({"BREAKING"}),
-    ),
-    Known(
-        "record_became_packed",
-        frozenset({"c_elf"}),
-        "false-positive",
-        When(stripped=True, build_data=False, pack=1),
-        "-fpack-struct=1 already packs ctx, so the packed attribute moves no byte "
-        "(every consumer runs); the header dump without the flag reads the natural "
-        "layout becoming packed (BREAKING)",
-        GAP_FLAG_INVISIBLE_LAYOUT,
-        issues=frozenset({"stronger-than:COMPATIBLE"}),
-        verdicts=frozenset({"BREAKING"}),
-    ),
-    Known(
-        "union_member_raises_alignment",
-        frozenset({"c_layout"}),
-        "false-positive",
-        When(stripped=True, build_data=False, pack=1),
-        "-fpack-struct=1 caps the new uint64_t member's alignment at 1, so neither "
-        "the union nor its envelope moves (every consumer runs); the header dump "
-        "without the flag reads the alignment and envelope growth (BREAKING)",
-        GAP_FLAG_INVISIBLE_LAYOUT,
-        issues=frozenset({"stronger-than:COMPATIBLE_WITH_RISK"}),
-        verdicts=frozenset({"BREAKING"}),
-    ),
-    Known(
-        "enum_underlying_narrow",
-        frozenset({"cxx_classes", "c_core"}),
-        "false-positive",
-        When(stripped=True, build_data=False, short_enums=True),
-        "-fshort-enums already sizes the enum to its values, so narrowing the underlying "
-        "type leaves the size unchanged (both consumers run); the header dump without the "
-        "flag reads ENUM_UNDERLYING_SIZE_CHANGED (BREAKING)",
-        GAP_FLAG_INVISIBLE_LAYOUT,
-        issues=frozenset({"stronger-than:COMPATIBLE_WITH_RISK"}),
         verdicts=frozenset({"BREAKING"}),
     ),
     Known(

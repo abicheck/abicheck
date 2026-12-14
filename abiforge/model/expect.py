@@ -648,6 +648,19 @@ def flag_invisible_layout(
     plain = replace(config.flags, pack=None, short_enums=False)
     default = expect_at(replace(config, flags=plain))
     if not _clean_benign(default):
+        if config.flags != plain and _clean_benign(exp) and default.verdict_max is None:
+            # The mirror case (ADR-095 D5): benign under the flag, a break
+            # under the default layout the header parse reads. The headers
+            # cannot tell the builds apart, so the default reading is owed
+            # room, not judged a false positive.
+            return replace(
+                exp,
+                verdict_max=None,
+                note=(
+                    f"{exp.note} [ADR-095 D5: stripped headers read the "
+                    "default layout, where this edit breaks]"
+                ).strip(),
+            )
         return exp
     if (
         config.flags != plain
