@@ -30,8 +30,8 @@ that decides it.
 from __future__ import annotations
 
 import re
-from functools import lru_cache
 from collections.abc import Mapping
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from ..demangle import demangle
@@ -312,7 +312,10 @@ def _mangled_first_param_is_sycl_queue(mangled: str) -> bool:
     sig = demangled_signature(mangled)
     if not sig or not sig[1]:
         return False
-    return _SYCL_QUEUE_PARAM_RE.fullmatch(_strip_param_decorators(sig[1][0].strip())) is not None
+    return (
+        _SYCL_QUEUE_PARAM_RE.fullmatch(_strip_param_decorators(sig[1][0].strip()))
+        is not None
+    )
 
 
 def _has_sycl_queue_first_param(

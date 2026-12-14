@@ -71,7 +71,7 @@ ABIFORGE_BUG_CLASSES: tuple[BugClass, ...] = (
             "it counts (versioned-scheme pairs and renames)."
         ),
         # Found by the nightly edit corpus (2026-12-14).
-        fixed_by=(),
+        fixed_by=(2340,),
         seed_tests=(
             "tests/test_sycl_overload_mangled_evidence.py",
             "tests/test_gcc_projection_spelled_facts.py",
