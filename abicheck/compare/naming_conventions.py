@@ -30,6 +30,7 @@ that decides it.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
@@ -286,6 +287,7 @@ def _strip_param_decorators(type_str: str) -> str:
     return s.strip().rstrip("*&").strip()
 
 
+@lru_cache(maxsize=4096)
 def demangled_signature(mangled: str) -> tuple[str, list[str]] | None:
     """``(callable name, parameter spellings)`` of an Itanium-mangled
     function, fully qualified, from its demangled signature; ``None`` when
@@ -305,9 +307,12 @@ def sycl_entity_stem(fn: Function) -> str:
     return _strip_template_args(name)
 
 
-def _demangled_first_param(mangled: str) -> str | None:
+@lru_cache(maxsize=4096)
+def _mangled_first_param_is_sycl_queue(mangled: str) -> bool:
     sig = demangled_signature(mangled)
-    return sig[1][0].strip() if sig and sig[1] else None
+    if not sig or not sig[1]:
+        return False
+    return _SYCL_QUEUE_PARAM_RE.fullmatch(_strip_param_decorators(sig[1][0].strip())) is not None
 
 
 def _has_sycl_queue_first_param(
@@ -315,10 +320,7 @@ def _has_sycl_queue_first_param(
 ) -> bool:
     # The mangled name encodes the parameter types, so a symbols-only or
     # DWARF capture whose param spelling is bare (``queue&``) still proves it.
-    demangled_first = _demangled_first_param(fn.mangled) if fn.mangled else None
-    if demangled_first is not None and _SYCL_QUEUE_PARAM_RE.fullmatch(
-        _strip_param_decorators(demangled_first)
-    ):
+    if fn.mangled and _mangled_first_param_is_sycl_queue(fn.mangled):
         return True
     if not fn.params:
         return False
