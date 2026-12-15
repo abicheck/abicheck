@@ -250,8 +250,8 @@
       "abicheck/extract/headers/gcc/build.py": "bf7006f34efe0ed83940be6bd53d6eb2cf390796a6dba3223c37321001050289",
       "abicheck/extract/headers/gcc/contracts.py": "419ad694249c1477e89a60d8432bfeed202bf818c4bd4aa62361834ff452a2cf",
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
-      "abicheck/extract/headers/gcc/gcc_facts.cc": "0c5bb79c4f01f163690d50cd6327f3767e56eadce90be0c8ef82d7cc6185cc58",
-      "abicheck/extract/headers/gcc/projection.py": "fcd61d05bc4d7eb546d2b1d4b4238e7a736c94c576454e30e4a1dad22f9a5031",
+      "abicheck/extract/headers/gcc/gcc_facts.cc": "14e8f0729c7735c5e7c556904152f3f315d4f0e79db653b7ace580c742178914",
+      "abicheck/extract/headers/gcc/projection.py": "ec552b655bc0688967cbb8c3dbcded8be437d645c564bb72e37fcdb52d9568d6",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
       "abicheck/extract/headers/manifest.py": "53a9d400d8eb2e6a7ca5ca37250c08f78e5ca37c058807e0677f9f63ebd37784",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
@@ -345,9 +345,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "514e0a306b23285c2578653fcd4d67c0fce66e90a78c5e7835a52d77c6435268",
+    "fingerprint": "efb1f4cbc8f6d80deafc76366281334d351364e3cdec9d1ccc8d31b1493ace57",
     "generation": 150,
-    "reason": "Record the C ABI, CastXML layout, CodeView and SPIR-V import changes in 0.10.0."
+    "pending_release": true,
+    "reason": "GCC header plugin now records trivial_for_calls and projection keeps typedefs spelled by the public surface"
   },
   "resolver": {
     "files": {

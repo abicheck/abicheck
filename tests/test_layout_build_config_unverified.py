@@ -267,3 +267,40 @@ def test_abiforge_owes_reduced_assurance_only_at_stripped_headers(
     assert pe_flagged.verdict_min == "COMPATIBLE_WITH_RISK"
     pe_plain = op.expect(replace(base, evidence="headers", platform=pe))
     assert pe_plain.verdict_max == "COMPATIBLE_WITH_RISK"
+
+
+@pytest.mark.parametrize(
+    ("op_name", "lang", "std", "flags"),
+    [
+        ("record_became_packed", "c", "c17", {"pack": 1}),
+        ("union_member_raises_alignment", "c", "c17", {"pack": 1}),
+        ("enum_underlying_narrow", "c", "c23", {"short_enums": True}),
+        ("enum_underlying_narrow", "c++", "c++17", {"short_enums": True}),
+    ],
+)
+def test_adr095_d5_unrecorded_flag_admits_the_default_layout_break(
+    op_name: str, lang: str, std: str, flags: dict
+) -> None:
+    """Benign under the flag, a break under the default layout: stripped
+    {B,H} reads the default layout, so the flagged cell's ceiling lifts;
+    any record of the flag (DWARF, build data) keeps it."""
+    from dataclasses import replace
+
+    from abiforge.model.config import STANDARD_BY_NAME, Flags, default_config
+    from abiforge.operators import OP_BY_NAME
+    from abiforge.run.harness import label_toolchain
+
+    op = OP_BY_NAME[op_name]
+    base = replace(
+        default_config(lang, label_toolchain("gcc")),
+        std=STANDARD_BY_NAME[std],
+        platform=("linux", "elf"),
+        evidence="headers",
+        flags=Flags(**flags),
+    )
+    stripped = replace(base, stripped=True)
+    assert op.expect(stripped).verdict_max is None
+    # The benign floor stays: only the ceiling lifts.
+    assert op.expect(stripped).verdict_min == op.expect(base).verdict_min
+    for recorded in (replace(stripped, build_data=True), base):
+        assert op.expect(recorded).verdict_max in ("COMPATIBLE", "COMPATIBLE_WITH_RISK")

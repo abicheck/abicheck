@@ -230,9 +230,9 @@ def analyze_versioned_scheme(
     all_removed = [c for c in changes if c.kind in _REMOVED_KINDS]
     all_added = [c for c in changes if c.kind in _ADDED_KINDS]
     likely_n = sum(1 for c in changes if c.kind is ChangeKind.FUNC_LIKELY_RENAMED)
-    # Nothing to work with unless removed↔added pairing or rename findings could
-    # plausibly reach the floor.
-    if (len(all_removed) < _MIN_PAIRS or not all_added) and likely_n < _MIN_PAIRS:
+    # Nothing to work with unless removed↔added pairs and rename findings
+    # together could reach the floor: ``pairs`` below sums both.
+    if min(len(all_removed), len(all_added)) + likely_n < _MIN_PAIRS:
         return None, []
 
     tokens = _cpp_tokens(all_removed, all_added)

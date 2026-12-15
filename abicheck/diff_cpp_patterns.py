@@ -67,6 +67,7 @@ from .compare.naming_conventions import (  # noqa: F401 -- re-exported
     _cohort_key,
     _has_sycl_queue_first_param as _has_sycl_queue_first_param,
     _isa_token_in_symbol as _isa_token_in_symbol,
+    sycl_entity_stem,
 )
 from .compare.record_qualified_name import qualify_record_name
 from .compare.tag_rename_evidence import tag_rename_symbol_evidence
@@ -168,8 +169,7 @@ def detect_sycl_overload_set_removal(
     finding.
     """
 
-    # A symbols-only capture cannot establish a first-parameter type.
-    if not any(fn.params for fn in old.declarations.functions):
+    if not any(fn.params or "sycl" in fn.mangled for fn in old.declarations.functions):
         return [], set()
     old.index()
     new.index()
@@ -200,7 +200,7 @@ def detect_sycl_overload_set_removal(
             fn, (fn.mangled, new_mangled), type_qualified_index=type_qualified_index
         ):
             continue
-        by_entity[_callable_stem(fn.name)].append(fn)
+        by_entity[sycl_entity_stem(fn)].append(fn)
     # Surviving non-SYCL siblings give us confidence that the family
     # was withdrawn deliberately (DPC++ build disabled), not that the
     # whole algorithm was deleted. Use the same qualified key.
@@ -209,7 +209,7 @@ def detect_sycl_overload_set_removal(
         if not SYCL_QUEUE_OVERLOAD.matches(
             fn, type_qualified_index=type_qualified_index
         ):
-            surviving_non_sycl.add(_callable_stem(fn.name))
+            surviving_non_sycl.add(sycl_entity_stem(fn))
     findings: list[Change] = []
     suppressed: set[str] = set()
     affected_unq: list[str] = []

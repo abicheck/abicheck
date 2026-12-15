@@ -327,9 +327,10 @@ def test_32bit_stripped_packing_requires_both_layout_changes() -> None:
         "STRUCT_PACKING_CHANGED"
         in op.expect(stripped.with_(flags=Flags(bits=64))).expected
     )
-    assert op.expect(stripped.with_(flags=Flags(bits=32, pack=1))).verdict_max == (
-        "COMPATIBLE"
-    )
+    packed = stripped.with_(flags=Flags(bits=32, pack=1))
+    # ADR-095 D5: the unrecorded flag leaves the default-layout break readable.
+    assert op.expect(packed).verdict_max is None
+    assert op.expect(packed.with_(build_data=True)).verdict_max == "COMPATIBLE"
 
 
 def test_no_unique_address_rule_names_the_msvc_abi_not_every_pe_target() -> None:

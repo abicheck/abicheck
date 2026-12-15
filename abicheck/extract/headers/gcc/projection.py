@@ -8,6 +8,7 @@ an empty successful snapshot. A compiler/plugin pair must match exactly.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -105,6 +106,59 @@ def abi(value: Any) -> Any:
     )
 
 
+_IDENTIFIER = re.compile(r"[A-Za-z_][\w:]*")
+
+
+def _spellings(r: Any) -> list[str]:
+    return [
+        r.get("type") or "",
+        r.get("return_type") or "",
+        r.get("underlying_type") or "",
+        *[
+            p.get("type") or ""
+            for p in r.get("parameters") or []
+            if isinstance(p, dict)
+        ],
+        *[f.get("type") or "" for f in r.get("fields", [])],
+    ]
+
+
+def _spelled_aliases(rows: Any, policy: HeaderScope, retained: set[str]) -> set[str]:
+    """Typedefs outside the public headers that a public declaration (or a
+    retained record) spells, followed through their alias chains: glibc's
+    ``time_t`` -> ``__time_t``. A width detector reads these, as it does
+    CastXML's typedef map."""
+    aliases = {
+        qualified(r): r
+        for r in rows
+        if r["kind"] == "type_decl"
+        and not r.get("implicit_typedef")
+        and not r.get("artificial")
+        and not policy.public(r.get("source"))
+    }
+    if not aliases:
+        return set()
+    pending = [
+        token
+        for r in rows
+        if policy.public(r.get("source"))
+        or (
+            r["kind"] in ("record_type", "union_type", "enumeral_type")
+            and clean(r["name"]) in retained
+        )
+        for spelling in _spellings(r)
+        for token in _IDENTIFIER.findall(spelling)
+    ]
+    kept: set[str] = set()
+    while pending:
+        name = pending.pop()
+        if name in kept or name not in aliases:
+            continue
+        kept.add(name)
+        pending.extend(_IDENTIFIER.findall(aliases[name].get("underlying_type") or ""))
+    return kept
+
+
 def project(
     rows: Any,
     header: Path,
@@ -156,6 +210,17 @@ def project(
         return identities(name_rewrites.get(clean(value), value) if value else None)
 
     by_name = {clean(r["name"]): r for r in type_rows.values()}
+
+    def call_trait(p: Any, kind: ParamKind) -> Fact[bool] | None:
+        """A record passed by value joined to its call trait (castxml's
+        ``parameter_call_trait``); ``None`` for anything else."""
+        if kind is not ParamKind.VALUE or p.get("pointer_depth"):
+            return None
+        identity = resolved_identity(p.get("identity")).value
+        record = by_name.get(clean(identity[0])) if identity else None
+        trait = record.get("trivial_for_calls") if record else None
+        return Fact.present(trait) if isinstance(trait, bool) else None
+
     retained = set()
     pending: list[str] = []
 
@@ -181,12 +246,14 @@ def project(
             continue
         retained.add(name)
         pending.extend(v for v in references(by_name[name]) if v)
+    spelled_aliases = _spelled_aliases(rows, policy, retained)
     for r in rows:
-        if not policy.public(r.get("source")) and (
-            not (
+        if not policy.public(r.get("source")) and not (
+            (
                 r["kind"] in ("record_type", "union_type", "enumeral_type")
                 and clean(r["name"]) in retained
             )
+            or (r["kind"] == "type_decl" and qualified(r) in spelled_aliases)
         ):
             continue
         if (
@@ -257,6 +324,7 @@ def project(
                 data_size_bits=r.get("data_size_bits"),
                 is_standard_layout=r.get("standard_layout"),
                 is_trivially_copyable=r.get("trivially_copyable"),
+                trivial_for_calls=None if dependent else r.get("trivial_for_calls"),
                 is_final=r.get("final"),
                 is_abstract=r.get("abstract"),
                 is_template_pattern=dependent,
@@ -338,6 +406,7 @@ def project(
                         if "va_list" in p
                         else Fact.not_collected(),
                         type_identities_fact=resolved_identity(p["identity"]),
+                        trivial_for_calls_fact=call_trait(p, kind),
                         type_abi_fact=abi(p.get("abi")),
                     )
                 )

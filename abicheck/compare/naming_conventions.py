@@ -33,9 +33,11 @@ import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
+from ..demangle import demangle
 from ..diff_symbols_renames import find_prefix_rename_pairs
 from ..elf_symbol_filter import is_abi_relevant_elf_symbol
 from ..model.binary_naming import strip_vendor_hash
+from ..model.execution_cache import memoized
 from ..model.export_entity_name import entity_name_components
 from ..model.name_heuristics import (
     NameHeuristicEffect,
@@ -43,6 +45,7 @@ from ..model.name_heuristics import (
     register_name_heuristic,
     register_severity_raising_heuristic,
 )
+from ..model.special_member_identity import split_demangled_signature
 from ..name_classification import is_stdlib_local_name_symbol
 from .internal_namespaces import is_internal_type
 from .template_surface import strip_template_args as _strip_template_args
@@ -284,9 +287,44 @@ def _strip_param_decorators(type_str: str) -> str:
     return s.strip().rstrip("*&").strip()
 
 
+@memoized(maxsize=4096)
+def demangled_signature(mangled: str) -> tuple[str, list[str]] | None:
+    """``(callable name, parameter spellings)`` of an Itanium-mangled
+    function, fully qualified, from its demangled signature; ``None`` when
+    the name does not demangle to a ``name(<params>)`` shape."""
+    return split_demangled_signature(demangle(mangled) or "")
+
+
+def sycl_entity_stem(fn: Function) -> str:
+    """The qualified callable stem of *fn*. A symbols-only capture names a
+    function by its mangled spelling, which differs per overload; the
+    demangled name is the entity the overloads share."""
+    name = fn.name
+    if fn.mangled and name == fn.mangled:
+        sig = demangled_signature(fn.mangled)
+        if sig is not None:
+            name = sig[0]
+    return _strip_template_args(name)
+
+
+@memoized(maxsize=4096)
+def _mangled_first_param_is_sycl_queue(mangled: str) -> bool:
+    sig = demangled_signature(mangled)
+    if not sig or not sig[1]:
+        return False
+    return (
+        _SYCL_QUEUE_PARAM_RE.fullmatch(_strip_param_decorators(sig[1][0].strip()))
+        is not None
+    )
+
+
 def _has_sycl_queue_first_param(
     fn: Function, type_qualified_index: Mapping[str, set[str | None]] | None = None
 ) -> bool:
+    # The mangled name encodes the parameter types, so a symbols-only or
+    # DWARF capture whose param spelling is bare (``queue&``) still proves it.
+    if fn.mangled and _mangled_first_param_is_sycl_queue(fn.mangled):
+        return True
     if not fn.params:
         return False
     first = fn.params[0]

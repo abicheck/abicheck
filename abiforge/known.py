@@ -118,7 +118,8 @@ KNOWN: tuple[Known, ...] = (
         "field_removed_without_shrink",
         frozenset({"cxx_more"}),
         "wrong-kind",
-        When(stripped=True, build_data=False, header_backend="clang", pack=1),
+        # Every header backend: none of them receives the flag.
+        When(stripped=True, build_data=False, pack=1),
         "-fpack-struct=1 leaves no hole: the header dump lays out the record without "
         "the flag, so the offset and size changes read as the field removal alone",
         GAP_FLAG_INVISIBLE_LAYOUT,
@@ -138,18 +139,6 @@ KNOWN: tuple[Known, ...] = (
         issues=frozenset(
             {"none-of:TYPE_FIELD_OFFSET_CHANGED", "none-of:TYPE_SIZE_CHANGED"}
         ),
-        verdicts=frozenset({"BREAKING"}),
-    ),
-    Known(
-        "enum_underlying_narrow",
-        frozenset({"cxx_classes"}),
-        "false-positive",
-        When(stripped=True, build_data=False, short_enums=True),
-        "-fshort-enums already sizes the enum to its values, so narrowing the underlying "
-        "type leaves the size unchanged (both consumers run); the header dump without the "
-        "flag reads ENUM_UNDERLYING_SIZE_CHANGED (BREAKING)",
-        GAP_FLAG_INVISIBLE_LAYOUT,
-        issues=frozenset({"stronger-than:COMPATIBLE_WITH_RISK"}),
         verdicts=frozenset({"BREAKING"}),
     ),
     Known(

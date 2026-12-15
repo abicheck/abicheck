@@ -71,30 +71,18 @@ def test_array_grown_into_padding_is_stripped_pack1_without_build_data(
 @pytest.mark.parametrize(
     ("config", "expected"),
     [
+        # No header backend receives the flag: each reads the same gap
+        # (measured on castxml and gcc as well as clang, 2026-12-14).
         (_cfg(pack=1, backend="clang"), True),
-        (_cfg(pack=1, backend="castxml"), False),
-        (_cfg(pack=1, backend="gcc"), False),
+        (_cfg(pack=1, backend="castxml"), True),
+        (_cfg(pack=1, backend="gcc"), True),
         (_cfg(pack=None, backend="clang"), False),
         (_cfg(pack=1, backend="clang", build_data=True), False),
+        (_cfg(pack=1, backend="castxml", stripped=False), False),
     ],
 )
-def test_field_removed_without_shrink_adds_the_clang_backend(config, expected):
+def test_field_removed_without_shrink_covers_every_header_backend(config, expected):
     assert _entry("field_removed_without_shrink").when.matches(config) is expected
-
-
-@pytest.mark.parametrize(
-    ("config", "expected"),
-    [
-        (_cfg(short_enums=True), True),
-        (_cfg(short_enums=False), False),
-        (_cfg(short_enums=True, build_data=True), False),
-        (_cfg(short_enums=True, stripped=False), False),
-    ],
-)
-def test_enum_underlying_narrow_is_stripped_short_enums_without_build_data(
-    config, expected
-):
-    assert _entry("enum_underlying_narrow").when.matches(config) is expected
 
 
 @pytest.mark.parametrize(
