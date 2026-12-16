@@ -29,6 +29,15 @@ from abicheck.extract.headers.clang.concept_constraints import (
     collect_cxx_concept_constraints,
 )
 from abicheck.model import AbiSnapshot
+from abicheck.model.concept_constraint import (
+    ASSERTION_DEPENDENT_REFS,
+    ASSERTION_INVENTORY,
+    ASSERTION_KEY_PREFIX,
+    OVERLOAD_KEY_PREFIX,
+    encode_conjunctive,
+    encode_dependent_atom,
+    encode_parameter_atom,
+)
 from abicheck.serialization import save_snapshot
 from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
@@ -244,6 +253,7 @@ def test_alias_and_variable_templates_are_retained_in_concept_table(tmp_path: Pa
     }
     segs, dirs, have = build_public_set([str(header)], None)
     assert collect_cxx_concept_constraints(root, segs, dirs, have) == {
+        "static_assert:observed": "1",
         "template Alias": "conj:",
         "template value": "conj:",
     }
@@ -320,3 +330,268 @@ def test_hybrid_merge_keeps_the_clang_concept_table(
     merged = merge_snapshots(castxml, clang)
     assert merged.ast_producer == "hybrid"
     assert merged.cxx_concept_constraints == table
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("wrap", ["{}", "!({})"])
+def test_static_assert_retains_distinct_dependent_trait_references(
+    tmp_path: Path, wrap: str
+) -> None:
+    if shutil.which("clang++") is None:
+        pytest.skip("clang++ not installed")
+    traits = """
+    template<class T> struct integral { static constexpr bool value = true; };
+    template<class T> struct signed_type { static constexpr bool value = true; };
+    """
+    integral = "integral<T>::value"
+    signed = "signed_type<T>::value"
+
+    def api(*conditions: str) -> str:
+        assertions = "".join(
+            f"static_assert({wrap.format(expr)});" for expr in conditions
+        )
+        return traits + f"template<class T> struct Indexer {{ {assertions} }};"
+
+    old = _table(tmp_path, "before", api(integral))
+    new = _table(tmp_path, "after", api(integral, signed))
+    assert old is not None and new is not None
+    predicates = json.loads(new["static_assert lib::Indexer"])
+    assert set(predicates.values()) == {wrap.format(integral), wrap.format(signed)}
+    (change,) = diff_concept_constraint_tables(old, new)
+    assert change.old_value is None
+    assert change.new_value == wrap.format(signed)
+    (removed,) = diff_concept_constraint_tables(new, old)
+    assert removed.old_value == wrap.format(signed)
+    assert removed.new_value is None
+
+    reformatted = (
+        api(integral, signed)
+        .replace("signed_type<T>::value", "signed_type < /* type */ U > :: value")
+        .replace("integral<T>", "integral<U>")
+    )
+    reformatted = reformatted.replace(
+        "template<class T> struct Indexer", "template<class U> struct Indexer"
+    )
+    assert not diff_concept_constraint_tables(
+        new, _table(tmp_path, "renamed", reformatted)
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        "template<class {param}> requires {expr} void value({param});",
+        "template<class {param}> void value({param}) requires {expr};",
+        "template<class {param}> concept value = {expr};",
+        "template<class {param}> concept value = requires {{ requires {expr}; }};",
+        "template<class {param}> concept value = requires ({param} {local}) {{ requires {expr}; }};",
+    ],
+)
+def test_requires_retains_dependent_trait_identity(
+    tmp_path: Path, declaration: str
+) -> None:
+    if shutil.which("clang++") is None:
+        pytest.skip("clang++ not installed")
+    traits = """
+    template<class T> struct integral { static constexpr bool value = true; };
+    template<class T> struct signed_type { static constexpr bool value = true; };
+    """
+
+    def capture(tag: str, trait: str, param: str, local: str) -> dict[str, str] | None:
+        arg = f"decltype({local})" if "{local}" in declaration else param
+        expr = (
+            f"{trait} < /* trait */ {arg} > :: value"
+            if tag == "control"
+            else f"{trait}<{arg}>::value"
+        )
+        return _table(
+            tmp_path,
+            tag,
+            traits + declaration.format(param=param, local=local, expr=expr),
+        )
+
+    old = capture("old", "integral", "T", "item")
+    new = capture("new", "signed_type", "T", "item")
+    control = capture("control", "signed_type", "U", "value")
+    (change,) = diff_concept_constraint_tables(old, new)
+    assert change.kind.value == "concept_constraint_changed"
+    assert diff_concept_constraint_tables(new, control) == []
+
+
+def test_dependent_requires_atom_preserves_legacy_positions() -> None:
+    subject = "concept lib::readable"
+    coarse = "coarse"
+    positioned = encode_parameter_atom(coarse, "first-parameter")
+    refined = encode_dependent_atom(positioned, "Integral")
+    unrelated = encode_parameter_atom(coarse, "second-parameter")
+    new = {subject: encode_conjunctive([refined])}
+    for atom in (coarse, positioned):
+        old = {subject: encode_conjunctive([atom])}
+        assert diff_concept_constraint_tables(old, new) == []
+        assert diff_concept_constraint_tables(new, old) == []
+    old = {subject: encode_conjunctive([unrelated])}
+    (change,) = diff_concept_constraint_tables(old, new)
+    assert change.kind.value == "concept_constraint_changed"
+
+
+@pytest.mark.integration
+def test_dependent_trait_object_macro_expansion(tmp_path: Path) -> None:
+    if shutil.which("clang++") is None:
+        pytest.skip("clang++ not installed")
+    api = """
+    template<class T> struct Narrow { static constexpr bool value = sizeof(T) == 4; };
+    template<class T> struct Wide { static constexpr bool value = sizeof(T) >= 4; };
+    #define LIMIT TRAIT_NAME
+    template<class T> concept Accepted = LIMIT<T>::value;
+    template<class T> struct Box { static_assert(LIMIT<T>::value); };
+    """
+    old = _table(tmp_path, "old", api.replace("TRAIT_NAME", "Narrow"))
+    new_api = api.replace("TRAIT_NAME", "Wide")
+    new = _table(tmp_path, "new", new_api)
+    control = _table(tmp_path, "control", new_api.replace("LIMIT", "CHECK_LIMIT"))
+    changes = {
+        change.kind.value: change for change in diff_concept_constraint_tables(old, new)
+    }
+    assert set(changes) == {"concept_constraint_changed", "static_assert_changed"}
+    assert changes["static_assert_changed"].old_value == "Narrow<T>::value"
+    assert changes["static_assert_changed"].new_value == "Wide<T>::value"
+    assert not diff_concept_constraint_tables(new, control)
+    direct = _table(tmp_path, "direct", new_api.replace("LIMIT<T>", "Wide<T>"))
+    assert not diff_concept_constraint_tables(new, direct)
+
+
+def test_dependent_requires_overloads_match_legacy_variants() -> None:
+    subject = OVERLOAD_KEY_PREFIX + "template lib::readable()"
+    old_trait = encode_conjunctive(["trait"])
+    new_trait = encode_conjunctive([encode_dependent_atom("trait", "Integral")])
+    fixed = encode_conjunctive(["fixed"])
+    old = {subject: json.dumps([old_trait, fixed])}
+    new = {subject: json.dumps([new_trait, fixed])}
+    assert diff_concept_constraint_tables(old, new) == []
+    assert diff_concept_constraint_tables(new, old) == []
+
+    added = encode_conjunctive(["added"])
+    new[subject] = json.dumps([new_trait, fixed, added])
+    (change,) = diff_concept_constraint_tables(old, new)
+    assert change.kind.value == "concept_constraint_changed"
+    assert change.old_value is None
+    assert change.new_value == added
+
+
+def test_legacy_static_assert_fingerprint_matches_only_its_opaque_base() -> None:
+    base = "DependentScopeDeclRefExpr type=<dependent type>"
+    refined = ASSERTION_DEPENDENT_REFS + json.dumps(
+        (base, [["integral", "<", "type-param-0", ">", "::", "value"]])
+    )
+    subject = ASSERTION_KEY_PREFIX + "lib::Indexer"
+    old = {ASSERTION_INVENTORY: "1", subject: json.dumps({base: "integral<T>::value"})}
+    new = {
+        ASSERTION_INVENTORY: "1",
+        subject: json.dumps({refined: "integral<T>::value"}),
+    }
+    assert not diff_concept_constraint_tables(old, new)
+    assert not diff_concept_constraint_tables(new, old)
+
+    new[subject] = json.dumps({refined: "integral<T>::value", "literal": "false"})
+    (independent_change,) = diff_concept_constraint_tables(old, new)
+    assert independent_change.old_value is None
+    assert independent_change.new_value == "false"
+
+
+@pytest.mark.integration
+def test_static_assert_inline_lambda_ignores_file_and_line_moves(
+    tmp_path: Path,
+) -> None:
+    if shutil.which("clang++") is None:
+        pytest.skip("clang++ not installed")
+    predicate = """template<class T> struct Box {
+        static_assert([] { return sizeof(T) > 0; }());
+    };"""
+    old = _table(tmp_path, "old", predicate)
+    unchanged = _table(tmp_path, "new", "\n\n" + predicate)
+    assert not diff_concept_constraint_tables(old, unchanged)
+    widened = _table(tmp_path, "changed", predicate.replace("> 0", ">= 0"))
+    (change,) = diff_concept_constraint_tables(old, widened)
+    assert change.kind.value == "static_assert_changed"
+    assert change.symbol == "lib::Box"
+    assert "sizeof(T) >= 0" in (change.new_value or "")
+
+
+@pytest.mark.integration
+def test_static_assert_instantiated_with_lambdas_survives_checkout_move(
+    tmp_path: Path,
+) -> None:
+    if shutil.which("clang++") is None:
+        pytest.skip("clang++ not installed")
+    body = """template<class T> constexpr void check(T) {
+        static_assert(sizeof(T) > 0);
+    }
+    inline void use() {
+        check([] {});
+        check([] {});
+    }"""
+    old_dir, new_dir, edited_dir = (
+        tmp_path / side for side in ("old", "new", "edited")
+    )
+    for directory in (old_dir, new_dir, edited_dir):
+        directory.mkdir()
+    old = _table(old_dir, "api", body)
+    moved = _table(new_dir, "api", body)
+    assert not diff_concept_constraint_tables(old, moved)
+
+    edited = _table(edited_dir, "api", body.replace("> 0", ">= 0"))
+    changes = diff_concept_constraint_tables(old, edited)
+    assert len(changes) == 3
+    assert len({change.symbol for change in changes}) == 3
+    assert all(change.kind.value == "static_assert_changed" for change in changes)
+    assert all(change.old_value == "sizeof(T) > 0" for change in changes)
+    assert all(change.new_value == "sizeof(T) >= 0" for change in changes)
+
+
+@pytest.mark.integration
+def test_variable_partial_initializer_is_not_a_requires_clause(tmp_path: Path) -> None:
+    if shutil.which("clang++") is None:
+        pytest.skip("clang++ not installed")
+    body = """template<class T> inline int size = 0;
+      template<class T> requires (sizeof(T) > 1) inline int size<T*> = 1 + 2;"""
+    old = _table(tmp_path, "old", body)
+    new = _table(tmp_path, "new", body.replace("1 + 2", "2 + 2"))
+    assert not diff_concept_constraint_tables(old, new)
+    narrowed = _table(
+        tmp_path,
+        "narrowed",
+        body.replace("sizeof(T) > 1", "sizeof(T) > 1 && sizeof(T) < 8"),
+    )
+    (change,) = diff_concept_constraint_tables(old, narrowed)
+    assert (change.kind.value, change.symbol) == (
+        "concept_tightened",
+        "lib::size<type-param-0 *>",
+    )
+
+
+@pytest.mark.integration
+def test_requires_parameter_rename_and_reordering_are_distinguished(
+    tmp_path: Path,
+) -> None:
+    if not shutil.which("clang++"):
+        pytest.skip("clang++ not installed")
+    old = _table(
+        tmp_path, "old", "template<class T> concept C = requires(T a, T b) { a.f(b); };"
+    )
+    renamed = _table(
+        tmp_path,
+        "renamed",
+        "template<class U> concept C = requires(U u, U v) { u.f(v); };",
+    )
+    reordered = _table(
+        tmp_path,
+        "reordered",
+        "template<class U> concept C = requires(U u, U v) { v.f(u); };",
+    )
+    assert not diff_concept_constraint_tables(old, renamed)
+    (change,) = diff_concept_constraint_tables(old, reordered)
+    assert (change.kind.value, change.symbol) == (
+        "concept_constraint_changed",
+        "lib::C",
+    )

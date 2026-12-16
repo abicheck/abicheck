@@ -85,6 +85,7 @@ TYPE_BEARING = frozenset(_TYPE_BEARING_DISCRIMINATOR_KINDS)
 VALUE_INSENSITIVE = frozenset(
     {
         "deduction_guide_set_changed",
+        "static_assert_changed",
         "enum_last_member_value_changed",
         "enum_member_removed",
         "enum_member_value_changed",

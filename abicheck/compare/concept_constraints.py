@@ -40,20 +40,30 @@ be paired.
 
 from __future__ import annotations
 
+import json
+from collections import defaultdict
+from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 from ..detector_registry import registry
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.concept_constraint import (
+    ASSERTION_INVENTORY,
+    ASSERTION_KEY_PREFIX,
     NATIVE_TEXT_CONSTRAINTS,
+    OVERLOAD_KEY_PREFIX,
+    assertion_fingerprint_base,
     classify_constraint_change,
     conjunctive_atoms,
     constraint_digest,
+    dependent_atom_base,
     fold_atom_base,
+    parameter_atom_base,
     ref_atom_body,
     split_table_key,
 )
+from ..model.graph_identity import checkout_stable_spelling
 from ..model.source_contract_evidence import public_reachability
 
 if TYPE_CHECKING:
@@ -87,14 +97,166 @@ def _concept_atoms(table: dict[str, str]) -> dict[str, frozenset[str] | None]:
     return out
 
 
-def _comparable_fold_atoms(
-    atoms: frozenset[str], other: frozenset[str]
-) -> frozenset[str]:
-    # A legacy atom with the same base carries no evidence about its operator.
-    return frozenset(
-        base if (base := fold_atom_base(atom)) is not None and base in other else atom
-        for atom in atoms
-    )
+def _comparable_atoms(atoms: frozenset[str], other: frozenset[str]) -> frozenset[str]:
+    # A legacy atom with the same base carries no evidence for the refinement.
+    comparable = set()
+    for atom in atoms:
+        base = atom
+        while (
+            parent := dependent_atom_base(base)
+            or fold_atom_base(base)
+            or parameter_atom_base(base)
+        ) is not None:
+            if parent in other:
+                atom = parent
+                break
+            base = parent
+        comparable.add(atom)
+    return frozenset(comparable)
+
+
+def _diff_assertions(old: dict[str, str], new: dict[str, str]) -> list[Change]:
+    if old.get(ASSERTION_INVENTORY) != "1" or new.get(ASSERTION_INVENTORY) != "1":
+        return []
+    changes = []
+    for subject, old_json, new_json in _assertion_owners(old, new):
+        before = _assertion_predicates(old_json)
+        after = _assertion_predicates(new_json)
+        if before is None or after is None:
+            continue
+        # An older AST may know only the opaque structure of a dependent
+        # reference. Compare that observation at the precision both sides have.
+        old_keys, new_keys = _comparable_assertion_keys(before, after)
+        removed_keys = set(old_keys.values()) - set(new_keys.values())
+        added_keys = set(new_keys.values()) - set(old_keys.values())
+        removed = sorted(
+            value for key, value in before.items() if old_keys[key] in removed_keys
+        )
+        added = sorted(
+            value for key, value in after.items() if new_keys[key] in added_keys
+        )
+        if removed or added:
+            changes.append(
+                Change(
+                    kind=ChangeKind.STATIC_ASSERT_CHANGED,
+                    symbol=subject,
+                    description=f"Compile-time assertion predicates changed in {subject}",
+                    old_value="\n".join(removed) or None,
+                    new_value="\n".join(added) or None,
+                    **public_reachability(True),
+                )
+            )
+    return changes
+
+
+def _comparable_assertion_keys(
+    old: dict[str, str], new: dict[str, str]
+) -> tuple[dict[str, str], dict[str, str]]:
+    def keys(own: dict[str, str], other: dict[str, str]) -> dict[str, str]:
+        return {
+            key: base if (base := assertion_fingerprint_base(key)) in other else key
+            for key in own
+        }
+
+    return keys(old, new), keys(new, old)
+
+
+def _assertion_owners(
+    old: dict[str, str], new: dict[str, str]
+) -> Iterator[tuple[str, str, str]]:
+    """Pair owners whose lambda types differ only in their checkout directory."""
+    grouped: list[dict[str, dict[str, str]]] = []
+    for table in (old, new):
+        owners: dict[str, dict[str, str]] = defaultdict(dict)
+        for key, value in table.items():
+            if key.startswith(ASSERTION_KEY_PREFIX):
+                subject = key.removeprefix(ASSERTION_KEY_PREFIX)
+                owners[checkout_stable_spelling(subject)][subject] = value
+        grouped.append(owners)
+    old_owners, new_owners = grouped
+    for subject in sorted(old_owners.keys() | new_owners.keys()):
+        before, after = old_owners.get(subject, {}), new_owners.get(subject, {})
+        if len(before) <= 1 and len(after) <= 1:
+            yield (
+                subject,
+                next(iter(before.values()), "{}"),
+                next(iter(after.values()), "{}"),
+            )
+        else:
+            # Basename and coordinates can collide across distinct headers.
+            for raw in sorted(before.keys() | after.keys()):
+                yield raw, before.get(raw, "{}"), after.get(raw, "{}")
+
+
+def _assertion_predicates(raw: str) -> dict[str, str] | None:
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or not all(
+        isinstance(value, str) for value in data.values()
+    ):
+        return None
+    return {key: value for key, value in data.items()}
+
+
+def _overload_variants(table: dict[str, str], key: str) -> set[str]:
+    if key in table:
+        try:
+            data = json.loads(table[key])
+        except ValueError:
+            return set()
+        return (
+            set(data)
+            if isinstance(data, list) and all(isinstance(v, str) for v in data)
+            else set()
+        )
+    single = table.get(key.removeprefix(OVERLOAD_KEY_PREFIX))
+    return {single} if single is not None else set()
+
+
+def _unmatched_variants(variants: set[str], other: set[str]) -> set[str]:
+    other_atoms = [
+        atoms for variant in other if (atoms := conjunctive_atoms(variant)) is not None
+    ]
+    unmatched = set()
+    for variant in variants - other:
+        atoms = conjunctive_atoms(variant)
+        if atoms is None or all(
+            _comparable_atoms(atoms, right) != _comparable_atoms(right, atoms)
+            for right in other_atoms
+        ):
+            unmatched.add(variant)
+    return unmatched
+
+
+def _diff_overload_constraints(
+    old: dict[str, str], new: dict[str, str]
+) -> list[Change]:
+    changes = []
+    for key in sorted(old.keys() | new.keys()):
+        if not key.startswith(OVERLOAD_KEY_PREFIX):
+            continue
+        before, after = _overload_variants(old, key), _overload_variants(new, key)
+        if not before or not after or before == after:
+            continue
+        removed, added = (
+            _unmatched_variants(before, after),
+            _unmatched_variants(after, before),
+        )
+        if removed or added:
+            _, subject = split_table_key(key.removeprefix(OVERLOAD_KEY_PREFIX))
+            changes.append(
+                Change(
+                    kind=ChangeKind.CONCEPT_CONSTRAINT_CHANGED,
+                    symbol=subject,
+                    description=f"Associated constraints of overloads changed: {subject}",
+                    old_value="\n".join(sorted(removed)) or None,
+                    new_value="\n".join(sorted(added)) or None,
+                    **public_reachability(True),
+                )
+            )
+    return changes
 
 
 def diff_concept_constraint_tables(
@@ -107,7 +269,7 @@ def diff_concept_constraint_tables(
     if written != (NATIVE_TEXT_CONSTRAINTS in new):
         return []
     old_concepts, new_concepts = _concept_atoms(old), _concept_atoms(new)
-    changes: list[Change] = []
+    changes = _diff_assertions(old, new) + _diff_overload_constraints(old, new)
     for key in sorted(old.keys() - new.keys()):
         kind_, name = split_table_key(key)
         if kind_ == "concept":
@@ -132,18 +294,19 @@ def diff_concept_constraint_tables(
             else (conjunctive_atoms(before), conjunctive_atoms(after))
         )
         kind_, subject = split_table_key(key)
-        if kind_ in {"template", "lambda"}:
+        if kind_ in {"template", "lambda", "member"}:
             if old_atoms is not None and new_atoms is not None:
                 old_atoms = _expand(old_atoms, old_concepts)
                 new_atoms = _expand(new_atoms, new_concepts)
-                old_atoms, new_atoms = (
-                    _comparable_fold_atoms(old_atoms, new_atoms),
-                    _comparable_fold_atoms(new_atoms, old_atoms),
-                )
                 if old_atoms == new_atoms:
                     continue
         elif kind_ != "concept":
             continue
+        if old_atoms is not None and new_atoms is not None:
+            old_atoms, new_atoms = (
+                _comparable_atoms(old_atoms, new_atoms),
+                _comparable_atoms(new_atoms, old_atoms),
+            )
         decided = classify_constraint_change(subject, old_atoms, new_atoms)
         if decided is None:
             continue

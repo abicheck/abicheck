@@ -102,33 +102,39 @@ def test_export_accounting_includes_compiler_emitted_guard(tmp_path):
 
 @pytest.mark.integration
 @pytest.mark.skipif(sys.platform != "linux", reason="requires GNU ELF tools")
-def test_archive_pair_accounts_for_removed_index_names(tmp_path):
-    if any(shutil.which(tool) is None for tool in ("cc", "ar", "readelf")):
-        pytest.skip("requires cc, ar and GNU readelf")
-    archives = []
+@pytest.mark.parametrize("archive", [False, True], ids=["elf-object", "archive"])
+def test_relocatable_definitions_are_accounted_for(tmp_path, archive):
+    tools = ("cc", "ar", "readelf") if archive else ("clang", "readelf")
+    if any(shutil.which(tool) is None for tool in tools):
+        pytest.skip(f"requires {', '.join(tools)}")
+    inputs = []
+    runtime_name = "_ZSt3foov" if archive else "__libc_probe"
     removed = (
         "int withdrawn(void) { return 1; }\n"
-        'int runtime_def(void) __asm__("_ZSt3foov");\n'
+        f'int runtime_def(void) __asm__("{runtime_name}");\n'
         "int runtime_def(void) { return 2; }"
     )
     for side, extra in (("old", removed), ("new", "")):
         obj = tmp_path / f"{side}.o"
-        archive = tmp_path / f"{side}.a"
         subprocess.run(
-            ["cc", "-c", "-x", "c", "-", "-o", str(obj)],
+            [tools[0], "-c", "-x", "c", "-", "-o", str(obj)],
             input=f"int retained(void) {{ return 0; }}\n{extra}",
             text=True,
             check=True,
         )
-        subprocess.run(["ar", "rcs", str(archive), str(obj)], check=True)
-        archives.append(archive)
+        if archive:
+            container = tmp_path / f"{side}.a"
+            subprocess.run(["ar", "rcs", str(container), str(obj)], check=True)
+            inputs.append(container)
+        else:
+            inputs.append(obj)
 
-    result = account(*archives, tmp_path / "report", 60)
+    result = account(*inputs, tmp_path / "report", 60)
     assert result["status"] == "measured"
     assert result["verdict"] == "BREAKING"
     assert result["expected"] == 2
     assert result["attributed"] == {
-        "_ZSt3foov": ["func_removed_elf_only"],
+        runtime_name: ["func_removed_elf_only"],
         "withdrawn": ["func_removed_elf_only"],
     }
     assert result["missing"] == []

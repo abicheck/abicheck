@@ -45,6 +45,7 @@ from ....dumper_clang import _ClangAstParser
 from ....dumper_clang_errors import (
     _is_missing_cpp_stdlib_header_error,
     _parse_clang_ast_result,
+    clang_ast_timeout,
     run_clang_ast,
 )
 from ....errors import SnapshotError
@@ -217,6 +218,8 @@ def clang_header_dump(
     pruning_header_roots: tuple[str, ...] | None = None,
     exported_symbols: frozenset[str] = frozenset(),
     resolved_lang_mode: str | None = None,
+    record_probes: bool = True,
+    cache_ast: bool = True,
     _coordinated: bool = False,
     _expected_acquisition_key: str | None = None,
     _surface_key_out: list[str] | None = None,
@@ -244,6 +247,10 @@ def clang_header_dump(
     command and retries without ``-ast-dump=json``, no cache read or write,
     and an empty root (``-fsyntax-only`` reports the same errors at a
     fraction of the cost of a dump clang writes and Python reads).
+    Disable `record_probes` for constraint-only readers that use the
+    primary AST and do not consume supplemental ABI observations.
+    Disable `cache_ast` for one-shot reads with a disposable input tree.
+    Input stability and compiler diagnostics are still checked.
     """
     # Canonicalize includes before sharing the acquisition cache key.
     extra_includes = absolutize_include_roots(list(extra_includes))
@@ -330,7 +337,12 @@ def clang_header_dump(
         retry_key = None if acquired[2] == force_cpp else _make_key(*_cpp_retry_mode())
         return cached if retry_key is None else _cache_path(retry_key, backend="clang")
 
-    if not (_coordinated or _probe_only) and ast_acquisition_active():
+    if (
+        cache_ast
+        and record_probes
+        and not (_coordinated or _probe_only)
+        and ast_acquisition_active()
+    ):
         # A warm disk hit is an acquisition too, so it is read on the
         # `_coordinated=True` re-entry below, never ahead of this call --
         # `run_ast_acquisition`'s own docstring has the rule.
@@ -392,6 +404,8 @@ def clang_header_dump(
         sysinc: tuple[str, ...],
         manifest: cache_dep_manifest.DepManifest | None,
     ) -> None:
+        if not record_probes:
+            return
         record_header_probes(
             root,
             active,
@@ -405,11 +419,11 @@ def clang_header_dump(
             include_roots=tuple(map(str, extra_includes)),
         )
 
-    _memoize = resolve_request_memoization(memoize)
+    _memoize = cache_ast and resolve_request_memoization(memoize)
     cache_dep_manifest.take_verified()  # a hit names only what it verified
     _cached_result = (
         None
-        if _probe_only
+        if _probe_only or not cache_ast
         else load_cached_ast(
             key,
             "clang",
@@ -428,6 +442,7 @@ def clang_header_dump(
             _surface_key_out.append(key)
         return root, resolved_kind, force_cpp
 
+    ast_timeout = clang_ast_timeout()
     if is_adaptivecpp_driver(clang_bin):
         # The wrapper classifies the action by source suffix even with -x c++.
         # A header suffix bypasses its SYCL macro, SDK and plugin setup.
@@ -469,16 +484,15 @@ def clang_header_dump(
             if dpcpp_multi_context and not _probe_only:
                 return run_ast(
                     cmd,
-                    timeout=120,
+                    timeout=ast_timeout,
                     on_created=_ast_paths.append,
                     sycl_context=frontend_context,
                 )
-            return run_ast(cmd, timeout=120, on_created=_ast_paths.append)
+            return run_ast(cmd, timeout=ast_timeout, on_created=_ast_paths.append)
         except subprocess.TimeoutExpired as exc:
             raise SnapshotError(
-                "clang timed out after 120 seconds parsing the header(s). The header "
-                "may contain syntax that causes the frontend to hang. The clang "
-                "process (and any child processes) has been terminated."
+                f"clang timed out after {exc.timeout:g} seconds parsing the header(s). "
+                "The clang process and any child processes have been terminated."
             ) from exc
 
     try:
@@ -550,14 +564,15 @@ def clang_header_dump(
         # The retry depfile omits inputs of the excluded headers.
         complete = active_headers == headers
         cache_dep_manifest.note(manifest if complete else None)
-        if complete and manifest is not None:
+        if cache_ast and complete and manifest is not None:
             # Under the lookup path too: the memo handoff is keyed there.
             cache_dep_manifest.remember(str(cached), manifest)
             cache_dep_manifest.remember(str(write_cached), manifest)
         # A dependency modified mid-parse leaves no manifest: nothing is
         # stored, since no digest taken now describes what clang read.
         identities_stable = (
-            identities_stable
+            cache_ast
+            and identities_stable
             and complete
             and manifest is not None
             and cache_dep_manifest.write_sidecar(write_cached, manifest)
@@ -567,6 +582,7 @@ def clang_header_dump(
             write_cached,
             _ast_paths[-1],
             cache_write=identities_stable,
+            discard_raw_ast=not cache_ast,
             dpcpp_capable=dpcpp_multi_context,
             frontend_context=frontend_context,
             header_roots=pruning_header_roots

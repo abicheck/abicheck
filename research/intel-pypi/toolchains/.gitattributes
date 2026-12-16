@@ -1,0 +1,2 @@
+# Patch context preserves whitespace from the original toolchain sources.
+*.patch -whitespace

@@ -42,6 +42,9 @@ __all__ = [
 def sycl_host_selector(tokens: list[str] | tuple[str, ...]) -> str:
     """Use the host selector supported by the configured offload driver."""
     for token in reversed(tokens):
+        if token in ("--offload-host-only", "-fsycl-host-only"):
+            return token
+    for token in reversed(tokens):
         if token == "--offload-new-driver":
             return "--offload-host-only"
         if token == "--no-offload-new-driver":
@@ -68,7 +71,7 @@ def host_and_device_are_available(clang_bin: str, identity: str) -> bool:
     """Probe whether this executable schedules separate SYCL frontends."""
     del identity  # used in the memo key
     jobs = _driver_jobs([clang_bin, "-fsycl", "-fsyntax-only", "-x", "c++", "-"])
-    return bool(jobs and _split_device_host(_frontend_jobs(jobs)))
+    return bool(jobs and _driver_sycl_pair(_frontend_jobs(jobs)))
 
 
 def host_only_request_usable(
@@ -94,7 +97,7 @@ def _host_only_single_pass(
     if jobs is None:
         return True  # cannot ask: keep the documented host-only behaviour
     return bool(jobs) and (
-        _split_device_host(_frontend_jobs(jobs)) is not None
+        _driver_sycl_pair(_frontend_jobs(jobs)) is not None
         or not any("-fsycl-is-device" in job for job in jobs)
     )
 
@@ -132,7 +135,7 @@ def _driver_jobs(cmd: list[str], *, cwd: str | None = None) -> list[list[str]] |
                 frontends = _frontend_jobs(ordinary)
                 if "-E" in cmd:
                     frontends = _drop_device_preprocessor(frontends)
-                if _split_device_host(frontends):
+                if _driver_sycl_pair(frontends):
                     return ordinary
         return []
     return [
@@ -152,6 +155,61 @@ def _split_device_host(
     if len(jobs) != 2 or len(device) != 1 or len(host) != 1 or device[0] is host[0]:
         return None
     return device[0], host[0]
+
+
+def _driver_sycl_pair(jobs: list[list[str]]) -> tuple[list[str], list[str]] | None:
+    prerequisites = _legacy_integration_jobs(jobs)
+    return _split_device_host([job for job in jobs if job not in prerequisites])
+
+
+def _legacy_integration_jobs(jobs: list[list[str]]) -> tuple[list[str], ...]:
+    """Identify legacy footer assembly and the optional host dependency scan."""
+    if len(jobs) not in (3, 4):
+        return ()
+    scans = [job for job in jobs if "-cc1" in job and "-Eonly" in job]
+    frontends = [job for job in jobs if "-cc1" in job and job not in scans]
+    external = [job for job in jobs if "-cc1" not in job]
+    if (
+        len(external) != 1
+        or len(scans) > 1
+        or not (pair := _split_device_host(frontends))
+    ):
+        return ()
+    device, host = pair
+    (append,) = external
+    if (
+        len(append) != 6
+        or Path(append[0]).stem != "append-file"
+        or Path(append[0]).parent != Path(device[0]).parent
+        or not append[2].startswith("--append=")
+        or append[3] != f"--orig-filename={append[1]}"
+        or not append[4].startswith("--output=")
+        or append[5] != "--use-include"
+        or device[-1] != append[1]
+        or f"-fsycl-int-footer={append[2].removeprefix('--append=')}" not in device
+        or host[-1] != append[4].removeprefix("--output=")
+    ):
+        return ()
+    if scans:
+        (scan,) = scans
+        header = next(
+            (
+                token.removeprefix("-fsycl-int-header=")
+                for token in device
+                if token.startswith("-fsycl-int-header=")
+            ),
+            "",
+        )
+        if (
+            "-fsycl-is-host" not in scan
+            or "-fsycl-is-device" in scan
+            or "-dependency-file" not in scan[:-1]
+            or not header
+            or header not in scan
+            or scan[-1] != append[1]
+        ):
+            return ()
+    return (*scans, append)
 
 
 def _frontend_jobs(jobs: list[list[str]]) -> list[list[str]]:
@@ -285,6 +343,8 @@ def _select_replay(
     preprocess = frontend_flag == "-dD"
     if preprocess and context == "host":
         frontends = _drop_device_preprocessor(frontends)
+    integration_jobs = _legacy_integration_jobs(frontends)
+    frontends = [job for job in frontends if job not in integration_jobs]
     devices = [job for job in frontends if "-cc1" in job and "-fsycl-is-device" in job]
     hosts = [job for job in frontends if "-cc1" in job and "-fsycl-is-host" in job]
     if len(devices) + len(hosts) != len(frontends) or any(
@@ -314,6 +374,8 @@ def _select_replay(
         for tok in job
         if tok.startswith(("-fsycl-int-header=", "-fsycl-int-footer="))
     }
+    if integration_jobs and context == "host":
+        integration_paths.add(integration_jobs[-1][4].removeprefix("--output="))
     relocated_paths = {
         path: str(scratch) + path[len(parent) :]
         for path in integration_paths
@@ -338,6 +400,11 @@ def _select_replay(
         [token for token in relocate(job) if token != frontend_flag]
         for job in prerequisites
     )
+    if context == "host":
+        producers += tuple(
+            [relocate_token(token) for token in job if token != frontend_flag]
+            for job in integration_jobs
+        )
     return (*producers, relocate(selected))
 
 

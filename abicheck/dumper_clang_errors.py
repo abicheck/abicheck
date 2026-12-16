@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 import subprocess
@@ -342,6 +343,20 @@ def _is_direct_include_guard_failure(stderr: str) -> bool:
     return "error" in stderr.lower() and bool(_DIRECT_INCLUDE_GUARD_RE.search(stderr))
 
 
+CLANG_AST_TIMEOUT_ENV = "ABICHECK_CLANG_AST_TIMEOUT_SECONDS"
+
+
+def clang_ast_timeout() -> float:
+    """Read the wall-clock limit for one Clang AST invocation."""
+    try:
+        timeout = float(os.environ.get(CLANG_AST_TIMEOUT_ENV, "120"))
+        if math.isfinite(timeout) and timeout > 0:
+            return timeout
+    except ValueError:
+        pass
+    raise SnapshotError(f"{CLANG_AST_TIMEOUT_ENV} must be a finite positive number")
+
+
 def run_clang_ast(
     cmd: list[str],
     *,
@@ -527,6 +542,7 @@ def _parse_clang_ast_result(
     ast_path: Path,
     *,
     cache_write: bool = True,
+    discard_raw_ast: bool = False,
     dpcpp_capable: bool = False,
     frontend_context: str = "host",
     header_roots: tuple[str, ...] = (),
@@ -545,6 +561,8 @@ def _parse_clang_ast_result(
     The plain (non-DPC++) path streams *ast_path* into a compact copy
     (:func:`~abicheck.storage.json_compact.compacted_ast`) that is parsed
     and then renamed into the cache, never re-serializing *root*.
+    With ``discard_raw_ast``, the caller owns a disposable dump and the raw
+    file can be unlinked once the compact copy is ready.
 
     ``dpcpp_capable`` (ADR-050 D5, G32 Phase D) routes *ast_path* through
     :func:`abicheck.sycl_context.decode_and_select_frontend_context_from_path`
@@ -563,18 +581,23 @@ def _parse_clang_ast_result(
     ``json.loads``) needs no changes for either case.
     """
     if result.returncode != 0:
+        stderr = result.stderr or ""
+        excerpt = stderr[:1000].strip()
+        first_error = re.search(r"^.*\berror:.*$", stderr, re.MULTILINE)
+        if first_error and first_error.group() not in excerpt:
+            excerpt = f"{first_error.group().strip()}\n{excerpt[:500]}"
         failure = SnapshotError(
             f"clang failed to parse the header(s) (exit {result.returncode}). The "
             "header may be malformed or need build flags it was not given (try "
             "-D/--define for a required feature macro, .abicheck.yml's "
             "compile: block for compiler flags, -p for a compile database, or "
             "compile.frontend: castxml):\n"
-            f"{result.stderr[:1000].strip()}"
-            f"{diagnose_header_compile_failure(result.stderr) or ''}"
+            f"{excerpt}"
+            f"{diagnose_header_compile_failure(stderr) or ''}"
         )
         # Untruncated, so a multi-header caller can attribute every error to
         # the header whose include chain raised it.
-        failure.stderr = result.stderr
+        failure.stderr = stderr
         raise failure
     try:
         ast_size = ast_path.stat().st_size
@@ -600,6 +623,8 @@ def _parse_clang_ast_result(
         if not dpcpp_capable
         else nullcontext(CompactedAst(ast_path, None))
     ) as doc:
+        if discard_raw_ast and doc.path != ast_path:
+            ast_path.unlink(missing_ok=True)
         report_ast_size(doc.path.stat().st_size)  # what warm reads, too
         if dpcpp_capable:
             selected = decode_and_select_frontend_context_from_path(

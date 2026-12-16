@@ -205,6 +205,16 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
+        "static_assert_changed",
+        _R,
+        impact="A static assertion predicate in a public header changed. Consumers may be rejected during template instantiation or compilation; the header diff does not establish which inputs are affected.",
+        description_template="Compile-time assertion predicates changed in {name}",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "concept_constraint_changed",
         _R,
         impact="A public C++20 concept's constraint changed, but the comparison could not prove it became stricter: it was relaxed, rewritten into a form that is not a superset of the old conjunctive requirements, or is not decomposable. A relaxed concept can still change overload resolution (subsumption), so consumers may select a different overload; no compile failure is proven.",

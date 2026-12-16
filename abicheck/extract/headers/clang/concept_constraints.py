@@ -46,28 +46,39 @@ table.
 
 from __future__ import annotations
 
+import json
 import re
+from collections import defaultdict
 from collections.abc import Iterator
 from typing import Any
 
 from ....model import ScopeOrigin
 from ....model.concept_constraint import (
+    ASSERTION_INVENTORY,
+    ASSERTION_KEY_PREFIX,
     CONCEPT_KEY_PREFIX,
     LAMBDA_KEY_PREFIX,
+    MEMBER_KEY_PREFIX,
+    OVERLOAD_KEY_PREFIX,
     REF_ATOM_PREFIX,
     TEMPLATE_KEY_PREFIX,
     constraint_digest as _digest,
     encode_conjunctive,
+    encode_dependent_atom,
     encode_fold_atom,
+    encode_parameter_atom,
+    normalize_written_constraint_key,
 )
 from ....model.identity import canonicalize_type_param_references
 from ...declaration_provenance import classify_origin, header_from_location
 from .ast_inner import ast_inner
-from .constraints import FunctionConstraintIndex
+from .constraints import FunctionConstraintIndex, requirement_parameter_positions
 from .context import is_builtin_file, node_file
+from .dependent_references import dependent_references
 from .lambda_aliases import direct_lambda_record, primary_lambda_call_operator
 from .lambda_pack_folds import normalize_pack_folds
 from .source_spans import source_span_reader
+from .static_assertions import assertion_predicate
 
 __all__ = [
     "collect_cxx_concept_constraints",
@@ -80,7 +91,13 @@ _SCOPE_KINDS = frozenset({"NamespaceDecl", "CXXRecordDecl"})
 _TRANSPARENT_KINDS = frozenset({"TranslationUnitDecl", "LinkageSpecDecl", "ExportDecl"})
 _NAMESPACE_CONTAINERS = _TRANSPARENT_KINDS | {"NamespaceDecl"}
 _FUNCTION_KINDS = frozenset(
-    {"FunctionDecl", "CXXMethodDecl", "CXXConstructorDecl", "CXXConversionDecl"}
+    {
+        "FunctionDecl",
+        "CXXMethodDecl",
+        "CXXConstructorDecl",
+        "CXXConversionDecl",
+        "CXXDestructorDecl",
+    }
 )
 _TEMPLATE_PATTERNS = {
     "FunctionTemplateDecl": _FUNCTION_KINDS,
@@ -90,6 +107,9 @@ _TEMPLATE_PATTERNS = {
 }
 _TEMPLATE_PARAM_KINDS = frozenset(
     {"TemplateTypeParmDecl", "NonTypeTemplateParmDecl", "TemplateTemplateParmDecl"}
+)
+_PARTIAL_SPECIALIZATIONS = frozenset(
+    {"ClassTemplatePartialSpecializationDecl", "VarTemplatePartialSpecializationDecl"}
 )
 
 
@@ -140,7 +160,7 @@ class _Collector:
         self._read_span = source_span_reader()
         #: ``(key, encoded constraint, declaring header)`` per declaration
         #: outside a compiler-builtin file, in walk order.
-        self.entries: list[tuple[str, str, str]] = []
+        self.entries: list[tuple[str, str, str]] = [(ASSERTION_INVENTORY, "1", "")]
         self._walk(root, (), "", namespace_scope=True, in_lambda=False)
 
     # -- traversal (pre-order, threading clang's sticky ``loc.file``) --------
@@ -153,6 +173,9 @@ class _Collector:
         *,
         namespace_scope: bool,
         in_lambda: bool,
+        parameters: tuple[str, ...] = (),
+        parent: str = "",
+        instantiated: bool = False,
     ) -> str:
         if not isinstance(node, dict):
             return file
@@ -169,15 +192,75 @@ class _Collector:
             )
         )
         children = ast_inner(node)
+        names = (*parameters, *_type_param_names(children))
+        instantiated |= (
+            kind == "ClassTemplateSpecializationDecl" and parent == "ClassTemplateDecl"
+        )
+        pattern = (
+            self._partial_name(node, children, names)
+            if kind in _PARTIAL_SPECIALIZATIONS
+            else None
+        )
         if not in_lambda and not node.get("isImplicit"):
             if kind == "ConceptDecl":
                 self._concept(node, children, scope, file)
             elif kind in _TEMPLATE_PATTERNS:
-                self._template(node, kind, children, scope, file)
+                self._template(node, kind, children, scope, file, parameters)
             elif kind == "TypeAliasDecl" and namespace_scope:
                 self._lambda_alias(node, scope, file)
+            elif pattern and not instantiated:
+                header = self._header(node, file)
+                header_children = (
+                    self._before_declarator(node, children)
+                    if kind == "VarTemplatePartialSpecializationDecl"
+                    else children
+                )
+                value = self._associated_constraints(
+                    header_children, None, header=header, names=names
+                )
+                if header and value is not None:
+                    self._record(
+                        TEMPLATE_KEY_PREFIX + "::".join((*scope, pattern)),
+                        value,
+                        header,
+                    )
+            elif not instantiated and kind == "StaticAssertDecl":
+                header = self._header(node, file)
+                if (
+                    header
+                    and (
+                        predicate := assertion_predicate(
+                            node, names, header, self._index, self._read_span
+                        )
+                    )
+                    is not None
+                ):
+                    key = ASSERTION_KEY_PREFIX + ("::".join(scope) or "<global>")
+                    self._record(key, json.dumps(predicate, ensure_ascii=False), header)
+            elif (
+                not instantiated
+                and parameters
+                and kind in (_FUNCTION_KINDS - {"FunctionDecl"})
+                and parent != "FunctionTemplateDecl"
+            ):
+                header = self._header(node, file)
+                value = self._associated_constraints(
+                    [], node, header=header, names=names
+                )
+                if header and value is not None:
+                    key = MEMBER_KEY_PREFIX + "::".join(
+                        (*scope, self._function_name(node, names))
+                    )
+                    self._record(key, value, header)
         child_scope = scope
-        if kind in _SCOPE_KINDS or kind == "ClassTemplateDecl":
+        if pattern:
+            child_scope = (*scope, pattern)
+        elif kind in _FUNCTION_KINDS:
+            child_scope = (*scope, self._function_name(node, names))
+        elif kind in _SCOPE_KINDS or kind in {
+            "ClassTemplateDecl",
+            "ClassTemplateSpecializationDecl",
+        }:
             name = str(node.get("name") or "")
             if not name:
                 child_scope = (*scope, "(anonymous)")
@@ -192,8 +275,57 @@ class _Collector:
                 file,
                 namespace_scope=namespace_scope and kind in _NAMESPACE_CONTAINERS,
                 in_lambda=in_lambda,
+                parameters=names,
+                parent=kind or "",
+                instantiated=instantiated,
             )
         return file
+
+    def _partial_name(
+        self, node: dict[str, Any], children: list[Any], names: tuple[str, ...]
+    ) -> str | None:
+        args = []
+        for child in children:
+            if not isinstance(child, dict) or child.get("kind") != "TemplateArgument":
+                continue
+            arg = (child.get("type") or {}).get("qualType", child.get("value"))
+            if arg is None:
+                inner = ast_inner(child)
+                if len(inner) == 1 and inner[0].get("kind") == "DeclRefExpr":
+                    arg = (inner[0].get("referencedDecl") or {}).get("name")
+            args.append(
+                normalize_written_constraint_key(
+                    canonicalize_type_param_references(str(arg), names)
+                )
+                if arg is not None
+                else self._index.serialize(child, names)
+            )
+        name = node.get("name")
+        return f"{name}<{', '.join(args)}>" if name and args else None
+
+    @staticmethod
+    def _before_declarator(node: dict[str, Any], children: list[Any]) -> list[Any]:
+        """A variable partial specialization may also carry an initializer."""
+        name = (node.get("loc") or {}).get("offset")
+        if not isinstance(name, int):
+            return [c for c in children if not _is_expression(c)]
+        result = []
+        for child in children:
+            if not _is_expression(child):
+                result.append(child)
+                continue
+            loc = (child.get("range") or {}).get("begin") or {}
+            offset = (loc.get("expansionLoc") or loc).get("offset")
+            if isinstance(offset, int) and offset < name:
+                result.append(child)
+        return result
+
+    @staticmethod
+    def _function_name(node: dict[str, Any], names: tuple[str, ...]) -> str:
+        spelled = _without_auto_constraints(
+            str((node.get("type") or {}).get("qualType", ""))
+        )
+        return f"{node.get('name', '')}({canonicalize_type_param_references(spelled, names)})"
 
     def _header(self, node: dict[str, Any], file: str) -> str:
         """The declaring header of *node* ("" for a builtin or unknown file)."""
@@ -221,7 +353,7 @@ class _Collector:
         exprs = [c for c in children if _is_expression(c)]
         atoms: list[str] = []
         for expr in exprs:
-            atoms.extend(self._atoms(expr, names, symbolic_refs=False))
+            atoms.extend(self._atoms(expr, names, header=header, symbolic_refs=False))
         name = "::".join((*scope, str(node.get("name") or "")))
         self._record(CONCEPT_KEY_PREFIX + name, encode_conjunctive(atoms), header)
 
@@ -234,8 +366,9 @@ class _Collector:
         children: list[Any],
         scope: tuple[str, ...],
         file: str,
+        enclosing_parameters: tuple[str, ...],
     ) -> None:
-        names = _type_param_names(children)
+        names = (*enclosing_parameters, *_type_param_names(children))
         pattern_kinds = _TEMPLATE_PATTERNS[kind]
         pattern = next(
             (
@@ -256,12 +389,13 @@ class _Collector:
             # abbreviated template's ``std::integral auto`` parameter is
             # spelled ``auto`` here, so constraining it pairs with the
             # unconstrained ``auto`` and is compared as a tightening.
-            spelled = _without_auto_constraints(
-                str((pattern.get("type") or {}).get("qualType", ""))
-            )
-            name += f"({canonicalize_type_param_references(spelled, names)})"
+            name = "::".join((*scope, self._function_name(pattern, names)))
         value = self._associated_constraints(
-            children, method, function_header=header if method is not None else None
+            children,
+            method,
+            header=header,
+            function_fold=method is not None,
+            names=names,
         )
         if value is not None:
             self._record(TEMPLATE_KEY_PREFIX + name, value, header)
@@ -317,7 +451,7 @@ class _Collector:
             return
         key = LAMBDA_KEY_PREFIX + "::".join((*scope, name))
         value = self._associated_constraints(
-            children, method, pack_header=header if packs else None
+            children, method, header=header, normalize_pack=bool(packs)
         )
         if value is not None:
             self._record(key, value, header)
@@ -327,12 +461,14 @@ class _Collector:
         children: list[Any],
         method: dict[str, Any] | None,
         *,
-        pack_header: str | None = None,
-        function_header: str | None = None,
+        header: str,
+        normalize_pack: bool = False,
+        function_fold: bool = False,
+        names: tuple[str, ...] | None = None,
     ) -> str | None:
         def is_constraint(node: Any) -> bool:
             return _is_expression(node) or (
-                pack_header is not None
+                normalize_pack
                 and isinstance(node, dict)
                 and node.get("kind") == "FoldExpandedConstraint"
             )
@@ -342,9 +478,7 @@ class _Collector:
             if not isinstance(child, dict):
                 continue
             if child.get("kind") in _TEMPLATE_PARAM_KINDS:
-                from_pack = pack_header is not None and _is_template_parameter_pack(
-                    child
-                )
+                from_pack = normalize_pack and _is_template_parameter_pack(child)
                 constraints.extend(
                     (c, from_pack)
                     for c in ast_inner(child)
@@ -364,13 +498,13 @@ class _Collector:
             constraints.extend(
                 (c, False) for c in ast_inner(method) if is_constraint(c)
             )
-        names = _type_param_names(children)
+        names = _type_param_names(children) if names is None else names
         atoms: list[str] = []
         for expr, implicit in constraints:
-            if pack_header is not None:
+            if normalize_pack:
                 normalized = normalize_pack_folds(
                     expr,
-                    pack_header,
+                    header,
                     self._read_span,
                     self._index.concept_name,
                     implicit=implicit,
@@ -380,20 +514,33 @@ class _Collector:
                 expr = normalized
             atoms.extend(
                 self._atoms(
-                    expr, names, symbolic_refs=True, function_header=function_header
+                    expr,
+                    names,
+                    header=header,
+                    symbolic_refs=True,
+                    function_fold=function_fold,
                 )
             )
         return encode_conjunctive(atoms)
 
     # -- atoms ---------------------------------------------------------------
 
+    def _with_dependent_references(
+        self, atom: str, expr: dict[str, Any], names: tuple[str, ...], header: str
+    ) -> str:
+        refs = dependent_references(expr, names, header, self._read_span)
+        if any(ref is not None for ref in refs):
+            return encode_dependent_atom(atom, json.dumps(refs))
+        return atom
+
     def _atoms(
         self,
         expr: dict[str, Any],
         names: tuple[str, ...],
         *,
+        header: str,
         symbolic_refs: bool,
-        function_header: str | None = None,
+        function_fold: bool = False,
     ) -> Iterator[str]:
         kind = expr.get("kind")
         inner = [c for c in ast_inner(expr) if isinstance(c, dict)]
@@ -401,8 +548,9 @@ class _Collector:
             yield from self._atoms(
                 inner[0],
                 names,
+                header=header,
                 symbolic_refs=symbolic_refs,
-                function_header=function_header,
+                function_fold=function_fold,
             )
             return
         if kind == "BinaryOperator" and expr.get("opcode") == "&&" and len(inner) == 2:
@@ -410,8 +558,9 @@ class _Collector:
                 yield from self._atoms(
                     side,
                     names,
+                    header=header,
                     symbolic_refs=symbolic_refs,
-                    function_header=function_header,
+                    function_fold=function_fold,
                 )
             return
         if kind == "ConceptSpecializationExpr" and symbolic_refs:
@@ -424,6 +573,11 @@ class _Collector:
                     yield f"{REF_ATOM_PREFIX}{concept}@{_digest(args)}"
                     return
         if kind == "RequiresExpr":
+            positions = requirement_parameter_positions(inner)
+            source_names = (
+                *names,
+                *(c.get("name", "") for c in inner if c.get("kind") == "ParmVarDecl"),
+            )
             params = "|".join(
                 self._index.serialize(c, names)
                 for c in inner
@@ -432,11 +586,23 @@ class _Collector:
             reqs = [c for c in inner if c.get("kind") != "ParmVarDecl"]
             if reqs:
                 for req in reqs:
-                    yield _digest("req", params, self._index.serialize(req, names))
+                    atom = encode_parameter_atom(
+                        _digest("req", params, self._index.serialize(req, names)),
+                        _digest(
+                            "req",
+                            params,
+                            self._index.serialize(
+                                req, names, local_parameters=positions
+                            ),
+                        ),
+                    )
+                    yield self._with_dependent_references(
+                        atom, req, source_names, header
+                    )
                 return
-        if kind == "CXXFoldExpr" and function_header is not None:
+        if kind == "CXXFoldExpr" and function_fold:
             normalized = normalize_pack_folds(
-                expr, function_header, self._read_span, self._index.concept_name
+                expr, header, self._read_span, self._index.concept_name
             )
             if normalized is not None:
                 yield encode_fold_atom(
@@ -444,7 +610,8 @@ class _Collector:
                     _digest("atom", self._index.serialize(normalized, names)),
                 )
                 return
-        yield _digest("atom", self._index.serialize(expr, names))
+        atom = _digest("atom", self._index.serialize(expr, names))
+        yield self._with_dependent_references(atom, expr, names, header)
 
 
 def concept_constraint_entries(root: dict[str, Any]) -> list[tuple[str, str, str]]:
@@ -461,21 +628,36 @@ def public_concept_constraints(
     pub_dir_segs: list[tuple[str, ...]],
 ) -> dict[str, str]:
     """The table of the *entries* declared in a public header. A key two
-    public declarations give different constraints is ambiguous and left
-    out."""
-    table: dict[str, str] = {}
-    ambiguous: set[str] = set()
+    public declarations give different constraints is represented as a
+    set of variants, without relying on their written order."""
+    values: dict[str, set[str]] = defaultdict(set)
+    assertions: dict[str, dict[str, str]] = defaultdict(dict)
     for key, value, header in entries:
+        if key == ASSERTION_INVENTORY:
+            values[key].add(value)
+            continue
         origin = classify_origin(
             header, pub_header_segs, pub_dir_segs, have_public_set=True
         )
         if origin != ScopeOrigin.PUBLIC_HEADER:
             continue
-        if table.get(key, value) != value:
-            ambiguous.add(key)
-        table[key] = value
-    for key in ambiguous:
-        table.pop(key, None)
+        if key.startswith(ASSERTION_KEY_PREFIX):
+            # perf-ok: Each assertion has its own serialized pair in the CastXML Clang join.
+            predicate, spelling = json.loads(value)
+            prior = assertions[key].get(predicate, spelling)
+            assertions[key][predicate] = min(prior, spelling)
+        else:
+            values[key].add(value)
+    table = {key: next(iter(rows)) for key, rows in values.items() if len(rows) == 1}
+    table.update(
+        (OVERLOAD_KEY_PREFIX + key, json.dumps(sorted(rows)))
+        for key, rows in values.items()
+        if len(rows) > 1 and key.startswith((TEMPLATE_KEY_PREFIX, MEMBER_KEY_PREFIX))
+    )
+    table.update(
+        (key, json.dumps(predicates, sort_keys=True, ensure_ascii=False))
+        for key, predicates in assertions.items()
+    )
     return dict(sorted(table.items()))
 
 

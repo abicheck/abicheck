@@ -85,7 +85,7 @@ from .tu_fragment import (
     merge_ast_toolchain,
     merge_instantiated_base_patterns,
     merge_public_tables,
-    merged_body_evidence,
+    merged_header_tables,
     merged_module_reexports,
     merged_std_reexports,
 )
@@ -560,21 +560,9 @@ def merge_fragments(
         ast_toolchain_unsupported_reasons=representative.ast_toolchain_unsupported_reasons,
         frontend_context_kind=representative.frontend_context_kind,
         std_reexports=merged_std_reexports(ordered),
-        class_template_min_args=merge_public_tables(
-            t.class_template_min_args for t in ordered
-        ),
-        **merged_body_evidence(ordered),
-        class_template_defined=merge_public_tables(
-            t.class_template_defined for t in ordered
-        ),
-        pack_index_constant_values=merge_public_tables(
-            t.pack_index_constant_values for t in ordered
-        ),
+        **merged_header_tables(ordered),
         lambda_call_static=legacy_static_flags(lambda_calls),
         lambda_call_kinds=lambda_calls,
-        cxx_deduction_guides=merge_public_tables(
-            t.cxx_deduction_guides for t in ordered
-        ),
         enum_using_bindings=enum_bindings,
         castxml_source_contracts=merge_public_tables(
             t.castxml_source_contracts for t in ordered

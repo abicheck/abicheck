@@ -63,6 +63,7 @@ from ..extract.archive_integrity import (
     require_readable_archive,
 )
 from ..extract.tar_layout import find_tar_include_root
+from ..extract.wheel_layout import find_wheel_include_roots
 from ..model.sided_inputs import compose_sided_paths
 
 if TYPE_CHECKING:
@@ -314,7 +315,8 @@ def release_side_headers(
     way everything else does.
     """
     if header_dir:
-        return compose_sided_paths([header_dir], side_headers_only)
+        roots = find_wheel_include_roots(header_dir) or [header_dir]
+        return compose_sided_paths(roots, side_headers_only)
     return compose_sided_paths(headers, side_headers_only)
 
 
@@ -322,6 +324,9 @@ def discover_include_roots(header_dir: Path | None) -> list[Path]:
     """Return common include roots from an extracted devel/header package."""
     if header_dir is None:
         return []
+    wheel_roots = find_wheel_include_roots(header_dir)
+    if wheel_roots:
+        return wheel_roots
     candidates = [
         header_dir,
         find_tar_include_root(header_dir) or header_dir,
@@ -557,22 +562,18 @@ def resolve_release_side(
         f"[{side}] {line}"
         for line in debian_symbols_binary_conflict_lines(symbols_file, lib_dir)
     ]
-    # A release tarball's own include/ (top level or under its one wrapper
-    # directory) is both a header tree and the `#include` root. Additive to
-    # the user's -H, never the devel-package replacement below.
-    pkg_inc = find_tar_include_root(lib_dir) if whole and not header_dir else None
-    extra = [pkg_inc] if pkg_inc else []
+    # A package's own include roots are additive to the user's -H.
+    extra = []
+    if whole and not header_dir:
+        extra = find_wheel_include_roots(lib_dir)
+        pkg_inc = find_tar_include_root(lib_dir)
+        if pkg_inc is not None:
+            extra.append(pkg_inc)
     side_headers = release_side_headers(
         [*headers, *extra], side_headers_only, header_dir
     )
-    # `--include old=` adds to the both-sides `--include` rather than
-    # replacing it (`model.sided_inputs`), so config_includes -- the project
-    # .abicheck.yml compile.include_dirs suffix, already folded into
-    # `includes` by the caller -- survives a per-side value through
-    # `includes` itself. It is still composed in explicitly because a caller
-    # may pass it without having folded it in.
-    # The package's own roots come first: an `#include <pkg/x.h>` must read
-    # this side's copy, never a same-named file under a shared --include.
+    # The package roots precede explicit and configured includes so relative
+    # includes resolve against the copy shipped by this side.
     side_includes = [
         *extra,
         *discover_include_roots(header_dir),

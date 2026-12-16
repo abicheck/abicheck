@@ -487,6 +487,7 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
                 "concept_constraint_changed",
                 "concept_tightened",
                 "concept_removed",
+                "static_assert_changed",
                 "deduction_guide_set_changed",
                 "exported_not_public",
                 "header_only_function_params_changed",

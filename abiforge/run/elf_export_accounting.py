@@ -35,9 +35,16 @@ def readelf_names(path: Path) -> set[str]:
             ["readelf", "--archive-index", path], text=True
         )
         return {line.strip() for line in result.splitlines() if line.startswith("\t")}
-    result = subprocess.check_output(
-        ["readelf", "--wide", "--dyn-syms", path], text=True
+    with path.open("rb") as stream:
+        header = stream.read(18)
+    # ET_REL link names live in .symtab. Applying --dyn-syms to an
+    # object succeeds with empty output even when global definitions exist.
+    relocatable = header.startswith(b"\x7fELF") and header[16:18] in (
+        b"\x01\x00",
+        b"\x00\x01",
     )
+    symbols = "--syms" if relocatable else "--dyn-syms"
+    result = subprocess.check_output(["readelf", "--wide", symbols, path], text=True)
     names = set()
     for line in result.splitlines():
         columns = line.split()
