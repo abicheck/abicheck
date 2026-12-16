@@ -352,6 +352,8 @@ def replay_scope(
         )
         if args.group == "daal-retry" and "/include/dal/" in entry:
             context = ("daal.h",)
+            if entry.endswith("/arrow_numeric_table.h"):
+                context = ("arrow/api.h", *context)
         groups[context].append(entry)
     options = list(dep_options)
     if row["project"] == "daal-include" and phase != "cpu":
