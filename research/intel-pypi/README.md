@@ -368,12 +368,14 @@ for the communicator declarations. The communicator's
 `dlopen("libmpi.so", ...)` call falls outside the compile-time scope.
 
 The Windows Intel NumPy 1.14.3 wheels for CPython 2.7 and 3.6 omit their
-generated `numpyconfig.h`. With MSVC and the Windows SDK available,
-Clang captures four of thirteen changed C/C++ entries per tag in each
-language mode and identifies that missing header for the other nine.
-The corresponding upstream NumPy build has configuration macros that
-differ from Intel's Windows build, so the replay leaves those entries
-blocked on the Intel-generated header.
+generated `numpyconfig.h` and `_numpyconfig.h`. With MSVC and the Windows
+SDK available, Clang captures four of thirteen changed C/C++ entries per
+tag in each language mode and diagnoses missing `numpyconfig.h` for the
+other nine.
+The public NumPy wheel and Anaconda's MKL-enabled NumPy 1.14.3 builds
+come from different builds. The Anaconda packages also contain different
+`npy_common.h` and `multiarray` extension files. The replay leaves those
+entries blocked on the original Intel Windows configuration.
 
 ### Constraint census across wheel pairs
 

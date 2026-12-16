@@ -509,6 +509,12 @@ def main() -> None:
     ]
     if not selected:
         parser.error(f"unknown Windows replay group {args.group}")
+    if args.frontend and not any(
+        scope.partition("/")[0] == args.frontend
+        for row in selected
+        for scope in scopes(row)
+    ):
+        parser.error(f"{args.group} has no {args.frontend} scope")
     args.out = args.out.resolve()
     dep_root = args.out / "dependencies"
     dep_root.mkdir(parents=True, exist_ok=True)
