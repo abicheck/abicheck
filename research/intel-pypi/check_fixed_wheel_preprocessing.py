@@ -23,6 +23,60 @@ def _wheel_root(unit: str, entry: str) -> str:
     raise ValueError(f"Missing expected wheel include {entry}")
 
 
+def _compare_preprocessed_inputs(
+    batch: dict[str, Any],
+    side: str,
+    artifacts: list[dict[str, str]],
+    wheel_headers: Path,
+    timeout: float,
+) -> dict[str, Any]:
+    dependency = batch["dumps"][side]["dependencies"]
+    if dependency["status"] != "recorded":
+        raise ValueError(f"Missing compiler dependencies for the {side} wheel")
+    argv = dependency["argv"]
+    source = Path(argv[-1]).read_text(encoding="utf-8")
+    root = _wheel_root(source, batch["entries"][0])
+    with tempfile.TemporaryDirectory(prefix="wheel-preprocessing-") as scratch:
+        installed = Path(scratch) / "wheel"
+        unit = Path(scratch) / "input.hpp"
+        unit.write_text(source.replace(root + "/", f"{installed}/"), encoding="utf-8")
+        args = [
+            str(installed) + flag.removeprefix(root)
+            if flag == root or flag.startswith(root + "/")
+            else flag
+            for flag in argv[: argv.index("-M")]
+        ]
+        if any(root in arg for arg in args):
+            raise ValueError(
+                "Could not relocate a compiler argument to the fixed wheel path"
+            )
+        checks = {}
+        for artifact in artifacts:
+            filename = artifact["filename"]
+            if filename in checks:
+                if checks[filename]["wheel_sha256"] != artifact["sha256"]:
+                    raise ValueError(f"Conflicting wheel hashes for {filename}")
+                continue
+            target = wheel_headers / filename
+            if not (target / batch["entries"][0]).is_file():
+                raise ValueError(f"Missing materialized header tree for {filename}")
+            installed.unlink(missing_ok=True)
+            installed.symlink_to(target.resolve(), target_is_directory=True)
+            step = subprocess.run(
+                [*args, "-E", "-P", str(unit)],
+                capture_output=True,
+                check=False,
+                timeout=timeout,
+            )
+            checks[filename] = {
+                "wheel_sha256": artifact["sha256"],
+                "exit": step.returncode,
+                "preprocessed_sha256": hashlib.sha256(step.stdout).hexdigest(),
+                "diagnostic": step.stderr.decode("utf-8", errors="replace")[-1200:],
+            }
+    return checks
+
+
 def check(
     receipt: Path,
     plan: Path,
@@ -63,57 +117,13 @@ def check(
                 "Reference requires completed, paired Clang constraint tables"
             )
         for side in ("old", "new"):
-            dependency = batch["dumps"][side]["dependencies"]
-            if dependency["status"] != "recorded":
-                raise ValueError(f"Missing compiler dependencies for the {side} wheel")
-            argv = dependency["argv"]
-            source = Path(argv[-1]).read_text(encoding="utf-8")
-            root = _wheel_root(source, batch["entries"][0])
-            artifacts = [reference[side], *(row[side] for row in candidates)]
-            with tempfile.TemporaryDirectory(prefix="wheel-preprocessing-") as scratch:
-                installed = Path(scratch) / "wheel"
-                unit = Path(scratch) / "input.hpp"
-                unit.write_text(
-                    source.replace(root + "/", f"{installed}/"), encoding="utf-8"
-                )
-                args = [
-                    str(installed) + flag.removeprefix(root)
-                    if flag == root or flag.startswith(root + "/")
-                    else flag
-                    for flag in argv[: argv.index("-M")]
-                ]
-                if any(root in arg for arg in args):
-                    raise ValueError(
-                        "Could not relocate a compiler argument to the fixed wheel path"
-                    )
-                checks = {}
-                for artifact in artifacts:
-                    filename = artifact["filename"]
-                    if filename in checks:
-                        if checks[filename]["wheel_sha256"] != artifact["sha256"]:
-                            raise ValueError(f"Conflicting wheel hashes for {filename}")
-                        continue
-                    target = wheel_headers / filename
-                    if not (target / batch["entries"][0]).is_file():
-                        raise ValueError(
-                            f"Missing materialized header tree for {filename}"
-                        )
-                    installed.unlink(missing_ok=True)
-                    installed.symlink_to(target.resolve(), target_is_directory=True)
-                    step = subprocess.run(
-                        [*args, "-E", "-P", str(unit)],
-                        capture_output=True,
-                        check=False,
-                        timeout=timeout,
-                    )
-                    checks[filename] = {
-                        "wheel_sha256": artifact["sha256"],
-                        "exit": step.returncode,
-                        "preprocessed_sha256": hashlib.sha256(step.stdout).hexdigest(),
-                        "diagnostic": step.stderr.decode("utf-8", errors="replace")[
-                            -1200:
-                        ],
-                    }
+            checks = _compare_preprocessed_inputs(
+                batch,
+                side,
+                [reference[side], *(row[side] for row in candidates)],
+                wheel_headers,
+                timeout,
+            )
             baseline = checks[reference[side]["filename"]]
             for check in checks.values():
                 check["same_preprocessed_input"] = (

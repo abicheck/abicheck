@@ -50,9 +50,7 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.concept_constraint import (
     ASSERTION_INVENTORY,
-    ASSERTION_KEY_PREFIX,
     NATIVE_TEXT_CONSTRAINTS,
-    OVERLOAD_KEY_PREFIX,
     assertion_fingerprint_base,
     classify_constraint_change,
     conjunctive_atoms,
@@ -169,8 +167,8 @@ def _assertion_owners(
     for table in (old, new):
         owners: dict[str, dict[str, str]] = defaultdict(dict)
         for key, value in table.items():
-            if key.startswith(ASSERTION_KEY_PREFIX):
-                subject = key.removeprefix(ASSERTION_KEY_PREFIX)
+            kind, subject = split_table_key(key)
+            if kind == "static_assert":
                 owners[checkout_stable_spelling(subject)][subject] = value
         grouped.append(owners)
     old_owners, new_owners = grouped
@@ -200,7 +198,7 @@ def _assertion_predicates(raw: str) -> dict[str, str] | None:
     return {key: value for key, value in data.items()}
 
 
-def _overload_variants(table: dict[str, str], key: str) -> set[str]:
+def _overload_variants(table: dict[str, str], key: str, declaration: str) -> set[str]:
     if key in table:
         try:
             data = json.loads(table[key])
@@ -211,7 +209,7 @@ def _overload_variants(table: dict[str, str], key: str) -> set[str]:
             if isinstance(data, list) and all(isinstance(v, str) for v in data)
             else set()
         )
-    single = table.get(key.removeprefix(OVERLOAD_KEY_PREFIX))
+    single = table.get(declaration)
     return {single} if single is not None else set()
 
 
@@ -235,9 +233,13 @@ def _diff_overload_constraints(
 ) -> list[Change]:
     changes = []
     for key in sorted(old.keys() | new.keys()):
-        if not key.startswith(OVERLOAD_KEY_PREFIX):
+        kind, declaration = split_table_key(key)
+        if kind != "overload":
             continue
-        before, after = _overload_variants(old, key), _overload_variants(new, key)
+        before, after = (
+            _overload_variants(old, key, declaration),
+            _overload_variants(new, key, declaration),
+        )
         if not before or not after or before == after:
             continue
         removed, added = (
@@ -245,7 +247,7 @@ def _diff_overload_constraints(
             _unmatched_variants(after, before),
         )
         if removed or added:
-            _, subject = split_table_key(key.removeprefix(OVERLOAD_KEY_PREFIX))
+            _, subject = split_table_key(declaration)
             changes.append(
                 Change(
                     kind=ChangeKind.CONCEPT_CONSTRAINT_CHANGED,

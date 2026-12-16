@@ -202,56 +202,40 @@ class _Collector:
             else None
         )
         if not in_lambda and not node.get("isImplicit"):
-            if kind == "ConceptDecl":
-                self._concept(node, children, scope, file)
-            elif kind in _TEMPLATE_PATTERNS:
-                self._template(node, kind, children, scope, file, parameters)
-            elif kind == "TypeAliasDecl" and namespace_scope:
-                self._lambda_alias(node, scope, file)
-            elif pattern and not instantiated:
-                header = self._header(node, file)
-                header_children = (
-                    self._before_declarator(node, children)
-                    if kind == "VarTemplatePartialSpecializationDecl"
-                    else children
-                )
-                value = self._associated_constraints(
-                    header_children, None, header=header, names=names
-                )
-                if header and value is not None:
-                    self._record(
-                        TEMPLATE_KEY_PREFIX + "::".join((*scope, pattern)),
-                        value,
-                        header,
-                    )
-            elif not instantiated and kind == "StaticAssertDecl":
-                header = self._header(node, file)
-                if (
-                    header
-                    and (
-                        predicate := assertion_predicate(
-                            node, names, header, self._index, self._read_span
-                        )
-                    )
-                    is not None
-                ):
-                    key = ASSERTION_KEY_PREFIX + ("::".join(scope) or "<global>")
-                    self._record(key, json.dumps(predicate, ensure_ascii=False), header)
-            elif (
-                not instantiated
-                and parameters
-                and kind in (_FUNCTION_KINDS - {"FunctionDecl"})
-                and parent != "FunctionTemplateDecl"
-            ):
-                header = self._header(node, file)
-                value = self._associated_constraints(
-                    [], node, header=header, names=names
-                )
-                if header and value is not None:
-                    key = MEMBER_KEY_PREFIX + "::".join(
-                        (*scope, self._function_name(node, names))
-                    )
-                    self._record(key, value, header)
+            self._declaration_constraints(
+                node,
+                children,
+                scope,
+                file,
+                namespace_scope=namespace_scope,
+                parameters=parameters,
+                names=names,
+                parent=parent,
+                pattern=pattern,
+                instantiated=instantiated,
+            )
+        child_scope = self._child_scope(node, scope, names, pattern)
+        for child in children:
+            file = self._walk(
+                child,
+                child_scope,
+                file,
+                namespace_scope=namespace_scope and kind in _NAMESPACE_CONTAINERS,
+                in_lambda=in_lambda,
+                parameters=names,
+                parent=kind or "",
+                instantiated=instantiated,
+            )
+        return file
+
+    def _child_scope(
+        self,
+        node: dict[str, Any],
+        scope: tuple[str, ...],
+        names: tuple[str, ...],
+        pattern: str | None,
+    ) -> tuple[str, ...]:
+        kind = node.get("kind")
         child_scope = scope
         if pattern:
             child_scope = (*scope, pattern)
@@ -268,18 +252,71 @@ class _Collector:
                 child_scope = scope  # a template's own pattern record
             else:
                 child_scope = (*scope, name)
-        for child in children:
-            file = self._walk(
-                child,
-                child_scope,
-                file,
-                namespace_scope=namespace_scope and kind in _NAMESPACE_CONTAINERS,
-                in_lambda=in_lambda,
-                parameters=names,
-                parent=kind or "",
-                instantiated=instantiated,
+        return child_scope
+
+    def _declaration_constraints(
+        self,
+        node: dict[str, Any],
+        children: list[Any],
+        scope: tuple[str, ...],
+        file: str,
+        *,
+        namespace_scope: bool,
+        parameters: tuple[str, ...],
+        names: tuple[str, ...],
+        parent: str,
+        pattern: str | None,
+        instantiated: bool,
+    ) -> None:
+        kind = node.get("kind", "")
+        if kind == "ConceptDecl":
+            self._concept(node, children, scope, file)
+        elif kind in _TEMPLATE_PATTERNS:
+            self._template(node, kind, children, scope, file, parameters)
+        elif kind == "TypeAliasDecl" and namespace_scope:
+            self._lambda_alias(node, scope, file)
+        elif pattern and not instantiated:
+            header = self._header(node, file)
+            header_children = (
+                self._before_declarator(node, children)
+                if kind == "VarTemplatePartialSpecializationDecl"
+                else children
             )
-        return file
+            value = self._associated_constraints(
+                header_children, None, header=header, names=names
+            )
+            if header and value is not None:
+                self._record(
+                    TEMPLATE_KEY_PREFIX + "::".join((*scope, pattern)),
+                    value,
+                    header,
+                )
+        elif not instantiated and kind == "StaticAssertDecl":
+            header = self._header(node, file)
+            if (
+                header
+                and (
+                    predicate := assertion_predicate(
+                        node, names, header, self._index, self._read_span
+                    )
+                )
+                is not None
+            ):
+                key = ASSERTION_KEY_PREFIX + ("::".join(scope) or "<global>")
+                self._record(key, json.dumps(predicate, ensure_ascii=False), header)
+        elif (
+            not instantiated
+            and parameters
+            and kind in (_FUNCTION_KINDS - {"FunctionDecl"})
+            and parent != "FunctionTemplateDecl"
+        ):
+            header = self._header(node, file)
+            value = self._associated_constraints([], node, header=header, names=names)
+            if header and value is not None:
+                key = MEMBER_KEY_PREFIX + "::".join(
+                    (*scope, self._function_name(node, names))
+                )
+                self._record(key, value, header)
 
     def _partial_name(
         self, node: dict[str, Any], children: list[Any], names: tuple[str, ...]

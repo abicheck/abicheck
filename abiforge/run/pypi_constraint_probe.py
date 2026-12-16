@@ -571,8 +571,138 @@ def _capture_side_batch(
     return receipt
 
 
-def run_campaign(args: argparse.Namespace) -> Counter[str]:
-    counts: Counter[str] = Counter(pairs=0)
+def _compile_input(
+    args: argparse.Namespace,
+    cache: dict[Wheel, tuple[Path, list[Path]] | str],
+    header_unit: Path,
+    wheel: Wheel,
+    source: str | Path,
+    options: tuple[str, ...],
+    kind: str,
+) -> dict[str, Any]:
+    location = cache[wheel]
+    if isinstance(location, str):
+        return {"status": "headers_unavailable", "error": location}
+    root, includes = location
+    path = source if isinstance(source, Path) else root / _relative_path(source)
+    if not path.is_file():
+        return {"status": "entry_absent"}
+    argv = [
+        args.compiler,
+        *args.phase_args,
+        f"-std={args.standard}",
+        "-x",
+        args.language,
+        "-fsyntax-only",
+        *options,
+    ]
+    for include in (*includes, *args.include):
+        argv.extend(("-I", str(include)))
+    if kind == "header" and path.suffix.lower() not in MODULE_INTERFACE_SUFFIXES:
+        argv.extend(("-include", str(path), str(header_unit)))
+    else:
+        argv.append(str(path))
+    key = hashlib.sha256(
+        json.dumps([wheel.filename, wheel.sha256, kind, str(source), options]).encode()
+    )
+    log = args.out / f"{key.hexdigest()}.log"
+    try:
+        result = run_tool(argv, log, timeout=args.timeout)
+    except OSError as exc:
+        return {
+            "status": "compiler_unavailable",
+            "error": str(exc),
+            "argv": argv,
+        }
+    status = (
+        "timeout"
+        if result.timed_out
+        else "compiled"
+        if result.exit == 0
+        else "compiler_rejected"
+    )
+    evidence = {"status": status, **result.to_json()}
+    if status == "compiler_rejected":
+        with log.with_name(log.name + ".stderr").open(encoding="utf-8") as errors:
+            for line in errors:
+                if match := re.search(r"(?:^|: )((?:fatal )?error: .+)", line):
+                    evidence["primary_diagnostic"] = match[1].strip()
+                    break
+    return evidence
+
+
+def _finish_pair(
+    args: argparse.Namespace,
+    sides: dict[str, Wheel],
+    cache: dict[Wheel, tuple[Path, list[Path]] | str],
+    row: dict[str, Any],
+    selection: str,
+    counts: Counter[str],
+) -> None:
+    pair_dir = args.out / "pairs" / _pair_key(sides)
+    pair_dir.mkdir(parents=True, exist_ok=True)
+    if args.compare_constraints or args.capture_one_sided_constraints:
+        _checkpoint_batch(pair_dir, {**row, "checkpoint_status": "syntax_complete"})
+
+    def checkpoint_progress(key: str, value: Any) -> None:
+        current = {**row, key: value, "checkpoint_status": "ast_in_progress"}
+        current["constraint_coverage"] = constraint_coverage(current, selection)
+        _checkpoint_batch(pair_dir, current)
+
+    if args.compare_constraints:
+        row["constraint_comparison"] = _compare_compiled_headers(
+            args,
+            sides,
+            cache,
+            row["probes"],
+            partial(checkpoint_progress, "constraint_comparison"),
+        )
+        counts[f"comparison_{row['constraint_comparison']['status']}"] += 1
+    if args.capture_one_sided_constraints:
+        row["one_sided_constraint_capture"] = _capture_one_sided_constraints(
+            args,
+            sides,
+            cache,
+            row["probes"],
+            partial(checkpoint_progress, "one_sided_constraint_capture"),
+        )
+        for batches in row["one_sided_constraint_capture"].values():
+            counts.update(f"one_sided_{batch['status']}" for batch in batches)
+    if args.constraint_report_only or (
+        args.capture_one_sided_constraints and not args.compare_constraints
+    ):
+        coverage = constraint_coverage(row, selection)
+        row["constraint_coverage"] = coverage
+        counts[f"constraint_coverage_{coverage['status']}"] += 1
+        if args.require_complete and not coverage_gate_passes(row, coverage):
+            counts["incomplete_pairs"] += 1
+    _checkpoint_batch(pair_dir, {**row, "checkpoint_status": "finished"})
+
+
+def _selected_headers(
+    args: argparse.Namespace, row: dict[str, Any], headers: dict[str, Any]
+) -> tuple[list[str], str]:
+    retry = getattr(args, "retry_entries", None)
+    if retry is not None:
+        selected = retry.get(_wheel_pair(row), [])
+        selection = "explicit"
+    elif args.header:
+        selected = sorted(set(args.header))
+        selection = "explicit"
+    elif args.all_changed:
+        selected, inventory_only = cxx_constraint_entries(
+            row.get("changed_headers", [])
+        )
+        if inventory_only:
+            row["non_cxx_include_entries"] = inventory_only
+        selection = "all_changed"
+    else:
+        selected, _ = cxx_constraint_entries(sorted(headers))
+        selection = "candidates"
+    return selected, selection
+
+
+def _compiler_version(args: argparse.Namespace) -> dict[str, Any]:
     version_log = args.out / "compiler-version.log"
     try:
         version = run_tool(
@@ -583,6 +713,25 @@ def run_campaign(args: argparse.Namespace) -> Counter[str]:
             version_receipt["version"] = version_log.read_text(encoding="utf-8").strip()
     except OSError as exc:
         version_receipt = {"error": str(exc)}
+    return version_receipt
+
+
+def _probe_status(row: dict[str, Any], selected: list[str], all_changed: bool) -> str:
+    if selected:
+        return "attempted"
+    elif row["status"] == "inventory_unavailable":
+        return "inventory_unavailable"
+    elif all_changed and row.get("non_cxx_include_entries"):
+        return "no_cxx_entries"
+    elif row["status"] == "changed_headers" and "candidate_headers" not in row:
+        return "scan_required"
+    else:
+        return "no_selected_candidates"
+
+
+def run_campaign(args: argparse.Namespace) -> Counter[str]:
+    counts: Counter[str] = Counter(pairs=0)
+    version_receipt = _compiler_version(args)
     with (
         args.plan.open(encoding="utf-8") as plan,
         (args.out / "receipts.jsonl").open("w", encoding="utf-8") as receipts,
@@ -613,73 +762,42 @@ def run_campaign(args: argparse.Namespace) -> Counter[str]:
             except (BadZipFile, OSError, ValueError) as exc:
                 cache[wheel] = str(exc)
 
-        def compile_input(
-            wheel: Wheel, source: str | Path, options: tuple[str, ...], kind: str
-        ) -> dict[str, Any]:
-            location = cache[wheel]
-            if isinstance(location, str):
-                return {"status": "headers_unavailable", "error": location}
-            root, includes = location
-            path = source if isinstance(source, Path) else root / _relative_path(source)
-            if not path.is_file():
-                return {"status": "entry_absent"}
-            argv = [
-                args.compiler,
-                *args.phase_args,
-                f"-std={args.standard}",
-                "-x",
-                args.language,
-                "-fsyntax-only",
-                *options,
-            ]
-            for include in (*includes, *args.include):
-                argv.extend(("-I", str(include)))
-            if (
-                kind == "header"
-                and path.suffix.lower() not in MODULE_INTERFACE_SUFFIXES
-            ):
-                argv.extend(("-include", str(path), str(header_unit)))
-            else:
-                argv.append(str(path))
-            key = hashlib.sha256(
-                json.dumps(
-                    [wheel.filename, wheel.sha256, kind, str(source), options]
-                ).encode()
-            )
-            log = args.out / f"{key.hexdigest()}.log"
-            try:
-                result = run_tool(argv, log, timeout=args.timeout)
-            except OSError as exc:
-                return {
-                    "status": "compiler_unavailable",
-                    "error": str(exc),
-                    "argv": argv,
-                }
-            status = (
-                "timeout"
-                if result.timed_out
-                else "compiled"
-                if result.exit == 0
-                else "compiler_rejected"
-            )
-            evidence = {"status": status, **result.to_json()}
-            if status == "compiler_rejected":
-                with log.with_name(log.name + ".stderr").open(
-                    encoding="utf-8"
-                ) as errors:
-                    for line in errors:
-                        if match := re.search(r"(?:^|: )((?:fatal )?error: .+)", line):
-                            evidence["primary_diagnostic"] = match[1].strip()
-                            break
-            return evidence
-
         def compile_header(job: tuple[Wheel, str, tuple[str, ...]]) -> dict[str, Any]:
-            return compile_input(*job, "header")
+            return _compile_input(args, cache, header_unit, *job, "header")
 
         def compile_consumer(
             job: tuple[Wheel, Path, tuple[str, ...]],
         ) -> dict[str, Any]:
-            return compile_input(*job, "consumer")
+            return _compile_input(args, cache, header_unit, *job, "consumer")
+
+        def compile_consumers(
+            sides: dict[str, Wheel], options: dict[str, tuple[str, ...]]
+        ) -> dict[str, Any]:
+            new_consumers = sorted(
+                {
+                    (wheel, source, options[side])
+                    for side, wheel in sides.items()
+                    for source in args.consumer
+                    if (wheel, source, options[side]) not in consumers
+                },
+                key=lambda job: (job[0].filename, job[1], job[2]),
+            )
+            for wheel in dict.fromkeys(wheel for wheel, _, _ in new_consumers):
+                ensure_headers(wheel)
+            consumers.update(
+                zip(
+                    new_consumers,
+                    pool.map(compile_consumer, new_consumers),
+                    strict=True,
+                )
+            )
+            return {
+                str(source): {
+                    side: consumers[wheel, source, options[side]]
+                    for side, wheel in sides.items()
+                }
+                for source in args.consumer
+            }
 
         for line in plan:
             row = json.loads(line)
@@ -690,25 +808,9 @@ def run_campaign(args: argparse.Namespace) -> Counter[str]:
             sides = {side: Wheel(**row[side]) for side in ("old", "new")}
             options = {side: _compiler_options(args, side) for side in sides}
             headers = row.get("candidate_headers", {})
-            retry = getattr(args, "retry_entries", None)
-            if retry is not None:
-                selected = retry.get(_wheel_pair(row), [])
-                if not selected:
-                    continue
-                selection = "explicit"
-            elif args.header:
-                selected = sorted(set(args.header))
-                selection = "explicit"
-            elif args.all_changed:
-                selected, inventory_only = cxx_constraint_entries(
-                    row.get("changed_headers", [])
-                )
-                if inventory_only:
-                    row["non_cxx_include_entries"] = inventory_only
-                selection = "all_changed"
-            else:
-                selected, _ = cxx_constraint_entries(sorted(headers))
-                selection = "candidates"
+            selected, selection = _selected_headers(args, row, headers)
+            if not selected and getattr(args, "retry_entries", None) is not None:
+                continue
             jobs = {
                 (wheel, entry, options[side])
                 for side, wheel in sides.items()
@@ -723,43 +825,10 @@ def run_campaign(args: argparse.Namespace) -> Counter[str]:
                 ensure_headers(wheel)
             probes.update(zip(missing, pool.map(compile_header, missing), strict=True))
             if args.consumer:
-                new_consumers = sorted(
-                    {
-                        (wheel, source, options[side])
-                        for side, wheel in sides.items()
-                        for source in args.consumer
-                        if (wheel, source, options[side]) not in consumers
-                    },
-                    key=lambda job: (job[0].filename, job[1], job[2]),
-                )
-                for wheel in dict.fromkeys(wheel for wheel, _, _ in new_consumers):
-                    ensure_headers(wheel)
-                consumers.update(
-                    zip(
-                        new_consumers,
-                        pool.map(compile_consumer, new_consumers),
-                        strict=True,
-                    )
-                )
-                row["consumers"] = {
-                    str(source): {
-                        side: consumers[wheel, source, options[side]]
-                        for side, wheel in sides.items()
-                    }
-                    for source in args.consumer
-                }
+                row["consumers"] = compile_consumers(sides, options)
             row["probe_frontend"] = args.frontend
             row["probe_compiler"] = version_receipt
-            if selected:
-                row["probe_status"] = "attempted"
-            elif row["status"] == "inventory_unavailable":
-                row["probe_status"] = "inventory_unavailable"
-            elif args.all_changed and row.get("non_cxx_include_entries"):
-                row["probe_status"] = "no_cxx_entries"
-            elif row["status"] == "changed_headers" and "candidate_headers" not in row:
-                row["probe_status"] = "scan_required"
-            else:
-                row["probe_status"] = "no_selected_candidates"
+            row["probe_status"] = _probe_status(row, selected, args.all_changed)
             row["probes"] = {
                 entry: {
                     side: probes.get(
@@ -769,51 +838,59 @@ def run_campaign(args: argparse.Namespace) -> Counter[str]:
                 }
                 for entry in selected
             }
-            pair_dir = args.out / "pairs" / _pair_key(sides)
-            pair_dir.mkdir(parents=True, exist_ok=True)
-            if args.compare_constraints or args.capture_one_sided_constraints:
-                _checkpoint_batch(
-                    pair_dir, {**row, "checkpoint_status": "syntax_complete"}
-                )
-
-            def checkpoint_progress(key: str, value: Any) -> None:
-                current = {**row, key: value, "checkpoint_status": "ast_in_progress"}
-                current["constraint_coverage"] = constraint_coverage(current, selection)
-                _checkpoint_batch(pair_dir, current)
-
-            if args.compare_constraints:
-                row["constraint_comparison"] = _compare_compiled_headers(
-                    args,
-                    sides,
-                    cache,
-                    row["probes"],
-                    partial(checkpoint_progress, "constraint_comparison"),
-                )
-                counts[f"comparison_{row['constraint_comparison']['status']}"] += 1
-            if args.capture_one_sided_constraints:
-                row["one_sided_constraint_capture"] = _capture_one_sided_constraints(
-                    args,
-                    sides,
-                    cache,
-                    row["probes"],
-                    partial(checkpoint_progress, "one_sided_constraint_capture"),
-                )
-                for batches in row["one_sided_constraint_capture"].values():
-                    counts.update(f"one_sided_{batch['status']}" for batch in batches)
-            if args.constraint_report_only or (
-                args.capture_one_sided_constraints and not args.compare_constraints
-            ):
-                coverage = constraint_coverage(row, selection)
-                row["constraint_coverage"] = coverage
-                counts[f"constraint_coverage_{coverage['status']}"] += 1
-                if args.require_complete and not coverage_gate_passes(row, coverage):
-                    counts["incomplete_pairs"] += 1
-            _checkpoint_batch(pair_dir, {**row, "checkpoint_status": "finished"})
+            _finish_pair(args, sides, cache, row, selection, counts)
             counts["pairs"] += 1
             for result in row["probes"].values():
                 counts.update(side["status"] for side in result.values())
             print(json.dumps(row, sort_keys=True), file=receipts, flush=True)
     return counts
+
+
+def _configure_compiler(
+    args: argparse.Namespace, parser: argparse.ArgumentParser
+) -> None:
+    explicit_target = any(
+        flag in ("--target", "-target") or flag.startswith("--target=")
+        for flag in args.compiler_option
+    )
+    if not explicit_target and args.platform != "any":
+        target = _platform_target(args.platform)
+        if target is None:
+            parser.error(
+                "use --compiler-option=--target=TRIPLE for this wheel platform"
+            )
+        args.compiler_option.insert(0, f"--target={target}")
+    args.phase_args = (
+        ("-fsycl", "--offload-host-only")
+        if args.legacy_sycl_host
+        else _PHASES[args.frontend]
+    )
+
+
+def _validate_arguments(
+    args: argparse.Namespace, parser: argparse.ArgumentParser
+) -> None:
+    if args.timeout <= 0 or args.workers < 1:
+        parser.error("--timeout and --workers must be positive")
+    if args.comparison_timeout is not None and args.comparison_timeout <= 0:
+        parser.error("--comparison-timeout must be positive")
+    if args.comparison_batch_size is not None and args.comparison_batch_size < 1:
+        parser.error("--comparison-batch-size must be positive")
+    if args.constraint_report_only and not args.compare_constraints:
+        parser.error("--constraint-report-only requires --compare-constraints")
+    if args.split_failed_batches and not (
+        args.compare_constraints or args.capture_one_sided_constraints
+    ):
+        parser.error("--split-failed-batches requires AST comparison or capture")
+    if args.require_complete and not (
+        args.constraint_report_only
+        and (args.all_changed or args.header or args.retry_from)
+    ):
+        parser.error(
+            "--require-complete needs --constraint-report-only and an explicit header selection"
+        )
+    if args.legacy_sycl_host and args.frontend != "host":
+        parser.error("--legacy-sycl-host requires --frontend host")
 
 
 def main() -> int:
@@ -894,27 +971,7 @@ def main() -> int:
     )
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
-    if args.timeout <= 0 or args.workers < 1:
-        parser.error("--timeout and --workers must be positive")
-    if args.comparison_timeout is not None and args.comparison_timeout <= 0:
-        parser.error("--comparison-timeout must be positive")
-    if args.comparison_batch_size is not None and args.comparison_batch_size < 1:
-        parser.error("--comparison-batch-size must be positive")
-    if args.constraint_report_only and not args.compare_constraints:
-        parser.error("--constraint-report-only requires --compare-constraints")
-    if args.split_failed_batches and not (
-        args.compare_constraints or args.capture_one_sided_constraints
-    ):
-        parser.error("--split-failed-batches requires AST comparison or capture")
-    if args.require_complete and not (
-        args.constraint_report_only
-        and (args.all_changed or args.header or args.retry_from)
-    ):
-        parser.error(
-            "--require-complete needs --constraint-report-only and an explicit header selection"
-        )
-    if args.legacy_sycl_host and args.frontend != "host":
-        parser.error("--legacy-sycl-host requires --frontend host")
+    _validate_arguments(args, parser)
     args.consumer = list(dict.fromkeys(source.resolve() for source in args.consumer))
     for source in args.consumer:
         if not source.is_file():
@@ -924,22 +981,7 @@ def main() -> int:
             _relative_path(entry)
         except ValueError as exc:
             parser.error(str(exc))
-    explicit_target = any(
-        flag in ("--target", "-target") or flag.startswith("--target=")
-        for flag in args.compiler_option
-    )
-    if not explicit_target and args.platform != "any":
-        target = _platform_target(args.platform)
-        if target is None:
-            parser.error(
-                "use --compiler-option=--target=TRIPLE for this wheel platform"
-            )
-        args.compiler_option.insert(0, f"--target={target}")
-    args.phase_args = (
-        ("-fsycl", "--offload-host-only")
-        if args.legacy_sycl_host
-        else _PHASES[args.frontend]
-    )
+    _configure_compiler(args, parser)
     if args.retry_from is not None:
         if not args.constraint_report_only:
             parser.error("--retry-from requires --constraint-report-only")

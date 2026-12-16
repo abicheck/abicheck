@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass
 from difflib import unified_diff
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
+from typing import Any
 from zipfile import ZipFile
 
 from packaging.utils import parse_wheel_filename
@@ -440,6 +441,69 @@ def _header_comparison(
     return {**comparison, "dumps": dumps, "macros": macros, "consumers": consumer_runs}
 
 
+def _measure_members(
+    args: argparse.Namespace,
+    roots: tuple[Path, Path],
+    old: dict[str, Member],
+    new: dict[str, Member],
+    out: Path,
+    receipt: dict[str, Any],
+    stages: list[bool],
+) -> None:
+    for index, key in enumerate(args.native_member):
+        result = {"status": "entry_missing"}
+        if key in old and key in new:
+            member_out = out / "members" / str(index)
+            result = _compare(
+                [str(roots[0] / key), str(roots[1] / key), "--depth", "binary"],
+                member_out,
+                args.timeout,
+            )
+            if args.llvm_dis and old[key].kind == new[key].kind == "llvm_bitcode":
+                ir = _bitcode_ir(
+                    args.llvm_dis,
+                    roots[0] / key,
+                    roots[1] / key,
+                    member_out,
+                    args.timeout,
+                )
+                result["ir"] = ir
+                stages.append(ir["status"] != "disassembly_failed")
+        receipt["native_members"][key] = result
+        stages.append(result["status"] == "reported")
+    for index, key in enumerate(args.elf_export):
+        result = {"status": "entry_missing"}
+        if key in old and key in new:
+            try:
+                result = account(
+                    roots[0] / key,
+                    roots[1] / key,
+                    out / "exports" / str(index),
+                    args.timeout,
+                )
+            except (OSError, subprocess.SubprocessError) as exc:
+                result = {"status": "oracle_failed", "reason": str(exc)}
+        receipt["exports"][key] = result
+        stages.append(result["status"] == "measured" and not result.get("missing"))
+
+
+def _validate_arguments(
+    args: argparse.Namespace, parser: argparse.ArgumentParser
+) -> None:
+    if bool(args.header) != bool(args.clang or args.dpcpp):
+        parser.error("select --header and at least one of --clang or --dpcpp together")
+    if args.consumer and not args.header:
+        parser.error("--consumer requires --header")
+    if args.dpcpp and args.language != "c++":
+        parser.error("DPC++ header checks require --language=c++")
+    for tool in (args.clang, args.dpcpp, args.llvm_dis):
+        if tool and shutil.which(tool) is None:
+            parser.error(f"tool not found or not executable: {tool}")
+    for source in args.consumer:
+        if not source.is_file():
+            parser.error(f"consumer source does not exist: {source}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("old", type=Path)
@@ -494,19 +558,8 @@ def main() -> int:
     )
     parser.add_argument("--timeout", type=float, default=300)
     args = parser.parse_args()
-    if bool(args.header) != bool(args.clang or args.dpcpp):
-        parser.error("select --header and at least one of --clang or --dpcpp together")
-    if args.consumer and not args.header:
-        parser.error("--consumer requires --header")
-    if args.dpcpp and args.language != "c++":
-        parser.error("DPC++ header checks require --language=c++")
-    for tool in (args.clang, args.dpcpp, args.llvm_dis):
-        if tool and shutil.which(tool) is None:
-            parser.error(f"tool not found or not executable: {tool}")
+    _validate_arguments(args, parser)
     standard = args.std or ("c11" if args.language == "c" else "c++17")
-    for source in args.consumer:
-        if not source.is_file():
-            parser.error(f"consumer source does not exist: {source}")
     wheels = args.old.resolve(), args.new.resolve()
     old_coord, new_coord = (parse_wheel_filename(wheel.name) for wheel in wheels)
     if (
@@ -579,41 +632,7 @@ def main() -> int:
             "old": [str(wheel) for wheel in args.old_header_wheel],
             "new": [str(wheel) for wheel in args.new_header_wheel],
         }
-        for index, key in enumerate(args.native_member):
-            result = {"status": "entry_missing"}
-            if key in old and key in new:
-                member_out = out / "members" / str(index)
-                result = _compare(
-                    [str(roots[0] / key), str(roots[1] / key), "--depth", "binary"],
-                    member_out,
-                    args.timeout,
-                )
-                if args.llvm_dis and old[key].kind == new[key].kind == "llvm_bitcode":
-                    ir = _bitcode_ir(
-                        args.llvm_dis,
-                        roots[0] / key,
-                        roots[1] / key,
-                        member_out,
-                        args.timeout,
-                    )
-                    result["ir"] = ir
-                    stages.append(ir["status"] != "disassembly_failed")
-            receipt["native_members"][key] = result
-            stages.append(result["status"] == "reported")
-        for index, key in enumerate(args.elf_export):
-            result = {"status": "entry_missing"}
-            if key in old and key in new:
-                try:
-                    result = account(
-                        roots[0] / key,
-                        roots[1] / key,
-                        out / "exports" / str(index),
-                        args.timeout,
-                    )
-                except (OSError, subprocess.SubprocessError) as exc:
-                    result = {"status": "oracle_failed", "reason": str(exc)}
-            receipt["exports"][key] = result
-            stages.append(result["status"] == "measured" and not result.get("missing"))
+        _measure_members(args, roots, old, new, out, receipt, stages)
         for index, key in enumerate(args.header):
             results = {}
             for name, profile in profiles.items():

@@ -54,6 +54,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "ctor_explicit_condition_changed",
                 "func_params_changed",
                 "module_declaration_visibility_changed",
+                "static_assert_changed",
                 "variable_template_pattern_changed",
             }
         ),

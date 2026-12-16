@@ -362,10 +362,10 @@ def test_mention_gate_reads_only_local_headers(tmp_path: Path) -> None:
     assert _mention_files(root, [system]) == frozenset({str(system)})
 
 
-def test_concept_entries_keep_only_public_unambiguous_declarations() -> None:
+def test_concept_entries_keep_public_declarations_and_overload_variants() -> None:
     """The castxml path filters the clang join's entries by its own public
-    set: a private-header template is never recorded (so never reported), and
-    a key two public declarations constrain differently is left out."""
+    set. A private-header template is excluded, and public declarations with
+    different constraints are preserved as a set of overload variants."""
     from abicheck.extract.declaration_provenance import build_public_set
     from abicheck.extract.headers.clang.concept_constraints import (
         public_concept_constraints,
@@ -382,6 +382,7 @@ def test_concept_entries_keep_only_public_unambiguous_declarations() -> None:
         ("template k(int)", "conj:e", "/pkg/include/api.h"),
     ]
     assert public_concept_constraints(entries, segs, dirs) == {
+        "overload template h(int)": '["conj:c", "conj:d"]',
         "template f(int)": "conj:a",
         "template k(int)": "conj:e",
     }

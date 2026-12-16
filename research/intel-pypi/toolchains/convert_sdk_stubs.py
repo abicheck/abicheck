@@ -35,7 +35,11 @@ StubDumper.add_representer(
 
 
 def convert_stub(text: str) -> str:
-    stub = yaml.load(text, Loader=StubLoader)
+    loader = StubLoader(text)
+    try:
+        stub = loader.get_single_data()
+    finally:
+        loader.dispose()
     result = {
         key: stub[key]
         for key in (
@@ -88,7 +92,7 @@ def convert_stub(text: str) -> str:
     normalized = " ".join(
         rendered[start:end] for start, end in zip(boundaries, boundaries[1:])
     )
-    if yaml.load(normalized, Loader=yaml.CSafeLoader) != result:
+    if yaml.safe_load(normalized) != result:
         raise ValueError(f"Stub serialization changed {stub['install-name']}")
     return normalized
 

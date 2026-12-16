@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 from collections import Counter
 from pathlib import Path
@@ -59,6 +60,54 @@ def has_complete_reconstructed_layout(row: dict) -> bool:
     )
 
 
+def _validate_scopes(row: dict, pair: tuple[str, str]) -> None:
+    for name, scope in row.get("changed_header_constraint_coverage", {}).items():
+        entries = set(scope["entries"])
+        missing = set(scope.get("pending", []))
+        if (
+            scope["covered"] != len(entries)
+            or entries & missing
+            or ("pending" in scope and scope["required"] != len(entries) + len(missing))
+        ):
+            raise ValueError(f"inconsistent AST coverage for {pair} in {name}")
+
+
+def _count_changed_pair(row: dict, counts: Counter[str], pending: list[dict]) -> None:
+    counts["changed_headers"] += 1
+    replay = row.get("verified_fixed_install_preprocessing", {})
+    if has_complete_ast_scope(row):
+        counts["complete_ast_scope"] += 1
+    elif replay.get("status") == "complete" and replay.get("replay_receipt_sha256"):
+        counts["equivalent_preprocessed_input"] += 1
+    elif has_complete_reconstructed_layout(row):
+        counts["complete_reconstructed_include_layout"] += 1
+    else:
+        counts["without_complete_ast_or_equivalence"] += 1
+        if has_complete_external_blocker_scope(row):
+            counts["with_complete_external_blocker_scope"] += 1
+        else:
+            pending.append(
+                {
+                    **{key: row[key] for key in ("project", "old", "new")},
+                    "scopes": {
+                        name: {
+                            key: scope[key]
+                            for key in (
+                                "status",
+                                "covered",
+                                "required",
+                                "pending",
+                            )
+                            if key in scope
+                        }
+                        for name, scope in row.get(
+                            "changed_header_constraint_coverage", {}
+                        ).items()
+                    },
+                }
+            )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ledger", type=Path)
@@ -76,27 +125,18 @@ def main() -> int:
     counts: Counter[str] = Counter()
     seen: set[tuple[str, str]] = set()
     pending: list[dict[str, Any]] = []
-    with args.ledger.open(encoding="utf-8") as stream:
+    open_ledger = gzip.open if args.ledger.suffix == ".gz" else open
+    with open_ledger(args.ledger, "rt", encoding="utf-8") as stream:
         for line in stream:
             row = json.loads(line)
             pair = row["old"], row["new"]
             if pair in seen:
                 parser.error(f"duplicate wheel pair: {pair}")
             seen.add(pair)
-            for name, scope in row.get(
-                "changed_header_constraint_coverage", {}
-            ).items():
-                entries = set(scope["entries"])
-                missing = set(scope.get("pending", []))
-                if (
-                    scope["covered"] != len(entries)
-                    or entries & missing
-                    or (
-                        "pending" in scope
-                        and scope["required"] != len(entries) + len(missing)
-                    )
-                ):
-                    parser.error(f"inconsistent AST coverage for {pair} in {name}")
+            try:
+                _validate_scopes(row, pair)
+            except ValueError as exc:
+                parser.error(str(exc))
             status = row["inventory_status"]
             if status in {"no_headers", "same_header_crc"}:
                 counts[status] += 1
@@ -105,41 +145,7 @@ def main() -> int:
                 counts["inventory_pending"] += 1
                 pending.append({key: row[key] for key in ("project", "old", "new")})
                 continue
-            counts["changed_headers"] += 1
-            replay = row.get("verified_fixed_install_preprocessing", {})
-            if has_complete_ast_scope(row):
-                counts["complete_ast_scope"] += 1
-            elif replay.get("status") == "complete" and replay.get(
-                "replay_receipt_sha256"
-            ):
-                counts["equivalent_preprocessed_input"] += 1
-            elif has_complete_reconstructed_layout(row):
-                counts["complete_reconstructed_include_layout"] += 1
-            else:
-                counts["without_complete_ast_or_equivalence"] += 1
-                if has_complete_external_blocker_scope(row):
-                    counts["with_complete_external_blocker_scope"] += 1
-                else:
-                    pending.append(
-                        {
-                            **{key: row[key] for key in ("project", "old", "new")},
-                            "scopes": {
-                                name: {
-                                    key: scope[key]
-                                    for key in (
-                                        "status",
-                                        "covered",
-                                        "required",
-                                        "pending",
-                                    )
-                                    if key in scope
-                                }
-                                for name, scope in row.get(
-                                    "changed_header_constraint_coverage", {}
-                                ).items()
-                            },
-                        }
-                    )
+            _count_changed_pair(row, counts, pending)
     print(
         json.dumps(
             {"total": len(seen), **counts, "pending_pairs": pending},

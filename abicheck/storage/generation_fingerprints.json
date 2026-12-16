@@ -170,7 +170,7 @@
       "abicheck/extract/headers/clang/c_union_transport_probe.py": "e7fb0667659755098916f842a9f6710e1c1b315b0a2c3ee82ab1b866daffed1b",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "acdcba8c1889acebc0e65f87c7557f00d1c1af51d502aeea3654984e052b89a5",
-      "abicheck/extract/headers/clang/concept_constraints.py": "403d711a4bb2f991c9d514c95671e71ca9cb995162c76a769349947b7bb3e8a8",
+      "abicheck/extract/headers/clang/concept_constraints.py": "f96876d599928ce813a71a0faa9d2c0acaea8ca9f860ed41ce97dd77894f232d",
       "abicheck/extract/headers/clang/concrete_template_arguments.py": "89f5624083cf1335d5cf684837524c8186a1bf94d2f9a5bcbe9399354a32d6e5",
       "abicheck/extract/headers/clang/constraint_capture.py": "ec1a486faf54be24a7f8b5b4eb1f01347651dc4d17576ccb9701b3cf85a8db48",
       "abicheck/extract/headers/clang/constraints.py": "e6fb1811d5bede33bebf20db3fcbbada1c06afa8d1d9323c8979b7a499a167b6",
@@ -349,9 +349,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "8a9ac55adcb5d471f2c051560b2917ddcfcf304d57b7e2f41c05d56e86f8bb06",
-    "generation": 153,
-    "reason": "Record header constraints and disposable ABIForge AST capture, with follow-up typing and retry logging cleanup"
+    "fingerprint": "a7288208220a4afec927865b69978ac15b5a4d8da1eb2268899d6bed3d964c0c",
+    "generation": 150,
+    "pending_release": true,
+    "reason": "Capture static assertion predicates and dependent requires references and discover wheel header and ELF relocatable surfaces"
   },
   "resolver": {
     "files": {

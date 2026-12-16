@@ -32,7 +32,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ...model.concept_constraint import ASSERTION_INVENTORY, ASSERTION_KEY_PREFIX
+from ...model.concept_constraint import ASSERTION_INVENTORY, split_table_key
 
 if TYPE_CHECKING:
     from ...model import AbiSnapshot
@@ -84,12 +84,14 @@ def concept_constraint_findings(
         and getattr(snap, "cxx_concept_constraints", None) is None
     ]
     tables = [
-        (label, snap.cxx_concept_constraints or {})
+        (label, getattr(snap, "cxx_concept_constraints", None) or {})
         for label, snap in sides
         if snap is not None
     ]
     if any(
-        key.startswith(ASSERTION_KEY_PREFIX) for _, table in tables for key in table
+        split_table_key(key)[0] == "static_assert"
+        for _, table in tables
+        for key in table
     ):
         findings.extend(
             UnobservedFinding(

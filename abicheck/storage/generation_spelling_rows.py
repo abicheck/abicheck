@@ -1,10 +1,20 @@
 # Copyright 2026 Nikolay Petrov
 # SPDX-License-Identifier: Apache-2.0
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 """Generation spelling migrations audited by the AST gate and frozen corpus (ADR-062 D2)."""
 
 from collections.abc import Mapping
 
 from .generation_spelling_types import GenerationSpellingChange
+
+__all__ = ["SPELLING_MIGRATIONS"]
 
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     1: GenerationSpellingChange("85d745b9a (#1538): first stamp, no rewrite."),
@@ -787,9 +797,4 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     148: GenerationSpellingChange("Empty CastXML template tables."),
     149: GenerationSpellingChange("Native CastXML template and header facts."),
     150: GenerationSpellingChange("C ABI, CodeView, CastXML layout, SPIR-V imports."),
-    151: GenerationSpellingChange("Recover dependent static assertion references."),
-    152: GenerationSpellingChange("Recover dependent requires references."),
-    153: GenerationSpellingChange(
-        "Recover macro aliases in dependent constraint references."
-    ),
 }

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import re
@@ -302,7 +303,8 @@ def main() -> int:
     if args.workers < 1:
         parser.error("--workers must be positive")
     projects = set(args.project)
-    with args.source.open(encoding="utf-8") as stream:
+    open_source = gzip.open if args.source.suffix == ".gz" else open
+    with open_source(args.source, "rt", encoding="utf-8") as stream:
         pairs = (
             recorded_pairs(stream, projects)
             if args.recorded_pairs

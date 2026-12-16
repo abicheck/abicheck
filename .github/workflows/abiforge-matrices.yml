@@ -39,7 +39,7 @@ jobs:
       - name: Check every pair in the recorded campaign
         run: >-
           python3 research/intel-pypi/summarize_campaign.py
-          research/intel-pypi/constraint-campaign.jsonl
+          research/intel-pypi/constraint-campaign.jsonl.gz
           --expected-pairs 587 --require-accounted
 
   plan:

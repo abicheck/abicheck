@@ -96,6 +96,39 @@ def _ast_failures(row: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return failures
 
 
+def _record_entries(
+    row: dict[str, Any],
+    scope: Scope,
+    reference: dict[str, Any],
+    evidence: dict[str, list[dict[str, Any]]],
+    attempted: dict[str, list[dict[str, Any]]],
+) -> None:
+    covered = constraint_coverage(row, "explicit")["entries"]
+    failures = _ast_failures(row)
+    for entry, sides in row["probes"].items():
+        commands = [result["argv"] for result in sides.values() if "argv" in result]
+        if not commands or not all(scope.accepts(argv) for argv in commands):
+            continue
+        if status := covered.get(entry):
+            evidence[entry].append({**reference, "status": status})
+        else:
+            attempted[entry].append(
+                {
+                    **reference,
+                    "ast": failures.get(entry),
+                    "probes": {
+                        side: {
+                            "status": result["status"],
+                            "diagnostic": result.get(
+                                "primary_diagnostic", result.get("error")
+                            ),
+                        }
+                        for side, result in sides.items()
+                    },
+                }
+            )
+
+
 def summarize(
     plan: Path,
     receipts: list[Path],
@@ -123,34 +156,7 @@ def summarize(
                     "receipt_line_sha256": hashlib.sha256(line).hexdigest(),
                     "compiler": row.get("probe_compiler", {}).get("version"),
                 }
-                covered = constraint_coverage(row, "explicit")["entries"]
-                failures = _ast_failures(row)
-                for entry, sides in row["probes"].items():
-                    commands = [
-                        result["argv"] for result in sides.values() if "argv" in result
-                    ]
-                    if not commands or not all(
-                        scope.accepts(argv) for argv in commands
-                    ):
-                        continue
-                    if status := covered.get(entry):
-                        evidence[pair][entry].append({**reference, "status": status})
-                    else:
-                        attempted[pair][entry].append(
-                            {
-                                **reference,
-                                "ast": failures.get(entry),
-                                "probes": {
-                                    side: {
-                                        "status": result["status"],
-                                        "diagnostic": result.get(
-                                            "primary_diagnostic", result.get("error")
-                                        ),
-                                    }
-                                    for side, result in sides.items()
-                                },
-                            }
-                        )
+                _record_entries(row, scope, reference, evidence[pair], attempted[pair])
     with plan.open(encoding="utf-8") as stream:
         for line in stream:
             row = json.loads(line)

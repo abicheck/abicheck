@@ -8,8 +8,8 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.parse import quote, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from packaging.utils import (
     InvalidWheelFilename,
@@ -17,6 +17,16 @@ from packaging.utils import (
     parse_wheel_filename,
 )
 from packaging.version import Version
+
+
+class _PyPIRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        origin = urlsplit(newurl)
+        if origin.scheme != "https" or origin.netloc != "pypi.org":
+            raise ValueError(
+                f"PyPI index redirected outside https://pypi.org: {newurl!r}"
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 class Projects(HTMLParser):
@@ -33,7 +43,7 @@ class Projects(HTMLParser):
 
 def _read(path: str, accept: str) -> bytes:
     request = Request(f"https://pypi.org/{path}", headers={"Accept": accept})
-    with urlopen(request, timeout=60) as response:  # noqa: S310 - fixed HTTPS origin
+    with build_opener(_PyPIRedirects).open(request, timeout=60) as response:
         return response.read()
 
 

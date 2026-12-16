@@ -21,13 +21,13 @@ header acquisition statuses. It reads ZIP metadata using PyPI byte ranges
 and reads changed header content with `--scan`. Pass `--wheel-dir` to reuse
 local wheels, which the planner verifies against the matrix SHA-256.
 Replay the original releases after new versions appear on PyPI with
-`python -m abiforge.run.pypi_constraint_plan --recorded-pairs research/intel-pypi/constraint-campaign.jsonl --out work/intel/constraint-plan.jsonl --scan`.
+`python -m abiforge.run.pypi_constraint_plan --recorded-pairs research/intel-pypi/constraint-campaign.jsonl.gz --out work/intel/constraint-plan.jsonl --scan`.
 In the replay of all 587 pairs this conservative selector marked 49 pairs
 for compiler checks. This count includes changed files that still contain
 unchanged assertions or requires-clauses.
 
 Summarize the recorded coverage by wheel pair with
-`python research/intel-pypi/summarize_campaign.py research/intel-pypi/constraint-campaign.jsonl`.
+`python research/intel-pypi/summarize_campaign.py research/intel-pypi/constraint-campaign.jsonl.gz`.
 The summary tracks completed AST scopes, exact preprocessed-input reuse,
 and AST evidence in reconstructed include layouts. The latter has its
 own count because the wheel's shipped layout still fails. Inventory-only
@@ -320,7 +320,7 @@ preprocessor configurations can expose different overloads.
 
 ### Constraint census across wheel pairs
 
-`constraint-campaign.jsonl` records one row for each of the 587 unique
+`constraint-campaign.jsonl.gz` holds a compressed JSON Lines record for each of the 587 unique
 artifact pairs from the stable same-tag matrix. The census read ZIP member
 names, uncompressed sizes, and CRCs for 1,067 wheels. It found 429 pairs
 without header members, 38 pairs with identical header metadata, and 120
