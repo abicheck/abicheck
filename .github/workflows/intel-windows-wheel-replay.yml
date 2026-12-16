@@ -93,6 +93,7 @@ jobs:
         env:
           REPLAY_PROFILE: ${{ matrix.profile }}
           PYTHONUTF8: '1'
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           $options = @('--out', (Join-Path $env:RUNNER_TEMP 'wheel-replay'), '--clang', $env:REPLAY_CLANG)
           if ($env:REPLAY_DPCPP) { $options += @('--dpcpp', $env:REPLAY_DPCPP) }

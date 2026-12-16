@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from abiforge.run.pypi_constraint_probe import Wheel, materialize_headers
+from abiforge.run.pypi_wheel_ranges import validate_wheel_origin
 
 HERE = Path(__file__).resolve().parent
 LEDGER = HERE / "constraint-campaign.jsonl.gz"
@@ -92,20 +93,27 @@ def wheel(row: dict, side: str) -> Wheel:
     return Wheel(row[side], row["wheel_urls"][side], row["wheel_sha256"][side])
 
 
+def download(url: str, destination: Path, digest: str) -> None:
+    if not destination.is_file():
+        partial = destination.with_suffix(destination.suffix + ".part")
+        with (
+            urllib.request.urlopen(url, timeout=120) as reader,
+            partial.open("wb") as stream,
+        ):  # nosec B310 - pinned upstream URLs and SHA-256
+            shutil.copyfileobj(reader, stream)
+        with partial.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                raise ValueError(f"SHA-256 mismatch for {destination.name}")
+        partial.replace(destination)
+
+
 def cpython_headers(work: Path, tag: str) -> list[Path]:
     version, digest = CPYTHON[tag]
     root = work / f"cpython-{version}"
     if not root.is_dir():
         url = f"https://codeload.github.com/python/cpython/tar.gz/refs/tags/v{version}"
         archive = work / f"cpython-{version}.tar.gz"
-        with (
-            urllib.request.urlopen(url, timeout=60) as reader,
-            archive.open("wb") as out,
-        ):  # nosec B310
-            shutil.copyfileobj(reader, out)
-        with archive.open("rb") as stream:
-            if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
-                raise ValueError(f"CPython {version} archive SHA-256 mismatch")
+        download(url, archive, digest)
         with tarfile.open(archive) as stream:
             for directory in ("Include", "PC"):
                 selected = [
@@ -131,11 +139,18 @@ class Dependencies:
             key: Wheel(**item) for key, item in json.loads(WHEELS.read_bytes()).items()
         }
         self.used: dict[str, str] = {}
+        self.wheel_dir = work / "wheels"
+        self.wheel_dir.mkdir(exist_ok=True)
+
+    def fetch(self, item: Wheel) -> None:
+        validate_wheel_origin(item.url)
+        download(item.url, self.wheel_dir / item.filename, item.sha256)
 
     def headers(self, item: Wheel) -> Path:
         root = self.work / item.filename
         if not root.exists():
-            materialize_headers(item, None, root)
+            self.fetch(item)
+            materialize_headers(item, self.wheel_dir, root)
         self.used[item.filename] = item.sha256
         return root
 
@@ -148,7 +163,10 @@ class Dependencies:
             row
             for row in self.all_rows
             if row["project"] == "dpctl"
-            and row.get("target_constraint_blockers")
+            and (
+                row.get("target_constraint_blockers")
+                or row.get("windows_replay_baseline")
+            )
             and python_tag(row) == tag
         ]
         return self.headers(wheel(row, side)) / "dpctl" / "include"
@@ -208,7 +226,7 @@ def prelude(project: str, entry: str, previous: object, phase: str) -> tuple[str
 
 
 def scopes(row: dict) -> dict:
-    targets = row["target_constraint_blockers"]
+    targets = row.get("windows_replay_baseline") or row["target_constraint_blockers"]
     if row["project"] != "daal-include":
         return targets
     oneapi = {
@@ -234,6 +252,7 @@ def replay_scope(
     args: argparse.Namespace,
     dep_options: list[str],
     directory: Path,
+    wheel_dir: Path,
 ) -> dict[str, Any]:
     phase = scope.partition("/")[0]
     compiler = args.clang if phase == "cpu" else args.dpcpp
@@ -293,6 +312,8 @@ def replay_scope(
             "c" if target["standard"] == "c11" else "c++",
             "--out",
             str(out),
+            "--wheel-dir",
+            str(wheel_dir),
             "--compare-constraints",
             "--constraint-report-only",
             "--capture-one-sided-constraints",
@@ -358,7 +379,8 @@ def main() -> None:
     selected = [
         r
         for r in all_rows
-        if r.get("target_constraint_blockers") and profile(r) == args.group
+        if (r.get("target_constraint_blockers") or r.get("windows_replay_baseline"))
+        and profile(r) == args.group
     ]
     if not selected:
         parser.error(f"unknown Windows replay group {args.group}")
@@ -373,6 +395,8 @@ def main() -> None:
     result = []
     for index, row in enumerate(selected):
         deps.used.clear()
+        for side in SIDES:
+            deps.fetch(wheel(row, side))
         options = deps.options(row)
         record = {
             "old": row["old"],
@@ -392,6 +416,7 @@ def main() -> None:
                 args,
                 options,
                 args.out / str(index) / scope.replace("/", "-"),
+                deps.wheel_dir,
             )
             payload = json.dumps(result, sort_keys=True, separators=(",", ":")).encode()
             (args.out / "evidence.json").write_bytes(payload)
