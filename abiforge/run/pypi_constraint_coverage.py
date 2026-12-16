@@ -5,8 +5,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from abicheck.model.concept_constraint import CONJUNCTIVE_PREFIX, split_table_key
-
 
 def coverage_gate_passes(row: dict[str, Any], coverage: dict[str, Any]) -> bool:
     """Accept a complete AST scope or an inventory with no changed headers."""
@@ -22,21 +20,6 @@ def coverage_gate_passes(row: dict[str, Any], coverage: dict[str, Any]) -> bool:
             or row.get("probe_status") == "no_cxx_entries"
         )
     )
-
-
-def constrained_declaration_changes(
-    old: dict[str, str], new: dict[str, str]
-) -> dict[str, dict[str, str]]:
-    """Retain the constraints on declarations only present in one AST table."""
-    return {
-        change: {
-            key: present[key]
-            for key in sorted(present.keys() - absent.keys())
-            if split_table_key(key)[0] in {"concept", "template", "lambda", "member"}
-            and present[key] not in {"", CONJUNCTIVE_PREFIX}
-        }
-        for change, present, absent in (("added", new, old), ("removed", old, new))
-    }
 
 
 def constraint_coverage(row: dict[str, Any], selection: str) -> dict[str, Any]:

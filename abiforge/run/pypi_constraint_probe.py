@@ -20,25 +20,19 @@ from tempfile import TemporaryDirectory
 from typing import Any
 from zipfile import BadZipFile
 
-from abicheck.compare.concept_constraints import diff_concept_constraint_tables
-from abicheck.dumper_clang_errors import CLANG_AST_TIMEOUT_ENV
-from abicheck.extract.cache_dep_manifest import read_depfile
-from abicheck.extract.headers.ast_config import (
-    MODULE_INTERFACE_SUFFIXES,
-    clang_aggregate_text,
-    clang_module_input,
-)
-from abicheck.model import AbiSnapshot
-from abicheck.model.concept_constraint import NATIVE_TEXT_CONSTRAINTS
-from abicheck.model.header_exclusion_record import excluded_headers_from_toolchain
-from abicheck.model.header_parse_coverage import header_parse_excluded
-from abicheck.serialization import load_snapshot
 from abiforge.checkers.abicheck_cli import ABICHECK
+from abiforge.checkers.constraint_snapshot import (
+    CLANG_AST_TIMEOUT_ENV,
+    MODULE_INTERFACE_SUFFIXES,
+    compare_constraint_snapshots,
+    dependency_translation_unit,
+    load_constraint_table,
+    read_depfile,
+)
 from abiforge.checkers.tools import run_tool
 from abiforge.run.header_coverage import Profile
 
 from .pypi_constraint_coverage import (
-    constrained_declaration_changes,
     constraint_coverage,
     coverage_gate_passes,
 )
@@ -279,10 +273,7 @@ def _capture_dependencies(
     side: str,
     env: dict[str, str],
 ) -> dict[str, Any]:
-    entry = clang_module_input(headers)
-    if entry is None:
-        entry = out / f"dependencies-{side}.hpp"
-        entry.write_text(clang_aggregate_text(headers), encoding="utf-8")
+    entry = dependency_translation_unit(headers, out / f"dependencies-{side}.hpp")
     depfile = out / f"dependencies-{side}.d"
     depfile.unlink(missing_ok=True)
     command = [
@@ -429,7 +420,7 @@ def _compare_batch(
     if len(snapshots) != 2:
         return {**receipt, "status": "dump_failed"}
     if args.constraint_report_only:
-        return {**receipt, **_compare_constraint_snapshots(*snapshots, report_path)}
+        return {**receipt, **compare_constraint_snapshots(*snapshots, report_path)}
     comparison = _compare(snapshots, out, timeout)
     if comparison["status"] == "reported":
         report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -445,54 +436,6 @@ def _compare_batch(
             if change["kind"].startswith(("static_assert_", "concept_"))
         ]
     return {**receipt, **comparison}
-
-
-def _snapshot_dropped_headers(snapshot: AbiSnapshot) -> list[str]:
-    return sorted(
-        set(header_parse_excluded(snapshot))
-        | set(excluded_headers_from_toolchain(snapshot.ast_toolchain))
-    )
-
-
-def _compare_constraint_snapshots(old: str, new: str, report: Path) -> dict[str, Any]:
-    tables = []
-    dropped_headers = {}
-    for side, path in (("old", old), ("new", new)):
-        snapshot = load_snapshot(path)
-        table = snapshot.cxx_concept_constraints
-        if not snapshot.from_headers or table is None:
-            return {"status": "constraint_evidence_unavailable", "side": side}
-        dropped = _snapshot_dropped_headers(snapshot)
-        if dropped:
-            dropped_headers[side] = dropped
-        tables.append(table)
-        del snapshot
-    if dropped_headers:
-        return {
-            "status": "constraint_evidence_partial",
-            "dropped_headers": dropped_headers,
-        }
-    before, after = tables
-    if (NATIVE_TEXT_CONSTRAINTS in before) != (NATIVE_TEXT_CONSTRAINTS in after):
-        return {"status": "constraint_evidence_incomparable"}
-    findings = [
-        {
-            "kind": change.kind.value,
-            "symbol": change.symbol,
-            "description": change.description,
-            "old_value": change.old_value,
-            "new_value": change.new_value,
-        }
-        for change in diff_concept_constraint_tables(before, after)
-    ]
-    result = {
-        "status": "reported",
-        "comparison_scope": "clang_constraint_tables",
-        "constraint_findings": findings,
-        "constrained_declarations": constrained_declaration_changes(before, after),
-    }
-    report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    return {**result, "report": str(report)}
 
 
 def _capture_one_sided_constraints(
@@ -553,10 +496,7 @@ def _capture_side_batch(
     }
     if snapshot is None:
         return receipt
-    facts = load_snapshot(snapshot)
-    dropped = _snapshot_dropped_headers(facts)
-    table = facts.cxx_concept_constraints if facts.from_headers else None
-    del facts
+    table, dropped = load_constraint_table(snapshot)
     if dropped:
         receipt.update(status="constraint_evidence_partial", dropped_headers=dropped)
     elif table is None:

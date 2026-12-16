@@ -21,6 +21,7 @@ from abicheck.model.concept_constraint import (
     NATIVE_TEXT_CONSTRAINTS,
 )
 from abicheck.serialization import load_snapshot
+from abiforge.checkers.constraint_snapshot import compare_constraint_snapshots
 from abiforge.checkers.tools import Step, run_tool
 from abiforge.run.pypi_constraint_coverage import coverage_gate_passes
 from abiforge.run.pypi_constraint_plan import (
@@ -34,7 +35,6 @@ from abiforge.run.pypi_constraint_plan import (
 from abiforge.run.pypi_constraint_probe import (
     _compare_batch,
     _compare_compiled_headers,
-    _compare_constraint_snapshots,
     _entry_batches,
     main as probe,
 )
@@ -455,10 +455,10 @@ def test_compact_report_requires_compatible_constraint_evidence(
         ),
     }
     monkeypatch.setattr(
-        "abiforge.run.pypi_constraint_probe.load_snapshot", snapshots.__getitem__
+        "abiforge.checkers.constraint_snapshot.load_snapshot", snapshots.__getitem__
     )
     report = tmp_path / "constraints.json"
-    assert _compare_constraint_snapshots("old", "new", report)["status"] == status
+    assert compare_constraint_snapshots("old", "new", report)["status"] == status
     assert not report.exists()
 
 
@@ -496,10 +496,10 @@ def test_compact_report_discloses_headers_dropped_during_ast_capture(
         for side, coverage in (("old", old_coverage), ("new", new_coverage))
     }
     monkeypatch.setattr(
-        "abiforge.run.pypi_constraint_probe.load_snapshot", snapshots.__getitem__
+        "abiforge.checkers.constraint_snapshot.load_snapshot", snapshots.__getitem__
     )
     report = tmp_path / "constraints.json"
-    assert _compare_constraint_snapshots("old", "new", report) == {
+    assert compare_constraint_snapshots("old", "new", report) == {
         "status": "constraint_evidence_partial",
         "dropped_headers": dropped,
     }
