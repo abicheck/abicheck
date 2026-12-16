@@ -491,6 +491,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--clang", default="clang++")
     parser.add_argument("--dpcpp")
+    parser.add_argument("--frontend", choices=("cpu", "host", "device"))
     args = parser.parse_args()
     all_rows = rows()
     selected = [
@@ -535,6 +536,8 @@ def main() -> None:
         }
         result.append(record)
         for scope, target in scopes(row).items():
+            if args.frontend and scope.partition("/")[0] != args.frontend:
+                continue
             print(f"{row['old']} {scope}", flush=True)
             record["scopes"][scope] = replay_scope(
                 row,
