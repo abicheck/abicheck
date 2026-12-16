@@ -272,6 +272,14 @@ def prelude(
 ) -> tuple[str, ...]:
     if project == "dpctl" and entry.startswith("dpctl/include/dpctl/"):
         return ("dpctl_capi.h",)
+    if project == "dpctl" and entry.rsplit("/", 1)[-1] in {
+        "isfinite.hpp",
+        "isinf.hpp",
+        "isnan.hpp",
+        "logical_not.hpp",
+        "signbit.hpp",
+    }:
+        return ("kernels/elementwise_functions/common.hpp",)
     if project == "intel-numpy" and entry.endswith("/ufuncobject.h"):
         return ("numpy/ndarraytypes.h",)
     if project == "daal-include" and phase == "cpu" and "umbrella" in str(previous):
@@ -312,7 +320,7 @@ def replay_scope(
         raise ValueError(f"provide the compiler for {scope}")
     blocked = target["blocked_entries"]
     selected = set(blocked) | set(target["covered_entries"])
-    if args.group == "daal-retry":
+    if args.group.endswith("-retry"):
         selected &= set(row["changed_header_constraint_coverage"][scope]["pending"])
     plan = directory / "plan.jsonl"
     directory.mkdir(parents=True, exist_ok=True)
@@ -445,6 +453,7 @@ def main() -> None:
             or (args.group == "cpu-numpy" and r["project"] == "intel-numpy")
             or (args.group == "onedpl" and r["project"] == "onedpl-devel")
             or (args.group == "daal-retry" and r["project"] == "daal-include")
+            or (args.group == "dpctl-39-retry" and profile(r) == "dpctl-39")
         )
     ]
     if not selected:
