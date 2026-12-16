@@ -84,6 +84,12 @@ def apply(row: dict, receipts: list[tuple[str, dict]]) -> None:
         if row["wheel_sha256"] != replay["wheel_sha256"]:
             raise ValueError(f"Wheel SHA-256 mismatch for {row['old']}")
         for scope, result in replay["scopes"].items():
+            if (
+                result.get("selection") == []
+                and not result["entries"]
+                and not result["pending"]
+            ):
+                continue
             coverage = _replay_entries(row, replay, scope, result)
             previous = native.get(scope)
             combined = {}

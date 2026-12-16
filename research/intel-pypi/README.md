@@ -356,6 +356,13 @@ records the digests of its source and the preinclude. The driver keeps
 the oneTBB module interface as its own translation unit so `module;`
 stays at the start.
 
+The oneDAL replays capture 321 changed headers with Clang C++20 and
+40 changed oneAPI headers in each DPC++ frontend. The follow-up captures
+use `daal.h` for legacy internal declarations, Apache Arrow 19.0.1 for
+the Arrow numeric table, and the dlfcn-win32 1.4.2 header with Intel MPI
+for the communicator declarations. The communicator's
+`dlopen("libmpi.so", ...)` call falls outside the compile-time scope.
+
 The Windows Intel NumPy 1.14.3 wheels for CPython 2.7 and 3.6 omit their
 generated `numpyconfig.h`. With MSVC and the Windows SDK available,
 Clang captures four of thirteen changed C/C++ entries per tag in each

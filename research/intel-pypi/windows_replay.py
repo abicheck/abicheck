@@ -356,6 +356,15 @@ def replay_scope(
                 context = ("arrow/api.h", *context)
         groups[context].append(entry)
     options = list(dep_options)
+    if args.group == "onedpl-fpga-retry":
+        options.extend(
+            (
+                "--compiler-option=-fintelfpga",
+                "--compiler-option=-DONEDPL_FPGA_DEVICE=1",
+            )
+        )
+        if phase == "host":
+            options.append("--legacy-sycl-host")
     if row["project"] == "daal-include" and phase != "cpu":
         options.append("--compiler-option=-DONEDAL_DATA_PARALLEL")
     evidence = {}
@@ -454,6 +463,7 @@ def main() -> None:
             profile(r) == args.group
             or (args.group == "cpu-numpy" and r["project"] == "intel-numpy")
             or (args.group == "onedpl" and r["project"] == "onedpl-devel")
+            or (args.group == "onedpl-fpga-retry" and r["project"] == "onedpl-devel")
             or (args.group == "daal-retry" and r["project"] == "daal-include")
             or (args.group == "dpctl-39-retry" and profile(r) == "dpctl-39")
         )

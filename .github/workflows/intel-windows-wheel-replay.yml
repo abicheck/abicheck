@@ -32,7 +32,7 @@ jobs:
           if os.environ["GITHUB_EVENT_NAME"] == "push":
               selected = os.environ["GITHUB_REF_NAME"].removeprefix("feat/intel-windows-replay/")
           groups = list(dict.fromkeys(item.strip() for item in selected.split(",") if item.strip())) or full
-          unknown = set(groups) - {*full, "cpu-numpy", "onedpl", "daal-retry", "dpctl-39-retry"}
+          unknown = set(groups) - {*full, "cpu-numpy", "onedpl", "onedpl-fpga-retry", "daal-retry", "dpctl-39-retry"}
           if unknown:
               raise SystemExit(f"Unknown replay group: {unknown}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
@@ -78,13 +78,20 @@ jobs:
       - name: Install pinned Intel LLVM DPC++
         if: ${{ !startsWith(matrix.profile, 'cpu-') }}
         shell: pwsh
+        env:
+          REPLAY_PROFILE: ${{ matrix.profile }}
         run: |
           $archive = Join-Path $env:RUNNER_TEMP 'sycl_windows.tar.gz'
           $tools = Join-Path $env:RUNNER_TEMP 'intel-llvm'
           $url = 'https://github.com/intel/llvm/releases/download/v7.2.0/sycl_windows.tar.gz'
+          $sha = '9d8964878a68e6d4ca3edced4fc1093fa6f4f51fd44698808e244870caa77bad'
+          if ($env:REPLAY_PROFILE -eq 'onedpl-fpga-retry') {
+            $url = 'https://github.com/intel/llvm/releases/download/nightly-2024-02-15/sycl_windows.tar.gz'
+            $sha = 'f1d94d24bef481f5b91a9d57c2077029e56fae16dd511ba934de4ba225c90192'
+          }
           curl.exe --fail --location --silent --show-error --retry 3 --output $archive $url
           if ($LASTEXITCODE -ne 0) { throw "DPC++ archive download failed" }
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLower() -ne '9d8964878a68e6d4ca3edced4fc1093fa6f4f51fd44698808e244870caa77bad') {
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLower() -ne $sha) {
             throw "DPC++ archive SHA-256 mismatch"
           }
           New-Item -ItemType Directory $tools | Out-Null
