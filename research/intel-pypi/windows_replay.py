@@ -208,6 +208,15 @@ class Dependencies:
             result.append(f"--include={self.include('mkl-include', 'mkl_vsl.h')}")
         if project == "intel-numpy":
             result.append("--compiler-option=-Wno-register")
+        if project == "onedpl-devel":
+            (tbb,) = [
+                item
+                for item in self.all_rows
+                if item["project"] == "tbb-devel"
+                and item["new"].endswith("2023.2.0-py3-none-win_amd64.whl")
+            ]
+            root = self.headers(wheel(tbb, "new"))
+            result.append(f"--include={root / '.data/data/Library/include'}")
         if project == "modified-libfabric":
             include = self.work / "libfabric-windows"
             header = include / "sys" / "uio.h"
@@ -270,8 +279,11 @@ def prelude(
         return ("sycl/sycl.hpp",)
     if project == "tbb-devel" and not entry.endswith(".cppm"):
         return ("oneapi/tbb.h",)
-    if project == "onedpl-devel" and "umbrella" in str(previous):
-        return ("oneapi/dpl/execution", "oneapi/dpl/algorithm")
+    if project == "onedpl-devel":
+        owner = ("oneapi/dpl/execution", "oneapi/dpl/algorithm")
+        if entry.endswith("/radix_sort_submitters.h"):
+            return (*owner, "oneapi/dpl/experimental/kt/internal/radix_sort_utils.h")
+        return owner
     return ()
 
 
@@ -416,6 +428,7 @@ def main() -> None:
         and (
             profile(r) == args.group
             or (args.group == "cpu-numpy" and r["project"] == "intel-numpy")
+            or (args.group == "onedpl" and r["project"] == "onedpl-devel")
         )
     ]
     if not selected:
