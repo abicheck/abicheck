@@ -91,6 +91,8 @@ def apply(row: dict, receipts: list[tuple[str, dict]]) -> None:
                 **{k: replay[k] for k in ("toolchain", "dependency_wheels")},
                 **{k: result[k] for k in ("findings", "diagnostics", "receipts")},
             }
+            if replay.get("support_headers"):
+                native[scope]["support_headers"] = replay["support_headers"]
             if "workflow_job" in replay:
                 native[scope]["workflow_job"] = replay["workflow_job"]
     if scopes(row).keys() <= native.keys():

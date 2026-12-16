@@ -64,6 +64,12 @@ CPYTHON = {
     ),
 }
 SIDES = ("old", "new")
+LIBFABRIC_UIO = (
+    "https://raw.githubusercontent.com/ofiwg/libfabric/"
+    "5de2d6a2df83595bcc38531cb91bf59495559495/include/windows/sys/uio.h",
+    "a8d6ba33a88a025a045fed89ad71bbb1175c1938fee09ca99aba980dc1433fd6",
+)
+DPNP_TABLE = "dpnp/backend/include/dpnp_gen_1arg_1type_tbl.hpp"
 
 
 def rows() -> list[dict]:
@@ -139,6 +145,7 @@ class Dependencies:
             key: Wheel(**item) for key, item in json.loads(WHEELS.read_bytes()).items()
         }
         self.used: dict[str, str] = {}
+        self.support: dict[str, dict[str, str]] = {}
         self.wheel_dir = work / "wheels"
         self.wheel_dir.mkdir(exist_ok=True)
 
@@ -200,10 +207,50 @@ class Dependencies:
             result.append(f"--include={self.include('mkl-include', 'mkl_vsl.h')}")
         if project == "intel-numpy":
             result.append("--compiler-option=-Wno-register")
+        if project == "modified-libfabric":
+            include = self.work / "libfabric-windows"
+            header = include / "sys" / "uio.h"
+            header.parent.mkdir(parents=True, exist_ok=True)
+            url, digest = LIBFABRIC_UIO
+            download(url, header, digest)
+            self.support["sys/uio.h"] = {"url": url, "sha256": digest}
+            result.append(f"--include={include}")
         return result
 
+    def dpnp_table_prelude(self, row: dict) -> str | None:
+        if row["project"] != "dpnp" or python_tag(row) != "39":
+            return None
+        interface = (
+            self.headers(wheel(row, "old")) / "dpnp/backend/include/dpnp_iface.hpp"
+        )
+        source = interface.read_bytes()
+        text = source.decode()
+        macro = text[text.index("#define MACRO_1ARG_1TYPE_OP(") :]
+        body, separator, _ = macro.partition("#include <dpnp_gen_1arg_1type_tbl.hpp>")
+        if not separator or not body.rstrip().endswith(");"):
+            raise ValueError(
+                "Cannot recover the DPNP table macro from its shipped caller"
+            )
+        prelude = self.work / "dpnp-table-context.hpp"
+        prelude.write_text(
+            "#include <sys/types.h>\n#include <dpnp_iface.hpp>\n" + body,
+            encoding="utf-8",
+            newline="\n",
+        )
+        self.support[prelude.name] = {
+            "sha256": hashlib.sha256(prelude.read_bytes()).hexdigest(),
+            "source_sha256": hashlib.sha256(source).hexdigest(),
+        }
+        return str(prelude)
 
-def prelude(project: str, entry: str, previous: object, phase: str) -> tuple[str, ...]:
+
+def prelude(
+    project: str,
+    entry: str,
+    previous: object,
+    phase: str,
+    table_prelude: str | None,
+) -> tuple[str, ...]:
     if project == "dpctl" and entry.startswith("dpctl/include/dpctl/"):
         return ("dpctl_capi.h",)
     if project == "daal-include" and phase == "cpu" and "umbrella" in str(previous):
@@ -212,13 +259,13 @@ def prelude(project: str, entry: str, previous: object, phase: str) -> tuple[str
         return ("dpctl_sycl_types.h",)
     if project == "dpnp" and entry.endswith("dpnp_iface_random.hpp"):
         return ("sys/types.h", "dpnp_iface.hpp")
-    if project == "dpnp" and entry.endswith(
-        ("dpnp_iface_fptr.hpp", "dpnp_gen_1arg_1type_tbl.hpp")
-    ):
+    if entry == DPNP_TABLE and table_prelude:
+        return (table_prelude,)
+    if project == "dpnp" and entry.endswith("dpnp_iface_fptr.hpp"):
         return ("sys/types.h", "dpnp_iface.hpp")
     if project == "intel-sycl-rt" and not entry.endswith(("version.hpp", "sycl.hpp")):
         return ("sycl/sycl.hpp",)
-    if project == "tbb-devel":
+    if project == "tbb-devel" and not entry.endswith(".cppm"):
         return ("oneapi/tbb.h",)
     if project == "onedpl-devel" and "umbrella" in str(previous):
         return ("oneapi/dpl/execution", "oneapi/dpl/algorithm")
@@ -253,6 +300,7 @@ def replay_scope(
     dep_options: list[str],
     directory: Path,
     wheel_dir: Path,
+    table_prelude: str | None,
 ) -> dict[str, Any]:
     phase = scope.partition("/")[0]
     compiler = args.clang if phase == "cpu" else args.dpcpp
@@ -285,7 +333,9 @@ def replay_scope(
     )
     groups: dict[tuple[str, ...], list[str]] = defaultdict(list)
     for entry in sorted(selected):
-        groups[prelude(row["project"], entry, blocked.get(entry), phase)].append(entry)
+        groups[
+            prelude(row["project"], entry, blocked.get(entry), phase, table_prelude)
+        ].append(entry)
     options = list(dep_options)
     if row["project"] == "daal-include" and phase != "cpu":
         options.append("--compiler-option=-DONEDAL_DATA_PARALLEL")
@@ -395,15 +445,18 @@ def main() -> None:
     result = []
     for index, row in enumerate(selected):
         deps.used.clear()
+        deps.support.clear()
         for side in SIDES:
             deps.fetch(wheel(row, side))
         options = deps.options(row)
+        table_prelude = deps.dpnp_table_prelude(row)
         record = {
             "old": row["old"],
             "new": row["new"],
             "toolchain": context,
             "wheel_sha256": row["wheel_sha256"],
             "dependency_wheels": dict(deps.used),
+            "support_headers": dict(deps.support),
             "scopes": {},
         }
         result.append(record)
@@ -417,6 +470,7 @@ def main() -> None:
                 options,
                 args.out / str(index) / scope.replace("/", "-"),
                 deps.wheel_dir,
+                table_prelude,
             )
             payload = json.dumps(result, sort_keys=True, separators=(",", ":")).encode()
             (args.out / "evidence.json").write_bytes(payload)

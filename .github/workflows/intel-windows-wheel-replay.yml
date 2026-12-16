@@ -2,43 +2,50 @@ name: Intel Windows wheel replay
 
 on:
   workflow_dispatch:
+    inputs:
+      profiles:
+        description: "Comma-separated replay groups. Leave blank for all Windows scopes."
+        required: false
+        type: string
   push:
-    branches: ['feat/intel-windows-constraint-replay']
-    paths:
-      - '.github/workflows/intel-windows-wheel-replay.yml'
-      - 'abicheck/**'
-      - 'abiforge/**'
-      - 'research/intel-pypi/windows_replay.py'
-      - 'research/intel-pypi/toolchains/windows-replay-wheels.json'
+    branches: ['feat/intel-windows-replay/**']
 
 permissions:
   contents: read
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      profiles: ${{ steps.select.outputs.profiles }}
+    steps:
+      - name: Select replay groups
+        id: select
+        env:
+          INPUT_PROFILES: ${{ inputs.profiles }}
+        run: |
+          python3 - <<'PYPLAN'
+          import json
+          import os
+          full = ['cpu-python', 'cpu-libraries', 'daal', 'sycl-libraries', 'dpctl-39', 'dpctl-310', 'dpctl-311', 'dpctl-312', 'dpctl-313', 'dpctl-314', 'dpnp-39', 'dpnp-310', 'dpnp-311', 'dpnp-312', 'dpnp-313', 'dpnp-314']
+          selected = os.environ["INPUT_PROFILES"]
+          if os.environ["GITHUB_EVENT_NAME"] == "push":
+              selected = os.environ["GITHUB_REF_NAME"].removeprefix("feat/intel-windows-replay/")
+          groups = list(dict.fromkeys(item.strip() for item in selected.split(",") if item.strip())) or full
+          if not set(groups) <= set(full):
+              raise SystemExit(f"Unknown replay group: {set(groups) - set(full)}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"profiles={json.dumps(groups)}", file=output)
+          PYPLAN
   replay:
     name: Replay ${{ matrix.profile }}
     runs-on: windows-2022
     timeout-minutes: 145
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
-        profile:
-          - cpu-python
-          - cpu-libraries
-          - daal
-          - sycl-libraries
-          - dpctl-39
-          - dpctl-310
-          - dpctl-311
-          - dpctl-312
-          - dpctl-313
-          - dpctl-314
-          - dpnp-39
-          - dpnp-310
-          - dpnp-311
-          - dpnp-312
-          - dpnp-313
-          - dpnp-314
+        profile: ${{ fromJSON(needs.plan.outputs.profiles) }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:

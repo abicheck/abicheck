@@ -318,6 +318,32 @@ overload. The predicate `!std::is_same_v<Backend, Backend>` rejects
 instantiation of that generic definition. The ordinary and data-parallel
 preprocessor configurations can expose different overloads.
 
+### Native Windows replay
+
+The Windows replay uses the installed Visual Studio x64 toolset and Windows
+SDK on a Windows runner. For SYCL it uses the upstream Intel LLVM
+7.2.0 Windows release archive, pinned by its SHA-256 in the workflow, and
+runs host and device captures separately. The native Clang driver handles
+the CPU C11, C++17 and C++20 scopes. The workflow records the installed
+toolset, SDK version, compiler version, and dependency-wheel hashes.
+
+From an x64 Visual Studio developer shell, install abicheck and run the
+following command with the DPC++ binary from that pinned archive.
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
+python research/intel-pypi/windows_replay.py dpctl-312 --out work/intel/windows --clang clang++ --dpcpp C:\tools\intel-llvm\bin\clang++.exe
+```
+
+The workflow lists the available replay groups. Each group writes
+`evidence.json` with complete and pending header entries, the compiler
+diagnostics, and hashes of the underlying receipts. The workflow publishes
+these machine results as artifacts. Apply actual evidence using
+`python research/intel-pypi/apply_windows_replay.py path/to/evidence.json`
+and check the updated ledger with the summary command. The previous
+Windows blocker scopes remain in the ledger as the input to future
+replays.
+
 ### Constraint census across wheel pairs
 
 `constraint-campaign.jsonl.gz` holds a compressed JSON Lines record for each of the 587 unique
