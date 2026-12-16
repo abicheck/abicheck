@@ -75,6 +75,57 @@ def _diagnosed_blockers(row: dict, coverages: dict, replays: dict) -> dict:
     return result
 
 
+def _apply_scope(
+    row: dict,
+    scope: str,
+    source: str,
+    replay: dict,
+    result: dict,
+) -> None:
+    if result.get("selection") == [] and not (result["entries"] or result["pending"]):
+        return
+    coverages = row["changed_header_constraint_coverage"]
+    native = row["windows_native_replay"]
+    coverage = _replay_entries(row, replay, scope, result)
+    previous = native.get(scope)
+    if previous and previous["evidence_sha256"] == source:
+        return
+
+    retry = "selection" in result and len(result["selection"]) < coverage["required"]
+    if retry:
+        if not previous:
+            raise ValueError(f"Retry has no earlier scope for {row['old']} {scope}")
+        combined = coverages[scope]["entries"] | coverage["entries"]
+        missing = set(coverage["pending"]) - combined.keys()
+        coverage.update(
+            entries=combined,
+            pending=sorted(missing),
+            covered=len(combined),
+            status="partial" if missing else "complete",
+        )
+    if (
+        previous
+        and not coverages[scope]["entries"].keys() <= coverage["entries"].keys()
+    ):
+        return
+
+    coverages[scope] = coverage
+    proof = {
+        "evidence_sha256": source,
+        **{key: replay[key] for key in ("toolchain", "dependency_wheels")},
+        **{key: result[key] for key in ("findings", "diagnostics", "receipts")},
+    }
+    if replay.get("support_headers"):
+        proof["support_headers"] = replay["support_headers"]
+    if result.get("ast_diagnostics"):
+        proof["ast_diagnostics"] = result["ast_diagnostics"]
+    if "workflow_job" in replay:
+        proof["workflow_job"] = replay["workflow_job"]
+    if retry:
+        proof["previous_receipts"] = previous
+    native[scope] = proof
+
+
 def apply(row: dict, receipts: list[tuple[str, dict]]) -> None:
     if not row.get("windows_replay_baseline"):
         row["windows_replay_baseline"] = row["target_constraint_blockers"]
@@ -84,51 +135,7 @@ def apply(row: dict, receipts: list[tuple[str, dict]]) -> None:
         if row["wheel_sha256"] != replay["wheel_sha256"]:
             raise ValueError(f"Wheel SHA-256 mismatch for {row['old']}")
         for scope, result in replay["scopes"].items():
-            if (
-                result.get("selection") == []
-                and not result["entries"]
-                and not result["pending"]
-            ):
-                continue
-            coverage = _replay_entries(row, replay, scope, result)
-            previous = native.get(scope)
-            combined = {}
-            if previous and previous["evidence_sha256"] == source:
-                continue
-            if (
-                "selection" in result
-                and len(result["selection"]) < coverage["required"]
-            ):
-                if not previous:
-                    raise ValueError(
-                        f"Retry has no earlier scope for {row['old']} {scope}"
-                    )
-                combined = coverages[scope]["entries"] | coverage["entries"]
-                missing = set(coverage["pending"]) - combined.keys()
-                coverage.update(
-                    entries=combined,
-                    pending=sorted(missing),
-                    covered=len(combined),
-                    status="partial" if missing else "complete",
-                )
-            if scope in native and not set(coverages[scope]["entries"]) <= set(
-                coverage["entries"]
-            ):
-                continue
-            coverages[scope] = coverage
-            native[scope] = {
-                "evidence_sha256": source,
-                **{k: replay[k] for k in ("toolchain", "dependency_wheels")},
-                **{k: result[k] for k in ("findings", "diagnostics", "receipts")},
-            }
-            if replay.get("support_headers"):
-                native[scope]["support_headers"] = replay["support_headers"]
-            if result.get("ast_diagnostics"):
-                native[scope]["ast_diagnostics"] = result["ast_diagnostics"]
-            if "workflow_job" in replay:
-                native[scope]["workflow_job"] = replay["workflow_job"]
-            if combined:
-                native[scope]["previous_receipts"] = previous
+            _apply_scope(row, scope, source, replay, result)
     if scopes(row).keys() <= native.keys():
         row.pop("target_constraint_blockers", None)
         if any(item["pending"] for item in coverages.values()):

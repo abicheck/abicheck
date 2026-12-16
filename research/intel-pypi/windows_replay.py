@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import urllib.parse
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
@@ -124,12 +125,14 @@ def wheel(row: dict, side: str) -> Wheel:
 
 
 def download(url: str, destination: Path, digest: str) -> None:
+    if urllib.parse.urlsplit(url).scheme != "https":
+        raise ValueError(f"Expected an HTTPS dependency URL for {destination.name}")
     if not destination.is_file():
         partial = destination.with_suffix(destination.suffix + ".part")
         with (
-            urllib.request.urlopen(url, timeout=120) as reader,
+            urllib.request.urlopen(url, timeout=120) as reader,  # nosec B310
             partial.open("wb") as stream,
-        ):  # nosec B310 - pinned upstream URLs and SHA-256
+        ):
             shutil.copyfileobj(reader, stream)
         with partial.open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
@@ -282,16 +285,10 @@ class Dependencies:
         return str(prelude)
 
 
-def prelude(
-    project: str,
-    entry: str,
-    previous: object,
-    phase: str,
-    table_prelude: str | None,
-) -> tuple[str, ...]:
-    if project == "dpctl" and entry.startswith("dpctl/include/dpctl/"):
+def _dpctl_prelude(entry: str) -> tuple[str, ...]:
+    if entry.startswith("dpctl/include/dpctl/"):
         return ("dpctl_capi.h",)
-    if project == "dpctl" and entry.rsplit("/", 1)[-1] in {
+    if entry.rsplit("/", 1)[-1] in {
         "isfinite.hpp",
         "isinf.hpp",
         "isnan.hpp",
@@ -299,32 +296,58 @@ def prelude(
         "signbit.hpp",
     }:
         return ("kernels/elementwise_functions/common.hpp",)
-    if project == "intel-numpy" and entry.endswith("/ufuncobject.h"):
-        return ("numpy/ndarraytypes.h",)
-    if project == "daal-include" and phase == "cpu":
-        daal_header = entry.partition("/include/dal/")[2]
-        if daal_header == "data_management/data/arrow_numeric_table.h":
-            return ("arrow/api.h", "daal.h")
-        if daal_header in DAAL_INTERNAL_HEADERS or "umbrella" in str(previous):
-            return ("daal.h",)
-    if project == "dpnp" and entry.endswith("_usmarray_api.h"):
+    return ()
+
+
+def _daal_cpu_prelude(entry: str, previous: object) -> tuple[str, ...]:
+    daal_header = entry.partition("/include/dal/")[2]
+    if daal_header == "data_management/data/arrow_numeric_table.h":
+        return ("arrow/api.h", "daal.h")
+    if daal_header in DAAL_INTERNAL_HEADERS or "umbrella" in str(previous):
+        return ("daal.h",)
+    return ()
+
+
+def _dpnp_prelude(entry: str, table_prelude: str | None) -> tuple[str, ...]:
+    if entry.endswith("_usmarray_api.h"):
         return ("dpctl_sycl_types.h",)
-    if project == "dpnp" and entry.endswith("dpnp_iface_random.hpp"):
+    if entry.endswith(("dpnp_iface_random.hpp", "dpnp_iface_fptr.hpp")):
         return ("sys/types.h", "dpnp_iface.hpp")
     if entry == DPNP_TABLE and table_prelude:
         return (table_prelude,)
-    if project == "dpnp" and entry.endswith("dpnp_iface_fptr.hpp"):
-        return ("sys/types.h", "dpnp_iface.hpp")
-    if project == "intel-sycl-rt" and not entry.endswith(("version.hpp", "sycl.hpp")):
-        return ("sycl/sycl.hpp",)
-    if project == "tbb-devel" and not entry.endswith(".cppm"):
-        return ("oneapi/tbb.h",)
-    if project == "onedpl-devel":
-        owner = ("oneapi/dpl/execution", "oneapi/dpl/algorithm")
-        if entry.endswith("/radix_sort_submitters.h"):
-            return (*owner, "oneapi/dpl/experimental/kt/internal/radix_sort_utils.h")
-        return owner
     return ()
+
+
+def prelude(
+    project: str,
+    entry: str,
+    previous: object,
+    phase: str,
+    table_prelude: str | None,
+) -> tuple[str, ...]:
+    match project:
+        case "dpctl":
+            return _dpctl_prelude(entry)
+        case "dpnp":
+            return _dpnp_prelude(entry, table_prelude)
+        case "daal-include" if phase == "cpu":
+            return _daal_cpu_prelude(entry, previous)
+        case "intel-numpy" if entry.endswith("/ufuncobject.h"):
+            return ("numpy/ndarraytypes.h",)
+        case "intel-sycl-rt" if not entry.endswith(("version.hpp", "sycl.hpp")):
+            return ("sycl/sycl.hpp",)
+        case "tbb-devel" if not entry.endswith(".cppm"):
+            return ("oneapi/tbb.h",)
+        case "onedpl-devel":
+            owner = ("oneapi/dpl/execution", "oneapi/dpl/algorithm")
+            if entry.endswith("/radix_sort_submitters.h"):
+                return (
+                    *owner,
+                    "oneapi/dpl/experimental/kt/internal/radix_sort_utils.h",
+                )
+            return owner
+        case _:
+            return ()
 
 
 def replay_scope(
