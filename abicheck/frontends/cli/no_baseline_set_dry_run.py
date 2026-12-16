@@ -45,6 +45,7 @@ def build_no_baseline_set_dry_run_result(
     on_incomplete: str,
     depth: str | None,
     contract_mode: str | None,
+    wheel_abi3_floor: tuple[int, int] | None = None,
 ) -> Any:
     """The ``DryRunResult`` for an N-library audit preview."""
     from ...dry_run import DryRunResult, tool_status
@@ -57,6 +58,9 @@ def build_no_baseline_set_dry_run_result(
         "is audited on its own)",
         "baseline: (none -- OLD declared absent via --no-baseline)",
     )
+    if wheel_abi3_floor is not None:
+        major, minor = wheel_abi3_floor
+        result.add("CPython Stable ABI", f"wheel audit floor: Python {major}.{minor}")
     result.add(
         "Resolved depth and source scope",
         f"requested depth: {depth or '(not given)'}",

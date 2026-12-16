@@ -45,6 +45,7 @@ from ....workflows.no_baseline_set import (
     NoBaselineSetResult,
     cleanup_no_baseline_set_plan,
     resolve_no_baseline_set_plan,
+    resolve_wheel_abi3_floor,
     run_no_baseline_set,
 )
 from ..runtime import _safe_write_output, _write_or_echo
@@ -96,6 +97,7 @@ def _resolve_plan(
     inv: ResolvedNoBaselineInvocation,
     selection: ReleaseSelection | None,
     variant: str | None,
+    abi3_floor: str | None,
 ) -> NoBaselineSetPlan:
     """Resolve the member plan, translating the release resolution's typed
     operand errors exactly as the two-sided release boundary does
@@ -117,6 +119,7 @@ def _resolve_plan(
             dso_only=inv.scope.dso_only,
             selection=selection,
             variant=variant,
+            abi3_floor=abi3_floor,
         )
     except ReleaseOperandUsageError as exc:
         raise click.UsageError(str(exc)) from exc
@@ -166,11 +169,19 @@ def run_no_baseline_set_cmd(
     variant = _set_variant_from_context(ctx)
     inv = resolve_no_baseline_invocation(ctx, kwargs)
     selection = _selection(kwargs)
+    abi3_floor = kwargs.get("abi3")
 
     if inv.output.dry_run:
         from ....dry_run import emit_dry_run
+        from ....errors import ReleaseOperandUsageError
         from ..no_baseline_set_dry_run import build_no_baseline_set_dry_run_result
 
+        try:
+            wheel_floor = resolve_wheel_abi3_floor(
+                candidate, operand_kind=kind, abi3_floor=abi3_floor
+            )
+        except ReleaseOperandUsageError as exc:
+            raise click.UsageError(str(exc)) from exc
         # Validation only, exactly as the scalar preview does: a malformed
         # `--suppress` is exit 64 on the real run, so the preview says so too.
         load_policy_documents(inv, kwargs)
@@ -183,6 +194,7 @@ def run_no_baseline_set_cmd(
                 on_incomplete=inv.scope.on_incomplete,
                 depth=inv.evidence.depth,
                 contract_mode=kwargs.get("contract_mode"),
+                wheel_abi3_floor=wheel_floor,
             )
         )
 
@@ -193,7 +205,7 @@ def run_no_baseline_set_cmd(
         policy=kwargs.get("policy") or "strict_abi",
         policy_file=policy_file_obj,
     )
-    plan = _resolve_plan(candidate, kind, inv, selection, variant)
+    plan = _resolve_plan(candidate, kind, inv, selection, variant, abi3_floor)
     try:
         for warning in plan.warnings:
             click.echo(warning, err=True)
