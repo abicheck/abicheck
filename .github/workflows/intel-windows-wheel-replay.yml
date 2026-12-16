@@ -1,0 +1,106 @@
+name: Intel Windows wheel replay
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/intel-windows-constraint-replay']
+    paths:
+      - '.github/workflows/intel-windows-wheel-replay.yml'
+      - 'abicheck/**'
+      - 'abiforge/**'
+      - 'research/intel-pypi/windows_replay.py'
+      - 'research/intel-pypi/toolchains/windows-replay-wheels.json'
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Replay ${{ matrix.profile }}
+    runs-on: windows-2022
+    timeout-minutes: 145
+    strategy:
+      fail-fast: false
+      matrix:
+        profile:
+          - cpu-python
+          - cpu-libraries
+          - daal
+          - sycl-libraries
+          - dpctl-39
+          - dpctl-310
+          - dpctl-311
+          - dpctl-312
+          - dpctl-313
+          - dpctl-314
+          - dpnp-39
+          - dpnp-310
+          - dpnp-311
+          - dpnp-312
+          - dpnp-313
+          - dpnp-314
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Install the checker
+        run: python -m pip install -e .
+      - name: Configure MSVC and Windows SDK includes
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw "MSVC x64 build tools are missing" }
+          $devcmd = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+          $envFile = Join-Path $env:RUNNER_TEMP 'intel-vc-env.cmd'
+          @('@echo off', ('call "' + $devcmd + '" -arch=x64 -host_arch=x64'), 'if errorlevel 1 exit /b 1', 'set') | Set-Content $envFile -Encoding ASCII
+          $settings = cmd.exe /d /c $envFile
+          if ($LASTEXITCODE -ne 0) { throw "VsDevCmd failed" }
+          foreach ($line in $settings) {
+            if ($line -match '^(INCLUDE|LIB|LIBPATH|VCToolsVersion|VCToolsInstallDir|WindowsSdkDir|WindowsSDKVersion|UniversalCRTSdkDir|UCRTVersion)=(.*)$') {
+              "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV
+            }
+          }
+          $clang = (Get-Command clang++.exe).Source
+          "REPLAY_CLANG=$clang" >> $env:GITHUB_ENV
+          & $clang --version
+      - name: Install pinned Intel LLVM DPC++
+        if: ${{ !startsWith(matrix.profile, 'cpu-') }}
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'sycl_windows.tar.gz'
+          $tools = Join-Path $env:RUNNER_TEMP 'intel-llvm'
+          $url = 'https://github.com/intel/llvm/releases/download/v7.2.0/sycl_windows.tar.gz'
+          curl.exe --fail --location --silent --show-error --retry 3 --output $archive $url
+          if ($LASTEXITCODE -ne 0) { throw "DPC++ archive download failed" }
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLower() -ne '9d8964878a68e6d4ca3edced4fc1093fa6f4f51fd44698808e244870caa77bad') {
+            throw "DPC++ archive SHA-256 mismatch"
+          }
+          New-Item -ItemType Directory $tools | Out-Null
+          tar.exe -xf $archive -C $tools
+          if ($LASTEXITCODE -ne 0) { throw "DPC++ archive extraction failed" }
+          $compiler = Get-ChildItem $tools -Filter clang++.exe -File -Recurse | Select-Object -First 1
+          if (!$compiler) { throw "DPC++ clang++.exe is missing" }
+          "REPLAY_DPCPP=$($compiler.FullName)" >> $env:GITHUB_ENV
+          $compiler.Directory.FullName >> $env:GITHUB_PATH
+          & $compiler.FullName --version
+          if ($LASTEXITCODE -ne 0) { throw "DPC++ could not start" }
+      - name: Replay the selected wheel pairs
+        shell: pwsh
+        env:
+          REPLAY_PROFILE: ${{ matrix.profile }}
+          PYTHONUTF8: '1'
+        run: |
+          $options = @('--out', (Join-Path $env:RUNNER_TEMP 'wheel-replay'), '--clang', $env:REPLAY_CLANG)
+          if ($env:REPLAY_DPCPP) { $options += @('--dpcpp', $env:REPLAY_DPCPP) }
+          python research/intel-pypi/windows_replay.py $env:REPLAY_PROFILE @options
+          if ($LASTEXITCODE -ne 0) { throw "The replay did not publish its receipts" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: windows-wheel-replay-${{ matrix.profile }}
+          path: ${{ runner.temp }}/wheel-replay/evidence.json
+          if-no-files-found: ignore

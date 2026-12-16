@@ -1,0 +1,406 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Replay the archived Intel Windows header scopes with the installed MSVC toolset."""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import gzip
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import urllib.request
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+from abiforge.run.pypi_constraint_probe import Wheel, materialize_headers
+
+HERE = Path(__file__).resolve().parent
+LEDGER = HERE / "constraint-campaign.jsonl.gz"
+WHEELS = HERE / "toolchains/windows-replay-wheels.json"
+CPYTHON = {
+    "27": (
+        "2.7.18",
+        "aa3822dc1615ccaf88352f1c4f2e5687d708be9a45c4c1c93cec64ee123dbec7",
+    ),
+    "36": (
+        "3.6.15",
+        "4bd039a54a9d8b169a5dbdfbc1de75f746c24765d2246dc78ee49797d21fb358",
+    ),
+    "37": (
+        "3.7.17",
+        "a45db8cde5f53dde1a084d49f04fe1d496f98e6b8aa7b12a0a94a26a3e3f65b3",
+    ),
+    "39": (
+        "3.9.23",
+        "abd2b58174149d02c99f481173bc9ea61b144ecd674bd01f2313d07e16316f0c",
+    ),
+    "310": (
+        "3.10.18",
+        "c814ea19c92bd3bf7afc7aeaf5cf39df670fc277f4e3581a64d9341a47722d52",
+    ),
+    "311": (
+        "3.11.13",
+        "43a6982a2f277463384851a0530f15eafeefff4bc6be3569506dd7b46757d370",
+    ),
+    "312": (
+        "3.12.10",
+        "6909b15f0363a203a30c8c84ec411d70d263e6ac5b52db4bc06fa86d2649ba8e",
+    ),
+    "313": (
+        "3.13.5",
+        "f313a2f32818c35d95814455311cc3f1e1e09c81b7d00a814f325048404c02eb",
+    ),
+    "314": (
+        "3.14.0",
+        "703f51b3c79eeb0c31c044de10c0bdf3e45db86c495e13f735cd3afa01f650ab",
+    ),
+}
+SIDES = ("old", "new")
+
+
+def rows() -> list[dict]:
+    with gzip.open(LEDGER, "rt", encoding="utf-8") as stream:
+        return list(map(json.loads, stream))
+
+
+def python_tag(row: dict) -> str | None:
+    tag = re.search(r"-cp(\d+)-", row["old"])
+    return tag[1] if tag else None
+
+
+def profile(row: dict) -> str:
+    project = row["project"]
+    if project in {"dpctl", "dpnp"}:
+        return f"{project}-{python_tag(row)}"
+    if project == "daal-include":
+        return "daal"
+    if project in {"onedpl-devel", "intel-sycl-rt", "onednn-devel-cpu-dpcpp-gpu-dpcpp"}:
+        return "sycl-libraries"
+    if project in {"intel-numpy", "mkl-random"}:
+        return "cpu-python"
+    return "cpu-libraries"
+
+
+def wheel(row: dict, side: str) -> Wheel:
+    return Wheel(row[side], row["wheel_urls"][side], row["wheel_sha256"][side])
+
+
+def cpython_headers(work: Path, tag: str) -> list[Path]:
+    version, digest = CPYTHON[tag]
+    root = work / f"cpython-{version}"
+    if not root.is_dir():
+        url = f"https://codeload.github.com/python/cpython/tar.gz/refs/tags/v{version}"
+        archive = work / f"cpython-{version}.tar.gz"
+        with (
+            urllib.request.urlopen(url, timeout=60) as reader,
+            archive.open("wb") as out,
+        ):  # nosec B310
+            shutil.copyfileobj(reader, out)
+        with archive.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                raise ValueError(f"CPython {version} archive SHA-256 mismatch")
+        with tarfile.open(archive) as stream:
+            for directory in ("Include", "PC"):
+                selected = [
+                    member
+                    for member in stream.getmembers()
+                    if member.name.startswith(f"{root.name}/{directory}/")
+                    and member.isfile()
+                    and member.name.endswith((".h", ".h.in"))
+                ]
+                stream.extractall(work, selected, filter="data")
+    config = root / "PC" / "pyconfig.h"
+    if not config.exists():
+        # PCbuild generates this file from the template for the regular ABI.
+        shutil.copyfile(config.with_suffix(".h.in"), config)
+    return [root / "PC", root / "Include"]
+
+
+class Dependencies:
+    def __init__(self, all_rows: list[dict], work: Path) -> None:
+        self.all_rows = all_rows
+        self.work = work
+        self.pinned = {
+            key: Wheel(**item) for key, item in json.loads(WHEELS.read_bytes()).items()
+        }
+        self.used: dict[str, str] = {}
+
+    def headers(self, item: Wheel) -> Path:
+        root = self.work / item.filename
+        if not root.exists():
+            materialize_headers(item, None, root)
+        self.used[item.filename] = item.sha256
+        return root
+
+    def include(self, key: str, header: str) -> Path:
+        (path,) = list(self.headers(self.pinned[key]).rglob(header))
+        return path.parent
+
+    def dpctl(self, tag: str, side: str) -> Path:
+        (row,) = [
+            row
+            for row in self.all_rows
+            if row["project"] == "dpctl"
+            and row.get("target_constraint_blockers")
+            and python_tag(row) == tag
+        ]
+        return self.headers(wheel(row, side)) / "dpctl" / "include"
+
+    def options(self, row: dict) -> list[str]:
+        project = row["project"]
+        tag = python_tag(row)
+        result = []
+        if tag and project in {"dpctl", "dpnp", "intel-numpy", "mkl-random"}:
+            result.extend(
+                f"--include={path}" for path in cpython_headers(self.work, tag)
+            )
+        if project in {"dpctl", "dpnp"}:
+            version = "3.0.2" if tag == "314" else "2.13.6"
+            path = self.include(f"pybind11-{version}", "pybind11.h").parent
+            result.append(f"--include={path}")
+        if project == "dpnp" and tag:
+            for side in SIDES:
+                # The previous cp39 observation used 0.21.0 on both releases.
+                include = self.dpctl(tag, "new" if tag == "39" else side)
+                for path in (include, include / "syclinterface"):
+                    result.append(f"--{side}-compiler-option=-I{path}")
+        if project == "daal-include":
+            result.extend(
+                f"--wheel-include=.data/data/Library/include{suffix}"
+                for suffix in ("", "/dal")
+            )
+            result.append(f"--include={self.include('impi-devel', 'mpi.h')}")
+        if project == "mkl-random":
+            result.append(f"--include={self.include('numpy', 'npy_common.h').parent}")
+            result.append(f"--include={self.include('mkl-include', 'mkl_vsl.h')}")
+        if project == "intel-numpy":
+            result.append("--compiler-option=-Wno-register")
+        return result
+
+
+def prelude(project: str, entry: str, previous: object, phase: str) -> tuple[str, ...]:
+    if project == "dpctl" and entry.startswith("dpctl/include/dpctl/"):
+        return ("dpctl_capi.h",)
+    if project == "daal-include" and phase == "cpu" and "umbrella" in str(previous):
+        return ("daal.h",)
+    if project == "dpnp" and entry.endswith("_usmarray_api.h"):
+        return ("dpctl_sycl_types.h",)
+    if project == "dpnp" and entry.endswith("dpnp_iface_random.hpp"):
+        return ("sys/types.h", "dpnp_iface.hpp")
+    if project == "dpnp" and entry.endswith(
+        ("dpnp_iface_fptr.hpp", "dpnp_gen_1arg_1type_tbl.hpp")
+    ):
+        return ("sys/types.h", "dpnp_iface.hpp")
+    if project == "intel-sycl-rt" and not entry.endswith(("version.hpp", "sycl.hpp")):
+        return ("sycl/sycl.hpp",)
+    if project == "tbb-devel":
+        return ("oneapi/tbb.h",)
+    if project == "onedpl-devel" and "umbrella" in str(previous):
+        return ("oneapi/dpl/execution", "oneapi/dpl/algorithm")
+    return ()
+
+
+def scopes(row: dict) -> dict:
+    targets = row["target_constraint_blockers"]
+    if row["project"] != "daal-include":
+        return targets
+    oneapi = {
+        entry: info
+        for section in ("blocked_entries", "covered_entries")
+        for entry, info in (
+            targets["cpu/c++20"][section].items()
+            if isinstance(targets["cpu/c++20"][section], dict)
+            else dict.fromkeys(targets["cpu/c++20"][section]).items()
+        )
+        if "/include/oneapi/" in entry
+    }
+    return targets | {
+        lane: {"standard": "c++20", "blocked_entries": oneapi, "covered_entries": []}
+        for lane in ("host", "device")
+    }
+
+
+def replay_scope(
+    row: dict,
+    scope: str,
+    target: dict,
+    args: argparse.Namespace,
+    dep_options: list[str],
+    directory: Path,
+) -> dict[str, Any]:
+    phase = scope.partition("/")[0]
+    compiler = args.clang if phase == "cpu" else args.dpcpp
+    if not compiler:
+        raise ValueError(f"provide the compiler for {scope}")
+    blocked = target["blocked_entries"]
+    selected = set(blocked) | set(target["covered_entries"])
+    plan = directory / "plan.jsonl"
+    directory.mkdir(parents=True, exist_ok=True)
+    plan.write_text(
+        json.dumps(
+            {
+                "project": row["project"],
+                "tags": row["tags"],
+                **{
+                    side: {
+                        "filename": row[side],
+                        "url": row["wheel_urls"][side],
+                        "sha256": row["wheel_sha256"][side],
+                    }
+                    for side in SIDES
+                },
+                "changed_headers": sorted(selected),
+                "candidate_headers": {},
+                "status": "changed_headers",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    groups: dict[tuple[str, ...], list[str]] = defaultdict(list)
+    for entry in sorted(selected):
+        groups[prelude(row["project"], entry, blocked.get(entry), phase)].append(entry)
+    options = list(dep_options)
+    if row["project"] == "daal-include" and phase != "cpu":
+        options.append("--compiler-option=-DONEDAL_DATA_PARALLEL")
+    evidence = {}
+    findings: dict[str, dict] = {}
+    diagnostics = {}
+    provenances = []
+    for index, (headers, entries) in enumerate(groups.items()):
+        out = directory / str(index)
+        command = [
+            sys.executable,
+            "-m",
+            "abiforge.run.pypi_constraint_probe",
+            str(plan),
+            "--platform",
+            "win_amd64",
+            "--frontend",
+            phase,
+            "--compiler",
+            compiler,
+            "--standard",
+            target["standard"],
+            "--language",
+            "c" if target["standard"] == "c11" else "c++",
+            "--out",
+            str(out),
+            "--compare-constraints",
+            "--constraint-report-only",
+            "--capture-one-sided-constraints",
+            "--split-failed-batches",
+            "--comparison-batch-size",
+            "4",
+            "--comparison-timeout",
+            "450",
+            "--workers",
+            "2",
+            *options,
+            *(
+                f"--compiler-option={x}"
+                for header in headers
+                for x in ("-include", header)
+            ),
+            *(f"--header={entry}" for entry in entries),
+        ]
+        subprocess.run(command, check=True)
+        path = out / "receipts.jsonl"
+        data = path.read_bytes()
+        receipt = json.loads(data)
+        provenances.append(
+            {
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "preinclude": list(headers),
+                "compiler": receipt["probe_compiler"]
+                .get("version", "")
+                .splitlines()[:3],
+            }
+        )
+        evidence.update(receipt["constraint_coverage"]["entries"])
+        for entry, sides in receipt["probes"].items():
+            if entry not in evidence:
+                diagnostics[entry] = {
+                    side: probe.get(
+                        "primary_diagnostic", probe.get("error", probe["status"])
+                    )
+                    for side, probe in sides.items()
+                }
+        comparison = receipt["constraint_comparison"]
+        for batch in comparison.get("batches", [comparison]):
+            for finding in batch.get("constraint_findings", ()):
+                findings[json.dumps(finding, sort_keys=True)] = finding
+    return {
+        "entries": evidence,
+        "pending": sorted(selected - evidence.keys()),
+        "required": len(selected),
+        "diagnostics": diagnostics,
+        "findings": list(findings.values()),
+        "receipts": provenances,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("group")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--clang", default="clang++")
+    parser.add_argument("--dpcpp")
+    args = parser.parse_args()
+    all_rows = rows()
+    selected = [
+        r
+        for r in all_rows
+        if r.get("target_constraint_blockers") and profile(r) == args.group
+    ]
+    if not selected:
+        parser.error(f"unknown Windows replay group {args.group}")
+    args.out = args.out.resolve()
+    dep_root = args.out / "dependencies"
+    dep_root.mkdir(parents=True, exist_ok=True)
+    deps = Dependencies(all_rows, dep_root)
+    context = {
+        name: os.environ.get(name)
+        for name in ("VCToolsVersion", "WindowsSDKVersion", "ImageVersion")
+    }
+    result = []
+    for index, row in enumerate(selected):
+        deps.used.clear()
+        options = deps.options(row)
+        record = {
+            "old": row["old"],
+            "new": row["new"],
+            "toolchain": context,
+            "wheel_sha256": row["wheel_sha256"],
+            "dependency_wheels": dict(deps.used),
+            "scopes": {},
+        }
+        result.append(record)
+        for scope, target in scopes(row).items():
+            print(f"{row['old']} {scope}", flush=True)
+            record["scopes"][scope] = replay_scope(
+                row,
+                scope,
+                target,
+                args,
+                options,
+                args.out / str(index) / scope.replace("/", "-"),
+            )
+            payload = json.dumps(result, sort_keys=True, separators=(",", ":")).encode()
+            (args.out / "evidence.json").write_bytes(payload)
+    # Emit an alternate transport for environments where the Actions artifact CDN
+    # cannot be reached. This contains machine results, never compiler headers.
+    encoded = base64.b64encode(gzip.compress(payload, mtime=0)).decode()
+    for offset in range(0, len(encoded), 1800):
+        print(f"WINDOWS_REPLAY:{encoded[offset : offset + 1800]}")
+
+
+if __name__ == "__main__":
+    main()
