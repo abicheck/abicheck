@@ -1,0 +1,42 @@
+diff --git a/cctools/include/foreign/sys/sysctl.h b/cctools/include/foreign/sys/sysctl.h
+index 30749d1..d801673 100644
+--- a/cctools/include/foreign/sys/sysctl.h
++++ b/cctools/include/foreign/sys/sysctl.h
+@@ -1,4 +1,4 @@
+-#ifndef __CYGWIN__
++#if !defined(__CYGWIN__) && !defined(__linux__)
+ #include_next <sys/sysctl.h>
+ #else
+ #ifndef __SYSCTL_H__
+diff --git a/cctools/ld64/src/ld/code-sign-blobs/blob.cpp b/cctools/ld64/src/ld/code-sign-blobs/blob.cpp
+index 0f0567b..6229a3c 100644
+--- a/cctools/ld64/src/ld/code-sign-blobs/blob.cpp
++++ b/cctools/ld64/src/ld/code-sign-blobs/blob.cpp
+@@ -60,6 +60,14 @@ const char *BlobCore::stringAt(Offset offset) const
+ // On error, sets errno and returns NULL; in which case the input stream may
+ // be partially consumed.
+ //
++BlobCore *BlobCore::clone() const
++{
++	size_t len = this->length();
++	BlobCore *copy = (BlobCore *)malloc(len);
++	if (copy) memcpy(copy, this, len);
++	return copy;
++}
++
+ BlobCore *BlobCore::readBlob(int fd, size_t offset, uint32_t magic, size_t minSize, size_t maxSize)
+ {
+ 	BlobCore header;
+diff --git a/cctools/ld64/src/ld/code-sign-blobs/blob.h b/cctools/ld64/src/ld/code-sign-blobs/blob.h
+index 54afb2d..eec2b59 100644
+--- a/cctools/ld64/src/ld/code-sign-blobs/blob.h
++++ b/cctools/ld64/src/ld/code-sign-blobs/blob.h
+@@ -112,6 +112,8 @@ public:
+ 	template <class BlobType>
+ 	bool is() const { return magic() == BlobType::typeMagic; }
+ 	
++	BlobCore *clone() const;
++
+ 	static BlobCore *readBlob(std::FILE *file)	{ return readBlob(file, 0, 0, 0); }
+ 	static BlobCore *readBlob(int fd)			{ return readBlob(fd, 0, 0, 0); }
+ 	

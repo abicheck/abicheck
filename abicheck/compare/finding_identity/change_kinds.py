@@ -304,6 +304,7 @@ _EQUIVALENT_CHANGE_CATEGORIES = {
     "fortran_module_generic_members_changed": "fortran_module_generic_members_changed",
     # One finding represents the entire guide set for each class template.
     "deduction_guide_set_changed": "deduction_guide_set_changed",
+    "static_assert_changed": "static_assert_changed",
     "func_removed": "func_removal",
     "func_removed_elf_only": "func_removal",
     "func_added": "func_addition",

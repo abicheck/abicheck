@@ -17,6 +17,7 @@ import pytest
 
 from abicheck import dumper_clang_errors
 from abicheck.dumper_clang_errors import _parse_clang_ast_result
+from abicheck.storage import json_compact
 from abicheck.storage.ast_size_observer import observe_ast_sizes
 
 _DOC = {
@@ -118,6 +119,45 @@ def test_no_cache_write_leaves_no_temp_file(tmp_path):
         _proc(), tmp_path / "entry.json", ast_path, cache_write=False
     )
     assert set(tmp_path.iterdir()) == before
+
+
+def test_disposable_ast_releases_raw_file_before_reading_compact_copy(
+    tmp_path, monkeypatch
+):
+    ast_path = _write_pretty(tmp_path)
+
+    def offer(compact_path):
+        assert not ast_path.exists()
+        assert json.loads(compact_path.read_bytes()) == _DOC
+
+    monkeypatch.setattr(dumper_clang_errors, "offer_derived_ast_source", offer)
+    root = _parse_clang_ast_result(
+        _proc(),
+        tmp_path / "entry.json",
+        ast_path,
+        cache_write=False,
+        discard_raw_ast=True,
+    )
+    assert root["inner"][0]["name"] == "f—"
+    assert not list(tmp_path.iterdir())
+
+
+def test_disposable_ast_uses_raw_dump_when_compaction_fails(tmp_path, monkeypatch):
+    ast_path = _write_pretty(tmp_path)
+
+    def fail_compaction(*args, **kwargs):
+        raise OSError("temporary storage is full")
+
+    monkeypatch.setattr(json_compact, "compact_json_stream", fail_compaction)
+    root = _parse_clang_ast_result(
+        _proc(),
+        tmp_path / "entry.json",
+        ast_path,
+        cache_write=False,
+        discard_raw_ast=True,
+    )
+    assert root["inner"][0]["name"] == "f—"
+    assert list(tmp_path.iterdir()) == [ast_path]
 
 
 @pytest.fixture(autouse=True)

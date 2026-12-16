@@ -152,8 +152,7 @@ class MergedTuFragments:
     semantic_ir: SemanticIR | None = None
     #: Only the single-TU path carries it; a multi-TU merge leaves it None.
     preprocessor_hidden: dict[str, tuple[str, ...]] | None = None
-    #: Single-TU only, like ``preprocessor_hidden``: None (not modelled, the
-    #: concept gap stays named) after a multi-TU merge.
+    #: Public constraints observed in every contributing TU with no conflicts.
     cxx_concept_constraints: dict[str, str] | None = None
     cxx_deduction_guides: dict[str, str] | None = None
     class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
@@ -238,11 +237,24 @@ def merge_public_tables(
     return dict(sorted(merged.items())) if seen else None
 
 
-def merged_body_evidence(fragments: Sequence[TuFragment]) -> dict[str, Any]:
-    """Per-unit template-body evidence, merged: the witnessed base members
-    (a conflicting table is not modelled) and the inline reach (a unit that
-    did not collect it leaves the union explicitly partial)."""
+def merged_header_tables(fragments: Sequence[TuFragment]) -> dict[str, Any]:
+    """Merge per-TU public header evidence with each table's completeness rule."""
     return {
+        "cxx_concept_constraints": merge_public_tables(
+            t.cxx_concept_constraints for t in fragments
+        ),
+        "cxx_deduction_guides": merge_public_tables(
+            t.cxx_deduction_guides for t in fragments
+        ),
+        "class_template_min_args": merge_public_tables(
+            t.class_template_min_args for t in fragments
+        ),
+        "class_template_defined": merge_public_tables(
+            t.class_template_defined for t in fragments
+        ),
+        "pack_index_constant_values": merge_public_tables(
+            t.pack_index_constant_values for t in fragments
+        ),
         "cxx_witnessed_base_members": merge_public_tables(
             t.cxx_witnessed_base_members or {} for t in fragments
         )

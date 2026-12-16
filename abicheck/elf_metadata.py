@@ -192,7 +192,9 @@ def _parse(f: IO[bytes], so_path: Path) -> ElfMetadata:
     )
     finalize_object_aliases(meta)
 
-    _postprocess_metadata(meta)
+    # A relocatable object has link-time definitions and no dynamic providers.
+    if elf["e_type"] != "ET_REL":
+        _postprocess_metadata(meta)
     # DF_STATIC_TLS: AArch64 ld omits it; the relocation is the requirement.
     meta.has_static_tls = meta.has_static_tls or has_static_tls_relocation(elf)
     meta.rtti_access = read_rtti_access(elf)
@@ -607,9 +609,7 @@ def _postprocess_metadata(
             )
         ]
 
-    # Post-parse fixup: re-run origin detection now that meta.needed is fully
-    # populated.  .dynsym is often parsed before .dynamic, so the initial
-    # _guess_symbol_origin call in _parse_dynsym always sees an empty needed list.
+    # Re-run origin detection because .dynsym may precede .dynamic.
     # The fixup also corrects symbols that were mis-attributed to the wrong
     # default library (e.g. libstdc++.so.6 vs libc++.so.1).
     _GENERIC_FALLBACKS = frozenset(

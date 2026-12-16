@@ -54,12 +54,18 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "ctor_explicit_condition_changed",
                 "func_params_changed",
                 "module_declaration_visibility_changed",
+                "static_assert_changed",
                 "variable_template_pattern_changed",
             }
         ),
         "char8t_migration": frozenset({"char8t_migration"}),
         "concept_constraints": frozenset(
-            {"concept_constraint_changed", "concept_removed", "concept_tightened"}
+            {
+                "concept_constraint_changed",
+                "concept_removed",
+                "concept_tightened",
+                "static_assert_changed",
+            }
         ),
         "const_overloads": frozenset({"removed_const_overload"}),
         "constants": frozenset(

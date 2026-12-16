@@ -1,0 +1,51 @@
+--- configure
++++ configure-darwin-cross
+@@ -3256,12 +3256,18 @@
+ 	*-*-cygwin*)
+ 		ac_sys_system=Cygwin
+ 		;;
++	*-*-darwin*)
++		ac_sys_system=Darwin
++		;;
+ 	*)
+ 		# for now, limit cross builds to known configurations
+ 		MACHDEP="unknown"
+ 		as_fn_error $? "cross build not supported for $host" "$LINENO" 5
+ 	esac
+ 	ac_sys_release=
++	case "$host" in
++	*-*-darwin*) ac_sys_release=${host##*-darwin}.0.0 ;;
++	esac
+     else
+ 	ac_sys_system=`uname -s`
+ 	if test "$ac_sys_system" = "AIX" \
+@@ -3301,6 +3307,9 @@
+ 	*-*-cygwin*)
+ 		_host_cpu=
+ 		;;
++	*-*-darwin*)
++		_host_cpu=$host_cpu
++		;;
+ 	*)
+ 		# for now, limit cross builds to known configurations
+ 		MACHDEP="unknown"
+@@ -6228,7 +6237,7 @@
+   fi
+ fi
+ 
+-if test "$cross_compiling" = yes; then
++if test "$cross_compiling" = yes && test "$ac_sys_system" != Darwin; then
+     case "$READELF" in
+ 	readelf|:)
+ 	as_fn_error $? "readelf for the host is required for cross builds" "$LINENO" 5
+@@ -9210,7 +9219,9 @@
+ fi
+ 
+ 
+-    if test "${ac_osx_32bit}" = "yes"; then
++    if test "$cross_compiling" = yes; then
++        MACOSX_DEFAULT_ARCH=$host_cpu
++    elif test "${ac_osx_32bit}" = "yes"; then
+     	case `/usr/bin/arch` in
+     	i386)
+     		MACOSX_DEFAULT_ARCH="i386"

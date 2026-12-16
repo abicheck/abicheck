@@ -339,6 +339,7 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     ("CONSUMER_PROBE_REJECTED", "consumer_probe_rejected", None),
     ("CONCEPT_TIGHTENED", "concept_tightened", None),
     ("CONCEPT_REMOVED", "concept_removed", None),
+    ("STATIC_ASSERT_CHANGED", "static_assert_changed", None),
     ("DEDUCTION_GUIDE_SET_CHANGED", "deduction_guide_set_changed", None),
     (
         "CONCEPT_CONSTRAINT_CHANGED",

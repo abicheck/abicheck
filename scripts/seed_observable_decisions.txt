@@ -311,6 +311,7 @@ wchar_model_changed              DBD  # plan A3
 abi_relevant_build_flag_changed  DBD
 # -- build / source: declaration-only (H), header and export (BH) ---------
 concept_constraint_changed       H
+static_assert_changed            H
 concept_removed                 H
 concept_tightened               H
 deduction_guide_set_changed      H

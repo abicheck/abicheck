@@ -402,3 +402,79 @@ def test_clang_named_sycl_driver_needs_both_frontend_jobs(
     else:
         with pytest.raises(AstContextMissingError, match=r"DPC\+\+-capable"):
             resolve_dpcpp_acquisition(compiler, "device", None, ())
+
+
+@pytest.mark.parametrize("plan", ["source", "header", "dependencies"])
+def test_legacy_dpcpp_replays_device_footer_before_host_ast(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plan: str
+) -> None:
+    compiler = "/opt/dpcpp/bin/clang++"
+    source = "/project/tu.cpp"
+    footer = "/driver-temp/tu-footer.h"
+    merged = "/driver-temp/tu-host.cpp"
+    device = [
+        compiler,
+        "-cc1",
+        "-fsycl-is-device",
+        "-ast-dump=json",
+        f"-fsycl-int-footer={footer}",
+        source,
+    ]
+    append = [
+        "/opt/dpcpp/bin/append-file",
+        source,
+        f"--append={footer}",
+        f"--orig-filename={source}",
+        f"--output={merged}",
+        "--use-include",
+    ]
+    host = [compiler, "-cc1", "-fsycl-is-host", "-ast-dump=json", merged]
+    jobs = [append, host, device] if plan == "header" else [device, append, host]
+    if plan == "dependencies":
+        device.insert(-1, "-fsycl-int-header=/driver-temp/tu-header.h")
+        jobs.insert(
+            0,
+            [
+                compiler,
+                "-cc1",
+                "-fsycl-is-host",
+                "-Eonly",
+                "-ast-dump=json",
+                "-include",
+                "/driver-temp/tu-header.h",
+                "-dependency-file",
+                "/project/tu.d",
+                source,
+            ],
+        )
+    monkeypatch.setattr(dpcpp_jobs, "_driver_jobs", lambda _: jobs)
+
+    assert _probe_sycl_job_plan(compiler, "legacy")
+    device_replay = dpcpp_jobs.sycl_context_replay_jobs([], tmp_path, "device")
+    assert device_replay is not None
+    assert len(device_replay) == 1
+    assert "-ast-dump=json" in device_replay[0]
+    assert "-fsycl-is-device" in device_replay[0]
+    assert f"-fsycl-int-footer={tmp_path / 'tu-footer.h'}" in device_replay[0]
+    replay = dpcpp_jobs.sycl_context_replay_jobs([], tmp_path, "host")
+    assert replay is not None
+    producer, *scans, assembler, frontend = replay
+    if plan == "dependencies":
+        (scan,) = scans
+        assert "-Eonly" in scan and "-ast-dump=json" not in scan
+        assert str(tmp_path / "tu-header.h") in scan
+        assert "/project/tu.d" in scan
+    else:
+        assert not scans
+    assert "-ast-dump=json" not in producer
+    assert f"-fsycl-int-footer={tmp_path / 'tu-footer.h'}" in producer
+    assert assembler[2:5] == [
+        f"--append={tmp_path / 'tu-footer.h'}",
+        f"--orig-filename={source}",
+        f"--output={tmp_path / 'tu-host.cpp'}",
+    ]
+    assert frontend[-2:] == ["-ast-dump=json", str(tmp_path / "tu-host.cpp")]
+
+    append[2] = "--append=/unrelated/footer.h"
+    assert not _probe_sycl_job_plan(compiler, "unrelated")
+    assert dpcpp_jobs.sycl_context_replay_jobs([], tmp_path, "host") is None

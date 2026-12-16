@@ -50,6 +50,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from ....model.graph_identity import (
+    checkout_stable_spelling,
+    closure_location_free_identity,
+)
 from ....model.identity import canonicalize_type_param_references
 from .ast_inner import ast_inner
 from .function_template_defaults import FUNCTION_NODE_KINDS
@@ -78,6 +82,7 @@ _IGNORED_KEYS = frozenset(
         "previousDecl",
         "parentDeclContextId",
         "isImplicit",
+        "referencedMemberDecl",
     }
 )
 _AMBIGUOUS = object()
@@ -187,9 +192,15 @@ class FunctionConstraintIndex:
             for tag, expr in self._by_function.get(id(node), ())
         )
 
-    def serialize(self, node: Any, type_param_names: tuple[str, ...] = ()) -> str:
+    def serialize(
+        self,
+        node: Any,
+        type_param_names: tuple[str, ...] = (),
+        *,
+        local_parameters: dict[str, int] | None = None,
+    ) -> str:
         """The structural, rename-stable serialization of constraint *node*."""
-        return self._serialize(node, type_param_names)
+        return self._serialize(node, type_param_names, local_parameters)
 
     def concept_name(self, specialization: dict[str, Any]) -> str:
         """The qualified name of the concept an
@@ -200,13 +211,25 @@ class FunctionConstraintIndex:
         name = self._concepts.get(_loc_key(specialization.get("loc")) or ())
         return name if isinstance(name, str) else "?"
 
-    def _serialize(self, node: Any, names: tuple[str, ...]) -> str:
+    def _serialize(
+        self,
+        node: Any,
+        names: tuple[str, ...],
+        local_parameters: dict[str, int] | None = None,
+    ) -> str:
         if not isinstance(node, dict):
             return ""
         kind = str(node.get("kind", ""))
         inner = _constraint_children(node)
         if kind == "ParenExpr" and len(inner) == 1:
-            return self._serialize(inner[0], names)
+            return self._serialize(inner[0], names, local_parameters)
+        if kind == "RequiresExpr" and local_parameters is not None:
+            local_parameters = {
+                **(local_parameters or {}),
+                **requirement_parameter_positions(
+                    inner, start=len(local_parameters or {})
+                ),
+            }
         if kind == "TemplateTypeParmType":
             return f"tparm-{node.get('depth')}-{node.get('index')}"
         if kind == "ConceptSpecializationExpr":
@@ -215,7 +238,8 @@ class FunctionConstraintIndex:
                     # Its arguments are written in canonical
                     # `type-parameter-D-I` form, independent of renames.
                     args = ",".join(
-                        self._serialize(a, names) for a in _constraint_children(child)
+                        self._serialize(a, names, local_parameters)
+                        for a in _constraint_children(child)
                     )
                     return f"concept {self._concept_name(child)}<{args}>"
         parts = [kind]
@@ -228,17 +252,43 @@ class FunctionConstraintIndex:
                 parts.append(
                     f"{key}={canonicalize_type_param_references(str(value), names)}"
                 )
-            elif key == "referencedDecl" and value.get("kind") == "ParmVarDecl":
+            elif (
+                key == "referencedDecl"
+                and isinstance(value, dict)
+                and value.get("kind") == "ParmVarDecl"
+            ):
                 parm_type = str(value.get("type", {}).get("qualType", ""))
                 canonical = canonicalize_type_param_references(parm_type, names)
-                parts.append(f"{key}=parm:{canonical}")
+                position = (local_parameters or {}).get(value.get("id", ""))
+                reference = "parm" if position is None else f"parm-{position}"
+                parts.append(f"{key}={reference}:{canonical}")
             elif isinstance(value, dict):
                 spelled = (
                     value.get("qualType") if "qualType" in value else value.get("name")
                 )
                 if isinstance(spelled, str):
+                    if "qualType" in value:
+                        # The inline closure's body provides identity evidence.
+                        # Its checkout path and coordinates are AST printer noise.
+                        spelled = (
+                            closure_location_free_identity(spelled)
+                            if kind == "LambdaExpr"
+                            else checkout_stable_spelling(spelled)
+                        )
                     parts.append(
                         f"{key}={canonicalize_type_param_references(spelled, names)}"
                     )
-        body = ",".join(self._serialize(c, names) for c in inner)
+        body = ",".join(self._serialize(c, names, local_parameters) for c in inner)
         return f"{' '.join(parts)}({body})" if inner else " ".join(parts)
+
+
+def requirement_parameter_positions(
+    children: list[dict[str, Any]], *, start: int = 0
+) -> dict[str, int]:
+    """Use AST ids only as lookup keys. Persist each local parameter's position."""
+    parameters = [c for c in children if c.get("kind") == "ParmVarDecl"]
+    return {
+        node_id: position
+        for position, node in enumerate(parameters, start)
+        if isinstance(node_id := node.get("id"), str)
+    }

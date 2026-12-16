@@ -21,11 +21,13 @@ _PREAMBLES = (
 )
 
 
-def interface(state: State) -> str:
+def interface(state: State, *, include_location_assertions: bool = True) -> str:
     first, second, form = state
     preamble, line, filename = _PREAMBLES[form]
     # Hold the function source fixed and vary the line-control preamble.
     declaration, _, functions = export_interface((first, second, 0)).partition("\n")
+    if not include_location_assertions:
+        return preamble + declaration + "\n" + functions
     assertions = []
     if line is not None:
         assertions.append(f"static_assert(__LINE__ == {line});\n")
