@@ -451,31 +451,36 @@ def test_legacy_dpcpp_replays_device_footer_before_host_ast(
         )
     monkeypatch.setattr(dpcpp_jobs, "_driver_jobs", lambda _: jobs)
 
+    # The simulated driver printed POSIX paths. Replaying preserves its
+    # separator before the filename even when the scratch path is on Windows.
+    relocated_footer = f"{tmp_path}/tu-footer.h"
+    relocated_header = f"{tmp_path}/tu-header.h"
+    relocated_host = f"{tmp_path}/tu-host.cpp"
     assert _probe_sycl_job_plan(compiler, "legacy")
     device_replay = dpcpp_jobs.sycl_context_replay_jobs([], tmp_path, "device")
     assert device_replay is not None
     assert len(device_replay) == 1
     assert "-ast-dump=json" in device_replay[0]
     assert "-fsycl-is-device" in device_replay[0]
-    assert f"-fsycl-int-footer={tmp_path / 'tu-footer.h'}" in device_replay[0]
+    assert f"-fsycl-int-footer={relocated_footer}" in device_replay[0]
     replay = dpcpp_jobs.sycl_context_replay_jobs([], tmp_path, "host")
     assert replay is not None
     producer, *scans, assembler, frontend = replay
     if plan == "dependencies":
         (scan,) = scans
         assert "-Eonly" in scan and "-ast-dump=json" not in scan
-        assert str(tmp_path / "tu-header.h") in scan
+        assert relocated_header in scan
         assert "/project/tu.d" in scan
     else:
         assert not scans
     assert "-ast-dump=json" not in producer
-    assert f"-fsycl-int-footer={tmp_path / 'tu-footer.h'}" in producer
+    assert f"-fsycl-int-footer={relocated_footer}" in producer
     assert assembler[2:5] == [
-        f"--append={tmp_path / 'tu-footer.h'}",
+        f"--append={relocated_footer}",
         f"--orig-filename={source}",
-        f"--output={tmp_path / 'tu-host.cpp'}",
+        f"--output={relocated_host}",
     ]
-    assert frontend[-2:] == ["-ast-dump=json", str(tmp_path / "tu-host.cpp")]
+    assert frontend[-2:] == ["-ast-dump=json", relocated_host]
 
     append[2] = "--append=/unrelated/footer.h"
     assert not _probe_sycl_job_plan(compiler, "unrelated")
