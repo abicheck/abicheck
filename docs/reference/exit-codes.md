@@ -284,9 +284,10 @@ is the natural follow-up, and would make it exit nonzero there too).
 When the operand is a set of libraries — a directory, a package archive
 (`.deb`/`.rpm`/`.whl`/`.tar.*`/...), or a multi-artifact or degraded stored
 `ProjectSnapshot` package, classified exactly as two-sided `compare`
-classifies it — each selected member is audited exactly as
-`compare --no-baseline <member>` would audit it, and one `audit_set` JSON
-document holds every member's own audit report. Members are selected with
+classifies it — each selected member gets its own audit, and one `audit_set`
+JSON document holds the member reports. An [abi3 wheel audit](../use/python-extensions.md#audit-an-abi3-wheel)
+also checks CPython imports against the minimum Python version in the wheel
+tag. Members are selected with
 `--select`/`--select-required` (a usage error, exit `64`, for a single
 artifact), and `.abicheck.yml`'s `scope.on_incomplete`, `release.dso_only`
 and `release.include_private_dso` apply as they do to a two-sided

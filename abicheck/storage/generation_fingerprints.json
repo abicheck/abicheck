@@ -282,7 +282,7 @@
       "abicheck/extract/occurrence_dependency_scope.py": "d28ca573fecaecec3c67b784c9d44d516d039824e744179f852f5a89dc135d8e",
       "abicheck/extract/ownership.py": "9285bfc00b5dc3948749004cbe9881b5eb034696b59d405bd0e579f9664fb036",
       "abicheck/extract/ownership_stamp.py": "07e5714eac1e1770aa53f09479b7ae240f2f123ee2b7bf223241f6880233d8d7",
-      "abicheck/extract/packages.py": "247d879a111bddde7a7c8fdabcae9964622913469faca1ad854e42ef24aa5eca",
+      "abicheck/extract/packages.py": "dbf0f50b9025623e2502c802c25b3735637be4700df25ee0fc88bb90a3db2172",
       "abicheck/extract/parse_failures.py": "9e526f3cd1a732fa83d1b5e83af06a00c5572034c8416119c8743c5522f4e8c4",
       "abicheck/extract/path_aliases.py": "e4df448bdadc691475adfca99c567df6aa76e5cb421d6faf5de1307d368d1560",
       "abicheck/extract/path_segments.py": "c96f59df6fc126e26c6ca2052c6040d3180aa49f6c1265029eeb7206f0466b22",
@@ -327,7 +327,7 @@
       "abicheck/extract/unparseable_header_memo.py": "03228a671352a89eaa4261a204aa51a27aa4b014b8c4f44de7ba34819493a87c",
       "abicheck/extract/vendored_include_roots.py": "7b753d56477b694f0016f5e3671c88dab509f13033834a29bfcd64a59547f85d",
       "abicheck/extract/wheel_layout.py": "05ca3abbb4f4d30e627e6d51e4a139095fd901f277bd86c8e33e60cf6c8744bd",
-      "abicheck/extract/wheel_tags.py": "0a6eff34860223c9efb0fc2d62469804d50d59ae1825c726abafaf7c898789db",
+      "abicheck/extract/wheel_tags.py": "a9e3d433de73cde2a35068fd1d77cdb92141c20e7992c169a61cb4abbcb3f671",
       "abicheck/header_utils.py": "d2f2d6888b84984e31b9388fcc08a6393229aa5be9c78fde697c842dbb0d79f3",
       "abicheck/macho_metadata.py": "002115ba2e956218205cb34ff5a7afb12f0661e7fe942ba1f628bd813daf99f8",
       "abicheck/model/arithmetic_type_spellings.py": "790e6049cf5607e20d987d2151bacc4ba331f76e24c486b0305102f79f4ae726",
@@ -349,10 +349,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a7288208220a4afec927865b69978ac15b5a4d8da1eb2268899d6bed3d964c0c",
+    "fingerprint": "a09e3b6dd887aa0bfeb62d024f624d2615c5c4b9f1fe681c3555de19e9d1eadc",
     "generation": 150,
     "pending_release": true,
-    "reason": "Capture static assertion predicates and dependent requires references and discover wheel header and ELF relocatable surfaces"
+    "reason": "Capture static assertion predicates and dependent requires references, discover wheel header and ELF relocatable surfaces, and read Stable ABI floors and member paths for wheel audits."
   },
   "resolver": {
     "files": {

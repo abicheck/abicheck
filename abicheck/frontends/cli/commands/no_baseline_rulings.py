@@ -268,11 +268,6 @@ _UNSUPPORTED_OPTIONS: dict[str, tuple[str, str]] = {
         "carries every member's own report",
     ),
     # -- applicable, simply not wired yet ---------------------------------
-    "abi3": (
-        "--abi3-floor",
-        "the stable-ABI audit is candidate-side and belongs here, but is not "
-        "wired to this path yet",
-    ),
     "budget": (
         "--budget",
         "the wall-clock guard is not wired to this path yet",
@@ -340,9 +335,10 @@ _UNSUPPORTED_OPTIONS: dict[str, tuple[str, str]] = {
 #: Options only a *set* operand -- a directory of libraries, a package
 #: archive, a multi-artifact stored package (``compare --no-baseline DIR``,
 #: one-comparison-product F-23) -- honours. Rejected for a scalar operand
-#: exactly like :data:`_UNSUPPORTED_OPTIONS`, since one artifact has no
-#: members to select among; read by ``compare_no_baseline_set.py`` otherwise.
+#: exactly like :data:`_UNSUPPORTED_OPTIONS`; read by
+#: ``compare_no_baseline_set.py`` otherwise.
 _SET_ONLY_OPTIONS: dict[str, tuple[str, str]] = {
+    "abi3": ("--abi3-floor", "a one-sided stable-ABI audit requires a wheel"),
     "select": (
         "--select",
         "member selection applies to a directory/package operand, and a "
@@ -451,7 +447,8 @@ def _reject_unsupported_options(
         else {**_UNSUPPORTED_OPTIONS, **_SET_ONLY_OPTIONS}
     )
     for dest, (spelling, reason) in table.items():
-        if _was_given(kwargs.get(dest)):
+        value = kwargs.get(dest)
+        if _was_given(value) or (dest == "abi3" and value == ""):
             raise click.UsageError(
                 f"{spelling} is not available with --no-baseline: {reason}"
                 ". It is rejected rather than silently ignored so "

@@ -48,14 +48,51 @@ the imported CPython C-API symbols plus whether the module is a stable-ABI
     the undefined-symbol table carries no per-symbol provider — those names don't
     appear as imports anyway.)
 
+### Audit an abi3 wheel
+
+Run the audit on the final wheel, after any repair or bundling step.
+
+```bash
+abicheck compare --no-baseline package-1.0-cp39-abi3-manylinux_2_17_x86_64.whl
+abicheck compare --no-baseline package-1.0-cp39-abi3-manylinux_2_17_x86_64.whl -o json=-
+```
+
+abicheck takes the minimum CPython version from the wheel filename's
+`cpXY-abi3` tags. If several tags advertise `abi3`, it uses the oldest
+minor version. The audit reports each extension by its path inside the
+wheel. For example, `package/_core.abi3.so` in a `cp39-abi3` wheel
+will report `PyType_GetName (added 3.11)` if it imports that symbol.
+The same audit also reports imports outside the Stable ABI. JSON output
+contains the report on stdout and sends progress and warnings to stderr.
+
+For a wheel that currently targets one interpreter version, supply the
+planned Stable ABI floor explicitly to check migration blockers.
+
+```bash
+abicheck compare --no-baseline package-1.0-cp312-cp312-manylinux_2_17_x86_64.whl --abi3-floor 3.12 -o json=-
+```
+
+The report includes version-specific extension tags and incompatible CPython
+imports for the audited members. `--select` and `--select-required` limit
+coverage to the named paths inside the wheel. If the wheel already advertises
+an older `abi3` floor, the audit uses that older floor. To preview the
+resolved floor, pass `--dry-run`.
+
+Findings of kind `python_stable_abi_violation` are advisory by default.
+To fail CI on them, set `overrides: {python_stable_abi_violation: break}`
+in a policy file and pass `--policy policy.yml --severity-preset strict`.
+A violation then contributes exit code `3` to the audit gate.
+
+This check covers the binary import surface. For Mach-O universal binaries,
+the current extractor reads the preferred architecture slice. Compile with
+the target `Py_LIMITED_API` and run import tests on the oldest supported
+CPython to check source use of the Limited API and runtime behavior.
+
 ### 1. Audit a single module — `compare --abi3-floor`
 
-`--abi3-floor` is a candidate-side audit, but it is not yet wired to
-`--no-baseline`'s one-sided audit path (it exits 64 there today, verified
-live: `--abi3-floor is not available with --no-baseline`) — self-compare the
-module against itself with plain `compare` instead, passing the same
-module as both operands to isolate the audit's own finding from any
-ordinary two-sided diff:
+`--abi3-floor` audits a candidate module against the version you supply.
+Pass the module as both operands to run only the audit. For a tagged
+wheel, use the one-sided audit above.
 
 ```console
 $ abicheck compare foo.abi3.so foo.abi3.so --abi3-floor 3.9
@@ -137,7 +174,7 @@ effective verdict directly — or move the run onto the severity scheme
 instead:
 
 ```console
-$ abicheck compare foo.abi3.so foo.abi3.so --abi3-floor 3.9 --set severity.preset=strict
+$ abicheck compare foo.abi3.so foo.abi3.so --abi3-floor 3.9 --severity-preset strict
 ```
 
 which raises the exit code to `2`. Either way, exit `0` = clean or

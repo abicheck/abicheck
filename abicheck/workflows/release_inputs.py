@@ -15,40 +15,9 @@
 
 """Release *input resolution*: two release operands -> two per-library maps.
 
-ADR-061 gap D, the "Remaining scope" note
-``frontends/cli/release_compare_request.py`` used to carry: package/debug-
-package/devel-package extraction, library discovery, stored-
-``ProjectSnapshot`` variant materialization, ``--dso-only`` classification,
-per-side header/include resolution and key matching. Every one of those
-functions was ``frontends``/flat-``cli_*``-classified, and several raised
-``click.UsageError``/``click.ClickException`` from inside the resolution
-itself -- so the release fan-out's pre-execution half was reachable only
-from a Click command, and a Python caller with no Click context received an
-undocumented exception type. That is what kept
-:func:`~abicheck.workflows.release_request.resolve_release_compare_plan` off
-``abicheck.service``: the ``engine-cli-boundary`` gate forbids an engine
-module from importing a ``cli_*`` sibling.
-
-This module is those functions, moved, with every Click raise replaced by a
-typed :class:`~abicheck.errors.ReleaseOperandContentError`/
-:class:`~abicheck.errors.ReleaseOperandUsageError` -- the split preserves
-the two exit codes the ``click`` types it replaced already produced (``1``
-for a fact about the operand's content, ``64`` for a fact about what the
-caller asked for) -- or, where one already
-existed, by letting the engine's own typed error propagate -- a
-:class:`~abicheck.errors.AmbiguousLibraryMatchError` from
-``workflows.extraction.build_match_map``, a
-:class:`~abicheck.errors.AmbiguousVariantSelectionError` from
-``workflows.release_package``). Translating a typed error to a Click one is
-the CLI boundary's job and stays there
-(``frontends/cli/release_compare_request.py``).
-
-Behaviour is unchanged: the messages are the same strings, and the CLI
-still exits 64 with the same text for every input that produced that before
--- ``tests/test_release_request_parity.py`` states that as an equality
-between a real CLI invocation and a direct
-:func:`abicheck.service.resolve_release_compare` call rather than as a
-claim.
+Owns package extraction, member discovery and matching, stored variant
+materialization, and per-side header/include resolution. Typed content and
+usage errors reach the frontend, which maps them to process exits.
 """
 
 from __future__ import annotations
@@ -507,6 +476,7 @@ def resolve_release_side(
     is_elf_shared_object: Callable[[Path], bool],
     variant: str | None = None,
     make_temp_dir: Callable[[str], Path] | None = None,
+    wheel_audit: bool = False,
 ) -> ReleaseSide:
     """Resolve one release operand into a :class:`ReleaseSide`.
 
@@ -516,6 +486,9 @@ def resolve_release_side(
     :func:`prepare_release_inputs` applied per side before it called this
     twice -- see that function for the two-sided composition (pairing, the
     OLD-vs-NEW Debian diff, warning order).
+
+    A wheel audit preserves archive paths and discovers .so and .pyd
+    members on every platform, even when the ELF library walk finds others.
     """
     from ..extract.packages import package_component_inventory
     from .extraction import build_match_map
@@ -543,8 +516,26 @@ def resolve_release_side(
         side_dir, debug_pkg, devel_pkg
     )
     files: list[Path] = []
+    member_key = None
     if pkg_map is not None:
         members, warns = dict(pkg_map), cast("list[str]", [])
+    elif wheel_audit:
+        files = sorted(
+            set(discover_shared_libraries(lib_dir, include_private=include_private_dso))
+            | {
+                path
+                for path in lib_dir.rglob("*")
+                if path.is_file() and path.suffix.lower() in {".so", ".pyd"}
+            }
+        )
+        if dso_only:
+            files = [path for path in files if is_elf_shared_object(path)]
+
+        def wheel_member_key(path: Path) -> str:
+            return path.relative_to(lib_dir).as_posix()
+
+        member_key = wheel_member_key
+        members, warns = {member_key(path): path for path in files}, []
     else:
         files = discover_files(
             side_dir,
@@ -588,7 +579,9 @@ def resolve_release_side(
     # `release_inventory_evidence` reads instead, and a directory operand
     # proves nothing about what the release ships.
     inventory = (
-        package_component_inventory(lib_dir, files, container_complete=True)
+        package_component_inventory(
+            lib_dir, files, container_complete=True, member_key=member_key
+        )
         if pkg_map is None and whole
         else None
     )
