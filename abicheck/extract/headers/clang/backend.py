@@ -108,7 +108,7 @@ from .concrete_template_arguments import (
     probe_concrete_template_arguments,
 )
 from .enum_probe import probe_enum_types
-from .error_header_retry import retry_excluding_error_headers
+from .error_header_retry import log_c_to_cpp_selfheal, retry_excluding_error_headers
 from .explicit_instantiation import (
     EXPLICIT_INSTANTIATION_GAP as EXPLICIT_INSTANTIATION_GAP,
     apply_explicit_instantiations as _apply_explicit_instantiations,
@@ -178,26 +178,6 @@ def resolve_clang_langmode(
     explicit_c_request = bool(lang) and not force_cpp
     cc_id = "msvc" if Path(clang_bin).name.lower() in ("cl", "cl.exe") else "gnu"
     return force_cpp, force_cpp20, explicit_c_request, cc_id
-
-
-def _log_c_to_cpp_selfheal(explicit_c_request: bool) -> None:
-    """Log the C→C++ self-heal at the right level for how C was chosen."""
-    if explicit_c_request:
-        # Explicit compile.lang: c that needs the C++ stdlib: keep the self-heal visible
-        # — the result is C++ ABI evidence, not the C requested (Codex review).
-        log.warning(
-            "clang was asked for C (compile.lang: c) but the header(s) require the "
-            "C++ standard library; self-healing to C++ mode. The result is "
-            "C++ ABI evidence — set compile.lang: c++ to make this explicit, or "
-            "verify you intended a C library."
-        )
-    else:
-        log.debug(
-            "clang auto-detected C for a pure-#include umbrella header (no "
-            "inline C++ syntax to key on), then self-healed to C++ after a "
-            "missing C++ standard header — an unambiguous C++ signal. The "
-            "result is unaffected; set compile.lang: c++ to skip the C probe."
-        )
 
 
 def clang_header_dump(
@@ -507,7 +487,7 @@ def clang_header_dump(
             and not force_cpp
             and _is_missing_cpp_stdlib_header_error(result.stderr or "")
         ):
-            _log_c_to_cpp_selfheal(explicit_c_request)
+            log_c_to_cpp_selfheal(log, explicit_c_request)
             cur_fcpp, cur_fcpp20, cur_sysinc = _cpp_retry_mode()
             result = _run_clang(cur_fcpp, cur_fcpp20, cur_sysinc)
         else:

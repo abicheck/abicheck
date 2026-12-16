@@ -30,7 +30,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-__all__ = ["retry_excluding_error_headers"]
+__all__ = ["log_c_to_cpp_selfheal", "retry_excluding_error_headers"]
 
 log = logging.getLogger(__name__)
 
@@ -61,6 +61,26 @@ _DIRECT_INCLUDE_GUARD_RE = re.compile(
 #: How many exclude-and-reparse rounds :func:`retry_excluding_error_headers`
 #: runs before giving up, so a pathological cascade can't loop forever.
 _MAX_RETRY_ATTEMPTS = 5
+
+
+def log_c_to_cpp_selfheal(log: logging.Logger, explicit_c_request: bool) -> None:
+    """Log the C→C++ self-heal at the right level for how C was chosen."""
+    if explicit_c_request:
+        # Explicit compile.lang: c that needs the C++ stdlib: keep the self-heal visible
+        # — the result is C++ ABI evidence, not the C requested (Codex review).
+        log.warning(
+            "clang was asked for C (compile.lang: c) but the header(s) require the "
+            "C++ standard library; self-healing to C++ mode. The result is "
+            "C++ ABI evidence — set compile.lang: c++ to make this explicit, or "
+            "verify you intended a C library."
+        )
+    else:
+        log.debug(
+            "clang auto-detected C for a pure-#include umbrella header (no "
+            "inline C++ syntax to key on), then self-healed to C++ after a "
+            "missing C++ standard header — an unambiguous C++ signal. The "
+            "result is unaffected; set compile.lang: c++ to skip the C probe."
+        )
 
 
 def _headers_failing_in_aggregate(

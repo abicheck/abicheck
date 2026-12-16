@@ -167,7 +167,7 @@ def _legacy_integration_jobs(jobs: list[list[str]]) -> tuple[list[str], ...]:
     if len(jobs) not in (3, 4):
         return ()
     scans = [job for job in jobs if "-cc1" in job and "-Eonly" in job]
-    frontends = [job for job in jobs if "-cc1" in job and job not in scans]
+    frontends = [job for job in jobs if "-cc1" in job and "-Eonly" not in job]
     external = [job for job in jobs if "-cc1" not in job]
     if (
         len(external) != 1
