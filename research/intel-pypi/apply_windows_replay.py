@@ -123,6 +123,8 @@ def apply(row: dict, receipts: list[tuple[str, dict]]) -> None:
             }
             if replay.get("support_headers"):
                 native[scope]["support_headers"] = replay["support_headers"]
+            if result.get("ast_diagnostics"):
+                native[scope]["ast_diagnostics"] = result["ast_diagnostics"]
             if "workflow_job" in replay:
                 native[scope]["workflow_job"] = replay["workflow_job"]
             if combined:

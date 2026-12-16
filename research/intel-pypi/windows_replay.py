@@ -370,6 +370,7 @@ def replay_scope(
     evidence = {}
     findings: dict[str, dict] = {}
     diagnostics = {}
+    ast_diagnostics = {}
     provenances = []
     for index, (headers, entries) in enumerate(groups.items()):
         out = directory / str(index)
@@ -434,6 +435,19 @@ def replay_scope(
                 }
         comparison = receipt["constraint_comparison"]
         for batch in comparison.get("batches", [comparison]):
+            if batch.get("status") not in {"reported", "no_jointly_compiled_headers"}:
+                details = {
+                    side: {
+                        key: step.get(key)
+                        for key in ("exit", "stderr_tail", "timed_out")
+                    }
+                    for side, step in batch.get("dumps", {}).items()
+                }
+                for entry in batch.get("entries", ()):
+                    ast_diagnostics[entry] = {
+                        "status": batch["status"],
+                        "steps": details,
+                    }
             for finding in batch.get("constraint_findings", ()):
                 findings[json.dumps(finding, sort_keys=True)] = finding
     return {
@@ -442,6 +456,7 @@ def replay_scope(
         "pending": sorted(selected - evidence.keys()),
         "required": len(selected),
         "diagnostics": diagnostics,
+        "ast_diagnostics": ast_diagnostics,
         "findings": list(findings.values()),
         "receipts": provenances,
     }
