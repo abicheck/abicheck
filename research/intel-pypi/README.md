@@ -344,6 +344,26 @@ and check the updated ledger with the summary command. The previous
 Windows blocker scopes remain in the ledger as the input to future
 replays.
 
+The modified-libfabric Windows wheels omit `sys/uio.h`. The replay supplies
+the upstream OFIWG Windows header pinned in the driver. This header has
+the same content in upstream libfabric 2.6.0 and 2.7.0. The replay checks
+`rdma/fabric.h` in C11 and C++20 using that include.
+
+The DPNP 0.18.1 generator table requires the macro that its shipped
+`dpnp_iface.hpp` defines immediately before including the table. The
+driver copies that exact definition into a generated preinclude and
+records the digests of its source and the preinclude. The driver keeps
+the oneTBB module interface as its own translation unit so `module;`
+stays at the start.
+
+The Windows Intel NumPy 1.14.3 wheels for CPython 2.7 and 3.6 omit their
+generated `numpyconfig.h`. With MSVC and the Windows SDK available,
+Clang captures four of thirteen changed C/C++ entries per tag in each
+language mode and identifies that missing header for the other nine.
+The corresponding upstream NumPy build has configuration macros that
+differ from Intel's Windows build, so the replay leaves those entries
+blocked on the Intel-generated header.
+
 ### Constraint census across wheel pairs
 
 `constraint-campaign.jsonl.gz` holds a compressed JSON Lines record for each of the 587 unique

@@ -71,6 +71,10 @@ LIBFABRIC_UIO = (
     "a8d6ba33a88a025a045fed89ad71bbb1175c1938fee09ca99aba980dc1433fd6",
 )
 DPNP_TABLE = "dpnp/backend/include/dpnp_gen_1arg_1type_tbl.hpp"
+DLFCN = (
+    "https://raw.githubusercontent.com/dlfcn-win32/dlfcn-win32/v1.4.2/src/dlfcn.h",
+    "11ae64ee5746af8eb1872c292222f865d0ca25fff33868aacd6b5629c2c2b766",
+)
 
 
 def rows() -> list[dict]:
@@ -203,6 +207,11 @@ class Dependencies:
                 for suffix in ("", "/dal")
             )
             result.append(f"--include={self.include('impi-devel', 'mpi.h')}")
+            result.append(f"--include={self.include('pyarrow', 'table.h').parent}")
+            header = self.work / "dlfcn.h"
+            download(DLFCN[0], header, DLFCN[1])
+            self.support["dlfcn.h"] = {"url": DLFCN[0], "sha256": DLFCN[1]}
+            result.append(f"--include={header.parent}")
         if project == "mkl-random":
             result.append(f"--include={self.include('numpy', 'npy_common.h').parent}")
             result.append(f"--include={self.include('mkl-include', 'mkl_vsl.h')}")
@@ -303,6 +312,8 @@ def replay_scope(
         raise ValueError(f"provide the compiler for {scope}")
     blocked = target["blocked_entries"]
     selected = set(blocked) | set(target["covered_entries"])
+    if args.group == "daal-retry":
+        selected &= set(row["changed_header_constraint_coverage"][scope]["pending"])
     plan = directory / "plan.jsonl"
     directory.mkdir(parents=True, exist_ok=True)
     plan.write_text(
@@ -328,9 +339,12 @@ def replay_scope(
     )
     groups: dict[tuple[str, ...], list[str]] = defaultdict(list)
     for entry in sorted(selected):
-        groups[
-            prelude(row["project"], entry, blocked.get(entry), phase, table_prelude)
-        ].append(entry)
+        context = prelude(
+            row["project"], entry, blocked.get(entry), phase, table_prelude
+        )
+        if args.group == "daal-retry" and "/include/dal/" in entry:
+            context = ("daal.h",)
+        groups[context].append(entry)
     options = list(dep_options)
     if row["project"] == "daal-include" and phase != "cpu":
         options.append("--compiler-option=-DONEDAL_DATA_PARALLEL")
@@ -404,6 +418,7 @@ def replay_scope(
             for finding in batch.get("constraint_findings", ()):
                 findings[json.dumps(finding, sort_keys=True)] = finding
     return {
+        "selection": sorted(selected),
         "entries": evidence,
         "pending": sorted(selected - evidence.keys()),
         "required": len(selected),
@@ -429,6 +444,7 @@ def main() -> None:
             profile(r) == args.group
             or (args.group == "cpu-numpy" and r["project"] == "intel-numpy")
             or (args.group == "onedpl" and r["project"] == "onedpl-devel")
+            or (args.group == "daal-retry" and r["project"] == "daal-include")
         )
     ]
     if not selected:

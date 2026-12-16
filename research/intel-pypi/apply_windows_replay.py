@@ -21,11 +21,15 @@ def _replay_entries(row: dict, replay: dict, scope: str, result: dict) -> dict:
     expected = set(expected_scope["blocked_entries"]) | set(
         expected_scope["covered_entries"]
     )
+    selection = set(result.get("selection", expected))
     entries = result["entries"]
     pending = set(result["pending"])
-    if not entries.keys() <= expected or pending != expected - entries.keys():
+    if (
+        not entries.keys() <= selection <= expected
+        or pending != selection - entries.keys()
+    ):
         raise ValueError(f"Receipt entries disagree with {row['old']} {scope}")
-    if result["required"] != len(expected) or set(entries.values()) - _ENTRY_STATUSES:
+    if result["required"] != len(selection) or set(entries.values()) - _ENTRY_STATUSES:
         raise ValueError(f"Invalid AST coverage for {row['old']} {scope}")
     if pending != result["diagnostics"].keys():
         raise ValueError(f"Missing diagnostics for {row['old']} {scope}")
@@ -37,9 +41,9 @@ def _replay_entries(row: dict, replay: dict, scope: str, result: dict) -> dict:
     ):
         raise ValueError(f"Missing Windows toolchain identity for {row['old']} {scope}")
     return {
-        "status": "partial" if pending else "complete",
+        "status": "partial" if expected - entries.keys() else "complete",
         "entries": entries,
-        "pending": sorted(pending),
+        "pending": sorted(expected - entries.keys()),
         "required": len(expected),
         "covered": len(entries),
     }
@@ -81,6 +85,26 @@ def apply(row: dict, receipts: list[tuple[str, dict]]) -> None:
             raise ValueError(f"Wheel SHA-256 mismatch for {row['old']}")
         for scope, result in replay["scopes"].items():
             coverage = _replay_entries(row, replay, scope, result)
+            previous = native.get(scope)
+            combined = {}
+            if previous and previous["evidence_sha256"] == source:
+                continue
+            if (
+                "selection" in result
+                and len(result["selection"]) < coverage["required"]
+            ):
+                if not previous:
+                    raise ValueError(
+                        f"Retry has no earlier scope for {row['old']} {scope}"
+                    )
+                combined = coverages[scope]["entries"] | coverage["entries"]
+                missing = set(coverage["pending"]) - combined.keys()
+                coverage.update(
+                    entries=combined,
+                    pending=sorted(missing),
+                    covered=len(combined),
+                    status="partial" if missing else "complete",
+                )
             if scope in native and not set(coverages[scope]["entries"]) <= set(
                 coverage["entries"]
             ):
@@ -95,6 +119,8 @@ def apply(row: dict, receipts: list[tuple[str, dict]]) -> None:
                 native[scope]["support_headers"] = replay["support_headers"]
             if "workflow_job" in replay:
                 native[scope]["workflow_job"] = replay["workflow_job"]
+            if combined:
+                native[scope]["previous_receipts"] = previous
     if scopes(row).keys() <= native.keys():
         row.pop("target_constraint_blockers", None)
         if any(item["pending"] for item in coverages.values()):

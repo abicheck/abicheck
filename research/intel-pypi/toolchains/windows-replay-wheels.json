@@ -23,5 +23,10 @@
     "filename": "pybind11-3.0.2-py3-none-any.whl",
     "url": "https://files.pythonhosted.org/packages/88/c5/e98d9c51f3d5300d5e40ad9037dd6b3b60736fd02ab68dcc98c96be7592d/pybind11-3.0.2-py3-none-any.whl",
     "sha256": "f8a6500548919cc33bcd220d5f984688326f574fa97f1107f2f4fdb4c6fb019f"
+  },
+  "pyarrow": {
+    "filename": "pyarrow-19.0.1-cp312-cp312-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/16/33/2a67c0f783251106aeeee516f4806161e7b481f7d744d0d643d2f30230a5/pyarrow-19.0.1-cp312-cp312-win_amd64.whl",
+    "sha256": "5bd1618ae5e5476b7654c7b55a6364ae87686d4724538c24185bbb2952679960"
   }
 }
