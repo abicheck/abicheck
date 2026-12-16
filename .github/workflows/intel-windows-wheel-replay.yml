@@ -32,8 +32,9 @@ jobs:
           if os.environ["GITHUB_EVENT_NAME"] == "push":
               selected = os.environ["GITHUB_REF_NAME"].removeprefix("feat/intel-windows-replay/")
           groups = list(dict.fromkeys(item.strip() for item in selected.split(",") if item.strip())) or full
-          if not set(groups) <= set(full):
-              raise SystemExit(f"Unknown replay group: {set(groups) - set(full)}")
+          unknown = set(groups) - {*full, "cpu-numpy"}
+          if unknown:
+              raise SystemExit(f"Unknown replay group: {unknown}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"profiles={json.dumps(groups)}", file=output)
           PYPLAN

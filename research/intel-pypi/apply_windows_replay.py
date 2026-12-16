@@ -10,7 +10,7 @@ import json
 import re
 from pathlib import Path
 
-from windows_replay import LEDGER, scopes
+from windows_replay_scope import LEDGER, scopes
 
 _ENTRY_STATUSES = {"compared", "captured_old", "captured_new"}
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")

@@ -19,11 +19,12 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from windows_replay_scope import LEDGER, scopes
+
 from abiforge.run.pypi_constraint_probe import Wheel, materialize_headers
 from abiforge.run.pypi_wheel_ranges import validate_wheel_origin
 
 HERE = Path(__file__).resolve().parent
-LEDGER = HERE / "constraint-campaign.jsonl.gz"
 WHEELS = HERE / "toolchains/windows-replay-wheels.json"
 CPYTHON = {
     "27": (
@@ -253,6 +254,8 @@ def prelude(
 ) -> tuple[str, ...]:
     if project == "dpctl" and entry.startswith("dpctl/include/dpctl/"):
         return ("dpctl_capi.h",)
+    if project == "intel-numpy" and entry.endswith("/ufuncobject.h"):
+        return ("numpy/ndarraytypes.h",)
     if project == "daal-include" and phase == "cpu" and "umbrella" in str(previous):
         return ("daal.h",)
     if project == "dpnp" and entry.endswith("_usmarray_api.h"):
@@ -270,26 +273,6 @@ def prelude(
     if project == "onedpl-devel" and "umbrella" in str(previous):
         return ("oneapi/dpl/execution", "oneapi/dpl/algorithm")
     return ()
-
-
-def scopes(row: dict) -> dict:
-    targets = row.get("windows_replay_baseline") or row["target_constraint_blockers"]
-    if row["project"] != "daal-include":
-        return targets
-    oneapi = {
-        entry: info
-        for section in ("blocked_entries", "covered_entries")
-        for entry, info in (
-            targets["cpu/c++20"][section].items()
-            if isinstance(targets["cpu/c++20"][section], dict)
-            else dict.fromkeys(targets["cpu/c++20"][section]).items()
-        )
-        if "/include/oneapi/" in entry
-    }
-    return targets | {
-        lane: {"standard": "c++20", "blocked_entries": oneapi, "covered_entries": []}
-        for lane in ("host", "device")
-    }
 
 
 def replay_scope(
@@ -430,7 +413,10 @@ def main() -> None:
         r
         for r in all_rows
         if (r.get("target_constraint_blockers") or r.get("windows_replay_baseline"))
-        and profile(r) == args.group
+        and (
+            profile(r) == args.group
+            or (args.group == "cpu-numpy" and r["project"] == "intel-numpy")
+        )
     ]
     if not selected:
         parser.error(f"unknown Windows replay group {args.group}")
