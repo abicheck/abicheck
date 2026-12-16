@@ -72,9 +72,11 @@ planned Stable ABI floor explicitly to check migration blockers.
 abicheck compare --no-baseline package-1.0-cp312-cp312-manylinux_2_17_x86_64.whl --abi3-floor 3.12 -o json=-
 ```
 
-The report includes version-specific extension tags and each incompatible
-CPython import. If the wheel already advertises an older `abi3` floor, the
-audit uses that older floor. To preview the resolved floor, pass `--dry-run`.
+The report includes version-specific extension tags and incompatible CPython
+imports for the audited members. `--select` and `--select-required` limit
+coverage to the named paths inside the wheel. If the wheel already advertises
+an older `abi3` floor, the audit uses that older floor. To preview the
+resolved floor, pass `--dry-run`.
 
 Findings of kind `python_stable_abi_violation` are advisory by default.
 To fail CI on them, set `overrides: {python_stable_abi_violation: break}`

@@ -1060,21 +1060,14 @@ def _mode_dispatch_decision(
     if getattr(change, "cross_source_evolution", None) is not None:
         return _not_applicable_decision()
 
-    # `--post-manifest`'s own exclusion reason is an explicit-evidence
-    # exclusion (an exact, closed-domain manifest proved this concrete export
-    # was not committed), not a header-origin classification the way the rest
-    # of `_ALL_SURFACE_REASONS` is -- unlike private-header/system-header
-    # provenance (which ALL mode deliberately treats as in-domain, since
-    # that's the whole point of "no header-origin scoping"), a POST-manifest
-    # demotion is authoritative for both remaining modes. (`EXPORTS` is
-    # dispatched above, ahead of this: manifest evidence is advisory in that
-    # domain -- see `_exports_mode_decision`.) Checked before the ALL-mode
-    # shortcut below so a change `FilterNonPublicSurface._run_allowlist` already
-    # demoted to `pp_ctx.out_of_surface` for this reason can't simultaneously
-    # be stamped `IN_CONTRACT` by the shortcut, contradicting its own
-    # presence in `surface_scope.out_of_surface_changes` (Codex review,
-    # fresh evidence: `--post-manifest` + `--no-scope-public-headers`).
+    # A candidate Stable ABI audit checks imports and interpreter tags.
+    # Export membership cannot determine the relevance of that observation.
     if mode is ContractMode.EXPORTS:
+        if (
+            change.kind is ChangeKind.PYTHON_STABLE_ABI_VIOLATION
+            and change.candidate_side_enrichment
+        ):
+            return _not_applicable_decision()
         # Dispatched ahead of *every* header-domain shortcut, including the
         # POST-manifest exclusion below. ADR-049 plan Section 7's `exports`
         # row is unconditional -- "Roots/closure are `IN_CONTRACT` ...
@@ -1087,6 +1080,7 @@ def _mode_dispatch_decision(
         assert exports_old is not None and exports_new is not None  # gated above
         return _exports_mode_decision(change, exports_old, exports_new)
 
+    # A closed POST manifest's exclusion remains authoritative in PUBLIC and ALL.
     if change.surface_exclusion_reason == _REASON_POST_MANIFEST_NOT_COMMITTED:
         return _decision_for_surface_reason(
             change.surface_exclusion_reason, change, surf_old, surf_new

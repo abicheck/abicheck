@@ -213,3 +213,36 @@ def test_audit_reports_unreadable_extension_alongside_readable_member(
     assert members["other/broken.pyd"]["acquisition_state"] == "failed"
     assert report["comparison_scope"]["completeness"] != "complete"
     assert result.exit_code == report["exit_code"] != 0
+
+
+def test_abi3_violation_gates_under_exports_contract(
+    tmp_path: Path, extensions: dict[str, Path]
+) -> None:
+    path = "second/_core.abi3.so"
+    wheel = _wheel(tmp_path, "cp39-abi3", {path: extensions[path]})
+    policy = tmp_path / "policy.yml"
+    policy.write_text("overrides: {python_stable_abi_violation: break}\n")
+    result = CliRunner().invoke(
+        main,
+        [
+            "compare",
+            "--no-baseline",
+            str(wheel),
+            "--contract",
+            "exports",
+            "--policy",
+            str(policy),
+            "--severity-preset",
+            "strict",
+            "-o",
+            "json=-",
+        ],
+    )
+    report = json.loads(result.stdout)
+    (violation,) = [
+        row for row in report["findings"] if row["kind"] == "python_stable_abi_violation"
+    ]
+    assert violation["member"] == path
+    assert violation["observed_value"] == ["PyType_GetName (added 3.11)"]
+    assert report["disposition_audit"]["counts"]["unresolved_relevance"] == 0
+    assert report["exit_code"] == result.exit_code == 3
