@@ -139,8 +139,13 @@ def apply(row: dict, receipts: list[tuple[str, dict]]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ledger", type=Path, default=LEDGER)
+    parser.add_argument(
+        "--workflow-job", help="GitHub Actions job that produced the artifact"
+    )
     parser.add_argument("receipts", nargs="+", type=Path)
     args = parser.parse_args()
+    if args.workflow_job and len(args.receipts) != 1:
+        parser.error("--workflow-job requires one receipt artifact")
     with gzip.open(args.ledger, "rt", encoding="utf-8") as stream:
         rows = [json.loads(line) for line in stream]
     pairs = {(row["old"], row["new"]): row for row in rows}
@@ -149,6 +154,8 @@ def main() -> None:
         data = path.read_bytes()
         digest = hashlib.sha256(data).hexdigest()
         for replay in json.loads(data):
+            if args.workflow_job:
+                replay["workflow_job"] = args.workflow_job
             by_pair.setdefault((replay["old"], replay["new"]), []).append(
                 (digest, replay)
             )

@@ -48,10 +48,10 @@ SYCL pair requires accounting for both frontends.
 
 | Outcome for changed-header pairs | Pairs |
 | --- | ---: |
-| Complete compiler AST scope | 79 |
+| Complete compiler AST scope | 111 |
 | Exact preprocessed input equivalence in the recorded configuration | 5 |
 | Complete AST scope with a reconstructed include layout | 2 |
-| Diagnosed external dependency blocks the required scope | 34 |
+| Diagnosed external dependency blocks the required scope | 2 |
 | Total | 120 |
 
 The other 467 pairs comprise 429 without header members and 38 with
@@ -335,16 +335,20 @@ $env:PYTHONPATH = (Get-Location).Path
 python research/intel-pypi/windows_replay.py dpctl-312 --out work/intel/windows --clang clang++ --dpcpp C:\tools\intel-llvm\bin\clang++.exe
 ```
 
-The workflow lists the available replay groups. The default selection also
-runs the dedicated oneDPL FPGA group with a SHA-256-pinned Windows DPC++
-nightly from 2024-02-15, using `-fintelfpga` and `-DONEDPL_FPGA_DEVICE=1`.
+The workflow lists the available replay groups. The native runs completed
+32 of the 34 previously blocked pairs. The default selection also runs
+the dedicated oneDPL FPGA group with a SHA-256-pinned Windows DPC++ nightly
+from 2024-02-15, using `-fintelfpga` and `-DONEDPL_FPGA_DEVICE=1`.
+That run fills the final FPGA header scope for oneDPL 2022.13.0 to
+2022.14.0, bringing both the host and device AST counts to 51 of 51.
 Apply the regular `sycl-libraries` evidence before the targeted FPGA
 evidence. Each group writes
 `evidence.json` with complete and pending header entries, the compiler
 diagnostics, and hashes of the underlying receipts. The workflow publishes
-these machine results as artifacts. Apply actual evidence using
+these machine results as artifacts. Apply the artifact with
 `python research/intel-pypi/apply_windows_replay.py path/to/evidence.json`
-and check the updated ledger with the summary command. The previous
+and use `--workflow-job` to record the job URL alongside the artifact
+digest. Check the updated ledger with the summary command. The previous
 Windows blocker scopes remain in the ledger as the input to future
 replays.
 
