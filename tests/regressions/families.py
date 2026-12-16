@@ -245,6 +245,8 @@ FAMILIES: dict[str, Family] = {
                 # Each header backend reports a change's declared ChangeKinds
                 # (Clang, CastXML; native GCC in the native-gcc CI job).
                 "tests/test_header_backend_parity_regressions.py",
+                "tests/test_deduction_guides_cli.py",
+                "tests/test_castxml_native_template_evidence.py",
                 "tests/test_native_gcc_parity_regressions.py",
                 # ELF vs PE (MSVC ABI) vs Mach-O cross-builds of one source,
                 # compared through the CLI with -H under both header backends.

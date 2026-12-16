@@ -9,11 +9,14 @@ from xml.etree.ElementTree import Element, SubElement
 
 import pytest
 
+from abicheck.checker import compare
 from abicheck.extract.header_ast_fields import read_header_ast
 from abicheck.extract.headers.castxml import probe
 from abicheck.extract.headers.castxml.clang_semantics import SEMANTICS_ATTR
 from abicheck.extract.headers.castxml.dumper import _CastxmlParser
 from abicheck.extract.headers.castxml.template_evidence import NATIVE_TEMPLATE_EVIDENCE
+from abicheck.model import AbiSnapshot
+from abicheck.serialization import load_snapshot, save_snapshot
 
 PUBLIC_GUIDE = ("api::Box: auto (int) -> Box<int>", "api::Box", "/inc/api.hpp")
 
@@ -55,6 +58,75 @@ def test_empty_native_guide_inventory_is_distinct_from_legacy_missing(
         else ([] if native else [PUBLIC_GUIDE])
     )
     assert _parser(root).deduction_guide_entries() == expected
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "changed"),
+    [
+        ("implicit", "explicit", True),
+        ("head", "trailing", True),
+        ("head", "renamed", False),
+        ("head", "structural", False),
+        ("implicit", "structural", True),
+        ("implicit", "false", False),
+    ],
+)
+def test_deduction_guide_contracts_survive_snapshot_reload(
+    tmp_path: Path, before: str, after: str, changed: bool
+) -> None:
+    def snapshot(case: str, path: Path) -> AbiSnapshot:
+        root = Element("CastXML")
+        if case == "structural":
+            entries = [
+                (
+                    "api::Box: auto (type-param-0) -> Box<type-param-0>\n"
+                    "  constrained requires:some-structural-expression",
+                    "api::Box",
+                    PUBLIC_GUIDE[2],
+                )
+            ]
+            root.set(SEMANTICS_ATTR, json.dumps({"deduction_guides": entries}))
+        else:
+            param = "U" if case == "renamed" else "T"
+            SubElement(root, "File", id="f1", name=PUBLIC_GUIDE[2])
+            SubElement(root, "Namespace", id="_1", name="api")
+            SubElement(root, "ClassTemplate", id="_2", name="Box", context="_1")
+            guide = SubElement(
+                root,
+                "DeductionGuide",
+                template="_2",
+                file="f1",
+                line="9",
+                type_spelling=f"auto ({param}) -> Box<{param}>",
+            )
+            SubElement(guide, "TemplateParameter", name=param)
+            if case in {"head", "trailing", "renamed"}:
+                SubElement(
+                    guide,
+                    "Constraint",
+                    position="trailing" if case == "trailing" else "template-head",
+                    expression=f"sizeof({param}) > 1",
+                )
+            elif case == "explicit":
+                guide.set("explicit", "1")
+            elif case == "false":
+                guide.set("explicit_condition", "false")
+        facts = read_header_ast(_parser(root), "castxml")
+        save_snapshot(
+            AbiSnapshot("lib.so", "1", cxx_deduction_guides=facts.cxx_deduction_guides),
+            path,
+        )
+        return load_snapshot(path)
+
+    findings = compare(
+        snapshot(before, tmp_path / "old.json"),
+        snapshot(after, tmp_path / "new.json"),
+    ).changes
+    assert [
+        row.symbol
+        for row in findings
+        if row.kind.value == "deduction_guide_set_changed"
+    ] == (["api::Box"] if changed else [])
 
 
 def test_defined_does_not_promote_a_public_forward_with_private_definition() -> None:

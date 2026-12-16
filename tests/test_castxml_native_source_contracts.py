@@ -240,6 +240,15 @@ def test_written_constraints_do_not_compare_with_structural_fallback(
     assert [
         change.kind.value for change in diff_concept_constraint_tables(before, after)
     ] == ["concept_constraint_changed"]
+    assert [
+        change.kind.value for change in diff_concept_constraint_tables(after, before)
+    ] == ["concept_tightened"]
+    replacement = read('<Constraint expression="sizeof(T) &gt; 8"/>')
+    assert [
+        change.kind.value
+        for change in diff_concept_constraint_tables(before, replacement)
+    ] == ["concept_constraint_changed"]
+    assert diff_concept_constraint_tables(before, before) == []
 
 
 def test_adjusted_parameter_uses_abi_type_and_preserves_spelling(

@@ -116,7 +116,7 @@
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
       "abicheck/extract/headers/castxml/clang_semantics.py": "fe28f9cc99b4d8b2d7fdbf002b0fc26e9c8b771345661b3bf1499282846474d9",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "079b8f3cbbfbfa38ec5ca8b24cd8c3eac462fd3a7dbe216bed0c94844797f4a2",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "fbb97e39381d38e53c570ac8ab6f82062adc5357a0011fff9d3c6d201fa53132",
       "abicheck/extract/headers/castxml/context.py": "3a9ae92d506708a68d225c55dac3af0f9439ce943d4f0a556dc1f9af38f5c27f",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "f7e02c40306a3487735e85943e3db48817cc05597af064ea622ab4989373cc6c",
@@ -145,11 +145,11 @@
       "abicheck/extract/headers/castxml/records.py": "bd7dbcf953d6a58ae041c31bfd3e92ceeb11d407a9bb54128b2e93180364965e",
       "abicheck/extract/headers/castxml/return_by_value.py": "abc15501dad2277d55fd93cfd763b8fb39a4a53941a9a9869bf6e16e0a0876b6",
       "abicheck/extract/headers/castxml/scope.py": "41cecc8dd996c10a58c022e5dca4003cce9d7775adf674b339cc199fb59297c7",
-      "abicheck/extract/headers/castxml/source_contracts.py": "c802072275cca42b3248b16310a41f256911348a92a86e5287b0dcf7516d177b",
+      "abicheck/extract/headers/castxml/source_contracts.py": "fe83ac36d73d1005712352bdab74c5f392bf66b679ca2940dba9649526042c8d",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
       "abicheck/extract/headers/castxml/specialization_names.py": "f3a28c2730e83162806ca0bcb22ae0b31317686ff24c46725e59e967d699e3c3",
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
-      "abicheck/extract/headers/castxml/template_evidence.py": "f4aaf565e04a3c52868c354d5cc10e70fa248c2a0d689aebb156e1de3f9270e2",
+      "abicheck/extract/headers/castxml/template_evidence.py": "b32a382cd1ffc51537174052f49e8019c83629083946d330cedbcfc74c155abd",
       "abicheck/extract/headers/castxml/template_records.py": "0ed70086e7d3f0e2a8d85a693f2a0916bef061d6bea8284a36afd8a4a5e138df",
       "abicheck/extract/headers/castxml/type_resolution.py": "b7db6ac74fb88f53cf838d9a0be6d18f7c926aa6c0150a81adcf3165624561da",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
@@ -349,10 +349,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a7288208220a4afec927865b69978ac15b5a4d8da1eb2268899d6bed3d964c0c",
+    "fingerprint": "8181c2e06d3e54821dceae7bc08c07a6ec2c51642114266401d925708e49865b",
     "generation": 150,
     "pending_release": true,
-    "reason": "Capture static assertion predicates and dependent requires references and discover wheel header and ELF relocatable surfaces"
+    "reason": "Capture static assertion predicates and dependent requires references, discover wheel header and ELF relocatable surfaces, and retain CastXML deduction guide constraints and explicitness."
   },
   "resolver": {
     "files": {

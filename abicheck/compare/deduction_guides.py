@@ -21,6 +21,32 @@ def _group(guides: dict[str, str], *, qualified: bool) -> dict[str, list[str]]:
     return {subject: sorted(signatures) for subject, signatures in grouped.items()}
 
 
+def _same_guides(before: list[str], after: list[str]) -> bool:
+    """Compare structural and written constraints at their common precision."""
+    if before == after:
+        return True
+    structural, written = "\n  constrained ", "\n  written constraints "
+    # The signature and evaluated explicitness are still comparable. The
+    # structural AST key and the printed expression cannot establish an edit.
+    mixed: set[str] = set()
+    for left, right in ((structural, written), (written, structural)):
+        mixed.update(
+            {guide.partition(left)[0] for guide in before if left in guide}
+            & {guide.partition(right)[0] for guide in after if right in guide}
+        )
+
+    def project(signatures: list[str]) -> list[str]:
+        projected = []
+        for guide in signatures:
+            base = guide.partition(structural)[0].partition(written)[0]
+            projected.append(
+                base + "\n  constrained" if base in mixed and base != guide else guide
+            )
+        return sorted(projected)
+
+    return bool(mixed) and project(before) == project(after)
+
+
 @registry.detector("deduction_guides")
 def diff_deduction_guides(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     if old.cxx_deduction_guides is None or new.cxx_deduction_guides is None:
@@ -41,5 +67,5 @@ def diff_deduction_guides(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             new_value="; ".join(after.get(subject, [])) or None,
         )
         for subject in sorted(before.keys() | after.keys())
-        if before.get(subject) != after.get(subject)
+        if not _same_guides(before.get(subject, []), after.get(subject, []))
     ]

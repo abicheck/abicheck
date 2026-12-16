@@ -261,6 +261,37 @@ def _diff_overload_constraints(
     return changes
 
 
+def _written_clause_presence(value: str) -> bool | None:
+    try:
+        clauses = json.loads(value)
+    except ValueError:
+        return None
+    if not isinstance(clauses, list) or not all(
+        isinstance(clause, list)
+        and len(clause) == 2
+        and all(isinstance(part, str) for part in clause)
+        and clause[1]
+        for clause in clauses
+    ):
+        return None
+    return bool(clauses)
+
+
+def _written_constraint_atoms(
+    before: str, after: str
+) -> tuple[frozenset[str] | None, frozenset[str] | None]:
+    # Written expressions do not model subsumption. The presence of a
+    # restriction is sufficient only when the other declaration was observed
+    # without any associated constraints.
+    old_has = _written_clause_presence(before)
+    new_has = _written_clause_presence(after)
+    if old_has is False and new_has is True:
+        return frozenset(), frozenset({after})
+    if old_has is True and new_has is False:
+        return frozenset({before}), frozenset()
+    return None, None
+
+
 def diff_concept_constraint_tables(
     old: dict[str, str] | None, new: dict[str, str] | None
 ) -> list[Change]:
@@ -290,12 +321,12 @@ def diff_concept_constraint_tables(
             # A template naming the same concept-ids is unchanged here even
             # when a concept body changed: that concept's finding reports it.
             continue
-        old_atoms, new_atoms = (
-            (None, None)
-            if written
-            else (conjunctive_atoms(before), conjunctive_atoms(after))
-        )
         kind_, subject = split_table_key(key)
+        old_atoms, new_atoms = conjunctive_atoms(before), conjunctive_atoms(after)
+        if written:
+            old_atoms, new_atoms = (None, None)
+            if kind_ in {"template", "lambda", "member"}:
+                old_atoms, new_atoms = _written_constraint_atoms(before, after)
         if kind_ in {"template", "lambda", "member"}:
             if old_atoms is not None and new_atoms is not None:
                 old_atoms = _expand(old_atoms, old_concepts)
