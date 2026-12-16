@@ -295,6 +295,7 @@ class ChangeKind(StrEnum):
     CONSUMER_PROBE_REJECTED = 'consumer_probe_rejected'
     CONCEPT_TIGHTENED = 'concept_tightened'
     CONCEPT_REMOVED = 'concept_removed'
+    STATIC_ASSERT_CHANGED = 'static_assert_changed'
     DEDUCTION_GUIDE_SET_CHANGED = 'deduction_guide_set_changed'
     CONCEPT_CONSTRAINT_CHANGED = 'concept_constraint_changed'
     CXX_STANDARD_FLOOR_RAISED = 'cxx_standard_floor_raised'

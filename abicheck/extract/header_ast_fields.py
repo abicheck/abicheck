@@ -268,8 +268,8 @@ def parser_castxml_source_contracts(parser: object) -> dict[str, str] | None:
     return cast("dict[str, str] | None", reader()) if callable(reader) else None
 
 
-def _concept_constraints(parser: object, producer: str) -> dict[str, str] | None:
-    """The concept table of a C++ parse (``None``: not modelled). The clang
+def parser_concept_constraints(parser: object, producer: str) -> dict[str, str] | None:
+    """Public concepts and static assertions (``None``: not modelled). The clang
     parser reads it from its own AST; the castxml parser's XML root carries
     the entries its clang join read (``castxml/clang_semantics_join.py``)."""
     root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
@@ -283,8 +283,6 @@ def _concept_constraints(parser: object, producer: str) -> dict[str, str] | None
         ):
             return cast("dict[str, str] | None", reader())
         return constraints
-    if not getattr(parser, "_is_cxx", False):
-        return None
     return collect_cxx_concept_constraints(root, segs, dirs, have_public_set)
 
 
@@ -477,7 +475,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         constant_entity_ids=constant_entity_ids,
         # Replaced before this private intermediate leaves this module.
         semantic_ir=SemanticIR(),
-        cxx_concept_constraints=_concept_constraints(parser, producer),
+        cxx_concept_constraints=parser_concept_constraints(parser, producer),
         cxx_deduction_guides=_deduction_guides(parser, producer),
         cxx_template_defaults=defaults,
         class_template_min_args=arities,

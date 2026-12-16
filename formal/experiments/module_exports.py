@@ -69,6 +69,13 @@ def build(
     root.mkdir()
     source, library = root / "api.cppm", root / "libprobe.so"
     source.write_text(_INTERFACES[form](state))
+    if form == ModuleForm.LINE_DIRECTIVES and state[2]:
+        # The compiler validates the presumed locations. Keep the instrumentation
+        # out of the separate comparison of module export visibility.
+        compile_interface(root, source, MODULE, standard, compiler, output="location")
+        source.write_text(
+            line_directive_interface(state, include_location_assertions=False)
+        )
     flag = f"-std={standard}"
     flags = compile_interface(root, source, MODULE, standard, compiler)
     objects = ["provider.o"]

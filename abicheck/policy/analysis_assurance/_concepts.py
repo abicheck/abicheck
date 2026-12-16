@@ -32,6 +32,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ...model.concept_constraint import ASSERTION_INVENTORY, split_table_key
+
 if TYPE_CHECKING:
     from ...model import AbiSnapshot
 
@@ -66,9 +68,7 @@ def concept_constraint_findings(
     constrained = any(
         snap is not None and snap.cxx_concept_header_scan for _, snap in sides
     )
-    if not constrained:
-        return []
-    return [
+    findings = [
         UnobservedFinding(
             CONCEPT_GAP_DIMENSION,
             label,
@@ -78,7 +78,29 @@ def concept_constraint_findings(
             "to a template constraint is not assessed",
         )
         for label, snap in sides
-        if snap is not None
+        if constrained
+        and snap is not None
         and snap.cxx_concept_header_scan is not None
         and getattr(snap, "cxx_concept_constraints", None) is None
     ]
+    tables = [
+        (label, getattr(snap, "cxx_concept_constraints", None) or {})
+        for label, snap in sides
+        if snap is not None
+    ]
+    if any(
+        split_table_key(key)[0] == "static_assert"
+        for _, table in tables
+        for key in table
+    ):
+        findings.extend(
+            UnobservedFinding(
+                "Static assertion predicates",
+                label,
+                f"The {label} snapshot did not inventory static assertion predicates. "
+                "Re-extract its public headers with a Clang backend that records them.",
+            )
+            for label, table in tables
+            if ASSERTION_INVENTORY not in table
+        )
+    return findings

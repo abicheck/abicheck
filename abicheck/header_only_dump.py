@@ -46,15 +46,33 @@ package to import one specific flat, otherwise-unclassified module -- so
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from .compile_context import CompileContext
     from .dump_manifest import DumpManifest
     from .model import AbiSnapshot
 
-__all__ = ["build_header_only_snapshot"]
+__all__ = ["build_header_only_snapshot", "header_constraints_only"]
+
+_CONSTRAINTS_ONLY: ContextVar[bool] = ContextVar(
+    "header_constraints_only", default=False
+)
+
+
+@contextmanager
+def header_constraints_only() -> Iterator[None]:
+    """Capture only header constraints for a direct header snapshot."""
+    token = _CONSTRAINTS_ONLY.set(True)
+    try:
+        yield
+    finally:
+        _CONSTRAINTS_ONLY.reset(token)
 
 
 def build_header_only_snapshot(
@@ -91,6 +109,7 @@ def build_header_only_snapshot(
     also get compiler-measured layout where a record can be instantiated.
     """
     from .extract.header_ast_backend import header_ast_parser
+    from .extract.headers.clang.constraint_capture import capture_constraint_parser
     from .extract.headers.clang.layout_tool import attach_clang_layout
     from .extract.headers.compile_provenance import _ast_compile_provenance
     from .extract.headers.manifest import resolve_header_ast_result
@@ -103,11 +122,14 @@ def build_header_only_snapshot(
     sysroot = compile.sysroot if compile is not None else None
     nostdinc = compile.nostdinc if compile is not None else False
 
+    constraints_only = dump_manifest is None and _CONSTRAINTS_ONLY.get()
     ast_result = resolve_header_ast_result(
         dump_manifest=dump_manifest,
         headers=headers,
         extra_includes=extra_includes,
-        header_ast_parser=header_ast_parser,
+        header_ast_parser=capture_constraint_parser
+        if constraints_only
+        else header_ast_parser,
         backend=backend,
         compiler="c++",
         gcc_path=gcc_path,
@@ -130,6 +152,7 @@ def build_header_only_snapshot(
         # cannot mean "confirmed not exported" the way it does for an
         # ordinary binary dump. See visibility()'s own docstring.
         no_binary_evidence=True,
+        constraints_only=constraints_only,
     )
 
     snap = new_snapshot(
@@ -168,7 +191,7 @@ def build_header_only_snapshot(
     )
     # A manifest owns multiple independent translation-unit contexts. An
     # aggregate layout probe can only preserve the direct header list's context.
-    if dump_manifest is not None:
+    if dump_manifest is not None or constraints_only:
         return snap
     return attach_clang_layout(
         snap,

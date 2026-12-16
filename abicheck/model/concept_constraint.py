@@ -33,6 +33,7 @@ subsumption, so it is not reported as safe either.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections.abc import Iterable
 
@@ -63,9 +64,31 @@ CONCEPT_KEY_PREFIX = "concept "
 TEMPLATE_KEY_PREFIX = "template "
 #: The primary call template of a direct, named closure alias.
 LAMBDA_KEY_PREFIX = "lambda "
+MEMBER_KEY_PREFIX = "member "
+OVERLOAD_KEY_PREFIX = "overload "
+#: Assertion entries share the header-constraint table and its provenance.
+ASSERTION_KEY_PREFIX = "static_assert "
+ASSERTION_INVENTORY = "static_assert:observed"
+ASSERTION_DEPENDENT_REFS = "dependent-refs:"
+
+
+def assertion_fingerprint_base(fingerprint: str) -> str:
+    """The structural identity shared with snapshots without source refinements."""
+    if fingerprint.startswith(ASSERTION_DEPENDENT_REFS):
+        try:
+            parts = json.loads(fingerprint.removeprefix(ASSERTION_DEPENDENT_REFS))
+        except ValueError:
+            return fingerprint
+        if isinstance(parts, list) and len(parts) == 2 and isinstance(parts[0], str):
+            return parts[0]
+    return fingerprint
+
+
 #: A concept-id atom of a template's constraint: ``ref:<concept>@<args digest>``.
 REF_ATOM_PREFIX = "ref:"
 _FOLD_ATOM_PREFIX = "fold-op:"
+_POSITION_ATOM_PREFIX = "parameter-position:"
+_DEPENDENT_ATOM_PREFIX = "dependent-ref:"
 
 
 NATIVE_TEXT_CONSTRAINTS = "castxml:written-constraints"
@@ -80,6 +103,9 @@ def split_table_key(key: str) -> tuple[str | None, str]:
         CONCEPT_KEY_PREFIX,
         TEMPLATE_KEY_PREFIX,
         LAMBDA_KEY_PREFIX,
+        MEMBER_KEY_PREFIX,
+        OVERLOAD_KEY_PREFIX,
+        ASSERTION_KEY_PREFIX,
     ):
         return kind, name
     return None, key
@@ -109,9 +135,35 @@ def encode_fold_atom(base: str, recovered: str) -> str:
 
 def fold_atom_base(atom: str) -> str | None:
     """Return the pre-recovery digest of a source-validated fold atom."""
-    if not atom.startswith(_FOLD_ATOM_PREFIX):
+    return _refinement_base(atom, _FOLD_ATOM_PREFIX)
+
+
+def encode_parameter_atom(base: str, positioned: str) -> str:
+    """Retain compatibility with snapshots that had no requires-parameter positions."""
+    return base if base == positioned else f"{_POSITION_ATOM_PREFIX}{base}@{positioned}"
+
+
+def parameter_atom_base(atom: str) -> str | None:
+    return _refinement_base(atom, _POSITION_ATOM_PREFIX)
+
+
+def encode_dependent_atom(base: str, refs: str) -> str:
+    return f"{_DEPENDENT_ATOM_PREFIX}{base}@{constraint_digest(refs)}"
+
+
+def dependent_atom_base(atom: str) -> str | None:
+    if atom.startswith(_DEPENDENT_ATOM_PREFIX):
+        # The base may already carry a parameter-position refinement.
+        base, sep, digest = atom.removeprefix(_DEPENDENT_ATOM_PREFIX).rpartition("@")
+        if base and sep and digest:
+            return base
+    return None
+
+
+def _refinement_base(atom: str, prefix: str) -> str | None:
+    if not atom.startswith(prefix):
         return None
-    base, sep, recovered = atom[len(_FOLD_ATOM_PREFIX) :].partition("@")
+    base, sep, recovered = atom[len(prefix) :].partition("@")
     return base if base and sep and recovered else None
 
 

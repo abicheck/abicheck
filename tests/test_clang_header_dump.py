@@ -34,6 +34,7 @@ import pytest
 
 from abicheck import deadline, dumper
 from abicheck.dumper_clang import _ClangAstParser
+from abicheck.dumper_clang_errors import CLANG_AST_TIMEOUT_ENV
 from abicheck.errors import SnapshotError
 from abicheck.extract import compiler_driver
 from abicheck.extract.headers import ast_config as dumper_ast_config, toolchain
@@ -48,6 +49,34 @@ _LINUX_ONLY = pytest.mark.skipif(
     not sys.platform.startswith("linux"),
     reason="live clang L2 backend check is ELF/Linux-scoped",
 )
+
+
+def test_clang_constraint_capture_skips_probes_and_ast_cache(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    header = tmp_path / "only.hpp"
+    header.write_text(
+        "template<class T> concept Valid = requires { typename T::value; };\n"
+    )
+    runner = _stub_clang_self_heal(monkeypatch)
+
+    def unexpected_probe(*args: object, **kwargs: object) -> None:
+        pytest.fail("constraint capture ran a supplemental ABI probe")
+
+    def unexpected_cache_read(*args: object, **kwargs: object) -> None:
+        pytest.fail("constraint capture read the AST cache")
+
+    cache = tmp_path / "cache.json"
+    monkeypatch.setattr(clang_backend, "_cache_path", lambda *a, **k: cache)
+    monkeypatch.setattr(clang_backend, "record_header_probes", unexpected_probe)
+    monkeypatch.setattr(clang_backend, "load_cached_ast", unexpected_cache_read)
+    root, _, force_cpp = clang_header_dump(
+        [header], [], lang="c", run_ast=runner, record_probes=False, cache_ast=False
+    )
+
+    assert root["kind"] == "TranslationUnitDecl"
+    assert force_cpp
+    assert not cache.exists()
 
 
 def _stub_clang_self_heal(monkeypatch: pytest.MonkeyPatch) -> Any:
@@ -776,16 +805,22 @@ def test_clang_header_dump_nonzero_exit_raises(
 
     class _P:
         stdout = '{"kind": "TranslationUnitDecl", "inner": []}'
-        stderr = "error: use of undeclared identifier"
+        stderr = "In file included from a_header.hpp:1:\n" * 40 + (
+            "foo.h:1:5: error: use of undeclared identifier"
+        )
         returncode = 1
 
     runner = _as_runner(lambda *a, **k: _P())
-    with pytest.raises(SnapshotError, match="failed to parse"):
+    with pytest.raises(
+        SnapshotError, match="error: use of undeclared identifier"
+    ) as err:
         clang_header_dump([header], [], run_ast=runner)
+    assert err.value.stderr == _P.stderr
 
 
+@pytest.mark.parametrize("configured", [None, "276.5"])
 def test_clang_header_dump_timeout_raises(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, configured: str | None
 ) -> None:
     import subprocess as _sp
 
@@ -796,11 +831,18 @@ def test_clang_header_dump_timeout_raises(
         clang_backend, "_cache_path", lambda *a, **k: tmp_path / "c.json"
     )
 
+    if configured is None:
+        monkeypatch.delenv(CLANG_AST_TIMEOUT_ENV, raising=False)
+    else:
+        monkeypatch.setenv(CLANG_AST_TIMEOUT_ENV, configured)
+    timeout = float(configured or "120")
+
     def _boom(*a, **k):
-        raise _sp.TimeoutExpired(cmd="clang", timeout=120)
+        assert k["timeout"] == timeout
+        raise _sp.TimeoutExpired(cmd="clang", timeout=timeout)
 
     runner = _as_runner(_boom)
-    with pytest.raises(SnapshotError, match="timed out"):
+    with pytest.raises(SnapshotError, match=f"timed out after {timeout:g} seconds"):
         clang_header_dump([header], [], run_ast=runner)
 
 

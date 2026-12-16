@@ -46,7 +46,7 @@ from collections.abc import Callable, Sequence
 from concurrent.futures import as_completed
 from dataclasses import dataclass, field, replace as _dataclasses_replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import abicheck.deadline as deadline
 
@@ -68,6 +68,7 @@ from ..extraction_limitations import merged_extraction_provenance
 from ..header_ast_backend import validate_native_gcc_manifest
 from ..header_ast_fields import (
     _HeaderAstParser,
+    parser_concept_constraints,
 )
 from ..header_surface import parse_header_ast_fields
 from ..manifest_semantic_ir import manifest_semantic_ir
@@ -87,9 +88,6 @@ from .toolchain import (
     _parser_ast_unsupported_reasons,
     _parser_frontend_context_kind,
 )
-
-if TYPE_CHECKING:
-    pass
 
 log = logging.getLogger(__name__)
 _TU_PROGRESS = "header AST (translation units)"
@@ -128,6 +126,7 @@ def run_tu_fragment(
     frontend_context: str = "host",
     pruning_header_roots: tuple[str, ...] | None = None,
     no_binary_evidence: bool = False,
+    constraints_only: bool = False,
 ) -> TuFragment:
     """Run one castxml/clang invocation for *tu* via *header_ast_parser*
     (``dumper._header_ast_parser``, injected -- see this module's own
@@ -190,9 +189,27 @@ def run_tu_fragment(
         no_binary_evidence=no_binary_evidence,
     )
     producer = _parser_ast_toolchain(parser).get("producer", "castxml")
-    fields = parse_header_ast_fields(parser, producer=producer)
-    return TuFragment(
+    fields = (
+        None if constraints_only else parse_header_ast_fields(parser, producer=producer)
+    )
+    fragment = TuFragment(
         tu_name=tu.name,
+        ast_producer=producer,
+        ast_toolchain=_parser_ast_toolchain(parser),
+        ast_fallback_reason=_parser_ast_fallback_reason(parser),
+        ast_toolchain_supported=_parser_ast_supported(parser),
+        ast_toolchain_unsupported_reasons=tuple(
+            _parser_ast_unsupported_reasons(parser)
+        ),
+        frontend_context_kind=_parser_frontend_context_kind(parser),
+    )
+    if fields is None:
+        return _dataclasses_replace(
+            fragment,
+            cxx_concept_constraints=parser_concept_constraints(parser, producer),
+        )
+    return _dataclasses_replace(
+        fragment,
         functions=fields.functions,
         variables=fields.variables,
         types=fields.types,
@@ -203,14 +220,6 @@ def run_tu_fragment(
         typedef_entity_ids=fields.typedef_entity_ids,
         typedef_abi_facts=fields.typedef_abi_facts,
         constant_entity_ids=fields.constant_entity_ids,
-        ast_producer=producer,
-        ast_toolchain=_parser_ast_toolchain(parser),
-        ast_fallback_reason=_parser_ast_fallback_reason(parser),
-        ast_toolchain_supported=_parser_ast_supported(parser),
-        ast_toolchain_unsupported_reasons=tuple(
-            _parser_ast_unsupported_reasons(parser)
-        ),
-        frontend_context_kind=_parser_frontend_context_kind(parser),
         semantic_ir=fields.semantic_ir,
         preprocessor_hidden=parser_preprocessor_hidden(parser),
         cxx_concept_constraints=fields.cxx_concept_constraints,
@@ -604,6 +613,7 @@ def resolve_header_ast_result(
     extra_hash_dirs: tuple[Path, ...] = (),
     frontend_context: str = "host",
     no_binary_evidence: bool = False,
+    constraints_only: bool = False,
 ) -> ElfHeaderAstResult:
     """Run the header-AST parse for one dump -- manifest-driven (one
     invocation per TU, merged) when *dump_manifest* is given, otherwise the
@@ -696,6 +706,7 @@ def resolve_header_ast_result(
             extra_hash_dirs=extra_hash_dirs,
             frontend_context=frontend_context,
             no_binary_evidence=no_binary_evidence,
+            constraints_only=constraints_only,
         )
         merged = MergedTuFragments(
             functions=fragment.functions,

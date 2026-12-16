@@ -416,6 +416,7 @@ INVENTORY: tuple[ToolLookup, ...] = (
         role=_S,
         sites=(
             "env:ABICHECK_AST_FRONTEND",
+            "env:ABICHECK_CLANG_AST_TIMEOUT_SECONDS",
             "env:ABICHECK_ALLOW_AST_FALLBACK",
             "env:ABICHECK_ALLOW_UNSUPPORTED_CASTXML",
             "env:ABICHECK_AUTO_SYSTEM_INCLUDES",
@@ -427,6 +428,7 @@ INVENTORY: tuple[ToolLookup, ...] = (
         without=(
             "Unset is the default install. The suite sets only ABICHECK_AST_FRONTEND "
             "(the frontend under test) and unsets every other ABICHECK_* variable. "
+            "Clang AST acquisition uses a 120-second deadline by default. "
             "ABICHECK_PREPROCESSOR_SCAN_MAX_PROBES caps the macro and header-leak "
             "probes per family (default 512): past the cap the dropped compile units "
             "or headers record no macro-divergence or header-leak facts, and the "

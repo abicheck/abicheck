@@ -132,7 +132,7 @@ def parse_dynsym_entries(
                 version="",
                 is_default=True,
                 visibility=vis_str.replace("STV_", "").lower(),
-                origin_lib=guess_symbol_origin(name, meta.needed),
+                origin_lib=guess_symbol_origin(name, meta.needed) if dynamic else None,
                 value_alignment=_value_alignment(value),
                 code_hash=(
                     hasher.hash(value, sym.entry.st_size, shndx)

@@ -13,9 +13,12 @@ from __future__ import annotations
 import shutil
 import subprocess
 import time
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from functools import cache
 from pathlib import Path
+
+from abicheck.deadline import run_bounded
 
 #: Default per-command limit, seconds.
 DEFAULT_TIMEOUT = 300.0
@@ -69,24 +72,35 @@ def run_tool(
     log: Path,
     *,
     cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
     timeout: float = DEFAULT_TIMEOUT,
 ) -> Step:
     """Run *argv*, writing its stdout to *log* (and stderr to ``log.stderr``)."""
     log.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.perf_counter()
     try:
-        proc = subprocess.run(  # noqa: S603 - argv is built by the adapters
+        proc = run_bounded(
             argv,
             capture_output=True,
             text=True,
-            cwd=cwd,
+            cwd=str(cwd) if cwd is not None else None,
+            env=env,
             timeout=timeout,
-            check=False,
         )
     except subprocess.TimeoutExpired as exc:
         out = exc.stdout or b""
+        err = exc.stderr or b""
+        stderr = err.decode(errors="replace") if isinstance(err, bytes) else err
         log.write_bytes(out if isinstance(out, bytes) else out.encode())
-        return Step(argv, None, round(time.perf_counter() - t0, 3), True, log.name)
+        log.with_name(log.name + ".stderr").write_text(stderr, encoding="utf-8")
+        return Step(
+            argv,
+            None,
+            round(time.perf_counter() - t0, 3),
+            True,
+            log.name,
+            stderr[-1500:],
+        )
     log.write_text(proc.stdout, encoding="utf-8")
     log.with_name(log.name + ".stderr").write_text(proc.stderr, encoding="utf-8")
     return Step(
