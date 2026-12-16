@@ -36,7 +36,7 @@ jobs:
           if os.environ["GITHUB_EVENT_NAME"] == "push":
               selected = os.environ["GITHUB_REF_NAME"].removeprefix("feat/intel-windows-replay/")
           groups = list(dict.fromkeys(item.strip() for item in selected.split(",") if item.strip())) or full
-          unknown = set(groups) - {*full, "cpu-numpy", "onedpl", "daal-retry", "dpctl-39-retry"}
+          unknown = set(groups) - {*full, "cpu-numpy", "onedpl", "onedpl-fpga-plan", "daal-retry", "dpctl-39-retry"}
           if unknown:
               raise SystemExit(f"Unknown replay group: {unknown}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
@@ -89,7 +89,7 @@ jobs:
           $tools = Join-Path $env:RUNNER_TEMP 'intel-llvm'
           $url = 'https://github.com/intel/llvm/releases/download/v7.2.0/sycl_windows.tar.gz'
           $sha = '9d8964878a68e6d4ca3edced4fc1093fa6f4f51fd44698808e244870caa77bad'
-          if ($env:REPLAY_PROFILE -eq 'onedpl-fpga-retry') {
+          if ($env:REPLAY_PROFILE -like 'onedpl-fpga-*') {
             $url = 'https://github.com/intel/llvm/releases/download/nightly-2024-02-15/sycl_windows.tar.gz'
             $sha = 'f1d94d24bef481f5b91a9d57c2077029e56fae16dd511ba934de4ba225c90192'
           }
@@ -108,6 +108,7 @@ jobs:
           & $compiler.FullName --version
           if ($LASTEXITCODE -ne 0) { throw "DPC++ could not start" }
       - name: Replay the selected wheel pairs
+        if: ${{ matrix.profile != 'onedpl-fpga-plan' }}
         shell: pwsh
         env:
           REPLAY_PROFILE: ${{ matrix.profile }}
@@ -118,6 +119,19 @@ jobs:
           if ($env:REPLAY_DPCPP) { $options += @('--dpcpp', $env:REPLAY_DPCPP) }
           python research/intel-pypi/windows_replay.py $env:REPLAY_PROFILE @options
           if ($LASTEXITCODE -ne 0) { throw "The replay did not publish its receipts" }
+      - name: Inspect legacy FPGA frontend jobs
+        if: ${{ matrix.profile == 'onedpl-fpga-plan' }}
+        shell: pwsh
+        run: |
+          $src = Join-Path $env:RUNNER_TEMP 'plan.cpp'
+          'static_assert(true);' | Set-Content $src
+          foreach ($selector in @('--offload-host-only', '-fsycl-host-only', '--offload-new-driver', '-fintelfpga')) {
+            Write-Output "DRIVER PLAN $selector"
+            $driverOptions = @($selector)
+            if ($selector -eq '--offload-new-driver') { $driverOptions += '--offload-host-only' }
+            & $env:REPLAY_DPCPP --target=x86_64-pc-windows-msvc -std=c++20 -fsycl -fintelfpga @driverOptions -fsyntax-only -Xclang '-ast-dump=json' $src '-###' 2>&1 | Write-Output
+          }
+          exit 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
