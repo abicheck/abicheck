@@ -27,12 +27,16 @@ jobs:
           python3 - <<'PYPLAN'
           import json
           import os
-          full = ['cpu-python', 'cpu-libraries', 'daal', 'sycl-libraries', 'dpctl-39', 'dpctl-310', 'dpctl-311', 'dpctl-312', 'dpctl-313', 'dpctl-314', 'dpnp-39', 'dpnp-310', 'dpnp-311', 'dpnp-312', 'dpnp-313', 'dpnp-314']
+          full = [
+              'cpu-python', 'cpu-libraries', 'daal', 'sycl-libraries', 'onedpl-fpga-retry',
+              *(f'{package}-{tag}' for package in ('dpctl', 'dpnp')
+                for tag in ('39', '310', '311', '312', '313', '314')),
+          ]
           selected = os.environ["INPUT_PROFILES"]
           if os.environ["GITHUB_EVENT_NAME"] == "push":
               selected = os.environ["GITHUB_REF_NAME"].removeprefix("feat/intel-windows-replay/")
           groups = list(dict.fromkeys(item.strip() for item in selected.split(",") if item.strip())) or full
-          unknown = set(groups) - {*full, "cpu-numpy", "onedpl", "onedpl-fpga-retry", "daal-retry", "dpctl-39-retry"}
+          unknown = set(groups) - {*full, "cpu-numpy", "onedpl", "daal-retry", "dpctl-39-retry"}
           if unknown:
               raise SystemExit(f"Unknown replay group: {unknown}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:

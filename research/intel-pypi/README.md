@@ -335,7 +335,11 @@ $env:PYTHONPATH = (Get-Location).Path
 python research/intel-pypi/windows_replay.py dpctl-312 --out work/intel/windows --clang clang++ --dpcpp C:\tools\intel-llvm\bin\clang++.exe
 ```
 
-The workflow lists the available replay groups. Each group writes
+The workflow lists the available replay groups. The default selection also
+runs the dedicated oneDPL FPGA group with a SHA-256-pinned Windows DPC++
+nightly from 2024-02-15, using `-fintelfpga` and `-DONEDPL_FPGA_DEVICE=1`.
+Apply the regular `sycl-libraries` evidence before the targeted FPGA
+evidence. Each group writes
 `evidence.json` with complete and pending header entries, the compiler
 diagnostics, and hashes of the underlying receipts. The workflow publishes
 these machine results as artifacts. Apply actual evidence using

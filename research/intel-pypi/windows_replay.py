@@ -71,6 +71,25 @@ LIBFABRIC_UIO = (
     "a8d6ba33a88a025a045fed89ad71bbb1175c1938fee09ca99aba980dc1433fd6",
 )
 DPNP_TABLE = "dpnp/backend/include/dpnp_gen_1arg_1type_tbl.hpp"
+ONEDPL_FPGA_HEADER = "parallel_backend_sycl_fpga.h"
+DAAL_INTERNAL_HEADERS = {
+    "algorithms/algorithm_base_mode.h",
+    "algorithms/algorithm_base_mode_impl.h",
+    "algorithms/classifier/classifier_training_online.h",
+    "algorithms/linear_model/linear_model_training_online.h",
+    "algorithms/moments/low_order_moments_distributed.h",
+    "algorithms/regression/regression_training_online.h",
+    "data_management/data/factory.h",
+    "data_management/data_source/internal/csv_feature_utils.h",
+    "data_management/data_source/modifiers/csv/internal/engine.h",
+    "data_management/data_source/modifiers/internal/engine.h",
+    "data_management/features/identifiers.h",
+    "data_management/features/internal/helpers.h",
+    "data_management/features/internal/identifiers_impl.h",
+    "data_management/features/shortcuts.h",
+    "services/internal/dynamic_lib_helper.h",
+    "services/internal/status_to_error_id.h",
+}
 DLFCN = (
     "https://raw.githubusercontent.com/dlfcn-win32/dlfcn-win32/v1.4.2/src/dlfcn.h",
     "11ae64ee5746af8eb1872c292222f865d0ca25fff33868aacd6b5629c2c2b766",
@@ -282,8 +301,12 @@ def prelude(
         return ("kernels/elementwise_functions/common.hpp",)
     if project == "intel-numpy" and entry.endswith("/ufuncobject.h"):
         return ("numpy/ndarraytypes.h",)
-    if project == "daal-include" and phase == "cpu" and "umbrella" in str(previous):
-        return ("daal.h",)
+    if project == "daal-include" and phase == "cpu":
+        daal_header = entry.partition("/include/dal/")[2]
+        if daal_header == "data_management/data/arrow_numeric_table.h":
+            return ("arrow/api.h", "daal.h")
+        if daal_header in DAAL_INTERNAL_HEADERS or "umbrella" in str(previous):
+            return ("daal.h",)
     if project == "dpnp" and entry.endswith("_usmarray_api.h"):
         return ("dpctl_sycl_types.h",)
     if project == "dpnp" and entry.endswith("dpnp_iface_random.hpp"):
@@ -320,7 +343,11 @@ def replay_scope(
         raise ValueError(f"provide the compiler for {scope}")
     blocked = target["blocked_entries"]
     selected = set(blocked) | set(target["covered_entries"])
-    if args.group.endswith("-retry"):
+    if args.group == "onedpl-fpga-retry":
+        selected = {
+            entry for entry in selected if entry.endswith("/" + ONEDPL_FPGA_HEADER)
+        }
+    elif args.group.endswith("-retry"):
         selected &= set(row["changed_header_constraint_coverage"][scope]["pending"])
     plan = directory / "plan.jsonl"
     directory.mkdir(parents=True, exist_ok=True)
@@ -350,10 +377,6 @@ def replay_scope(
         context = prelude(
             row["project"], entry, blocked.get(entry), phase, table_prelude
         )
-        if args.group == "daal-retry" and "/include/dal/" in entry:
-            context = ("daal.h",)
-            if entry.endswith("/arrow_numeric_table.h"):
-                context = ("arrow/api.h", *context)
         groups[context].append(entry)
     options = list(dep_options)
     if args.group == "onedpl-fpga-retry":
