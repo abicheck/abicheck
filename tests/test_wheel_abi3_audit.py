@@ -240,7 +240,9 @@ def test_abi3_violation_gates_under_exports_contract(
     )
     report = json.loads(result.stdout)
     (violation,) = [
-        row for row in report["findings"] if row["kind"] == "python_stable_abi_violation"
+        row
+        for row in report["findings"]
+        if row["kind"] == "python_stable_abi_violation"
     ]
     assert violation["member"] == path
     assert violation["observed_value"] == ["PyType_GetName (added 3.11)"]
