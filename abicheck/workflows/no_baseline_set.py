@@ -22,9 +22,8 @@ ADR-065's one acquisition/selection model -- so this module invents none of
 that model, it composes it:
 
 * **Members** come from :func:`~abicheck.workflows.release_inputs.
-  resolve_release_side`, the one-sided resolver a two-sided release fan-out
-  now calls twice. The same operand therefore yields the same member set
-  whichever command reads it.
+  resolve_release_side`, shared with two-sided release comparison. An abi3
+  wheel audit uses archive-relative paths to retain each extension occurrence.
 * **Inventory evidence** is ADR-065 D2's rule, read through
   :func:`~abicheck.workflows.release_scope.release_inventory_evidence`: a
   directory proves nothing (``unproven``); a fully extracted archive is
@@ -32,8 +31,8 @@ that model, it composes it:
   asserted ``inventory_complete``.
 * **Each member** is audited by :func:`~abicheck.workflows.
   no_baseline_compare.audit_no_baseline_candidate` -- exactly the sequence a
-  scalar ``compare --no-baseline FILE`` runs, so a member's own report is
-  the scalar report of that file.
+  scalar ``compare --no-baseline FILE`` runs. An abi3 wheel also supplies
+  its declared floor to each extension.
 * **The acquisition record** (:func:`build_no_baseline_set_record`) is a
   one-sided sibling of ``release_plan.build_declared_selection_record``.
   OLD is *declared absent* on every member -- never ``not_supplied``, so the
@@ -85,6 +84,7 @@ __all__ = [
     "member_audit_inputs",
     "preview_no_baseline_set",
     "resolve_no_baseline_set_plan",
+    "resolve_wheel_abi3_floor",
     "run_no_baseline_set",
 ]
 
@@ -119,6 +119,7 @@ class NoBaselineSetPlan:
     unproduced: Mapping[str, str]
     warnings: tuple[str, ...] = ()
     temp_dirs: tuple[Path, ...] = ()
+    wheel_abi3_floor: tuple[int, int] | None = None
 
     @property
     def audit_keys(self) -> list[str]:
@@ -139,6 +140,38 @@ class NoBaselineSetPlan:
         return tuple(discover_include_roots(self.side.header_dir))
 
 
+def resolve_wheel_abi3_floor(
+    operand: Path, *, operand_kind: str, abi3_floor: str | None
+) -> tuple[int, int] | None:
+    """Resolve the requested floor and the (possibly older) wheel promise."""
+    from ..errors import ReleaseOperandUsageError
+    from ..extract.packages import WheelExtractor, detect_extractor
+    from ..extract.wheel_tags import parse_wheel_abi3_floor
+    from .compare.enrichment import parse_abi3_floor
+    from .run_input_errors import RunInputError
+
+    declared = (
+        parse_wheel_abi3_floor(operand.name) if operand_kind == "package" else None
+    )
+    if abi3_floor is None and declared is None:
+        return None
+    if operand_kind != "package" or not isinstance(
+        detect_extractor(operand), WheelExtractor
+    ):
+        if abi3_floor is not None:
+            raise ReleaseOperandUsageError(
+                "--abi3-floor with --no-baseline requires a wheel"
+            )
+        return None
+    try:
+        requested = parse_abi3_floor(abi3_floor)
+    except RunInputError as exc:
+        raise ReleaseOperandUsageError(str(exc)) from exc
+    if requested is None:
+        return declared
+    return requested if declared is None else min(requested, declared)
+
+
 def resolve_no_baseline_set_plan(
     operand: Path,
     *,
@@ -150,6 +183,7 @@ def resolve_no_baseline_set_plan(
     side_label: str = "new",
     headers: tuple[Path, ...] = (),
     includes: tuple[Path, ...] = (),
+    abi3_floor: str | None = None,
 ) -> NoBaselineSetPlan:
     """Resolve *operand* (a directory, package archive, or multi-artifact
     stored package) into a :class:`NoBaselineSetPlan`.
@@ -200,6 +234,9 @@ def resolve_no_baseline_set_plan(
             detect_extractor,
         )
 
+    wheel_abi3_floor = resolve_wheel_abi3_floor(
+        operand, operand_kind=operand_kind, abi3_floor=abi3_floor
+    )
     try:
         side = resolve_release_side(
             operand,
@@ -219,6 +256,7 @@ def resolve_no_baseline_set_plan(
             is_elf_shared_object=_is_elf_shared_object,
             variant=variant,
             make_temp_dir=_make_temp_dir,
+            wheel_audit=wheel_abi3_floor is not None,
         )
         complete = side.stored and stored_side_inventory_complete(
             operand, variant_id=variant
@@ -257,6 +295,7 @@ def resolve_no_baseline_set_plan(
             [f"Warning: {w}" for w in side.match_warnings] + side.symbols_conflicts
         ),
         temp_dirs=tuple(allocated),
+        wheel_abi3_floor=wheel_abi3_floor,
     )
 
 
@@ -369,6 +408,8 @@ def run_no_baseline_set(
     from ..errors import IncompatibleSnapshotSchemaError, UnsupportedArtifactError
 
     per_member = member_audit_inputs(plan, inputs)
+    if plan.wheel_abi3_floor is not None:
+        per_member = replace(per_member, wheel_abi3_floor=plan.wheel_abi3_floor)
     audits: list[MemberAudit] = []
     for key in plan.audit_keys:
         path = plan.side.members[key]
@@ -440,7 +481,9 @@ def build_no_baseline_set_record(
     for key in sorted(keys):
         present = key in members_map or key in plan.failed or key in plan.unproduced
         path = members_map.get(key)
-        display = path.name if path is not None else key
+        display = (
+            path.name if path is not None and plan.wheel_abi3_floor is None else key
+        )
         state: AcquisitionState
         if selection is not None and key not in declared:
             state, reason = (

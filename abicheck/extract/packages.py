@@ -45,7 +45,7 @@ import threading
 import time
 import uuid
 import zipfile
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any, Protocol, runtime_checkable
@@ -1516,16 +1516,15 @@ def package_component_inventory(
     libraries: Iterable[Path],
     *,
     container_complete: bool,
+    member_key: Callable[[Path], str] | None = None,
 ) -> PackageInventory:
     """ADR-065 S3: this package side's declared **component inventory**.
 
     *libraries* is what :func:`discover_shared_libraries` selected from
-    *extract_dir* under this run's own selection convention -- passed in
-    rather than rediscovered so the inventory can never disagree with the
-    map the comparison actually runs over. *container_complete* is
-    :attr:`ExtractResult.container_complete`: the extractor's statement that
-    *extract_dir* holds its whole container, which is the only thing that
-    makes this inventory a D2 completeness proof.
+    *extract_dir* under this run's own selection convention.
+    *container_complete* is the extractor's completeness claim.
+    *member_key* defaults to the release comparison's canonical library key.
+    For a wheel audit, it preserves each member's path inside the archive.
 
     :attr:`~abicheck.model.package_inventory.PackageInventory.unproduced` is
     the state ADR-065 S2 reserved and left without a producer
@@ -1545,11 +1544,12 @@ def package_component_inventory(
     )
 
     libraries = list(libraries)
+    key_for = member_key or _canonical_library_key
     selected = set(libraries)
     components: list[PackageComponent] = []
     seen: set[str] = set()
     for path in sorted(libraries, key=lambda p: (p.name, str(p))):
-        key = _canonical_library_key(path)
+        key = key_for(path)
         if key in seen:
             continue
         seen.add(key)
@@ -1569,7 +1569,7 @@ def package_component_inventory(
             fp = Path(dirpath) / fn
             if fp in selected:
                 continue
-            key = _canonical_library_key(fp)
+            key = key_for(fp)
             if key in seen or key in unproduced:
                 continue
             try:
