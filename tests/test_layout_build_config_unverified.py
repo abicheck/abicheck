@@ -20,8 +20,12 @@ from abicheck.compare.layout_build_config import build_config_sensitive_changes
 from abicheck.model import AbiSnapshot
 from abicheck.model.dwarf_facts import DwarfMetadata
 from abicheck.model.entities import EnumMember, EnumType, RecordType, TypeField
+from abiforge.model.config import Toolchain
 
 _K = ChangeKind.LAYOUT_BUILD_CONFIG_UNVERIFIED
+# These tests evaluate a synthetic Linux layout cell. On macOS, a driver
+# named gcc can report Apple Clang even though this cell models GCC.
+_LINUX_GCC = Toolchain("gcc", 15, "gcc", "g++")
 
 # (name, C type, size bytes, align bytes)
 _SCALARS = [
@@ -239,11 +243,10 @@ def test_abiforge_owes_reduced_assurance_only_at_stripped_headers(
     from abiforge.model.expect import LAYOUT_CONFIG_SIGNAL
     from abiforge.model.seeds import SEED_BY_NAME
     from abiforge.operators import OP_BY_NAME
-    from abiforge.run.harness import label_toolchain
 
     op = OP_BY_NAME[op_name]
     base = replace(
-        default_config(SEED_BY_NAME[seed_name].lang, label_toolchain("gcc")),
+        default_config(SEED_BY_NAME[seed_name].lang, _LINUX_GCC),
         platform=("linux", "elf"),
     )
     flagged = replace(base, flags=Flags(**flags), evidence="headers")
@@ -288,11 +291,10 @@ def test_adr095_d5_unrecorded_flag_admits_the_default_layout_break(
 
     from abiforge.model.config import STANDARD_BY_NAME, Flags, default_config
     from abiforge.operators import OP_BY_NAME
-    from abiforge.run.harness import label_toolchain
 
     op = OP_BY_NAME[op_name]
     base = replace(
-        default_config(lang, label_toolchain("gcc")),
+        default_config(lang, _LINUX_GCC),
         std=STANDARD_BY_NAME[std],
         platform=("linux", "elf"),
         evidence="headers",

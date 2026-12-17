@@ -1,0 +1,32 @@
+{
+  "numpy": {
+    "filename": "numpy-1.21.6-cp37-cp37m-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/97/9f/da37cc4a188a1d5d203d65ab28d6504e17594b5342e0c1dc5610ee6f4535/numpy-1.21.6-cp37-cp37m-win_amd64.whl",
+    "sha256": "bcb238c9c96c00d3085b264e5c1a1207672577b93fa666c3b14a45240b14123a"
+  },
+  "mkl-include": {
+    "filename": "mkl_include-2024.2.2-py2.py3-none-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/75/67/d5ed174eba3ebb75e4d0a71ca1d6c225d22b9c50897c1f0f981108bc4681/mkl_include-2024.2.2-py2.py3-none-win_amd64.whl",
+    "sha256": "e52b9716cd876d49d38ae76e234eed0982d1b7dfeca10d21089003a8678e0fab"
+  },
+  "impi-devel": {
+    "filename": "impi_devel-2021.19.3-py2.py3-none-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/b4/8e/326cb59c5e8de2ebfb1f3f0f7c6824cfb6e8739ae0652bc54f08261bd88a/impi_devel-2021.19.3-py2.py3-none-win_amd64.whl",
+    "sha256": "271aa3d94552643a2661da5fcd86837cb9cc745733f3362f80245c3c9404772c"
+  },
+  "pybind11-2.13.6": {
+    "filename": "pybind11-2.13.6-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/13/2f/0f24b288e2ce56f51c920137620b4434a38fd80583dbbe24fc2a1656c388/pybind11-2.13.6-py3-none-any.whl",
+    "sha256": "237c41e29157b962835d356b370ededd57594a26d5894a795960f0047cb5caf5"
+  },
+  "pybind11-3.0.2": {
+    "filename": "pybind11-3.0.2-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/88/c5/e98d9c51f3d5300d5e40ad9037dd6b3b60736fd02ab68dcc98c96be7592d/pybind11-3.0.2-py3-none-any.whl",
+    "sha256": "f8a6500548919cc33bcd220d5f984688326f574fa97f1107f2f4fdb4c6fb019f"
+  },
+  "pyarrow": {
+    "filename": "pyarrow-19.0.1-cp312-cp312-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/16/33/2a67c0f783251106aeeee516f4806161e7b481f7d744d0d643d2f30230a5/pyarrow-19.0.1-cp312-cp312-win_amd64.whl",
+    "sha256": "5bd1618ae5e5476b7654c7b55a6364ae87686d4724538c24185bbb2952679960"
+  }
+}

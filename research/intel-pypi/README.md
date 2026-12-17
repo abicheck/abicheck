@@ -48,10 +48,10 @@ SYCL pair requires accounting for both frontends.
 
 | Outcome for changed-header pairs | Pairs |
 | --- | ---: |
-| Complete compiler AST scope | 79 |
+| Complete compiler AST scope | 111 |
 | Exact preprocessed input equivalence in the recorded configuration | 5 |
 | Complete AST scope with a reconstructed include layout | 2 |
-| Diagnosed external dependency blocks the required scope | 34 |
+| Diagnosed external dependency blocks the required scope | 2 |
 | Total | 120 |
 
 The other 467 pairs comprise 429 without header members and 38 with
@@ -317,6 +317,69 @@ assertion in the generic `make_communicator<Backend>(std::int64_t)`
 overload. The predicate `!std::is_same_v<Backend, Backend>` rejects
 instantiation of that generic definition. The ordinary and data-parallel
 preprocessor configurations can expose different overloads.
+
+### Native Windows replay
+
+The Windows replay uses the installed Visual Studio x64 toolset and Windows
+SDK on a Windows runner. For SYCL it uses the upstream Intel LLVM
+7.2.0 Windows release archive, pinned by its SHA-256 in the workflow, and
+runs host and device captures separately. The native Clang driver handles
+the CPU C11, C++17 and C++20 scopes. The workflow records the installed
+toolset, SDK version, compiler version, and dependency-wheel hashes.
+
+From an x64 Visual Studio developer shell, install abicheck and run the
+following command with the DPC++ binary from that pinned archive.
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
+python research/intel-pypi/windows_replay.py dpctl-312 --out work/intel/windows --clang clang++ --dpcpp C:\tools\intel-llvm\bin\clang++.exe
+```
+
+The workflow lists the available replay groups. The native runs completed
+32 of the 34 previously blocked pairs. The default selection also runs
+the dedicated oneDPL FPGA group with a SHA-256-pinned Windows DPC++ nightly
+from 2024-02-15, using `-fintelfpga` and `-DONEDPL_FPGA_DEVICE=1`.
+That run fills the final FPGA header scope for oneDPL 2022.13.0 to
+2022.14.0, bringing both the host and device AST counts to 51 of 51.
+Apply the regular `sycl-libraries` evidence before the targeted FPGA
+evidence. Each group writes
+`evidence.json` with complete and pending header entries, the compiler
+diagnostics, and hashes of the underlying receipts. The workflow publishes
+these machine results as artifacts. Apply the artifact with
+`python research/intel-pypi/apply_windows_replay.py path/to/evidence.json`
+and use `--workflow-job` to record the job URL alongside the artifact
+digest. Check the updated ledger with the summary command. The previous
+Windows blocker scopes remain in the ledger as the input to future
+replays.
+
+The modified-libfabric Windows wheels omit `sys/uio.h`. The replay supplies
+the upstream OFIWG Windows header pinned in the driver. This header has
+the same content in upstream libfabric 2.6.0 and 2.7.0. The replay checks
+`rdma/fabric.h` in C11 and C++20 using that include.
+
+The DPNP 0.18.1 generator table requires the macro that its shipped
+`dpnp_iface.hpp` defines immediately before including the table. The
+driver copies that exact definition into a generated preinclude and
+records the digests of its source and the preinclude. The driver keeps
+the oneTBB module interface as its own translation unit so `module;`
+stays at the start.
+
+The oneDAL replays capture 321 changed headers with Clang C++20 and
+40 changed oneAPI headers in each DPC++ frontend. The follow-up captures
+use `daal.h` for legacy internal declarations, Apache Arrow 19.0.1 for
+the Arrow numeric table, and the dlfcn-win32 1.4.2 header with Intel MPI
+for the communicator declarations. The communicator's
+`dlopen("libmpi.so", ...)` call falls outside the compile-time scope.
+
+The Windows Intel NumPy 1.14.3 wheels for CPython 2.7 and 3.6 omit their
+generated `numpyconfig.h` and `_numpyconfig.h`. With MSVC and the Windows
+SDK available, Clang captures four of thirteen changed C/C++ entries per
+tag in each language mode and diagnoses missing `numpyconfig.h` for the
+other nine.
+The public NumPy wheel and Anaconda's MKL-enabled NumPy 1.14.3 builds
+come from different builds. The Anaconda packages also contain different
+`npy_common.h` and `multiarray` extension files. The replay leaves those
+entries blocked on the original Intel Windows configuration.
 
 ### Constraint census across wheel pairs
 

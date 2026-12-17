@@ -10,10 +10,12 @@ patched on the module that asks for it.
 
 from __future__ import annotations
 
-from pathlib import Path
+import subprocess
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
+from abicheck import deadline
 from abicheck.errors import AstContextMissingError, SnapshotError
 from abicheck.extract import compiler_driver as driver, dpcpp_jobs
 from abicheck.extract.compiler_driver import (
@@ -449,32 +451,80 @@ def test_legacy_dpcpp_replays_device_footer_before_host_ast(
         )
     monkeypatch.setattr(dpcpp_jobs, "_driver_jobs", lambda _: jobs)
 
+    # The simulated driver printed POSIX paths. Replaying preserves its
+    # separator before the filename even when the scratch path is on Windows.
+    relocated_footer = f"{tmp_path}/tu-footer.h"
+    relocated_header = f"{tmp_path}/tu-header.h"
+    relocated_host = f"{tmp_path}/tu-host.cpp"
     assert _probe_sycl_job_plan(compiler, "legacy")
     device_replay = dpcpp_jobs.sycl_context_replay_jobs([], tmp_path, "device")
     assert device_replay is not None
     assert len(device_replay) == 1
     assert "-ast-dump=json" in device_replay[0]
     assert "-fsycl-is-device" in device_replay[0]
-    assert f"-fsycl-int-footer={tmp_path / 'tu-footer.h'}" in device_replay[0]
+    assert f"-fsycl-int-footer={relocated_footer}" in device_replay[0]
     replay = dpcpp_jobs.sycl_context_replay_jobs([], tmp_path, "host")
     assert replay is not None
     producer, *scans, assembler, frontend = replay
     if plan == "dependencies":
         (scan,) = scans
         assert "-Eonly" in scan and "-ast-dump=json" not in scan
-        assert str(tmp_path / "tu-header.h") in scan
+        assert relocated_header in scan
         assert "/project/tu.d" in scan
     else:
         assert not scans
     assert "-ast-dump=json" not in producer
-    assert f"-fsycl-int-footer={tmp_path / 'tu-footer.h'}" in producer
+    assert f"-fsycl-int-footer={relocated_footer}" in producer
     assert assembler[2:5] == [
-        f"--append={tmp_path / 'tu-footer.h'}",
+        f"--append={relocated_footer}",
         f"--orig-filename={source}",
-        f"--output={tmp_path / 'tu-host.cpp'}",
+        f"--output={relocated_host}",
     ]
-    assert frontend[-2:] == ["-ast-dump=json", str(tmp_path / "tu-host.cpp")]
+    assert frontend[-2:] == ["-ast-dump=json", relocated_host]
 
     append[2] = "--append=/unrelated/footer.h"
     assert not _probe_sycl_job_plan(compiler, "unrelated")
     assert dpcpp_jobs.sycl_context_replay_jobs([], tmp_path, "host") is None
+
+
+@pytest.mark.parametrize(
+    ("original", "same_source"),
+    [
+        (r"D:/work/tu.cpp", True),
+        (r"D:\\work\\tu.cpp", True),
+        (r"D:/other/tu.cpp", False),
+    ],
+)
+def test_windows_dpcpp_replays_clang_printed_paths(
+    monkeypatch: pytest.MonkeyPatch, original: str, same_source: bool
+) -> None:
+    # The legacy FPGA driver prints a Windows source path with doubled
+    # backslashes and may pass its slash-normalized spelling to append-file.
+    plan = rf"""
+ "D:\\DPC++ Tools\\clang++.exe" "-cc1" "-fsycl-is-device" "-ast-dump=json" "-fsycl-int-footer=C:\\Temp\\footer.h" "D:\\work\\tu.cpp"
+ "D:\\DPC++ Tools\\append-file" "D:\\work\\tu.cpp" "--append=C:\\Temp\\footer.h" "--orig-filename={original}" "--output=C:\\Temp\\host.cpp" "--use-include"
+ "D:\\DPC++ Tools\\clang++.exe" "-cc1" "-fsycl-is-host" "-ast-dump=json" "-DPRICE=\$1" "C:\\Temp\\host.cpp"
+"""
+    monkeypatch.setattr(dpcpp_jobs, "Path", PureWindowsPath)
+    monkeypatch.setattr(
+        deadline,
+        "run_bounded",
+        lambda argv, **_: subprocess.CompletedProcess(argv, 0, "", plan),
+    )
+    cmd = [r"D:\DPC++ Tools\clang++.exe", "--offload-host-only"]
+    replay = dpcpp_jobs.sycl_context_replay_jobs(
+        cmd, PureWindowsPath(r"D:\scratch"), "host"
+    )
+    if not same_source:
+        assert replay is None
+        return
+    assert replay is not None
+    device, append, host = replay
+    assert "-ast-dump=json" not in device
+    assert device[-2:] == [r"-fsycl-int-footer=D:\scratch\footer.h", r"D:\work\tu.cpp"]
+    assert append[:3] == [
+        r"D:\DPC++ Tools\append-file",
+        r"D:\work\tu.cpp",
+        r"--append=D:\scratch\footer.h",
+    ]
+    assert host[-3:] == ["-ast-dump=json", "-DPRICE=$1", r"D:\scratch\host.cpp"]

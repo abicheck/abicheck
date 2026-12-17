@@ -138,8 +138,13 @@ def _driver_jobs(cmd: list[str], *, cwd: str | None = None) -> list[list[str]] |
                 if _driver_sycl_pair(frontends):
                     return ordinary
         return []
+    # Clang's printArg escapes quotes, backslashes and dollars on every OS.
+    # POSIX tokenization decodes the first two inside the printed quotes.
     return [
-        split_command_line(line)
+        [
+            argument.replace(r"\$", "$")
+            for argument in split_command_line(line, cl_style=False)
+        ]
         for line in proc.stderr.splitlines()
         if line.startswith(' "')
     ]
@@ -182,7 +187,8 @@ def _legacy_integration_jobs(jobs: list[list[str]]) -> tuple[list[str], ...]:
         or Path(append[0]).stem != "append-file"
         or Path(append[0]).parent != Path(device[0]).parent
         or not append[2].startswith("--append=")
-        or append[3] != f"--orig-filename={append[1]}"
+        or not append[3].startswith("--orig-filename=")
+        or Path(append[3].removeprefix("--orig-filename=")) != Path(append[1])
         or not append[4].startswith("--output=")
         or append[5] != "--use-include"
         or device[-1] != append[1]
