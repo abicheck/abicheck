@@ -20,6 +20,18 @@ from .bug_class_schema import BugClass
 
 ABIFORGE_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
+        id="abiforge.import_oracle_loader_diagnostic",
+        invariant=(
+            "The wheel import oracle recognizes the expected missing symbol in "
+            "both glibc and musl diagnostics and rejects similarly named "
+            "symbols and unrelated import failures."
+        ),
+        # The original campaign PR and the review that reported the musl mismatch.
+        fixed_by=(2345,),
+        seed_tests=("tests/test_abiforge_abi3_wheels.py",),
+        axes={"diagnostic": ("glibc", "musl", "near-match", "unrelated")},
+    ),
+    BugClass(
         id="abiforge.expectation.observed_only_where_recorded",
         invariant=(
             "An edit's expected ground truth claims only what the configuration "
