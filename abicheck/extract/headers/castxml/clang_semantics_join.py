@@ -620,8 +620,8 @@ def join_clang_semantics(
     except (SnapshotError, OSError) as exc:
         log.warning(
             "clang could not parse the header(s) for noexcept specifications, "
-            "C++20 constraints and template-parameter defaults (%s); castxml "
-            "records none of them, so they are reported as not observed",
+            "C++20 constraints and template-parameter defaults (%s). "
+            "Only facts available from the CastXML output can be reported",
             exc,
         )
         cache_dep_manifest.note_uncacheable()

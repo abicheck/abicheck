@@ -8,6 +8,11 @@ from collections import defaultdict
 from ..detector_registry import registry
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.concept_constraint import (
+    STRUCTURAL_GUIDE_CONSTRAINT,
+    WRITTEN_GUIDE_CONSTRAINT,
+    mixed_guide_constraints,
+)
 from ..model.snapshot import AbiSnapshot
 
 # Generation 142 stored signatures without explicitness or constraints.
@@ -19,6 +24,28 @@ def _group(guides: dict[str, str], *, qualified: bool) -> dict[str, list[str]]:
     for signature, subject in guides.items():
         grouped[subject].add(signature if qualified else signature.partition("\n")[0])
     return {subject: sorted(signatures) for subject, signatures in grouped.items()}
+
+
+def _same_guides(before: list[str], after: list[str]) -> bool:
+    """Compare structural and written constraints at their common precision."""
+    if before == after:
+        return True
+    # The signature and evaluated explicitness are still comparable. The
+    # structural AST key and the printed expression cannot establish an edit.
+    mixed = {guide for guide, _, _ in mixed_guide_constraints(before, after)}
+
+    def project(signatures: list[str]) -> list[str]:
+        projected = []
+        for guide in signatures:
+            base = guide.partition(STRUCTURAL_GUIDE_CONSTRAINT)[0].partition(
+                WRITTEN_GUIDE_CONSTRAINT
+            )[0]
+            projected.append(
+                base + "\n  constrained" if base in mixed and base != guide else guide
+            )
+        return sorted(projected)
+
+    return bool(mixed) and project(before) == project(after)
 
 
 @registry.detector("deduction_guides")
@@ -41,5 +68,5 @@ def diff_deduction_guides(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             new_value="; ".join(after.get(subject, [])) or None,
         )
         for subject in sorted(before.keys() | after.keys())
-        if before.get(subject) != after.get(subject)
+        if not _same_guides(before.get(subject, []), after.get(subject, []))
     ]

@@ -10,6 +10,7 @@ from ....model.vocabulary import ScopeOrigin
 from ...declaration_provenance import classify_origin
 from .context import CastxmlParserContext
 from .location import qualified_name, source_location
+from .source_contracts import written_constraint_spelling
 
 NATIVE_TEMPLATE_EVIDENCE = "abicheck-native-template-evidence"
 
@@ -44,6 +45,11 @@ def deduction_guide_entries(
             p.get("name", "") for p in guide.findall("TemplateParameter")
         )
         signature = canonicalize_type_param_references(spelling, parameters)
+        if guide.get("explicit") == "1":
+            signature += "\n  explicit"
+        constraints = written_constraint_spelling(ctx, guide, parameters)
+        if constraints != "[]":
+            signature += "\n  written constraints " + constraints
         entries.append((f"{subject}: {signature}", subject, location.rsplit(":", 1)[0]))
     return entries
 

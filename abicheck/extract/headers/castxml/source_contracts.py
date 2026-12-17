@@ -207,7 +207,7 @@ def printed_constraints(ctx: CastxmlParserContext) -> dict[str, str] | None:
                     )
                 )
         for node, key, parameters in candidates:
-            value = _constraint_spelling(ctx, node, parameters)
+            value = written_constraint_spelling(ctx, node, parameters)
             if result.setdefault(key, value) != value:
                 ambiguous.add(key)
     return {
@@ -216,7 +216,7 @@ def printed_constraints(ctx: CastxmlParserContext) -> dict[str, str] | None:
     }
 
 
-def _constraint_spelling(
+def written_constraint_spelling(
     ctx: CastxmlParserContext, node: Element, params: tuple[str, ...]
 ) -> str:
     clauses: list[tuple[str, str]] = []

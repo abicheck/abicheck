@@ -68,7 +68,8 @@ LEADING_ROWS: tuple[FactRow, ...] = (
             "a header that spells `noexcept`/`throw`/`nothrow` is `None` (not "
             "observed): the detector declines it and the assurance rollup names "
             "the dimension. C++20 concept/constraint tables "
-            "(`AbiSnapshot.cxx_concept_constraints`) come from the same join."
+            "(`AbiSnapshot.cxx_concept_constraints`) use the join when available "
+            "and written XML constraints otherwise on newer CastXML builds."
         ),
     ),
     FactRow(

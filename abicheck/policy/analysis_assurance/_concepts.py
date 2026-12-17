@@ -32,7 +32,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ...model.concept_constraint import ASSERTION_INVENTORY, split_table_key
+from ...model.concept_constraint import (
+    ASSERTION_INVENTORY,
+    mixed_guide_constraints,
+    split_table_key,
+)
 
 if TYPE_CHECKING:
     from ...model import AbiSnapshot
@@ -47,6 +51,25 @@ __all__ = [
 CONCEPT_GAP_DIMENSION = (
     "C++20 concepts and requires-clauses (not modelled by header backends)"
 )
+DEDUCTION_GUIDE_CONSTRAINT_DIMENSION = "Deduction guide constraints"
+
+
+def deduction_guide_constraint_findings(
+    old: AbiSnapshot | None, new: AbiSnapshot
+) -> list[UnobservedFinding]:
+    if old is None:
+        return []
+    return [
+        UnobservedFinding(
+            DEDUCTION_GUIDE_CONSTRAINT_DIMENSION,
+            "old",
+            f"{DEDUCTION_GUIDE_CONSTRAINT_DIMENSION} for {guide} were not compared "
+            f"because their representations differ (old {before}, new {after}).",
+        )
+        for guide, before, after in mixed_guide_constraints(
+            old.cxx_deduction_guides or {}, new.cxx_deduction_guides or {}
+        )
+    ]
 
 
 def _sides(

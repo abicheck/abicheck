@@ -1,13 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""``noexcept`` and C++20 constraint edits read the same on both header backends.
+"""``noexcept`` and C++20 constraint edits through the header backends.
 
-castxml writes neither a ``noexcept`` specification nor an uninstantiated
-template, so its header lane read both edits ``NO_CHANGE`` -- a false clean
-next to clang, which reads both (edit-corpus ``method_noexcept_add`` and
-``concept_constraint_added``). castxml now reads them from the clang AST of
-the same header (``extract/headers/castxml/clang_semantics_join.py``), and
-when that join cannot run the facts are reported as not observed (assurance
-``partial``), never as unchanged.
+CastXML can supply written constraints in its XML. Older CastXML versions
+use the Clang AST join for constraints. Without either observation the
+comparison reports partial assurance for the missing facts.
 
 Oracle: the C++ compiler, not abicheck. Each shape carries a consumer
 translation unit written against the *old* header (an overrider of every
@@ -462,26 +458,33 @@ def _no_clang(*_a: object, **_k: object) -> object:
     [s for s in _SHAPES if s.kinds],
     ids=lambda s: s.name,
 )
-def test_castxml_without_its_clang_join_reports_the_fact_unobserved(
+def test_castxml_without_its_clang_join_reports_available_evidence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shape: Shape
 ) -> None:
-    """Weaker evidence narrows the conclusion: no clang for the join means the
-    specification or constraint is *not observed* -- a declined comparison
-    and a ``partial`` rollup naming the dimension -- never a clean pass."""
+    """Use the native constraint inventory or report the evidence gap."""
     import abicheck.extract.headers.castxml.clang_semantics_join as join
+    from abicheck.extract.headers.castxml.probe import castxml_source_options
 
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     monkeypatch.setattr(join, "clang_header_dump", _no_clang)
-    result, _old_h, _new_h = _compare(tmp_path, shape, "castxml")
+    result, old_h, new_h = _compare(tmp_path, shape, "castxml")
     assurance = result.analysis_assurance  # type: ignore[attr-defined]
-    assert assurance.status != "complete"
-    dimension = (
-        CONCEPT_GAP_DIMENSION
-        if "CONCEPT_TIGHTENED" in shape.kinds
-        else NOEXCEPT_GAP_DIMENSION
-    )
-    assert [n for n in assurance.notes if n.startswith(dimension)], assurance.notes
+    constrained = "CONCEPT_TIGHTENED" in shape.kinds
     kinds = {c.kind.name for c in result.changes}  # type: ignore[attr-defined]
+    if constrained and "--castxml-source-contracts=1" in castxml_source_options(
+        shutil.which("castxml") or "castxml"
+    ):
+        assert _consumer_compiles(old_h, shape.consumer, tmp_path / "old")
+        assert not _consumer_compiles(new_h, shape.consumer, tmp_path / "new")
+        assert "CONCEPT_TIGHTENED" in kinds
+        assert "CONCEPT_CONSTRAINT_CHANGED" not in kinds
+        assert result.verdict.name in ("API_BREAK", "BREAKING")  # type: ignore[attr-defined]
+        assert not [n for n in assurance.notes if n.startswith(CONCEPT_GAP_DIMENSION)]
+        return
+
+    assert assurance.status != "complete"
+    dimension = CONCEPT_GAP_DIMENSION if constrained else NOEXCEPT_GAP_DIMENSION
+    assert [n for n in assurance.notes if n.startswith(dimension)], assurance.notes
     assert not (kinds & {"FUNC_NOEXCEPT_REMOVED", "FUNC_NOEXCEPT_ADDED"} - shape.kinds)
 
 

@@ -45,7 +45,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ._concepts import CONCEPT_GAP_DIMENSION, concept_constraint_findings
+from ._concepts import (
+    CONCEPT_GAP_DIMENSION,
+    DEDUCTION_GUIDE_CONSTRAINT_DIMENSION,
+    concept_constraint_findings,
+    deduction_guide_constraint_findings,
+)
 from ._constexpr import CONSTEXPR_DIMENSION, constexpr_findings
 from ._depth_projection import (
     DEPTH_PROJECTION_DIMENSION,
@@ -120,6 +125,12 @@ UNOBSERVED_DIMENSIONS: tuple[UnobservedDimension, ...] = (
         CONCEPT_GAP_DIMENSION,
         f"{_PKG}._concepts",
         concept_constraint_findings,
+        coverage_warning=True,
+    ),
+    UnobservedDimension(
+        DEDUCTION_GUIDE_CONSTRAINT_DIMENSION,
+        f"{_PKG}._concepts",
+        deduction_guide_constraint_findings,
         coverage_warning=True,
     ),
     UnobservedDimension(
