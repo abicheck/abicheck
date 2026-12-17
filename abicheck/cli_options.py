@@ -955,10 +955,10 @@ def abi3_option(func: F) -> F:
         "`3.9`. Classifies the module's imported CPython C-API against the "
         "stable ABI and flags private/unstable imports and stable symbols "
         "newer than the floor as `python_stable_abi_violation` (advisory; "
-        "gate it through --policy/.abicheck.yml policy.overrides). Requires "
-        "the candidate to be a CPython extension module -- anything else is "
-        "an evidence-contract error (exit 7). Overrides .abicheck.yml's "
-        "python.abi3_floor for this run.",
+        "gate it through --policy/.abicheck.yml policy.overrides). With "
+        "--no-baseline, audits a wheel against the lower of this floor and "
+        "any cpXY-abi3 floor it advertises. With two operands, requires a "
+        "CPython extension (exit 7 otherwise) and overrides python.abi3_floor.",
     )(func)
     return func
 

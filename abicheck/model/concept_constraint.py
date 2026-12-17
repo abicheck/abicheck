@@ -35,7 +35,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from .change_catalog.kinds import ChangeKind
 
@@ -92,6 +92,33 @@ _DEPENDENT_ATOM_PREFIX = "dependent-ref:"
 
 
 NATIVE_TEXT_CONSTRAINTS = "castxml:written-constraints"
+
+STRUCTURAL_GUIDE_CONSTRAINT = "\n  constrained "
+WRITTEN_GUIDE_CONSTRAINT = "\n  written constraints "
+
+
+def mixed_guide_constraints(
+    before: Collection[str], after: Collection[str]
+) -> list[tuple[str, str, str]]:
+    """Guide signatures paired across incompatible constraint encodings."""
+
+    def inventory(guides: Iterable[str], marker: str) -> set[str]:
+        return {guide.partition(marker)[0] for guide in guides if marker in guide}
+
+    old_structural = inventory(before, STRUCTURAL_GUIDE_CONSTRAINT)
+    old_written = inventory(before, WRITTEN_GUIDE_CONSTRAINT)
+    new_structural = inventory(after, STRUCTURAL_GUIDE_CONSTRAINT)
+    new_written = inventory(after, WRITTEN_GUIDE_CONSTRAINT)
+    return sorted(
+        [
+            (guide, "structural AST", "XML text")
+            for guide in old_structural & new_written
+        ]
+        + [
+            (guide, "XML text", "structural AST")
+            for guide in old_written & new_structural
+        ]
+    )
 
 
 def split_table_key(key: str) -> tuple[str | None, str]:

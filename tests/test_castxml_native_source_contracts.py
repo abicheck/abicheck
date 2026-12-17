@@ -251,6 +251,15 @@ def test_written_constraints_do_not_compare_with_structural_fallback(
     assert diff_concept_constraint_tables(before, before) == []
 
 
+@pytest.mark.parametrize("value", ["[", "{}", "[null]", '[["trailing",""]]'])
+def test_invalid_written_constraint_cannot_establish_tightening(value: str) -> None:
+    old = {NATIVE_TEXT_CONSTRAINTS: "1", "template Box": "[]"}
+    new = {**old, "template Box": value}
+    assert [
+        change.kind.value for change in diff_concept_constraint_tables(old, new)
+    ] == ["concept_constraint_changed"]
+
+
 def test_adjusted_parameter_uses_abi_type_and_preserves_spelling(
     tmp_path: Path,
 ) -> None:

@@ -1335,12 +1335,9 @@ outputs:
       (this run's evidence contract could not be satisfied
       -- so no comparison could run at all: a pinned --depth/--source-method
       whose required source evidence was never collected. Two-sided shape
-      only for the --abi3-floor-targeting-an-unrecognisable-binary cause --
-      no_baseline_rulings.py explicitly rejects --abi3-floor on the audit-only
-      shape as an unsupported option (a usage error, exit 64) rather than
-      reaching this verdict, since stable-ABI auditing is candidate-side
-      and not yet wired to the no-baseline path -- see the command's own
-      error message for which cause applied on the two-sided shape. Like
+      only for the --abi3-floor-targeting-an-unrecognisable-binary cause.
+      The Action's audit-only shape takes a single artifact. To use
+      --abi3-floor on a wheel without a baseline, run the CLI directly. Like
       NOT_COMPARABLE, this fails the step unconditionally and is
       distinct from ERROR, which covers a genuine CLI/config error.
       The --depth/--source-method cause is reachable on the audit-only
@@ -1429,11 +1426,10 @@ outputs:
       the underlying precondition checks run regardless of whether a
       baseline comparison follows. The other two-sided-shape cause,
       --abi3-floor targeting a binary that isn't a recognisable CPython
-      extension module, does NOT reach exit 7 on the audit-only shape --
-      --abi3-floor is rejected there upstream as an unsupported option (exit 64
-      usage error), since stable-ABI auditing isn't wired to the
-      no-baseline path yet -- see the verdict output's own description
-      above). 5 (budget overflow) applies to both shapes: the
+      extension module, applies only to two-sided comparison.
+      A wheel audit with --no-baseline and --abi3-floor is available
+      through the standalone CLI).
+      5 (budget overflow) applies to both shapes: the
       two-sided shape's budget input, else the 2h default; the audit-only
       shape rejects the budget input (per its own description) and runs
       under the 2h default.

@@ -75,6 +75,7 @@ from abicheck.model.knowledge.rules import load_pack
 from abicheck.policy.knowledge_hazards import hazard_findings
 
 from ..checker import compare as _diff_pair
+from ..errors import UnsupportedArtifactError
 from ..extract.header_export_binding import bind_pe_header_operand
 from ..model.scope_acquisition import (
     AcquisitionState,
@@ -421,6 +422,7 @@ def run_no_baseline_compare(
     depth: str | None = None,
     candidate_is_live: bool = True,
     env_matrix: EnvironmentMatrix | None = None,
+    wheel_abi3_floor: tuple[int, int] | None = None,
 ) -> NoBaselineCompareResult:
     """Audit *new* alone via a self-diff (see module docstring for why this
     is exact, not an approximation) and pair it with OLD's
@@ -479,10 +481,14 @@ def run_no_baseline_compare(
     """
     import dataclasses as _dataclasses
 
+    from . import abi3_audit
     from .comparison_input_receipt import env_matrix_content_digest
     from .env_matrix_audit import fold as _fold_env_matrix
 
     extra_changes = _fold_env_matrix(None, new, env_matrix)
+    extra_changes, abi3_failure = abi3_audit.fold(extra_changes, new, wheel_abi3_floor)
+    if abi3_failure is not None:
+        raise UnsupportedArtifactError(abi3_failure)
     # ADR-098 slice 5: witnessed build-option hazards in this one build, as
     # candidate-side RISK findings ahead of classification and policy.
     hazards = hazard_findings(load_pack(), new)
@@ -587,6 +593,7 @@ class NoBaselineAuditInputs:
     contract_evaluation: bool = True
     contract_mode: str | None = None
     env_matrix: EnvironmentMatrix | None = None
+    wheel_abi3_floor: tuple[int, int] | None = None
 
 
 def audit_no_baseline_candidate(
@@ -649,4 +656,10 @@ def audit_no_baseline_candidate(
             candidate, sources=inputs.sources, build_info=inputs.build_info
         ),
         env_matrix=inputs.env_matrix,
+        wheel_abi3_floor=(
+            inputs.wheel_abi3_floor
+            if snapshot.python_ext is not None
+            or candidate.name.lower().endswith((".abi3.so", ".pyd"))
+            else None
+        ),
     )

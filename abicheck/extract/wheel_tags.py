@@ -38,11 +38,14 @@ import re
 import zipfile
 from pathlib import Path
 
+from packaging.utils import InvalidWheelFilename, parse_wheel_filename
+
 __all__ = [
     "parse_macos_deployment_target_floor",
     "parse_manylinux_glibc_floor",
     "parse_musllinux_floor",
     "parse_numpy_requirement_from_metadata",
+    "parse_wheel_abi3_floor",
     "parse_wheel_architecture_claim",
     "parse_wheel_numpy_requirement",
 ]
@@ -205,6 +208,20 @@ def parse_macos_deployment_target_floor(name: str) -> str | None:
 
 #: Matches a PEP 425 Python tag: an implementation abbreviation (``cp`` CPython, ``pp`` PyPy, ``py`` generic, ``ip`` IronPython, ``jy`` Jython) followed by a single-digit major version and one-or-more-digit minor version run together, e.g. ``cp311`` -> major ``3``, minor ``11``. A bare implementation with no minor digits (``py3``) is intentionally unmatched — it doesn't pin a specific minor version, so there's nothing useful to derive.
 _WHEEL_PYTHON_TAG_RE = re.compile(r"^(?:cp|pp|py|ip|jy)(\d)(\d+)$")
+
+
+def parse_wheel_abi3_floor(filename: str) -> tuple[int, int] | None:
+    """Return the oldest CPython minor advertised by the filename's abi3 tags."""
+    try:
+        *_, tags = parse_wheel_filename(filename)
+    except InvalidWheelFilename:
+        return None
+    floors = (
+        (3, int(match[1]))
+        for tag in tags
+        if tag.abi == "abi3" and (match := re.fullmatch(r"cp3(\d+)", tag.interpreter))
+    )
+    return min(floors, default=None)
 
 
 def _python_version_from_wheel_filename(filename: str) -> str | None:

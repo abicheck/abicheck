@@ -67,6 +67,7 @@ def test_empty_native_guide_inventory_is_distinct_from_legacy_missing(
         ("head", "trailing", True),
         ("head", "renamed", False),
         ("head", "structural", False),
+        ("structural", "head", False),
         ("implicit", "structural", True),
         ("implicit", "false", False),
     ],
@@ -113,20 +114,42 @@ def test_deduction_guide_contracts_survive_snapshot_reload(
                 guide.set("explicit_condition", "false")
         facts = read_header_ast(_parser(root), "castxml")
         save_snapshot(
-            AbiSnapshot("lib.so", "1", cxx_deduction_guides=facts.cxx_deduction_guides),
+            AbiSnapshot(
+                "lib.so",
+                "1",
+                cxx_deduction_guides=facts.cxx_deduction_guides,
+                cxx_concept_constraints={},
+            ),
             path,
         )
         return load_snapshot(path)
 
-    findings = compare(
+    result = compare(
         snapshot(before, tmp_path / "old.json"),
         snapshot(after, tmp_path / "new.json"),
-    ).changes
+    )
     assert [
         row.symbol
-        for row in findings
+        for row in result.changes
         if row.kind.value == "deduction_guide_set_changed"
     ] == (["api::Box"] if changed else [])
+    gaps = [
+        note
+        for note in result.analysis_assurance.notes
+        if "Deduction guide constraints" in note
+    ]
+    if {before, after} == {"head", "structural"}:
+        assert result.analysis_assurance.status == "partial"
+        (gap,) = gaps
+        assert "api::Box: auto (type-param-0) -> Box<type-param-0>" in gap
+        assert (
+            "old XML text, new structural AST"
+            if before == "head"
+            else "old structural AST, new XML text"
+        ) in gap
+        assert gap in result.coverage_warnings
+    else:
+        assert not gaps
 
 
 def test_defined_does_not_promote_a_public_forward_with_private_definition() -> None:

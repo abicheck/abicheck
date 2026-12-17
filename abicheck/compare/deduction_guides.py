@@ -8,6 +8,11 @@ from collections import defaultdict
 from ..detector_registry import registry
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.concept_constraint import (
+    STRUCTURAL_GUIDE_CONSTRAINT,
+    WRITTEN_GUIDE_CONSTRAINT,
+    mixed_guide_constraints,
+)
 from ..model.snapshot import AbiSnapshot
 
 # Generation 142 stored signatures without explicitness or constraints.
@@ -25,20 +30,16 @@ def _same_guides(before: list[str], after: list[str]) -> bool:
     """Compare structural and written constraints at their common precision."""
     if before == after:
         return True
-    structural, written = "\n  constrained ", "\n  written constraints "
     # The signature and evaluated explicitness are still comparable. The
     # structural AST key and the printed expression cannot establish an edit.
-    mixed: set[str] = set()
-    for left, right in ((structural, written), (written, structural)):
-        mixed.update(
-            {guide.partition(left)[0] for guide in before if left in guide}
-            & {guide.partition(right)[0] for guide in after if right in guide}
-        )
+    mixed = {guide for guide, _, _ in mixed_guide_constraints(before, after)}
 
     def project(signatures: list[str]) -> list[str]:
         projected = []
         for guide in signatures:
-            base = guide.partition(structural)[0].partition(written)[0]
+            base = guide.partition(STRUCTURAL_GUIDE_CONSTRAINT)[0].partition(
+                WRITTEN_GUIDE_CONSTRAINT
+            )[0]
             projected.append(
                 base + "\n  constrained" if base in mixed and base != guide else guide
             )
