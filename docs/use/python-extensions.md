@@ -88,6 +88,33 @@ the current extractor reads the preferred architecture slice. Compile with
 the target `Py_LIMITED_API` and run import tests on the oldest supported
 CPython to check source use of the Limited API and runtime behavior.
 
+#### Example audit of a scikit-learn-intelex wheel
+
+This example uses the published Linux x86-64 wheel for CPython 3.12 and
+checks which imports would block a move to the 3.12 Stable ABI. The run
+used abicheck commit `2f4da16d7`. [scikit-learn-intelex 2026.3.0](https://pypi.org/project/scikit-learn-intelex/2026.3.0/) · [abicheck commit](https://github.com/abicheck/abicheck/commit/2f4da16d70c14e4a4fb06a1fa91e5672ea45fbce)
+
+```bash
+python -m pip download --no-deps --only-binary=:all: \
+  --platform manylinux_2_28_x86_64 --python-version 3.12 \
+  --implementation cp --abi cp312 scikit-learn-intelex==2026.3.0
+abicheck compare --no-baseline \
+  scikit_learn_intelex-2026.3.0-py312-none-manylinux_2_28_x86_64.whl \
+  --abi3-floor 3.12 -o markdown=sklearnex-abi3.md -o json=sklearnex-abi3.json
+```
+
+The Markdown report lists all three members as audited and shows a complete
+scope. In the `_daal4py` section, the newer Stable ABI symbol has its own row.
+
+| Finding | Symbol | Severity | State | Detail |
+| --- | --- | --- | --- | --- |
+| `python_stable_abi_violation` | `python:_daal4py` | potential_breaking | candidate-side | abi3 extension '_daal4py' imports non-stable CPython symbol: stable symbols newer than the abi3 floor 3.12: PyObject_CallFinalizerFromDealloc (added 3.15) |
+
+Across the report, 23 symbol findings belong to `daal4py/_daal4py`,
+11 to `onedal/_onedal_py_host`, and zero to `daal4py/mpi_transceiver`.
+These counts are per imported symbol. Each of the three extensions also
+has a version-specific `cpython-312` tag finding.
+
 ### 1. Audit a single module — `compare --abi3-floor`
 
 `--abi3-floor` audits a candidate module against the version you supply.
