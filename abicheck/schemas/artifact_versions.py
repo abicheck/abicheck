@@ -28,6 +28,7 @@ _ARTIFACT_NAMES = frozenset(
     {
         "snapshot",
         "compare",
+        "compare-summary",
         "audit",
         "audit-set",
         "aggregate",
@@ -45,7 +46,7 @@ def current_artifact_version(
 
     One read-only lookup facade over the version constants each artifact's
     own module already owns (ADR-055 D3) -- current-version discovery only.
-    *name* is one of ``"snapshot"``, ``"compare"``, ``"audit"``
+    *name* is one of ``"snapshot"``, ``"compare"``, ``"compare-summary"``, ``"audit"``
     (``compare --no-baseline``), ``"audit-set"`` (``compare --no-baseline
     DIR``), ``"release"``, ``"aggregate"``,
     ``"build-output"``, or ``"run-plan"``. ``"scan"`` was retired with the
@@ -73,6 +74,10 @@ def current_artifact_version(
         from ..serialization import SCHEMA_VERSION
 
         return SCHEMA_VERSION
+    if name == "compare-summary":
+        from ..report.compare_summary import SUMMARY_SCHEMA_VERSION
+
+        return SUMMARY_SCHEMA_VERSION
     if name == "compare":
         return report_version
     if name == "release":

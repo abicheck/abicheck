@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://abicheck.github.io/abicheck/reference/schemas/v1/compare_summary.schema.json",
+  "title": "abicheck completed pair comparison summary",
+  "description": "Version 1 of the compact JSON export for a completed two-sided abicheck compare. It separates technical compatibility, optional severity and the final CI decision, with displayed change counts and a bounded list of removed function names.",
+  "type": "object",
+  "required": ["schema_version", "compatibility_verdict", "severity_blocking", "gate", "change_counts", "disposition_counts", "func_removed"],
+  "properties": {
+    "schema_version": {"const": "abicheck.compare-summary.v1"},
+    "compatibility_verdict": {
+      "enum": ["NO_CHANGE", "COMPATIBLE", "COMPATIBLE_WITH_RISK", "API_BREAK", "BREAKING", "UNCONFIRMED"]
+    },
+    "severity_blocking": {"type": ["boolean", "null"]},
+    "gate": {
+      "type": "object",
+      "required": ["passed", "exit_code"],
+      "properties": {
+        "passed": {"type": "boolean"},
+        "exit_code": {"type": "integer", "minimum": 0}
+      },
+      "if": {"properties": {"exit_code": {"const": 0}}},
+      "then": {"properties": {"passed": {"const": true}}},
+      "else": {"properties": {"passed": {"const": false}}}
+    },
+    "change_counts": {
+      "description": "Published changes by exact kind, omitting zero counts.",
+      "type": "object",
+      "additionalProperties": {"type": "integer", "minimum": 1}
+    },
+    "disposition_counts": {
+      "description": "Whole-run audit totals, independent of the display filter.",
+      "type": "object",
+      "required": ["detected", "gating", "non_gating", "suppressed", "out_of_contract", "acknowledged"],
+      "additionalProperties": {"type": "integer", "minimum": 0}
+    },
+    "func_removed": {
+      "type": "object",
+      "required": ["count", "symbols", "truncated"],
+      "properties": {
+        "count": {"type": "integer", "minimum": 0, "description": "Total distinct func_removed symbols."},
+        "symbols": {"type": "array", "items": {"type": "string"}, "uniqueItems": true, "maxItems": 20},
+        "truncated": {"type": "boolean"}
+      },
+      "if": {"properties": {"count": {"minimum": 21}}},
+      "then": {"properties": {"truncated": {"const": true}, "symbols": {"minItems": 20}}},
+      "else": {"properties": {"truncated": {"const": false}}}
+    }
+  }
+}

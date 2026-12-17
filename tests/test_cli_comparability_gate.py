@@ -538,6 +538,7 @@ class TestRefusalReachesEverySecondaryOutput:
 
     _ORACLES = {
         "json": _asserts_json,
+        "summary-json": _asserts_json,
         "sarif": _asserts_sarif,
         "junit": _asserts_junit,
         "markdown": _asserts_text,

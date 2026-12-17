@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING
 
 from ..errors import ValidationError
 from ..model import AbiSnapshot
+from ..report.compare_summary import render_compare_summary
 from ..report.dependency_section import (
     MARKDOWN_DEPS_STYLE,
     PLAIN_DEPS_STYLE,
@@ -92,7 +93,7 @@ def render_output(
 ) -> str:
     """Render comparison result in the requested output format.
 
-    Supported formats: ``'json'``, ``'markdown'``, ``'sarif'``, ``'html'``,
+    Supported formats: ``'json'``, ``'summary-json'``, ``'markdown'``, ``'sarif'``, ``'html'``,
     ``'junit'``, ``'review'``, ``'terminal'``, and :data:`ONELINE_FORMAT` (``'oneline'``),
     a public ``--format`` choice on ``compare``.
 
@@ -185,7 +186,17 @@ def render_output(
 #: here: it is projected by ``reporter.to_stat`` from the same envelope, since
 #: its summary is a separate document rather than a rendering of the shared one.
 _SUPPORTED_FORMATS = frozenset(
-    {"json", "sarif", "html", "junit", "markdown", "md", "review", "terminal"}
+    {
+        "json",
+        "summary-json",
+        "sarif",
+        "html",
+        "junit",
+        "markdown",
+        "md",
+        "review",
+        "terminal",
+    }
 )
 
 
@@ -495,6 +506,7 @@ def _demangled(text: str, envelope: ReportEnvelope, *, markdown: bool = True) ->
 
 _PROJECTIONS: dict[str, Callable[[ReportEnvelope], str]] = {
     "json": _project_json,
+    "summary-json": lambda envelope: render_compare_summary(envelope.document),
     "sarif": _project_sarif,
     "html": _project_html,
     "junit": _project_junit,

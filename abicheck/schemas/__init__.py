@@ -36,21 +36,14 @@ from .documents import (  # noqa: F401 -- re-exported: `abicheck.schemas` is the
     AUDIT_REPORT_SCHEMA_PATH as AUDIT_REPORT_SCHEMA_PATH,
     AUDIT_SET_REPORT_SCHEMA_PATH as AUDIT_SET_REPORT_SCHEMA_PATH,
     COMPARE_REPORT_SCHEMA_PATH as COMPARE_REPORT_SCHEMA_PATH,
+    COMPARE_SUMMARY_SCHEMA_PATH as COMPARE_SUMMARY_SCHEMA_PATH,
     load_aggregate_report_schema as load_aggregate_report_schema,
     load_audit_report_schema as load_audit_report_schema,
     load_audit_set_report_schema as load_audit_set_report_schema,
     load_compare_report_schema as load_compare_report_schema,
+    load_compare_summary_schema as load_compare_summary_schema,
 )
 from .release_schema import RELEASE_SCHEMA_VERSION
-
-#: Artifact names :func:`current` accepts, each mapped to the module-level
-#: constant that already owns its version (ADR-055 D3). Read-only lookup
-#: facade -- adding an entry here never changes that constant's own value or
-#: bump policy. Built once at import time; it is :func:`current`'s
-#: per-artifact lookups that use function-local imports (not this set),
-#: since some of those modules transitively import this package themselves
-#: and a module-level import here would turn that into a real import cycle.
-
 
 #: SemVer-style (MAJOR.MINOR) version of the compare-report JSON schema.
 #: The per-version history, with the migration note for each bump, lives in
@@ -81,8 +74,10 @@ __all__ = [
     "REPORT_SCHEMA_VERSION",
     "RELEASE_SCHEMA_VERSION",
     "COMPARE_REPORT_SCHEMA_PATH",
+    "COMPARE_SUMMARY_SCHEMA_PATH",
     "AGGREGATE_REPORT_SCHEMA_PATH",
     "load_compare_report_schema",
+    "load_compare_summary_schema",
     "load_aggregate_report_schema",
     "current",
 ]

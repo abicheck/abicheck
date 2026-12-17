@@ -4,6 +4,7 @@
 # installed. Read with `grep -qxF`. See the generator's docstring for
 # why only genuine click.Choice sets appear here (ADR-070 D3).
 CHOICE compare -o json
+CHOICE compare -o summary-json
 CHOICE compare -o markdown
 CHOICE compare -o sarif
 CHOICE compare -o html

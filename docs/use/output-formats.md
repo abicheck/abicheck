@@ -19,6 +19,7 @@ abicheck supports multiple output formats for different use cases:
 | Terminal | `-o terminal=-` (default for a scalar comparison) | Bounded plain-text local/CI output |
 | Review | `-o review=-` | Bounded Markdown PR and step-summary review |
 | Markdown | `-o markdown=-` | Complete navigable human report |
+| Compact JSON | `-o summary-json=-` | Single two-sided comparison for agents and CI |
 | JSON | `-o json=-` | CI pipelines, machine processing |
 | SARIF | `-o sarif=-` | GitHub Code Scanning, SAST platforms |
 | HTML | `-o html=-` | Standalone reports |
@@ -31,6 +32,40 @@ In addition to report formats, the composite GitHub Action can emit
 appear as inline comments on PR diffs, rendered from the persisted
 `annotations` report field. See [GitHub PR Annotations](annotations.md) for
 details.
+
+## Compact comparison JSON
+
+Export both views of one completed comparison in a single call. Replace
+`summary-json=-` with `summary-json=summary.json` to save the summary.
+
+```bash
+abicheck compare "old build/libfoo.so" "new build/libfoo.so" \
+  --header "old=include v1/foo.h" --header "new=include v2/foo.h" \
+  --severity-preset default -o summary-json=- -o json=report.json
+jq '.changes[] | select(.kind == "func_removed") | .symbol' report.json
+```
+
+In the [summary schema](../reference/schemas/v1/compare_summary.schema.json),
+`compatibility_verdict` mirrors the full report's `.verdict`.
+`severity_blocking` mirrors `.severity.blocking` and is null without a severity
+policy. `gate.exit_code` includes coverage and assurance contributions.
+`gate.passed` is true exactly when that code is zero. For instance,
+`info-only` can pass a `BREAKING` comparison. A completed comparison can
+also emit valid JSON and [exit nonzero](../reference/exit-codes.md).
+
+`change_counts` counts the displayed `.changes` rows by exact kind.
+The separate `disposition_counts` include whole-run detected, gating,
+non-gating, suppressed, out-of-contract and acknowledged totals, even when
+a display filter hides rows. `func_removed.count` counts distinct symbols of that kind. The sorted
+`symbols` list holds the first 20 and `truncated` signals more. Use the
+full report for every field, including evidence, suppressed findings and
+the reasons for the gate decision.
+
+This export accepts a pair of libraries or saved snapshots. Use full JSON
+for audits and releases. A dry run produces no summary. Input errors can
+leave stdout empty. If analysis aborts with a JSON refusal, the usual full
+refusal document replaces the summary. Check `schema_version` before
+reading summary fields.
 
 ## Redundancy filtering
 

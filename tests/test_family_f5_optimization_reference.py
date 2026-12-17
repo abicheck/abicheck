@@ -160,6 +160,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.schemas.documents::memoized::load_bundle_facts_schema": "UNCOVERED: schema loader for the stored BundleFacts JSON document; returns packaged JSON",
     "abicheck.schemas.documents::memoized::load_bundle_facts_archive_manifest_schema": "UNCOVERED: schema loader for the BundleFacts archive manifest; returns packaged JSON",
     "abicheck.schemas.documents::memoized::load_compare_report_schema": "UNCOVERED: schema loader used by validation tooling, not by compare itself",
+    "abicheck.schemas.documents::memoized::load_compare_summary_schema": "UNCOVERED: packaged summary schema for validation tooling only, exercised by tests/test_cli_compare_summary.py",
     "abicheck.storage.closure_identity::memoized::_anon_type_ordinal_matches_cached": "UNCOVERED: stored-closure identity for anonymous types; needs a ProjectSnapshot fixture",
     # ---- memoized properties ----
     "abicheck.buildsource.source_extractors.clang_lambda_scope::memoized_property::CaptureSource.data": L,

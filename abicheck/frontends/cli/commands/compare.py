@@ -121,11 +121,22 @@ from .compare_routing import _RELEASE_FORMATS
 @two_sided_input_options
 # ── Compare options (unchanged) ──────────────────────────────────────────────
 @export_options(
-    ["json", "markdown", "sarif", "html", "junit", "review", "terminal", "oneline"],
+    [
+        "json",
+        "summary-json",
+        "markdown",
+        "sarif",
+        "html",
+        "junit",
+        "review",
+        "terminal",
+        "oneline",
+    ],
     default_format="terminal",
     supports_directory=True,
     directory_formats=["json"],
-    help_extra=" 'review' emits a compact GitHub-facing digest (verdict + "
+    help_extra=" 'summary-json' reports verdict, CI gate and change counts for one pair. "
+    " 'review' emits a compact GitHub-facing digest (verdict + "
     "counts + release recommendation + manual-review banner) "
     "suitable for a job summary or PR comment; 'oneline' emits a "
     "single human-readable summary line -- the 'just tell me' "
@@ -313,6 +324,14 @@ from .compare_routing import _RELEASE_FORMATS
 def compare_cmd(ctx: click.Context, /, **kwargs: Any) -> None:
     """Compare two ABI surfaces and report changes.
 
+    \b
+    abicheck compare old/libfoo.so new/libfoo.so \\
+      --header old=old/foo.h --header new=new/foo.h -o summary-json=-
+
+    Add -o json=report.json for the full report. A completed comparison can
+    emit valid JSON and return a nonzero exit code. Read gate.exit_code
+    separately from compatibility_verdict.
+
     Each input (OLD, NEW) can be a .so shared library or a JSON snapshot from
     'abicheck dump'. The format is auto-detected.
 
@@ -447,14 +466,25 @@ def _compare_cmd(ctx: click.Context, /, **kwargs: Any) -> None:
     # thing a --view token did, so it is read here too.
     cfg_path, project_cfg = _resolved_project_config(kwargs)
     view_tokens = () if project_cfg is None else tuple(project_cfg.output_view)
+    renderable = renderable_formats(
+        kwargs.get("old_input"),
+        kwargs.get("new_input"),
+        release_formats=_RELEASE_FORMATS,
+        stored_formats=STORED_RELEASE_FORMATS,
+    )
+    if any(target.fmt == "summary-json" for target in exports.targets) and (
+        renderable is not None
+        or kwargs.get("dry_run")
+        or kwargs.get("no_baseline")
+        or not kwargs.get("new_input")
+    ):
+        raise click.UsageError(
+            "summary-json requires a single two-sided comparison of libraries "
+            "or ABI snapshots. Drop --dry-run or use -o json=... for release or audit reports."
+        )
     kwargs["exports"] = resolve_export_set(
         exports,
-        renderable=renderable_formats(
-            kwargs.get("old_input"),
-            kwargs.get("new_input"),
-            release_formats=_RELEASE_FORMATS,
-            stored_formats=STORED_RELEASE_FORMATS,
-        ),
+        renderable=renderable,
         rewrite_all=(
             any(token != "full" for token in view_tokens)
             or bool(kwargs.get("no_baseline"))

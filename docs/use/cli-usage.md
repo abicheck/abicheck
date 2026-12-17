@@ -11,6 +11,41 @@ generated: false
 
 # Core CLI Workflows
 
+## Choosing a command
+
+For an agent tool description, use these three lines.
+
+> Compare two native libraries or saved ABI snapshots.
+> See `abicheck compare --help` for side-specific headers and the JSON result.
+> For coverage of a release matrix with existing reports, see `abicheck aggregate --help`.
+
+Save the baseline with its own headers. The output suffix selects zstd
+compression. Supply only the new headers when comparing the saved surface
+against a live build.
+
+```bash
+abicheck dump "old build/libfoo.so" --header "include v1/foo.h" -o baseline.abicheck.json.zst
+abicheck compare baseline.abicheck.json.zst "new build/libfoo.so" \
+  --header "new=include v2/foo.h" --severity-preset default \
+  -o summary-json=- -o json=report.json
+```
+
+The [compact summary](output-formats.md#compact-comparison-json) goes to
+stdout. Keep the full report for investigation or aggregation. Capture the
+process status even when JSON was written successfully.
+
+For a declared matrix, collect full reports as `reports/abi-report-<target>.json`
+and supply the [expected targets](aggregate-reports.md#declaring-the-expected-target-set).
+
+```bash
+abicheck aggregate ./reports --manifest ./expected-targets.json -o json=-
+```
+
+Read `.compatibility.verdict` for analyzed targets, `.coverage.status` for
+completeness, `.coverage.missing_required_targets` for the missing IDs and
+`.gate.passed` for the CI decision. A matrix can report `NO_CHANGE` and
+`partial` together and fail CI because a required target is missing.
+
 ## What abicheck is
 
 **abicheck** checks C/C++ library compatibility on both API and ABI layers.
