@@ -17,11 +17,14 @@ from abiforge.run import abi3_wheels
 @pytest.mark.parametrize(
     ("error", "matched"),
     [
-        ("/tmp/_core.abi3.so: undefined symbol: PyType_GetName", True),
-        ("Error relocating /tmp/_core.abi3.so: PyType_GetName: symbol not found", True),
-        ("/tmp/_core.abi3.so: undefined symbol: PyType_GetNameExtra", False),
+        ("/wheel/_core.abi3.so: undefined symbol: PyType_GetName", True),
         (
-            "Error relocating /tmp/_core.abi3.so: ExtraPyType_GetName: symbol not found",
+            "Error relocating /wheel/_core.abi3.so: PyType_GetName: symbol not found",
+            True,
+        ),
+        ("/wheel/_core.abi3.so: undefined symbol: PyType_GetNameExtra", False),
+        (
+            "Error relocating /wheel/_core.abi3.so: ExtraPyType_GetName: symbol not found",
             False,
         ),
         ("No module named 'abi3_second._core'", False),
