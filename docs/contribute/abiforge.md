@@ -56,6 +56,34 @@ The control rebuilds and snapshots the unchanged seed independently. The
 report prints the observed count (expected zero), and the control receipt
 retains the entity and field of every difference if the count is nonzero.
 
+## Generate and audit Python wheels
+
+On Linux, the `abi3_wheels` campaign builds three wheels with two C
+extensions each. Use regular CPython 3.12 with development headers and
+`build`, `setuptools>=70`, and `wheel` for the build. Use CPython 3.9
+to load the two wheels tagged `cp39-abi3`.
+
+```bash
+build_python=/path/to/python3.12
+floor_python=/path/to/python3.9
+"$build_python" -m pip install build 'setuptools>=70' wheel
+CC=gcc python -m abiforge.run.abi3_wheels ./abi3-wheel-results \
+  --build-python "$build_python" --floor-python "$floor_python"
+```
+
+| Wheel | Audit expectation | Runtime observation |
+| --- | --- | --- |
+| Clean `cp39-abi3` | Both extensions satisfy the 3.9 floor | Both import on 3.9 |
+| `cp39-abi3` with a newer import | Only the second extension needs `PyType_GetName` from Stable ABI 3.11 | On 3.9 the first imports and the second fails on that symbol |
+| Ordinary `cp312-cp312` | Both extension tags pin CPython 3.12. The second also imports `PyUnicode_AsUTF8` outside Stable ABI | Both import on 3.12 |
+
+Each case keeps the built wheel, `audit.json`, and `import.json` under its
+own directory. The import probe loads the extension from the unpacked wheel
+in a separate interpreter. Read `summary.json` for the expected and observed
+findings. The command exits nonzero if the audit or import probe differs from
+the expected result. The wheel campaign runs separately from the native
+edit-pair coverage floor.
+
 ## Interpret a campaign
 
 Each result applies to a seed, edit, toolchain and evidence configuration.

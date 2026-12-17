@@ -28,6 +28,31 @@ permissions:
   contents: read
 
 jobs:
+  abi3-wheels:
+    name: CPython Stable ABI wheel campaign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        id: floor
+        with:
+          python-version: '3.9'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.12'
+      - name: Install checker and wheel build tools
+        run: python -m pip install -e . build 'setuptools>=70' wheel
+      - name: Build wheels and verify audit findings against CPython imports
+        env:
+          CC: gcc
+          FLOOR_PYTHON: ${{ steps.floor.outputs.python-path }}
+        run: |
+          python -m abiforge.run.abi3_wheels "$RUNNER_TEMP/abi3-wheel-results" \
+            --build-python "$(command -v python)" --floor-python "$FLOOR_PYTHON"
+
   intel-wheel-coverage:
     name: Validate Intel PyPI constraint coverage
     runs-on: ubuntu-24.04

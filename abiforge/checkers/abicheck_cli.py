@@ -12,9 +12,17 @@ import json
 import sys
 from pathlib import Path
 
-from abiforge.checkers.tools import ToolRun, run_tool
+from abiforge.checkers.tools import Step, ToolRun, run_tool
 
 ABICHECK = (sys.executable, "-m", "abicheck")
+
+
+def audit_wheel(wheel: Path, report: Path, *, floor: str | None = None) -> Step:
+    """Run the public candidate-only wheel audit and capture its JSON report."""
+    argv = [*ABICHECK, "compare", "--no-baseline", str(wheel), "-o", "json=-"]
+    if floor is not None:
+        argv += ["--abi3-floor", floor]
+    return run_tool(argv, report)
 
 
 def run(
