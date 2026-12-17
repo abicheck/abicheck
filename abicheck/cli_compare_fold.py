@@ -785,7 +785,7 @@ def _report_run_aborted(
     refusal = (library, old_version, new_version, kind, message)
 
     def _render_one(target_fmt: str, target_output: Path | None) -> None:
-        if target_fmt == "json":
+        if target_fmt in {"json", "summary-json"}:
             from .report.not_comparable import render_not_comparable_json
             from .schemas import REPORT_SCHEMA_VERSION
 

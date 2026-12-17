@@ -559,6 +559,8 @@ topics:
   output-formats:
     canonical_page: use/output-formats.md
     fact_sources:
+      - abicheck/report/compare_summary.py
+      - abicheck/schemas/compare_summary.schema.json
       - abicheck/report/diff_report.py
       - abicheck/report/html_compute.py
       - abicheck/sarif.py

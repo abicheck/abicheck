@@ -38,15 +38,18 @@ __all__ = [
     "BUNDLE_FACTS_ARCHIVE_MANIFEST_SCHEMA_PATH",
     "BUNDLE_FACTS_SCHEMA_PATH",
     "COMPARE_REPORT_SCHEMA_PATH",
+    "COMPARE_SUMMARY_SCHEMA_PATH",
     "load_aggregate_report_schema",
     "load_audit_report_schema",
     "load_audit_set_report_schema",
     "load_bundle_facts_archive_manifest_schema",
     "load_bundle_facts_schema",
     "load_compare_report_schema",
+    "load_compare_summary_schema",
 ]
 
 _SCHEMA_DIR = Path(__file__).resolve().parent
+COMPARE_SUMMARY_SCHEMA_PATH = _SCHEMA_DIR / "compare_summary.schema.json"
 COMPARE_REPORT_SCHEMA_PATH = _SCHEMA_DIR / "compare_report.schema.json"
 AGGREGATE_REPORT_SCHEMA_PATH = _SCHEMA_DIR / "aggregate_report.schema.json"
 #: ADR-068 D2's single-build audit (``compare --no-baseline``). A schema of
@@ -70,6 +73,14 @@ BUNDLE_FACTS_SCHEMA_PATH = _SCHEMA_DIR / "bundle_facts.schema.json"
 BUNDLE_FACTS_ARCHIVE_MANIFEST_SCHEMA_PATH = (
     _SCHEMA_DIR / "bundle_facts_archive_manifest.schema.json"
 )
+
+
+@memoized
+def load_compare_summary_schema() -> dict[str, Any]:
+    """Return the schema for a completed two-sided summary-json export."""
+    with COMPARE_SUMMARY_SCHEMA_PATH.open(encoding="utf-8") as fh:
+        data: dict[str, Any] = json.load(fh)
+    return data
 
 
 @memoized

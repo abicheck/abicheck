@@ -16,7 +16,8 @@ one completed comparison of 3 gating breaks and 5,000 non-gating additions, and:
 * a human format stays under :data:`HUMAN_BUDGET` bytes (a PR comment's limit);
 * the findings a format shows plus the omission count it states equal the
   population, so a cut is always counted, never silent;
-* a machine format (JSON, SARIF, JUnit) carries every finding, unbounded by
+* the compact JSON summary counts every finding without listing additions;
+* a full machine format (JSON, SARIF, JUnit) carries every finding, unbounded by
   design (``markdown_budget``'s own contract).
 
 A gating finding is always itemised; the 3 breaks are therefore shown in every
@@ -171,7 +172,7 @@ _HUMAN: dict[str, tuple[Callable[[str], int], Callable[[str], tuple[int, int]]]]
     "terminal": (_terminal_population, _terminal_shown_and_stated),
     "html": (_html_population, _html_shown_and_stated),
 }
-_MACHINE = frozenset({"json", "sarif", "junit"})
+_MACHINE = frozenset({"json", "summary-json", "sarif", "junit"})
 
 
 def _human_cases() -> list[tuple[str, str]]:
@@ -211,6 +212,16 @@ def test_machine_rendering_carries_every_finding(fmt: str) -> None:
     text = _rendered(fmt, "full")
     if fmt == "json":
         assert len(json.loads(text)["changes"]) == TOTAL
+    elif fmt == "summary-json":
+        summary = json.loads(text)
+        assert summary["change_counts"] == {
+            "func_removed": GATING,
+            "func_added": NON_GATING,
+        }
+        assert summary["func_removed"]["symbols"] == [
+            f"_Zgone_{i}" for i in range(GATING)
+        ]
+        assert len(text.encode()) < 1024
     elif fmt == "sarif":
         results = json.loads(text)["runs"][0]["results"]
         assert len(results) == TOTAL

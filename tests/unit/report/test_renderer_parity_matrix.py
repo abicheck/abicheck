@@ -277,6 +277,21 @@ def _extract_json(text: str) -> Stated:
     )
 
 
+def _extract_summary(text: str) -> Stated:
+    doc = json.loads(text)
+    counts = doc["disposition_counts"]
+    return Stated(
+        verdict=doc["compatibility_verdict"],
+        detected=counts["detected"],
+        gating=counts["gating"],
+        non_gating=counts["non_gating"],
+        suppressed=counts["suppressed"],
+        excluded=counts["out_of_contract"],
+        acknowledged=counts["acknowledged"],
+        visible="\n".join(doc["func_removed"]["symbols"]),
+    )
+
+
 def _extract_sarif(text: str) -> Stated:
     doc = json.loads(text)
     run = doc["runs"][0]
@@ -511,6 +526,7 @@ def _extract_oneline(text: str) -> Stated:
 #: ``test_every_dispatch_format_has_an_invariant_extractor``.
 EXTRACTORS: dict[str, Callable[[str], Stated]] = {
     "json": _extract_json,
+    "summary-json": _extract_summary,
     "sarif": _extract_sarif,
     "junit": _extract_junit,
     "html": _extract_html,
@@ -584,7 +600,7 @@ def test_cli_offers_only_dispatch_formats() -> None:
     output = (
         CliRunner().invoke(main, ["compare", "--help"], terminal_width=100_000).output
     )
-    match = re.search(r"FORMAT is one of ([a-z/]+);", output)
+    match = re.search(r"FORMAT is one of ([a-z/-]+);", output)
     assert match is not None, "compare --help no longer states its FORMAT choices"
     cli_formats = frozenset(match.group(1).split("/"))
     assert cli_formats <= DISPATCH_FORMATS, (
@@ -711,6 +727,8 @@ def test_format_states_each_disposition_count(
         pytest.param(fmt, symbol, id=f"{fmt}-{symbol}")
         for fmt in sorted(SHOWS_SYMBOLS)
         for symbol in (WEIRD, UNICODE, PIPE, "removed_a", "ack_removed")
+        # UNICODE changes return type. The compact list names removals only.
+        if fmt != "summary-json" or symbol != UNICODE
     ],
 )
 def test_format_shows_gating_symbol_intact(
