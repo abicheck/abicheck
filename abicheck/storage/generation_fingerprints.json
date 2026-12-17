@@ -43,7 +43,7 @@
       "abicheck/extract/detached_debug.py": "c20829397d3ac53e2e1dd3f4bc23a92098daadc566c745458aac94a7f6ce0c3a",
       "abicheck/extract/digest_memo.py": "babd25889fb4ac54b8defd27ea009fc2e125085c5692f5a4d864aec5491fbee9",
       "abicheck/extract/dpcpp_forwarding.py": "45cca632b527be5e7516c7f49223a57d90e0f185a71e19d1eaa897cef4d5bd5e",
-      "abicheck/extract/dpcpp_jobs.py": "f448a766a0a3d2ba4c6f84f80a42cfd715959bc9fef423d99fb8d5e7daa7037d",
+      "abicheck/extract/dpcpp_jobs.py": "c9d5ab77b7b623132ea5aa06c30d0067b4379496c91923341991a5a18c23600e",
       "abicheck/extract/dump_manifest_roots.py": "b616e45b7eafdd2dd4c69c1031f9a5c8b54973633aa3e9057edc60525ea0d15a",
       "abicheck/extract/dwarf_abi_fact.py": "b169fadd8bb32ee4e67f9c70d46e5392215f648fac55d0c782aeabe51bc58495",
       "abicheck/extract/dwarf_decl_file.py": "a585b6e38dc879b04db4b3d70a8b7131774a8b735df1068e6baafcaac934af42",
@@ -349,10 +349,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a09e3b6dd887aa0bfeb62d024f624d2615c5c4b9f1fe681c3555de19e9d1eadc",
+    "fingerprint": "1812f9dc3f886115ec8c75db689d3cf7cabe10bf08dd4c6c1355b2a2f8c35210",
     "generation": 150,
     "pending_release": true,
-    "reason": "Capture static assertion predicates and dependent requires references, discover wheel header and ELF relocatable surfaces, and read Stable ABI floors and member paths for wheel audits."
+    "reason": "Capture static assertion predicates and dependent requires references, discover wheel header and ELF relocatable surfaces, read Stable ABI floors and member paths for wheel audits, and recover Windows SYCL host ASTs from legacy FPGA Clang job plans."
   },
   "resolver": {
     "files": {

@@ -1,0 +1,131 @@
+name: Intel Windows wheel replay
+
+on:
+  workflow_dispatch:
+    inputs:
+      profiles:
+        description: "Comma-separated replay groups. Leave blank for all Windows scopes."
+        required: false
+        type: string
+  push:
+    branches: ['feat/intel-windows-replay/**']
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      profiles: ${{ steps.select.outputs.profiles }}
+    steps:
+      - name: Select replay groups
+        id: select
+        env:
+          INPUT_PROFILES: ${{ inputs.profiles }}
+        run: |
+          python3 - <<'PYPLAN'
+          import json
+          import os
+          full = [
+              'cpu-python', 'cpu-libraries', 'daal', 'sycl-libraries', 'onedpl-fpga-retry',
+              *(f'{package}-{tag}' for package in ('dpctl', 'dpnp')
+                for tag in ('39', '310', '311', '312', '313', '314')),
+          ]
+          selected = os.environ["INPUT_PROFILES"]
+          if os.environ["GITHUB_EVENT_NAME"] == "push":
+              selected = os.environ["GITHUB_REF_NAME"].removeprefix("feat/intel-windows-replay/")
+          groups = list(dict.fromkeys(item.strip() for item in selected.split(",") if item.strip())) or full
+          unknown = set(groups) - {*full, "cpu-numpy", "onedpl", "onedpl-fpga-host", "daal-retry", "dpctl-39-retry"}
+          if unknown:
+              raise SystemExit(f"Unknown replay group: {unknown}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"profiles={json.dumps(groups)}", file=output)
+          PYPLAN
+  replay:
+    name: Replay ${{ matrix.profile }}
+    runs-on: windows-2022
+    timeout-minutes: 145
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(needs.plan.outputs.profiles) }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Install the checker
+        run: python -m pip install -e .
+      - name: Configure MSVC and Windows SDK includes
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw "MSVC x64 build tools are missing" }
+          $devcmd = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+          $envFile = Join-Path $env:RUNNER_TEMP 'intel-vc-env.cmd'
+          @('@echo off', ('call "' + $devcmd + '" -arch=x64 -host_arch=x64'), 'if errorlevel 1 exit /b 1', 'set') | Set-Content $envFile -Encoding ASCII
+          $settings = cmd.exe /d /c $envFile
+          if ($LASTEXITCODE -ne 0) { throw "VsDevCmd failed" }
+          foreach ($line in $settings) {
+            if ($line -match '^(INCLUDE|LIB|LIBPATH|VCToolsVersion|VCToolsInstallDir|WindowsSdkDir|WindowsSDKVersion|UniversalCRTSdkDir|UCRTVersion)=(.*)$') {
+              "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV
+            }
+          }
+          $clang = (Get-Command clang++.exe).Source
+          "REPLAY_CLANG=$clang" >> $env:GITHUB_ENV
+          & $clang --version
+      - name: Install pinned Intel LLVM DPC++
+        if: ${{ !startsWith(matrix.profile, 'cpu-') }}
+        shell: pwsh
+        env:
+          REPLAY_PROFILE: ${{ matrix.profile }}
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'sycl_windows.tar.gz'
+          $tools = Join-Path $env:RUNNER_TEMP 'intel-llvm'
+          $url = 'https://github.com/intel/llvm/releases/download/v7.2.0/sycl_windows.tar.gz'
+          $sha = '9d8964878a68e6d4ca3edced4fc1093fa6f4f51fd44698808e244870caa77bad'
+          if ($env:REPLAY_PROFILE -in @('onedpl-fpga-retry', 'onedpl-fpga-host')) {
+            $url = 'https://github.com/intel/llvm/releases/download/nightly-2024-02-15/sycl_windows.tar.gz'
+            $sha = 'f1d94d24bef481f5b91a9d57c2077029e56fae16dd511ba934de4ba225c90192'
+          }
+          curl.exe --fail --location --silent --show-error --retry 3 --output $archive $url
+          if ($LASTEXITCODE -ne 0) { throw "DPC++ archive download failed" }
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLower() -ne $sha) {
+            throw "DPC++ archive SHA-256 mismatch"
+          }
+          New-Item -ItemType Directory $tools | Out-Null
+          tar.exe -xf $archive -C $tools
+          if ($LASTEXITCODE -ne 0) { throw "DPC++ archive extraction failed" }
+          $compiler = Get-ChildItem $tools -Filter clang++.exe -File -Recurse | Select-Object -First 1
+          if (!$compiler) { throw "DPC++ clang++.exe is missing" }
+          "REPLAY_DPCPP=$($compiler.FullName)" >> $env:GITHUB_ENV
+          $compiler.Directory.FullName >> $env:GITHUB_PATH
+          & $compiler.FullName --version
+          if ($LASTEXITCODE -ne 0) { throw "DPC++ could not start" }
+      - name: Replay the selected wheel pairs
+        shell: pwsh
+        env:
+          REPLAY_PROFILE: ${{ matrix.profile }}
+          PYTHONUTF8: '1'
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          $options = @('--out', (Join-Path $env:RUNNER_TEMP 'wheel-replay'), '--clang', $env:REPLAY_CLANG)
+          if ($env:REPLAY_DPCPP) { $options += @('--dpcpp', $env:REPLAY_DPCPP) }
+          $profile = $env:REPLAY_PROFILE
+          if ($profile -eq 'onedpl-fpga-host') {
+            $profile = 'onedpl-fpga-retry'
+            $options += @('--frontend', 'host')
+          }
+          python research/intel-pypi/windows_replay.py $profile @options
+          if ($LASTEXITCODE -ne 0) { throw "The replay did not publish its receipts" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: windows-wheel-replay-${{ matrix.profile }}
+          path: ${{ runner.temp }}/wheel-replay/evidence.json
+          if-no-files-found: ignore
