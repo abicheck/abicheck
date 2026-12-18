@@ -31,8 +31,13 @@ from abiforge.run import abi3_wheels
     ],
     ids=["glibc", "musl", "glibc-symbol-prefix", "musl-symbol-suffix", "unrelated"],
 )
+@pytest.mark.parametrize("audit_state", ["complete", "missing-member", "wrong-member"])
 def test_import_oracle_requires_exact_missing_symbol(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: str, matched: bool
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    error: str,
+    matched: bool,
+    audit_state: str,
 ) -> None:
     wheel = tmp_path / "fixture-cp39-abi3-linux_x86_64.whl"
     with ZipFile(wheel, "w"):
@@ -46,15 +51,18 @@ def test_import_oracle_requires_exact_missing_symbol(
     def audit(wheel: Path, report: Path, *, floor: str | None) -> Step:
         first = "abi3_first/_core.abi3.so"
         second = "abi3_second/_core.abi3.so"
+        members = [first] if audit_state == "missing-member" else [first, second]
         report.write_text(
             json.dumps(
                 {
                     "comparison_scope": {"completeness": "complete"},
-                    "members": [{"member": first}, {"member": second}],
+                    "members": [{"member": name} for name in members],
                     "findings": [
                         {
                             "kind": "python_stable_abi_violation",
-                            "member": second,
+                            "member": first
+                            if audit_state == "wrong-member"
+                            else second,
                             "observed_value": ["PyType_GetName (added 3.11)"],
                         }
                     ],
@@ -69,7 +77,18 @@ def test_import_oracle_requires_exact_missing_symbol(
     result = abi3_wheels._audit_case(
         tmp_path / "case", case, Path("python3.12"), Path("python3.9"), ".so"
     )
-    assert result["status"] == ("passed" if matched else "mismatch")
+    expected = {
+        "complete": ("pass", "pass"),
+        "missing-member": ("inconclusive", "unknown"),
+        "wrong-member": ("fail", "fail"),
+    }
+    check, combined = expected[audit_state]
+    assert result["status"] == (
+        "passed" if matched and audit_state == "complete" else "mismatch"
+    )
+    assessment = result["compatibility_check"]
+    assert assessment["checker"]["status"] == check
+    assert assessment["status"] == (combined if matched else "oracle-conflict")
 
 
 def test_ci_uploads_campaign_diagnostics_after_success_or_failure() -> None:

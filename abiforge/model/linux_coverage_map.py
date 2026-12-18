@@ -2,7 +2,9 @@
 
 import itertools
 import re
+from collections.abc import Iterable, Mapping
 from pathlib import Path
+from typing import Any
 
 MAP_FILE = (
     Path(__file__).resolve().parents[2] / "research/standard-space/coverage-map.md"
@@ -43,7 +45,9 @@ LAYOUT_AXES = {
 }
 
 
-def layout_transition_coverage(results):
+def layout_transition_coverage(
+    results: Iterable[Mapping[str, Any]],
+) -> dict[str, object]:
     """Require one receipt per directed transition, including identities."""
     states = tuple(itertools.product(*LAYOUT_AXES.values()))
     missing = set(itertools.product(states, repeat=2))

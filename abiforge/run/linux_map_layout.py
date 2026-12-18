@@ -11,6 +11,8 @@ import tempfile
 from pathlib import Path
 
 from abiforge.checkers.abicheck import CHECKER, snapshot
+from abiforge.checkers.array_address import address_assertion
+from abiforge.model.array_address import ADDRESS, address_witnesses
 from abiforge.model.linux_coverage_map import (
     LAYOUT_AXES,
     layout_transition_coverage,
@@ -100,8 +102,15 @@ def expected(old, new):
     return [read(i * stride + int(moved)) for i in range(4)]
 
 
-def campaign(root, compiler, backend, std="c17", compact_clients=False):
-    states = list(itertools.product(*LAYOUT_AXES.values()))
+def campaign(
+    root, compiler, backend, std="c17", compact_clients=False, *, witnesses_only=False
+):
+    if witnesses_only:
+        pairs = address_witnesses()
+        states = list(dict.fromkeys(state for pair in pairs for state in pair))
+    else:
+        states = list(itertools.product(*LAYOUT_AXES.values()))
+        pairs = itertools.product(states, repeat=2)
     artifacts = {s: generate(root, compiler, s, backend, std) for s in states}
     providers = (
         {
@@ -112,7 +121,7 @@ def campaign(root, compiler, backend, std="c17", compact_clients=False):
         else {}
     )
     executions = {}
-    for old, new in itertools.product(states, repeat=2):
+    for old, new in pairs:
         client, before = artifacts[old]
         provider, after = artifacts[new]
         key = (old, providers.get(new))
@@ -130,12 +139,19 @@ def campaign(root, compiler, backend, std="c17", compact_clients=False):
                 executions[key] = (source, output)
         judgement = CHECKER.judge(before, after)
         verdict, findings = judgement.verdict, judgement.findings
+        actual = list(map(int, output.split()))
+        predicted = expected(old, new)
+        assessment = ADDRESS.assess(
+            oracle_matches=actual == predicted,
+            checker=address_assertion(old, new).judge(findings),
+        )
         yield dict(
             old=old,
             new=new,
             **({"client_provider": source} if compact_clients else {}),
-            actual=list(map(int, output.split())),
-            expected=expected(old, new),
+            actual=actual,
+            expected=predicted,
+            compatibility_check=assessment.receipt(),
             verdict=verdict,
             findings=sorted({(f.kind, f.symbol) for f in findings}),
         )
@@ -147,7 +163,13 @@ def main():
     parser.add_argument("--cc", default="gcc")
     parser.add_argument("--std", choices=("c17", "c++17"), default="c17")
     parser.add_argument("--backend", choices=("clang", "castxml"), default="castxml")
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument(
+        "--address-witnesses",
+        action="store_true",
+        help="only the two Lean witnesses for ignored offset or stride (no full coverage claim)",
+    )
+    selection.add_argument(
         "--compact-clients",
         action="store_true",
         help="reuse a frozen client run for byte-identical provider DSOs",
@@ -161,26 +183,46 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         results = list(
             campaign(
-                Path(directory), args.cc, args.backend, args.std, args.compact_clients
+                Path(directory),
+                args.cc,
+                args.backend,
+                args.std,
+                args.compact_clients,
+                witnesses_only=args.address_witnesses,
             )
         )
+    if args.address_witnesses:
+        coverage = {
+            "map_obligations": ["A2", "A3"],
+            "observation": "change in the member address function",
+            "model_faults": ["ignoreOffset", "ignoreStride"],
+            "directed_transitions": len(results),
+            "theorem": "AbiLean.CompatibilityBasis.ArrayAddress.minimum_transitions",
+            "checker_transfer": "unproved",
+        }
+        sampled = coverage["map_obligations"]
+    else:
+        coverage = layout_transition_coverage(results)
+        sampled = ROWS
     report = dict(
         compiler=subprocess.check_output(
             [args.cc, "--version"], text=True
         ).splitlines()[0],
         standard=args.std,
         target=subprocess.check_output([args.cc, "-dumpmachine"], text=True).strip(),
-        coverage=layout_transition_coverage(results),
+        coverage=coverage,
+        selection="address-witnesses" if args.address_witnesses else "full",
         evidence="headers.stripped",
         backend=args.backend,
         map={
-            key: "sampled" if key in ROWS else "outside this campaign" for key in labels
+            key: "sampled" if key in sampled else "outside this campaign"
+            for key in labels
         },
         states=list(LAYOUT_AXES),
         results=results,
     )
     for row in results:
-        if row["actual"] != row["expected"]:
+        if row["compatibility_check"]["status"] != "pass":
             raise ValueError(row)
         if row["old"] == row["new"]:
             if row["verdict"] != "NO_CHANGE" or row["findings"]:

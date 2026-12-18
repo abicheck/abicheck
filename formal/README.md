@@ -11,6 +11,9 @@ tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
 
 | Path | What |
 |---|---|
+| `lean/AbiLean/DetectorTransfer.lean` | [Offset and signedness](../docs/contribute/plans/abiforge-compatibility-basis.md) and the key that retains the modeled multi-edit fault |
+| `lean/AbiLean/ConfigurationBasis.lean`, `lean/ConfigurationBasisExport.lean` | [Six-factor schedules and lower bounds](../docs/contribute/plans/abiforge-compatibility-basis.md), exported to `fixtures/configuration_basis.csv` |
+| `lean/AbiLean/CompatibilityBasis.lean`, `lean/CompatibilityBasisExport.lean` | [Fault transfer and the array address pilot](../docs/contribute/plans/abiforge-compatibility-basis.md), with two model witnesses in `fixtures/array_address_basis.csv` |
 | `lean/AbiLean/FieldOffset.lean` | model, rule, theorems |
 | `lean/AbiLean/Examples.lean` | non-vacuity witnesses, negative checks N1–N6, `#print axioms`, truth-table `#eval` |
 | `lean/AbiLean/Layout.lean`, `lean/AbiLean/LayoutExport.lean`, `lean/layout_table.json` | layout model with alignment, class-reduction theorems, exported 1248-case table (experiments E2–E6) |

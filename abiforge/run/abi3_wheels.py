@@ -12,6 +12,8 @@ from zipfile import ZipFile
 
 from abiforge.checkers.abicheck_cli import audit_wheel
 from abiforge.checkers.tools import run_tool
+from abiforge.model.compatibility_basis import Obligation
+from abiforge.model.exact import Outcome
 
 _BASELINE_API = "0x03090000"
 _STABLE = "return PyLong_FromLong(7);"
@@ -208,15 +210,27 @@ def _audit_case(
     )
     audited_members = {member["member"] for member in data.get("members", [])}
     complete = data.get("comparison_scope", {}).get("completeness") == "complete"
-    passed = (
-        imports_match
-        and complete
-        and audited_members == {first, second}
-        and found == expected
+    # Stable ABI membership and an actual import answer different questions.
+    # The ordinary extension imports successfully despite using a non-stable API.
+    if not complete or audited_members != {first, second}:
+        checker = Outcome("inconclusive", why="incomplete wheel member evidence")
+    elif found != expected:
+        checker = Outcome("fail", ("mismatched Stable ABI findings",))
+    else:
+        checker = Outcome("pass")
+    obligation = Obligation(
+        "cpython-stable-abi",
+        "candidate-wheel-audit",
+        wheel.name,
+        "CPython 3.12 import and call" if ordinary else "CPython 3.9 import and call",
+    )
+    assessment = obligation.assess(
+        oracle_matches=imports_match if probe.exit == 0 else None, checker=checker
     )
     return {
         "case": case.name,
-        "status": "passed" if passed else "mismatch",
+        "status": "passed" if assessment.status == "pass" else "mismatch",
+        "compatibility_check": assessment.receipt(),
         "wheel": wheel.name,
         "audit_exit": audit.exit,
         "scope_complete": complete,

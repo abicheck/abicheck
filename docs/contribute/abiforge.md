@@ -19,6 +19,10 @@ builds both versions and compares the checker's answer with that expectation.
 Where a case provides a consumer, compiling or running it supplies an
 independent observation of the effect on callers.
 
+See the [compatibility basis and work queue](plans/abiforge-compatibility-basis.md)
+for the Lean-selected C and C++ witnesses, evidence boundaries and
+assignments for native and foreign consumers.
+
 ## Reproduce one edit
 
 From an abicheck checkout with the test dependencies, GCC, G++ and CastXML
