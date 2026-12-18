@@ -7,9 +7,10 @@ generated: false
 
 # A compatibility basis for Lean, ABIForge and abicheck
 
-**Status** — The array-address pilot and common assessment are implemented.
-The remaining sections assign research and development work. No full
-checker campaign has been retired.
+**Status** — The array-address pilot, B1 inventory, L1 path model, D1
+detector audit and a separate SYCL profile are implemented for the
+scopes below. The work queue lists the broader research goals.
+No full checker campaign has been retired.
 
 ## Decision and scope
 
@@ -129,6 +130,112 @@ floor experiment passed all three wheel fixtures, including the ordinary
 extension that imports on its build interpreter despite failing the
 requested Stable ABI condition. The tests reproduce these checks. These
 observations neither establish a speedup nor discharge checker transfer.
+
+## Integrated audit and first research results
+
+Use a fresh output path in a checkout with the test environment activated.
+The default run uses native Linux x86-64, GCC, C17, stripped ELF and CastXML.
+The second command also runs the synthetic SYCL controls. No SYCL SDK is
+needed for these controls.
+
+```bash
+python -m abiforge.run.operation_inventory > inventory.json
+python -m abiforge.run.compatibility_audit results-c --sycl-host
+python -m abiforge.run.compatibility_audit results-cpp --std c++17 --backend clang
+```
+
+Read `audit.json` in each result directory. Inspect `checks` for the
+native reference, `layout.comparisons` for measured compiler facts,
+`detector.trials` for the zero-based row IDs in the fault matrix and
+`retention` for cases missed by each proposed schedule. A zero exit means
+the reference checks succeeded. A lost fault blocks substitution even when
+the experiment succeeds. The two scopes share the operation
+`array-member-address`. The nested layout experiment and the detector
+experiment use distinct fixtures. Neither is evidence of a detector run on
+the other's inputs.
+
+### B1 inventory
+
+The six pilot operations link to 20 of 61 Linux questions (52 P0 plus
+nine screening questions) and 12 of 193 C ABI families. The remaining
+41 questions and 181 families have no pilot link. Existing candidate
+campaigns and pending subcases remain visible. Removing a candidate
+leaves the independent denominator in place. The checker crosswalk
+links 14 names to candidate operations and preserves the unclassified
+remainder. These counts describe links only. The C ABI family inventory
+cannot answer the [C language coverage question](abiforge-c-language-basis.md).
+
+### L1 proof and compiler challenge
+
+`AbiLean.RecursiveLayout` models nonempty arrays and sequential records
+with positive sizes and alignments. Typed paths carry valid indices.
+For arbitrary finite depth, `Path.in_bounds` bounds a selected subobject
+by its root. `Path.offset_from_steps` and `Path.same_span` show that the
+preceding end and effective alignment at field steps, index and stride
+at array steps, and final extent suffice for the byte interval. A
+counterexample keeps outer size and alignment equal while moving a field.
+The model assumes suitable scalar layouts and power-of-two alignments
+for the ABI interpretation. Packing, overlaps, bit-fields, bases, lifetime,
+overflow and by-value transport remain open.
+
+Formal CI regenerates `formal/fixtures/recursive_layout.csv` from Lean.
+The runner uses only alignment, count and index to construct declarations.
+GCC 14.2 and Clang 19.1.7 agreed on size, alignment, offset and extent
+for all seven examples in each of C17 and C++17, including byte offset
+262208. A negative test changes only an expected offset and must fail
+the comparison. These measurements check the selected concrete instances.
+
+### D1 detector challenge
+
+GCC 14.2 produced libraries for C17 and C++17, each with CastXML and
+Clang header acquisition. All 144 directed comparisons per profile
+matched the scoped checks at acquisition, raw comparison and policy.
+The runner builds the frozen clients. The separate full layout campaign
+above executes them. D1 injects corruptions into measured intermediate
+outputs in memory. A missing fact triggers an inconclusive assessment.
+Its detection counts as recognition of lost evidence.
+
+| Injected corruption | Reference hits per profile | Hits among the two witnesses |
+|---|---:|---:|
+| Missing offset | 144 | 2 |
+| Dropped member | 72 | 1 |
+| Reversed values | 120 | 2 |
+| Missing size | 96 | 1 |
+| Offset suppressed on a simultaneous signedness change | 36 | 0 |
+| Policy impact downgraded | 120 | 2 |
+
+Adding the transition from unsigned tag at offset 0 to signed tag at
+offset 1, with stride 2 throughout, recovered the sixth corruption
+in all four profiles. This supplements the two pinned witnesses. Global
+minimality for this larger fault set remains open. The independent
+stress controls cover 16-bit size truncation, a stale alias and a lost
+qualifier. Historical failures retain a separate replay status. No
+result here certifies arbitrary source mutations or authorizes pruning.
+
+### SYCL profile
+
+See the [SYCL coverage plan](abiforge-sycl-coverage.md) for campaign
+owners and toolchain requirements. The audit indexes ten consumer
+operations. With `--sycl-host` it also records the raw receipts of 31
+image and 18 PI/UR checks. Linked controls include a 32-to-64-bit kernel
+parameter change, truncated image, lost entry and unreadable adapter.
+Inspect the exact row IDs under `sycl.host_controls`. An expected unknown
+is a successful uncertainty check. It leaves the underlying coverage
+question open.
+
+Keep host headers, device headers, image metadata, captured argument
+transport, device linkage, launch constraints and runtime resolution
+separate. Host offsets cannot certify device layout. Actual device runs
+need their own compiler, target, backend, driver, selected image and
+consumer observations. A missing toolchain cannot close an obligation.
+
+**Next SYCL assignment.** Replay the indexed DPC++ host-only and device-only
+header edits, then compare the frozen capture and work-group controls on
+an OpenCL CPU device. Cross-check kernel metadata before dispatch. Keep
+an unchanged body-layout control and record the selected device. A
+metadata-only or wrong-device run must leave execution open. Treat
+AdaptiveCpp and CUDA as independent profiles until their respective
+observations have been related to the same operation.
 
 ## Work queue and ownership
 

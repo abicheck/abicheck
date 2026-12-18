@@ -22,6 +22,9 @@ marker, and every judged edit is a `sycl`-tier coverage cell, so
 23 SYCL-specific kinds, plus generic C++ and source findings exercised
 by SYCL clients.
 
+The [integrated SYCL profile](abiforge-compatibility-basis.md#sycl-profile)
+separates operation inventory, host-generated controls and device execution.
+
 ## Where coverage stands
 
 | Kind | Generator | Ledger |
