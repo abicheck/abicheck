@@ -3947,6 +3947,22 @@
    "default": "3.14"
   },
   {
+   "id": "actions/compare-clients:release-manifest",
+   "action": "actions/compare-clients",
+   "input": "release-manifest",
+   "status": "live",
+   "required": false,
+   "default": null
+  },
+  {
+   "id": "actions/compare-clients:github-token",
+   "action": "actions/compare-clients",
+   "input": "github-token",
+   "status": "live",
+   "required": false,
+   "default": "${{ github.token }}"
+  },
+  {
    "id": "actions/fetch-base-artifact:workflow",
    "action": "actions/fetch-base-artifact",
    "input": "workflow",
@@ -4181,6 +4197,22 @@
   {
    "id": "actions/main-snapshot:python-version",
    "action": "actions/main-snapshot",
+   "input": "python-version",
+   "status": "live",
+   "required": false,
+   "default": "3.14"
+  },
+  {
+   "id": "actions/release-manifest:manifest",
+   "action": "actions/release-manifest",
+   "input": "manifest",
+   "status": "live",
+   "required": true,
+   "default": null
+  },
+  {
+   "id": "actions/release-manifest:python-version",
+   "action": "actions/release-manifest",
    "input": "python-version",
    "status": "live",
    "required": false,
