@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from abiforge.run import compatibility_audit, recursive_layout
+from abiforge.run import compatibility_audit, recursive_layout, selection_certificate
 
 HEADER = b"alignment,count,index,size,align,offset,extent\n"
 
@@ -69,6 +69,7 @@ def test_recursive_layout_matches_compiler(cc: str, std: str, tmp_path: Path) ->
 @pytest.mark.integration
 def test_audit_keeps_falsifying_case_and_requires_complete_reference(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
         shutil.which(tool) for tool in ("gcc", "castxml", "readelf")
@@ -86,6 +87,32 @@ def test_audit_keeps_falsifying_case_and_requires_complete_reference(
     assert selection["lost_with_three"] == []
     assert selection["checker_transfer"] == "unproved"
     audit = report["detector"]
+    # Recheck the serialized certificate independently of proposal search.
+    cert = report["selection_certificate"]
+    selection_certificate.verify(audit, cert)
+    assert report["selection_unavailable"] is None
+    assert {k: v["minimum"] for k, v in cert["objectives"].items()} == {
+        "faults": 1,
+        "faults_and_address": 2,
+        "pinned": 3,
+    }
+    assert cert["profile"] == report["profile"]
+    assert report["configuration_basis"]["reference_rows"] == 64
+    assert report["configuration_basis"]["retain_full_grid"]
+    assert report["detector_transfer"]["checker_transfer"] == "unproved"
+    # A failed control must invalidate the certificate even if all 144
+    # comparisons still pass. Preserve the evidence for investigation.
+    audit["controls"]["stale-alias"]["matched"] = False
+    monkeypatch.setattr(
+        compatibility_audit.detector_audit, "campaign", lambda *args: audit
+    )
+    failed = tmp_path / "failed"
+    assert not compatibility_audit.run(failed, "gcc", "c17", "castxml", sycl_host=False)
+    rejected = json.loads((failed / "audit.json").read_text())
+    assert rejected["selection_certificate"] is None
+    assert rejected["selection_unavailable"]
+    assert not rejected["checks"]["baseline_and_controls"]
+    assert rejected["detector"] == audit
     audit["trials"].pop()
     with pytest.raises(ValueError, match="missing"):
         compatibility_audit.retention(audit)

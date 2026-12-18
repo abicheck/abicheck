@@ -143,6 +143,8 @@ jobs:
         run: |
           lake env lean --run CompatibilityBasisExport.lean > "$RUNNER_TEMP/array_address_basis.csv"
           diff -u ../fixtures/array_address_basis.csv "$RUNNER_TEMP/array_address_basis.csv"
+          lake env lean --run ConfigurationBasisExport.lean > "$RUNNER_TEMP/configuration_basis.csv"
+          diff -u ../fixtures/configuration_basis.csv "$RUNNER_TEMP/configuration_basis.csv"
           lake env lean --run RecursiveLayoutExport.lean > "$RUNNER_TEMP/recursive_layout.csv"
           diff -u ../fixtures/recursive_layout.csv "$RUNNER_TEMP/recursive_layout.csv"
           lake env lean --run ProfileBoundaries.lean > "$RUNNER_TEMP/boundaries.csv"
@@ -1179,6 +1181,23 @@ jobs:
             opts+=(--silent-inventory)
           fi
           PYTHONPATH=. python research/standard-space/map-cells.py "$RUNNER_TEMP/map.json" "${opts[@]}"
+      - name: Replay compatibility audits and certify directed transitions
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: |
+          opts=()
+          if [[ "$BACKEND" == castxml ]]; then
+            opts+=(--sycl-host)
+          fi
+          python -m abiforge.run.compatibility_audit "$RUNNER_TEMP/audit/c17" --backend "$BACKEND" "${opts[@]}"
+          python -m abiforge.run.compatibility_audit "$RUNNER_TEMP/audit/c++17" --std c++17 --backend "$BACKEND"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: compatibility-audit-${{ matrix.backend }}
+          path: |
+            ${{ runner.temp }}/audit/*/audit.json
+            ${{ runner.temp }}/audit/*/sycl_*/receipt.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: linux-x86-64-map-${{ matrix.backend }}

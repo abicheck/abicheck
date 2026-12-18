@@ -18,7 +18,14 @@ from typing import Any
 from abiforge.model import sycl_operations
 from abiforge.model.array_address import ADDRESS, address_witnesses
 from abiforge.model.linux_coverage_map import layout_transition_coverage
-from abiforge.run import detector_audit, operation_inventory, recursive_layout
+from abiforge.run import (
+    configuration_basis,
+    detector_audit,
+    detector_transfer,
+    operation_inventory,
+    recursive_layout,
+    selection_certificate,
+)
 
 # Preserve the two Lean witnesses and challenge their unchanged-signedness
 # assumption. Chosen before compiling or examining any particular replay.
@@ -115,6 +122,25 @@ def run(
         "baseline_and_controls": detector_audit.baseline_passed(audit),
         "seeded_faults": not selection["undetected_in_reference"],
     }
+    # Only a complete D1 replay can justify a finite minimum. Keep the
+    # original evidence even when the proof cannot be constructed.
+    certificate = None
+    reason = None
+    if checks["baseline_and_controls"] and checks["seeded_faults"]:
+        try:
+            certificate = selection_certificate.certify(audit)
+        except ValueError as exc:
+            reason = str(exc)
+    else:
+        reason = "incomplete D1 evidence or undetected reference fault"
+    checks["selection_certificate"] = certificate is not None
+
+    # These are independent experiments. In particular the grid has its own
+    # pinned C++ compiler profile, even when the detector is run in C mode.
+    configurations = configuration_basis.audit()
+    transfer = detector_transfer.audit()
+    checks["configuration_basis"] = all(configurations["checks"].values())
+    checks["detector_transfer"] = transfer["passed"]
     sycl = sycl_operations.inventory()
     sycl["device_execution"] = "not exercised"
     sycl["host_controls"] = sycl_controls(out) if sycl_host else None
@@ -125,6 +151,10 @@ def run(
         "layout": layout,
         "detector": audit,
         "retention": selection,
+        "selection_certificate": certificate,
+        "selection_unavailable": reason,
+        "configuration_basis": configurations,
+        "detector_transfer": transfer,
         "checks": checks,
         "sycl": sycl,
     }

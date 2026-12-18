@@ -10,7 +10,9 @@ generated: false
 **Status** — The array-address pilot, B1 inventory, L1 path model, D1
 detector audit and a separate SYCL profile are implemented for the
 scopes below. The work queue lists the broader research goals.
-No full checker campaign has been retired.
+The G1, D2 and S1 pilots now cover a six-factor GCC fixture, one raw
+offset rule and three finite selection objectives. No full checker
+campaign has been retired.
 
 ## Decision and scope
 
@@ -206,11 +208,102 @@ Its detection counts as recognition of lost evidence.
 
 Adding the transition from unsigned tag at offset 0 to signed tag at
 offset 1, with stride 2 throughout, recovered the sixth corruption
-in all four profiles. This supplements the two pinned witnesses. Global
-minimality for this larger fault set remains open. The independent
+in all four profiles. This supplements the two pinned witnesses. The finite
+minimum depends on the obligations preserved, as quantified below. The independent
 stress controls cover 16-bit size truncation, a stale alias and a lost
 qualifier. Historical failures retain a separate replay status. No
 result here certifies arbitrary source mutations or authorizes pruning.
+
+### G1. Minimum builds before compilation
+
+`abiforge/model/configuration_basis.py` selects configurations directly
+from six binary settings for the single-translation-unit C++ fixture.
+The layout depends on enum width, packing and char signedness. The
+dialect controls one overload. Optimization combined with disabled
+RTTI controls the other. These dependencies come from the fixture and
+the ABI assumptions. No reference rows enter selection.
+
+| Observation required | Minimum builds | Lower bound |
+|---|---:|---|
+| Layout, dialect and the optimization × RTTI input pair observed separately | 8 | Each build has one of eight distinct layout and char results |
+| Layout and both resolved symbol names observed together | 32 | Each build yields one of 8 × 2 × 2 distinct triples |
+
+`AbiLean.ConfigurationBasis` proves coverage and minimum length for
+each projection over all six-bit inputs. The joint schedule chooses
+only 00 and 11 for optimization and disabled RTTI. It does not cover
+all four spellings of that input pair. Formal CI regenerates the CSV
+and the Python tests compare both ordered schedules with the export.
+
+We regenerated all 64 rows with GCC 14.2.0 on x86_64-linux-gnu.
+They matched the committed grid byte for byte. The replay checks every
+predicted row, including the omitted ones. A negative test changes an
+omitted row to another existing outcome, defeating a set-only check.
+A different toolchain, extra flags or distinct provider and client
+settings require new evidence. The integrated report always labels
+this historical grid separately from the current native profile.
+
+### D2. When an offset key loses a checker fault
+
+For one already matched field, compare the raw
+`TYPE_FIELD_OFFSET_CHANGED` rows from `_diff_type_field_pair` with
+a frozen read at the old bit position. Check owner, field, direction,
+units and multiplicity. On three qualified or unqualified subjects,
+ten possible offsets per side and four signedness pairs, 864 moved
+and 108 unchanged cases agreed. Another 228 lacked a known offset on
+at least one side. The expected absence of a finding leaves the
+underlying change unknown.
+
+The 300 keys consisting of subject and ordered optional offsets had
+no conflicting raw results. In 216 keys, the D1 multi-edit corruption
+was detected for only some signedness pairs. Adding a signedness-change
+bit removed these conflicts. For the modeled corruption,
+`AbiLean.DetectorTransfer` proves why identical offset evidence alone
+fails on a move and why the extra bit preserves detection for any
+natural offsets. Its retention theorem requires a feasible representative
+for every key. It does not prove that the Python implementation, extraction
+or downstream policy factors through that key.
+
+### S1. Minimum transitions after a checker replay
+
+Count a directed comparison within one D1 profile as one unit. The
+candidate set contains all 144 transitions, including identity controls.
+The four recorded profiles gave the same minima. Row numbers below are
+zero-based examples in the original order. Certificates use state pairs.
+
+| Obligations | Minimum | Example rows |
+|---|---:|---|
+| Six D1 corruptions | 1 | 10 |
+| Above plus isolated offset and stride changes, projecting away signedness | 2 | 1, 9 |
+| Above plus both exact unsigned Lean witnesses | 3 | 1, 3, 9 |
+
+Row 10 changes all three attributes, masking both abstract address
+omissions. Row 9 moves the field and changes signedness without changing
+stride. It cannot substitute for row 3 when the unsigned context matters.
+
+The search branches on an uncovered obligation. For each proposed
+minimum, an independent pass checks feasible witnesses and coverage, then
+checks that no candidate satisfies two of the listed lower-bound obligations.
+This proves both bounds against the recorded matrix. If a tight set of
+disjoint obligations is unavailable or evidence is incomplete, the pilot
+withholds the certificate. The bound assumes the measured hit sets.
+It provides no guarantee for a different detector, historical regressions,
+or the cost of builds. Full reference runs remain enabled.
+
+### Reproduce the three pilots
+
+```bash
+python -m abiforge.run.configuration_basis --plan-only
+python -m abiforge.run.configuration_basis
+python -m abiforge.run.detector_transfer
+python -m abiforge.run.selection_certificate results-c/audit.json results-cpp/audit.json
+```
+
+The last command reads the integrated reports created above and checks
+the certificates without invoking a compiler or the search. The formal
+workflow publishes the same reports in `compatibility-audit-castxml`
+and `compatibility-audit-clang`, each with C17 and C++17 subdirectories.
+Use `configuration_basis`, `detector_transfer` and `selection_certificate`
+in each report to distinguish the three scopes.
 
 ### SYCL profile
 

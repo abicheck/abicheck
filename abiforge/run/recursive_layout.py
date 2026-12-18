@@ -9,6 +9,7 @@ import io
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import TypedDict
 
 from abiforge.model.array_address import ADDRESS
 
@@ -56,7 +57,21 @@ def _source(rows: list[tuple[int, ...]], standard: str) -> str:
     )
 
 
-def measure(compiler: str, standard: str, fixture: Path = FIXTURE) -> dict[str, object]:
+class Comparison(TypedDict):
+    case: dict[str, int]
+    measured: dict[str, int]
+    matches: bool
+
+
+class Measurement(TypedDict):
+    operation: str
+    subject: str
+    flags: list[str]
+    fixture_sha256: str
+    comparisons: list[Comparison]
+
+
+def measure(compiler: str, standard: str, fixture: Path = FIXTURE) -> Measurement:
     """Use compiler constants without allocating or dereferencing a large record."""
     data = fixture.read_bytes()
     rows = cases(data)
@@ -72,7 +87,7 @@ def measure(compiler: str, standard: str, fixture: Path = FIXTURE) -> dict[str, 
             timeout=60,
         )
         output = subprocess.check_output([probe], text=True, timeout=10)
-    comparisons = []
+    comparisons: list[Comparison] = []
     for row, line in zip(rows, output.splitlines(), strict=True):
         actual = tuple(map(int, line.split()))
         comparisons.append(
