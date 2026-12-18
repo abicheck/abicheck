@@ -1,0 +1,39 @@
+name: Read release-baseline manifest
+description: >-
+  Read the release tag, asset name and SHA-256 from the checksum manifest
+  compare-clients' release-manifest input downloads. Downloads nothing; use
+  it when a step before compare-clients (a compiler checkout at the release
+  tag) needs the tag. Same parser as compare-clients.
+inputs:
+  manifest:
+    description: "sha256sum-compatible manifest with one '# release_tag=<tag>' line and one entry"
+    required: true
+  python-version:
+    description: 'Python version for setup-python.'
+    default: '3.14'
+outputs:
+  tag:
+    description: Release tag
+    value: ${{ steps.read.outputs.tag }}
+  asset:
+    description: Release asset file name
+    value: ${{ steps.read.outputs.asset }}
+  sha256:
+    description: Expected SHA-256 of the asset
+    value: ${{ steps.read.outputs.sha256 }}
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      id: python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      with:
+        python-version: ${{ inputs.python-version }}
+        update-environment: false
+    - shell: bash
+      id: read
+      env:
+        BASE_PYTHON: ${{ steps.python.outputs.python-path }}
+        MANIFEST: ${{ inputs.manifest }}
+      run: |
+        "$BASE_PYTHON" -I "$GITHUB_ACTION_PATH/../../action/release_baseline.py" parse "$MANIFEST" >> "$GITHUB_OUTPUT"

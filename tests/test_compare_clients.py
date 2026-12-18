@@ -327,7 +327,11 @@ def _compare_clients_action(tmp_path, cli_script):
     step = next(step for step in steps if "run" in step)
     root = tmp_path / "repo"
     (root / "action").mkdir(parents=True)
-    for script in ("install-abicheck.sh", "run-compare-clients.sh"):
+    for script in (
+        "install-abicheck.sh",
+        "run-compare-clients.sh",
+        "release_baseline.py",
+    ):
         shutil.copyfile(source.parents[2] / "action" / script, root / "action" / script)
     (root / "pyproject.toml").touch()
     (root / "abicheck").mkdir()
@@ -348,6 +352,7 @@ def _compare_clients_action(tmp_path, cli_script):
             '  "-I -c import abicheck") [[ -f "$0.installed" ]]; exit ;;\n'
             '  "-I -c import sys; print(sys.version)") echo "$PYTHON_VERSION"; exit ;;\n'
             '  "-I -m abicheck") [[ -f "$0.installed" ]]; shift 3 ;;\n'
+            '  "-I "*release_baseline.py*) exec "$REAL_PYTHON" "$@" ;;\n'
             "  *) exit 64 ;;\n"
             "esac\n"
             f"{cli_script}\n"
@@ -373,6 +378,8 @@ def _compare_clients_action(tmp_path, cli_script):
         "RUNNER_TEMP": str(tmp_path / "runner temp"),
         "PIP_USER": "1",
         "VENV_PYTHON": str(cli),
+        "RELEASE_MANIFEST": "",
+        "GH_TOKEN": "",
     }
 
 
@@ -403,6 +410,65 @@ def test_composite_action_forwards_job_value_as_one_argument(tmp_path, pip_user)
     args = capture.read_text().splitlines()
     assert args[args.index("--jobs") + 1] == hostile
     assert not (tmp_path / "injected").exists()
+
+
+@pytest.mark.parametrize("tamper", [False, True], ids=["verified", "wrong-digest"])
+def test_composite_action_release_manifest_gates_the_comparison(tmp_path, tamper):
+    import hashlib
+
+    step, env = _compare_clients_action(tmp_path, 'printf "%s\\n" "$@" > "$CAPTURE"')
+    payload = b"archive bytes"
+    (tmp_path / "served").write_bytes(payload)
+    gh = tmp_path / "gh.py"
+    gh.write_text(
+        "import json, os, sys\n"
+        "url = sys.argv[-1]\n"
+        "if url.endswith('/releases/tags/2026.0.0'):\n"
+        "    print(json.dumps({'assets': [{'id': 3, 'name': 'b.zip'}]})); sys.exit(0)\n"
+        "if url.endswith('/releases/assets/3'):\n"
+        "    sys.stdout.buffer.write(open(os.environ['SERVED'], 'rb').read()); sys.exit(0)\n"
+        "sys.exit(1)\n"
+    )
+    digest = hashlib.sha256(b"other" if tamper else payload).hexdigest()
+    (tmp_path / "m.sha256").write_text(f"# release_tag=2026.0.0\n{digest}  b.zip\n")
+    (tmp_path / "shared.yml").write_text("release: {libraries: {}}\n")
+    (tmp_path / "matrix.yml").write_text(
+        "config: shared.yml\nclients:\n"
+        "  a: {baseline: base.zip, baseline-member: a.zip}\n"
+        "  b: {baseline: base.zip, baseline-member: b.zip}\n"
+    )
+    capture = tmp_path / "argv"
+    env.update(
+        CAPTURE=str(capture),
+        SDK="sdk",
+        MATRIX="matrix.yml",
+        REPORTS="reports",
+        POLICY="",
+        LABEL="",
+        JOBS="1",
+        JOB_MEMORY_GIB="6",
+        PREPARE_GCC="false",
+        RELEASE_MANIFEST="m.sha256",
+        GITHUB_REPOSITORY="o/r",
+        ABICHECK_GH=shlex.join([sys.executable, str(gh)]),
+        SERVED=str(tmp_path / "served"),
+        REAL_PYTHON=sys.executable,
+        PYTHONPATH=str(Path(__file__).resolve().parents[1]),
+    )
+    result = run_step(step, workspace=tmp_path, env=env)
+    if tamper:
+        assert result.returncode == 1
+        assert "does not match the manifest" in result.stderr
+        assert not capture.exists()
+        assert not (tmp_path / "base.zip").exists()
+    else:
+        assert result.returncode == 0, result.stderr
+        assert (tmp_path / "base.zip").read_bytes() == payload
+        assert capture.read_text().splitlines()[:3] == [
+            "compare-clients",
+            "sdk",
+            "matrix.yml",
+        ]
 
 
 def test_composite_action_separates_builds_with_the_same_version(tmp_path):

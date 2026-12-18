@@ -36,6 +36,18 @@ inputs:
   python-version:
     description: 'Python version for setup-python.'
     default: '3.14'
+  release-manifest:
+    description: >-
+      Optional sha256sum-compatible manifest with one '# release_tag=<tag>'
+      line and one '<sha256>  <asset>' entry. The asset with that exact name
+      is downloaded once from that release of this repository, its SHA-256
+      is checked before anything reads it, and it is written to the single
+      baseline path every matrix client shares (profiles selected with
+      baseline-member). Needs `contents: read`. Empty keeps the local
+      baseline paths. Use actions/release-manifest for the tag earlier.
+  github-token:
+    description: Token for the release-manifest download
+    default: ${{ github.token }}
 outputs:
   gate:
     description: 'Matrix gate status: pass, pass_with_approved_break, fail_break or fail'
@@ -43,6 +55,12 @@ outputs:
   reports:
     description: Directory with the per-client reports and gate.json
     value: ${{ inputs.reports }}
+  release-tag:
+    description: Release tag read from release-manifest (empty without it)
+    value: ${{ steps.compare.outputs.tag }}
+  baseline:
+    description: Verified baseline archive path written from release-manifest
+    value: ${{ steps.compare.outputs.archive }}
 runs:
   using: composite
   steps:
@@ -66,6 +84,8 @@ runs:
         LABEL: ${{ inputs.new-label }}
         ALLOW_BREAKING: ${{ inputs.allow-breaking }}
         PREPARE_GCC: ${{ inputs.prepare-gcc-plugin }}
+        RELEASE_MANIFEST: ${{ inputs.release-manifest }}
+        GH_TOKEN: ${{ inputs.github-token }}
       run: |
         root="$GITHUB_ACTION_PATH/../.."
         # Distinct interpreter builds can report the same version.
@@ -84,6 +104,10 @@ runs:
         PIP_USER=0 bash "$root/action/install-abicheck.sh" "$root" "$python"
         # Keep caller-provided tools ahead of the wheel's CastXML fallback.
         export PATH="$PATH:$(cd "${python%/*}" && pwd)"
+        if [[ -n "$RELEASE_MANIFEST" ]]; then
+          # Verified before any extraction; a failure stops the action here.
+          "$python" -I "$root/action/release_baseline.py" fetch "$RELEASE_MANIFEST" "$MATRIX" >> "$GITHUB_OUTPUT"
+        fi
         if [[ "$PREPARE_GCC" == true ]]; then
           bash "$root/action/prepare-gcc-plugin.sh" "$python" "$MATRIX"
         fi

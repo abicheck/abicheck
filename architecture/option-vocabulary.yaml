@@ -1364,6 +1364,13 @@ concepts:
       - compare-clients --job-memory-gib
     action:
       - actions/compare-clients:job-memory-gib
+  - concept: client_baseline.release_manifest
+    tier: action
+    renames: []
+    action:
+      - actions/compare-clients:release-manifest
+      - actions/compare-clients:github-token
+      - actions/release-manifest:manifest
   - concept: client_baseline.max_json_nodes
     tier: core
     renames: []
@@ -1569,6 +1576,7 @@ concepts:
       - actions/collect-facts:python-version
       - actions/compare-clients:python-version
       - actions/capture-baselines:python-version
+      - actions/release-manifest:python-version
   - concept: aggregate.record_analysis_context
     tier: action
     renames: []

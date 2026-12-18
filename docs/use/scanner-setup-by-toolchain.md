@@ -343,6 +343,62 @@ The pull-request check needs one step:
   with: {name: abi-reports, path: abi-reports}
 ```
 
+### Baseline from a GitHub Release checksum manifest
+
+Publish the archive from `capture-baselines` as a release asset and commit a
+`sha256sum -c` compatible manifest naming it, with one tag line:
+
+```text
+# release_tag=2026.0.0
+bd53c5d98f7cd43d039352c24499eb8a3369e27dae2976225a41f8fdcc72a3a2  abicheck-baseline-linux-x86_64-icx-avx2-gen7.zip
+```
+
+Every client in the matrix points at the same `baseline` path and selects its
+profile with `baseline-member`. `release-manifest` downloads the asset with
+that exact name from the tagged release of the current repository once,
+checks its SHA-256 before anything opens it and writes it to that path. A
+missing release or asset, a digest mismatch, a second tag or checksum entry,
+a malformed digest or a file name with path components fails the step. The
+job needs `permissions: contents: read`. `actions/release-manifest` reads the
+tag with the same parser, for steps that run before the comparison.
+
+Before, each consumer parsed the manifest itself:
+
+```yaml
+- name: Download release baseline
+  env: {GH_TOKEN: "${{ github.token }}"}
+  run: |
+    tag=$(sed -n 's/^# release_tag=//p' .ci/abi/release-baseline.sha256)
+    asset=$(awk '!/^#/ && NF {print $2}' .ci/abi/release-baseline.sha256)
+    gh release download "$tag" --pattern "$asset" --dir .ci/abi
+    (cd .ci/abi && sha256sum -c release-baseline.sha256)
+    mv ".ci/abi/$asset" .ci/abi/release-baseline.zip
+    echo "tag=$tag" >> "$GITHUB_OUTPUT"
+  id: release
+- uses: actions/checkout@v4
+  with: {repository: your-org/compiler, ref: "${{ steps.release.outputs.tag }}", path: compiler}
+- uses: abicheck/abicheck/actions/compare-clients@main
+  with: {sdk: candidate-sdk, matrix: .ci/abi/release-clients.yml}
+```
+
+After:
+
+```yaml
+- uses: abicheck/abicheck/actions/release-manifest@main
+  id: release
+  with: {manifest: .ci/abi/release-baseline.sha256}
+- uses: actions/checkout@v4
+  with: {repository: your-org/compiler, ref: "${{ steps.release.outputs.tag }}", path: compiler}
+- uses: abicheck/abicheck/actions/compare-clients@main
+  with:
+    sdk: candidate-sdk
+    matrix: .ci/abi/release-clients.yml   # gcc and clang: baseline: release-baseline.zip + baseline-member
+    release-manifest: .ci/abi/release-baseline.sha256
+```
+
+The check against `main` keeps using `capture-baselines` into the matrix's
+baseline path and `compare-clients` without `release-manifest`.
+
 Both Actions prepare the native GCC plugin when a selected profile uses native
 GCC (`prepare-gcc-plugin`, default `true`): on Ubuntu they install the
 `gcc-N-plugin-dev` package for the configured compiler, build or reuse the
