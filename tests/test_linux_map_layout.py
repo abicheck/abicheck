@@ -58,6 +58,17 @@ def test_frozen_array_layout_map(backend, std, cc, tmp_path, monkeypatch):
     assert all(len(row["actual"]) == 4 for row in results)
     assert len(results) == len(expected)
     assert {(tuple(row["old"]), tuple(row["new"])) for row in results} == expected
+    assert all(row["compatibility_check"]["status"] == "pass" for row in results)
+
+    # The selected run compiles its own three states from the Lean export.
+    # Compare independent builds, including actual client values and checker rows.
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--address-witnesses"])
+    linux_map_layout.main()
+    selected = json.loads(output.read_text())
+    assert selected["coverage"]["checker_transfer"] == "unproved"
+    assert "address_partition" not in selected["coverage"]
+    assert len(selected["results"]) == 2
+    assert all(row in results for row in selected["results"])
 
 
 @pytest.mark.parametrize("defect", ["missing", "duplicate", "unexpected"])

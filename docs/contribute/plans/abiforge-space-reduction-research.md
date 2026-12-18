@@ -11,6 +11,9 @@ generated: false
 coverage claims, runtime behavior, or CI selection. Initial local pilot results
 are exploratory; publishing reproducible receipts is an acceptance condition below.
 
+The [compatibility basis plan](abiforge-compatibility-basis.md) tracks the
+implemented array-address pilot and assigns the next research branches.
+
 ## Problem and intended result
 
 A maintainer needs to know which compatibility obligations a product creates,

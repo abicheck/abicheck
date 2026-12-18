@@ -1,0 +1,285 @@
+---
+doc_type: contributor
+level: expert
+lifecycle: active
+generated: false
+---
+
+# A compatibility basis for Lean, ABIForge and abicheck
+
+**Status** — The array-address pilot and common assessment are implemented.
+The remaining sections assign research and development work. No full
+checker campaign has been retired.
+
+## Decision and scope
+
+Investigate whether a finite set of **parameterized consumer operations**
+explains every contractual failure in a stated profile. Keep sizes, indices,
+names, paths and graph cardinality as parameters. A finite number of predicates
+can take infinitely many arguments. This alone gives no finite bound on tests
+of a Python implementation.
+
+Start with replacement of one Linux x86-64 ELF shared object under SysV AMD64
+LP64. Freeze the old client, track the loaded provider and retain the old
+build as a control. Use C17 and C++17 first. Split profiles for compiler,
+effective flags, library and runtime ABI, header frontend, and evidence on
+each side. Use Itanium rules for C++ operations where applicable. Keep a
+second experiment for recompiling unchanged source. Compile success does
+not imply the same overload or constant. Candidate wheel audits have their
+own direction and interpreter floor. Record libc explicitly when testing
+loader diagnostics.
+
+The unit of coverage is a rule, directed change, operation and profile with a
+specific observation. Multiple rules may share a witness. A rule may require
+several consumers, controls and contexts. The denominator comes from a
+versioned rule inventory independent of the generator and checker. The
+[Linux ABI inventory](abiforge-abi-inventory.md) supplies starting questions.
+Retain its interactions, and the open subcases in
+`abiforge/model/c_abi_l2_inventory.py`. Neither is a proof that the basis is
+complete. Do not merge C source coverage, C++ source coverage, C ABI
+transport and successful packaging into one percentage.
+
+## Architecture now
+
+| Owner | Responsibility and handoff |
+|---|---|
+| `formal/lean/AbiLean/CompatibilityBasis.lean` | Define observation, feasible domain and fault model. Prove sufficiency, state any lower bound in a named unit, and expose assumptions for transfer to an implementation. |
+| `formal/lean/CompatibilityBasisExport.lean` | Emit representatives from the proved definition. Formal CI compares the export with `formal/fixtures/array_address_basis.csv`. |
+| `abiforge/model/array_address.py` | Validate the schedule before compilation, embed it in concrete unsigned Row states and declare the consumer obligation. No checker or compiler output enters selection. |
+| `abiforge/model/compatibility_basis.py` | Pair an obligation with an independent oracle result and a scoped checker outcome. The campaign retains raw evidence and configuration. |
+| `abiforge/run/linux_map_layout.py` | Compile both sides, check layout assertions, verify the imported object and run the frozen client. Keep all directed comparisons by default. |
+| `abiforge/checkers/array_address.py` | Project sizes and member offsets onto exact typed findings with units and multiplicity using the existing `FindingAssertion`. |
+| `abiforge/run/abi3_wheels.py` | Apply the same assessment to a candidate wheel. Keep import and call evidence separate from the exact member findings and audit scope. |
+| abicheck | Remain the system under test. Extract facts in `extract/`, match entities and detect changes in `compare/`, apply relevance and severity in `policy/`. Production imports neither ABIForge nor Lean. |
+
+The nested `compatibility_check` assessment carries contract, operation, subject and oracle,
+`oracle_matches`, a structured checker outcome and status. An unavailable
+observation or inconclusive checker assessment gives `unknown`. A measured
+oracle disagreement gives `oracle-conflict` even when the checker agrees
+with the model. Preserve the raw checker outcome in either case. A passing
+assessment means agreement for this assertion. The wheel runner still
+requires complete member scope and matching findings. Its import probe
+cannot independently certify Stable ABI membership. A build failure before
+assessment remains a campaign failure. The new fields belong to experimental
+receipts only. Public snapshots, verdicts, exit codes and the existing
+ChangeKind ledger keep their meanings.
+
+## First result and falsification test
+
+For a fixed one-byte field and mathematical natural numbers, relative byte
+position is `offset + i * stride`. Equality at indices 0 and 1 implies
+equality at every index. No singleton fixed index separates every legal
+pair. At any chosen index i the layouts (0, i+2) and (i, i+1) coincide
+there. These are arithmetic facts. Machine representability, valid extents
+and actual access must be established separately.
+
+`observed_bits_iff` links this criterion to the existing Lean field-offset
+rule and element-size comparison with complete, correctly matched bit
+evidence. It leaves extraction, matching and policy to separate checks.
+
+A second theorem concerns a Boolean detector of any change in this function.
+Two faults ignore offset and ignore stride respectively. A simultaneous
+change exposes neither. The minimum is two **transitions**, one per isolated
+change. The export uses (0,2) → (1,2) and (0,2) → (0,3). Three concrete
+states suffice. The client still reads four tagged values. Index count,
+transition count, compilation count and checker comparisons are different
+budgets.
+
+`retains_faults` applies even to an infinite domain if representatives are
+feasible, every feasible input has a selected representative with the same
+key, and failure transfers to that representative for each named fault.
+The last premise is open for abicheck. A detector that misses an address
+change only when signedness also changes escapes both selected tests.
+`tests/test_compatibility_basis.py` preserves this counterexample. This
+blocks replacing the default matrix with the two witnesses.
+
+### Reproduction and acceptance
+
+From a checkout with the pinned Lean toolchain, GCC, G++, CastXML and the
+test environment, run the following. Use a fresh output directory.
+
+```bash
+out=$(mktemp -d)
+(cd formal/lean && lake build AbiLean.CompatibilityBasis)
+(cd formal/lean && lake env lean --run CompatibilityBasisExport.lean) > "$out/basis.csv"
+diff -u formal/fixtures/array_address_basis.csv "$out/basis.csv"
+python -m abiforge.run.linux_map_layout "$out/c.json" --std c17 --cc gcc --address-witnesses
+python -m abiforge.run.linux_map_layout "$out/cpp.json" --std c++17 --cc g++ --address-witnesses
+pytest -q -o addopts='' tests/test_compatibility_basis.py tests/test_linux_map_layout.py -k 'not test_map_probes and not registry_clients'
+```
+
+The integration test independently rebuilds the full and selected matrices
+for each available header backend. Require each selected row to equal the
+corresponding full row including client values, findings and exact assessment.
+The full domain has 12 states, 144 directed transitions and 12 identity
+controls per profile. The selected report labels transfer unproved and
+claims no full partition. Existing `--compact-clients` shares executions
+only after byte identity and retains all checker comparisons. The
+[wheel runbook](../abiforge.md) covers the Python control.
+
+### Pilot measurements
+
+On Linux x86-64 with GCC/G++ 14.2, the cross of C17 and C++17 with
+CastXML 0.8.0 and Clang 19.1.7 gave four profiles. In each, the two
+independently built witnesses agreed with their reference rows in the
+144-transition campaign. The full runs also passed the stricter member
+and size checks. The result covers eight sampled comparisons against
+576 reference comparisons. The separate CPython 3.12 build and 3.9
+floor experiment passed all three wheel fixtures, including the ordinary
+extension that imports on its build interpreter despite failing the
+requested Stable ABI condition. The tests reproduce these checks. These
+observations neither establish a speedup nor discharge checker transfer.
+
+## Work queue and ownership
+
+Each ID is a separate branch brief. Use `feat/abiforge-<id>` with a lower-case
+ID. Assign one owner per branch. Only the integration owner edits shared
+indexes, the aggregate Lean imports and CI wiring after accepting each
+module. A counterexample with a minimized fixture and a corrected scope is a
+valid research result. Keep unsuccessful trials with their reasons.
+
+| Wave | Independent branches | Join condition |
+|---|---|---|
+| 1 | B1 inventory, L1 layout, D1 detector audit, C1 C rules, X1 C++ rules, F1 wheels, F2 extension, F4 producer indexing | Stable rule IDs, a reviewed observation per pilot and reproducible controls |
+| 2 | L2 contexts, G1 build options, C2/C3, X2, F3, F4 reverse direction, F5 | Explicit applicability, overlap and transfer gaps per operation |
+| 3 | D2 checker refinement, S1 planner, P1 product replay | Certificates checked independently and held-out fault retention measured |
+
+The [C language branches](abiforge-c-language-basis.md) own C1–C3. The
+[foreign consumer branches](abiforge-foreign-consumers.md) own F1–F5.
+An agent can start any independent brief from the named files. Return a
+tested change, a receipt or reproducible experiment, unresolved assumptions
+and any counterexample to the integration owner. No branch may promote an
+empirical result into a theorem.
+
+### B1. Inventory and accounting
+
+Own a new machine-readable operation index under `abiforge/model/` and a
+reader under `abiforge/run/`. Cross-reference the Linux obligations,
+C ABI family IDs, normative sources and existing C++ scenario IDs. Start
+with address computation, argument and return transport, name resolution,
+and symbol-version requirements. Include simultaneous changes and one
+stateful protocol such as initialization followed by destruction. Preserve
+direction, entity path, consumer and effective profile. Map detector kinds
+in a separate many-to-many adapter table, including unclassified kinds.
+Keep the existing single owner per C ABI family intact.
+
+Validate uniqueness, references and completeness against independent lists.
+Deleting an operator must increase the open count. Removing a detector must
+leave the oracle unchanged. A missing receipt or profile mismatch must never
+raise coverage. For every claimed merge of two mechanisms provide either a
+proof of mutual implication in the profile or a distinguishing experiment.
+Publish evidence of overlap before asserting independence or minimality.
+
+### L1 and L2. Prove scalable layout rules
+
+L1 owns a new Lean module alongside `Layout.lean` and `CompatibilityBasis.lean`.
+Define scalar, nonempty array and ordinary sequential record constructors,
+positive alignment, round-up and field paths. Prove by induction which
+summaries determine the address of a selected subobject at arbitrary valid
+depth. Include the member extent and bounds. Instantiate separately with
+the C and C++ layout assumptions. Exclude unions, overlapping subobjects,
+bit-fields, virtual bases and machine overflow pending dedicated rules.
+
+L2 consumes L1. Challenge each summary under embedding, changed packing,
+tail padding and call transport. Reproduce the late offset cancellation
+from the [reduction experiments](abiforge-space-reduction-research.md).
+Equal size with different alignment and equal layout with different call
+classes must remain distinguishable. Prove each admissible context preserves
+the summary or return a counterexample. Cross-check with both compilers,
+including deeper held-out paths and large counts using compile-time
+assertions without allocating huge objects. Require distinct receipts for
+measurements, model predictions and implementation checks.
+
+### X1 and X2. C++ source rules and context
+
+X1 owns a side index to `research/standard-space/single-factors/grammar.csv`
+and `grammar-evidence.json`. For a pinned C++17 profile split productions
+into alternatives, semantic rules, use sites and preserving controls.
+Begin with adjusted parameters, lookup, overload choice and lifetime.
+Separate an indexed runner from a successful replay with tool versions and
+artifacts. Reconcile existing paired CSVs by edition and edit identity.
+Hold the binary name stable in one lane so a lost export cannot mask a
+missed type change.
+
+X2 consumes X1 and the callable Lean modules. Prove equivalence of selected
+forms under explicit contexts. Challenge it with array inner bounds,
+callback exception specifications, alias hiding, dependent names and
+changed overload sets. Preserve direction and a silent change of selected
+entity even if both source clients compile. For arbitrary instantiation
+or evaluation outside the fragment return an open obligation. Do not infer
+coverage across editions or translation units.
+
+### G1. Derive feasible configurations before builds
+
+Own a companion to `configuration_grid.py` in the single-factor experiments
+and a Lean dependency model. Derive effective flags including precedence,
+feature gates and both consumer and provider contexts. Start with the six
+binary factors. Derive the 8 separate and 32 joint observation schedules
+without reading the 64-row reference, then replay the withheld reference.
+Challenge optimization × RTTI, nested packing and short enum × call
+transport. Keep flag spellings when a frontend can distinguish them.
+
+Recompute feasible pair coverage after `row_to_cell` repairs and exclusions
+in `abiforge/run/tiers.py`. Report impossible, missing toolchain and
+unexecuted separately. Preserve unknown interactions. No tier change until
+the omitted cases have transfer evidence. A changed toolchain, command,
+fixture, environment dependency or projection invalidates empirical reuse.
+
+### D1 and D2. Locate and preserve checker failures
+
+D1 owns differential tests at three seams. Compare compiler facts with
+acquired snapshots, typed snapshot pairs with raw detector findings, and
+those findings with policy output. Use `abiforge/checkers/abicheck.py`,
+`abicheck/compare/type_map_pair.py`, `tests/_detector_mutations.py` and the
+regression manifest. Keep historical faults separate from modeled faults.
+Inject dropped member, swapped direction, truncation at 16 bits, lost
+qualifier, stale alias, missing evidence and multi-edit masking. Include
+nonbreaking and absent-evidence controls. Record a fault-by-test matrix and
+minimize each lost distinction. A successful verdict with the wrong member
+or unit fails.
+
+D2 consumes D1 and L1. For one predicate at a time document what its
+implementation reads. Prove factorization through a key where possible.
+Otherwise retain the full checker lane and label transfer experimental.
+Prove equivalence of a predicate and its implementation before claiming
+implementation correctness. Use exact input identity only with all
+relevant provenance and settings fixed. Route demonstrated defects to
+their owning abicheck layer with a failing regression. Keep missing
+extraction evidence distinct from a comparison or policy defect.
+
+### S1 and P1. Selection and product relevance
+
+S1 consumes B1, G1 and D1. Optimize one cost unit at a time. Generate
+candidates on demand for uncovered obligations. Start with a small finite
+instance where exhaustive search supplies an independent optimum. Validate
+membership, coverage and a lower bound over **all feasible candidates**.
+An optimum over just a proposed pool stays pool-relative. If a solver is
+used, independently check its certificate. Keep a feasible upper bound
+when proof of minimality times out. Compare builds, snapshots, executions,
+checker calls and elapsed time separately.
+
+P1 consumes B1, D1 and F2. Replay a versioned native library profile from
+`research/onedal-coverage/` and a frozen Python extension. Enumerate
+dependencies on both sides. Keep provider and member identities, selected
+variants and unresolved edges. A green member cannot cover another member
+or an absent platform. Attribute the largest open obligation groups and
+use measured frequency and cost to order the next experiments.
+
+## Release gates and stopping rules
+
+Report independently per profile the applicable denominator, generated
+witnesses, oracle-confirmed observations, observable assertions, exact
+passes, misses, unexpected findings, unavailable and unresolved cases.
+Report proof coverage by scope and unit. Report detected faults over
+detectable faults in the declared model, and separately historical
+regressions retained over those caught by the reference. Count shared
+witnesses once per obligation. Keep the reason and denominator when a
+percentage cannot be established.
+
+First run all new selectors alongside the reference. Reject a selector that
+loses any in-scope counterexample, changes attribution, hides an unknown or
+cannot reconstruct its assumptions. Reopen the affected scope on a new
+fault, profile or checker input. Keep the bounded full campaign as an
+independent challenge. A universal claim requires a proof for the named
+fragment and transfer assumptions. Runtime cost and historical retention
+alone cannot supply that proof.

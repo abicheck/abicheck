@@ -11,6 +11,7 @@ import AbiLean.RecordEditFragment
 import AbiLean.PointerCall
 import AbiLean.LanguageScenarios
 import AbiLean.ReplayCoverage
+import AbiLean.CompatibilityBasis
 import AbiLean.ClientTypeMatrix
 import AbiLean.ConditionalBranches
 import AbiLean.CoroutineBodies
