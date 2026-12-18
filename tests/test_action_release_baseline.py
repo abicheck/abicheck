@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -69,7 +70,7 @@ def release(tmp_path, monkeypatch):
         )
     )
     env = {
-        "ABICHECK_GH": f"{sys.executable} {gh}",
+        "ABICHECK_GH": shlex.join([sys.executable, str(gh)]),
         "GH_CALLS": str(calls),
         "RELEASE_TAG": "2026.0.0",
         "RELEASE_JSON": str(rel),
@@ -221,3 +222,38 @@ def test_fetch_never_overwrites_a_local_baseline(tmp_path, release):
     assert out.returncode == 1
     assert "already exists" in out.stderr
     assert dest.read_bytes() == b"local"
+
+
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [
+        (f"{DIGEST}  {ASSET}", ASSET),  # text mode
+        (f"{DIGEST} *{ASSET}", ASSET),  # binary mode
+        (f"{DIGEST}  *{ASSET}", f"*{ASSET}"),  # text mode, name starts with '*'
+        (f"{DIGEST} **{ASSET}", f"*{ASSET}"),  # binary mode, name starts with '*'
+    ],
+)
+def test_parse_reads_the_mode_marker_at_its_fixed_position(line, name):
+    assert rb.parse_manifest(f"# release_tag=v1\n{line}\n").asset == name
+
+
+def test_error_annotation_cannot_start_another_workflow_command(tmp_path):
+    hostile = tmp_path / "missing\n::notice::forged%"
+    result = _run_cli("parse", str(hostile))
+    assert result.returncode == 1
+    lines = result.stderr.splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("::error::release-manifest:")
+    assert "%0A::notice::forged%25" in lines[0]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file names only")
+def test_fetch_rejects_a_baseline_path_with_a_line_break(tmp_path, release):
+    release["matrix"].write_text(
+        'config: shared.yml\nclients:\n  gcc: {baseline: "base.zip\\ntag=other"}\n'
+    )
+    out = _run_cli("fetch", str(_manifest(tmp_path, _good())), str(release["matrix"]))
+    assert out.returncode == 1
+    assert out.stdout == ""
+    assert "must not contain a line break" in out.stderr
+    assert release["calls"].read_text() == ""

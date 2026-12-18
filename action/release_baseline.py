@@ -28,7 +28,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 _TAG = re.compile(r"#\s*release_tag\s*=\s*(\S*)\s*")
-_ENTRY = re.compile(r"(\S+)\s+(\*?)(.*)")
+# GNU coreutils: "<digest> <mode><name>", mode " " (text) or "*" (binary).
+_ENTRY = re.compile(r"(\S+) ([ *])(.*)")
 _SAFE_TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*")
 
 
@@ -56,9 +57,9 @@ def parse_manifest(text: str) -> ReleaseBaseline:
                 tags.append(match.group(1))
             continue
         match = _ENTRY.fullmatch(line)
-        if not match or not match.group(3).strip():
+        if not match or not match.group(3):
             raise ManifestError(f"line {number}: expected '<sha256>  <file>'")
-        digest, name = match.group(1).lower(), match.group(3).strip()
+        digest, name = match.group(1).lower(), match.group(3)
         if not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise ManifestError(
                 f"line {number}: {digest!r} is not a 64-digit SHA-256 digest"
@@ -177,6 +178,8 @@ def matrix_baseline(matrix: Path) -> Path:
 def fetch(manifest: Path, matrix: Path, repo: str) -> tuple[ReleaseBaseline, Path]:
     baseline = read_manifest(manifest)
     dest = matrix_baseline(matrix)
+    if any(c in str(dest) for c in "\r\n"):
+        raise ManifestError("the matrix baseline path must not contain a line break")
     if dest.exists():
         raise ManifestError(
             f"{dest} already exists; release-manifest writes the baseline itself"
@@ -196,6 +199,11 @@ def _outputs(baseline: ReleaseBaseline, archive: Path | None = None) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _annotation(text: str) -> str:
+    """Escape a workflow-command message so it cannot start another command."""
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
 def main(argv: list[str]) -> int:
     try:
         if len(argv) == 2 and argv[0] == "parse":
@@ -209,7 +217,7 @@ def main(argv: list[str]) -> int:
             sys.stdout.write(_outputs(baseline, dest))
             return 0
     except ManifestError as exc:
-        print(f"::error::release-manifest: {exc}", file=sys.stderr)
+        print(f"::error::release-manifest: {_annotation(str(exc))}", file=sys.stderr)
         return 1
     print(
         "usage: release_baseline.py parse MANIFEST | fetch MANIFEST MATRIX",

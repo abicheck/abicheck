@@ -450,7 +450,7 @@ def test_composite_action_release_manifest_gates_the_comparison(tmp_path, tamper
         PREPARE_GCC="false",
         RELEASE_MANIFEST="m.sha256",
         GITHUB_REPOSITORY="o/r",
-        ABICHECK_GH=f"{sys.executable} {gh}",
+        ABICHECK_GH=shlex.join([sys.executable, str(gh)]),
         SERVED=str(tmp_path / "served"),
         REAL_PYTHON=sys.executable,
         PYTHONPATH=str(Path(__file__).resolve().parents[1]),
