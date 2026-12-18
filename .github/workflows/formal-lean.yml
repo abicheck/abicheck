@@ -1185,11 +1185,11 @@ jobs:
         env:
           BACKEND: ${{ matrix.backend }}
         run: |
-          opts=()
+          c_opts=(--backend "$BACKEND")
           if [[ "$BACKEND" == castxml ]]; then
-            opts+=(--sycl-host)
+            c_opts+=(--sycl-host)
           fi
-          python -m abiforge.run.compatibility_audit "$RUNNER_TEMP/audit/c17" --backend "$BACKEND" "${opts[@]}"
+          python -m abiforge.run.compatibility_audit "$RUNNER_TEMP/audit/c17" "${c_opts[@]}"
           python -m abiforge.run.compatibility_audit "$RUNNER_TEMP/audit/c++17" --std c++17 --backend "$BACKEND"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
