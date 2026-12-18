@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import platform
 import shutil
+import subprocess
 import sys
 from itertools import combinations, product
 from pathlib import Path
@@ -269,3 +270,124 @@ def test_replay_saved_certificate(
         main()
     assert exc.value.code == 2
     assert "scope mismatch" in capsys.readouterr().err
+
+
+OFFLINE = (
+    Path(__file__).resolve().parents[1]
+    / "research/standard-space/compatibility-basis/verify.py"
+)
+
+
+@pytest.fixture
+def audits(report: dict[str, Any]) -> list[dict[str, Any]]:
+    results = []
+    for standard in ("c17", "c++17"):
+        detector = {**report, "standard": standard}
+        cert = certify(detector)
+        results.append(
+            {
+                "profile": cert["profile"],
+                "operation": detector["operation"],
+                "detector": detector,
+                "selection_certificate": cert,
+                "checks": dict(
+                    baseline_and_controls=True,
+                    seeded_faults=True,
+                    selection_certificate=True,
+                ),
+            }
+        )
+    return json.loads(json.dumps(results))
+
+
+def offline(
+    tmp_path: Path, audits: list[dict[str, Any]]
+) -> subprocess.CompletedProcess[str]:
+    paths = []
+    for i, data in enumerate(audits):
+        path = tmp_path / f"{i}.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        paths.append(str(path))
+    # No checkout on sys.path, third-party packages or assert statements.
+    return subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-S",
+            "-O",
+            str(OFFLINE),
+            "--backend",
+            "castxml",
+            *paths,
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
+def test_offline_minima_follow_evidence_not_row_order(tmp_path, audits):
+    detector = audits[1]["detector"]
+    detector["trials"].reverse()
+    for row in detector["fault_matrix"].values():
+        for key in ("detected_by", "selected_hits"):
+            row[key] = [143 - i for i in row[key]]
+    # On the second profile, lose every mask hit that also changed stride.
+    mask = detector["fault_matrix"]["multi-edit-mask"]
+    mask["detected_by"] = [
+        i
+        for i in mask["detected_by"]
+        if detector["trials"][i]["old"][2] == detector["trials"][i]["new"][2]
+    ]
+    audits[1]["selection_certificate"] = certify(detector)
+    result = offline(tmp_path, audits)
+    assert result.returncode == 0, result.stderr
+    assert [
+        json.loads(line.split(" ", 2)[2]) for line in result.stdout.splitlines()
+    ] == [
+        {"faults": 1, "faults_and_address": 2, "pinned": 3},
+        {"faults": 2, "faults_and_address": 2, "pinned": 3},
+    ]
+
+
+def test_offline_finds_smaller_cover_outside_claim(tmp_path, audits):
+    # Two rows together cover all six faults. A different single row also
+    # does, so accepting just the supplied feasible witnesses would be wrong.
+    claims = audits[1]["selection_certificate"]["objectives"]
+    claims["faults"] = claims["faults_and_address"]
+    result = offline(tmp_path, audits)
+    assert result.returncode == 2
+    assert "faults: smaller cover found" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("case", "reason"),
+    [
+        ("duplicate", "144 distinct"),
+        ("index", "detection rows"),
+        ("missing_pin", "insufficient witness"),
+        ("bound", "lower_bound disagrees"),
+        ("scope", "wrong profile"),
+        ("incomplete", "failed audit check"),
+    ],
+)
+def test_offline_rejects_inconsistent_inputs(tmp_path, audits, case, reason):
+    data = audits[1]
+    detector = data["detector"]
+    claims = data["selection_certificate"]["objectives"]
+    if case == "duplicate":
+        detector["trials"][0] = detector["trials"][1]
+    elif case == "index":
+        detector["fault_matrix"]["missing-offset"]["detected_by"][0] = False
+    elif case == "missing_pin":
+        claims["pinned"] = claims["faults_and_address"]
+    elif case == "bound":
+        claims["faults"]["lower_bound"] = True
+    elif case == "scope":
+        audits[1] = audits[0]
+    else:
+        data["checks"]["baseline_and_controls"] = False
+    result = offline(tmp_path, audits)
+    assert result.returncode == 2
+    assert reason in result.stderr
