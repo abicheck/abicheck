@@ -375,7 +375,8 @@ def test_compiler_timeout_terminates_driver_child(
         try:
             if status.read_text().rsplit(")", 1)[1].split()[0] == "Z":
                 return
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):
+            # Reaped between lookup and read: /proc raises ESRCH, not ENOENT.
             return
         time.sleep(0.01)
     pytest.fail("compiler child survived the driver timeout")
