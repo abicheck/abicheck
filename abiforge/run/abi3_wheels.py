@@ -182,9 +182,13 @@ def _audit_case(
     )
     observed = json.loads(import_log.read_text()) if probe.exit == 0 else {}
     if case.missing_symbol:
-        imports_match = observed.get("first") == 7 and (
-            f"undefined symbol: {case.missing_symbol}"
-            in observed.get("second_import_error", "")
+        # glibc and musl both put the symbol and diagnostic after the path.
+        diagnostic = (
+            observed.get("second_import_error", "").strip().rsplit(": ", 2)[-2:]
+        )
+        imports_match = observed.get("first") == 7 and diagnostic in (
+            ["undefined symbol", case.missing_symbol],
+            [case.missing_symbol, "symbol not found"],
         )
     else:
         imports_match = observed == {"first": 7, "second": "wheel" if ordinary else 7}

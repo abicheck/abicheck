@@ -52,6 +52,13 @@ jobs:
         run: |
           python -m abiforge.run.abi3_wheels "$RUNNER_TEMP/abi3-wheel-results" \
             --build-python "$(command -v python)" --floor-python "$FLOOR_PYTHON"
+      - name: Upload wheel campaign diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: abi3-wheel-results-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/abi3-wheel-results
+          if-no-files-found: ignore
 
   intel-wheel-coverage:
     name: Validate Intel PyPI constraint coverage

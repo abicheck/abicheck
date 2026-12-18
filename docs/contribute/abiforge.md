@@ -84,6 +84,9 @@ findings. The command exits nonzero if the audit or import probe differs from
 the expected result. The wheel campaign runs separately from the native
 edit-pair coverage floor.
 
+In GitHub Actions, download the `abi3-wheel-results-<attempt>` artifact for
+the reports and logs written before the campaign finished or failed.
+
 ## Interpret a campaign
 
 Each result applies to a seed, edit, toolchain and evidence configuration.
