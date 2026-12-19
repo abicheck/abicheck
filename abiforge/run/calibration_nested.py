@@ -28,34 +28,62 @@ def _check(directory: Path, assertions: str) -> None:
 def nested_pair(broken: bool) -> Pair:
     """Insert a field that either moves the next field or fits in padding."""
 
-    def provider(extra: str) -> Source:
+    return _nested("int aux; " if broken else "char aux; ", 2, 4 if broken else 0)
+
+
+def nested_variant(width: int, count: int) -> Pair:
+    """Insert a byte array after tag in every element of the caller's array."""
+    if (
+        type(width) is not int
+        or not 1 <= width <= 11
+        or type(count) is not int
+        or count not in (2, 5)
+    ):
+        raise ValueError("expected width 1..11 and count 2 or 5")
+    # tag occupies byte zero. aux[1..3] fits in padding. The int and the
+    # stride advance by four at widths 4, 8, ... on this ABI.
+    return _nested(f"char aux[{width}]; ", count, 4 * (width // 4), width=width)
+
+
+def _nested(extra: str, count: int, growth: int, *, width: int | None = None) -> Pair:
+    last = count - 1
+    broken = growth != 0
+
+    def provider(insert: str) -> Source:
         return Source(
-            f"struct Leaf {{ char tag; {extra}int value; }};\n"
-            "struct Packet { int id; struct Leaf slots[2]; };\n"
+            f"struct Leaf {{ char tag; {insert}int value; }};\n"
+            f"struct Packet {{ int id; struct Leaf slots[{count}]; }};\n"
             "int value(const struct Packet *p);\n",
             '#include "api.h"\n'
-            "int value(const struct Packet *p) { return p->slots[1].value; }\n",
+            f"int value(const struct Packet *p) {{ return p->slots[{last}].value; }}\n",
         )
 
     def witness(old: Path, new: Path) -> str:
-        stride, offset = (12, 8) if broken else (8, 4)
-        address = 4 + stride + offset
-        for directory, size, field, absolute in (
-            (old, 8, 4, 16),
-            (new, stride, offset, address),
-        ):
+        # The last field moves by growth for each preceding element and
+        # by growth again within its own element.
+        for directory, delta in ((old, 0), (new, growth)):
+            size = 8 + delta
+            width_check = (
+                f'_Static_assert(sizeof(((struct Leaf *)0)->aux) == {width}, "width");\n'
+                if directory == new and width is not None
+                else ""
+            )
             _check(
                 directory,
                 f'_Static_assert(sizeof(struct Leaf) == {size}, "stride");\n'
-                f'_Static_assert(offsetof(struct Leaf, value) == {field}, "field");\n'
-                f'_Static_assert(sizeof(struct Packet) == {4 + 2 * size}, "packet");\n'
-                f'_Static_assert(offsetof(struct Packet, slots[1].value) == {absolute}, "address");\n',
+                f'_Static_assert(offsetof(struct Leaf, value) == {4 + delta}, "field");\n'
+                f'_Static_assert(sizeof(struct Packet) == {4 + count * size}, "packet");\n'
+                f'_Static_assert(offsetof(struct Packet, slots[{last}].value) == {count * size}, "address");\n'
+                + width_check,
             )
-        return f"Leaf stride 8 -> {stride}, Packet.slots[1].value byte offset 16 -> {address}"
+        return (
+            f"Leaf stride 8 -> {8 + growth}, Packet.slots[{last}].value byte offset "
+            f"{8 * count} -> {(8 + growth) * count}"
+        )
 
     return Pair(
         provider(""),
-        provider("int aux; " if broken else "char aux; "),
+        provider(extra),
         EntityClaim(
             EntityRef("Leaf"),
             required=broken,
@@ -70,7 +98,7 @@ def nested_pair(broken: bool) -> Pair:
                 required=broken,
                 kinds=frozenset({"TYPE_SIZE_CHANGED"}) if broken else frozenset(),
                 needs=_L2,
-                why="The caller allocates a packet containing two consecutive leaves.",
+                why=f"The caller allocates a packet containing {count} consecutive leaves.",
             ),
         ),
     )
