@@ -120,6 +120,9 @@ class EntityClaim:
     # a required claim needs a matching finding with this relevance; a
     # forbidden one forbids any finding on the entity with it.
     relevance: str | None = None
+    # A removed function can be folded into a rename by the ELF heuristic.
+    # Allow this alternative only for the specified old -> new export pair.
+    rename_to: str | None = None
 
     def violation(
         self, findings: tuple[Finding, ...], impact_of: dict[str, str]
@@ -132,7 +135,15 @@ class EntityClaim:
         on = [f for f in findings if self.entity.matches(f)]
         if self.required:
             if any(
-                f.kind in self.kinds
+                (
+                    f.kind in self.kinds
+                    or (
+                        self.rename_to is not None
+                        and f.kind == "FUNC_LIKELY_RENAMED"
+                        and f.old_value == self.entity.label
+                        and f.new_value == self.rename_to
+                    )
+                )
                 and (self.relevance is None or f.contract_relevance == self.relevance)
                 for f in on
             ):

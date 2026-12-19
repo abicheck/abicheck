@@ -325,6 +325,168 @@ fails the job and identifies the rows. This check accepts witnesses of
 up to three transitions and assumes the recorded fault observations.
 It does not use the optimizer or the certificate's disjointness argument.
 
+### Linux release calibration (E1, E2, N1, N2, D3, M1)
+
+Run both commands on Linux x86-64 with GCC, G++, binutils, matching CPython
+development headers and the two header frontends installed.
+
+```bash
+python -m abiforge.run.linux_calibration /tmp/release-castxml.json --backend castxml
+python -m abiforge.run.linux_calibration /tmp/release-clang.json --backend clang
+```
+
+The primary input on **both** sides is an optimized, stripped shared library
+and its public header (L2, B+H). GCC builds C17 and C++17 providers with
+`-O2 -g0 -s -shared -fPIC`.
+The runner checks the ELF sections, actual AST producer, header exclusions and
+debug channels. Each provider pair is built once within a run. L0 omits
+both headers. L2-L0 supplies only the old header and L0-L2 supplies only the
+new header. The scanner receives no source, build database or consumer. Each
+CI backend publishes `calibration.json` and `l2-smoke.json` in its
+`linux-calibration-*` artifact.
+
+| Family | Break | Compatible control | Independent observation |
+|---|---|---|---|
+| Pointer to record | Move a field of a caller-allocated record | Same edit behind a library-owned handle | Compiler offset assertions and a frozen handle client |
+| Nested C array | Grow the element and move a field | Fill padding | Element stride and offset of the second element's field |
+| C callback | Change an int argument to double | Spell out signed int | Compiler type assertion and SysV INTEGER/SSE classes |
+| Nested C++ template | Add an instance member | Add a static member | Template size and displacement of the next member in the caller's object |
+| C++ virtual dispatch | Swap virtual declarations | Swap nonvirtual declarations | Itanium member-pointer slot offsets and calls with matching headers |
+| C symbol | Drop an export | Drop a static function | Dynamic exports from nm |
+| Calling convention | Change SysV to Microsoft x64 | Spell out SysV | First integer argument register in the machine code |
+| Packed enum | Append 256 | Append 255 | Enum width and the following field's offset in a by-value record |
+| Python consumer | Remove the C entry point | Preserve it with a forwarding wrapper | Load a frozen CPython extension against each provider |
+
+The mixed release removes the export and grows the opaque record. Require
+a removal on `legacy` and forbid blaming `Row`, `get_row` or `read_b`. A correct
+release verdict can still fail attribution. The generated `EntityClaim`s
+declare their own evidence requirements independently of the checker catalog.
+A failed build, witness or evidence check stops the run. No such failure
+can contribute a true negative.
+
+The JSON reports TP, TN, FP and FN for decidable verdicts, separate counts
+for limited evidence, unsupported blocks, unknown answers and risk verdicts,
+and the outcome of each scoped claim. A binary break needs BREAKING. Either
+BREAKING or API_BREAK blocks a compatible control. Risk is allowed on controls.
+The primary profile contains ten breaks (including the mixed release) and
+nine compatible controls. The 30 entity claims also check that the virtual
+change names both slots and the interface. The two controls that add fields
+can produce risk diagnostics, which remain visible in the report.
+
+**Asymmetric evidence.** For these two-sided claims the runner scores only
+facts available on both sides. Keep the raw verdict and the individual
+inputs even when the intersection is just B. Each of L0, L2-L0 and L0-L2
+leaves seven breaks and seven controls undecided in this sample. The mixed
+verdict stays decidable while its three handle claims become unknown. Read
+`limited_breaks` together with FN when assessing end-to-end coverage.
+Four separate negative probes request a malformed header on either side,
+alone or alongside a good header. The frontend must explicitly exclude it
+or report its parse failure. A failed or partial scan has no effective
+profile and contributes no TP or TN. These probes exercise acquisition
+and are kept separate from the 76 release comparisons per backend.
+
+#### What the three-case minimum preserves
+
+Run a quick check of the evaluator before the full campaign.
+
+```bash
+python -m abiforge.run.linux_calibration /tmp/l2-smoke.json --l2-smoke --backend castxml
+```
+
+`AbiLean.CalibrationSelection.minimum_l2` proves the minimum number of
+directed comparisons at a fixed L2 profile for two requirements. Keep
+one pure break, one pure compatible control and one mixed case. Retain
+the union of six seeded response faults (always blocking, always clean,
+always unknown, treating all records as public, ignoring pointer-reached
+records and attributing a break to the wrong entity). One comparison
+has exactly one polarity. The three exported witnesses cover all six
+faults together. Missing evidence interpreted as removal is a seventh
+fault exercised outside symmetric L2.
+
+Before any compilation, `abiforge/run/calibration_selection.py` checks
+the Lean export against the current claim inventory and synthetic answers.
+It tests all 191 subsets of size zero, one or two among the 19 cases.
+CI regenerates `formal/fixtures/calibration_selection.csv` from
+`CalibrationSelectionExport.lean` and checks for drift. The smoke run
+builds only `record/break`, `record/control` and `mixed`. Its JSON lists
+the 16 omissions. The theorem concerns this evaluator projection only.
+Requiring each family and polarity gives 19 distinct keys and a lower
+bound of 19 by `minimum_for_keys`. The default run therefore retains
+every case. The S1 transition minima concern a different domain.
+These experiments give no population false-positive rate or proof of
+language completeness.
+
+### Prebuild reduction inside Linux L2 layout families
+
+For the widths below, ABIForge can choose **14 of 66 directed comparisons**
+before starting a compiler. This separate experiment keeps the earlier
+19-case calibration intact. Each variant inserts a `char` array of width
+`w` (1 through 11). Repeat each family for arrays of 2 and 5 elements.
+Both versions use stripped Linux x86-64 providers and public headers,
+with the same native release settings as the L2 calibration above.
+
+| Edit | Widths represented together | Widths to compile per count |
+|---|---|---|
+| C17, insert after a one-byte tag and before an int in each leaf | 1–3, 4–7, 8–11 | 1, 4, 8 |
+| C++17, append instance storage after an int in each `Box<int>` | 1–4, 5–8, 9–11 | 1, 5, 9 |
+| C++17, add inline static storage to the template | 1–11 | 1 |
+
+For example, in C the first three added bytes fit in the old padding.
+The fourth moves the int from byte 4 to byte 8 and increases the element
+stride from 8 to 12. A consumer reading the final int of a five-element
+packet now uses byte 60 instead of byte 40. In C++ the tail follows the
+whole array. Static storage contributes no bytes to each object.
+
+`AbiLean.FamilyReduction` preserves the family, array count, element stride,
+consumer byte offset and packet size. For positive widths, `same_class`
+and `least_width` characterize the first representative using four-byte
+alignment. The layout model assumes valid extents and compiler acceptance.
+`covers` and `minimum` certify the bounded schedule. Its 14 distinct keys
+require at least 14 comparisons. This minimum counts directed comparisons
+under that key, with fixed compiler and frontend. Reusing identical baseline
+sources within each run gives 18 provider builds in reduced mode and 70 in
+full mode, including four baselines in each. Consumer probes are additional.
+
+#### Testing the transfer to abicheck
+
+Lean's `transfer` requires that the observation depend only on the key.
+`width_sensitive_fault` gives a counterexample for a checker that fails
+only at width 2. For this finite domain `replay_iff` makes comparison with
+the representative necessary and sufficient for preserving the set of
+answers per key. Changing the checker, toolchain or evidence calls for
+a new replay. The checked-in CSV is generated by `FamilyReductionExport.lean`.
+
+```bash
+python -S -m abiforge.run.family_reduction /tmp/plan.json --mode plan
+export PYTHONHASHSEED=0
+for backend in castxml clang; do
+  out="/tmp/families-$backend"
+  python -m abiforge.run.family_reduction "$out/reduced.json" --mode reduced --backend "$backend"
+  python -m abiforge.run.family_reduction "$out/full.json" --mode full --backend "$backend"
+  python -I -S research/standard-space/compatibility-basis/verify_families.py \
+    --backend "$backend" "$out/full.json" "$out/reduced.json"
+done
+```
+
+Plan mode uses only Python and the exported table. The reduced run needs
+no full-run data. CI runs both in separate processes and publishes their
+JSON under `linux-l2-families-*`. The standalone verifier reconstructs
+the classes by adding padding one byte at a time. It checks compiler and
+evidence identity, typed size and offset values, verdicts, finding multisets
+including values and attribution, and applicable seeded faults. Every
+omitted input must agree with its representative in the full run and the
+independent reduced run.
+
+The verifier separately checks that the reduced run visits every measured
+Python line from the full run. The trace covers functions on the calling
+thread in the checker, detectors, comparison and policy modules selected
+by `abiforge/checkers/calibration_lines.py`. Run without a debugger or
+other trace hook. This measures the union of lines exercised by the
+campaign. Branches, native extraction, invocation counts and future
+checker defects remain outside that guarantee. Keep the full campaign
+when the verifier reports a difference and split the affected class
+before using a smaller schedule.
+
 ### SYCL profile
 
 See the [SYCL coverage plan](abiforge-sycl-coverage.md) for campaign
