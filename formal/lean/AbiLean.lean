@@ -12,6 +12,7 @@ import AbiLean.PointerCall
 import AbiLean.LanguageScenarios
 import AbiLean.ReplayCoverage
 import AbiLean.CompatibilityBasis
+import AbiLean.CalibrationSelection
 import AbiLean.ConfigurationBasis
 import AbiLean.DetectorTransfer
 import AbiLean.RecursiveLayout

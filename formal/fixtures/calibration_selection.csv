@@ -1,0 +1,12 @@
+case,polarity,fault
+record/break,break,always_compatible
+record/break,break,always_unknown
+record/break,break,ignore_pointer_records
+record/break,break,wrong_entity
+record/control,control,always_breaking
+record/control,control,always_unknown
+record/control,control,all_records_public
+mixed,mixed,always_compatible
+mixed,mixed,always_unknown
+mixed,mixed,all_records_public
+mixed,mixed,wrong_entity

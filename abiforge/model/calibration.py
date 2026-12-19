@@ -14,6 +14,7 @@ from abiforge.model.finding import EntityClaim
 class Source:
     header: str
     implementation: str
+    is_cxx: bool = False
 
 
 @dataclass(frozen=True)
