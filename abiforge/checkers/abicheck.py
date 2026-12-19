@@ -558,8 +558,6 @@ def verify_release_evidence(snap: AbiSnapshot, expected_ast: str | None) -> None
         NO_DEBUG_INFO_EVIDENCE,
         debug_info_evidence,
     )
-    from abicheck.model.header_exclusion_record import excluded_headers_from_toolchain
-    from abicheck.model.header_parse_coverage import header_parse_excluded
 
     if debug_info_evidence(snap) != NO_DEBUG_INFO_EVIDENCE:
         raise ValueError(f"unexpected debug evidence: {debug_evidence(snap)}")
@@ -567,7 +565,15 @@ def verify_release_evidence(snap: AbiSnapshot, expected_ast: str | None) -> None
         raise ValueError(
             f"expected header producer {expected_ast}, got {snap.ast_producer}"
         )
-    if header_parse_excluded(snap) or excluded_headers_from_toolchain(
-        snap.ast_toolchain
-    ):
+    if excluded_release_headers(snap):
         raise ValueError("incomplete release pilot header scan")
+
+
+def excluded_release_headers(snap: AbiSnapshot) -> set[str]:
+    """Which requested inputs the header producer had to drop."""
+    from abicheck.model.header_exclusion_record import excluded_headers_from_toolchain
+    from abicheck.model.header_parse_coverage import header_parse_excluded
+
+    return set(header_parse_excluded(snap)) | set(
+        excluded_headers_from_toolchain(snap.ast_toolchain)
+    )

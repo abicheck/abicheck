@@ -325,9 +325,9 @@ fails the job and identifies the rows. This check accepts witnesses of
 up to three transitions and assumes the recorded fault observations.
 It does not use the optimizer or the certificate's disjointness argument.
 
-### Linux release calibration (E1, N1, N2, D3, M1)
+### Linux release calibration (E1, E2, N1, N2, D3, M1)
 
-Run both commands on Linux x86-64 with GCC, binutils, matching CPython
+Run both commands on Linux x86-64 with GCC, G++, binutils, matching CPython
 development headers and the two header frontends installed.
 
 ```bash
@@ -336,15 +336,22 @@ python -m abiforge.run.linux_calibration /tmp/release-clang.json --backend clang
 ```
 
 The primary input on **both** sides is an optimized, stripped shared library
-and its public header (L2, B+H). GCC builds C17 with `-O2 -g0 -s -shared -fPIC`.
+and its public header (L2, B+H). GCC builds C17 and C++17 providers with
+`-O2 -g0 -s -shared -fPIC`.
 The runner checks the ELF sections, actual AST producer, header exclusions and
-debug channels. The L0 control reuses the same files without headers. The
-scanner receives no source, build database or consumer. Each CI backend
-publishes its own `linux-calibration-*` JSON artifact.
+debug channels. Each provider pair is built once within a run. L0 omits
+both headers. L2-L0 supplies only the old header and L0-L2 supplies only the
+new header. The scanner receives no source, build database or consumer. Each
+CI backend publishes `calibration.json` and `l2-smoke.json` in its
+`linux-calibration-*` artifact.
 
 | Family | Break | Compatible control | Independent observation |
 |---|---|---|---|
 | Pointer to record | Move a field of a caller-allocated record | Same edit behind a library-owned handle | Compiler offset assertions and a frozen handle client |
+| Nested C array | Grow the element and move a field | Fill padding | Element stride and offset of the second element's field |
+| C callback | Change an int argument to double | Spell out signed int | Compiler type assertion and SysV INTEGER/SSE classes |
+| Nested C++ template | Add an instance member | Add a static member | Template size and displacement of the next member in the caller's object |
+| C++ virtual dispatch | Swap virtual declarations | Swap nonvirtual declarations | Itanium member-pointer slot offsets and calls with matching headers |
 | C symbol | Drop an export | Drop a static function | Dynamic exports from nm |
 | Calling convention | Change SysV to Microsoft x64 | Spell out SysV | First integer argument register in the machine code |
 | Packed enum | Append 256 | Append 255 | Enum width and the following field's offset in a by-value record |
@@ -361,19 +368,53 @@ The JSON reports TP, TN, FP and FN for decidable verdicts, separate counts
 for limited evidence, unsupported blocks, unknown answers and risk verdicts,
 and the outcome of each scoped claim. A binary break needs BREAKING. Either
 BREAKING or API_BREAK blocks a compatible control. Risk is allowed on controls.
-The pilot has six breaks and five controls. With L0 alone three breaks and
-three controls lack sufficient evidence. The mixed verdict stays decidable
-while its three handle claims become unknown. Read `limited_breaks` together
-with FN when assessing end-to-end coverage.
+The primary profile contains ten breaks (including the mixed release) and
+nine compatible controls. The 30 entity claims also check that the virtual
+change names both slots and the interface. The two controls that add fields
+can produce risk diagnostics, which remain visible in the report.
 
-D3 separately challenges the scoring rules with seven synthetic answers
-including a wrong entity, a spurious second cause and treating missing
-headers as a removal. These are tests of the evaluator. The sample gives
-no population false-positive rate or proof of completeness. Keep all rows.
-Before reducing it, exercise asymmetric header loss, prove which observations
-survive evidence projection and require any selection to retain both polarities,
-mixed attribution and the seeded faults. The S1 minima concern a different
-domain.
+**Asymmetric evidence.** For these two-sided claims the runner scores only
+facts available on both sides. Keep the raw verdict and the individual
+inputs even when the intersection is just B. Each of L0, L2-L0 and L0-L2
+leaves seven breaks and seven controls undecided in this sample. The mixed
+verdict stays decidable while its three handle claims become unknown. Read
+`limited_breaks` together with FN when assessing end-to-end coverage.
+Four separate negative probes request a malformed header on either side,
+alone or alongside a good header. The frontend must explicitly exclude it
+or report its parse failure. A failed or partial scan has no effective
+profile and contributes no TP or TN. These probes exercise acquisition
+and are kept separate from the 76 release comparisons per backend.
+
+#### What the three-case minimum preserves
+
+Run a quick check of the evaluator before the full campaign.
+
+```bash
+python -m abiforge.run.linux_calibration /tmp/l2-smoke.json --l2-smoke --backend castxml
+```
+
+`AbiLean.CalibrationSelection.minimum_l2` proves the minimum number of
+directed comparisons at a fixed L2 profile for two requirements. Keep
+one pure break, one pure compatible control and one mixed case. Retain
+the union of six seeded response faults (always blocking, always clean,
+always unknown, treating all records as public, ignoring pointer-reached
+records and attributing a break to the wrong entity). One comparison
+has exactly one polarity. The three exported witnesses cover all six
+faults together. Missing evidence interpreted as removal is a seventh
+fault exercised outside symmetric L2.
+
+Before any compilation, `abiforge/run/calibration_selection.py` checks
+the Lean export against the current claim inventory and synthetic answers.
+It tests all 191 subsets of size zero, one or two among the 19 cases.
+CI regenerates `formal/fixtures/calibration_selection.csv` from
+`CalibrationSelectionExport.lean` and checks for drift. The smoke run
+builds only `record/break`, `record/control` and `mixed`. Its JSON lists
+the 16 omissions. The theorem concerns this evaluator projection only.
+Requiring each family and polarity gives 19 distinct keys and a lower
+bound of 19 by `minimum_for_keys`. The default run therefore retains
+every case. The S1 transition minima concern a different domain.
+These experiments give no population false-positive rate or proof of
+language completeness.
 
 ### SYCL profile
 

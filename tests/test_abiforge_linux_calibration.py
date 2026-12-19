@@ -25,7 +25,17 @@ def test_declared_domain_and_observability() -> None:
     cases = pilots()
     assert set(cases) == {"mixed"} | {
         f"{name}/{kind}"
-        for name in ("record", "symbol", "enum", "convention", "python")
+        for name in (
+            "record",
+            "symbol",
+            "enum",
+            "convention",
+            "python",
+            "nested",
+            "callback",
+            "template",
+            "virtual",
+        )
         for kind in ("break", "control")
     }
     for name, pair in cases.items():
@@ -36,7 +46,17 @@ def test_declared_domain_and_observability() -> None:
         assert all(c.needs <= HEADERS_STRIPPED.atoms for c in pair.claims)
         assert all(bool(c.kinds) == c.required for c in pair.claims)
         assert ("H" in pair.claim.needs) == (
-            name.split("/")[0] in {"record", "enum", "convention", "mixed"}
+            name.split("/")[0]
+            in {
+                "record",
+                "enum",
+                "convention",
+                "mixed",
+                "nested",
+                "callback",
+                "template",
+                "virtual",
+            }
         )
 
 
