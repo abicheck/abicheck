@@ -36,20 +36,18 @@ def _observe(folder: Path, probe: str) -> str:
     ).strip()
 
 
-def template_pair(broken: bool) -> Pair:
-    """Adding a member to a nested template shifts its sibling only for instance data."""
+def _template_source(member: str, count: int | None = None) -> Source:
+    extent = "" if count is None else f"[{count}]"
+    return Source(
+        f"template<class T> struct Box {{ T value; {member} }};\n"
+        f"struct Packet {{ Box<int> payload{extent}; int tail; }};\n"
+        "int read_tail(const Packet& p);\n",
+        '#include "api.h"\nint read_tail(const Packet& p) { return p.tail; }\n',
+        is_cxx=True,
+    )
 
-    def provider(member: str) -> Source:
-        return Source(
-            f"template<class T> struct Box {{ T value; {member} }};\n"
-            "struct Packet { Box<int> payload; int tail; };\n"
-            "int read_tail(const Packet& p);\n",
-            '#include "api.h"\nint read_tail(const Packet& p) { return p.tail; }\n',
-            is_cxx=True,
-        )
 
-    def witness(old: Path, new: Path) -> str:
-        probe = """\
+_TEMPLATE_PROBE = """\
 #include "api.h"
 #include <cstdio>
 #include <cstddef>
@@ -60,22 +58,88 @@ int main() {
     std::printf("%zu %zu", sizeof(Box<int>), offsetof(Packet, tail));
 }
 """
-        observed = _observe(old, probe), _observe(new, probe)
+
+
+def _packet_claim(broken: bool) -> EntityClaim:
+    return EntityClaim(
+        EntityRef("Packet"),
+        required=broken,
+        kinds=frozenset({"TYPE_FIELD_OFFSET_CHANGED"}) if broken else frozenset(),
+        needs=_L2,
+        why="A caller supplies storage for the packet containing Box<int>.",
+    )
+
+
+def template_pair(broken: bool) -> Pair:
+    """Adding a member to a nested template shifts its sibling only for instance data."""
+
+    def witness(old: Path, new: Path) -> str:
+        observed = _observe(old, _TEMPLATE_PROBE), _observe(new, _TEMPLATE_PROBE)
         if observed != ("4 4", "8 8" if broken else "4 4"):
             raise RuntimeError(f"Unexpected nested template layout {observed}")
         return f"sizeof(Box<int>) and Packet.tail offset in bytes: {observed[0]} -> {observed[1]}"
 
     return Pair(
-        provider(""),
-        provider("T extra;" if broken else "inline static T extra;"),
-        EntityClaim(
-            EntityRef("Packet"),
-            required=broken,
-            kinds=frozenset({"TYPE_FIELD_OFFSET_CHANGED"}) if broken else frozenset(),
-            needs=_L2,
-            why="A caller supplies storage for the packet containing Box<int>.",
-        ),
+        _template_source(""),
+        _template_source("T extra;" if broken else "inline static T extra;"),
+        _packet_claim(broken),
         witness,
+    )
+
+
+def template_variant(width: int, count: int, *, static: bool = False) -> Pair:
+    """Vary the character array inside each Box<int> in a packet payload."""
+    if (
+        type(width) is not int
+        or not 1 <= width <= 11
+        or type(count) is not int
+        or count not in (2, 5)
+        or type(static) is not bool
+    ):
+        raise ValueError("expected width 1..11, count 2 or 5 and a boolean static flag")
+    member = ("inline static " if static else "") + f"char extra[{width}];"
+    stride = 4 if static else 4 + 4 * ((width + 3) // 4)
+
+    def witness(old: Path, new: Path) -> str:
+        # Pin the concrete edit even when several widths have the same stride.
+        before = (
+            _TEMPLATE_PROBE + f"static_assert(sizeof(Packet) == {4 * count + 4});\n"
+        )
+        after = _TEMPLATE_PROBE + (
+            f"static_assert(sizeof(Packet) == {stride * count + 4});\n"
+            f"static_assert(sizeof(Box<int>::extra) == {width});\n"
+        )
+        observed = _observe(old, before), _observe(new, after)
+        if observed != (f"4 {4 * count}", f"{stride} {stride * count}"):
+            raise RuntimeError(f"Unexpected nested template layout {observed}")
+        return f"Box<int> stride and Packet.tail offset in bytes: {observed[0]} -> {observed[1]}"
+
+    if static:
+        extra = tuple(
+            EntityClaim(
+                EntityRef(name),
+                required=False,
+                needs=_L2,
+                why="Static storage leaves both the template and its specialization unchanged in size.",
+            )
+            for name in ("Box", "Box<int>")
+        )
+    else:
+        extra = (
+            EntityClaim(
+                EntityRef("Packet"),
+                required=True,
+                kinds=frozenset({"TYPE_SIZE_CHANGED"}),
+                needs=_L2,
+                why="Caller storage includes every element of the payload array.",
+            ),
+        )
+    return Pair(
+        _template_source("", count),
+        _template_source(member, count),
+        _packet_claim(not static),
+        witness,
+        extra,
     )
 
 
