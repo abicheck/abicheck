@@ -305,6 +305,26 @@ and `compatibility-audit-clang`, each with C17 and C++17 subdirectories.
 Use `configuration_basis`, `detector_transfer` and `selection_certificate`
 in each report to distinguish the three scopes.
 
+### Independent check of the S1 minima
+
+The Linux coverage map job runs a second check for each backend after
+uploading the reports. To repeat it with Python 3.11 or newer, unpack
+one backend's artifact into `results/` and supply the matching backend.
+
+```bash
+python -I -S research/standard-space/compatibility-basis/verify.py \
+  --backend castxml results/c17/audit.json results/c++17/audit.json
+```
+
+The script uses only the standard library. It reconstructs the three
+objectives from the measured detection rows, directed states and two
+fixed Lean examples. For each proposed set it checks coverage and tries
+every smaller subset of the 144 transitions. For a three-row claim this
+includes the empty set, 144 singletons and 10,296 pairs. A smaller cover
+fails the job and identifies the rows. This check accepts witnesses of
+up to three transitions and assumes the recorded fault observations.
+It does not use the optimizer or the certificate's disjointness argument.
+
 ### SYCL profile
 
 See the [SYCL coverage plan](abiforge-sycl-coverage.md) for campaign

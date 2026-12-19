@@ -1203,6 +1203,12 @@ jobs:
           name: linux-x86-64-map-${{ matrix.backend }}
           path: ${{ runner.temp }}/map.json
           if-no-files-found: error
+      - name: Independently check all smaller transition sets
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: |
+          python -I -S research/standard-space/compatibility-basis/verify.py \
+            --backend "$BACKEND" "$RUNNER_TEMP/audit/c17/audit.json" "$RUNNER_TEMP/audit/c++17/audit.json"
 
   e16-full:
     # The whole E16 record-edit space through the public CLI: layout,
