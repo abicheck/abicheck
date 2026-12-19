@@ -147,6 +147,7 @@ def campaign(root: Path, backend: str) -> dict[str, Any]:
                             "required": c.required,
                             "needs": sorted(c.needs),
                             "kinds": sorted(c.kinds),
+                            "rename_to": c.rename_to,
                             "attribution": status,
                             "assessment": assessment.receipt(),
                         }

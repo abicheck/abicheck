@@ -114,6 +114,7 @@ def python_pair(broken: bool) -> Pair:
             required=broken,
             kinds=_REMOVED if broken else frozenset(),
             needs=frozenset({"B"}),
+            rename_to="pilot_current_value" if broken else None,
             why="The frozen extension binds pilot_value at import time.",
         ),
         witness,

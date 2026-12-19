@@ -137,3 +137,27 @@ def test_probe_uses_dynamic_symbol_range_on_stripped_elf(
 
     monkeypatch.setattr(subprocess, "check_output", output)
     assert calibration_transport._argument_register(tmp_path) == "ecx"
+
+
+def test_frozen_extension_accepts_only_the_actual_export_replacement() -> None:
+    claims = pilots()["python/break"].claims
+    rename = Finding(
+        "FUNC_LIKELY_RENAMED",
+        "pilot_value",
+        impact="BREAKING",
+        old_value="pilot_value",
+        new_value="pilot_current_value",
+    )
+    assert score(claims, BINARY, _answer("BREAKING", rename), "ok").accepted
+    for wrong in (
+        replace(rename, symbol="other"),
+        replace(rename, old_value="other"),
+        replace(rename, new_value="unrelated"),
+        replace(rename, impact="COMPATIBLE"),
+    ):
+        assert not score(claims, BINARY, _answer("BREAKING", wrong), "ok").accepted
+    # A plain removal case has no rename alternative.
+    unrelated = replace(rename, symbol="legacy", old_value="legacy")
+    assert not score(
+        pilots()["symbol/break"].claims, BINARY, _answer("BREAKING", unrelated), "ok"
+    ).accepted
