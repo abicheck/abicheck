@@ -3,14 +3,16 @@
 
 from __future__ import annotations
 
+import subprocess
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from abiforge.checkers.protocol import Judgement
 from abiforge.model.config import BINARY, HEADERS_STRIPPED
 from abiforge.model.finding import Finding, kinds_of
-from abiforge.run import linux_calibration
+from abiforge.run import calibration_transport, linux_calibration
 from abiforge.run.calibration_score import metrics, score, seeded_answers
 from abiforge.run.linux_calibration import pilots
 
@@ -117,3 +119,21 @@ def test_refuse_debug_or_unstripped_input(section: str) -> None:
     table = f"[ 1] .dynsym DYNSYM\n[ 2] {section} PROGBITS"
     with pytest.raises(ValueError, match="stripped ELF"):
         linux_calibration.release_sections(table)
+
+
+def test_probe_uses_dynamic_symbol_range_on_stripped_elf(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def output(command: list[str], **kwargs: object) -> str:
+        if command[0] == "nm":
+            assert "-D" in command and "-S" in command
+            return "other T 1040 c0\ntransport T 1100 7\n"
+        if "--disassemble=transport" in command:
+            return "0000000000001040 <transport-0xc0>:\n1040: lea 0x2fc1(%rip),%rdi"
+        assert command[0] == "objdump"
+        assert "--start-address=0x1100" in command
+        assert "--stop-address=0x1107" in command
+        return "1100: endbr64\n1104: mov %ecx,%eax\n1106: ret"
+
+    monkeypatch.setattr(subprocess, "check_output", output)
+    assert calibration_transport._argument_register(tmp_path) == "ecx"

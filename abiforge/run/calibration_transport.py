@@ -62,8 +62,32 @@ def enum_pair(broken: bool) -> Pair:
 
 def _argument_register(folder: Path) -> str:
     # Inspect the identity function instead of making an incompatible call.
+    # Some versions of objdump --disassemble=transport start at the
+    # beginning of .text on stripped DSOs (e.g. <transport-0xc0>).
+    exports = subprocess.check_output(
+        ["nm", "-D", "-S", "--defined-only", "--format=posix", "libpilot.so"],
+        cwd=folder,
+        text=True,
+        timeout=30,
+    )
+    entries = [
+        line.split()
+        for line in exports.splitlines()
+        if line.split()[:1] == ["transport"]
+    ]
+    if len(entries) != 1 or len(entries[0]) != 4 or entries[0][1] != "T":
+        raise RuntimeError(f"Expected one sized transport export: {exports}")
+    start, size = (int(field, 16) for field in entries[0][2:])
+    if size <= 0:
+        raise RuntimeError("Empty transport function")
     asm = subprocess.check_output(
-        ["objdump", "-d", "--disassemble=transport", "libpilot.so"],
+        [
+            "objdump",
+            "-d",
+            f"--start-address={start:#x}",
+            f"--stop-address={start + size:#x}",
+            "libpilot.so",
+        ],
         cwd=folder,
         text=True,
         timeout=30,
