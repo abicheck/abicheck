@@ -550,3 +550,24 @@ def header_backend_problem(backend: str, driver: str, lang: str) -> str | None:
     except (SnapshotError, OSError, subprocess.SubprocessError) as exc:
         return f"gcc header backend: {str(exc).splitlines()[0]}"
     return None
+
+
+def verify_release_evidence(snap: AbiSnapshot, expected_ast: str | None) -> None:
+    """Reject a degraded L2 scan or unexpected debug enrichment in a release pilot."""
+    from abicheck.model.debug_evidence import (
+        NO_DEBUG_INFO_EVIDENCE,
+        debug_info_evidence,
+    )
+    from abicheck.model.header_exclusion_record import excluded_headers_from_toolchain
+    from abicheck.model.header_parse_coverage import header_parse_excluded
+
+    if debug_info_evidence(snap) != NO_DEBUG_INFO_EVIDENCE:
+        raise ValueError(f"unexpected debug evidence: {debug_evidence(snap)}")
+    if snap.ast_producer != expected_ast:
+        raise ValueError(
+            f"expected header producer {expected_ast}, got {snap.ast_producer}"
+        )
+    if header_parse_excluded(snap) or excluded_headers_from_toolchain(
+        snap.ast_toolchain
+    ):
+        raise ValueError("incomplete release pilot header scan")

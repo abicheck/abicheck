@@ -325,6 +325,56 @@ fails the job and identifies the rows. This check accepts witnesses of
 up to three transitions and assumes the recorded fault observations.
 It does not use the optimizer or the certificate's disjointness argument.
 
+### Linux release calibration (E1, N1, N2, D3, M1)
+
+Run both commands on Linux x86-64 with GCC, binutils, matching CPython
+development headers and the two header frontends installed.
+
+```bash
+python -m abiforge.run.linux_calibration /tmp/release-castxml.json --backend castxml
+python -m abiforge.run.linux_calibration /tmp/release-clang.json --backend clang
+```
+
+The primary input on **both** sides is an optimized, stripped shared library
+and its public header (L2, B+H). GCC builds C17 with `-O2 -g0 -s -shared -fPIC`.
+The runner checks the ELF sections, actual AST producer, header exclusions and
+debug channels. The L0 control reuses the same files without headers. The
+scanner receives no source, build database or consumer. Each CI backend
+publishes its own `linux-calibration-*` JSON artifact.
+
+| Family | Break | Compatible control | Independent observation |
+|---|---|---|---|
+| Pointer to record | Move a field of a caller-allocated record | Same edit behind a library-owned handle | Compiler offset assertions and a frozen handle client |
+| C symbol | Drop an export | Drop a static function | Dynamic exports from nm |
+| Calling convention | Change SysV to Microsoft x64 | Spell out SysV | First integer argument register in the machine code |
+| Packed enum | Append 256 | Append 255 | Enum width and the following field's offset in a by-value record |
+| Python consumer | Remove the C entry point | Preserve it with a forwarding wrapper | Load a frozen CPython extension against each provider |
+
+The mixed release removes the export and grows the opaque record. Require
+a removal on `legacy` and forbid blaming `Row`, `get_row` or `read_b`. A correct
+release verdict can still fail attribution. The generated `EntityClaim`s
+declare their own evidence requirements independently of the checker catalog.
+A failed build, witness or evidence check stops the run. No such failure
+can contribute a true negative.
+
+The JSON reports TP, TN, FP and FN for decidable verdicts, separate counts
+for limited evidence, unsupported blocks, unknown answers and risk verdicts,
+and the outcome of each scoped claim. A binary break needs BREAKING. Either
+BREAKING or API_BREAK blocks a compatible control. Risk is allowed on controls.
+The pilot has six breaks and five controls. With L0 alone three breaks and
+three controls lack sufficient evidence. The mixed verdict stays decidable
+while its three handle claims become unknown. Read `limited_breaks` together
+with FN when assessing end-to-end coverage.
+
+D3 separately challenges the scoring rules with seven synthetic answers
+including a wrong entity, a spurious second cause and treating missing
+headers as a removal. These are tests of the evaluator. The sample gives
+no population false-positive rate or proof of completeness. Keep all rows.
+Before reducing it, exercise asymmetric header loss, prove which observations
+survive evidence projection and require any selection to retain both polarities,
+mixed attribution and the seeded faults. The S1 minima concern a different
+domain.
+
 ### SYCL profile
 
 See the [SYCL coverage plan](abiforge-sycl-coverage.md) for campaign

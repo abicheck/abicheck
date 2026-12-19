@@ -1203,6 +1203,16 @@ jobs:
           name: linux-x86-64-map-${{ matrix.backend }}
           path: ${{ runner.temp }}/map.json
           if-no-files-found: error
+      - name: Calibrate stripped Linux providers with and without public headers
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: python -m abiforge.run.linux_calibration "$RUNNER_TEMP/calibration.json" --backend "$BACKEND"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-calibration-${{ matrix.backend }}
+          path: ${{ runner.temp }}/calibration.json
+          if-no-files-found: warn
       - name: Independently check all smaller transition sets
         env:
           BACKEND: ${{ matrix.backend }}
