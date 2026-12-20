@@ -11,11 +11,12 @@ import pytest
 
 from abiforge.model import l2_checklist as model
 from abiforge.model.config import Config, Toolchain, default_config
+from abiforge.model.finding import Finding
 from abiforge.model.l2_checklist import Observation, assess
 from abiforge.operators import matrix
 from abiforge.run import l2_checklist as runner, l2_checklist_elf as elf
 
-CLEAN = Observation("NO_CHANGE", frozenset())
+CLEAN = Observation("NO_CHANGE", ())
 HOST = Toolchain("gcc", 14, "gcc", "g++")
 
 
@@ -51,34 +52,81 @@ def test_fixed_denominator_and_registry_ground_truth(
         model.check_inventory(c, cpp)
 
 
+def _witness(kind: str, backend: str) -> tuple[Finding, ...]:
+    # Fixed detector payloads, in bits for layout and bytes for the vtable.
+    def breaking(
+        name: str,
+        symbol: str,
+        old: str | None,
+        new: str | None,
+        member: str | None = None,
+    ) -> Finding:
+        return Finding(
+            name,
+            symbol,
+            impact="BREAKING",
+            field_name=member,
+            old_value=old,
+            new_value=new,
+        )
+
+    wide = "long long int" if backend == "castxml" else "long long"
+    return {
+        "STRUCT_SIZE_CHANGED": (breaking("TYPE_SIZE_CHANGED", "point", "64", "128"),),
+        "STRUCT_ALIGNMENT_CHANGED": (
+            breaking("TYPE_ALIGNMENT_CHANGED", "point", "32", "64"),
+        ),
+        "STRUCT_FIELD_OFFSET_CHANGED": (
+            breaking("TYPE_FIELD_OFFSET_CHANGED", "point", "32", "64", "y"),
+        ),
+        "STRUCT_FIELD_REMOVED": (
+            breaking("TYPE_FIELD_REMOVED", "rec", None, None, "tag"),
+        ),
+        "STRUCT_FIELD_TYPE_CHANGED": (
+            breaking("TYPE_FIELD_TYPE_CHANGED", "point", "int", wide, "x"),
+        ),
+        "VIRTUAL_METHOD_ADDED": (
+            breaking(
+                "TYPE_VTABLE_CHANGED",
+                "Widget",
+                "_ZN6Widget4readEv",
+                "_ZN6Widget4moreEv, _ZN6Widget4readEv",
+            ),
+            breaking("VTABLE_SLOT_COUNT_CHANGED", "_ZTV6Widget", "24", "32"),
+            Finding("FUNC_ADDED", "_ZN6Widget4moreEv"),
+        ),
+        "FUNC_LIKELY_RENAMED": (
+            breaking("FUNC_LIKELY_RENAMED", "r_run", "r_run", "mylib_r_run"),
+            Finding("FUNC_REMOVED", "r_run"),
+            Finding("FUNC_ADDED", "mylib_r_run"),
+        ),
+    }.get(kind, (Finding(kind, model.targets()[kind].symbol),))
+
+
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 @pytest.mark.parametrize("kind", sorted(model.targets()))
 def test_every_witness_needs_the_right_finding_and_control(
     kind: str, backend: str
 ) -> None:
-    target = model.targets()[kind]
     alternate = model.alternatives(backend).get(kind)
-    expected = alternate.kind if alternate else kind
     verdict = (
         "COMPATIBLE_WITH_RISK"
         if kind == "SYMBOL_VERSION_DEFINED_REMOVED"
         else "BREAKING"
     )
-    found = Observation(verdict, frozenset({(expected, target.symbol)}))
+    found = Observation(verdict, _witness(kind, backend))
+    first, *rest = found.findings
     status, reason = assess(kind, backend, found, CLEAN)
     if alternate:
         assert status == "alternative" and reason
-        assert (
-            assess(kind, backend, replace(found, findings=frozenset()), CLEAN)[0]
-            == "failed"
-        )
+        assert assess(kind, backend, replace(found, findings=()), CLEAN)[0] == "failed"
     elif kind == "IMPORTED_SYMBOL_UNPROVIDED":
         assert status == "dependency-closure" and reason
     else:
         assert status == "matched", reason
     for wrong in (
-        replace(found, findings=frozenset({(expected, "other")})),
-        replace(found, findings=frozenset({("OTHER", target.symbol)})),
+        replace(found, findings=(replace(first, symbol="other"), *rest)),
+        replace(found, findings=(replace(first, kind="OTHER"), *rest)),
         replace(found, verdict="NO_CHANGE"),
     ):
         assert assess(kind, backend, wrong, CLEAN)[0] == "failed"
@@ -93,13 +141,13 @@ def test_every_witness_needs_the_right_finding_and_control(
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 def test_missing_export_cannot_replace_deletion_evidence(backend: str) -> None:
     subject = model.targets()["FUNC_DELETED"].symbol
-    removed = Observation("BREAKING", frozenset({("FUNC_REMOVED", subject)}))
+    removed = Observation("BREAKING", (Finding("FUNC_REMOVED", subject),))
     assert assess("FUNC_DELETED", backend, removed, CLEAN)[0] == "failed"
 
 
 def test_unrelated_break_on_control_is_not_a_pass() -> None:
-    positive = Observation("BREAKING", frozenset({("FUNC_REMOVED", "get_count")}))
-    unrelated = Observation("COMPATIBLE", frozenset({("TYPE_SIZE_CHANGED", "Row")}))
+    positive = Observation("BREAKING", (Finding("FUNC_REMOVED", "get_count"),))
+    unrelated = Observation("COMPATIBLE", (Finding("TYPE_SIZE_CHANGED", "Row"),))
     assert assess("FUNC_REMOVED", "clang", positive, unrelated)[0] == "failed"
 
 
@@ -146,3 +194,68 @@ def test_real_alias_change_and_private_control(tmp_path: Path) -> None:
         runner._observe(change),
         runner._observe(control),
     ) == ("matched", "")
+
+
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize("kind", [*model.alternatives("clang"), "FUNC_LIKELY_RENAMED"])
+def test_wrong_payload_cannot_borrow_another_break(kind: str, backend: str) -> None:
+    facts = _witness(kind, backend)
+    first, *rest = facts
+    unrelated = Finding("FUNC_REMOVED", "other", impact="BREAKING")
+    for incorrect in (
+        (first, *facts),
+        (replace(first, field_name="wrong"), *rest),
+        (replace(first, old_value="wrong"), *rest),
+        (replace(first, new_value="wrong"), *rest),
+        (replace(first, impact="COMPATIBLE"), *rest),
+        *(facts[:i] + facts[i + 1 :] for i in range(len(facts))),
+    ):
+        positive = Observation("BREAKING", (*incorrect, unrelated))
+        assert assess(kind, backend, positive, CLEAN)[0] == "failed"
+    if kind in model.alternatives(backend):
+        duplicate = Finding(kind, first.symbol)
+        assert (
+            assess(kind, backend, Observation("BREAKING", (*facts, duplicate)), CLEAN)[
+                0
+            ]
+            == "failed"
+        )
+
+
+def test_report_preserves_each_field_with_its_units_and_impact() -> None:
+    facts = _witness("STRUCT_FIELD_OFFSET_CHANGED", "clang")
+    report = runner._record(Observation("BREAKING", facts * 2))
+    assert len(report["details"]) == 2
+    row = report["details"][0]
+    assert (row["field_name"], row["old_value"], row["new_value"], row["impact"]) == (
+        "y",
+        "32",
+        "64",
+        "BREAKING",
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    platform.system() != "Linux" or platform.machine() != "x86_64",
+    reason="Linux x86-64 ELF",
+)
+def test_provider_loss_requires_a_complete_closure(tmp_path: Path) -> None:
+    from abiforge.model.seeds import ELF_SEED
+    from abiforge.operators.dependencies import DEPENDENCY_OPERATORS
+    from abiforge.run import l2_checklist_deps
+
+    op = next(o for o in DEPENDENCY_OPERATORS if o.name == "import_left_unprovided")
+    cfg = runner._config("c", "castxml", op.name)
+    report = l2_checklist_deps.replay(tmp_path, op, ELF_SEED, cfg)
+    rows = report["installations"]
+    assert rows["old"]["client_exit"] == rows["control"]["client_exit"] == 0
+    assert rows["control"]["B+H+deps"]["verdict"] == "NO_CHANGE"
+    assert rows["lost_export"]["client_exit"] != 0
+    assert rows["lost_export"]["B+H"]["claims"] == []
+    assert rows["lost_export"]["B+H+deps"]["claims"] == [
+        ("IMPORTED_SYMBOL_UNPROVIDED", "kdep_missing")
+    ]
+    assert rows["unavailable"]["B+H+deps"]["claims"] == [
+        ("RUNTIME_NEEDED_UNRESOLVED", "libabiforge-kdep.so")
+    ]
