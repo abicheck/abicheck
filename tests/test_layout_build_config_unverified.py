@@ -306,3 +306,31 @@ def test_adr095_d5_unrecorded_flag_admits_the_default_layout_break(
     assert op.expect(stripped).verdict_min == op.expect(base).verdict_min
     for recorded in (replace(stripped, build_data=True), base):
         assert op.expect(recorded).verdict_max in ("COMPATIBLE", "COMPATIBLE_WITH_RISK")
+
+
+@pytest.mark.parametrize("limit", [127, 255, 32767, 65535])
+@pytest.mark.parametrize("delta", [-1, 0, 1])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_short_enum_sign_transition(limit: int, delta: int, reverse: bool) -> None:
+    """The first negative value can take a bit away from the positive range."""
+    high = limit + delta
+    base = [EnumMember("LOW", 0), EnumMember("HIGH", high)]
+    unsigned = EnumType("Mode", base, underlying_type="unsigned int")
+    signed = EnumType("Mode", [*base, EnumMember("NEG", -1)], underlying_type="int")
+    old, new = (signed, unsigned) if reverse else (unsigned, signed)
+    changes = build_config_sensitive_changes(_snap(enums=[old]), _snap(enums=[new]))
+    # At a fixed unsigned width an extra sign bit fits through 127 or 32767.
+    grows = 128 <= high <= 255 or 32768 <= high <= 65535
+    assert [(c.kind, c.symbol) for c in changes] == ([(_K, "Mode")] if grows else [])
+    assert not build_config_sensitive_changes(
+        _snap(enums=[old], dwarf=True), _snap(enums=[new], dwarf=True)
+    )
+
+
+def test_explicit_base_change_with_nonnegative_values_stays_excluded() -> None:
+    base = [EnumMember("A", 0)]
+    old = EnumType("Mode", base, underlying_type="int")
+    new = EnumType(
+        "Mode", [*base, EnumMember("B", 300)], underlying_type="unsigned int"
+    )
+    assert build_config_sensitive_changes(_snap(enums=[old]), _snap(enums=[new])) == []

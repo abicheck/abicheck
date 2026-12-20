@@ -53,6 +53,7 @@ NOISE_FIELDS: Mapping[str, str] = {
     "file_offset": "position inside the binary file",
     "binary_sha256": "hash of the whole file; differs on any rebuild, carries no surface fact",
     "value_alignment": "alignment of a symbol's load address, a property of where the linker placed it",
+    "abicheck.elf_rdi_load32_offsets": "machine-code displacements only corroborate a risk when joined to a public layout",
     "code_hash": "hash of a function's machine code; a body change is not a surface change",
     "section_offsets": "positions inside the binary file",
 }

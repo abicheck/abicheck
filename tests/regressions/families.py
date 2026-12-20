@@ -58,6 +58,10 @@ FAMILIES: dict[str, Family] = {
                 "raises assurance."
             ),
             harness_tests=(
+                "tests/test_l2_pointer_layout.py",
+                "tests/test_l2_pointer_layout_integration.py",
+                "tests/test_layout_build_config_unverified.py",
+                "tests/test_layout_build_config_unverified_integration.py",
                 "tests/test_sycl_aspect_layout.py",
                 "tests/test_family_f1_evidence_ablation.py",
                 "tests/test_family_f1_wire_ablation.py",

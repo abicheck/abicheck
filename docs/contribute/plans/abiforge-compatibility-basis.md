@@ -552,6 +552,64 @@ not exhibit the expected break. Keep it separate from a client reporting
 identifies a unique cause for every finding. The checklist neither proves
 a minimum nor replaces the paired release calibration or full layout replay.
 
+### Mixed argument transport and hidden layout flags
+
+The Linux L2 checklist also publishes `mechanisms.json`. Run the independent
+experiment on Linux x86-64 LP64 with GCC and one header frontend at a time.
+
+```bash
+PYTHONHASHSEED=0 python -m abiforge.run.l2_mechanisms /tmp/replay.json --backend castxml
+PYTHONHASHSEED=0 python -m abiforge.run.l2_mechanisms /tmp/smoke.json --backend clang --reduced
+```
+
+The transport experiment varies the number of leading integer arguments
+from zero to six and doubles from zero to eight. A C17 record containing
+an unsigned byte and a double follows, then a long and a double. Under
+SysV AMD64 the natural record needs one register in each bank. Failure
+to reserve either returns both to their previous state. Packing misaligns
+the double and forces memory. The two trailing values reveal which bank
+still has room.
+
+`AbiLean.MixedTransport` proves **seven representatives are necessary and
+sufficient for the 63 points** when observing register versus memory for
+the record and each trailing value on both sides. The key omits absolute
+register indices. Python checks the committed export before compilation.
+The native probe checks the actual slots by capturing registers and stack
+words at function entry. Each caller uses its matching header. No call
+crosses incompatible signatures.
+
+The full job executes representatives first, then the remaining points.
+It requires an attributed offset change for `Item.value` and a clean
+`long` to `signed long` spelling control. It rejects any difference in
+typed observations within a class or additional traced comparison and
+policy lines outside the representatives. This tests the condition of
+the Lean transfer theorem on one checker build. It gives no guarantee for
+other inputs, branches, compilers or versions. The reduced job skips this
+transfer test and always runs the following two layout experiments.
+
+| Provider edit | Independent measurement | L2 expectation |
+|---|---|---|
+| Add a negative enumerator at eight positive limits, default or short enums | GCC measures storage width and tail offset in both builds | An ADR-095 risk on `Mode` for both builds exactly where the short build moves the tail. Other limits stay compatible. |
+| Pack a public record to 1, 2 or 4 bytes | GCC measures record size and field offset | A shrinking exported object requires a size finding on `data`. Unchanged layouts and opaque handles stay clean. |
+| Pack the same public record accessible only through pointers | The field moves from byte 4 to 1 or 2 with an unchanged public header | Require a single ADR-095 risk on `Row.value` attributed to `read_value`. Silence, a blocking verdict and a risk on another entity all fail. |
+
+The scanner receives only the stripped shared object and public header.
+The compiler probes and hidden build switches remain with the experiment.
+For each pointer or opaque pair, ABIForge links a client once against the
+old release. The provider getter returns 42 on both sides. Where the public
+record definition is available, the client also samples one byte at the old
+offset. This byte lies inside both objects and changes from 42 to 0 only for
+the two packing changes. The opaque client accesses the object solely
+through the provider. A tenth pair changes the getter implementation while
+preserving both observations. The ten packing pairs require two exported
+object breaks, two pointer risks and six clean controls per frontend.
+
+The checker uses the paired ELF load offsets and public layout facts described
+in [ADR-095 D6](../adr/095-header-layout-without-build-flag-evidence.md).
+A confirmed client failure in this experiment earns detection credit only at
+risk severity for an otherwise unverified pointer layout. Consumers of older
+snapshots should re-dump both versions to collect the new optional fact.
+
 ### SYCL profile
 
 See the [SYCL coverage plan](abiforge-sycl-coverage.md) for campaign

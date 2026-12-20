@@ -56,6 +56,7 @@ from .extract.elf_public_symbols import (
     finalize_object_aliases,
     parse_dynsym_entries,
 )
+from .extract.elf_rdi_load import read_rdi_load32_offsets
 from .extract.elf_rtti_access import read_rtti_access
 from .extract.elf_static_tls import has_static_tls_relocation
 
@@ -186,17 +187,16 @@ def _parse(f: IO[bytes], so_path: Path) -> ElfMetadata:
         elf, meta, so_path
     )
 
-    # Correlate per-symbol version entries using sections captured above.
     correlate_symbol_versions(
         ver_sym_section, dynsym_section, meta, ver_index_map, so_path
     )
     finalize_object_aliases(meta)
-
     # A relocatable object has link-time definitions and no dynamic providers.
     if elf["e_type"] != "ET_REL":
         _postprocess_metadata(meta)
     # DF_STATIC_TLS: AArch64 ld omits it; the relocation is the requirement.
     meta.has_static_tls = meta.has_static_tls or has_static_tls_relocation(elf)
+    meta.rdi_load32_offsets = read_rdi_load32_offsets(elf, dynsym_section, meta)
     meta.rtti_access = read_rtti_access(elf)
     attach_sycl_evidence(elf, meta)
     meta.vtt_entries = read_vtt_entries(elf, meta)

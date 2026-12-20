@@ -32,6 +32,7 @@ from ..model.fact import Fact
 from ..model.vocabulary import ScopeOrigin
 from .canonical import canonical_form
 from .dwarf_layout_facts import collect_bitfield_units, restore_bitfield_units
+from .elf_access_facts import apply_elf_access_facts, sync_elf_access_facts
 from .elf_object_alias_fact import (
     apply_elf_storage_alias_facts,
     sync_elf_storage_alias_facts,
@@ -369,10 +370,7 @@ def sync_model_extension_facts(snap: Any) -> None:
     drop = partial(_drop_extension_fact, snap)
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
-        if elf.rtti_access is None:
-            _drop_extension_fact(snap, ELF_RTTI_ACCESS)
-        else:
-            write_extension_fact(snap, ELF_RTTI_ACCESS, elf.rtti_access)
+        sync_elf_access_facts(elf, write, drop)
         sync_elf_storage_alias_facts(elf, write, drop)
         sync_sycl_elf_facts(elf, write, drop)
     sync_vtt_entries_fact(snap)
@@ -680,13 +678,7 @@ def apply_model_extension_facts(snap: Any) -> None:
     )
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
-        access = read_extension_fact(snap, ELF_RTTI_ACCESS)
-        if access.status is FactStatus.PRESENT:
-            elf.rtti_access = access.value
-        elif access.status is not FactStatus.NOT_COLLECTED:
-            raise SnapshotError(
-                "snapshot's elf_rtti_access extension fact is unreadable"
-            )
+        apply_elf_access_facts(elf, lambda f: read_extension_fact(snap, f))
         apply_elf_storage_alias_facts(elf, lambda f: read_extension_fact(snap, f))
         apply_sycl_elf_facts(elf, lambda f: read_extension_fact(snap, f))
     apply_vtt_entries_fact(snap)

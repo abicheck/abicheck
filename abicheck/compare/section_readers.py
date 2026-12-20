@@ -100,7 +100,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
             "types",
         ]
     ),
-    "layout_build_config": frozenset(["debug", "declarations", "types"]),
+    "layout_build_config": frozenset(["binary", "debug", "declarations", "types"]),
     "func_final_specifier": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),

@@ -18,14 +18,16 @@
 At stripped ``{B,H}`` the layout comes from the public headers, parsed under
 the default layout configuration. A flag the header cannot carry
 (``-fpack-struct=N``, ``-fshort-enums``) changes that layout, and nothing in a
-stripped binary records it. Most conclusions do not depend on it; two do,
+stripped binary records it. Most conclusions do not depend on it; the following do,
 because they hold only *by virtue of* padding or an ``int``-sized enum:
 
 * a field added to a record whose size did not change (it landed in tail
   padding or an interior hole: packing removes the hole, so the size or an
   offset moves);
 * an enum without a fixed underlying type whose value range now needs a wider
-  short-enum width (1 -> 2 -> 4 bytes) while its header size is unchanged.
+  short-enum width (1 -> 2 -> 4 bytes) while its header size is unchanged;
+* a stripped ELF load switches between a visible field offset and the
+  offset under packing, in the padding before the same field.
 
 For each, this detector emits ``LAYOUT_BUILD_CONFIG_UNVERIFIED``
 (``COMPATIBLE_WITH_RISK``), so the pair cannot read as a clean ``COMPATIBLE``.
@@ -44,6 +46,7 @@ from ..model.debug_evidence import debug_info_evidence
 from ..model.entities import EnumType, RecordType
 from ..model.knowledge import flag_spellings, load_pack
 from ..model.snapshot import AbiSnapshot
+from .pointer_layout import pointer_layout_risks
 
 __all__ = [
     "LAYOUT_KINDS",
@@ -140,13 +143,24 @@ def _record_change(old_rec: RecordType, new_rec: RecordType) -> str | None:
 def _enum_change(old_enum: EnumType, new_enum: EnumType) -> str | None:
     if old_enum.is_scoped or new_enum.is_scoped:
         return None  # a scoped enum always has a fixed underlying type
+    # The first negative enumerator can change the frontend's default
+    # spelling from unsigned int to int without changing the header width.
+    # Under -fshort-enums the sign bit can force a wider storage unit.
     if (
         old_enum.underlying_type not in _INT_UNDERLYING
-        or new_enum.underlying_type != old_enum.underlying_type
+        or new_enum.underlying_type not in _INT_UNDERLYING
     ):
         return None
-    old_w = short_enum_width([m.value for m in old_enum.members])
-    new_w = short_enum_width([m.value for m in new_enum.members])
+    old_values = [m.value for m in old_enum.members]
+    new_values = [m.value for m in new_enum.members]
+    # A change of base without entering or leaving the negative range can
+    # be an explicit choice of fixed type. Keep the previous exclusion.
+    if old_enum.underlying_type != new_enum.underlying_type and (
+        any(v < 0 for v in old_values) == any(v < 0 for v in new_values)
+    ):
+        return None
+    old_w = short_enum_width(old_values)
+    new_w = short_enum_width(new_values)
     if old_w == new_w:
         return None
     return (
@@ -158,7 +172,7 @@ def _enum_change(old_enum: EnumType, new_enum: EnumType) -> str | None:
 def build_config_sensitive_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     if not layout_config_unverified(old, new):
         return []
-    changes: list[Change] = []
+    changes = pointer_layout_risks(old, new)
     old_recs = {r.qualified_name or r.name: r for r in old.declarations.types}
     for new_rec in new.declarations.types:
         key = new_rec.qualified_name or new_rec.name
