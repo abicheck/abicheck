@@ -50,7 +50,7 @@ from .calling_convention import (
     contract_attributes_with_source as _contract_attributes_with_source_cc,
 )
 from .clang_semantics_join import function_decl_key, special_member_key
-from .context import CastxmlParserContext
+from .context import VIRTUAL_CAPABLE_TAGS, CastxmlParserContext
 from .cxx_header_evidence import cxx_only_files
 from .deduced_returns import deduced_return_id
 from .deleted_comparison_join import restore_deleted_declarations
@@ -709,14 +709,14 @@ def parse_function_element(
         # False) rather than asserting a fact that's not applicable.
         is_override=(
             bool(re.search(r"\boverride\b", el.get("attributes", "")))
-            if el.tag in ("Method", "Destructor", "Converter", "OperatorMethod")
+            if el.tag in VIRTUAL_CAPABLE_TAGS
             else None
         ),
         # Same "confirmed non-gap, not missing evidence" shape as
         # is_explicit_fact above.
         is_override_fact=(
             Fact.present(bool(re.search(r"\boverride\b", el.get("attributes", ""))))
-            if el.tag in ("Method", "Destructor", "Converter", "OperatorMethod")
+            if el.tag in VIRTUAL_CAPABLE_TAGS
             else Fact.not_applicable()
         ),
         # GetDeclAttributes appends final before the optional override token.

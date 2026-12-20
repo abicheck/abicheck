@@ -118,7 +118,7 @@
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
       "abicheck/extract/headers/castxml/clang_semantics.py": "71b2a1d6dabe8ea06deb0ac9d439a8dabbc036f88afc607fb8626214a867aef4",
       "abicheck/extract/headers/castxml/clang_semantics_join.py": "7f8811ac06bb484260be3f7f5803c4a4c5c4cd9fe5653e03e70879080feb4c06",
-      "abicheck/extract/headers/castxml/context.py": "3a9ae92d506708a68d225c55dac3af0f9439ce943d4f0a556dc1f9af38f5c27f",
+      "abicheck/extract/headers/castxml/context.py": "b07677ada8f3077f15ff1d5e13549cd32124ab243b7039c446e0aba8e85ac3db",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "f7e02c40306a3487735e85943e3db48817cc05597af064ea622ab4989373cc6c",
       "abicheck/extract/headers/castxml/deduced_returns.py": "67c501d2a31ca6c8e7f6b387ef24e5fdc5b7fe71a3559dfdacefe43d5d2fe7ce",
@@ -129,7 +129,7 @@
       "abicheck/extract/headers/castxml/enums.py": "eb04e6b426bfb4c0c881d3f88012940d1e153020df4e9af07f36346f2f706512",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "d4c178cb8eaa1bf7096ed661f1dfe299b54cd5db3c5cf9bf9dc883923679d3be",
       "abicheck/extract/headers/castxml/function_type_cc.py": "fc1d93d3348f73017f81aea89dcd3c864809dc546cd7cdca92087594b1aee540",
-      "abicheck/extract/headers/castxml/functions.py": "fc62cb6bb0d03a469157767c54f68487b9ebff418facbef5ba8ccf5891695b7c",
+      "abicheck/extract/headers/castxml/functions.py": "98b5d4d39352d638607a0dbd95b9588e17a086ed5e63fe098b611159f8700ff6",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
       "abicheck/extract/headers/castxml/location.py": "1a637950cf96049a78473b1fed09a7ef57fac29a5261f9197328c48269995b35",
@@ -350,10 +350,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "d3ab33a07b7fd5112fd16982447764654ef4481a4a0a2ebac734425556a78499",
+    "fingerprint": "4e4013e2dafc14b9a3b7c488337ee411ca5eaaec6ffb1a769d4e077f1faa7778",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain explicit C++ deletions and variable alignment evidence with CastXML and collect direct loads on x86-64 ELF for pointer layout checks."
+    "reason": "Include virtual conversion and overloaded operator declarations in CastXML vtable order."
   },
   "resolver": {
     "files": {

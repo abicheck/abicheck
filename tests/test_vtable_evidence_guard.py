@@ -15,13 +15,23 @@ guard did its own job or was carried by its neighbour.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
+from abicheck.compare.declined_comparisons import declined_scope
 from abicheck.diff_types_vtable import (
     _owned_virtual_signatures,
     _vtable_transition_is_evidenced,
 )
-from abicheck.model import Fact, FactStatus, Function, RecordType, Visibility
+from abicheck.model import (
+    Fact,
+    FactStatus,
+    Function,
+    RecordType,
+    ScopeOrigin,
+    Visibility,
+)
 
 NAME = "Abstract"
 
@@ -814,3 +824,61 @@ class TestOwnedVirtualSignaturesBackCompatWrapper:
 
     def test_an_unrelated_owner_is_excluded(self) -> None:
         assert _owned_virtual_signatures("Unrelated", _virtual()) == set()
+
+
+@pytest.mark.parametrize(
+    ("name", "symbol"),
+    [("operator int", "_ZNK8AbstractcviEv"), ("operator()", "_ZNK8AbstractclEv")],
+)
+def test_legacy_castxml_omission_needs_matching_virtual_declarations(
+    name: str, symbol: str
+) -> None:
+    fn = Function(
+        name=name,
+        mangled=symbol,
+        return_type="int",
+        visibility=Visibility.PUBLIC,
+        is_virtual=True,
+        origin=ScopeOrigin.PUBLIC_HEADER,
+    )
+    funcs = {symbol: fn}
+    legacy = _cls(["read", "write"])
+    fresh = _cls(["read", symbol, "write"])
+    for old, new in ((legacy, fresh), (fresh, legacy)):
+        with declined_scope() as declines:
+            assert not _vtable_transition_is_evidenced(NAME, old, new, funcs, funcs)
+        assert [d.entity for d in declines] == [NAME]
+        assert _vtable_transition_is_evidenced(NAME, old, new, {}, funcs)
+        assert _vtable_transition_is_evidenced(NAME, old, new, funcs, {})
+    for changed in (
+        _cls(["write", symbol, "read"]),
+        _cls([symbol, "read", "write"]),
+        _cls(["read", "write", "write"]),
+    ):
+        assert _vtable_transition_is_evidenced(NAME, fresh, changed, funcs, funcs)
+    assert _vtable_transition_is_evidenced(
+        NAME, legacy, _cls(["write", symbol, "read"]), funcs, funcs
+    )
+    for other in (
+        replace(fn, name="operator_helper"),
+        replace(fn, is_virtual=False),
+        replace(fn, origin=ScopeOrigin.UNKNOWN),
+    ):
+        assert _vtable_transition_is_evidenced(
+            NAME, legacy, fresh, {symbol: other}, funcs
+        )
+    assert _vtable_transition_is_evidenced(
+        NAME,
+        legacy,
+        _cls(["read", symbol, "write"], virtual_bases=["Base"]),
+        funcs,
+        funcs,
+    )
+    other_symbol = "_ZNK8AbstractcvbEv"
+    both = {
+        **funcs,
+        other_symbol: replace(fn, mangled=other_symbol, name="operator bool"),
+    }
+    assert _vtable_transition_is_evidenced(
+        NAME, fresh, _cls(["read", symbol, other_symbol, "write"]), both, both
+    )

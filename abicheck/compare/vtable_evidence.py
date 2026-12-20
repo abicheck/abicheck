@@ -160,9 +160,10 @@ actually consult it.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 
-from ..model import FactStatus, Function, RecordType, resolved_fact_value
+from ..model import FactStatus, Function, RecordType, ScopeOrigin, resolved_fact_value
 from .declined_comparisons import record_declined
 
 OwnerClassOf = Callable[[Function], "str | None"]
@@ -256,6 +257,41 @@ def _owned_virtual_signatures(
     }
 
 
+def _omitted_virtual_operators(
+    old_vtable: list[str],
+    new_vtable: list[str],
+    old_funcs: Mapping[str, Function],
+    new_funcs: Mapping[str, Function],
+) -> bool:
+    """Earlier CastXML indexed virtual operators as functions only.
+
+    A partial sequence can explain the delta only if *all* common slots
+    agree in order and multiplicity. Require the same mangled virtual
+    declaration in both header surfaces for every missing entry.
+    """
+    shorter, longer = sorted((old_vtable, new_vtable), key=len)
+    missing = set(longer).difference(shorter)
+    if not missing or [slot for slot in longer if slot not in missing] != shorter:
+        return False
+    # A producer that already captured some virtual operators does not
+    # have this older all-operator omission.
+    for slot in shorter:
+        fn = old_funcs.get(slot) or new_funcs.get(slot)
+        if fn is not None and re.match(r"operator\W", fn.name):
+            return False
+    for slot in missing:
+        for funcs in (old_funcs, new_funcs):
+            fn = funcs.get(slot)
+            if (
+                fn is None
+                or fn.origin != ScopeOrigin.PUBLIC_HEADER
+                or not fn.is_virtual
+                or not re.match(r"operator\W", fn.name)
+            ):
+                return False
+    return True
+
+
 def vtable_transition_is_evidenced(
     name: str,
     t_old: RecordType,
@@ -266,7 +302,12 @@ def vtable_transition_is_evidenced(
     owner_class_of: OwnerClassOf,
     namespace_suffix_spellings: NamespaceSuffixSpellings,
 ) -> bool:
-    """Whether an *empty<->non-empty* vtable difference rests on real evidence.
+    """Whether a vtable difference rests on real evidence.
+
+    Even two populated sequences may disagree solely because older
+    CastXML omitted virtual operator entries. A declaration present on
+    both sides corroborates that specific gap. The other guards below
+    address empty<->non-empty transitions.
 
     ``RecordType.vtable`` cannot express "not captured": it is a plain list,
     and on the DWARF path it is simply the class's own virtual-method DIEs in
@@ -419,8 +460,17 @@ def vtable_transition_is_evidenced(
     old_vtable = resolved_fact_value(t_old.vtable_fact, [])
     new_vtable = resolved_fact_value(t_new.vtable_fact, [])
     if old_vtable and new_vtable:
-        # Both sides captured something, so the difference is a real
-        # reorder/replace rather than one side's evidence going missing.
+        if (
+            len(old_vtable) != len(new_vtable)
+            and t_old.resolved_bases() == t_new.resolved_bases()
+            and t_old.resolved_virtual_bases() == t_new.resolved_virtual_bases()
+            and _omitted_virtual_operators(old_vtable, new_vtable, old_funcs, new_funcs)
+        ):
+            record_declined(
+                t_old.qualified_name or name,
+                "one declared slot sequence omits known virtual operators; re-dump the baseline",
+            )
+            return False
         return True
     if _owned_virtual_signatures(
         name,
