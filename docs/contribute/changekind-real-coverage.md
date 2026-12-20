@@ -252,7 +252,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `graph_coverage_insufficient_for_suppression` | COMPATIBLE | 0 | 0 | 0 |
 | `inline_namespace_version_bumped` | BREAKING | 1 | 0 | 0 |
 | `integer_model_changed` | BREAKING | 1 | 0 | 0 |
-| `layout_build_config_unverified` | RISK | 0 | 0 | 2 |
+| `layout_build_config_unverified` | RISK | 0 | 0 | 3 |
 | `param_pointer_level_changed` | BREAKING | 1 | 0 | 1 |
 | `polymorphic_type_non_virtual_dtor` | RISK | 1 | 0 | 0 |
 | `secondary_vtable_group_changed` | BREAKING | 1 | 0 | 0 |

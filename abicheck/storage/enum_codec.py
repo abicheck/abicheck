@@ -52,6 +52,7 @@ def encode_platform_enums(d: dict[str, Any]) -> None:
         d["elf"].pop("sycl_global_linkage", None)
         d["elf"].pop("sycl_kernel_requirements", None)
         d["elf"].pop("rtti_access", None)
+        d["elf"].pop("rdi_load32_offsets", None)
         d["elf"].pop("vtt_entries", None)
     macho_block = d.get("macho")
     if isinstance(macho_block, dict):

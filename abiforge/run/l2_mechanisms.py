@@ -155,7 +155,96 @@ def _enums(root: Path, backend: str) -> list[dict[str, Any]]:
     return rows
 
 
-def _pack(root: Path, backend: str, surface: str, pack: int) -> dict[str, Any]:
+def _old_pack_client(
+    folder: Path, public: bool, shifted: bool
+) -> dict[str, dict[str, int]]:
+    """Run one old client against both providers, after checking object sizes.
+
+    The public client reads only byte 4 via unsigned char. This is the low
+    byte of value on the old little-endian ABI and still lies in value even
+    on the smallest new object (5 bytes). A full old-width load would overrun
+    the packed object. The opaque client uses the library accessor exclusively.
+    """
+    byte = (
+        'printf(" %u", (unsigned)((const unsigned char *)p)[offsetof(struct Row, value)]);'
+        if public
+        else ""
+    )
+    source = (
+        '#include "api.h"\n#include <stddef.h>\n#include <stdio.h>\n'
+        "int main(void) { const struct Row *p = get_row();\n"
+        'printf("%u", read_value(p));\n'
+        f"{byte}\n}}\n"
+    )
+    old = folder / "old"
+    # Use the relative DT_NEEDED ./libpilot.so so each process loads the
+    # exact library in its working directory, independently of search paths.
+    subprocess.run(
+        [
+            "gcc",
+            "-std=c17",
+            "-O2",
+            "-g0",
+            "-x",
+            "c",
+            "-",
+            "-x",
+            "none",
+            "./libpilot.so",
+            "-o",
+            "client",
+        ],
+        cwd=old,
+        input=source,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    values = {}
+    for side in ("old", "new"):
+        output = subprocess.check_output(
+            [(old / "client").resolve()], cwd=folder / side, text=True, timeout=10
+        )
+        fields = ("getter", "value_byte") if public else ("getter",)
+        values[side] = dict(zip(fields, map(int, output.split()), strict=True))
+        expected = {"getter": 42}
+        if public:
+            expected["value_byte"] = 0 if shifted and side == "new" else 42
+        if values[side] != expected:
+            raise ValueError(
+                f"unexpected frozen client result on {side}: {values[side]}"
+            )
+    return values
+
+
+def _pack_status(surface: str, pack: int | None, result: Judgement) -> str:
+    if pack in (None, 4) or surface == "opaque":
+        if result.verdict != "NO_CHANGE" or result.kinds or result.findings:
+            raise ValueError(f"unexpected packing alarm: {result}")
+        return "control"
+    if surface == "object":
+        if result.verdict != "BREAKING" or not any(
+            f.kind == "SYMBOL_SIZE_CHANGED" and f.symbol == "data"
+            for f in result.findings
+        ):
+            raise ValueError(f"missed exported data size: {result}")
+        return "detected"
+    # The oracle knows packing changed. The checker sees only a changed load
+    # offset in the stripped accessor and an unchanged public declaration.
+    if result.verdict != "COMPATIBLE_WITH_RISK" or len(result.findings) != 1:
+        raise ValueError(f"incorrect pointer layout assurance: {result}")
+    finding = result.findings[0]
+    if not (
+        finding.kind == "LAYOUT_BUILD_CONFIG_UNVERIFIED"
+        and finding.symbol == "Row"
+        and finding.field_name == "value"
+        and "read_value" in finding.affected_symbols
+    ):
+        raise ValueError(f"misattributed pointer layout risk: {result}")
+    return "risk"
+
+
+def _pack(root: Path, backend: str, surface: str, pack: int | None) -> dict[str, Any]:
     folder = root / f"pack-{surface}-{pack}"
     folder.mkdir()
     definition = "struct Row { char tag; unsigned value; };\n"
@@ -164,44 +253,46 @@ def _pack(root: Path, backend: str, surface: str, pack: int) -> dict[str, Any]:
     if surface == "object":
         header += "extern struct Row data;\n"
     else:
-        impl += "static "
-    source = Source(
-        header
-        + "const struct Row *get_row(void);\nunsigned read_value(const struct Row *p);\n",
+        # Keep the private address valid for an old pointer to a natural Row.
+        impl += "_Alignas(8) static "
+    header += (
+        "const struct Row *get_row(void);\nunsigned read_value(const struct Row *p);\n"
+    )
+    impl = (
         '#include "api.h"\n' + impl + "struct Row data = {1,42};\n"
         "const struct Row *get_row(void) { return &data; }\n"
-        "unsigned read_value(const struct Row *p) { return p->value; }\n",
     )
     builds, layouts = {}, {}
-    for side, flags in (("old", ()), ("new", (f"-fpack-struct={pack}",))):
+    for side in ("old", "new"):
+        flags = ()
+        body = "return p->value;"
+        if side == "new":
+            if pack is None:
+                # Same layout and observable result, different machine code.
+                body = "volatile unsigned value = p->value; return value;"
+            else:
+                flags = (f"-fpack-struct={pack}",)
+        source = Source(
+            header, impl + f"unsigned read_value(const struct Row *p) {{ {body} }}\n"
+        )
         builds[side] = _build(folder / side, source, extra_flags=flags)
         layouts[side] = _layout(folder / side, flags, "struct Row", "struct Row, value")
-    if layouts != {"old": (8, 4), "new": (4 + pack, pack)}:
+    offset = pack if pack is not None else 4
+    if layouts != {"old": (8, 4), "new": (4 + offset, offset)}:
         raise ValueError(f"unexpected packed layout: {layouts}")
+    client = (
+        _old_pack_client(folder, surface == "pointer", offset != 4)
+        if surface != "object"
+        else None
+    )
     result = _observe(folder / "old", folder / "new", backend)
-    if pack == 4 or surface == "opaque":
-        if result.verdict != "NO_CHANGE" or result.findings:
-            raise ValueError(f"unexpected packing alarm: {result}")
-        status = "control"
-    elif surface == "object":
-        if result.verdict != "BREAKING" or not any(
-            f.kind == "SYMBOL_SIZE_CHANGED" and f.symbol == "data"
-            for f in result.findings
-        ):
-            raise ValueError(f"missed exported data size: {result}")
-        status = "detected"
-    else:
-        # Layout changed, but the only public evidence is an unchanged
-        # declaration. Exclude this stratum from both successes and controls.
-        status = (
-            "unresolved" if result.verdict in ("NO_CHANGE", "COMPATIBLE") else "review"
-        )
     return {
         "surface": surface,
         "pack": pack,
         "builds": builds,
         "size_and_offset": layouts,
-        "status": status,
+        "old_client": client,
+        "status": _pack_status(surface, pack, result),
         "observation": _receipt(result),
     }
 
@@ -241,7 +332,8 @@ def campaign(root: Path, backend: str, reduced: bool) -> dict[str, Any]:
             _pack(root, backend, s, n)
             for s in ("object", "pointer", "opaque")
             for n in (1, 2, 4)
-        ],
+        ]
+        + [_pack(root, backend, "pointer", None)],
     }
 
 
@@ -260,12 +352,7 @@ def main() -> None:
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print({k: len(report[k]) for k in ("transport", "enums", "packing")})
     print(
-        "Packing requiring review:",
-        [
-            (r["pack"], r["status"])
-            for r in report["packing"]
-            if r["status"] in ("review", "unresolved")
-        ],
+        "Packing:", [(r["surface"], r["pack"], r["status"]) for r in report["packing"]]
     )
 
 

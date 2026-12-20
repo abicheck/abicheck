@@ -355,6 +355,13 @@ class ElfMetadata:
         metadata={"wire": False, "capture_only": True},
     )
 
+    # Byte displacement in a complete x86-64 load-to-EAX and return body,
+    # keyed by unique unversioned export. This says nothing about the source
+    # expression or layout by itself. Missing keys carry no evidence.
+    rdi_load32_offsets: dict[str, int] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
     # Unversioned public objects sharing one address in this ELF. The group
     # contains only names, so relocating a complete group preserves the fact.
     # None means no dynamic storage observation was captured.
