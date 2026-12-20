@@ -12,6 +12,13 @@ from ..model.elf_facts import ElfMetadata
 from ..model.fact import Fact
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
+__all__ = [
+    "ELF_RDI_LOAD32_OFFSETS",
+    "ELF_RTTI_ACCESS",
+    "apply_elf_access_facts",
+    "sync_elf_access_facts",
+]
+
 
 def _rtti_access_codec(value: Any) -> Any:
     if not isinstance(value, dict) or not all(
