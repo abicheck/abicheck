@@ -1157,6 +1157,37 @@ jobs:
             ${{ runner.temp }}/conditional-branches.json
             ${{ runner.temp }}/coroutines-*.json
 
+  linux-l2-checklist:
+    name: Linux L2 diagnostic checklist (${{ matrix.backend }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [castxml, clang]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: gcc g++ clang binutils
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - name: Check Linux release diagnostics and compatible rebuilds
+        env:
+          BACKEND: ${{ matrix.backend }}
+          PYTHONHASHSEED: "0"
+        run: python -m abiforge.run.l2_checklist "$RUNNER_TEMP/checklist.json" --backend "$BACKEND"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-l2-checklist-${{ matrix.backend }}
+          path: ${{ runner.temp }}/checklist.json
+          if-no-files-found: error
+
   linux-coverage-map:
     name: Linux x86-64 ABI map (${{ matrix.backend }})
     runs-on: ubuntu-24.04

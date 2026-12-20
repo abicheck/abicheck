@@ -487,6 +487,66 @@ checker defects remain outside that guarantee. Keep the full campaign
 when the verifier reports a difference and split the affected class
 before using a smaller schedule.
 
+### Auditing the Linux L2 diagnostic list
+
+Run the checklist from the repository root on Linux x86-64 with GCC/G++,
+Clang, CastXML and GNU binutils. GCC must support AddressSanitizer and the
+linker must support i386 and x32. The architecture transitions use small
+freestanding DSOs without a target libc. No foreign binary is executed.
+
+```bash
+for backend in castxml clang; do
+  python -m abiforge.run.l2_checklist "/tmp/checklist-$backend.json" --backend "$backend"
+done
+```
+
+The denominator consists of the 99 default BREAKING kinds in the native
+single-library corpus scope with a declared observable B+H alternative for
+C or C++ on x86-64 ELF. It includes changes away from that platform. SYCL
+has its own profile. The runner compares this query to the fixed list in
+`abiforge/model/l2_checklist.py` and stops on drift. A taxonomy count measures
+diagnostic reach. It cannot establish the completeness of the ABI inventory.
+
+Each entry names a concrete edit and subject. The registry runs the existing
+operator expectation and execution oracle, including mandatory singleton
+`any_of` groups. Operators use GCC at `-O2` in C17 or C++17, except for the
+C23 Clang producer for `_BitInt` and the GCC C++20 `char8_t` case. The driver
+strips and checks for debug sections. Seven additional experiments use
+`-O2 -g0 -s` and check the ELF header, storage addresses, dynamic symbols,
+vtable extent or runtime dependency independently. Both sides must retain
+their public headers and the requested frontend without debug enrichment.
+
+A private implementation change is the compatible control for each seed,
+configuration and contract. The same control can serve multiple edits.
+A blocking verdict or a targeted finding on that control fails the check.
+The empty version node case requires the removal finding while allowing
+a compatible or risk verdict because the node had no users.
+
+Both CI jobs publish `linux-l2-checklist-<backend>/checklist.json`. Read
+`diagnostics` for per-kind status and follow its `case` into `experiments`
+for verdicts, finding subjects and independent evidence.
+
+| Status | Interpretation |
+|---|---|
+| `matched` | The edit produced the required kind on its subject with a passing control. |
+| `alternative` | A specified sibling finding explains this witness. The requested kind receives no credit. |
+| `dependency-closure` | Resolving an unprovided import required the extra DT_NEEDED closure. |
+| `failed` | The build, evidence, oracle, verdict, attribution or control failed. The command exits nonzero. |
+
+Five STRUCT layout diagnostics use the debug detector. Their checks require
+the corresponding TYPE findings on the header-derived records. Fingerprint
+rename pairing requires an ELF-only side. Here the old entry must be
+reported removed. The virtual-method fallback defers to an evidenced
+vtable change. CastXML may omit a deleted member, in which case its old
+export must be reported removed. These explanations apply to the selected
+examples. They do not establish that a kind is unreachable on all L2 inputs.
+
+An execution result of `non-observable` means the particular client did
+not exhibit the expected break. Keep it separate from a client reporting
+`binary-break`. Multiple diagnostics can share a witness. Neither result
+identifies a unique cause for every finding. The checklist neither proves
+a minimum nor replaces the paired release calibration or full layout replay.
+
 ### SYCL profile
 
 See the [SYCL coverage plan](abiforge-sycl-coverage.md) for campaign
