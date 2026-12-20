@@ -62,3 +62,27 @@ def test_diagnostic_drift_on_break_or_control(side: int) -> None:
     rows[1]["observations"][side]["symbol"] = "Other"
     with pytest.raises(ValueError, match="differs from representative"):
         verify_transfer(rows)
+
+
+def test_backend_is_data_before_compilation(tmp_path: Path) -> None:
+    """The CI runner accepts only known frontends, even with a hostile value."""
+    import subprocess
+    import sys
+
+    marker = tmp_path / "executed"
+    report = tmp_path / "report.json"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abiforge.run.l2_mechanisms",
+            str(report),
+            "--backend",
+            f"clang; touch {marker}",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert proc.returncode == 2 and "invalid choice" in proc.stderr
+    assert not marker.exists() and not report.exists()
