@@ -50,6 +50,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .compare.type_map_pair import Side, TypeMapPair
+from .compare.vtable_evidence import castxml_operator_polymorphic_types
 from .detector_registry import registry
 from .diff_helpers import build_type_map, make_change
 from .model import Fact, FactStatus, fact_confirmed_true, resolved_fact_value
@@ -501,6 +502,7 @@ def _diff_layout_descriptor(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # (never the bare-name alias — see TypeMap's own docstring), so this
     # loop can't double-process a type the way iterating a raw dict with a
     # bare-name alias mixed in would.
+    old_operator_types = castxml_operator_polymorphic_types(old)
     pairs = TypeMapPair(old=old_idx, new=new_idx)
     for _key, new_rec in new_idx.items():
         old_rec = pairs.counterpart(Side.NEW, new_rec)
@@ -524,11 +526,12 @@ def _diff_layout_descriptor(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         # investigation and reasoning.
         name = new_rec.name
         changes.extend(_check_base_offsets(name, old_rec, new_rec))
-        changes.extend(
-            _check_vptr_introduced(
-                name, old_rec, new_rec, vtable_facts_reliable=vtable_facts_reliable
+        if (old_rec.qualified_name or old_rec.name) not in old_operator_types:
+            changes.extend(
+                _check_vptr_introduced(
+                    name, old_rec, new_rec, vtable_facts_reliable=vtable_facts_reliable
+                )
             )
-        )
         changes.extend(_check_trivially_copyable_lost(name, old_rec, new_rec))
         changes.extend(_check_standard_layout_lost(name, old_rec, new_rec))
         changes.extend(

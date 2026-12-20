@@ -163,8 +163,17 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 
-from ..model import FactStatus, Function, RecordType, ScopeOrigin, resolved_fact_value
+from ..model import (
+    AbiSnapshot,
+    FactStatus,
+    Function,
+    RecordType,
+    ScopeOrigin,
+    resolved_fact_value,
+)
+from ..model.mangled_name import itanium_scope_components, msvc_scope_components
 from .declined_comparisons import record_declined
+from .type_map_pair import TypeMap, type_map_key
 
 OwnerClassOf = Callable[[Function], "str | None"]
 NamespaceSuffixSpellings = Callable[[str], "list[str]"]
@@ -254,6 +263,66 @@ def _owned_virtual_signatures(
         mangled
         for mangled, fn in funcs.items()
         if getattr(fn, "is_virtual", False) and _owns(fn)
+    }
+
+
+def castxml_operator_polymorphic_types(snapshot: AbiSnapshot) -> set[str]:
+    """Public virtual declarations prove polymorphism independently of order.
+
+    CastXML used to record an empty sequence on interfaces with only
+    virtual operators. Trust the exact owner of a mangled operator but
+    never match just a leaf across namespaces.
+    """
+    if snapshot.ast_producer != "castxml":
+        return set()
+    owners = set()
+    for fn in snapshot.declarations.functions:
+        if (
+            fn.is_virtual
+            and fn.origin == ScopeOrigin.PUBLIC_HEADER
+            and re.match(r"operator\W", fn.name)
+        ):
+            parts = itanium_scope_components(fn.mangled) or msvc_scope_components(
+                fn.mangled
+            )
+            if parts and len(parts) > 1:
+                owners.add("::".join(parts[:-1]))
+    if not owners:
+        return owners
+    empty = {
+        type_map_key(rec)
+        for rec in snapshot.declarations.types
+        if rec.vtable_fact is not None
+        and rec.vtable_fact.status is FactStatus.PRESENT
+        and not rec.resolved_vtable()
+    }
+    owners &= empty
+    if not owners:
+        return owners
+    # Descendants inherited those same slots. Follow only unambiguous
+    # base names, visiting each edge once, including in a diamond.
+    records = TypeMap(snapshot.declarations.types)
+    derived: dict[str, list[str]] = {}
+    for key, rec in records.items():
+        if key not in empty:
+            continue
+        for base in (*rec.resolved_bases(), *rec.resolved_virtual_bases()):
+            if "::" not in base and not records.bare_name_is_unambiguous(base):
+                continue
+            target = records.get(base)
+            if target is not None:
+                derived.setdefault(type_map_key(target), []).append(key)
+    pending = list(owners)
+    while pending:
+        for child in derived.get(pending.pop(), ()):
+            if child not in owners:
+                owners.add(child)
+                pending.append(child)
+    # Base lookups can use an unqualified name in a stored snapshot.
+    return owners | {
+        records[key].name
+        for key in owners
+        if records.bare_name_is_unambiguous(records[key].name)
     }
 
 
@@ -459,18 +528,18 @@ def vtable_transition_is_evidenced(
         return False
     old_vtable = resolved_fact_value(t_old.vtable_fact, [])
     new_vtable = resolved_fact_value(t_new.vtable_fact, [])
+    if (
+        len(old_vtable) != len(new_vtable)
+        and t_old.resolved_bases() == t_new.resolved_bases()
+        and t_old.resolved_virtual_bases() == t_new.resolved_virtual_bases()
+        and _omitted_virtual_operators(old_vtable, new_vtable, old_funcs, new_funcs)
+    ):
+        record_declined(
+            t_old.qualified_name or name,
+            "one declared slot sequence omits known virtual operators; re-dump the baseline",
+        )
+        return False
     if old_vtable and new_vtable:
-        if (
-            len(old_vtable) != len(new_vtable)
-            and t_old.resolved_bases() == t_new.resolved_bases()
-            and t_old.resolved_virtual_bases() == t_new.resolved_virtual_bases()
-            and _omitted_virtual_operators(old_vtable, new_vtable, old_funcs, new_funcs)
-        ):
-            record_declined(
-                t_old.qualified_name or name,
-                "one declared slot sequence omits known virtual operators; re-dump the baseline",
-            )
-            return False
         return True
     if _owned_virtual_signatures(
         name,

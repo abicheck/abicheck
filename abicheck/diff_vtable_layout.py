@@ -55,6 +55,7 @@ from .compare.native_record_layout import (
     observed_vtable_changes,
 )
 from .compare.type_map_pair import TypeMap
+from .compare.vtable_evidence import castxml_operator_polymorphic_types
 from .detector_registry import registry
 from .diff_helpers import build_type_map, lookup_matched_type, make_change
 from .diff_types_vtable import _virtual_signatures_by_owner
@@ -368,8 +369,13 @@ def _diff_vtable_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Reconstruct and diff per-class vtable-group structure (B2)."""
     old_types = _type_map(old)
     new_types = _type_map(new)
-    old_memo: dict[str, bool | None] = {}
-    new_memo: dict[str, bool | None] = {}
+    # Older CastXML could leave only the method-level polymorphism witness.
+    old_memo: dict[str, bool | None] = dict.fromkeys(
+        castxml_operator_polymorphic_types(old), True
+    )
+    new_memo: dict[str, bool | None] = dict.fromkeys(
+        castxml_operator_polymorphic_types(new), True
+    )
     changes: list[Change] = []
     # Keep *all* types in the maps above so polymorphism/base lookups can resolve
     # transitive std:: / anonymous bases, but only *emit* findings for classes on

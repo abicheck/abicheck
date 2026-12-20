@@ -19,12 +19,14 @@ from dataclasses import replace
 
 import pytest
 
+from abicheck.checker import compare
 from abicheck.compare.declined_comparisons import declined_scope
 from abicheck.diff_types_vtable import (
     _owned_virtual_signatures,
     _vtable_transition_is_evidenced,
 )
 from abicheck.model import (
+    AbiSnapshot,
     Fact,
     FactStatus,
     Function,
@@ -882,3 +884,81 @@ def test_legacy_castxml_omission_needs_matching_virtual_declarations(
     assert _vtable_transition_is_evidenced(
         NAME, fresh, _cls(["read", symbol, other_symbol, "write"]), both, both
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "symbol"),
+    [("operator int", "_ZNK8AbstractcviEv"), ("operator()", "_ZNK8AbstractclEv")],
+)
+def test_castxml_operator_only_baseline_was_already_polymorphic(
+    name: str, symbol: str
+) -> None:
+    """Legacy CastXML knew the operator even when its slot list was empty."""
+    fn = Function(
+        name=name,
+        mangled=symbol,
+        return_type="int",
+        visibility=Visibility.PUBLIC,
+        is_virtual=True,
+        origin=ScopeOrigin.PUBLIC_HEADER,
+    )
+
+    def snap(slots: list[str], methods: list[Function]) -> AbiSnapshot:
+        return AbiSnapshot(
+            library="lib.so",
+            version="1",
+            from_headers=True,
+            ast_producer="castxml",
+            functions=methods,
+            types=[
+                _cls(slots),
+                RecordType(name="Primary", kind="class", vtable=["read"]),
+                RecordType(
+                    name="Both",
+                    kind="class",
+                    bases=["Primary", NAME],
+                    vtable=["read", *slots],
+                ),
+                RecordType(
+                    name="Child",
+                    kind="class",
+                    bases=[NAME],
+                    vtable=slots,
+                    vptr_offset_bits=0 if slots else None,
+                ),
+            ],
+        )
+
+    current = snap([symbol], [fn])
+    previous = snap([], [fn])
+    for old, new in ((previous, current), (current, previous)):
+        assert compare(old, new).changes == []
+    for before in (
+        [],
+        [replace(fn, is_virtual=False)],
+        [replace(fn, mangled=symbol.replace("8Abstract", "2ns8Abstract"))],
+    ):
+        changes = compare(snap([], before), current).changes
+        assert any(
+            c.symbol == NAME and c.kind.name == "VPTR_INTRODUCED" for c in changes
+        )
+        assert any(
+            c.symbol == NAME and c.kind.name == "TYPE_VTABLE_CHANGED" for c in changes
+        )
+        if before and not before[0].is_virtual:
+            # A previously non-virtual member becoming virtual is reported
+            # on that member rather than each affected descendant.
+            assert any(
+                c.symbol == symbol and c.kind.name == "FUNC_VIRTUAL_ADDED"
+                for c in changes
+            )
+        elif before:
+            assert any(
+                c.symbol == before[0].mangled and c.kind.name == "FUNC_REMOVED"
+                for c in changes
+            )
+        else:
+            assert any(
+                c.symbol == "Both" and c.kind.name == "SECONDARY_VTABLE_GROUP_CHANGED"
+                for c in changes
+            )

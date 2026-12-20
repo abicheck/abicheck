@@ -36,6 +36,7 @@ import re
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from .compare.vtable_evidence import castxml_operator_polymorphic_types
 from .model import ParamKind, RecordType, resolved_fact_value
 from .model.castxml_spelling_artifacts import is_castxml_opaque_function_type
 from .model.change_catalog.kinds import ChangeKind
@@ -695,9 +696,12 @@ def _detect_non_virtual_dtor(
     ``resolved_fact_value`` read for the same reason.
     """
     found: list[AntiPattern] = []
+    operator_types = castxml_operator_polymorphic_types(graph.snapshot)
     for rec in graph.snapshot.declarations.types:
         vtable = resolved_fact_value(rec.vtable_fact, [])
-        if not vtable:
+        # A legacy empty CastXML sequence still recorded destructors.
+        # A retained virtual operator proves polymorphism independently.
+        if not vtable and (rec.qualified_name or rec.name) not in operator_types:
             continue
         used_as_base = rec.name in base_targets
         used_as_factory = rec.name in factory_targets
