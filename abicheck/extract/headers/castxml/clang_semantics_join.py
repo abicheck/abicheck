@@ -31,6 +31,8 @@ what it read on the castxml root as one JSON attribute (:data:`SEMANTICS_ATTR`):
   (``clang/template_default_entries.template_default_entries``), or ``null``.
   castxml 0.7 emits no element for an uninstantiated template, so this is the
   only source of the fact on a castxml run; filtered by the public set too.
+* ``deleted_declarations``: deleted public methods and hidden friend
+  comparisons that CastXML may omit altogether.
 * ``variable_alignment``: ``{mangled name: bits}`` of each variable whose
   declaration spells an alignment specifier (``aligned``/``alignas``), read
   from its ``AlignedAttr`` (``clang/var_alignment``). castxml writes no
@@ -71,8 +73,8 @@ from ..clang.concept_constraints import concept_constraint_entries
 from ..clang.context import has_explicit_asm_label
 from ..clang.deduction_guides import deduction_guide_entries
 from ..clang.deleted_comparisons import (
-    DeletedComparisonRows,
-    deleted_comparison_rows,
+    DeletedDeclarationRows,
+    deleted_declaration_rows,
 )
 from ..clang.functions import _function_qualifiers
 from ..clang.instantiated_bases import WITNESSED_BASE_MEMBERS
@@ -114,7 +116,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v100"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v101"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -366,7 +368,7 @@ def _with_semantics(
     pack_values: dict[str, str] | None = None,
     enum_using: EnumUsingRows | None = None,
     orders: dict[str, list[str]] | None = None,
-    deleted: DeletedComparisonRows | None = None,
+    deleted: DeletedDeclarationRows | None = None,
     lambdas: LambdaAliasRows | None = None,
     literal_values: dict[str, LiteralValue] | None = None,
     deduced_returns: dict[str, str] | None = None,
@@ -393,7 +395,7 @@ def _with_semantics(
                 "pack_index_values": pack_values,
                 "enum_using_rows": enum_using,
                 "designator_orders": orders,
-                "deleted_comparisons": deleted,
+                "deleted_declarations": deleted,
                 "lambda_aliases": lambdas,
                 "literal_values": literal_values,
                 "deduced_returns": deduced_returns,
@@ -409,19 +411,21 @@ def _with_semantics(
     return carried
 
 
-_TEMPLATE_TEXT = re.compile(rb"\b(?:template|auto)\b")
+_CPP_JOIN_TEXT = re.compile(rb"\b(?:template|auto|delete)\b")
 _NUMERIC_LITERAL_INIT = re.compile(
     r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"
 )
 
 
-def _spells_template(headers: Iterable[Path]) -> bool:
-    """Whether a given header's text spells ``template`` or ``auto`` (an
-    abbreviated function template has no ``template`` keyword); unreadable
-    counts."""
+def _spells_cpp_join_trigger(headers: Iterable[Path]) -> bool:
+    """Request a compiler check for templates or possible deleted methods.
+
+    A spelling in a comment or an inactive branch can only trigger the
+    parse. Only a Clang declaration can establish a deletion.
+    """
     for header in headers:
         try:
-            if _TEMPLATE_TEXT.search(Path(header).read_bytes()):
+            if _CPP_JOIN_TEXT.search(Path(header).read_bytes()):
                 return True
         except OSError:
             return True
@@ -484,10 +488,10 @@ def join_clang_semantics(
     }
     # Every parsed local header, not just the -H files: an umbrella header
     # that only #includes spells no template itself (oneDAL's dal.hpp).
-    wants_concepts = cxx and (
+    wants_cpp_semantics = cxx and (
         (language_standard_year(edition) or 0) >= 2020
         or concept_header_scan(headers)
-        or _spells_template([*headers, *map(Path, sorted(local_files))])
+        or _spells_cpp_join_trigger([*headers, *map(Path, sorted(local_files))])
     )
     # Record returns, parameters and typed callback arguments need
     # Clang's call-triviality facts even without a template or noexcept clause.
@@ -523,7 +527,7 @@ def join_clang_semantics(
     deduced_targets = deduced_return_targets(root) if cxx else frozenset()
     if (
         not mention_files
-        and not wants_concepts
+        and not wants_cpp_semantics
         and not wants_alignment
         and not wants_traits
         and not wants_callbacks
@@ -620,7 +624,7 @@ def join_clang_semantics(
     except (SnapshotError, OSError) as exc:
         log.warning(
             "clang could not parse the header(s) for noexcept specifications, "
-            "C++20 constraints and template-parameter defaults (%s). "
+            "deleted methods, C++20 constraints and template-parameter defaults (%s). "
             "Only facts available from the CastXML output can be reported",
             exc,
         )
@@ -648,7 +652,7 @@ def join_clang_semantics(
     )
     enum_using = enum_using_rows(clang_root) if cxx else None
     orders = designator_orders(clang_root) if cxx else {}
-    deleted = deleted_comparison_rows(clang_root) if cxx else []
+    deleted = deleted_declaration_rows(clang_root) if cxx else []
     lambdas = lambda_alias_rows(clang_root) if cxx else {}
     callback_noexcept = (
         resolve_callback_noexcept(
@@ -678,7 +682,7 @@ def join_clang_semantics(
                 "pack_index_values": pack_values,
                 "enum_using_rows": enum_using,
                 "designator_orders": orders,
-                "deleted_comparisons": deleted,
+                "deleted_declarations": deleted,
                 "lambda_aliases": lambdas,
                 "literal_values": literal_values,
                 "deduced_returns": deduced_returns,

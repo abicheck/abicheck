@@ -146,6 +146,7 @@ FAMILIES: dict[str, Family] = {
             harness_tests=(
                 "tests/test_const_object_initializer.py",
                 "tests/test_family_f4_heuristics.py",
+                "tests/test_castxml_deleted_methods.py",
                 "tests/test_state_guards_phase5.py",
                 "tests/test_clang_type_evidence.py",
                 "tests/test_concept_scan_elif0.py",
@@ -645,6 +646,7 @@ _F3 = (
     "extraction.vtt_entry_target_reduced_to_size",
 )
 _F4 = (
+    "extraction.castxml_deleted_declaration_omitted",
     "sycl.spirv_builtin_storage_class_read_as_type_change",
     "scanner.dead_preprocessor_branch_read_as_live",
     "scanner.delimiter_inside_a_literal_counted_as_structure",

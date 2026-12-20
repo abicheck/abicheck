@@ -53,7 +53,7 @@ from .clang_semantics_join import function_decl_key, special_member_key
 from .context import CastxmlParserContext
 from .cxx_header_evidence import cxx_only_files
 from .deduced_returns import deduced_return_id
-from .deleted_comparison_join import restore_deleted_comparisons
+from .deleted_comparison_join import restore_deleted_declarations
 from .duplicate_declarations import collapse_benign_duplicates, key_sharing_indexes
 from .explicit_instantiation import castxml_explicit_instantiation_fact
 from .location import (
@@ -749,7 +749,7 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
     # System headers declare some entities twice under one key (glibc's cv
     # overloads, libstdc++'s copy ctor + same-signature converting template);
     # keep one record instead of handing the index a duplicate.
-    return restore_deleted_comparisons(
+    return restore_deleted_declarations(
         ctx,
         collapse_benign_duplicates(
             parsed, lambda el: decl_is_system_dependency(ctx, el)

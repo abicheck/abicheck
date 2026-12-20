@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Public comparison declarations that CastXML omits after C++ deletion."""
+"""Public methods and friend comparisons that CastXML omits after C++ deletion."""
 
 from __future__ import annotations
 
@@ -13,8 +13,9 @@ from ....model.source_contract_evidence import (
     CLANG_DELETED_DEFAULTED_HIDDEN_ORDERING,
 )
 from .ast_inner import ast_inner
+from .context import has_explicit_asm_label
 
-DeletedComparisonRows = list[tuple[list[str], str, dict[str, Any]]]
+DeletedDeclarationRows = list[tuple[list[str], str, dict[str, Any]]]
 _COMPARISONS = {"operator<=>", "operator=="}
 
 
@@ -91,14 +92,26 @@ def collect_generated_equality(
     )
 
 
-def _deleted_comparison(node: dict[str, Any]) -> bool:
-    if not _has_itanium_symbol(node):
+def _deleted_declaration(node: dict[str, Any]) -> bool:
+    name = node.get("name")
+    if not isinstance(name, str) or not _has_itanium_symbol(node):
         return False
     if node.get("kind") == "FunctionDecl":
         return defaulted_comparison_deleted(node, in_friend=True)
+    # Ordinary methods need positive evidence of an explicit deletion.
+    # Special members, conversion operators and other overloaded operators
+    # have separate identity or implicit-declaration rules.
+    if name.isidentifier():
+        return (
+            node.get("kind") == "CXXMethodDecl"
+            and node.get("explicitlyDeleted") is True
+            and not node.get("isImplicit")
+            and not node.get("virtual")
+            and not has_explicit_asm_label(node)
+        )
     return (
         node.get("kind") == "CXXMethodDecl"
-        and node.get("name") in _COMPARISONS
+        and name in _COMPARISONS
         and (not node.get("isImplicit") or generated_equality(node))
         and not node.get("virtual")
         and (
@@ -107,7 +120,7 @@ def _deleted_comparison(node: dict[str, Any]) -> bool:
     )
 
 
-def _deleted_record_comparisons(record: dict[str, Any]) -> Iterator[dict[str, Any]]:
+def _deleted_record_declarations(record: dict[str, Any]) -> Iterator[dict[str, Any]]:
     public = record["tagUsed"] == "struct"
     for decl in ast_inner(record):
         if not isinstance(decl, dict):
@@ -123,13 +136,13 @@ def _deleted_record_comparisons(record: dict[str, Any]) -> Iterator[dict[str, An
                 for friend in ast_inner(decl)
                 if isinstance(friend, dict)
                 and friend.get("kind") == "FunctionDecl"
-                and _deleted_comparison(friend)
+                and _deleted_declaration(friend)
             )
-        elif kind == "CXXMethodDecl" and public and _deleted_comparison(decl):
+        elif kind == "CXXMethodDecl" and public and _deleted_declaration(decl):
             yield decl
 
 
-def deleted_comparison_rows(root: dict[str, Any]) -> DeletedComparisonRows:
+def deleted_declaration_rows(root: dict[str, Any]) -> DeletedDeclarationRows:
     """Keep deleted public methods and direct hidden friends of named records."""
     rows: dict[str, tuple[list[str], str, dict[str, Any]]] = {}
     repeated: set[str] = set()
@@ -150,24 +163,25 @@ def deleted_comparison_rows(root: dict[str, Any]) -> DeletedComparisonRows:
                 and name
                 and child.get("tagUsed") in {"class", "struct"}
             ):
-                for comparison in _deleted_record_comparisons(child):
-                    loc = comparison.get("loc") or {}
+                for declaration in _deleted_record_declarations(child):
+                    loc = declaration.get("loc") or {}
                     file = loc.get("file")
                     if not isinstance(file, str) or not file:
                         continue
-                    symbol = comparison["mangledName"]
+                    symbol = declaration["mangledName"]
                     if symbol in rows:
                         repeated.add(symbol)
-                    rows[symbol] = ([*scope, name], file, comparison)
+                    rows[symbol] = ([*scope, name], file, declaration)
 
     walk(root, [])
     return [row for symbol, row in rows.items() if symbol not in repeated]
 
 
-def decode_deleted_comparison_rows(value: Any) -> DeletedComparisonRows | None:
+def decode_deleted_declaration_rows(value: Any) -> DeletedDeclarationRows | None:
     if not isinstance(value, list):
         return None
-    rows: DeletedComparisonRows = []
+    rows: DeletedDeclarationRows = []
+    symbols: set[str] = set()
     for row in value:
         if not isinstance(row, list) or len(row) != 3:
             return None
@@ -179,8 +193,12 @@ def decode_deleted_comparison_rows(value: Any) -> DeletedComparisonRows | None:
             or not isinstance(file, str)
             or not file
             or not isinstance(method, dict)
-            or not _deleted_comparison(method)
+            or not _deleted_declaration(method)
+            or not isinstance(method.get("loc"), dict)
+            or method["loc"].get("file") != file
+            or method["mangledName"] in symbols
         ):
             return None
+        symbols.add(method["mangledName"])
         rows.append((scope, file, method))
     return rows

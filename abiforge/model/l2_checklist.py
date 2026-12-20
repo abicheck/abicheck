@@ -240,18 +240,11 @@ _ALTERNATIVES = {
 
 
 def alternatives(backend: str) -> dict[str, Alternative]:
-    if backend == "clang":
-        return dict(_ALTERNATIVES)
-    if backend != "castxml":
+    if backend not in {"castxml", "clang"}:
         raise ValueError(f"unsupported header backend: {backend}")
-    return {
-        **_ALTERNATIVES,
-        "FUNC_DELETED": Alternative(
-            REGISTRY["FUNC_DELETED"],
-            "FUNC_REMOVED",
-            "CastXML can omit the deleted member. The original export must disappear.",
-        ),
-    }
+    # This audit runs with Clang available for the CastXML semantics join.
+    # A missing export alone cannot satisfy an explicit deletion witness.
+    return dict(_ALTERNATIVES)
 
 
 def targets() -> dict[str, Target]:

@@ -42,7 +42,7 @@ from ..model.edge_coverage import EdgeAnswer
 from ..model.fact import replace_with_fact_sync
 from ..model.source_contract_evidence import (
     is_clang_deleted_defaulted_comparison,
-    is_recovered_deleted_comparison,
+    is_recovered_deleted_declaration,
 )
 from ..model.surface_facts import (
     EXPORT_STUB_TYPE,
@@ -81,7 +81,7 @@ def requires_export_only_comparison(f_old: Function, f_new: Function) -> bool:
     # ``ELF_ONLY`` declaration, a legacy record with a real return type) is
     # not a stub even where the legacy enum alone would call it one.
     return any(
-        (f.is_deleted and is_recovered_deleted_comparison(f))
+        (f.is_deleted and is_recovered_deleted_declaration(f))
         or (
             f.return_type == EXPORT_STUB_TYPE
             and not f.params
@@ -91,11 +91,11 @@ def requires_export_only_comparison(f_old: Function, f_new: Function) -> bool:
     )
 
 
-def unexported_deleted_comparison(fn: Function) -> bool:
+def unexported_deleted_declaration(fn: Function) -> bool:
     return (
         fn.is_deleted
         and (
-            is_recovered_deleted_comparison(fn)
+            is_recovered_deleted_declaration(fn)
             or is_clang_deleted_defaulted_comparison(fn)
             or (fn.is_compiler_generated is True and fn.name == "operator==")
         )

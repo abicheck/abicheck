@@ -3,14 +3,9 @@
 Tests for FUNC_DELETED change kind: a function previously callable becomes
 `= delete`, which is a binary ABI break (callers will fail to link or crash).
 
-Detection mechanism:
-- castxml emits `deleted="1"` on Function/Method elements for `= delete`
-- abicheck/dumper.py _CastxmlParser.parse_functions() maps this to Function.is_deleted
-- abicheck/checker.py _diff_functions() emits FUNC_DELETED when is_deleted flips
-- FUNC_DELETED is in BREAKING_KINDS → verdict=BREAKING
-
-castxml status (verified): castxml DOES emit deleted="1" on deleted functions.
-The dumper already reads el.get("deleted") == "1" → is_deleted=True.
+A CastXML node with deleted="1" supplies the deletion directly. Some
+versions omit the declaration instead. The optional Clang join can
+recover the latter for public methods (test_castxml_deleted_methods.py).
 """
 
 from __future__ import annotations

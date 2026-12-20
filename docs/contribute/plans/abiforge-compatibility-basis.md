@@ -537,9 +537,14 @@ Five STRUCT layout diagnostics use the debug detector. Their checks require
 the corresponding TYPE findings on the header-derived records. Fingerprint
 rename pairing requires an ELF-only side. Here the old entry must be
 reported removed. The virtual-method fallback defers to an evidenced
-vtable change. CastXML may omit a deleted member, in which case its old
-export must be reported removed. These explanations apply to the selected
-examples. They do not establish that a kind is unreachable on all L2 inputs.
+vtable change. These explanations apply to the selected examples. They
+do not establish that a kind is unreachable on all L2 inputs.
+
+Both checklist jobs require `FUNC_DELETED` for the exact public method.
+When CastXML omits the declaration, its optional Clang pass can recover
+the explicit deletion in the same public class. The checklist runs with
+Clang installed. A standalone scan without that evidence still reports a
+lost export as `FUNC_REMOVED`.
 
 An execution result of `non-observable` means the particular client did
 not exhibit the expected break. Keep it separate from a client reporting

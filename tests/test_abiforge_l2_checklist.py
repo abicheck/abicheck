@@ -90,6 +90,13 @@ def test_every_witness_needs_the_right_finding_and_control(
         assert assess(kind, backend, found, noisy)[0] == "failed"
 
 
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_missing_export_cannot_replace_deletion_evidence(backend: str) -> None:
+    subject = model.targets()["FUNC_DELETED"].symbol
+    removed = Observation("BREAKING", frozenset({("FUNC_REMOVED", subject)}))
+    assert assess("FUNC_DELETED", backend, removed, CLEAN)[0] == "failed"
+
+
 def test_unrelated_break_on_control_is_not_a_pass() -> None:
     positive = Observation("BREAKING", frozenset({("FUNC_REMOVED", "get_count")}))
     unrelated = Observation("COMPATIBLE", frozenset({("TYPE_SIZE_CHANGED", "Row")}))
