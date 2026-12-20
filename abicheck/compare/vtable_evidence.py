@@ -160,7 +160,6 @@ actually consult it.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping
 
 from ..model import (
@@ -171,7 +170,7 @@ from ..model import (
     ScopeOrigin,
     resolved_fact_value,
 )
-from ..model.mangled_name import itanium_scope_components, msvc_scope_components
+from ..model.mangled_name import itanium_operator_scope
 from .declined_comparisons import record_declined
 from .type_map_pair import TypeMap, type_map_key
 
@@ -277,16 +276,10 @@ def castxml_operator_polymorphic_types(snapshot: AbiSnapshot) -> set[str]:
         return set()
     owners = set()
     for fn in snapshot.declarations.functions:
-        if (
-            fn.is_virtual
-            and fn.origin == ScopeOrigin.PUBLIC_HEADER
-            and re.match(r"operator\W", fn.name)
-        ):
-            parts = itanium_scope_components(fn.mangled) or msvc_scope_components(
-                fn.mangled
-            )
-            if parts and len(parts) > 1:
-                owners.add("::".join(parts[:-1]))
+        if fn.is_virtual and fn.origin == ScopeOrigin.PUBLIC_HEADER:
+            owner = itanium_operator_scope(fn.mangled)
+            if owner is not None:
+                owners.add(owner)
     if not owners:
         return owners
     empty = {
@@ -344,18 +337,17 @@ def _omitted_virtual_operators(
         return False
     # A producer that already captured some virtual operators does not
     # have this older all-operator omission.
-    for slot in shorter:
-        fn = old_funcs.get(slot) or new_funcs.get(slot)
-        if fn is not None and re.match(r"operator\W", fn.name):
-            return False
+    if any(itanium_operator_scope(slot) is not None for slot in shorter):
+        return False
     for slot in missing:
+        if itanium_operator_scope(slot) is None:
+            return False
         for funcs in (old_funcs, new_funcs):
             fn = funcs.get(slot)
             if (
                 fn is None
                 or fn.origin != ScopeOrigin.PUBLIC_HEADER
                 or not fn.is_virtual
-                or not re.match(r"operator\W", fn.name)
             ):
                 return False
     return True

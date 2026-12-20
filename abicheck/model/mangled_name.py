@@ -549,12 +549,25 @@ def itanium_scope_components(mangled: str) -> list[str] | None:
     that can have more components appended, and are irrelevant to "what
     scope is this declaration in").
 
-    Returns ``None`` for forms it does not model (constructors/operators,
-    other substitutions, non-Itanium or unmangled names) so callers fall
-    back.
+    Returns ``None`` for unsupported substitutions and non-Itanium names.
+    An operator component uses the structural marker from
+    :func:`_parse_operator_component`.
     """
     result = itanium_scope_components_with_template_positions(mangled)
     return result[0] if result is not None else None
+
+
+def itanium_operator_scope(mangled: str) -> str | None:
+    """Qualified enclosing scope of a nested Itanium operator-function.
+
+    For a known virtual declaration this identifies the class. The
+    conversion target belongs to the operator component, even when the
+    target itself has a qualified type name.
+    """
+    parts = itanium_scope_components(mangled)
+    if not parts or len(parts) < 2 or not parts[-1].startswith("{op:"):
+        return None
+    return "::".join(parts[:-1])
 
 
 def msvc_scope_components(mangled: str) -> list[str] | None:

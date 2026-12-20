@@ -862,7 +862,6 @@ def test_legacy_castxml_omission_needs_matching_virtual_declarations(
         NAME, legacy, _cls(["write", symbol, "read"]), funcs, funcs
     )
     for other in (
-        replace(fn, name="operator_helper"),
         replace(fn, is_virtual=False),
         replace(fn, origin=ScopeOrigin.UNKNOWN),
     ):
@@ -875,6 +874,11 @@ def test_legacy_castxml_omission_needs_matching_virtual_declarations(
         _cls(["read", symbol, "write"], virtual_bases=["Base"]),
         funcs,
         funcs,
+    )
+    ordinary = "_ZNK8Abstract15operator_helperEv"
+    near_miss = {ordinary: replace(fn, mangled=ordinary, name="operator_helper")}
+    assert _vtable_transition_is_evidenced(
+        NAME, legacy, _cls(["read", ordinary, "write"]), near_miss, near_miss
     )
     other_symbol = "_ZNK8AbstractcvbEv"
     both = {
