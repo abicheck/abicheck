@@ -33,12 +33,10 @@ what it read on the castxml root as one JSON attribute (:data:`SEMANTICS_ATTR`):
   only source of the fact on a castxml run; filtered by the public set too.
 * ``deleted_declarations``: deleted public methods and hidden friend
   comparisons that CastXML may omit altogether.
-* ``variable_alignment``: ``{mangled name: bits}`` of each variable whose
-  declaration spells an alignment specifier (``aligned``/``alignas``), read
-  from its ``AlignedAttr`` (``clang/var_alignment``). castxml writes no
-  specifier on a ``Variable``, so this is the only source of a declared
-  variable alignment on a castxml run. Parsed whenever a header's preprocessed
-  code spells one, C or C++.
+* ``variable_alignment``: ``{mangled name: bits}`` from a variable's
+  ``AlignedAttr`` or from a matching direct builtin declaration with no
+  specifier. Parsed whenever local preprocessed code spells an alignment
+  specifier, C or C++.
 
 The clang result is a sidecar in the AST cache under the castxml cache key,
 like :mod:`.vector_join`; a missing or malformed sidecar is a miss. A clang
@@ -103,6 +101,7 @@ from .callback_noexcept import has_callback_parameters, resolve_callback_noexcep
 from .clang_semantics import SEMANTICS_ATTR, valid_semantics_sidecar
 from .deduced_returns import clang_deduced_returns, deduced_return_targets
 from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
+from .variable_alignment import natural_alignment_candidates
 
 log = logging.getLogger(__name__)
 
@@ -116,7 +115,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v101"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v102"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -636,7 +635,12 @@ def join_clang_semantics(
     guides = deduction_guide_entries(clang_root) if cxx else None
     arities: list[tuple[str, int, str, bool]] = []
     template_defaults = template_default_entries(clang_root, arities=arities)
-    alignment = clang_variable_alignment_map(clang_root)
+    alignment = clang_variable_alignment_map(
+        clang_root,
+        natural=natural_alignment_candidates(root, local_ids)
+        if wants_alignment
+        else None,
+    )
     traits = record_call_traits(clang_root)
     pack_values = pack_index_constant_values(clang_root)
     literal_values = clang_root.get(VALUES_KEY, {})

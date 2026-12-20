@@ -421,6 +421,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_type_spelling_differential_matrix.py",
                 "tests/test_dwarf_array_extents.py",
                 "tests/test_dwarf_member_functions.py",
+                "tests/test_castxml_alignment_placement.py",
             ),
             planned_reason="",
         ),

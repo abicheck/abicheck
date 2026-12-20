@@ -17,16 +17,26 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from functools import partial
+from os.path import realpath
 from typing import Any
 
 from ....model.abi_fundamental import AbiFundamental
 from ....model.fact import Fact
+from ....model.int_spelling import canonical_int_runs
 from ...builtin_abi import BuiltinAbi, builtin_type_fact, natural_alignment_bits
 from .ast_inner import ast_inner
-from .context import _Decl, qualtype, qualtype_desugared
+from .context import (
+    _Decl,
+    node_file,
+    node_line,
+    qualtype,
+    qualtype_desugared,
+)
 
 __all__ = [
+    "NaturalAlignment",
     "clang_var_alignment_bits",
     "clang_var_type_abi_fact",
     "clang_variable_alignment_map",
@@ -135,17 +145,52 @@ def variable_alignment(
     return partial(clang_var_alignment_bits, abi=abi, typedefs=typedefs)
 
 
-def clang_variable_alignment_map(clang_root: dict[str, Any]) -> dict[str, int]:
-    """Declared alignment (bits) of each variable whose declarations spell one.
+@dataclass(frozen=True)
+class NaturalAlignment:
+    """A direct builtin object whose XML type supplies its natural alignment."""
+
+    file: str
+    line: int
+    spelling: str
+    bits: int
+
+    def matches(self, node: dict[str, Any]) -> bool:
+        typ = node.get("type")
+        path = node_file(node, "")
+        return (
+            isinstance(typ, dict)
+            and "typeAliasDeclId" not in typ
+            and "desugaredQualType" not in typ
+            and node.get("mangledName") == node.get("name")
+            and not any(
+                isinstance(attr, dict)
+                and attr.get("kind") in {"AliasAttr", "AsmLabelAttr", "WeakRefAttr"}
+                for attr in ast_inner(node)
+            )
+            and node_line(node) == self.line
+            and bool(path)
+            and (path == self.file or realpath(path) == realpath(self.file))
+            and canonical_int_runs(qualtype(node)) == canonical_int_runs(self.spelling)
+        )
+
+
+def clang_variable_alignment_map(
+    clang_root: dict[str, Any],
+    *,
+    natural: Mapping[str, NaturalAlignment] | None = None,
+) -> dict[str, int]:
+    """Declared alignment (bits) of variables with supporting compiler evidence.
 
     castxml 0.7 writes no alignment specifier on a ``Variable``; the clang AST
     of the same header records it on an ``AlignedAttr``. Keyed by the mangled
-    name (the name for C). A declaration with no specifier contributes nothing;
-    a bare ``aligned`` or two declarations that disagree leave the variable out,
-    so its alignment stays a lower bound rather than a guessed value.
+    name (the name for C). Only a unique matching direct builtin declaration
+    with no alignment attribute can confirm its natural value. A bare
+    ``aligned`` or contradictory values leave the variable out.
     """
     # Per key, the value each declaration states (None: unresolved).
     stated: dict[str, list[int | None]] = {}
+    confirmed: dict[str, int] = {}
+    seen: set[str] = set()
     typedefs: dict[str, dict[str, Any]] = {}
 
     def walk(node: Any, nested: bool) -> None:
@@ -166,6 +211,13 @@ def clang_variable_alignment_map(clang_root: dict[str, Any]) -> dict[str, int]:
             else:
                 key = str(node.get("name") or "")
             values = _stated_alignment(node, typedefs)
+            if natural and key in natural:
+                candidate = natural[key]
+                if key in seen:
+                    confirmed.pop(key, None)
+                elif not nested and not values and candidate.matches(node):
+                    confirmed[key] = candidate.bits
+                seen.add(key)
             if key and values:
                 if None in values:
                     stated.setdefault(key, []).append(None)
@@ -179,12 +231,11 @@ def clang_variable_alignment_map(clang_root: dict[str, Any]) -> dict[str, int]:
         walk(ast_inner(node), inner_nested)
 
     walk(ast_inner(clang_root), False)
-    out: dict[str, int] = {}
     for key, values in stated.items():
         first = values[0]
         if first is not None and all(v == first for v in values):
-            out[key] = first
-    return out
+            confirmed[key] = first
+    return confirmed
 
 
 def clang_var_type_abi_fact(

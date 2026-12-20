@@ -152,9 +152,8 @@ class CastxmlClangSemantics:
         return None
 
     def declared_variable_alignment(self, names: tuple[str, ...]) -> int | None:
-        """The alignment (bits) a variable's declaration spells, read from the
-        clang AST by its mangled name then its name; ``None`` when the join has
-        no such declaration (castxml's natural value then stands)."""
+        """Alignment in bits confirmed by the declaration join. Without a
+        match the CastXML reader assesses the type's natural value."""
         if self.variable_alignment is None:
             return None
         for name in names:
