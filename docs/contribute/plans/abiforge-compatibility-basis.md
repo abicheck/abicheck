@@ -586,13 +586,24 @@ transfer test and always runs the following two layout experiments.
 |---|---|---|
 | Add a negative enumerator at eight positive limits, default or short enums | GCC measures storage width and tail offset in both builds | An ADR-095 risk on `Mode` for both builds exactly where the short build moves the tail. Other limits stay compatible. |
 | Pack a public record to 1, 2 or 4 bytes | GCC measures record size and field offset | A shrinking exported object requires a size finding on `data`. Unchanged layouts and opaque handles stay clean. |
-| Pack the same public record accessible only through pointers | The field moves from byte 4 to 1 or 2 with an unchanged public header | Record a silent result as `unresolved` or a new signal as `review`. Both stay outside the passing controls and confirmed detections. |
+| Pack the same public record accessible only through pointers | The field moves from byte 4 to 1 or 2 with an unchanged public header | Require a single ADR-095 risk on `Row.value` attributed to `read_value`. Silence, a blocking verdict and a risk on another entity all fail. |
 
 The scanner receives only the stripped shared object and public header.
 The compiler probes and hidden build switches remain with the experiment.
-A public pointer alone provides no exported object size. For those cases
-investigate corroboration from build metadata or independently validated
-binary access patterns before adding any blocking rule.
+For each pointer or opaque pair, ABIForge links a client once against the
+old release. The provider getter returns 42 on both sides. Where the public
+record definition is available, the client also samples one byte at the old
+offset. This byte lies inside both objects and changes from 42 to 0 only for
+the two packing changes. The opaque client accesses the object solely
+through the provider. A tenth pair changes the getter implementation while
+preserving both observations. The ten packing pairs require two exported
+object breaks, two pointer risks and six clean controls per frontend.
+
+The checker uses the paired ELF load offsets and public layout facts described
+in [ADR-095 D6](../adr/095-header-layout-without-build-flag-evidence.md).
+A confirmed client failure in this experiment earns detection credit only at
+risk severity for an otherwise unverified pointer layout. Consumers of older
+snapshots should re-dump both versions to collect the new optional fact.
 
 ### SYCL profile
 

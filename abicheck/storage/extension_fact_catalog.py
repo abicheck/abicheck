@@ -59,6 +59,7 @@ from .debug_extension_values import (
     char_encodings as _char_encodings,
     stack_protector_census as _stack_protector_census,
 )
+from .elf_access_facts import ELF_RDI_LOAD32_OFFSETS, ELF_RTTI_ACCESS
 from .elf_object_alias_fact import (
     ELF_OBJECT_ALIAS_GROUPS,
     ELF_TLS_ALIAS_GROUPS,
@@ -99,6 +100,7 @@ __all__ = [
     "CXX_CONCEPT_HEADER_SCAN",
     "EXPORT_READ",
     "MACHO_OBJECT_SIZES",
+    "ELF_RDI_LOAD32_OFFSETS",
     "ELF_RTTI_ACCESS",
     "ELF_VTT_ENTRIES",
     "ELF_OBJECT_ALIAS_GROUPS",
@@ -271,32 +273,6 @@ ELF_VTT_ENTRIES: ExtensionFact[dict[str, Any]] = ExtensionFact(
     owner="ADR-062",
     encode=_vtt_entries_codec,
     decode=_vtt_entries_codec,
-)
-
-
-def _rtti_access_codec(value: Any) -> Any:
-    if not isinstance(value, dict) or not all(
-        isinstance(name, str)
-        and name.startswith("_ZTI")
-        and isinstance(edges, dict)
-        and all(
-            isinstance(base, str) and base.startswith("_ZTI") and isinstance(flag, bool)
-            for base, flag in edges.items()
-        )
-        for name, edges in value.items()
-    ):
-        raise ValueError("expected RTTI name to direct base public flags")
-    return value
-
-
-ELF_RTTI_ACCESS: ExtensionFact[dict[str, Any]] = ExtensionFact(
-    name="abicheck.elf_rtti_access",
-    section="binary",
-    semantics=ReaderSemantics.OPTIONAL,
-    absent_reads_as="direct-base public access is unknown",
-    owner="ADR-062",
-    encode=_rtti_access_codec,
-    decode=_rtti_access_codec,
 )
 
 
@@ -770,6 +746,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CXX_INLINE_REACH,
         CLASS_TEMPLATE_MIN_ARGS,
         CLASS_TEMPLATE_DEFINED,
+        ELF_RDI_LOAD32_OFFSETS,
         ELF_RTTI_ACCESS,
         ELF_OBJECT_ALIAS_GROUPS,
         ELF_WEAK_OBJECT_ALIAS_GROUPS,
