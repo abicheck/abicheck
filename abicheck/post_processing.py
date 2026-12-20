@@ -554,100 +554,55 @@ class DemoteOffPythonSurface:
 
 
 class SuppressRenamedPairs:
-    """Suppress FUNC_REMOVED + FUNC_ADDED pairs when a FUNC_LIKELY_RENAMED exists.
-
-    When the fingerprint rename detector identifies a rename (old_name → new_name),
-    the corresponding FUNC_REMOVED(old_name) and FUNC_ADDED(new_name) are redundant
-    noise.  This step moves them to ctx.redundant and annotates the rename change
-    with caused_count.
-    """
+    """Collapse paired symbol churn without hiding declared C API changes."""
 
     name = "suppress_renamed_pairs"
 
     @staticmethod
     def _build_rename_maps(
-        changes: list[Change],
-    ) -> tuple[dict[str, str], dict[str, str], dict[str, Change]]:
-        """Return (renamed_old, renamed_new, rename_changes) from FUNC_LIKELY_RENAMED entries."""
+        changes: list[Change], ctx: PipelineContext
+    ) -> tuple[dict[str, Change], dict[str, Change]]:
         from .model.change_catalog.kinds import ChangeKind
+        from .model.snapshot_reliability import both_header_aware
 
-        renamed_old: dict[str, str] = {}  # old_value → new_value
-        renamed_new: dict[str, str] = {}  # new_value → old_value
-        rename_changes: dict[str, Change] = {}  # old_value → the rename Change
-        # LONG_DOUBLE_ABI_CHANGED re-pairs a removed↔added symbol pair (its
-        # old_value/new_value are the mangled symbols), so its redundant
-        # func_removed/func_added halves collapse into it just like a rename.
-        _pairing_kinds = (
-            ChangeKind.FUNC_LIKELY_RENAMED,
-            ChangeKind.LONG_DOUBLE_ABI_CHANGED,
-        )
-        for c in changes:
-            if c.kind in _pairing_kinds and c.old_value and c.new_value:
-                renamed_old[c.old_value] = c.new_value
-                renamed_new[c.new_value] = c.old_value
-                rename_changes[c.old_value] = c
-        return renamed_old, renamed_new, rename_changes
-
-    @staticmethod
-    def _try_suppress_removed(
-        c: Change,
-        renamed_old: dict[str, str],
-        rename_changes: dict[str, Change],
-        ctx: PipelineContext,
-    ) -> bool:
-        """Suppress a FUNC_REMOVED/FUNC_REMOVED_ELF_ONLY change if it belongs to a rename pair.
-
-        Returns True when the change was suppressed (caller should skip appending it).
-        """
-        old_name = c.old_value or c.symbol
-        if old_name not in renamed_old:
-            return False
-        c.caused_by_type = f"rename:{old_name}→{renamed_old[old_name]}"
-        ctx.redundant.append(c)
-        rc = rename_changes.get(old_name)
-        if rc is not None:
-            rc.caused_count += 1
-        return True
-
-    @staticmethod
-    def _try_suppress_added(
-        c: Change,
-        renamed_new: dict[str, str],
-        rename_changes: dict[str, Change],
-        ctx: PipelineContext,
-    ) -> bool:
-        """Suppress a FUNC_ADDED change if it belongs to a rename pair.
-
-        Returns True when the change was suppressed (caller should skip appending it).
-        """
-        new_name = c.new_value or c.symbol
-        if new_name not in renamed_new:
-            return False
-        old_name = renamed_new[new_name]
-        c.caused_by_type = f"rename:{old_name}→{new_name}"
-        ctx.redundant.append(c)
-        rc = rename_changes.get(old_name)
-        if rc is not None:
-            rc.caused_count += 1
-        return True
+        # Long-double remangling replaces the symbol pair. A header-backed
+        # rename links two independently observed declarations. Preserve both
+        # changes and their gate impact even if the rename itself is waived.
+        pairing = {ChangeKind.LONG_DOUBLE_ABI_CHANGED}
+        if (
+            ctx.old is None
+            or not both_header_aware(ctx.old, ctx.new)
+            or ctx.old.elf_only_mode
+            or ctx.new.elf_only_mode
+        ):
+            pairing.add(ChangeKind.FUNC_LIKELY_RENAMED)
+        by_old: dict[str, Change] = {}
+        by_new: dict[str, Change] = {}
+        for change in changes:
+            if change.kind in pairing and change.old_value and change.new_value:
+                by_old[change.old_value] = by_new[change.new_value] = change
+        return by_old, by_new
 
     def run(self, changes: list[Change], ctx: PipelineContext) -> list[Change]:
         from .model.change_catalog.kinds import ChangeKind
 
-        renamed_old, renamed_new, rename_changes = self._build_rename_maps(changes)
-        if not renamed_old:
+        by_old, by_new = self._build_rename_maps(changes, ctx)
+        if not by_old:
             return changes
-
         removed_kinds = (ChangeKind.FUNC_REMOVED, ChangeKind.FUNC_REMOVED_ELF_ONLY)
         kept: list[Change] = []
         for c in changes:
+            pair = None
             if c.kind in removed_kinds:
-                if self._try_suppress_removed(c, renamed_old, rename_changes, ctx):
-                    continue
+                pair = by_old.get(c.old_value or c.symbol)
             elif c.kind == ChangeKind.FUNC_ADDED:
-                if self._try_suppress_added(c, renamed_new, rename_changes, ctx):
-                    continue
-            kept.append(c)
+                pair = by_new.get(c.new_value or c.symbol)
+            if pair is None:
+                kept.append(c)
+            else:
+                c.caused_by_type = f"rename:{pair.old_value}→{pair.new_value}"
+                ctx.redundant.append(c)
+                pair.caused_count += 1
         return kept
 
 
