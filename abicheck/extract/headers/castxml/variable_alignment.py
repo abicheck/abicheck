@@ -23,8 +23,10 @@ for a variable is therefore its type's *natural* alignment, a lower bound.
 
 The clang join (``castxml/clang_semantics_join``) reads each variable
 declaration's own specifier from the clang AST, so a specifier the header
-spells is the declared alignment (``PRESENT``) whatever castxml wrote. Where
-the join has no such declaration, the rule below applies.
+spells is the declared alignment (``PRESENT``) whatever castxml wrote. For
+a direct builtin variable a unique matching Clang declaration with no
+alignment attribute confirms the natural alignment even if a neighbour in
+the same file spells an attribute. Otherwise the file-level rule applies.
 
 The natural alignment is the declared one exactly when no alignment specifier can apply:
 neither the variable's own file nor the file of a typedef its type names spells
@@ -41,13 +43,16 @@ generation 51) knows no file to be free of a specifier: ``PARTIAL``.
 
 from __future__ import annotations
 
+from collections.abc import Container
 from typing import Any
+from xml.etree.ElementTree import Element
 
 from ....model.fact import Fact
+from ..clang.var_alignment import NaturalAlignment
 from .context import CastxmlParserContext
 from .location import optional_int_attr
 
-__all__ = ["variable_alignment_fact"]
+__all__ = ["natural_alignment_candidates", "variable_alignment_fact"]
 
 #: Type nodes a variable's alignment passes through to its natural one.
 _THROUGH = ("CvQualifiedType", "Typedef", "ElaboratedType", "ArrayType")
@@ -58,6 +63,59 @@ _LOWER_BOUND = (
     "this declaration's file (or a typedef's) spells one: the type's natural "
     "alignment is a lower bound"
 )
+
+
+def natural_alignment_candidates(
+    root: Element,
+    local_ids: Container[str | None],
+) -> dict[str, NaturalAlignment]:
+    """File-scope variables whose only type wrapper can be a cv qualifier.
+
+    Typedefs can carry alignment attributes that CastXML drops. Never
+    descend through one to infer a natural alignment for its user.
+    """
+    nodes = {
+        el.get("id"): el
+        for el in root
+        if el.tag in {"File", "Namespace", "FundamentalType", "CvQualifiedType"}
+        and el.get("id")
+    }
+    found: dict[str, NaturalAlignment] = {}
+    seen: set[str] = set()
+    for var in root.iter("Variable"):
+        name = var.get("mangled") or var.get("name")
+        if not name:
+            continue
+        if name in seen:
+            found.pop(name, None)
+            continue
+        seen.add(name)
+        scope = nodes.get(var.get("context"))
+        if (
+            scope is None
+            or scope.get("name") != "::"
+            or var.get("name") != name
+            or var.get("file") not in local_ids
+        ):
+            continue
+        file = nodes.get(var.get("file"))
+        line = optional_int_attr(var, "line")
+        typ = nodes.get(var.get("type"))
+        if file is None or not file.get("name") or not line or typ is None:
+            continue
+        qualifiers = ""
+        if typ.tag == "CvQualifiedType":
+            qualifiers = "".join(
+                f"{q} " for q in ("const", "volatile") if typ.get(q) == "1"
+            )
+            typ = nodes.get(typ.get("type"))
+        if typ is None or typ.tag != "FundamentalType" or not typ.get("name"):
+            continue
+        if bits := optional_int_attr(typ, "align"):
+            found[name] = NaturalAlignment(
+                file.attrib["name"], line, qualifiers + typ.attrib["name"], bits
+            )
+    return found
 
 
 def _file_name(ctx: CastxmlParserContext, el: Any) -> str:

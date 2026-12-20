@@ -88,7 +88,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `elf_osabi_changed` | RISK | 0 | 0 | 0 |
 | `executable_stack_removed` | COMPATIBLE | 2 | 0 | 0 |
 | `exported_object_alias_changed` | BREAKING | 0 | 0 | 1 |
-| `exported_object_alignment_reduced` | RISK | 0 | 0 | 6 |
+| `exported_object_alignment_reduced` | RISK | 0 | 0 | 7 |
 | `fortran_module_generic_members_changed` | RISK | 0 | 0 | 1 |
 | `fortran_module_name_added` | COMPATIBLE | 0 | 0 | 1 |
 | `fortran_module_name_removed` | API_BREAK | 0 | 0 | 1 |
@@ -383,7 +383,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `type_lost_abstract` | COMPATIBLE | 0 | 0 | 0 |
 | `unresolved_export_ratio_increased` | COMPATIBLE | 0 | 0 | 1 |
-| `var_alignment_changed` | BREAKING | 0 | 0 | 3 |
+| `var_alignment_changed` | BREAKING | 0 | 0 | 4 |
 | `var_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `var_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `variable_template_pattern_changed` | RISK | 0 | 0 | 1 |

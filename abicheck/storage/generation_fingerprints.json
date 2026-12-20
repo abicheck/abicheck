@@ -115,8 +115,8 @@
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
-      "abicheck/extract/headers/castxml/clang_semantics.py": "e9f7d413efecc24d3262938a69e6e14be89d5a58ddef5b48f7efd2636718f689",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "a76ea223160acc55044fcb09814deb458375cf7f25f0cbaa17f43eb8f08cf25c",
+      "abicheck/extract/headers/castxml/clang_semantics.py": "71b2a1d6dabe8ea06deb0ac9d439a8dabbc036f88afc607fb8626214a867aef4",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "7f8811ac06bb484260be3f7f5803c4a4c5c4cd9fe5653e03e70879080feb4c06",
       "abicheck/extract/headers/castxml/context.py": "3a9ae92d506708a68d225c55dac3af0f9439ce943d4f0a556dc1f9af38f5c27f",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "f7e02c40306a3487735e85943e3db48817cc05597af064ea622ab4989373cc6c",
@@ -153,7 +153,7 @@
       "abicheck/extract/headers/castxml/template_records.py": "0ed70086e7d3f0e2a8d85a693f2a0916bef061d6bea8284a36afd8a4a5e138df",
       "abicheck/extract/headers/castxml/type_resolution.py": "b7db6ac74fb88f53cf838d9a0be6d18f7c926aa6c0150a81adcf3165624561da",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
-      "abicheck/extract/headers/castxml/variable_alignment.py": "f6ac94a93f1c9c1fac888e69753a7e40a9a9848c66e2d38cb5a894b1baeca1f5",
+      "abicheck/extract/headers/castxml/variable_alignment.py": "124df2d5f49b8474860c961860ab9bc756d4b37d2efbbe65f9bc5ae4c78364fe",
       "abicheck/extract/headers/castxml/variable_template_join.py": "ac1fe5ec2ae04a12390b64121c76ee1155c4f918871d457929d43dfe8ad0bf20",
       "abicheck/extract/headers/castxml/vector_join.py": "0ed201e34762c38387d67808fb3e75eb440adb75181edff20b8d6be1d0201846",
       "abicheck/extract/headers/castxml/vector_spellings.py": "68c37127d69948336fb0111865c1a69c067b966a8fe2b5ffe2816bf4514ac827",
@@ -241,7 +241,7 @@
       "abicheck/extract/headers/clang/templates.py": "8277ab5af4aca2caf3fd36091f20acad2999a73557443a2cb2a6951afce72cad",
       "abicheck/extract/headers/clang/type_identity.py": "ae7f05487fe8cc0df0c7fb8d2b1030a5a2ec5ff14195633af2fb01aefcbb7abf",
       "abicheck/extract/headers/clang/typedefs.py": "e02ca587ff44f789e9b51d9a36d32b1ba73a5cf983aa1904624b91f2a88ba551",
-      "abicheck/extract/headers/clang/var_alignment.py": "4031ffeb44cdb4cf598d533bc2b1b45408e05253abfb6bd19b909873f2749cff",
+      "abicheck/extract/headers/clang/var_alignment.py": "76756a9510787beaa71baf1bb1e71dd4ece01154518314dd04373e15b42845f6",
       "abicheck/extract/headers/clang/vtable.py": "ec35a377463d0191e013684713b5a049e78a766a16cf74e71354d2e57e3a2931",
       "abicheck/extract/headers/clang_header_argv.py": "503651b70f0ce2ddfe88899a92fba87774e444c7a3f18c83c34bafa757c8dbd5",
       "abicheck/extract/headers/compile_provenance.py": "e4a6bcf30627807081f38f909cd136e5203132c099ea225971ef1d4cf849d82a",
@@ -349,10 +349,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "7600cce8c22af4f7b9de02b676e5ebd8c1f39bdad066a53b77ab6bd1b5e4a099",
+    "fingerprint": "0bfcbc3f2bbf382b9c2b3ab2581cd336b98b2a009ad09a1b8fb51be79e54f110",
     "generation": 150,
     "pending_release": true,
-    "reason": "Recover explicitly deleted public C++ methods omitted by CastXML when Clang confirms their identities."
+    "reason": "Confirm the natural alignment of direct builtin objects when Clang identifies their exact CastXML declarations without an override."
   },
   "resolver": {
     "files": {
