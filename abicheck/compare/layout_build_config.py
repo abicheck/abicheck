@@ -140,13 +140,24 @@ def _record_change(old_rec: RecordType, new_rec: RecordType) -> str | None:
 def _enum_change(old_enum: EnumType, new_enum: EnumType) -> str | None:
     if old_enum.is_scoped or new_enum.is_scoped:
         return None  # a scoped enum always has a fixed underlying type
+    # The first negative enumerator can change the frontend's default
+    # spelling from unsigned int to int without changing the header width.
+    # Under -fshort-enums the sign bit can force a wider storage unit.
     if (
         old_enum.underlying_type not in _INT_UNDERLYING
-        or new_enum.underlying_type != old_enum.underlying_type
+        or new_enum.underlying_type not in _INT_UNDERLYING
     ):
         return None
-    old_w = short_enum_width([m.value for m in old_enum.members])
-    new_w = short_enum_width([m.value for m in new_enum.members])
+    old_values = [m.value for m in old_enum.members]
+    new_values = [m.value for m in new_enum.members]
+    # A change of base without entering or leaving the negative range can
+    # be an explicit choice of fixed type. Keep the previous exclusion.
+    if old_enum.underlying_type != new_enum.underlying_type and (
+        any(v < 0 for v in old_values) == any(v < 0 for v in new_values)
+    ):
+        return None
+    old_w = short_enum_width(old_values)
+    new_w = short_enum_width(new_values)
     if old_w == new_w:
         return None
     return (

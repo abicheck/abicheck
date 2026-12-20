@@ -34,6 +34,11 @@ _CASES = {
         "struct FC { int a; char b; };\nint fc_use(struct FC* p);\n",
         "struct FC { int a; char b; char c; };\nint fc_use(struct FC* p);\n",
     ),
+    "short_enums_sign": (
+        "-fshort-enums",
+        "enum color { RED, BLUE = 255 };\nint color_use(enum color* c);\n",
+        "enum color { RED, BLUE = 255, NEG = -1 };\nint color_use(enum color* c);\n",
+    ),
     "short_enums": (
         "-fshort-enums",
         "enum color { RED, GREEN, BLUE };\nint color_use(enum color* c);\n",
@@ -73,6 +78,7 @@ def _compare(
     old_so, old_hdr = _build(tmp, "old", flag, old_h, strip=strip)
     new_so, new_hdr = _build(tmp, "new", flag, new_h, strip=strip)
     out = tmp / "report.json"
+    summary = tmp / "summary.json"
     proc = subprocess.run(
         abicheck_command(
             "compare",
@@ -84,6 +90,8 @@ def _compare(
             f"new={new_hdr}",
             "-o",
             f"json={out}",
+            "-o",
+            f"summary-json={summary}",
             *extra,
         ),
         capture_output=True,
@@ -91,6 +99,10 @@ def _compare(
     )
     assert out.exists(), proc.stderr
     report = json.loads(out.read_text())
+    if strip:
+        gate = json.loads(summary.read_text())["gate"]
+        assert gate["passed"] is True
+        assert gate["exit_code"] == proc.returncode == 0
     kinds = {c["kind"] for c in report["changes"]}
     return report["verdict"], kinds
 
@@ -101,7 +113,7 @@ def test_stripped_headers_cannot_read_clean_compatible(
 ) -> None:
     verdict, kinds = _compare(tmp_path, case, strip=True, extra=[])
     assert "layout_build_config_unverified" in kinds
-    assert verdict != "COMPATIBLE"
+    assert verdict == "COMPATIBLE_WITH_RISK"
 
 
 @pytest.mark.parametrize("case", sorted(_CASES))
