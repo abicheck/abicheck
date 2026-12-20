@@ -32,6 +32,7 @@ on:
       - 'abicheck/dwarf_metadata.py'
       - 'abicheck/dwarf_snapshot.py'
       - 'abicheck/extract/dwarf_records.py'
+      - 'abicheck/compare/layout_build_config.py'
       - 'abiforge/**'
       - 'research/standard-space/**'
       - 'tests/test_linux_map_layout.py'
@@ -57,6 +58,7 @@ on:
       - 'abicheck/dwarf_metadata.py'
       - 'abicheck/dwarf_snapshot.py'
       - 'abicheck/extract/dwarf_records.py'
+      - 'abicheck/compare/layout_build_config.py'
       - 'abiforge/**'
       - 'research/standard-space/**'
       - 'tests/test_linux_map_layout.py'
@@ -147,6 +149,8 @@ jobs:
           diff -u ../fixtures/calibration_selection.csv "$RUNNER_TEMP/calibration_selection.csv"
           lake env lean --run FamilyReductionExport.lean > "$RUNNER_TEMP/family_reduction.csv"
           diff -u ../fixtures/family_reduction.csv "$RUNNER_TEMP/family_reduction.csv"
+          lake env lean --run MixedTransportExport.lean > "$RUNNER_TEMP/mixed_transport.csv"
+          diff -u ../fixtures/mixed_transport.csv "$RUNNER_TEMP/mixed_transport.csv"
           lake env lean --run ConfigurationBasisExport.lean > "$RUNNER_TEMP/configuration_basis.csv"
           diff -u ../fixtures/configuration_basis.csv "$RUNNER_TEMP/configuration_basis.csv"
           lake env lean --run RecursiveLayoutExport.lean > "$RUNNER_TEMP/recursive_layout.csv"
@@ -1181,11 +1185,18 @@ jobs:
           BACKEND: ${{ matrix.backend }}
           PYTHONHASHSEED: "0"
         run: python -m abiforge.run.l2_checklist "$RUNNER_TEMP/checklist.json" --backend "$BACKEND"
+      - name: Replay mixed transport and hidden layout switches
+        env:
+          BACKEND: ${{ matrix.backend }}
+          PYTHONHASHSEED: "0"
+        run: python -m abiforge.run.l2_mechanisms "$RUNNER_TEMP/mechanisms.json" --backend "$BACKEND"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() }}
         with:
           name: linux-l2-checklist-${{ matrix.backend }}
-          path: ${{ runner.temp }}/checklist.json
+          path: |
+            ${{ runner.temp }}/checklist.json
+            ${{ runner.temp }}/mechanisms.json
           if-no-files-found: error
 
   linux-coverage-map:

@@ -72,7 +72,9 @@ def release_sections(table: str) -> list[str]:
     return sections
 
 
-def _build(directory: Path, source: Source) -> dict[str, Any]:
+def _build(
+    directory: Path, source: Source, *, extra_flags: tuple[str, ...] = ()
+) -> dict[str, Any]:
     directory.mkdir()
     header = directory / "api.h"
     header.write_text(source.header, encoding="utf-8")
@@ -81,7 +83,7 @@ def _build(directory: Path, source: Source) -> dict[str, Any]:
     )
     (directory / filename).write_text(source.implementation, encoding="utf-8")
     so = directory / "libpilot.so"
-    flags = (f"-std={standard}", *_FLAGS)
+    flags = (f"-std={standard}", *_FLAGS, *extra_flags)
     subprocess.run(
         [compiler, *flags, filename, "-o", so.name],
         cwd=directory,
