@@ -43,6 +43,10 @@ from .headers.castxml.clang_semantics import (
 )
 from .headers.clang.callable_alias_types import resolved_callable_alias_targets
 from .headers.clang.concept_constraints import collect_cxx_concept_constraints
+from .headers.clang.conditional_explicit import (
+    conditional_explicit_entries,
+    public_conditional_explicit,
+)
 from .headers.clang.deduction_guides import (
     deduction_guide_entries,
     public_deduction_guides,
@@ -264,8 +268,24 @@ def _template_tables(
 
 
 def parser_castxml_source_contracts(parser: object) -> dict[str, str] | None:
+    from xml.etree.ElementTree import Element
+
     reader = getattr(parser, "parse_castxml_source_contracts", None)
-    return cast("dict[str, str] | None", reader()) if callable(reader) else None
+    native = cast("dict[str, str] | None", reader()) if callable(reader) else None
+    if native is not None or not getattr(parser, "_have_public_set", False):
+        return native
+    root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
+    if isinstance(root, Element):
+        entries = load_clang_semantics(root).conditional_explicit
+    elif isinstance(root, dict) and getattr(parser, "_is_cxx", False):
+        entries = conditional_explicit_entries(root)
+    else:
+        return None
+    return public_conditional_explicit(
+        entries,
+        getattr(parser, "_pub_header_segs", []),
+        getattr(parser, "_pub_dir_segs", []),
+    )
 
 
 def parser_concept_constraints(parser: object, producer: str) -> dict[str, str] | None:

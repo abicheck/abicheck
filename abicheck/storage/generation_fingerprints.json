@@ -96,7 +96,7 @@
       "abicheck/extract/fortran_record_layout.py": "2fdae2d5caaf3171f5d35c1f9818b158a7e1ff943d78b9d03d94539d83138422",
       "abicheck/extract/header_ast_backend.py": "35c7cf2b9bd46fa0979828280db91a8912d753b0ede27f271213160bd5131934",
       "abicheck/extract/header_ast_cache_producers.py": "511d23b9f51526638f7b845d65af7cb44f6cdc1b8adefafffea0503f89e0149d",
-      "abicheck/extract/header_ast_fields.py": "3da1d755657cfe706136aef345b99d4319fe2e31cbef87e1d6df2eeb4ef34ad1",
+      "abicheck/extract/header_ast_fields.py": "f4394b8e4d47312716b1267ff3c59b9b0051ab6adfa082f6e51dd920d84e32da",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_binding.py": "f3f1c4c6a0a37c359c39342e97cc170485930c248afc5910e57e18024a7fa4bb",
       "abicheck/extract/header_exclusions.py": "254ca6e4ccf7366b9db516183d6814cb865c279845abe7d05051ac2f72bf0884",
@@ -118,8 +118,8 @@
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
-      "abicheck/extract/headers/castxml/clang_semantics.py": "71b2a1d6dabe8ea06deb0ac9d439a8dabbc036f88afc607fb8626214a867aef4",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "7f8811ac06bb484260be3f7f5803c4a4c5c4cd9fe5653e03e70879080feb4c06",
+      "abicheck/extract/headers/castxml/clang_semantics.py": "e19a945b7ef3be3ca45f63c163f985532da279a151cfba6ec4c2aa63b7c71a5f",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "3b6eb76ae77b544d711e0596390bb5d2019bc4cd5aeb9ad67acf6f10bef53e88",
       "abicheck/extract/headers/castxml/context.py": "b07677ada8f3077f15ff1d5e13549cd32124ab243b7039c446e0aba8e85ac3db",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "f7e02c40306a3487735e85943e3db48817cc05597af064ea622ab4989373cc6c",
@@ -153,7 +153,7 @@
       "abicheck/extract/headers/castxml/specialization_names.py": "f3a28c2730e83162806ca0bcb22ae0b31317686ff24c46725e59e967d699e3c3",
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
       "abicheck/extract/headers/castxml/template_evidence.py": "b32a382cd1ffc51537174052f49e8019c83629083946d330cedbcfc74c155abd",
-      "abicheck/extract/headers/castxml/template_records.py": "0ed70086e7d3f0e2a8d85a693f2a0916bef061d6bea8284a36afd8a4a5e138df",
+      "abicheck/extract/headers/castxml/template_records.py": "ee03760371d7bc440f9c55acec4ed45603946b1a3ea3e3a5282737c53463d626",
       "abicheck/extract/headers/castxml/type_resolution.py": "b7db6ac74fb88f53cf838d9a0be6d18f7c926aa6c0150a81adcf3165624561da",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
       "abicheck/extract/headers/castxml/variable_alignment.py": "124df2d5f49b8474860c961860ab9bc756d4b37d2efbbe65f9bc5ae4c78364fe",
@@ -175,6 +175,7 @@
       "abicheck/extract/headers/clang/callable_alias_types.py": "acdcba8c1889acebc0e65f87c7557f00d1c1af51d502aeea3654984e052b89a5",
       "abicheck/extract/headers/clang/concept_constraints.py": "f96876d599928ce813a71a0faa9d2c0acaea8ca9f860ed41ce97dd77894f232d",
       "abicheck/extract/headers/clang/concrete_template_arguments.py": "89f5624083cf1335d5cf684837524c8186a1bf94d2f9a5bcbe9399354a32d6e5",
+      "abicheck/extract/headers/clang/conditional_explicit.py": "9ba56a12678530cddd007ccd241bd09ea04adf322583ed05a00d19b3f52deb2a",
       "abicheck/extract/headers/clang/constraint_capture.py": "ec1a486faf54be24a7f8b5b4eb1f01347651dc4d17576ccb9701b3cf85a8db48",
       "abicheck/extract/headers/clang/constraints.py": "e6fb1811d5bede33bebf20db3fcbbada1c06afa8d1d9323c8979b7a499a167b6",
       "abicheck/extract/headers/clang/context.py": "31cc6988b6db40506fb27a7e280b3a7c39fda405fc1b84be64dcf66adf214396",
@@ -191,7 +192,7 @@
       "abicheck/extract/headers/clang/explicit_specialization_records.py": "8eecc55f0636ef11963c5ef2b7659007f79ae8fd160a64ded0f5748e04e2990b",
       "abicheck/extract/headers/clang/explicit_specifier.py": "23d36360b833ee38079dcfb8c47bcf6b5fb9e721246bc83ef80d513620b115fe",
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
-      "abicheck/extract/headers/clang/friend_template_grants.py": "9a7db79eecdeb1e566d8b4a018d998f3508d7fbcb7c591e5832d5a7c25d3cf22",
+      "abicheck/extract/headers/clang/friend_template_grants.py": "4d7225f98b312bf2eb878a538a995e4271cc0dced2a58ee9e65afafd8f6363fb",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
       "abicheck/extract/headers/clang/functions.py": "8f9f08aee26dc0c4a81d13445b0c11fb3b7f6c21f8bfd4cc2bf76141023de9c9",
       "abicheck/extract/headers/clang/header_probes.py": "57c9fa9b817b7069d7140c03dca5e3fa4cafd41e3abc4430c6624c59f353960c",
@@ -352,10 +353,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "fd2650b16f2789b0eb1369b572951475703318f8bf09439ff124654dc9fdb892",
+    "fingerprint": "a6bd7bd94a6faa7e68fa7effb16a8f4716d9010f273bcedaf9963180277a4685",
     "generation": 150,
     "pending_release": true,
-    "reason": "Read paired consumer layout switches from packaged pkg-config files for installed public headers."
+    "reason": "Recover template friendship and conditional explicit constructors from C++ headers."
   },
   "resolver": {
     "files": {

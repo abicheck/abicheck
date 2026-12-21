@@ -41,6 +41,9 @@ Predicate = Callable[[AbiSnapshot, AbiSnapshot], bool]
 _FORMATS: dict[str, Callable[[], dict[str, object]]] = {
     "bare_headers": lambda: {},
     "castxml_contracts": lambda: {"castxml_source_contracts": {}},
+    "clang_conditions": lambda: {
+        "castxml_source_contracts": {"clang:conditional-explicit-only": "1"}
+    },
     "elf": lambda: {"elf": ElfMetadata()},
     "elf_only": lambda: {"elf": ElfMetadata(), "elf_only_mode": True},
     "elf_with_types": lambda: {
@@ -91,9 +94,12 @@ _PRECONDITIONS: tuple[tuple[str, Predicate], ...] = (
         ),
     ),
     (
-        "requires native CastXML source contracts on both sides",
+        "requires comparable header source contracts on both sides",
         lambda o, n: (
-            o.castxml_source_contracts is None or n.castxml_source_contracts is None
+            o.castxml_source_contracts is None
+            or n.castxml_source_contracts is None
+            or ("clang:conditional-explicit-only" in o.castxml_source_contracts)
+            != ("clang:conditional-explicit-only" in n.castxml_source_contracts)
         ),
     ),
     (

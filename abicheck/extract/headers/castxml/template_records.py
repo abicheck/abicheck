@@ -9,7 +9,11 @@ from xml.etree.ElementTree import Element
 
 from ....model import Fact, RecordType, TypeField
 from ....model.entities import EmbeddedAggregate, EmbeddedAggregateMember
-from ....model.identity import canonicalize_type_param_references, entity_id_for_type
+from ....model.identity import (
+    Namespace,
+    canonicalize_type_param_references,
+    entity_id_for_type,
+)
 from ....model.specialization_spelling import specialized_template, split_top_level
 from ..scope_segments import flat_names
 from .context import CastxmlParserContext
@@ -22,7 +26,20 @@ def friend_templates(
 ) -> tuple[str, ...] | None:
     inventory = node.get("friend_templates")
     if inventory is None:
-        return None
+        # An explicit, even if unreadable, CastXML inventory takes precedence.
+        # Only complete ordinary definitions can match the Clang table.
+        joined = ctx.clang_semantics.friend_template_grants
+        if (
+            not joined
+            or node.tag not in {"Struct", "Class"}
+            or node.get("incomplete") == "1"
+            or not node.get("name")
+            or any(
+                not isinstance(segment, Namespace) for segment in scope_path(ctx, node)
+            )
+        ):
+            return None
+        return joined.get(qualified_name(ctx, node))
     names = set()
     for idref in inventory.split():
         target = ctx.resolve(idref)

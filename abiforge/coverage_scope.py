@@ -47,8 +47,8 @@ class ScopeBucket:
 
 _ELF_ONE_LIBRARY = "one Linux ELF shared library with DWARF and public headers shows it"
 
-# The corpus builds one Linux ELF .so per side, from C or C++, and gives
-# abicheck at most binary + DWARF + public headers.
+# The scope spans all corpus profiles. A stripped ELF plus headers can
+# establish only a subset of the facts available across these profiles.
 SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
     # --- named, out of scope
     ScopeBucket(
@@ -73,15 +73,12 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         "Python, NumPy C-API and wheel packaging; the corpus builds native libraries",
         ("python_", "numpy_", "wheel_", "musllinux_"),
     ),
-    # In scope although no operator generates it yet: the ledger reports its
-    # kinds as declared_uncovered, the gap the SYCL coverage plan closes.
     ScopeBucket(
         "sycl",
         True,
-        "SYCL runtime, plugin and device-image kinds: in scope so the ledger counts "
-        "them as uncovered until a SYCL toolchain axis and operators/sycl exist "
-        "(docs/contribute/plans/abiforge-sycl-coverage.md); the sycl_plugins and "
-        "onedal_sycl campaigns are partial, manual witnesses",
+        "SYCL runtime, plugin and device-image kinds. Synthetic operators and "
+        "toolchain campaigns cover subsets of this bucket. Device execution "
+        "requires its own evidence (docs/contribute/plans/abiforge-sycl-coverage.md).",
         ("sycl_",),
     ),
     ScopeBucket(

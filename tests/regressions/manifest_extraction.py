@@ -553,18 +553,17 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
         id="extraction.recorded_scope_matches_parse_skip",
         invariant=(
-            "A dump's recorded `dependency_scope` agrees with what its parse "
-            "was allowed to drop, however dumps nest: a full-surface request "
-            "(`include_dependencies=True`) parses with no streaming prune and "
-            "no parse-time dependency skip even inside an enclosing scoped "
-            "dump, and a scoped request may skip only what scoping with its "
-            "own header roots drops afterwards. Both hybrid entry points "
-            "(`service.run_dump` and `dumper.dump`) therefore parse both legs "
-            "unscoped and scope the merged result once."
+            "A dump's `dependency_scope` records the actual parse scope. "
+            "A full dump never skips or prunes dependencies, even inside a "
+            "scoped request. A scoped parse may drop only what its own header "
+            "roots exclude. Hybrid dumps scope both legs once after merging. "
+            "ABIForge must pass the same public roots as the CLI before "
+            "scoping so a lost export cannot erase a referenced dependency."
         ),
         fixed_by=(1258, 1505),
         seed_tests=(
             "tests/test_dump_extraction_scope.py",
+            "tests/test_abiforge_public_dump_scope.py",
             "tests/test_dependency_exclusion_scope.py",
             "tests/test_family_f2_route_parity.py",
         ),
@@ -572,7 +571,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
         axes={
             "outer_scope": ("none", "scoped", "full"),
             "inner_scope": ("scoped", "full"),
-            "header_backend": ("hybrid",),
+            "header_backend": ("hybrid", "castxml", "clang"),
         },
     ),
     BugClass(
@@ -868,18 +867,18 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_clang_record_layout_dump.py",
             "tests/test_family_f8_target_parity.py",
             "tests/test_family_f8_catalog_backend_parity.py",
-            # clang records a static data member's access as castxml does.
             "tests/test_clang_variable_access_parity.py",
             # the native gcc backend records constraints as conjunctive sets.
             "tests/test_native_gcc_concept_constraints.py",
             # an overload set read from real symbols (ctor C1/C2) is one declaration each.
             "tests/test_overload_ambiguity_symbol_variants.py",
-            # The Clang join fills evidence gaps in older CastXML releases.
-            # Newer CastXML can report written constraints without the join.
+            # The Clang join fills gaps where native CastXML facts are absent.
             "tests/test_noexcept_header_backends.py",
             "tests/test_noexcept_final_overrides.py",
             "tests/test_parameter_interactions.py",
             "tests/test_castxml_clang_semantics_join.py",
+            "tests/test_castxml_friend_templates.py",
+            "tests/test_conditional_explicit_evidence.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={

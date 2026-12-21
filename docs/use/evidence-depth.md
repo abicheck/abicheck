@@ -364,6 +364,26 @@ compile:
   # nostdinc: false
 ```
 
+A class template can lose access to a private member even when the ELF
+exports stay unchanged. If CastXML omits friendship information, its
+optional Clang pass can recover class-template grants for complete,
+unambiguous namespace-scope classes and structs. Both versions must have
+a known inventory for `CLASS_TEMPLATE_FRIEND_REMOVED`. Re-dump older
+snapshots to collect this evidence.
+
+A C++20 constructor can also change which implicit conversions compile.
+For example, changing `explicit(sizeof(T) > 4)` to `explicit(sizeof(T) > 2)`
+rejects copy initialization when `sizeof(T) == 4`. Clang and the optional
+Clang pass for CastXML can read the written condition on a public constructor
+of a namespace-scope record or primary class template. They need both
+versions of the public header and an unambiguous matching signature.
+`CTOR_EXPLICIT_CONDITION_CHANGED` reports a source compatibility risk.
+It does not evaluate the condition for every possible instantiation.
+The fallback skips macro-expanded declaration boundaries, literal Boolean
+conditions handled by the existing explicitness checks and comparisons
+against a different source of evidence. Native CastXML contracts take
+precedence when available.
+
 ### Auto-detection of system includes (on by default)
 
 `castxml` finds the host C++ standard library for free, because it runs your real
