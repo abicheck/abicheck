@@ -9,7 +9,7 @@ import os
 import platform
 import tempfile
 from collections import Counter
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -26,7 +26,7 @@ from abiforge.model.l2_checklist import (
 from abiforge.model.opkit import EditOp
 from abiforge.model.seeds import Seed
 from abiforge.operators import matrix
-from abiforge.run import l2_checklist_elf
+from abiforge.run import l2_checklist_deps, l2_checklist_elf
 from abiforge.run.cells import CellContext, CellResult, run_cell
 from abiforge.run.harness import abicheck_judgement, build, label_toolchain
 
@@ -46,13 +46,15 @@ def _config(lang: str, backend: str, edit: str = "") -> Config:
 
 
 def _observe(result: CellResult | Judgement) -> Observation:
-    return Observation(
-        result.verdict, frozenset((f.kind, f.symbol) for f in result.findings)
-    )
+    return Observation(result.verdict, result.findings)
 
 
 def _record(result: Observation) -> dict[str, Any]:
-    return {"verdict": result.verdict, "findings": sorted(result.findings)}
+    return {
+        "verdict": result.verdict,
+        "findings": sorted(result.identities),
+        "details": [asdict(f) for f in result.findings],
+    }
 
 
 def _registry_pair(
@@ -148,6 +150,10 @@ def audit(root: Path, backend: str) -> dict[str, Any]:
                 positive, control, evidence = _registry_pair(
                     op, seed, backend, ctx, controls
                 )
+                if edit == "import_left_unprovided":
+                    evidence["closure_replay"] = l2_checklist_deps.replay(
+                        root / edit, op, seed, _config(seed.lang, backend, edit)
+                    )
         except Exception as exc:
             # Preserve the rest of the denominator and fail the job after
             # writing its diagnostic artifact, including any failed builds.
