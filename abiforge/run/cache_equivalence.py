@@ -12,7 +12,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from abiforge.checkers import abicheck_cli
-from abiforge.run.source_twins import build, header
 
 
 def _extract(folder: Path, cache: Path, output: Path, reference: bool = False) -> dict:
@@ -57,7 +56,22 @@ def run(out: Path, driver: str = "g++") -> dict:
     out = out.resolve()
     out.mkdir(parents=True)
     live = out / "live"
-    build(live, "include", False, driver)
+    live.mkdir()
+    (live / "api.hpp").write_text(
+        '#include "decl.hpp"\nextern "C" int sample(Payload*);\n'
+    )
+    decl = live / "decl.hpp"
+    decl.write_text("struct Payload { int tag; int value; };\n")
+    # The provider never accesses the fields. Keep its bytes and the umbrella
+    # header fixed, so only a transitive dependency can invalidate extraction.
+    cpp = live / "api.cpp"
+    cpp.write_text(
+        '#include "api.hpp"\nextern "C" int sample(Payload*) { return 7; }\n'
+    )
+    subprocess.run(
+        [driver, "-std=c++17", "-shared", "-fPIC", cpp, "-o", live / "libsample.so"],
+        check=True,
+    )
     cache = out / "cache"
     states = {}
 
@@ -67,28 +81,16 @@ def run(out: Path, driver: str = "g++") -> dict:
     states["cold"] = measure("cold")
     states["warm"] = measure("warm")
     states["reference"] = measure("reference", True)
-    # Same paths, different transitive header and library. Keep the wrapper intact.
-    (live / "decl.hpp").write_text(header("include", True))
-    subprocess.run(
-        [
-            driver,
-            "-std=c++17",
-            "-g",
-            "-shared",
-            "-fPIC",
-            str(live / "api.cpp"),
-            "-o",
-            str(live / "libsample.so"),
-        ],
-        check=True,
-    )
+    decl.write_text("struct Payload { int tag; int gap; int value; };\n")
     states["incremental"] = measure("incremental")
     states["clean"] = measure("clean", True)
+    cache = out / "concurrent-cache"
     with ThreadPoolExecutor(max_workers=2) as pool:
         for label, value in zip(
             ("first", "second"), pool.map(measure, ("first", "second")), strict=True
         ):
             states[label] = value
+    states["after_parallel"] = measure("after_parallel")
     (out / "observations.json").write_text(json.dumps(states, indent=2))
     check(states)
     check_reports(out)
@@ -135,7 +137,7 @@ def check_reports(out: Path) -> None:
 def check(states: dict) -> None:
     for ref, others, expected in (
         ("reference", ("cold", "warm"), 32),
-        ("clean", ("incremental", "first", "second"), 64),
+        ("clean", ("incremental", "first", "second", "after_parallel"), 64),
     ):
         if dict(states[ref]["fields"]).get("value") != expected:
             raise ValueError(f"unexpected reference layout: {ref}")

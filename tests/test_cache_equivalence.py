@@ -9,7 +9,9 @@ import pytest
 from abiforge.run.cache_equivalence import check, run
 
 
-@pytest.mark.parametrize("lane", ["cold", "warm", "incremental", "first", "second"])
+@pytest.mark.parametrize(
+    "lane", ["cold", "warm", "incremental", "first", "second", "after_parallel"]
+)
 @pytest.mark.parametrize("axis", ["identity", "fields", "functions", "profile"])
 def test_stale_extraction(lane, axis):
     old = dict(fields=[("value", 32)], identity="R", functions=["f"], profile="v1")
@@ -22,6 +24,7 @@ def test_stale_extraction(lane, axis):
         incremental=new,
         first=new,
         second=new,
+        after_parallel=new,
     )
     check(states)
     states[lane] = {**states[lane], axis: None}
