@@ -16,6 +16,7 @@ from abicheck.model.snapshot import AbiSnapshot
 from abicheck.policy.assurance_scope import Obligation, conclude
 from abicheck.policy.offset_verifier import LayoutEvidence, OffsetClaim, verify_offsets
 from abicheck.workflows.compare_policy import compare_snapshots
+from abicheck.workflows.ownership_request import classify_extracted
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ def _identity(inputs: Inputs) -> dict[str, str]:
     }
 
 
-def _acquire(
+def _acquire_record_evidence(
     inputs: Inputs, record: str, side: str
 ) -> tuple[AbiSnapshot, LayoutEvidence, LayoutEvidence, dict[str, Any]]:
     header = inputs.header.resolve()
@@ -52,6 +53,7 @@ def _acquire(
         lang="c",
         header_backend="castxml",
     )
+    classify_extracted(snap, None, [header], [])
     elf = snap.elf
     if not elf or elf.machine != "EM_X86_64" or elf.elf_class != 64:
         raise EvidenceGap("unsupported ELF profile")
@@ -69,6 +71,7 @@ def _acquire(
         public_headers=[header],
         public_header_dirs=[],
     )
+    classify_extracted(ast, None, [header], [])
     records = [r for r in ast.declarations.types if r.name == record]
     if len(records) != 1 or records[0].kind != "struct" or records[0].is_opaque:
         raise EvidenceGap("missing, ambiguous or incomplete public struct")
@@ -172,8 +175,8 @@ def check_record(old: Inputs, new: Inputs, record: str) -> dict[str, Any]:
         ],
     }
     try:
-        left, a, x, first = _acquire(old, record, "old")
-        right, b, y, second = _acquire(new, record, "new")
+        left, a, x, first = _acquire_record_evidence(old, record, "old")
+        right, b, y, second = _acquire_record_evidence(new, record, "new")
     except EvidenceGap as exc:
         return {**result, "assurance": "unknown", "reason": str(exc)}
     result.update(old=first, new=second)
