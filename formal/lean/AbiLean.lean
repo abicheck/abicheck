@@ -16,6 +16,7 @@ import AbiLean.CalibrationSelection
 import AbiLean.FamilyReduction
 import AbiLean.MixedTransport
 import AbiLean.UpgradeFlags
+import AbiLean.NestedUpgrades
 import AbiLean.ConfigurationBasis
 import AbiLean.DetectorTransfer
 import AbiLean.RecursiveLayout
