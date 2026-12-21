@@ -8,6 +8,7 @@
 - ``status="infeasible"``: every consumer of the build is a mix that cannot
   work whatever the edit (``pair_blocked``), so nothing could be executed;
   reported as a skip with each pair's reason, never as a pass;
+- ``status="invalid"``: the operator violated its edit contract before building;
 - ``status="ran"``: built once, compared once, executed per consumer and
   reconciled. ``pairs`` reports each (build, consumer) pair, blocked ones
   included with their reasons.
@@ -20,10 +21,13 @@ that reproduces the same class and problems, until no axis can move.
 
 from __future__ import annotations
 
+import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 from abiforge.checkers.protocol import SurfaceResidual
+from abiforge.checkers.record_assurance import recheck
 from abiforge.known import Known
 from abiforge.model.config import (
     Config,
@@ -33,6 +37,7 @@ from abiforge.model.config import (
     Toolchain,
     default_config,
 )
+from abiforge.model.edit_contract import EditContract, check_edit
 from abiforge.model.expect import (
     ExecTruth,
     Expectation,
@@ -44,7 +49,13 @@ from abiforge.model.seeds import Seed
 from abiforge.model.space import seed_constructs, seed_flags_conflict
 from abiforge.operators import EditOp
 from abiforge.run.exec import Blocked, ExecutionOracle
-from abiforge.run.harness import BaselineCache, NewBuildCache, abicheck_judgement
+from abiforge.run.harness import (
+    BaselineCache,
+    BuildInputConflict,
+    NewBuildCache,
+    abicheck_judgement,
+    bind_edit,
+)
 from abiforge.run.judge import judge_cell
 from abiforge.run.toolchains import (
     capability_gap,
@@ -65,11 +76,20 @@ class CellContext:
     oracle: ExecutionOracle
     execute: bool = True
     diagnose_surface: bool = False
+    assurance_record: str | None = None
 
     @classmethod
     def at(
-        cls, root: Path, execute: bool = True, *, diagnose_surface: bool = False
+        cls,
+        root: Path,
+        execute: bool = True,
+        *,
+        diagnose_surface: bool = False,
+        assurance_record: str | None = None,
     ) -> CellContext:
+        """Keep each context's artifacts intact for the caller's work directory lifetime."""
+        root.mkdir(parents=True, exist_ok=True)
+        root = Path(tempfile.mkdtemp(prefix="cell-", dir=root))
         return cls(
             root=root,
             cache=BaselineCache(root / "old"),
@@ -77,6 +97,7 @@ class CellContext:
             oracle=ExecutionOracle(root / "exec"),
             execute=execute,
             diagnose_surface=diagnose_surface,
+            assurance_record=assurance_record,
         )
 
 
@@ -97,6 +118,8 @@ class CellResult:
     # The recorded gap covering this mismatch's exact signature, if any.
     known: Known | None = None
     surface_residual: SurfaceResidual | None = None
+    edit_contract: EditContract | None = None
+    record_assurance: dict[str, Any] | None = None
 
     @property
     def cls(self) -> str:
@@ -295,8 +318,22 @@ def run_cell(op: EditOp, seed: Seed, config: Config, ctx: CellContext) -> CellRe
             )
             why_all = "; ".join(f"{c.id}: {r}" for c, _, r in blocked)
             return CellResult(op.name, seed.name, config, status, why_all)
-    old = ctx.cache.get(seed, config)
-    new = ctx.new_cache.get(op, seed, config)
+    op = bind_edit(op, seed, config)
+    contract = check_edit(op, seed, config)
+    if contract.violations:
+        return CellResult(
+            op.name,
+            seed.name,
+            config,
+            "invalid",
+            ", ".join(contract.violations),
+            edit_contract=contract,
+        )
+    try:
+        old = ctx.cache.get(seed, config)
+        new = ctx.new_cache.get(op, seed, config)
+    except BuildInputConflict as exc:
+        return CellResult(op.name, seed.name, config, "invalid", str(exc))
     # The verdict depends on the library pair alone, never on the consumers.
     judgement = (
         abicheck_judgement(old, new, op.contract, surface_diagnostic="edit")
@@ -322,6 +359,17 @@ def run_cell(op: EditOp, seed: Seed, config: Config, ctx: CellContext) -> CellRe
             return ExecTruth(available=False, reason="execution disabled for this run")
 
     judged = judge_cell(op, seed, config, (old.so, new.so), judgement, truth)
+    assurance = None
+    if ctx.assurance_record:
+        if config.lang != "c" or config.evidence != "headers" or op.new_evidence:
+            assurance = {
+                "assurance": "unknown",
+                "reason": "requires symmetric C headers",
+            }
+        else:
+            assurance = recheck(
+                old.so, old.header, new.so, new.header, ctx.assurance_record
+            )
     return CellResult(
         op.name,
         seed.name,
@@ -335,6 +383,8 @@ def run_cell(op: EditOp, seed: Seed, config: Config, ctx: CellContext) -> CellRe
         findings=judgement.findings,
         known=judged.known,
         surface_residual=judgement.surface_residual,
+        edit_contract=contract,
+        record_assurance=assurance,
     )
 
 

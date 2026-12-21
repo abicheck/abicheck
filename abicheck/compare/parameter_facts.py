@@ -230,6 +230,7 @@ def parameter_rename_changes(
             changes.append(
                 make_change(
                     ChangeKind.PARAM_RENAMED,
+                    parameter_index=i,
                     symbol=mangled,
                     name=name,
                     detail=str(i),
@@ -287,6 +288,7 @@ def pointer_level_changes(
             changes.append(
                 make_change(
                     ChangeKind.PARAM_POINTER_LEVEL_CHANGED,
+                    parameter_index=i,
                     symbol=mangled,
                     name=name,
                     detail=old.label(i),

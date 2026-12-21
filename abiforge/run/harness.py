@@ -20,8 +20,9 @@ import re
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
+from types import MappingProxyType
 
 from abiforge.checkers import abicheck as checker
 from abiforge.checkers.abicheck import CHECKER
@@ -487,6 +488,30 @@ def build(
     )
 
 
+class BuildInputConflict(ValueError):
+    """An artifact path is already in use for different inputs."""
+
+
+def bind_edit(op: EditOp, seed: Seed, config: Config) -> EditOp:
+    """Use one evaluated edit for the contract, library and execution oracle."""
+    patch = dict(op.edit(MappingProxyType(dict(seed.roles))))
+    flags = op.new_flags(config.flags)
+    return replace(
+        op,
+        edit=lambda _: patch.copy(),
+        rebuild=(lambda _: flags) if op.rebuild is not None else None,
+    )
+
+
+@dataclass(frozen=True)
+class _BuildInputs:
+    seed: Seed
+    config: Config
+    # Toolchain equality deliberately ignores the concrete driver paths.
+    drivers: tuple[str, str]
+    overrides: dict[str, RoleText] | None = None
+
+
 class BaselineCache:
     """Old-side builds are identical for every operator on a (seed, build); build once.
 
@@ -496,16 +521,25 @@ class BaselineCache:
 
     def __init__(self, root: Path) -> None:
         self._root = root
-        self._cache: dict[tuple[str, str], Built] = {}
+        self._cache: dict[tuple[str, str], tuple[_BuildInputs, Built]] = {}
 
     def get(self, seed: Seed, config: Config | str) -> Built:
         cfg = _as_config(seed, config)
         key = (seed.name, cfg.build_id)
+        inputs = _BuildInputs(
+            replace(seed, roles=dict(seed.roles)),
+            replace(cfg, consumers=()),
+            (cfg.producer.cc, cfg.producer.cxx),
+        )
         if key not in self._cache:
-            self._cache[key] = build(
-                seed, cfg, self._root / f"{seed.name}-{cfg.build_id}-old"
+            self._cache[key] = (
+                inputs,
+                build(seed, cfg, self._root / f"{seed.name}-{cfg.build_id}-old"),
             )
-        return self._cache[key]
+        previous, artifact = self._cache[key]
+        if previous != inputs:
+            raise BuildInputConflict(f"conflicting baseline inputs for {key}")
+        return artifact
 
 
 class NewBuildCache:
@@ -513,13 +547,27 @@ class NewBuildCache:
 
     def __init__(self, root: Path) -> None:
         self._root = root
-        self._cache: dict[tuple[str, str, str], Built] = {}
+        self._cache: dict[tuple[str, str, str], tuple[_BuildInputs, Built]] = {}
 
     def get(self, op: EditOp, seed: Seed, config: Config) -> Built:
         key = (op.name, seed.name, config.build_id)
+        bound = bind_edit(op, seed, config)
+        inputs = _BuildInputs(
+            replace(seed, roles=dict(seed.roles)),
+            replace(
+                bound.new_side_config(config),
+                flags=bound.new_flags(config.flags),
+                consumers=(),
+            ),
+            (config.producer.cc, config.producer.cxx),
+            bound.edit(seed.roles),
+        )
         if key not in self._cache:
-            self._cache[key] = build_new(op, seed, config, self._root)
-        return self._cache[key]
+            self._cache[key] = inputs, build_new(bound, seed, config, self._root)
+        previous, artifact = self._cache[key]
+        if previous != inputs:
+            raise BuildInputConflict(f"conflicting edited inputs for {key}")
+        return artifact
 
 
 def _as_config(seed: Seed, config: Config | str) -> Config:

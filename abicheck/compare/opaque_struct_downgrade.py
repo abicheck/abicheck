@@ -288,6 +288,8 @@ def downgrade_opaque_struct_changes(
                         old_value=c.old_value,
                         new_value=c.new_value,
                         source_location=c.source_location,
+                        field_name=c.field_name,
+                        entity_id=c.entity_id,
                     )
                 )
             else:

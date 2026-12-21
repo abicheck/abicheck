@@ -27,6 +27,13 @@ def save(path: Path, data: object) -> None:
 
 
 def collect(root: Path, fragment: str, cc: str) -> None:
+    from formal.experiments.provenance import capture
+
+    with capture(root / fragment, fragment, cc):
+        _collect(root, fragment, cc)
+
+
+def _collect(root: Path, fragment: str, cc: str) -> None:
     out = root / fragment
     out.mkdir(parents=True)
     target = subprocess.check_output([cc, "-dumpmachine"], text=True).strip()

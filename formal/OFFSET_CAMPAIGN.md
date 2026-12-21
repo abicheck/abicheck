@@ -37,11 +37,11 @@ whose evidence and receipt were both replaced.
    and alignment. The adapter resolves names on each side before matching.
    In particular a swap can preserve every numeric slot but change both
    field addresses. Each measured byte offset becomes a bit offset once.
-3. The [verifier](../abiforge/checkers/offset_verifier.py) checks all and only
+3. The [verifier](../abicheck/policy/offset_verifier.py) checks all and only
    moved shared members. It checks typed owner, member, direction, unit,
    multiplicity and default decision. The result must also agree with the Lean
-   class. Existing fragment checks run alongside it. E10 still uses descriptions
-   for its broader finding vocabulary. E16 checks typed values and omits the
+   class. Existing fragment checks run alongside it. E10 reads typed field names
+   for additions and moves. Regenerate old E10 reports lacking field_name. E16 checks typed values and omits the
    unavailable alignment finding in the DWARF-only lane. Findings on unchanged
    controls or unknown records fail the run.
 4. E10 uses the headers-plus-DWARF lane. Its [old client](experiments/offset_insert_client.py)
