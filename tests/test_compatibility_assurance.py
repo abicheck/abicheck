@@ -249,13 +249,31 @@ def test_cell_assurance(tmp_path: Path):
 
     seed = next(s for s in SEEDS if s.name == "c_core")
     op = next(o for o in OPERATORS if o.name == "struct_append_field")
-    cell = run_cell(
-        op, seed, CFG, CellContext.at(tmp_path, execute=False, assurance_record="rec")
-    )
+    ctx = CellContext.at(tmp_path, execute=False, assurance_record="rec")
+    edits = 0
+
+    def edit_once(roles):
+        nonlocal edits
+        edits += 1
+        return op.edit(roles)
+
+    cell = run_cell(replace(op, edit=edit_once), seed, CFG, ctx)
+    assert edits == 1
     assert cell.status == "ran", cell.reason
     assert cell.edit_contract.changed == ("struct.rec",)
     assert cell.record_assurance["assurance"] == "preserved", cell.record_assurance
     assert cell.verdict == "BREAKING"
+
+    remove = next(o for o in OPERATORS if o.name == "struct_remove_trailing_field")
+    collision = replace(remove, name=op.name)
+    for _ in range(2):
+        rejected = run_cell(collision, seed, CFG, ctx)
+        assert rejected.status == "invalid"
+        assert rejected.record_assurance is None
+        assert rejected.edit_contract is None
+    changed_seed = replace(seed, roles={**seed.roles, **remove.edit(seed.roles)})
+    assert run_cell(op, changed_seed, CFG, ctx).status == "invalid"
+    assert run_cell(op, seed, CFG, ctx).record_assurance == cell.record_assurance
 
 
 def test_registry_order_and_invalid_composition():

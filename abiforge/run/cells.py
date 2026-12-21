@@ -48,7 +48,13 @@ from abiforge.model.seeds import Seed
 from abiforge.model.space import seed_constructs, seed_flags_conflict
 from abiforge.operators import EditOp
 from abiforge.run.exec import Blocked, ExecutionOracle
-from abiforge.run.harness import BaselineCache, NewBuildCache, abicheck_judgement
+from abiforge.run.harness import (
+    BaselineCache,
+    BuildInputConflict,
+    NewBuildCache,
+    abicheck_judgement,
+    bind_edit,
+)
 from abiforge.run.judge import judge_cell
 from abiforge.run.toolchains import (
     capability_gap,
@@ -308,6 +314,7 @@ def run_cell(op: EditOp, seed: Seed, config: Config, ctx: CellContext) -> CellRe
             )
             why_all = "; ".join(f"{c.id}: {r}" for c, _, r in blocked)
             return CellResult(op.name, seed.name, config, status, why_all)
+    op = bind_edit(op, seed, config)
     contract = check_edit(op, seed, config)
     if contract.violations:
         return CellResult(
@@ -318,8 +325,11 @@ def run_cell(op: EditOp, seed: Seed, config: Config, ctx: CellContext) -> CellRe
             ", ".join(contract.violations),
             edit_contract=contract,
         )
-    old = ctx.cache.get(seed, config)
-    new = ctx.new_cache.get(op, seed, config)
+    try:
+        old = ctx.cache.get(seed, config)
+        new = ctx.new_cache.get(op, seed, config)
+    except BuildInputConflict as exc:
+        return CellResult(op.name, seed.name, config, "invalid", str(exc))
     # The verdict depends on the library pair alone, never on the consumers.
     judgement = (
         abicheck_judgement(old, new, op.contract, surface_diagnostic="edit")
