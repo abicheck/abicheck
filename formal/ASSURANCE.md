@@ -101,15 +101,15 @@ counts certificates per compiler. The PR checks samples. The scheduled and
 manual [workflow](../.github/workflows/compatibility-assurance.yml) collects
 full GCC and Clang campaigns and keeps their artifacts for seven days.
 
-| Model | Cases per compiler | Local compiler | Observation |
+| Model | Cases per compiler | Local compilers | Observation |
 |---|---:|---|---|
 | E10 | 6,368 | GCC and Clang | Insertion, typed findings and offsets |
 | E16 | 27,756 | GCC and Clang | 9,252 edits across three evidence lanes |
-| E12 | 11,372 | GCC | Enum values, representation and report projection |
-| E13 | 2,160 | GCC | Parameter transport and findings |
-| E14 | 1,176 | GCC | Argument and result transport and findings |
-| E14b | 1,190 | GCC | Struct return, 12 intact calls, 1,178 disrupted |
-| E15 | 3,506 | G++ | Member calls including implicit this, 412 intact, 3,094 disrupted |
+| E12 | 11,372 | GCC and Clang | Enum values, representation and report projection |
+| E13 | 2,160 | GCC and Clang | Parameter transport and findings |
+| E14 | 1,176 | GCC and Clang | Argument and result transport and findings |
+| E14b | 1,190 | GCC and Clang | Struct return, 12 intact calls, 1,178 disrupted |
+| E15 | 3,506 | G++ and Clang++ | Member calls including implicit this, 412 intact, 3,094 disrupted |
 
 These are bounded conformance results. E13 retains the existing description
 parser for parameter positions. E14b records the detector's transport answer.
