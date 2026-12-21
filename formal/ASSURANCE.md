@@ -111,7 +111,10 @@ full GCC and Clang campaigns and keeps their artifacts for seven days.
 | E14b | 1,190 | GCC and Clang | Struct return, 12 intact calls, 1,178 disrupted |
 | E15 | 3,506 | G++ and Clang++ | Member calls including implicit this, 412 intact, 3,094 disrupted |
 
-These are bounded conformance results. E13 retains the existing description
-parser for parameter positions. E14b records the detector's transport answer.
-E15 only checks execution against the model and marks the detector unassessed.
-A broken call, a particular finding and a release verdict are different claims.
+These reference digests predate typed E13 and the E15 detector lane. Regenerate
+E13 evidence with compare schema 7.16 or later. Positions are zero-based.
+E14b records the detector's transport answer. New E15 collections use
+`both`, matching each actual C++ header/DSO snapshot by its frozen asm label
+against the production call classifier, the old caller and the model.
+The older `execution` lane carries no detector evidence. A fixed label tests
+call transport in isolation. It cannot establish loader or source compatibility.

@@ -56,6 +56,9 @@ def collect(out: Path, fragment: str, cc: str, limit: int | None = None) -> None
         ]
         members._write_sources(out, cases)
         lines = members._build(out, compiler)
+        from formal.experiments.member_report import assess
+
+        evidence["reports"] = assess(out, compiler, len(cases))
         evidence["probe"] = {
             kind: {idx: text for (k, idx), text in lines.items() if k == kind}
             for kind in ("R", "A")
