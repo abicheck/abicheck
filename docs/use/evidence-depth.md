@@ -364,6 +364,13 @@ compile:
   # nostdinc: false
 ```
 
+A class template can lose access to a private member even when the ELF
+exports stay unchanged. If CastXML omits friendship information, its
+optional Clang pass can recover class-template grants for complete,
+unambiguous namespace-scope classes and structs. Both versions must have
+a known inventory for `CLASS_TEMPLATE_FRIEND_REMOVED`. Re-dump older
+snapshots to collect this evidence.
+
 ### Auto-detection of system includes (on by default)
 
 `castxml` finds the host C++ standard library for free, because it runs your real

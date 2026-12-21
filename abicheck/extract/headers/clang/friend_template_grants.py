@@ -73,6 +73,8 @@ def record_friend_template_grants(
 
     def walk(node: dict[str, Any], scope: tuple[str, ...]) -> None:
         for child in ast_inner(node):
+            if not isinstance(child, dict):
+                continue
             kind, name = child.get("kind"), child.get("name")
             if kind == "LinkageSpecDecl":
                 walk(child, scope)

@@ -295,7 +295,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 |---|---|---:|---:|---:|
 | `aggregate_designator_order_changed` | API_BREAK | 0 | 0 | 1 |
 | `base_class_access_narrowed` | API_BREAK | 0 | 0 | 2 |
-| `class_template_friend_removed` | API_BREAK | 0 | 0 | 1 |
+| `class_template_friend_removed` | API_BREAK | 0 | 0 | 2 |
 | `concept_removed` | API_BREAK | 0 | 0 | 2 |
 | `constant_changed` | API_BREAK | 1 | 0 | 9 |
 | `cpo_kind_changed` | BREAKING | 1 | 0 | 1 |

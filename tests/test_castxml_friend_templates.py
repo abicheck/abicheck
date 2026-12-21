@@ -7,11 +7,18 @@ import platform
 import shutil
 import subprocess
 from pathlib import Path
+from xml.etree.ElementTree import Element, SubElement
 
 import pytest
 
 from abicheck.checker import ChangeKind, Verdict, compare
 from abicheck.dumper import dump
+from abicheck.extract.headers.castxml.clang_semantics import SEMANTICS_ATTR
+from abicheck.extract.headers.castxml.context import CastxmlParserContext
+from abicheck.extract.headers.castxml.template_records import friend_templates
+from abicheck.extract.headers.clang.friend_template_grants import (
+    record_friend_template_grants,
+)
 from abicheck.serialization import load_snapshot, save_snapshot
 
 _HEADER = """
@@ -86,3 +93,63 @@ def test_stripped_friend_removal_follows_client_access(
         (ChangeKind.CLASS_TEMPLATE_FRIEND_REMOVED, "api::Box", "api::Reader")
     ]
     assert not compare(snapshots["old"], snapshots["control"]).changes
+
+
+def test_only_unambiguous_friend_sets_are_observed() -> None:
+    def record(owner: str, parent: str | None = None) -> dict:
+        item = dict(
+            kind="CXXRecordDecl", name=owner, completeDefinition=True, tagUsed="struct"
+        )
+        if parent:
+            friend = dict(
+                kind="ClassTemplateDecl", name="Reader", parentDeclContextId=parent
+            )
+            item["inner"] = [dict(kind="FriendDecl", inner=[friend])]
+        return item
+
+    root = {
+        "kind": "TranslationUnitDecl",
+        "id": "tu",
+        "inner": [
+            record("Box", "detail"),
+            record("Other", "tu"),
+            record("Empty"),
+            record("Incomplete") | {"completeDefinition": False},
+            record("Unknown", "missing"),
+            record("Duplicate"),
+            record("Duplicate", "tu"),
+            {"kind": "ClassTemplateDecl", "inner": [record("Pattern")]},
+            {"kind": "NamespaceDecl", "inner": [record("Anonymous")]},
+            {"kind": "NamespaceDecl", "id": "detail", "name": "detail"},
+        ],
+    }
+    names = {
+        "Box",
+        "Empty",
+        "Incomplete",
+        "Unknown",
+        "Duplicate",
+        "Pattern",
+        "Anonymous",
+    }
+    assert record_friend_template_grants(root, names) == {
+        "Box": ("detail::Reader",),
+        "Empty": (),
+    }
+
+
+def test_native_inventory_takes_precedence_and_missing_evidence_stays_unknown() -> None:
+    root = Element("CastXML")
+    SubElement(root, "Namespace", id="_1", name="::")
+    box = SubElement(root, "Struct", id="_2", name="Box", context="_1")
+    assert friend_templates(CastxmlParserContext(root, set(), set()), box) is None
+    root.set(SEMANTICS_ATTR, '{"friend_template_grants":{"Box":["Reader"]}}')
+    ctx = CastxmlParserContext(root, set(), set())
+    assert friend_templates(ctx, box) == ("Reader",)
+    box.set("incomplete", "1")
+    assert friend_templates(ctx, box) is None
+    box.set("incomplete", "0")
+    box.set("friend_templates", "missing")
+    assert friend_templates(ctx, box) is None
+    box.set("friend_templates", "")
+    assert friend_templates(ctx, box) == ()
