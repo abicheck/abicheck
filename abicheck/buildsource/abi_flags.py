@@ -55,6 +55,10 @@ ABI_MODE_FLAGS: dict[str, tuple[str, str]] = {
     # in _LANG_QUALIFIED_MODE_KEYS) so they are recorded unqualified.
     "-fshort-enums": ("enum_size", "short"),
     "-fno-short-enums": ("enum_size", "int"),
+    # Keep the enabling key/value readable against older generic options.
+    "-fshort-wchar": ("-fshort-wchar", "-fshort-wchar"),
+    "-fno-short-wchar": ("-fshort-wchar", "-fno-short-wchar"),
+    "-fno-pack-struct": ("struct_packing", "natural"),
     "-fsigned-char": ("char_signedness", "signed"),
     "-funsigned-char": ("char_signedness", "unsigned"),
     "-flto": ("lto", "on"),
@@ -146,6 +150,8 @@ ABI_RELEVANT_FLAG_PREFIXES: tuple[str, ...] = (
     "-fshort-enums",
     "-fno-short-enums",
     "-fshort-wchar",
+    "-fno-short-wchar",
+    "-fno-pack-struct",
     "-fsigned-char",
     "-funsigned-char",
     "-fabi-version",

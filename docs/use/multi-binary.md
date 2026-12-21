@@ -261,6 +261,35 @@ summary and new top-level keys in the JSON output:
     altered its DWARF signature. Calling convention is now mismatched.
 ```
 
+### Layout switches shipped with development packages
+
+Compare a stripped library together with the headers shipped to its users.
+
+```bash
+abicheck compare libpacket1-old.deb libpacket1-new.deb \
+  --header old=libpacket-dev-old.deb --header new=libpacket-dev-new.deb \
+  -o json=release.json
+```
+
+When both extracted header trees supply matching pkg-config files, the
+release comparison uses their public layout options for each side's
+header parse. This also works for a release tarball with `include/` and
+`lib/pkgconfig/`. Inspect each library's `input_provenance.old.compiler_arguments`
+and `input_provenance.new.compiler_arguments` in the JSON report.
+These are consumer requirements. A producer build can still disagree with
+the package it ships.
+
+The reader matches the first `-lNAME` in `Libs` to `libNAME.so` or a
+versioned filename. Every compared library needs one match and the
+same header options within a side. The reader recognizes packing,
+short enums, short wchar, and selected libstdc++ and file/time width
+definitions. It neither runs package commands nor imports include paths
+from the host. Explicit compiler options and defines take precedence.
+Incomplete, ambiguous or unsupported contracts leave both parses on
+their configured settings. Check the warnings before interpreting a
+clean result. Ordinary binary and header inputs do not search for
+nearby package files.
+
 ## The bundle-analysis flags
 
 ### `--instantiation-manifest PATH` *(Experimental)*

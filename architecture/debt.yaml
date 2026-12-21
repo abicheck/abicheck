@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "abicheck/build_context.py",
-      "baseline_lines": 1383,
+      "baseline_lines": 1380,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -487,7 +487,7 @@
     },
     {
       "path": "abicheck/diff_symbols.py",
-      "baseline_lines": 1264,
+      "baseline_lines": 1253,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -685,7 +685,7 @@
     },
     {
       "path": "abicheck/post_processing.py",
-      "baseline_lines": 1334,
+      "baseline_lines": 1289,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

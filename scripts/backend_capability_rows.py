@@ -552,12 +552,9 @@ LEADING_ROWS: tuple[FactRow, ...] = (
         _NONE,
         _PARTIAL,
         note=(
-            "castxml passes no literal alignment_bits keyword: it constructs "
-            "alignment_bits_fact (see that row), which the bridge copies here. "
-            "clang reads only an explicit `alignas`/`__attribute__((aligned))` "
-            "override, never a type's natural alignment — a tracked gap that "
-            "leaves `exported_object_alignment_reduced` without corroboration "
-            "on a clang-only host (see `dumper_clang.py`'s module docstring)."
+            "CastXML supplies `alignment_bits_fact`, which the bridge copies "
+            "here. Clang reads explicit alignment attributes and can use a "
+            "compiler-probed natural alignment for direct builtin variables."
         ),
     ),
     FactRow(
@@ -566,16 +563,12 @@ LEADING_ROWS: tuple[FactRow, ...] = (
         _PARTIAL,
         _NONE,
         note=(
-            "Fact[int | None] sibling of alignment_bits. castxml writes no "
-            "align on a Variable or Typedef, so its parse records the type's "
-            "natural alignment: PRESENT only when neither the variable's file "
-            "nor a typedef's in its type chain spells an alignment specifier "
-            "(extract/headers/castxml/variable_alignment.py), else PARTIAL, a "
-            "lower bound that never vetoes an address reduction (extractor "
-            "generation 51). clang passes the legacy alignment_bits keyword, "
-            "which the generic bridge_legacy_and_fact in __post_init__ turns "
-            "into this fact, so its NONE reflects literal-keyword evidence "
-            "only, not runtime behavior."
+            "CastXML uses a joined Clang declaration to read an explicit "
+            "alignment or confirm a unique file-scope builtin variable with "
+            "no override. Otherwise the natural value stays a lower bound "
+            "(`PARTIAL`) when the variable or a typedef could be over-aligned. "
+            "A lower bound cannot rule out an ELF address reduction. "
+            "Clang passes `alignment_bits` and the bridge constructs this fact."
         ),
     ),
     FactRow(

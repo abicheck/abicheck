@@ -1038,8 +1038,8 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "recorded PARTIAL and never vetoes an address reduction: castxml, "
             "which writes no align on a Variable or Typedef, records the "
             "type's natural alignment as a lower bound wherever an alignment "
-            "specifier can apply, unless the clang join read the declaration's own "
-            "AlignedAttr (then the spelled value is declared); a DWARF 5 variable without DW_AT_alignment "
+            "specifier can apply, unless Clang supplies the explicit value or "
+            "confirms a unique direct builtin with no override. A DWARF 5 variable without DW_AT_alignment "
             "records its type's default (DWARF states it), as a lower bound "
             "on a GCC declaration/definition split; DWARF 4 and records stay "
             "unknown. A declared alignment change is then reported at every "
@@ -1055,6 +1055,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_address_alignment_bound.py",
             "tests/test_rebuild_toolchain_drift_integration.py",
             "tests/test_castxml_variable_alignment_join.py",
+            "tests/test_castxml_alignment_placement.py",
         ),
         axes={
             "compiler": ("gcc", "clang"),
@@ -1067,12 +1068,11 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
         known_gaps=(
             KnownGap(
                 description=(
-                    "Under castxml headers a specifier is read only as a lower "
-                    "bound: a dropped one is reported but demoted with the "
-                    "unknown-requirement rule, and a raised one reads "
-                    "NO_CHANGE."
+                    "Without Clang confirmation a CastXML header containing an "
+                    "alignment specifier can leave an unrelated variable at its "
+                    "natural lower bound. Changes in placement may still be reported."
                 ),
-                reference="docs/contribute/known-gaps.md",
+                reference="docs/reference/header-backend-capabilities.md",
             ),
             KnownGap(
                 description=(

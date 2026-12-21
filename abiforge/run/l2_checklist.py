@@ -9,7 +9,7 @@ import os
 import platform
 import tempfile
 from collections import Counter
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -25,8 +25,9 @@ from abiforge.model.l2_checklist import (
 )
 from abiforge.model.opkit import EditOp
 from abiforge.model.seeds import Seed
+from abiforge.model.upgrade_clients import EXPECTED, coverage
 from abiforge.operators import matrix
-from abiforge.run import l2_checklist_elf
+from abiforge.run import l2_checklist_deps, l2_checklist_elf, upgrade_c, upgrade_cpp
 from abiforge.run.cells import CellContext, CellResult, run_cell
 from abiforge.run.harness import abicheck_judgement, build, label_toolchain
 
@@ -46,13 +47,15 @@ def _config(lang: str, backend: str, edit: str = "") -> Config:
 
 
 def _observe(result: CellResult | Judgement) -> Observation:
-    return Observation(
-        result.verdict, frozenset((f.kind, f.symbol) for f in result.findings)
-    )
+    return Observation(result.verdict, result.findings)
 
 
 def _record(result: Observation) -> dict[str, Any]:
-    return {"verdict": result.verdict, "findings": sorted(result.findings)}
+    return {
+        "verdict": result.verdict,
+        "findings": sorted(result.identities),
+        "details": [asdict(f) for f in result.findings],
+    }
 
 
 def _registry_pair(
@@ -79,6 +82,16 @@ def _registry_pair(
     new = ctx.new_cache.get(op, seed, cfg)
     for built in (old, new):
         verify_release_evidence(cast(Any, built.snapshot), backend)
+    supplemental: dict[str, Any] = {}
+    case = f"{seed.name}/{op.name}"
+    if case in EXPECTED:
+        directory = ctx.root / "supplemental" / op.name
+        directory.mkdir(parents=True)
+        client = upgrade_c if seed.lang == "c" else upgrade_cpp
+        receipt = client.witness(op.name, old, new, directory)
+        if receipt["outcome"] != EXPECTED[case]:
+            raise ValueError(f"unexpected client outcome for {case}: {receipt}")
+        supplemental["targeted_client"] = receipt
     # Share a compatible rebuild only for the same baseline and contract.
     key = (old.dir, op.contract)
     if key not in controls:
@@ -101,6 +114,7 @@ def _registry_pair(
         _observe(result),
         controls[key],
         {
+            **supplemental,
             "build": cfg.build_id,
             "follow_deps": cfg.follow_deps,
             "expectation": op.why,
@@ -148,6 +162,10 @@ def audit(root: Path, backend: str) -> dict[str, Any]:
                 positive, control, evidence = _registry_pair(
                     op, seed, backend, ctx, controls
                 )
+                if edit == "import_left_unprovided":
+                    evidence["closure_replay"] = l2_checklist_deps.replay(
+                        root / edit, op, seed, _config(seed.lang, backend, edit)
+                    )
         except Exception as exc:
             # Preserve the rest of the denominator and fail the job after
             # writing its diagnostic artifact, including any failed builds.
@@ -179,6 +197,7 @@ def audit(root: Path, backend: str) -> dict[str, Any]:
         "target": platform.machine(),
         "profile": "B+H",
         "counts": _progress(rows),
+        "client_coverage": coverage(experiments),
         "diagnostics": rows,
         "experiments": experiments,
     }
@@ -195,7 +214,7 @@ def main() -> int:
     args.output.write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
-    print(args.backend, report["counts"])
+    print(args.backend, report["counts"], report["client_coverage"])
     return int(bool(report["counts"].get("failed")))
 
 

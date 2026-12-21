@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from .compare.export_transition import unexported_deleted_comparison
+from .compare.export_transition import unexported_deleted_declaration
 from .compare.function_signature import (
     FunctionSignature,
     FunctionSignatureIndex,
@@ -85,7 +85,7 @@ def diff_inline_hidden_friends(
         f_new = new_all.get(mangled)
         old_sig = facts(old_index, f_old)
         if f_new is None:
-            if old_sig.is_hidden_friend and not unexported_deleted_comparison(f_old):
+            if old_sig.is_hidden_friend and not unexported_deleted_declaration(f_old):
                 changes.append(
                     make_change(
                         ChangeKind.HIDDEN_FRIEND_REMOVED,
@@ -111,7 +111,7 @@ def diff_inline_hidden_friends(
         if mangled in old_all:
             continue
         new_sig = facts(new_index, f_new)
-        if new_sig.is_hidden_friend and not unexported_deleted_comparison(f_new):
+        if new_sig.is_hidden_friend and not unexported_deleted_declaration(f_new):
             changes.append(
                 make_change(
                     ChangeKind.HIDDEN_FRIEND_ADDED,

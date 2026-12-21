@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Bug classes in compiler-derived header declaration qualifiers."""
+"""Bug classes in compiler-derived qualifiers and deletion of header declarations."""
 
 from __future__ import annotations
 
@@ -32,6 +32,25 @@ HEADER_QUALIFIER_BUG_CLASSES = (
                 "compiler-evaluated expression",
                 "ambiguous overload",
             ),
+        },
+    ),
+    BugClass(
+        id="extraction.castxml_deleted_declaration_omitted",
+        invariant=(
+            "A public deleted method or comparison missing from CastXML needs "
+            "a positive deletion on the matching Clang declaration. An absent "
+            "export, an inactive declaration or a deleted sibling overload "
+            "cannot establish deletion."
+        ),
+        fixed_by=(2207,),
+        seed_tests=(
+            "tests/test_comparison_families.py",
+            "tests/test_castxml_deleted_methods.py",
+        ),
+        public_surfaces=("abicheck.dumper.dump", "abicheck.checker.compare"),
+        axes={
+            "method": ("overloaded", "const", "comparison"),
+            "evidence": ("deleted", "removed", "inactive", "no Clang"),
         },
     ),
 )

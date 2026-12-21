@@ -162,8 +162,18 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
-from ..model import FactStatus, Function, RecordType, resolved_fact_value
+from ..model import (
+    AbiSnapshot,
+    FactStatus,
+    Function,
+    RecordType,
+    ScopeOrigin,
+    resolved_fact_value,
+)
+from ..model.comparison_memo import comparison_memoized
+from ..model.mangled_name import itanium_operator_scope
 from .declined_comparisons import record_declined
+from .type_map_pair import TypeMap, type_map_key
 
 OwnerClassOf = Callable[[Function], "str | None"]
 NamespaceSuffixSpellings = Callable[[str], "list[str]"]
@@ -256,6 +266,101 @@ def _owned_virtual_signatures(
     }
 
 
+def castxml_operator_polymorphic_types(snapshot: AbiSnapshot) -> frozenset[str]:
+    """Share the legacy operator index across layout and idiom checks."""
+    return comparison_memoized(
+        "castxml_operator_polymorphic_types",
+        snapshot,
+        lambda: frozenset(_operator_owners(snapshot)),
+    )
+
+
+def _operator_owners(snapshot: AbiSnapshot) -> set[str]:
+    """Public virtual declarations prove polymorphism independently of order.
+
+    CastXML used to record an empty sequence on interfaces with only
+    virtual operators. Trust the exact owner of a mangled operator but
+    never match just a leaf across namespaces.
+    """
+    owners = set()
+    for fn in snapshot.declarations.functions:
+        if fn.is_virtual and fn.origin == ScopeOrigin.PUBLIC_HEADER:
+            owner = itanium_operator_scope(fn.mangled)
+            if owner is not None:
+                owners.add(owner)
+    if not owners:
+        return owners
+    empty = {
+        type_map_key(rec)
+        for rec in snapshot.declarations.types
+        if rec.vtable_fact is not None
+        and rec.vtable_fact.status is FactStatus.PRESENT
+        and not rec.resolved_vtable()
+    }
+    owners &= empty
+    if not owners:
+        return owners
+    # Descendants inherited those same slots. Follow only unambiguous
+    # base names, visiting each edge once, including in a diamond.
+    records = TypeMap(snapshot.declarations.types)
+    derived: dict[str, list[str]] = {}
+    for key, rec in records.items():
+        if key not in empty:
+            continue
+        for base in (*rec.resolved_bases(), *rec.resolved_virtual_bases()):
+            if "::" not in base and not records.bare_name_is_unambiguous(base):
+                continue
+            target = records.get(base)
+            if target is not None:
+                derived.setdefault(type_map_key(target), []).append(key)
+    pending = list(owners)
+    while pending:
+        for child in derived.get(pending.pop(), ()):
+            if child not in owners:
+                owners.add(child)
+                pending.append(child)
+    # Base lookups can use an unqualified name in a stored snapshot.
+    return owners | {
+        records[key].name
+        for key in owners
+        if records.bare_name_is_unambiguous(records[key].name)
+    }
+
+
+def _omitted_virtual_operators(
+    old_vtable: list[str],
+    new_vtable: list[str],
+    old_funcs: Mapping[str, Function],
+    new_funcs: Mapping[str, Function],
+) -> bool:
+    """Earlier CastXML indexed virtual operators as functions only.
+
+    A partial sequence can explain the delta only if *all* common slots
+    agree in order and multiplicity. Require the same mangled virtual
+    declaration in both header surfaces for every missing entry.
+    """
+    shorter, longer = sorted((old_vtable, new_vtable), key=len)
+    missing = set(longer).difference(shorter)
+    if not missing or [slot for slot in longer if slot not in missing] != shorter:
+        return False
+    # A producer that already captured some virtual operators does not
+    # have this older all-operator omission.
+    if any(itanium_operator_scope(slot) is not None for slot in shorter):
+        return False
+    for slot in missing:
+        if itanium_operator_scope(slot) is None:
+            return False
+        for funcs in (old_funcs, new_funcs):
+            fn = funcs.get(slot)
+            if (
+                fn is None
+                or fn.origin != ScopeOrigin.PUBLIC_HEADER
+                or not fn.is_virtual
+            ):
+                return False
+    return True
+
+
 def vtable_transition_is_evidenced(
     name: str,
     t_old: RecordType,
@@ -266,7 +371,12 @@ def vtable_transition_is_evidenced(
     owner_class_of: OwnerClassOf,
     namespace_suffix_spellings: NamespaceSuffixSpellings,
 ) -> bool:
-    """Whether an *empty<->non-empty* vtable difference rests on real evidence.
+    """Whether a vtable difference rests on real evidence.
+
+    Even two populated sequences may disagree solely because older
+    CastXML omitted virtual operator entries. A declaration present on
+    both sides corroborates that specific gap. The other guards below
+    address empty<->non-empty transitions.
 
     ``RecordType.vtable`` cannot express "not captured": it is a plain list,
     and on the DWARF path it is simply the class's own virtual-method DIEs in
@@ -418,9 +528,18 @@ def vtable_transition_is_evidenced(
         return False
     old_vtable = resolved_fact_value(t_old.vtable_fact, [])
     new_vtable = resolved_fact_value(t_new.vtable_fact, [])
+    if (
+        len(old_vtable) != len(new_vtable)
+        and t_old.resolved_bases() == t_new.resolved_bases()
+        and t_old.resolved_virtual_bases() == t_new.resolved_virtual_bases()
+        and _omitted_virtual_operators(old_vtable, new_vtable, old_funcs, new_funcs)
+    ):
+        record_declined(
+            t_old.qualified_name or name,
+            "one declared slot sequence omits known virtual operators; re-dump the baseline",
+        )
+        return False
     if old_vtable and new_vtable:
-        # Both sides captured something, so the difference is a real
-        # reorder/replace rather than one side's evidence going missing.
         return True
     if _owned_virtual_signatures(
         name,

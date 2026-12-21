@@ -168,6 +168,12 @@ add their own source-/API-level findings — they rarely flip the verdict. So sp
 on L4 (`source`) for humans reviewing a PR or a release, and stay in the
 cheap tier for a fast CI gate.
 
+For a C++ interface with pure virtual methods, the shared object may export
+no vtable. Compare both public headers to check declaration order, including
+conversion functions and overloaded operators. Older CastXML snapshots can
+list virtual operators as functions but omit their slots. Re-dump both
+versions with the same current extractor to check moves across those slots.
+
 ### Example-catalog status
 
 The per-`--depth` eval-target count, correct-verdict coverage, and FP/FN

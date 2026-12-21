@@ -61,6 +61,7 @@ from .release_snapshot_retention import release_junit_pairs
 if TYPE_CHECKING:
     from ..pack_application import PackApplication
     from .gate import SeverityConfig
+    from .package_layout import PackageContexts
     from .release_admission import MemoryAdmission
     from .service_requests import CompareResult
 
@@ -103,6 +104,7 @@ class ReleaseMemberContext:
     pack_application: PackApplication | None = None
     collect_diff_results: bool = False
     retention: release_snapshot_retention.SnapshotRetention | None = None
+    package_contexts: PackageContexts | None = None
 
 
 def release_parent_request(
@@ -126,6 +128,7 @@ def compare_member_pair(
     pack_application: PackApplication | None = None,
     *,
     notice: Callable[[str], None] = lambda _text: None,
+    package_contexts: PackageContexts | None = None,
 ) -> CompareResult:
     """Normalize one member's operands and compare them with
     :func:`~abicheck.workflows.member_compare.compare_member` -- the
@@ -139,6 +142,10 @@ def compare_member_pair(
         old_input=follow_linker_script(request.old_input, notice)[0],
         new_input=follow_linker_script(request.new_input, notice)[0],
     )
+    if package_contexts is not None:
+        return compare_member(
+            request, pack_application, package_contexts=package_contexts
+        )
     return compare_member(request, pack_application)
 
 
@@ -185,6 +192,11 @@ def compare_release_member(key: str, ctx: ReleaseMemberContext) -> dict[str, obj
             ),
             ctx.pack_application,
             notice=reporter.notice,
+            **(
+                {"package_contexts": ctx.package_contexts}
+                if ctx.package_contexts
+                else {}
+            ),
         )
         # Stage marks (off by default): dump/compare inside the pair carry
         # their own; these split the member's release-side bookkeeping.

@@ -15,6 +15,7 @@ benchmark_reports/
 /results/
 dist/
 build/
+!abicheck/extract/build/
 site/
 .hypothesis/
 .claude/worktrees/

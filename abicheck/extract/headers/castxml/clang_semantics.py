@@ -19,8 +19,8 @@ from ....model.name_decoration.macho_underscore import is_darwin_target
 from ....model.template_default_table import TemplateDefaults
 from ..clang.concept_constraints import public_concept_constraints
 from ..clang.deleted_comparisons import (
-    DeletedComparisonRows,
-    decode_deleted_comparison_rows,
+    DeletedDeclarationRows,
+    decode_deleted_declaration_rows,
 )
 from ..clang.lambda_aliases import LambdaAliasRows, decode_lambda_alias_rows
 from ..clang.literal_constant_probe import LiteralValue
@@ -56,7 +56,7 @@ class CastxmlClangSemantics:
         "callback_noexcept",
         "record_call_traits",
         "designator_orders",
-        "deleted_comparisons",
+        "deleted_declarations",
         "deduced_returns",
         "lambda_aliases",
         "callable_alias_suffixes",
@@ -88,7 +88,7 @@ class CastxmlClangSemantics:
         pack_index_values: dict[str, str] | None = None,
         enum_using_rows: EnumUsingRows | None = None,
         designator_orders: dict[str, list[str]] | None = None,
-        deleted_comparisons: DeletedComparisonRows | None = None,
+        deleted_declarations: DeletedDeclarationRows | None = None,
         lambda_aliases: LambdaAliasRows | None = None,
         literal_values: dict[str, int | str | list[int]] | None = None,
         deduced_returns: dict[str, str] | None = None,
@@ -104,7 +104,7 @@ class CastxmlClangSemantics:
         self.callback_noexcept = callback_noexcept or {}
         self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}
-        self.deleted_comparisons = deleted_comparisons or []
+        self.deleted_declarations = deleted_declarations or []
         self.deduced_returns = deduced_returns or {}
         self.lambda_aliases = lambda_aliases
         self.record_call_traits = record_call_traits or {}
@@ -152,9 +152,8 @@ class CastxmlClangSemantics:
         return None
 
     def declared_variable_alignment(self, names: tuple[str, ...]) -> int | None:
-        """The alignment (bits) a variable's declaration spells, read from the
-        clang AST by its mangled name then its name; ``None`` when the join has
-        no such declaration (castxml's natural value then stands)."""
+        """Alignment in bits confirmed by the declaration join. Without a
+        match the CastXML reader assesses the type's natural value."""
         if self.variable_alignment is None:
             return None
         for name in names:
@@ -205,8 +204,8 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
         deduction_guides=_signature_entries(loaded.get("deduction_guides")),
         constexpr=loaded.get("constexpr"),
         designator_orders=loaded.get("designator_orders"),
-        deleted_comparisons=decode_deleted_comparison_rows(
-            loaded.get("deleted_comparisons")
+        deleted_declarations=decode_deleted_declaration_rows(
+            loaded.get("deleted_declarations")
         ),
         lambda_aliases=decode_lambda_alias_rows(loaded.get("lambda_aliases")),
         pack_index_values=loaded.get("pack_index_values"),
@@ -301,7 +300,7 @@ _Sidecar = tuple[
     dict[str, str],
     EnumUsingRows | None,
     dict[str, list[str]],
-    DeletedComparisonRows,
+    DeletedDeclarationRows,
     LambdaAliasRows,
     dict[str, LiteralValue],
     dict[str, str],
@@ -368,7 +367,7 @@ def valid_semantics_sidecar(payload: Any) -> _Sidecar | None:
     ):
         return None
     orders = payload.get("designator_orders")
-    deleted = decode_deleted_comparison_rows(payload.get("deleted_comparisons"))
+    deleted = decode_deleted_declaration_rows(payload.get("deleted_declarations"))
     lambdas = decode_lambda_alias_rows(payload.get("lambda_aliases"))
     if deleted is None or lambdas is None:
         return None

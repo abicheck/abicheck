@@ -34,6 +34,7 @@ from .compare.declaration_facts import (
     records_variable_access,
 )
 from .compare.declaration_removed_export_kept import finish_function_changes
+from .compare.declared_renames import declared_prefix_renames
 from .compare.edge_query import export_table_covered
 from .compare.elf_only_demangle import (
     elf_only_demangled_name,
@@ -268,8 +269,8 @@ def _match_old_function(
     f_new_all = new_all.get(mangled)
     if _export_transition.deleted_declaration_is_public(f_new_all, f_old):
         return []
-    # An unexported deleted comparison was already uncallable.
-    if f_new_all is None and _export_transition.unexported_deleted_comparison(f_old):
+    # An unexported deleted declaration was already uncallable.
+    if f_new_all is None and _export_transition.unexported_deleted_declaration(f_old):
         return []
 
     # Fallback by plain name when either side uses extern "C". Only join when
@@ -471,7 +472,7 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     for mangled, f_new in new_map.items():
         if (
             mangled in ctor_dtor_consumed_new
-            or _export_transition.unexported_deleted_comparison(f_new)
+            or _export_transition.unexported_deleted_declaration(f_new)
         ):
             continue
         if mangled not in old_map and f_new.name not in matched_by_name:
@@ -917,41 +918,29 @@ def _diff_anon_fields(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
 @registry.detector("symbol_renames")
 def _diff_symbol_renames(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """Detect batch symbol renames (namespace refactoring).
+    """Detect individual C prefix renames and batch symbol renames.
 
-    Two independent shapes, both rolled up into ``SYMBOL_RENAMED_BATCH`` and
-    both implemented in the leaf ``diff_symbols_renames`` module:
-
-    * a common *prefix* prepended to many leaf names (``init`` ->
-      ``mylib_init``) — :func:`find_prefix_rename_pairs`;
-    * a namespace *segment substitution* shared by many symbols
-      (``tbb::detail::d1::X`` -> ``tbb::detail::d2::X`` for every ``X``) —
-      :func:`find_namespace_move_groups`. A namespace move is neither a
-      prefix nor a suffix of the old name, so the prefix shape above cannot
-      see it and every moved symbol was reported as an unpaired
-      ``func_removed``/``func_added`` with nothing tying the two halves
-      together.
-
-    The roll-up is additive: the per-symbol removals stay, because a moved
-    symbol really is gone from the old name and a consumer linked against it
-    really does fail to resolve.
+    A shared prefix or namespace substitution can explain a batch of
+    removals. Individual C prefix pairs also require unique signatures and
+    identical code. Neither finding restores the missing old export.
     """
     old_map, new_map = reconciled_function_surfaces(old, new)
 
     removed = set(old_map.keys()) - set(new_map.keys())
     added = set(new_map.keys()) - set(old_map.keys())
 
-    if len(removed) < 2 or not added:
+    if not removed or not added:
         return []
 
-    changes = emit_prefix_batch_rename(
-        [
-            pair
-            for pair in find_prefix_rename_pairs(removed, added, old_map, new_map)
-            if PREFIX_RENAME.confirmed(pair, (pair, removed, added))
-        ],
-        old_map,
-    )
+    pairs = [
+        pair
+        for pair in find_prefix_rename_pairs(removed, added, old_map, new_map)
+        if PREFIX_RENAME.confirmed(pair, (pair, removed, added))
+    ]
+    changes = declared_prefix_renames(old, new, old_map, new_map, pairs)
+    if len(removed) < 2:
+        return changes
+    changes.extend(emit_prefix_batch_rename(pairs, old_map))
     changes.extend(
         emit_namespace_move_batches(find_namespace_move_groups(removed, added), old_map)
     )

@@ -907,16 +907,9 @@ def load_compile_db(path: Path) -> list[CompileEntry]:
 
 
 #: ABI-relevant flags forwarded verbatim from a matched compile-DB entry into
-#: the real castxml/clang header-parse command (via ``to_castxml_flags``'s
-#: ``extra_flags``). Kept in sync with the broader
-#: ``buildsource.adapters.adapter_contract.ABI_RELEVANT_FLAG_PREFIXES`` list (that one
-#: feeds the separate L3 build-evidence-drift diff, not the L2 header parse
-#: itself) — data-model/calling-convention/target flags a real build used are
-#: exactly the kind of thing that must reach the actual header parse, not
-#: just be recorded as advisory build-evidence (P0/P1 toolchain-profile
-#: audit): omitting them here silently re-introduces "header parse drift"
-#: for -m32/-m64/-march=/-stdlib=/enum-packing/char-signedness builds even
-#: though a matched compile_commands.json entry had the real flags.
+#: the header frontend. Keep these in sync with buildsource.abi_flags.
+#: Both enabling and disabling options must survive in command order,
+#: otherwise a late cancellation changes the public layout on replay.
 _ABI_EXTRA_PREFIXES = (
     "-fabi-version=",
     "-fpack-struct=",
@@ -1016,7 +1009,11 @@ def _try_consume_sysroot(
 
 def _is_abi_extra_flag(arg: str) -> bool:
     """Return True for ABI-relevant flags that should be forwarded as extra_flags."""
-    return bool(_VISIBILITY_RE.match(arg)) or arg.startswith(_ABI_EXTRA_PREFIXES)
+    return (
+        bool(_VISIBILITY_RE.match(arg))
+        or arg.startswith(_ABI_EXTRA_PREFIXES)
+        or arg in {"-fno-short-wchar", "-fpack-struct", "-fno-pack-struct"}
+    )
 
 
 def _try_consume_define_undef(
