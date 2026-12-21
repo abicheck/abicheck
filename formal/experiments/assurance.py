@@ -19,6 +19,7 @@ from formal.experiments import (
     member_fragment as members,
     native_evidence as native,
     offset_campaign as offsets,
+    provenance,
     record_edit_fragment as edit,
     ret_fragment as returns,
     struct_ret_fragment as structs,
@@ -221,6 +222,9 @@ def native_cases(path: Path) -> Iterator[Data]:
     profile = {k: data[k] for k in ("compiler", "version", "target")}
     profile["artifacts_sha256"] = artifacts(path)
     limit = data["limit"]
+    profile["collection_sha256"] = provenance.verify(
+        path, fragment, data["compiler"], limit
+    )
     n = SIZES[fragment] if limit is None else limit
     offsets.require(type(n) is int and 0 < n <= SIZES[fragment], "invalid sample size")
     ids = set(map(str, range(n)))
@@ -272,6 +276,7 @@ def offset_cases(root: Path, fragment: str, cc: str) -> Iterator[Data]:
     folder = root / fragment
     profile = offsets.read(folder / "profile.json")
     profile["artifacts_sha256"] = artifacts(folder)
+    profile["collection_sha256"] = provenance.verify(folder, fragment, cc, None)
     probes = offsets.read(folder / "layout.json")
     for lane in edit.LANES if fragment == "E16" else ("both",):
         suffix = "" if fragment == "E10" else "_" + lane
@@ -287,6 +292,55 @@ def offset_cases(root: Path, fragment: str, cc: str) -> Iterator[Data]:
             )
 
 
+def replay_campaign(
+    bundle: Path,
+    index: Path,
+    fragment: str,
+    cc: str,
+    limit: int | None = None,
+    collection: Path | None = None,
+) -> int:
+    """Require the domain requested by the caller, independent of the index."""
+    size = SIZES[fragment]
+    if limit is not None:
+        if (
+            fragment in ("E10", "E16")
+            or type(limit) is not int
+            or not 0 < limit <= size
+        ):
+            raise ValueError("invalid sample domain")
+        size = limit
+    lanes = ("hdr", "dwarf", "both") if fragment == "E16" else ("both",)
+    expected = {f"{fragment}/{i}/{lane}" for i in range(size) for lane in lanes}
+    compiler = {"gcc": "g++", "clang": "clang++"}[cc] if fragment == "E15" else cc
+    identity = None
+    manifest = (
+        provenance.verify(collection, fragment, compiler, limit) if collection else None
+    )
+    files = artifacts(collection) if collection else None
+    for record in certificates.replay(bundle, index):
+        key = record["id"]
+        if key not in expected:
+            raise ValueError(f"unexpected case {key}")
+        expected.remove(key)
+        profile = record["profile"]
+        if profile.get("compiler", profile.get("cc")) != compiler:
+            raise ValueError("wrong compiler")
+        if identity is None:
+            identity = profile
+        if identity != profile:
+            raise ValueError("mixed profiles")
+        if manifest and (
+            profile.get("collection_sha256") != manifest
+            or profile["artifacts_sha256"] != files
+        ):
+            raise ValueError("unbound collection")
+        recheck(record)
+    if expected:
+        raise ValueError(f"missing {len(expected)} cases including {min(expected)}")
+    return size * len(lanes)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
@@ -295,18 +349,23 @@ def main() -> None:
     group.add_argument("--offset", type=Path)
     group.add_argument("--case")
     group.add_argument("--replay", action="store_true")
-    parser.add_argument("--fragment", choices=("E10", "E16"))
+    parser.add_argument("--fragment", choices=tuple(SIZES))
     parser.add_argument("--cc", choices=("gcc", "clang"), default="gcc")
     parser.add_argument("--index", type=Path)
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--collection", type=Path)
     args = parser.parse_args()
     if args.replay:
-        if not args.index:
-            parser.error("supply a trusted --index")
+        if not args.index or not args.fragment:
+            parser.error("supply a trusted --index and expected --fragment")
         print(
-            sum(
-                1
-                for record in certificates.replay(args.bundle, args.index)
-                if recheck(record)
+            replay_campaign(
+                args.bundle,
+                args.index,
+                args.fragment,
+                args.cc,
+                args.limit,
+                args.collection,
             )
         )
     elif args.case:
@@ -321,7 +380,7 @@ def main() -> None:
     elif args.native:
         certificates.store(args.bundle, native_cases(args.native))
     else:
-        if not args.fragment:
+        if args.fragment not in ("E10", "E16"):
             parser.error("select --fragment E10 or E16")
         certificates.store(
             args.bundle, offset_cases(args.offset, args.fragment, args.cc)

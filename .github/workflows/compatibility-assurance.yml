@@ -38,7 +38,7 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -e ".[dev]"
       - name: Check contracts, tamper controls and native samples
-        run: python -m pytest -q -o addopts='' tests/test_compatibility_assurance.py tests/test_offset_certificate.py
+        run: python -m pytest -q -o addopts='' tests/test_compatibility_assurance.py tests/test_campaign_identity.py tests/test_offset_certificate.py
       - name: Collect and replay all certificates
         if: github.event_name != 'pull_request'
         shell: bash
@@ -56,7 +56,10 @@ jobs:
             python -m formal.experiments.assurance "$work/bundles/$f" --offset "$work/offsets" --fragment "$f" --cc "$CC_NAME"
           done
           for bundle in "$work"/bundles/*; do
-            python -m formal.experiments.assurance "$bundle" --index "$bundle/index.json" --replay
+            f=$(basename "$bundle")
+            source_dir="$work/$f"
+            if [[ "$f" == E10 || "$f" == E16 ]]; then source_dir="$work/offsets/$f"; fi
+            python -m formal.experiments.assurance "$bundle" --index "$bundle/index.json" --replay --fragment "$f" --cc "$CC_NAME" --collection "$source_dir"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always() && github.event_name != 'pull_request'

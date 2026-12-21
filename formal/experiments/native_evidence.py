@@ -22,6 +22,14 @@ FRAGMENTS = (*TABLES, "E14b", "E15")
 
 
 def collect(out: Path, fragment: str, cc: str, limit: int | None = None) -> None:
+    from formal.experiments.provenance import capture
+
+    compiler = {"gcc": "g++", "clang": "clang++"}[cc] if fragment == "E15" else cc
+    with capture(out, fragment, compiler, limit):
+        _collect(out, fragment, cc, limit)
+
+
+def _collect(out: Path, fragment: str, cc: str, limit: int | None = None) -> None:
     out.mkdir(parents=True)
     compiler = {"gcc": "g++", "clang": "clang++"}[cc] if fragment == "E15" else cc
     target = subprocess.check_output([compiler, "-dumpmachine"], text=True).strip()
