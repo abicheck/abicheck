@@ -38,7 +38,7 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -e ".[dev]"
       - name: Check contracts, tamper controls and native samples
-        run: python -m pytest -q -o addopts='' tests/test_compatibility_assurance.py tests/test_campaign_identity.py tests/test_offset_certificate.py
+        run: python -m pytest -q -o addopts='' tests/test_compatibility_assurance.py tests/test_campaign_identity.py tests/test_offset_search.py tests/test_offset_certificate.py
       - name: Collect and replay all certificates
         if: github.event_name != 'pull_request'
         shell: bash
@@ -51,7 +51,10 @@ jobs:
             python -m formal.experiments.native_evidence "$work/$f" "$f" --cc "$CC_NAME"
             python -m formal.experiments.assurance "$work/bundles/$f" --native "$work/$f"
           done
-          python -m formal.experiments.offset_campaign "$work/offsets" --cc "$CC_NAME"
+          campaign_status=0
+          python -m formal.experiments.offset_campaign "$work/offsets" --cc "$CC_NAME" || campaign_status=$?
+          python -m formal.experiments.counterexamples "$work/offsets/E10" "$work/search" --cc "$CC_NAME"
+          if (( campaign_status )); then exit "$campaign_status"; fi
           for f in E10 E16; do
             python -m formal.experiments.assurance "$work/bundles/$f" --offset "$work/offsets" --fragment "$f" --cc "$CC_NAME"
           done

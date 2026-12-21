@@ -137,3 +137,19 @@ artifacts offline. Omit it for semantic replay without original files.
 Paths and installed package names are included. Review before sharing.
 The manifest records direct inputs and does not attest the host, compiler
 internals, transitive system headers or the truthfulness of collection.
+
+### Finding an E10 counterexample
+
+Run `python -m formal.experiments.counterexamples /tmp/offsets/E10 /tmp/failures --cc gcc`
+even when issuance stopped on a disagreement. An empty scan exits 0.
+A discrepancy exits 1 and saves counts and the smallest observed case per
+failure class, ordered by field count, sum of member widths and ordinal.
+The witness carries the original report, model, measured layouts and old
+client observations. Missing, extra, duplicate and wrongly attributed offset
+claims are distinct from bad evidence and a failed control.
+
+Run `python -m pytest /tmp/failures/case_0` from the checkout to rebuild
+one case against the current checker. The generated test constructs its
+inputs from the checked-in table. A passing isolated test means the failure
+did not recur in isolation. Keep the original batch for context-dependent
+discrepancies. This minimum ranges over the recorded E10 domain only.
