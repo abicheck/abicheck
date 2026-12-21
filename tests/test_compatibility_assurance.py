@@ -235,4 +235,46 @@ def test_corrupted_identity_and_lane():
     with pytest.raises(ValueError, match="argument identity"):
         assurance.issue("E15", 0, "execution", profile, ["R 0 0", "A 1 0"], None)
     with pytest.raises(ValueError, match="invalid lane"):
-        assurance.issue("E15", 0, "both", profile, [], None)
+        assurance.issue("E15", 0, "headers", profile, [], None)
+
+
+@pytest.mark.parametrize("kind", ["param_renamed", "param_pointer_level_changed"])
+def test_parameter_position_is_structured(kind):
+    from formal.experiments.func_fragment import observed_report
+
+    finding = {
+        "kind": kind,
+        "description": "param 8: misleading",
+        "severity": "breaking",
+    }
+    for bad in (None, -1, False, "1"):
+        with pytest.raises(ValueError, match="parameter_index"):
+            observed_report([{**finding, "parameter_index": bad}])
+    for i in range(4):
+        assert observed_report([{**finding, "parameter_index": i}]) == (
+            [f"{kind}:{i}"],
+            "breaking",
+        )
+
+
+def test_member_report_is_bound_to_slot_and_axis():
+    profile = dict(
+        compiler="g++",
+        target="x86_64-linux-gnu",
+        version="14",
+        artifacts_sha256="f" * 64,
+    )
+    probe = ["R 0 0 -7", "A 0 0 -5 0 0 9 0 0 0 1"]
+    good = {"symbol": "mf0", "status": "broken"}
+    assert (
+        assurance.issue("E15", 0, "both", profile, probe, good)["result"]["detector"]
+        == "broken"
+    )
+    for bad in [
+        None,
+        {**good, "symbol": "mf1"},
+        {**good, "status": "preserved"},
+        {**good, "status": "unknown"},
+    ]:
+        with pytest.raises(ValueError, match="detector disagreement"):
+            assurance.issue("E15", 0, "both", profile, probe, bad)

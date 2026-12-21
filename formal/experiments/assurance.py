@@ -145,8 +145,17 @@ def evaluate(fragment: str, idx: int, lane: str, target: str, evidence: Data) ->
         result["call_intact"] = intact
     elif fragment == "E15":
         intact = members.observed(row, *probe)
-        offsets.require(intact == row["lean_call"] and report is None, "member call")
-        result.update(call_intact=intact, detector="unassessed")
+        offsets.require(intact == row["lean_call"], "member call")
+        status = "preserved" if intact else "broken"
+        if lane == "execution":
+            offsets.require(report is None, "unexpected legacy member report")
+            status = "unassessed"
+        else:
+            offsets.require(
+                report == {"symbol": f"mf{idx}", "status": status},
+                "member detector disagreement",
+            )
+        result.update(call_intact=intact, detector=status)
     return result
 
 
@@ -170,7 +179,7 @@ def issue(
     lanes = (
         edit.LANES
         if fragment == "E16"
-        else ("execution",)
+        else ("execution", "both")
         if fragment == "E15"
         else ("both",)
     )
@@ -227,7 +236,7 @@ def native_cases(path: Path) -> Iterator[Data]:
     elif fragment == "E14b":
         indices = [observations[0], reports]
     else:
-        indices = [observations["A"]]
+        indices = [observations["A"], reports]
     offsets.require(
         all(set(keys) == ids for keys in indices), "incomplete probe domain"
     )
@@ -245,12 +254,11 @@ def native_cases(path: Path) -> Iterator[Data]:
             probe = [observations[0][k], observations[1].get(k)]
         else:
             probe = [observations["R"].get(k), observations["A"][k]]
-            report = None
         try:
             yield issue(
                 fragment,
                 idx,
-                "execution" if fragment == "E15" else "both",
+                "both",
                 profile,
                 probe,
                 report,
