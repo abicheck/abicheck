@@ -251,6 +251,16 @@ summary and new top-level keys in the JSON output:
 | **Verdict** | ❌ `BREAKING` |
 | **Bundle**  | ❌ `BREAKING` (2 cross-library findings) |
 
+## 🔗 Bundle (Cross-Library) Findings
+
+- **bundle_intra_dep_removed** — `core_mul` (consumer: `libalgo.so`)
+  - libalgo.so imports core_mul, but no library in the new bundle exports it.
+    Runtime load of libalgo.so will fail with undefined symbol.
+- **bundle_intra_dep_signature_changed** — `core_add` (consumer: `libalgo.so`) (provider: `libcore.so`)
+  - libalgo.so calls core_add (mangled name unchanged) but libcore.so
+    altered its DWARF signature. Calling convention is now mismatched.
+```
+
 ### Layout switches shipped with development packages
 
 Compare a stripped library together with the headers shipped to its users.
@@ -279,16 +289,6 @@ Incomplete, ambiguous or unsupported contracts leave both parses on
 their configured settings. Check the warnings before interpreting a
 clean result. Ordinary binary and header inputs do not search for
 nearby package files.
-
-## 🔗 Bundle (Cross-Library) Findings
-
-- **bundle_intra_dep_removed** — `core_mul` (consumer: `libalgo.so`)
-  - libalgo.so imports core_mul, but no library in the new bundle exports it.
-    Runtime load of libalgo.so will fail with undefined symbol.
-- **bundle_intra_dep_signature_changed** — `core_add` (consumer: `libalgo.so`) (provider: `libcore.so`)
-  - libalgo.so calls core_add (mangled name unchanged) but libcore.so
-    altered its DWARF signature. Calling convention is now mismatched.
-```
 
 ## The bundle-analysis flags
 

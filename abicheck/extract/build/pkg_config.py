@@ -9,9 +9,10 @@ can reach the header compiler. Missing evidence differs from empty Cflags.
 from __future__ import annotations
 
 import re
-import shlex
 from dataclasses import dataclass
 from pathlib import Path
+
+from abicheck._compiler_options import split_command_line
 
 _LIMIT = 64 * 1024
 _MAX_FILES = 128
@@ -49,7 +50,7 @@ def _expand(value: str, variables: dict[str, str]) -> str:
 
 
 def _tokens(text: str, variables: dict[str, str]) -> list[str]:
-    return shlex.split(_expand(text, variables), comments=True)
+    return split_command_line(_expand(text, variables), cl_style=False)
 
 
 def _options(tokens: list[str]) -> tuple[str, ...]:
@@ -76,7 +77,9 @@ def parse_contract(data: str, source: str, names: set[str]) -> ConsumerLayout | 
     variables = {"pcfiledir": "/pkgconfig"}
     fields: dict[str, str] = {}
     for line in data.replace("\\\r\n", "").replace("\\\n", "").splitlines():
-        if not line.strip() or line.lstrip().startswith("#"):
+        # A trailing pkg-config comment is not part of a variable or Cflags.
+        line = re.split(r"(?<!\\)#", line, maxsplit=1)[0]
+        if not line.strip():
             continue
         if match := re.fullmatch(r"\s*([\w.-]+)\s*([=:])\s*(.*)", line):
             key, sep, value = match.groups()

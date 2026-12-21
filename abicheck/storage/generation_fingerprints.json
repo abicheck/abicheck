@@ -21,7 +21,7 @@
       "abicheck/extract/binary_format.py": "8e52ae9369fd96416daaf8ff612d733343141679f1d1b2a5711fba3935ef9653",
       "abicheck/extract/binary_identity.py": "6e4f7c0e55443ab906c75d67b5ca11629e2e6fcd59ea0f28976b8eb6651a392b",
       "abicheck/extract/build/__init__.py": "0a36de4fedda1fd90fb5caa7a38235ea10fa497f7f7527afa1bb074334e78d97",
-      "abicheck/extract/build/pkg_config.py": "2b8ac90d44d1bb92895591b6d9c9a8d57ce3aeb73bcc5f0183ef8c1f859d7af9",
+      "abicheck/extract/build/pkg_config.py": "2e223a73a00bc8915529c401c8111c79dc16f1cd09603591cdbf2f102f28050f",
       "abicheck/extract/build_mode_capture.py": "3240d14ece169053c94b532f1a15c23fb70f3b7d02f09af8080a57260d06e3be",
       "abicheck/extract/builtin_abi.py": "8c97b1c1943157d60802b4cd47328f53cb9145e656dad3e244ecb2506e2159ee",
       "abicheck/extract/cache_dep_manifest.py": "22293d4f231056252fa5792347eed2a5b9d68eb76be576d54bee066e56e6758a",
@@ -352,7 +352,7 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "6f52f74a99718068cc85889ffd81ee64064dd061486d07f7eb1cb18ece733ff5",
+    "fingerprint": "fd2650b16f2789b0eb1369b572951475703318f8bf09439ff124654dc9fdb892",
     "generation": 150,
     "pending_release": true,
     "reason": "Read paired consumer layout switches from packaged pkg-config files for installed public headers."

@@ -1,5 +1,5 @@
 {
-  "pack_digest": "6a83c69d37ac0541",
+  "pack_digest": "d2feeeffa7f31e05",
   "rules": [
     {
       "conditions": {
@@ -1914,8 +1914,7 @@
       "trigger": {
         "flag_delta": {
           "build_options": [
-            "-fshort-wchar",
-            "-fno-short-wchar"
+            "-fshort-wchar"
           ],
           "flag": "-fshort-wchar",
           "spellings": [

@@ -8,12 +8,12 @@ import os
 import platform
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 from abicheck.extract.build.pkg_config import installed_layout, parse_contract
+from tests._abicheck_subprocess import abicheck_command, abicheck_env
 
 _PC = """prefix=/usr
 libdir=${prefix}/lib
@@ -65,6 +65,12 @@ def test_only_literal_options_reach_compiler(arg: str) -> None:
 def test_unusable_evidence_cannot_supply_partial_flags(bad: str) -> None:
     with pytest.raises(ValueError):
         parse_contract(_PC + "-fshort-enums " + bad, "packet.pc", {"packet"})
+
+
+def test_options_in_comments_do_not_change_layout() -> None:
+    data = "flags=-fshort-wchar # -fno-short-wchar\n" + _PC + "${flags} # -fpack-struct"
+    info = parse_contract(data, "packet.pc", {"packet"})
+    assert info and info.options == ("-fshort-wchar",)
 
 
 def test_bounded_expansion_and_indirect_bindings() -> None:
@@ -199,10 +205,7 @@ def test_split_debian_c_packages(tmp_path: Path, backend: str) -> None:
     ):
         path = tmp_path / f"release-{i}.json"
         cli = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "abicheck",
+            abicheck_command(
                 "compare",
                 old[0],
                 new[0],
@@ -212,8 +215,8 @@ def test_split_debian_c_packages(tmp_path: Path, backend: str) -> None:
                 f"new={new[1]}",
                 "-o",
                 f"json={path}",
-            ],
-            env={**os.environ, "ABICHECK_AST_FRONTEND": backend},
+            ),
+            env=abicheck_env({"ABICHECK_AST_FRONTEND": backend}),
             capture_output=True,
             text=True,
             timeout=120,
