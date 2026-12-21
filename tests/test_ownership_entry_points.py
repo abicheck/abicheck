@@ -71,6 +71,8 @@ _PRODUCERS = frozenset(
 
 #: ``(module, enclosing function, producer) -> how ownership is recorded``.
 _INVENTORY: dict[tuple[str, str, str], str] = {
+    ("abicheck/workflows/record_assurance.py", "_acquire_record_evidence", "dump"): "stamped in _acquire_record_evidence",
+    ("abicheck/workflows/record_assurance.py", "_acquire_record_evidence", "build_header_only_snapshot"): "stamped in _acquire_record_evidence",
     ("abicheck/workflows/input_resolution.py", "_resolve_input_impl", "cached_run_dump"): "stamped in resolve_input",
     ("abicheck/workflows/static_archive_snapshot.py", "dump_static_archive_snapshot", "build_header_only_snapshot"): "stamped in resolve_input",
     ("abicheck/workflows/release_surface_acquisition.py", "_produce", "build_header_only_snapshot"): "stamped in _produce",

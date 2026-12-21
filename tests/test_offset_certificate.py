@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from abiforge.checkers.offset_verifier import (
+from abicheck.policy.offset_verifier import (
     LayoutEvidence,
     OffsetClaim,
     verify_offsets,
