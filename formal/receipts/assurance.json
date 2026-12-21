@@ -88,6 +88,80 @@
       "version": "Debian clang version 19.1.7 (3+b1)"
     }
   },
+  "clang-E12": {
+    "cases": 11372,
+    "index_sha256": "3c72cae2ef3c8188101210064aa174ceac6a9c7971e05e81a1ad7231871fb0a2",
+    "model_sha256": "3c952cd99d1facdd245d7cbfab9637767322d49d3e4889e904c55df7e563b081",
+    "outcomes": {
+      "breaking": 5654,
+      "compatible": 5404,
+      "no_change": 314
+    },
+    "profile": {
+      "artifacts_sha256": "0a776e2a8aa8ed7706852a025324fe0fc324fc9999771b7a6bd7814325ec002b",
+      "compiler": "clang",
+      "target": "x86_64-pc-linux-gnu",
+      "version": "Debian clang version 19.1.7 (3+b1)"
+    }
+  },
+  "clang-E13": {
+    "cases": 2160,
+    "index_sha256": "98236619a03e1527af9377688867400bf27d95a2d33dda3a87f266a14986a9b4",
+    "model_sha256": "c2a27bbb853d15af9e171837e3f32961cb92777ef9a8bf9c3a92afd1715606fa",
+    "outcomes": {
+      "breaking": 2160
+    },
+    "profile": {
+      "artifacts_sha256": "a35b2289ff1a1735414e232719967c0d72b7862ba700b473fdedbdd35ca88634",
+      "compiler": "clang",
+      "target": "x86_64-pc-linux-gnu",
+      "version": "Debian clang version 19.1.7 (3+b1)"
+    }
+  },
+  "clang-E14": {
+    "cases": 1176,
+    "index_sha256": "7d237d932180df103f57d39dc65d52538726c7cb353a9b1a3aa43741d5744ba3",
+    "model_sha256": "fe76626e2915aba22441b5778456c8a66d684d17d25cc279aabbbe0fd3d44f56",
+    "outcomes": {
+      "breaking": 1176
+    },
+    "profile": {
+      "artifacts_sha256": "765aa9b0793d118408a9805943bd9ca83f9954efe37ffca6488891baf21b2cb1",
+      "compiler": "clang",
+      "target": "x86_64-pc-linux-gnu",
+      "version": "Debian clang version 19.1.7 (3+b1)"
+    }
+  },
+  "clang-E14b": {
+    "cases": 1190,
+    "index_sha256": "fa1487bc9710ac1f4313234cf06ee99a8a49cca04ea2030f779703fb9ee7507f",
+    "model_sha256": "d40c9867411502a592ededcf371660d35234b54649982ffe217568a82eb89504",
+    "outcomes": {
+      "disrupted": 1178,
+      "intact": 12
+    },
+    "profile": {
+      "artifacts_sha256": "e5ab024228833ce01c57239f3d047f29bc51468385d68cc7eaaaa08743c43c4c",
+      "compiler": "clang",
+      "target": "x86_64-pc-linux-gnu",
+      "version": "Debian clang version 19.1.7 (3+b1)"
+    }
+  },
+  "clang-E15": {
+    "cases": 3506,
+    "index_sha256": "c409f7903dc544b8ccdeb43d8c69700d227c8d324d2c73b9491f8250f6161f43",
+    "model_sha256": "82d39323ced03e5fdfbf840bf5f1532abfb34dd34900881589ca7b4b132e24d4",
+    "outcomes": {
+      "disrupted": 3094,
+      "intact": 412
+    },
+    "profile": {
+      "artifacts_sha256": "ecdcabc20bbcf81a76dec95d31c727d0b48c23b11efb0e26a0903a0077185113",
+      "compiler": "clang++",
+      "target": "x86_64-pc-linux-gnu",
+      "version": "Debian clang version 19.1.7 (3+b1)"
+    }
+  },
   "clang-E16": {
     "cases": 27756,
     "index_sha256": "5d7b3757059bb5ced2a66381f67ef69d844eab904525fd21cbcf8cef1baec2e3",
