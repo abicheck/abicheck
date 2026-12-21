@@ -179,6 +179,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "symbol_renames": DetectorInputs(
         tolerates={
             "declarations.types": _LOOKUP,
+            "from_headers": _FROM_HEADERS,
         },
     ),
     "param_restrict": DetectorInputs(
