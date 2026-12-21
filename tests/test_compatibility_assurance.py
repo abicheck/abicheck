@@ -184,14 +184,16 @@ def test_native_certificates(tmp_path, fragment):
 @native
 @pytest.mark.integration
 def test_record_workflow(tmp_path: Path):
-    def build(name, fields):
+    def build(name, fields, *, function="get", debug="-g"):
         header = tmp_path / f"{name}.h"
         lib = tmp_path / f"{name}.so"
-        header.write_text(f"struct rec {{ {fields} }}; int get(struct rec *r);\n")
+        header.write_text(
+            f"struct rec {{ {fields} }}; int {function}(struct rec *r);\n"
+        )
         subprocess.run(
             [
                 "gcc",
-                "-g",
+                debug,
                 "-shared",
                 "-fPIC",
                 "-include",
@@ -201,7 +203,7 @@ def test_record_workflow(tmp_path: Path):
                 "-xc",
                 "-",
             ],
-            input="int get(struct rec *r) {return r->b;}",
+            input=f"int {function}(struct rec *r) {{return r->b;}}",
             text=True,
             check=True,
         )
@@ -216,6 +218,28 @@ def test_record_workflow(tmp_path: Path):
     assert recheck(*old, *same, "rec")["assurance"] == "preserved"
     assert recheck(*old, moved[0], same[1], "rec")["assurance"] == "conflict"
     assert recheck(*old, *same, "absent")["assurance"] == "unknown"
+
+    # Same symbol with a mismatched header must not establish preservation.
+    mismatch = recheck(*old, moved[0], old[1], "rec")
+    assert (mismatch["assurance"], mismatch["reason"]) == (
+        "conflict",
+        "record size mismatch",
+    )
+
+    renamed = build("renamed", "int a,b;", function="read_rec")
+    stripped = build("no_debug", "int a,b;", debug="-g0")
+    bits = build("bits", "unsigned a:3; int b;")
+    wrapper = tmp_path / "wrapper.h"
+    wrapper.write_text('#include "before.h"\n')
+    for candidate, reason in (
+        (renamed, "different profiles or no shared export"),
+        ((renamed[0], old[1]), "no exported pointer API for this record"),
+        (stripped, "missing or ambiguous DWARF definition"),
+        (bits, "bitfields are outside the plain-record model"),
+        ((old[0], wrapper), "definition outside the selected public header"),
+    ):
+        uncertain = recheck(*old, *candidate, "rec")
+        assert (uncertain["assurance"], uncertain["reason"]) == ("unknown", reason)
 
 
 @native
