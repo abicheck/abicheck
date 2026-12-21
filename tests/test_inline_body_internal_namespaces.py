@@ -79,11 +79,19 @@ def test_the_detector_follows_the_run_s_convention(
         else None
     )
     old, new = _pair(segment)
-    kinds = {c.kind for c in compare(old, new, policy_file=policy_file).changes}
+    changes = compare(old, new, policy_file=policy_file).changes
+    kinds = {c.kind for c in changes}
 
     internal = segment in (configured or _DOCUMENTED_DEFAULT)
     fired = ChangeKind.INLINE_BODY_REFERENCES_RENAMED_MEMBER in kinds
     assert fired is internal
+    if fired:
+        (finding,) = (
+            c
+            for c in changes
+            if c.kind == ChangeKind.INLINE_BODY_REFERENCES_RENAMED_MEMBER
+        )
+        assert (finding.old_value, finding.new_value) == ("class_count_", "n_classes_")
     assert fired is (ChangeKind.INTERNAL_TYPE_LEAKS_VIA_PUBLIC_API in kinds)
 
 

@@ -46,9 +46,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from ..model.vocabulary import ScopeOrigin
+from ..model.vocabulary import AccessLevel, ScopeOrigin
 
 if TYPE_CHECKING:
+    from ..model.change import Change
     from ..model.entities import EnumType, RecordType
     from ..model.snapshot import AbiSnapshot
 
@@ -178,6 +179,24 @@ class PublicSurface:
     # "unreachable" — doing so would hide a real break (ADR-024 §D5.2). Only
     # confident provenance (private/system header) may demote in that case.
     has_typed_roots: bool = False
+    # Index private names only on exact, unambiguous header declarations.
+    # A rename may be out of the public contract even on a public record.
+    private_fields: dict[tuple[str, str], tuple[str, str, int]] = field(
+        default_factory=dict
+    )
+
+    def private_name_changed(self, new: PublicSurface, change: Change) -> bool:
+        if change.kind.value != "field_renamed":
+            return False
+        if not isinstance(change.old_value, str) or not isinstance(
+            change.new_value, str
+        ):
+            return False
+        key = change.qualified_name or change.symbol
+        before = self.private_fields.get((key, change.old_value))
+        return before is not None and before == new.private_fields.get(
+            (key, change.new_value)
+        )
 
 
 # Back-compat alias: `PublicSurfaceQuery`'s pre-migration home imported
@@ -317,6 +336,26 @@ def _index_surface_types(
     surface.ambiguous_type_names.update(
         name for name, count in combined_counts.items() if count > 1
     )
+    if snap.from_headers:
+        for name, records in record_by_name.items():
+            if name in surface.ambiguous_type_names:
+                continue
+            rec = records[0]
+            if rec.origin != ScopeOrigin.PUBLIC_HEADER or rec.is_opaque:
+                continue
+            for member in rec.fields:
+                if (
+                    member.access == AccessLevel.PRIVATE
+                    and member.name
+                    and member.type
+                    and member.offset_bits is not None
+                    and not member.is_bitfield
+                ):
+                    surface.private_fields[name, member.name] = (
+                        rec.qualified_name or rec.name,
+                        member.type,
+                        member.offset_bits,
+                    )
     # A namespace-scope using-declaration in a public header declares its name
     # into the public surface (ADR-049 D4). The header backend records only the
     # re-exports a public header declares (``std_reexports``), so each one is a

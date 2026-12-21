@@ -69,6 +69,7 @@ from .compare.naming_conventions import (  # noqa: F401 -- re-exported
     _isa_token_in_symbol as _isa_token_in_symbol,
     sycl_entity_stem,
 )
+from .compare.pimpl_holders import public_pimpl_holders as _find_public_pimpl_holders
 from .compare.record_qualified_name import qualify_record_name
 from .compare.tag_rename_evidence import tag_rename_symbol_evidence
 from .compare.template_surface import (
@@ -613,8 +614,8 @@ def detect_tag_type_renamed(
 
 def _emit_inline_body_findings(
     rename_candidates: list[tuple[str, str, str]],
-    old_types: Mapping[str, object],
-    new_types: Mapping[str, object],
+    old_types: Mapping[str, RecordType],
+    new_types: Mapping[str, RecordType],
     old_functions: Iterable[Function],
     namespaces: tuple[str, ...],
 ) -> list[Change]:
@@ -626,25 +627,22 @@ def _emit_inline_body_findings(
     findings: list[Change] = []
     seen: set[tuple[str, str, str]] = set()
     records = [*old_types.values(), *new_types.values()]
+    names = {type_map_key(t): t.name for t in old_types.values()}
+    accessors = _inline_accessors_for(old_functions, set(names))
     for leaf_or_qualified, old_field, new_field in rename_candidates:
         # A header-AST rename names the leaf; the internal-namespace test
         # needs the scope (compare/record_qualified_name.py).
         internal_type = qualify_record_name(leaf_or_qualified, records)
+        # Only the old holder can have shipped inline code for the old field.
         public_holders = _find_public_pimpl_holders(
-            new_types.values(), internal_type, namespaces
+            old_types.values(), internal_type, namespaces
         )
-        if not public_holders:
-            public_holders = _find_public_pimpl_holders(
-                old_types.values(), internal_type, namespaces
-            )
-        inline_funcs = _inline_accessors_for(old_functions, public_holders)
-        if not PIMPL_RENAMED_MEMBER.confirmed(
-            internal_type,
-            (public_holders, inline_funcs),
-            internal_namespaces=namespaces,
-        ):
-            continue
         for holder in sorted(public_holders):
+            inline_funcs = accessors.get(holder, [])
+            if not PIMPL_RENAMED_MEMBER.confirmed(
+                internal_type, ({holder}, inline_funcs), internal_namespaces=namespaces
+            ):
+                continue
             key = (holder, internal_type, old_field)
             if key in seen:
                 continue
@@ -652,7 +650,8 @@ def _emit_inline_body_findings(
             findings.append(
                 make_change(
                     ChangeKind.INLINE_BODY_REFERENCES_RENAMED_MEMBER,
-                    symbol=holder,
+                    symbol=names[holder],
+                    qualified_name=holder,
                     name=holder,
                     detail=f"({len(inline_funcs)} found) reaching into '{internal_type}'",
                     old=old_field,
@@ -677,8 +676,8 @@ def detect_inline_body_renamed_member(
 
     Heuristic: any ``field_renamed`` (or removed+added field pair) on a
     record type whose name segment matches an internal namespace,
-    combined with at least one inline public function present in *both*
-    snapshots whose enclosing type contains a pimpl pointing at the
+    combined with at least one inline public function in the old
+    snapshot whose enclosing type contains a pimpl pointing at the
     internal type.
 
     The detector does not attempt to parse the inline body — it cannot
@@ -705,30 +704,6 @@ def detect_inline_body_renamed_member(
     return _emit_inline_body_findings(
         rename_candidates, old_types, new_types, old.declarations.functions, namespaces
     )
-
-
-def _find_public_pimpl_holders(
-    types: Iterable[object],
-    internal_type_name: str,
-    namespaces: tuple[str, ...],
-) -> set[str]:
-    """Return names of *public* record types that hold a pimpl pointing
-    at *internal_type_name*."""
-    from .compare.internal_leak_names import INTERNAL_NAMESPACE
-
-    found: set[str] = set()
-    leaf = _last_segment(internal_type_name)
-    for t in types:
-        name = getattr(t, "name", "")
-        if INTERNAL_NAMESPACE.matches(name, internal_namespaces=namespaces):
-            continue
-        fields = getattr(t, "fields", None) or []
-        for fld in fields:
-            ftype = getattr(fld, "type", "") or ""
-            if internal_type_name in ftype or leaf in ftype:
-                found.add(name)
-                break
-    return found
 
 
 _OPERATOR_MARKER_RE = re.compile(r"::operator(?![A-Za-z0-9_])")
@@ -826,8 +801,8 @@ def _holder_of(head: str, holders: set[str]) -> str | None:
 def _inline_accessors_for(
     functions: Iterable[Function],
     holders: set[str],
-) -> list[Function]:
-    """Return inline public functions whose enclosing class is one of *holders*.
+) -> dict[str, list[Function]]:
+    """Group public inline functions by the one holder that owns them.
 
     ``Function.name`` is the short (unqualified) demangled name — e.g.
     ``"get_class_count"``, not ``"mylib::descriptor::get_class_count"`` — so
@@ -845,33 +820,26 @@ def _inline_accessors_for(
     """
     from .demangle import demangle_batch
 
-    fns = list(functions)
     inline_fns = [
         fn
-        for fn in fns
-        if getattr(fn, "is_inline", False)
-        and getattr(fn, "access", None) == AccessLevel.PUBLIC
+        for fn in functions
+        if fn.is_inline
+        and not fn.is_compiler_generated
+        and not fn.is_deleted
+        and fn.access == AccessLevel.PUBLIC
     ]
-    if not inline_fns:
-        return []
+    if not holders or not inline_fns:
+        return {}
 
     already_qualified = [fn for fn in inline_fns if "::" in fn.name]
     needs_demangle = [fn for fn in inline_fns if "::" not in fn.name and fn.mangled]
     demangled = demangle_batch([fn.mangled for fn in needs_demangle])
 
-    out: list[Function] = []
-    for fn in already_qualified:
-        if _holder_of(fn.name, holders) is not None:
-            out.append(fn)
-    for fn in needs_demangle:
-        text = demangled.get(fn.mangled)
-        if not text:
-            continue
-        head = text.split("(", 1)[0]
-        if "::" not in head:
-            continue
-        if _holder_of(head, holders) is not None:
-            out.append(fn)
+    out: dict[str, list[Function]] = {}
+    for fn in already_qualified + needs_demangle:
+        head = fn.name if "::" in fn.name else demangled.get(fn.mangled, "")
+        if head and (holder := _holder_of(head.split("(", 1)[0], holders)):
+            out.setdefault(holder, []).append(fn)
     return out
 
 

@@ -52,7 +52,7 @@ def collect_field_rename_candidates(
     for ch in changes:
         if ch.kind != ChangeKind.FIELD_RENAMED:
             continue
-        record_name = ch.symbol
+        record_name = ch.qualified_name or ch.symbol
         if ch.old_value and ch.new_value:
             candidates.append((record_name, str(ch.old_value), str(ch.new_value)))
     return candidates
@@ -93,10 +93,15 @@ def collect_paired_field_candidates(
     for ch in changes:
         if ch.kind not in _FIELD_REMOVED_KINDS and ch.kind not in _FIELD_ADDED_KINDS:
             continue
-        # `symbol` for these is typically "Type::field_name"
-        if "::" not in ch.symbol:
+        # Header emitters carry the member separately. Splitting the owner
+        # would mistake its enclosing namespace for the record. Accept old
+        # findings with a combined Record::member spelling as well.
+        if ch.field_name:
+            rec, fld = ch.qualified_name or ch.symbol, ch.field_name
+        elif "::" in ch.symbol:
+            rec, fld = ch.symbol.rsplit("::", 1)
+        else:
             continue
-        rec, fld = ch.symbol.rsplit("::", 1)
         removed_list, added_list = by_internal[rec]
         if ch.kind in _FIELD_REMOVED_KINDS:
             removed_list.append(fld)

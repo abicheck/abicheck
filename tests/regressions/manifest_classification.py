@@ -331,6 +331,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_diff_namespaces.py",
             "tests/test_cxx_artifact_symbol_kind.py",
             "tests/test_visibility_leak_owned_name.py",
+            "tests/test_l2_member_ownership.py",
         ),
         known_gaps=(
             KnownGap(

@@ -540,9 +540,7 @@ def classify_change_surface(
     """
     if change.kind.value in NEVER_FILTER_KIND_NAMES:
         return True, None
-    # Python-level API and CPython load-contract findings use dotted Python
-    # names. The C/C++ header-surface classifier cannot resolve those names,
-    # so keep them on their own evidence axis.
+    # Python names have a separate contract from the C/C++ header surface.
     if change.kind.value.startswith("python_"):
         return True, None
     if (keep := keep_method_removal(change, surf_old)) is not None:
@@ -557,6 +555,8 @@ def classify_change_surface(
         # resolvable origin data, even when the other side (e.g. an
         # ELF-only baseline) lacks corroborating evidence.
         return True, None
+    if surf_old.private_name_changed(surf_new, change):
+        return False, REASON_PRIVATE_INTERNAL_UNREACHABLE
     if public_rtti_access_loss(change, surf_old) or headerless_local_binding(
         change, surf_old, surf_new
     ):

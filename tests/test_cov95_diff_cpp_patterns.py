@@ -412,21 +412,21 @@ class TestInlineAccessorsFor:
     def test_inline_member_in_holder(self) -> None:
         fn = _fn("mylib::Widget::get", "_Zget", is_inline=True)
         out = _inline_accessors_for([fn], {"mylib::Widget"})
-        assert out == [fn]
+        assert out == {"mylib::Widget": [fn]}
 
     def test_non_inline_skipped(self) -> None:
         fn = _fn("mylib::Widget::get", "_Zget", is_inline=False)
-        assert _inline_accessors_for([fn], {"mylib::Widget"}) == []
+        assert _inline_accessors_for([fn], {"mylib::Widget"}) == {}
 
     def test_unqualified_name_skipped(self) -> None:
         # No ``::`` in name → line 847 continue.
         fn = _fn("freefunc", "_Zfree", is_inline=True)
-        assert _inline_accessors_for([fn], {"mylib::Widget"}) == []
+        assert _inline_accessors_for([fn], {"mylib::Widget"}) == {}
 
     def test_holder_not_in_set_skipped(self) -> None:
         # Qualified inline fn but enclosing class not a holder (line 849).
         fn = _fn("mylib::Other::get", "_Zget", is_inline=True)
-        assert _inline_accessors_for([fn], {"mylib::Widget"}) == []
+        assert _inline_accessors_for([fn], {"mylib::Widget"}) == {}
 
     def test_private_inline_helper_skipped(self) -> None:
         # A private/protected inline helper that happens to reach into the
@@ -441,7 +441,7 @@ class TestInlineAccessorsFor:
             is_inline=True,
             access=AccessLevel.PRIVATE,
         )
-        assert _inline_accessors_for([fn], {"mylib::Widget"}) == []
+        assert _inline_accessors_for([fn], {"mylib::Widget"}) == {}
 
     def test_unqualified_holder_matched_via_last_segment(self) -> None:
         # RecordType.name is not consistently fully-qualified in practice —
@@ -457,7 +457,7 @@ class TestInlineAccessorsFor:
             is_inline=True,
         )
         out = _inline_accessors_for([fn], {"descriptor"})
-        assert out == [fn]
+        assert out == {"descriptor": [fn]}
 
     def test_conversion_operator_accessor_matched_despite_internal_space(self) -> None:
         # A conversion operator demangles with a space *inside its own
@@ -468,7 +468,7 @@ class TestInlineAccessorsFor:
         # find a holder (review finding on the templated-accessor fix).
         fn = _fn("operator int", "_ZNK5mylib6WidgetcviEv", is_inline=True)
         out = _inline_accessors_for([fn], {"mylib::Widget"})
-        assert out == [fn]
+        assert out == {"mylib::Widget": [fn]}
 
     def test_qualified_conversion_operator_target_is_not_mistaken_for_return_type(
         self,
@@ -492,7 +492,7 @@ class TestInlineAccessorsFor:
             is_inline=True,
         )
         out = _inline_accessors_for([fn], {"mylib::Widget"})
-        assert out == [fn]
+        assert out == {"mylib::Widget": [fn]}
 
     def test_templated_operator_accessor_matched_despite_leading_return_type(
         self,
@@ -506,7 +506,7 @@ class TestInlineAccessorsFor:
         # qualified-conversion-operator fix).
         fn = _fn("operator+", "_ZNK5mylib6WidgetplIiEEiT_", is_inline=True)
         out = _inline_accessors_for([fn], {"mylib::Widget"})
-        assert out == [fn]
+        assert out == {"mylib::Widget": [fn]}
 
     def test_templated_accessor_matched_despite_leading_return_type(self) -> None:
         # c++filt includes a leading return type for a function
@@ -517,7 +517,7 @@ class TestInlineAccessorsFor:
         # accessor (review finding on the case89 fix).
         fn = _fn("foo", "_ZN5mylib6Widget3fooIiEEiT_", is_inline=True)
         out = _inline_accessors_for([fn], {"mylib::Widget"})
-        assert out == [fn]
+        assert out == {"mylib::Widget": [fn]}
 
 
 class TestEmitInlineBodyFindings:

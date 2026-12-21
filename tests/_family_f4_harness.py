@@ -101,7 +101,7 @@ def _reached_by_pointer(qname: str) -> Callable[[], tuple[AbiSnapshot, AbiSnapsh
 
 
 def _pimpl_rename(
-    impl: str, *, accessor: bool = True
+    impl: str, *, accessor: bool = True, pointee: str | None = None
 ) -> Callable[[], tuple[AbiSnapshot, AbiSnapshot]]:
     """Public ``api::Desc`` holds a pimpl to *impl*, whose member is renamed;
     *accessor* adds an inline public accessor on ``api::Desc``."""
@@ -121,7 +121,7 @@ def _pimpl_rename(
         return Side(
             functions=tuple(fns),
             types=(
-                _record("api::Desc", (("pimpl", f"{impl}*"),)),
+                _record("api::Desc", (("pimpl", f"{pointee or impl}*"),)),
                 _record(impl, ((member, "int"),)),
             ),
         )
@@ -394,6 +394,16 @@ CELLS: dict[str, Cell] = {
         must=frozenset({("field_renamed", "ns::detail::Impl")}),
         must_not_kinds=frozenset({"inline_body_references_renamed_member"}),
         notes="internal by name, but no inline accessor can bake in the old name",
+    ),
+    "pimpl.fp.longer_identifier": Cell(
+        _pimpl_rename("ns::detail::Impl", pointee="ns::detail::ImplProbe"),
+        must=frozenset({("field_renamed", "ns::detail::Impl")}),
+        must_not_kinds=frozenset({"inline_body_references_renamed_member"}),
+    ),
+    "pimpl.fp.unrelated_namespace": Cell(
+        _pimpl_rename("ns::detail::Impl", pointee="unrelated::Impl"),
+        must=frozenset({("field_renamed", "ns::detail::Impl")}),
+        must_not_kinds=frozenset({"inline_body_references_renamed_member"}),
     ),
     "pimpl.fn.segment_near_miss": Cell(
         _pimpl_rename("ns::details::Impl"),
