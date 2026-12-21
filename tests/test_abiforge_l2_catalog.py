@@ -95,8 +95,12 @@ def test_build_free_plan_validates_all_pairs(
     assert rows["CTOR_EXPLICIT_ADDED"]["symbol"] == (
         "__abicheck_ctor__Gadget(long int)"
         if backend == "castxml"
-        else "__abicheck_ctor__Gadget(long)"
+        else "_ZN6GadgetC1El"
     )
+    if backend == "clang":
+        assert rows["CTOR_EXPLICIT_REMOVED"]["symbol"] == "_ZN6WidgetC1Ei"
+        for kind in ("CTOR_OVERLOAD_AMBIGUITY_RISK", "OVERLOAD_AMBIGUITY_INTRODUCED"):
+            assert rows[kind]["symbol"] == "_ZN2COC1El"
     ops = {(s.name, o.name): (o, s) for o, s in matrix()}
     for k, t in model.REGISTRY.items():
         op, seed = ops[t.seed, t.edit]
@@ -136,6 +140,11 @@ def test_symmetric_distro_independent_cet() -> None:
         ("FUNC_ADDED", "add3", "COMPATIBLE"),
         ("PARAM_RENAMED", "add_ints", "COMPATIBLE_WITH_RISK"),
         ("FUNC_CONSTEXPR_REMOVED", "_Z4cubei", "API_BREAK"),
+        (
+            "SYMBOL_LEAKED_FROM_DEPENDENCY_CHANGED",
+            "_ZNSt6vectorIiSaIiEED1Ev",
+            "COMPATIBLE",
+        ),
         ("CPU_DISPATCH_ISA_DROPPED", "<isa:avx2>", "BREAKING"),
     ],
 )

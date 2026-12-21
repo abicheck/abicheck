@@ -372,8 +372,14 @@ REGISTRY = {
 
 
 def subject_for(target: Target, backend: str) -> str:
-    if backend == "clang" and target.symbol.startswith("__abicheck_ctor__"):
-        return target.symbol.replace("(long int)", "(long)")
+    # CastXML identifies these constructors with a synthetic declaration key.
+    # Clang instead exposes the Itanium complete-object constructor (C1).
+    if backend == "clang":
+        return {
+            "__abicheck_ctor__Gadget(long int)": "_ZN6GadgetC1El",
+            "__abicheck_ctor__Widget(int)": "_ZN6WidgetC1Ei",
+            "__abicheck_ctor__CO(long int)": "_ZN2COC1El",
+        }.get(target.symbol, target.symbol)
     return target.symbol
 
 
@@ -458,6 +464,9 @@ def assess(
     expected = default_verdict(kind)
     if kind == "CPU_DISPATCH_ISA_DROPPED":
         expected = "BREAKING"  # the edit removes the last AVX2 variant
+    if kind == "SYMBOL_LEAKED_FROM_DEPENDENCY_CHANGED":
+        # This case adds an export from libstdc++, a compatible addition.
+        expected = "COMPATIBLE"
     if kind in TRIALS and positive.verdict != expected:
         return "failed", f"wrong trial verdict, expected {expected}"
     if any(f.impact != expected for f in hits):
