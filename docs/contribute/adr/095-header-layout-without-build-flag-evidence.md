@@ -1,7 +1,7 @@
 # ADR-095: A Header-Derived Layout Without Build-Flag Evidence Cannot Back a Padding-Dependent Compatible Verdict
 
 **Date:** 2026-11-21
-**Status:** Accepted (2026-11-21) — implemented; amended 2026-12-14 (D5). New risk kind `LAYOUT_BUILD_CONFIG_UNVERIFIED` (`compare/layout_build_config.py`), abiforge expectation rule `flag_invisible_layout` (`abiforge/model/expect.py`). Plan [abicheck-abiforge-completeness](../plans/abicheck-abiforge-completeness.md) §11.2, WS-2 A3.
+**Status:** Accepted (2026-11-21) — implemented; amended 2026-12-14 (D5) and 2026-12-20 (D6). New risk kind `LAYOUT_BUILD_CONFIG_UNVERIFIED` (`compare/layout_build_config.py`), abiforge expectation rule `flag_invisible_layout` (`abiforge/model/expect.py`). Plan [abicheck-abiforge-completeness](../plans/abicheck-abiforge-completeness.md) §11.2, WS-2 A3.
 
 Governed by: [ADR-028](028-source-build-evidence-pack.md) / [ADR-063](063-one-semantic-pipeline.md) (weaker evidence narrows conclusions), [ADR-064](064-canonical-gate-algorithm-and-exit-decision.md) (exit decision), [ADR-090](090-unresolved-surface-is-not-a-clean-verdict.md) (a clean claim needs type-level evidence), [ADR-093](093-declared-change-kind-relations-and-observability.md) (`observable_at`).
 
@@ -13,7 +13,7 @@ The stripped nightly lane (plan §11.2, WS-2 A3) showed the consequence. Built w
 
 ## Decision
 
-**D1. The class is "a compatible layout conclusion that holds only because of padding or enum width".** Most `{B,H}` layout conclusions do not depend on the unseen flags: a size change, an offset change, a removed field or a changed type reads as a break under any of them. Only two conclusions are *made true by* the default layout and false under a layout flag:
+**D1. The class is "a compatible layout conclusion that holds only because of padding or enum width".** Most `{B,H}` layout conclusions do not depend on the unseen flags: a size change, an offset change, a removed field or a changed type reads as a break under any of them. The original two conclusions are *made true by* the default layout and false under a layout flag:
 
 - a record (not a union) gained a named field and its header size is unchanged, so the field sits in padding that `-fpack-struct` removes;
 - an enum with no fixed underlying type (not scoped, `int`/`unsigned int` underlying) has a value range whose `-fshort-enums` width (1, 2 or 4 bytes) changed while its header size is unchanged.
@@ -25,6 +25,10 @@ The stripped nightly lane (plan §11.2, WS-2 A3) showed the consequence. Built w
 **D4. The ground truth follows the evidence.** In abiforge, a stripped `{B,H}` cell without build data or sources whose edit is benign under the default layout but a break under a layout flag owes, at the flagged build, the reduced-assurance kind (or the break itself, where the header parse did see the flag) and at least `COMPATIBLE_WITH_RISK`, judged `evidence-limited`, not `agree`. The same edit's unflagged builds may read `COMPATIBLE_WITH_RISK` (the ceiling rises one step, never to a break).
 
 **D5 (amendment, 2026-12-14). The mirror case is ground truth, not a false positive.** An edit that is benign under a layout flag but a break under the default layout (`record_became_packed` on a `-fpack-struct=1` build, `union_member_raises_alignment`, `enum_underlying_narrow` under `-fshort-enums`) reads as that break from a stripped `{B,H}` header parse, which sees the default layout. The headers cannot tell which build they describe, as in D4, so at the flagged build `flag_invisible_layout` lifts the benign ceiling (the default-layout break is an admissible answer) and keeps the benign floor. With DWARF, build data or sources the flag is recorded and the ceiling stands. The previous position — tracking these as false positives in `abiforge/known.py` — required growing a no-growth inventory for an answer abicheck cannot improve without the build flags.
+
+**D6 (amendment, 2026-12-20). Corroborate an unchanged public layout with paired access offsets.** A public record can reach the ABI only by pointer. Its size is absent from the dynamic symbol table. Under D2, compare a direct 32-bit read by the same exported C-linkage getter on both sides of a Linux x86-64 comparison. Require a unique public record identity, a single pointer parameter, matching field and return ABI, and matching natural layouts reconstructed from the header facts. Report D3 only if one read starts at the field and the other starts in its preceding padding at an offset predicted by packing to one or two bytes. Preserve the observed function, field, and offsets. Changing which declared member a getter reads does not meet this test.
+
+The optional binary section fact `abicheck.elf_rdi_load32_offsets` (ADR-062 D19) stores the byte displacement by unique unversioned strong function export. The producer accepts a complete load from RDI into EAX followed by a return, optionally preceded by ENDBR64. It never runs the input. A standalone displacement describes the implementation. Neither the instruction nor the pairing establishes the source expression, the compiler flag or a definite ABI break. An older snapshot, opaque handle, unsupported instruction sequence or ambiguous binding provides no such evidence. These limitations keep the rule narrower than the set of possible packing changes.
 
 ## Alternatives considered
 

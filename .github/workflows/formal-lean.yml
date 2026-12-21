@@ -32,6 +32,7 @@ on:
       - 'abicheck/dwarf_metadata.py'
       - 'abicheck/dwarf_snapshot.py'
       - 'abicheck/extract/dwarf_records.py'
+      - 'abicheck/compare/layout_build_config.py'
       - 'abiforge/**'
       - 'research/standard-space/**'
       - 'tests/test_linux_map_layout.py'
@@ -57,6 +58,7 @@ on:
       - 'abicheck/dwarf_metadata.py'
       - 'abicheck/dwarf_snapshot.py'
       - 'abicheck/extract/dwarf_records.py'
+      - 'abicheck/compare/layout_build_config.py'
       - 'abiforge/**'
       - 'research/standard-space/**'
       - 'tests/test_linux_map_layout.py'
@@ -143,6 +145,12 @@ jobs:
         run: |
           lake env lean --run CompatibilityBasisExport.lean > "$RUNNER_TEMP/array_address_basis.csv"
           diff -u ../fixtures/array_address_basis.csv "$RUNNER_TEMP/array_address_basis.csv"
+          lake env lean --run CalibrationSelectionExport.lean > "$RUNNER_TEMP/calibration_selection.csv"
+          diff -u ../fixtures/calibration_selection.csv "$RUNNER_TEMP/calibration_selection.csv"
+          lake env lean --run FamilyReductionExport.lean > "$RUNNER_TEMP/family_reduction.csv"
+          diff -u ../fixtures/family_reduction.csv "$RUNNER_TEMP/family_reduction.csv"
+          lake env lean --run MixedTransportExport.lean > "$RUNNER_TEMP/mixed_transport.csv"
+          diff -u ../fixtures/mixed_transport.csv "$RUNNER_TEMP/mixed_transport.csv"
           lake env lean --run ConfigurationBasisExport.lean > "$RUNNER_TEMP/configuration_basis.csv"
           diff -u ../fixtures/configuration_basis.csv "$RUNNER_TEMP/configuration_basis.csv"
           lake env lean --run RecursiveLayoutExport.lean > "$RUNNER_TEMP/recursive_layout.csv"
@@ -1153,6 +1161,44 @@ jobs:
             ${{ runner.temp }}/conditional-branches.json
             ${{ runner.temp }}/coroutines-*.json
 
+  linux-l2-checklist:
+    name: Linux L2 diagnostic checklist (${{ matrix.backend }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [castxml, clang]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: gcc g++ clang binutils
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - name: Check Linux release diagnostics and compatible rebuilds
+        env:
+          BACKEND: ${{ matrix.backend }}
+          PYTHONHASHSEED: "0"
+        run: python -m abiforge.run.l2_checklist "$RUNNER_TEMP/checklist.json" --backend "$BACKEND"
+      - name: Replay mixed transport and hidden layout switches
+        env:
+          BACKEND: ${{ matrix.backend }}
+          PYTHONHASHSEED: "0"
+        run: python -m abiforge.run.l2_mechanisms "$RUNNER_TEMP/mechanisms.json" --backend "$BACKEND"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-l2-checklist-${{ matrix.backend }}
+          path: |
+            ${{ runner.temp }}/checklist.json
+            ${{ runner.temp }}/mechanisms.json
+          if-no-files-found: error
+
   linux-coverage-map:
     name: Linux x86-64 ABI map (${{ matrix.backend }})
     runs-on: ubuntu-24.04
@@ -1203,12 +1249,43 @@ jobs:
           name: linux-x86-64-map-${{ matrix.backend }}
           path: ${{ runner.temp }}/map.json
           if-no-files-found: error
+      - name: Calibrate stripped Linux providers with and without public headers
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: |
+          python -m abiforge.run.linux_calibration "$RUNNER_TEMP/l2-smoke.json" --backend "$BACKEND" --l2-smoke
+          python -m abiforge.run.linux_calibration "$RUNNER_TEMP/calibration.json" --backend "$BACKEND"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-calibration-${{ matrix.backend }}
+          path: |
+            ${{ runner.temp }}/calibration.json
+            ${{ runner.temp }}/l2-smoke.json
+          if-no-files-found: warn
       - name: Independently check all smaller transition sets
         env:
           BACKEND: ${{ matrix.backend }}
         run: |
           python -I -S research/standard-space/compatibility-basis/verify.py \
             --backend "$BACKEND" "$RUNNER_TEMP/audit/c17/audit.json" "$RUNNER_TEMP/audit/c++17/audit.json"
+
+      - name: Check the preselected L2 layouts against a fresh full replay
+        env:
+          BACKEND: ${{ matrix.backend }}
+          PYTHONHASHSEED: "0"
+        run: |
+          out="$RUNNER_TEMP/families"
+          python -m abiforge.run.family_reduction "$out/reduced.json" --mode reduced --backend "$BACKEND"
+          python -m abiforge.run.family_reduction "$out/full.json" --mode full --backend "$BACKEND"
+          python -I -S research/standard-space/compatibility-basis/verify_families.py \
+            --backend "$BACKEND" "$out/full.json" "$out/reduced.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-l2-families-${{ matrix.backend }}
+          path: ${{ runner.temp }}/families/*.json
+          if-no-files-found: warn
 
   e16-full:
     # The whole E16 record-edit space through the public CLI: layout,
