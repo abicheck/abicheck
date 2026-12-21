@@ -868,18 +868,18 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_clang_record_layout_dump.py",
             "tests/test_family_f8_target_parity.py",
             "tests/test_family_f8_catalog_backend_parity.py",
-            # clang records a static data member's access as castxml does.
             "tests/test_clang_variable_access_parity.py",
             # the native gcc backend records constraints as conjunctive sets.
             "tests/test_native_gcc_concept_constraints.py",
             # an overload set read from real symbols (ctor C1/C2) is one declaration each.
             "tests/test_overload_ambiguity_symbol_variants.py",
-            # The Clang join fills evidence gaps in older CastXML releases.
-            # Newer CastXML can report written constraints without the join.
+            # The Clang join fills gaps where native CastXML facts are absent.
             "tests/test_noexcept_header_backends.py",
             "tests/test_noexcept_final_overrides.py",
             "tests/test_parameter_interactions.py",
             "tests/test_castxml_clang_semantics_join.py",
+            "tests/test_castxml_friend_templates.py",
+            "tests/test_conditional_explicit_evidence.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={

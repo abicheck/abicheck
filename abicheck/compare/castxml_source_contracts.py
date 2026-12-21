@@ -129,8 +129,13 @@ def _specializations(
 def _has_source_contracts(
     old: AbiSnapshot, new: AbiSnapshot
 ) -> tuple[bool, str | None]:
-    if old.castxml_source_contracts is None or new.castxml_source_contracts is None:
-        return False, "requires native CastXML source contracts on both sides"
+    before, after = old.castxml_source_contracts, new.castxml_source_contracts
+    if (
+        before is None
+        or after is None
+        or ((keys.CLANG_EXPLICIT_ONLY in before) != (keys.CLANG_EXPLICIT_ONLY in after))
+    ):
+        return False, "requires comparable header source contracts on both sides"
     return True, None
 
 
@@ -141,7 +146,7 @@ def _has_source_contracts(
 )
 def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     before, after = old.castxml_source_contracts, new.castxml_source_contracts
-    if before is None or after is None:
+    if before is None or after is None or not _has_source_contracts(old, new)[0]:
         return []
     old_families, new_families = keys.group_rows(before), keys.group_rows(after)
     changes = _written_changes(

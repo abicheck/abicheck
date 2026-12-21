@@ -74,6 +74,7 @@ class CastxmlClangSemantics:
         "variable_alignment",
         "witnessed_base_members",
         "friend_template_grants",
+        "conditional_explicit",
     )
 
     def __init__(
@@ -99,9 +100,11 @@ class CastxmlClangSemantics:
         deduction_guides: list[tuple[str, str, str]] | None = None,
         witnessed_base_members: dict[str, tuple[str, ...]] | None = None,
         friend_template_grants: dict[str, tuple[str, ...]] | None = None,
+        conditional_explicit: list[tuple[str, str, str]] | None = None,
     ) -> None:
         self.witnessed_base_members = witnessed_base_members
         self.friend_template_grants = friend_template_grants or {}
+        self.conditional_explicit = conditional_explicit
         self.callable_alias_suffixes = callable_alias_suffixes or {}
         self.nested_callable_alias_signatures = nested_callable_alias_signatures or {}
         self.callback_noexcept = callback_noexcept or {}
@@ -208,6 +211,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
         ),
         callback_noexcept=loaded.get("callback_noexcept"),
         deduction_guides=_signature_entries(loaded.get("deduction_guides")),
+        conditional_explicit=_signature_entries(loaded.get("conditional_explicit")),
         constexpr=loaded.get("constexpr"),
         designator_orders=loaded.get("designator_orders"),
         deleted_declarations=decode_deleted_declaration_rows(
@@ -315,6 +319,7 @@ _Sidecar = tuple[
     list[tuple[str, str, str]] | None,
     dict[str, tuple[str, ...]],
     dict[str, tuple[str, ...]],
+    list[tuple[str, str, str]] | None,
 ]
 
 
@@ -459,4 +464,5 @@ def valid_semantics_sidecar(payload: Any) -> _Sidecar | None:
         _signature_entries(payload.get("deduction_guides")),
         base_members,
         grants,
+        _signature_entries(payload.get("conditional_explicit")),
     )
