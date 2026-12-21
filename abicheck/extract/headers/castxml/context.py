@@ -81,6 +81,10 @@ FUNCTION_TAGS: tuple[str, ...] = (
     "OperatorMethod",
 )
 
+# CastXML uses separate elements for conversions and overloaded operators.
+# Keep vtable indexing and override applicability on the same member kinds.
+VIRTUAL_CAPABLE_TAGS = ("Method", "Destructor", "Converter", "OperatorMethod")
+
 
 class CastxmlParserContext:
     """Mutable state shared across every castxml entity-parsing module."""
@@ -236,7 +240,7 @@ class CastxmlParserContext:
     def _group(self, el: Element, groups: dict[str, list[Element]]) -> None:
         """Add *el* to the virtual-method index and its tag's grouped list."""
         tag = el.tag
-        if tag in ("Method", "Destructor") and el.get("virtual") == "1":
+        if tag in VIRTUAL_CAPABLE_TAGS and el.get("virtual") == "1":
             ctx = el.get("context")
             if ctx:
                 self.virtual_methods_by_class.setdefault(ctx, []).append(el)

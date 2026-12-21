@@ -292,3 +292,25 @@ def test_is_itanium_dtor_symbol_rejects_oversized_template_arg_source_name_lengt
     from abicheck.idioms import _is_itanium_dtor_symbol
 
     assert not _is_itanium_dtor_symbol("_ZN3FooI" + "9" * 5000 + "EED1Ev")
+
+
+@pytest.mark.parametrize(
+    ("tag", "name", "mangled"),
+    [
+        ("Converter", "", "_ZNK8RenderercviEv"),
+        ("OperatorMethod", "()", "_ZNK8RendererclEv"),
+        ("OperatorMethod", "==", "_ZNK8RenderereqERKS_"),
+    ],
+)
+@pytest.mark.parametrize("virtual", [False, True])
+def test_only_virtual_operators_take_slots(
+    tag: str, name: str, mangled: str, virtual: bool
+) -> None:
+    root = _root_with_polymorphic_class(virtual_dtor=True)
+    method = SubElement(root, tag, id="_15", context="_7", name=name, mangled=mangled)
+    if virtual:
+        method.set("virtual", "1")
+    slots = ["_ZN8Renderer4drawEi", "~Renderer"]
+    if virtual:
+        slots.append(mangled)
+    assert _parse_renderer(root).vtable == slots

@@ -575,7 +575,7 @@ PREFIX_RENAME = register_severity_raising_heuristic(
     "prefix_rename",
     owner=__name__,
     fact=StructuralFact("compare.export_table.pair_replaced", _pair_replaced),
-    raises=("SYMBOL_RENAMED_BATCH",),
+    raises=("SYMBOL_RENAMED_BATCH", "FUNC_LIKELY_RENAMED"),
     description="an added name equal to a removed one plus a prepended prefix is a rename",
     matcher=_is_prefix_rename_pair,
     helpers=(find_prefix_rename_pairs,),

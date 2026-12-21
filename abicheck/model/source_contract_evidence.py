@@ -54,6 +54,7 @@ from .surface_facts import (
 )
 
 CASTXML_CONVERSION_SPECIFIER = "castxml-conversion-specifier"
+CASTXML_DELETED_METHOD = "castxml-clang-deleted-method"
 CASTXML_DELETED_COMPARISON = "castxml-clang-deleted-comparison"
 CLANG_DELETED_DEFAULTED_EQUALITY = "clang-deleted-defaulted-equality"
 CLANG_DELETED_DEFAULTED_HIDDEN_ORDERING = "clang-deleted-defaulted-hidden-ordering"
@@ -63,10 +64,11 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
     from .entities import EnumType, RecordType
 
 
-def is_recovered_deleted_comparison(fn: Function) -> bool:
-    return (
-        fn.is_deleted and declared_in_headers(fn).producer == CASTXML_DELETED_COMPARISON
-    )
+def is_recovered_deleted_declaration(fn: Function) -> bool:
+    return fn.is_deleted and declared_in_headers(fn).producer in {
+        CASTXML_DELETED_COMPARISON,
+        CASTXML_DELETED_METHOD,
+    }
 
 
 def is_clang_deleted_defaulted_comparison(fn: Function) -> bool:

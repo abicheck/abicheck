@@ -16,9 +16,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 ## Headline
 
 - Total kinds: **479**
-- Kinds with at least one real source: **280**
+- Kinds with at least one real source: **281**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
-- Kinds per source: catalog 161, field_shapes 11, integration 184
+- Kinds per source: catalog 161, field_shapes 11, integration 185
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -28,7 +28,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 120 | 86 |
+| unmapped | 120 | 85 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -88,17 +88,17 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `elf_osabi_changed` | RISK | 0 | 0 | 0 |
 | `executable_stack_removed` | COMPATIBLE | 2 | 0 | 0 |
 | `exported_object_alias_changed` | BREAKING | 0 | 0 | 1 |
-| `exported_object_alignment_reduced` | RISK | 0 | 0 | 6 |
+| `exported_object_alignment_reduced` | RISK | 0 | 0 | 7 |
 | `fortran_module_generic_members_changed` | RISK | 0 | 0 | 1 |
 | `fortran_module_name_added` | COMPATIBLE | 0 | 0 | 1 |
 | `fortran_module_name_removed` | API_BREAK | 0 | 0 | 1 |
 | `fortran_module_procedure_changed` | API_BREAK | 0 | 0 | 1 |
 | `fortran_module_record_components_changed` | API_BREAK | 0 | 0 | 1 |
-| `func_added` | COMPATIBLE | 9 | 2 | 11 |
+| `func_added` | COMPATIBLE | 9 | 2 | 12 |
 | `func_added_elf_only` | COMPATIBLE | 0 | 0 | 0 |
 | `func_export_added` | COMPATIBLE | 2 | 0 | 0 |
 | `func_language_linkage_changed` | BREAKING | 1 | 0 | 0 |
-| `func_removed` | BREAKING | 15 | 1 | 30 |
+| `func_removed` | BREAKING | 15 | 1 | 31 |
 | `func_removed_elf_only` | BREAKING | 5 | 0 | 12 |
 | `func_visibility_changed` | BREAKING | 2 | 0 | 5 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
@@ -275,7 +275,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_kind_changed` | BREAKING | 1 | 0 | 0 |
 | `type_removed` | API_BREAK | 5 | 1 | 3 |
 | `type_size_changed` | BREAKING | 19 | 1 | 10 |
-| `type_vtable_changed` | BREAKING | 3 | 0 | 1 |
+| `type_vtable_changed` | BREAKING | 3 | 0 | 2 |
 | `typedef_added` | COMPATIBLE | 3 | 0 | 0 |
 | `typedef_base_changed` | BREAKING | 1 | 0 | 10 |
 | `typedef_removed` | API_BREAK | 2 | 0 | 1 |
@@ -383,7 +383,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `type_lost_abstract` | COMPATIBLE | 0 | 0 | 0 |
 | `unresolved_export_ratio_increased` | COMPATIBLE | 0 | 0 | 1 |
-| `var_alignment_changed` | BREAKING | 0 | 0 | 3 |
+| `var_alignment_changed` | BREAKING | 0 | 0 | 4 |
 | `var_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `var_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `variable_template_pattern_changed` | RISK | 0 | 0 | 1 |
@@ -481,7 +481,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_deleted` | BREAKING | 0 | 0 | 2 |
 | `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
 | `func_deleted_elf_fallback` | BREAKING | 0 | 0 | 3 |
-| `func_likely_renamed` | BREAKING | 0 | 0 | 0 |
+| `func_likely_renamed` | BREAKING | 0 | 0 | 1 |
 | `func_lost_inline` | COMPATIBLE | 0 | 0 | 0 |
 | `func_noexcept_added` | COMPATIBLE | 0 | 0 | 0 |
 | `generated_file_dependency_unstable` | RISK | 0 | 0 | 0 |

@@ -137,7 +137,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "inline_namespace": frozenset(["declarations"]),
     "integer_model": frozenset(["binary", "declarations"]),
     "kabi": frozenset(["binary"]),
-    "layout_descriptor": frozenset(["debug", "types"]),
+    "layout_descriptor": frozenset(["debug", "declarations", "types"]),
     "long_double": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
@@ -227,8 +227,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "llvm_bitcode": frozenset(["binary", "provenance"]),
     "fortran_module": frozenset(["binary"]),
     "sycl": frozenset(["declarations"]),
+    # Header provenance (from_headers and ast_toolchain) lives in "debug".
     "symbol_renames": frozenset(
-        ["binary", "declarations", "layout", "provenance", "types"]
+        ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
     "symbol_version_alias": frozenset(["binary"]),
     "target_isa": frozenset(["binary"]),

@@ -13,7 +13,9 @@ from dataclasses import dataclass
 from abiforge.checkers.kind_catalog import default_verdict, observable_at
 from abiforge.coverage import in_scope, scope_buckets
 from abiforge.model.config import Config
+from abiforge.model.exact import Bytes, ExactRow, FindingAssertion, FindingScope
 from abiforge.model.expect import kind_observable
+from abiforge.model.finding import Finding
 
 
 @dataclass(frozen=True)
@@ -208,11 +210,6 @@ class Alternative:
 # Keep the original denominator even when the active detector uses a different
 # vocabulary. The requirements below apply to these witnesses only.
 _ALTERNATIVES = {
-    "FUNC_LIKELY_RENAMED": Alternative(
-        Target("c_elf", "symbols_prefixed_batch", "r_run"),
-        "FUNC_REMOVED",
-        "Fingerprint pairing requires an ELF-only side. Both sides have headers.",
-    ),
     "VIRTUAL_METHOD_ADDED": Alternative(
         Target("elf", "slot", "Widget"),
         "TYPE_VTABLE_CHANGED",
@@ -240,22 +237,22 @@ _ALTERNATIVES = {
 
 
 def alternatives(backend: str) -> dict[str, Alternative]:
-    if backend == "clang":
-        return dict(_ALTERNATIVES)
-    if backend != "castxml":
+    if backend not in {"castxml", "clang"}:
         raise ValueError(f"unsupported header backend: {backend}")
-    return {
-        **_ALTERNATIVES,
-        "FUNC_DELETED": Alternative(
-            REGISTRY["FUNC_DELETED"],
-            "FUNC_REMOVED",
-            "CastXML can omit the deleted member. The original export must disappear.",
-        ),
-    }
+    # This audit runs with Clang available for the CastXML semantics join.
+    # A missing export alone cannot satisfy an explicit deletion witness.
+    return dict(_ALTERNATIVES)
 
 
 def targets() -> dict[str, Target]:
-    return {**REGISTRY, **NATIVE, **{k: v.target for k, v in _ALTERNATIVES.items()}}
+    return {
+        **REGISTRY,
+        **NATIVE,
+        **{k: v.target for k, v in _ALTERNATIVES.items()},
+        # Require the actual pair here. The general operator also runs on
+        # other platforms and profiles where names alone may be all we have.
+        "FUNC_LIKELY_RENAMED": Target("c_elf", "symbols_prefixed_batch", "r_run"),
+    }
 
 
 def check_inventory(c: Config, cxx: Config) -> None:
@@ -277,7 +274,70 @@ def check_inventory(c: Config, cxx: Config) -> None:
 @dataclass(frozen=True)
 class Observation:
     verdict: str
-    findings: frozenset[tuple[str, str]]
+    findings: tuple[Finding, ...]
+
+    @property
+    def identities(self) -> frozenset[tuple[str, str]]:
+        return frozenset((f.kind, f.symbol) for f in self.findings)
+
+
+def _proofs(backend: str) -> dict[str, ExactRow]:
+    """Expected public facts for the original eight residual obligations.
+
+    Use the source edit and x86-64 ABI as oracle. Bytes converts the expected
+    public layout to the bit counts supplied by the header detectors.
+    """
+    wide = "long long int" if backend == "castxml" else "long long"
+    return {
+        "STRUCT_SIZE_CHANGED": ExactRow(
+            "TYPE_SIZE_CHANGED", "point", old=Bytes(8), new=Bytes(16)
+        ),
+        "STRUCT_ALIGNMENT_CHANGED": ExactRow(
+            "TYPE_ALIGNMENT_CHANGED", "point", old=Bytes(4), new=Bytes(8)
+        ),
+        "STRUCT_FIELD_OFFSET_CHANGED": ExactRow(
+            "TYPE_FIELD_OFFSET_CHANGED", "point", "y", Bytes(4), Bytes(8)
+        ),
+        "STRUCT_FIELD_TYPE_CHANGED": ExactRow(
+            "TYPE_FIELD_TYPE_CHANGED", "point", "x", "int", wide
+        ),
+        "STRUCT_FIELD_REMOVED": ExactRow("TYPE_FIELD_REMOVED", "rec", "tag"),
+        "VIRTUAL_METHOD_ADDED": ExactRow(
+            "TYPE_VTABLE_CHANGED",
+            "Widget",
+            old="_ZN6Widget4readEv",
+            new="_ZN6Widget4moreEv, _ZN6Widget4readEv",
+        ),
+        "FUNC_LIKELY_RENAMED": ExactRow(
+            "FUNC_LIKELY_RENAMED", "r_run", old="r_run", new="mylib_r_run"
+        ),
+    }
+
+
+def _check_proof(
+    kind: str, expected: ExactRow, positive: Observation, control: Observation
+) -> str:
+    scope = FindingScope(frozenset({expected.kind}), frozenset({expected.entity}))
+    result = FindingAssertion(scope, (expected,)).judge(positive.findings)
+    if result.status != "pass":
+        return ", ".join(result.problems) or result.why
+    if any(f.impact != "BREAKING" for f in positive.findings if scope.covers(f)):
+        return f"{expected.kind} itself must be BREAKING"
+    if kind != expected.kind and any(f.kind == kind for f in positive.findings):
+        return f"unexpected second diagnosis {kind}"
+    if kind == "FUNC_LIKELY_RENAMED":
+        required = {("FUNC_REMOVED", "r_run"), ("FUNC_ADDED", "mylib_r_run")}
+        if not required <= positive.identities or required & control.identities:
+            return "rename requires withdrawal and replacement of the named export"
+    if kind == "VIRTUAL_METHOD_ADDED":
+        slot = ExactRow("VTABLE_SLOT_COUNT_CHANGED", "_ZTV6Widget", old="24", new="32")
+        extent = FindingScope(frozenset({slot.kind}), frozenset({slot.entity}))
+        if FindingAssertion(extent, (slot,)).judge(positive.findings).status != "pass":
+            return "missing 24 to 32 byte vtable transition"
+        added = ("FUNC_ADDED", "_ZN6Widget4moreEv")
+        if added not in positive.identities or added in control.identities:
+            return "missing or spurious Widget::more export"
+    return ""
 
 
 def assess(
@@ -292,7 +352,7 @@ def assess(
         "COMPATIBLE_WITH_RISK",
     } or any(
         k == kind or (other and k == other.kind) or default_verdict(k) == "BREAKING"
-        for k, _ in control.findings
+        for k, _ in control.identities
     ):
         return "failed", "compatible control raised a blocking or targeted finding"
     # Removing a version definition with no user is deliberately a risk-only
@@ -304,13 +364,18 @@ def assess(
     )
     if positive.verdict not in verdicts:
         return "failed", f"unexpected verdict {positive.verdict}"
-    if (kind, target.symbol) in positive.findings:
+    expected = _proofs(backend).get(kind)
+    if expected:
+        problem = _check_proof(kind, expected, positive, control)
+        if problem:
+            return "failed", problem
+    if (kind, target.symbol) in positive.identities:
         if kind == "IMPORTED_SYMBOL_UNPROVIDED":
             return (
                 "dependency-closure",
                 "Also requires the complete DT_NEEDED closure (--follow-deps).",
             )
         return "matched", ""
-    if other and (other.kind, target.symbol) in positive.findings:
+    if other and (other.kind, target.symbol) in positive.identities:
         return "alternative", other.reason
     return "failed", f"missing {kind} on {target.symbol}"

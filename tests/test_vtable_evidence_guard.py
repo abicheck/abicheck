@@ -15,13 +15,25 @@ guard did its own job or was carried by its neighbour.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
+from abicheck.checker import compare
+from abicheck.compare.declined_comparisons import declined_scope
 from abicheck.diff_types_vtable import (
     _owned_virtual_signatures,
     _vtable_transition_is_evidenced,
 )
-from abicheck.model import Fact, FactStatus, Function, RecordType, Visibility
+from abicheck.model import (
+    AbiSnapshot,
+    Fact,
+    FactStatus,
+    Function,
+    RecordType,
+    ScopeOrigin,
+    Visibility,
+)
 
 NAME = "Abstract"
 
@@ -814,3 +826,143 @@ class TestOwnedVirtualSignaturesBackCompatWrapper:
 
     def test_an_unrelated_owner_is_excluded(self) -> None:
         assert _owned_virtual_signatures("Unrelated", _virtual()) == set()
+
+
+@pytest.mark.parametrize(
+    ("name", "symbol"),
+    [("operator int", "_ZNK8AbstractcviEv"), ("operator()", "_ZNK8AbstractclEv")],
+)
+def test_legacy_castxml_omission_needs_matching_virtual_declarations(
+    name: str, symbol: str
+) -> None:
+    fn = Function(
+        name=name,
+        mangled=symbol,
+        return_type="int",
+        visibility=Visibility.PUBLIC,
+        is_virtual=True,
+        origin=ScopeOrigin.PUBLIC_HEADER,
+    )
+    funcs = {symbol: fn}
+    legacy = _cls(["read", "write"])
+    fresh = _cls(["read", symbol, "write"])
+    for old, new in ((legacy, fresh), (fresh, legacy)):
+        with declined_scope() as declines:
+            assert not _vtable_transition_is_evidenced(NAME, old, new, funcs, funcs)
+        assert [d.entity for d in declines] == [NAME]
+        assert _vtable_transition_is_evidenced(NAME, old, new, {}, funcs)
+        assert _vtable_transition_is_evidenced(NAME, old, new, funcs, {})
+    for changed in (
+        _cls(["write", symbol, "read"]),
+        _cls([symbol, "read", "write"]),
+        _cls(["read", "write", "write"]),
+    ):
+        assert _vtable_transition_is_evidenced(NAME, fresh, changed, funcs, funcs)
+    assert _vtable_transition_is_evidenced(
+        NAME, legacy, _cls(["write", symbol, "read"]), funcs, funcs
+    )
+    for other in (
+        replace(fn, is_virtual=False),
+        replace(fn, origin=ScopeOrigin.UNKNOWN),
+    ):
+        assert _vtable_transition_is_evidenced(
+            NAME, legacy, fresh, {symbol: other}, funcs
+        )
+    assert _vtable_transition_is_evidenced(
+        NAME,
+        legacy,
+        _cls(["read", symbol, "write"], virtual_bases=["Base"]),
+        funcs,
+        funcs,
+    )
+    ordinary = "_ZNK8Abstract15operator_helperEv"
+    near_miss = {ordinary: replace(fn, mangled=ordinary, name="operator_helper")}
+    assert _vtable_transition_is_evidenced(
+        NAME, legacy, _cls(["read", ordinary, "write"]), near_miss, near_miss
+    )
+    other_symbol = "_ZNK8AbstractcvbEv"
+    both = {
+        **funcs,
+        other_symbol: replace(fn, mangled=other_symbol, name="operator bool"),
+    }
+    assert _vtable_transition_is_evidenced(
+        NAME, fresh, _cls(["read", symbol, other_symbol, "write"]), both, both
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "symbol"),
+    [("operator int", "_ZNK8AbstractcviEv"), ("operator()", "_ZNK8AbstractclEv")],
+)
+def test_castxml_operator_only_baseline_was_already_polymorphic(
+    name: str, symbol: str
+) -> None:
+    """Legacy CastXML knew the operator even when its slot list was empty."""
+    fn = Function(
+        name=name,
+        mangled=symbol,
+        return_type="int",
+        visibility=Visibility.PUBLIC,
+        is_virtual=True,
+        origin=ScopeOrigin.PUBLIC_HEADER,
+    )
+
+    def snap(slots: list[str], methods: list[Function]) -> AbiSnapshot:
+        return AbiSnapshot(
+            library="lib.so",
+            version="1",
+            from_headers=True,
+            ast_producer="castxml",
+            functions=methods,
+            types=[
+                _cls(slots),
+                RecordType(name="Primary", kind="class", vtable=["read"]),
+                RecordType(
+                    name="Both",
+                    kind="class",
+                    bases=["Primary", NAME],
+                    vtable=["read", *slots],
+                ),
+                RecordType(
+                    name="Child",
+                    kind="class",
+                    bases=[NAME],
+                    vtable=slots,
+                    vptr_offset_bits=0 if slots else None,
+                ),
+            ],
+        )
+
+    current = snap([symbol], [fn])
+    previous = snap([], [fn])
+    for old, new in ((previous, current), (current, previous)):
+        assert compare(old, new).changes == []
+    for before in (
+        [],
+        [replace(fn, is_virtual=False)],
+        [replace(fn, mangled=symbol.replace("8Abstract", "2ns8Abstract"))],
+    ):
+        changes = compare(snap([], before), current).changes
+        assert any(
+            c.symbol == NAME and c.kind.name == "VPTR_INTRODUCED" for c in changes
+        )
+        assert any(
+            c.symbol == NAME and c.kind.name == "TYPE_VTABLE_CHANGED" for c in changes
+        )
+        if before and not before[0].is_virtual:
+            # A previously non-virtual member becoming virtual is reported
+            # on that member rather than each affected descendant.
+            assert any(
+                c.symbol == symbol and c.kind.name == "FUNC_VIRTUAL_ADDED"
+                for c in changes
+            )
+        elif before:
+            assert any(
+                c.symbol == before[0].mangled and c.kind.name == "FUNC_REMOVED"
+                for c in changes
+            )
+        else:
+            assert any(
+                c.symbol == "Both" and c.kind.name == "SECONDARY_VTABLE_GROUP_CHANGED"
+                for c in changes
+            )

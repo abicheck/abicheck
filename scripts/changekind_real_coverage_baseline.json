@@ -56,7 +56,6 @@
     "func_contract_attribute_added",
     "func_contract_attribute_removed",
     "func_deprecated_removed",
-    "func_likely_renamed",
     "func_lost_inline",
     "func_noexcept_added",
     "func_override_specifier_added",

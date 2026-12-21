@@ -533,13 +533,48 @@ for verdicts, finding subjects and independent evidence.
 | `dependency-closure` | Resolving an unprovided import required the extra DT_NEEDED closure. |
 | `failed` | The build, evidence, oracle, verdict, attribution or control failed. The command exits nonzero. |
 
-Five STRUCT layout diagnostics use the debug detector. Their checks require
-the corresponding TYPE findings on the header-derived records. Fingerprint
-rename pairing requires an ELF-only side. Here the old entry must be
-reported removed. The virtual-method fallback defers to an evidenced
-vtable change. CastXML may omit a deleted member, in which case its old
-export must be reported removed. These explanations apply to the selected
-examples. They do not establish that a kind is unreachable on all L2 inputs.
+#### Interpreting the eight remaining witnesses
+
+Read the `matched` count as exact diagnostic coverage. Count `alternative`
+separately when asking whether a particular edit was diagnosed. Several
+entries can describe the same change. Adding the two counts gives a count
+of explained checklist entries, with no claim about independent failure
+modes. The `details` arrays in each experiment preserve repeated findings,
+member names, raw values and individual impacts.
+
+| Requested diagnosis | Required evidence for this example |
+|---|---|
+| `FUNC_LIKELY_RENAMED` | The exact pair `r_run` → `mylib_r_run` plus removal and addition. Both headers are present. Code and the public C signature corroborate the prefix. The old client still fails to bind. |
+| `STRUCT_SIZE_CHANGED` | `TYPE_SIZE_CHANGED` on `point`, 8 → 16 bytes |
+| `STRUCT_ALIGNMENT_CHANGED` | `TYPE_ALIGNMENT_CHANGED` on `point`, 4 → 8 bytes |
+| `STRUCT_FIELD_OFFSET_CHANGED` | `TYPE_FIELD_OFFSET_CHANGED` on `point.y`, 4 → 8 bytes |
+| `STRUCT_FIELD_TYPE_CHANGED` | `TYPE_FIELD_TYPE_CHANGED` on `point.x`, `int` → `long long` |
+| `STRUCT_FIELD_REMOVED` | `TYPE_FIELD_REMOVED` on `rec.tag` |
+| `VIRTUAL_METHOD_ADDED` | `TYPE_VTABLE_CHANGED` puts `Widget::more` before `read`. The export appears and the vtable grows from 24 to 32 bytes. The fallback defers to the evidenced transition. |
+| `IMPORTED_SYMBOL_UNPROVIDED` | Only a complete dependency closure establishes that no provider supplies `kdep_missing`. |
+
+For the five public C layout changes the header detector reports layout quantities
+in bits. The `STRUCT_*` detector reads debug layouts in bytes. Run
+`pytest -m integration tests/test_abiforge_debug_layout_contracts.py` to
+cross-check these five correspondences on separate builds. Only the
+independent oracle uses DWARF in the stripped comparison. A public field
+removal identifies the member without claiming its former type. Private
+records and compiler packing flags absent from the headers are outside
+this equivalence.
+
+Inspect `experiments["c_elf/import_left_unprovided"].evidence.closure_replay`
+for a controlled change of installation. The root ELF, header and executable
+stay byte-identical. A rebuilt provider still loads. With its export removed,
+the same executable fails to load, while B+H alone still observes identical
+inputs. A missing provider file gives `RUNTIME_NEEDED_UNRESOLVED` with
+`--follow-deps`, leaving the import unresolved. This companion experiment
+never increases the B+H count.
+
+Both checklist jobs require `FUNC_DELETED` for the exact public method.
+When CastXML omits the declaration, its optional Clang pass can recover
+the explicit deletion in the same public class. The checklist runs with
+Clang installed. A standalone scan without that evidence still reports a
+lost export as `FUNC_REMOVED`.
 
 An execution result of `non-observable` means the particular client did
 not exhibit the expected break. Keep it separate from a client reporting

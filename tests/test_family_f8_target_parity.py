@@ -57,16 +57,18 @@ recognizer (the AArch64 surface balloons).
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
 from abicheck.serialization import load_snapshot
-from tests._abicheck_subprocess import abicheck_command
+from tests._abicheck_subprocess import abicheck_command, abicheck_env
 
 _CASTXML = shutil.which("castxml")
 _CROSS = {
@@ -799,3 +801,100 @@ def test_install_layout_parity_with_libc_named_siblings(tmp_path: Path) -> None:
     flat = _layout_dump(tmp_path, nested=False)
     assert "lay_api" in flat  # vacuity guard: the oracle parsed the header
     assert _layout_dump(tmp_path, nested=True) == flat
+
+
+# A pure interface has no key function. No exported _ZTV or debug layout
+# tells the checker which slot the caller uses, but the old client can.
+@pytest.mark.integration
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux ELF loader")
+@pytest.mark.parametrize("frontend", ["castxml", "clang"])
+@pytest.mark.parametrize(
+    ("declaration", "mangled"),
+    [
+        ("operator int() const", "_ZNK6WidgetcviEv"),
+        ("int operator()() const", "_ZNK6WidgetclEv"),
+    ],
+)
+def test_virtual_operator_dispatch(
+    tmp_path: Path, frontend: str, declaration: str, mangled: str
+) -> None:
+    driver = "clang++" if frontend == "clang" else "castxml"
+    if not all(shutil.which(tool) for tool in ("g++", driver)):
+        pytest.skip(f"needs g++ and {driver}")
+    client = tmp_path / "client"
+    env = abicheck_env(
+        {"ABICHECK_AST_FRONTEND": frontend, "XDG_CACHE_HOME": str(tmp_path / "cache")}
+    )
+    for version, result in (("old", "11"), ("control", "11"), ("new", "22")):
+        work = tmp_path / version
+        work.mkdir()
+        methods = ["virtual int read() const = 0;", f"virtual {declaration} = 0;"]
+        if version == "new":
+            methods.reverse()
+        header = work / "api.hpp"
+        header.write_text(
+            "struct Widget { "
+            + " ".join(methods)
+            + ' };\nextern "C" int get(Widget*);\n',
+            encoding="utf-8",
+        )
+        extra = (
+            "__attribute__((used)) static int data=7;" if version == "control" else ""
+        )
+        (work / "lib.cpp").write_text(
+            '#include "api.hpp"\nint get(Widget* p){return p->read();}\n' + extra,
+            encoding="utf-8",
+        )
+        lib = work / "libapi.so"
+        cxx = ["g++", "-std=c++17", "-O2", "-s", "-g0"]
+        subprocess.run(
+            [*cxx, "-fPIC", "-shared", "lib.cpp", "-o", lib], cwd=work, check=True
+        )
+        if version == "old":
+            (work / "client.cpp").write_text(
+                '#include "api.hpp"\n#include <cstdio>\n'
+                "struct Impl : Widget { int read() const override {return 11;} "
+                + declaration
+                + ' override {return 22;} };\nint main(){Impl w; std::printf("%d", get(&w));}\n',
+                encoding="utf-8",
+            )
+            subprocess.run(
+                [*cxx, "client.cpp", "-L.", "-lapi", "-o", client], cwd=work, check=True
+            )
+        assert (
+            subprocess.check_output(
+                [client], env={**env, "LD_LIBRARY_PATH": str(work)}, text=True
+            )
+            == result
+        )
+        snap = tmp_path / f"{version}.json"
+        subprocess.run(
+            abicheck_command("dump", lib, "-H", header, "-o", snap),
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+        if version == "old":
+            continue
+        out = work / "report.json"
+        proc = subprocess.run(
+            abicheck_command(
+                "compare", tmp_path / "old.json", snap, "-o", f"json={out}"
+            ),
+            env=env,
+            capture_output=True,
+        )
+        report = json.loads(out.read_text(encoding="utf-8"))
+        assert set(report["evidence_tiers"]) == {"elf", "header"}
+        if version == "control":
+            assert report["changes"] == []
+            assert report["verdict"] == "NO_CHANGE"
+            assert proc.returncode == 0
+        else:
+            assert report["verdict"] == "BREAKING"
+            assert proc.returncode == 4
+            assert {"Widget", mangled, "_ZNK6Widget4readEv"} <= {
+                c["symbol"]
+                for c in report["changes"]
+                if c["kind"] == "type_vtable_changed"
+            }

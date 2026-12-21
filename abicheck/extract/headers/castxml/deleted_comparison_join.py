@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Restore CastXML omissions backed by a Clang comparison declaration."""
+"""Restore CastXML omissions backed by a Clang deletion declaration."""
 
 from __future__ import annotations
 
+from os.path import realpath
 from xml.etree.ElementTree import Element
 
 from ....model import Fact, Function
-from ....model.source_contract_evidence import CASTXML_DELETED_COMPARISON
+from ....model.source_contract_evidence import (
+    CASTXML_DELETED_COMPARISON,
+    CASTXML_DELETED_METHOD,
+)
 from ....model.vocabulary import ScopeOrigin
 from ...declaration_provenance import classify_origin
 from ..clang.context import _Decl
@@ -17,10 +21,10 @@ from .location import decl_is_public, qualified_name
 from .scope import scope_path
 
 
-def restore_deleted_comparisons(
+def restore_deleted_declarations(
     ctx: CastxmlParserContext, functions: list[Function]
 ) -> list[Function]:
-    rows = ctx.clang_semantics.deleted_comparisons
+    rows = ctx.clang_semantics.deleted_declarations
     if not rows:
         return functions
     declared = {fn.mangled for fn in functions}
@@ -33,6 +37,7 @@ def restore_deleted_comparisons(
             owners[name] = None if name in owners else record
 
     entries = []
+    methods: set[str] = set()
     for scope, file, node in rows:
         if node["mangledName"] in declared:
             continue
@@ -48,6 +53,13 @@ def restore_deleted_comparisons(
             is not ScopeOrigin.PUBLIC_HEADER
         ):
             continue
+        if node["name"].isidentifier():
+            owner_file = ctx.id_map.get(owner.get("file", ""))
+            if owner_file is None or realpath(owner_file.get("name", "")) != realpath(
+                file
+            ):
+                continue
+            methods.add(node["mangledName"])
         entries.append(
             _Decl(
                 node,
@@ -68,6 +80,9 @@ def restore_deleted_comparisons(
     )
     for fn in additions:
         fn.declared_in_headers_fact = Fact.present(
-            True, producer=CASTXML_DELETED_COMPARISON
+            True,
+            producer=CASTXML_DELETED_METHOD
+            if fn.mangled in methods
+            else CASTXML_DELETED_COMPARISON,
         )
     return [*functions, *additions]

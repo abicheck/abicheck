@@ -217,3 +217,12 @@ def test_diff_cxx_rules_reexports_the_identical_function_object() -> None:
     )
     assert diff_cxx_rules._itanium_strip_prefix is mangled_name._itanium_strip_prefix
     assert diff_cxx_rules.msvc_scope_components is mangled_name.msvc_scope_components
+
+
+def test_itanium_operator_scope_requires_a_nested_operator_component() -> None:
+    scope = mangled_name.itanium_operator_scope
+    assert scope("_ZNK2ns6WidgetclEv") == "ns::Widget"
+    assert scope("_ZN3FoocvN2ns3BarEEv") == "Foo"
+    assert scope("_ZNK6Widget15operator_helperEv") is None
+    assert scope("_Zpl1XS_") is None
+    assert scope("operator int") is None
