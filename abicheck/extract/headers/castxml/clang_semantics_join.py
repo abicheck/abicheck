@@ -33,6 +33,7 @@ what it read on the castxml root as one JSON attribute (:data:`SEMANTICS_ATTR`):
   only source of the fact on a castxml run; filtered by the public set too.
 * ``deleted_declarations``: deleted public methods and hidden friend
   comparisons that CastXML may omit altogether.
+* ``friend_template_grants``: observed grants per complete ordinary record.
 * ``variable_alignment``: ``{mangled name: bits}`` from a variable's
   ``AlignedAttr`` or from a matching direct builtin declaration with no
   specifier. Parsed whenever local preprocessed code spells an alignment
@@ -74,6 +75,7 @@ from ..clang.deleted_comparisons import (
     DeletedDeclarationRows,
     deleted_declaration_rows,
 )
+from ..clang.friend_template_grants import record_friend_template_grants
 from ..clang.functions import _function_qualifiers
 from ..clang.instantiated_bases import WITNESSED_BASE_MEMBERS
 from ..clang.lambda_aliases import (
@@ -115,7 +117,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v102"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v103"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -375,6 +377,7 @@ def _with_semantics(
     callback_noexcept: dict[str, CallableQualifier] | None = None,
     deduction_guides: list[tuple[str, str, str]] | None = None,
     witnessed_base_members: dict[str, tuple[str, ...]] | None = None,
+    friend_template_grants: dict[str, tuple[str, ...]] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -386,6 +389,7 @@ def _with_semantics(
                 "concepts": None if concepts is None else [list(e) for e in concepts],
                 "deduction_guides": deduction_guides,
                 "witnessed_base_members": witnessed_base_members,
+                "friend_template_grants": friend_template_grants,
                 "template_defaults": _encode_template_defaults(template_defaults),
                 "class_template_arities": arities,
                 "variable_alignment": variable_alignment,
@@ -581,6 +585,7 @@ def join_clang_semantics(
             callback_noexcept,
             guides,
             base_members,
+            grants,
         ) = cached
         return _with_semantics(
             root,
@@ -603,6 +608,7 @@ def join_clang_semantics(
             callback_noexcept,
             guides,
             base_members,
+            grants,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -656,6 +662,18 @@ def join_clang_semantics(
     )
     enum_using = enum_using_rows(clang_root) if cxx else None
     orders = designator_orders(clang_root) if cxx else {}
+    grants = (
+        record_friend_template_grants(
+            clang_root,
+            {
+                el.get("name", "")
+                for el in root
+                if el.tag in {"Struct", "Class"} and el.get("file") in local_ids
+            },
+        )
+        if cxx
+        else {}
+    )
     deleted = deleted_declaration_rows(clang_root) if cxx else []
     lambdas = lambda_alias_rows(clang_root) if cxx else {}
     callback_noexcept = (
@@ -678,6 +696,7 @@ def join_clang_semantics(
                 "concepts": [list(e) for e in concepts],
                 "deduction_guides": guides,
                 "witnessed_base_members": base_members,
+                "friend_template_grants": grants,
                 "template_defaults": _encode_template_defaults(template_defaults),
                 "class_template_arities": arities,
                 "variable_alignment": alignment,
@@ -716,4 +735,5 @@ def join_clang_semantics(
         callback_noexcept,
         guides,
         base_members,
+        grants,
     )

@@ -52,3 +52,51 @@ def friend_template_grant_reader(
         return scope[0] if scope is not None else None
 
     return partial(friend_template_grants, namespace=namespace)
+
+
+def record_friend_template_grants(
+    root: dict[str, Any], candidates: set[str]
+) -> dict[str, tuple[str, ...]]:
+    """Join ordinary namespace-scope definitions, including an observed empty set.
+
+    Keep specializations, nested classes and anonymous namespaces out of the
+    name join. A friend can belong to a different namespace from its owner.
+    Index those semantic parents before reading any grants.
+    """
+    if not candidates:
+        return {}
+    namespaces: dict[str, tuple[str, ...]] = {}
+    if isinstance(unit := root.get("id"), str):
+        namespaces[unit] = ()
+    records: dict[str, dict[str, Any]] = {}
+    ambiguous: set[str] = set()
+
+    def walk(node: dict[str, Any], scope: tuple[str, ...]) -> None:
+        for child in ast_inner(node):
+            kind, name = child.get("kind"), child.get("name")
+            if kind == "LinkageSpecDecl":
+                walk(child, scope)
+            elif isinstance(name, str) and name:
+                if kind == "NamespaceDecl":
+                    nested = (*scope, name)
+                    if isinstance(key := child.get("id"), str):
+                        namespaces[key] = nested
+                    walk(child, nested)
+                elif (
+                    kind == "CXXRecordDecl"
+                    and child.get("completeDefinition") is True
+                    and child.get("tagUsed") in {"class", "struct"}
+                    and name in candidates
+                ):
+                    owner = "::".join((*scope, name))
+                    if owner in records or child.get("isInvalid"):
+                        ambiguous.add(owner)
+                    records[owner] = child
+
+    walk(root, ())
+    return {
+        owner: grants
+        for owner, record in records.items()
+        if owner not in ambiguous
+        and (grants := friend_template_grants(record, namespaces.get)) is not None
+    }
