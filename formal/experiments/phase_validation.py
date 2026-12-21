@@ -7,17 +7,22 @@ against both snapshots plus independently measured old and new values.
 
 from __future__ import annotations
 
+import argparse
 import json
 from collections import Counter
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from abicheck.detector_registry import registry
 from abicheck.model import AbiSnapshot
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.report.diff_report import to_json
-from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
+from abicheck.serialization import load_snapshot, snapshot_from_dict, snapshot_to_dict
 from abicheck.workflows.compare_policy import compare_snapshots
-from formal.experiments.projection import DEPTH, OFFSET
+
+OFFSET = ChangeKind.TYPE_FIELD_OFFSET_CHANGED.value
+DEPTH = ChangeKind.PARAM_POINTER_LEVEL_CHANGED.value
 
 
 @dataclass(frozen=True)
@@ -33,7 +38,8 @@ class Fact:
 
     def __post_init__(self) -> None:
         if (
-            not self.symbol
+            not isinstance(self.symbol, str)
+            or not self.symbol
             or self.old == self.new
             or any(type(x) is not int or x < 0 for x in (self.old, self.new))
         ):
@@ -164,3 +170,24 @@ def audit(
         "gating": len(classified),
         "reported": len(reported),
     }
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("old", type=Path)
+    parser.add_argument("new", type=Path)
+    parser.add_argument("facts", type=Path)
+    args = parser.parse_args(argv)
+    try:
+        rows = json.loads(args.facts.read_bytes())
+        if not isinstance(rows, list):
+            raise ValueError("expected a list of observations")
+        facts = tuple(Fact(**row) for row in rows)
+        counts = audit(load_snapshot(args.old), load_snapshot(args.new), facts)
+    except (ValueError, TypeError, OSError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(counts, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

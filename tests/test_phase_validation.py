@@ -98,3 +98,21 @@ def test_intermediate_values_cannot_disappear(stage, monkeypatch):
         pv.audit(
             snap(False), snap(True), (pv.Fact("R", "b", 32, 64), pv.Fact("f", 1, 0, 1))
         )
+
+
+def test_snapshot_files_and_missing_expected_rule(tmp_path, capsys):
+    paths = [tmp_path / name for name in ("old.json", "new.json", "facts.json")]
+    for i in range(2):
+        paths[i].write_text(json.dumps(pv.snapshot_to_dict(snap(bool(i)))))
+    facts = [
+        dict(symbol="R", slot="b", old=32, new=64),
+        dict(symbol="f", slot=1, old=0, new=1),
+    ]
+    paths[2].write_text(json.dumps(facts))
+    pv.main(list(map(str, paths)))
+    assert json.loads(capsys.readouterr().out)["reported"] == 2
+    paths[2].write_text(json.dumps(facts[:1]))
+    with pytest.raises(SystemExit) as err:
+        pv.main(list(map(str, paths)))
+    assert err.value.code == 2
+    assert "detect: unexpected finding" in capsys.readouterr().err
