@@ -496,7 +496,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sycl_runtime_version_changed",
             }
         ),
-        "symbol_renames": frozenset({"symbol_renamed_batch"}),
+        "symbol_renames": frozenset({"func_likely_renamed", "symbol_renamed_batch"}),
         "symbol_version_alias": frozenset({"symbol_version_alias_changed"}),
         "target_isa": frozenset({"target_isa_changed"}),
         "template_inner_types": frozenset(
