@@ -371,3 +371,30 @@ def test_member_report_is_bound_to_slot_and_axis():
     ]:
         with pytest.raises(ValueError, match="detector disagreement"):
             assurance.issue("E15", 0, "both", profile, probe, bad)
+
+
+def test_campaign_releases_only_its_own_builds(tmp_path: Path, monkeypatch):
+    from abiforge.run import fragment_campaign
+    from abiforge.run.cells import CellContext
+
+    live = CellContext.at(tmp_path)
+    marker = live.root / "keep"
+    marker.write_text("live")
+    for _ in range(2):
+        fragment_campaign.run(tmp_path, [], [], [], [])
+        assert set(tmp_path.iterdir()) == {
+            live.root,
+            tmp_path / "receipt.json",
+            tmp_path / "cells.csv",
+        }
+
+    def interrupt(out, ctx, *axes):
+        assert ctx.root.is_dir()
+        (ctx.root / "artifact").write_text("partial")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(fragment_campaign, "_run", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        fragment_campaign.run(tmp_path, [], [], [], [])
+    assert marker.read_text() == "live"
+    assert not list(tmp_path.glob("fragment-*"))

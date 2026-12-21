@@ -33,6 +33,7 @@ import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from abiforge.model.config import Flags, default_config
 from abiforge.model.expect import MISMATCH_CLASSES, issue_keys
@@ -70,7 +71,18 @@ def run(
     evidences: list[str],
 ) -> dict[str, object]:
     out.mkdir(parents=True, exist_ok=True)
-    ctx = CellContext.at(out / "work")
+    with TemporaryDirectory(dir=out, prefix="fragment-") as work:
+        return _run(out, CellContext.at(Path(work)), families, packs, opts, evidences)
+
+
+def _run(
+    out: Path,
+    ctx: CellContext,
+    families: list[str],
+    packs: list[int | None],
+    opts: list[str],
+    evidences: list[str],
+) -> dict[str, object]:
     seed = SEED_BY_NAME["c_layout"]
     rows: list[dict[str, object]] = []
     toolchains: dict[str, str] = {}

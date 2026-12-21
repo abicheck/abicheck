@@ -15,6 +15,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from abiforge.model.config import default_config
 from abiforge.model.expect import MISMATCH_CLASSES
@@ -35,7 +36,11 @@ EVIDENCE = (("binary", False), ("dwarf", False), ("headers", False), ("headers",
 
 def main(out: Path) -> int:
     out.mkdir(parents=True, exist_ok=True)
-    ctx = CellContext.at(out / "work")
+    with TemporaryDirectory(dir=out, prefix="survey-") as work:
+        return _run(out, CellContext.at(Path(work)))
+
+
+def _run(out: Path, ctx: CellContext) -> int:
     rows = []
     t0 = time.monotonic()
     for op_name, seed_name, role in CELLS:
