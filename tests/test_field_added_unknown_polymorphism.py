@@ -152,6 +152,7 @@ def test_added_field_changes_carry_entity_id_and_skip_only_the_fam() -> None:
         "data",
         entity_id=eid,
     )
+    assert [c.field_name for c in changes] == ["b"]
     assert [(c.kind, c.description, c.entity_id) for c in changes] == [
         (COMPATIBLE, "Field added: S::b", eid)
     ]
