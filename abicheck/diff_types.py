@@ -790,6 +790,7 @@ def _added_field_changes(
     """Emit added-field changes for new fields not consumed by reserved/rename matching."""
     changes: list[Change] = []
     for fname in new_fields:
+        # The flexible-array detector owns trailing member additions.
         if (
             fname not in old_fields
             and fname not in reserved_matched_added
@@ -802,7 +803,6 @@ def _added_field_changes(
                     symbol=name,
                     name=name,
                     detail=fname,
-                    field_name=fname,
                     entity_id=entity_id,
                 )
             )

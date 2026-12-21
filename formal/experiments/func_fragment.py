@@ -297,6 +297,7 @@ def _build(out: Path, cc: str) -> dict[int, str]:
 
 
 _SUBJ = re.compile(r"^f(\d+)$")
+_POS = re.compile(r"param (\d+):|param p(\d+) ")
 
 
 def _compare(out: Path, cc: str) -> dict[int, list[dict]]:
@@ -333,10 +334,8 @@ def observed_report(changes: list[dict]) -> tuple[list[str], str]:
         if ch["kind"] == "func_params_changed":
             fs.append("func_params_changed:")
             continue
-        position = ch.get("parameter_index")
-        if type(position) is not int or position < 0:
-            raise ValueError("missing or invalid parameter_index")
-        fs.append(f"{ch['kind']}:{position}")
+        m = _POS.search(ch.get("description", ""))
+        fs.append(f"{ch['kind']}:{(m.group(1) or m.group(2)) if m else '?'}")
     sev = {ch["severity"] for ch in changes}
     verdict = (
         "no_change"

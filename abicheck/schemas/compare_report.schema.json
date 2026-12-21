@@ -1446,9 +1446,6 @@
         "symbol_binding": {
                 "$ref": "#/$defs/change/properties/symbol_binding"
               },
-              "parameter_index": {
-                "$ref": "#/$defs/change/properties/parameter_index"
-              },
               "field_name": {
                 "$ref": "#/$defs/change/properties/field_name"
               },
@@ -4439,11 +4436,6 @@
           "type": "boolean",
           "description": "Schema 3.8 (ADR-068 D3): true when this finding comes from a check that is meaningful only on the candidate (NEW) side \u2014 today `compare --abi3-floor`'s stable-ABI audit \u2014 rather than from comparing the two sides. Such a finding rides this same result document, marked, instead of a second result; it is advisory (RISK-class) and is gated only through policy. Omitted entirely for an ordinary two-sided finding.",
           "const": true
-        },
-        "parameter_index": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Zero-based position in the declared parameter list for param_renamed and param_pointer_level_changed (schema 7.16)."
         },
         "field_name": {
           "type": "string",

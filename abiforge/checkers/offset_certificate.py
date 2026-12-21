@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any
 
-from abicheck.policy.offset_verifier import (
+from abiforge.checkers.offset_verifier import (
     LayoutEvidence,
     OffsetClaim,
     verify_offsets,

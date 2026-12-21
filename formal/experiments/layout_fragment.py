@@ -240,6 +240,9 @@ def _build(out: Path, cc: str) -> dict[str, dict[int, tuple[list[int], int, int]
     return layouts
 
 
+_MEMBER = re.compile(r": (s\d+)::(\w+) ")
+
+
 def _compare(out: Path, cc: str) -> tuple[int, dict[str, list[dict]]]:
     rep = out / f"compare_{cc}.json"
     rep.unlink(missing_ok=True)
@@ -270,7 +273,8 @@ def observed(changes: list[dict]) -> tuple[list[str], str]:
     """A case's findings as ``kind:member`` (record-level: ``kind:``) and verdict."""
     fs = []
     for c in changes:
-        fs.append(f"{c['kind']}:{c.get('field_name') or ''}")
+        m = _MEMBER.search(c.get("description", "") + " ")
+        fs.append(f"{c['kind']}:{m.group(2) if m else ''}")
     verdict = (
         "breaking"
         if any(c["severity"] == "breaking" for c in changes)

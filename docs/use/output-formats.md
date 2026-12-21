@@ -867,7 +867,7 @@ Every JSON report carries a top-level `report_schema_version` field
 
 ```json
 {
-  "report_schema_version": "7.16",
+  "report_schema_version": "7.15",
   "library": "libfoo.so.1",
   "verdict": "BREAKING"
 }

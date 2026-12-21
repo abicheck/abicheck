@@ -108,5 +108,3 @@ import AbiLean.GlobalModuleFragment
 import AbiLean.ModuleNames
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget
-import AbiLean.Assurance
-import AbiLean.EditPairs
