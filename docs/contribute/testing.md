@@ -98,30 +98,17 @@ coverage, so those lanes run without the fail-under gate.
 
 #### Generated ABI edit corpus coverage
 
-The generated edit corpus (`tests/_edit_corpus_*.py`: semantic edit operators
-× seeds × configurations, run in PR, nightly and weekly tiers) reports two
-separate coverage measures. Both are computed by
-`abiforge/coverage.py`; every corpus cell writes a record when
-`ABICHECK_EDIT_CORPUS_COVERAGE_DIR` is set, and
-`python -m abiforge.coverage report DIR...` aggregates records into
-a JSON report and a step summary (`integration.yml` for the PR tier,
-`edit-corpus-tiers.yml` per shard and for the merged tier).
+The generated edit corpus combines edit operators, seeds and configurations.
+Set `ABICHECK_EDIT_CORPUS_COVERAGE_DIR` to record each cell, then run
+`python -m abiforge.coverage report DIR... --json report.json` to aggregate
+the records into a JSON report and a Markdown summary.
 
-**ChangeKind coverage.** The denominator is the ChangeKinds one Linux ELF
-shared library with DWARF and public headers can show. `SCOPE_BUCKETS` is that
-partition as data: named buckets (by prefix or name) exclude PE/COFF, Apple,
-Python/NumPy/wheel packaging, SYCL, kernel-module ABI and multi-library bundle
-kinds, compile-mode switches only L3 compile commands carry, ELF header facts
-no x86 build can change, executable-only and PE/Mach-O version facts,
-`STT_COMMON` (never in a linked library) and kinds judged against a declared
-deployment floor, and include the `source`-taxonomy kinds a header alone shows (concepts,
-public typedef targets, header-only functions); module buckets take the rest of
-each taxonomy module (`symbols`/`types`/`platform` in, `build`/`source` and the
-source graph out — L3–L5 evidence). Macro, `constexpr` and default-argument
-values stay out: abicheck reads them only from L4 sources, and the corpus gives
-at most headers. Every kind is in exactly one bucket
-(`test_every_kind_is_in_exactly_one_scope_bucket`), and every report lists the
-buckets with their counts and reasons.
+**ChangeKind coverage.** `SCOPE_BUCKETS` in `abiforge/coverage_scope.py`
+classifies every catalog entry and records the reason for each inclusion or
+exclusion. The denominator spans all corpus profiles, including SYCL and
+cases that require build or source evidence. For stripped Linux libraries
+and public headers, use the [Linux L2 checklist](plans/abiforge-compatibility-basis.md#auditing-the-linux-l2-diagnostic-list)
+to assess breaking diagnostics under that evidence alone.
 
 - *Declared*: an operator *requires* the kind (`expected`, or an `any_of`
   group of one) under some rule. A member of a larger `any_of` group accepts
@@ -136,24 +123,24 @@ buckets with their counts and reasons.
   its cell count, as *produced but not expected* — a possible false positive
   or a missing expectation, never coverage.
 
-`abiforge/coverage_ledger.json` is the ratchet:
-`tests/test_edit_corpus_coverage.py` fails when a declared kind stops being
-declared, when a new declared kind is not written down
-(`python -m abiforge.coverage ledger --write`), or when a floor names
-a kind no cell can verify. `verified_floor[tier]` holds the kinds a tier
-verified when it was raised (`report DIR --raise-floor TIER`); a run that
-verifies less fails `--check-floor TIER`. Only the merged run (every shard's
-records) is held to the floor: a shard alone is reported, not checked, because
-a kind its skipped, known-xfail or `any_of` cells expect may be verified by a
-cell in another shard. The integration lane's `edit-corpus-coverage` job and
-the scheduled tiers' `report` job merge the shards and check; the same check
-fails on a covered point the space model calls infeasible (a model bug). Only
-tiers with a floor in the ledger can drop (today `pr`). A space point is
-covered only by a (build, consumer) pair that ran: an infeasible or
-unavailable pair, and a cell with no execution evidence at all (a non-ELF
-host, or the default matrix, which runs no consumers), cover none. Two
-tests of one tier that run the same cell (the default matrix and the PR-tier
-cells) keep separate records.
+Every `ChangeKind` must appear exactly once in `abiforge/coverage_ledger.json`
+as declared, uncovered, derived from a verdict or out of scope. When adding a
+kind, run `python -m abiforge.coverage ledger --write` and review the diff.
+This updates the partition and preserves recorded verification floors.
+`tests/test_edit_corpus_coverage.py` checks the partition against the live
+catalog, runs `python -m abiforge.coverage ledger` and requires every floor
+entry to have a declared, in-scope expectation.
+
+`verified_floor[tier]` records what that tier verified when the floor was
+raised (`report DIR --raise-floor TIER`). A run that verifies less fails
+`--check-floor TIER`. A single shard may skip a kind that another shard
+verifies. The integration lane's `edit-corpus-coverage` job and the scheduled
+tiers' `report` job merge the records before checking the floor. The same
+check fails if the run covers a point the model calls infeasible.
+
+Only a (build, consumer) pair that ran covers a space point. Infeasible or
+unavailable pairs and cells without execution evidence cover none. Two
+tests in the same tier that run the same cell keep separate records.
 
 **Language-space coverage.** `abiforge/model/space.py` models the space
 the corpus samples: construct (from the operators' roles and language
