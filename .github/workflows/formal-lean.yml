@@ -1203,6 +1203,7 @@ jobs:
           python -m abiforge.run.upgrade_flags "$RUNNER_TEMP/flags.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_product "$RUNNER_TEMP/product" --backend "$BACKEND" --foreign fortran --foreign go --foreign rust
           python -m abiforge.run.upgrade_wheel "$RUNNER_TEMP/wheel.json" --backend "$BACKEND"
+          python -m abiforge.run.upgrade_packages "$RUNNER_TEMP/packages.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_summary "$RUNNER_TEMP" --backend "$BACKEND"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() }}
@@ -1215,6 +1216,7 @@ jobs:
             ${{ runner.temp }}/flags.json
             ${{ runner.temp }}/product/receipt.json
             ${{ runner.temp }}/wheel.json
+            ${{ runner.temp }}/packages.json
             ${{ runner.temp }}/upgrade-summary.json
           if-no-files-found: error
 

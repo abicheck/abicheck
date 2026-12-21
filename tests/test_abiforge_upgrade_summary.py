@@ -76,3 +76,41 @@ def test_summary_requires_complete_campaign(tmp_path: Path) -> None:
         collect(tmp_path, "castxml")
     with pytest.raises(ValueError, match="incomplete"):
         collect(tmp_path, "clang")
+
+
+def test_installed_layout_counts_require_the_extra_compatible_twins() -> None:
+    from abiforge.run.upgrade_summary import _packages
+
+    grid = profiles()
+    default = grid[0].layout
+    rows = {}
+    twins = {}
+    for profile in grid:
+        changed = profile.layout != default
+        rows[profile.id] = {
+            "client": [42, 85, 0] if changed else [42, 85, 119],
+            "verdict": "BREAKING" if changed else "NO_CHANGE",
+            "exit": 4 if changed else 0,
+            "outcome": "TP" if changed else "TN",
+        }
+        if changed and profile.layout[0] == default[0]:
+            twins[profile.id] = {
+                "verdict": "NO_CHANGE",
+                "exit": 0,
+                "claims": [],
+                "outcome": "TN",
+            }
+    data = {"rows": rows, "twins": twins}
+    report: dict[str, Any] = {
+        "producers": {"g++": data, "clang++": data},
+        "counts": {"TP": 56, "TN": 8},
+        "extra_controls": 8,
+        "profile": "B+H+pkg-config",
+    }
+    assert _packages(report)["extra_controls"] == 8
+    report["counts"]["TP"] = 64
+    with pytest.raises(ValueError, match="totals"):
+        _packages(report)
+    twins.popitem()
+    with pytest.raises(ValueError, match="compatible twins"):
+        _packages(report)

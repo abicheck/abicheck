@@ -676,6 +676,7 @@ across sections would count the same break more than once.
 | Did the old consumer demonstrably fail? | `checklist.json` → `client_coverage` | Distinct library pairs, including a separate ELF-only category |
 | Which switches merit a client? | `inventory.json` | Compiler help spellings and individual ELF probes |
 | Did the checker detect a broken layout under this evidence? | `flags.json` | Replacements of a single baseline per producer |
+| Do installed consumer flags resolve otherwise indistinguishable layouts? | `packages.json` | Real release comparisons with paired pkg-config files |
 | Does the old Python extension still work? | `wheel.json` | Four library upgrades per frozen wheel |
 | Which named exports matter to clients? | `product/receipt.json` | Recorded installations, projected withdrawals and fresh C ABI runs, separately |
 
@@ -721,6 +722,15 @@ an additional fact. The compatible twins are extra controls outside the
 64-row denominator. Explicit options describe the header environment.
 The L3 run separately ingests the producer compilation database.
 
+**Installed contracts.** Package each stripped provider with its public
+header and a pkg-config file advertising the consumer options. The public
+`compare` command detects all 56 breaking replacements with the expected
+bit offsets on `Packet::tail`. Both frontends leave the eight compatible
+replacements and eight separate byte-identical controls clean. Each replay
+checks the selected frontend, binary digest, compiler arguments and process
+exit code. The additional package metadata is part of this experiment.
+The binary-plus-header result above stays unchanged.
+
 **Minimum.** `formal/lean/AbiLean/UpgradeFlags.lean` proves that 11
 representatives per producer are necessary and sufficient for these 32
 layout profiles, including all faults local to a layout. The Python check
@@ -760,6 +770,7 @@ for backend in castxml clang; do
   python -m abiforge.run.upgrade_flags "$out/flags.json" --backend "$backend"
   python -m abiforge.run.upgrade_product "$out/product" --backend "$backend" --foreign go --foreign rust --foreign fortran
   python -m abiforge.run.upgrade_wheel "$out/wheel.json" --backend "$backend"
+  python -m abiforge.run.upgrade_packages "$out/packages.json" --backend "$backend"
   python -m abiforge.run.upgrade_summary "$out" --backend "$backend"
 done
 ```

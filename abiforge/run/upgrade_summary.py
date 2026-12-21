@@ -61,6 +61,37 @@ def _flags(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _packages(report: dict[str, Any]) -> dict[str, Any]:
+    grid = profiles()
+    default = grid[0].layout
+    controls = {p.id for p in grid if p.layout != default and p.layout[0] == default[0]}
+    if report["profile"] != "B+H+pkg-config" or report["producers"].keys() != _DRIVERS:
+        raise ValueError("missing package evidence")
+    counts: Counter[str] = Counter()
+    for data in report["producers"].values():
+        check_transfer(data["rows"])
+        if data["twins"].keys() != controls or any(
+            (t["verdict"], t["exit"], t["claims"], t["outcome"])
+            != ("NO_CHANGE", 0, [], "TN")
+            for t in data["twins"].values()
+        ):
+            raise ValueError("missing or noisy compatible twins")
+        for p in grid:
+            row = data["rows"][p.id]
+            changed = p.layout != default
+            expected = ("BREAKING", 4, "TP") if changed else ("NO_CHANGE", 0, "TN")
+            if (row["verdict"], row["exit"], row["outcome"]) != expected or (
+                tuple(row["client"]) != (42, 85, 119)
+            ) != changed:
+                raise ValueError(f"incorrect package replay for {p.id}")
+            counts[row["outcome"]] += 1
+    if report["counts"] != counts or report["extra_controls"] != len(controls) * len(
+        _DRIVERS
+    ):
+        raise ValueError("incorrect package totals")
+    return {"counts": dict(counts), "extra_controls": report["extra_controls"]}
+
+
 def collect(directory: Path, backend: str) -> dict[str, Any]:
     def read(name: str) -> dict[str, Any]:
         data = json.loads((directory / name).read_text(encoding="utf-8"))
@@ -113,6 +144,7 @@ def collect(directory: Path, backend: str) -> dict[str, Any]:
         "clients": clients,
         "inventory": {cc: row["counts"] for cc, row in drivers.items()},
         "packet": _flags(read("flags.json")),
+        "installed_packet": _packages(read("packages.json")),
         "product": product,
         "wheel": {
             name: {"result": row["client"]["result"], "verdict": row["verdict"]}
