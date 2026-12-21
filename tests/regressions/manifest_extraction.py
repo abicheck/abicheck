@@ -553,16 +553,12 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
         id="extraction.recorded_scope_matches_parse_skip",
         invariant=(
-            "A dump's recorded `dependency_scope` agrees with what its parse "
-            "was allowed to drop, however dumps nest: a full-surface request "
-            "(`include_dependencies=True`) parses with no streaming prune and "
-            "no parse-time dependency skip even inside an enclosing scoped "
-            "dump, and a scoped request may skip only what scoping with its "
-            "own header roots drops afterwards. Both hybrid entry points "
-            "(`service.run_dump` and `dumper.dump`) therefore parse both legs "
-            "unscoped and scope the merged result once. ABIForge passes the "
-            "same public roots as the CLI before scoping so that losing an "
-            "export cannot erase a directly referenced dependency type."
+            "A dump's `dependency_scope` records the actual parse scope. "
+            "A full dump never skips or prunes dependencies, even inside a "
+            "scoped request. A scoped parse may drop only what its own header "
+            "roots exclude. Hybrid dumps scope both legs once after merging. "
+            "ABIForge must pass the same public roots as the CLI before "
+            "scoping so a lost export cannot erase a referenced dependency."
         ),
         fixed_by=(1258, 1505),
         seed_tests=(
