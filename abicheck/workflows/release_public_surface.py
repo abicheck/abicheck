@@ -68,6 +68,7 @@ from .release_surface_acquisition import (
 
 if TYPE_CHECKING:
     from ..compile_context import CompileContext
+    from .package_layout import PackageContexts
 
 #: Member entry verdicts that mean the member never produced comparable
 #: evidence (``member_error_entry``'s own vocabulary plus the degraded
@@ -374,6 +375,7 @@ def reconcile_release_public_surface(
     depth: str | None = None,
     include_dependencies: bool = False,
     lang_explicit: bool = False,
+    package_contexts: PackageContexts | None = None,
 ) -> ReleaseSurfaceStage:
     """Acquire both sides' surfaces once and reconcile the product contract.
 
@@ -401,6 +403,11 @@ def reconcile_release_public_surface(
     def _acquire(
         side: str, headers: Sequence[Path], includes: Sequence[Path]
     ) -> tuple[SurfaceAcquisitionIdentity, ReleasePublicSurface]:
+        side_context = compile_context
+        if package_contexts is not None:
+            side_context = (
+                package_contexts.old if side == "old" else package_contexts.new
+            )
         identity = build_side_identity(
             headers,
             includes,
@@ -408,7 +415,7 @@ def reconcile_release_public_surface(
             lang_explicit=lang_explicit,
             exclude_headers=exclude_headers,
             public_header_dirs=public_header_dirs,
-            compile_context=compile_context,
+            compile_context=side_context,
             depth=depth,
             include_dependencies=include_dependencies,
         )
@@ -452,8 +459,8 @@ def reconcile_release_public_surface(
             # reported at all (Codex security review, PR #1328). The backend
             # comes from the same resolved context, through the one function
             # the identity above also uses.
-            compile_context=compile_context,
-            backend=resolve_surface_backend(compile_context),
+            compile_context=side_context,
+            backend=resolve_surface_backend(side_context),
             header_inputs=[Path(h) for h in headers],
             public_headers=[Path(h) for h in headers if Path(h).is_file()],
             public_header_dirs=[

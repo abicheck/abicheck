@@ -280,6 +280,7 @@ def execute_release_compare(
     from .comparison_input_receipt import env_matrix_content_digest
     from .extraction import ast_acquisition_scope, resolve_package_debug_info
     from .header_exclusion_audit import observed_member_exclusion_identities
+    from .package_layout import package_contexts
     from .release_assurance_members import release_assurance_from_entries
     from .release_bundle import (
         collect_bundle_result,
@@ -358,7 +359,14 @@ def execute_release_compare(
         # resident, until the document is written.
         BlobSpool() if o.bundle_facts_out is not None else nullcontext() as old_spool,
     ):
+
+        def warn_layout(message: str) -> None:
+            warning_msgs.append(message)
+            reporter.warning(message)
+
+        layout = package_contexts(plan, o.compile_context, reporter.notice, warn_layout)
         member_ctx = ReleaseMemberContext(
+            package_contexts=layout,
             request=release_parent_request(
                 pack_application,
                 old_headers=old_h,
@@ -529,6 +537,7 @@ def execute_release_compare(
             exclude_headers=o.exclude_headers,
             public_header_dirs=o.public_header_dirs,
             compile_context=o.compile_context,
+            package_contexts=layout,
             depth=o.depth,
             include_dependencies=o.include_dependencies,
         )

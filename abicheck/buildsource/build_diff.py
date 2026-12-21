@@ -83,6 +83,7 @@ _MODE_OPTION_FINDINGS: dict[str, tuple[ChangeKind, dict[str, str]]] = {
     # -fpack-struct regression visible while avoiding a false flip when a Visual
     # Studio project merely records its platform-default /Zp value (Codex review).
     "enum_size": (ChangeKind.ENUM_SIZE_FLAG_CHANGED, {"": "int"}),
+    "-fshort-wchar": (ChangeKind.WCHAR_MODEL_CHANGED, {"": "-fno-short-wchar"}),
     "struct_packing": (ChangeKind.STRUCT_PACKING_MODE_CHANGED, {"": "natural"}),
     "struct_packing_msvc": (ChangeKind.STRUCT_PACKING_MODE_CHANGED, {}),
     "lto": (ChangeKind.LTO_MODE_CHANGED, {"": "off"}),

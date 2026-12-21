@@ -909,9 +909,7 @@ def _mode_flag_option(flag: str, cu: CompileUnit) -> tuple[str, str] | None:
         # merely records its platform default against an omitted side.
         return "struct_packing_msvc", flag[len("/Zp") :] or "1"
     if flag.startswith("-fpack-struct"):
-        # GNU/Clang struct-packing width (-fpack-struct[=N]). The default
-        # is known (disabled → natural packing), so a one-sided add/remove
-        # is a real, reportable layout change. Bare flag packs to 1.
+        # Bare -fpack-struct packs to one byte.
         return "struct_packing", flag.split("=", 1)[1] if "=" in flag else "1"
     if flag.startswith("-flto="):
         # -flto=<thin|auto|N>: an *enabling* spelling (bare -flto is caught
@@ -1045,13 +1043,15 @@ def derive_build_options(compile_units: list[CompileUnit]) -> list[BuildOption]:
     for cu in compile_units:
         for key, value, raw in _structured_unit_options(cu):
             _add_build_option(out, seen, key, value, raw=raw)
-        # Runtime-mode flags are resolved per TU with last-one-wins semantics
-        # (GCC: "if conflicting, the last such option is effective"), so a TU
-        # that carries e.g. ``-fno-exceptions -fexceptions`` records only the
-        # effective ``on`` rather than both values. Collected here and emitted
-        # after the flag loop so a later flag can override an earlier one.
+        # Resolve modes per TU in command order. A numeric packing cap
+        # survives cancellation of the independent bare packing switch.
         mode_values: dict[str, tuple[str, str]] = {}  # key -> (value, raw)
+        cap = None
         for flag in cu.abi_relevant_flags:
+            if flag.startswith("-fpack-struct="):
+                cap = flag
+            if flag == "-fno-pack-struct" and cap:
+                flag = cap
             mode = _mode_flag_option(flag, cu)
             if mode is not None:
                 mode_values[mode[0]] = (mode[1], flag)

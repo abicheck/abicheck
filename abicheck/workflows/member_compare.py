@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from ..checker_types import DiffResult
     from ..policy.exit_decision import ExitDecision
     from ..policy.severity import SeverityConfig
+    from .package_layout import PackageContexts
     from .service_requests import CompareResult
 
 __all__ = [
@@ -39,6 +40,8 @@ __all__ = [
 def compare_member(
     request: ReleaseMemberCompareRequest,
     pack_application: Any = None,
+    *,
+    package_contexts: PackageContexts | None = None,
 ) -> CompareResult:
     """Compare one member's *request* and return its result.
 
@@ -60,7 +63,16 @@ def compare_member(
     overrides are already on *request*. It is passed separately only for the
     rich-tier config record below.
     """
-    result = run_compare_request(member_compare_request(request))
+    pair = member_compare_request(request)
+    if package_contexts is not None:
+        from dataclasses import replace
+
+        pair = replace(
+            pair,
+            old=replace(pair.old, compile=package_contexts.old),
+            new=replace(pair.new, compile=package_contexts.new),
+        )
+    result = run_compare_request(pair)
     # The rich-tier config is recorded under exactly the condition the
     # single-pair CLI (`resolve_and_apply`) and the typed API
     # (`install_resolved_gate_receipt`) record one: a contract evaluation, or
