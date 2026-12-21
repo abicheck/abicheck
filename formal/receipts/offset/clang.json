@@ -1,0 +1,109 @@
+{
+    "assumptions": [
+        "LP64 SysV x86-64, byte size 8",
+        "stable field names, public pointer API",
+        "trusted Lean exports, compiler, fixtures and report collection",
+        "E10 observes f0 only; E16 has two read/write rounds per provider"
+    ],
+    "files": {
+        "E10/clients.json": "a964d29fede4c8d70125d52935d225f2f765e858354b068b503a8de87ab9a598",
+        "E10/compare_clang.json": "97a88a84e7235291570a9c2c3002140449ae2caca20049f2bcdba860692016cd",
+        "E10/consumer.c": "99823a0f3b69b8fef25a2575030fe90f483eb7cfd5a37d5fcf9bafdd730c0be2",
+        "E10/consumer_clang": "b50280ed83c90ec5ee96d1bad35a811fa7a57d2c2e14020e30a3033763aef6ef",
+        "E10/exits.json": "5cf1fcd22a6639254550334f203e95b2877020c9edebd11fad3cbede05601eb9",
+        "E10/layout.json": "6032f8d3b2d6cbc2abb14e093b2000387e7a01a33e78e9acee32159e2474c736",
+        "E10/libnew_clang.so": "7437399ca868afacc0e7f2185d8e0042f4e3846dafcdfed731b072f8c3b0b844",
+        "E10/libold_clang.so": "fb96981f763d37ed3132ca8a8a7d9d992ad22664c57b51096278b8eabc961182",
+        "E10/libprovider.so": "7437399ca868afacc0e7f2185d8e0042f4e3846dafcdfed731b072f8c3b0b844",
+        "E10/new.c": "e3ec85c92574a05f3ba306ae9057299bf652470d0b6a790ee6368470fe61b795",
+        "E10/new.h": "efede9f9e46f7ce147dcfd9eaad6094d23ca89c89ec6ad7cb128eb5f315c7e99",
+        "E10/old.c": "843298fed6663e7a3c9660ffc72c39ecc8f89ef490fe8d2607a49020dd56681e",
+        "E10/old.h": "839a7da362005ce0474bc12dcdfa2294146350e6bb983cdfd00b0a4a3fe6895c",
+        "E10/probe_new.c": "d46322e8290bb04a0dad0604168377ff7fff96357b239656a872b38c8bc8ab11",
+        "E10/probe_new_clang": "5f75b2192a3c0d78ca2297cb4cf23792ac05a7b7daac1a2b4bb192d94e6c963c",
+        "E10/probe_old.c": "c6f18ecc01b856ab80e36f97c3b7925e9a0a790cabc96673246165d21bdedff3",
+        "E10/probe_old_clang": "aeb403a14ac2e2075cab2250d66959508410577b1c095b65c386390ba0f17df6",
+        "E10/profile.json": "01d37bc6dc237720c545e182c9f6bcde4f2a3d3afbde8b450bc8328bf54d8b44",
+        "E16/clients.json": "7311c5df2876ed69838de2f32ad5b934d7f2447303ea2794395a81597e1b4d98",
+        "E16/compare_clang_both.json": "9ea2d881d04e85594af5285a098ee20b492fc492806288f22b59beb204722101",
+        "E16/compare_clang_dwarf.json": "738443edeb4882e5d458a30e442a4ae8386f1988b11d6843c03ab684496f6354",
+        "E16/compare_clang_hdr.json": "c542171dfc0ee9a2ef0c665d52fdc3c8a013d38be2d6e9e519811b0c46f41298",
+        "E16/consumer.c": "0b2ef1b188a05110ffe12292ef163f2a1dae070ca593bd91b545fec8ca71e324",
+        "E16/consumer_clang": "55ab48aa3fd884c200711d2b13b17558283f1f3b0e50d9a006d68837df349890",
+        "E16/exits.json": "8870d3fb6d42b31319393457ac12006bbeeed7a337f24ac5b356ca0e6728e364",
+        "E16/layout.json": "050fd9d235088132a987d4858b289bc91d0c80c3f6e56ca5d22f553eb92cf243",
+        "E16/libnew_clang_g.so": "a44e468de42b47eb4cbc754e9d342574651d41ba48700386b0f1b5ee6194f9ef",
+        "E16/libnew_clang_nog.so": "cf8d672d7651ab974251e4786a386243bc103a6e6705ebfe630d97e2ec6bcc92",
+        "E16/libold_clang_g.so": "faa72ab8e7e99dabf658a29e38d1e20bf55f380353e2712d0f00342f7ff10bf4",
+        "E16/libold_clang_nog.so": "173eb52c4e35797b5c9bc6aa35104071d39100abb1066c0820b503a22b7a16ea",
+        "E16/new.c": "59e6ca4e78943f658b6b18b12884c7d079b8ded6c1d54bf8505f1d69684694f2",
+        "E16/new.h": "b3faacd27b0e7571b6c5209e1e940f18ddedaff991eac4aefbbe2ce62d239934",
+        "E16/old.c": "ee0529db4bcd6fb9bfa7f49f58926d37b8a904c7bab92801c75fa8924ffeb47a",
+        "E16/old.h": "8c291126748a35ea28b63cf585616ef697e281f4d73c87770c7f640c6e50e805",
+        "E16/probe_new.c": "750c56c34f5dd569a465b6b15fc98c2be6de1486b322ab52512bc5872ad8b813",
+        "E16/probe_new_clang": "e438b2c96e0ac967ee97dbe99236d37f07cddbc2f965f9a91ce700b015b7b864",
+        "E16/probe_old.c": "e3182e3c4a06cb06b99f647cd3f11a0aea482f7221064db4ebfa7df0ec6eec6f",
+        "E16/probe_old_clang": "5f5dc220ca4873211f1111ab9ac14157e844997bf1a3125d964cd1f146f138f9",
+        "E16/profile.json": "01d37bc6dc237720c545e182c9f6bcde4f2a3d3afbde8b450bc8328bf54d8b44",
+        "E16/prov_clang/libprov.so": "cf8d672d7651ab974251e4786a386243bc103a6e6705ebfe630d97e2ec6bcc92"
+    },
+    "fragments": {
+        "E10": {
+            "cases": 6368,
+            "controls": 0,
+            "export_sha256": "44fead601b973965302a0d52338e667f1e1a1c2f2358724a99c5adafbc082eea",
+            "lanes": {
+                "both": {
+                    "clients_changed": 1360,
+                    "clients_checked": 6368,
+                    "no_offset_change": 2018,
+                    "offset_claims": 9198,
+                    "projection_sha256": "2264fab521c135d062e7f01e56a3b37293992da739a103c976c158408f47e9f2",
+                    "verified": 4350
+                }
+            },
+            "layout_checks": 12736,
+            "profile": {
+                "cc": "clang",
+                "target": "x86_64-pc-linux-gnu",
+                "version": "Debian clang version 19.1.7 (3+b1)"
+            }
+        },
+        "E16": {
+            "cases": 9252,
+            "controls": 340,
+            "export_sha256": "05080c55750320306b1427d381e522945a29fd06634a1c0ec826e54174727d28",
+            "lanes": {
+                "both": {
+                    "clients_changed": 9252,
+                    "clients_checked": 9252,
+                    "no_offset_change": 3179,
+                    "offset_claims": 12343,
+                    "projection_sha256": "706929c4cec20d748c4c8d2a8f1dcd1f464ceb26b18ed6fad531558f3496ef54",
+                    "verified": 6073
+                },
+                "dwarf": {
+                    "no_offset_change": 3179,
+                    "offset_claims": 12343,
+                    "projection_sha256": "706929c4cec20d748c4c8d2a8f1dcd1f464ceb26b18ed6fad531558f3496ef54",
+                    "verified": 6073
+                },
+                "hdr": {
+                    "no_offset_change": 3179,
+                    "offset_claims": 12343,
+                    "projection_sha256": "706929c4cec20d748c4c8d2a8f1dcd1f464ceb26b18ed6fad531558f3496ef54",
+                    "verified": 6073
+                }
+            },
+            "layout_checks": 18504,
+            "profile": {
+                "cc": "clang",
+                "target": "x86_64-pc-linux-gnu",
+                "version": "Debian clang version 19.1.7 (3+b1)"
+            }
+        }
+    },
+    "rule": "type_field_offset_changed",
+    "schema": 1,
+    "unit": "bits"
+}
