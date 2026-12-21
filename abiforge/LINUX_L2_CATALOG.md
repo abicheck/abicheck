@@ -101,3 +101,27 @@ consumer. For the 18 additional public-header challenges,
 each side. These establish source-level behavior. They provide no evidence
 of failure of an existing executable. The audit measures paired controls on
 this corpus and does not estimate a production false-positive rate.
+
+### Negative control for an uninstantiated template
+
+A missing template key alone cannot establish removal. The
+`UNINSTANTIATED_TEMPLATE_REMOVED` trial starts with a public C++20 header
+containing `template<class T> int plus(T x){return x+1;}`. Keep the exported
+C anchor unchanged and compare two possible upgrades.
+
+| Upgrade to the public header | Client compiling `return plus(2)-3;` |
+| --- | --- |
+| Delete the template | GCC 14 rejects the call |
+| Replace it with `#include "impl/detail.hpp"` where that file defines `int plus(auto x){return x+1;}` | GCC 14 accepts the call |
+
+With a stripped provider compiled using `-std=c++20 -O2 -g0 -s`, CastXML
+0.8.0 with Clang enrichment exposed the same relevant evidence for both
+upgrades. There was no function or surface graph node for `plus`, and
+the template defaults and constraint maps agreed. A successful graph pass
+does not guarantee a complete inventory of public function templates.
+
+Use both upgrades when testing a removal rule. Require evidence that the
+two scans covered comparable public declarations, including transitively
+included headers and using-declarations. Until that evidence exists, keep
+the CastXML miss visible. This control is a separate manual experiment
+and adds no credit to the catalog.
