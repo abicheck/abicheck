@@ -218,3 +218,7 @@ and public uses of a changed enumerator. A missing client input is explicit.
 **7.14** — added `knowledge.predictions` (ADR-098 slice 4). For each witnessed `flag_delta` rule whose build-data option change was recorded in the comparison, under any disposition, the entry lists the recorded option changes and an outcome per predicted change kind: `confirmed`, `not_observed` or `unobservable_here` (with `missing`). `blind_spots` stays required and may now be empty when only predictions are reported. Report-only: verdict and exit code are unchanged. Additive optional key.
 
 **7.15** — added `knowledge.probable_causes` (ADR-098 cause attribution). For each match of a witnessed `finding_signature` rule's named shape over the findings the comparison recorded, under any disposition, the entry names the rule, the findings it explains (`kind`, `symbol`; anchor first), the consumer outcome its witness established, the remedy and `toolchain_scope`. The first shape is `glibcxx_dual_abi`: a `GLIBCXX_DUAL_ABI_CHANGED` finding together with the removed and added exports its flip re-mangled. Report-only: verdict and exit code are unchanged. Additive optional key.
+
+**7.16** — optional zero-based `parameter_index` on `param_renamed` and
+`param_pointer_level_changed`, including suppressed findings. Consumers of
+older reports should treat a missing index as unknown.

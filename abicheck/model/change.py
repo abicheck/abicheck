@@ -407,6 +407,7 @@ class Change:
     # DWARF field finding whose *type* has an AST-tier finding, regardless of
     # *which* field changed (Codex review). None for every other kind.
     field_name: str | None = field(default=None, kw_only=True)
+    parameter_index: int | None = field(default=None, kw_only=True)
     # G39 Phase 0: evidence tier(s) producing this finding, same shape as
     # contract_evidence_refs. Same field(kw_only=True)-appended-last
     # convention as symbol_binding above (Change is public API).
