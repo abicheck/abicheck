@@ -219,6 +219,15 @@ def test_a_library_pair_is_built_once_for_every_consumer_set(
     olds = {id(old_cache.get(C_SEED, c)) for c in configs}
     news = {id(new_cache.get(op, C_SEED, c)) for c in configs}
     assert len(olds) == len(news) == 1
+    for driver in ("cc", "cxx"):
+        cfg = configs[0]
+        changed = replace(
+            cfg, producer=replace(cfg.producer, **{driver: "/other/driver"})
+        )
+        with pytest.raises(harness.BuildInputConflict):
+            old_cache.get(C_SEED, changed)
+        with pytest.raises(harness.BuildInputConflict):
+            new_cache.get(op, C_SEED, changed)
     assert builds == [("old", "c17-gcc13-O0-headers"), ("new", "c17-gcc13-O0-headers")]
 
 

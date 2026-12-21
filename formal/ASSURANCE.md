@@ -132,8 +132,9 @@ that copy.
 New collections write `collection.json` with compiler and checker identities,
 actual build arguments, Python distribution versions, revision, Python
 source digest and flat artifact inventory. The manifest is bound to each
-case. Pass `--collection` with the fragment directory to check the raw
-artifacts offline. Omit it for semantic replay without original files.
+case. Use `--replay --collection DIR` to check the raw artifacts offline.
+Single-case replay (`--case`) checks the indexed certificate only and rejects
+`--collection`. Omit the directory for semantic replay without original files.
 Paths and installed package names are included. Review before sharing.
 The manifest records direct inputs and does not attest the host, compiler
 internals, transitive system headers or the truthfulness of collection.

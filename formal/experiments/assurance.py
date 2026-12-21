@@ -355,6 +355,8 @@ def main() -> None:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--collection", type=Path)
     args = parser.parse_args()
+    if args.collection is not None and not args.replay:
+        parser.error("--collection requires --replay")
     if args.replay:
         if not args.index or not args.fragment:
             parser.error("supply a trusted --index and expected --fragment")
@@ -368,7 +370,7 @@ def main() -> None:
                 args.collection,
             )
         )
-    elif args.case:
+    elif args.case is not None:
         if not args.index:
             parser.error("supply a trusted --index")
         print(

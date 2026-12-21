@@ -507,6 +507,8 @@ def bind_edit(op: EditOp, seed: Seed, config: Config) -> EditOp:
 class _BuildInputs:
     seed: Seed
     config: Config
+    # Toolchain equality deliberately ignores the concrete driver paths.
+    drivers: tuple[str, str]
     overrides: dict[str, RoleText] | None = None
 
 
@@ -525,7 +527,9 @@ class BaselineCache:
         cfg = _as_config(seed, config)
         key = (seed.name, cfg.build_id)
         inputs = _BuildInputs(
-            replace(seed, roles=dict(seed.roles)), replace(cfg, consumers=())
+            replace(seed, roles=dict(seed.roles)),
+            replace(cfg, consumers=()),
+            (cfg.producer.cc, cfg.producer.cxx),
         )
         if key not in self._cache:
             self._cache[key] = (
@@ -555,6 +559,7 @@ class NewBuildCache:
                 flags=bound.new_flags(config.flags),
                 consumers=(),
             ),
+            (config.producer.cc, config.producer.cxx),
             bound.edit(seed.roles),
         )
         if key not in self._cache:

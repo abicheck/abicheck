@@ -20,6 +20,29 @@ from formal.experiments import assurance, certificates, layout_fragment, native_
 CFG = default_config("c", Toolchain("gcc", 14, "gcc", "g++"))
 
 
+def test_single_case_cannot_ignore_raw_collection(monkeypatch, capsys):
+    import sys
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "assurance",
+            "bundle",
+            "--case",
+            "E13/0/both",
+            "--index",
+            "index.json",
+            "--collection",
+            "missing",
+        ],
+    )
+    with pytest.raises(SystemExit) as error:
+        assurance.main()
+    assert error.value.code == 2
+    assert "--collection requires --replay" in capsys.readouterr().err
+
+
 def test_closed_scope():
     required = frozenset(("a", "b"))
     a = Obligation("a", "verified", True)
@@ -266,6 +289,9 @@ def test_cell_assurance(tmp_path: Path):
 
     remove = next(o for o in OPERATORS if o.name == "struct_remove_trailing_field")
     collision = replace(remove, name=op.name)
+    other = CellContext.at(tmp_path, execute=False, assurance_record="rec")
+    assert other.root != ctx.root
+    assert run_cell(collision, seed, CFG, other).status == "ran"
     for _ in range(2):
         rejected = run_cell(collision, seed, CFG, ctx)
         assert rejected.status == "invalid"

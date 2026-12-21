@@ -21,6 +21,7 @@ that reproduces the same class and problems, until no axis can move.
 
 from __future__ import annotations
 
+import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -86,6 +87,9 @@ class CellContext:
         diagnose_surface: bool = False,
         assurance_record: str | None = None,
     ) -> CellContext:
+        """Keep each context's artifacts intact for the caller's work directory lifetime."""
+        root.mkdir(parents=True, exist_ok=True)
+        root = Path(tempfile.mkdtemp(prefix="cell-", dir=root))
         return cls(
             root=root,
             cache=BaselineCache(root / "old"),
