@@ -8,6 +8,15 @@ on:
       - 'formal/**'
       - 'scripts/check_record_assurance.py'
       - 'tests/test_compatibility_assurance.py'
+      - '.github/actions/install-system-deps/action.yml'
+      - '.github/actions/setup-castxml/action.yml'
+      - 'action/install-castxml.sh'
+      - 'pyproject.toml'
+      - 'tests/test_campaign_identity.py'
+      - 'tests/test_offset_search.py'
+      - 'tests/test_native_edit_pairs.py'
+      - 'tests/test_aggregate_boundary.py'
+      - 'tests/test_offset_certificate.py'
   schedule:
     - cron: '21 3 * * *'
   workflow_dispatch:

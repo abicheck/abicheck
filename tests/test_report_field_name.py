@@ -65,3 +65,20 @@ def test_finding_without_a_member_omits_the_key(kind: ChangeKind) -> None:
     c = Change(kind=kind, symbol="s1", description="d")
     assert "field_name" not in change_to_dict(c)
     assert "field_name" not in suppressed_change_entry(c)
+
+
+@pytest.mark.parametrize(
+    "kind", [ChangeKind.PARAM_RENAMED, ChangeKind.PARAM_POINTER_LEVEL_CHANGED]
+)
+@pytest.mark.parametrize("index", [0, 2, None])
+def test_parameter_position_survives_suppression(
+    kind: ChangeKind, index: int | None
+) -> None:
+    finding = Change(kind=kind, symbol="f", description="d", parameter_index=index)
+    report = change_to_dict(finding)
+    validate_instance(report, _change_schema())
+    for entry in (report, suppressed_change_entry(finding)):
+        if index is None:
+            assert "parameter_index" not in entry
+        else:
+            assert entry["parameter_index"] == index

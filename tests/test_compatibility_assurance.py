@@ -53,6 +53,18 @@ def test_registry_contracts():
     assert checked >= 440
 
 
+@pytest.mark.parametrize("extra", ["build_data", "sources"])
+def test_evidence_edit_drops_header_dependent_inputs(extra):
+    seed = next(s for s in SEEDS if s.name == "cxx_more")
+    op = next(o for o in OPERATORS if o.name == "new_side_dumped_without_headers")
+    config = default_config(seed.lang, CFG.producer).with_(**{extra: True})
+    result = compose_edits(seed, config, op)
+    assert result.steps[0].evidence_changed
+    assert result.config.evidence == "dwarf"
+    assert not result.config.build_data and not result.config.sources
+    assert getattr(config, extra)
+
+
 def test_compose_checks_intermediate_preconditions():
     seed = next(s for s in SEEDS if s.name == "c_core")
     x, y = list(seed.roles)[:2]

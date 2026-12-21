@@ -1,5 +1,8 @@
+#!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Recheck public field starts. Exit 2 on incomplete or contradictory evidence."""
+
+from __future__ import annotations
 
 import argparse
 import json

@@ -36,7 +36,8 @@ def _step(op: EditOp, seed: Seed, config: Config) -> tuple[Seed, Config, EditCon
     changed = {k for k, v in patch.items() if before.get(k) != v}
     allowed = set(op.roles)
     flags = op.new_flags(config.flags)
-    evidence = op.new_evidence or config.evidence
+    new_config = op.new_side_config(config)
+    evidence = new_config.evidence
     rebuilt = flags != config.flags
     problems = []
     if not patch.keys() <= allowed:
@@ -58,7 +59,7 @@ def _step(op: EditOp, seed: Seed, config: Config) -> tuple[Seed, Config, EditCon
     )
     return (
         replace(seed, roles=before | patch),
-        replace(config, flags=flags, evidence=evidence),
+        replace(new_config, flags=flags),
         contract,
     )
 

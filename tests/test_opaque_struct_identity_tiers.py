@@ -554,12 +554,15 @@ class TestDowngradeOpaqueStructChangesNeverFabricatesAnAddition:
             ChangeKind.TYPE_FIELD_ADDED,
             symbol="Handle",
             entity_id=_STABLE_ID,
+            field_name="b",
             old_value="a",
             new_value="b",
         )
         out, filtered = _downgrade_opaque_struct_changes([change], old, new)
         assert not filtered
         assert out[0].kind == ChangeKind.TYPE_FIELD_ADDED_COMPATIBLE
+        assert out[0].field_name == "b"
+        assert out[0].entity_id == _STABLE_ID
 
 
 # -- Primitive-level property tests: OpaqueTypeIndex.build ------------------

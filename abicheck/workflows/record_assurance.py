@@ -16,7 +16,7 @@ from abicheck.model.snapshot import AbiSnapshot
 from abicheck.policy.assurance_scope import Obligation, conclude
 from abicheck.policy.offset_verifier import LayoutEvidence, OffsetClaim, verify_offsets
 from abicheck.workflows.compare_policy import compare_snapshots
-from abicheck.workflows.ownership_request import classify_extracted
+from abicheck.workflows.snapshot_factory import finish_ownership
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,7 @@ def _acquire_record_evidence(
         lang="c",
         header_backend="castxml",
     )
-    classify_extracted(snap, None, [header], [])
+    snap = finish_ownership(snap, None, [header], [])
     elf = snap.elf
     if not elf or elf.machine != "EM_X86_64" or elf.elf_class != 64:
         raise EvidenceGap("unsupported ELF profile")
@@ -71,7 +71,7 @@ def _acquire_record_evidence(
         public_headers=[header],
         public_header_dirs=[],
     )
-    classify_extracted(ast, None, [header], [])
+    ast = finish_ownership(ast, None, [header], [])
     records = [r for r in ast.declarations.types if r.name == record]
     if len(records) != 1 or records[0].kind != "struct" or records[0].is_opaque:
         raise EvidenceGap("missing, ambiguous or incomplete public struct")
