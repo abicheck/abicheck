@@ -19,6 +19,7 @@ from formal.experiments import (
     member_fragment as members,
     native_evidence as native,
     offset_campaign as offsets,
+    projection,
     provenance,
     record_edit_fragment as edit,
     ret_fragment as returns,
@@ -198,6 +199,8 @@ def issue(
 
 def recheck(record: Data) -> Data:
     fragment, idx, lane = record["id"].split("/")
+    if fragment in projection.TABLES:
+        projection.verify(record)
     reconstructed = issue(
         fragment, int(idx), lane, record["profile"], **record["evidence"]
     )
