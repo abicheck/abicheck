@@ -38,7 +38,7 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -e ".[dev]"
       - name: Check contracts, tamper controls and native samples
-        run: python -m pytest -q -o addopts='' tests/test_compatibility_assurance.py tests/test_campaign_identity.py tests/test_offset_search.py tests/test_offset_certificate.py
+        run: python -m pytest -q -o addopts='' tests/test_compatibility_assurance.py tests/test_campaign_identity.py tests/test_offset_search.py tests/test_native_edit_pairs.py tests/test_offset_certificate.py
       - name: Collect and replay all certificates
         if: github.event_name != 'pull_request'
         shell: bash
@@ -47,6 +47,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           work="$RUNNER_TEMP/assurance"
           mkdir -p "$work"
+          python -m formal.experiments.edit_pairs "$work/ordered" --cc "$CC_NAME"
           for f in E12 E13 E14 E14b E15; do
             python -m formal.experiments.native_evidence "$work/$f" "$f" --cc "$CC_NAME"
             python -m formal.experiments.assurance "$work/bundles/$f" --native "$work/$f"

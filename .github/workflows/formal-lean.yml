@@ -141,6 +141,8 @@ jobs:
       - name: Regenerate language scenario observations
         working-directory: formal/lean
         run: |
+          lake env lean --run ExportEditPairs.lean > "$RUNNER_TEMP/edit_pairs.csv"
+          diff -u edit_pairs.csv "$RUNNER_TEMP/edit_pairs.csv"
           lake env lean --run CompatibilityBasisExport.lean > "$RUNNER_TEMP/array_address_basis.csv"
           diff -u ../fixtures/array_address_basis.csv "$RUNNER_TEMP/array_address_basis.csv"
           lake env lean --run ConfigurationBasisExport.lean > "$RUNNER_TEMP/configuration_basis.csv"
