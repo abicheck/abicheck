@@ -560,11 +560,14 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "dump, and a scoped request may skip only what scoping with its "
             "own header roots drops afterwards. Both hybrid entry points "
             "(`service.run_dump` and `dumper.dump`) therefore parse both legs "
-            "unscoped and scope the merged result once."
+            "unscoped and scope the merged result once. ABIForge passes the "
+            "same public roots as the CLI before scoping so that losing an "
+            "export cannot erase a directly referenced dependency type."
         ),
         fixed_by=(1258, 1505),
         seed_tests=(
             "tests/test_dump_extraction_scope.py",
+            "tests/test_abiforge_public_dump_scope.py",
             "tests/test_dependency_exclusion_scope.py",
             "tests/test_family_f2_route_parity.py",
         ),
@@ -572,7 +575,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
         axes={
             "outer_scope": ("none", "scoped", "full"),
             "inner_scope": ("scoped", "full"),
-            "header_backend": ("hybrid",),
+            "header_backend": ("hybrid", "castxml", "clang"),
         },
     ),
     BugClass(
