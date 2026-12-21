@@ -9,6 +9,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from abiforge.model.client_controls import summary
 from abiforge.model.l2_checklist import targets
 from abiforge.model.upgrade_clients import coverage
 from abiforge.model.upgrade_inventory import PROBES
@@ -110,6 +111,9 @@ def collect(directory: Path, backend: str) -> dict[str, Any]:
         raise ValueError("incomplete or failed checklist")
     if checklist["experiments"].keys() != {v["case"] for v in diagnostics.values()}:
         raise ValueError("incomplete checklist experiments")
+    focused = summary(checklist["experiments"])
+    if focused != checklist["focused_clients"] or focused["failed"]:
+        raise ValueError("incorrect focused client summary")
     clients = coverage(checklist["experiments"])
     if clients != checklist["client_coverage"] or clients["combined"].get("failed"):
         raise ValueError("incorrect client summary")
@@ -140,6 +144,7 @@ def collect(directory: Path, backend: str) -> dict[str, Any]:
     validate(wheel)
     return {
         "backend": backend,
+        "focused_clients": focused,
         "diagnostics": dict(counts),
         "clients": clients,
         "inventory": {cc: row["counts"] for cc, row in drivers.items()},
