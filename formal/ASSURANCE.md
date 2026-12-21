@@ -79,7 +79,7 @@ python -m formal.experiments.native_evidence /tmp/native E13 --cc gcc
 python -m formal.experiments.assurance /tmp/E13 --native /tmp/native
 cp /tmp/E13/index.json /tmp/trusted.json
 python -m formal.experiments.assurance /tmp/E13 --index /tmp/trusted.json --case E13/0/both
-python -m formal.experiments.assurance /tmp/E13 --index /tmp/trusted.json --replay
+python -m formal.experiments.assurance /tmp/E13 --index /tmp/trusted.json --replay --fragment E13 --collection /tmp/native
 python -m formal.experiments.offset_campaign /tmp/offsets --cc gcc
 python -m formal.experiments.assurance /tmp/E10 --offset /tmp/offsets --fragment E10 --cc gcc
 ```
@@ -118,3 +118,22 @@ E14b records the detector's transport answer. New E15 collections use
 against the production call classifier, the old caller and the model.
 The older `execution` lane carries no detector evidence. A fixed label tests
 call transport in isolation. It cannot establish loader or source compatibility.
+
+### Collection identity and completeness
+
+Replay requires an independent expected fragment and compiler (GCC by
+default). It checks all ordinals, all three E16 lanes and a single producer
+profile. A prefix sample must declare its exact length with `--limit`.
+Old execution-only E15 cases support individual replay only. Full replay
+requires both observations. Keep the trusted index outside the writable
+bundle. The case index authenticates bytes only to the extent you trust
+that copy.
+
+New collections write `collection.json` with compiler and checker identities,
+actual build arguments, Python distribution versions, revision, Python
+source digest and flat artifact inventory. The manifest is bound to each
+case. Pass `--collection` with the fragment directory to check the raw
+artifacts offline. Omit it for semantic replay without original files.
+Paths and installed package names are included. Review before sharing.
+The manifest records direct inputs and does not attest the host, compiler
+internals, transitive system headers or the truthfulness of collection.

@@ -151,6 +151,19 @@ def test_native_certificates(tmp_path, fragment):
     out = tmp_path / fragment
     native_evidence.collect(out, fragment, "gcc", 8)
     records = list(assurance.native_cases(out))
+    bundle = tmp_path / "indexed"
+    certificates.store(bundle, records)
+    assert (
+        assurance.replay_campaign(
+            bundle, bundle / "index.json", fragment, "gcc", 8, out
+        )
+        == 8
+    )
+    (out / "evidence.json").write_text("{}")
+    with pytest.raises(ValueError, match="collection files changed"):
+        assurance.replay_campaign(
+            bundle, bundle / "index.json", fragment, "gcc", 8, out
+        )
     assert len(records) == 8
     for item in records:
         assert assurance.recheck(item) == item["result"]
