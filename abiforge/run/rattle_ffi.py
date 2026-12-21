@@ -10,7 +10,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from abiforge.run.source_twins import compare
+from abiforge.checkers import abicheck_cli
 
 _DECL = """#include <stdint.h>
 struct Pair { uint64_t FIELDS; };
@@ -111,14 +111,22 @@ int main(void) {
         ]
         if codes[name] != [12, 21]:
             raise ValueError(f"unexpected {name} forward/callback pair {codes[name]}")
-    report = compare(old, new, out, "pair")
+    check = abicheck_cli.run(
+        old[0], new[0], out, headers=([old[1]], [new[1]]), stem="pair"
+    )
+    if check.steps[0].exit != 4:
+        raise ValueError(f"expected a breaking ABI gate: {check.steps[0].stderr_tail}")
+    report = abicheck_cli.parse((out / check.reports["report"]).read_text())
     fields = sorted(
-        c["field_name"]
+        [c["symbol"], c["field_name"], c["old_value"], c["new_value"]]
         for c in report["changes"]
-        if c["kind"] == "type_field_offset_changed" and c["symbol"] == "Pair"
+        if c["kind"] == "type_field_offset_changed"
     )
     result = dict(
-        clients=codes, verdict=report["verdict"], exit=report["exit"], fields=fields
+        clients=codes,
+        verdict=report["verdict"],
+        exit=check.steps[0].exit,
+        fields=fields,
     )
     (out / "ffi.json").write_text(json.dumps(result, indent=2))
     return result
@@ -130,4 +138,7 @@ if __name__ == "__main__":
     parser.add_argument("--rattle", type=Path)
     args = parser.parse_args()
     result = run(args.out, args.rattle)
-    raise SystemExit(0 if result["exit"] == 4 and result["fields"] == ["a", "b"] else 1)
+    expected = [["Pair", "a", "0", "64"], ["Pair", "b", "64", "0"]]
+    raise SystemExit(
+        0 if result["verdict"] == "BREAKING" and result["fields"] == expected else 1
+    )

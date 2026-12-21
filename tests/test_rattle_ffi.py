@@ -36,4 +36,9 @@ def test_frozen_consumer(tmp_path, rattle):
     expected = {"c_control": [12, 21]}
     if rattle:
         expected["rattle"] = [12, 21]
-    assert row == dict(clients=expected, verdict="BREAKING", exit=4, fields=["a", "b"])
+    assert row == dict(
+        clients=expected,
+        verdict="BREAKING",
+        exit=4,
+        fields=[["Pair", "a", "0", "64"], ["Pair", "b", "64", "0"]],
+    )
