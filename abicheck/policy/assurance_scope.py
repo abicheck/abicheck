@@ -35,3 +35,40 @@ def conclude(required: frozenset[str], checks: tuple[Obligation, ...]) -> str:
     ):
         return "unknown"
     return "preserved"
+
+
+def field_scope(
+    record: str, targets: tuple[str, ...], checks: tuple[Obligation, ...]
+) -> dict[str, object]:
+    """Versioned scope for record checks. Never infer proof from native execution."""
+    comparable = len(targets) == 2 and targets[0] == targets[1] and bool(targets[0])
+    return {
+        "schema": 1,
+        "claim": "old_public_field_starts",
+        "unit": "bits",
+        "record": record,
+        "target": targets[0] if comparable else None,
+        "observations": [
+            {"side": side, "target": target, "source": source, "status": "observed"}
+            for side, target in zip(("old", "new"), targets, strict=False)
+            for source in ("header_layout", "dwarf_layout")
+        ],
+        "fields": [
+            {"field": item.name, "status": item.status, "preserved": item.preserved}
+            for item in checks
+            if comparable
+        ],
+        "assumed": [
+            "stable_c_field_names",
+            "header_matches_binary",
+            "same_transitive_build_context",
+            "sysv_lp64",
+        ],
+        "unverified": [
+            "transitive_header_identity",
+            "compiler_provenance",
+            "calling_convention",
+            "field_types",
+            "whole_library_compatibility",
+        ],
+    }

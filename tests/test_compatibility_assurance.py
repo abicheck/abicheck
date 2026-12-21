@@ -238,6 +238,10 @@ def test_record_workflow(tmp_path: Path):
     result = recheck(*old, *moved, "rec")
     assert result["assurance"] == "broken", result
     assert result["claims"][0]["field"] == "b"
+    assert result["trust"]["target"] == result["old"]["target"]
+    assert {"field": "b", "status": "verified", "preserved": False} in result["trust"][
+        "fields"
+    ]
     assert recheck(*old, *same, "rec")["assurance"] == "preserved"
     assert recheck(*old, moved[0], same[1], "rec")["assurance"] == "conflict"
     assert recheck(*old, *same, "absent")["assurance"] == "unknown"
