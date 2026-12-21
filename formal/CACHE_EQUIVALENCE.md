@@ -1,0 +1,14 @@
+# Cached extraction challenge
+
+Run `python -m abiforge.run.cache_equivalence OUT` on Linux x86-64 with
+G++ and CastXML. The command requires a new directory. It changes the
+included declaration and library at the same paths. The top-level header
+stays unchanged. Each measurement runs in a separate process.
+
+The reference lane uses ABICHECK_REFERENCE_MODE. Compare its projected
+identity, fields, exported function names and layout profile with the
+ordinary cold, warm, incrementally updated and concurrent snapshots.
+Compare both pairs using the CLI and require the same findings and ABI
+gate, including the moved value field. Full snapshots, logs and reports
+remain available in OUT. The check establishes agreement for these inputs.
+It does not measure hit rates or prove cache invalidation for other profiles.
