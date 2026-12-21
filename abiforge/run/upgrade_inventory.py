@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from abiforge.model.compiler_inventory import OptionInventory, option_inventory
+from abiforge.model.option_mechanisms import classify
 from abiforge.model.upgrade_inventory import PROBES, Probe, effect
 from abiforge.run.compiler_option_coverage import _HISTORICAL, _historical_observations
 from abiforge.run.compiler_option_interactions import dynamic_symbols
@@ -133,6 +134,7 @@ def _inventory(
         r["spelling"] for r in archive["observations"] if r["evidence"] != "unsupported"
     }
     measured = options.keys() & (fresh | archived)
+    mechanisms = classify(options, measured)
     return {
         "compiler": identity["compiler"],
         "target": identity["target"],
@@ -142,8 +144,12 @@ def _inventory(
             "archive_measured_spellings": len(options.keys() & archived),
             "measured_spellings_union": len(measured),
             "unmeasured_spellings": len(options) - len(measured),
+            "candidate_spellings": mechanisms["basis"].get("candidate", 0),
+            "pending_candidates": len(mechanisms["pending_candidates"]),
+            "unclassified_spellings": mechanisms["basis"].get("unknown", 0),
             "probe_results": dict(Counter(r["result"] for r in rows.values())),
         },
+        "mechanisms": mechanisms,
         "elf_probes": rows,
         "single_factors_archive": archive,
         "measured_spellings": sorted(measured),
@@ -151,17 +157,18 @@ def _inventory(
     }
 
 
-def replay(work: Path) -> dict[str, Any]:
+def replay(work: Path, *, backend: str | None = None) -> dict[str, Any]:
     work = work.resolve()
     work.mkdir(parents=True, exist_ok=True)
     (work / "exports.map").write_text("{ global: keep; local: *; };\n")
     machine = machine_replay(work / "machine", compact=True)
-    return {
+    report: dict[str, Any] = {
         "scope": {
             "spellings": "Current driver help. Measured means at least one value in these campaigns only.",
             "elf_probes": "One dynamic symbol per stripped library. No client or checker verdict.",
             "single_factors_archive": "Historical C++ observations with matching banner and target. Headers use build flags.",
             "gcc_calling_convention": "Frozen C17 caller and checker on stripped ELF alone and with compile commands.",
+            "mechanisms": "Review hypotheses per help spelling. Value measurements do not prove interactions or safety.",
             "strict_linux_l2": "unmeasured",
         },
         "common_elf_flags": _COMMON,
@@ -171,16 +178,31 @@ def replay(work: Path) -> dict[str, Any]:
             for cc in ("g++", "clang++")
         },
     }
+    if backend is not None:
+        from abiforge.run.option_replay import replay as replay_l2
+
+        report["l2"] = replay_l2(work / "l2", backend)
+        report["scope"]["strict_linux_l2"] = (
+            "enum-packing, dual-visibility, private-string"
+        )
+    return report
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--backend",
+        choices=("castxml", "clang"),
+        help="Add stripped L2 interaction checks with frozen C and C++ clients",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
-        report = replay(Path(temp))
+        report = replay(Path(temp), backend=args.backend)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    if "l2" in report:
+        print(args.backend, report["l2"]["counts"])
     print(
         json.dumps(
             {cc: row["counts"] for cc, row in report["drivers"].items()}, indent=2

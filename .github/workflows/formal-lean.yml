@@ -1199,7 +1199,7 @@ jobs:
           BACKEND: ${{ matrix.backend }}
           PYTHONHASHSEED: "0"
         run: |
-          python -m abiforge.run.upgrade_inventory "$RUNNER_TEMP/inventory.json"
+          python -m abiforge.run.upgrade_inventory "$RUNNER_TEMP/inventory.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_flags "$RUNNER_TEMP/flags.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_product "$RUNNER_TEMP/product" --backend "$BACKEND" --foreign fortran --foreign go --foreign rust
           python -m abiforge.run.upgrade_wheel "$RUNNER_TEMP/wheel.json" --backend "$BACKEND"

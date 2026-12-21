@@ -89,6 +89,10 @@ def test_help_is_not_proof(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     assert result["measured_spellings"] == ["-D"]
     assert result["unmeasured_spellings"] == ["-flto", "-mabi=quadword-atomics"]
     assert result["counts"]["fresh_measured_spellings"] == 1
+    assert result["counts"]["candidate_spellings"] == 2
+    assert result["counts"]["pending_candidates"] == 1
+    assert result["mechanisms"]["pending_candidates"] == ["-flto"]
+    assert result["mechanisms"]["rows"].keys() == options.keys()
     with pytest.raises(ValueError, match="does not match"):
         inventory._inventory("clang++", tmp_path, {"compiler": "other"})
 
@@ -116,6 +120,11 @@ def test_native_inventory_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
             == counts["advertised_spellings"]
         )
         assert counts["unmeasured_spellings"] > 0
+        routes = driver["mechanisms"]
+        assert sum(routes["basis"].values()) == counts["advertised_spellings"]
+        assert {s for s, row in routes["rows"].items() if row["value_measured"]} == set(
+            driver["measured_spellings"]
+        )
         rows = driver["elf_probes"]
         for key, sizes in {
             "packing": (16, 10),
