@@ -665,6 +665,105 @@ metadata-only or wrong-device run must leave execution open. Treat
 AdaptiveCpp and CUDA as independent profiles until their respective
 observations have been related to the same operation.
 
+### Linux upgrades with frozen clients and build options
+
+Use `upgrade-summary.json` from each Linux L2 checklist job to decide which
+experiment to inspect. Its sections measure different populations. A score
+across sections would count the same break more than once.
+
+| Question | Receipt | Unit |
+|---|---|---|
+| Did the old consumer demonstrably fail? | `checklist.json` → `client_coverage` | Distinct library pairs, including a separate ELF-only category |
+| Which switches merit a client? | `inventory.json` | Compiler help spellings and individual ELF probes |
+| Did the checker detect a broken layout under this evidence? | `flags.json` | Replacements of a single baseline per producer |
+| Does the old Python extension still work? | `wheel.json` | Four library upgrades per frozen wheel |
+| Which named exports matter to clients? | `product/receipt.json` | Recorded installations, projected withdrawals and fresh C ABI runs, separately |
+
+**Clients.** The 99 diagnostics share 88 experiments. Preserve the generic
+consumer and run targeted clients on a frozen set of 24 pairs, regardless
+of the current diagnosis. Eight lost C++ imports and one changed bit-field
+read break old executables. Ten source clients require recompilation checks,
+including registration through function pointers and explicitly typed
+C++ results. Five pairs demonstrate layout changes only. The combined
+view counts the strongest observation per pair. It includes the import
+whose diagnosis needs the dependency closure. A passing call exercises
+one use and cannot establish compatibility for every consumer.
+
+**Options.** Each of GCC and Clang gets 17 C++17 probes. These include
+libstdc++ ABI macros, architecture-dependent declarations, RTTI, visibility
+and linker export controls. Rejected builds remain visible, including a
+throw with exceptions disabled and unavailable LTO plugins. A spelling
+counts once if a value was measured, even when several macros use the same
+switch. The historical join requires matching compiler identity and target.
+Neither an advertised spelling nor an ELF delta grants checker credit.
+The separate C17 calling-convention experiment measures the register result.
+
+**Packet.** Hold the client and baseline fixed. Cross optimization
+(`-O2`, `-O0`), packing (default, 1, 2, 4), short enums and short wchar
+under each producer. Both optimization modes use stripped providers and
+`-g0`. These are the full Linux x86-64 replay counts per frontend on
+GCC 14 and Clang 19, with risk kept separate from definite verdicts.
+
+| Evidence | True breaks | Missed breaks | Clean controls | False breaks | Risk |
+|---|---:|---:|---:|---:|---:|
+| L0, binary | 48 | 8 | 8 | 0 | 0 |
+| L2, binary and public header | 48 | 8 | 8 | 0 | 0 |
+| L2 with exact header options | 56 | 0 | 8 | 0 | 0 |
+| L3 with compilation database | 56 | 0 | 4 | 0 | 4 |
+
+The eight L2 misses share a mechanism. With short wchar the tail moves
+from byte 12 to 10 in a 24-byte packet. For every such replacement, a
+compatible producer with different permitted payload data yields identical
+ELF and header bytes. Both produce a zero for the old client's last read.
+Clients compiled to match each provider read 119 and 0 respectively.
+A deterministic decision on these inputs cannot separate them without
+an additional fact. The compatible twins are extra controls outside the
+64-row denominator. Explicit options describe the header environment.
+The L3 run separately ingests the producer compilation database.
+
+**Minimum.** `formal/lean/AbiLean/UpgradeFlags.lean` proves that 11
+representatives per producer are necessary and sufficient for these 32
+layout profiles, including all faults local to a layout. The Python check
+recomputes every layout and validates the CSV before building. For a fixed
+producer and frontend the full replay compares the frozen output and
+checker observations within each class. Retaining mutant detection requires
+stability of both the checker and the mutant. An optimization-specific
+fault is a counterexample. L3 can report a packing switch even at identical
+layout, so the reduction loses evidence there. Use `--reduced` only for a
+quick sample. It leaves transfer unknown. CI runs the full grid.
+
+**Product scope.** A real NumPy C extension is built into one wheel and
+reloaded in fresh Python processes. It exercises a lost import, a same-size
+field reorder, an optimization change and a visibility-preserving wrapper.
+The checker receives only the replaced C library and header. The NumPy
+version stays fixed. Go, Fortran and Rust providers expose C interfaces to
+frozen C clients, each with a break and a private-layout control.
+
+The oneDAL ledger checks committed evidence from three releases, including
+12 CPU and 18 SYCL OpenCL CPU replays. It keeps 3,521 baseline CPU obligations
+separate from client load success after a SONAME change. The fresh Linux
+tests project six CPU and four DPC++ symbol withdrawals into small providers
+and check which clients stop loading. They exercise binding only. Repeating
+SDK execution or measuring GPU behavior requires a separate installation.
+
+Run from the repository root with the checklist dependencies, Go, Rust,
+cbindgen, gfortran and Python development headers. Install `build`,
+`setuptools>=70`, `wheel` and `numpy>=2,<3` in the wheel interpreter.
+The wheel command also accepts a separate interpreter via `--python`.
+
+```bash
+set -e
+for backend in castxml clang; do
+  out=$(mktemp -d)
+  python -m abiforge.run.l2_checklist "$out/checklist.json" --backend "$backend"
+  python -m abiforge.run.upgrade_inventory "$out/inventory.json"
+  python -m abiforge.run.upgrade_flags "$out/flags.json" --backend "$backend"
+  python -m abiforge.run.upgrade_product "$out/product" --backend "$backend" --foreign go --foreign rust --foreign fortran
+  python -m abiforge.run.upgrade_wheel "$out/wheel.json" --backend "$backend"
+  python -m abiforge.run.upgrade_summary "$out" --backend "$backend"
+done
+```
+
 ## Work queue and ownership
 
 Each ID is a separate branch brief. Use `feat/abiforge-<id>` with a lower-case
