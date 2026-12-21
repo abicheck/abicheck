@@ -170,3 +170,29 @@ observes bytes at both original addresses of b after either provider writes
 its markers in ample allocated storage. A matching byte alone cannot prove
 an unchanged address. The offset verifier independently checks the typed
 findings for a and b. The model excludes unions, bitfields and virtual bases.
+
+### Register rollback at the SysV boundary
+
+Run `python -m abiforge.run.aggregate_boundary /tmp/boundary --cc clang --opt 2`
+on Linux x86-64. Each run covers 18 pairs with 4, 5 or 6 leading INTEGER
+arguments, with and without a hidden structure-result address. The payload
+is a pointer and count, or a double and count after zero or eight SSE
+arguments. The last integer is a sentinel. The new function groups the
+payload into an aligned 16-byte struct. SysV allocates the whole struct
+on the stack when either required register bank is exhausted and leaves
+unused registers available to later arguments.
+
+One client object passes actual function addresses to assembly wrappers.
+They call indirectly with a distinct address into the same byte pool in
+each register and stack slot. The callee copies bits without dereferencing
+the marker or doing floating arithmetic. A separate buffer receives the
+hidden result. This observes the callee's slot selection, independently of
+C calls through incompatible prototypes. Clang additionally checks LLVM
+`byval` and `sret` lowering. GCC uses native observations only.
+
+The model predicts different slots for 8 of 18 pairs. The CLI must detect
+a changed parameter list for **all** 18. Neither equality of marker triples
+nor successful symbol resolution proves call or source compatibility.
+These tests exclude variadics, nontrivial C++ objects, unaligned aggregates,
+other architectures and other calling conventions. The model is executable
+and empirically checked, without a formal proof of the platform ABI.
