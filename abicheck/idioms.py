@@ -696,7 +696,11 @@ def _detect_non_virtual_dtor(
     ``resolved_fact_value`` read for the same reason.
     """
     found: list[AntiPattern] = []
-    operator_types = castxml_operator_polymorphic_types(graph.snapshot)
+    operator_types = (
+        castxml_operator_polymorphic_types(graph.snapshot)
+        if graph.snapshot.ast_producer == "castxml"
+        else frozenset()
+    )
     for rec in graph.snapshot.declarations.types:
         vtable = resolved_fact_value(rec.vtable_fact, [])
         # A legacy empty CastXML sequence still recorded destructors.

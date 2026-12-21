@@ -502,7 +502,11 @@ def _diff_layout_descriptor(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # (never the bare-name alias — see TypeMap's own docstring), so this
     # loop can't double-process a type the way iterating a raw dict with a
     # bare-name alias mixed in would.
-    old_operator_types = castxml_operator_polymorphic_types(old)
+    old_operator_types = (
+        castxml_operator_polymorphic_types(old)
+        if old.ast_producer == "castxml"
+        else frozenset()
+    )
     pairs = TypeMapPair(old=old_idx, new=new_idx)
     for _key, new_rec in new_idx.items():
         old_rec = pairs.counterpart(Side.NEW, new_rec)

@@ -170,6 +170,7 @@ from ..model import (
     ScopeOrigin,
     resolved_fact_value,
 )
+from ..model.comparison_memo import comparison_memoized
 from ..model.mangled_name import itanium_operator_scope
 from .declined_comparisons import record_declined
 from .type_map_pair import TypeMap, type_map_key
@@ -265,15 +266,22 @@ def _owned_virtual_signatures(
     }
 
 
-def castxml_operator_polymorphic_types(snapshot: AbiSnapshot) -> set[str]:
+def castxml_operator_polymorphic_types(snapshot: AbiSnapshot) -> frozenset[str]:
+    """Share the legacy operator index across layout and idiom checks."""
+    return comparison_memoized(
+        "castxml_operator_polymorphic_types",
+        snapshot,
+        lambda: frozenset(_operator_owners(snapshot)),
+    )
+
+
+def _operator_owners(snapshot: AbiSnapshot) -> set[str]:
     """Public virtual declarations prove polymorphism independently of order.
 
     CastXML used to record an empty sequence on interfaces with only
     virtual operators. Trust the exact owner of a mangled operator but
     never match just a leaf across namespaces.
     """
-    if snapshot.ast_producer != "castxml":
-        return set()
     owners = set()
     for fn in snapshot.declarations.functions:
         if fn.is_virtual and fn.origin == ScopeOrigin.PUBLIC_HEADER:

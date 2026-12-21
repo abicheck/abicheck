@@ -371,10 +371,20 @@ def _diff_vtable_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     new_types = _type_map(new)
     # Older CastXML could leave only the method-level polymorphism witness.
     old_memo: dict[str, bool | None] = dict.fromkeys(
-        castxml_operator_polymorphic_types(old), True
+        (
+            castxml_operator_polymorphic_types(old)
+            if old.ast_producer == "castxml"
+            else frozenset()
+        ),
+        True,
     )
     new_memo: dict[str, bool | None] = dict.fromkeys(
-        castxml_operator_polymorphic_types(new), True
+        (
+            castxml_operator_polymorphic_types(new)
+            if new.ast_producer == "castxml"
+            else frozenset()
+        ),
+        True,
     )
     changes: list[Change] = []
     # Keep *all* types in the maps above so polymorphism/base lookups can resolve
