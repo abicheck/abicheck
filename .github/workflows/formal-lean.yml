@@ -151,6 +151,8 @@ jobs:
           diff -u ../fixtures/family_reduction.csv "$RUNNER_TEMP/family_reduction.csv"
           lake env lean --run MixedTransportExport.lean > "$RUNNER_TEMP/mixed_transport.csv"
           diff -u ../fixtures/mixed_transport.csv "$RUNNER_TEMP/mixed_transport.csv"
+          lake env lean --run UpgradeFlagsExport.lean > "$RUNNER_TEMP/upgrade_flags.csv"
+          diff -u ../fixtures/upgrade_flags.csv "$RUNNER_TEMP/upgrade_flags.csv"
           lake env lean --run ConfigurationBasisExport.lean > "$RUNNER_TEMP/configuration_basis.csv"
           diff -u ../fixtures/configuration_basis.csv "$RUNNER_TEMP/configuration_basis.csv"
           lake env lean --run RecursiveLayoutExport.lean > "$RUNNER_TEMP/recursive_layout.csv"
@@ -1164,7 +1166,7 @@ jobs:
   linux-l2-checklist:
     name: Linux L2 diagnostic checklist (${{ matrix.backend }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -1175,11 +1177,11 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ clang binutils
+          packages: gcc g++ clang binutils gfortran rustc cbindgen golang-go
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
           python-version: "3.13"
-      - run: pip install -e .
+      - run: pip install -e . build 'setuptools>=70' wheel 'numpy>=2,<3'
       - name: Check Linux release diagnostics and compatible rebuilds
         env:
           BACKEND: ${{ matrix.backend }}
@@ -1190,6 +1192,16 @@ jobs:
           BACKEND: ${{ matrix.backend }}
           PYTHONHASHSEED: "0"
         run: python -m abiforge.run.l2_mechanisms "$RUNNER_TEMP/mechanisms.json" --backend "$BACKEND"
+      - name: Replay stripped builds, native providers and a frozen NumPy wheel
+        env:
+          BACKEND: ${{ matrix.backend }}
+          PYTHONHASHSEED: "0"
+        run: |
+          python -m abiforge.run.upgrade_inventory "$RUNNER_TEMP/inventory.json"
+          python -m abiforge.run.upgrade_flags "$RUNNER_TEMP/flags.json" --backend "$BACKEND"
+          python -m abiforge.run.upgrade_product "$RUNNER_TEMP/product" --backend "$BACKEND" --foreign fortran --foreign go --foreign rust
+          python -m abiforge.run.upgrade_wheel "$RUNNER_TEMP/wheel.json" --backend "$BACKEND"
+          python -m abiforge.run.upgrade_summary "$RUNNER_TEMP" --backend "$BACKEND"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() }}
         with:
@@ -1197,6 +1209,11 @@ jobs:
           path: |
             ${{ runner.temp }}/checklist.json
             ${{ runner.temp }}/mechanisms.json
+            ${{ runner.temp }}/inventory.json
+            ${{ runner.temp }}/flags.json
+            ${{ runner.temp }}/product/receipt.json
+            ${{ runner.temp }}/wheel.json
+            ${{ runner.temp }}/upgrade-summary.json
           if-no-files-found: error
 
   linux-coverage-map:
