@@ -153,3 +153,20 @@ one case against the current checker. The generated test constructs its
 inputs from the checked-in table. A passing isolated test means the failure
 did not recur in isolation. Keep the original batch for context-dependent
 discrepancies. This minimum ranges over the recorded E10 domain only.
+
+### Ordered record edits
+
+Run `python -m formal.experiments.edit_pairs /tmp/pairs --cc gcc` on Linux
+SysV LP64. The 20 rows consist of a control, four singles and every ordered
+pair except duplicate insertion. The abiforge operators swap the first two
+slots, toggle packing, widen or restore the first named field, and insert a
+byte after the first slot. The operator context uses C11 with no flag edits.
+
+[EditPairs.lean](lean/AbiLean/EditPairs.lean) computes aligned field starts
+and strides, proves swap cancellation and shows why comparing addresses at
+indices zero and one suffices for any affine array address. The compiler
+measures both old fields, alignment and sizeof. A single old client object
+observes bytes at both original addresses of b after either provider writes
+its markers in ample allocated storage. A matching byte alone cannot prove
+an unchanged address. The offset verifier independently checks the typed
+findings for a and b. The model excludes unions, bitfields and virtual bases.
