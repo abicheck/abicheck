@@ -133,6 +133,10 @@ New collections write `collection.json` with compiler and checker identities,
 actual build arguments, Python distribution versions, revision, Python
 source digest and flat artifact inventory. The manifest is bound to each
 case. Use `--replay --collection DIR` to check the raw artifacts offline.
+When supplied, the collection must reproduce each indexed observation, report,
+compiler profile and conclusion, even for a newly issued index. Records may
+be reordered. E13 requires a pair of measured values per new parameter,
+including inserted ones. This check trusts the collected inputs themselves.
 Single-case replay (`--case`) checks the indexed certificate only and rejects
 `--collection`. Omit the directory for semantic replay without original files.
 Paths and installed package names are included. Review before sharing.

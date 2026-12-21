@@ -248,9 +248,20 @@ def _write_sources(out: Path, rows: list[dict]) -> None:
 def observed_call(row: dict, line: str) -> bool:
     """Whether the new function received every surviving old argument intact."""
     old, new = _decls(row["old_body"]), _decls(row["new_body"])
+    # Even an insertion that is incompatible by construction must have a
+    # complete observation. Each parameter prints one integer and one double.
+    fields = line.split()
+    if len(fields) != 1 + 2 * len(new) or fields[0] != str(row["id"]):
+        raise ValueError("incomplete argument observation")
+    f = fields[1:]
+    try:
+        for integer, floating in zip(f[::2], f[1::2], strict=True):
+            int(integer)
+            float(floating)
+    except ValueError as exc:
+        raise ValueError("malformed argument observation") from exc
     if any(n == "ins" for n, _ in new):
         return False
-    f = line.split()[1:]
     for k, (name, ty) in enumerate(new):
         j = int(name[1:])
         old_ty = old[j][1]

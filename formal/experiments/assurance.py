@@ -118,7 +118,7 @@ def evaluate(fragment: str, idx: int, lane: str, target: str, evidence: Data) ->
                 all(c["symbol"] == f"f{idx}" for c in report), "foreign function"
             )
             if fragment == "E13":
-                offsets.require(int(probe.split()[0]) == idx, "argument identity")
+                offsets.require(isinstance(probe, str), "argument observation")
                 intact = funcs.observed_call(row, probe)
                 finding = funcs.observed_report(report)
             else:
@@ -273,7 +273,10 @@ def native_cases(path: Path) -> Iterator[Data]:
 
 def offset_cases(root: Path, fragment: str, cc: str) -> Iterator[Data]:
     offsets.verify_fragment(root, fragment, cc)
-    folder = root / fragment
+    yield from _offset_records(root / fragment, fragment, cc)
+
+
+def _offset_records(folder: Path, fragment: str, cc: str) -> Iterator[Data]:
     profile = offsets.read(folder / "profile.json")
     profile["artifacts_sha256"] = artifacts(folder)
     profile["collection_sha256"] = provenance.verify(folder, fragment, cc, None)
@@ -314,10 +317,23 @@ def replay_campaign(
     expected = {f"{fragment}/{i}/{lane}" for i in range(size) for lane in lanes}
     compiler = {"gcc": "g++", "clang": "clang++"}[cc] if fragment == "E15" else cc
     identity = None
-    manifest = (
-        provenance.verify(collection, fragment, compiler, limit) if collection else None
-    )
-    files = artifacts(collection) if collection else None
+    # An index authenticates the issuer's bytes. It cannot tell whether
+    # the issuer attached the right measurements to each case. Reconstruct
+    # them from the named collection, keeping only digests to allow reordering.
+    collected: dict[str, bytes] = {}
+    if collection is not None:
+        manifest = provenance.verify(collection, fragment, compiler, limit)
+        raw = (
+            _offset_records(collection, fragment, cc)
+            if fragment in ("E10", "E16")
+            else native_cases(collection)
+        )
+        for item in raw:
+            if item["profile"]["collection_sha256"] != manifest:
+                raise ValueError("unbound collection")
+            collected[item["id"]] = hashlib.sha256(certificates.encode(item)).digest()
+        if collected.keys() != expected:
+            raise ValueError("collection domain mismatch")
     for record in certificates.replay(bundle, index):
         key = record["id"]
         if key not in expected:
@@ -330,11 +346,10 @@ def replay_campaign(
             identity = profile
         if identity != profile:
             raise ValueError("mixed profiles")
-        if manifest and (
-            profile.get("collection_sha256") != manifest
-            or profile["artifacts_sha256"] != files
+        if collection is not None and (
+            hashlib.sha256(certificates.encode(record)).digest() != collected[key]
         ):
-            raise ValueError("unbound collection")
+            raise ValueError(f"certificate differs from collection: {key}")
         recheck(record)
     if expected:
         raise ValueError(f"missing {len(expected)} cases including {min(expected)}")
