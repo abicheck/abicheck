@@ -125,12 +125,8 @@ def _freeze(root: Path, python: str) -> dict[str, Any]:
     dynamic = subprocess.check_output(
         ["readelf", "-d", extension], text=True, timeout=10
     )
-    if (
-        "Shared library: [libpilot.so]" not in dynamic
-        or "(RPATH)" in dynamic
-        or "(RUNPATH)" in dynamic
-    ):
-        raise ValueError("wheel must resolve the replacement libpilot.so at load time")
+    if "Shared library: [libpilot.so]" not in dynamic:
+        raise ValueError("wheel must link dynamically against libpilot.so")
     sections = release_sections(
         subprocess.check_output(["readelf", "-SW", extension], text=True, timeout=10)
     )
@@ -142,13 +138,32 @@ def _freeze(root: Path, python: str) -> dict[str, Any]:
 
 
 def _replay(provider: Path, python: str) -> dict[str, Any]:
+    search = [str(provider.resolve())]
+    if inherited := os.environ.get("LD_LIBRARY_PATH"):
+        search.append(inherited)
     env = dict(
         os.environ,
-        LD_LIBRARY_PATH=str(provider),
+        LD_LIBRARY_PATH=os.pathsep.join(search),
+        LC_ALL="C",
         LD_BIND_NOW="1",
         OPENBLAS_NUM_THREADS="1",
     )
     env.pop("LD_PRELOAD", None)
+    # setup-python embeds the interpreter library directory in the wheel.
+    # Check the loader's selected dependency even for a failed import, when
+    # the extension is no longer mapped and /proc/self/maps cannot help.
+    (extension,) = provider.parent.glob("_frozen.*.so")
+    trace = subprocess.check_output(["ldd", extension], text=True, env=env, timeout=10)
+    paths = [
+        line.split(" => ", 1)[1].rsplit(" (", 1)[0]
+        for line in trace.splitlines()
+        if line.strip().startswith("libpilot.so => ")
+    ]
+    if (
+        len(paths) != 1
+        or Path(paths[0]).resolve() != (provider / "libpilot.so").resolve()
+    ):
+        raise ValueError(f"unexpected libpilot.so binding for {provider.name}: {paths}")
     payload = subprocess.check_output(
         [python, "-I", "-c", _REPLAY, str(provider.parent)],
         env=env,
