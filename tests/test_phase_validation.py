@@ -42,7 +42,14 @@ def test_phase_round_trip_and_missing_extraction():
 
 @pytest.mark.parametrize(
     "attribute",
-    ["field_name", "parameter_index", "old_value", "compatibility_decision"],
+    [
+        "field_name",
+        "parameter_index",
+        "old_value",
+        "compatibility_decision",
+        "gate_contribution",
+        "zero_gate",
+    ],
 )
 def test_phase_loss_at_report(monkeypatch, attribute):
     original = pv.to_json
@@ -50,7 +57,10 @@ def test_phase_loss_at_report(monkeypatch, attribute):
     def drop(result):
         data = json.loads(original(result))
         for row in data["changes"]:
-            row.pop(attribute, None)
+            if attribute == "zero_gate":
+                row["gate_contribution"] = 0
+            else:
+                row.pop(attribute, None)
         return json.dumps(data)
 
     monkeypatch.setattr(pv, "to_json", drop)
@@ -74,14 +84,21 @@ def test_lost_raw_finding(monkeypatch):
         )
 
 
-@pytest.mark.parametrize("stage", ["snapshot round trip", "policy"])
-def test_intermediate_values_cannot_disappear(stage, monkeypatch):
+@pytest.mark.parametrize(
+    ("stage", "remove_field"),
+    [("snapshot round trip", False), ("snapshot round trip", True), ("policy", False)],
+)
+def test_intermediate_values_cannot_disappear(stage, remove_field, monkeypatch):
     if stage == "snapshot round trip":
         restore = pv.snapshot_from_dict
 
         def misread(data):
             restored = restore(data)
-            restored.declarations.types[0].fields[1].offset_bits = 128
+            fields = restored.declarations.types[0].fields
+            if remove_field:
+                fields.pop(1)
+            else:
+                fields[1].offset_bits = 128
             return restored
 
         monkeypatch.setattr(pv, "snapshot_from_dict", misread)

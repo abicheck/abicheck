@@ -17,6 +17,7 @@ from typing import Any
 from abicheck.detector_registry import registry
 from abicheck.model import AbiSnapshot
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.policy.gate_contribution import gate_contribution_for_change
 from abicheck.report.diff_report import to_json
 from abicheck.serialization import load_snapshot, snapshot_from_dict, snapshot_to_dict
 from abicheck.workflows.compare_policy import compare_snapshots
@@ -126,8 +127,11 @@ def audit(
                     raise ValueError("value mismatch")
             except ValueError as exc:
                 raise ValueError(f"extraction: {side} {fact}") from exc
-            if _observe(restored, fact) != original:
-                raise ValueError(f"snapshot round trip: {side} {fact}")
+            try:
+                if _observe(restored, fact) != original:
+                    raise ValueError("value or identity mismatch")
+            except ValueError as exc:
+                raise ValueError(f"snapshot round trip: {side} {fact}") from exc
         copies.append(restored)
     registry.ensure_loaded()
     raw = _typed(registry.run_all(*copies)[0])
@@ -156,6 +160,16 @@ def audit(
 
     if Counter(map(identity, raw)) != Counter(map(identity, classified)):
         raise ValueError("policy: identity mismatch")
+    # Capture the default policy result before rendering can mutate or lose it.
+    gates = {
+        (
+            c.kind.value,
+            c.symbol,
+            c.field_name if c.kind.value == OFFSET else c.parameter_index,
+        ): gate_contribution_for_change(c, None)
+        for c in result.changes
+        if c.kind.value in (OFFSET, DEPTH)
+    }
     reported = [
         c
         for c in json.loads(to_json(result))["changes"]
@@ -164,6 +178,12 @@ def audit(
     _check("report", facts, reported)
     if len(reported) != len(raw):
         raise ValueError("report: unexpected finding")
+    for row in reported:
+        slot = "field_name" if row["kind"] == OFFSET else "parameter_index"
+        key = (row["kind"], row["symbol"], row[slot])
+        value = row.get("gate_contribution")
+        if type(value) is not int or value != gates[key] or value <= 0:
+            raise ValueError(f"report: gate contribution for {key}")
     return {
         "observations": len(facts),
         "detected": len(raw),

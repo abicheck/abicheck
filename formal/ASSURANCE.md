@@ -19,6 +19,10 @@ the bit offset of every old field. Exit 0 means a supported conclusion
 (`broken` or `preserved`), 2 means `unknown` or `conflict`. Extraction errors
 such as unreadable files fail the command. Keep using the normal release gate.
 
+The record checker returns the [trust object](RECORD_TRUST.md) even for an
+unknown result. An ABIForge cell that lacks symmetric C headers skips that
+checker and emits its own unknown result with a reason and no trust object.
+
 The [workflow](../abicheck/workflows/record_assurance.py) hashes each header
 and ELF before and after acquisition, checks the target, looks for a common
 exported C function exposing a pointer and requires a unique definition in

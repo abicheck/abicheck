@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+from __future__ import annotations
+
+import json
 import os
 import platform
 import shutil
@@ -14,7 +17,7 @@ def test_external_module(tmp_path):
     root.mkdir()
     (root / ".bazelversion").write_text("9.0.0")
     module(tmp_path, root)
-    assert str(root) in (tmp_path / "MODULE.bazel").read_text()
+    assert json.dumps(str(root.resolve())) in (tmp_path / "MODULE.bazel").read_text()
     assert 'cc_deps=[":loader"]' in (tmp_path / "BUILD.bazel").read_text()
     assert (
         "bridge(Pair { a: 1, b: 2 }, receive)" in (tmp_path / "src/main.rt").read_text()
