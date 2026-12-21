@@ -307,8 +307,12 @@ def test_matrix_is_not_silently_shrinking() -> None:
 
 
 @pytest.fixture(scope="session")
-def baseline_cache(tmp_path_factory: pytest.TempPathFactory) -> BaselineCache:
-    return BaselineCache(tmp_path_factory.mktemp("edit_corpus_old"))
+def baseline_cache(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> dict[str, BaselineCache]:
+    # macOS gcc and clang can report the same Apple Clang build ID.
+    root = tmp_path_factory.mktemp("edit_corpus_old")
+    return {label: BaselineCache(root / label) for label in COMPILERS}
 
 
 @pytest.fixture(scope="session")
@@ -384,7 +388,12 @@ def _verify_header_binding(parser, *, producer):
 
 
 def _assert_edit_ground_truth(
-    op, seed, compiler, backend, baseline_cache: BaselineCache, corpus_root: Path
+    op,
+    seed,
+    compiler,
+    backend,
+    baseline_cache: dict[str, BaselineCache],
+    corpus_root: Path,
 ) -> None:
     config = _as_config(seed, compiler).with_(header_backend=backend)
     try:
@@ -426,8 +435,8 @@ def _assert_edit_ground_truth(
             op,
             seed,
             config,
-            baseline_cache,
-            corpus_root,
+            baseline_cache[compiler],
+            corpus_root / compiler,
             surface_diagnostic="edit" if os.environ.get(COVERAGE_DIR_ENV) else None,
         )
     known = known_mismatch(op.name, seed.name, config)
@@ -468,7 +477,12 @@ def _assert_edit_ground_truth(
 @pytest.mark.integration
 @pytest.mark.parametrize("op,seed,compiler,backend", selected_cells(0))
 def test_edit_produces_declared_ground_truth(
-    op, seed, compiler, backend, baseline_cache: BaselineCache, corpus_root: Path
+    op,
+    seed,
+    compiler,
+    backend,
+    baseline_cache: dict[str, BaselineCache],
+    corpus_root: Path,
 ) -> None:
     _assert_edit_ground_truth(op, seed, compiler, backend, baseline_cache, corpus_root)
 
@@ -476,7 +490,7 @@ def test_edit_produces_declared_ground_truth(
 @pytest.mark.integration
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux ELF diagnostic control")
 def test_surface_residual_noop_control(
-    baseline_cache: BaselineCache, tmp_path: Path, record_property
+    baseline_cache: dict[str, BaselineCache], tmp_path: Path, record_property
 ) -> None:
     seed = SEED_BY_NAME["c_core"]
     _skip_without_driver(seed, "gcc")
@@ -485,7 +499,7 @@ def test_surface_residual_noop_control(
         pytest.skip(gap)
     config = _as_config(seed, "gcc")
     try:
-        old = baseline_cache.get(seed, config)
+        old = baseline_cache["gcc"].get(seed, config)
         new = build(seed, config, tmp_path / "unchanged")
         judgement = abicheck_judgement(old, new, surface_diagnostic="no-op")
         residual = judgement.surface_residual
@@ -532,10 +546,12 @@ def test_smoke_subset_is_exercised() -> None:
     ],
 )
 def test_smoke_cells(
-    op, seed, compiler, baseline_cache: BaselineCache, corpus_root: Path
+    op, seed, compiler, baseline_cache: dict[str, BaselineCache], corpus_root: Path
 ) -> None:
     _skip_without_driver(seed, compiler)
     config = _as_config(seed, compiler)
     _skip_wrong_width(seed, config)
-    outcome = run_operator(op, seed, config, baseline_cache, corpus_root)
+    outcome = run_operator(
+        op, seed, config, baseline_cache[compiler], corpus_root / compiler
+    )
     assert outcome.failures == (), list(outcome.failures)
