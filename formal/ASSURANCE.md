@@ -1,0 +1,117 @@
+# Rechecking compatibility claims
+
+This extends the [offset pilot](OFFSET_PILOT.md). The useful separation from
+[Rattle](https://github.com/anthropics/rattle/tree/main/rattle/bootstrap/recheck)
+is between the producer, its explicit premises and a smaller checker. We use
+the existing Lean exports and native fixtures. No Rattle runtime is needed.
+
+## Public field starts
+
+From an editable installation on x86-64 Linux with GCC, CastXML and DWARF,
+run the following command on trusted inputs.
+
+```sh
+python -m scripts.check_record_assurance rec old/lib.so old/rec.h new/lib.so new/rec.h
+```
+
+The JSON sidecar separates the default release verdict from the claim about
+the bit offset of every old field. Exit 0 means a supported conclusion
+(`broken` or `preserved`), 2 means `unknown` or `conflict`. Extraction errors
+such as unreadable files fail the command. Keep using the normal release gate.
+
+The [workflow](../abicheck/workflows/record_assurance.py) hashes each header
+and ELF before and after acquisition, checks the target, looks for a common
+exported C function exposing a pointer and requires a unique definition in
+the public header. It compares header-only CastXML data with DWARF without
+using DWARF backfill as the header observation. It checks sizes and disjoint
+member bounds, then validates the complete directed projection and actual
+default decisions from compare. Unsupported shapes such as bitfields and
+ambiguous DWARF cannot establish preservation. A missing old field leaves a
+gap. A witnessed move suffices for a break. A contradiction blocks a positive
+conclusion even when a client happens to work.
+
+A preserved result still allows changes to types, alignment, total size,
+array stride, calling convention, ownership and behavior. For example,
+`struct_append_field` on `c_core` preserves all old starts and breaks the ABI.
+The caller assumes stable names, matching build context and SysV LP64.
+The producer does not authenticate compiler provenance, track every included
+header or prove that a particular downstream program reads the field.
+
+## Operators and composition
+
+`run_cell` now checks the operator before building. The required roles bound
+permitted writes. A declared touch must change text unless flags change.
+An edit with no effect on roles, flags or evidence is invalid. Inspect
+`CellResult.edit_contract` together with the existing expectation, findings,
+consumer observations and reconciliation. Skipped cells have no certificate.
+For a second extraction request
+`CellContext.at(root, assurance_record="rec")` and read
+`CellResult.record_assurance`. This checks the default policy in its own
+C header context. It does not override the configured judgement.
+
+[compose_edits](../abiforge/model/edit_contract.py) threads each new role
+map, flags and evidence into the next operator. It records overwrites and
+restoration of the initial value separately. Check the final build to learn
+the ABI effect. Disjoint source writes can interact through padding. The
+model covers source and configuration preconditions, not tool availability
+or semantic applicability of arbitrary C transformations.
+
+[Lean](lean/AbiLean/Assurance.lean) proves an exact multiplicity criterion,
+soundness under evidence correctness and unique names, acceptance of the
+canonical complete projection, unchanged known offsets on empty accepted
+output, and preservation through composition given both intermediate
+preconditions. The proof starts **after** matching, validation and exposure.
+It does not verify the Python implementation or parsers.
+
+```sh
+(cd formal/lean && lake build AbiLean.Assurance)
+python -m pytest -o addopts='' -q tests/test_compatibility_assurance.py
+```
+
+## Individual certificates
+
+Use fresh output directories. Collection runs repository-generated programs.
+The first command can use `--limit 8` for a sample. E10 and E16 use the
+[full offset campaign](OFFSET_CAMPAIGN.md) and require typed E10 reports.
+
+```sh
+python -m formal.experiments.native_evidence /tmp/native E13 --cc gcc
+python -m formal.experiments.assurance /tmp/E13 --native /tmp/native
+cp /tmp/E13/index.json /tmp/trusted.json
+python -m formal.experiments.assurance /tmp/E13 --index /tmp/trusted.json --case E13/0/both
+python -m formal.experiments.assurance /tmp/E13 --index /tmp/trusted.json --replay
+python -m formal.experiments.offset_campaign /tmp/offsets --cc gcc
+python -m formal.experiments.assurance /tmp/E10 --offset /tmp/offsets --fragment E10 --cc gcc
+```
+
+Retain the original index independently. Its SHA-256 binds case identities,
+lengths, byte positions and digests. A case carries the compiler profile,
+a digest of the sorted filename-to-SHA-256 map of the collection directory,
+a model fingerprint, observations and conclusions. Replay validates the
+record and recomputes the conclusion from the checked-out model. Full
+replay also checks contiguous coverage of the file. Neither a replacement
+index nor a self-consistent forgery is authenticated. Trust the collection
+job and protect the original index. Full offset client traces and unchanged
+controls belong to the campaign receipt, outside the single-field projection.
+
+### Reference run
+
+[Digests and counts](receipts/assurance.json) describe this run. Each row
+counts certificates per compiler. The PR checks samples. The scheduled and
+manual [workflow](../.github/workflows/compatibility-assurance.yml) collects
+full GCC and Clang campaigns and keeps their artifacts for seven days.
+
+| Model | Cases per compiler | Local compiler | Observation |
+|---|---:|---|---|
+| E10 | 6,368 | GCC and Clang | Insertion, typed findings and offsets |
+| E16 | 27,756 | GCC and Clang | 9,252 edits across three evidence lanes |
+| E12 | 11,372 | GCC | Enum values, representation and report projection |
+| E13 | 2,160 | GCC | Parameter transport and findings |
+| E14 | 1,176 | GCC | Argument and result transport and findings |
+| E14b | 1,190 | GCC | Struct return, 12 intact calls, 1,178 disrupted |
+| E15 | 3,506 | G++ | Member calls including implicit this, 412 intact, 3,094 disrupted |
+
+These are bounded conformance results. E13 retains the existing description
+parser for parameter positions. E14b records the detector's transport answer.
+E15 only checks execution against the model and marks the detector unassessed.
+A broken call, a particular finding and a release verdict are different claims.

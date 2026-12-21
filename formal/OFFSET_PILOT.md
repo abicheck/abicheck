@@ -55,7 +55,7 @@ without claiming to measure private field offsets.
 | Claim → policy | [adapter](../abiforge/checkers/offset_certificate.py) | Require in-contract, breaking severity and decision, then separately test CLI verdict and exit | Default policy for this fixture only |
 | Run → replay | [existing decision replay](../abicheck/contract_replay.py) | [Pilot](../abiforge/run/offset_pilot.py) rechecks saved observations independently of original decisions | Trusted inputs and original receipt |
 
-[verify_offsets](../abiforge/checkers/offset_verifier.py) accepts declared and
+[verify_offsets](../abicheck/policy/offset_verifier.py) accepts declared and
 measured field maps for each side in canonical name order, plus typed claims.
 The v1 rule assumes stable field names and disjoint ordinary members. The
 caller owns widths, identity and exposure. Duplicate names or starts, negative
@@ -76,7 +76,7 @@ Borrow the separation of [specifications and assumptions](https://github.com/ant
 [independent rechecking](https://github.com/anthropics/rattle/tree/main/rattle/bootstrap/recheck)
 and [backend refinement](https://github.com/anthropics/rattle/tree/main/rattle/compiler/backend/refinement).
 Keep Lean as the model and keep compiler observations separate. Each step below
-has a deliverable and a condition for advancing. Only step 0 is implemented here.
+has a deliverable and a condition for advancing. See [assurance](ASSURANCE.md) for the implemented subsets and remaining limits.
 
 | Step | Work and owners | Acceptance and fallback |
 |---|---|---|
@@ -98,4 +98,4 @@ campaign schedule. No new default dependency on Rattle, AnTT or a solver.
 
 ## Full-space offset checks
 
-[Run and replay E10 and E16](OFFSET_CAMPAIGN.md) to check the pilot rule over 15,620 edits. The standalone campaign covers the bounded offset portion of steps 1–3. Generic operator contracts, production provenance and automatic CI gating remain planned.
+[Run and replay E10 and E16](OFFSET_CAMPAIGN.md) to check the pilot rule over 15,620 edits. The standalone campaign covers the bounded offset portion of steps 1–3. [Edit contracts, provenance and replay CI](ASSURANCE.md) extend this experiment. They do not change the release gate.

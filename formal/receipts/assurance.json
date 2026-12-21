@@ -1,0 +1,136 @@
+{
+  "E12": {
+    "cases": 11372,
+    "index_sha256": "025f6b5b404060199795a29a70c09310dc9805d2d5fb808a0d5b0cb847b2519b",
+    "model_sha256": "3c952cd99d1facdd245d7cbfab9637767322d49d3e4889e904c55df7e563b081",
+    "outcomes": {
+      "breaking": 5654,
+      "compatible": 5404,
+      "no_change": 314
+    },
+    "profile": {
+      "artifacts_sha256": "8755745ba98c01f010fcec95e41ca5e474287b11b8c27017669fbc73b4e4e658",
+      "compiler": "gcc",
+      "target": "x86_64-linux-gnu",
+      "version": "gcc (Debian 14.2.0-19) 14.2.0"
+    }
+  },
+  "E13": {
+    "cases": 2160,
+    "index_sha256": "b01e907d98534ff15a1c6ba54fab399eae85b2f36b6a8f81adf6b0103db59c76",
+    "model_sha256": "c2a27bbb853d15af9e171837e3f32961cb92777ef9a8bf9c3a92afd1715606fa",
+    "outcomes": {
+      "breaking": 2160
+    },
+    "profile": {
+      "artifacts_sha256": "78b97b33994787213772f16e52ea05dbce7e2759db725e7ec20194d57fe6e254",
+      "compiler": "gcc",
+      "target": "x86_64-linux-gnu",
+      "version": "gcc (Debian 14.2.0-19) 14.2.0"
+    }
+  },
+  "E14": {
+    "cases": 1176,
+    "index_sha256": "dfda99dd08f0eebabcd276c072d510056470be59ff445c5fb2266579fa8a3ee0",
+    "model_sha256": "fe76626e2915aba22441b5778456c8a66d684d17d25cc279aabbbe0fd3d44f56",
+    "outcomes": {
+      "breaking": 1176
+    },
+    "profile": {
+      "artifacts_sha256": "0ec1d1c507b02b2548df00a0b847e7c019739c8755ae43d7332889d09aac9255",
+      "compiler": "gcc",
+      "target": "x86_64-linux-gnu",
+      "version": "gcc (Debian 14.2.0-19) 14.2.0"
+    }
+  },
+  "E14b": {
+    "cases": 1190,
+    "index_sha256": "cb023b6e5629699a970b21a6d3422d002f6c08087dfd76bb1f807ae6c462c5da",
+    "model_sha256": "d40c9867411502a592ededcf371660d35234b54649982ffe217568a82eb89504",
+    "outcomes": {
+      "disrupted": 1178,
+      "intact": 12
+    },
+    "profile": {
+      "artifacts_sha256": "f35ad211fdc04b1ed3c580b0eb1f21cc22f7cd50149c6a2dcd50addb4a50cbd3",
+      "compiler": "gcc",
+      "target": "x86_64-linux-gnu",
+      "version": "gcc (Debian 14.2.0-19) 14.2.0"
+    }
+  },
+  "E15": {
+    "cases": 3506,
+    "index_sha256": "a3bd80edef0b61ba3364d7649e09bfe34f3427bfb9908e3384c4e8333ffba78a",
+    "model_sha256": "82d39323ced03e5fdfbf840bf5f1532abfb34dd34900881589ca7b4b132e24d4",
+    "outcomes": {
+      "disrupted": 3094,
+      "intact": 412
+    },
+    "profile": {
+      "artifacts_sha256": "d4937aa3b8e02a357f6aafa57f80c27e98b552688b7824b56bc74ac12b1e051d",
+      "compiler": "g++",
+      "target": "x86_64-linux-gnu",
+      "version": "g++ (Debian 14.2.0-19) 14.2.0"
+    }
+  },
+  "clang-E10": {
+    "cases": 6368,
+    "index_sha256": "24c68daf2304b6816ed486918176dacff3861e3b6d8bcf2258ecad8d58536364",
+    "model_sha256": "44fead601b973965302a0d52338e667f1e1a1c2f2358724a99c5adafbc082eea",
+    "outcomes": {
+      "no_offset_change": 2018,
+      "verified": 4350
+    },
+    "profile": {
+      "artifacts_sha256": "06035a54d442b95cfe89b3e0439017d97338c9cc3cc07099ad3bf1a905b684f2",
+      "cc": "clang",
+      "target": "x86_64-pc-linux-gnu",
+      "version": "Debian clang version 19.1.7 (3+b1)"
+    }
+  },
+  "clang-E16": {
+    "cases": 27756,
+    "index_sha256": "5d7b3757059bb5ced2a66381f67ef69d844eab904525fd21cbcf8cef1baec2e3",
+    "model_sha256": "05080c55750320306b1427d381e522945a29fd06634a1c0ec826e54174727d28",
+    "outcomes": {
+      "no_offset_change": 9537,
+      "verified": 18219
+    },
+    "profile": {
+      "artifacts_sha256": "a3d3effbd8133e0217f2afc1f9a46e143685de740bbb4a301f456084783b9955",
+      "cc": "clang",
+      "target": "x86_64-pc-linux-gnu",
+      "version": "Debian clang version 19.1.7 (3+b1)"
+    }
+  },
+  "gcc-E10": {
+    "cases": 6368,
+    "index_sha256": "7da09bb1ae7a1b938b54554c93778c253d5e7938eb6d54f69b0b5c9914c18b23",
+    "model_sha256": "44fead601b973965302a0d52338e667f1e1a1c2f2358724a99c5adafbc082eea",
+    "outcomes": {
+      "no_offset_change": 2018,
+      "verified": 4350
+    },
+    "profile": {
+      "artifacts_sha256": "712fe511781e6bdb11479dcf94041fcbfc86a51d05684d0e0a6cb113bb3948d7",
+      "cc": "gcc",
+      "target": "x86_64-linux-gnu",
+      "version": "gcc (Debian 14.2.0-19) 14.2.0"
+    }
+  },
+  "gcc-E16": {
+    "cases": 27756,
+    "index_sha256": "0cd067b2847c4f080863b1b5e2a8d95d5767569e1bcbfe645defbc17fb74fb3e",
+    "model_sha256": "05080c55750320306b1427d381e522945a29fd06634a1c0ec826e54174727d28",
+    "outcomes": {
+      "no_offset_change": 9537,
+      "verified": 18219
+    },
+    "profile": {
+      "artifacts_sha256": "6975b901a6eec8b06f1d7e9b08b5cb07b47df473f681344b5a6c2b3b4491dd36",
+      "cc": "gcc",
+      "target": "x86_64-linux-gnu",
+      "version": "gcc (Debian 14.2.0-19) 14.2.0"
+    }
+  }
+}
