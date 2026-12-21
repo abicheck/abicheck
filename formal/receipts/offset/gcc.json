@@ -1,0 +1,109 @@
+{
+    "assumptions": [
+        "LP64 SysV x86-64, byte size 8",
+        "stable field names, public pointer API",
+        "trusted Lean exports, compiler, fixtures and report collection",
+        "E10 observes f0 only; E16 has two read/write rounds per provider"
+    ],
+    "files": {
+        "E10/clients.json": "a964d29fede4c8d70125d52935d225f2f765e858354b068b503a8de87ab9a598",
+        "E10/compare_gcc.json": "b2edeb119104877610a1dbbcc0a073fc6828595c0cd33a299d69d26cc4a18c24",
+        "E10/consumer.c": "99823a0f3b69b8fef25a2575030fe90f483eb7cfd5a37d5fcf9bafdd730c0be2",
+        "E10/consumer_gcc": "66789e55b33268b33fbccfc880fb37d46308dc769fd969c8022b17c4dfbb3203",
+        "E10/exits.json": "5cf1fcd22a6639254550334f203e95b2877020c9edebd11fad3cbede05601eb9",
+        "E10/layout.json": "6032f8d3b2d6cbc2abb14e093b2000387e7a01a33e78e9acee32159e2474c736",
+        "E10/libnew_gcc.so": "bd0cafeb5694b6536b6606d7d9bd66cfb7dea0f72ebb36652fb7fcad153c17a7",
+        "E10/libold_gcc.so": "a75dbda1715094c7dc727214c27f19df23d6138ecc132252f5cba0a6c1c5860c",
+        "E10/libprovider.so": "bd0cafeb5694b6536b6606d7d9bd66cfb7dea0f72ebb36652fb7fcad153c17a7",
+        "E10/new.c": "e3ec85c92574a05f3ba306ae9057299bf652470d0b6a790ee6368470fe61b795",
+        "E10/new.h": "efede9f9e46f7ce147dcfd9eaad6094d23ca89c89ec6ad7cb128eb5f315c7e99",
+        "E10/old.c": "843298fed6663e7a3c9660ffc72c39ecc8f89ef490fe8d2607a49020dd56681e",
+        "E10/old.h": "839a7da362005ce0474bc12dcdfa2294146350e6bb983cdfd00b0a4a3fe6895c",
+        "E10/probe_new.c": "d46322e8290bb04a0dad0604168377ff7fff96357b239656a872b38c8bc8ab11",
+        "E10/probe_new_gcc": "09ceb600688687bc9f6598a4bc58898c517ff0819618e3f9b4a3f5833f9bfb6b",
+        "E10/probe_old.c": "c6f18ecc01b856ab80e36f97c3b7925e9a0a790cabc96673246165d21bdedff3",
+        "E10/probe_old_gcc": "6fa39336c177029147b14f99ba01f76505473264165488a8848599fcb5e89e6b",
+        "E10/profile.json": "e03682040ca58495d3477bd96d10a98f9c0a5cf889561ded04d42f858de52253",
+        "E16/clients.json": "7311c5df2876ed69838de2f32ad5b934d7f2447303ea2794395a81597e1b4d98",
+        "E16/compare_gcc_both.json": "23612f136fcca30cf9d4b04ae2b9eb3c11ccfa5c8c7362ab3e90476602375f19",
+        "E16/compare_gcc_dwarf.json": "50fa251348261129184b86affab42c9df93f1173318d29ee1c4d9d7a4e9c9fce",
+        "E16/compare_gcc_hdr.json": "a0cc9c2de52999cdfba1c27b7e42b767e5f6276a7707afbb451f0dcfa2918736",
+        "E16/consumer.c": "fe3d289caa1b86d04d328953a0d230bf4e60d6953ee0f9a9e7baa1f60a8a67df",
+        "E16/consumer_gcc": "955c1274bca43c43ba9f61195bb7d9e825264cbbaf8909a64494459105545a65",
+        "E16/exits.json": "8870d3fb6d42b31319393457ac12006bbeeed7a337f24ac5b356ca0e6728e364",
+        "E16/layout.json": "050fd9d235088132a987d4858b289bc91d0c80c3f6e56ca5d22f553eb92cf243",
+        "E16/libnew_gcc_g.so": "53f66ce0d550b1dfba273aa9ba9e5dc3204006c70021d4d51b33d07931348f12",
+        "E16/libnew_gcc_nog.so": "ac3ef96c123ebb72a077fe5ef3d4522d9c794ce64050cc643d2ea6ace2d21966",
+        "E16/libold_gcc_g.so": "1c7e0926bac1958c414346d3933299b51be0859548261ae5b5ca5dec71a21b5a",
+        "E16/libold_gcc_nog.so": "9ef1f0754dc5358cb8be45f43c9c7f7c20c013062885fc4beda5a6185cff1eed",
+        "E16/new.c": "59e6ca4e78943f658b6b18b12884c7d079b8ded6c1d54bf8505f1d69684694f2",
+        "E16/new.h": "b3faacd27b0e7571b6c5209e1e940f18ddedaff991eac4aefbbe2ce62d239934",
+        "E16/old.c": "ee0529db4bcd6fb9bfa7f49f58926d37b8a904c7bab92801c75fa8924ffeb47a",
+        "E16/old.h": "8c291126748a35ea28b63cf585616ef697e281f4d73c87770c7f640c6e50e805",
+        "E16/probe_new.c": "750c56c34f5dd569a465b6b15fc98c2be6de1486b322ab52512bc5872ad8b813",
+        "E16/probe_new_gcc": "994bf56436f450025ef6141cad0ff9c8536fb25c7a368b7096e60a121080bf8b",
+        "E16/probe_old.c": "e3182e3c4a06cb06b99f647cd3f11a0aea482f7221064db4ebfa7df0ec6eec6f",
+        "E16/probe_old_gcc": "82966c12ee9463e8104558cd3b919fc116e33715302faa63570a67c77711f299",
+        "E16/profile.json": "e03682040ca58495d3477bd96d10a98f9c0a5cf889561ded04d42f858de52253",
+        "E16/prov_gcc/libprov.so": "ac3ef96c123ebb72a077fe5ef3d4522d9c794ce64050cc643d2ea6ace2d21966"
+    },
+    "fragments": {
+        "E10": {
+            "cases": 6368,
+            "controls": 0,
+            "export_sha256": "44fead601b973965302a0d52338e667f1e1a1c2f2358724a99c5adafbc082eea",
+            "lanes": {
+                "both": {
+                    "clients_changed": 1360,
+                    "clients_checked": 6368,
+                    "no_offset_change": 2018,
+                    "offset_claims": 9198,
+                    "projection_sha256": "2264fab521c135d062e7f01e56a3b37293992da739a103c976c158408f47e9f2",
+                    "verified": 4350
+                }
+            },
+            "layout_checks": 12736,
+            "profile": {
+                "cc": "gcc",
+                "target": "x86_64-linux-gnu",
+                "version": "gcc (Debian 14.2.0-19) 14.2.0"
+            }
+        },
+        "E16": {
+            "cases": 9252,
+            "controls": 340,
+            "export_sha256": "05080c55750320306b1427d381e522945a29fd06634a1c0ec826e54174727d28",
+            "lanes": {
+                "both": {
+                    "clients_changed": 9252,
+                    "clients_checked": 9252,
+                    "no_offset_change": 3179,
+                    "offset_claims": 12343,
+                    "projection_sha256": "706929c4cec20d748c4c8d2a8f1dcd1f464ceb26b18ed6fad531558f3496ef54",
+                    "verified": 6073
+                },
+                "dwarf": {
+                    "no_offset_change": 3179,
+                    "offset_claims": 12343,
+                    "projection_sha256": "706929c4cec20d748c4c8d2a8f1dcd1f464ceb26b18ed6fad531558f3496ef54",
+                    "verified": 6073
+                },
+                "hdr": {
+                    "no_offset_change": 3179,
+                    "offset_claims": 12343,
+                    "projection_sha256": "706929c4cec20d748c4c8d2a8f1dcd1f464ceb26b18ed6fad531558f3496ef54",
+                    "verified": 6073
+                }
+            },
+            "layout_checks": 18504,
+            "profile": {
+                "cc": "gcc",
+                "target": "x86_64-linux-gnu",
+                "version": "gcc (Debian 14.2.0-19) 14.2.0"
+            }
+        }
+    },
+    "rule": "type_field_offset_changed",
+    "schema": 1,
+    "unit": "bits"
+}

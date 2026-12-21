@@ -313,3 +313,7 @@ Candidate rules if the per-rule line is ever resumed:
 4. `ENUM_MEMBER_VALUE_CHANGED` — very small model; good for the switch/serialize consumer split.
 5. The evidence-combination layer (tri-state `Fact`, ADR-063) — the "unknown
    never fabricates a finding" property generalised across detectors.
+
+## Field-offset pilot
+
+[Run the independent field-offset checks and review the rollout plan](OFFSET_PILOT.md).
