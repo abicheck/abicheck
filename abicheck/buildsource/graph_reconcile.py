@@ -429,14 +429,14 @@ class _Reconciler:
         new_id: str,
         match_kind: str,
     ) -> None:
-        """Record one reconciled pair and mark both sides matched.
-
-        Shared by all three tiers — they differ in *how* they choose the
-        candidate, never in how the pair is classified or booked.
-        """
+        """Check candidate evidence, classify the pair and mark both nodes matched."""
         oid = old_node.id
         new_node = next(n for n in kind_pass.new_list if n.id == new_id)
         if candidate_evidence.layout_contradicts(old_node, new_node):
+            return
+        before, after = kind_pass.old_ident[oid], kind_pass.new_ident[new_id]
+        structural = match_kind == _MATCH_KIND_STRUCTURAL_CONTEXT
+        if structural and candidate_evidence.specialization_conflicts(before, after):
             return
         old_files = self.old_declaring_files.get(oid, ())
         new_files = self.new_declaring_files.get(new_id, ())
@@ -447,15 +447,15 @@ class _Reconciler:
         old_declaring = old_edge_file or own_file(old_node)
         new_declaring = new_edge_file or own_file(new_node)
         classification = classify(
-            kind_pass.old_ident[oid],
-            kind_pass.new_ident[new_id],
+            before,
+            after,
             old_declaring_file=old_declaring,
             new_declaring_file=new_declaring,
             declaring_file_shared=shared,
         )
         evidence = coordinate_evidence(
-            kind_pass.old_ident[oid],
-            kind_pass.new_ident[new_id],
+            before,
+            after,
             old_declaring_file=old_declaring,
             new_declaring_file=new_declaring,
             declaring_file_shared=shared,
@@ -466,8 +466,8 @@ class _Reconciler:
                 new_node,
                 match_kind,
                 classification.outcome,
-                kind_pass.old_ident[oid],
-                kind_pass.new_ident[new_id],
+                before,
+                after,
                 evidence,
                 classification.move_established,
             )

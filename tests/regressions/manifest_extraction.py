@@ -673,10 +673,9 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "retype to a record the old release never declared (case189), an "
             "overloaded name, or a mangling change the header evidence does not "
             "explain stays a removal and an addition. "
-            "A fundamental type (float _Complex, __int128, a vector or SIMD type, "
-            "or a pointer, cv or array of one) is never paired as a rename or "
-            "move: a builtin change is a true removal and addition, not 'the same "
-            "declaration, renamed'."
+            "Fundamental types and their pointer, cv and array forms cannot "
+            "be renamed or moved. A shared structural position cannot establish "
+            "a rename between specializations of the same class template."
         ),
         fixed_by=(1779, 1812, 1958, 1965),
         seed_tests=(
@@ -685,6 +684,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_closure_param_churn_pipeline.py",
             "tests/test_family_f3_identity.py",
             "tests/test_graph_reconcile_fundamental.py",
+            "tests/test_graph_reconcile_specializations.py",
             "tests/test_graph_reconcile_fundamental_cli.py",
         ),
     ),

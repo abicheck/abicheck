@@ -172,6 +172,12 @@ plain add/remove, exactly as before reconciliation existed. A match produces a
 never overriding or suppressing an artifact-proven finding elsewhere in the
 comparison (the same authority rule as everywhere else on this page).
 
+A shared position in a signature cannot establish a rename between two
+specializations of the same class template. For example, if a return type
+changes from `Box<int>` to `Box<long>`, the graph keeps those types separate.
+The comparison can still report `template_return_type_changed`. A change
+from `OldBox<int>` to `NewBox<int>` remains eligible for rename detection.
+
 See [`examples/case194_header_graph_rename_reconciled`](../reference/examples/case194_header_graph_rename_reconciled.md)/
 [`examples/case195_header_graph_ambiguous_rename_not_reconciled`](../reference/examples/case195_header_graph_ambiguous_rename_not_reconciled.md)
 for a reconciled rename and its deliberately-unreconciled ambiguous

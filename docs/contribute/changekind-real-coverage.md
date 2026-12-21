@@ -16,9 +16,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 ## Headline
 
 - Total kinds: **479**
-- Kinds with at least one real source: **281**
+- Kinds with at least one real source: **283**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
-- Kinds per source: catalog 161, field_shapes 11, integration 186
+- Kinds per source: catalog 161, field_shapes 11, integration 188
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -28,7 +28,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 120 | 85 |
+| unmapped | 120 | 83 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -433,7 +433,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `declaration_identity_reconciled_unresolved` | RISK | 1 | 0 | 0 |
 | `declaration_identity_unchanged` | COMPATIBLE | 0 | 0 | 0 |
 | `declaration_moved` | RISK | 1 | 0 | 0 |
-| `declaration_renamed` | RISK | 0 | 0 | 1 |
+| `declaration_renamed` | RISK | 0 | 0 | 2 |
 | `exported_symbol_source_owner_changed` | RISK | 1 | 0 | 0 |
 | `internal_symbol_required_by_public_api` | BREAKING | 1 | 0 | 0 |
 | `public_api_internal_dependency_added` | RISK | 10 | 0 | 0 |
@@ -546,8 +546,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `symbol_version_required_added_compat` | COMPATIBLE | 0 | 0 | 0 |
 | `symbol_version_required_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `tail_padding_reuse_changed` | RISK | 0 | 0 | 0 |
-| `template_param_type_changed` | BREAKING | 0 | 0 | 0 |
-| `template_return_type_changed` | BREAKING | 0 | 0 | 0 |
+| `template_param_type_changed` | BREAKING | 0 | 0 | 1 |
+| `template_return_type_changed` | BREAKING | 0 | 0 | 1 |
 | `toolchain_version_changed` | RISK | 0 | 0 | 0 |
 | `trivially_copyable_lost` | BREAKING | 0 | 0 | 1 |
 | `type_added` | COMPATIBLE | 0 | 1 | 2 |

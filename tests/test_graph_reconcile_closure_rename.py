@@ -301,9 +301,10 @@ class TestClosureCoordinateShiftIsNotARename:
         # can quote text that merely *looks* like a normalized closure
         # marker (e.g. a literal spelled "lambda:foo.h:1:2"). That text is
         # not a real CastXML anonymous/lambda marker -- it must be left
-        # alone, so two specializations quoting genuinely different literal
-        # arguments must still classify as a real rename, not silently
-        # reconcile onto the same coordinate-free identity.
+        # alone. Supply a shared identity to exercise classification even
+        # when structural position alone cannot pair two specializations.
+        # The companion structural test covers the same spellings without
+        # a producer-supplied identity.
         old_node = GraphNode(
             id="type://old",
             kind="record_type",
@@ -311,6 +312,7 @@ class TestClosureCoordinateShiftIsNotARename:
             attrs={
                 "qualified_name": 'Tag<"lambda:foo.h:1:2">',
                 "def_file": "detail.h",
+                "usr": "test:stable-declaration",
             },
         )
         new_node = GraphNode(
@@ -320,9 +322,11 @@ class TestClosureCoordinateShiftIsNotARename:
             attrs={
                 "qualified_name": 'Tag<"lambda:foo.h:9:9">',
                 "def_file": "detail.h",
+                "usr": "test:stable-declaration",
             },
         )
         pair = _reconcile_one_pair(old_node, new_node)
+        assert pair.match_kind == "canonical_id"
         assert pair.outcome == OUTCOME_RENAMED, (
             "distinct quoted literal template arguments must not be "
             "silently reconciled as an incidental coordinate shift"

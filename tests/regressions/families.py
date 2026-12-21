@@ -125,6 +125,7 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_family_f3_identity.py",
+                "tests/test_graph_reconcile_specializations.py",
                 "tests/test_sycl_kernel_requirements.py",
                 "tests/test_static_archive_no_baseline.py",
                 "tests/test_pack_index_method_replacements.py",

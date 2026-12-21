@@ -171,8 +171,6 @@
     "symbol_version_required_removed",
     "symbolic_binding_mode_changed",
     "tail_padding_reuse_changed",
-    "template_param_type_changed",
-    "template_return_type_changed",
     "text_relocation_introduced",
     "text_relocation_removed",
     "time64_abi_changed",
