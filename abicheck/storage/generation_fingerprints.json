@@ -360,8 +360,8 @@
   },
   "resolver": {
     "files": {
-      "abicheck/buildsource/graph_reconcile.py": "0d9dc972c289d1f94d3f7b7c09192cc0da8e4a504398660af227dda2e94453be",
-      "abicheck/buildsource/graph_reconcile_candidates.py": "13a24530734d955ad15b01b1955cc5ce0628af527c4bfd20c06aba8239e556a6",
+      "abicheck/buildsource/graph_reconcile.py": "e0034d9894ded3d8c168db13d4fa5afc28dcc48fe74d3f8d20e6b46b70ba0bcb",
+      "abicheck/buildsource/graph_reconcile_candidates.py": "c7555cc06f22c78f0dc832e4a57bb094dd6cbfc67066dac30d09fef6d3b0de48",
       "abicheck/buildsource/providers.py": "3600c12dcfa6320f22624685931fd3b21cc9e3c41fd37fb7cfc78b7cee5216ff",
       "abicheck/buildsource/source_extractors/resolver.py": "ca778b1305f4ecf6d591c166853a33a7c66d442bffd701b091f8f52378f66730",
       "abicheck/bundle_resolution_reachability.py": "7d60ccf82fe98a12c7c81ac02d2c920492c8c20c52f0b13398195c4590615c08",
@@ -378,9 +378,10 @@
       "abicheck/workflows/compare/resolve.py": "12f83b5ca7d61074267a3760865886bba9c9d2dad3cee3bc554914d982690685",
       "abicheck/workflows/elf_dependency_resolver.py": "14830b4261bc76726bc74df071198ff3bb6a95f0a8479ac1f7535d6601171ee7"
     },
-    "fingerprint": "7ed1d5c78d9561028268edf68a288a72415b4e35c02392d24c8a0f933fa77e07",
+    "fingerprint": "074b6455cf52cde2347ea7dd65556063d7fa9d938cd6eb262056761650d35adc",
     "generation": 10,
-    "reason": "Resolve ELF DT_NEEDED dependencies on SysV AMD64."
+    "pending_release": true,
+    "reason": "Keep distinct specializations of one class template separate when shared structural position is the only evidence for a rename."
   },
   "source": {
     "files": {
