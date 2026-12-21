@@ -569,7 +569,7 @@ class SuppressRenamedPairs:
         # rename links two independently observed declarations. Preserve both
         # changes and their gate impact even if the rename itself is waived.
         pairing = {ChangeKind.LONG_DOUBLE_ABI_CHANGED}
-        if (
+        if any(c.kind is ChangeKind.FUNC_LIKELY_RENAMED for c in changes) and (
             ctx.old is None
             or not both_header_aware(ctx.old, ctx.new)
             or ctx.old.elf_only_mode

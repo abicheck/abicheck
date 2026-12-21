@@ -118,12 +118,13 @@ def declared_prefix_renames(
     pairs: Sequence[tuple[str, str]],
 ) -> list[Change]:
     """Add evidence for structurally confirmed prefix pairs, with no fuzzy pass."""
-    if not pairs or not both_header_aware(old, new):
+    if not pairs:
         return []
     a, b = old.elf, new.elf
     if (
         a is None
         or b is None
+        or not both_header_aware(old, new)
         or not a.machine
         or (a.machine, a.elf_class, a.ei_data, a.osabi, a.e_flags)
         != (b.machine, b.elf_class, b.ei_data, b.osabi, b.e_flags)
