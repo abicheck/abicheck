@@ -16,16 +16,19 @@
 
 :mod:`.graph_reconcile` pairs a removed node with an added one only when both
 are candidates. A candidate is a user-declared entity: a declarable kind, and
-a name that is not a fundamental type. Nothing here compares two nodes; the
-match tiers in :mod:`.graph_reconcile` own that.
+a name that is not a fundamental type. Match tiers in :mod:`.graph_reconcile`
+check for contradictory evidence here before accepting a pair.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 
+from ..model.entity_identity import CanonicalIdentity
 from ..model.fundamental_type import is_fundamental_type_spelling
 from ..model.graph_facts import GraphNode
+from ..model.graph_identity import closure_location_free_identity
+from ..model.specialization_spelling import specialized_template
 
 #: Node kinds a rename/move reconciliation applies to — declarations and
 #: types (the same set ``source_graph.DECL_NODE_KINDS`` already uses for
@@ -38,6 +41,23 @@ RECONCILABLE_KINDS: frozenset[str] = frozenset(
 
 #: Layout facts a record node carries when the header graph recorded them.
 _LAYOUT_ATTRS: tuple[str, ...] = ("size_bits", "alignment_bits")
+
+
+def specialization_conflicts(old: CanonicalIdentity, new: CanonicalIdentity) -> bool:
+    """A slot can switch specializations while the template keeps its name.
+
+    Header-derived type nodes can lack layout facts. Compare the qualified
+    template names even then, ignoring line shifts in lambda arguments as
+    the rename classifier does.
+    """
+    if old.kind != "record_type" or "<" not in old.qualified_name:
+        return False
+    before = closure_location_free_identity(old.qualified_name)
+    after = closure_location_free_identity(new.qualified_name)
+    if before == after:
+        return False
+    owner = specialized_template(before)
+    return owner is not None and owner == specialized_template(after)
 
 
 def layout_contradicts(old: GraphNode, new: GraphNode) -> bool:

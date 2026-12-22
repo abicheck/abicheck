@@ -346,3 +346,20 @@ bare name, so the symbol path demoted a reachable type's finding as
   path.
 - This only changes which reachability question is asked; it never removes
   a finding (D5's anti-hiding rule).
+
+### Private C++ field names in public records
+
+A public record exposes its layout. An ordinary private data member's name
+is outside the default source contract. For a `FIELD_RENAMED` finding, require
+both header snapshots to identify the same unambiguous public record and
+a private non-bit-field member at the same known offset with the same type.
+The public comparison then records the name change with the
+`private-internal-unreachable` reason. An all-entity comparison still reports
+it. Keep the original finding in scope if either declaration is public or
+protected, the owner is ambiguous or matching evidence is missing.
+This rule never dismisses a separate layout change.
+
+The PImpl heuristic also requires a user-callable inline member on the
+specific public holder of the renamed implementation type. A sibling's
+inline method or an implicit special member supplies no such evidence.
+The rule remains structural. It cannot prove which field an inline body reads.

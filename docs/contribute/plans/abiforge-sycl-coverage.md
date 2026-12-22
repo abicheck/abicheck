@@ -7,20 +7,19 @@ generated: false
 
 # abiforge: SYCL coverage
 
-Status (2026-12-08): **step 1 done, step 3 in progress** — the `sycl` scope
-bucket (`abiforge/coverage_scope.py`) counts 23 SYCL
-`ChangeKind`s in `abiforge/coverage_ledger.json`. The synthetic operators
-and the real DPC++ campaigns provide their coverage.
-Step 4 is done
-by `run/sycl_dpcpp.py` (real icpx builds, OpenCL CPU execution); step 2 is
-done: `run/sycl_toolchains.py` is the toolchain axis (icpx for the DPC++
-edits, acpp for the AdaptiveCpp edits of `run/sycl_acpp.py`;
-`ABICHECK_SYCL_TOOLCHAIN` selects), the tests carry the registered `sycl`
-marker, and every judged edit is a `sycl`-tier coverage cell, so
-`verified_floor["sycl"]` holds the kinds real builds verified and
-`scripts/run_sycl_lane.py` fails CI when one drops. The floor covers all
-23 SYCL-specific kinds, plus generic C++ and source findings exercised
-by SYCL clients.
+The `sycl` scope bucket includes every SYCL-specific `ChangeKind`.
+The [edit corpus ledger](../testing.md#generated-abi-edit-corpus-coverage)
+separates operator expectations from gaps. The remaining gaps include
+kernel device resource increases and SPIR-V built-in storage class changes
+or unverifiable storage classes.
+
+Step 4 runs icpx builds on OpenCL CPU through `run/sycl_dpcpp.py`.
+Step 2 selects the toolchain through `run/sycl_toolchains.py` and
+`ABICHECK_SYCL_TOOLCHAIN`. The DPC++ edits use icpx, and the AdaptiveCpp
+edits in `run/sycl_acpp.py` use acpp. Tests carry the `sycl` marker.
+The `verified_floor["sycl"]` entry includes both SYCL-specific kinds and
+generic C++ and source findings exercised by SYCL clients.
+`scripts/run_sycl_lane.py` fails CI when coverage drops below this floor.
 
 The [integrated SYCL profile](abiforge-compatibility-basis.md#sycl-profile)
 separates operation inventory, host-generated controls and device execution.

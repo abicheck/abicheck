@@ -101,7 +101,11 @@ COVERED: dict[str, Covered] = {
         control_cells=("internal_template.control.instantiation_removed",),
     ),
     "pimpl_renamed_member": Covered(
-        fp_cells=("pimpl.fp.no_inline_accessor",),
+        fp_cells=(
+            "pimpl.fp.no_inline_accessor",
+            "pimpl.fp.longer_identifier",
+            "pimpl.fp.unrelated_namespace",
+        ),
         fn_cells=("pimpl.fn.segment_near_miss",),
         control_cells=("pimpl.control.inline_accessor",),
     ),

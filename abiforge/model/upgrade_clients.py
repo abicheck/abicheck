@@ -69,5 +69,10 @@ def coverage(experiments: dict[str, dict[str, Any]]) -> dict[str, dict[str, int]
         generic[max(outcomes, key=_ORDER.index)] += 1
         if extra:
             outcomes.append(extra["outcome"])
+        # Only an exact rejection of a public use upgrades the earlier
+        # observations. The other focused clients measure overload selection,
+        # a detail-only use or an unused ELF version independently.
+        if evidence.get("focused", {}).get("effect") == "source-break":
+            outcomes.append("source-break")
         combined[max(outcomes, key=_ORDER.index)] += 1
     return dict(generic=dict(generic), targeted=dict(targeted), combined=dict(combined))

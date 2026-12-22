@@ -13,6 +13,8 @@ SPECIALIZATION_PATTERN = "selected pattern "
 INSTANTIATION = "instantiation "
 MODULE_MEMBER = "module member "
 PRIMARY_TEMPLATE = "primary template "
+CLANG_EXPLICIT = "clang:explicit "
+CLANG_EXPLICIT_ONLY = "clang:conditional-explicit-only"
 PATTERN_INVENTORY = "castxml:class-template-definitions"
 
 _FAMILIES = (
@@ -30,7 +32,14 @@ _FAMILIES = (
 def group_rows(table: Mapping[str, str]) -> dict[str, dict[str, str]]:
     """Decode known namespaces, leaving keys from future producers unread."""
     families: dict[str, dict[str, str]] = {prefix: {} for prefix in _FAMILIES}
+    # A multi-TU merge can contain both kinds of rows. Once even one TU
+    # lacks a native inventory, compare only the condition observations.
+    fallback = CLANG_EXPLICIT_ONLY in table
     for key, value in table.items():
+        if fallback:
+            if key.startswith(CLANG_EXPLICIT):
+                families[EXPLICIT][key[len(CLANG_EXPLICIT) :]] = value
+            continue
         for prefix in _FAMILIES:
             if key.startswith(prefix):
                 families[prefix][key[len(prefix) :]] = value

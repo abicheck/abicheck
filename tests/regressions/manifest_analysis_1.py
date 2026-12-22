@@ -183,6 +183,7 @@ ANALYSIS_1_BUG_CLASSES: tuple[BugClass, ...] = (
         seed_tests=(
             "tests/test_surface_property.py",
             "tests/test_surface_seed_predicate_properties.py",
+            "tests/test_l2_member_ownership.py",
             "tests/test_provenance_classification_properties.py",
             "tests/test_clang_castxml_origin_parity.py",
         ),

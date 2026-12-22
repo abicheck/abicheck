@@ -204,56 +204,63 @@ def _snapshot(
             )
         )
     if public_dump or os.environ.get(PUBLIC_DUMP_ENV):
-        # The public dump workflow end to end (``run_dump``), record-layout
-        # enrichment included.
+        # Scope dependency declarations only after their public roots are
+        # known. A header may reference a type through a declaration whose
+        # linker spelling the binary no longer exports (e.g. a dual ABI flip).
+        # Stamping provenance after run_dump cannot restore a pruned type.
+        from abicheck.header_utils import split_public_header_inputs
         from abicheck.workflows.dump.native import run_dump
 
-        snap = run_dump(
+        files, dirs = split_public_header_inputs(headers)
+        return run_dump(
             so,
             "elf",
             headers,
+            includes=include_roots or None,
             version=version,
             lang=lang,
             lang_explicit=True,
             frontend=backend,
             compile=compile_context,
-        )
-    else:
-        snap = dump(
-            so,
-            headers,
-            version=version,
-            compiler="c++" if is_cxx else "cc",
-            gcc_path=compiler,
-            lang=lang,
-            header_backend=backend,
-            gcc_options=gcc_options if headers else None,
-            frontend_context=frontend_context,
-            # ``abicheck dump -H`` tags each header it is given public
-            # (ADR-015 provenance); the bare ``dump()`` only does when told,
-            # and without it the cross-source checks (public-not-exported,
-            # exported-not-public) never run.
-            public_headers=headers or None,
-            extra_includes=include_roots or None,
+            public_headers=files or None,
+            public_header_dirs=dirs or None,
             public_include_search_dirs=include_roots or None,
         )
-        if headers and backend == "clang":
-            # The public dump workflow (``abicheck dump``/``compare``) enriches
-            # a clang-backend snapshot with record layout after ``dump()``; the
-            # bare ``dumper.dump()`` does not (known-gaps "`dumper.dump()` never
-            # runs the clang record-layout pass"). Mirror the workflow, so the
-            # corpus judges what users get.
-            from abicheck.extract.headers.clang.layout_tool import (
-                attach_clang_layout,
-            )
+    snap = dump(
+        so,
+        headers,
+        version=version,
+        compiler="c++" if is_cxx else "cc",
+        gcc_path=compiler,
+        lang=lang,
+        header_backend=backend,
+        gcc_options=gcc_options if headers else None,
+        frontend_context=frontend_context,
+        # ``abicheck dump -H`` tags each header it is given public
+        # (ADR-015 provenance); the bare ``dump()`` only does when told,
+        # and without it the cross-source checks (public-not-exported,
+        # exported-not-public) never run.
+        public_headers=headers or None,
+        extra_includes=include_roots or None,
+        public_include_search_dirs=include_roots or None,
+    )
+    if headers and backend == "clang":
+        # The public dump workflow (``abicheck dump``/``compare``) enriches
+        # a clang-backend snapshot with record layout after ``dump()``; the
+        # bare ``dumper.dump()`` does not (known-gaps "`dumper.dump()` never
+        # runs the clang record-layout pass"). Mirror the workflow, so the
+        # corpus judges what users get.
+        from abicheck.extract.headers.clang.layout_tool import (
+            attach_clang_layout,
+        )
 
-            snap = attach_clang_layout(
-                snap,
-                headers,
-                [],
-                lang=lang,
-                compile=compile_context,
-            )
+        snap = attach_clang_layout(
+            snap,
+            headers,
+            [],
+            lang=lang,
+            compile=compile_context,
+        )
     if headers:
         # ``abicheck dump -H`` takes the headers it parses as the library's
         # public-header set and classifies every declaration's origin against

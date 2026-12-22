@@ -93,6 +93,7 @@ FAMILIES: dict[str, Family] = {
             harness_tests=(
                 "tests/test_diff_types_bases_fact_status.py",
                 "tests/test_family_f2_route_parity.py",
+                "tests/test_abiforge_public_dump_scope.py",
                 # Typed dump() and the CLI dump attach the same header graph, so
                 # graph-derived kinds agree across the two routes.
                 "tests/test_typed_cli_header_graph_parity.py",
@@ -125,6 +126,7 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_family_f3_identity.py",
+                "tests/test_graph_reconcile_specializations.py",
                 "tests/test_sycl_kernel_requirements.py",
                 "tests/test_static_archive_no_baseline.py",
                 "tests/test_pack_index_method_replacements.py",
@@ -251,8 +253,10 @@ FAMILIES: dict[str, Family] = {
                 # Each header backend reports a change's declared ChangeKinds
                 # (Clang, CastXML; native GCC in the native-gcc CI job).
                 "tests/test_header_backend_parity_regressions.py",
+                "tests/test_conditional_explicit_evidence.py",
                 "tests/test_deduction_guides_cli.py",
                 "tests/test_castxml_native_template_evidence.py",
+                "tests/test_castxml_friend_templates.py",
                 "tests/test_native_gcc_parity_regressions.py",
                 # ELF vs PE (MSVC ABI) vs Mach-O cross-builds of one source,
                 # compared through the CLI with -H under both header backends.

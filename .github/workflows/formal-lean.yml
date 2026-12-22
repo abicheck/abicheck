@@ -151,6 +151,8 @@ jobs:
           diff -u ../fixtures/calibration_selection.csv "$RUNNER_TEMP/calibration_selection.csv"
           lake env lean --run FamilyReductionExport.lean > "$RUNNER_TEMP/family_reduction.csv"
           diff -u ../fixtures/family_reduction.csv "$RUNNER_TEMP/family_reduction.csv"
+          lake env lean --run NestedUpgradesExport.lean > "$RUNNER_TEMP/nested_upgrades.csv"
+          diff -u ../fixtures/nested_upgrades.csv "$RUNNER_TEMP/nested_upgrades.csv"
           lake env lean --run MixedTransportExport.lean > "$RUNNER_TEMP/mixed_transport.csv"
           diff -u ../fixtures/mixed_transport.csv "$RUNNER_TEMP/mixed_transport.csv"
           lake env lean --run UpgradeFlagsExport.lean > "$RUNNER_TEMP/upgrade_flags.csv"
@@ -1199,7 +1201,7 @@ jobs:
           BACKEND: ${{ matrix.backend }}
           PYTHONHASHSEED: "0"
         run: |
-          python -m abiforge.run.upgrade_inventory "$RUNNER_TEMP/inventory.json"
+          python -m abiforge.run.upgrade_inventory "$RUNNER_TEMP/inventory.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_flags "$RUNNER_TEMP/flags.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_product "$RUNNER_TEMP/product" --backend "$BACKEND" --foreign fortran --foreign go --foreign rust
           python -m abiforge.run.upgrade_wheel "$RUNNER_TEMP/wheel.json" --backend "$BACKEND"
@@ -1301,6 +1303,10 @@ jobs:
           python -m abiforge.run.family_reduction "$out/full.json" --mode full --backend "$BACKEND"
           python -I -S research/standard-space/compatibility-basis/verify_families.py \
             --backend "$BACKEND" "$out/full.json" "$out/reduced.json"
+          python -m abiforge.run.nested_upgrades "$out/nested-reduced.json" --mode reduced --backend "$BACKEND"
+          python -m abiforge.run.nested_upgrades "$out/nested-full.json" --mode full --backend "$BACKEND"
+          python -I -S research/standard-space/compatibility-basis/verify_nested.py \
+            --backend "$BACKEND" "$out/nested-full.json" "$out/nested-reduced.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() }}
         with:

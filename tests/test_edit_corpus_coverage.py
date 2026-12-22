@@ -12,6 +12,7 @@ from __future__ import annotations
 import itertools
 import json
 import sys
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -300,72 +301,66 @@ def test_ledger_records_every_gain() -> None:
     )
 
 
-def _unlisted_in_scope(
-    ledger: dict, scope_set: set[str], declared: set[str]
-) -> set[str]:
-    """In-scope kinds no operator declares and the ledger does not list as
-    uncovered, among the kinds the ledger knows (a catalog addition since the
-    ledger was written is in none of its lists, and tolerated)."""
-    known = (
-        set(ledger["declared_covered"])
-        | set(ledger["declared_uncovered"])
-        | set(ledger["derived_by_construction"])
-        | set(ledger["out_of_scope"])
-    )
-    return (
-        ((scope_set - declared) & known)
-        - set(ledger["declared_uncovered"])
-        - set(ledger["derived_by_construction"])
-    )
+_KIND_PARTITIONS = (
+    "declared_covered",
+    "declared_uncovered",
+    "derived_by_construction",
+    "out_of_scope",
+)
 
 
-def test_ledger_uncovered_list_is_not_stale() -> None:
+def test_ledger_partitions_the_live_catalog_exactly_once() -> None:
+    # Use the enum independently of the generator. A set comparison alone
+    # would miss a kind listed twice, including across different partitions.
     ledger = cov.load_ledger()
-    scope_set = cov.in_scope()
-    declared = set(cov.declared_kinds())
-    stale = [
-        k
-        for k in ledger["declared_uncovered"]
-        if k in declared or k not in scope_set or k in cov.derived_owed_kinds()
-    ]
-    assert not stale, (
-        f"ledger lists covered or out-of-scope kinds as uncovered: {stale}"
-    )
-    # Every in-scope kind is either declared or listed; a ChangeKind added to
-    # the catalog after the ledger was written is the one tolerated exception
-    # (it is in none of the ledger's lists) until the ledger is regenerated.
-    # A kind a scope-bucket change moved into scope is in ``out_of_scope``, so
-    # it is not mistaken for a new one.
-    unlisted = _unlisted_in_scope(ledger, scope_set, declared)
-    assert not unlisted, sorted(unlisted)
-    moved_out = (
-        set(ledger["declared_covered"]) | set(ledger["declared_uncovered"])
-    ) - scope_set
-    assert not moved_out, (
-        f"kinds left the scope: regenerate the ledger {sorted(moved_out)}"
+    recorded = Counter(kind for key in _KIND_PARTITIONS for kind in ledger[key])
+    assert recorded == Counter(k.name for k in ChangeKind), (
+        "Every new ChangeKind needs a ledger entry, including uncovered and "
+        "out-of-scope kinds. Run python -m abiforge.coverage ledger --write"
     )
 
 
-def test_a_kind_moved_into_scope_is_caught(monkeypatch: pytest.MonkeyPatch) -> None:
-    ledger = cov.declared_ledger(cov.load_ledger())
-    moved = ledger["out_of_scope"][0]
-    real = cov.in_scope()
-    monkeypatch.setattr(cov, "in_scope", lambda: real | {moved})
-    unlisted = _unlisted_in_scope(ledger, cov.in_scope(), set(cov.declared_kinds()))
-    assert unlisted == {moved}
-    # A kind the ledger has never seen (new in the catalog) is tolerated.
-    monkeypatch.setattr(cov, "in_scope", lambda: real | {"BRAND_NEW_KIND"})
-    assert (
-        _unlisted_in_scope(ledger, cov.in_scope(), set(cov.declared_kinds())) == set()
-    )
+def test_ledger_matches_current_scope_and_operators() -> None:
+    # A complete partition can still put a kind on the wrong side of scope.
+    assert cov.main(["ledger"]) == 0, "Run python -m abiforge.coverage ledger --write"
+
+
+@pytest.mark.parametrize("partition", _KIND_PARTITIONS)
+def test_ledger_repairs_partition_drift_without_raising_floors(
+    partition: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = cov.load_ledger()
+    stale = dict(original)
+    entries = original[partition]
+    stale[partition] = entries[1:] if entries else ["UNEXPECTED_KIND"]
+    path = tmp_path / "ledger.json"
+    path.write_text(json.dumps(stale), encoding="utf-8")
+    monkeypatch.setattr(cov, "LEDGER_PATH", path)
+    assert cov.main(["ledger"]) == 1
+    assert cov.load_ledger() == stale
+    assert cov.main(["ledger", "--write"]) == 0
+    assert cov.load_ledger() == original
+    assert cov.main(["ledger"]) == 0
+
+
+def test_ledger_rejects_a_scope_change_even_if_all_kinds_are_listed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    moved = cov.load_ledger()["out_of_scope"][0]
+    expanded = cov.in_scope() | {moved}
+    monkeypatch.setattr(cov, "in_scope", lambda: expanded)
+    assert cov.main(["ledger"]) == 1
 
 
 def test_ledger_floors_are_declared_in_scope_kinds() -> None:
     ledger = cov.load_ledger()
-    declared = set(cov.declared_kinds())
-    for tier, kinds in ledger["verified_floor"].items():
+    declared = _independent_declared() & cov.in_scope()
+    floors = ledger["verified_floor"]
+    assert {"pr", "nightly", "language-scenarios", "sycl"} <= floors.keys()
+    for tier, kinds in floors.items():
         assert tier in cov.TIERS
-        assert set(kinds) <= declared & cov.in_scope(), tier
+        assert kinds and kinds == sorted(set(kinds)), tier
+        assert set(kinds) <= declared, tier
 
 
 def _pr_tier_declared() -> set[str]:

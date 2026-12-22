@@ -24,7 +24,7 @@ The [oneDAL scenario crosswalk](../research/onedal-coverage/scenario-basis.md) t
 
 The [formal language and consumer scenario plan](../docs/contribute/plans/abiforge-formal-language-scenarios.md) covers C qualifiers, union and bit-field layout, C++ overload resolution, and mixed-version ELF upgrades. It includes reproduction commands and the measured checker coverage.
 
-The [SYCL coverage plan](../docs/contribute/plans/abiforge-sycl-coverage.md) puts the 21 SYCL kinds in scope (all generated without a SYCL toolchain; `tests/test_sycl_icpx.py` checks the same edits on libraries built by icpx), lists the SYCL constructs and standards the space must reach, and the steps to a SYCL toolchain axis and operators.
+The [SYCL coverage plan](../docs/contribute/plans/abiforge-sycl-coverage.md) distinguishes synthetic edits, real toolchain builds and device execution. The [coverage ledger](coverage_ledger.json) also records SYCL kinds awaiting an operator.
 
 The [C++ parameter campaign](../research/standard-space/coverage-map.md#one-enclosing-c-parameter-declarator) replays single-layer declarator combinations and checks which spelling variants share a type-transition representative. Its stable-symbol lane verifies header extraction independently of export removal.
 
@@ -84,7 +84,7 @@ ABICHECK_EDIT_CORPUS_TIER=nightly pytest tests/test_abi_edit_corpus_matrix.py -m
 
 # coverage report and ledger
 python -m abiforge.coverage report RESULTS_DIR
-python -m abiforge.coverage ledger --write
+python -m abiforge.coverage ledger  # check for drift, use --write after catalog edits
 python -m abiforge.run.report RESULTS_DIR
 ```
 
@@ -2596,8 +2596,8 @@ already-linked consumers, recompiles their source, and checks the exact grouped
 removals through the abicheck CLI. It also compares the unchanged bridge. These
 cells are independent of the plain C/C++ operator ledger.
 
-The ledger declares 300 change kinds through operator expectations. Seven
-additional kinds have tests at the layer that exposes them. Five
+Some kinds outside the declared operator expectations have separate
+tests at the layer that exposes them. Five
 `STRUCT_*` findings are checked against compiled DWARF before report
 deduplication. Source replay checks `PUBLIC_TYPEDEF_TARGET_CHANGED`.
 A stored baseline marked as having unreliable virtual slot order exercises

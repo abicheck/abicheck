@@ -3,9 +3,8 @@
 Two separate measures.
 
 **ChangeKind coverage.** ``SCOPE_BUCKETS`` partitions every ``ChangeKind``
-into buckets: the kinds a single Linux ELF shared library with DWARF and
-public headers can show (*in scope*: the corpus's denominator) and the rest,
-each bucket with its reason; every report lists them. Over that scope:
+by scope across all profiles. Each report lists the buckets and reasons.
+The in-scope kinds form the denominator for these measures:
 
 - *declared*: some operator *requires* the kind (``expected``) under its
   base expectation or a rule. An ``any_of`` member accepts a cell but is

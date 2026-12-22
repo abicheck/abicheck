@@ -15,6 +15,7 @@ from typing import Any, cast
 
 from abiforge.checkers.abicheck import PUBLIC_DUMP_ENV, verify_release_evidence
 from abiforge.checkers.protocol import Judgement
+from abiforge.model.client_controls import PROBES, summary
 from abiforge.model.config import STANDARD_BY_NAME, Config, default_config
 from abiforge.model.l2_checklist import (
     Observation,
@@ -27,7 +28,13 @@ from abiforge.model.opkit import EditOp
 from abiforge.model.seeds import Seed
 from abiforge.model.upgrade_clients import EXPECTED, coverage
 from abiforge.operators import matrix
-from abiforge.run import l2_checklist_deps, l2_checklist_elf, upgrade_c, upgrade_cpp
+from abiforge.run import (
+    client_controls,
+    l2_checklist_deps,
+    l2_checklist_elf,
+    upgrade_c,
+    upgrade_cpp,
+)
 from abiforge.run.cells import CellContext, CellResult, run_cell
 from abiforge.run.harness import abicheck_judgement, build, label_toolchain
 
@@ -84,6 +91,10 @@ def _registry_pair(
         verify_release_evidence(cast(Any, built.snapshot), backend)
     supplemental: dict[str, Any] = {}
     case = f"{seed.name}/{op.name}"
+    if case in PROBES:
+        supplemental["focused"] = client_controls.witness(
+            case, seed, cfg, old, new, ctx.root / "focused" / op.name, op.contract
+        )
     if case in EXPECTED:
         directory = ctx.root / "supplemental" / op.name
         directory.mkdir(parents=True)
@@ -134,7 +145,7 @@ def _progress(rows: dict[str, dict[str, Any]]) -> dict[str, int]:
     return dict(Counter(row["status"] for row in rows.values()))
 
 
-def audit(root: Path, backend: str) -> dict[str, Any]:
+def audit(root: Path, backend: str, *, clients_only: bool = False) -> dict[str, Any]:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         raise RuntimeError("requires Linux x86-64")
     check_inventory(_config("c", backend), _config("c++", backend))
@@ -147,6 +158,8 @@ def audit(root: Path, backend: str) -> dict[str, Any]:
     related = alternatives(backend)
     for seed_name, edit in sorted({(t.seed, t.edit) for t in plan.values()}):
         case = f"{seed_name}/{edit}"
+        if clients_only and case not in PROBES:
+            continue
         selected = {
             k: t for k, t in plan.items() if (t.seed, t.edit) == (seed_name, edit)
         }
@@ -192,12 +205,17 @@ def audit(root: Path, backend: str) -> dict[str, Any]:
             }
             if status == "alternative":
                 rows[kind]["observed"] = related[kind].kind
+    focused = summary(experiments)
     return {
         "backend": backend,
         "target": platform.machine(),
         "profile": "B+H",
-        "counts": _progress(rows),
-        "client_coverage": coverage(experiments),
+        "scope": "focused" if clients_only else "full",
+        "counts": dict(Counter(r["status"] for r in rows.values()))
+        if clients_only
+        else _progress(rows),
+        "focused_clients": focused,
+        **({} if clients_only else {"client_coverage": coverage(experiments)}),
         "diagnostics": rows,
         "experiments": experiments,
     }
@@ -207,15 +225,27 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--backend", choices=("castxml", "clang"), required=True)
+    parser.add_argument(
+        "--clients-only",
+        action="store_true",
+        help="Run just the five focused client cases.",
+    )
+    parser.add_argument(
+        "--strict-clients",
+        action="store_true",
+        help="Fail on a blocking compatible control or a spurious inline subject.",
+    )
     args = parser.parse_args()
     os.environ[PUBLIC_DUMP_ENV] = "1"
     with tempfile.TemporaryDirectory() as temp:
-        report = audit(Path(temp), args.backend)
+        report = audit(Path(temp), args.backend, clients_only=args.clients_only)
     args.output.write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
-    print(args.backend, report["counts"], report["client_coverage"])
-    return int(bool(report["counts"].get("failed")))
+    focused = report["focused_clients"]
+    print(args.backend, report["counts"], report.get("client_coverage", {}), focused)
+    noise = focused["false_blocks"] or focused["unrelated_inline_subjects"]
+    return int(bool(report["counts"].get("failed") or (args.strict_clients and noise)))
 
 
 if __name__ == "__main__":

@@ -16,9 +16,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 ## Headline
 
 - Total kinds: **479**
-- Kinds with at least one real source: **281**
+- Kinds with at least one real source: **283**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
-- Kinds per source: catalog 161, field_shapes 11, integration 185
+- Kinds per source: catalog 161, field_shapes 11, integration 188
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -28,7 +28,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 120 | 85 |
+| unmapped | 120 | 83 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -239,7 +239,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_became_volatile` | RISK | 1 | 0 | 0 |
 | `field_bitfield_changed` | BREAKING | 1 | 0 | 0 |
 | `field_pointee_qualifier_changed` | API_BREAK | 0 | 1 | 1 |
-| `field_renamed` | API_BREAK | 1 | 0 | 1 |
+| `field_renamed` | API_BREAK | 1 | 0 | 2 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |
 | `func_params_changed` | BREAKING | 5 | 1 | 23 |
@@ -295,13 +295,13 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 |---|---|---:|---:|---:|
 | `aggregate_designator_order_changed` | API_BREAK | 0 | 0 | 1 |
 | `base_class_access_narrowed` | API_BREAK | 0 | 0 | 2 |
-| `class_template_friend_removed` | API_BREAK | 0 | 0 | 1 |
+| `class_template_friend_removed` | API_BREAK | 0 | 0 | 2 |
 | `concept_removed` | API_BREAK | 0 | 0 | 2 |
 | `constant_changed` | API_BREAK | 1 | 0 | 9 |
 | `cpo_kind_changed` | BREAKING | 1 | 0 | 1 |
 | `cpu_dispatch_isa_dropped` | RISK | 1 | 0 | 1 |
 | `ctor_explicit_added` | API_BREAK | 1 | 0 | 0 |
-| `ctor_explicit_condition_changed` | RISK | 0 | 0 | 1 |
+| `ctor_explicit_condition_changed` | RISK | 0 | 0 | 2 |
 | `ctor_overload_ambiguity_risk` | RISK | 0 | 0 | 0 |
 | `deduction_guide_set_changed` | RISK | 0 | 0 | 1 |
 | `default_template_arg_changed` | BREAKING | 2 | 0 | 0 |
@@ -337,7 +337,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `header_binary_context_mismatch` | RISK | 0 | 0 | 0 |
 | `header_only_function_params_changed` | API_BREAK | 1 | 0 | 1 |
 | `hidden_friend_removed` | API_BREAK | 1 | 1 | 1 |
-| `inline_body_references_renamed_member` | BREAKING | 1 | 0 | 0 |
+| `inline_body_references_renamed_member` | BREAKING | 1 | 0 | 1 |
 | `instantiation_missing_from_binary` | BREAKING | 1 | 0 | 1 |
 | `internal_template_leaks_via_public_api` | BREAKING | 1 | 0 | 1 |
 | `internal_type_leaks_via_public_api` | BREAKING | 3 | 0 | 0 |
@@ -433,7 +433,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `declaration_identity_reconciled_unresolved` | RISK | 1 | 0 | 0 |
 | `declaration_identity_unchanged` | COMPATIBLE | 0 | 0 | 0 |
 | `declaration_moved` | RISK | 1 | 0 | 0 |
-| `declaration_renamed` | RISK | 0 | 0 | 1 |
+| `declaration_renamed` | RISK | 0 | 0 | 2 |
 | `exported_symbol_source_owner_changed` | RISK | 1 | 0 | 0 |
 | `internal_symbol_required_by_public_api` | BREAKING | 1 | 0 | 0 |
 | `public_api_internal_dependency_added` | RISK | 10 | 0 | 0 |
@@ -546,8 +546,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `symbol_version_required_added_compat` | COMPATIBLE | 0 | 0 | 0 |
 | `symbol_version_required_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `tail_padding_reuse_changed` | RISK | 0 | 0 | 0 |
-| `template_param_type_changed` | BREAKING | 0 | 0 | 0 |
-| `template_return_type_changed` | BREAKING | 0 | 0 | 0 |
+| `template_param_type_changed` | BREAKING | 0 | 0 | 1 |
+| `template_return_type_changed` | BREAKING | 0 | 0 | 1 |
 | `toolchain_version_changed` | RISK | 0 | 0 | 0 |
 | `trivially_copyable_lost` | BREAKING | 0 | 0 | 1 |
 | `type_added` | COMPATIBLE | 0 | 1 | 2 |
