@@ -36,7 +36,8 @@ def diff_public_macro_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Chan
     left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
     changes = []
     for name, before in sorted(left.items()):
-        if name.startswith("@") or not before.isdecimal():
+        # Only identifiers can name macros. Context keys never qualify.
+        if not name.isidentifier() or not before.isdecimal():
             continue
         after = right.get(name)
         if after is None:

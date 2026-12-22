@@ -144,6 +144,19 @@ def test_missing_or_incomparable_inventory() -> None:
         assert not diff_public_macro_constants(new, old)
 
 
+def test_numeric_context_is_not_an_api_name() -> None:
+    scope = {"@header": "api.h", "@producer": "clang", "@environment": "env"}
+    old = AbiSnapshot(
+        library="lib",
+        version="1",
+        public_macro_constants={**scope, "@version": "2", "COUNT": "0"},
+    )
+    new = AbiSnapshot(library="lib", version="2", public_macro_constants=scope)
+    assert [(c.kind, c.symbol) for c in diff_public_macro_constants(old, new)] == [
+        (ChangeKind.PUBLIC_MACRO_REMOVED, "COUNT")
+    ]
+
+
 @pytest.mark.parametrize(
     "kind", [ChangeKind.PUBLIC_MACRO_REMOVED, ChangeKind.PUBLIC_MACRO_VALUE_CHANGED]
 )
