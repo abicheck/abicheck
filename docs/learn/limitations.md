@@ -120,6 +120,21 @@ so a bare `scan -H include/` finds `<cstddef>` without extra flags. This is
 feature macros, or the exact `-std`. Disable it with `--nostdinc`, an explicit
 `--sysroot`, or `ABICHECK_AUTO_SYSTEM_INCLUDES=0`.
 
+In C++ mode the Clang frontend also skips automatic GNU include paths
+when you select a library with `-stdlib=` or supply its headers through
+`-stdlib++-isystem`. Install the selected headers on the scan host and
+pass each build's actual options. For example, a record holding a
+`std::string` can change size between libstdc++ and libc++ even when a
+C-linkage function accepting that record keeps its name.
+
+For stripped Linux i386 C libraries, pass the target (for example,
+`--target=i386-linux-gnu` or `-m32`) and the real return and stack options
+on **both** dumps. Clang can confirm changes between memory and integer
+register returns or between caller and callee cleanup for simple functions
+with fixed 32-bit integer arguments. This probe skips variadic calls,
+pointer arguments and unknown lowerings. ELF names alone cannot distinguish
+these conventions. Re-dump older snapshots to collect this evidence.
+
 !!! danger "Scope divergence: missing L2 context can turn internal cleanups into false BREAKING"
     The header AST (L2) is what tells `abicheck` which symbols are **public**. If
     the headers cannot be parsed — because the compile context above is missing —

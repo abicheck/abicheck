@@ -120,7 +120,7 @@ jobs:
       - name: Install native toolchains
         uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ gcc-14 g++-14 clang clang-19 lld llvm binutils gcc-multilib g++-multilib gcc-14-multilib g++-14-multilib libc6-dev-i386 libc6-x32 lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev
+          packages: gcc g++ gcc-14 g++-14 clang clang-19 lld lld-19 llvm binutils gcc-multilib g++-multilib gcc-14-multilib g++-14-multilib libc6-dev-i386 libc6-x32 lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev
       - name: Set up pinned CastXML
         uses: ./.github/actions/setup-castxml
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6

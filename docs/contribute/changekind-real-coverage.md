@@ -225,7 +225,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `base_class_virtual_changed` | BREAKING | 1 | 0 | 0 |
 | `bit_int_width_changed` | BREAKING | 1 | 0 | 0 |
 | `build_config_layout_hazard` | RISK | 0 | 0 | 1 |
-| `calling_convention_changed` | BREAKING | 4 | 0 | 4 |
+| `calling_convention_changed` | BREAKING | 4 | 0 | 5 |
 | `char8t_migration` | BREAKING | 1 | 0 | 0 |
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |
 | `enum_member_added` | COMPATIBLE | 2 | 0 | 4 |
@@ -274,7 +274,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_field_type_changed` | BREAKING | 3 | 0 | 9 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 0 |
 | `type_removed` | API_BREAK | 5 | 1 | 3 |
-| `type_size_changed` | BREAKING | 19 | 1 | 10 |
+| `type_size_changed` | BREAKING | 19 | 1 | 11 |
 | `type_vtable_changed` | BREAKING | 3 | 0 | 2 |
 | `typedef_added` | COMPATIBLE | 3 | 0 | 0 |
 | `typedef_base_changed` | BREAKING | 1 | 0 | 10 |

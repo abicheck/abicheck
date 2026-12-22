@@ -54,10 +54,19 @@ def inventory(options: dict[str, list[str]]) -> dict[str, Any]:
             for token in option.split()
         }
     )
+    return argument_inventory(options, concrete)
+
+
+def argument_inventory(
+    options: dict[str, list[str]], concrete: list[str]
+) -> dict[str, Any]:
+    """Map executed driver arguments onto literal or parameterized help entries."""
     matches = {}
     for token in concrete:
         if token in options:
             matches[token] = token
+        elif token.startswith("-Wl,") and "-Wl,<arg>" in options:
+            matches[token] = "-Wl,<arg>"
         elif token[:2] in ("-D", "-U") and token[:2] in options:
             matches[token] = token[:2]
         elif "=" in token:

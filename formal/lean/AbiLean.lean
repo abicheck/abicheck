@@ -112,3 +112,5 @@ import AbiLean.UsingEnumRetarget
 import AbiLean.Assurance
 import AbiLean.EditPairs
 import AbiLean.ClangOptions
+import AbiLean.ClangRoutes
+import AbiLean.ClangI386

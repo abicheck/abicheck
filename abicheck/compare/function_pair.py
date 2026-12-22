@@ -12,6 +12,7 @@ from ..model.callback_noexcept import (
     direct_member_pointer_qualifiers,
 )
 from ..model.cc_attributes import GCC_C_CALL_ABI_PREFIX
+from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import replace_with_fact_sync
 from ..name_classification import canonicalize_type_name
 from . import export_transition as _export_transition
@@ -27,6 +28,7 @@ from .function_signature import (
     function_signature_changes,
     function_signature_index,
 )
+from .i386_transport import i386_transport_change
 from .vector_calling_convention import vector_calling_convention_change
 
 if TYPE_CHECKING:
@@ -203,6 +205,15 @@ def compare_function_pair(
             or union_argument_transport_change(mangled, f_old, f_new, *snapshots)
             or deleted_argument_change(mangled, f_old, f_new, *snapshots)
         )
+        if (
+            change is None
+            and snapshots[0].elf is not None
+            and snapshots[0].elf.machine == "EM_386"
+        ):
+            if not any(
+                c.kind == ChangeKind.CALLING_CONVENTION_CHANGED for c in changes
+            ):
+                change = i386_transport_change(mangled, f_old, f_new, *snapshots)
         if change is not None:
             changes.append(change)
     changes.extend(_export_transition.check_function(mangled, f_old, f_new))
