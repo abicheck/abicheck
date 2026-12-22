@@ -129,7 +129,9 @@ units directly include the header, the first match wins. Use
 `build.compile_db_filter` in `.abicheck.yml` to select the intended
 unit. If no unit includes it,
 the fallback only replays these options when their ordered histories and
-target settings agree. Conflicts produce a warning. A clean comparison
+target settings agree. On conflict, the scanner warns and withholds the
+i386 and C++ record call observations from that side of the comparison.
+A clean comparison
 with missing options cannot establish call compatibility.
 
 ### System-include auto-detection (and what it does *not* fix)

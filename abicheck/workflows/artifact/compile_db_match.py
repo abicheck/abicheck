@@ -58,6 +58,7 @@ class CompileDbMatch:
     matched: bool = False
     entry_count: int = 0
     has_conflicts: bool = False
+    call_options_omitted: bool = False
 
 
 def match_compile_db(
@@ -88,6 +89,7 @@ def match_compile_db(
         matched=ctx.compile_db_path is not None,
         entry_count=len(entries),
         has_conflicts=ctx.has_conflicts,
+        call_options_omitted=ctx.call_options_omitted,
     )
 
 

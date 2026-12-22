@@ -195,6 +195,7 @@ def _resolve_side_snapshot_impl(
     source_frontend_from_folded_context: bool = False,
     compile_db_tokens: tuple[str, ...] = (),
     compile_db_matched: bool = False,
+    call_options_omitted: bool = False,
     static_archive: StaticArchiveMode = False,
 ) -> SideResolution:
     """The real implementation behind :func:`resolve_side_snapshot`.
@@ -427,13 +428,31 @@ def _resolve_side_snapshot_impl(
         # (a filter with a resolved collect mode that also embeds *this*
         # side's L3 evidence via `embed_side_build_source` below, which has no
         # filter concept of its own) before this function is ever reached.
+        live_elf_parse = snap.elf is not None and sniff_text_format(side_path) != "json"
+        if call_options_omitted and live_elf_parse and snap.from_headers:
+            # A probe using compiler defaults cannot stand in for conflicting
+            # translation units. Filter this side only, never the cached AST.
+            from ...model.call_interface import (
+                CLANG_DELETED_ARGUMENT_PREFIX,
+                CLANG_I386_CALL_PREFIX,
+                CLANG_RECORD_CALL_PREFIX,
+            )
+
+            prefixes = (
+                CLANG_I386_CALL_PREFIX,
+                CLANG_DELETED_ARGUMENT_PREFIX,
+                CLANG_RECORD_CALL_PREFIX,
+            )
+            snap.ast_toolchain = {
+                k: v
+                for k, v in snap.ast_toolchain.items()
+                if not k.startswith(prefixes)
+            }
         attach_build_context_for_parsed_headers(
             snap,
             evidence.headers,
             build_info=side.build_info,
-            live_elf_parse=(
-                snap.elf is not None and sniff_text_format(side_path) != "json"
-            ),
+            live_elf_parse=live_elf_parse,
             user_gcc_option_tokens=(
                 side.compile.gcc_option_tokens if side.compile else ()
             ),

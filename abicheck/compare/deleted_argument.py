@@ -17,7 +17,7 @@ from ..model.snapshot import AbiSnapshot
 from .call_axis_shadow import abi_of
 
 
-def _different_transport(before: str, after: str) -> bool:
+def _different_transport(before: str, after: str, arity: int | None = None) -> bool:
     """Require an actual indirect/direct transition, not just a width change."""
     a, b = RecordCall.decode(before), RecordCall.decode(after)
     if not a or not b:
@@ -25,13 +25,33 @@ def _different_transport(before: str, after: str) -> bool:
     left, right = a.arguments, b.arguments
     if a.result != b.result and "sret" in {a.result, b.result}:
         return "void" not in {a.result, b.result}
-    # A two-word record on AMD64 can expand into two adjacent operands.
-    # Look for an invisible reference even when the operand count changes.
-    if left.count("ptr") != right.count("ptr"):
+    # An invisible reference consumes one source parameter. Between two
+    # pointers, n integer operands can represent ceil(n/2)..n parameters
+    # because an AMD64 record may expand to two words. Only report a
+    # transition if no common placement of the pointers is possible.
+    if "ptr" not in left and "ptr" not in right:
+        return False
+    a_runs, b_runs = _direct_runs(left), _direct_runs(right)
+    if len(a_runs) != len(b_runs):
         return True
-    return len(left) == len(right) and any(
-        (x == "ptr") != (y == "ptr") for x, y in zip(left, right, strict=True)
-    )
+    low = high = len(a_runs) - 1
+    for x, y in zip(a_runs, b_runs, strict=True):
+        minimum, maximum = (max(x, y) + 1) // 2, min(x, y)
+        if minimum > maximum:
+            return True
+        low += minimum
+        high += maximum
+    return arity is not None and not low <= arity <= high
+
+
+def _direct_runs(args: tuple[str, ...]) -> list[int]:
+    runs = [0]
+    for arg in args:
+        if arg == "ptr":
+            runs.append(0)
+        else:
+            runs[-1] += 1
+    return runs
 
 
 def _machine(s: AbiSnapshot) -> str:
@@ -80,7 +100,7 @@ def deleted_argument_change(
             or not current
             or previous == current
             or _machine(new) != machine
-            or not _different_transport(previous, current)
+            or not _different_transport(previous, current, len(before.params))
         ):
             return None
     if before.return_type != after.return_type or [p.type for p in before.params] != [

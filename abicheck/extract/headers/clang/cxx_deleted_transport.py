@@ -165,10 +165,11 @@ _HIDDEN = re.compile(
 def _record_calls(ir: str, symbols: set[str]) -> dict[str, str]:
     """Record the whole call so that surrounding pointers retain their slots."""
     target = re.search(
-        r'^target triple = "(x86_64|aarch64)-[^"\n]*\blinux\b[^"\n]*"$', ir, re.M
+        r'^target triple = "(x86_64|aarch64|arm64)-[^"\n]*\blinux\b[^"\n]*"$', ir, re.M
     )
     if not target or re.search(r'^target datalayout = "[^"\n]*\bp:32:', ir, re.M):
         return {}
+    machine = "aarch64" if target[1] == "arm64" else target[1]
     calls = {}
     for ret, symbol, operands in _FUNCTION.findall(ir):
         if symbol not in symbols:
@@ -184,7 +185,7 @@ def _record_calls(ir: str, symbols: set[str]) -> dict[str, str]:
                 break
             parts.append("i64x2" if match[1] == "[2 x i64]" else match[1])
         else:
-            calls[target[1] + ":" + symbol] = RecordCall(tuple(parts), ret).encode()
+            calls[machine + ":" + symbol] = RecordCall(tuple(parts), ret).encode()
     return calls
 
 
@@ -196,8 +197,9 @@ def record_deleted_arguments(
 ) -> None:
     if _TABLE in root or _CALLS in root or not headers:
         return
-    arm = platform.machine() == "aarch64" or any(
-        re.match(r"^(?:--?target=)?aarch64-", arg) for arg in command(headers[0])
+    arm = platform.machine() in ("aarch64", "arm64") or any(
+        re.match(r"^(?:--?target=)?(?:aarch64|arm64)-", arg)
+        for arg in command(headers[0])
     )
     candidates = _candidates(root, arm=arm)
     if not candidates:

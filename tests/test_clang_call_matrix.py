@@ -97,7 +97,10 @@ def test_conflicting_fallback_does_not_invent_a_call(
             ]
         )
     )
-    assert match_compile_db(db, []).tokens == ("-m32", "-fshort-enums")
+    ambiguous = match_compile_db(db, [])
+    assert ambiguous.tokens == ("-m32", "-fshort-enums")
+    assert ambiguous.call_options_omitted
+    assert not match_compile_db(db, [], "*1.c").call_options_omitted
     assert "Conflicting ABI options" in caplog.text
     assert match_compile_db(db, [], "*1.c").tokens == (
         "-m32",
@@ -175,3 +178,116 @@ def test_directed_linux_calls(tmp_path: Path) -> None:
     registers["builds"]["old0"]["client"]["sum"] = "cdecl ptr"
     with pytest.raises(ValueError, match="witness"):
         verify(short)
+
+
+def _call_fixture(case: str, old: bool) -> tuple[list[str], str, str, str]:
+    attr = "[[clang::trivial_abi]]"
+    if case == "opposing":
+        flags = ["--target=x86_64-linux-gnu"]
+        header = f"""
+    struct {attr if old else ""} A {{ A(const A&)=delete; A(A&&); ~A(){{}} long x; }};
+    struct {"" if old else attr} B {{ B(const B&)=delete; B(B&&); ~B(){{}} long x,y; }};
+    int mix(A,B);
+    """
+        body = "int mix(A a,B b){return a.x+b.x;}"
+        symbol = "_Z3mix1A1B"
+    elif case == "arm64":
+        flags = ["--target=arm64-linux-gnu"]
+        header = (
+            f"struct {attr if old else ''} Box {{int x; ~Box(){{}}}}; int consume(Box);"
+        )
+        body = "int consume(Box b){return b.x;}"
+        symbol = "_Z7consume3Box"
+    else:
+        flags = ["-m32", "-mregparm=1"]
+        header = "int f(int);"
+        body = "int f(int n){return n;}"
+        symbol = "f"
+    return flags, header, body, symbol
+
+
+def _call_database(
+    root: Path, provider: str, flags: list[str], *, cpp: bool, old: bool
+) -> None:
+    # The union fallback must not invent a default convention for f.
+    histories = [flags, ["-m32", "-mregparm=2"]] if old and not cpp else [flags]
+    entries = []
+    for i, options in enumerate(histories):
+        src = provider if cpp else f"other{i}.c"
+        if not cpp:
+            (root / src).write_text("int other;\n")
+        entries.append(
+            {
+                "directory": str(root),
+                "file": src,
+                "arguments": ["clang-19", *options, "-c", src],
+            }
+        )
+    (root / "compile_commands.json").write_text(json.dumps(entries))
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("case", ["conflict", "opposing", "arm64"])
+def test_call_evidence_boundaries(tmp_path: Path, case: str) -> None:
+    """An ambiguous database cannot establish a break, unlike a real slot swap."""
+    import subprocess
+
+    from abicheck.checker import ChangeKind, compare
+    from abicheck.model.call_interface import (
+        CLANG_I386_CALL_PREFIX,
+        CLANG_RECORD_CALL_PREFIX,
+    )
+    from abiforge.checkers.compile_database import database_snapshot
+
+    if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
+        which(t) for t in ("clang-19", "ld.lld-19")
+    ):
+        pytest.skip("Linux AMD64 with Clang 19 and LLD 19 required")
+    samples = []
+    for old in (True, False):
+        side = "old" if old else "new"
+        root = tmp_path / side
+        root.mkdir()
+        cpp = case != "conflict"
+        provider = "provider.cpp" if cpp else "provider.c"
+        flags, header, body, symbol = _call_fixture(case, old)
+        (root / "api.h").write_text(header + "\n")
+        (root / provider).write_text('#include "api.h"\n' + body + "\n")
+        cmd = ["clang-19", "-O2", "-g0", "-fPIC", *flags, provider]
+        subprocess.run(
+            [*cmd, "-fuse-ld=lld-19", "-nostdlib", "-shared", "-s", "-o", "lib.so"],
+            cwd=root,
+            check=True,
+        )
+        if cpp:
+            ir = subprocess.check_output(
+                [*cmd, "-S", "-emit-llvm", "-o", "-"], cwd=root, text=True
+            )
+            (definition,) = [
+                s
+                for s in ir.splitlines()
+                if s.startswith("define ") and "@" + symbol + "(" in s
+            ]
+            assert ("(i64 " if old else "(ptr ") in definition
+            if case == "opposing" and not old:
+                assert definition.count("i64 ") == 2
+        _call_database(root, provider, flags, cpp=cpp, old=old)
+        snap = database_snapshot(root, "clang-19", cpp, side)
+        samples.append(snap)
+    for a, b in (samples, samples[::-1]):
+        changed = {
+            c.symbol
+            for c in compare(a, b).changes
+            if c.kind == ChangeKind.CALLING_CONVENTION_CHANGED
+        }
+        assert changed == ({symbol} if cpp else set())
+    if not cpp:
+        assert CLANG_I386_CALL_PREFIX + "f" not in (samples[0].ast_toolchain or {})
+        assert (samples[1].ast_toolchain or {})[
+            CLANG_I386_CALL_PREFIX + "f"
+        ] == "cdecl i32 regparm(1)"
+    elif case == "arm64":
+        for snap in samples:
+            assert CLANG_RECORD_CALL_PREFIX + "aarch64:" + symbol in (
+                snap.ast_toolchain or {}
+            )

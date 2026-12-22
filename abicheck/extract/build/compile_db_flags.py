@@ -70,7 +70,9 @@ def is_abi_extra_flag(arg: str) -> bool:
     )
 
 
-def merge_extra_flags(contexts: list[tuple[str | None, list[str]]]) -> list[str]:
+def merge_extra_flags(
+    contexts: list[tuple[str | None, list[str]]],
+) -> tuple[list[str], bool]:
     """Avoid inventing a call convention when no source includes the header.
 
     Legacy options keep the existing first-seen union. Replay the new
@@ -80,11 +82,12 @@ def merge_extra_flags(contexts: list[tuple[str | None, list[str]]]) -> list[str]
         (target, tuple(f for f in flags if f in ("-m32", "-m64") or _is_call_option(f)))
         for target, flags in contexts
     }
-    if len(histories) > 1 and any(
+    omitted = len(histories) > 1 and any(
         _is_call_option(f) for _, flags in histories for f in flags
-    ):
+    )
+    if omitted:
         logging.getLogger(__name__).warning(
-            "Conflicting ABI options in compile database fallback. Omitting call options. "
+            "Conflicting ABI options in compile database fallback. Omitting call options and their Clang call evidence. "
             "Select a matching translation unit with build.compile_db_filter in .abicheck.yml."
         )
     seen: set[str] = set()
@@ -97,4 +100,4 @@ def merge_extra_flags(contexts: list[tuple[str | None, list[str]]]) -> list[str]
             elif flag not in seen:
                 seen.add(flag)
                 merged.append(flag)
-    return merged
+    return merged, omitted

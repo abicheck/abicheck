@@ -191,3 +191,23 @@ declare void @varargs(i32, ...)
     assert _different_transport("(ptr) -> i32", "(i64, i64) -> i32")
     for value in ("(unknown) -> i32", "(i64) -> i32", "bogus"):
         assert not _different_transport("(i32) -> i32", value)
+
+
+def test_pointer_positions_with_variable_record_widths() -> None:
+    from itertools import product
+
+    from abicheck.compare.deleted_argument import _different_transport
+    from abicheck.model.call_transport import RecordCall
+
+    # Independent enumeration of all source slot sequences and expansions.
+    # A direct record occupies one or two integer operands, a reference one ptr.
+    for arity in range(1, 5):
+        placements: dict[str, set[tuple[bool, ...]]] = {}
+        for words in product((("ptr",), ("i64",), ("i64", "i64")), repeat=arity):
+            args = tuple(op for group in words for op in group)
+            shape = RecordCall(args, "i32").encode()
+            placements.setdefault(shape, set()).add(tuple(g == ("ptr",) for g in words))
+        for a, b in product(placements, repeat=2):
+            assert _different_transport(a, b, arity) == placements[a].isdisjoint(
+                placements[b]
+            ), (a, b, arity)

@@ -633,7 +633,7 @@ class BuildContext:
     extra_flags: list[str] = field(default_factory=list)
     compile_db_path: Path | None = None
 
-    # Conflict tracking (populated by union fallback)
+    call_options_omitted: bool = field(default=False, kw_only=True)
     define_conflicts: dict[str, list[str]] = field(default_factory=dict)
     standard_variants: list[str] = field(default_factory=list)
 
@@ -1318,11 +1318,11 @@ def build_context_union_fallback(
     merged_sys_includes = _merge_path_list(contexts, "system_includes")
     lang_std, standards = _pick_best_standard(contexts)
     target, sysroot = _pick_target_sysroot(contexts)
-    merged_extra = merge_extra_flags(
+    merged_extra, omitted = merge_extra_flags(
         [(ctx.target_triple, ctx.extra_flags) for ctx in contexts]
     )
-
     return BuildContext(
+        call_options_omitted=omitted,
         defines=merged_defines,
         undefines=merged_undefines,
         include_paths=merged_includes,
