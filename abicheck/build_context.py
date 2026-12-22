@@ -41,32 +41,14 @@ from pathlib import Path
 
 from ._compiler_options import split_command_line
 from .errors import ValidationError
-from .extract.build.compile_db_flags import is_abi_extra_flag, merge_extra_flags
+from .extract.build.compile_db_flags import (
+    is_abi_extra_flag,
+    merge_extra_flags,
+    takes_operand,
+)
 from .extract.dpcpp_forwarding import unscoped_frontend_argv
 
 _logger = logging.getLogger(__name__)
-
-# Flags that take a following argument (next token is the value).
-_FLAGS_WITH_ARG = frozenset(
-    {
-        "-I",
-        "-isystem",
-        "-include",
-        "-isysroot",
-        "--sysroot",
-        "-target",
-        "--target",
-        "-x",
-        "-std",
-        "-MF",
-        "-MQ",
-        "-MT",
-        "-o",
-        "-mllvm",
-        "-Xassembler",
-        "-Xlinker",
-    }
-)
 
 # Regex for combined -Dfoo=bar or -Dfoo
 _DEFINE_RE = re.compile(r"^-D(.+?)(?:=(.*))?$")
@@ -634,6 +616,7 @@ class BuildContext:
     compile_db_path: Path | None = None
 
     call_options_omitted: bool = field(default=False, kw_only=True)
+    vector_options_omitted: bool = field(default=False, kw_only=True)
     define_conflicts: dict[str, list[str]] = field(default_factory=dict)
     standard_variants: list[str] = field(default_factory=list)
 
@@ -1066,7 +1049,7 @@ def _extract_flags(arguments: list[str], directory: Path) -> BuildContext:
             continue
 
         # Skip flags we don't care about (those that take a value token)
-        i += 2 if (arg in _FLAGS_WITH_ARG and i + 1 < len(arguments)) else 1
+        i += 2 if (takes_operand(arg) and i + 1 < len(arguments)) else 1
 
     return ctx
 
@@ -1310,19 +1293,18 @@ def build_context_union_fallback(
     contexts = [_extract_flags(e.arguments, e.directory) for e in filtered]
 
     merged_defines, define_conflicts = _merge_defines_from_contexts(contexts)
-    merged_undefines: set[str] = set()
-    for ctx in contexts:
-        merged_undefines |= ctx.undefines
+    merged_undefines = {name for ctx in contexts for name in ctx.undefines}
 
     merged_includes = _merge_path_list(contexts, "include_paths")
     merged_sys_includes = _merge_path_list(contexts, "system_includes")
     lang_std, standards = _pick_best_standard(contexts)
     target, sysroot = _pick_target_sysroot(contexts)
-    merged_extra, omitted = merge_extra_flags(
+    merged_extra, omitted, vector_omitted = merge_extra_flags(
         [(ctx.target_triple, ctx.extra_flags) for ctx in contexts]
     )
     return BuildContext(
         call_options_omitted=omitted,
+        vector_options_omitted=vector_omitted,
         defines=merged_defines,
         undefines=merged_undefines,
         include_paths=merged_includes,

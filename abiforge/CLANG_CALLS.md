@@ -75,3 +75,40 @@ call images and checker results. An independent short run rebuilds 28 of
 different endpoint evidence even when the checker is silent. Counting
 verdict strings alone would give a different minimum. The proof does
 not cover arbitrary flag combinations, alternative frontends or programs.
+
+## Wide vectors on Linux AMD64
+
+This separate campaign needs Clang 19, GNU binutils and the native linker.
+It does not execute AVX instructions. On a host without AVX-512 it can
+still inspect the assembly of the caller and the provider.
+
+```sh
+python -m abiforge.run.clang_vector_spills /tmp/vectors.json --full
+python -m abiforge.run.clang_vector_spills /tmp/vectors-short.json
+```
+
+Each provider exports eight functions. A 32- or 64-byte vector follows
+zero, seven, eight or nine doubles. The first two signatures can place
+the vector in register 0 or 7. Eight doubles leave no vector register.
+The ninth adds a stack argument before the vector, whose aligned start
+moves to offset 32 or 64. The runner checks independently compiled
+outgoing stores and incoming loads for every chunk of a spilled vector.
+
+| Clang 19.1.7, stripped ELF and headers | Directed pairs | Breaking | Clean | Changed export occurrences |
+| --- | ---: | ---: | ---: | ---: |
+| Twelve option histories per side | 144 | 96 | 48 | 256 |
+| Three representatives per side | 9 | 6 | 3 | 16 |
+
+Explicit flags and the compilation database both identify the same
+changed symbols and transports for all 96 breaks. With the options
+omitted the eight declarations stay identical and all 96 go undetected.
+The full run compares every result to its representative, including
+the default scan and controls. CI runs the short schedule on PRs and
+checks both schedules in the scheduled or manually dispatched test.
+
+The Lean theorem `vector_projection` preserves the modeled slot for each
+signature. The pair of last-register exports distinguishes 16, 32 and
+64 bytes of register capacity. Thus `vector_minimum` requires nine
+directed pairs when both endpoint locations are observable. The mapping
+from actual Clang options to capacity is empirical. A new target,
+compiler version or signature set needs a fresh full replay.

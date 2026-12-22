@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "abicheck/build_context.py",
-      "baseline_lines": 1337,
+      "baseline_lines": 1319,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

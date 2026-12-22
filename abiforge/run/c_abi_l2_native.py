@@ -10,6 +10,7 @@ from .c_abi_l2_aggregate_transport import (
     mixed_memory_return,
     sse_argument_bank,
     sse_return_bank,
+    sse_spill_order,
 )
 from .c_abi_l2_bitfields import MS_BITFIELD_OPTIONS
 from .c_abi_l2_probe import Probe, frozen_register_client
@@ -90,6 +91,10 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "callback_parameter": ("func_params_changed", "entry"),
     "callback_return": ("func_return_changed", "entry"),
     "aggregate_argument": ("type_size_changed", "Packet"),
+    "sse_spill_fp_first": ("type_alignment_changed", "Packet"),
+    "sse_spill_fp_first_sret": ("type_alignment_changed", "Packet"),
+    "sse_spill_int_first": ("type_alignment_changed", "Packet"),
+    "sse_spill_int_first_sret": ("type_alignment_changed", "Packet"),
     "fixed_stack_overaligned": ("type_alignment_changed", "Packet"),
     "fixed_stack_overaligned_sret": ("type_alignment_changed", "Packet"),
     "transparent_union": ("calling_convention_changed", "entry"),
@@ -832,6 +837,8 @@ def _atomic_scalar_array(family: str, changed: bool, control: bool) -> Probe:
 def _layout_fixture(
     family: str, changed: bool, control: bool, stable: str
 ) -> Probe | None:
+    if family.startswith("sse_spill_"):
+        return sse_spill_order(family, changed, control)
     if family == "aggregate_mixed_memory_return":
         return mixed_memory_return(changed, control)
     if family == "aggregate_sse_return_bank":

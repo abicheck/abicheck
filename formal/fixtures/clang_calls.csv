@@ -67,3 +67,15 @@ deleted,0,0,0
 deleted,0,1,1
 deleted,0,2,0
 deleted,0,3,1
+vector16,0,0,0
+vector32,0,1,1
+vector64,0,2,2
+vector16,0,3,0
+vector32,0,4,1
+vector64,0,5,2
+vector16,0,6,0
+vector32,0,7,1
+vector64,0,8,2
+vector16,0,9,0
+vector32,0,10,1
+vector64,0,11,2

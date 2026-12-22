@@ -233,6 +233,10 @@ OBLIGATIONS = {
             "aggregate_return_class",
             "aggregate_register_exhaustion",
             "trailing_parameter_call_preserved",
+            "sse_spill_fp_first",
+            "sse_spill_fp_first_sret",
+            "sse_spill_int_first",
+            "sse_spill_int_first_sret",
             "fixed_stack_overaligned",
             "fixed_stack_overaligned_sret",
             "avx_vector_mixed_bank_available",
@@ -249,7 +253,6 @@ OBLIGATIONS = {
             "avx_vector_extended_prefix",
         ),
         (
-            "Stack alignment and mixed spill order when SSE registers are exhausted",
             "Interactions of calling-convention and target-ISA options with packing",
             "Default policy for binary-preserving signature edits (proposed ADR-094)",
         ),

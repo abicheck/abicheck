@@ -122,17 +122,21 @@ with the Clang frontend selected in the project configuration, run
 abicheck dump lib.so -H api.h --build-info compile_commands.json --depth headers
 ```
 
-The header scan keeps Clang ABI compatibility modes, i386 register
-and cleanup options, struct-return mode, double alignment, long double
-width and target OS macro switches in command order. If several translation
-units directly include the header, the first match wins. Use
-`build.compile_db_filter` in `.abicheck.yml` to select the intended
-unit. If no unit includes it,
-the fallback only replays these options when their ordered histories and
-target settings agree. On conflict, the scanner warns and withholds the
-i386 and C++ record call observations from that side of the comparison.
-A clean comparison
-with missing options cannot establish call compatibility.
+The header scan keeps Clang ABI compatibility modes, i386 register and
+cleanup options, struct-return mode, double alignment, long double width
+and target OS macro switches in command order. It also replays common x86
+SSE and AVX switches, including `-mavx2`, `-mavx512f` and their disabling
+forms. A vector argument following eight doubles already travels on the
+stack on Linux SysV AMD64. An ISA change alone need not move it.
+
+If multiple translation units directly include the header, the first
+match wins. Use `build.compile_db_filter` in `.abicheck.yml` to select
+the intended unit. When none includes the header, the scanner checks
+the ordered option histories and target settings before using a fallback.
+Conflicting vector settings (including `-march`) trigger a warning and
+withhold vector register widths on that side. Unrelated i386 and C++
+record call observations remain available if their options agree.
+A clean comparison with missing options cannot establish call compatibility.
 
 ### System-include auto-detection (and what it does *not* fix)
 

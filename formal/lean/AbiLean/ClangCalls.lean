@@ -115,4 +115,54 @@ theorem deleted_minimum {α : Type} (observe : Fin 4 × Fin 4 → α)
   rw [size] at h
   exact h
 
+/- Each profile is compiled with two vector widths and four prefixes of
+   doubles. The last register is available at seven, exhausted at eight.
+   A ninth double adds an eightbyte before the aligned outgoing vector.
+   The full Clang replay checks the profile widths against both assembly
+   endpoints and checks all checker results within each directed key. -/
+abbrev VectorChoice := Fin 12
+
+def vectorMode (i : VectorChoice) : VectorChoice := ⟨i.val % 3, by omega⟩
+
+def vectorBasis : List VectorChoice := [0,1,2]
+
+def vectorWidth (i : VectorChoice) : Nat := 16 * 2 ^ (vectorMode i).val
+
+inductive VectorSlot where
+  | reg (index : Nat)
+  | stack (offset : Nat)
+  deriving DecidableEq
+
+def vectorSlot (i : VectorChoice) (bytes doubles : Nat) : VectorSlot :=
+  if doubles < 8 ∧ bytes ≤ vectorWidth i then .reg doubles
+  else .stack (if doubles ≤ 8 then 0 else bytes)
+
+theorem vector_projection (i : VectorChoice) (bytes doubles : Nat) :
+    vectorMode i ∈ vectorBasis ∧
+    vectorSlot (vectorMode i) bytes doubles = vectorSlot i bytes doubles := by
+  have member : ∀ j, vectorMode j ∈ vectorBasis := by decide
+  have idem : ∀ j, vectorMode (vectorMode j) = vectorMode j := by decide
+  exact ⟨member i, by simp only [vectorSlot, vectorWidth, idem]⟩
+
+/-- The two last-register exports alone distinguish all three profiles. -/
+def vectorSignature (i : VectorChoice) :=
+  (vectorSlot i 32 7, vectorSlot i 64 7)
+
+theorem vector_separates : ∀ i j, vectorSignature i = vectorSignature j →
+    vectorMode i = vectorMode j := by decide
+
+def projectSignature (p : VectorChoice × VectorChoice) :=
+  (vectorSignature p.1, vectorSignature p.2)
+
+/-- The lower bound uses endpoint locations. A verdict alone is coarser. -/
+theorem vector_minimum (other : List (VectorChoice × VectorChoice))
+    (covers : ∀ p, projectSignature p ∈ other.map projectSignature) :
+    9 ≤ other.length := by
+  have nodup : (directed vectorBasis).Nodup := by decide
+  have fixed : ∀ i ∈ vectorBasis, vectorMode i = i := by decide
+  apply minimum vectorBasis nodup vectorMode fixed projectSignature _ other covers
+  intro p q h
+  exact Prod.ext (vector_separates _ _ (congrArg Prod.fst h))
+    (vector_separates _ _ (congrArg Prod.snd h))
+
 end AbiLean.ClangCalls

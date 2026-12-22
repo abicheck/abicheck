@@ -21,7 +21,7 @@
       "abicheck/extract/binary_format.py": "8e52ae9369fd96416daaf8ff612d733343141679f1d1b2a5711fba3935ef9653",
       "abicheck/extract/binary_identity.py": "6e4f7c0e55443ab906c75d67b5ca11629e2e6fcd59ea0f28976b8eb6651a392b",
       "abicheck/extract/build/__init__.py": "0a36de4fedda1fd90fb5caa7a38235ea10fa497f7f7527afa1bb074334e78d97",
-      "abicheck/extract/build/compile_db_flags.py": "a52b081bc94afa88a5d7269946760b5b63bf05ccf8d45cb214fca4f81580339d",
+      "abicheck/extract/build/compile_db_flags.py": "a33331d63771df2171e7230d54b4f2e631ec3835355de0711b244d503eaa6d8e",
       "abicheck/extract/build/pkg_config.py": "2e223a73a00bc8915529c401c8111c79dc16f1cd09603591cdbf2f102f28050f",
       "abicheck/extract/build_mode_capture.py": "3240d14ece169053c94b532f1a15c23fb70f3b7d02f09af8080a57260d06e3be",
       "abicheck/extract/builtin_abi.py": "8c97b1c1943157d60802b4cd47328f53cb9145e656dad3e244ecb2506e2159ee",
@@ -359,10 +359,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "2c04a7fc5d64bf2aa8995496f9f8453ae5cdf9420900b486e31733069904209b",
+    "fingerprint": "bb2c3ea54acb319d47b97938c5294704a86da213850013a299c41a736e094f01",
     "generation": 150,
     "pending_release": true,
-    "reason": "Capture public integer macros, Clang x86-64 and AArch64 C++ record calls, and Linux i386 C call transport including register arguments. Honor explicit Clang C++ library selection and compilation database call options, excluding ambiguous call evidence."
+    "reason": "Retain Clang call profiles and public integer macros. Replay host x86 vector options in order and withhold conflicting vector call evidence."
   },
   "resolver": {
     "files": {
@@ -381,13 +381,13 @@
       "abicheck/type_reachability.py": "1fe18d38eef5ebed444a3aac59247f72bbef677755652be333cb631dceaeb0c2",
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
-      "abicheck/workflows/compare/resolve.py": "617cc0134d1569bf5909f1037bcb18bd94938cd2155e9fa2f60094e4aae58781",
+      "abicheck/workflows/compare/resolve.py": "dd78a27863197424d092cb9b48f0acc39b010039b57deeebe7eb576f897a904a",
       "abicheck/workflows/elf_dependency_resolver.py": "14830b4261bc76726bc74df071198ff3bb6a95f0a8479ac1f7535d6601171ee7"
     },
-    "fingerprint": "8d074376f9f74b84b948a43a3425cb67a82d935a2c1c2cc674846077db21224d",
+    "fingerprint": "e68fb4a9d2060e693bc49a13df7a7dce7abb2a85dcbbe99383104c32846894d6",
     "generation": 10,
     "pending_release": true,
-    "reason": "Keep distinct specializations of one class template separate when shared structural position is the only evidence for a rename. Withhold unsubstantiated call profiles when compile database fallback drops conflicting call options."
+    "reason": "Keep distinct class template specializations separate. Withhold unsupported call and vector register profiles when compile database entries conflict."
   },
   "source": {
     "files": {

@@ -196,6 +196,7 @@ def _resolve_side_snapshot_impl(
     compile_db_tokens: tuple[str, ...] = (),
     compile_db_matched: bool = False,
     call_options_omitted: bool = False,
+    vector_options_omitted: bool = False,
     static_archive: StaticArchiveMode = False,
 ) -> SideResolution:
     """The real implementation behind :func:`resolve_side_snapshot`.
@@ -429,20 +430,35 @@ def _resolve_side_snapshot_impl(
         # side's L3 evidence via `embed_side_build_source` below, which has no
         # filter concept of its own) before this function is ever reached.
         live_elf_parse = snap.elf is not None and sniff_text_format(side_path) != "json"
-        if call_options_omitted and live_elf_parse and snap.from_headers:
+        if (
+            (call_options_omitted or vector_options_omitted)
+            and live_elf_parse
+            and snap.from_headers
+        ):
             # A probe using compiler defaults cannot stand in for conflicting
             # translation units. Filter this side only, never the cached AST.
             from ...model.call_interface import (
                 CLANG_DELETED_ARGUMENT_PREFIX,
                 CLANG_I386_CALL_PREFIX,
                 CLANG_RECORD_CALL_PREFIX,
+                CLANG_VECTOR_RETURN_WIDTH_PREFIX,
             )
 
-            prefixes = (
-                CLANG_I386_CALL_PREFIX,
-                CLANG_DELETED_ARGUMENT_PREFIX,
-                CLANG_RECORD_CALL_PREFIX,
+            prefixes: tuple[str, ...] = (
+                (
+                    CLANG_I386_CALL_PREFIX,
+                    CLANG_DELETED_ARGUMENT_PREFIX,
+                    CLANG_RECORD_CALL_PREFIX,
+                )
+                if call_options_omitted
+                else ()
             )
+            if vector_options_omitted:
+                prefixes += (
+                    "clang_sysv_vector_register_bytes",
+                    "gcc_sysv_vector_register_bytes:",
+                    CLANG_VECTOR_RETURN_WIDTH_PREFIX,
+                )
             snap.ast_toolchain = {
                 k: v
                 for k, v in snap.ast_toolchain.items()
