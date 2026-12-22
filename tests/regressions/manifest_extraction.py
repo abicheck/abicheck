@@ -868,7 +868,6 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_family_f8_catalog_backend_parity.py",
             "tests/test_clang_variable_access_parity.py",
             "tests/test_native_gcc_concept_constraints.py",
-            # an overload set read from real symbols (ctor C1/C2) is one declaration each.
             "tests/test_overload_ambiguity_symbol_variants.py",
             "tests/test_noexcept_header_backends.py",
             "tests/test_noexcept_final_overrides.py",
@@ -880,6 +879,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_clang_deleted_transport.py",
             "tests/test_clang_stdlib_selection.py",
             "tests/test_clang_i386_transport.py",
+            "tests/test_clang_call_matrix.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={

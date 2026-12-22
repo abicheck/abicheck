@@ -24,7 +24,7 @@ declare x86_stdcallcc i32 @ok(i32 noundef) #0
 declare i32 @unknown(i32)
 declare i32 @empty()
 declare i32 @varargs(i32, ...)
-declare i32 @pointer(ptr)
+declare i32 @pointer(ptr byval(%struct.T) align 4)
 declare x86_fastcallcc i32 @fast(i32 inreg)
 declare void @other(ptr sret(%union.X) align 4, i32)
 """
@@ -49,7 +49,8 @@ def test_i386_calls_survive_snapshot_roundtrip(tmp_path: Path) -> None:
     header.write_text("""struct Small {int n;};
 struct Small make(int);
 int add(int,int);
-int __attribute__((cdecl)) fixed(int);
+int __attribute__((cdecl,regparm(0))) fixed(int);
+void put(void*);
 int variadic(int, ...);
 """)
     source = tmp_path / "lib.c"
@@ -57,6 +58,7 @@ int variadic(int, ...);
 struct Small make(int n){return (struct Small){n};}
 int add(int a,int b){return a+b;}
 int fixed(int x){return x;}
+void put(void*p){}
 int variadic(int x,...){return x;}
 """)
     samples = {}
@@ -64,6 +66,7 @@ int variadic(int x,...){return x;}
         ("base", "-fpcc-struct-return"),
         ("reg", "-freg-struct-return"),
         ("stack", "-mrtd"),
+        ("args", "-mregparm=1"),
     ):
         lib = tmp_path / (label + ".so")
         flags = ["--target=i386-linux-gnu", "-std=c17", "-O2", "-g0", flag]
@@ -99,7 +102,11 @@ int variadic(int x,...){return x;}
         samples[label] = load_snapshot(path)
     base = samples["base"]
     assert not compare(base, base).changes
-    for label, names in (("reg", ["make"]), ("stack", ["add", "make"])):
+    for label, names in (
+        ("reg", ["make"]),
+        ("stack", ["add", "make", "put"]),
+        ("args", ["add", "put"]),
+    ):
         changed = samples[label]
         for old, new in ((base, changed), (changed, base)):
             result = compare(old, new)
@@ -109,3 +116,33 @@ int variadic(int x,...){return x;}
             ]
     samples["reg"].ast_toolchain = {}
     assert not compare(base, samples["reg"]).changes
+
+
+def test_regparm_is_measured_per_function() -> None:
+    declarations = """
+declare x86_stdcallcc void @put(i32 inreg noundef)
+declare x86_stdcallcc ptr @address(ptr inreg noundef, i32 noundef)
+declare i32 @gap(i32, i32 inreg)
+declare i32 @four(i32 inreg, i32 inreg, i32 inreg, i32 inreg)
+declare void @empty()
+"""
+    assert _observations(
+        'target triple = "i386-pc-linux-gnu"\n' + declarations,
+        {"put", "address", "gap", "four", "empty"},
+    ) == {
+        "put": "cdecl void regparm(1)",
+        "address": "stdcall ptr regparm(1)",
+    }
+
+
+def test_stored_call_formats_roundtrip() -> None:
+    from abicheck.model.call_transport import I386Call, RecordCall
+
+    for recorded in ("cdecl sret", "stdcall ptr regparm(2)", "cdecl i32 regparm(3)"):
+        call = I386Call.decode(recorded)
+        assert call and call.encode() == recorded
+    for invalid in ("cdecl i32 regparm(4)", "fastcall i32", "cdecl ptr trailing"):
+        assert I386Call.decode(invalid) is None
+    for recorded in ("() -> sret", "(ptr, i32, i64x2) -> i64"):
+        image = RecordCall.decode(recorded)
+        assert image and image.encode() == recorded

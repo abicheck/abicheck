@@ -258,6 +258,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_clang_deleted_transport.py",
                 "tests/test_clang_stdlib_selection.py",
                 "tests/test_clang_i386_transport.py",
+                "tests/test_clang_call_matrix.py",
                 "tests/test_deduction_guides_cli.py",
                 "tests/test_castxml_native_template_evidence.py",
                 "tests/test_castxml_friend_templates.py",

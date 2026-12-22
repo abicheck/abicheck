@@ -97,6 +97,7 @@ int copy(Plain);
 }
 struct Packet { Packet(const Packet&)=delete; long x; };
 int push(Packet);
+int mix(int,Packet,int);
 """)
     source = tmp_path / "provider.cpp"
     source.write_text("""#include "api.h"
@@ -104,6 +105,7 @@ int api::send(Token v){return v.x;}
 int api::inspect(const Token& v){return v.x;}
 int api::copy(Plain v){return v.x;}
 int push(Packet p){return int(p.x);}
+int mix(int a,Packet p,int b){return a+int(p.x)+b;}
 """)
     samples = {}
     for version in ("3.8", "4.0", "5", "latest"):
@@ -122,6 +124,12 @@ int push(Packet p){return int(p.x);}
                 if s.startswith("define ") and "@" + symbol + "(" in s
             ]
             assert line.partition("(" + (width if old else "ptr"))[1], line
+        (mix,) = [
+            s
+            for s in ir.splitlines()
+            if s.startswith("define ") and "@_Z3mixi6Packeti(" in s
+        ]
+        assert mix.split(", ")[1].startswith("i64 " if old else "ptr ")
         lib = tmp_path / ("lib-" + version + ".so")
         subprocess.run([*cmd, "-shared", "-s", "-o", lib], check=True)
         snap = run_dump(
@@ -146,8 +154,60 @@ int push(Packet p){return int(p.x);}
         result = compare(samples[a], samples[b])
         assert result.verdict == Verdict.BREAKING
         assert sorted((c.kind, c.symbol) for c in result.changes) == [
+            (ChangeKind.CALLING_CONVENTION_CHANGED, "_Z3mixi6Packeti"),
             (ChangeKind.CALLING_CONVENTION_CHANGED, "_Z4push6Packet"),
             (ChangeKind.CALLING_CONVENTION_CHANGED, "_ZN3api4sendENS_5TokenE"),
         ]
     samples["latest"].ast_toolchain = {}
     assert not compare(samples["3.8"], samples["latest"]).changes
+
+
+def test_extended_record_calls_keep_pointer_positions_and_result() -> None:
+    from abicheck.compare.deleted_argument import _different_transport
+    from abicheck.extract.headers.clang.cxx_deleted_transport import _record_calls
+
+    declarations = """
+declare i32 @mix(ptr noundef, i64, i32 noundef)
+declare void @result(ptr writable sret(%"struct.api::Ticket") align 4, i32 noundef)
+declare i32 @wide([2 x i64])
+declare i32 @indirect(ptr byval(%struct.S) align 4)
+declare void @varargs(i32, ...)
+"""
+    names = {"mix", "result", "wide", "indirect", "varargs"}
+    arm = _TRIPLE.replace("x86_64", "aarch64")
+    assert _record_calls(arm + declarations, names) == {
+        "aarch64:mix": "(ptr, i64, i32) -> i32",
+        "aarch64:result": "(i32) -> sret",
+        "aarch64:wide": "(i64x2) -> i32",
+    }
+    for triple in (
+        arm.replace("linux", "windows"),
+        arm + 'target datalayout = "e-p:32:32"\n',
+        "",
+    ):
+        assert not _record_calls(triple + declarations, names)
+    assert _different_transport("(i32) -> sret", "(i32) -> i32")
+    assert _different_transport("(ptr, i32) -> void", "(i32, ptr) -> void")
+    assert _different_transport("(ptr) -> i32", "(i64, i64) -> i32")
+    for value in ("(unknown) -> i32", "(i64) -> i32", "bogus"):
+        assert not _different_transport("(i32) -> i32", value)
+
+
+def test_pointer_positions_with_variable_record_widths() -> None:
+    from itertools import product
+
+    from abicheck.compare.deleted_argument import _different_transport
+    from abicheck.model.call_transport import RecordCall
+
+    # Independent enumeration of all source slot sequences and expansions.
+    # A direct record occupies one or two integer operands, a reference one ptr.
+    for arity in range(1, 5):
+        placements: dict[str, set[tuple[bool, ...]]] = {}
+        for words in product((("ptr",), ("i64",), ("i64", "i64")), repeat=arity):
+            args = tuple(op for group in words for op in group)
+            shape = RecordCall(args, "i32").encode()
+            placements.setdefault(shape, set()).add(tuple(g == ("ptr",) for g in words))
+        for a, b in product(placements, repeat=2):
+            assert _different_transport(a, b, arity) == placements[a].isdisjoint(
+                placements[b]
+            ), (a, b, arity)

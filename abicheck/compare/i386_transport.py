@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from ..diff_helpers import make_change
 from ..model.call_interface import CLANG_I386_CALL_PREFIX
+from ..model.call_transport import I386Call
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
@@ -37,12 +38,15 @@ def i386_transport_change(
         or [p.type for p in before.params] != [p.type for p in after.params]
     ):
         return None
-    for value in (a, b):
-        cc, _, ret = value.partition(" ")
-        if cc not in ("cdecl", "stdcall") or ret not in ("sret", "i32", "i64"):
-            return None
-    # A direct width change alone belongs to the type/layout detectors.
-    if a.split()[0] == b.split()[0] and "sret" not in (a.split()[1], b.split()[1]):
+    left, right = I386Call.decode(a), I386Call.decode(b)
+    if not left or not right:
+        return None
+    if left.result != right.result and {left.result, right.result} not in (
+        {"sret", "i32"},
+        {"sret", "i64"},
+    ):
+        return None
+    if any(call.registers > len(before.params) for call in (left, right)):
         return None
     return make_change(
         ChangeKind.CALLING_CONVENTION_CHANGED,

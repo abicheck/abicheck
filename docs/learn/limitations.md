@@ -104,12 +104,35 @@ don't exactly match what was compiled, results will be unreliable.
   [Compile context for header parsing](../use/evidence-depth.md#compile-context-for-header-parsing-l2))
 - To fail CI on any change, including compatible ones, use `--set severity.preset=strict`.
 
-On Linux x86-64, changing Clang's `-fclang-abi-compat` can turn a by-value
+On Linux x86-64 and AArch64, changing Clang's `-fclang-abi-compat` can turn a by-value
 C++ argument into an invisible reference without changing its exported name.
 Re-dump both sides with the Clang frontend and their respective build options.
-The probe covers unambiguous free functions taking one class with a deleted
-constructor and a single integer field. It requires a supported integer or
-pointer lowering on both sides. Missing flags can hide the change.
+The probe covers unambiguous free functions taking small classes with
+deleted constructors and one or two integer fields. It can track multiple
+such arguments alongside ordinary integer and pointer parameters. On
+AArch64 it also observes small integer records with a nontrivial destructor
+when `[[clang::trivial_abi]]` changes their argument or result convention.
+Both sides need supported compiler lowerings. Overloads, pointer wrappers
+and mismatched targets receive no inference from this probe.
+
+Use the matching compilation database for each release. For example,
+with the Clang frontend selected in the project configuration, run
+
+```sh
+abicheck dump lib.so -H api.h --build-info compile_commands.json --depth headers
+```
+
+The header scan keeps Clang ABI compatibility modes, i386 register
+and cleanup options, struct-return mode, double alignment, long double
+width and target OS macro switches in command order. If several translation
+units directly include the header, the first match wins. Use
+`build.compile_db_filter` in `.abicheck.yml` to select the intended
+unit. If no unit includes it,
+the fallback only replays these options when their ordered histories and
+target settings agree. On conflict, the scanner warns and withholds the
+i386 and C++ record call observations from that side of the comparison.
+A clean comparison
+with missing options cannot establish call compatibility.
 
 ### System-include auto-detection (and what it does *not* fix)
 
@@ -130,9 +153,11 @@ C-linkage function accepting that record keeps its name.
 For stripped Linux i386 C libraries, pass the target (for example,
 `--target=i386-linux-gnu` or `-m32`) and the real return and stack options
 on **both** dumps. Clang can confirm changes between memory and integer
-register returns or between caller and callee cleanup for simple functions
-with fixed 32-bit integer arguments. This probe skips variadic calls,
-pointer arguments and unknown lowerings. ELF names alone cannot distinguish
+register returns, caller and callee cleanup, or the number of arguments
+passed in registers with `-mregparm`. The probe supports ordinary fixed
+32-bit integers and pointers. It skips variadic calls, aggregates passed
+on the stack and unknown lowerings. A higher limit that moves no additional
+argument into a register produces no finding. ELF names alone cannot distinguish
 these conventions. Re-dump older snapshots to collect this evidence.
 
 !!! danger "Scope divergence: missing L2 context can turn internal cleanups into false BREAKING"
