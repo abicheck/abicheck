@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Observe register returns and callee cleanup in Clang's i386 C declarations."""
+"""Observe register arguments, returns and callee cleanup in Clang's i386 C declarations."""
 
 from __future__ import annotations
 
@@ -17,16 +17,36 @@ _TABLE = "_abicheck_i386_calls"
 _IDENT = re.compile(r"[a-zA-Z_]\w*", re.ASCII)
 _TRIPLE = re.compile(r'^target triple = "i[3-6]86-[^"\n]*\blinux\b[^"\n]*"$', re.M)
 _DECL = re.compile(
-    r"^declare (x86_stdcallcc )?(?:noundef )?(i32|i64|void) @([a-zA-Z_]\w*)\((.*)\)(?: #\d+)?$",
+    r"^declare (x86_stdcallcc )?(?:noundef )?(i32|i64|ptr|void) @([a-zA-Z_]\w*)\((.*)\)(?: #\d+)?$",
     re.M,
 )
-_INT = r"i32(?: noundef)?"
-_ARGS = re.compile(_INT + r"(?:, " + _INT + r")*")
+_ARG = re.compile(r"(i32|ptr)( inreg)?(?: noundef)?")
 _SRET = re.compile(
-    r"ptr (?:dead_on_unwind )?(?:writable )?sret\(%struct\.\w+\) align [1248], ("
-    + _ARGS.pattern
-    + r")"
+    r"ptr (?:dead_on_unwind )?(?:writable )?sret\(%struct\.\w+\) align [1248], (.+)"
 )
+
+
+def _transport(cc: str, result: str, params: str) -> str | None:
+    # Do not infer stack use from the requested -mregparm value. A one-arg
+    # function, for example, has the same ABI with settings 1, 2 and 3.
+    hidden = _SRET.fullmatch(params)
+    if hidden and result == "void":
+        params = hidden[1]
+        result = "sret"
+    arguments = params.split(", ")
+    registers = 0
+    for index, operand in enumerate(arguments):
+        arg = _ARG.fullmatch(operand)
+        if not arg:
+            return None
+        if arg[2]:
+            if registers != index or registers == 3 or hidden:
+                return None
+            registers += 1
+    # Caller vs callee cleanup only matters when there is a stack slot.
+    cleanup = "stdcall" if cc and registers < len(arguments) else "cdecl"
+    suffix = f" regparm({registers})" if registers else ""
+    return f"{cleanup} {result}{suffix}"
 
 
 def _observations(ir: str, names: set[str]) -> dict[str, str]:
@@ -34,17 +54,8 @@ def _observations(ir: str, names: set[str]) -> dict[str, str]:
         return {}
     results = {}
     for cc, result, name, params in _DECL.findall(ir):
-        if name not in names:
-            continue
-        # Require nonempty fixed arguments. An empty call does not tell
-        # the two cleanup conventions apart. Skip varargs and byval.
-        if result == "void":
-            if not _SRET.fullmatch(params):
-                continue
-            result = "sret"
-        elif not _ARGS.fullmatch(params):
-            continue
-        results[name] = ("stdcall" if cc else "cdecl") + " " + result
+        if name in names and (value := _transport(cc, result, params)):
+            results[name] = value
     return results
 
 
