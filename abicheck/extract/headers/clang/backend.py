@@ -107,6 +107,7 @@ from .concrete_template_arguments import (
     TEMPLATE_ARGUMENT_GAP,
     probe_concrete_template_arguments,
 )
+from .cxx_deleted_transport import deleted_metadata
 from .enum_probe import probe_enum_types
 from .error_header_retry import log_c_to_cpp_selfheal, retry_excluding_error_headers
 from .explicit_instantiation import (
@@ -788,6 +789,7 @@ class ClangBackend:
                 header_metadata={
                     **c_target_vector_metadata(c_target_vector_widths(ast_root)),
                     **c_union_argument_metadata(ast_root),
+                    **deleted_metadata(ast_root),
                 },
             ),
         )

@@ -859,8 +859,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "match; castxml stores base offsets in bits, as DWARF and clang do. "
             "Every size and offset either backend reports equals sizeof/offsetof "
             "of a compiled program, and for every library-owned record of every "
-            "catalog case the two backends agree, except for a declared, tracked "
-            "naming limitation."
+            "catalog case the backends agree except for tracked naming limits."
         ),
         fixed_by=(1918,),
         seed_tests=(
@@ -879,6 +878,8 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_castxml_clang_semantics_join.py",
             "tests/test_castxml_friend_templates.py",
             "tests/test_conditional_explicit_evidence.py",
+            "tests/test_public_macro_constants.py",
+            "tests/test_clang_deleted_transport.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={

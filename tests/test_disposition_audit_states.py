@@ -613,7 +613,11 @@ class TestSupportPredicateSemantics:
         #: Predicates whose `False` means no applicable check. Native CastXML
         #: contracts supplement normal detectors only when both snapshots
         #: carry the optional producer extension.
-        conclusive_triggers = {"dwarf_layout_coherence", "castxml_source_contracts"}
+        conclusive_triggers = {
+            "dwarf_layout_coherence",
+            "castxml_source_contracts",
+            "public_macro_constants",
+        }
 
         gated = {
             entry.name: entry.support_is_trigger

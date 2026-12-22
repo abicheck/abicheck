@@ -120,6 +120,7 @@ _INTERNAL_MODULES = (
     "abicheck.storage.module_function_exports",
     "abicheck.storage.module_reexports",
     "abicheck.storage.castxml_source_contracts",
+    "abicheck.storage.public_macro_constants",
     "abicheck.storage.native_record_layout",
     "abicheck.storage.pack_index_parameters",
     "abicheck.storage.record_extension_values",

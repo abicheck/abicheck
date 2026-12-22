@@ -269,7 +269,6 @@ PROBES: dict[str, Probe] = {
         "#define LIB_MAX 8\nint f(int);",
         "int f(int);",
         "int f(int x) { return x; }",
-        header_reaches=False,  # producer is L4 source replay
     ),
     # -- HEADER_OR_SOURCE_GATED reached only with L3/L4 or a build matrix --
     "concept_removed": _inline(

@@ -201,13 +201,13 @@ def test_experiment_errors_survive_and_missing_is_gated(
     report = runner.audit(tmp_path, "castxml", "sample")
     rows = report["diagnostics"]
     assert {k for k, r in rows.items() if r["status"] == "failed"} == runner.SAMPLE
-    assert len(runner.errors(report)) == 8
+    assert len(runner.errors(report)) == len(runner.SAMPLE)
     assert all(
         "missing compiler" in ex["error"] for ex in report["experiments"].values()
     )
     for k in runner.SAMPLE:
         rows[k]["status"] = "missing"
-    assert len(runner.errors(report)) == 8
+    assert len(runner.errors(report)) == len(runner.SAMPLE)
     assert all(rows[k]["status"] == "not-run" for k in targets())
 
 
@@ -222,7 +222,18 @@ def test_extended_gate_keeps_known_gaps_visible(tmp_path: Path, offline: None) -
     rows["TEMPLATE_BODY_CHANGED"]["status"] = "missing"
     assert not runner.errors(report)
     assert len(runner.errors(report, require_libcxx=True)) == 1
-    rows["CLASS_TEMPLATE_FRIEND_REMOVED"]["status"] = "missing"
+    for backend in ("castxml", "clang"):
+        report["backend"] = backend
+        for k in (
+            "PUBLIC_MACRO_REMOVED",
+            "PUBLIC_MACRO_VALUE_CHANGED",
+            "CTOR_EXPLICIT_CONDITION_CHANGED",
+            "CLASS_TEMPLATE_FRIEND_REMOVED",
+        ):
+            rows[k]["status"] = "missing"
+            assert len(runner.errors(report)) == 1, (backend, k)
+            rows[k]["status"] = "matched"
+    rows["UNINSTANTIATED_TEMPLATE_REMOVED"]["status"] = "missing"
     assert len(runner.errors(report)) == 1
     report["backend"] = "castxml"
     assert not runner.errors(report)

@@ -71,6 +71,7 @@ from .fact_payload_validation import validated_str_map
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .module_function_exports import MODULE_FUNCTION_EXPORTS
 from .module_reexports import MODULE_REEXPORTS
+from .public_macro_constants import PUBLIC_MACRO_CONSTANTS
 from .record_extension_values import (
     CXX_DESIGNATOR_ORDERS,
     CXX_DIRECT_BASES,
@@ -739,6 +740,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         PUBLIC_RECORD_REEXPORTS,
         CXX_CONCEPT_HEADER_SCAN,
         CASTXML_SOURCE_CONTRACTS,
+        PUBLIC_MACRO_CONSTANTS,
         CXX_CONCEPT_CONSTRAINTS,
         CXX_DEDUCTION_GUIDES,
         CXX_TEMPLATE_DEFAULTS,

@@ -17,6 +17,7 @@ from .extension_fact_catalog import (
 from .extension_fact_types import ExtensionFact
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .module_reexports import MODULE_REEXPORTS
+from .public_macro_constants import PUBLIC_MACRO_CONSTANTS
 from .record_extension_values import CXX_WITNESSED_BASE_MEMBERS
 from .record_reexports import ENUM_USING_BINDINGS, PUBLIC_RECORD_REEXPORTS
 
@@ -31,6 +32,7 @@ HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("lambda_call_kinds", LAMBDA_CALL_KINDS),
     ("cxx_concept_constraints", CXX_CONCEPT_CONSTRAINTS),
     ("castxml_source_contracts", CASTXML_SOURCE_CONTRACTS),
+    ("public_macro_constants", PUBLIC_MACRO_CONSTANTS),
     ("cxx_deduction_guides", CXX_DEDUCTION_GUIDES),
     ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),
     ("class_template_defined", CLASS_TEMPLATE_DEFINED),

@@ -481,7 +481,7 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     (
         "PUBLIC_MACRO_VALUE_CHANGED",
         "public_macro_value_changed",
-        "── Source ABI replay evidence (ADR-028 L4 / ADR-030 D6) ──────────────── -- Emitted only by the source-replay diff over two linked source ABI -- surfaces (source/source_abi.json). These cover source/API facts weakly or -- not represented in final artifacts: macro constants, default arguments, -- inline/template bodies, constexpr values, uninstantiated templates. Per -- ADR-028 D3 / ADR-030 D6 they are source/API findings, never sole authority -- for a shipped-ABI BREAKING verdict — they default to API_BREAK or RISK. -- public macro constant changed → API_BREAK",
+        "Public macro constant changed → API_BREAK. The header preprocessor observes small integers and source replay covers additional definitions.",
     ),
     (
         "DEFAULT_ARGUMENT_CHANGED",

@@ -107,6 +107,7 @@ class TuFragment:
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     castxml_source_contracts: dict[str, str] | None = field(default=None, kw_only=True)
+    public_macro_constants: dict[str, str] | None = field(default=None, kw_only=True)
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
     public_record_reexports: dict[str, str] | None = None
     std_reexports: dict[str, str] | None = None
@@ -167,6 +168,7 @@ class MergedTuFragments:
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     castxml_source_contracts: dict[str, str] | None = field(default=None, kw_only=True)
+    public_macro_constants: dict[str, str] | None = field(default=None, kw_only=True)
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
     public_record_reexports: dict[str, str] | None = None
     #: Union of the TUs' tables (:func:`merged_std_reexports`): None when any TU

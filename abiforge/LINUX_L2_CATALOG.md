@@ -33,7 +33,7 @@ done
 
 - `plan` checks membership, disjointness and operator expectations without
   building providers. Coverage credit remains zero.
-- `sample` runs eight extension obligations on pull requests. It exercises
+- `sample` runs ten extension obligations on pull requests. It exercises
   compatible, risk and API findings, including paired source clients.
 - `extended` evaluates the 195 additional obligations and leaves the 99
   BREAKING checklist entries marked `not-run`.
@@ -88,7 +88,7 @@ diagnosis coverage. Report every other status separately.
 | `failed` | A build, client, oracle, subject, impact, evidence or control check failed. |
 
 A green run can still contain explicitly recorded gaps. Current probes
-separate absent macro, body and template diagnoses from equivalent signals
+separate absent body and template diagnoses from equivalent signals
 such as `CONSTANT_CHANGED` on a changed public constexpr. A known missing
 diagnosis is allowed only for its named trial and backend. Strengthen this
 gate when the corresponding checker fix lands. An ordinary operator without
@@ -101,6 +101,22 @@ consumer. For the 18 additional public-header challenges,
 each side. These establish source-level behavior. They provide no evidence
 of failure of an existing executable. The audit measures paired controls on
 this corpus and does not estimate a production false-positive rate.
+
+### Public macro controls
+
+Both backends must identify removal of `LIMIT` and its change from 4 to 8.
+The C++20 client asserts the released value and must fail to rebuild against
+each edit. A private implementation change must preserve compilation.
+The companion C and C++ snapshot tests also cover an equivalent octal
+spelling, a renamed include guard and a definition moved into an include.
+
+L2 checks uppercase object-like names beginning with a letter in one
+declared public header. It accepts unsuffixed integer literals up to 32767
+(the portable positive range of `int`), including zero, hexadecimal, octal
+and parentheses. A different frontend, header basename or external macro
+stream prevents a comparison. Unsupported replacements block removal
+inference. Re-dump both sides to supply the optional inventory.
+These are API findings. They cannot establish binary incompatibility.
 
 ### Negative control for an uninstantiated template
 

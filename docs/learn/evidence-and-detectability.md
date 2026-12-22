@@ -19,7 +19,7 @@ generated: false
 > evidence, and **no single method detects every compatibility issue.*** A tool
 > can only report what its inputs let it see. Feed it symbols only and it sees
 > symbol changes; feed it debug info and it sees layout; feed it headers and it
-> sees source-level API. Some changes (`#define` macros, inline/template
+> sees source-level API. Some changes (complex macros, inline/template
 > *bodies*, uninstantiated templates) are invisible to *any* artifact
 > comparison.
 
@@ -228,11 +228,9 @@ every run, so each layer's contribution is a tracked number, not a claim.
 
 > **What about L4/L5?** The tracked matrix stops at L3 because L4 (source replay)
 > and the derived L5 graph cannot be projected from a synthetic binary snapshot
-> — they need real source. But they move **both** axes just as strongly. L4 is
-> the *only* layer that can catch a macro / `constexpr` / default-argument /
-> inline- or template-body change — a false negative invisible to **every**
-> artifact tier L0–L3 (a stripped binary, its debug info, and its headers all
-> compile the same emitted ABI). And L4/L5 cut false positives by proving which
+> — they need real source. L4 can compare macro definitions beyond the L2
+> literal subset and replay inline or template bodies. These changes may
+> leave the emitted ABI untouched. L4/L5 also help establish which
 > declarations are genuinely reachable and exported (the cross-source checks —
 > `exported_not_public`, `private_header_leak`). Their accuracy is tracked
 > separately: by the cross-check FP/FN corpus (also in `check_fp_rate.py`) and by
@@ -452,7 +450,7 @@ what can a checker conclude — and what is it structurally blind to?*
 |--------------------|--------------|--------------------|
 | **Exported symbol table only** (stripped binary, no headers) | Removed/added exported symbols, symbol versions, visibility, SONAME/install-name, dependency (`DT_NEEDED`) changes | Struct layout, enum values, calling convention, source-only API changes, macro changes, inline/template body changes |
 | **Debug info (DWARF / PDB / BTF)** | Type layout, field offsets, enum values, class sizes, vtables, calling convention, packing/alignment | Source-only API *intent*, macros, default arguments, some template/header-only changes |
-| **Headers / AST** (CastXML / Clang) | Source signatures, overloads, default args, access/`final`/`explicit`/`noexcept`, templates visible in headers | Inline body *semantics*, macro expansion policy (unless modeled), runtime behavior |
+| **Headers / AST** (CastXML / Clang) | Source signatures, overloads, default args, access/`final`/`explicit`/`noexcept`, templates visible in headers, small public integer macros | Inline body *semantics*, macro expansion policy (unless modeled), runtime behavior |
 | **Source diff / compiler-based API extraction** | Macros, inline function bodies, `constexpr` bodies, uninstantiated templates, source-level API | The binary layout actually *emitted* into a shipped library (unless paired with the binary/debug info) |
 | **Runtime app swap / integration test** | Real loader/linker behavior and tested execution paths | Untested public API, *future* consumers, silent layout corruption (unless a test happens to expose it) |
 | **Bundle scan** (multi-library) | Cross-DSO dependency / provider / entry-point problems | Pure source compatibility and semantic behavior not represented in artifacts or manifests |

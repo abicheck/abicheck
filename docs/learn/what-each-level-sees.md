@@ -72,7 +72,7 @@ manufacture or delete an artifact-proven break.
 
 ```cpp
 // cart.h  (v1) — the public contract
-#define CART_MAX_ITEMS 64                 // (a) a macro constant
+#define CART_MAX_ITEMS 64U                 // (a) a macro constant
 
 namespace cart {
 enum class Currency : int { USD = 0, EUR = 1 };
@@ -102,7 +102,7 @@ evidence level:
 |---|--------|----------|
 | ① | `struct Money` gains `long region;` **before** `ccy` — every following field shifts, `sizeof(Money)` grows 16→24 | **L1** (layout) |
 | ② | `add(int sku, int qty = 1)` → `add(int sku, int qty)` — the default argument is **removed**; the mangled symbol does not change | **L2** (header API) |
-| ③ | `#define CART_MAX_ITEMS 64` → `128` — a macro constant | **L4** (source only) |
+| ③ | `#define CART_MAX_ITEMS 64U` → `128U` — a macro constant | **L4** (source only) |
 | ④ | v2 is built with `-D_GLIBCXX_USE_CXX11_ABI=0` (v1 used `=1`) — the std::string/std::list ABI flips | **L3** (build flag) |
 
 Here is where each change **first becomes visible** as you climb — watch three of
@@ -242,10 +242,11 @@ the **public-surface scoping** that keeps L1 honest: it tells abicheck that
 change would be demoted.
 
 !!! warning "The L2 blind spot"
-    L2 still cannot see the `#define` macro ③ — castxml emits no macros at all,
-    and the clang backend models declarations, not `#define` bodies — nor the
-    build flag ④. It also cannot see an *inline body* change to `size()`: it has
-    the declaration, not the compiled body.
+    The unsigned suffix on macro ③ puts it outside L2. A single declared
+    public header with `#define CART_MAX_ITEMS 64` would let CastXML and Clang
+    observe the value through preprocessing. [The limits](limitations.md#source-only-changes-invisible-to-binaryobject-analysis)
+    matter when comparing two builds. L2 also lacks the build flag ④ and
+    inline body evidence for `size()`.
 
 ---
 
@@ -305,15 +306,15 @@ inline/template/uninstantiated **bodies**:
 
 ```text
 # L4 source-fact delta (normalized source_facts, per public header)
-  macro   CART_MAX_ITEMS   64  → 128        (public header)
+  macro   CART_MAX_ITEMS   64U → 128U        (public header)
   inline  cart::Cart::size body-fingerprint  a1b2… → a1b2…  (unchanged)
 ```
 
 L4 proves change ③, which is invisible to *every* artifact level — L0, L1, and
-L2 all emit `NO_CHANGE` for a `#define`:
+L2 all emit `NO_CHANGE` for this suffixed literal:
 
 ```text
-🟠 API_BREAK  public_macro_value_changed  CART_MAX_ITEMS  64 → 128
+🟠 API_BREAK  public_macro_value_changed  CART_MAX_ITEMS  64U → 128U
 ```
 
 If v2 had instead changed the *body* of the inline `size()` while keeping its
@@ -444,7 +445,7 @@ carefully you run it:
 |-------|-----------|------------------------------|
 | **L0** symbols | symbol add/remove/rename, SONAME, versioning, visibility | any change that keeps the symbol name — layout, default args, macros, flags |
 | **L1** debug info | struct/enum layout, offsets, vtables, calling convention | source intent (default args, `explicit`, access), macros, whether a type is *public* |
-| **L2** headers | signatures, access, `noexcept`, default-arg values, `const`/`constexpr` values, public scoping | `#define` macros, inline/template **bodies**, uninstantiated templates, what was actually compiled |
+| **L2** headers | signatures, access, `noexcept`, default-arg values, `const`/`constexpr` values, small integer macros, public scoping | other macro expressions, inline/template **bodies**, uninstantiated templates, what was actually compiled |
 | **L3** build data | ABI-relevant flags, toolchain, target/option graph | anything *inside* the source — values, bodies, layout |
 | **L4** sources | macros, `constexpr` values, inline/template/uninstantiated bodies | the layout actually *emitted* (that is L1's job); anything if the checkout ≠ the binary |
 | **L5** graph | reachability / impact ranking, cross-symbol closure | it proves *nothing* on its own — it prioritizes; call impact needs the L4 pass |
@@ -494,7 +495,7 @@ rule](build-source-data.md#the-authority-rule-the-one-rule-that-matters)):
 | Source-scan family | + Build data (L3) | + Sources (L4) | + Graph (L5, derived) | Emitted verdict | Common false negative |
 |---|:---:|:---:|:---:|---|------|
 | ABI-relevant build-flag / toolchain drift (`-std`, `_GLIBCXX_USE_CXX11_ABI`, `-fvisibility`, `-fexceptions`, `-frtti`) | ✅ | ✅ | ✅ | 🟡 risk | no compile DB — a command-string DB under-reports normalized flags |
-| Macro (`#define`) value change with no symbol move | ❌ | ✅ | ✅ | 🟠 API_BREAK | no sources **or** no clang — L4 is reported `not_collected` (coverage shows the check was skipped, never a silent pass), so the macro check simply does not run (a `const`/`constexpr`/default-arg **value** change is L2, already caught by `compare -H`) |
+| Macro value change outside the L2 literal subset | ❌ | ✅ | ✅ | 🟠 API_BREAK | no sources **or** no clang — L4 is reported `not_collected` (coverage shows the check was skipped, never a silent pass), so the macro check simply does not run (a `const`/`constexpr`/default-arg **value** change is L2, already caught by `compare -H`) |
 | Inline / template **body** change (signature unchanged) | ❌ | ✅ | ✅ | 🟡 risk | body never becomes a symbol; only L4 replay fingerprints it — an *uninstantiated template signature* change ([case122](../reference/examples/case122_template_signature_uninstantiated.md)) is a documented `NO_CHANGE` gap even at L4 |
 | Intra-version hygiene: accidental export, private-header leak, unversioned export, RTTI-for-internal | ⚠️ partial | ❌ | ✅ localizes | 🟡 risk | resolves at L0+L2 (binary exports **and** the header AST); the scan's cross-source pass computes it — no L4 replay needed |
 | Cross-source disagreement — *minimum evidence varies by check* | ⚠️ header↔build | ⚠️ ODR only | ✅ | 🟠 API_BREAK / 🟡 risk | evidence on only one side → the check is *skipped*, never faked green. Export↔decl & provider checks need only L0+L2; header↔build needs L3; ODR variant needs L4 |

@@ -649,7 +649,6 @@ def _record_calling_convention_macros(
     run: CastxmlRunner,
     headers: Sequence[Path] = (),
 ) -> None:
-    """Store calling conventions and excluded declarations from preprocessing."""
     present: dict[str, set[int]] = {}
     defined: set[str] = set()
     table = resolve_preprocessed_text(
@@ -660,6 +659,7 @@ def _record_calling_convention_macros(
         lambda t: bool(calling_conventions_in(t)),
         present,
         defined,
+        headers[0] if len(headers) == 1 else None,
     )
     if table is None:
         return

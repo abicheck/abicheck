@@ -68,6 +68,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "const_overloads": frozenset({"removed_const_overload"}),
+        "public_macro_constants": frozenset(
+            {"public_macro_removed", "public_macro_value_changed"}
+        ),
         "constants": frozenset(
             {
                 "constant_added",
@@ -699,8 +702,6 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "public_consumer_compiled_dependency_changed",
         "public_dependency_role_changed",
         "public_dependency_role_unknown",
-        "public_macro_removed",
-        "public_macro_value_changed",
         "public_not_exported",
         "public_reachability_changed",
         "public_surface_grew",

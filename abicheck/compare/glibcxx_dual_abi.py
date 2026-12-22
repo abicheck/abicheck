@@ -416,6 +416,11 @@ def _diff_glibcxx_dual_abi_selection(
     # diff's finding, and one inferred from names, with nothing
     # affected, is no fact to record.
     if macro_flip and old_desc is not None and new_desc is not None:
+        # A cancelled override changes the operation stream, even if both
+        # parses select the same value. Show what the gate actually waived.
+        if old_desc == new_desc:
+            old_desc = _ops_text(old_ops)
+            new_desc = _ops_text(new_ops)
         return [
             make_change(
                 ChangeKind.TOOLCHAIN_FLAG_DRIFT,
