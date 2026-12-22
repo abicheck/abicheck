@@ -13,7 +13,7 @@ from abicheck.dumper import dump
 from abicheck.dwarf_metadata import parse_dwarf_metadata
 from abicheck.header_only_dump import build_header_only_snapshot
 from abicheck.model.snapshot import AbiSnapshot
-from abicheck.policy.assurance_scope import Obligation, conclude
+from abicheck.policy.assurance_scope import Obligation, conclude, field_scope
 from abicheck.policy.offset_verifier import LayoutEvidence, OffsetClaim, verify_offsets
 from abicheck.workflows.compare_policy import compare_snapshots
 from abicheck.workflows.snapshot_factory import finish_ownership
@@ -167,6 +167,7 @@ def check_record(old: Inputs, new: Inputs, record: str) -> dict[str, Any]:
         "schema": 1,
         "record": record,
         "scope": "old public field starts, bits",
+        "trust": field_scope(record, (), ()),
         "assumptions": [
             "stable C field names",
             "provided header corresponds to the supplied ELF",
@@ -176,10 +177,13 @@ def check_record(old: Inputs, new: Inputs, record: str) -> dict[str, Any]:
     }
     try:
         left, a, x, first = _acquire_record_evidence(old, record, "old")
+        result["trust"] = field_scope(record, (a.target,), ())
         right, b, y, second = _acquire_record_evidence(new, record, "new")
     except EvidenceGap as exc:
         return {**result, "assurance": "unknown", "reason": str(exc)}
-    result.update(old=first, new=second)
+    result.update(
+        old=first, new=second, trust=field_scope(record, (a.target, b.target), ())
+    )
     if a.target != b.target or not set(first["roots"]).intersection(second["roots"]):
         return {
             **result,
@@ -222,6 +226,7 @@ def check_record(old: Inputs, new: Inputs, record: str) -> dict[str, Any]:
     )
     return {
         **result,
+        "trust": field_scope(record, (a.target, b.target), obligations),
         "obligations": [asdict(o) for o in obligations],
         "assurance": conclude(frozenset(dict(a.fields)), obligations),
     }

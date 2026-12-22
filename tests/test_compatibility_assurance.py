@@ -194,6 +194,26 @@ def test_native_certificates(tmp_path, fragment):
         )
         == 8
     )
+    # A faulty issuer can create a consistent new index over wrong data.
+    # Compiler metadata must agree even if every record tells the same story.
+    changed = [
+        {**item, "profile": {**item["profile"], "version": "other"}} for item in records
+    ]
+    if fragment == "E13":
+        changed = records.copy()
+        fields = records[0]["evidence"]["probe"].split()
+        fields[1] = str(int(fields[1]) + 1)
+        changed[0] = {
+            **records[0],
+            "evidence": {**records[0]["evidence"], "probe": " ".join(fields)},
+        }
+    other = tmp_path / "other"
+    certificates.store(other, changed)
+    assert (
+        assurance.replay_campaign(other, other / "index.json", fragment, "gcc", 8) == 8
+    )
+    with pytest.raises(ValueError, match="differs from collection"):
+        assurance.replay_campaign(other, other / "index.json", fragment, "gcc", 8, out)
     (out / "evidence.json").write_text("{}")
     with pytest.raises(ValueError, match="collection files changed"):
         assurance.replay_campaign(
@@ -238,6 +258,10 @@ def test_record_workflow(tmp_path: Path):
     result = recheck(*old, *moved, "rec")
     assert result["assurance"] == "broken", result
     assert result["claims"][0]["field"] == "b"
+    assert result["trust"]["target"] == result["old"]["target"]
+    assert {"field": "b", "status": "verified", "preserved": False} in result["trust"][
+        "fields"
+    ]
     assert recheck(*old, *same, "rec")["assurance"] == "preserved"
     assert recheck(*old, moved[0], same[1], "rec")["assurance"] == "conflict"
     assert recheck(*old, *same, "absent")["assurance"] == "unknown"

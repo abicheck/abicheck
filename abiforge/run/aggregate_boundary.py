@@ -13,6 +13,7 @@ from typing import Any
 
 from abiforge.checkers import abicheck_cli
 from abiforge.model.aggregate_boundary import CASES, Boundary, locations
+from abiforge.model.call_plan import boundary
 
 GP = ("rdi", "rsi", "rdx", "rcx", "r8", "r9")
 
@@ -180,6 +181,8 @@ def run(out: Path, cc: str, opt: str) -> list[dict[str, Any]]:
         results.append(
             dict(
                 case=asdict(case),
+                old_plan=asdict(boundary(case, False, observations["old"][i][1:])),
+                new_plan=asdict(boundary(case, True, observations["new"][i][1:])),
                 old=before,
                 new=after,
                 changed=before != after,

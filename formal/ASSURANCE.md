@@ -19,6 +19,10 @@ the bit offset of every old field. Exit 0 means a supported conclusion
 (`broken` or `preserved`), 2 means `unknown` or `conflict`. Extraction errors
 such as unreadable files fail the command. Keep using the normal release gate.
 
+The record checker returns the [trust object](RECORD_TRUST.md) even for an
+unknown result. An ABIForge cell that lacks symmetric C headers skips that
+checker and emits its own unknown result with a reason and no trust object.
+
 The [workflow](../abicheck/workflows/record_assurance.py) hashes each header
 and ELF before and after acquisition, checks the target, looks for a common
 exported C function exposing a pointer and requires a unique definition in
@@ -133,6 +137,10 @@ New collections write `collection.json` with compiler and checker identities,
 actual build arguments, Python distribution versions, revision, Python
 source digest and flat artifact inventory. The manifest is bound to each
 case. Use `--replay --collection DIR` to check the raw artifacts offline.
+When supplied, the collection must reproduce each indexed observation, report,
+compiler profile and conclusion, even for a newly issued index. Records may
+be reordered. E13 requires a pair of measured values per new parameter,
+including inserted ones. This check trusts the collected inputs themselves.
 Single-case replay (`--case`) checks the indexed certificate only and rejects
 `--collection`. Omit the directory for semantic replay without original files.
 Paths and installed package names are included. Review before sharing.
