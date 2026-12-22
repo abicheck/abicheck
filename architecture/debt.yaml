@@ -1818,7 +1818,7 @@
     },
     {
       "path": "tests/test_typed_dump_request.py",
-      "baseline_lines": 1960,
+      "baseline_lines": 1956,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",

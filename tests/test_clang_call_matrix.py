@@ -57,6 +57,10 @@ def test_call_options_roundtrip(tmp_path: Path, flags: list[str]) -> None:
         "-mavx",
         "-Xsycl-target-backend=spir64",
         "-mavx2",
+        "-Xarch_arm64",
+        "-mavx512f",
+        "-Xarch_x86_64",
+        "-mfma",
         "-Xarch_device",
         "-mavx512f",
         "-Xopenmp-target=spir64",
@@ -386,6 +390,9 @@ def test_vector_spill_database_replay(tmp_path: Path) -> None:
     side = root / "new1"
     known = database_snapshot(side, "clang-19", False, "new")
     assert known.ast_toolchain["clang_sysv_vector_register_bytes"] == "32"
+    authoritative = side / "provider" / "compile_commands.json"
+    authoritative.parent.mkdir()
+    authoritative.write_bytes((side / "compile_commands.json").read_bytes())
     entries = []
     for i, flag in enumerate(("-mavx", "-mno-avx")):
         src = f"other{i}.c"
@@ -402,6 +409,27 @@ def test_vector_spill_database_replay(tmp_path: Path) -> None:
     assert "clang_sysv_vector_register_bytes" not in unknown.ast_toolchain
     assert not compare(unknown, known).changes
     assert not compare(known, unknown).changes
+
+    # A matched build-info context supersedes the legacy fallback.
+    matched = database_snapshot(
+        side, "clang-19", False, "new", build_info=authoritative
+    )
+    assert matched.ast_toolchain["clang_sysv_vector_register_bytes"] == "32"
+
+    # Explicit host choices still apply when the fallback conflicts.
+    # Use the old library with its original, independently compiled flags.
+    old_side = root / "old0"
+    (old_side / "compile_commands.json").write_text(json.dumps(entries))
+    explicit_old = database_snapshot(
+        old_side, "clang-19", False, "old", options=("-mno-avx",)
+    )
+    explicit_new = database_snapshot(side, "clang-19", False, "new", options=("-mavx",))
+    assert explicit_old.ast_toolchain["clang_sysv_vector_register_bytes"] == "16"
+    assert explicit_new.ast_toolchain["clang_sysv_vector_register_bytes"] == "32"
+    assert sorted(c.symbol for c in compare(explicit_old, explicit_new).changes) == [
+        "pass32_0",
+        "pass32_7",
+    ]
 
     row = short["rows"]["0:1"]
     row["database"] = row["default"]
@@ -432,3 +460,24 @@ def test_packed_vector_calls(tmp_path: Path, frontend: str) -> None:
         assert packed.audit(full, frontend, full=True) == {
             name: n * 9 for name, n in expected.items()
         }
+
+
+@pytest.mark.parametrize(
+    ("tokens", "selected"),
+    [
+        (["-Xarch_host", "-mavx"], True),
+        (["-Xarch_arm64", "-mavx"], False),
+        (["-Xarch_device", "-mavx512f"], False),
+        (["-Xsycl-target-frontend=spir64", "-mavx"], False),
+        (["-mllvm", "-mavx"], False),
+        (["-include", "-mavx"], False),
+        (["-msse2", "-mno-avx512f"], False),
+        (["-mno-avx"], True),
+        (["-march=x86-64-v3"], True),
+        (["--", "-mavx"], False),
+    ],
+)
+def test_explicit_vector_selection(tokens: list[str], selected: bool) -> None:
+    from abicheck.extract.build.compile_db_flags import has_vector_selection
+
+    assert has_vector_selection(tokens) is selected

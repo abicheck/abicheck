@@ -98,7 +98,7 @@ class TestLegacyMatchedIsASeparateSignalFromTokens:
         )
         side, evidence = _side_and_evidence(tmp_path)
 
-        includes, ctx, applied, cleanups = _seeded_includes_and_compile_context(
+        includes, ctx, applied, cleanups, _ = _seeded_includes_and_compile_context(
             side,
             evidence,
             compile_db_tokens=(),
@@ -121,7 +121,7 @@ class TestLegacyMatchedIsASeparateSignalFromTokens:
         )
         side, evidence = _side_and_evidence(tmp_path)
 
-        includes, ctx, applied, cleanups = _seeded_includes_and_compile_context(
+        includes, ctx, applied, cleanups, _ = _seeded_includes_and_compile_context(
             side, evidence, compile_db_tokens=(), compile_db_matched=False
         )
         assert applied is False
@@ -145,7 +145,7 @@ class TestLegacyMatchedIsASeparateSignalFromTokens:
         )
         side, evidence = _side_and_evidence(tmp_path)
 
-        includes, ctx, applied, cleanups = _seeded_includes_and_compile_context(
+        includes, ctx, applied, cleanups, _ = _seeded_includes_and_compile_context(
             side,
             evidence,
             compile_db_tokens=("-DWIDE=1",),
@@ -174,13 +174,14 @@ class TestLegacyMatchedIsASeparateSignalFromTokens:
         )
         side, evidence = _side_and_evidence(tmp_path)
 
-        includes, ctx, applied, cleanups = _seeded_includes_and_compile_context(
+        includes, ctx, applied, cleanups, folded = _seeded_includes_and_compile_context(
             side,
             evidence,
             compile_db_tokens=("-DLEGACY=1",),
             compile_db_matched=True,
         )
         assert applied is True
+        assert folded is True
         assert ctx is not None
         assert ctx.gcc_options == "-DFOLD=1"
         assert "-DLEGACY=1" not in (ctx.gcc_options or "")
@@ -205,7 +206,7 @@ class TestLegacyMatchedIsASeparateSignalFromTokens:
         )
         side, evidence = _side_and_evidence(tmp_path)
 
-        includes, ctx, applied, cleanups = _seeded_includes_and_compile_context(
+        includes, ctx, applied, cleanups, _ = _seeded_includes_and_compile_context(
             side,
             evidence,
             compile_db_tokens=("-DWIDE=1",),
@@ -228,7 +229,7 @@ class TestLegacyMatchedIsASeparateSignalFromTokens:
             headers=[], compile=None, collect_mode="off", dump_manifest=None
         )
 
-        includes, ctx, applied, cleanups = _seeded_includes_and_compile_context(
+        includes, ctx, applied, cleanups, _ = _seeded_includes_and_compile_context(
             side,
             evidence,
             compile_db_tokens=("-DWIDE=1",),

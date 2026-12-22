@@ -21,7 +21,7 @@
       "abicheck/extract/binary_format.py": "8e52ae9369fd96416daaf8ff612d733343141679f1d1b2a5711fba3935ef9653",
       "abicheck/extract/binary_identity.py": "6e4f7c0e55443ab906c75d67b5ca11629e2e6fcd59ea0f28976b8eb6651a392b",
       "abicheck/extract/build/__init__.py": "0a36de4fedda1fd90fb5caa7a38235ea10fa497f7f7527afa1bb074334e78d97",
-      "abicheck/extract/build/compile_db_flags.py": "a33331d63771df2171e7230d54b4f2e631ec3835355de0711b244d503eaa6d8e",
+      "abicheck/extract/build/compile_db_flags.py": "1483c2a77bc41a13a7e53fd70f348fcd662f9760df803859a51fb8bef6183fe2",
       "abicheck/extract/build/pkg_config.py": "2e223a73a00bc8915529c401c8111c79dc16f1cd09603591cdbf2f102f28050f",
       "abicheck/extract/build_mode_capture.py": "3240d14ece169053c94b532f1a15c23fb70f3b7d02f09af8080a57260d06e3be",
       "abicheck/extract/builtin_abi.py": "8c97b1c1943157d60802b4cd47328f53cb9145e656dad3e244ecb2506e2159ee",
@@ -359,10 +359,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "bb2c3ea54acb319d47b97938c5294704a86da213850013a299c41a736e094f01",
+    "fingerprint": "547a7e4aa5b703324a50dd04803334c30f95999f9a73b96616ade5b0709149a7",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain Clang call profiles and public integer macros. Replay host x86 vector options in order and withhold conflicting vector call evidence."
+    "reason": "Retain Clang call profiles and public integer macros. Replay only host x86 vector options and honor explicit ISA choices despite conflicting fallback commands."
   },
   "resolver": {
     "files": {

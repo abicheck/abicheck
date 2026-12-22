@@ -1237,7 +1237,7 @@ def test_seeded_compile_context_noop_without_sources(tmp_path: Path) -> None:
     evidence = SideEvidence(
         headers=[tmp_path / "h.h"], compile=None, collect_mode="off", dump_manifest=None
     )
-    includes, ctx, applied, cleanups = _seeded_includes_and_compile_context(
+    includes, ctx, applied, cleanups, _ = _seeded_includes_and_compile_context(
         side, evidence
     )
     assert (includes, ctx, applied, cleanups) == ([], None, False, [])
@@ -1278,7 +1278,7 @@ def test_seeded_includes_and_compile_context_preserves_none_on_no_op_fold(
     evidence = SideEvidence(
         headers=[header], compile=None, collect_mode="off", dump_manifest=None
     )
-    includes, ctx, applied, cleanups = _seeded_includes_and_compile_context(
+    includes, ctx, applied, cleanups, _ = _seeded_includes_and_compile_context(
         side, evidence
     )
     assert applied is False

@@ -169,6 +169,19 @@ def resolve_side_snapshot(
     ).snapshot
 
 
+def _has_vector_selection(ctx: CompileContext | None) -> bool:
+    if ctx is None:
+        return False
+    from ..._compiler_options import split_gcc_options
+    from ...extract.build.compile_db_flags import has_vector_selection
+
+    try:
+        tokens = split_gcc_options(ctx.gcc_options or "")
+    except ValueError:
+        return False
+    return has_vector_selection([*tokens, *ctx.gcc_option_tokens])
+
+
 def _resolve_side_snapshot_impl(
     side: InputSpec,
     evidence: SideEvidence,
@@ -283,7 +296,7 @@ def _resolve_side_snapshot_impl(
     # the identical point the old code called `_run_cleanups()`.
     _artifact_plan = ResolvedArtifactPlan()
     try:
-        includes, compile_ctx, context_applied, _seed_cleanups = (
+        includes, compile_ctx, context_applied, _seed_cleanups, build_info_applied = (
             _seeded_includes_and_compile_context(
                 side,
                 evidence,
@@ -432,6 +445,7 @@ def _resolve_side_snapshot_impl(
         live_elf_parse = snap.elf is not None and sniff_text_format(side_path) != "json"
         if (
             (call_options_omitted or vector_options_omitted)
+            and not build_info_applied
             and live_elf_parse
             and snap.from_headers
         ):
@@ -453,7 +467,10 @@ def _resolve_side_snapshot_impl(
                 if call_options_omitted
                 else ()
             )
-            if vector_options_omitted:
+            # A conflicting fallback contributes no vector tokens. Any
+            # surviving host ISA choice comes from the higher priority
+            # compile context used to parse this side.
+            if vector_options_omitted and not _has_vector_selection(compile_ctx):
                 prefixes += (
                     "clang_sysv_vector_register_bytes",
                     "gcc_sysv_vector_register_bytes:",

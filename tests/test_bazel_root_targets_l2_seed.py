@@ -180,7 +180,7 @@ def test_seeded_includes_and_compile_context_forwards_input_spec_build_targets(
         collect_mode="build",
         dump_manifest=None,
     )
-    includes, ctx, applied, cleanups = _seeded_includes_and_compile_context(
+    includes, ctx, applied, cleanups, _ = _seeded_includes_and_compile_context(
         side, evidence
     )
     assert captured["build_config"].targets == ["//:math"]

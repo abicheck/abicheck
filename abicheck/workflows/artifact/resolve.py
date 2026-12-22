@@ -45,7 +45,7 @@ cycle (AGENTS.md "What NOT to do").
 from __future__ import annotations
 
 import dataclasses
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from ...errors import ValidationError
 
@@ -261,6 +261,14 @@ def _compile_db_achieved(matched: bool, tokens: tuple[str, ...]) -> bool:
     return matched or bool(tokens)
 
 
+class _HeaderSeed(NamedTuple):
+    includes: list[Path]
+    context: CompileContext | None
+    applied: bool
+    cleanups: list[Callable[[], None]]
+    build_info_applied: bool
+
+
 def _seeded_includes_and_compile_context(
     side: InputSpec,
     evidence: SideEvidence,
@@ -275,7 +283,7 @@ def _seeded_includes_and_compile_context(
     compile_db_tokens: tuple[str, ...] = (),
     compile_db_matched: bool = False,
     build_config_explicit: bool = True,
-) -> tuple[list[Path], CompileContext | None, bool, list[Callable[[], None]]]:
+) -> _HeaderSeed:
     """This input's L2 include-dir seed *and* its P0.3 L3->L2 compile-context
     fold, resolved together in one L3 collection (PR C, typed dump/scan
     convergence -- see the root ``AGENTS.md`` "Known gaps" entry on
@@ -421,13 +429,10 @@ def _seeded_includes_and_compile_context(
     parameter existing lets that one call site assert explicitly, rather than
     this function inferring consent from mere presence.
 
-    Returns ``(includes, context, applied, cleanups)`` — ``includes`` is
-    *side.includes* augmented with any build-derived seed dirs; ``applied``
-    is True only when a real L3 context was found and folded in, which is
-    what the caller uses to decide whether to stamp
-    ``AbiSnapshot.parsed_with_build_context``; *cleanups* is what the caller
-    must run **after** the parse consumes the seeded/derived dirs — an
-    inferred build dir may hold the generated headers they point at.
+    The seed marks a context as applied for either a real build-info fold
+    or a legacy compile database match. Only a build-info fold supersedes
+    the entire legacy match, including its ambiguity signals. Run the
+    returned cleanups after the parse consumes any derived include dirs.
 
     May raise :class:`~abicheck.errors.HeaderCompileContextAmbiguousError` —
     the same fail-closed-on-ambiguity contract ``derive_l2_compile_context`` (removed)
@@ -435,13 +440,14 @@ def _seeded_includes_and_compile_context(
     never silently resolved by picking one).
     """
     if not (side.sources or side.build_info) or not evidence.headers:
-        return (
+        return _HeaderSeed(
             list(side.includes),
             _with_rendered_defines(
                 _fold_compile_db_tokens(evidence.compile, compile_db_tokens)
             ),
             _compile_db_achieved(compile_db_matched, compile_db_tokens),
             [],
+            False,
         )
     from ...buildsource.l2_seed import seed_includes_and_fold_compile_context
 
@@ -492,6 +498,7 @@ def _seeded_includes_and_compile_context(
     # evidence) -- preserve `None` in exactly that case so an otherwise
     # cacheable typed dump/compare operand doesn't lose caching merely
     # because unrelated build evidence was supplied and matched nothing.
+    build_info_applied = applied
     if not applied and ctx is None:
         effective_ctx = None
     # ADR-063 Phase 1: the legacy `-p`/`--compile-db` auto-match's own
@@ -521,4 +528,10 @@ def _seeded_includes_and_compile_context(
         applied = _compile_db_achieved(compile_db_matched, compile_db_tokens)
     # ADR-074: both exits return a *fully normalized* context, so no caller
     # has to remember to render the logical defines itself.
-    return includes, _with_rendered_defines(effective_ctx), applied, cleanups
+    return _HeaderSeed(
+        includes,
+        _with_rendered_defines(effective_ctx),
+        applied,
+        cleanups,
+        build_info_applied,
+    )

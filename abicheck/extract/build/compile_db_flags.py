@@ -35,6 +35,10 @@ _FLAGS_WITH_ARG = frozenset(
 
 def takes_operand(arg: str) -> bool:
     """A device or tool operand must not become a host ABI option."""
+    # Only the host forwarding scope is unconditional for a host header
+    # scan. In particular, Linux Clang ignores even -Xarch_x86_64.
+    if arg.startswith("-Xarch_") and arg != "-Xarch_host":
+        return True
     return arg in _FLAGS_WITH_ARG or arg.partition("=")[0] in {
         "-Xopenmp-target",
         "-Xsycl-target-backend",
@@ -150,6 +154,24 @@ def _is_vector_option(arg: str) -> bool:
     return arg in _VECTOR_FLAGS or arg.startswith("-march=")
 
 
+def has_vector_selection(options: list[str]) -> bool:
+    """Recognize an explicit host ISA choice in the effective header argv."""
+    from ..dpcpp_forwarding import unscoped_frontend_argv
+
+    tokens = iter(unscoped_frontend_argv(options))
+    for flag in tokens:
+        if flag == "--":
+            break
+        if takes_operand(flag) or flag in {"-D", "-U", "-Xclang"}:
+            next(tokens, None)
+        elif flag == "-mno-avx" or (
+            _is_vector_option(flag)
+            and not flag.startswith(("-mno-", "-msse", "-mssse"))
+        ):
+            return True
+    return False
+
+
 def _conflicts(
     contexts: list[tuple[str | None, list[str]]],
     relevant: Callable[[str], bool],
@@ -175,7 +197,7 @@ def merge_extra_flags(
     vector_omitted = _conflicts(contexts, _is_vector_option)
     if omitted or vector_omitted:
         logging.getLogger(__name__).warning(
-            "Conflicting ABI options in compile database fallback. Withholding affected call evidence. "
+            "Conflicting ABI options in compile database fallback. Withholding affected fallback call evidence. "
             "Select a matching translation unit with build.compile_db_filter in .abicheck.yml."
         )
     seen: set[str] = set()

@@ -79,18 +79,26 @@ def _vector_bytes(fact: Fact[AbiFundamental] | None) -> int | None:
 def _aggregate_vector_bytes(
     snapshot: AbiSnapshot,
     spelling: str,
-    visited: frozenset[int] = frozenset(),
+    memo: dict[int, int | None] | None = None,
 ) -> int | None:
     """Return the width of a zero-offset vector or identical vector overlays."""
     record = _record(snapshot, spelling)
     if (
         record is None
-        or id(record) in visited
         or record.kind not in {"struct", "union"}
         or not record.fields
         or (record.kind == "struct" and len(record.fields) != 1)
     ):
         return None
+    # A union can refer to the same nested union from several fields.
+    # Share results within this snapshot walk, never across comparisons.
+    if memo is None:
+        memo = {}
+    key = id(record)
+    if key in memo:
+        return memo[key]
+    # Mark the record before descent so cycles also resolve to unknown.
+    memo[key] = None
     alignment = record.alignment_bits
     widths = set()
     for field in record.fields:
@@ -106,9 +114,7 @@ def _aggregate_vector_bytes(
             if element != field.type.strip():
                 width = _vector_bytes((snapshot.typedef_abi_facts or {}).get(element))
             if width is None:
-                width = _aggregate_vector_bytes(
-                    snapshot, element, visited | {id(record)}
-                )
+                width = _aggregate_vector_bytes(snapshot, element, memo)
         if width is None or record.size_bits != 8 * width:
             return None
         # Clang keeps a zero-offset vector's register classes when packing
@@ -121,7 +127,8 @@ def _aggregate_vector_bytes(
         ):
             return None
         widths.add(width)
-    return next(iter(widths)) if len(widths) == 1 else None
+    memo[key] = next(iter(widths)) if len(widths) == 1 else None
+    return memo[key]
 
 
 @dataclass(frozen=True, slots=True)

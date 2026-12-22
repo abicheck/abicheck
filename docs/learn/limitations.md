@@ -141,7 +141,11 @@ match wins. Use `build.compile_db_filter` in `.abicheck.yml` to select
 the intended unit. When none includes the header, the scanner checks
 the ordered option histories and target settings before using a fallback.
 Conflicting vector settings (including `-march`) trigger a warning and
-withhold vector register widths on that side. Unrelated i386 and C++
+withhold vector register widths on that side unless an explicit host
+ISA selection resolves the ambiguity. A matched build-info context
+supersedes the entire fallback. Architecture-specific `-Xarch_` operands
+stay outside the unscoped Linux host flags. `-Xarch_host` applies to the
+host. Unrelated i386 and C++
 record call observations remain available if their options agree.
 A clean comparison with missing options cannot establish call compatibility.
 
