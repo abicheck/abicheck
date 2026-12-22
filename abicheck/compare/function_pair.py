@@ -20,6 +20,7 @@ from .c_vla_parameters import with_equivalent_c_vla_parameters
 from .call_axis_shadow import abi_of
 from .callable_parameter_spellings import with_callable_alias_spellings
 from .declined_comparisons import record_declined
+from .deleted_argument import deleted_argument_change
 from .function_signature import (
     FunctionSignature,
     FunctionSignatureIndex,
@@ -197,9 +198,11 @@ def compare_function_pair(
         old_declaration=(f_old, snapshots[0] if snapshots is not None else None),
     )
     if snapshots is not None:
-        change = vector_calling_convention_change(
-            mangled, f_old, f_new, *snapshots
-        ) or union_argument_transport_change(mangled, f_old, f_new, *snapshots)
+        change = (
+            vector_calling_convention_change(mangled, f_old, f_new, *snapshots)
+            or union_argument_transport_change(mangled, f_old, f_new, *snapshots)
+            or deleted_argument_change(mangled, f_old, f_new, *snapshots)
+        )
         if change is not None:
             changes.append(change)
     changes.extend(_export_transition.check_function(mangled, f_old, f_new))

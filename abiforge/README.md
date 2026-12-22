@@ -141,6 +141,12 @@ evidence over this fragment, not a statement about all of C or C++.
 python -m abiforge.run.fragment_campaign OUT   # receipt.json + cells.csv
 ```
 
+## Clang compiler-option interactions
+
+The [Clang 19 campaign](CLANG_ABI.md) compares stripped Linux providers with
+and without exact header flags. It includes 16 pairs, their compiler and
+loader witnesses, and a Lean schedule of 69 out of 256 replacement builds.
+
 ## GCC compiler-option interactions
 
 The vector-mangling campaign fixes C++17, GNU/Linux x86-64 ELF and one public

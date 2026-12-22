@@ -4,22 +4,17 @@
 from __future__ import annotations
 
 import re
-import subprocess
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any
-from uuid import uuid4
 
-from ...._compiler_options import clang_ast_dump_tail
-from ....deadline import run_bounded
 from ....model.call_interface import (
     CLANG_SYSV_UNION_ARGUMENT_PREFIX,
     CLANG_SYSV_UNION_RESULT_PREFIX,
 )
 from ... import cache_dep_manifest
-from ..ast_config import clang_aggregate_text
+from .address_probe import address_ir
 from .ast_inner import ast_inner
 
 UNION_ARGUMENTS = "_abicheck_c_union_arguments"
@@ -107,33 +102,9 @@ def record_c_union_arguments(
     functions = _functions(root)
     if not functions:
         return
-    prefix = f"__abicheck_union_{uuid4().hex}_"
-    anchors = [
-        f"#if !defined({name})\n"
-        f"__attribute__((used)) __typeof__(&{name}) {prefix}{index} = &{name};\n"
-        "#endif\n"
-        for index, name in enumerate(functions)
-    ]
-    try:
-        with TemporaryDirectory(prefix="abicheck-c-union-") as scratch:
-            source = Path(scratch) / "unions.c"
-            source.write_text(clang_aggregate_text(headers) + "".join(anchors))
-            cmd = command(source)
-            tail = clang_ast_dump_tail(str(source))
-            if cmd[-len(tail) :] != tail:
-                return
-            result = run_bounded(
-                [*cmd[: -len(tail)], "-S", "-emit-llvm", str(source), "-o", "-"],
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            if result.returncode or not cache_dep_manifest.verify(manifest):
-                cache_dep_manifest.note_uncacheable()
-                return
-            root[UNION_TRANSPORT] = _transport(result.stdout, functions)
-    except (OSError, subprocess.SubprocessError):
-        cache_dep_manifest.note_uncacheable()
+    ir = address_ir(headers, command, manifest, functions, cpp=False)
+    if ir is not None:
+        root[UNION_TRANSPORT] = _transport(ir, functions)
 
 
 def c_union_argument_metadata(root: dict[str, Any]) -> dict[str, str]:

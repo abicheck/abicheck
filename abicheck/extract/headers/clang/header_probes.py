@@ -15,6 +15,7 @@ from ..ast_config import clang_module_input
 from .c_target_vector_probe import record_c_target_vector_widths
 from .c_typeof_probe import record_c_typeof_declarators
 from .c_union_transport_probe import record_c_union_arguments
+from .cxx_deleted_transport import record_deleted_arguments
 from .literal_constant_probe import record_literal_values
 from .macro_probe import record_integer_macros
 from .module_import_targets import record_import_targets
@@ -58,6 +59,7 @@ def record_header_probes(
     record_literal_values(root, headers, command, run_ast, ordinary_manifest)
     record_import_targets(root, headers, command, run_ast, ordinary_manifest)
     if clang_module_input(headers) is None and not is_adaptivecpp_driver(clang_bin):
+        record_deleted_arguments(root, headers, command, ordinary_manifest)
         record_template_base_witnesses(
             root,
             headers,

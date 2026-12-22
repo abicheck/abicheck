@@ -163,14 +163,15 @@
       "abicheck/extract/headers/castxml_fallback.py": "a781b2735f27afb0ea4404321ab0ee91b1feff50df85e600b54352c7d74709b0",
       "abicheck/extract/headers/clang/__init__.py": "538add12f3ff39e1c1b39e6f5def93b50a584b78b30c4e7e59058207222757d0",
       "abicheck/extract/headers/clang/abi_target.py": "2332941ddd9977c3f887b9ae3316bee3555e32ecd85a955ed45d5e7ab11adb16",
+      "abicheck/extract/headers/clang/address_probe.py": "16d4851f2b2185aa5b7e0bac102d6c0a952fb41f141cb2be907d9cbd0969df31",
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "8b516279ac712b3d2764b5c6c71886a886c97b653740b38817f67dabfe30ace9",
-      "abicheck/extract/headers/clang/backend.py": "7a55b6f648f5b0af073bcc7bcf2ec3f6e24ed5fa4142c4596d7de49a72b8566a",
+      "abicheck/extract/headers/clang/backend.py": "b64c9ddab32ae379e469c14be27265495f684026af67b88492d05be09c071772",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/c_target_vector_probe.py": "fc57cfb30f6bae4855e8743cc53669589f47962c2c238cc6d117347f884af300",
       "abicheck/extract/headers/clang/c_typeof_probe.py": "919c0b7f746d26dcf5f08130055870d24ddb72e539ec924411bd4b24364dd8fd",
-      "abicheck/extract/headers/clang/c_union_transport_probe.py": "e7fb0667659755098916f842a9f6710e1c1b315b0a2c3ee82ab1b866daffed1b",
+      "abicheck/extract/headers/clang/c_union_transport_probe.py": "2db7ae911b31658f62c7725c1079e57980578956999422580415d069265a936b",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "acdcba8c1889acebc0e65f87c7557f00d1c1af51d502aeea3654984e052b89a5",
       "abicheck/extract/headers/clang/concept_constraints.py": "f96876d599928ce813a71a0faa9d2c0acaea8ca9f860ed41ce97dd77894f232d",
@@ -179,6 +180,7 @@
       "abicheck/extract/headers/clang/constraint_capture.py": "ec1a486faf54be24a7f8b5b4eb1f01347651dc4d17576ccb9701b3cf85a8db48",
       "abicheck/extract/headers/clang/constraints.py": "e6fb1811d5bede33bebf20db3fcbbada1c06afa8d1d9323c8979b7a499a167b6",
       "abicheck/extract/headers/clang/context.py": "31cc6988b6db40506fb27a7e280b3a7c39fda405fc1b84be64dcf66adf214396",
+      "abicheck/extract/headers/clang/cxx_deleted_transport.py": "3f317a6e90e9e045beb52f7c7f6c6cdf5ba033bce81ec4e53102891212411fce",
       "abicheck/extract/headers/clang/deduction_guides.py": "f2ebce18a6c18c6c68a41b5abd7a35b56da8360d4d89ed0579d325a71432325b",
       "abicheck/extract/headers/clang/deleted_comparisons.py": "66ad60a7fd313c38474f708c429d15f743938c648f69e3a8c64bb13e4977cb2a",
       "abicheck/extract/headers/clang/dependent_references.py": "9b7d20271a7be0b46c281619caa80f54146a7dc76e0c4231cb4fd883c316841e",
@@ -195,7 +197,7 @@
       "abicheck/extract/headers/clang/friend_template_grants.py": "4d7225f98b312bf2eb878a538a995e4271cc0dced2a58ee9e65afafd8f6363fb",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
       "abicheck/extract/headers/clang/functions.py": "8f9f08aee26dc0c4a81d13445b0c11fb3b7f6c21f8bfd4cc2bf76141023de9c9",
-      "abicheck/extract/headers/clang/header_probes.py": "027870c44a80df817627a5314382f19fcac1aa1f0c8221611e985e0f981cd9fc",
+      "abicheck/extract/headers/clang/header_probes.py": "b8a899f86d670dd244ff17e7da4a05e68748610385230ba45b9669ca2f3426b6",
       "abicheck/extract/headers/clang/inline_reach.py": "81d77058fa3d9906f3d93b9380312d75fc2113cfb4a840b6eebe7d10d3e1a912",
       "abicheck/extract/headers/clang/inline_semantics.py": "faab5c2149830789d7cc75d9ebf677f8cd1df4b9106457a828d776b442311a33",
       "abicheck/extract/headers/clang/instantiated_bases.py": "47c51037eb56914f9e61d881c0d8795b51e386d6c55f006922a6ffd1ef0e1277",
@@ -355,10 +357,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a3c04c827f28de9fdd5916447050704a00a938400a8275a7fc1e5d4129eba609",
+    "fingerprint": "0a22e5ea336cf400e92a5227ac466b82a094896ec24f23a6656eca91bedcc345",
     "generation": 150,
     "pending_release": true,
-    "reason": "Teach both native header backends to capture active public integer macro inventories for comparable L2 dumps."
+    "reason": "Capture public integer macros and Clang C++ noncopyable argument transport in header snapshots."
   },
   "resolver": {
     "files": {

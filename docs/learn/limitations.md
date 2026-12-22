@@ -104,6 +104,13 @@ don't exactly match what was compiled, results will be unreliable.
   [Compile context for header parsing](../use/evidence-depth.md#compile-context-for-header-parsing-l2))
 - To fail CI on any change, including compatible ones, use `--set severity.preset=strict`.
 
+On Linux x86-64, changing Clang's `-fclang-abi-compat` can turn a by-value
+C++ argument into an invisible reference without changing its exported name.
+Re-dump both sides with the Clang frontend and their respective build options.
+The probe covers unambiguous free functions taking one class with a deleted
+constructor and a single integer field. It requires a supported integer or
+pointer lowering on both sides. Missing flags can hide the change.
+
 ### System-include auto-detection (and what it does *not* fix)
 
 The `clang` frontend now auto-detects the host C++ standard library the way

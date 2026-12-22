@@ -111,3 +111,4 @@ import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget
 import AbiLean.Assurance
 import AbiLean.EditPairs
+import AbiLean.ClangOptions
