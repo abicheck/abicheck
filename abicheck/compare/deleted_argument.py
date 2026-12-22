@@ -3,34 +3,28 @@
 
 from __future__ import annotations
 
-import re
-
 from ..diff_helpers import make_change
 from ..model.call_interface import (
     CLANG_DELETED_ARGUMENT_PREFIX,
     CLANG_RECORD_CALL_PREFIX,
     SYSV_AMD64,
 )
+from ..model.call_transport import RecordCall
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
 from ..model.snapshot import AbiSnapshot
 from .call_axis_shadow import abi_of
 
-_CALL = re.compile(r"\(([^()]*)\) -> (sret|i32|i64|void)")
-
 
 def _different_transport(before: str, after: str) -> bool:
     """Require an actual indirect/direct transition, not just a width change."""
-    a, b = _CALL.fullmatch(before), _CALL.fullmatch(after)
+    a, b = RecordCall.decode(before), RecordCall.decode(after)
     if not a or not b:
         return False
-    left = a[1].split(", ") if a[1] else []
-    right = b[1].split(", ") if b[1] else []
-    if any(t not in {"ptr", "i32", "i64", "i64x2"} for t in left + right):
-        return False
-    if a[2] != b[2] and "sret" in {a[2], b[2]}:
-        return "void" not in {a[2], b[2]}
+    left, right = a.arguments, b.arguments
+    if a.result != b.result and "sret" in {a.result, b.result}:
+        return "void" not in {a.result, b.result}
     # A two-word record on AMD64 can expand into two adjacent operands.
     # Look for an invisible reference even when the operand count changes.
     if left.count("ptr") != right.count("ptr"):

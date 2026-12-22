@@ -3,16 +3,13 @@
 
 from __future__ import annotations
 
-import re
-
 from ..diff_helpers import make_change
 from ..model.call_interface import CLANG_I386_CALL_PREFIX
+from ..model.call_transport import I386Call
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
 from ..model.snapshot import AbiSnapshot
-
-_CALL = re.compile(r"(cdecl|stdcall) (sret|i32|i64|ptr|void)(?: regparm\(([1-3])\))?")
 
 
 def i386_transport_change(
@@ -41,15 +38,15 @@ def i386_transport_change(
         or [p.type for p in before.params] != [p.type for p in after.params]
     ):
         return None
-    left, right = _CALL.fullmatch(a), _CALL.fullmatch(b)
+    left, right = I386Call.decode(a), I386Call.decode(b)
     if not left or not right:
         return None
-    if left[2] != right[2] and {left[2], right[2]} not in (
+    if left.result != right.result and {left.result, right.result} not in (
         {"sret", "i32"},
         {"sret", "i64"},
     ):
         return None
-    if any(int(call[3] or 0) > len(before.params) for call in (left, right)):
+    if any(call.registers > len(before.params) for call in (left, right)):
         return None
     return make_change(
         ChangeKind.CALLING_CONVENTION_CHANGED,

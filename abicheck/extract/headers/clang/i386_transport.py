@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ....model.call_interface import CLANG_I386_CALL_PREFIX
+from ....model.call_transport import I386Call
 from ...cache_dep_manifest import DepManifest
 from .address_probe import address_ir
 from .ast_inner import ast_inner
@@ -45,8 +46,7 @@ def _transport(cc: str, result: str, params: str) -> str | None:
             registers += 1
     # Caller vs callee cleanup only matters when there is a stack slot.
     cleanup = "stdcall" if cc and registers < len(arguments) else "cdecl"
-    suffix = f" regparm({registers})" if registers else ""
-    return f"{cleanup} {result}{suffix}"
+    return I386Call(cleanup, result, registers).encode()
 
 
 def _observations(ir: str, names: set[str]) -> dict[str, str]:

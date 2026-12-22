@@ -19,6 +19,7 @@ from ....model.call_interface import (
     CLANG_DELETED_ARGUMENT_PREFIX,
     CLANG_RECORD_CALL_PREFIX,
 )
+from ....model.call_transport import RecordCall
 from ...cache_dep_manifest import DepManifest
 from .address_probe import address_ir
 from .ast_inner import ast_inner
@@ -183,7 +184,7 @@ def _record_calls(ir: str, symbols: set[str]) -> dict[str, str]:
                 break
             parts.append("i64x2" if match[1] == "[2 x i64]" else match[1])
         else:
-            calls[target[1] + ":" + symbol] = "(" + ", ".join(parts) + ") -> " + ret
+            calls[target[1] + ":" + symbol] = RecordCall(tuple(parts), ret).encode()
     return calls
 
 

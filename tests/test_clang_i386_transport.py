@@ -133,3 +133,16 @@ declare void @empty()
         "put": "cdecl void regparm(1)",
         "address": "stdcall ptr regparm(1)",
     }
+
+
+def test_stored_call_formats_roundtrip() -> None:
+    from abicheck.model.call_transport import I386Call, RecordCall
+
+    for recorded in ("cdecl sret", "stdcall ptr regparm(2)", "cdecl i32 regparm(3)"):
+        call = I386Call.decode(recorded)
+        assert call and call.encode() == recorded
+    for invalid in ("cdecl i32 regparm(4)", "fastcall i32", "cdecl ptr trailing"):
+        assert I386Call.decode(invalid) is None
+    for recorded in ("() -> sret", "(ptr, i32, i64x2) -> i64"):
+        image = RecordCall.decode(recorded)
+        assert image and image.encode() == recorded
