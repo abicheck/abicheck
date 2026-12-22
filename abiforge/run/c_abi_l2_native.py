@@ -13,6 +13,7 @@ from .c_abi_l2_aggregate_transport import (
     sse_spill_order,
 )
 from .c_abi_l2_bitfields import MS_BITFIELD_OPTIONS
+from .c_abi_l2_packed_vectors import OPTIONS as PACKED_VECTOR_OPTIONS, packed_vector
 from .c_abi_l2_probe import Probe, frozen_register_client
 from .c_abi_l2_scalar import scalar_fixture
 from .c_abi_l2_vector import vector_fixture
@@ -53,6 +54,11 @@ NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
     "bit_precise_mixed_record": ("type_field_type_changed", "Packet"),
     "bit_precise_union_boundary": ("union_field_type_changed", "Packet"),
     "vector": ("typedef_base_changed", "Vec"),
+    **{
+        family: ("calling_convention_changed", "entry")
+        for family, options in PACKED_VECTOR_OPTIONS.items()
+        if "break" in options
+    },
     "avx_vector_parameter": ("calling_convention_changed", "entry"),
     "avx_vector_target_return": ("calling_convention_changed", "entry"),
     "avx512_vector_target_return": ("calling_convention_changed", "entry"),
@@ -181,6 +187,7 @@ NATIVE_RISK = frozenset(
     }
 )
 NATIVE_EQUIVALENT = {
+    "packed_ms_vector_record": ("control",),
     "long_double_opaque_control": ("control",),
     "gcc_explicit_sysv_call_abi": ("control",),
     "avx_vector_exhausted": ("control",),
@@ -230,6 +237,7 @@ _C23_FAMILIES = frozenset(
 
 
 _OPTION_TRANSITIONS = {
+    **PACKED_VECTOR_OPTIONS,
     "ms_bitfield_profiles": MS_BITFIELD_OPTIONS,
     "trailing_parameter_call_preserved": dict.fromkeys(
         ("old", "control", "break"), ("-O2",)
@@ -1333,6 +1341,8 @@ def _option_fixture(
 
 
 def _fixture(family: str, changed: bool, control: bool) -> Probe:
+    if family in PACKED_VECTOR_OPTIONS:
+        return packed_vector(family, changed)
     stable = "16 + 1" if control else "17"
     for build in (
         _call_fixture,

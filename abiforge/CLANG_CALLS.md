@@ -112,3 +112,43 @@ signature. The pair of last-register exports distinguishes 16, 32 and
 directed pairs when both endpoint locations are observable. The mapping
 from actual Clang options to capacity is empirical. A new target,
 compiler version or signature set needs a fresh full replay.
+
+## Packing, SysV and ms_abi on Linux AMD64
+
+The packed-call test builds eleven C exports with Clang 19 at `-O2 -g0`
+and strips the library. Each of six packing settings (1, 2, 4, 8, 16 and
+default) is crossed with `-mno-avx`, `-mavx` and `-mavx512f`. Both Clang
+and CastXML read the headers with the provider compiler and exact options.
+Run both schedules locally with
+
+```sh
+GITHUB_EVENT_NAME=schedule python -m pytest -q tests/test_clang_call_matrix.py -k packed_vector_calls
+```
+
+The runner checks LLVM signatures and optimized assembly before scanning.
+It checks the exact old and new call findings for each export in both
+directions. It never executes an ISA-specific call.
+
+* A sole 32-byte vector at offset zero can still travel in YMM0 when the
+  wrapper alignment drops to one byte. An overlay with a float array can
+  also use a vector register. An overlay with an integer scalar stays in memory.
+* Seven doubles leave one SSE slot. Packing `struct Prefix { int tag;
+  double weight; }` below eight bytes misaligns the double. The prefix
+  now travels in memory and leaves YMM7 for a raw or wrapped vector.
+* With `ms_abi`, a raw 64-byte vector uses four, two or one indirect
+  argument parts and the corresponding XMM, YMM or ZMM result registers.
+  The record controls keep a single argument pointer and a hidden result.
+
+| Per frontend | Profiles | Directed pairs | Pairs with changed calls | Pairs with no call change | Changed export occurrences |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full | 18 | 324 | 252 | 72 | 1,296 |
+| Representatives | 6 | 36 | 28 | 8 | 144 |
+
+`packed_coverage` and `packed_minimum` prove sufficiency and minimality
+for directed pairs of modeled endpoint signatures. The prefix's memory
+classification and the indirect part count distinguish all six profiles.
+The full replay checks the compiler mapping and all call findings within
+each pair of classes. A clean call comparison can still have a layout
+break. Every pair with different packing settings must retain the
+alignment finding for `Wrap` in the full run. Use the full schedule for
+layout coverage and when changing the compiler or declarations.

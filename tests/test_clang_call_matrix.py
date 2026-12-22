@@ -15,7 +15,7 @@ import pytest
 from abicheck.buildsource.abi_flags import is_abi_relevant_flag
 from abicheck.workflows.artifact.compile_db_match import match_compile_db
 from abiforge.model.clang_call_matrix import FAMILIES, REGISTERS
-from abiforge.run import clang_vector_spills as vectors
+from abiforge.run import clang_packed_vectors as packed, clang_vector_spills as vectors
 from abiforge.run.clang_call_matrix import audit
 from abiforge.run.clang_call_verify import expected, summarize, verify
 
@@ -125,7 +125,12 @@ def test_lean_call_minima() -> None:
     table = Path(__file__).resolve().parents[1] / "formal/fixtures/clang_calls.csv"
     with table.open() as handle:
         rows = list(csv.DictReader(handle))
-    assert len(rows) == 68 + len(vectors.PROFILES)
+    assert len(rows) == 68 + len(vectors.PROFILES) + len(packed.PROFILES)
+    assert [
+        (int(r["choice"]), int(r["representative"]))
+        for r in rows
+        if r["family"] == "packed"
+    ] == [(i, packed.representative(i)) for i in range(len(packed.PROFILES))]
     assert [
         (r["family"], int(r["choice"]), int(r["representative"]))
         for r in rows
@@ -402,3 +407,28 @@ def test_vector_spill_database_replay(tmp_path: Path) -> None:
     row["database"] = row["default"]
     with pytest.raises(ValueError, match="database"):
         vectors.verify_row(0, 1, row)
+
+
+@pytest.mark.integration
+@pytest.mark.timeout(600)
+@pytest.mark.parametrize("frontend", ["clang", "castxml"])
+def test_packed_vector_calls(tmp_path: Path, frontend: str) -> None:
+    tools = ["clang-19", "readelf", "nm"]
+    if frontend == "castxml":
+        tools.append(frontend)
+    if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
+        which(t) for t in tools
+    ):
+        pytest.skip(
+            "Linux AMD64 with Clang 19, the selected frontend and binutils required"
+        )
+    short = tmp_path / "short"
+    short.mkdir()
+    expected = {"pairs": 36, "call_changes": 28, "changed_exports": 144}
+    assert packed.audit(short, frontend) == expected
+    if os.environ.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch"):
+        full = tmp_path / "full"
+        full.mkdir()
+        assert packed.audit(full, frontend, full=True) == {
+            name: n * 9 for name, n in expected.items()
+        }

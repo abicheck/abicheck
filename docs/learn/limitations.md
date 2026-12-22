@@ -128,6 +128,13 @@ and target OS macro switches in command order. It also replays common x86
 SSE and AVX switches, including `-mavx2`, `-mavx512f` and their disabling
 forms. A vector argument following eight doubles already travels on the
 stack on Linux SysV AMD64. An ISA change alone need not move it.
+After seven doubles, packing a preceding record can free the last
+register by moving the record to memory. A zero-offset vector may still
+use registers inside a packed wrapper. Under Clang's `ms_abi` the number
+of pointers for a raw wide vector can change while the wrapper keeps
+a single pointer. These Linux x86-64 C checks need the provider compiler
+and its target flags on each side, including for CastXML. They do not
+cover arbitrary aggregates, variadic arguments or C++ class semantics.
 
 If multiple translation units directly include the header, the first
 match wins. Use `build.compile_db_filter` in `.abicheck.yml` to select

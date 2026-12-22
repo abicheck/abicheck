@@ -11,3 +11,5 @@ def main : IO Unit := do
     IO.println s!"deleted,0,{i.val},{(mode i).val}"
   for i in List.finRange 12 do
     IO.println s!"vector{vectorWidth i},0,{i.val},{(vectorMode i).val}"
+  for i in List.finRange 18 do
+    IO.println s!"packed,0,{i.val},{(packedMode i).val}"

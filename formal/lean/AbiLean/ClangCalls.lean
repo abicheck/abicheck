@@ -165,4 +165,44 @@ theorem vector_minimum (other : List (VectorChoice × VectorChoice))
   exact Prod.ext (vector_separates _ _ (congrArg Prod.fst h))
     (vector_separates _ _ (congrArg Prod.snd h))
 
+/- Pack caps 1, 2, 4, 8, 16 and default, each crossed with three ISA
+   profiles. Misalignment sends Prefix to memory, freeing the last SSE
+   slot. This projection deliberately excludes record layout findings. -/
+abbrev PackedChoice := Fin 18
+
+def packedMode (i : PackedChoice) : PackedChoice :=
+  ⟨(if i.val < 9 then 0 else 9) + i.val % 3, by split <;> omega⟩
+
+def packedBasis : List PackedChoice := [0,1,2,9,10,11]
+
+/-- Prefix byval, Win64 indirect parts, SysV direct wrapper and tail. -/
+def packedSignature (i : PackedChoice) :=
+  let byMemory := decide (i.val < 9)
+  let width := 16 * 2 ^ (i.val % 3)
+  let direct := decide (32 ≤ width)
+  (byMemory, 64 / width, direct, byMemory && direct)
+
+theorem packed_projection : ∀ i, packedMode i ∈ packedBasis ∧
+    packedSignature (packedMode i) = packedSignature i := by decide
+
+def packedEndpoints (p : PackedChoice × PackedChoice) :=
+  (packedSignature p.1, packedSignature p.2)
+
+theorem packed_coverage (p : PackedChoice × PackedChoice) :
+    packedEndpoints p ∈ (directed packedBasis).map packedEndpoints := by
+  apply preserves packedBasis packedMode packedEndpoints (fun i => (packed_projection i).1) _ p
+  intro q
+  simp only [packedEndpoints, project, (packed_projection _).2]
+
+set_option maxHeartbeats 1600000 in
+theorem packed_minimum (other : List (PackedChoice × PackedChoice))
+    (covers : ∀ p, packedEndpoints p ∈ other.map packedEndpoints) :
+    36 ≤ other.length := by
+  have nodup : (directed packedBasis).Nodup := by decide
+  have fixed : ∀ i ∈ packedBasis, packedMode i = i := by decide
+  have sep : ∀ i j, packedSignature i = packedSignature j → packedMode i = packedMode j := by decide
+  apply minimum packedBasis nodup packedMode fixed packedEndpoints _ other covers
+  intro p q h
+  exact Prod.ext (sep _ _ (congrArg Prod.fst h)) (sep _ _ (congrArg Prod.snd h))
+
 end AbiLean.ClangCalls
