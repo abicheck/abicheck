@@ -41,6 +41,7 @@ from pathlib import Path
 
 from ._compiler_options import split_command_line
 from .errors import ValidationError
+from .extract.build.compile_db_flags import is_abi_extra_flag, merge_extra_flags
 from .extract.dpcpp_forwarding import unscoped_frontend_argv
 
 _logger = logging.getLogger(__name__)
@@ -61,7 +62,9 @@ _FLAGS_WITH_ARG = frozenset(
         "-MQ",
         "-MT",
         "-o",
-        "-c",
+        "-mllvm",
+        "-Xassembler",
+        "-Xlinker",
     }
 )
 
@@ -73,7 +76,6 @@ _ISYSTEM_RE = re.compile(r"^-isystem(.+)$")
 _STD_RE = re.compile(r"^-std=(.+)$")
 _TARGET_RE = re.compile(r"^--?target=(.+)$")
 _SYSROOT_RE = re.compile(r"^--sysroot=(.+)$")
-_VISIBILITY_RE = re.compile(r"^-fvisibility=(.+)$")
 
 
 #: GNU ``@response-file`` expansion depth cap (``ld``/``ar``/make-generated
@@ -906,34 +908,6 @@ def load_compile_db(path: Path) -> list[CompileEntry]:
     return entries
 
 
-#: ABI-relevant flags forwarded verbatim from a matched compile-DB entry into
-#: the header frontend. Keep these in sync with buildsource.abi_flags.
-#: Both enabling and disabling options must survive in command order,
-#: otherwise a late cancellation changes the public layout on replay.
-_ABI_EXTRA_PREFIXES = (
-    "-fabi-version=",
-    "-fpack-struct=",
-    "-fms-extensions",
-    "-fno-exceptions",
-    "-fno-rtti",
-    "-fexceptions",
-    "-frtti",
-    "-stdlib=",
-    "-m32",
-    "-m64",
-    "-march=",
-    "-mtune=",
-    "-mabi=",
-    "-mfloat-abi=",
-    "-mfpmath=",
-    "-fshort-enums",
-    "-fno-short-enums",
-    "-fshort-wchar",
-    "-fsigned-char",
-    "-funsigned-char",
-)
-
-
 def _resolve_path(raw: str, directory: Path) -> Path:
     """Resolve a path string relative to *directory* if not absolute."""
     p = Path(raw)
@@ -1007,15 +981,6 @@ def _try_consume_sysroot(
     return i  # no match — caller must advance
 
 
-def _is_abi_extra_flag(arg: str) -> bool:
-    """Return True for ABI-relevant flags that should be forwarded as extra_flags."""
-    return (
-        bool(_VISIBILITY_RE.match(arg))
-        or arg.startswith(_ABI_EXTRA_PREFIXES)
-        or arg in {"-fno-short-wchar", "-fpack-struct", "-fno-pack-struct"}
-    )
-
-
 def _try_consume_define_undef(
     arg: str, arguments: list[str], i: int, ctx: BuildContext
 ) -> int:
@@ -1052,7 +1017,7 @@ def _consume_std_extra(arg: str, ctx: BuildContext) -> bool:
     if m:
         ctx.language_standard = m.group(1)
         return True
-    if _is_abi_extra_flag(arg):
+    if is_abi_extra_flag(arg):
         ctx.extra_flags.append(arg)
         return True
     return False
@@ -1065,6 +1030,8 @@ def _extract_flags(arguments: list[str], directory: Path) -> BuildContext:
     i = 0
     while i < len(arguments):
         arg = arguments[i]
+        if arg == "--":
+            break
 
         new_i = _try_consume_define_undef(arg, arguments, i, ctx)
         if new_i != i:
@@ -1320,18 +1287,6 @@ def _pick_target_sysroot(
     return target, sysroot
 
 
-def _merge_extra_flags(contexts: list[BuildContext]) -> list[str]:
-    """Merge extra_flags from all contexts, preserving order and deduplicating."""
-    seen: set[str] = set()
-    merged: list[str] = []
-    for ctx in contexts:
-        for f in ctx.extra_flags:
-            if f not in seen:
-                seen.add(f)
-                merged.append(f)
-    return merged
-
-
 def build_context_union_fallback(
     entries: list[CompileEntry],
     source_filter: str | None = None,
@@ -1363,7 +1318,9 @@ def build_context_union_fallback(
     merged_sys_includes = _merge_path_list(contexts, "system_includes")
     lang_std, standards = _pick_best_standard(contexts)
     target, sysroot = _pick_target_sysroot(contexts)
-    merged_extra = _merge_extra_flags(contexts)
+    merged_extra = merge_extra_flags(
+        [(ctx.target_triple, ctx.extra_flags) for ctx in contexts]
+    )
 
     return BuildContext(
         defines=merged_defines,

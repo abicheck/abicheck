@@ -156,6 +156,10 @@ The [remaining Clang candidates](CLANG_FRONTIER.md) include Linux i386
 calling conventions, cross-target layout, exception models and the
 driver and link limits in the three combined campaigns.
 
+The [Linux call matrix](CLANG_CALLS.md) compiles callers and providers on
+i386, x86-64 and AArch64. It compares explicit build flags with options
+recovered from each library's compile database and a target-only baseline.
+
 ## GCC compiler-option interactions
 
 The vector-mangling campaign fixes C++17, GNU/Linux x86-64 ELF and one public

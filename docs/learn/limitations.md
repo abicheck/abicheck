@@ -115,6 +115,23 @@ when `[[clang::trivial_abi]]` changes their argument or result convention.
 Both sides need supported compiler lowerings. Overloads, pointer wrappers
 and mismatched targets receive no inference from this probe.
 
+Use the matching compilation database for each release. For example,
+with the Clang frontend selected in the project configuration, run
+
+```sh
+abicheck dump lib.so -H api.h --build-info compile_commands.json --depth headers
+```
+
+The header scan keeps Clang ABI compatibility modes, i386 register
+and cleanup options, struct-return mode, double alignment, long double
+width and target OS macro switches in command order. If several translation
+units directly include the header, the first match wins. Use
+`build.compile_db_filter` in `.abicheck.yml` to select the intended
+unit. If no unit includes it,
+the fallback only replays these options when their ordered histories and
+target settings agree. Conflicts produce a warning. A clean comparison
+with missing options cannot establish call compatibility.
+
 ### System-include auto-detection (and what it does *not* fix)
 
 The `clang` frontend now auto-detects the host C++ standard library the way
