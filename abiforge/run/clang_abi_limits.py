@@ -48,7 +48,9 @@ def classify_failure(flag: str, diagnostic: str) -> str:
     return "unknown"
 
 
-def probe_limits(work: Path, cc: str) -> dict[str, str]:
+def probe_limits(
+    work: Path, cc: str, limits: dict[str, str] = LIMITS
+) -> dict[str, str]:
     def compile_object(*args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
@@ -76,7 +78,7 @@ def probe_limits(work: Path, cc: str) -> dict[str, str]:
 
     compile_object().check_returncode()
     results = {}
-    for flag, reason in LIMITS.items():
+    for flag, reason in limits.items():
         p = compile_object(flag)
         if p.returncode != 1 or classify_failure(flag, p.stderr) != reason:
             raise ValueError(

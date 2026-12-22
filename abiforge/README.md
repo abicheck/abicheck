@@ -152,6 +152,10 @@ alternative driver arguments, linker behavior, standard library choice,
 layout randomization and controls. The schedule covers both upgrade
 directions and preserves refusals caused by incompatible scan profiles.
 
+The [remaining Clang candidates](CLANG_FRONTIER.md) include Linux i386
+calling conventions, cross-target layout, exception models and the
+driver and link limits in the three combined campaigns.
+
 ## GCC compiler-option interactions
 
 The vector-mangling campaign fixes C++17, GNU/Linux x86-64 ELF and one public

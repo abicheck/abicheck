@@ -34,6 +34,9 @@ was exercised. The short run alone cannot claim options omitted from its
 builds. These numbers include neutral controls. They measure the local
 review queue, not the fraction of all ABI breaks the checker detects.
 
+See the [remaining 25 candidates](CLANG_FRONTIER.md) for i386 calls and
+the combined inventory across all three campaigns.
+
 ## Evidence
 
 Every [scenario](model/clang_routes.py) has four driver invocations for

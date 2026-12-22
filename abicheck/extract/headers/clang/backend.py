@@ -116,6 +116,7 @@ from .explicit_instantiation import (
 )
 from .explicit_instantiation_pass import _explicit_instantiation_facts
 from .header_probes import record_header_probes
+from .i386_transport import i386_metadata
 from .locations import materialize_locations
 from .module_reexports import collect_module_reexports
 
@@ -790,6 +791,7 @@ class ClangBackend:
                     **c_target_vector_metadata(c_target_vector_widths(ast_root)),
                     **c_union_argument_metadata(ast_root),
                     **deleted_metadata(ast_root),
+                    **i386_metadata(ast_root),
                 },
             ),
         )

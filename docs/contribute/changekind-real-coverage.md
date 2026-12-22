@@ -225,7 +225,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `base_class_virtual_changed` | BREAKING | 1 | 0 | 0 |
 | `bit_int_width_changed` | BREAKING | 1 | 0 | 0 |
 | `build_config_layout_hazard` | RISK | 0 | 0 | 1 |
-| `calling_convention_changed` | BREAKING | 4 | 0 | 4 |
+| `calling_convention_changed` | BREAKING | 4 | 0 | 5 |
 | `char8t_migration` | BREAKING | 1 | 0 | 0 |
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |
 | `enum_member_added` | COMPATIBLE | 2 | 0 | 4 |

@@ -167,7 +167,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "8b516279ac712b3d2764b5c6c71886a886c97b653740b38817f67dabfe30ace9",
-      "abicheck/extract/headers/clang/backend.py": "b64c9ddab32ae379e469c14be27265495f684026af67b88492d05be09c071772",
+      "abicheck/extract/headers/clang/backend.py": "8929b9f69faf0dcff92b101d9d8cffbb58504566945ddea56d88bc6e42867203",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/c_target_vector_probe.py": "fc57cfb30f6bae4855e8743cc53669589f47962c2c238cc6d117347f884af300",
       "abicheck/extract/headers/clang/c_typeof_probe.py": "919c0b7f746d26dcf5f08130055870d24ddb72e539ec924411bd4b24364dd8fd",
@@ -197,7 +197,8 @@
       "abicheck/extract/headers/clang/friend_template_grants.py": "4d7225f98b312bf2eb878a538a995e4271cc0dced2a58ee9e65afafd8f6363fb",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
       "abicheck/extract/headers/clang/functions.py": "8f9f08aee26dc0c4a81d13445b0c11fb3b7f6c21f8bfd4cc2bf76141023de9c9",
-      "abicheck/extract/headers/clang/header_probes.py": "b8a899f86d670dd244ff17e7da4a05e68748610385230ba45b9669ca2f3426b6",
+      "abicheck/extract/headers/clang/header_probes.py": "5b6da8d4d02476e2359ef11f67c3a960a23299c911b4ae86ddafdccd35a15ed2",
+      "abicheck/extract/headers/clang/i386_transport.py": "c21e08ea84a9624984929a0d8252bfa13e9f351bf09ef90b9b0b2ee34d546279",
       "abicheck/extract/headers/clang/inline_reach.py": "81d77058fa3d9906f3d93b9380312d75fc2113cfb4a840b6eebe7d10d3e1a912",
       "abicheck/extract/headers/clang/inline_semantics.py": "faab5c2149830789d7cc75d9ebf677f8cd1df4b9106457a828d776b442311a33",
       "abicheck/extract/headers/clang/instantiated_bases.py": "47c51037eb56914f9e61d881c0d8795b51e386d6c55f006922a6ffd1ef0e1277",
@@ -357,10 +358,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "59ac6e12489d2123c18ed58234af4426da04a3eeee6854ce0199afa472b18061",
+    "fingerprint": "584e4584d8f2f1fa5a2a06b4cc84917e58ef5d5da44f66edf5c3b2e1ea96c098",
     "generation": 150,
     "pending_release": true,
-    "reason": "Capture public integer macros and Clang C++ noncopyable argument transport in header snapshots. Honor explicit Clang C++ standard library selection."
+    "reason": "Capture public integer macros, Clang C++ noncopyable arguments and Linux i386 C call transport. Honor explicit Clang C++ standard library selection."
   },
   "resolver": {
     "files": {
