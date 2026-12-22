@@ -19,13 +19,10 @@ Through the real CLI, on real compiled libraries: the ``evidence-depth``
 workflow example's ``BUFFER_LIMIT`` change (16 → 32), as a C tree and as a
 C++ tree, under the default frontend and under an explicit castxml.
 
-Oracle, written out per cell: L4 under the default frontend replays with
-clang, which records macros, so ``public_macro_value_changed`` is reported
-on both languages; an explicit castxml frontend stays castxml, which records
-no macros, so the change is not reported -- but its C unit now parses
-(castxml's C emulation) instead of failing the replay. Before the fix the
-default frontend replayed with castxml: the C++ tree missed the macro and
-the C tree's replay failed outright.
+Both L2 frontends see BUFFER_LIMIT. A second definition uses unsigned
+literals outside the L2 subset. The default L4 replay uses Clang and sees
+both definitions. Explicit CastXML replay parses the C and C++ units but
+does not collect macros. Each changed name must appear exactly once.
 """
 
 from __future__ import annotations
@@ -56,7 +53,11 @@ _EXAMPLE = Path(__file__).resolve().parents[1] / "examples/workflows/evidence-de
 def _side(root: Path, version: str, language: str) -> Path:
     side = root / version
     side.mkdir()
-    shutil.copy(_EXAMPLE / version / "widget.h", side / "widget.h")
+    header = (_EXAMPLE / version / "widget.h").read_text(encoding="utf-8")
+    extra = {"v1": "16U", "v2": "32U"}[version]
+    (side / "widget.h").write_text(
+        f"{header}\n#define REPLAY_LIMIT {extra}\n", encoding="utf-8"
+    )
     source = side / ("widget.c" if language == "c" else "widget.cpp")
     shutil.copy(_EXAMPLE / version / "widget.c", source)
     driver = "gcc" if language == "c" else "g++"
@@ -96,7 +97,7 @@ def _side(root: Path, version: str, language: str) -> Path:
 
 @pytest.mark.parametrize("language", ["c", "c++"])
 @pytest.mark.parametrize("frontend", [None, "castxml"])
-def test_depth_source_reports_the_macro_change_iff_l4_runs_clang(
+def test_depth_source_reports_additional_macro_iff_l4_runs_clang(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     language: str,
@@ -141,5 +142,13 @@ def test_depth_source_reports_the_macro_change_iff_l4_runs_clang(
     assert result.exit_code == 4, out
     assert "L4 source ABI replay       present" in out, out
     assert "extractor failures" not in out, out
-    kinds = {c["kind"] for c in json.loads(Path("report.json").read_text())["changes"]}
-    assert ("public_macro_value_changed" in kinds) is (frontend is None), kinds
+    changes = json.loads(Path("report.json").read_text())["changes"]
+    expected = (
+        ["BUFFER_LIMIT", "REPLAY_LIMIT"] if frontend is None else ["BUFFER_LIMIT"]
+    )
+    assert (
+        sorted(
+            c["symbol"] for c in changes if c["kind"] == "public_macro_value_changed"
+        )
+        == expected
+    )
