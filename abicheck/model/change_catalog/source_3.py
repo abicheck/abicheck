@@ -429,8 +429,8 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         "public_macro_removed",
         _A,
         impact="A macro that was part of the public header surface was removed. "
-        "Macros never reach the binary, so no artifact layer can see the "
-        "removal — only source replay does. Source that referenced the macro "
+        "The change is visible through public header preprocessing or "
+        "source replay. Source that referenced the macro "
         "(a constant, a feature guard, or a function-like macro) no longer "
         "compiles. A source/API break; provide a replacement or a deprecation "
         "shim, or document the removal for consumers.",

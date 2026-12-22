@@ -879,6 +879,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_castxml_clang_semantics_join.py",
             "tests/test_castxml_friend_templates.py",
             "tests/test_conditional_explicit_evidence.py",
+            "tests/test_public_macro_constants.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={

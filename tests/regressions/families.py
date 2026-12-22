@@ -254,6 +254,7 @@ FAMILIES: dict[str, Family] = {
                 # (Clang, CastXML; native GCC in the native-gcc CI job).
                 "tests/test_header_backend_parity_regressions.py",
                 "tests/test_conditional_explicit_evidence.py",
+                "tests/test_public_macro_constants.py",
                 "tests/test_deduction_guides_cli.py",
                 "tests/test_castxml_native_template_evidence.py",
                 "tests/test_castxml_friend_templates.py",

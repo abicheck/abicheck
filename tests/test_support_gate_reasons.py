@@ -40,6 +40,13 @@ Predicate = Callable[[AbiSnapshot, AbiSnapshot], bool]
 # refusal is judged against both an absent and a present counterpart.
 _FORMATS: dict[str, Callable[[], dict[str, object]]] = {
     "bare_headers": lambda: {},
+    "public_macros": lambda: {
+        "public_macro_constants": {
+            "@header": "api.h",
+            "@producer": "clang",
+            "@environment": "env",
+        }
+    },
     "castxml_contracts": lambda: {"castxml_source_contracts": {}},
     "clang_conditions": lambda: {
         "castxml_source_contracts": {"clang:conditional-explicit-only": "1"}
@@ -82,6 +89,14 @@ def _debug(snap: AbiSnapshot) -> bool:
 # Each refusal-reason fragment and the fact it asserts about the inputs. A
 # reason that contains the fragment is only honest when the predicate holds.
 _PRECONDITIONS: tuple[tuple[str, Predicate], ...] = (
+    (
+        "requires comparable public macro inventories on both sides",
+        lambda o, n: (
+            o.public_macro_constants is None
+            or n.public_macro_constants is None
+            or o.public_macro_constants != n.public_macro_constants
+        ),
+    ),
     ("missing ELF metadata", lambda o, n: o.elf is None or n.elf is None),
     (
         "requires SysV AMD64 ELF evidence",

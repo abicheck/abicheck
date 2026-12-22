@@ -234,6 +234,7 @@ def run_tu_fragment(
         lambda_call_kinds=fields.lambda_call_kinds,
         enum_using_bindings=fields.enum_using_bindings,
         castxml_source_contracts=fields.castxml_source_contracts,
+        public_macro_constants=fields.public_macro_constants,
         module_reexports=fields.module_reexports,
         public_record_reexports=fields.public_record_reexports,
         std_reexports=fields.std_reexports,
@@ -660,12 +661,8 @@ def resolve_header_ast_result(
             exported_dynamic=exported_dynamic,
             exported_static=exported_static,
             extra_hash_dirs=extra_hash_dirs,
-            # A manifest's own frontend_context field is authoritative for
-            # every one of its TUs (ADR-050 D3's parse-time rule already
-            # forces one compiler/target per manifest) -- it takes
-            # precedence over the caller's own requested value, mirroring
-            # how public_header_paths/public_header_dirs above already
-            # prefer the manifest's own fields.
+            # ADR-050 D3 fixes the frontend context for every TU.
+            # As for public headers, manifest settings take precedence.
             frontend_context=dump_manifest.frontend_context,
             no_binary_evidence=no_binary_evidence,
         )
@@ -739,6 +736,7 @@ def resolve_header_ast_result(
             lambda_call_kinds=fragment.lambda_call_kinds,
             enum_using_bindings=fragment.enum_using_bindings,
             castxml_source_contracts=fragment.castxml_source_contracts,
+            public_macro_constants=fragment.public_macro_constants,
             module_reexports=fragment.module_reexports,
             public_record_reexports=fragment.public_record_reexports,
             std_reexports=fragment.std_reexports,
@@ -778,6 +776,7 @@ def resolve_header_ast_result(
         lambda_call_kinds=merged.lambda_call_kinds,
         enum_using_bindings=merged.enum_using_bindings,
         castxml_source_contracts=merged.castxml_source_contracts,
+        public_macro_constants=merged.public_macro_constants,
         module_reexports=merged.module_reexports,
         public_record_reexports=merged.public_record_reexports,
         std_reexports=merged.std_reexports,

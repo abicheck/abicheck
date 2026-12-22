@@ -49,6 +49,8 @@ SAMPLE = frozenset(
         "PARAM_RENAMED",
         "FIELD_ACCESS_WIDENED",
         "FUNC_CONSTEXPR_REMOVED",
+        "PUBLIC_MACRO_REMOVED",
+        "PUBLIC_MACRO_VALUE_CHANGED",
         "DEDUCTION_GUIDE_SET_CHANGED",
     }
 )

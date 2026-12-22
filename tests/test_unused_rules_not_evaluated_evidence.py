@@ -37,6 +37,7 @@ _NOT_RUN = {
         "kabi",
         "macho",
         "pe",
+        "public_macro_constants",
         "python_api",
         "python_ext",
         "sycl",
@@ -49,6 +50,7 @@ _NOT_RUN = {
         "kabi",
         "macho",
         "pe",
+        "public_macro_constants",
         "python_api",
         "python_ext",
         "sycl",
@@ -58,6 +60,7 @@ _NOT_RUN = {
         "kabi",
         "macho",
         "pe",
+        "public_macro_constants",
         "python_api",
         "python_ext",
         "sycl",
@@ -178,13 +181,13 @@ class TestMissingEvidence:
 
     def test_pipeline_kind_names_the_kind(self) -> None:
         (row,) = build_rule_rows(
-            [_rule("public_macro_removed")],
+            [_rule("public_surface_shrank")],
             {},
             today=TODAY,
             ran_detectors=_RAN["elf+headers"],
         )
         assert row.status == N
-        assert "no registered detector produces public_macro_removed" in (
+        assert "no registered detector produces public_surface_shrank" in (
             row.missing_evidence or ""
         )
 

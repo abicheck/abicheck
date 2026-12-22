@@ -54,6 +54,7 @@ CASTXML_AST_OUTPUT_MODULES: tuple[str, ...] = (
     # The preprocessed-text table the splice carries; decides which
     # declarations are kept.
     "abicheck.extract.headers.castxml.preprocessed_text",
+    "abicheck.extract.headers.macro_constants",
     # Decides which declarations spell a calling convention (the splice's
     # trigger for the preprocessed text).
     "abicheck.extract.headers.castxml.calling_convention",

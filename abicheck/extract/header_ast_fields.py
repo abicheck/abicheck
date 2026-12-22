@@ -64,6 +64,7 @@ from .headers.clang.template_default_entries import (
     template_default_entries,
 )
 from .headers.clang.typedefs import resolved_record_alias_targets
+from .headers.macro_constants import public_macro_constants
 from .path_aliases import source_header_alias_segments
 from .semantic_normalizer import normalize_header_ast
 
@@ -449,6 +450,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         enum_using_bindings=_enum_using_bindings(parser, producer),
         public_record_reexports=_record_reexports(parser, producer),
         castxml_source_contracts=parser_castxml_source_contracts(parser),
+        public_macro_constants=public_macro_constants(parser, producer),
         module_reexports=getattr(parser, "_abicheck_module_reexports", None),
         typedef_entity_ids=typedef_entity_ids,
         callable_alias_targets=(

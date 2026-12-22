@@ -585,7 +585,7 @@ def _diff_macros(
                 description=(
                     f"Public macro {name!r} was removed from the headers. Source "
                     "that referenced it no longer compiles; there is no binary "
-                    "footprint, so only source replay sees it."
+                    "footprint."
                 ),
                 old_value=ov.value,
                 new_value="",

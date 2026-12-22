@@ -233,7 +233,7 @@ fourth is abicheck's own **L4 source ABI replay** (`--sources`) — not a separa
 | Ref-qualifier change (`& → &&`) | ❌ (DWARF has no ref-qual) | ✅ `func_ref_qual_changed` | ✅ |
 | Default argument removed/changed ([`case123`](../reference/examples/case123_default_argument_removed.md), [`case32`](../reference/examples/case32_param_defaults.md)) | ❌ invisible | ✅ `param_default_value_removed` / `_changed` | ✅ `default_argument_changed` |
 | `const`/`constexpr` constant value changed ([`case124`](../reference/examples/case124_header_constant_value_changed.md)) | ❌ invisible (internal linkage, no symbol) | ✅ `constant_changed` | ✅ `constexpr_value_changed` |
-| `#define` macro constant changed ([`case156`](../reference/examples/case156_public_macro_removed.md)) | ❌ invisible | ❌ (castxml emits no macros) | ✅ `public_macro_value_changed`/`_removed` |
+| `#define` macro constant changed ([`case156`](../reference/examples/case156_public_macro_removed.md)) | ❌ invisible | Small integer literals in a single public header | ✅ `public_macro_value_changed`/`_removed` |
 | Inline/`constexpr`/template function *body* change (signature unchanged) | ❌ invisible | ❌ (declaration only; body not modelled) | ✅ `inline_body_changed`/`template_body_changed` |
 | Public header-only inline function *removed* entirely ([`case157`](../reference/examples/case157_inline_function_removed.md)) | ❌ invisible | ❌ (no exported symbol to compare) | ✅ `inline_function_removed` |
 | Uninstantiated template signature/body changed ([`case122`](../reference/examples/case122_template_signature_uninstantiated.md)) | ❌ invisible | ❌ (castxml omits uninstantiated templates) | ✅ `template_body_changed` (a template that disappears entirely is `uninstantiated_template_removed`) |
@@ -241,15 +241,13 @@ fourth is abicheck's own **L4 source ABI replay** (`--sources`) — not a separa
 The upper rows are recovered by **supplying public headers** (L2/`header_aware`)
 — note that several (default-argument values, `const`/`constexpr` constant
 values) leave *no symbol at all* in the binary, so only header analysis can reach
-them. The lower three rows are code that never becomes a symbol *and* is not
-modelled by castxml (`#define` macros, inline/template **bodies**, uninstantiated
-templates); these require the **L4 source ABI replay** layer (needs clang, or
-castxml for the declaration subset) — see [Source ABI replay findings
-(L4)](build-source-data.md#source-abi-replay-findings-l4) for the full change-kind
-list and its evidence-tier caveats (L4 findings are `API_BREAK`/risk, never
-`breaking`, per the authority rule). Without `--sources`, these rows are genuinely
-invisible to abicheck; with it, they are not — binary, header, and source-replay
-analysis are complementary layers of the same tool, not a tool-vs.-tool boundary.
+them. For `#define`, L2 recognizes an active uppercase object-like name
+starting with a letter and a single unsuffixed integer from 0 through 32767
+in one declared public header. L2 requires comparable observations from the
+same frontend. It skips guards, included definitions and expression evaluation.
+Other macro spellings and inline or template bodies require broader evidence.
+See [Source ABI replay findings (L4)](build-source-data.md#source-abi-replay-findings-l4)
+for the full list and its evidence limits.
 
 > Constant extraction is deliberately scoped to the **user-provided public
 > headers** — `const`/`constexpr` values pulled in transitively from system or

@@ -214,6 +214,18 @@ class DistinctFacet:
 
 
 REPLAY_TWINS: tuple[ReplayTwin, ...] = (
+    ReplayTwin(
+        ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+        frozenset({ChangeKind.PUBLIC_MACRO_VALUE_CHANGED}),
+        _symbol,
+        _symbol,
+    ),
+    ReplayTwin(
+        ChangeKind.PUBLIC_MACRO_REMOVED,
+        frozenset({ChangeKind.PUBLIC_MACRO_REMOVED}),
+        _symbol,
+        _symbol,
+    ),
     # The header-tier constant owns a constexpr value change (qualified name on
     # both sides). L4 emits CONSTEXPR_VALUE_CHANGED only for C++ constexpr
     # variables (clang_node_predicates: VarDecl with ``constexpr``).
@@ -325,8 +337,6 @@ REPLAY_ONLY: dict[ChangeKind, str] = {
     ChangeKind.GENERATED_HEADER_CHANGED: "generated-header content is diffed only by the replay",
     ChangeKind.INLINE_BODY_CHANGED: "inline body fingerprints exist only in the replay",
     ChangeKind.ODR_SOURCE_CONFLICT: "cross-TU source ODR disagreement has no header-tier kind",
-    ChangeKind.PUBLIC_MACRO_REMOVED: "no header-tier macro detector; macros come from the replay",
-    ChangeKind.PUBLIC_MACRO_VALUE_CHANGED: "no header-tier macro detector; macros come from the replay",
     ChangeKind.SOURCE_FACT_COVERAGE_INCOMPLETE: "replay bookkeeping about its own coverage, not an ABI fact",
     ChangeKind.BUILD_OPTION_REACHES_PUBLIC_SYMBOL: "L5 graph reachability fact; the header tier has no graph",
     ChangeKind.CALL_GRAPH_PUBLIC_ENTRY_REACHABILITY_CHANGED: "L5 call-graph fact; the header tier has no call graph",

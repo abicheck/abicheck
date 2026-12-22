@@ -36,6 +36,8 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement
 
+from ..macro_constants import MACRO_TABLE, observe
+
 log = logging.getLogger(__name__)
 
 #: Marks a document whose preprocessed text was recorded (possibly with no
@@ -157,6 +159,7 @@ class PreprocessedText:
         default_cc: str = "",
         alignment_files: frozenset[str] | None = None,
         has_constexpr: bool | None = None,
+        macro_table: str | None = None,
     ) -> None:
         # Every key goes through file_key here, once, so a lookup (which
         # keys its argument the same way) matches however the caller or a
@@ -168,6 +171,7 @@ class PreprocessedText:
         for f, by_line in lines.items():
             self.lines.setdefault(file_key(f), {}).update(by_line)
         self.has_constexpr = has_constexpr
+        self.macro_table = macro_table
         self.default_cc = default_cc
         #: :func:`file_key` of every file whose preprocessed code spells an
         #: alignment specifier. ``None``: not recorded (a document from
@@ -262,6 +266,8 @@ def attach_preprocessed_text(root: Element, table: PreprocessedText) -> None:
         default_cc=table.default_cc,
         alignment_recorded="1" if table.alignment_files is not None else "0",
     )
+    if table.macro_table is not None:
+        marker.set(MACRO_TABLE, table.macro_table)
     if table.has_constexpr is not None:
         marker.set("has_constexpr", str(int(table.has_constexpr)))
     for key in sorted(table.alignment_files or ()):
@@ -298,6 +304,7 @@ def read_preprocessed_text(root: Element) -> PreprocessedText | None:
         marker.get("default_cc", ""),
         aligned,
         {"0": False, "1": True}.get(marker.get("has_constexpr", "")),
+        marker.get(MACRO_TABLE),
     )
 
 
@@ -309,6 +316,7 @@ def resolve_preprocessed_text(
     has_cc: Callable[[str], bool],
     files_out: dict[str, set[int]] | None = None,
     defined_out: set[str] | None = None,
+    macro_header: Path | None = None,
 ) -> PreprocessedText | None:
     """Run the ``-E -dD`` sibling of *castxml_cmd* and keep the declaration
     windows of *root* that matter; ``None`` on any failure.
@@ -339,4 +347,5 @@ def resolve_preprocessed_text(
         target_default_convention(defined),
         alignment_files(files),
         bool(re.search(r"\b(?:constexpr|consteval)\b", text)),
+        observe(text, macro_header) if macro_header is not None else None,
     )

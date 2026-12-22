@@ -64,6 +64,7 @@ _BELOW_HEADERS = _BELOW_BUILD | {
     "module_reexports",
     "public_record_reexports",
     "castxml_source_contracts",
+    "public_macro_constants",
     "from_headers",
     "declarations.types",
     "declarations.enums",
