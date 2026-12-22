@@ -4,25 +4,26 @@ from __future__ import annotations
 import json
 import shutil
 import sys
+from pathlib import Path
 
 import pytest
 
 from abiforge.run.bridge_values import compare, run, vectors
 
 
-def test_every_byte_is_a_standalone_case():
+def test_every_byte_is_a_standalone_case() -> None:
     rows = vectors()
     assert len(rows) == len({r["id"] for r in rows})
     assert {f"{b:02x}" for b in range(256)} <= {r["hex"] for r in rows}
 
 
 @pytest.mark.parametrize("bad", [[], [None], [{"id": False}], [{"id": 1}], [{"id": 0}]])
-def test_rejects_incomplete_or_misidentified_rows(bad):
+def test_rejects_incomplete_or_misidentified_rows(bad: list[object]) -> None:
     with pytest.raises(ValueError):
         compare([dict(id=0, trim="", utf16="", sha256=[0] * 32)], bad)
 
 
-def test_rejects_duplicate_identity_even_with_correct_count():
+def test_rejects_duplicate_identity_even_with_correct_count() -> None:
     row = dict(id=0, trim="", utf16="", sha256=[0] * 32)
     with pytest.raises(ValueError, match="duplicate"):
         compare([row, {**row, "id": 1}], [row, row])
@@ -40,7 +41,7 @@ def test_rejects_duplicate_identity_even_with_correct_count():
         ([1] * 32, "value"),
     ],
 )
-def test_digest_contracts_are_independent(digest, reason):
+def test_digest_contracts_are_independent(digest: list[object], reason: str) -> None:
     row = dict(id=0, trim="", utf16="", sha256=[0] * 32)
     (error,) = compare([row], [{**row, "sha256": digest}])
     assert (error["field"], error["reason"]) == ("sha256", reason)
@@ -53,7 +54,7 @@ def test_digest_contracts_are_independent(digest, reason):
     or not shutil.which("gcc"),
     reason="Linux with Node.js and GCC required",
 )
-def test_native_and_js_boundary_with_replayed_candidate(tmp_path):
+def test_native_and_js_boundary_with_replayed_candidate(tmp_path: Path) -> None:
     out = tmp_path / "control"
     assert run(out)["errors"] == {"node": []}
     inputs = json.loads((out / "inputs.json").read_bytes())
