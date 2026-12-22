@@ -159,6 +159,8 @@ jobs:
           diff -u ../fixtures/upgrade_flags.csv "$RUNNER_TEMP/upgrade_flags.csv"
           lake env lean --run ClangOptionsExport.lean > "$RUNNER_TEMP/clang_options.csv"
           diff -u ../fixtures/clang_options.csv "$RUNNER_TEMP/clang_options.csv"
+          lake env lean --run ClangRoutesExport.lean > "$RUNNER_TEMP/clang_routes.csv"
+          diff -u ../fixtures/clang_routes.csv "$RUNNER_TEMP/clang_routes.csv"
           lake env lean --run ConfigurationBasisExport.lean > "$RUNNER_TEMP/configuration_basis.csv"
           diff -u ../fixtures/configuration_basis.csv "$RUNNER_TEMP/configuration_basis.csv"
           lake env lean --run RecursiveLayoutExport.lean > "$RUNNER_TEMP/recursive_layout.csv"

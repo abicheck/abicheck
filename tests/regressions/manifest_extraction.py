@@ -867,7 +867,6 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_family_f8_target_parity.py",
             "tests/test_family_f8_catalog_backend_parity.py",
             "tests/test_clang_variable_access_parity.py",
-            # the native gcc backend records constraints as conjunctive sets.
             "tests/test_native_gcc_concept_constraints.py",
             # an overload set read from real symbols (ctor C1/C2) is one declaration each.
             "tests/test_overload_ambiguity_symbol_variants.py",
@@ -880,6 +879,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_conditional_explicit_evidence.py",
             "tests/test_public_macro_constants.py",
             "tests/test_clang_deleted_transport.py",
+            "tests/test_clang_stdlib_selection.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={

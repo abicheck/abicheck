@@ -40,6 +40,7 @@ from pathlib import Path
 
 import abicheck.deadline as deadline
 
+from ..._compiler_options import split_gcc_options
 from ..cache_input_digest import parse_include_search_dirs
 from ..compiler_driver import is_clang_family_binary
 from ..env_flags import env_flag
@@ -376,6 +377,14 @@ def _resolve_clang_system_includes(
     (castxml↔clang parity, see :func:`_probe_gnu_system_includes`).
     """
     if nostdinc or sysroot is not None or not _auto_system_includes_enabled():
+        return ()
+    # Explicit -isystem directories precede the C++ library selected by
+    # Clang. Mixing the host GNU paths into that search can silently give
+    # libc++ records the layout and mangling of their libstdc++ counterparts.
+    if force_cpp and any(
+        tok.startswith("-stdlib=") or tok == "-stdlib++-isystem"
+        for tok in (*split_gcc_options(gcc_options or ""), *gcc_option_tokens)
+    ):
         return ()
     if _pass_through_suppresses_probe(gcc_options, gcc_option_tokens):
         probe_cc = _resolve_probe_compiler(compiler, gcc_path, gcc_prefix)

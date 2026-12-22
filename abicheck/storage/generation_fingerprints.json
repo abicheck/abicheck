@@ -271,7 +271,7 @@
       "abicheck/extract/headers/scope_segments.py": "d413edec257eb1334c829263770b66dc2eda3d263c765f699eac9f7e3ace9e65",
       "abicheck/extract/headers/source_identifiers.py": "4f897638d051d17965250cbcdecfb6de2a37adfab10ca397cbf02a8de5190df6",
       "abicheck/extract/headers/std_reexports.py": "fc9a3aa7123707b327837a06ee3e6ba461f007b734b0a745446ad9e26ac3aac4",
-      "abicheck/extract/headers/sysinc.py": "d960478911ab9d37612d2707dc537962080e6e4de22b7e52ef7134dfd76bc63c",
+      "abicheck/extract/headers/sysinc.py": "60843f1fff2a3cd7bd5fb656d753ee8f9f53af662ffca0843ab7b3661daeee92",
       "abicheck/extract/headers/template_default_scan.py": "ce339dc8dbb5ad58c29e0b09dbbaa2fb6aed40af50bd015b28849cbf7c02b7d2",
       "abicheck/extract/headers/toolchain.py": "3f682b193ded07219fc749a77940dfff014b54dd8411e9b9677fec4611c628a1",
       "abicheck/extract/headers/unnamed_enums.py": "93e86819f0c6fc315eef184cb4f429950966707bacf89593ee9b9a3de2c16552",
@@ -357,10 +357,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "0a22e5ea336cf400e92a5227ac466b82a094896ec24f23a6656eca91bedcc345",
+    "fingerprint": "59ac6e12489d2123c18ed58234af4426da04a3eeee6854ce0199afa472b18061",
     "generation": 150,
     "pending_release": true,
-    "reason": "Capture public integer macros and Clang C++ noncopyable argument transport in header snapshots."
+    "reason": "Capture public integer macros and Clang C++ noncopyable argument transport in header snapshots. Honor explicit Clang C++ standard library selection."
   },
   "resolver": {
     "files": {

@@ -147,6 +147,11 @@ The [Clang 19 campaign](CLANG_ABI.md) compares stripped Linux providers with
 and without exact header flags. It includes 16 pairs, their compiler and
 loader witnesses, and a Lean schedule of 69 out of 256 replacement builds.
 
+The [directed Clang upgrades](CLANG_ROUTES.md) add 20 scenarios for
+alternative driver arguments, linker behavior, standard library choice,
+layout randomization and controls. The schedule covers both upgrade
+directions and preserves refusals caused by incompatible scan profiles.
+
 ## GCC compiler-option interactions
 
 The vector-mangling campaign fixes C++17, GNU/Linux x86-64 ELF and one public
