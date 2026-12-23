@@ -80,7 +80,14 @@ def render_release_junit(report: ReleaseReport) -> str:
 
     ev = report.evaluation
     pairs: list[tuple[DiffResult, JunitOldOperand]] = list(ev.diff_pairs or [])
-    pairs += [(result, None) for result in release_global_results(ev)]
+    pairs += [
+        (result, None)
+        for result in release_global_results(
+            matrix_result=ev.matrix_result,
+            bundle_result=ev.bundle_result,
+            public_surface=ev.public_surface,
+        )
+    ]
     error_libs = report.junit_error_libraries
     return to_junit_xml_multi(
         pairs,

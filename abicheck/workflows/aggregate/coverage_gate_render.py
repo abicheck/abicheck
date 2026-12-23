@@ -17,56 +17,55 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Sequence
 
 from .contracts import CoverageStatus
-from .expected_targets import OnUnexpectedTarget
-
-if TYPE_CHECKING:
-    from .fold import AggregateResult
 
 __all__ = ["render_coverage_and_gate_lines"]
 
 
-def render_coverage_and_gate_lines(result: AggregateResult) -> list[str]:
-    """The closing Coverage: and Gate: blocks."""
-    out: list[str] = []
-    out.append("Coverage:")
-    if result.coverage is CoverageStatus.COMPLETE:
+def render_coverage_and_gate_lines(
+    *,
+    coverage: CoverageStatus,
+    nothing_analyzed: bool,
+    coverage_blocking: bool,
+    missing_required: Sequence[str],
+    exit_code: int,
+    blocking_targets: Sequence[str],
+    refused_unexpected: Sequence[str],
+) -> list[str]:
+    """The closing Coverage: and Gate: blocks. *refused_unexpected* names the
+    unexpected targets the policy fails the gate for."""
+    out: list[str] = ["Coverage:"]
+    if coverage is CoverageStatus.COMPLETE:
         out.append("  Complete — every required target was analyzed.")
-    elif result.nothing_analyzed:
+    elif nothing_analyzed:
         out.append("  Empty — no report was analyzed, so nothing was compared.")
     else:
-        missing = ", ".join(result.missing_required) or "(none)"
-        gated = "" if result.coverage_blocking else " (advisory)"
+        missing = ", ".join(missing_required) or "(none)"
+        gated = "" if coverage_blocking else " (advisory)"
         out.append(f"  Incomplete — required target(s) unknown: {missing}.{gated}")
 
     out.append("Gate:")
-    if result.passed:
+    if exit_code == 0:
         # Deliberately does NOT claim "coverage complete": under
-        # --on-missing-required warn a required gap is reported above but
-        # does not fail the gate, so a passing result can still have an
-        # (advisory) coverage gap.
+        # missing_required: warn a required gap is reported above but does
+        # not fail the gate, so a passing result can still have an (advisory)
+        # coverage gap.
         out.append(
             "  Passed — no gate-blocking findings under the configured policies."
         )
-    else:
-        blockers = ", ".join(result.blocking_targets) or "(none)"
-        parts = [f"exit {result.exit_code()}"]
-        if result.blocking_targets:
-            parts.append(f"blocking: {blockers}")
-        if result.coverage_blocking:
-            parts.append(
-                "no comparison completed"
-                if result.nothing_analyzed
-                else "required coverage incomplete"
-            )
-        if (
-            result.on_unexpected_target is OnUnexpectedTarget.FAIL
-            and result.unexpected_targets
-        ):
-            ids = ", ".join(t.target_id for t in result.unexpected_targets)
-            parts.append(f"unexpected target(s) present: {ids}")
-        out.append("  Failed — " + "; ".join(parts) + ".")
-
+        return out
+    parts = [f"exit {exit_code}"]
+    if blocking_targets:
+        parts.append(f"blocking: {', '.join(blocking_targets)}")
+    if coverage_blocking:
+        parts.append(
+            "no comparison completed"
+            if nothing_analyzed
+            else "required coverage incomplete"
+        )
+    if refused_unexpected:
+        parts.append(f"unexpected target(s) present: {', '.join(refused_unexpected)}")
+    out.append("  Failed — " + "; ".join(parts) + ".")
     return out

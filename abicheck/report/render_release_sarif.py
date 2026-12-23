@@ -58,7 +58,14 @@ def render_release_sarif(report: ReleaseReport) -> str:
     members: list[tuple[str, Any]] = [
         (result.library, result) for result, _old in (ev.diff_pairs or [])
     ]
-    members += [(result.library, result) for result in release_global_results(ev)]
+    members += [
+        (result.library, result)
+        for result in release_global_results(
+            matrix_result=ev.matrix_result,
+            bundle_result=ev.bundle_result,
+            public_surface=ev.public_surface,
+        )
+    ]
 
     runs: list[dict[str, Any]] = []
     envelope_keys: dict[str, Any] = {
