@@ -31,7 +31,6 @@ looked at". It does not touch the ``-H`` header parse; that is
 from __future__ import annotations
 
 import dataclasses
-import functools
 import glob
 import os
 import re
@@ -39,6 +38,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..model.execution_cache import memoized
 from .adapters.adapter_shared import derive_build_options
 from .build_evidence import BuildEvidence
 from .model import ExtractorRecord
@@ -77,7 +77,7 @@ def _component_regex(component: str) -> str:
     return "".join(out)
 
 
-@functools.lru_cache(maxsize=256)
+@memoized(maxsize=256)
 def _pattern_regex(pattern: str) -> re.Pattern[str]:
     parts = [p for p in pattern.replace("\\", "/").split("/") if p not in ("", ".")]
     regex = "/" if pattern.startswith("/") else ""

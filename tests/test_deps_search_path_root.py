@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -123,6 +124,7 @@ def _reasons(info: dict[str, object]) -> list[object]:
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="builds an ELF image")
 def test_the_directory_resolves_what_ld_library_path_resolves(
     linked_image: Path, tmp_path: Path
 ) -> None:
@@ -138,6 +140,7 @@ def test_the_directory_resolves_what_ld_library_path_resolves(
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="builds an ELF image")
 @pytest.mark.parametrize("route", ["flag", "config"])
 @pytest.mark.parametrize("command", ["compare", "dump"])
 def test_follow_deps_accepts_a_directory_inside_the_configured_sysroot(
@@ -167,6 +170,7 @@ def test_follow_deps_accepts_a_directory_inside_the_configured_sysroot(
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="builds an ELF image")
 def test_a_directory_only_on_the_host_is_reported_as_not_searched(
     linked_image: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -178,6 +182,7 @@ def test_a_directory_only_on_the_host_is_reported_as_not_searched(
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="builds an ELF image")
 @pytest.mark.parametrize("damaged", ["root", "dependency"])
 def test_only_the_named_binary_is_the_user_s_input(
     linked_image: Path, damaged: str

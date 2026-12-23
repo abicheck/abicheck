@@ -28,6 +28,7 @@ from abicheck.extract import cache_input_digest, cache_tree_bounds
 from abicheck.extract.cache_dep_manifest import ParseDeps, depfile_args
 from abicheck.model import AbiSnapshot
 from abicheck.workflows.dump.cache.api import cached_run_dump
+from tests._abicheck_subprocess import abicheck_command
 
 linux = pytest.mark.skipif(sys.platform != "linux", reason="needs /proc")
 
@@ -225,8 +226,7 @@ def test_dump_with_a_system_root_finishes(tmp_path: Path, flag: str) -> None:
         check=True,
     )
     proc = subprocess.Popen(
-        [sys.executable, "-m", "abicheck.cli", "dump", "liba.so"]
-        + ["-H", "a.h", flag, "-o", "s.json"],
+        abicheck_command("dump", "liba.so", "-H", "a.h", flag, "-o", "s.json"),
         cwd=tmp_path,
         env={**os.environ, "XDG_CACHE_HOME": str(tmp_path / "cache")},
         stdout=subprocess.PIPE,

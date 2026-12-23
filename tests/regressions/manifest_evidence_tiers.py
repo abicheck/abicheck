@@ -44,6 +44,7 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_codegen_only_flag_replay.py",
             "tests/test_changekind_decision_conformance.py",
             "tests/test_python_surface_scope_debug_info.py",
+            "tests/test_python_stub_every_binary_format.py",
         ),
         axes={
             "edit": (

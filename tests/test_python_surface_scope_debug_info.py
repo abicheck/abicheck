@@ -29,6 +29,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,9 @@ from abicheck.cli import main
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(shutil.which("gcc") is None, reason="needs gcc"),
+    # GNU ld flags and in-file DWARF; test_python_stub_every_binary_format.py
+    # covers the stub oracle on the host's own format and on PE.
+    pytest.mark.skipif(sys.platform != "linux", reason="needs DWARF in an ELF module"),
 ]
 
 _STUB = "def read(size: int) -> bytes: ...\n"

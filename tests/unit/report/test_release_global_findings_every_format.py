@@ -43,6 +43,7 @@ from abicheck.report import release_document as rd
 from abicheck.report.comparison_scope import comparison_scope_terms
 from abicheck.report.release_assurance_section import release_assurance_terms
 from abicheck.report.release_formats import RELEASE_FORMATS
+from abicheck.report.release_global_results import release_global_results
 from abicheck.report.release_public_surface_section import ReleasePublicSurfaceTerms
 from abicheck.report.render_release_report import render_release_text
 from abicheck.serialization import snapshot_to_json
@@ -222,3 +223,24 @@ def test_live_and_stored_runs_agree_across_formats(tmp_path: Path) -> None:
         failures = [f.get("message", "") for f in xml_fromstring(xml).iter("failure")]
         # The other failure is the members' own UNCONFIRMED evidence note.
         assert [m.split(":")[0] for m in failures].count("bundle_soname_skew") == 1
+
+
+@pytest.mark.parametrize(
+    ("kinds", "expected"),
+    [
+        ([ChangeKind.PUBLIC_NOT_EXPORTED], "COMPATIBLE_WITH_RISK"),
+        ([ChangeKind.FUNC_ADDED], "COMPATIBLE"),
+        ([ChangeKind.PUBLIC_NOT_EXPORTED, ChangeKind.FUNC_REMOVED], "BREAKING"),
+    ],
+)
+def test_a_surface_result_states_the_verdict_of_its_findings(
+    kinds: list[ChangeKind], expected: str
+) -> None:
+    """A result that holds findings must not say ``NO_CHANGE``."""
+    findings = tuple(Change(kind=k, symbol="s", description="d") for k in kinds)
+    (result,) = release_global_results(
+        matrix_result=None,
+        bundle_result=None,
+        public_surface=ReleasePublicSurfaceTerms(findings=findings),
+    )
+    assert result.verdict.value == expected

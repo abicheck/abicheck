@@ -12,6 +12,7 @@ import json
 import shutil
 import struct
 import subprocess
+import sys
 import zlib
 from pathlib import Path
 
@@ -82,7 +83,9 @@ def _comparable(layout: StructLayout) -> tuple[object, ...]:
     return layout.name, layout.byte_size, layout.is_union, fields
 
 
-needs_gcc = pytest.mark.skipif(_GCC is None, reason="gcc not installed")
+needs_gcc = pytest.mark.skipif(
+    _GCC is None or sys.platform != "linux", reason="builds ELF libraries with gcc"
+)
 
 
 @pytest.mark.integration

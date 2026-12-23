@@ -28,6 +28,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -140,6 +141,7 @@ int norm(const Point& p) {{ return p.x; }}
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="nm -D reads an ELF table")
 def test_every_format_divides_by_the_dynamic_table(tmp_path: Path) -> None:
     gxx, nm = shutil.which("g++"), shutil.which("nm")
     if gxx is None or nm is None:
@@ -171,8 +173,8 @@ def test_every_format_divides_by_the_dynamic_table(tmp_path: Path) -> None:
     CliRunner().invoke(
         main, [*args, *(a for f, p in out.items() for a in ("-o", f"{f}={p}"))]
     )
-    summary = json.loads(out["json"].read_text())["summary"]
-    html = out["html"].read_text()
+    summary = json.loads(out["json"].read_text(encoding="utf-8"))["summary"]
+    html = out["html"].read_text(encoding="utf-8")
 
     assert summary["breaking"] == 1
     assert f"/ {exported} exported symbols" in html

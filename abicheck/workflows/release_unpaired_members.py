@@ -39,6 +39,7 @@ from ..extract.consumer_imports import detect_binary_file_format
 from ..extract.export_table_read import read_exports_or_fail
 from ..model import AbiSnapshot
 from ..model.scope_acquisition import ScopeAcquisitionRecord
+from .snapshot_factory import new_snapshot
 
 __all__ = ["ReleaseMembers", "SideMembers", "read_member_exports"]
 
@@ -127,7 +128,7 @@ def _read_one(path: Path) -> AbiSnapshot:
         from .input_resolution import resolve_input
 
         return resolve_input(path)
-    snapshot = AbiSnapshot(library=path.name, version="")
+    snapshot = new_snapshot(library=path.name, version="")
     binary_format = detect_binary_file_format(path)
     if binary_format == "elf":
         from ..elf_metadata import parse_elf_metadata

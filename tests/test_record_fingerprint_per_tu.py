@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck._compiler_options import SOURCE_AST_PARSE_FLAGS
 from abicheck.buildsource.build_evidence import CompileUnit
 from abicheck.buildsource.source_extractors.clang import source_abi_from_clang_ast
 from abicheck.buildsource.source_extractors.clang_fingerprint_norm import (
@@ -112,8 +113,8 @@ def _conflicts(tmp_path: Path, std: str, *units: tuple[str, str]) -> list[str]:
         (work / "api.hpp").write_text(header, encoding="utf-8")
         (work / "unit.cpp").write_text(source, encoding="utf-8")
         run = subprocess.run(
-            ["clang++", f"-std={std}", "-fsyntax-only", "-Xclang", "-ast-dump=json"]
-            + ["unit.cpp"],
+            ["clang++", f"-std={std}", *SOURCE_AST_PARSE_FLAGS, "-fsyntax-only"]
+            + ["-Xclang", "-ast-dump=json", "unit.cpp"],
             cwd=work,
             capture_output=True,
             text=True,

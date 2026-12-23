@@ -32,6 +32,8 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from ..checker_types import DiffResult
+from ..policy.classification import Verdict
+from ..workflows.release_public_surface import release_findings_verdict
 
 if TYPE_CHECKING:
     from ..bundle_models import BundleDiffResult
@@ -69,16 +71,19 @@ def _public_surface_as_diff_result(
 ) -> DiffResult:
     """The release-level ``public_not_exported`` findings, under the bundle
     stage's policy pair: the one the release verdict scored them with too."""
-    result = DiffResult(
+    policy = bundle_result.policy if bundle_result is not None else "strict_abi"
+    policy_file = bundle_result.policy_file if bundle_result is not None else None
+    return DiffResult(
         old_version="",
         new_version="",
         library=PUBLIC_SURFACE_RESULT_NAME,
         changes=list(findings),
+        verdict=Verdict(
+            release_findings_verdict(findings, policy=policy, policy_file=policy_file)
+        ),
+        policy=policy,
+        policy_file=policy_file,
     )
-    if bundle_result is not None:
-        result.policy = bundle_result.policy
-        result.policy_file = bundle_result.policy_file
-    return result
 
 
 def release_global_results(
