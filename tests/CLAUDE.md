@@ -12,13 +12,34 @@ suite as a whole is not quick: budget ~12 minutes at 4-way parallelism.
 | `libabigail` | abidiff + gcc/g++ | parity vs libabigail |
 | `abicc` | `abi-compliance-checker` + gcc/g++ | parity vs ABICC |
 | `msvc` | MSVC `cl.exe` (Windows) | MSVC+PDB end-to-end (`msvc` step, `integration.yml` Windows leg) |
-| `slow` | varies | hypothesis / property-based / perf — covered in CI on Linux/3.13 |
+| `slow` | varies | hypothesis / property-based / perf — CI's `slow-tests` job (`slow and not integration`; a test with both markers runs in the integration lane) |
 | `golden` | golden files in `tests/golden/` | output-format snapshots |
 | `edit_corpus_nightly` / `edit_corpus_weekly` | castxml + gcc/clang | generated ABI corpus tiers (`test_abi_edit_corpus_matrix.py`); cells exist only with `ABICHECK_EDIT_CORPUS_TIER=nightly\|weekly`; excluded from the integration lane, run by `edit-corpus-tiers.yml` |
 
 The default fast command excludes all external-tool markers. Use it — but note
 it also excludes `golden`, so an output-format regression it skips still fails
 CI's `pr` profile.
+
+## Sparse matrix
+
+Pull requests run `integration` and `slow` tests with
+`ABICHECK_TEST_MATRIX=sparse` (`tests/pytest_sparse_matrix.py`): of each
+parametrized test, a covering subset in which every value of every
+`parametrize` axis appears at least once. The weekly run, a dispatch and the
+`ci:full` label run every cell. Unset, the variable means `full`, so a local
+run is complete.
+
+To get the most from it, give each independent axis its own `parametrize`
+decorator: a single list of ready-made tuples is one axis and nothing can be
+left out. Change the rule for one test with `@pytest.mark.sparse_matrix(...)`:
+
+- `axes=("variation",)`: cover these axes only, when the others do not
+  interact with the result.
+- `sample=5, offset=2`: run one fifth of the cases. Use it for a sweep over
+  the example catalog, with an offset that no sibling sweep uses, so that
+  together they still visit every case.
+- `full_only=True`: weekly only. For a test that certifies a reduced set by
+  replaying the whole space.
 
 ## Test-quality guards (don't just chase coverage)
 

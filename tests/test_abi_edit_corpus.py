@@ -53,6 +53,7 @@ from abiforge.run.toolchains import (
     elf_link_unavailable,
     header_backend_unavailable,
 )
+from tests.pytest_sparse_matrix import covering_subset, enabled as sparse_matrix_enabled
 
 
 def _applies_at_default(op, seed) -> bool:
@@ -101,57 +102,61 @@ def _is_known_cell(op, seed, compiler, backend):
 
 
 # GCC can predefine __CET__, making this edit observable only with Clang.
-_COMPILER_SENSITIVE_OPERATORS = frozenset({"cet_enabled"})
+_COMPILER_SENSITIVE_OPERATORS = frozenset({"cet_enabled", "gnu_unique_disabled"})
 
 
-def _pr_cells():
-    """Keep one reference run per seed/edit and every backend per operator."""
-    seen = set()
-    selected = []
-    for cell in CELLS:
-        op, seed, compiler, backend = cell.values
-        keys = [("tools", op.name, backend)]
-        if op.name in _COMPILER_SENSITIVE_OPERATORS:
-            keys.append(("compiler-sensitive", op.name, seed.name, compiler, backend))
-        if backend == "castxml":
-            keys.append(("reference", op.name, seed.name))
-        if _is_known_cell(op, seed, compiler, backend) or any(
-            key not in seen for key in keys
-        ):
-            selected.append(cell)
-            seen.update(keys)
-    return selected
+def _sparse_cells():
+    """Every operator, seed, compiler and backend, not their combinations.
+
+    Consecutive operators alternate backends and compilers. Recorded mismatches
+    and compiler-sensitive edits keep each of their cells.
+    """
+    keep = covering_subset(
+        [
+            {
+                "op": op.name,
+                "seed": seed.name,
+                "compiler": compiler,
+                "backend": backend,
+            }
+            for op, seed, compiler, backend in (cell.values for cell in CELLS)
+        ],
+        [
+            index
+            for index, cell in enumerate(CELLS)
+            if cell.values[0].name in _COMPILER_SENSITIVE_OPERATORS
+            or _is_known_cell(*cell.values)
+        ],
+    )
+    return [cell for index, cell in enumerate(CELLS) if index in keep]
 
 
 def selected_cells(offset: int):
-    # Local, main and manual runs retain the original full matrix.
-    cells = _pr_cells() if os.getenv("ABICHECK_EDIT_CORPUS_SAMPLE") == "true" else CELLS
+    # Runs that do not ask for the sparse matrix keep the original full one.
+    cells = _sparse_cells() if sparse_matrix_enabled() else CELLS
     # Split after selection, so sparse picks do not starve one shard.
     return cells[offset::2]
 
 
-def test_pr_sample_retains_reference_backends_and_known_cells() -> None:
-    selected = [cell.values for cell in _pr_cells()]
+def test_sparse_corpus_retains_every_axis_value_and_known_cells() -> None:
+    selected = [cell.values for cell in _sparse_cells()]
     full = [cell.values for cell in CELLS]
     assert 0 < len(selected) < len(full)
     for cells in (selected, full):
         assert len(cells) == len({_cell_id(*cell) for cell in cells})
 
-    def tools(cells):
-        return {(op.name, backend) for op, seed, compiler, backend in cells}
-
-    def reference(cells):
-        return {
-            (op.name, seed.name)
-            for op, seed, _, backend in cells
-            if backend == "castxml"
+    for axis in range(4):
+        assert {str(getattr(c[axis], "name", c[axis])) for c in selected} == {
+            str(getattr(c[axis], "name", c[axis])) for c in full
         }
-
-    assert tools(selected) == tools(full)
-    assert reference(selected) == reference(full)
-    assert {_cell_id(*cell) for cell in selected if cell[0].name == "cet_enabled"} == {
-        _cell_id(*cell) for cell in full if cell[0].name == "cet_enabled"
-    }
+    # No backend or compiler is left with a token share of the edits.
+    for axis, values in ((2, COMPILERS), (3, HEADER_BACKENDS)):
+        shares = [sum(c[axis] == value for c in selected) for value in values]
+        assert max(shares) - min(shares) <= len(selected) // 10
+    for name in _COMPILER_SENSITIVE_OPERATORS:
+        assert {_cell_id(*cell) for cell in selected if cell[0].name == name} == {
+            _cell_id(*cell) for cell in full if cell[0].name == name
+        }
     assert {
         _cell_id(op, seed, compiler, backend)
         for op, seed, compiler, backend in selected
@@ -426,8 +431,7 @@ def _assert_edit_ground_truth(
             "abicheck.extract.headers.manifest.parse_header_ast_fields",
             _verify_header_binding,
         )
-        if backend in {"castxml", "clang"}
-        and os.getenv("ABICHECK_EDIT_CORPUS_SAMPLE") == "true"
+        if backend in {"castxml", "clang"} and sparse_matrix_enabled()
         else nullcontext()
     )
     with replay:
@@ -475,6 +479,7 @@ def _assert_edit_ground_truth(
 
 
 @pytest.mark.integration
+@pytest.mark.sparse_matrix(sample=1)  # selected_cells already chose
 @pytest.mark.parametrize("op,seed,compiler,backend", selected_cells(0))
 def test_edit_produces_declared_ground_truth(
     op,

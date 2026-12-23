@@ -40,7 +40,7 @@ _WORKFLOW = REPO_ROOT / ".github" / "workflows" / "clang-latest.yml"
 def _filters() -> dict[str, list[str]]:
     doc = _yaml_fast.safe_load(read_repo_text(_WORKFLOW))
     on = doc.get("on", doc.get(True))
-    return {event: list(on[event]["paths"]) for event in ("push", "pull_request")}
+    return {event: list(on[event]["paths"]) for event in ("pull_request",)}
 
 
 # The lane's own inputs beyond the test list: the catalog runner and the
@@ -57,7 +57,7 @@ _LANE_INPUTS = (
 )
 
 
-@pytest.mark.parametrize("event", ["push", "pull_request"])
+@pytest.mark.parametrize("event", ["pull_request"])
 @pytest.mark.parametrize("path", _LANE_INPUTS)
 def test_every_lane_input_starts_the_lane(event: str, path: str) -> None:
     assert (REPO_ROOT / path).is_file(), f"{path} no longer exists"

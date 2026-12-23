@@ -1,5 +1,5 @@
-"""The non-canonical-interpreter lanes of ``python-compat.yml`` stay full-suite,
-on every PR, with no ``continue-on-error``.
+"""The non-canonical-interpreter lanes of ``python-compat.yml`` block, with no
+``continue-on-error``: one full-suite lane on every PR, all of them weekly.
 
 A smoke-only, ``continue-on-error`` 3.15 leg that skipped ordinary PRs let a
 3.15-only ``json``/str-Enum serialization break (~1,265 failing tests) merge
@@ -13,6 +13,7 @@ floor) is smoke-only: it must stay in the ``smoke`` matrix, not ``full-suite``.
 
 from __future__ import annotations
 
+import json
 import re
 import shlex
 import tomllib
@@ -49,10 +50,34 @@ def test_runs_on_every_pull_request() -> None:
     assert "pull_request" in _triggers()
 
 
+def test_the_newest_interpreter_and_the_floor_run_on_every_pr() -> None:
+    for name in ("free-threading", "smoke"):
+        assert "if" not in _COMPAT["jobs"][name], f"{name} must run on every PR"
+    # The same interpreter version with the GIL is the weekly lane.
+    assert "ci:full" in _COMPAT["jobs"]["full-suite"]["if"]
+    assert "schedule" in _triggers()
+
+
+def test_the_pr_lane_skips_only_shell_and_workflow_tests() -> None:
+    run = str(_suite_step(_COMPAT["jobs"]["free-threading"])["run"])
+    assert re.findall(r"--ignore-glob='([^']+)'", run) == [
+        "tests/test_action_*",
+        "tests/test_reusable_workflows*",
+        "tests/test_publish_baseline*",
+    ]
+    assert 'if [ "$FULL" != true ]' in run
+    assert "--ignore" not in _run_text(_COMPAT["jobs"]["full-suite"])
+
+
+def _choices(expression: str) -> tuple[list[Any], list[Any]]:
+    """The (full, PR) lists of ``fromJSON(<full?> && '<full>' || '<pr>')``."""
+    full, sparse = re.findall(r"'(\[[^']*\])'", expression)
+    return json.loads(full), json.loads(sparse)
+
+
 @pytest.mark.parametrize("name", [*_FULL_JOBS, "smoke"])
-def test_no_lane_is_gated_off_a_pr_or_allowed_to_fail(name: str) -> None:
+def test_no_lane_is_allowed_to_fail(name: str) -> None:
     job = _COMPAT["jobs"][name]
-    assert "if" not in job, f"{name} must run on every PR"
     assert "continue-on-error" not in job, f"{name} must not swallow failures"
     for step in job.get("steps", []):
         assert "continue-on-error" not in step, (name, step.get("name"))
@@ -65,7 +90,11 @@ def test_full_suite_runs_the_newest_interpreter_and_not_the_floor() -> None:
     ].removeprefix(">=")
     assert set(matrix["python-version"]) == {"3.15"}
     # The floor is still exercised, as a smoke lane (wheel install + imports).
-    assert floor in _COMPAT["jobs"]["smoke"]["strategy"]["matrix"]["python-version"]
+    full, sparse = _choices(
+        _COMPAT["jobs"]["smoke"]["strategy"]["matrix"]["python-version"]
+    )
+    assert sparse == [floor, "3.15"]
+    assert set(sparse) < set(full)
 
 
 def test_free_threading_job_runs_a_free_threaded_interpreter_on_path() -> None:
@@ -84,14 +113,19 @@ def test_free_threading_job_runs_a_free_threaded_interpreter_on_path() -> None:
     assert full_step.get("env", {}).get("PYTHON_GIL") == "0"
 
 
-@pytest.mark.parametrize("name", _FULL_JOBS)
-def test_every_shard_runs(name: str) -> None:
-    job = _COMPAT["jobs"][name]
-    shards = job["strategy"]["matrix"]["shard"]
-    text = _run_text(job)
-    m = re.search(r"--collect-partition=\$\{\{ matrix\.shard \}\}/(\d+)", text)
-    assert m, text
-    assert sorted(shards) == list(range(1, int(m.group(1)) + 1))
+def test_every_shard_runs() -> None:
+    full = _COMPAT["jobs"]["full-suite"]
+    assert "--collect-partition=${{ matrix.shard }}/3" in _run_text(full)
+    assert full["strategy"]["matrix"]["shard"] == [1, 2, 3]
+
+    free = _COMPAT["jobs"]["free-threading"]
+    (step,) = [
+        s for s in free["steps"] if "--collect-partition" in str(s.get("run", ""))
+    ]
+    assert '--collect-partition="$PARTITION"' in step["run"]
+    assert step["env"]["PARTITION"] == "${{ matrix.shard }}/${{ strategy.job-total }}"
+    for shards in _choices(free["strategy"]["matrix"]["shard"]):
+        assert shards == list(range(1, len(shards) + 1))
 
 
 @pytest.mark.parametrize("name", _FULL_JOBS)

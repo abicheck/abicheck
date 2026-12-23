@@ -1,22 +1,20 @@
 name: Python compatibility
 
 # Tiered Python testing. `ci.yml`'s `unit-tests` job runs the full suite
-# with coverage (80% floor) on canonical 3.14. This workflow adds, on every
-# PR, with no continue-on-error (required in .github/AGENTS.md terms; no check
-# is mechanically merge-blocking on main):
-#   * full-suite: the same full fast suite on 3.15 (3.14 is already covered by
-#     ci.yml's canonical lane);
-#   * free-threading: the full fast suite on 3.15t with the GIL disabled;
-#   * smoke: sdist+wheel build, *wheel* install into a clean venv, import of
-#     every module, CLI and a smoke subset on 3.11/3.12/3.14/3.15. 3.11 (the
-#     `requires-python` floor) is smoke-only by design: it proves the package
-#     still imports and installs there, not that the full suite passes.
+# with coverage (80% floor) on canonical 3.14. This workflow adds, with no
+# continue-on-error anywhere:
+#   * on every PR: `free-threading`, one job of the fast suite on 3.15t with
+#     the GIL disabled -- both the newest interpreter and the thread-safety
+#     lane -- without the tests that drive bash and workflow files; and `smoke`
+#     (wheel build, install, imports, CLI, a small subset) on the two ends of
+#     the supported range;
+#   * weekly, on dispatch and with the `ci:full` label: the whole fast suite on
+#     3.15t and on 3.15 with the GIL, and `smoke` on every supported version.
 # A smoke-only, non-blocking 3.15 lane is how a str-Enum serialization
-# break (~1,265 failing tests on 3.15) went unnoticed; don't regress to it.
+# break (~1,265 failing tests on 3.15) went unnoticed; the PR lane must keep
+# running the serialization, report and CLI suites on 3.15.
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -25,11 +23,14 @@ on:
     - cron: '17 5 * * 1'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
   contents: read
+
+env:
+  FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 
 jobs:
   smoke:
@@ -39,9 +40,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.15 (and 3.15t below) are required lanes: a continue-on-error leg went red
-        # on a str-mixin Enum serialization break and nobody noticed.
-        python-version: ['3.11', '3.12', '3.14', '3.15']
+        # The `requires-python` floor and the newest release on PRs. The
+        # versions between them run weekly (and 3.14 is ci.yml's own).
+        python-version: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '["3.11", "3.12", "3.14", "3.15"]' || '["3.11", "3.15"]') }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -130,13 +131,13 @@ jobs:
     #
     # setup-python publishes free-threaded builds of 3.15 for this runner.
     # The t suffix selects that build, and the import check verifies the GIL.
-    name: free-threading (py3.15t, shard ${{ matrix.shard }}/3)
+    name: free-threading (py3.15t, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '[1, 2, 3]' || '[1]') }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -174,16 +175,24 @@ jobs:
           EOF
       - name: Keep this job's temporary files off the shared /tmp
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - name: Full fast suite without the GIL (one shard)
+      - name: Fast suite without the GIL (one shard)
         # Hang diagnostics: see the full-suite job's step of the same shape.
         env:
           PYTHON_GIL: '0'
+          PARTITION: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: |
           set -o pipefail
+          # The skipped files run bash scripts or read workflow files. The
+          # canonical 3.14 lane runs them, and they were 43% of this suite.
+          skip=()
+          if [ "$FULL" != true ]; then
+            skip=(--ignore-glob='tests/test_action_*' --ignore-glob='tests/test_reusable_workflows*' --ignore-glob='tests/test_publish_baseline*')
+          fi
           timeout --signal=ABRT --kill-after=60 30m \
             python -m pytest tests/ -q --tb=short -r fE -n auto --dist worksteal \
             -m "not integration and not libabigail and not abicc and not slow and not repo_scan" \
-            --collect-partition=${{ matrix.shard }}/3 --shard-weights=tests/shard_weights.json \
+            "${skip[@]}" \
+            --collect-partition="$PARTITION" --shard-weights=tests/shard_weights.json \
             -o timeout_method=thread -o faulthandler_timeout=540 \
             --durations=25 --durations-min=1 \
             --junitxml="$RUNNER_TEMP/pytest-junit.xml" \
@@ -201,9 +210,9 @@ jobs:
 
   full-suite:
     # The full fast suite (same selection as ci.yml's canonical 3.14
-    # `unit-tests`, minus coverage) on 3.15, on every PR. A smoke subset on
-    # these interpreters let a 3.15 json/str-Enum serialization break
-    # (~1,265 failing tests) go unnoticed.
+    # `unit-tests`, minus coverage) on 3.15 with the GIL. Not on PRs: the
+    # free-threading lane runs the same interpreter version there.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
     name: full-suite (py${{ matrix.python-version }}, shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 40
