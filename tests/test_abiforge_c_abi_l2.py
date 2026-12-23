@@ -107,8 +107,8 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
         changed = receipt["cases"][family + "/break"]
         assert changed["source_assignments"] == "rejected"
         assert changed["client_exit"] == 17
-        assert changed["verdict"] == "BREAKING"
-        assert changed["adr_094_preview"] == dict.fromkeys(
+        assert changed["verdict"] == "API_BREAK"
+        assert changed["signature_verdicts"] == dict.fromkeys(
             ("drop_last", "drop_sse", "word_arg", "word_result", "new_result"),
             "API_BREAK",
         )
@@ -142,8 +142,9 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
             assert axis["symbol"] == "entry"
             assert axis["status"] == "preserved"
             assert axis["abi"] == "sysv_amd64"
-            assert axis["disagreement"] == "breaking_but_call_preserved"
-            assert report["exit"]["code"] == 4
+            assert axis["disagreement"] is None
+            assert axis["existing_verdict"] == "API_BREAK"
+            assert report["exit"]["code"] == 2
 
     char_roots = {
         "plain_char_array_option": {"entry", "table"},

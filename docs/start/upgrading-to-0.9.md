@@ -39,10 +39,20 @@ with only a declaration can also qualify the reported assurance. See
 - For two deployment directories, repeat `--used-by` to inspect more than one
   unchanged ELF client. The release report records the modeled bindings for
   each client. See [Check an old ELF client](../use/multi-binary.md#check-an-old-elf-client-in-both-release-directories).
-- A library comparison can include `call_axis_shadow` for parameter or
-  return changes. This experimental assessment describes the calling
-  interface and has no independent effect on the exit code. Keep using
-  the report's exit decision for CI.
+- On Linux x86-64, some C signature edits now return `API_BREAK` (exit 2)
+  when headers and the SysV model establish that the original binary
+  call still works. Previously they returned `BREAKING` (exit 4).
+  For example, removing an unused trailing integer preserves the other
+  registers. Inserting an argument, shifting a surviving argument or
+  introducing a hidden return buffer can still break old binaries.
+  The JSON `call_axis_shadow` entry explains the call classification.
+  Check the report's exit decision, including any independent breaks.
+
+A CI job that previously stopped only on exit 4 should also handle exit 2
+if it promises source compatibility. To keep the older gate for signature
+changes, set `func_params_changed` and `func_return_changed` to `break` in
+the policy file's `overrides` block. Rebuild old clients to check their
+actual usage, including assignments to a typed function pointer.
 
 The [CLI reference](../reference/cli-reference.md),
 [Action inputs](../reference/github-action-inputs.md),

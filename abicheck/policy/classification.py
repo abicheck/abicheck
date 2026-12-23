@@ -436,8 +436,8 @@ def effective_category(
     This is the **one** place a finding's category is decided. When the finding
     carries a per-finding ``effective_verdict`` override (set by the A4
     pattern-aware modulation pass), that wins; otherwise the category derives
-    from ``change.kind``'s membership in the policy kind sets — exactly today's
-    behaviour. Unclassified kinds fail safe to ``BREAKING``.
+    from the policy kind sets and qualified ADR-094 call evidence.
+    Unclassified kinds fail safe to ``BREAKING``.
 
     Every classification site (``compute_verdict``, the ``DiffResult``
     properties, the reporter, the severity helpers, and the bundle verdict) must
@@ -453,7 +453,13 @@ def effective_category(
         return override
     kind = change.kind
     if kind in breaking:
+        # ADR-094 D8 replaces only the catalog prior. Explicit policy-file
+        # overrides and selector rules still take precedence.
         category = Verdict.BREAKING
+        if getattr(change, "call_preserved", False) is True and not getattr(
+            change, "frozen_namespace_violation", None
+        ):
+            category = Verdict.API_BREAK
     elif kind in api_break:
         category = Verdict.API_BREAK
     elif kind in risk:

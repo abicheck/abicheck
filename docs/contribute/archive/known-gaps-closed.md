@@ -16,6 +16,16 @@ re-verification status line (2026-10-09, `456989f`). Do not re-open an
 entry from here without reproducing it on current `main`; record a new
 gap on the main page instead.
 
+### C signature edits on Linux x86-64 with preserved calls (closed 2026-12-23)
+
+[ADR-094 D8](../adr/094-one-change-assessment-across-axes.md) now applies the
+SysV call proof to header-backed signature findings. In the closed fragments,
+240 parameter edits and 168 return changes now gate as source breaks.
+The findings remain visible. Missing facts, unsupported targets and
+unrelated findings keep their classifications. See
+`tests/test_formal_func_fragment.py`, `tests/test_formal_ret_fragment.py` and
+`tests/test_abiforge_c_abi_l2.py`.
+
 ### Two SYCL kinds had a detector but no extractor (closed 2026-12-06)
 
 `sycl_runtime_version_changed` and `sycl_backend_driver_req_changed` were compared but never extracted. `abicheck/extract/sycl_runtime_versions.py` now reads the runtime version from its versioned file (`libsycl.so.9.0.0`, `libacpp-rt.so.<…>`) and each plugin's driver requirement from the driver SONAME it `dlopen`s (`libze_loader.so.1`, `libOpenCL.so.1`, `libcuda.so.1`, `libamdhip64.so.N`). Checked on a real DPC++ 2026.2 tree. Regression: `tests/test_sycl_metadata.py::test_runtime_and_driver_changes_are_reported`.

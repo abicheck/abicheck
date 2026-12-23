@@ -137,7 +137,7 @@ class TestFieldDefaultsToNone:
         per-finding entity for a polymorphic `ChangeKind`), and finally
         `review_evidence`, `cross_source_providers`, `removed_instantiations`,
         and `direct_value_uses`. The SYCL source target and original symbol
-        follow these fields. Each field remains keyword-only.
+        follow these fields, then ADR-094 call evidence. Each field remains keyword-only.
 
         The last two arrived on separate branches that merged here, which is
         exactly the case this test exists to catch: each branch's own copy
@@ -163,11 +163,14 @@ class TestFieldDefaultsToNone:
         assert by_name["source_device_target"].kw_only
         assert by_name["source_device_symbol"].kw_only
         assert by_name["source_device_symbol"].default is None
-        assert all_names[-4:] == [
+        assert by_name["call_preserved"].kw_only
+        assert by_name["call_preserved"].default is False
+        assert all_names[-5:] == [
             "removed_instantiations",
             "direct_value_uses",
             "source_device_target",
             "source_device_symbol",
+            "call_preserved",
         ]
         assert (
             all_names.index("cross_source_providers")

@@ -2778,7 +2778,7 @@ compatible. Those cases need producer evidence or an independent client.
 
 The C inventory contains 207 families and 420 comparisons per Clang and
 CastXML frontend. Their expected outcomes are 209 unchanged controls,
-186 breaking comparisons, 22 risks and three compatible changes per frontend.
+184 ABI breaks, two source breaks, 22 risks and three compatible changes per frontend.
 The native GCC profile adds 12 families with 12 unchanged controls and 11
 breaking comparisons. These counts measure the selected C cases. Running
 two frontends on one case checks agreement on that case.
@@ -2808,13 +2808,16 @@ loader independently of the checker.
 The five signature edits remove a trailing integer or an intervening SSE
 argument, change a word argument or result between integer and pointer,
 or add a previously ignored result. The `preserved_signature_edits` receipt
-records an `adr_094_preview` only when the machine client passes, each old
-typed assignment fails and both reports agree on the preserved SysV call.
-It shows the proposed `API_BREAK` classification for these five examples.
-The current CLI still returns `BREAKING` and exit 4. Default policy under
-[ADR-094](../docs/contribute/adr/094-one-change-assessment-across-axes.md)
-remains open, so `target_profile_complete` stays false even after a complete
-matrix run. A sample client establishes its observed behavior only.
+records the real per-symbol verdicts in `signature_verdicts`. It requires
+each old typed assignment to fail, the original machine client to pass,
+both comparisons to return `API_BREAK` and every affected finding to
+contribute exit 2. A second frozen client calls the edited function after
+the removal of a trailing argument.
+
+The inventory's `target_profile_complete` flag describes the listed
+obligations after a complete receipt check. It gives no percentage for
+all C programs or other platforms. The [C coverage plan](../docs/contribute/plans/abiforge-c-language-basis.md)
+separates compiler, loader, evidence and source-client coverage.
 
 ### oneDAL-relevant L2 representatives on Linux x86-64
 

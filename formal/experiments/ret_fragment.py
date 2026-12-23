@@ -382,6 +382,8 @@ def _compare(out: Path, cc: str) -> dict[int, list[dict]]:
             "compare",
             str(out / f"libold_{cc}.so"),
             str(out / f"libnew_{cc}.so"),
+            "--set",
+            "compile.lang=c",
             "--header",
             f"old={out / 'old.h'}",
             "--header",
@@ -408,6 +410,8 @@ def observed_report(changes: list[dict]) -> tuple[list[str], str]:
         if not changes
         else "breaking"
         if "breaking" in sev
+        else "api_break"
+        if "api_break" in sev
         else ",".join(sorted(sev))
     )
     return sorted(ch["kind"] for ch in changes), verdict

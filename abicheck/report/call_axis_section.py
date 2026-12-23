@@ -17,9 +17,8 @@
 
 Projects ``DiffResult.call_axis_shadow`` (built by
 ``workflows/call_axis_shadow.py``) into the JSON report and the Markdown
-report. Advisory: the block states what the ``call`` axis would say about
-each function whose signature changed, and where that disagrees with the
-existing verdict; it never changes either.
+report. The classification uses evidence from the original comparison.
+Rendering this block does not recompute policy.
 """
 
 from __future__ import annotations
@@ -52,11 +51,11 @@ def render_call_axis_shadow_from_mapping(entries: Any) -> list[str]:
     if not rows:
         return []
     lines = [
-        "## Call axis (shadow)",
+        "## Call axis",
         "",
-        "> Advisory only: does not change the verdict or the exit code.",
+        "> The effective verdict includes policy overrides. Only supported header-backed edits use the call proof.",
         "",
-        "| Function | Call axis | Existing verdict | Disagreement | Reason |",
+        "| Function | Call axis | Effective verdict | Disagreement | Reason |",
         "|----------|-----------|------------------|--------------|--------|",
     ]
     for e in rows:

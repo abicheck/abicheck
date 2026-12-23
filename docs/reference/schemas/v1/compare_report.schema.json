@@ -3238,7 +3238,7 @@
     },
     "call_axis_shadow": {
       "type": "array",
-      "description": "Schema 7.6, ADR-094 D9 (shadow mode): the `call` axis for each function a `func_params_changed`/`func_return_changed` finding names -- whether a caller compiled against the old declaration still calls the new function correctly under the platform calling convention (only x86-64 SysV ELF is modelled; anything else is `unknown`). Present only when at least one such function was assessed. Advisory: never affects `verdict`, `severity` or any exit code.",
+      "description": "ADR-094 call assessment for each function with a parameter or return finding. The report compares the call model with the effective policy verdict. Supported Linux x86-64 header-backed edits use the proof during classification. Other edits can still have advisory assessments.",
       "items": {
         "type": "object",
         "additionalProperties": false,

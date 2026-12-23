@@ -48,7 +48,7 @@ _CASES = {
         "return a + b;",
         "return a;",
         "preserved",
-        "breaking_but_call_preserved",
+        None,
     ),
     "append": (
         "int f(int a)",
@@ -111,17 +111,18 @@ def test_cli_l2_compare_reports_the_call_axis(tmp_path: Path, case: str) -> None
         check=False,
     )
     doc = json.loads(out_json.read_text())
-    # Shadow only: the exit code still follows the existing verdict.
-    assert doc["verdict"] == "BREAKING"
-    assert proc.returncode == 4, proc.stderr
+    expected, code = ("API_BREAK", 2) if case == "drop_trailing" else ("BREAKING", 4)
+    assert doc["verdict"] == expected
+    assert doc["exit"]["compatibility_contribution"] == code
+    assert proc.returncode == code, proc.stderr
     (entry,) = doc["call_axis_shadow"]
     assert entry["symbol"] == "f"
     assert entry["abi"] == "sysv_amd64"
     assert entry["change_kinds"] == ["func_params_changed"]
     assert entry["status"] == status, entry["reason"]
-    assert entry["existing_verdict"] == "BREAKING"
+    assert entry["existing_verdict"] == expected
     assert entry["disagreement"] == disagreement
     md = out_md.read_text()
-    assert "## Call axis (shadow)" in md
+    assert "## Call axis" in md
     (row,) = [line for line in md.splitlines() if line.startswith("| `f` |")]
     assert f"| {status} |" in row
