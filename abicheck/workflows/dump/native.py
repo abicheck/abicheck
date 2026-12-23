@@ -49,7 +49,6 @@ from ...errors import (
     ValidationError,
 )
 from ...extract.binary_dialect import binary_dialect_compile, record_implied_options
-from ...extract.binary_identity import stamp_binary_identity
 from ...extract.headers.clang.layout_tool import attach_clang_layout
 from ...extract.metadata_attach import (
     try_attach_numpy_capi_surface,
@@ -484,8 +483,6 @@ def _finish_native_snapshot(
     snap = _apply_native_provenance(
         snap, public_headers, public_header_dirs, _public_dirs
     )
-    # A headerless extractor does not name the file, which the stub lookup needs.
-    stamp_binary_identity(snap, path)
     try_attach_python_ext_metadata(snap)
     try_attach_python_api_surface(snap)
     try_attach_numpy_capi_surface(snap, path)

@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 
 from ...dwarf_advanced import AdvancedDwarfMetadata
 from ...errors import SnapshotError, UnusableInputError, ValidationError
+from ...extract.binary_identity import stamp_binary_identity
 from ...extract.export_symbol_identity import msvc_export_function, msvc_export_variable
 from ...extract.surface_fact_producers import export_table_surface_facts
 from ...model import AbiSnapshot, EnumType, Function, RecordType, Visibility
@@ -249,6 +250,7 @@ def extract_pe(
         scope_fallback=scope_fallback,
         semantic_ir=pdb_ir,
     )
+    stamp_binary_identity(snap, path)  # the .pyi lookup starts from source_path
     _record_pdb_failure(snap, pdb_failure)
     return snap
 

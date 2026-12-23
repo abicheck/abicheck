@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING
 
 from ...errors import UnusableInputError
 from ...extract.binary_format import with_extraction_limitations
+from ...extract.binary_identity import stamp_binary_identity
 from ...extract.surface_fact_producers import export_table_surface_facts
 from ...model import AbiSnapshot, Function, Visibility
 from ...storage.snapshot_load_normalization import stamp_macho_elf_binding
@@ -131,5 +132,6 @@ def extract_macho(
         platform="macho",
         scope_fallback=scope_fallback,
     )
+    stamp_binary_identity(snapshot, path)  # the .pyi lookup starts from source_path
     stamp_macho_elf_binding(snapshot)
     return snapshot

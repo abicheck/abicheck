@@ -358,14 +358,14 @@
       "abicheck/type_metadata.py": "9997189de8dac522fd1db8be5ae491d811139503f83abaaded89038eb4aa9cdf",
       "abicheck/workflows/dump/elf_fallback.py": "31947cad933371a0d3863476ad34e1f9e3e60f8474b2eddbe161fdc1182eb2fa",
       "abicheck/workflows/dump/formats.py": "aef88a622960b96f1758db134660d7980e9e4619fbe9a852a6d792df885c5201",
-      "abicheck/workflows/dump/macho.py": "a20c61729b496e40c16d28220cced02db0089237689e6bab4bb1a997b65f9c52",
+      "abicheck/workflows/dump/macho.py": "6a895089b1d3f00cd6cf57840c32f5e64a2e3714e66427c0b7342e986941b24f",
       "abicheck/workflows/dump/native.py": "26ac51754e67bfeeda1a4f67125695d9f4b991115274374f7bf2bb223e7c5ce7",
-      "abicheck/workflows/dump/pe.py": "1335e9741af16c7a6ccdd912cadf1194cf2d849acde454bd8158bcddbee27f48"
+      "abicheck/workflows/dump/pe.py": "b5950147810e19eca68675ba6c11e85dd536888ec3db80b178f93cfe5d3d49aa"
     },
-    "fingerprint": "9083bf3fa8245d59442ede07cad75358a2f16cea24f90d3f78f2124219fb39ad",
+    "fingerprint": "ce1eaf860c81fe7e3c8a6f992cf15ba957e6af0bf0699c8367e8d0b2fe8f54b8",
     "generation": 150,
     "pending_release": true,
-    "reason": "An unreadable export table raises UnusableInputError instead of its base SnapshotError; no recorded fact of a successful dump changes."
+    "reason": "A PE or Mach-O dump without headers records its source path, so the .pyi stub beside an extension module is read"
   },
   "resolver": {
     "files": {
