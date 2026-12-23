@@ -37,6 +37,7 @@ from pathlib import Path
 
 from ..elf_metadata import ElfMetadata, parse_elf_metadata
 from ..extract.export_table_read import read_exports_or_fail
+from .unusable_input import reading_supplied_file
 
 log = logging.getLogger(__name__)
 
@@ -333,7 +334,9 @@ def _seed_root(
         log.warning("resolve_dependencies: root binary not found: %s", root_path)
         return None
 
-    root_meta = read_exports_or_fail(root_path, parse_elf_metadata)
+    # The root is the file the user named; its dependencies were found.
+    with reading_supplied_file():
+        root_meta = read_exports_or_fail(root_path, parse_elf_metadata)
     root_key = str(root_path)
     root_soname = root_meta.soname or root_path.name
 

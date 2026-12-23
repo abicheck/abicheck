@@ -28,7 +28,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ...errors import PlanningError, SnapshotError, ValidationError
+from ...errors import PlanningError, SnapshotError, UnusableInputError, ValidationError
 from ..run_input_errors import RunInputError
 
 if TYPE_CHECKING:
@@ -308,7 +308,11 @@ def resolve_pair(
     try:
         request = prepare(request)
         pair = resolve_compare_request(request, notify=notify, allow_parallel=False)
-    except (ValidationError, PlanningError) as exc:  # PlanningError: ADR-063 Phase 4
+    except (
+        ValidationError,
+        PlanningError,  # ADR-063 Phase 4
+        UnusableInputError,  # an operand that is not what it claims to be
+    ) as exc:
         raise RunInputError.usage(str(exc)) from exc
     except SnapshotError as exc:
         raise RunInputError.operational(str(exc)) from exc

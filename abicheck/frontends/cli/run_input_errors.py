@@ -28,9 +28,22 @@ from contextlib import contextmanager
 
 import click
 
+from ...errors import UnusableInputError, ValidationError
 from ...workflows.run_input_errors import InputRefusal, RunInputError
 
-__all__ = ["as_click_error", "click_input_errors"]
+__all__ = ["as_click_error", "click_input_errors", "snapshot_click_error"]
+
+
+def snapshot_click_error(exc: Exception) -> click.ClickException:
+    """The Click exception for a failed snapshot load or build.
+
+    An input the user must replace (``ValidationError``,
+    ``UnusableInputError``) is a usage error, exit 64; any other failure
+    happened while analysing a usable one, exit 1.
+    """
+    if isinstance(exc, (ValidationError, UnusableInputError)):
+        return click.UsageError(str(exc))
+    return click.ClickException(str(exc))
 
 
 def as_click_error(exc: RunInputError) -> click.ClickException:

@@ -36,6 +36,7 @@ from .cli_resolve import _detect_binary_format
 from .errors import SnapshotError
 from .frontends.cli.options.export import ExportSet, reject_dry_run_with_exports
 from .frontends.cli.options.params import SidedPathParam
+from .frontends.cli.run_input_errors import snapshot_click_error
 from .frontends.cli.runtime import _setup_verbosity, emit_export_set
 from .report.stack import DEFAULTED_ROOT_NOTE, environment_root_label
 from .stack_checker import under_sysroot
@@ -122,7 +123,7 @@ def deps_tree_cmd(
     # a non-ELF binary the real run immediately rejects (Codex review).
     fmt_detected = _detect_binary_format(binary)
     if fmt_detected != "elf":
-        raise click.ClickException(
+        raise click.UsageError(
             f"deps tree requires an ELF binary; got "
             f"{fmt_detected or 'unknown format'}: {binary}"
         )
@@ -162,7 +163,7 @@ def deps_tree_cmd(
     except SnapshotError as exc:
         # An unreadable DSO export table in the closure: the binding status
         # would otherwise read every symbol it provides as missing.
-        raise click.ClickException(str(exc)) from exc
+        raise snapshot_click_error(exc) from exc
 
     def _render(fmt: str) -> str:
         if fmt == "json":
@@ -285,7 +286,7 @@ def deps_compare_cmd(
         if resolved.exists():
             fmt_detected = _detect_binary_format(resolved)
             if fmt_detected != "elf":
-                raise click.ClickException(
+                raise click.UsageError(
                     f"deps compare requires an ELF binary; got "
                     f"{fmt_detected or 'unknown format'}: {resolved}"
                 )
@@ -333,7 +334,7 @@ def deps_compare_cmd(
         )
     except SnapshotError as exc:
         # An unreadable DSO export table in either root's closure.
-        raise click.ClickException(str(exc)) from exc
+        raise snapshot_click_error(exc) from exc
 
     def _render(fmt: str) -> str:
         if fmt == "json":

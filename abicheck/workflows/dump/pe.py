@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ...dwarf_advanced import AdvancedDwarfMetadata
-from ...errors import SnapshotError, ValidationError
+from ...errors import SnapshotError, UnusableInputError, ValidationError
 from ...extract.export_symbol_identity import msvc_export_function, msvc_export_variable
 from ...extract.surface_fact_producers import export_table_surface_facts
 from ...model import AbiSnapshot, EnumType, Function, RecordType, Visibility
@@ -145,10 +145,10 @@ def extract_pe(
     except ImportError as exc:
         raise SnapshotError(str(exc)) from exc
     except (RuntimeError, OSError, ValueError) as exc:
-        raise SnapshotError(f"Failed to parse PE '{path}': {exc}") from exc
+        raise UnusableInputError(f"Failed to parse PE '{path}': {exc}") from exc
 
     if not pe_meta.machine:
-        raise SnapshotError(
+        raise UnusableInputError(
             f"Failed to extract PE metadata from '{path}'. "
             "The file may be corrupt or not a valid PE binary."
         )

@@ -81,7 +81,18 @@ class HeaderToolchainError(SnapshotError):
     """
 
 
-class MalformedSnapshotError(SnapshotError, TypeError, ValueError):
+class UnusableInputError(SnapshotError):
+    """Raised when a file the user supplied cannot be read as what it claims to
+    be: a corrupt or truncated binary, a snapshot or bundle document that does
+    not decode, or one written by a newer schema.
+
+    The CLI reports it as a usage error (exit 64). A plain
+    :class:`SnapshotError` is an analysis that failed on a usable input -- a
+    header parse, a missing toolchain -- and stays exit 1.
+    """
+
+
+class MalformedSnapshotError(UnusableInputError, TypeError, ValueError):
     """Raised when a stored snapshot document has the wrong shape: a required
     key is missing or a node has the wrong JSON type.
 
@@ -90,12 +101,14 @@ class MalformedSnapshotError(SnapshotError, TypeError, ValueError):
     the storage layer's callers already catch (``abicheck/storage/AGENTS.md``,
     invariant 6) -- so translating a decoder's bare ``KeyError`` or
     ``AttributeError`` into it narrows what escapes without changing what any
-    existing ``except`` clause catches. Raised only by
-    :func:`abicheck.storage.malformed_document.malformed_document_errors`.
+    existing ``except`` clause catches. Raised by
+    :func:`abicheck.storage.malformed_document.malformed_document_errors` and,
+    with the file named, by the operand boundary
+    ``workflows.unusable_input.reading_supplied_file``.
     """
 
 
-class IncompatibleSnapshotSchemaError(SnapshotError):
+class IncompatibleSnapshotSchemaError(UnusableInputError):
     """Raised when a persisted snapshot's ``schema_version`` is both newer
     than this reader's ``serialization.SCHEMA_VERSION`` and at or above
     ``serialization._MIN_SCHEMA_VERSION_REQUIRING_HARD_REJECTION`` (ADR-050

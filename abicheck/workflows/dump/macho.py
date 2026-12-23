@@ -25,7 +25,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ...errors import SnapshotError
+from ...errors import UnusableInputError
 from ...extract.binary_format import with_extraction_limitations
 from ...extract.surface_fact_producers import export_table_surface_facts
 from ...model import AbiSnapshot, Function, Visibility
@@ -68,14 +68,14 @@ def extract_macho(
     try:
         macho_meta = read_exports_or_fail(path, parse_macho_metadata)
     except (RuntimeError, OSError, ValueError) as exc:
-        raise SnapshotError(f"Failed to parse Mach-O '{path}': {exc}") from exc
+        raise UnusableInputError(f"Failed to parse Mach-O '{path}': {exc}") from exc
 
     if (
         not macho_meta.exports
         and not macho_meta.install_name
         and not macho_meta.dependent_libs
     ):
-        raise SnapshotError(
+        raise UnusableInputError(
             f"Mach-O file '{path}' has no exports or load-command metadata. "
             "Verify the file is a valid dynamic library."
         )

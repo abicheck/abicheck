@@ -266,7 +266,6 @@ def compare_release_against_bundle_facts(
         SnapshotError,
         UnsupportedArtifactError,
     )
-    from .serialization import load_bundle_facts
     from .workflows.bundle_facts_capture import facts_keyed_by_match_key
     from .workflows.bundle_facts_compare import compare_bundle_from_facts
     from .workflows.bundle_facts_library_overrides import (
@@ -285,11 +284,14 @@ def compare_release_against_bundle_facts(
     )
     from .workflows.release_member_readability import unreadable_unmatched_members
     from .workflows.release_public_surface import member_pass_scope
+    from .workflows.unusable_input import load_bundle_facts_operand
 
     # Keyed by the same match key `build_match_map` gives the live NEW side
     # below, so a member pairs however the document was captured.
     old_facts = facts_keyed_by_match_key(
-        load_bundle_facts(old_facts_path, max_json_object_nodes=max_json_object_nodes)
+        load_bundle_facts_operand(
+            old_facts_path, max_json_object_nodes=max_json_object_nodes
+        )
     )
 
     # ELF, PE and Mach-O alike (issue #1715 on Windows): the ELF-only walk
