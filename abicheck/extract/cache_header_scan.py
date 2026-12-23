@@ -36,6 +36,7 @@ import threading
 from pathlib import Path
 
 from ..header_utils import CACHE_HEADER_SUFFIXES
+from . import cache_tree_bounds
 
 __all__ = [
     "iter_cache_input_rel_parts",
@@ -209,7 +210,7 @@ def _own_cache_roots() -> frozenset[str]:
 
 
 def _cache_header_rel_parts(
-    directory: Path, *, all_files: bool = False
+    directory: Path, *, all_files: bool = False, max_files: int | None = None
 ) -> list[tuple[str, ...]]:
     """Every matching entry under *directory*, as a tuple of relative path parts.
 
@@ -285,6 +286,8 @@ def _cache_header_rel_parts(
                 stack.append((join(base, name), child_rel))
             if suffix_of(name).lower() in CACHE_HEADER_SUFFIXES:
                 found.append(child_rel)
+        if max_files is not None and len(found) + len(stack) > max_files:
+            raise cache_tree_bounds.TreeTooLarge(root)
     _COUNTERS.record(root, traversed, len(found))
     return found
 
@@ -325,8 +328,13 @@ def iter_cache_input_rel_parts(directory: Path) -> list[tuple[str, ...]]:
     skipped. Parts, not ``Path`` objects: the content digest folds
     ``os.sep.join(parts)``, and building one ``Path`` per file dominated a
     warm system-include digest.
+
+    Raises :class:`~.cache_tree_bounds.TreeTooLarge` as soon as the tree proves
+    to hold more than ``MAX_TREE_FILES`` entries, instead of listing the rest.
     """
-    rels = _cache_header_rel_parts(directory, all_files=True)
+    rels = _cache_header_rel_parts(
+        directory, all_files=True, max_files=cache_tree_bounds.MAX_TREE_FILES
+    )
     if os.path.normcase("A") == "A":
         return sorted(rels)  # normcase is the identity here (POSIX)
     normcase = os.path.normcase

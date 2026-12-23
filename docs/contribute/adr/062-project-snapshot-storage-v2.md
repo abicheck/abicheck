@@ -552,6 +552,15 @@ the old full-content digest of each system directory instead. Project
 inputs (headers, include roots, file-valued includes, `CPATH`-style
 directories) stay content-hashed in the key.
 
+*Implementation note (2026-12-23): trees no key may digest.* A sysroot, an
+include root or a `CPATH` directory is not content-hashed when it is the root of
+a running system (`/`, a drive root, or a chroot with `/proc` mounted in it), is
+inside a kernel virtual filesystem, or holds more than 250,000 files
+(`extract/cache_tree_bounds.py`). Such a tree has no usable content identity:
+reading `/proc` can block and `/` changes all the time. The whole-snapshot cache
+then neither stores nor serves the dump, and a header parse with such an include
+root is not stored either; the dump runs live.
+
 ### D12 — Compression level is internal policy, not a new user knob
 
 Local/extraction cache uses zstd level 3, ordinary CI baselines 10-15,

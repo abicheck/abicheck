@@ -524,7 +524,9 @@ for the flag→key mapping.
   experiments. It is one of two `compile:` fields with a per-run CLI
   counterpart — the other is `include_dirs`, whose `-I/--include` roots are
   searched *before* the configured ones rather than merged by name.
-- `sysroot:` — was `--sysroot` on compare/dump.
+- `sysroot:` — was `--sysroot` on compare/dump. A sysroot that is a running
+  system's own root (`/`) or holds more than 250,000 files is used as given, but
+  the dump is not cached.
 - `nostdinc:` — boolean; was `--nostdinc`/`--no-nostdinc` on compare/dump.
 - `compiler:` — path to the compiler binary, **or** a cross-toolchain
   prefix (e.g. `aarch64-linux-gnu-`) when the value ends in `-`. Merges the
