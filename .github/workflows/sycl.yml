@@ -79,7 +79,8 @@ jobs:
       - name: Real-compiler SYCL tests
         env:
           ABIFORGE_SYCL_RELEASE_FIXTURES: ${{ runner.temp }}/sycl-release-fixtures
-          PYTEST_ADDOPTS: -rs --cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-sycl.xml
+          # Tracing every compiler and CLI child doubles the step; nightly does it.
+          PYTEST_ADDOPTS: -rs ${{ github.event_name != 'pull_request' && '--cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-sycl.xml' || '' }}
         run: python scripts/verify.py --profile full --only sycl --require-complete
       - name: Intel Fortran module replay
         if: ${{ !cancelled() && steps.intel-toolchain.outcome == 'success' }}

@@ -241,7 +241,7 @@ day. Two causes explain most of it:
 |---|---|---|---|
 | Integration | 269 | ~120 | Covering subset of each matrix; 6 → 3 Linux shards; macOS/Windows run the platform-dependent files; the DPC++ job moved to `sycl.yml` with its own path filter; no per-subprocess coverage tracing |
 | Formal | 108 | ~25 | Each standard on one compiler, each header backend in one job; single-threaded witnesses run one per CPU; the Lean build is reused when no Lean source changed |
-| Python compatibility | 76 | ~25 | One 3.15t job instead of the full suite on both 3.15 builds; wheel smoke on 3.11 and 3.15 |
+| Python compatibility | 76 | ~25 | Half the suite's files on 3.15t, chosen by PR number, instead of the full suite on both 3.15 builds; wheel smoke on 3.11 and 3.15 |
 | CI | 66 | ~55 | `slow` tests use the sparse matrix and no longer repeat `integration` ones |
 | Examples | 40 | ~10 | gcc and clang split the catalog; reduced-debug variants and the full collector run weekly |
 | AbiForge matrices | 23 | ~3 | A campaign runs on a PR that changes its test |
@@ -262,8 +262,9 @@ a change kind cannot drop out unnoticed.
 - A macOS- or Windows-only regression outside the platform-dependent files
   surfaces nightly. It used to surface on the next `main` push.
 - Two PRs that pass alone and break integration together surface nightly.
-- A 3.15 regression that 3.15t does not share surfaces weekly. This narrows
-  the 2026-10-11 decision to run both builds on every PR.
+- A 3.15 regression that touches only the files this PR's half leaves out, or
+  that 3.15t does not share, surfaces on a later PR or weekly. This narrows
+  the 2026-10-11 decision to run both builds in full on every PR.
 - A finding that only reduced debug information shows surfaces in the nightly
   catalog run.
 

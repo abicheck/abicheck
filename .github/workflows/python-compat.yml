@@ -131,7 +131,7 @@ jobs:
     #
     # setup-python publishes free-threaded builds of 3.15 for this runner.
     # The t suffix selects that build, and the import check verifies the GIL.
-    name: free-threading (py3.15t, shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    name: free-threading (py3.15t, ${{ matrix.shard }} of ${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -180,6 +180,7 @@ jobs:
         env:
           PYTHON_GIL: '0'
           PARTITION: ${{ matrix.shard }}/${{ strategy.job-total }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -o pipefail
           # The skipped files run bash scripts or read workflow files. The
@@ -187,6 +188,8 @@ jobs:
           skip=()
           if [ "$FULL" != true ]; then
             skip=(--ignore-glob='tests/test_action_*' --ignore-glob='tests/test_reusable_workflows*' --ignore-glob='tests/test_publish_baseline*')
+            # Half the test files, the other half on the next PR number.
+            PARTITION="$(( PR_NUMBER % 2 + 1 ))/2"
           fi
           timeout --signal=ABRT --kill-after=60 30m \
             python -m pytest tests/ -q --tb=short -r fE -n auto --dist worksteal \

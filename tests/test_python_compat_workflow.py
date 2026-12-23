@@ -1,5 +1,6 @@
 """The non-canonical-interpreter lanes of ``python-compat.yml`` block, with no
-``continue-on-error``: one full-suite lane on every PR, all of them weekly.
+``continue-on-error``: half the suite off the canonical interpreter on every PR,
+all of it weekly.
 
 A smoke-only, ``continue-on-error`` 3.15 leg that skipped ordinary PRs let a
 3.15-only ``json``/str-Enum serialization break (~1,265 failing tests) merge
@@ -124,6 +125,11 @@ def test_every_shard_runs() -> None:
     ]
     assert '--collect-partition="$PARTITION"' in step["run"]
     assert step["env"]["PARTITION"] == "${{ matrix.shard }}/${{ strategy.job-total }}"
+    # A pull request runs one half, and consecutive PRs run both.
+    formula = re.search(r'PARTITION="\$\(\( (.*) \)\)/2"', step["run"])
+    assert formula
+    halves = {eval(formula[1], {"PR_NUMBER": n}) for n in (2406, 2407)}  # noqa: S307
+    assert halves == {1, 2}
     for shards in _choices(free["strategy"]["matrix"]["shard"]):
         assert shards == list(range(1, len(shards) + 1))
 

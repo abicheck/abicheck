@@ -1218,31 +1218,24 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e . build 'setuptools>=70' wheel 'numpy>=2,<3'
-      - name: Check Linux release diagnostics and compatible rebuilds
-        env:
-          BACKEND: ${{ matrix.backend }}
-          PYTHONHASHSEED: "0"
-        run: python -m abiforge.run.l2_checklist "$RUNNER_TEMP/checklist.json" --backend "$BACKEND"
-      - name: Verify hidden C contracts with frozen clients and Lean schedules
-        env:
-          BACKEND: ${{ matrix.backend }}
-        run: python -m abiforge.run.c_hidden_contracts "$RUNNER_TEMP/hidden-contracts" --backend "$BACKEND"
-      - name: Replay mixed transport and hidden layout switches
-        env:
-          BACKEND: ${{ matrix.backend }}
-          PYTHONHASHSEED: "0"
-        run: python -m abiforge.run.l2_mechanisms "$RUNNER_TEMP/mechanisms.json" --backend "$BACKEND"
-      - name: Replay stripped builds, native providers and a frozen NumPy wheel
+      - name: Release diagnostics, hidden contracts, layout switches and upgrades
         env:
           BACKEND: ${{ matrix.backend }}
           PYTHONHASHSEED: "0"
         run: |
+          set -euo pipefail
+          . formal/experiments/parallel_witnesses.sh
+          python -m abiforge.run.l2_checklist "$RUNNER_TEMP/checklist.json" --backend "$BACKEND"
+          python -m abiforge.run.c_hidden_contracts "$RUNNER_TEMP/hidden-contracts" --backend "$BACKEND"
+          python -m abiforge.run.l2_mechanisms "$RUNNER_TEMP/mechanisms.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_inventory "$RUNNER_TEMP/inventory.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_flags "$RUNNER_TEMP/flags.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_product "$RUNNER_TEMP/product" --backend "$BACKEND" --foreign fortran --foreign go --foreign rust
           python -m abiforge.run.upgrade_wheel "$RUNNER_TEMP/wheel.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_packages "$RUNNER_TEMP/packages.json" --backend "$BACKEND"
+          finish_witnesses
           python -m abiforge.run.upgrade_summary "$RUNNER_TEMP" --backend "$BACKEND"
+          finish_witnesses
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() }}
         with:
@@ -1279,25 +1272,24 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e .
-      - name: Replay the bounded map and record registry gaps
+      - name: Bounded map, registry gaps, audits and certified transitions
         env:
           BACKEND: ${{ matrix.backend }}
         run: |
+          set -euo pipefail
+          . formal/experiments/parallel_witnesses.sh
           opts=(--backend "$BACKEND")
           if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             opts+=(--silent-inventory)
           fi
-          PYTHONPATH=. python research/standard-space/map-cells.py "$RUNNER_TEMP/map.json" "${opts[@]}"
-      - name: Replay compatibility audits and certify directed transitions
-        env:
-          BACKEND: ${{ matrix.backend }}
-        run: |
           c_opts=(--backend "$BACKEND")
           if [[ "$BACKEND" == castxml ]]; then
             c_opts+=(--sycl-host)
           fi
+          PYTHONPATH=. python research/standard-space/map-cells.py "$RUNNER_TEMP/map.json" "${opts[@]}"
           python -m abiforge.run.compatibility_audit "$RUNNER_TEMP/audit/c17" "${c_opts[@]}"
           python -m abiforge.run.compatibility_audit "$RUNNER_TEMP/audit/c++17" --std c++17 --backend "$BACKEND"
+          finish_witnesses
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: compatibility-audit-${{ matrix.backend }}
