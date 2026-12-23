@@ -108,7 +108,7 @@
       "abicheck/extract/header_surface.py": "3f606ba8163aff977384a7a90ce9d1c4b9c0ad23d64941bc360fea91638725b2",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
-      "abicheck/extract/headers/ast_config.py": "7f864347353a5c42dd01e019bbd60a03fa2db6a4df597cd93c73ff631830c461",
+      "abicheck/extract/headers/ast_config.py": "b1ec4d6b541d4c76bb61ee6012c0dd0de7bb0a63fe61a4733169489ad22b1231",
       "abicheck/extract/headers/ast_config_cpp20_chains.py": "d497a5723d7675b48ced9019b766da88bf6c1a26f6edacffa0580d004a5c81ec",
       "abicheck/extract/headers/backend_plan.py": "a0d7e72450a294d5fd89cf31abb2eddd80d6cb0e5c3da3c0e7e1eae0d59983a5",
       "abicheck/extract/headers/backend_protocol.py": "3564ff5b06e393006c7c3e27d3854c75dd9ecb757e4dd56075b2bd6484af7472",
@@ -155,11 +155,11 @@
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
       "abicheck/extract/headers/castxml/template_evidence.py": "b32a382cd1ffc51537174052f49e8019c83629083946d330cedbcfc74c155abd",
       "abicheck/extract/headers/castxml/template_records.py": "ee03760371d7bc440f9c55acec4ed45603946b1a3ea3e3a5282737c53463d626",
-      "abicheck/extract/headers/castxml/type_resolution.py": "b7db6ac74fb88f53cf838d9a0be6d18f7c926aa6c0150a81adcf3165624561da",
+      "abicheck/extract/headers/castxml/type_resolution.py": "8b23ac35dd782345bc643fc1759e97b3c64e3fd63e2190a525719ea7c0ba0f8a",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
       "abicheck/extract/headers/castxml/variable_alignment.py": "124df2d5f49b8474860c961860ab9bc756d4b37d2efbbe65f9bc5ae4c78364fe",
       "abicheck/extract/headers/castxml/variable_template_join.py": "ac1fe5ec2ae04a12390b64121c76ee1155c4f918871d457929d43dfe8ad0bf20",
-      "abicheck/extract/headers/castxml/vector_join.py": "0ed201e34762c38387d67808fb3e75eb440adb75181edff20b8d6be1d0201846",
+      "abicheck/extract/headers/castxml/vector_join.py": "7d2b9cfbaa8028695e135f0b9115e1b85391c13c1fd1b1ec505f9d7eba6eeb11",
       "abicheck/extract/headers/castxml/vector_spellings.py": "68c37127d69948336fb0111865c1a69c067b966a8fe2b5ffe2816bf4514ac827",
       "abicheck/extract/headers/castxml_fallback.py": "a781b2735f27afb0ea4404321ab0ee91b1feff50df85e600b54352c7d74709b0",
       "abicheck/extract/headers/clang/__init__.py": "538add12f3ff39e1c1b39e6f5def93b50a584b78b30c4e7e59058207222757d0",
@@ -171,7 +171,7 @@
       "abicheck/extract/headers/clang/backend.py": "8929b9f69faf0dcff92b101d9d8cffbb58504566945ddea56d88bc6e42867203",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/c_target_vector_probe.py": "fc57cfb30f6bae4855e8743cc53669589f47962c2c238cc6d117347f884af300",
-      "abicheck/extract/headers/clang/c_typeof_probe.py": "919c0b7f746d26dcf5f08130055870d24ddb72e539ec924411bd4b24364dd8fd",
+      "abicheck/extract/headers/clang/c_typeof_probe.py": "e324776d2807fadff544367c79e2df6212ee56a3e57855cc50c0754e37317787",
       "abicheck/extract/headers/clang/c_union_transport_probe.py": "2db7ae911b31658f62c7725c1079e57980578956999422580415d069265a936b",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "acdcba8c1889acebc0e65f87c7557f00d1c1af51d502aeea3654984e052b89a5",
@@ -359,10 +359,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "547a7e4aa5b703324a50dd04803334c30f95999f9a73b96616ade5b0709149a7",
+    "fingerprint": "a8a4737a4d076fa3612ef2f2f62d2dfba9476b559606836199c0e8673f3a8490",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain Clang call profiles and public integer macros. Replay only host x86 vector options and honor explicit ISA choices despite conflicting fallback commands."
+    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds."
   },
   "resolver": {
     "files": {

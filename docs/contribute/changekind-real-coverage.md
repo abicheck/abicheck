@@ -225,7 +225,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `base_class_virtual_changed` | BREAKING | 1 | 0 | 0 |
 | `bit_int_width_changed` | BREAKING | 1 | 0 | 0 |
 | `build_config_layout_hazard` | RISK | 0 | 0 | 1 |
-| `calling_convention_changed` | BREAKING | 4 | 0 | 5 |
+| `calling_convention_changed` | BREAKING | 4 | 0 | 6 |
 | `char8t_migration` | BREAKING | 1 | 0 | 0 |
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |
 | `enum_member_added` | COMPATIBLE | 2 | 0 | 4 |
@@ -242,7 +242,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_renamed` | API_BREAK | 1 | 0 | 2 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |
-| `func_params_changed` | BREAKING | 5 | 1 | 23 |
+| `func_params_changed` | BREAKING | 5 | 1 | 24 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 0 |
 | `func_return_changed` | BREAKING | 5 | 0 | 10 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
@@ -271,7 +271,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_field_added` | BREAKING | 2 | 0 | 0 |
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 2 |
 | `type_field_offset_changed` | BREAKING | 6 | 0 | 22 |
-| `type_field_type_changed` | BREAKING | 3 | 0 | 9 |
+| `type_field_type_changed` | BREAKING | 3 | 0 | 10 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 0 |
 | `type_removed` | API_BREAK | 5 | 1 | 3 |
 | `type_size_changed` | BREAKING | 19 | 1 | 11 |
@@ -284,7 +284,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `used_reserved_field` | COMPATIBLE | 1 | 0 | 0 |
 | `value_abi_trait_changed` | BREAKING | 1 | 0 | 1 |
 | `var_became_const` | BREAKING | 1 | 0 | 0 |
-| `var_type_changed` | BREAKING | 1 | 0 | 5 |
+| `var_type_changed` | BREAKING | 1 | 0 | 6 |
 | `virtual_base_offset_changed` | BREAKING | 0 | 0 | 0 |
 | `vptr_introduced` | BREAKING | 1 | 0 | 0 |
 | `wchar_model_changed` | RISK | 0 | 0 | 2 |

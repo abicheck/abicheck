@@ -845,10 +845,9 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
         id="extraction.backend_fact_family_parity",
         invariant=(
-            "A header backend that cannot read a fact family the other backend "
-            "records gets it from its own toolchain instead of leaving the field "
-            "empty, and both backends store each layout fact in the model's unit: "
-            "the clang backend sizes records from clang's own "
+            "Both header backends recover missing facts from compiler evidence, "
+            "including typeof pointer kinds, and use the model's layout units. "
+            "Clang sizes records from its own "
             "-fdump-record-layouts when DWARF has only a declaration stub -- C "
             "records, empty records, empty bases and the members of an unnamed "
             "member aggregate included, a virtual base never in base_offsets -- "
@@ -880,6 +879,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_clang_stdlib_selection.py",
             "tests/test_clang_i386_transport.py",
             "tests/test_clang_call_matrix.py",
+            "tests/test_abiforge_c_abi_l2.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={

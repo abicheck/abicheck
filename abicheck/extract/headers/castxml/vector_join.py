@@ -47,7 +47,7 @@ from .vector_spellings import (
 log = logging.getLogger(__name__)
 
 #: The AST-cache namespace of the sidecar, distinct from the castxml XML entry.
-VECTOR_SIDECAR_BACKEND = "castxml-vectors-v13"
+VECTOR_SIDECAR_BACKEND = "castxml-vectors-v14"
 _C_ABI_METADATA_ATTR = "abicheck-c-abi-metadata"
 
 #: The limitation a failed join leaves on the castxml root.

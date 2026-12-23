@@ -2766,13 +2766,55 @@ nested pointer declarators in returns, parameters and exported objects.
 The suite resolves expression-derived pointers to fixed arrays in returns,
 including equivalent direct spelling and a change to the array stride. Defined
 function-pointer results get a separate check for equivalent C23 spelling and
-the callback calling convention. Other nested declarator contexts still have
-open obligations.
+the callback calling convention. The named field probes cover file-scope
+structs and unions. They skip anonymous fields and bit-fields.
 Header evidence uses the declarations and compile options supplied to the
 scan. It cannot establish that a foreign-language
 implementation matches stale headers, that an opaque handle obeys its
 ownership contract, or that a runtime plugin loaded by name remains
 compatible. Those cases need producer evidence or an independent client.
+
+#### C boundary witnesses at L2
+
+The C inventory contains 207 families and 420 comparisons per Clang and
+CastXML frontend. Their expected outcomes are 209 unchanged controls,
+186 breaking comparisons, 22 risks and three compatible changes per frontend.
+The native GCC profile adds 12 families with 12 unchanged controls and 11
+breaking comparisons. These counts measure the selected C cases. Running
+two frontends on one case checks agreement on that case.
+
+The CI inventory links each question to its `boundary_witnesses` and the
+corresponding family receipts. A control must have an empty diff. A change
+must have the expected verdict, exit code and findings on the named entities.
+The following observations come from the compiler, the producer or the
+loader independently of the checker.
+
+| Boundary | Observation |
+| --- | --- |
+| Unsigned bit-fields | Read 7/8, 15/16 and 31/32 bits through byte, short and word results. Check all three LLVM definitions. |
+| C23 variadic spills | Exhaust six integer and eight SSE slots. Supply a 64- or 65-bit integer both before and after the ellipsis, followed by a double. |
+| Extended complex elements | Switch between x87 and binary128 with a fixed 80-byte record and a callback array. Check the element representation and arithmetic in LLVM. |
+| Vector union | Overlay a 256-bit vector with integer and double arrays. AVX changes the SysV argument. The two Microsoft ABI functions retain indirect argument and hidden result pointers. |
+| C23 pointer expressions | Match direct spellings of array and callback pointers in a parameter, public object and field. Change the extent or callback argument and require all three findings. |
+| Qualified pointers and VLA stride | Follow a qualified field through two pointers. Separately observe 7 and 9 elements for two compound bounds at the same inputs. |
+| GCC atomic storage | Assert exact sizes 3, 5, 7, 9, 15 and 17 and byte alignment for atomic byte records. Move the first field from offset 1 to 8 in a fixed 64-byte envelope. |
+| Call and source compatibility | Replay five original machine calls. Compile each original typed assignment separately against all three headers. |
+| Variadic promotions | Compile an old-style callback separately. Verify double promotion and the switch to a float prototype in the indirect call. |
+| Object alignment | Keep a single vector and a two-dimensional array at fixed sizes. Reduce each alignment from 64 to 32 and compare equivalent attribute spellings. |
+| Mixed symbol kinds | Keep the importer and fallback function fixed. A visible object shadows the function. Compare addresses without calling the object. |
+| Dependency scope and TLS | Compare an IFUNC address in the default scope with a direct provider lookup. Resolve both versions of a weak TLS alias in two threads after removing section headers. |
+| Generated C contract | Compile the facade with the cgo-generated header and reject a stale pointer prototype. A frozen client sees 17 become 29 when two same-size fields change order. |
+
+The five signature edits remove a trailing integer or an intervening SSE
+argument, change a word argument or result between integer and pointer,
+or add a previously ignored result. The `preserved_signature_edits` receipt
+records an `adr_094_preview` only when the machine client passes, each old
+typed assignment fails and both reports agree on the preserved SysV call.
+It shows the proposed `API_BREAK` classification for these five examples.
+The current CLI still returns `BREAKING` and exit 4. Default policy under
+[ADR-094](../docs/contribute/adr/094-one-change-assessment-across-axes.md)
+remains open, so `target_profile_complete` stays false even after a complete
+matrix run. A sample client establishes its observed behavior only.
 
 ### oneDAL-relevant L2 representatives on Linux x86-64
 

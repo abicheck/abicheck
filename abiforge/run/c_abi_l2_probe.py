@@ -20,6 +20,7 @@ class Probe:
     flags: tuple[str, ...] = ()
     asm_check: str | None = None
     witness_declaration: str = "int witness(void);"
+    additional_ir_checks: tuple[tuple[str, str, bool], ...] = ()
 
 
 def frozen_register_client(
@@ -52,13 +53,14 @@ def compiler_witness(
     options: tuple[str, ...],
     probe: Probe,
 ) -> dict[str, str]:
-    if probe.ir_check is None and probe.asm_check is None:
+    checks = ((probe.ir_check,) if probe.ir_check else ()) + probe.additional_ir_checks
+    if not checks and probe.asm_check is None:
         return {}
     cmd = [cc, f"-std={standard}", "-S", *options, "api.c", "-o", "-"]
     result: dict[str, str] = {}
-    if probe.ir_check is not None:
-        name, pattern, expected = probe.ir_check
+    if checks:
         ir = subprocess.check_output([*cmd, "-emit-llvm"], cwd=folder, text=True)
+    for index, (name, pattern, expected) in enumerate(checks):
         definition = re.search(
             rf"^define [^\n]*@{name}\([^\n]*\n.*?^}}", ir, re.M | re.S
         )
@@ -69,7 +71,9 @@ def compiler_witness(
             raise ValueError(
                 f"{folder}: compiler IR did not establish {name}: {pattern}"
             )
-        result["llvm_definition"] = definition[0]
+        result["llvm_definition" if index == 0 else f"llvm_definition_{name}"] = (
+            definition[0]
+        )
     if probe.asm_check is not None:
         asm = subprocess.check_output(cmd, cwd=folder, text=True)
         entry = re.search(r"^entry:.*?(?=^[ \t]*[.]size[ \t]+entry,)", asm, re.M | re.S)
