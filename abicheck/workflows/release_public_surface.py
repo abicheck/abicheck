@@ -65,6 +65,11 @@ from .release_surface_acquisition import (
     SurfaceAcquisitionLedger,
     acquire_release_surface,
 )
+from .release_unpaired_members import (
+    ReleaseMembers,
+    SideMembers,
+    read_member_exports,
+)
 
 if TYPE_CHECKING:
     from ..compile_context import CompileContext
@@ -297,6 +302,8 @@ def reconcile_member_sets(
     old_surface: ReleasePublicSurface | None = None,
     new_failed: Mapping[str, str] | None = None,
     old_failed: Mapping[str, str] | None = None,
+    new_not_supplied: Mapping[str, Any] | None = None,
+    old_not_supplied: Mapping[str, Any] | None = None,
 ) -> ReleaseReconciliation:
     """Reconcile one product contract against its members -- driver-agnostic.
 
@@ -314,10 +321,20 @@ def reconcile_member_sets(
     what lets all three drivers -- live, stored-versus-live, and stored-
     versus-stored -- share one implementation of the reconciliation itself
     rather than copies of it that could drift.
+
+    *new_not_supplied*/*old_not_supplied* name the members that side lacks
+    without proof they are gone, each with the other release's evidence.
     """
-    new_index = build_bundle_export_index("new", new_members, failed_members=new_failed)
+    new_index = build_bundle_export_index(
+        "new", new_members, failed_members=new_failed, not_supplied=new_not_supplied
+    )
     old_index = (
-        build_bundle_export_index("old", old_members or {}, failed_members=old_failed)
+        build_bundle_export_index(
+            "old",
+            old_members or {},
+            failed_members=old_failed,
+            not_supplied=old_not_supplied,
+        )
         if old_surface is not None
         else None
     )
@@ -360,6 +377,27 @@ def member_pass_scope(expected_members: Collection[str]) -> Iterator[None]:
         yield
 
 
+def _not_supplied(
+    side: SideMembers,
+    other_read: Mapping[str, Any],
+    other_unread: Mapping[str, str],
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """The other release's evidence for each member *side* was not given.
+
+    A copy with no readable export table cannot say which symbols this side
+    then lacks, so the member counts as unread here as well."""
+    known: dict[str, Any] = {}
+    unknown: dict[str, str] = {}
+    for name in side.not_supplied:
+        member = other_read.get(name)
+        if member is not None and member_export_names(member) is not None:
+            known[name] = member
+        else:
+            reason = other_unread.get(name, "no export table")
+            unknown[name] = f"not supplied; its copy in the other release: {reason}"
+    return known, unknown
+
+
 def reconcile_release_public_surface(
     library_results: Sequence[Mapping[str, Any]],
     *,
@@ -376,12 +414,14 @@ def reconcile_release_public_surface(
     include_dependencies: bool = False,
     lang_explicit: bool = False,
     package_contexts: PackageContexts | None = None,
+    members: ReleaseMembers | None = None,
 ) -> ReleaseSurfaceStage:
     """Acquire both sides' surfaces once and reconcile the product contract.
 
     *expected_members* names the DSOs this release expected to compare (see
     :func:`_member_evidence` for why it is required rather than inferred
-    from *library_results*).
+    from *library_results*). *members* adds the libraries either side ships
+    that were not compared, whose exports answer the contract too.
 
     Returns an inert stage object when the release has fewer than two
     expected members or no header inputs at all: with one member there is
@@ -475,13 +515,20 @@ def reconcile_release_public_surface(
     if old_headers:
         _, old_surface = _acquire("old", old_headers, old_includes)
 
+    unpaired = members or ReleaseMembers(compared=tuple(expected_members))
+    old_unpaired, old_unread = read_member_exports(unpaired.old.unpaired)
+    new_unpaired, new_unread = read_member_exports(unpaired.new.unpaired)
+    old_elsewhere, old_unknown = _not_supplied(unpaired.old, new_unpaired, new_unread)
+    new_elsewhere, new_unknown = _not_supplied(unpaired.new, old_unpaired, old_unread)
     reconciliation = reconcile_member_sets(
-        new_members=new_evidence,
+        new_members={**new_unpaired, **new_evidence},
         new_surface=new_surface,
-        old_members=old_evidence,
+        old_members={**old_unpaired, **old_evidence},
         old_surface=old_surface,
-        new_failed=new_failed,
-        old_failed=old_failed,
+        new_failed={**unpaired.new.unread, **new_unread, **new_unknown, **new_failed},
+        old_failed={**unpaired.old.unread, **old_unread, **old_unknown, **old_failed},
+        new_not_supplied=new_elsewhere,
+        old_not_supplied=old_elsewhere,
     )
     return ReleaseSurfaceStage(reconciliation, ledger, old_surface, new_surface)
 
@@ -581,6 +628,8 @@ def stored_old_live_new_reconciliation(
     new_surfaces: Mapping[str, object],
     *,
     unavailable: Mapping[str, str],
+    new_files: Mapping[str, Path] | None = None,
+    removed: Collection[str] = (),
 ) -> object | None:
     """The release-level reconciliation for a stored-OLD/live-NEW comparison.
 
@@ -599,6 +648,10 @@ def stored_old_live_new_reconciliation(
     "absent is not removed". A NEW side dumped at binary depth carries no
     header provenance and so resolves to no contract, which is the honest
     answer rather than a borrowed one.
+
+    *new_files* is NEW's whole inventory: a library it ships that was not
+    compared still provides its exports. A stored member NEW does not ship is
+    *not supplied* unless *removed* names it as proven gone.
     """
     from .release_surface_acquisition import surface_from_bundle_facts, union_surfaces
 
@@ -616,8 +669,16 @@ def stored_old_live_new_reconciliation(
     old_surface = surface_from_bundle_facts(old_facts, side="old")
     if not new_surface.resolvable and not old_surface.resolvable:
         return None
+    files = new_files or {}
+    unpaired, unread = read_member_exports(
+        {
+            name: path
+            for name, path in files.items()
+            if name not in new_members and name not in unavailable
+        }
+    )
     return reconcile_member_sets(
-        new_members=dict(new_members),
+        new_members={**unpaired, **new_members},
         new_surface=new_surface,
         # OLD's *whole* stored inventory, deliberately not narrowed to the
         # members NEW resolved: OLD's own contract-versus-exports question
@@ -633,5 +694,13 @@ def stored_old_live_new_reconciliation(
         # reason (failed, unsupported, degraded, not-comparable): the export
         # index must know it was unread, or an obligation only that member
         # provides reads as missing from the product.
-        new_failed=dict(unavailable),
+        new_failed={**unread, **unavailable},
+        new_not_supplied={
+            name: snapshot
+            for name, snapshot in old_snapshots.items()
+            if name not in new_members
+            and name not in files
+            and name not in unavailable
+            and name not in removed
+        },
     )

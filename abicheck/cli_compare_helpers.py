@@ -656,9 +656,9 @@ def run_compare(
                 # resolves and validates them (PR #1154 follow-up).
                 report_mode=report_mode,
                 show_only=show_only,
-                # Forwarded, never dropped: the scalar path's exclusion rules,
-                # dependency walk and debug roots (each once accepted here and
-                # silently ignored -- a false clean for every member).
+                # Forwarded, never dropped: each was once accepted here and
+                # silently ignored.
+                config_libraries=tuple(getattr(project_cfg, "release_libraries", ())),
                 exclude_headers=tuple(exclude_headers or ()),
                 deployment_clients=deployment_clients,
                 run_inputs=ReleaseMemberRunInputs(

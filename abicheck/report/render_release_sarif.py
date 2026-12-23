@@ -20,7 +20,9 @@ applied to each release member's own ``DiffResult``, one SARIF run per
 member, so every run keeps its own rule catalog and ``ruleIndex`` values.
 Each result is stamped with ``properties.releaseMember``, the member whose
 comparison produced it, so a code-scanning consumer can locate a finding in
-the release. The release's own matrix findings are one more run.
+the release. Each release-global finding source (matrix, cross-library,
+release public surface) is one more run, named by ``releaseMember`` the same
+way.
 
 ``review`` is rendered from the release JSON document, not per member: the
 single-pair digest needs a per-member ``ReportEnvelope`` (old and new
@@ -33,6 +35,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 from ..sarif import to_sarif
 from .markdown_text import md_text
@@ -47,13 +50,15 @@ _REVIEW_FINDINGS_PER_MEMBER = 10
 
 
 def render_release_sarif(report: ReleaseReport) -> str:
-    """The release SARIF log: one run per member, plus the matrix run."""
+    """The release SARIF log: one run per member, plus one per
+    release-global finding source."""
+    from .release_global_results import release_global_results
+
     ev = report.evaluation
     members: list[tuple[str, Any]] = [
         (result.library, result) for result, _old in (ev.diff_pairs or [])
     ]
-    if ev.matrix_result is not None:
-        members.append((ev.matrix_result.library, ev.matrix_result))
+    members += [(result.library, result) for result in release_global_results(ev)]
 
     runs: list[dict[str, Any]] = []
     envelope_keys: dict[str, Any] = {
@@ -70,8 +75,32 @@ def render_release_sarif(report: ReleaseReport) -> str:
         for run in doc["runs"]:
             for sarif_result in run.get("results", []):
                 sarif_result.setdefault("properties", {})["releaseMember"] = member
+                for location in sarif_result.get("locations", []):
+                    artifact = location["physicalLocation"]["artifactLocation"]
+                    if artifact["uri"] == member:
+                        # A pseudo-member's `<name>` is not a URI reference.
+                        artifact["uri"] = quote(member)
             runs.append(run)
     return json.dumps({**envelope_keys, "runs": runs}, indent=2)
+
+
+def _release_global_findings(title: str, findings: Any) -> list[str]:
+    """One section for a finding source that belongs to no member, so a
+    member-only list cannot leave out the finding behind the verdict."""
+    rows = [f for f in findings or [] if isinstance(f, dict)]
+    if not rows:
+        return []
+    lines = ["", f"## {title}", ""]
+    for finding in rows[:_REVIEW_FINDINGS_PER_MEMBER]:
+        lines.append(
+            f"- {md_text(finding.get('kind', '?'), code=True)} "
+            f"{md_text(finding.get('symbol', ''), code=True)} "
+            f"{md_text(finding.get('description', ''))}"
+        )
+    hidden = len(rows) - _REVIEW_FINDINGS_PER_MEMBER
+    if hidden > 0:
+        lines.append(f"- ... and {hidden} more")
+    return lines
 
 
 def render_release_review(document: Mapping[str, Any]) -> str:
@@ -125,4 +154,14 @@ def render_release_review(document: Mapping[str, Any]) -> str:
             if hidden > 0:
                 lines.append(f"- ... and {hidden} more")
             lines.append("")
+    surface = document.get("public_surface_reconciliation") or {}
+    lines += _release_global_findings(
+        "Cross-library findings", document.get("bundle_findings")
+    )
+    lines += _release_global_findings(
+        "Build-configuration findings", document.get("matrix_findings")
+    )
+    lines += _release_global_findings(
+        "Declarations no library exports", surface.get("missing_exports")
+    )
     return "\n".join(lines).rstrip() + "\n"

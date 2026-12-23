@@ -1485,6 +1485,12 @@ jobs:
 }
 ```
 
+A directory or package `compare` writes one run per library, plus one per
+source of findings that belong to no single library (cross-library,
+build-matrix, release public surface). Each result's
+`properties.releaseMember` names the library, or `<bundle>`,
+`<build-config matrix>` or `<release public surface>`.
+
 ### Suppressed findings
 
 A `--suppress`-silenced finding still appears in SARIF `results` — dropping
@@ -1528,6 +1534,9 @@ abicheck compare release-1.0/ release-2.0/ -o junit=abi-tests.xml
 ABI changes are mapped to JUnit test cases:
 
 - Each **library** in a bundle `compare` (directory/package inputs) becomes a `<testsuite>`
+- In a bundle `compare`, findings that belong to no single library get a
+  `<testsuite>` of their own: `<bundle>` (cross-library), `<build-config matrix>`
+  and `<release public surface>`
 - Each **exported symbol or type** that was checked becomes a `<testcase>`
 - **BREAKING** and **API_BREAK** changes produce `<failure>` elements
 - **COMPATIBLE** changes (additions, no-change) are passing test cases

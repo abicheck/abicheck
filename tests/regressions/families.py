@@ -78,6 +78,8 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_public_header_identifiers.py",
                 "tests/test_abiforge_sycl_campaigns.py",
                 "tests/test_oneapi_header_coverage.py",
+                # Signature evidence sources per side, exhaustive.
+                "tests/test_bundle_signature_dwarf_conventions.py",
                 "tests/test_source_replay_validation.py",
                 "tests/test_sycl_source_replay.py",
             ),
@@ -114,6 +116,10 @@ FAMILIES: dict[str, Family] = {
                 # The whole scalar report, live vs stored operand, over
                 # generated pairs (finding order included).
                 "tests/test_live_stored_operand_property.py",
+                # Evidence tier x moved entity, for a release-derived finding.
+                "tests/test_bundle_provider_move_evidence_matrix.py",
+                # Release-level finding source x output format.
+                "tests/unit/report/test_release_global_findings_every_format.py",
             ),
         ),
         Family(
@@ -535,6 +541,8 @@ FAMILIES: dict[str, Family] = {
 
 
 _F1 = (
+    # DWARF-only libraries read as lacking the convention DWARF records.
+    "evidence.sufficiency_ignores_a_second_source",
     "report.unrecognized_status_shown_as_a_known_one",
     "lifecycle.repeated_narrowing_pass_intersects_instead_of_unions",
     "lifecycle.done_flag_set_before_the_work_it_guards",
@@ -576,6 +584,8 @@ _F1 = (
     "evidence.malformed_input_yields_value",
 )
 _F2 = (
+    # `bundle_provider_changed` paired the kinds a headerless diff emits only.
+    "evidence.derived_finding_keyed_on_one_tiers_kinds",
     "lifecycle.view_annotation_written_onto_a_shared_finding",
     "report.cross_producer_disagreement_on_one_symbol",
     # The L2 header pass and the L5 pass derived different fact families
@@ -602,6 +612,7 @@ _F2 = (
     "evidence.entry_point_skips_extraction_record",
     "evidence.stored_snapshot_rederivation",
     "report.finding_entry_builder_parity",
+    "report.release_level_finding_absent_from_a_format",
     "report.scalar_release_projection_drift",
     "report.refusal_reaches_only_the_primary_output",
     "cli_surface.capability_guard_diverged_from_pipeline",

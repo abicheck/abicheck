@@ -606,6 +606,8 @@ def compare_release_against_bundle_facts(
             **degraded,
             **{key: msg for key, (_kind, msg) in not_comparable.items()},
         },
+        new_files=new_map,
+        removed=[m.member for m in scope_record.proven_removed_members],
     )
     result.analysis_errors.extend(
         f"{key}: OLD side was captured degraded ({reason}); per-library "
