@@ -561,10 +561,7 @@ _SPEC = "template <> struct Box<char> {{ template <class U = {d}> static U get()
 def test_a_specialization_member_default_is_never_a_silent_clean(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: str
 ) -> None:
-    """A member template of an explicit specialization: clang records it as a
-    function pattern and reports the change; the table cannot key it (the
-    specialization has no name of its own), so castxml names the gap. Neither
-    reads a complete clean ``NO_CHANGE``."""
+    """The explicit specialization's argument identifies its member template."""
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     shape = Shape(
         "specialization_member_changed",
@@ -574,13 +571,154 @@ def test_a_specialization_member_default_is_never_a_silent_clean(
     )
     old, new, _old_h, _new_h = _dumps(tmp_path, shape, backend)
     result = compare(old, new)
-    reported = _KIND in {c.kind.name for c in result.changes}
-    if backend == "clang":
-        assert reported and result.verdict.name == "API_BREAK"
-    else:
-        assert not reported
-        assert result.analysis_assurance.status == "partial"
-        assert any("could not be spelled" in n for n in _gap_notes(result))
+    assert [c.kind.name for c in result.changes].count(_KIND) == 1
+    assert result.verdict.name == "API_BREAK"
+    assert not _gap_notes(result)
+
+
+@pytest.mark.integration
+@_needs_toolchain
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_partial_specialization_keeps_sfinae_defaults_separate(
+    tmp_path: Path, backend: str
+) -> None:
+    header = """
+template<bool, class U = void> struct Choose {};
+template<class U> struct Choose<true, U> { using type = U; };
+template<class T, class = void> struct Partial {};
+template<class T> struct Partial<T, typename Choose<same<T, char>::value>::type> {
+    template<class U, typename Choose<same<U, T>::value, int>::type N = VALUE>
+    static constexpr int get() { return N; }
+    template<class U, typename Choose<!same<U, T>::value, int>::type N = 5>
+    static constexpr int get() { return N; }
+};
+"""
+    shape = Shape(
+        "partial_overloads",
+        header.replace("VALUE", "1"),
+        header.replace("VALUE", "2"),
+        "static_assert(Partial<char>::get<char>() == 1);",
+    )
+    old, new, old_h, new_h = _dumps(tmp_path, shape, backend)
+    assert _consumer_compiles(old_h, shape.consumer, tmp_path / "old")
+    assert not _consumer_compiles(new_h, shape.consumer, tmp_path / "new")
+    stable = """static_assert(Partial<char>::get<char, 3>() == 3);
+                static_assert(Partial<char>::get<int>() == 5);"""
+    assert _consumer_compiles(old_h, stable, tmp_path / "old")
+    assert _consumer_compiles(new_h, stable, tmp_path / "new")
+    result = compare(old, new)
+    changes = [c for c in result.changes if c.kind.name == _KIND]
+    assert len(changes) == 1, changes
+    assert (changes[0].old_value, changes[0].new_value) == (
+        "(None, '1')",
+        "(None, '2')",
+    )
+    assert _gap_notes(result) == []
+
+
+@pytest.mark.integration
+@_needs_toolchain
+def test_castxml_joins_distinct_unary_transforms_by_specialization(
+    tmp_path: Path,
+) -> None:
+    header = """
+namespace sample {
+enum class Small : short { a };
+enum class Large : unsigned long { a };
+template<class E> struct Storage { using type = __underlying_type(E); };
+using PlainSmall = Storage<Small>::type;
+using PlainLarge = Storage<Large>::type;
+}
+"""
+    so, path = _write(tmp_path, header)
+    assert _consumer_compiles(
+        path,
+        """
+static_assert(same<sample::PlainSmall, short>::value);
+static_assert(same<sample::PlainLarge, unsigned long>::value);
+""",
+        tmp_path,
+    )
+    snapshot = dump(
+        so,
+        [path],
+        compiler="c++",
+        lang="c++",
+        header_backend="castxml",
+        gcc_options=_STD,
+    )
+    typedefs = snapshot.declarations.typedefs_qualified
+    assert typedefs["sample::Storage<sample::Small>::type"] in {"short", "short int"}
+    assert typedefs["sample::Storage<sample::Large>::type"] in {
+        "unsigned long",
+        "long unsigned int",
+    }
+
+
+@pytest.mark.integration
+@_needs_toolchain
+def test_uninstantiated_remove_cv_uses_only_the_proven_primary_alias(
+    tmp_path: Path,
+) -> None:
+    from defusedxml.ElementTree import fromstring
+
+    from abicheck.extract.headers.castxml.vector_spellings import (
+        resolve_vector_spellings,
+    )
+
+    header = tmp_path / "traits.hpp"
+    header.write_text(
+        """namespace demo {
+template<class T> struct Transform {
+    using Type = __remove_cv(T);
+};
+}
+""",
+        encoding="utf-8",
+    )
+    ast = subprocess.run(
+        [
+            "clang++",
+            "-std=c++17",
+            "-x",
+            "c++",
+            "-fsyntax-only",
+            "-Xclang",
+            "-ast-dump=json",
+            str(header),
+        ],
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    import json
+
+    xml = fromstring("""<CastXML>
+      <Namespace id="ns" name="demo"/>
+      <Struct id="ptr" name="Transform&lt;const int * const&gt;" context="ns"/>
+      <Struct id="same" name="Transform&lt;int (*)(const int &amp;)&gt;" context="ns"/>
+      <Typedef name="Type" type="x" context="ptr" line="3"/>
+      <Typedef name="Type" type="y" context="same" line="3"/>
+      <Typedef name="Type" type="unknown" context="ptr" line="4"/>
+      <Unimplemented id="x" type_class="UnaryTransform"/>
+      <Unimplemented id="y" type_class="UnaryTransform"/>
+      <Unimplemented id="unknown" type_class="UnaryTransform"/>
+    </CastXML>""")
+    recovered = resolve_vector_spellings(xml, json.loads(ast.stdout))
+    assert set(recovered) == {"x", "y"}
+    compiler_check = tmp_path / "verify.cpp"
+    compiler_check.write_text(
+        "#include <type_traits>\n"
+        f"static_assert(std::is_same_v<{recovered['x']}, std::remove_cv_t<const int * const>>);\n"
+        f"static_assert(std::is_same_v<{recovered['y']}, std::remove_cv_t<int (*)(const int&)>>);\n",
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        ["g++", "-std=c++17", "-fsyntax-only", str(compiler_check)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.integration

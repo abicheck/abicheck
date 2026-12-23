@@ -9,7 +9,7 @@ import json
 from abicheck.model import AbiSnapshot
 from abicheck.model.dwarf_facts import DwarfMetadata, EnumInfo, FieldInfo, StructLayout
 from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
-from abicheck.storage.snapshot_codec import SCHEMA_VERSION
+from abicheck.storage.snapshot_codec import SCHEMA_VERSION, snapshot_to_json
 
 
 def _layout(size: int) -> StructLayout:
@@ -55,6 +55,33 @@ def test_observed_without_conflicts_round_trips_as_observed() -> None:
     back = _round_trip(_snap(dwarf)).declarations.debug_layout
     assert back is not None and back.odr_conflicts_observed is True
     assert back.struct_odr_conflicts == {}
+
+
+def test_qualified_member_type_round_trips_with_each_debug_variant() -> None:
+    first = _layout(4)
+    conflicting = _layout(8)
+    first.fields[0].qualified_type_name = "left::Box<int>"
+    conflicting.fields[0].qualified_type_name = "right::Box<int>"
+    dwarf = DwarfMetadata(
+        structs={"Dup": first},
+        struct_odr_conflicts={"Dup": [conflicting]},
+        has_dwarf=True,
+    )
+    back = snapshot_from_dict(
+        json.loads(snapshot_to_json(_snap(dwarf)))
+    ).declarations.debug_layout
+    assert back is not None
+    assert back.structs["Dup"].fields[0].qualified_type_name == "left::Box<int>"
+    assert (
+        back.struct_odr_conflicts["Dup"][0].fields[0].qualified_type_name
+        == "right::Box<int>"
+    )
+    legacy = _round_trip(_snap(DwarfMetadata(structs={"Dup": _layout(4)})))
+    assert legacy.declarations.debug_layout is not None
+    assert (
+        legacy.declarations.debug_layout.structs["Dup"].fields[0].qualified_type_name
+        is None
+    )
 
 
 def test_unobserved_encodes_exactly_like_v50() -> None:

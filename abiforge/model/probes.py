@@ -163,6 +163,13 @@ _VARIABLE_ROLES: dict[str, RoleText] = {
 }
 
 _ALIAS_ROLES: dict[str, RoleText] = {
+    "td.unary": (
+        "enum class TdUnderlying : short { value };\n"
+        "template<class E> struct TdTransform { using type = __underlying_type(E); };\n"
+        "using TdUnary = TdTransform<TdUnderlying>::type;\n"
+        "int td_unary(TdUnary v);",
+        "int td_unary(TdUnary v) { return v; }",
+    ),
     "td.same": (
         "typedef int TdS;\nint tds_use(TdS v);",
         "int tds_use(TdS v) { return v; }",
@@ -173,6 +180,13 @@ _ALIAS_ROLES: dict[str, RoleText] = {
         "int tdr_use(TdR v) { return v; }",
     ),
     "tp.add": ("", ""),
+    "tp.memberdef": (
+        "template<class T, class = void> struct TpMember {};\n"
+        "template<class T> struct TpMember<T*> {\n"
+        "  template<class U, int N = 1> static constexpr int get(U) { return N; }\n"
+        "};",
+        "",
+    ),
     "tp.adddef": (
         "template <class T> struct TpA { T v; };\nint tpa_use(TpA<int>* p);",
         "int tpa_use(TpA<int>* p) { return p->v; }",

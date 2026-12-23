@@ -48,6 +48,7 @@ from .dedup_key import hashable_value
 from .finding_identity import resolve_change_identity
 from .finding_representative import RepresentativeIndex
 from .identity_memo import INPUT_FIELDS, IdentityMemo
+from .qualified_field_transitions import QualifiedFieldTransitions
 from .source_replay_twins import drop_replay_twins
 from .variable_names import qualified_variable_name
 
@@ -321,14 +322,7 @@ def _dedup_enum_same_kind(
 
 
 def _ast_qualified_hint(c: Change, ambiguous: Mapping[EntityId, str]) -> str | None:
-    """The qualified spelling an AST-tier record finding is known by, if any.
-
-    The header tier labels a record finding with its bare leaf. When that leaf
-    is shared by several declarations, :func:`record_canonical_names` declines
-    to bridge it, so the finding would be unpairable with its DWARF copy
-    (``a::Ctx``) and the record would be reported twice. Its own entity names
-    the qualified spelling; a producer-stamped ``qualified_name`` takes priority.
-    """
+    """The producer-stamped name or the AST entity of an ambiguous leaf."""
     if c.qualified_name is not None:
         return c.qualified_name
     if c.entity_id is not None:
@@ -346,6 +340,7 @@ def _dedup_cross_kind(
     record_names: dict[str, str] | None = None,
     ambiguous: Mapping[EntityId, str] | None = None,
     on_subsumed: Callable[[Change, ChangeKind, Change], None] | None = None,
+    field_types: QualifiedFieldTransitions | None = None,
 ) -> list[Change]:
     """Pass 3: drop a DWARF finding when an equivalent AST finding exists.
 
@@ -383,7 +378,7 @@ def _dedup_cross_kind(
         canon = canonical.get(key) or canonical.setdefault(
             key, canonicalize_record_symbol(c.symbol, names, hint, c.field_name)
         )
-        transition = cross_tier_transition(c)
+        transition = field_types(c, canon) if field_types else cross_tier_transition(c)
         ast_findings.setdefault((c.kind.value, canon), set()).add(transition)
         ast_reps.add((c.kind.value, canon), transition, c)
         if c.field_name is not None:
@@ -424,7 +419,11 @@ def _dedup_cross_kind(
                 dwarf_key,
                 canonicalize_record_symbol(c.symbol, names, None, c.field_name),
             )
-            dwarf_transition = cross_tier_transition(c)
+            dwarf_transition = (
+                field_types(c, canon_symbol)
+                if field_types
+                else cross_tier_transition(c)
+            )
 
             # Exact symbol match. The partner is the first declared AST kind (in
             # sorted order, so the recorded reason is deterministic) that matches.
@@ -512,7 +511,8 @@ def deduplicate_ast_dwarf(
     stage1 = _dedup_exact(changes, ambiguous, identity_memo)
     stage2 = _dedup_enum_same_kind(stage1, ambiguous)
     record_names = {**record_canonical_names(old), **record_canonical_names(new)}
-    return _dedup_cross_kind(stage2, record_names, ambiguous, on_subsumed)
+    field_types = QualifiedFieldTransitions(old, new) if old and new else None
+    return _dedup_cross_kind(stage2, record_names, ambiguous, on_subsumed, field_types)
 
 
 #: An ELF-only removal and a header-aware visibility finding name one export

@@ -433,6 +433,7 @@ def _expand_anonymous_member(
                 bit_size=fi.bit_size,
                 type_abi_fact=fi.type_abi_fact,
                 legacy_unit_bytes=fi.legacy_unit_bytes,
+                qualified_type_name=fi.qualified_type_name,
             )
         )
     return Fact.present(fields)
@@ -488,6 +489,9 @@ def _process_member(
         # reads (dwarf_snapshot.py), so the layout the depth projection rebuilds
         # from carries it too.
         type_abi_fact=_member_abi_fundamental(die, CU),
+        qualified_type_name=_member_pointer.scoped_template_member_type(
+            die, CU, type_name
+        ),
     )
 
 

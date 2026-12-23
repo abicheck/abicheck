@@ -122,7 +122,7 @@ _MORE_CLASSES = r"""#include <cstdio>
 struct MyWidget : Widget { int get() const override { return 99; } };
 int main() {
   std::printf("callback=%d\n", set_callback([] { return 7; }));
-  CallbackRecord consumer_callback{};
+  callbacks::CallbackRecord consumer_callback{};
   consumer_callback.handler.call = +[] {};
   std::printf("callback-slot=%d\n", consumer_callback.handler.call != nullptr);
   LTC value; value.a = 42;
@@ -153,6 +153,9 @@ struct ConsumerDerived : VAbs { int f() override { return 9; } };
 int main() {
   ConsumerDerived implementer;
   std::printf("abstract-base=%d\n", implementer.f());
+  static_assert(TpMember<int*>::get(1) == 1, "specialized member default");
+  static_assert(TpMember<int*>::get<int, 7>(1) == 7, "explicit argument control");
+  std::printf("typedef=%d\n", td_unary(7));
   RecordConfig config{};
   config.inherited = 31;
   const auto local_offset = reinterpret_cast<std::uintptr_t>(&config.local)

@@ -30,6 +30,15 @@ _REMANGLED: dict[str, Any] = {
 
 _TYPEDEFS = (
     _op(
+        "typedef_unary_transform_retargeted",
+        "td.unary",
+        _replace("td.unary", "TdUnderlying : short", "TdUnderlying : unsigned short"),
+        "the instantiated compiler trait changes the alias and remangles its exported user",
+        expected=frozenset({"TYPEDEF_BASE_CHANGED"}),
+        any_of=(_REMOVED,),
+        edit_classes=("typedef/retarget_same_size",),
+    ),
+    _op(
         "typedef_retargeted_same_size",
         "td.same",
         _replace("td.same", "typedef int TdS;", "typedef unsigned TdS;"),
@@ -63,6 +72,16 @@ _TYPEDEFS = (
 )
 
 _TEMPLATES = (
+    _op(
+        "partial_specialization_member_default_changed",
+        "tp.memberdef",
+        _replace("tp.memberdef", "int N = 1", "int N = 3"),
+        "a rebuilt consumer of the partial specialization gets a new implicit value",
+        expected=frozenset({"TEMPLATE_PARAM_DEFAULT_CHANGED"}),
+        verdict_min="API_BREAK",
+        verdict_max="API_BREAK",
+        edit_classes=("template/default_argument_change",),
+    ),
     _op(
         "template_added",
         "tp.add",

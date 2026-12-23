@@ -55,6 +55,8 @@ class FieldInfo:
     # Explicit DW_AT_byte_size of a legacy bit-field storage unit when it
     # differs from the referenced type. Persisted via the ADR-062 extension.
     legacy_unit_bytes: int | None = None
+    # A direct nominal type's identity, including its DWARF lexical parents.
+    qualified_type_name: str | None = field(default=None, kw_only=True)
 
     @property
     def is_vptr_member(self) -> bool:

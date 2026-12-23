@@ -33,6 +33,8 @@ from typing import Any
 
 from ..errors import SnapshotError
 from ..model.abi_fundamental import AbiFundamental
+from .debug_extension_values import DWARF_QUALIFIED_MEMBER_TYPES
+from .extension_fact_catalog import LEGACY_BITFIELD_UNITS
 from .fact_decode import abi_fundamental_from_json
 
 __all__ = [
@@ -68,8 +70,7 @@ def decode_dwarf_member_abi(member: dict[str, Any]) -> AbiFundamental | None:
 
 
 def drop_uncaptured_dwarf_layout_facts(d: dict[str, Any]) -> None:
-    """In place: omit a member's ``type_abi_fact`` when it is ``None``, the value
-    the decoder reads an absent key back as."""
+    """In place: omit uncaptured optional member evidence."""
     dwarf = d.get("dwarf")
     if not isinstance(dwarf, dict):
         return
@@ -79,6 +80,8 @@ def drop_uncaptured_dwarf_layout_facts(d: dict[str, Any]) -> None:
             member.pop("legacy_unit_bytes", None)
             if member.get(_TYPE_ABI_KEY) is None:
                 member.pop(_TYPE_ABI_KEY, None)
+            # Persisted in the optional DWARF member type names extension.
+            member.pop("qualified_type_name", None)
 
 
 def _dwarf_layout_variants(snap: Any) -> dict[tuple[str, int], Any]:
@@ -112,3 +115,31 @@ def restore_bitfield_units(snap: Any, units: list[list[Any]]) -> None:
         ):
             raise SnapshotError("DWARF bit-field unit refers to a missing member")
         record.fields[index].legacy_unit_bytes = unit
+
+
+def collect_qualified_member_types(snap: Any) -> list[list[Any]]:
+    return [
+        [name, variant, index, member.qualified_type_name]
+        for (name, variant), record in sorted(_dwarf_layout_variants(snap).items())
+        for index, member in enumerate(record.fields)
+        if member.qualified_type_name is not None
+    ]
+
+
+def restore_qualified_member_types(snap: Any, rows: list[list[Any]]) -> None:
+    variants = _dwarf_layout_variants(snap)
+    for name, variant, index, type_name in rows:
+        record = variants.get((name, variant))
+        if record is None or index >= len(record.fields):
+            raise SnapshotError("DWARF qualified type refers to a missing member")
+        record.fields[index].qualified_type_name = type_name
+
+
+MEMBER_FACTS = (
+    (LEGACY_BITFIELD_UNITS, collect_bitfield_units, restore_bitfield_units),
+    (
+        DWARF_QUALIFIED_MEMBER_TYPES,
+        collect_qualified_member_types,
+        restore_qualified_member_types,
+    ),
+)

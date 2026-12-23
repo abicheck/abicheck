@@ -11,10 +11,9 @@ same header gives the same table (``model/template_default_table.py``).
 
 Only templates declared at namespace or class scope are recorded: a generic
 lambda's call operator or a template inside a function body is not part of a
-header's API. A member template of an explicit or partial class-template
-specialization cannot be keyed stably (the specialization has no name of its
-own), so one that declares a default is recorded as known-but-unspelled
-(``None``): its run names the gap rather than reading clean. An explicit
+header's API. A function template in a class-template specialization is keyed
+when Clang prints the specialization arguments and the function template's
+parameter signature. Unkeyable declarations with defaults remain unknown. An explicit
 instantiation (``template struct Box<int>;``) only repeats the primary
 template's members and is not read.
 """
@@ -39,6 +38,7 @@ from .concept_constraints import (
     _without_auto_constraints,
 )
 from .context import is_builtin_file, node_file
+from .specialization_arguments import _specialization_spelling
 from .template_default_spelling import _template_param_default_spellings
 from .template_param_indexes import _source_span_reader
 
@@ -91,7 +91,7 @@ _EXPLICIT_INSTANTIATION = re.compile(r"\s*(?:extern\s+)?template\s+(?!<)")
 
 # Walk modes: record every template; record only that a specialization's
 # member template has a default; record nothing (a body, an instantiation).
-_RECORD, _SPECIALIZATION, _OFF = "record", "specialization", "off"
+_RECORD, _SPECIALIZATION, _UNKEYED, _OFF = "record", "specialization", "unkeyed", "off"
 _TEMPLATE_PARAM_KINDS = frozenset(
     {"TemplateTypeParmDecl", "NonTypeTemplateParmDecl", "TemplateTemplateParmDecl"}
 )
@@ -125,6 +125,40 @@ def _positional(spelling: str, levels: tuple[tuple[str, ...], ...]) -> str:
         + r")\b"
     )
     return pattern.sub(lambda m: tokens[m.group(0)], spelling)
+
+
+def _constraint_expression(node: Any) -> bool:
+    return isinstance(node, dict) and str(node.get("kind", "")).endswith(
+        ("Expr", "Operator")
+    )
+
+
+def _member_template_signature(
+    children: list[Any], pattern: dict[str, Any], levels: tuple[tuple[str, ...], ...]
+) -> str | None:
+    """SFINAE overloads may have the same method type and different NTTP types."""
+    if any(_constraint_expression(n) for n in (*children, *ast_inner(pattern))):
+        return None  # a requires-clause can also distinguish overloads
+    keys = []
+    for child in children:
+        if not isinstance(child, dict):
+            continue
+        kind = child.get("kind")
+        if kind == "TemplateTypeParmDecl":
+            if any(_constraint_expression(n) for n in ast_inner(child)):
+                return None
+            key = "type"
+        elif kind == "NonTypeTemplateParmDecl":
+            spelling = (child.get("type") or {}).get("qualType")
+            if not spelling:
+                return None
+            key = _positional(str(spelling), levels)
+        elif kind == "TemplateTemplateParmDecl":
+            return None
+        else:
+            continue
+        keys.append(key + ("..." if child.get("isParameterPack") else ""))
+    return ", ".join(keys)
 
 
 class _Collector:
@@ -170,8 +204,18 @@ class _Collector:
                 child_scope = scope  # a class template's own pattern record
             else:
                 child_scope = (*scope, name)
-        if kind in _SPECIALIZATION_KINDS:
-            child_scope = (*scope, f"{node.get('name') or ''}<specialization>")
+        if kind in _SPECIALIZATION_KINDS and mode != _OFF:
+            name = str(node.get("name") or "")
+            spelling = _specialization_spelling(node, name, None)
+            if not spelling or any(_constraint_expression(n) for n in children):
+                mode = _UNKEYED
+            child_scope = (
+                *scope,
+                spelling
+                if spelling and mode != _UNKEYED
+                else f"{name}<specialization>",
+            )
+            child_outer = (_type_param_names(children), *outer)
         for child in children:
             child_mode = self._child_mode(mode, kind, child, file)
             file = self._walk(
@@ -191,7 +235,7 @@ class _Collector:
             # Inside a ClassTemplateDecl it is an implicit instantiation.
             if kind == "ClassTemplateDecl" or self._is_instantiation(child, file):
                 return _OFF
-            return _SPECIALIZATION
+            return _UNKEYED if mode == _UNKEYED else _SPECIALIZATION
         if kind in _DECLARATION_CONTEXTS or kind in _SPECIALIZATION_KINDS:
             return mode
         return _OFF
@@ -243,7 +287,12 @@ class _Collector:
         if not header:
             return
         levels = (_type_param_names(children), *outer)
-        if mode == _SPECIALIZATION:
+        signature = (
+            _member_template_signature(children, pattern, levels)
+            if mode == _SPECIALIZATION and family == "function"
+            else None
+        )
+        if mode != _RECORD and signature is None:
             if not any(
                 isinstance(c, dict)
                 and c.get("kind") in _TEMPLATE_PARAM_KINDS
@@ -289,6 +338,8 @@ class _Collector:
                 str((pattern.get("type") or {}).get("qualType", ""))
             )
             name += f"({_positional(function_type, levels)})"
+            if signature is not None:
+                name += f" template<{signature}>"
         self.entries.append((template_default_key(family, name), defaults, header))
 
 

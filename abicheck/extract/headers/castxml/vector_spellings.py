@@ -40,8 +40,14 @@ from ....model.fundamental_type import is_fundamental_type_spelling
 from ..clang.ast_inner import ast_inner
 from ..clang.context import C_TYPEOF_DECLARATOR_BASE_KEY
 from ..clang.return_type import C_TYPEOF_RETURN_BASE_KEY
+from ..clang.specialization_arguments import _specialization_spelling
 from ..clang.typedefs import pack_index_alias_target
 from .context import CastxmlParserContext
+from .unary_transforms import (
+    dependent_cv_aliases,
+    dependent_cv_key,
+    recover_dependent_cv,
+)
 
 __all__ = [
     "VECTOR_SPELLINGS_ATTR",
@@ -74,6 +80,7 @@ UNEXPRESSIBLE_TYPE_CLASSES: frozenset[str] = frozenset(
         "TypeOf",
         "TypeOfExpr",
         "VariableArray",
+        "UnaryTransform",
     }
 )
 
@@ -267,6 +274,7 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
     """
     typedefs: dict[str, str] = {}
     keyed: list[tuple[str, str]] = []
+    unary: dict[str, set[str]] = {}
 
     def walk(node: Any, scope: list[str], function: str | None) -> None:
         if isinstance(node, list):
@@ -278,7 +286,14 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
         kind = node.get("kind")
         name = node.get("name") or ""
         inner = ast_inner(node)
+        if kind == "ClassTemplateDecl" and name and function is None:
+            primary = _clang_qualified(scope, name)
+            for alias, line in dependent_cv_aliases(node):
+                keyed.append((dependent_cv_key(primary, alias, line), "remove_cv"))
         if kind in {"TypeAliasDecl", "TypedefDecl"} and name:
+            if function is None and (target := _unary_transform_target(inner)):
+                key = _unary_key(_clang_qualified(scope, name))
+                unary.setdefault(key, set()).add(target)
             if target := pack_index_alias_target(node):
                 keyed.append((f"pack:typedef:{_clang_qualified(scope, name)}", target))
             elif kind == "TypedefDecl":
@@ -319,12 +334,43 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
             walk(inner, scope, fn_key)
             return
         if kind in ("NamespaceDecl", "RecordDecl", "CXXRecordDecl") and name:
+            if node.get("isImplicit"):
+                return
             walk(inner, [*scope, name], None)
+            return
+        if kind in {
+            "ClassTemplateSpecializationDecl",
+            "ClassTemplatePartialSpecializationDecl",
+        }:
+            if spelling := _specialization_spelling(node, name, None):
+                walk(inner, [*scope, spelling], function)
             return
         walk(inner, scope, function)
 
     walk(ast_inner(clang_root), [], None)
-    return dict(keyed)
+    return dict(keyed) | {
+        key: next(iter(values)) for key, values in unary.items() if len(values) == 1
+    }
+
+
+def _unary_transform_target(nodes: list[Any]) -> str | None:
+    if len(nodes) != 1 or not isinstance(node := nodes[0], dict):
+        return None
+    if node.get("kind") != "UnaryTransformType" or node.get("isDependent"):
+        return None
+    parts = ast_inner(node)
+    if len(parts) != 2 or not isinstance(result := parts[1], dict):
+        return None
+    type_obj = result.get("type") or {}
+    target = type_obj.get("desugaredQualType") or type_obj.get("qualType")
+    return target if isinstance(target, str) and target else None
+
+
+def _unary_key(qname: str) -> str:
+    # The two printers place spaces differently around pointers and templates.
+    if '"' not in qname and "'" not in qname:
+        qname = re.sub(r"\s*([<>,*&()])\s*", r"\1", qname)
+    return "unary:typedef:" + qname
 
 
 def _before_parameter_list(qual_type: str) -> str:
@@ -428,6 +474,8 @@ def castxml_declaration_keys(root: Element) -> dict[str, list[str]]:
         node = _unexpressible_under(type_id, index, unexpressible)
         if node is None:
             return
+        if index[node].get("type_class") == "UnaryTransform":
+            return  # needs a qualified alias anchor
         if is_pack_index_node(index[node]):
             if pack_key is None:
                 return
@@ -443,7 +491,12 @@ def castxml_declaration_keys(root: Element) -> dict[str, list[str]]:
             scope = _castxml_scope(el, index)
             name = el.get("name", "")
             qname = f"{scope}::{name}" if scope else name
-            add(el.get("type", ""), f"typedef:{name}", f"pack:typedef:{qname}")
+            type_id = el.get("type", "")
+            target = index.get(type_id)
+            if target is not None and target.get("type_class") == "UnaryTransform":
+                keys.setdefault(type_id, []).append(_unary_key(qname))
+            else:
+                add(type_id, f"typedef:{name}", f"pack:typedef:{qname}")
         elif el.tag == "Field" and el.get("name"):
             scope = _castxml_scope(el, index)
             add(el.get("type", ""), f"field:{scope}::{el.get('name')}")
@@ -482,11 +535,43 @@ def resolve_vector_spellings(
     """
     by_key = clang_vector_spellings(clang_root)
     resolved: dict[str, str] = {}
+    disagreements: set[str] = set()
     for node, candidates in castxml_declaration_keys(root).items():
+        if candidates and candidates[0].startswith("unary:typedef:"):
+            values = {by_key[key] for key in candidates if key in by_key}
+            if len(values) == 1:
+                resolved[node] = next(iter(values))
+            elif values:
+                disagreements.add(node)
+            continue
         for key in candidates:
             if key in by_key:
                 resolved[node] = by_key[key]
                 break
+    index = {el.get("id", ""): el for el in root}
+    dependent: dict[str, set[str]] = {}
+    for alias in root.iter("Typedef"):
+        target_id = alias.get("type", "")
+        target = index.get(target_id)
+        owner = index.get(alias.get("context", ""))
+        if (
+            target_id in resolved
+            or target_id in disagreements
+            or target is None
+            or owner is None
+            or target.get("type_class") != "UnaryTransform"
+            or owner.tag not in {"Class", "Struct"}
+        ):
+            continue
+        if spelling := recover_dependent_cv(
+            alias, owner, _castxml_scope(alias, index), by_key
+        ):
+            dependent.setdefault(target_id, set()).add(spelling)
+    resolved.update(
+        (key, next(iter(values)))
+        for key, values in dependent.items()
+        if len(values) == 1
+    )
     return resolved
 
 

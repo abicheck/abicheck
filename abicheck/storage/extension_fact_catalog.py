@@ -56,6 +56,7 @@ from . import callable_alias_parameters
 from .callback_noexcept_specs import CALLBACK_NOEXCEPT_SPECS, MEMBER_POINTER_SPECS
 from .castxml_source_contracts import CASTXML_SOURCE_CONTRACTS
 from .debug_extension_values import (
+    DWARF_QUALIFIED_MEMBER_TYPES,
     char_encodings as _char_encodings,
     stack_protector_census as _stack_protector_census,
 )
@@ -762,6 +763,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         *(fact for _, fact in RECORD_EXTENSION_FIELDS),
         VARIABLE_EMBEDDED_AGGREGATES,
         LEGACY_BITFIELD_UNITS,
+        DWARF_QUALIFIED_MEMBER_TYPES,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,
         CALLBACK_NOEXCEPT_SPECS,

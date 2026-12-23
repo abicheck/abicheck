@@ -210,8 +210,16 @@ CXX_L2_PR = tuple(
         ("pure_virtual_appended_to_abstract_base", "gcc"),
         ("field_moved_to_new_polymorphic_base", "gcc"),
         ("callback_field_signature_changed", "gcc"),
+        ("typedef_unary_transform_retargeted", "gcc"),
+        ("partial_specialization_member_default_changed", "gcc"),
     )
 ) + (
+    (
+        "callback_field_signature_changed",
+        "cxx_more",
+        "gcc",
+        {"header_backend": "clang"},
+    ),
     (
         "member_virtual_slots_reordered",
         "cxx_linux_map",

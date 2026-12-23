@@ -85,11 +85,17 @@ def test_dwarf_twin_folds_iff_the_ast_finding_states_the_same_transition(
 
 
 @pytest.mark.integration
-def test_function_type_field_transition_is_reported_once(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("backend", "stale_header"), [("castxml", False), ("clang", False), ("clang", True)]
+)
+def test_function_type_field_transition_is_reported_once(
+    tmp_path: Path, backend: str, stale_header: bool
+) -> None:
     compiler = shutil.which("g++")
     if (
         not compiler
         or not shutil.which("castxml")
+        or (backend == "clang" and not shutil.which("clang++"))
         or not sys.platform.startswith("linux")
     ):
         pytest.skip("needs Linux ELF, g++, and CastXML")
@@ -101,15 +107,15 @@ def test_function_type_field_transition_is_reported_once(tmp_path: Path) -> None
         directory.mkdir()
         header = directory / "api.hpp"
         header.write_text(
-            "struct Event {};\n"
-            "template<class Signature> struct Callback { Signature* call; };\n"
-            f"struct Config {{ Callback<{signature}> callback; }};\n"
-            'extern "C" bool present(const Config&);\n',
+            "namespace wraps { template<class Signature> struct Callback { Signature* call; }; }\n"
+            "namespace api { struct Event {};\n"
+            f"struct Config {{ wraps::Callback<{signature}> callback; }}; }}\n"
+            'extern "C" bool present(const api::Config&);\n',
             encoding="utf-8",
         )
         source = directory / "api.cpp"
         source.write_text(
-            '#include "api.hpp"\nextern "C" bool present(const Config& cfg) '
+            '#include "api.hpp"\nextern "C" bool present(const api::Config& cfg) '
             "{ return cfg.callback.call != nullptr; }\n",
             encoding="utf-8",
         )
@@ -131,6 +137,10 @@ def test_function_type_field_transition_is_reported_once(tmp_path: Path) -> None
         inputs.append(library)
         headers.append(header)
 
+    if stale_header:
+        changed = headers[1].read_text(encoding="utf-8")
+        headers[1].write_text(changed.replace("wraps", "other"), encoding="utf-8")
+
     report = tmp_path / "report.json"
     result = subprocess.run(
         [
@@ -145,6 +155,8 @@ def test_function_type_field_transition_is_reported_once(tmp_path: Path) -> None
             f"new={headers[1]}",
             "--depth",
             "headers",
+            "--set",
+            f"compile.frontend={backend}",
             "-o",
             f"json={report}",
         ],
@@ -161,4 +173,7 @@ def test_function_type_field_transition_is_reported_once(tmp_path: Path) -> None
         if "callback" in row["description"]
         and row["kind"] in {"type_field_type_changed", "struct_field_type_changed"}
     ]
-    assert [row["kind"] for row in changes] == ["type_field_type_changed"]
+    expected = {"type_field_type_changed"}
+    if stale_header:
+        expected.add("struct_field_type_changed")
+    assert sorted(row["kind"] for row in changes) == sorted(expected)

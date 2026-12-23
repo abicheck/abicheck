@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from abiforge.model.exact import FindingAssertion, FindingScope
 from abiforge.model.expect import Rule
 from abiforge.model.opkit import (
     _OFFSET,
@@ -263,6 +264,28 @@ _MEMBERS = (
         "a public callback slot changes its function signature; a consumer can "
         "no longer assign a pointer to the old callback type",
         expected=frozenset({"TYPE_FIELD_TYPE_CHANGED"}),
+        rules=(
+            Rule(
+                lambda c: c.evidence == "headers" and c.header_backend == "clang",
+                {
+                    "assertions": (
+                        FindingAssertion(
+                            FindingScope(
+                                frozenset({"STRUCT_FIELD_TYPE_CHANGED"}),
+                                frozenset(
+                                    {
+                                        "callbacks::CallbackRecord::handler",
+                                        "callbacks::CallbackRecord",
+                                    }
+                                ),
+                            ),
+                            (),
+                        ),
+                    )
+                },
+                "Clang and DWARF must report the qualified callback transition once",
+            ),
+        ),
         constructs=("class", "function_pointer"),
         edit_classes=("struct/field_type_changed",),
     ),

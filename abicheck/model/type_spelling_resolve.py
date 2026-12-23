@@ -149,6 +149,12 @@ class TypeResolver:
 
         return _CHAIN.sub(sub, spelling)
 
+    def qualify_in_scope(self, spelling: str, scope: str) -> str:
+        """Expand names using lexical lookup, without unique-leaf fallbacks."""
+        return self._qualify(
+            spelling, [_stem(part) for part in split_components(scope)]
+        )
+
     def resolve(
         self,
         spelling: str,
