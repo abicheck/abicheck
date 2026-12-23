@@ -194,6 +194,9 @@ FAMILIES: dict[str, Family] = {
                 # file as it is now: a rewrite within one process returns what an
                 # uncached scan would (test_file_memo_witness.py).
                 "tests/test_file_memo_witness.py",
+                # Search-root input x kind of root no key may digest: such a
+                # dump runs uncached, so it equals the uncached reference.
+                "tests/test_cache_tree_bounds.py",
             ),
         ),
         Family(
@@ -736,6 +739,7 @@ _F5 = tuple(
         "serialization.whole_document_materialised_to_write_it",
         "cache.hit_identity_follows_the_requested_path",
         "cache.key_identity_must_equal_parse_input_content",
+        "cache.key_input_walk_without_a_bound",
         "cache.roundtrip_must_preserve_what_downstream_scoping_reads",
         "storage.lazy_decode_diverges_from_eager",
         "storage.graph_closure_identity_not_renumbered",

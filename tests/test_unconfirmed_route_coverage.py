@@ -35,9 +35,9 @@ _PKG = Path(__file__).resolve().parent.parent / "abicheck"
 #: type-evidence attach.
 _CONSTRUCTORS = {
     "checker.py": "the pairwise compare itself; attaches the fact",
-    "report/release_document.py": (
-        "bundle findings rebuilt only to fold the disposition audit; "
-        "never rendered as a verdict"
+    "report/release_global_results.py": (
+        "release-level findings already decided by the bundle stage, rebuilt to "
+        "list them per format and fold the audit; no type comparison ran"
     ),
     "workflows/release_support_promise.py": (
         "one support-promise inventory change per entry; its verdict comes "
