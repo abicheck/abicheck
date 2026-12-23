@@ -20,6 +20,18 @@ from .elf_only_demangle import elf_only_demangled_name
 from .header_removal_evidence import HeaderRemovalQualification, header_removal_evidence
 
 
+def _is_emitted_by_consumers(mangled: str, function: Function) -> bool:
+    """Whether no export confirms a member every consumer emits for itself."""
+    if is_binary_exported(function):
+        return False
+    # castxml names no symbol for a constructor or destructor written in the
+    # class; one the library exported would have been matched to its export.
+    return function.is_compiler_generated is True or (
+        function.is_inline is True
+        and (is_synthetic_ctor_key(mangled) or is_synthetic_dtor_key(mangled))
+    )
+
+
 def check_removed_function(
     mangled: str,
     f_old: Function,
@@ -76,21 +88,13 @@ def check_removed_function(
         # (catalog case96_hidden_friend_removed, whose verdict went
         # API_BREAK -> BREAKING).
         removed_kind = ChangeKind.INLINE_FUNCTION_REMOVED
-    elif f_old.is_compiler_generated is True and not is_binary_exported(f_old):
+    elif _is_emitted_by_consumers(mangled, f_old):
         # An implicit special member the compiler synthesized (castxml's
         # `artificial="1"`) and no export table confirms: it is generated
         # inline in every consumer that uses it, so a const member deleting
         # the implicit default constructor/`operator=` is a source break
-        # for C++ consumers, never a missing symbol (catalog case30).
-        removed_kind = ChangeKind.INLINE_FUNCTION_REMOVED
-    elif (
-        f_old.is_inline is True
-        and (is_synthetic_ctor_key(mangled) or is_synthetic_dtor_key(mangled))
-        and not is_binary_exported(f_old)
-    ):
-        # The same for a member written in the class (`V(const V &) = default;`):
-        # castxml names no symbol for it, and one the library exported would
-        # have been matched to its export. Every consumer emits its own copy.
+        # for C++ consumers, never a missing symbol (catalog case30). The
+        # same holds for one written in the class (`V(const V &) = default;`).
         removed_kind = ChangeKind.INLINE_FUNCTION_REMOVED
     else:
         removed_kind = ChangeKind.FUNC_REMOVED

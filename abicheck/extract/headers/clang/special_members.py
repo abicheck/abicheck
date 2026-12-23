@@ -42,14 +42,20 @@ def _operation(member: Mapping[str, Any], record: str) -> str | None:
         return "default"
     if len(required) > 1 or not parameters:
         return None
-    if kind != "CXXConstructorDecl" and member.get("name") != "operator=":
+    constructs = kind == "CXXConstructorDecl"
+    if not constructs and member.get("name") != "operator=":
         return None
-    spelled = str((parameters[0].get("type") or {}).get("qualType") or "")
+    form = _transfer_form(parameters[0], record)
+    return form if constructs or form is None else f"{form}-assign"
+
+
+def _transfer_form(parameter: Mapping[str, Any], record: str) -> str | None:
+    """``copy`` or ``move`` when *parameter* takes the class itself."""
+    spelled = str((parameter.get("type") or {}).get("qualType") or "")
     named = spelled.replace("&", " ").replace("const ", " ").split()
     if not named or named[-1].rsplit("::", 1)[-1] != record:
         return None
-    form = "move" if spelled.endswith("&&") else "copy"
-    return form if kind == "CXXConstructorDecl" else f"{form}-assign"
+    return "move" if spelled.endswith("&&") else "copy"
 
 
 def _implicit_default(

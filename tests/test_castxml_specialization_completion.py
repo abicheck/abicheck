@@ -11,9 +11,9 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from xml.etree.ElementTree import fromstring
 
 import pytest
+from defusedxml.ElementTree import fromstring
 
 from abicheck.errors import SnapshotError
 from abicheck.extract.headers.castxml.specialization_completion import (

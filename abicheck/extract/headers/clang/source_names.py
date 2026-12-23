@@ -61,6 +61,13 @@ _ATTRIBUTES = {
     "ConstAttr": "const",
 }
 
+_NAMESPACES = frozenset({"NamespaceDecl", "NamespaceAliasDecl", "UsingDirectiveDecl"})
+_TEMPLATES = frozenset(
+    {"ClassTemplateDecl", "FunctionTemplateDecl", "TypeAliasTemplateDecl"}
+)
+_PATTERNS = _FUNCTIONS | _RECORDS | {"TypeAliasDecl"}
+_VALUES = frozenset({"FieldDecl", "VarDecl", "EnumConstantDecl"})
+
 
 @dataclass
 class _Class:
@@ -163,69 +170,22 @@ class _Collector:
             return scope, mode, levels
         owner = "::".join(scope)
         qualified = "::".join((*scope, name))
-        if kind == "NamespaceDecl":
-            if not name:
-                return off
-            self._namespaces[str(node.get("id"))] = qualified
-            return (*scope, name), "namespace", levels
-        if kind == "NamespaceAliasDecl":
-            target = node.get("aliasedNamespace") or {}
-            self._add(keys.NAMESPACE_ALIAS + qualified, self._namespace(target), file)
-            return off
-        if kind == "UsingDirectiveDecl":
-            target = self._namespace(node.get("nominatedNamespace") or {})
-            if target and not node.get("isImplicit"):
-                self._add(f"{keys.USING_DIRECTIVE}{owner or '::'} {target}", "", file)
-            return off
+        if kind in _NAMESPACES:
+            return self._namespace_row(node, kind, name, scope, file, levels)
         if kind in _VARIABLE_SPECIALIZATIONS:
             self._variable_specialization(node, children, qualified, file, levels)
             return off
         if kind in {"UsingShadowDecl", "ConstructorUsingShadowDecl"}:
             self._usings.append((owner, node, file, access))
             return off
-        if kind in {
-            "ClassTemplateDecl",
-            "FunctionTemplateDecl",
-            "TypeAliasTemplateDecl",
-        }:
-            inner = (_type_param_names(children), *levels)
-            pattern = next(
-                (
-                    c
-                    for c in children
-                    if isinstance(c, dict)
-                    and c.get("kind") in _FUNCTIONS | _RECORDS | {"TypeAliasDecl"}
-                ),
-                None,
+        if kind in _TEMPLATES:
+            self._template(
+                node, kind, name, children, scope, file, access, mode, levels
             )
-            if pattern is None:
-                return off
-            if kind == "ClassTemplateDecl":
-                self._remember(node, "type", owner, name, "", access)
-                self._record(pattern, qualified, file)
-                self._class_template(
-                    pattern, qualified, scope, name, file, access, inner
-                )
-            elif kind == "FunctionTemplateDecl":
-                self._function(
-                    pattern, scope, file, access, mode, inner, node, template=True
-                )
-            else:
-                self._remember(node, "type", owner, name, "", access)
-                self._alias(pattern, qualified, file, access, inner)
             return off
         if kind in _RECORDS:
-            if not name:
+            if not self._class_declaration(node, name, scope, file, access, levels):
                 return off
-            self._remember(node, "type", owner, name, "", access)
-            if not node.get("completeDefinition") or access != "public":
-                return off
-            self._record(node, qualified, file)
-            if not levels:
-                offered = special_members(node, self._special)
-                self._special[qualified] = offered
-                value = json.dumps(offered, sort_keys=True)
-                self._add(keys.SPECIAL_MEMBERS + qualified, value, file)
             return (*scope, name), "record", levels
         if kind in _FUNCTIONS:
             self._function(node, scope, file, access, mode, levels, node)
@@ -234,15 +194,108 @@ class _Collector:
             self._remember(node, "type", owner, name, "", access)
             if levels and mode == "record":
                 self._alias(node, qualified, file, access, levels)
-        elif kind in {"FieldDecl", "VarDecl"} and name:
+        elif kind in _VALUES and name:
             self._remember(node, "variable", owner, name, "", access)
-            if kind == "VarDecl" and node.get("storageClass") == "extern":
-                self._thread_local(node, children, file)
-            elif kind == "VarDecl" and mode == "namespace" and not levels:
-                self._closure(children, (*scope, name), file)
-        elif kind == "EnumConstantDecl":
-            self._remember(node, "variable", owner, name, "", access)
+            if kind == "VarDecl":
+                self._variable(node, children, (*scope, name), file, mode, levels)
         return off
+
+    def _variable(
+        self,
+        node: dict[str, Any],
+        children: list[Any],
+        path: tuple[str, ...],
+        file: str,
+        mode: str,
+        levels: tuple[tuple[str, ...], ...],
+    ) -> None:
+        if node.get("storageClass") == "extern":
+            self._thread_local(node, children, file)
+        elif mode == "namespace" and not levels:
+            self._closure(children, path, file)
+
+    def _namespace_row(
+        self,
+        node: dict[str, Any],
+        kind: str,
+        name: str,
+        scope: tuple[str, ...],
+        file: str,
+        levels: tuple[tuple[str, ...], ...],
+    ) -> tuple[tuple[str, ...], str, tuple[tuple[str, ...], ...]]:
+        """A namespace, an alias of one, or a using-directive."""
+        qualified = "::".join((*scope, name))
+        if kind == "NamespaceDecl":
+            if not name:
+                return scope, "off", levels
+            self._namespaces[str(node.get("id"))] = qualified
+            return (*scope, name), "namespace", levels
+        if kind == "NamespaceAliasDecl":
+            target = self._namespace(node.get("aliasedNamespace") or {})
+            self._add(keys.NAMESPACE_ALIAS + qualified, target, file)
+        else:
+            target = self._namespace(node.get("nominatedNamespace") or {})
+            if target and not node.get("isImplicit"):
+                owner = "::".join(scope) or "::"
+                self._add(f"{keys.USING_DIRECTIVE}{owner} {target}", "", file)
+        return scope, "off", levels
+
+    def _template(
+        self,
+        node: dict[str, Any],
+        kind: str,
+        name: str,
+        children: list[Any],
+        scope: tuple[str, ...],
+        file: str,
+        access: str,
+        mode: str,
+        levels: tuple[tuple[str, ...], ...],
+    ) -> None:
+        """A class, function or alias template's written pattern."""
+        inner = (_type_param_names(children), *levels)
+        pattern = next(
+            (c for c in children if isinstance(c, dict) and c.get("kind") in _PATTERNS),
+            None,
+        )
+        if pattern is None:
+            return
+        if kind == "FunctionTemplateDecl":
+            self._function(
+                pattern, scope, file, access, mode, inner, node, template=True
+            )
+            return
+        qualified = "::".join((*scope, name))
+        self._remember(node, "type", "::".join(scope), name, "", access)
+        if kind == "ClassTemplateDecl":
+            self._record(pattern, qualified, file)
+            self._class_template(pattern, qualified, scope, name, file, access, inner)
+        else:
+            self._alias(pattern, qualified, file, access, inner)
+
+    def _class_declaration(
+        self,
+        node: dict[str, Any],
+        name: str,
+        scope: tuple[str, ...],
+        file: str,
+        access: str,
+        levels: tuple[tuple[str, ...], ...],
+    ) -> bool:
+        """Record a class; whether its members are walked."""
+        if not name:
+            return False
+        self._remember(node, "type", "::".join(scope), name, "", access)
+        if not node.get("completeDefinition") or access != "public":
+            return False
+        qualified = "::".join((*scope, name))
+        self._record(node, qualified, file)
+        if not levels:
+            offered = special_members(node, self._special)
+            self._special[qualified] = offered
+            value = json.dumps(offered, sort_keys=True)
+            self._add(keys.SPECIAL_MEMBERS + qualified, value, file)
+        return True
 
     def _namespace(self, reference: dict[str, Any]) -> str:
         return self._namespaces.get(
