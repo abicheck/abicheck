@@ -1,18 +1,3 @@
 {
-  "zero_source_kinds": [
-    "anon_field_changed",
-    "build_context_changed",
-    "build_option_reaches_public_symbol",
-    "bundle_duplicate_provider",
-    "bundle_manifest_entry_unsatisfied",
-    "common_symbol_risk",
-    "declaration_identity_unchanged",
-    "generated_file_dependency_unstable",
-    "generated_header_reaches_public_api",
-    "header_parse_context_drift",
-    "identity_collision_detected",
-    "include_graph_public_header_drift",
-    "layout_unverifiable",
-    "public_dependency_role_unknown"
-  ]
+  "zero_source_kinds": []
 }

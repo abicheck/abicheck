@@ -25,25 +25,16 @@ comparison reports only what the release adds, an audit reports what is there.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .no_baseline_set import SetBundleAudit
+
 if TYPE_CHECKING:
     from ..bundle_manifest import InstantiationManifest
-    from ..model.change import Change
     from .no_baseline_set import NoBaselineSetPlan, NoBaselineSetResult
 
-__all__ = ["SetBundleAudit", "audit_set_bundle", "resolve_set_manifest"]
-
-
-@dataclass(frozen=True)
-class SetBundleAudit:
-    """The findings between the members of one audited set."""
-
-    findings: tuple[Change, ...] = ()
-    #: Manifest promises that could not be checked, and why.
-    notes: tuple[str, ...] = ()
+__all__ = ["audit_set_bundle", "resolve_set_manifest"]
 
 
 def resolve_set_manifest(

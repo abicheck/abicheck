@@ -583,7 +583,9 @@ def test_two_types_sharing_a_name_keep_their_identity_between_checkouts(
             (tools / tool).symlink_to(found)
     monkeypatch.setenv("PATH", str(tools))
     pair = Pair(_cxx(header, _F), more, args=_HEADER)
-    check(compare_pair(pair, tmp_path), ("declaration_identity_unchanged",))
+    report = compare_pair(pair, tmp_path)
+    check(report, ())
+    assert "declaration_identity_unchanged" in {c["kind"] for c in report["changes"]}
 
 
 @pytest.mark.parametrize("target", ["*P", "P", "**P", "P[2]"])

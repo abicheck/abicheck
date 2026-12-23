@@ -19,7 +19,7 @@ The Itanium ABI-tag set on a symbol changed (e.g. it gained or lost `[abi:cxx11]
 
 ### anon_field_changed
 
-A member of an anonymous struct or union changed type or was removed. Named members reached through it may have moved, so already-built consumers can read or write the wrong bytes. If a named member is gone, source that uses it no longer compiles either.
+A member moved into a different anonymous struct or union, the anonymous struct became a union or the reverse, or an anonymous member was removed. Named members reached through it may have moved, so already-built consumers can read or write the wrong bytes. If a named member is gone, source that uses it no longer compiles either.
 
 - **Maintainer:** Keep the released layout: use reserved fields, a pimpl or a new versioned type for the new data, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
@@ -3552,9 +3552,9 @@ The DLL gained exploit-mitigation bits in DllCharacteristics. A hardening improv
 
 ### public_dependency_role_unknown
 
-One side's L5 source graph records a public entry's dependency without the role it plays (a graph stored by an abicheck version that did not stamp edge roles), so whether that dependency changed role (parameter, return, field, base, ...) cannot be confirmed or ruled out. A coverage note, not a change: re-collect the older graph with the current abicheck to compare roles.
+The two L5 source graphs do not both establish the role of a public entry's dependency, so whether that role (parameter, return, field, base, ...) changed cannot be confirmed or ruled out. One side could not read all of its sources, or its graph records no roles. A coverage note, not a change: fix that side's source collection and run the comparison again.
 
-- **Maintainer:** Capture the older side again with this version, so dependency roles can be compared.
+- **Maintainer:** Fix the side whose sources were not all read, or capture it again with this version, so dependency roles can be compared.
 - **Evidence needed:** L5, + source graph (decl-dependency / call edges)
 
 ### public_surface_grew

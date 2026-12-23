@@ -69,8 +69,8 @@ from .no_baseline_compare import (
 )
 
 if TYPE_CHECKING:
+    from ..model.change import Change
     from ..model.release_selection import ReleaseSelection
-    from .no_baseline_set_bundle import SetBundleAudit
     from .release_inputs import ReleaseSide
 
 __all__ = [
@@ -333,6 +333,15 @@ class MemberAudit:
     result: NoBaselineCompareResult | None = None
     reason: str = ""
     error_type: str = ""
+
+
+@dataclass(frozen=True)
+class SetBundleAudit:
+    """The findings between the members of one audited set."""
+
+    findings: tuple[Change, ...] = ()
+    #: Manifest promises that could not be checked, and why.
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
