@@ -100,10 +100,18 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
             # report; the release route refuses the key).
             "tests/test_family_f2_route_parity.py",
             "tests/test_compare_settings_cli_translation.py",
+            # The one-build audit: `scope.*` ownership keys applied by `dump`
+            # and two-sided `compare`, dropped by `compare --no-baseline`.
+            "tests/test_no_baseline_ownership.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={
-            "key": ("consumers.required_symbols",),
+            "key": (
+                "consumers.required_symbols",
+                "scope.dependencies",
+                "scope.private_headers",
+                "scope.public_header_dirs",
+            ),
             "refusal": (
                 "missing-file",
                 "directory",
