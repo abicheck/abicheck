@@ -11,7 +11,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
 from ..model.snapshot import AbiSnapshot
 from ..model.surface_facts import is_binary_exported, is_header_declared
-from .call_axis_shadow import call_axis_shadow
+from .call_axis_shadow import SIGNATURE_KINDS, call_axis_shadow
 from .call_interface import AxisStatus
 
 
@@ -21,9 +21,9 @@ def _linux_lp64(snapshot: AbiSnapshot) -> bool:
     return (
         snapshot.from_headers
         and isinstance(triple, str)
-        and header_default_callback_abi(snapshot) == "sysv_abi"
         and target.get("target_pointer_width") == "64"
         and target.get("target_endianness") == "little"
+        and header_default_callback_abi(snapshot) == "sysv_abi"
     )
 
 
@@ -94,16 +94,20 @@ def record_preserved_calls(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> None:
     """Record the proof before suppression. Never read a serialized report."""
+    if not any(change.kind in SIGNATURE_KINDS for change in changes):
+        return
     if not all(_linux_lp64(s) for s in (old, new)):
         return
-    records = call_axis_shadow(old, new, changes)
+    records = [
+        record
+        for record in call_axis_shadow(old, new, changes)
+        if record.axis.status is AxisStatus.PRESERVED and len(record.kinds) == 1
+    ]
     if not records:
         return
     counts = [Counter(f.mangled for f in s.declarations.functions) for s in (old, new)]
     proven: dict[str, ChangeKind] = {}
     for record in records:
-        if record.axis.status is not AxisStatus.PRESERVED or len(record.kinds) != 1:
-            continue
         symbol = record.symbol
         if any(c[symbol] != 1 for c in counts) or not all(
             _observed(s, symbol) for s in (old, new)
