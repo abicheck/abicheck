@@ -471,6 +471,29 @@ _LINKAGE = (
         edit_classes=("inheritance/base_layout_changed",),
     ),
     _op(
+        "field_moved_to_new_polymorphic_base",
+        ("x.config",),
+        _replace(
+            "x.config",
+            "struct RecordConfig { unsigned inherited; unsigned local; };",
+            "struct RecordBase { virtual ~RecordBase(); unsigned inherited; };\n"
+            "struct RecordConfig : RecordBase { unsigned local; };",
+            source=(
+                "unsigned config_local_offset()",
+                "RecordBase::~RecordBase() {}\nunsigned config_local_offset()",
+            ),
+        ),
+        "public inherited remains source-accessible while the base vptr moves "
+        "the client-visible local member",
+        expected=frozenset({"TYPE_BASE_CHANGED", "VPTR_INTRODUCED"}),
+        any_of=(_OFFSET, _SIZE),
+        constructs=("class", "class_virtual", "inheritance"),
+        edit_classes=(
+            "inheritance/base_add_nonvirtual",
+            "class_virtual/became_polymorphic",
+        ),
+    ),
+    _op(
         "vptr_introduced",
         ("x.plain",),
         _replace(

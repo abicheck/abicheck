@@ -977,6 +977,13 @@ _XCXX_ROLES: dict[str, RoleText] = {
         "struct Plain { int a; int get(); };",
         "int Plain::get() { return a + 1; }",
     ),
+    "x.config": (
+        "struct RecordConfig { unsigned inherited; unsigned local; };\n"
+        "unsigned config_local_offset();",
+        "#include <cstdint>\nunsigned config_local_offset() { RecordConfig v{}; "
+        "return reinterpret_cast<std::uintptr_t>(&v.local) - "
+        "reinterpret_cast<std::uintptr_t>(&v); }",
+    ),
     "x.over": ("int pick(int a);", "int pick(int a) { return a; }"),
     "x.callback": (
         "int set_callback(std::function<int()>&& callback);",
@@ -1349,6 +1356,7 @@ XCXX_SEED = Seed(
         "@@x.vbase@@",
         "@@x.multi@@",
         "@@x.plain@@",
+        "@@x.config@@",
         "@@x.over@@",
         "@@x.callback@@",
         "@@x.tone@@",
@@ -1384,6 +1392,7 @@ XCXX_SEED = Seed(
         "@@x.vbase@@",
         "@@x.multi@@",
         "@@x.plain@@",
+        "@@x.config@@",
         "@@x.over@@",
         "@@x.callback@@",
         "@@x.tone@@",

@@ -47,9 +47,9 @@ from typing import TYPE_CHECKING
 from ..detector_registry import registry
 from ..diff_cxx_rules import itanium_qualified_name
 from ..diff_helpers import make_change
+from ..model.availability import FactStatus
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.execution_cache import memoized
-from ..model.fact import FactStatus
 from ..model.snapshot_reliability import both_header_aware
 from ..model.synthetic_key import synthetic_ctor_owner
 from ..name_classification import canonicalize_type_name

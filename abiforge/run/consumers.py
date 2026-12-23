@@ -143,12 +143,18 @@ int main() {
 }
 """
 
-_MORE_HIER = r"""#include <cstdio>
+_MORE_HIER = r"""#include <cstdint>
+#include <cstdio>
 #include "edit_seed.h"
 struct ConsumerDerived : VAbs { int f() override { return 9; } };
 int main() {
   ConsumerDerived implementer;
   std::printf("abstract-base=%d\n", implementer.f());
+  RecordConfig config{};
+  config.inherited = 31;
+  const auto local_offset = reinterpret_cast<std::uintptr_t>(&config.local)
+                          - reinterpret_cast<std::uintptr_t>(&config);
+  std::printf("config=%u,%d\n", config.inherited, local_offset == config_local_offset());
   Derived d;
   Base b;
   Base* pb = &d;
