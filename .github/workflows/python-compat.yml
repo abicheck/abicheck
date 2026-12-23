@@ -191,7 +191,7 @@ jobs:
           timeout --signal=ABRT --kill-after=60 30m \
             python -m pytest tests/ -q --tb=short -r fE -n auto --dist worksteal \
             -m "not integration and not libabigail and not abicc and not slow and not repo_scan" \
-            "${skip[@]}" \
+            ${skip[@]+"${skip[@]}"} \
             --collect-partition="$PARTITION" --shard-weights=tests/shard_weights.json \
             -o timeout_method=thread -o faulthandler_timeout=540 \
             --durations=25 --durations-min=1 \

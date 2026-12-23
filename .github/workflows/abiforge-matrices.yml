@@ -97,7 +97,7 @@ jobs:
             base=(--base "$PR_BASE")
             [ "$FULL" = true ] || base+=(--changed-tests-only)
           fi
-          matrix="$(python3 -m tests.plan_abiforge_matrices "${base[@]}")"
+          matrix="$(python3 -m tests.plan_abiforge_matrices ${base[@]+"${base[@]}"})"
           {
             echo "matrix=$matrix"
             echo "has-tests=$(jq -r '.include | length > 0' <<< "$matrix")"

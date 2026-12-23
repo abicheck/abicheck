@@ -16,13 +16,14 @@
 from __future__ import annotations
 
 import argparse
-import shutil
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from _validate_examples_cli import parse_slice
+from _workflow_exec import bash_executable, require_bash
+from _workflow_files import read_repo_text
 
 from formal.tla.trace_corpus import sparse
 
@@ -56,13 +57,13 @@ def test_sparse_traces_keep_every_operator_and_seed() -> None:
     assert all(cell in cells for cell in chosen)
 
 
-@pytest.mark.skipif(not shutil.which("bash"), reason="needs bash")
 @pytest.mark.parametrize(
     "codes", [(0,), (0, 0, 0, 0, 0), (3,), (0, 3, 0), (3, 0, 0, 0, 0), (1, 2, 3)]
 )
 def test_parallel_witnesses_report_every_failure(
     tmp_path: Path, codes: tuple[int, ...]
 ) -> None:
+    require_bash()
     script = [
         "set -euo pipefail",
         # Two slots, whatever this machine has.
@@ -76,7 +77,14 @@ def test_parallel_witnesses_report_every_failure(
         "echo done",
     ]
     run = subprocess.run(
-        ["bash", "-c", "\n".join(script), "-", str(REPO_ROOT), str(tmp_path)],
+        [
+            bash_executable(),
+            "-c",
+            "\n".join(script),
+            "-",
+            str(REPO_ROOT),
+            str(tmp_path),
+        ],
         text=True,
         capture_output=True,
     )
@@ -92,7 +100,7 @@ def test_parallel_witnesses_report_every_failure(
 def test_every_step_that_starts_parallel_witnesses_waits_for_them() -> None:
     import _yaml_fast
 
-    text = (REPO_ROOT / ".github/workflows/formal-lean.yml").read_text("utf-8")
+    text = read_repo_text(REPO_ROOT / ".github/workflows/formal-lean.yml")
     steps = [
         step["run"]
         for job in _yaml_fast.safe_load(text)["jobs"].values()
