@@ -161,7 +161,10 @@ class NinjaAdapter:
         source = str(raw.get("file", ""))
         if not source:
             return None
-        argv = _argv_of(raw)
+        try:
+            argv = _argv_of(raw)
+        except ValueError:  # unbalanced quotes: a custom command, not a compile
+            return None
         # D5: -t compdb with no rule args dumps every build statement; keep only
         # entries that look like compiler invocations (have a recognized source).
         if not detect_language(source):
