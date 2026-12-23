@@ -17,7 +17,7 @@ SOURCE_EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "class whose constructor one unit defines read as an "
             "odr_type_variant."
         ),
-        fixed_by=(2400,),
+        fixed_by=(2405,),
         seed_tests=("tests/test_record_fingerprint_per_tu.py",),
         axes={
             "frontend": ("clang",),
@@ -44,7 +44,7 @@ SOURCE_EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "input the key did not see. Instance: --sysroot / hashed /proc and "
             "hung."
         ),
-        fixed_by=(2400,),
+        fixed_by=(2405,),
         seed_tests=("tests/test_cache_tree_bounds.py",),
         axes={
             "input": ("sysroot", "-isysroot", "-I", "CPATH"),
