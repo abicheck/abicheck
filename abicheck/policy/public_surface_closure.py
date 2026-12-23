@@ -741,12 +741,9 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
         ),
     )
 
-    # Provenance is available iff some declaration was classified to a real
-    # origin (only happens when the snapshot was dumped with a public-header
-    # set). Used by the classifier to emit the ``no-provenance`` ledger reason.
-    # CastXML can omit every uninstantiated public declaration in a
-    # template-only header. A reached linkage name or family still proves
-    # that the body collector found a public root in the selected scope.
+    # CastXML can omit all uninstantiated declarations in a template-only
+    # header. Joined reachability can still prove a public root. Together
+    # with declaration origins, it supplies the scoping provenance.
     inline_reach = snap.cxx_inline_reach
     has_inline_roots = bool(
         inline_reach and (inline_reach.reached or inline_reach.symbols)
@@ -757,9 +754,7 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
 
     _seed_undeclared_exports(snap, surface, refs.ids)
 
-    # Scoping only makes sense when we actually have header-derived public
-    # visibility -- see ``surface.py``'s original docstring (preserved in
-    # this migration's git history) for the full ELF-only-mode rationale.
+    # ELF-only scans have no header contract to scope.
     surface.resolvable = (
         has_public or bool(reexported) or has_inline_roots
     ) and not snap.elf_only_mode
@@ -801,8 +796,3 @@ def resolve_admitted_template_exports(snapshot: AbiSnapshot) -> dict[str, str]:
     return admitted_template_exports(
         snapshot, _resolve_public_surface_from_snapshot(snapshot)
     )
-
-
-# ``type_reachability.directly_referenced_stdlib_types()`` is deliberately not
-# migrated here: it would add a ``policy -> extract`` edge through
-# ``diff_cxx_rules.py``/``type_reachability_spelling.py``. A named follow-up.
