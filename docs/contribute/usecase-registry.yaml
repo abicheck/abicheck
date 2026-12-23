@@ -206,14 +206,15 @@ use_cases:
       headline "C-ABI-identical yet Python-API-broken" scenario is proven by
       tests/test_python_api.py::test_break_invisible_to_c_abi_is_caught. The
       recovered surface also acts as a public-contract oracle
-      (post_processing.DemoteOffPythonSurface): native C/C++ API-content findings
+      (policy.finding_disposition.python_surface.DemoteOffPythonSurface):
+      native C/C++ API-content findings
       on an extension's internal symbols/types are demoted off-surface (an
       extension exports only PyInit_), while python_api_* and the native
       load-contract findings stay authoritative — measured as a first-class
       evidence layer by a python-api axis in the FP-rate gate and an L2-only
       signal in the per-tier accuracy gate.
     evidence:
-      modules: [abicheck/python_api.py, abicheck/diff_python_api.py, abicheck/post_processing.py]
+      modules: [abicheck/python_api.py, abicheck/diff_python_api.py, abicheck/policy/finding_disposition/python_surface.py]
       tests: [tests/test_python_api.py, tests/test_fp_rate_gate.py, tests/test_tier_accuracy_gate.py]
       docs: [docs/use/python-extensions.md]
 
