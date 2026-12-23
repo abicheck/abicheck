@@ -49,7 +49,6 @@ if TYPE_CHECKING:
     from ..policy.severity import SeverityConfig
     from .envelope import ReportEnvelope
 from ..checker import Change, DiffResult
-from ..policy.acknowledgment_breaks import is_accepted_break
 from ..root_cause_evidence import (
     root_cause_group_evidence,
     scoped_only_evidence_lookup,
@@ -70,7 +69,12 @@ from .finding_evolution_section import (
 from .outcome_summary import (
     project_outcome,
 )
-from .policy_facts import policy_facts_for, stat_facts_for, summary_for
+from .policy_facts import (
+    is_accepted_break,
+    policy_facts_for,
+    stat_facts_for,
+    summary_for,
+)
 from .render_json import render_json
 from .root_cause_lookup import (
     root_cause_lookup_for_changes,

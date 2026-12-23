@@ -416,10 +416,10 @@
       "abicheck/buildsource/source_extractors/base.py": "6e58567edf53d8883f749828e0ab12be61ed2a3a18369023e6e5ba38d5e3c1ce",
       "abicheck/buildsource/source_extractors/castxml.py": "b883afc809b89250759af25d8b2813d176047df3c4f2b27d519dfdbfc3bd054c",
       "abicheck/buildsource/source_extractors/castxml_evidence.py": "ce69b014d43f98e1b0229a892ed12dad2acfc583e3ddedf23df1f8e87b13932f",
-      "abicheck/buildsource/source_extractors/clang.py": "5035d215cae9c785fa321335ea5d7ed476337ad47da9c81998f135d8486feb03",
+      "abicheck/buildsource/source_extractors/clang.py": "cdb57bc1effde53b857a587adad82966a673f11d0730b0ab9d1927e28cbbd7fd",
       "abicheck/buildsource/source_extractors/clang_command.py": "c53cece0c81502a583a704c4fa080d3b736bd89f1bb8ded576fdb40508cff466",
       "abicheck/buildsource/source_extractors/clang_dump_errors.py": "ddb47a07d6258b83da0986248ece68fc6e737eb25dc7d90a141d4e1833dc1dd7",
-      "abicheck/buildsource/source_extractors/clang_fingerprint_norm.py": "86a2ac4c3e3f376de82dfec7d0b279d577fe0f9ff3106874ad30254d43023994",
+      "abicheck/buildsource/source_extractors/clang_fingerprint_norm.py": "2243d4679d52ba5593321abfebb9b9971e4393dc4c3c4fa5be405322a0b60c6a",
       "abicheck/buildsource/source_extractors/clang_inline_asm.py": "ec530d3c83e98da282689c7e41f433c6a513b4c8647f9de66791038c321343d9",
       "abicheck/buildsource/source_extractors/clang_labels.py": "4a29468388b82a2d6816c501de674720e4771b3eb3f9efa442829add7f5976fd",
       "abicheck/buildsource/source_extractors/clang_lambda_scope.py": "9a3adf6cf377e3018c2af2eaa1acf5bc1bbc7cce7f1f2bbb1dc98fe66b3be36d",
@@ -453,9 +453,9 @@
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "494cc07899017df9cf2c742efeffeac75d1683f46d920a326de9e86bdfb061c6",
+    "fingerprint": "ad50de36305715e8e530b07ea4c42280fa603bdc6abd464f676415eed0f9b5fc",
     "generation": 26,
     "pending_release": true,
-    "reason": "CastXML C source replay now records public macros and file dependencies from its own preprocessor when XML lacks a macro inventory."
+    "reason": "A class fingerprint hashes the class as written: members the compiler adds because one translation unit uses the class no longer enter it. CastXML C source replay records public macros and file dependencies from its own preprocessor when XML lacks a macro inventory."
   }
 }
