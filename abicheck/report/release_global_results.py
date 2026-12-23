@@ -28,13 +28,15 @@ renderer resolves the same severity the exit did.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from ..checker_types import DiffResult
 
 if TYPE_CHECKING:
     from ..bundle_models import BundleDiffResult
-    from .release_document import ReleaseEvaluation
+    from ..model.change import Change
+    from .release_public_surface_section import ReleasePublicSurfaceTerms
 
 __all__ = [
     "BUNDLE_RESULT_NAME",
@@ -62,35 +64,40 @@ def bundle_as_diff_result(bundle_result: BundleDiffResult) -> DiffResult:
     )
 
 
-def _public_surface_as_diff_result(ev: ReleaseEvaluation) -> DiffResult | None:
-    """The release-level ``public_not_exported`` findings. A stored
-    comparison does not score them (its document states the reconciliation
-    without gating on it), so it contributes none here."""
-    findings = ev.public_surface.findings if ev.public_surface is not None else ()
-    if not findings:
-        return None
-    # The bundle stage scores under the release's own policy pair, the one the
-    # release verdict applied to these findings too.
-    bundle = ev.bundle_result
+def _public_surface_as_diff_result(
+    findings: Sequence[Change], bundle_result: BundleDiffResult | None
+) -> DiffResult:
+    """The release-level ``public_not_exported`` findings, under the bundle
+    stage's policy pair: the one the release verdict scored them with too."""
     result = DiffResult(
         old_version="",
         new_version="",
         library=PUBLIC_SURFACE_RESULT_NAME,
         changes=list(findings),
     )
-    if bundle is not None:
-        result.policy, result.policy_file = bundle.policy, bundle.policy_file
+    if bundle_result is not None:
+        result.policy = bundle_result.policy
+        result.policy_file = bundle_result.policy_file
     return result
 
 
-def release_global_results(ev: ReleaseEvaluation) -> list[DiffResult]:
-    """Every release-global finding source of *ev* that has findings."""
+def release_global_results(
+    *,
+    matrix_result: DiffResult | None,
+    bundle_result: BundleDiffResult | None,
+    public_surface: ReleasePublicSurfaceTerms | None,
+) -> list[DiffResult]:
+    """Every release-global finding source that has findings.
+
+    A stored comparison passes no *public_surface* terms: its document states
+    the reconciliation without gating on it."""
     results: list[DiffResult] = []
-    if ev.matrix_result is not None:
-        results.append(ev.matrix_result)
-    if ev.bundle_result is not None and ev.bundle_result.bundle_findings:
-        results.append(bundle_as_diff_result(ev.bundle_result))
-    surface = _public_surface_as_diff_result(ev)
-    if surface is not None:
-        results.append(surface)
+    if matrix_result is not None:
+        results.append(matrix_result)
+    if bundle_result is not None and bundle_result.bundle_findings:
+        results.append(bundle_as_diff_result(bundle_result))
+    if public_surface is not None and public_surface.findings:
+        results.append(
+            _public_surface_as_diff_result(public_surface.findings, bundle_result)
+        )
     return results
