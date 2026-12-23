@@ -712,7 +712,8 @@ def resolve_compare_collect_mode(
         except ValueError:
             raise CompareSettingsError(
                 f"sources.method in .abicheck.yml is invalid: "
-                f"{source_method!r} (expected s0..s6 or auto)."
+                f"{source_method!r} (expected s0..s6; to have the depth "
+                "chosen for you, drop the key or pass --depth)."
             ) from None
         return mode, f"sources.method={source_method} (.abicheck.yml)"
     if old_sources is not None or new_sources is not None:

@@ -63,7 +63,7 @@ RELEASE_TOPOLOGY_OVERRIDE_PATHS: frozenset[str] = frozenset(
 #: required-symbol contract. Every other key (build.*, sources.*,
 #: ...) is refused with a usage error, because its loader does not yet take the
 #: override.
-_COMPARE_APPLIED_PATHS: frozenset[str] = (
+COMPARE_APPLIED_PATHS: frozenset[str] = (
     frozenset({path for path, _field, _attr in TYPED_OVERRIDE_CHANNELS})
     | CLI_ONLY_OVERRIDE_PATHS
     | COMPILE_CONTEXT_OVERRIDE_PATHS
@@ -97,6 +97,7 @@ _RELEASE_APPLIED_PATHS: frozenset[str] = frozenset(
 )
 
 __all__ = [
+    "COMPARE_APPLIED_PATHS",
     "config_set_option",
     "config_set_option_for",
     "parse_set_assignments",
@@ -120,7 +121,7 @@ def reject_unforwarded_release_overrides(overrides: dict[str, object]) -> None:
 
 def parse_set_assignments(
     values: tuple[str, ...],
-    applied_paths: frozenset[str] = _COMPARE_APPLIED_PATHS,
+    applied_paths: frozenset[str] = COMPARE_APPLIED_PATHS,
     *,
     command: str = "compare",
 ) -> dict[str, object]:
@@ -196,7 +197,7 @@ def config_set_option_for(
     )
 
 
-#: ``compare --set``: the keys ``compare`` applies (see ``_COMPARE_APPLIED_PATHS``).
+#: ``compare --set``: the keys ``compare`` applies (see ``COMPARE_APPLIED_PATHS``).
 config_set_option: Callable[[Any], Any] = config_set_option_for(
-    _COMPARE_APPLIED_PATHS, "compare"
+    COMPARE_APPLIED_PATHS, "compare"
 )
