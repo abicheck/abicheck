@@ -304,13 +304,13 @@ class _Dictionary:
         return name or "<anon>"
 
     def _array_name(self, entry: _Entry) -> str:
-        dimensions = ""
+        dimensions: list[str] = []
         while True:
             element, _index, count = self._unpack("3I", entry.extra, 0)
-            dimensions += f"[{count}]" if count else "[]"
+            dimensions.append(f"[{count}]" if count else "[]")
             owner, inner = self._entry(element)
             if inner.kind != _K_ARRAY or owner is not self:
-                return f"{self._type_name(element)}{dimensions}"
+                return self._type_name(element) + "".join(dimensions)
             entry = inner
 
     def _prototype(self, entry: _Entry) -> tuple[str, str]:
