@@ -15,8 +15,11 @@ from xml.etree.ElementTree import Element
 from ...extract.headers.castxml.context import CastxmlParserContext
 from ...extract.headers.castxml.location import qualified_name, source_location
 from ...model.graph_vocabulary import CALL_KIND_FUNCTION_POINTER
-from ..source_abi import SourceEntity
-from .clang_macros import macro_entities
+from ..source_abi import SourceAbiTu, SourceEntity, coverage_state_for_family
+from ._argv import resolve_read_files, unredact_home
+from ._deadline_bound import run_bounded_for_extraction
+from .base import SourceExtractionError
+from .clang_macros import macro_entities, macros_from_preprocessor
 
 SOURCE_CONTRACTS = "--castxml-source-contracts=1"
 HEADER_GRAPH = "--castxml-header-graph=1"
@@ -54,6 +57,50 @@ def macro_inventory(
             body = f"({','.join(params)}) {body}".rstrip()
         definitions[name] = body, form, file
     return macro_entities(definitions, public_roots)
+
+
+def collect_c_macros(
+    tu: SourceAbiTu,
+    cmd: list[str],
+    public_roots: list[str],
+    directory: str,
+    timeout: float,
+) -> None:
+    """Replay C definitions with CastXML's own preprocessor (ADR-030 D6)."""
+    try:
+        result = run_bounded_for_extraction(
+            [unredact_home(token) for token in cmd],
+            timeout=timeout,
+            tool_label="castxml",
+            unit_label=tu.source,
+            capture_output=True,
+            text=True,
+            cwd=directory or None,
+        )
+        if result.returncode:
+            raise SourceExtractionError(
+                f"preprocessor exited {result.returncode}: {result.stderr[:300]}"
+            )
+        macros, files = macros_from_preprocessor(
+            result.stdout, public_roots, directory=directory
+        )
+        if not files:
+            raise SourceExtractionError("preprocessor emitted no file markers")
+    except (SourceExtractionError, OSError, UnicodeError) as exc:
+        # Discard partial definitions. A failed replay cannot establish
+        # that a public macro disappeared.
+        tu.diagnostics.append(f"castxml macro pass failed: {exc}")
+        tu.coverage["macros"] = coverage_state_for_family(
+            entities_present=False, family_diagnostics_seen=True
+        )
+        return
+    tu.macros = macros
+    tu.read_files = sorted(
+        set(tu.read_files) | set(resolve_read_files(set(files), directory))
+    )
+    tu.coverage["macros"] = coverage_state_for_family(
+        entities_present=bool(macros), family_diagnostics_seen=False
+    )
 
 
 def source_edges(root: Element, unit_id: str, directory: str) -> list[dict[str, Any]]:

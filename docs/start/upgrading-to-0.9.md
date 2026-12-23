@@ -39,6 +39,14 @@ with only a declaration can also qualify the reported assurance. See
 - For two deployment directories, repeat `--used-by` to inspect more than one
   unchanged ELF client. The release report records the modeled bindings for
   each client. See [Check an old ELF client](../use/multi-binary.md#check-an-old-elf-client-in-both-release-directories).
+- Explicit CastXML source replay now collects public C macros using its
+  own preprocessor if the XML producer lacks native macro support. Re-dump
+  both sides to compare the same extraction recipe. The C replay cache
+  version changes. A failed pass cannot establish macro removal.
+- When both ELF libraries expose the same public C variadic function,
+  `analysis_assurance.notes` explains the limits of the ellipsis. Test
+  old callers for each format or selector. This note alone changes
+  neither the verdict nor the exit code.
 - On Linux x86-64, some C signature edits now return `API_BREAK` (exit 2)
   when headers and the SysV model establish that the original binary
   call still works. Previously they returned `BREAKING` (exit 4).

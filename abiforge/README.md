@@ -2673,6 +2673,26 @@ python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-compact.json --re
 python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-artifacts.json --reference /tmp/clang-bitfields-full.json --artifacts
 ```
 
+### C evidence profiles on Linux x86-64
+
+Run seven pairs per frontend in a fresh directory. GCC builds the C17
+providers and the frozen clients. GNU binutils, Clang and CastXML are
+required to reproduce both runs.
+
+```sh
+python -m abiforge.run.c_contract_evidence /tmp/c-evidence-clang --backend clang
+python -m abiforge.run.c_contract_evidence /tmp/c-evidence-castxml --backend castxml
+```
+
+Each run writes a checked `summary.json`. Keep these observations separate
+from the main L2 denominator because they deliberately vary the inputs.
+
+| Change | Independent observation | Expected comparison |
+| --- | --- | --- |
+| Pointer to a record with packing 1, 2 or 4 | Measure layout and read byte 4 from an old client | Packing 1 and 2 give a risk without flags and a field-offset break with flags. Packing 4 stays clean. |
+| Unnamed argument changes from double to int | A frozen SysV caller puts 17 in XMM0 and 29 in RSI. The callee returns 29. A body-only edit still returns 17. | L2 and L2 plus DWARF see the same prototype and explain the unverified variadic protocol. Count the missed client break separately. |
+| A public macro needs another argument | The old executable returns 17 but its source stops compiling. A private macro edit keeps both clients working. | L2 sees no change. L4 replay identifies the public edit and leaves the control clean. |
+
 ### C ABI at L2 on Linux x86-64
 
 Run the main matrix with Clang and CastXML and the GCC-specific cases with the native GCC frontend.
