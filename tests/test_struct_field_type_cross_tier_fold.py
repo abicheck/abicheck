@@ -26,7 +26,13 @@ from abicheck.model import AbiSnapshot, RecordType, TypeField
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.dwarf_facts import DwarfMetadata, FieldInfo, StructLayout
+from abicheck.model.execution_cache import (
+    REFERENCE_MODE_ENV_VAR,
+    cache_stats,
+    reset_cache_stats,
+)
 from abicheck.model.fact import Fact
+from tests._abicheck_subprocess import abicheck_command, abicheck_env
 
 
 def _dwarf(old: str, new: str) -> Change:
@@ -99,7 +105,7 @@ def test_dwarf_twin_folds_iff_the_ast_finding_states_the_same_transition(
     ],
 )
 def test_member_dedup_respects_evidence_in_each_snapshot(
-    case: str, folds: bool
+    case: str, folds: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def snapshot(old: bool) -> AbiSnapshot:
         arg = "int" if old else "double"
@@ -142,8 +148,16 @@ def test_member_dedup_respects_evidence_in_each_snapshot(
         before,
         "actual::Slot<float>" if case == "stale_transition" else after,
     )
-    kept = deduplicate_ast_dwarf([dwarf, ast], old, new)
-    assert kept == ([ast] if folds else [dwarf, ast])
+    monkeypatch.delenv(REFERENCE_MODE_ENV_VAR, raising=False)
+    optimized = deduplicate_ast_dwarf([dwarf, ast], old, new)
+    monkeypatch.setenv(REFERENCE_MODE_ENV_VAR, "1")
+    reset_cache_stats()
+    reference = deduplicate_ast_dwarf([dwarf, ast], old, new)
+    assert optimized == reference == ([ast] if folds else [dwarf, ast])
+    if case == "qualified":
+        for property_name in ("headers", "resolver"):
+            name = f"abicheck.compare.qualified_field_transitions._Side.{property_name}"
+            assert cache_stats()[name]["bypasses"] > 0
 
 
 @pytest.mark.integration
@@ -205,12 +219,9 @@ def test_function_type_field_transition_is_reported_once(
 
     report = tmp_path / "report.json"
     result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "abicheck",
+        abicheck_command(
             "compare",
-            *map(str, inputs),
+            *inputs,
             "--header",
             f"old={headers[0]}",
             "--header",
@@ -221,7 +232,8 @@ def test_function_type_field_transition_is_reported_once(
             f"compile.frontend={backend}",
             "-o",
             f"json={report}",
-        ],
+        ),
+        env=abicheck_env(),
         capture_output=True,
         text=True,
         check=False,

@@ -41,7 +41,6 @@ type, or a reference to it, at every other position -- or that could win
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
@@ -49,9 +48,9 @@ from ..detector_registry import registry
 from ..diff_cxx_rules import itanium_qualified_name
 from ..diff_helpers import make_change
 from ..model.availability import FactStatus
+from ..model.callback_noexcept import rvalue_std_function
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.execution_cache import memoized
-from ..model.qualified_name_split import enclosing_close_positions
 from ..model.snapshot_reliability import both_header_aware
 from ..model.synthetic_key import synthetic_ctor_owner
 from ..name_classification import canonicalize_type_name
@@ -276,43 +275,11 @@ def _signature(f: Function) -> str:
 
 def _callback_specialization(param: Param, typedefs: Mapping[str, str]) -> str | None:
     """Identify a std::function specialization accepting a temporary."""
-    spelling = _resolve(param.type, typedefs)
-    if not spelling.endswith(("&&", "& &")) or param.type.strip().startswith(
-        ("const ", "volatile ")
-    ):
-        return None
-    target = _strip_reference(spelling)
-    _, sep, argument = target.partition("<")
-    signature = argument[:-1].rstrip()
-    # std::function implements R(Args...), not noexcept or cv/ref-qualified
-    # function types, pointers to functions, or the unspecialized primary.
-    if not sep or not target.endswith(">") or not signature.endswith(")"):
-        return None
-    first_group = next(
-        (
-            m.start()
-            for m in re.finditer(r"\(", signature)
-            if not enclosing_close_positions(signature, m.start())
-        ),
-        0,
-    )
-    if not first_group or enclosing_close_positions(signature, first_group + 1) != [
-        len(signature)
-    ]:
-        return None
-    if target.startswith("std::function<") and target.endswith(">"):
-        return target
-    # CastXML spells the class unqualified in the slot. Use its resolved
-    # type identity to distinguish it from a user's own class template.
     fact = param.type_identities_fact
-    if (
-        target.startswith("function<")
-        and fact is not None
-        and fact.status is FactStatus.PRESENT
-        and fact.value == (f"std::{target}",)
-    ):
-        return f"std::{target}"
-    return None
+    identities = (
+        fact.value if fact is not None and fact.status is FactStatus.PRESENT else None
+    )
+    return rvalue_std_function(param.type, _resolve(param.type, typedefs), identities)
 
 
 def _callback_witness(

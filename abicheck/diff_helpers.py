@@ -45,6 +45,7 @@ from .fact_provenance import (
     same_producer_backed_fact_qualified,
 )
 from .model import AbiSnapshot
+from .model.callback_noexcept import normalize_callable_parentheses
 from .model.change import Change
 from .model.change_catalog.assembled import REGISTRY
 from .model.change_catalog.kinds import ChangeKind
@@ -541,9 +542,9 @@ def _normalize_type_spelling(name: str, *, strip_indirection: bool) -> str:
     # CastXML and DWARF spell array bounds with different spacing.
     s = re.sub(r"\s*\[\s*", "[", s)
     s = re.sub(r"\s*\]", "]", s)
-    if not strip_indirection and '"' not in s and "'" not in s:
+    if not strip_indirection:
         # In a field transition, void () and void() name the same function type.
-        s = re.sub(r"\s*([()])\s*", r"\1", s)
+        s = normalize_callable_parentheses(s)
     if strip_indirection:
         # Remove trailing pointer/reference decorators and CV-qualifiers
         s = re.sub(r"[\s*&]+$", "", s).strip()

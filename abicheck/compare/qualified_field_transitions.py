@@ -12,7 +12,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.entities import RecordType
 from ..model.execution_cache import memoized_property
 from ..model.snapshot import AbiSnapshot
-from ..model.type_spelling_resolve import TypeResolver, record_key, split_components
+from ..model.type_spelling_resolve import TypeResolver, direct_template_head, record_key
 
 _AST_RETYPE = {ChangeKind.TYPE_FIELD_TYPE_CHANGED, ChangeKind.UNION_FIELD_TYPE_CHANGED}
 _DWARF_RETYPE = ChangeKind.STRUCT_FIELD_TYPE_CHANGED
@@ -49,30 +49,26 @@ class _Side:
         if len(ast) != 1 or len(debug) != 1 or not debug[0].qualified_type_name:
             return None
         original = ast[0].type
-        head, marker, _ = original.partition("<")
-        if (
-            not marker
-            or not original.rstrip().endswith(">")
-            or not all(
-                part.isidentifier()
-                for part in head.strip().removeprefix("::").split("::")
-            )
-            or '"' in original
-            or "'" in original
-        ):
+        head = direct_template_head(original)
+        if head is None:
             return None
         qualified = self.resolver.qualify_in_scope(original, owner)
         # CastXML additionally records the exact identity of an otherwise
         # unqualified specialization. Use it only for the outer type.
         fact = ast[0].type_identities_fact
-        if fact is not None and fact.status is FactStatus.PRESENT and fact.value:
-            leaf = split_components(original)[-1].split("<", 1)[0]
+        if (
+            "::" not in head
+            and fact is not None
+            and fact.status is FactStatus.PRESENT
+            and fact.value
+        ):
             candidates = [
                 identity
                 for identity in fact.value
-                if split_components(identity)[-1].startswith(f"{leaf}<")
+                if (identity_head := direct_template_head(identity)) is not None
+                and identity_head.rpartition("::")[2] == head
             ]
-            if len(candidates) == 1 and "::" not in original.split("<", 1)[0]:
+            if len(candidates) == 1:
                 qualified = candidates[0]
         return (
             original,
@@ -93,7 +89,8 @@ class QualifiedFieldTransitions:
         field = change.field_name
         if field is None or change.kind not in _AST_RETYPE | {_DWARF_RETYPE}:
             return cross_tier_transition(change)
-        owner = symbol.removesuffix(f"::{field}")
+        prefix, separator, suffix = symbol.rpartition(f"::{field}")
+        owner = prefix if separator and not suffix else symbol
         before = self.old.spellings(owner, field)
         after = self.new.spellings(owner, field)
         if before is None or after is None:

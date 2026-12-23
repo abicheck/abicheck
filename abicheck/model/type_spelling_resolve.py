@@ -54,6 +54,21 @@ def normalize_spelling(text: str) -> str:
     return out.replace(",", ", ")
 
 
+def direct_template_head(spelling: str) -> str | None:
+    """Read the name of a spelled specialization with an ordinary qualified head."""
+    head, marker, _ = spelling.partition("<")
+    head = head.strip()
+    if (
+        not marker
+        or not spelling.rstrip().endswith(">")
+        or not all(part.isidentifier() for part in head.removeprefix("::").split("::"))
+        or '"' in spelling
+        or "'" in spelling
+    ):
+        return None
+    return head
+
+
 def split_components(name: str) -> list[str]:
     """``a::B<c::D>::E`` -> ``["a", "B<c::D>", "E"]`` (template-aware)."""
     if "<" not in name:
