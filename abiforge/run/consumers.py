@@ -148,13 +148,16 @@ int main() {
 
 _MORE_HIER = r"""#include <cstdint>
 #include <cstdio>
+#include <type_traits>
 #include "edit_seed.h"
 struct ConsumerDerived : VAbs { int f() override { return 9; } };
 int main() {
   ConsumerDerived implementer;
   std::printf("abstract-base=%d\n", implementer.f());
-  static_assert(TpMember<int*>::get(1) == 1, "specialized member default");
-  static_assert(TpMember<int*>::get<int, 7>(1) == 7, "explicit argument control");
+  static_assert(std::is_same<TpMember<int>::choice, void>::value, "primary default");
+  static_assert(std::is_same<TpMember<int, void>::choice, void>::value, "explicit primary control");
+  static_assert(TpMember<int*, void>::get(1) == 1, "specialized member default");
+  static_assert(TpMember<int*, void>::get<int, 7>(1) == 7, "explicit member control");
   std::printf("typedef=%d\n", td_unary(7));
   RecordConfig config{};
   config.inherited = 31;

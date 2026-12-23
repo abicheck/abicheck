@@ -58,6 +58,19 @@ class Shape:
 
 
 _P2 = "template <class T, class U> struct P2 { T a; U b; };\n"
+_WITH_CLASS_TEMPLATE_FRIENDS = """
+namespace example {
+template<class T, class U = DEFAULT> struct Holder;
+template<class T, class U> struct Holder {
+    template<class X, class Y> friend struct Holder;
+    using type = U;
+};
+template<class T> struct Holder<T*, void> {
+    template<class X, class Y> friend struct Holder;
+};
+inline Holder<int*, void> force_partial;
+}
+"""
 _SHAPES = (
     Shape(
         "class_nontype_changed",
@@ -70,6 +83,20 @@ _SHAPES = (
         "template <class T, class U = T> struct Box { T t; U u; };",
         "template <class T, class U = long> struct Box { T t; U u; };",
         "static_assert(same<decltype(Box<char>{}.u), char>::value);",
+    ),
+    Shape(
+        "class_default_with_instantiated_friends_changed",
+        _WITH_CLASS_TEMPLATE_FRIENDS.replace("DEFAULT", "void"),
+        _WITH_CLASS_TEMPLATE_FRIENDS.replace("DEFAULT", "int"),
+        "static_assert(same<example::Holder<char>::type, void>::value);",
+    ),
+    Shape(
+        "class_default_with_instantiated_friends_control",
+        _WITH_CLASS_TEMPLATE_FRIENDS.replace("DEFAULT", "void"),
+        _WITH_CLASS_TEMPLATE_FRIENDS.replace("DEFAULT", "void").replace(
+            "class X, class Y", "class A, class B"
+        ),
+        "static_assert(same<example::Holder<char>::type, void>::value);",
     ),
     Shape(
         "class_type_removed",

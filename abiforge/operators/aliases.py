@@ -73,6 +73,17 @@ _TYPEDEFS = (
 
 _TEMPLATES = (
     _op(
+        "template_primary_default_with_friend_changed",
+        "tp.memberdef",
+        _replace("tp.memberdef", "class Enable = void", "class Enable = int"),
+        "a forward declaration changes the primary template's default while an "
+        "instantiated partial specialization redeclares the primary as a friend",
+        expected=frozenset({"TEMPLATE_PARAM_DEFAULT_CHANGED"}),
+        verdict_min="API_BREAK",
+        verdict_max="API_BREAK",
+        edit_classes=("template/default_argument_change",),
+    ),
+    _op(
         "partial_specialization_member_default_changed",
         "tp.memberdef",
         _replace("tp.memberdef", "int N = 1", "int N = 3"),

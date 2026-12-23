@@ -215,6 +215,12 @@ CXX_L2_PR = tuple(
     )
 ) + (
     (
+        "template_primary_default_with_friend_changed",
+        "cxx_more",
+        "gcc",
+        {"evidence": STRIPPED_HEADERS, "header_backend": "clang"},
+    ),
+    (
         "callback_field_signature_changed",
         "cxx_more",
         "gcc",

@@ -181,10 +181,16 @@ _ALIAS_ROLES: dict[str, RoleText] = {
     ),
     "tp.add": ("", ""),
     "tp.memberdef": (
-        "template<class T, class = void> struct TpMember {};\n"
-        "template<class T> struct TpMember<T*> {\n"
+        "template<class T, class Enable = void> struct TpMember;\n"
+        "template<class T, class Enable> struct TpMember {\n"
+        "  template<class X, class Y> friend struct TpMember;\n"
+        "  using choice = Enable;\n"
+        "};\n"
+        "template<class T> struct TpMember<T*, void> {\n"
+        "  template<class X, class Y> friend struct TpMember;\n"
         "  template<class U, int N = 1> static constexpr int get(U) { return N; }\n"
-        "};",
+        "};\n"
+        'static_assert(sizeof(TpMember<int*, void>) > 0, "partial is complete");',
         "",
     ),
     "tp.adddef": (
