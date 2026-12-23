@@ -375,6 +375,9 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
             # key). Oracle: the policy as documented, over every
             # declarable policy x missing member through a real compare.
             "tests/test_bundle_scope_policy.py",
+            # `build.system` reached an adapter parameter nothing read.
+            # Oracle: the program the query runs.
+            "tests/test_build_system_choice.py",
         ),
         known_gaps=(
             KnownGap(

@@ -3352,7 +3352,7 @@ def test_build_info_source_mismatch_records_diagnostic(tmp_path):
     assert any("mismatch" in d for d in pack.build_evidence.diagnostics)
 
 
-def test_build_info_source_match_no_mismatch(tmp_path):
+def test_checkout_match_no_mismatch(tmp_path):
     """A4: when the compile-DB sources exist under the tree, no mismatch fires."""
     from abicheck.buildsource.inline import collect_inline_pack
 
@@ -3647,7 +3647,7 @@ def test_a4_redacted_absolute_source_uses_basename(tmp_path):
     unrecoverable, so matching falls back to basename and a present checkout is
     NOT flagged as a mismatch."""
     from abicheck.buildsource.build_evidence import BuildEvidence, CompileUnit
-    from abicheck.buildsource.inline import _check_build_info_source_mismatch
+    from abicheck.buildsource.checkout_match import check_build_info_source_mismatch
 
     tree = tmp_path / "tree"
     (tree / "src").mkdir(parents=True)
@@ -3664,7 +3664,7 @@ def test_a4_redacted_absolute_source_uses_basename(tmp_path):
     merged = BuildEvidence()
     merged.compile_units = units
     extractors = []
-    _check_build_info_source_mismatch(merged, tree, extractors)
+    check_build_info_source_mismatch(merged, tree, extractors)
     assert not [e for e in extractors if e.name == "build_info_source_tree_mismatch"]
 
 
@@ -3673,7 +3673,7 @@ def test_a4_basename_only_match_in_wrong_subtree_flags_mismatch(tmp_path):
     its bare basename — a wrong checkout that ships the same filename under a
     different parent dir (tests/ vs src/) must still flag the mismatch."""
     from abicheck.buildsource.build_evidence import BuildEvidence, CompileUnit
-    from abicheck.buildsource.inline import _check_build_info_source_mismatch
+    from abicheck.buildsource.checkout_match import check_build_info_source_mismatch
 
     tree = tmp_path / "tree"
     (tree / "tests").mkdir(parents=True)
@@ -3692,7 +3692,7 @@ def test_a4_basename_only_match_in_wrong_subtree_flags_mismatch(tmp_path):
     merged = BuildEvidence()
     merged.compile_units = units
     extractors = []
-    _check_build_info_source_mismatch(merged, tree, extractors)
+    check_build_info_source_mismatch(merged, tree, extractors)
     recs = [e for e in extractors if e.name == "build_info_source_tree_mismatch"]
     assert recs and recs[0].status == "failed"
 

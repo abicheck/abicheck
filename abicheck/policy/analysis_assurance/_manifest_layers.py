@@ -54,7 +54,7 @@ def _manifest_layer_incompleteness(
     but real extractor records outside that allowlist can also record a hard
     ``"failed"`` that invalidates the layer they cover, and this scan was
     silently blind to every one of them. The concrete case that surfaced
-    this (Finding 3): ``inline._check_build_info_source_mismatch``
+    this (Finding 3): ``checkout_match.check_build_info_source_mismatch``
     appends an ``ExtractorRecord(name="build_info_source_tree_mismatch",
     status="failed", ...)`` when most of a compile database's own source
     files are absent from the ``--sources`` tree -- i.e. the build metadata
