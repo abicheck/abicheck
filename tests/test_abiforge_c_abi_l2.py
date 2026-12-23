@@ -73,6 +73,9 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
         "weak_object_storage_alias",
         "versioned_object_storage_alias",
         "tls_storage_alias",
+        "versioned_weak_tls_alias",
+        "dependency_object_shadow",
+        "dependency_ifunc_shadow",
         "ifunc_to_object",
         "object_to_ifunc",
     }:
@@ -86,7 +89,7 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
     for tool in tools:
         if not shutil.which(tool):
             _need_tool(f"requires {tool}")
-    if family == "go_bridge":
+    if family in {"go_bridge", "go_packet"}:
         go = shutil.which("go")
         if not go or not subprocess.run(
             [go, "version"], capture_output=True, check=False
@@ -100,6 +103,30 @@ def test_c_abi_l2_witnesses(tmp_path: Path, frontend: str, family: str) -> None:
     }
     assert receipt["inventory"]["tested_families"] == [family]
 
+    if family == "preserved_signature_edits":
+        changed = receipt["cases"][family + "/break"]
+        assert changed["source_assignments"] == "rejected"
+        assert changed["client_exit"] == 17
+        assert changed["verdict"] == "BREAKING"
+        assert changed["adr_094_preview"] == dict.fromkeys(
+            ("drop_last", "drop_sse", "word_arg", "word_result", "new_result"),
+            "API_BREAK",
+        )
+    if family == "avx_vector_union_arrays":
+        assert set(receipt["cases"][family + "/break"]["findings"]) == {
+            ("calling_convention_changed", "entry")
+        }
+    if family in {
+        "c23_typeof_callback_paths",
+        "c23_typeof_array_paths",
+        "c23_typeof_qualified_path",
+    }:
+        assert not receipt["cases"][family + "/control"]["findings"]
+        changes = receipt["cases"][family + "/break"]["findings"]
+        assert ("type_field_type_changed", "Packet") in changes
+        if family != "c23_typeof_qualified_path":
+            assert ("var_type_changed", "payload") in changes
+            assert ("func_params_changed", "entry") in changes
     if family == "object_storage_alias":
         findings = receipt["cases"]["object_storage_alias/break"]["findings"]
         assert (ChangeKind.EXPORTED_OBJECT_ALIAS_CHANGED.value, "mirror") in findings

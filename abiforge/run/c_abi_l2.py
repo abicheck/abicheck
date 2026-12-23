@@ -56,7 +56,13 @@ from abiforge.run.c_abi_l2_needed_aliases import (
     check_needed_alias_bindings,
 )
 from abiforge.run.c_abi_l2_packed_vectors import OPTIONS as PACKED_VECTOR_OPTIONS
+from abiforge.run.c_abi_l2_policy import (
+    SIGNATURE_FINDINGS,
+    build_preserved,
+    verify_preserved,
+)
 from abiforge.run.c_abi_l2_probe import compiler_witness
+from abiforge.run.c_abi_l2_providers import INTERPOSERS, build_go_packet, build_shadow
 from abiforge.run.c_abi_l2_recursive import build_recursive_headers
 from abiforge.run.c_abi_l2_rust import build_rust, build_rust_aggregate
 from abiforge.run.c_abi_l2_tls import build_tls_case
@@ -110,6 +116,10 @@ FAMILIES = {
     "weak_object_storage_alias": ("control", "break"),
     "versioned_object_storage_alias": ("control", "break"),
     "tls_storage_alias": ("control", "break"),
+    "versioned_weak_tls_alias": ("control", "break"),
+    "go_packet": ("control", "break"),
+    "preserved_signature_edits": ("control", "break"),
+    **dict.fromkeys(INTERPOSERS, ("control", "break")),
     "ifunc_to_object": ("control", "break"),
     "object_to_ifunc": ("control", "break"),
     "bit_field": ("control", "field_order"),
@@ -146,6 +156,7 @@ _GCC_FAMILIES = frozenset(
     {
         "gcc_vector_target_option",
         "gcc_atomic_aggregate_8",
+        "gcc_atomic_odd_extents",
         "gcc_decimal32",
         "gcc_decimal64",
         "gcc_decimal128",
@@ -239,11 +250,40 @@ _EXPECTED = {
     },
     ("ifunc_to_object", "break"): {("symbol_type_changed", "entry")},
     ("object_to_ifunc", "break"): {("symbol_type_changed", "entry")},
+    ("preserved_signature_edits", "break"): SIGNATURE_FINDINGS,
+    ("go_packet", "break"): {("type_field_offset_changed", "Packet")},
+    ("versioned_weak_tls_alias", "break"): {
+        ("exported_object_alias_changed", "mirror@ALIAS_1")
+    },
+    **{
+        (name, "break"): {("runtime_symbol_provider_changed", "bias")}
+        for name in INTERPOSERS
+    },
     ("tls_storage_alias", "break"): {("exported_object_alias_changed", "mirror")},
     ("versioned_object_storage_alias", "break"): {
         ("exported_object_alias_changed", "mirror@ALIAS_1")
     },
     **{(family, "break"): {finding} for family, finding in NATIVE_FINDINGS.items()},
+    **{
+        (family, "break"): {
+            ("func_params_changed", "entry"),
+            ("type_field_type_changed", "Packet"),
+            ("var_type_changed", "payload"),
+        }
+        for family in ("c23_typeof_callback_paths", "c23_typeof_array_paths")
+    },
+    ("complex_array_callback_packet", "break"): {
+        ("type_field_type_changed", "Packet"),
+        ("var_type_changed", "handlers"),
+    },
+    ("nested_vector_alignment", "break"): {
+        ("var_alignment_changed", "payload"),
+        ("var_alignment_changed", "item"),
+    },
+    ("variadic_promoted_callback", "break"): {
+        ("func_params_changed", "entry"),
+        ("func_params_changed", "handle"),
+    },
     ("long_double_pointer_format", "break"): {
         ("long_double_abi_changed", "entry"),
         ("long_double_abi_changed", "get_pointer"),
@@ -288,12 +328,17 @@ def case_expectation(family: str, variant: str) -> tuple[str, set[tuple[str, str
         return "COMPATIBLE_WITH_RISK", required
     if (family, variant) == ("symbol_version_default", "retained"):
         return "COMPATIBLE_WITH_RISK", required
-    if family in NATIVE_RISK or family in {
-        "dependency_interpose",
-        "dependency_weak_unversioned",
-        "dependency_needed",
-        "tls_model",
-    }:
+    if (
+        family in NATIVE_RISK
+        or family in INTERPOSERS
+        or family
+        in {
+            "dependency_interpose",
+            "dependency_weak_unversioned",
+            "dependency_needed",
+            "tls_model",
+        }
+    ):
         return "COMPATIBLE_WITH_RISK", required
     if family in NATIVE_COMPATIBLE or family == "tls_desc":
         return "COMPATIBLE", required
@@ -474,6 +519,7 @@ def _operand_args(folder: Path, family: str, prefix: str = "") -> list[str | Pat
     extra = {
         "dependency_record": ("dependency/packet.h",),
         "recursive_public_headers": ("node.h", "edge.h"),
+        "go_packet": ("packet.h",),
     }.get(family, ())
     return [
         arg for name in ("api.h", *extra) for arg in ("-H", f"{prefix}{folder / name}")
@@ -631,6 +677,16 @@ def _build_case(
             compiler_options(family, variant),
             probe,
         )
+    if family in INTERPOSERS:
+        return build_shadow(folder, variant, cc, INTERPOSERS[family])
+    if family == "preserved_signature_edits":
+        return build_preserved(folder, variant, cc)
+    if family == "go_packet":
+        return build_go_packet(folder, variant, cc, go)
+    if family == "versioned_weak_tls_alias":
+        return build_object_alias(
+            folder, variant, cc, weak=True, versioned=True, tls=True
+        )
     if family in _TLS_FAMILIES:
         return build_tls_case(folder, family, variant, cc)
     if family in {"ifunc_to_object", "object_to_ifunc"}:
@@ -754,6 +810,7 @@ def _client_witness(
     layout_exits = {
         ("transparent_union", "break"): 17,
         ("trailing_parameter_call_preserved", "break"): 17,
+        ("preserved_signature_edits", "break"): 17,
         ("symbol_version_default", "retained"): 30,
         ("pack_enum_options", "enum_only"): 30,
         ("pack_enum_options", "break"): 31,
@@ -968,6 +1025,7 @@ def _run_family(
             "dependency_weak_alias_interposition",
         }
         or family in _VERSION_FAMILIES
+        or family in INTERPOSERS
         else []
     )
     rows: dict[str, object] = {}
@@ -989,7 +1047,9 @@ def _run_family(
                 "versioned_object_storage_alias",
             }:
                 libraries.append("-ldl")
-            if family == "tls_storage_alias":
+            if family in INTERPOSERS:
+                libraries.append("-ldl")
+            if family in {"tls_storage_alias", "versioned_weak_tls_alias"}:
                 libraries.extend(("-pthread", "-ldl"))
             subprocess.run(
                 [cc, f"-std={standard}", "client.c", *libraries, "-o", exe],
@@ -1043,6 +1103,8 @@ def _run_family(
             witness["findings"] = _compare_case(
                 snapshot, baseline, family, config, deps, verdict, required
             )
+            if family == "preserved_signature_edits" and variant == "break":
+                witness["adr_094_preview"] = verify_preserved(folder, witness)
             if family == "ms_bitfield_profiles":
                 verify_ms_bitfield_reports(folder, compiler_options(family, variant))
         rows[f"{family}/{variant}"] = witness

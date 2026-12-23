@@ -143,13 +143,12 @@ OBLIGATIONS = {
             "plain_char_unreachable_field",
             "explicit_char_option",
             "c23_fixed_enum",
+            "narrow_bitfield_result",
+            "c23_variadic_bitint_spill",
+            "complex_array_callback_packet",
+            "avx_vector_union_arrays",
         ),
-        (
-            "Integer bit-field boundaries and return-value extraction at narrow widths",
-            "Bit-precise integers in mixed parameter classes across variadic spills",
-            "Extended complex floating-point array and callback elements and mixed aggregate transport",
-            "Wide-vector unions with additional scalar array types and non-default calling conventions",
-        ),
+        (),
         ("amd64-psabi", "c23", "gcc-x86", "clang-attributes"),
     ),
     "aggregate_representation": Obligation(
@@ -203,12 +202,13 @@ OBLIGATIONS = {
             "atomic_aggregate_3",
             "atomic_aggregate_8",
             "atomic_aggregate_9",
+            "c23_typeof_array_paths",
+            "c23_typeof_callback_paths",
+            "c23_typeof_qualified_path",
+            "vla_compound_stride",
+            "gcc_atomic_odd_extents",
         ),
-        (
-            "Expression-derived function pointers and array pointers in parameter, object and nested declarators",
-            "Nested cv qualifiers, typeof in field paths and compound VLA bound expressions",
-            "GNU atomic aggregate size and alignment outside power-of-two extents",
-        ),
+        (),
         ("c23", "clang-attributes"),
     ),
     "calling_conventions": Obligation(
@@ -257,6 +257,7 @@ OBLIGATIONS = {
             "avx_vector_complex_prefix",
             "avx_vector_complex_exhausted",
             "avx_vector_extended_prefix",
+            "preserved_signature_edits",
         ),
         ("Default policy for binary-preserving signature edits (proposed ADR-094)",),
         ("amd64-psabi", "gcc-x86", "clang-attributes"),
@@ -277,10 +278,9 @@ OBLIGATIONS = {
             "avx_vector_unnamed_variadic",
             "avx_vector_overflow_32",
             "avx_vector_overflow_64",
+            "variadic_promoted_callback",
         ),
-        (
-            "Variadic promotion interactions with callbacks and separately compiled old-style declarations",
-        ),
+        (),
         ("amd64-psabi", "c23"),
     ),
     "objects_and_tls": Obligation(
@@ -295,8 +295,9 @@ OBLIGATIONS = {
             "tls_object_alignment",
             "tls_typedef_alignment",
             "tls_typedef_respell",
+            "nested_vector_alignment",
         ),
-        ("Alignment for nested arrays and vector objects",),
+        (),
         ("amd64-psabi", "elf-gabi", "elf-tls"),
     ),
     "loader_binding": Obligation(
@@ -313,11 +314,11 @@ OBLIGATIONS = {
             "ifunc_to_object",
             "object_to_ifunc",
             "weak_binding",
+            "dependency_object_shadow",
+            "dependency_ifunc_shadow",
+            "versioned_weak_tls_alias",
         ),
-        (
-            "Interposition with multiple providers serving different symbol kinds",
-            "Resolver selection across dependency scopes and versioned weak aliases of TLS storage",
-        ),
+        (),
         ("amd64-psabi", "elf-gabi", "gnu-symbol-versions"),
     ),
     "dependency_boundary": Obligation(
@@ -340,10 +341,9 @@ OBLIGATIONS = {
             "fortran_complex_argument",
             "rust_bridge",
             "rust_aggregate_argument",
+            "go_packet",
         ),
-        (
-            "Validate additional producer-generated C contracts against the exported ABI",
-        ),
+        (),
         (
             "c23",
             "elf-gabi",
@@ -353,5 +353,51 @@ OBLIGATIONS = {
             "fortran-c",
             "rust-repr-c",
         ),
+    ),
+}
+
+
+# Each entry identifies concrete, bounded witnesses for a formerly open
+# question. A witness is not a decision about the default policy.
+BOUNDARY_WITNESSES: dict[str, tuple[str, ...]] = {
+    "Integer bit-field boundaries and return-value extraction at narrow widths": (
+        "narrow_bitfield_result",
+    ),
+    "Bit-precise integers in mixed parameter classes across variadic spills": (
+        "c23_variadic_bitint_spill",
+    ),
+    "Extended complex floating-point array and callback elements and mixed aggregate transport": (
+        "complex_array_callback_packet",
+    ),
+    "Wide-vector unions with additional scalar array types and non-default calling conventions": (
+        "avx_vector_union_arrays",
+    ),
+    "Expression-derived function pointers and array pointers in parameter, object and nested declarators": (
+        "c23_typeof_array_paths",
+        "c23_typeof_callback_paths",
+    ),
+    "Nested cv qualifiers, typeof in field paths and compound VLA bound expressions": (
+        "c23_typeof_qualified_path",
+        "vla_compound_stride",
+    ),
+    "GNU atomic aggregate size and alignment outside power-of-two extents": (
+        "gcc_atomic_odd_extents",
+    ),
+    "Default policy for binary-preserving signature edits (proposed ADR-094)": (
+        "preserved_signature_edits",
+    ),
+    "Variadic promotion interactions with callbacks and separately compiled old-style declarations": (
+        "variadic_promoted_callback",
+    ),
+    "Alignment for nested arrays and vector objects": ("nested_vector_alignment",),
+    "Interposition with multiple providers serving different symbol kinds": (
+        "dependency_object_shadow",
+    ),
+    "Resolver selection across dependency scopes and versioned weak aliases of TLS storage": (
+        "dependency_ifunc_shadow",
+        "versioned_weak_tls_alias",
+    ),
+    "Validate additional producer-generated C contracts against the exported ABI": (
+        "go_packet",
     ),
 }

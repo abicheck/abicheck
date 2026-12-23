@@ -59,7 +59,16 @@ struct observation {
 static void *observe(void *argument) {
     struct observation *thread = argument;
     int *first = dlsym(thread->library, "primary");
+#ifdef VERSIONED_ALIAS
+    int *mirror_address = dlvsym(thread->library, "mirror", "ALIAS_1");
+    int *latest = dlsym(thread->library, "mirror");
+    if (!latest || latest != dlsym(thread->library, "alternate")) {
+        thread->result = 95;
+        return NULL;
+    }
+#else
     int *mirror_address = dlsym(thread->library, "mirror");
+#endif
     if (!first || !mirror_address || *first != 17) {
         thread->result = 97;
         return NULL;
@@ -109,9 +118,10 @@ def build_object_alias(
     binding = "weak" if weak else "globl"
     internal_mirror = "mirror_v1" if versioned else "mirror"
     alias_name = "mirror@ALIAS_1" if versioned else "mirror"
+    symbol_type = "tls_object" if tls else "object"
     versions = (
         ".symver mirror_v1,mirror@ALIAS_1,remove\n"
-        ".globl mirror_v2\n.type mirror_v2,@object\n.size mirror_v2,4\n"
+        f".globl mirror_v2\n.type mirror_v2,@{symbol_type}\n.size mirror_v2,4\n"
         ".set mirror_v2,alternate\n.symver mirror_v2,mirror@@ALIAS_2,remove"
         if versioned
         else ""
@@ -119,7 +129,6 @@ def build_object_alias(
     ld_flags = ["-Wl,--version-script=aliases.map"] if versioned else []
     if versioned:
         (folder / "aliases.map").write_text("ALIAS_1 {}; ALIAS_2 {};\n")
-    symbol_type = "tls_object" if tls else "object"
     section = '.tdata,"awT",@progbits' if tls else '.data,"aw",@progbits'
     (folder / "api.h").write_text(
         _HEADER.replace("extern int", "extern _Thread_local int") if tls else _HEADER
@@ -199,12 +208,10 @@ alternate:
         raise ValueError(f"{folder}: ELF object alias should refer to {target}")
     if versioned and variant != "old":
         remove_elf_section_table(folder / "libbridge.so")
-    client = (
-        "#define _GNU_SOURCE\n#define VERSIONED_ALIAS\n" + _CLIENT
-        if versioned
-        else _CLIENT
-    )
-    return (_TLS_CLIENT if tls else client), {
+    client = _TLS_CLIENT if tls else _CLIENT
+    if versioned:
+        client = "#define _GNU_SOURCE\n#define VERSIONED_ALIAS\n" + client
+    return client, {
         "elf_object_alias": f"{alias_name} shares storage with {target}",
         "elf_mirror_binding": observed_binding or "",
     }

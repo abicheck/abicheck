@@ -131,3 +131,39 @@ def test_case_reports_require_the_live_artifact_and_witness(
         }
         for path in report_paths
     ]
+
+
+@pytest.mark.parametrize("failure", ["client", "source", "live", "stored", "gate"])
+def test_signature_preview_requires_both_axes_and_reports(
+    tmp_path: Path, failure: str
+) -> None:
+    from abiforge.run.c_abi_l2_policy import verify_preserved
+
+    symbols = ("word_arg", "word_result", "new_result", "drop_last", "drop_sse")
+    axes = [
+        {
+            "symbol": name,
+            "abi": "sysv_amd64",
+            "status": "preserved",
+            "disagreement": "breaking_but_call_preserved",
+        }
+        for name in symbols
+    ]
+    witness: dict[str, object] = {"client_exit": 17, "source_assignments": "rejected"}
+    report = {"call_axis_shadow": axes, "exit": {"code": 4}}
+    live = tmp_path / "report-live.json"
+    stored = tmp_path / "report.json"
+    for path in (live, stored):
+        path.write_text(json.dumps(report))
+    assert verify_preserved(tmp_path, witness) == dict.fromkeys(symbols, "API_BREAK")
+    if failure == "client":
+        witness["client_exit"] = 97
+    elif failure == "source":
+        witness["source_assignments"] = "accepted"
+    elif failure == "gate":
+        stored.write_text(json.dumps({**report, "exit": {"code": 2}}))
+    else:
+        axes[-1]["status"] = "unknown"
+        (live if failure == "live" else stored).write_text(json.dumps(report))
+    with pytest.raises(ValueError):
+        verify_preserved(tmp_path, witness)

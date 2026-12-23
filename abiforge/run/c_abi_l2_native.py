@@ -13,12 +13,18 @@ from .c_abi_l2_aggregate_transport import (
     sse_spill_order,
 )
 from .c_abi_l2_bitfields import MS_BITFIELD_OPTIONS
+from .c_abi_l2_boundaries import (
+    FINDINGS as BOUNDARY_FINDINGS,
+    OPTIONS as BOUNDARY_OPTIONS,
+    boundary,
+)
 from .c_abi_l2_packed_vectors import OPTIONS as PACKED_VECTOR_OPTIONS, packed_vector
 from .c_abi_l2_probe import Probe, frozen_register_client
 from .c_abi_l2_scalar import scalar_fixture
 from .c_abi_l2_vector import vector_fixture
 
 NATIVE_FINDINGS: dict[str, tuple[str, str]] = {
+    **BOUNDARY_FINDINGS,
     "scalar_return": ("func_return_changed", "entry"),
     "signed_short_argument": ("func_params_changed", "entry"),
     "signed_short_return": ("func_return_changed", "entry"),
@@ -237,6 +243,7 @@ _C23_FAMILIES = frozenset(
 
 
 _OPTION_TRANSITIONS = {
+    **BOUNDARY_OPTIONS,
     **PACKED_VECTOR_OPTIONS,
     "ms_bitfield_profiles": MS_BITFIELD_OPTIONS,
     "trailing_parameter_call_preserved": dict.fromkeys(
@@ -378,7 +385,7 @@ def compiler_options(family: str, variant: str) -> tuple[str, ...]:
 def language_standard(family: str) -> str:
     if family.startswith("gcc_decimal"):
         return "gnu11"
-    return "c2x" if family in _C23_FAMILIES else "c11"
+    return "c2x" if family in _C23_FAMILIES or family.startswith("c23_") else "c11"
 
 
 def _aggregate_call_probe(family: str, changed: bool, stable: str) -> Probe:
@@ -1341,6 +1348,8 @@ def _option_fixture(
 
 
 def _fixture(family: str, changed: bool, control: bool) -> Probe:
+    if family in BOUNDARY_FINDINGS:
+        return boundary(family, changed, control)
     if family in PACKED_VECTOR_OPTIONS:
         return packed_vector(family, changed)
     stable = "16 + 1" if control else "17"
@@ -1363,6 +1372,13 @@ def build_native(folder: Path, family: str, variant: str, cc: str) -> Probe:
     probe = _fixture(family, variant == "break", variant == "control")
     (folder / "api.h").write_text(f"{probe.header}\n{probe.witness_declaration}\n")
     (folder / "api.c").write_text('#include "api.h"\n' + probe.body + "\n")
+    if family == "variadic_promoted_callback":
+        signature = (
+            "int handle(float v)" if variant == "break" else "int handle(v) float v;"
+        )
+        (folder / "callback.c").write_text(
+            '#include "api.h"\n' + signature + " { return (int)v; }\n"
+        )
     if family == "symbol_version":
         for version in (1, 2):
             (folder / f"version-{version}.map").write_text(

@@ -11,9 +11,14 @@ from pathlib import Path
 from typing import Any
 
 from abiforge.checkers.abicheck_readers import report_has_l2_header_evidence
-from abiforge.model.c_abi_l2_inventory import OBLIGATIONS, SOURCE_REFERENCES
+from abiforge.model.c_abi_l2_inventory import (
+    BOUNDARY_WITNESSES,
+    OBLIGATIONS,
+    SOURCE_REFERENCES,
+)
 from abiforge.run.c_abi_l2 import FAMILIES, case_expectation, frontend_families
 from abiforge.run.c_abi_l2_native import compiler_options, language_standard
+from abiforge.run.c_abi_l2_policy import verify_preserved
 
 _LIVE_SIDES = {
     "report.json": frozenset(),
@@ -165,6 +170,9 @@ def comparison_reports(
                     root, folder / name, expected, findings, profile, _LIVE_SIDES[name]
                 )
             )
+        if family == "preserved_signature_edits" and variant == "break":
+            if case.get("adr_094_preview") != verify_preserved(folder, case):
+                raise ValueError(f"{folder}: inconsistent ADR-094 preview")
         if family == "dependency_record":
             reports.extend(_dependency_reports(root, folder, case, frontend, variant))
     return reports
@@ -181,6 +189,13 @@ def family_obligations() -> dict[str, str]:
         raise ValueError(
             f"families missing a generator or obligation: {sorted(unmatched)}"
         )
+    for question, witnesses in BOUNDARY_WITNESSES.items():
+        if (
+            not witnesses
+            or not set(witnesses) <= mapped.keys()
+            or len({mapped[family] for family in witnesses}) != 1
+        ):
+            raise ValueError(f"invalid C ABI witness group for {question}")
     return mapped
 
 
@@ -254,6 +269,11 @@ def summarize_receipts(root: Path) -> dict[str, object]:
                 "reference": obligation.reference,
                 "sources": list(obligation.sources),
                 "families": list(obligation.families),
+                "boundary_witnesses": {
+                    question: list(families)
+                    for question, families in BOUNDARY_WITNESSES.items()
+                    if obligation_for[families[0]] == name
+                },
                 "open_subcases": list(obligation.pending),
             }
             for name, obligation in OBLIGATIONS.items()

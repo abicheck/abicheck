@@ -92,7 +92,7 @@ def _type_targets(node: _Node) -> Iterator[tuple[_Node, str, str]]:
     spelling = qualtype(node)
     if "typeof" not in spelling:
         return
-    if node.get("kind") == "VarDecl":
+    if node.get("kind") in {"VarDecl", "FieldDecl"}:
         if _TYPEOF.match(spelling):
             yield node, C_TYPEOF_DECLARATOR_KEY, C_TYPEOF_DECLARATOR_BASE_KEY
     elif node.get("kind") == "FunctionDecl":
@@ -107,6 +107,24 @@ def _typeof_declarations(root: _Node) -> dict[str, list[_Node]]:
     declarations: dict[str, list[_Node]] = defaultdict(list)
     for node in _children(root):
         name = node.get("name")
+        tag = node.get("tagUsed")
+        if (
+            node.get("kind") == "RecordDecl"
+            and isinstance(tag, str)
+            and tag in {"struct", "union"}
+            and isinstance(name, str)
+            and _IDENTIFIER.fullmatch(name)
+        ):
+            for field in _children(node):
+                member = field.get("name")
+                if (
+                    field.get("kind") == "FieldDecl"
+                    and not field.get("isBitfield")
+                    and isinstance(member, str)
+                    and _IDENTIFIER.fullmatch(member)
+                    and any(_type_targets(field))
+                ):
+                    declarations[f"(({tag} {name} *)0)->{member}"].append(field)
         if (
             node.get("kind") in {"FunctionDecl", "VarDecl"}
             and not node.get("isImplicit")
@@ -168,7 +186,7 @@ def record_c_typeof_declarators(
     run_ast: Callable[..., subprocess.CompletedProcess[str]],
     manifest: cache_dep_manifest.DepManifest | None,
 ) -> None:
-    """Resolve file-scope C variables and signatures with the original flags."""
+    """Resolve named C fields, file-scope variables and signatures with the original flags."""
     declarations_by_name = _typeof_declarations(root)
     if not declarations_by_name:
         return
@@ -180,16 +198,23 @@ def record_c_typeof_declarators(
     aliases = {
         f"{prefix}{index}": name for index, name in enumerate(declarations_by_name)
     }
-    declarations = "".join(
-        f"#if !defined({name})\ntypedef __typeof__({name}) {alias};\n#endif\n"
-        for alias, name in aliases.items()
-    )
+    declarations: list[str] = []
+    for alias, name in aliases.items():
+        # The only expressions we emit are a bare identifier or access
+        # to a named member of a file-scope struct/union. Guard both
+        # identifiers against macros defined later in the header.
+        guard = " && ".join(
+            f"!defined({token})" for token in re.findall(r"[A-Za-z_]\w*", name)
+        )
+        declarations.append(
+            f"#if {guard}\ntypedef __typeof__({name}) {alias};\n#endif\n"
+        )
     outputs: list[Path] = []
     try:
         with tempfile.TemporaryDirectory(prefix="abicheck-typeof-") as work:
             source = Path(work) / "probe.h"
             source.write_text(
-                clang_aggregate_text(headers) + declarations, encoding="utf-8"
+                clang_aggregate_text(headers) + "".join(declarations), encoding="utf-8"
             )
             cmd = command(source)
             cmd[-1:-1] = ["-Xclang", "-ast-dump-filter", "-Xclang", prefix]

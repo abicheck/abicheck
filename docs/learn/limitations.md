@@ -191,23 +191,26 @@ these conventions. Re-dump older snapshots to collect this evidence.
 
 ## Stripped Production Binaries
 
-The layout-level checks (`L1`) require debug symbols (`-g`). Production `.so`
-files are typically stripped, which removes the `L1` evidence source — in this
-case:
+Stripping debug information removes the independent layout evidence from
+DWARF (`L1`). Dynamic symbols (`L0`) and public headers (`L2`) remain useful.
+On Linux x86-64, supply each release's matching headers, target and build
+flags. The checker can then detect field offsets, packing and selected
+calling convention changes even for stripped libraries. Missing flags or
+stale headers can hide these differences.
 
-- Struct field offset changes may be missed (`L1` layout unavailable)
-- Calling convention drift, struct packing changes not detected (`L1` unavailable)
-- Symbol-only checks (`L0`) and, if you pass headers, the header AST (`L2`) still
-  run — most critical breaks are still caught
+For C declarations using `typeof`, the Clang probe can recover qualified
+pointer types in named fields of file-scope structs and unions. CastXML
+uses the Clang sidecar for expression-derived array and function pointers.
+If the compiler cannot resolve the declaration, the spelling alone may
+be insufficient to establish compatibility.
 
-**Mitigation:** Use `--debug-info` to point abicheck at separate debug files
+Use `--debug-info` to point abicheck at separate debug files
 (distro debuginfo packages, build-id trees, or dSYM bundles). abicheck
 automatically searches for debug artifacts via a resolver chain. For
 Fedora/RHEL, set `.abicheck.yml`'s `debug.debuginfod: true` to fetch debug
 info by build-id from debuginfod servers. See the
 [CLI usage guide](../use/cli-usage.md) for
-details. For production binaries without debug info, `L0`+`L2` analysis covers
-the majority of real-world ABI breaks. See
+details. See
 [Evidence & Detectability](evidence-and-detectability.md) for the full evidence
 model.
 

@@ -33,7 +33,10 @@ from xml.etree.ElementTree import Element
 
 from ....model import ParamKind
 from ....model.int_spelling import canonical_int_runs
-from ....model.type_indirection import pointer_to_function_or_fixed_array
+from ....model.type_indirection import (
+    pointer_to_fixed_array,
+    pointer_to_function_or_fixed_array,
+)
 from ....name_classification import (
     strip_anonymous_type_location as _strip_anonymous_type_location,
 )
@@ -108,7 +111,12 @@ def type_name_uncached(ctx: CastxmlParserContext, id_: str, depth: int = 0) -> s
         # castxml drops a vector's element and lane count, and a complex or
         # bit-precise integer's spelling; the clang join (``vector_spellings``)
         # supplies it, or the node stays unresolved.
-        return ctx.vector_spellings.get(id_, "Unimplemented")
+        spelling = ctx.vector_spellings.get(id_, "Unimplemented")
+        if shape := pointer_to_fixed_array(spelling):
+            # Match CastXML's own ArrayType under PointerType spelling.
+            base, _, bounds = shape[0].rpartition(" (")
+            return base + bounds.partition(")")[2] + "*" * shape[1]
+        return spelling
     if tag == "AtomicType" or (
         tag == "Unimplemented" and el.get("type_class") == "Atomic"
     ):
@@ -671,30 +679,21 @@ def pointer_depth_uncached(ctx: CastxmlParserContext, id_: str, depth: int = 0) 
 def top_level_param_kind(
     ctx: CastxmlParserContext, id_: str, depth: int = 0
 ) -> ParamKind:
-    """*id_*'s own top-level indirection kind: value/pointer/reference/
-    rvalue-reference, straight from castxml's real type-graph structure.
+    """Read the outer kind through qualifiers, aliases and elaborated types.
 
-    Like :func:`pointer_depth_uncached`, this unwraps qualifiers and aliases.
-    CastXML can represent a qualified alias name with an additional
-    ``ElaboratedType`` node. The underlying kind distinguishes ``PointerType`` from
-    ``ReferenceType``/``RValueReferenceType`` -- the same distinction
-    ``dwarf_snapshot.py``'s own ``_process_param`` already makes from
-    ``DW_TAG_reference_type``/``DW_TAG_rvalue_reference_type``. Structural,
-    not a spelling heuristic (unlike the clang backend's own ``_param_kind``,
-    which has only the rendered ``qualType`` string to work from): castxml's
-    type graph names the node kind directly, the same way
-    :func:`cv_qualifies_pointer_value` already reads it.
-
-    Before this function existed, castxml never populated ``Param.kind`` at
-    all -- every parameter, pointer or not, read the dataclass's own resting
-    ``ParamKind.VALUE`` (see ``the stale 'param_kind' fact family (model.snapshot_reliability)``).
+    Prefer CastXML's type graph. For an unrepresented node, accept only
+    function or fixed-array pointers established by the Clang join, as in
+    pointer_depth_uncached. Missing evidence retains ParamKind.VALUE.
     """
     if depth > 10 or not id_:
         return ParamKind.VALUE
     el = ctx.resolve(id_)
     if el is None:
         return ParamKind.VALUE
-    if el.tag in {"PointerType", "OffsetType"}:
+    if el.tag in {"PointerType", "OffsetType"} or (
+        el.tag == "Unimplemented"
+        and pointer_to_function_or_fixed_array(ctx.vector_spellings.get(id_))
+    ):
         return ParamKind.POINTER
     if el.tag == "ReferenceType":
         return ParamKind.REFERENCE
