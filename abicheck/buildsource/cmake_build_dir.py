@@ -33,7 +33,7 @@ import shutil
 import subprocess
 from collections.abc import Iterable
 from dataclasses import replace
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING
 
 from ..deadline import PROBE_HANG_TIMEOUT_S, DeadlineExceeded, run_bounded
@@ -160,7 +160,18 @@ def _fold_file_api(
 
 def _rooted(paths: Iterable[str], root: str) -> list[str]:
     """*paths* spelled the way the compile database spells them: absolute."""
-    return [posixpath.normpath(posixpath.join(root, p)) for p in paths]
+    return [_project_path(root, p) for p in paths]
+
+
+def _project_path(root: str, path: str) -> str:
+    """*path* under *root*, unless it is already absolute.
+
+    ``posixpath.join`` alone takes ``~/src/a.cpp``, a home directory after
+    redaction, and ``C:/src/a.cpp`` for relative paths.
+    """
+    if not (path.startswith("~/") or PureWindowsPath(path).drive):
+        path = posixpath.join(root, path)
+    return posixpath.normpath(path)
 
 
 def _attach_targets(units: Iterable[CompileUnit], targets: list[Target]) -> int:
@@ -176,7 +187,7 @@ def _attach_targets(units: Iterable[CompileUnit], targets: list[Target]) -> int:
             owners.setdefault(source, []).append(target)
     attached = 0
     for unit in units:
-        source = posixpath.normpath(posixpath.join(unit.directory, unit.source))
+        source = _project_path(unit.directory, unit.source)
         candidates = owners.get(source, [])
         if len(candidates) > 1:
             segments = _object_path(unit).split("/")

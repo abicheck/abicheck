@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import posixpath
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +18,14 @@ from abicheck.buildsource.build_evidence import (
     Generator,
     Target,
 )
-from abicheck.buildsource.cmake_build_dir import enrich_from_build_dirs, library_target
+from abicheck.buildsource.cmake_build_dir import (
+    _attach_targets,
+    _rooted,
+    enrich_from_build_dirs,
+    library_target,
+)
 from abicheck.buildsource.model import ExtractorRecord
+from abicheck.buildsource.redaction import DEFAULT_REDACTION
 from abicheck.buildsource.source_abi import SourceAbiTu
 from abicheck.buildsource.source_graph_build import build_source_graph
 from abicheck.buildsource.source_graph_findings import diff_source_graph_findings
@@ -56,9 +63,10 @@ def _reply(source: Path, build: Path, targets: list[dict[str, Any]]) -> None:
 def _unit(source: Path, build: Path, name: str, output: str) -> CompileUnit:
     return CompileUnit(
         id=f"cu://{output}",
-        source=(source / name).as_posix(),
+        # As the compile database adapter records them.
+        source=DEFAULT_REDACTION.path((source / name).as_posix()),
         output=output,
-        directory=build.as_posix(),
+        directory=DEFAULT_REDACTION.path(build.as_posix()),
         argv=["c++", "-c", name],
     )
 
@@ -102,6 +110,35 @@ def test_a_source_in_two_targets_belongs_to_the_one_that_built_the_object(
         "",
         "",
     ]
+
+
+@pytest.mark.parametrize("source_form", ["absolute", "relative"])
+@pytest.mark.parametrize(
+    ("root", "build"),
+    [
+        ("/work/p", "/work/p/b"),
+        ("/work/p", "/work/b"),
+        ("~/p", "~/p/b"),
+        ("~/p", "~/b"),
+        ("C:/work/p", "C:/work/p/b"),
+        ("C:/work/p", "D:/b"),
+    ],
+)
+def test_a_unit_finds_its_target_wherever_the_project_lies(
+    root: str, build: str, source_form: str
+) -> None:
+    """``~`` is a home directory after redaction, ``C:`` a Windows drive."""
+    same_drive = root.split("/")[0] == build.split("/")[0]
+    if source_form == "relative" and same_drive:
+        source = posixpath.relpath(f"{root}/src/a.cpp", build)
+    else:
+        source = f"{root}/src/a.cpp"
+    unit = CompileUnit(id="cu://a", source=source, output="a.o", directory=build)
+    target = Target(
+        id="target://t", name="t", source_files=_rooted(["src/a.cpp"], root)
+    )
+    assert _attach_targets([unit], [target]) == 1
+    assert unit.target_id == "target://t"
 
 
 def test_a_utility_target_is_neither_a_target_nor_a_dependency(tmp_path: Path) -> None:
