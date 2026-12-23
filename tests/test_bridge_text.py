@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -78,6 +79,7 @@ def test_stages_only_pinned_sources(
     assert r'probe(42, b"\x00\x22\x5c\xff");' in (out / "src/main.rt").read_text()
 
 
+@pytest.mark.integration
 @pytest.mark.skipif(
     not (os.getenv("RATTLE_ROOT") and os.getenv("RATTLE_BRIDGE_ROOT")),
     reason="requires a built Rattle checkout and rattle-bridge v0.2.0",
@@ -93,11 +95,12 @@ def test_real_bridge(tmp_path: Path) -> None:
     assert result["errors"] == {"node": [], "bridge_text": []}
 
 
+@pytest.mark.parametrize(
+    "failure", ["build", "client", "timeout", "validation", "mismatch"]
+)
 def test_run_keeps_control_and_candidate_failures_separate(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
-    from unittest.mock import Mock
-
     out = tmp_path / "trial"
 
     def control(path: Path) -> dict:
@@ -105,21 +108,38 @@ def test_run_keeps_control_and_candidate_failures_separate(
         (path / "expected.json").write_text(json.dumps(_ROWS))
         return {"cases": 3, "errors": {"node": [{"id": 2}]}}
 
-    monkeypatch.setattr(
-        bridge_text, "prepare", Mock(side_effect=lambda *args: out.mkdir())
-    )
+    def invoke(args, *, cwd, stdout, stderr, check, timeout=None):
+        assert cwd == out and check
+        if args == ["bazel", "build", "//:client"]:
+            stdout.write(b"build log")
+            if failure == "build":
+                raise subprocess.CalledProcessError(1, args)
+            return
+        assert args == [out / "bazel-bin/client"]
+        stderr.write(b"diagnostic")
+        if failure == "mismatch":
+            stdout.write(_OUTPUT.replace("[255]", "[0]").encode())
+            return
+        stdout.write(b"0 trim []")
+        if failure == "timeout":
+            raise subprocess.TimeoutExpired(args, timeout)
+        if failure == "client":
+            raise subprocess.CalledProcessError(1, args)
+
+    monkeypatch.setattr(bridge_text, "prepare", lambda *args: out.mkdir())
     monkeypatch.setattr(bridge_text.bridge_values, "run", control)
-    fake = Mock()
-    fake.check_output.return_value = _OUTPUT.replace("[255]", "[0]")
-    monkeypatch.setattr(bridge_text, "subprocess", fake)
+    monkeypatch.setattr(subprocess, "run", invoke)
     report = bridge_text.run(out, tmp_path, tmp_path)
-    fake.run.assert_called_once_with(
-        ["bazel", "build", "//:client"], cwd=out, check=True
-    )
-    assert fake.check_output.call_args.args[0] == [out / "bazel-bin/client"]
-    assert report["errors"] == {
-        "node": [{"id": 2}],
-        "bridge_text": [dict(id=1, operation="trim", expected="ff", observed="00")],
-    }
+    assert report["errors"]["node"] == [{"id": 2}]
+    errors = report["errors"]["bridge_text"]
+    assert (out / "build.log").read_bytes() == b"build log"
+    if failure == "mismatch":
+        assert errors == [dict(id=1, operation="trim", expected="ff", observed="00")]
+    else:
+        assert errors[0]["stage"] == ("client" if failure == "timeout" else failure)
+        assert errors[0]["reason"]
+        if failure != "build":
+            assert (out / "observed.txt").read_bytes() == b"0 trim []"
+            assert (out / "client.log").read_bytes() == b"diagnostic"
     assert report["trim_str_cases"] == 2
     assert json.loads((out / "summary.json").read_text()) == report

@@ -66,7 +66,8 @@ of the Python text reference. Missing, duplicate or unexpected observations
 fail the run, including a string observation for malformed UTF-8.
 
 Check text-run/summary.json for both control and bridge errors. The command
-exits nonzero on either. The Node process runs separately as a control.
+exits nonzero on either. Build and client failures retain build.log, any client.log
+and partial observations. The Node process runs separately as a control.
 Only the two pure Rattle helpers run in the client. This exercises neither
 a JS transport nor a bridge digest operation. Bazel builds with proofs
 disabled. To run the integration test, set RATTLE_ROOT and RATTLE_BRIDGE_ROOT

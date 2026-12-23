@@ -99,12 +99,32 @@ def run(out: Path, checkout: Path, bridge: Path) -> dict[str, Any]:
     controls = out / "controls"
     report = bridge_values.run(controls)
     expected = json.loads((controls / "expected.json").read_text())
-    subprocess.run(["bazel", "build", "//:client"], cwd=out, check=True)
-    output = subprocess.check_output(
-        [out / "bazel-bin/client"], cwd=out, encoding="ascii", timeout=30
-    )
-    (out / "observed.txt").write_text(output)
-    report["errors"]["bridge_text"] = compare(expected, output)
+    stage = "build"
+    try:
+        with (out / "build.log").open("wb") as log:
+            subprocess.run(
+                ["bazel", "build", "//:client"],
+                cwd=out,
+                check=True,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
+        stage = "client"
+        observed = out / "observed.txt"
+        with observed.open("wb") as stream, (out / "client.log").open("wb") as log:
+            subprocess.run(
+                [out / "bazel-bin/client"],
+                cwd=out,
+                stdout=stream,
+                stderr=log,
+                timeout=30,
+                check=True,
+            )
+        stage = "validation"
+        errors = compare(expected, observed.read_text(encoding="ascii"))
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        errors = [dict(stage=stage, reason=str(exc))]
+    report["errors"]["bridge_text"] = errors
     report["trim_str_cases"] = sum(row["utf16"] is not None for row in expected)
     report["sources"] = _SOURCES
     (out / "summary.json").write_text(json.dumps(report, indent=2))
