@@ -206,14 +206,15 @@ use_cases:
       headline "C-ABI-identical yet Python-API-broken" scenario is proven by
       tests/test_python_api.py::test_break_invisible_to_c_abi_is_caught. The
       recovered surface also acts as a public-contract oracle
-      (post_processing.DemoteOffPythonSurface): native C/C++ API-content findings
+      (policy.finding_disposition.python_surface.DemoteOffPythonSurface):
+      native C/C++ API-content findings
       on an extension's internal symbols/types are demoted off-surface (an
       extension exports only PyInit_), while python_api_* and the native
       load-contract findings stay authoritative — measured as a first-class
       evidence layer by a python-api axis in the FP-rate gate and an L2-only
       signal in the per-tier accuracy gate.
     evidence:
-      modules: [abicheck/python_api.py, abicheck/diff_python_api.py, abicheck/post_processing.py]
+      modules: [abicheck/python_api.py, abicheck/diff_python_api.py, abicheck/policy/finding_disposition/python_surface.py]
       tests: [tests/test_python_api.py, tests/test_fp_rate_gate.py, tests/test_tier_accuracy_gate.py]
       docs: [docs/use/python-extensions.md]
 
@@ -271,12 +272,11 @@ use_cases:
     gap: G8
     plan: docs/contribute/plans/g8-static-libraries.md
     note: >
-      G8 decision (option A, shipped): static/import library archives are
-      unsupported input for comparison today. abicheck compares single linkable images
+      G8 decision (option A, shipped, since narrowed by ADR-086): static/import
+      library archives are not a full comparison operand. abicheck compares single linkable images
       (shared libraries + objects); an `ar` archive (.a / .lib, magic
       `!<arch>\n`) has no runtime ABI surface (no SONAME, no dynamic symbol
-      table, no symbol versioning). For comparison (two-sided `compare`) and
-      `dump`, the CLI detects archives and fails with
+      table, no symbol versioning). For `dump` the CLI detects archives and fails with
       actionable guidance (extract members or compare the shared library)
       instead of a misleading "unknown format" error.
       Amendment (2026-09, clarification): `vision.md`'s current, authoritative
@@ -292,8 +292,9 @@ use_cases:
       honestly answer is now answered -- `compare --no-baseline LIB.a -H
       include/` reads an ELF archive's own symbol index as its export table
       for the declared-vs-defined audit (`public_not_exported` /
-      `exported_not_public`). Comparison of archives, and every other
-      command, keeps option A's rejection.
+      `exported_not_public`). `compare OLD.a NEW.a` also compares the
+      link names of two regular ELF or two regular COFF archives. `dump` keeps
+      option A's rejection.
     evidence:
       modules: [abicheck/binary_utils.py, abicheck/service.py, abicheck/extract/ar_archive.py, abicheck/workflows/static_archive_snapshot.py]
       tests: [tests/test_compare_input_modes.py, tests/test_workflows_compare_execute.py, tests/test_input_resolution_unit.py, tests/test_static_archive_no_baseline.py]

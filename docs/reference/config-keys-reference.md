@@ -4,7 +4,7 @@
 
 Every `.abicheck.yml` top-level key and block sub-key that `abicheck.buildsource.build_config.BuildConfig` itself validates, with its exact required YAML type — generated directly from `BuildConfig`'s strict-schema registries (an unknown key or a wrong-typed value is a hard error). "Other recognized top-level keys" below are also accepted but parsed by a sibling module instead, so no type is claimed for them here. See [Config File Reference](../reference/config-file.md) for effective defaults, CLI-override precedence, and a worked example; this page is the exhaustive key/type list for `BuildConfig`'s own schema only.
 
-The last column gives the same option on the other surfaces, read from `architecture/option-vocabulary.yaml`. `--set PATH=VALUE` is the escape hatch for a `.abicheck.yml` key, not the primary spelling; a core option has no `--set` form. A `RETIRED` input is a fail-closed tombstone: it fails the run and names its replacement, or the reason it has none.
+The last column gives the same option on the other surfaces, read from `architecture/option-vocabulary.yaml`. `--set PATH=VALUE` is the escape hatch for a `.abicheck.yml` key, not the primary spelling; a core option has no `--set` form, and a key shown without one is read from the file only. A `RETIRED` input is a fail-closed tombstone: it fails the run and names its replacement, or the reason it has none.
 
 ## Blocks
 
@@ -21,10 +21,10 @@ The last column gives the same option on the other surfaces, read from `architec
 | Sub-key | Type | Same option on other surfaces |
 |---|---|---|
 | `compile_db` | str | CLI: `compare --build-info`, `dump --build-info`; Action: `build-info`, `compile-db`; Reusable workflow: `build-info` (check-single.yml, check-project.yml), `compile-db` (check-single.yml, check-project.yml) |
-| `compile_db_filter` | str | --set: `--set build.compile_db_filter=VALUE` |
-| `query` | str | --set: `--set build.query=VALUE` |
-| `system` | str | --set: `--set build.system=VALUE` |
-| `targets` | list[str] (or a single str) | --set: `--set build.targets=VALUE` |
+| `compile_db_filter` | str | --set: `dump --set build.compile_db_filter=VALUE` |
+| `query` | str | — |
+| `system` | str | — |
+| `targets` | list[str] (or a single str) | — |
 
 ### `bundle:`
 
@@ -37,8 +37,8 @@ The last column gives the same option on the other surfaces, read from `architec
 
 | Sub-key | Type | Same option on other surfaces |
 |---|---|---|
-| `allow_unsupported_castxml` | bool | --set: `--set compile.allow_unsupported_castxml=VALUE` |
-| `ast_frontend_fallback` | bool | --set: `--set compile.ast_frontend_fallback=VALUE` |
+| `allow_unsupported_castxml` | bool | --set: `dump --set compile.allow_unsupported_castxml=VALUE` |
+| `ast_frontend_fallback` | bool | --set: `dump --set compile.ast_frontend_fallback=VALUE` |
 | `compiler` | str | Action: `compiler`; Reusable workflow: `compiler` (check-single.yml, check-project.yml); --set: `--set compile.compiler=VALUE` |
 | `defines` | list[str] (or a single str) | CLI: `compare --define`, `dump --define` |
 | `frontend` | str | Reusable workflow: `frontend` (check-single.yml, check-project.yml); --set: `--set compile.frontend=VALUE` |
@@ -61,8 +61,8 @@ The last column gives the same option on the other surfaces, read from `architec
 
 | Sub-key | Type | Same option on other surfaces |
 |---|---|---|
-| `overlays` | unspecified | --set: `--set contract.overlays=VALUE` |
-| `unresolved` | str | --set: `--set contract.unresolved=VALUE` |
+| `overlays` | unspecified | — |
+| `unresolved` | str | — |
 
 ### `debug:`
 
@@ -105,23 +105,23 @@ The last column gives the same option on the other surfaces, read from `architec
 
 | Sub-key | Type | Same option on other surfaces |
 |---|---|---|
-| `overrides` | mapping[str, str] | --set: `--set policy.overrides=VALUE` |
+| `overrides` | mapping[str, str] | — |
 
 ### `python:`
 
 | Sub-key | Type | Same option on other surfaces |
 |---|---|---|
-| `abi3_floor` | str | CLI: `compare --abi3-floor`; --set: `--set python.abi3_floor=VALUE` |
+| `abi3_floor` | str | CLI: `compare --abi3-floor` |
 
 ### `release:`
 
 | Sub-key | Type | Same option on other surfaces |
 |---|---|---|
-| `bindings` | mapping[str, str] | --set: `--set release.bindings=VALUE` |
+| `bindings` | mapping[str, str] | — |
 | `dso_only` | bool | --set: `--set release.dso_only=VALUE` |
 | `include_private_dso` | bool | --set: `--set release.include_private_dso=VALUE` |
-| `libraries` | mapping[library, {profiles, headers, includes}] | --set: `--set release.libraries=VALUE` |
-| `support_promise` | str | --set: `--set release.support_promise=VALUE` |
+| `libraries` | mapping[library, {profiles, headers, includes}] | — |
+| `support_promise` | str | — |
 
 ### `report:`
 
@@ -134,21 +134,21 @@ The last column gives the same option on the other surfaces, read from `architec
 
 | Sub-key | Type | Same option on other surfaces |
 |---|---|---|
-| `max_bundle_facts_decode_nodes` | int | --set: `--set resource_limits.max_bundle_facts_decode_nodes=VALUE` |
+| `max_bundle_facts_decode_nodes` | int | — |
 
 ### `scope:`
 
 | Sub-key | Type | Same option on other surfaces |
 |---|---|---|
 | `collapse_versioned_symbols` | bool | --set: `--set scope.collapse_versioned_symbols=VALUE` |
-| `dependencies` | list[{name: str, header_roots: list[str]}] | --set: `--set scope.dependencies=VALUE`, `--set scope.dependency_evidence=VALUE` |
-| `dependency_evidence` | str ('full') | --set: `--set scope.dependencies=VALUE`, `--set scope.dependency_evidence=VALUE` |
+| `dependencies` | list[{name: str, header_roots: list[str]}] | — |
+| `dependency_evidence` | str ('full') | — |
 | `exclude_headers` | list[str] (or a single str) | CLI: `compare --exclude-header`, `dump --exclude-header` |
 | `on_incomplete` | str | --set: `--set scope.on_incomplete=VALUE` |
-| `private_headers` | list[str] (or a single str) | --set: `--set scope.private_headers=VALUE` |
-| `private_namespaces` | list[str] (or a single str) | --set: `--set scope.private_namespaces=VALUE` |
+| `private_headers` | list[str] (or a single str) | — |
+| `private_namespaces` | list[str] (or a single str) | — |
 | `public` | bool | --set: `--set scope.public=VALUE` |
-| `public_header_dirs` | list[str] (or a single str) | --set: `--set scope.public_header_dirs=VALUE` |
+| `public_header_dirs` | list[str] (or a single str) | — |
 | `public_symbols` | list[str] (or a single str) | --set: `--set scope.public_symbols=VALUE` |
 | `show_redundant` | bool | --set: `--set scope.show_redundant=VALUE` |
 
@@ -166,10 +166,10 @@ The last column gives the same option on the other surfaces, read from `architec
 
 | Sub-key | Type | Same option on other surfaces |
 |---|---|---|
-| `exclude` | list[str] (or a single str) | --set: `--set sources.exclude=VALUE` |
-| `graph` | str | --set: `--set sources.graph=VALUE` |
+| `exclude` | list[str] (or a single str) | — |
+| `graph` | str | — |
 | `method` | str | --set: `--set sources.method=VALUE` |
-| `public_headers` | list[str] (or a single str) | --set: `--set sources.public_headers=VALUE` |
+| `public_headers` | list[str] (or a single str) | — |
 
 ### `suppression:`
 
@@ -182,7 +182,7 @@ The last column gives the same option on the other surfaces, read from `architec
 
 | Key | Type | Same option on other surfaces |
 |---|---|---|
-| `version` | int | --set: `--set version=VALUE` |
+| `version` | int | — |
 
 ## Nested config blocks (parsed via a shared value type)
 

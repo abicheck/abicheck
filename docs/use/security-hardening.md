@@ -32,8 +32,9 @@ A regression (and only a regression — improvements are never findings) emits:
 - `writable_executable_segment` — a W^X segment was introduced
 - `executable_stack` — executable stack introduced (regression)
 
-All of these are `COMPATIBLE_WITH_RISK` by default, so they surface in the
-report without failing a standard compatibility gate.
+`executable_stack` is `COMPATIBLE` by default and the others are
+`COMPATIBLE_WITH_RISK`. All of them surface in the report without failing a
+standard compatibility gate.
 
 The opposite, improving transition — removing an executable stack — is reported
 as the distinct `executable_stack_removed` kind (`COMPATIBLE`, informational).

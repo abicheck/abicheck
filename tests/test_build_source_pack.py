@@ -435,7 +435,7 @@ def test_compile_db_adapter_normalizes_units(tmp_path):
             },
         ],
     )
-    ev = CompileDbAdapter(cdb, build_system="cmake").collect()
+    ev = CompileDbAdapter(cdb).collect()
     assert len(ev.compile_units) == 2
     cxx = next(c for c in ev.compile_units if c.language == "CXX")
     assert cxx.standard == "c++20"

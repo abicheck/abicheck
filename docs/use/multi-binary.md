@@ -616,11 +616,21 @@ for why a per-member answer is a Cartesian product (787,833 findings on a
 }
 ```
 
-Four things to read it by:
+Six things to read it by:
 
 - **A missing export names no owning library.** A symbol nothing in the
   bundle exports has no provider to attribute it to, so the finding carries
   the declaring header instead of an invented owner.
+- **Every library a side ships answers for that side.** A library with no
+  counterpart, or one the run left out of scope, is not compared, but its
+  export table still counts, in `exports_total` and in what is satisfied.
+- **A library the new release was not given is not a missing export.** If NEW
+  lacks `libextra` and nothing proves it was removed (its inventory is not
+  proven complete, see `comparison_scope`), the symbols OLD's `libextra`
+  exports are unknown in NEW: they land in
+  `unresolved_under_incomplete_coverage`, with a `coverage_reason` naming the
+  library. Every other obligation is still concluded. The same rule applies to
+  OLD for a library only NEW ships.
 - **An unread member narrows the conclusion.** If a member's acquisition
   failed, a declaration nobody else exports may simply live in the library
   nobody read: it lands in `unresolved_under_incomplete_coverage`,
@@ -1022,6 +1032,10 @@ release:
 abicheck dump sdk-old --config .abicheck.yml --bundle-facts-out baseline.json
 abicheck compare baseline.json sdk-new --config .abicheck.yml
 ```
+
+`release.libraries` applies to these two routes only. `compare sdk-old sdk-new`
+(two live operands) parses every library with the run's own `-H`/`-I` and
+compile settings, and warns that the key was not applied.
 
 Relative headers and includes resolve under the SDK being scanned.
 On `compare`, an explicit `--bundle-facts-library-manifest` replaces the complete

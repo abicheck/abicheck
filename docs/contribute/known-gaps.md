@@ -999,6 +999,21 @@ Deliberate rulings and scope limits, not defects. Changing one needs the decisio
 | A release binary without debug info disables the DWARF layout detectors by design; layout then comes only from headers. Not a bug. | [Evidence depth](../use/evidence-depth.md) |
 | Local-exec TLS in an AArch64 shared object leaves no binary evidence; toolchain limit. | [Local-exec TLS in an AArch64 shared object leaves no binary evidence](known-gaps/local-exec-tls-in-an-aarch64-shared-object-leaves-no-binary.md) |
 
+## `release.libraries` is not applied when both release operands are live
+
+**Status (2026-12-23): OPEN.** `compare OLD_DIR NEW_DIR` with
+`release.libraries` in the config parses every member with the run's one `-H`
+set and says so in a warning (stderr and the report's `warnings`); before that
+warning it ignored the key silently. A stored OLD side
+(`compare OLD.bundle-facts.json NEW_DIR`) and `dump --bundle-facts-out` apply
+it. The live fan-out would need per-member headers, includes and compile
+contexts resolved separately under each SDK root, a rule for a listed library
+that only one side ships (the stored route refuses an unknown name), and a
+release public surface taken as the union of the members' own surfaces.
+Refusing the run instead would break a project that keeps one `.abicheck.yml`
+for both routes.
+<!-- canary: tests/test_release_libraries_live_warning.py::test_a_live_pair_says_the_key_is_not_applied -->
+
 ## Unreached oneDAL profiling hotspots (perf, 2026-10-23)
 
 **Status: OPEN.** No use-case scenario executes any oneDAL-profiled hotspot.

@@ -28,6 +28,7 @@ from ....extract import cache_dep_manifest
 from ....extract.binary_identity import stamp_binary_identity
 from ....extract.extraction_limitations import EXTRACTION_LIMITATIONS_KEY
 from ....extract.macho_debug import ADJACENT_DSYM_UNREADABLE_LIMITATION
+from ....extract.metadata_attach import refresh_python_metadata
 from ....storage.cross_process_lock import single_flight
 from ...cache_probe import refuse_dump_while_probing, take_probed_miss
 from .finished import FINISHED_SUBDIR, take_pending
@@ -554,7 +555,11 @@ def _has_unreadable_debug_input(snap: AbiSnapshot) -> bool:
 
 
 def _stamp_cache_hit(cached: AbiSnapshot, path: Path) -> None:
-    """A cache hit stands in for the live extraction it replaces, so it needs
+    """Make a hit answer for *path* rather than the path that filled the entry,
+    including what a dump reads off the path's name and neighbours (the SYCL
+    runtime beside it is re-read by :func:`~.store._read_entry`).
+
+    A cache hit stands in for the live extraction it replaces, so it needs
     the source-read licence stamped here: `run_dump` grants it (see
     `buildsource.source_inputs.granting_live_source_licence`), but this path
     never calls `run_dump` and the flag is runtime-only. Granting it is sound:
@@ -562,6 +567,7 @@ def _stamp_cache_hit(cached: AbiSnapshot, path: Path) -> None:
     Same predicate the shared dump applies: a headerless DWARF hit is no
     more entitled to re-read DW_AT_decl_file paths (Codex review, P2)."""
     stamp_binary_identity(cached, path)
+    refresh_python_metadata(cached)
     if extraction_read_source_inputs(cached):
         cached.live_source_evidence = True
 

@@ -507,7 +507,7 @@ These three values correspond to the **artifact** evidence layers **L0–L2**.
 The higher layers do **not** promote this scalar, and they differ in what they
 produce:
 
-- **`dump -p build/`** only bakes the build context into *how* the headers are
+- **`dump --build-info build/`** only bakes the build context into *how* the headers are
   parsed and records `parsed_with_build_context` on the snapshot. On its own it
   adds **no** L3 findings and **no** evidence-coverage table — a plain
   `compare old.json new.json` of two `-p`-dumped snapshots still reports only the
@@ -1492,6 +1492,12 @@ jobs:
 }
 ```
 
+A directory or package `compare` writes one run per library, plus one per
+source of findings that belong to no single library (cross-library,
+build-matrix, release public surface). Each result's
+`properties.releaseMember` names the library, or `<bundle>`,
+`<build-config matrix>` or `<release public surface>`.
+
 ### Suppressed findings
 
 A `--suppress`-silenced finding still appears in SARIF `results` — dropping
@@ -1535,6 +1541,9 @@ abicheck compare release-1.0/ release-2.0/ -o junit=abi-tests.xml
 ABI changes are mapped to JUnit test cases:
 
 - Each **library** in a bundle `compare` (directory/package inputs) becomes a `<testsuite>`
+- In a bundle `compare`, findings that belong to no single library get a
+  `<testsuite>` of their own: `<bundle>` (cross-library), `<build-config matrix>`
+  and `<release public surface>`
 - Each **exported symbol or type** that was checked becomes a `<testcase>`
 - **BREAKING** and **API_BREAK** changes produce `<failure>` elements
 - **COMPATIBLE** changes (additions, no-change) are passing test cases
@@ -1856,6 +1865,6 @@ template-body / constexpr checks.
 
 `header_parse_context_drift` fires when the new side carries a public-header AST
 that was **not** parsed with the build's ABI-relevant flags. To avoid this,
-dump the snapshot with the build's compile database — `abicheck dump … -p build/`
+dump the snapshot with the build's compile database — `abicheck dump … --build-info build/`
 records `parsed_with_build_context` on the snapshot, and a later `compare`
 honors it and suppresses the drift finding.

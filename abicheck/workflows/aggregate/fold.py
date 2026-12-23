@@ -34,6 +34,7 @@ from .contracts import (
     ProfileMatrixEntry,
     TargetReport,
 )
+from .coverage_gate_render import render_coverage_and_gate_lines
 from .expected_targets import (
     OnMissingRequired,
     OnUnexpectedTarget,
@@ -60,7 +61,7 @@ class AggregateResult:
     on_missing_required: OnMissingRequired = OnMissingRequired.FAIL
     on_unexpected_target: OnUnexpectedTarget = OnUnexpectedTarget.INCLUDE
     #: True when the caller ran in explicit discovered-only mode (no declared
-    #: expected set), so coverage is not gated.
+    #: expected set), so a missing target is not gated; an empty run is.
     discovered_only: bool = False
     #: Where `on_missing_required`/`on_unexpected_target` (above) actually came
     #: from (CLI cleanup phase two, PR 2) -- ``"manifest"``/``"run-plan"`` when
@@ -159,8 +160,15 @@ class AggregateResult:
         return any(not t.analyzed and t.required for t in self.targets)
 
     @property
+    def nothing_analyzed(self) -> bool:
+        """Discovered-only mode found no usable report. That mode waives the
+        *missing target* gate; it cannot make "nothing was compared" a pass
+        (ADR-065 D7)."""
+        return self.discovered_only and not self.analyzed
+
+    @property
     def coverage(self) -> CoverageStatus:
-        if not self.required_gap:
+        if not self.required_gap and not self.nothing_analyzed:
             return CoverageStatus.COMPLETE
         return CoverageStatus.EMPTY if not self.analyzed else CoverageStatus.PARTIAL
 
@@ -170,7 +178,7 @@ class AggregateResult:
 
     @property
     def coverage_blocking(self) -> bool:
-        return (
+        return self.nothing_analyzed or (
             self.required_gap
             and self.on_missing_required is OnMissingRequired.FAIL
             and not self.discovered_only
@@ -293,7 +301,8 @@ class AggregateResult:
         The max of every gated target's own ``severity.exit_code`` (so a
         target's policy-blocked addition contributes ``1``, an API break ``2``,
         an ABI break ``4`` — never recomputed from the verdict), a coverage
-        contribution of ``1`` when a required target is missing, ADR-049's
+        contribution of ``1`` when a required target is missing or nothing was
+        analyzed at all (:attr:`nothing_analyzed`), ADR-049's
         orthogonal contract-coverage contribution of ``1`` when any target's
         selected contract domain was short of evidence
         (:attr:`contract_coverage_exit`), and P0.4's orthogonal
@@ -540,7 +549,20 @@ class AggregateResult:
         lines.extend(self._render_profile_matrix_lines())
         lines.extend(render_finding_matrix_lines(self.finding_matrix))
 
-        lines.extend(self._render_coverage_and_gate_lines())
+        refused = self.on_unexpected_target is OnUnexpectedTarget.FAIL
+        lines.extend(
+            render_coverage_and_gate_lines(
+                coverage=self.coverage,
+                nothing_analyzed=self.nothing_analyzed,
+                coverage_blocking=self.coverage_blocking,
+                missing_required=self.missing_required,
+                exit_code=self.exit_code(),
+                blocking_targets=self.blocking_targets,
+                refused_unexpected=[t.target_id for t in self.unexpected_targets]
+                if refused
+                else [],
+            )
+        )
 
         return "\n".join(lines)
 
@@ -641,43 +663,6 @@ class AggregateResult:
         for architecture/debt.yaml's ``no_growth`` ceiling; a pure function
         of *entry*, so it needs no ``AggregateResult`` state)."""
         return render_profile_entry_line(entry)
-
-    def _render_coverage_and_gate_lines(self) -> list[str]:
-        """The closing Coverage: and Gate: blocks."""
-        out: list[str] = []
-        out.append("Coverage:")
-        if self.coverage is CoverageStatus.COMPLETE:
-            out.append("  Complete — every required target was analyzed.")
-        else:
-            missing = ", ".join(self.missing_required) or "(none)"
-            gated = "" if self.coverage_blocking else " (advisory)"
-            out.append(f"  Incomplete — required target(s) unknown: {missing}.{gated}")
-
-        out.append("Gate:")
-        if self.passed:
-            # Deliberately does NOT claim "coverage complete": under
-            # --on-missing-required warn a required gap is reported above but
-            # does not fail the gate, so a passing result can still have an
-            # (advisory) coverage gap.
-            out.append(
-                "  Passed — no gate-blocking findings under the configured policies."
-            )
-        else:
-            blockers = ", ".join(self.blocking_targets) or "(none)"
-            parts = [f"exit {self.exit_code()}"]
-            if self.blocking_targets:
-                parts.append(f"blocking: {blockers}")
-            if self.coverage_blocking:
-                parts.append("required coverage incomplete")
-            if (
-                self.on_unexpected_target is OnUnexpectedTarget.FAIL
-                and self.unexpected_targets
-            ):
-                ids = ", ".join(t.target_id for t in self.unexpected_targets)
-                parts.append(f"unexpected target(s) present: {ids}")
-            out.append("  Failed — " + "; ".join(parts) + ".")
-
-        return out
 
     def _render_target_line(self, t: TargetReport) -> str:
         tag = "" if t.required else " (optional)"

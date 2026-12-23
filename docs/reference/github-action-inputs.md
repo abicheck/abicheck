@@ -6,7 +6,7 @@ Every `with:` input and `outputs.*` value for the [abicheck GitHub Action](../us
 
 ## Inputs (115)
 
-The last column gives the same option on the other surfaces, read from `architecture/option-vocabulary.yaml`. `--set PATH=VALUE` is the escape hatch for a `.abicheck.yml` key, not the primary spelling; a core option has no `--set` form. A `RETIRED` input is a fail-closed tombstone: it fails the run and names its replacement, or the reason it has none.
+The last column gives the same option on the other surfaces, read from `architecture/option-vocabulary.yaml`. `--set PATH=VALUE` is the escape hatch for a `.abicheck.yml` key, not the primary spelling; a core option has no `--set` form, and a key shown without one is read from the file only. A `RETIRED` input is a fail-closed tombstone: it fails the run and names its replacement, or the reason it has none.
 
 | Input | Required | Default | Description | Same option on other surfaces |
 |---|:--:|---|---|---|

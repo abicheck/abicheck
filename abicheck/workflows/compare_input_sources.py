@@ -25,6 +25,7 @@ values with a ``--public-symbols-list`` file the way the live comparison does.
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -218,7 +219,7 @@ def collect_force_public_symbols(
 
 def read_symbols_list(path: str | Path) -> tuple[str, ...]:
     """The symbols named by a ``--public-symbols-list`` file, in file order."""
-    return _parse_symbols_list(Path(path).read_bytes())
+    return parse_symbols_list(Path(path).read_bytes().decode("utf-8"))
 
 
 def read_symbols_list_with_digest(path: str | Path) -> tuple[tuple[str, ...], str]:
@@ -231,12 +232,15 @@ def read_symbols_list_with_digest(path: str | Path) -> tuple[tuple[str, ...], st
     the raw bytes, so a line-ending-only change is drift, not a no-op.
     """
     raw = Path(path).read_bytes()
-    return _parse_symbols_list(raw), hashlib.sha256(raw).hexdigest()
+    return parse_symbols_list(raw.decode("utf-8")), hashlib.sha256(raw).hexdigest()
 
 
-def _parse_symbols_list(raw: bytes) -> tuple[str, ...]:
-    return tuple(
-        line
-        for source in raw.decode("utf-8").splitlines()
-        if (line := source.strip()) and not line.startswith("#")
-    )
+def parse_symbols_list(text: str) -> tuple[str, ...]:
+    """The names a symbol-list file holds: one per line, ``#`` starts a comment.
+
+    A comment starts at the beginning of a line or after whitespace. A ``#``
+    inside a name is part of it (an ARM64EC export is spelled with one), and
+    no symbol contains whitespace followed by ``#``.
+    """
+    names = (re.split(r"(?:^|\s)#", line, maxsplit=1)[0] for line in text.splitlines())
+    return tuple(name for raw in names if (name := raw.strip()))

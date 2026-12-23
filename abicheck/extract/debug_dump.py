@@ -88,10 +88,13 @@ def _resolve_debug_metadata(
             _format_out.append(fmt)
 
     if debug_format == "btf":
-        from ..btf_metadata import parse_btf_metadata
+        from ..btf_metadata import has_btf_section, parse_btf_metadata
 
         btf = parse_btf_metadata(so_path)
         if not btf.has_btf:
+            with debug_info_read_required(so_path):
+                if has_btf_section(so_path):
+                    note_debug_info_read_failure(".BTF is malformed")
             log.warning("BTF requested but no .BTF section in %s", so_path)
         _resolved("btf")
         return btf.to_dwarf_metadata(), AdvancedDwarfMetadata()
@@ -101,6 +104,9 @@ def _resolve_debug_metadata(
 
         ctf = parse_ctf_metadata(so_path)
         if not ctf.has_ctf:
+            with debug_info_read_required(so_path):
+                if ctf.failure:
+                    note_debug_info_read_failure(f".ctf: {ctf.failure}")
             log.warning("CTF requested but no .ctf section in %s", so_path)
         _resolved("ctf")
         return ctf.to_dwarf_metadata(), AdvancedDwarfMetadata()

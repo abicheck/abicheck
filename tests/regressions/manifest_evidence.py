@@ -766,6 +766,8 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
         fixed_by=(1384, 1449),
         seed_tests=(
             "tests/test_export_table_read_absence.py",
+            # a .ctf/.BTF section in a format the reader rejects
+            "tests/test_ctf_gnu.py",
             # PE/Mach-O export delta over an unread table (#1449)
             "tests/test_platform_export_delta.py",
             # the one evidence-merge rule and the producers routed through it

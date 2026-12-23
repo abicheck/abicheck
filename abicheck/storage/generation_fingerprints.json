@@ -2,7 +2,7 @@
   "extractor": {
     "files": {
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
-      "abicheck/ctf_metadata.py": "97413edf3222a6c2355d3c7f8731859f759411a58876c211713c616a4fc3d689",
+      "abicheck/ctf_metadata.py": "f8343acc02714aea39a6c278a4560189831352d9e6d9fdd49e7c4c33b0284f25",
       "abicheck/dumper.py": "496a4f00cadb3618055e998afcfa7f7152cccf1563e50ad58ed0df1afde0407c",
       "abicheck/dumper_clang.py": "85339fc0199c851106cd9025d90759bff04ea47ab2d6c82a94bd013063e7fac2",
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
@@ -25,19 +25,22 @@
       "abicheck/extract/build/pkg_config.py": "2e223a73a00bc8915529c401c8111c79dc16f1cd09603591cdbf2f102f28050f",
       "abicheck/extract/build_mode_capture.py": "3240d14ece169053c94b532f1a15c23fb70f3b7d02f09af8080a57260d06e3be",
       "abicheck/extract/builtin_abi.py": "8c97b1c1943157d60802b4cd47328f53cb9145e656dad3e244ecb2506e2159ee",
-      "abicheck/extract/cache_dep_manifest.py": "22293d4f231056252fa5792347eed2a5b9d68eb76be576d54bee066e56e6758a",
+      "abicheck/extract/cache_dep_manifest.py": "951ad2e1327f55269cf7f48e3481d9f88ac17d6c9195e22dc2448a840577e2b6",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
-      "abicheck/extract/cache_header_scan.py": "04fc927afed680495c7f8112c230cf4f5d93966dd398a7472533648657eff994",
-      "abicheck/extract/cache_input_digest.py": "50b7233431670a80f9c31b887da0f45af30ca89fa25cc50cd786b10cde5d5289",
+      "abicheck/extract/cache_header_scan.py": "51df24d61dad8258d29ec6e60494c7d152de825b2b13fe34e21d83fca171ffb0",
+      "abicheck/extract/cache_input_digest.py": "b1c2e44668c8efffafb6a53d81bcd0827500d07640e2e700052ee30c3f5bc733",
+      "abicheck/extract/cache_tree_bounds.py": "ddcab1b232888997e20ad4c32e545e2e7469b22461c6b466a3c3b32d61ebde55",
       "abicheck/extract/castxml_compiler_emulation.py": "bd35af10452fa116f392005789a4008e8e14a26c02d692236686c1780404f3bb",
       "abicheck/extract/castxml_header_compat.py": "8d754cf6c1f15ad1b219c2bdccfa32171d34c364728c5c1a9b34d7ab79d48cf6",
       "abicheck/extract/compile_header_inputs.py": "38655d35c5309694ebf12be60e5e4fcd3fa5c8ea7eb8a73a9b4ab2fcf46338b9",
       "abicheck/extract/compiler_driver.py": "1349b8f212c8cc5c6a8b6a577ab5f8f72446fca63a774a33c4399f59d20b27e6",
       "abicheck/extract/consumer_imports.py": "d39028d59a0b985e61e53ae4b152422285cff0778da5fb39adeb9361478c1781",
       "abicheck/extract/cpp20_header_prep.py": "bfc43b5382a9e60e83a022979b25e91dce311813b06b592ede31e099889228fe",
+      "abicheck/extract/ctf_gnu.py": "52d7926c0dc7e53e8293663d9ea113e921402df33095d57122ef26186e823c18",
+      "abicheck/extract/ctf_section.py": "c6797ab91dcfdeceba8e2d3ef9497786a91163f92d16ac13d1f54882d4299d2c",
       "abicheck/extract/cxx_digit_separator.py": "04956886d39b50304096a99c11b434fa7f3edd648efb3a3be3cb8b6d12480bfd",
       "abicheck/extract/debug_artifact.py": "e93c500a1bbaf795abc74d91487f038f3ca6337c1243f3a33b4af2850f41e058",
-      "abicheck/extract/debug_dump.py": "fb2c1f922be134c3aedd9d9c6db817709ceae59abf4112a03ea1fd7d9a9fa9b6",
+      "abicheck/extract/debug_dump.py": "084c38d72df9e8ffc6b3f1be42edf1728d0614c98aa6a2a3eb1e7ea1f69f9154",
       "abicheck/extract/debug_layout_semantic_ir.py": "b4cc00e22312c64e6905ef0aa6a716e3feb258be48f93a20ee1b6472aa69e89a",
       "abicheck/extract/debug_section_presence.py": "7604222ad6db748c6772539dbafd1ac4cedf0f580b9a258d2a4ec2959dd82f57",
       "abicheck/extract/declaration_provenance.py": "ecbd14db3507f3dd6833e3abdfbc59233b7e5dfa7998892e81b3a68162f9f618",
@@ -80,7 +83,7 @@
       "abicheck/extract/elf_rtti_access.py": "fd55979d6699644e28b2c8255f8295614abfec5341c2324d0bad77cd407af656",
       "abicheck/extract/elf_static_tls.py": "218380a7e5cfc14f9dbc068b175f154d34d79866aba26309604d61eed971ef9f",
       "abicheck/extract/elf_string_table.py": "8348fa460902944419d2f9fe0918d05d232dc0a6ebce3d606e1b1fcb68c69337",
-      "abicheck/extract/elf_symbol_classify.py": "3ae1b9f183d7f6a77e2f5be64f9a7ae0deb9da104d46d0f7b6eb631a103e073c",
+      "abicheck/extract/elf_symbol_classify.py": "e763f709ce165dd3fccbf08b89a609af71f1143bbd52c4e049eab57c8ea684b0",
       "abicheck/extract/elf_symbol_fastpath.py": "4bf3d98c345fc0df7af3c77b6de9018e6195204159ddc8ac6a91bec093ea711d",
       "abicheck/extract/elf_symbol_origin.py": "76f60854630bb95db00f0dcccb24c0d14a847ee1b9f6816eadae1a8f1f692e2d",
       "abicheck/extract/elf_symbol_tables.py": "20aad46c8363b26b371f367dae054f96c92773551b1adec67628348613f4401f",
@@ -288,7 +291,7 @@
       "abicheck/extract/macho_object_sizes.py": "389f2f7a510b4b490fb591f8aaa7cc01f72e00b0f4d0c00afe68aed69df35ef4",
       "abicheck/extract/manifest_semantic_ir.py": "618d95d4da3a60c3f60ffd9f22e59d0f51a7cc4bbca045daa8086e2fbe459211",
       "abicheck/extract/member_identity.py": "9045a480f6715aa8e3242b147c88eed503566487a49b7ecc6c57209aabbab102",
-      "abicheck/extract/metadata_attach.py": "a4d2cba939ecf96036f0c974e723c15e68699d9f5ce847c8e9f8b04f0440fa6d",
+      "abicheck/extract/metadata_attach.py": "fcea138c0a27ff6bffdc1f6e64f6c308e0d307814452993b1c2ed64f38123d5c",
       "abicheck/extract/occurrence_dependency_scope.py": "d28ca573fecaecec3c67b784c9d44d516d039824e744179f852f5a89dc135d8e",
       "abicheck/extract/ownership.py": "9285bfc00b5dc3948749004cbe9881b5eb034696b59d405bd0e579f9664fb036",
       "abicheck/extract/ownership_stamp.py": "07e5714eac1e1770aa53f09479b7ae240f2f123ee2b7bf223241f6880233d8d7",
@@ -354,15 +357,15 @@
       "abicheck/symvers_metadata.py": "372737765cd132e6e87ed891dd465d2958e04debbef774e45212ceb3036871cb",
       "abicheck/type_metadata.py": "9997189de8dac522fd1db8be5ae491d811139503f83abaaded89038eb4aa9cdf",
       "abicheck/workflows/dump/elf_fallback.py": "31947cad933371a0d3863476ad34e1f9e3e60f8474b2eddbe161fdc1182eb2fa",
-      "abicheck/workflows/dump/formats.py": "b63993cc108dd1278516afaf44f277ef3bf966bfb54cf0ad33a2a931ec31d776",
-      "abicheck/workflows/dump/macho.py": "ee301926fd430c4eed3128e75b07fc494805ff76d0b2acbcd83fa7a8fc9f424e",
-      "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
-      "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
+      "abicheck/workflows/dump/formats.py": "aef88a622960b96f1758db134660d7980e9e4619fbe9a852a6d792df885c5201",
+      "abicheck/workflows/dump/macho.py": "a20c61729b496e40c16d28220cced02db0089237689e6bab4bb1a997b65f9c52",
+      "abicheck/workflows/dump/native.py": "26ac51754e67bfeeda1a4f67125695d9f4b991115274374f7bf2bb223e7c5ce7",
+      "abicheck/workflows/dump/pe.py": "1335e9741af16c7a6ccdd912cadf1194cf2d849acde454bd8158bcddbee27f48"
     },
-    "fingerprint": "a8a4737a4d076fa3612ef2f2f62d2dfba9476b559606836199c0e8673f3a8490",
+    "fingerprint": "a12e1d083bb22df8581a304769f8ab89cde4b0629c5b2fe72857b7703ee0fe5e",
     "generation": 150,
     "pending_release": true,
-    "reason": "The dump dependency filter keeps debug types no header declares, unless a dependency header declares them."
+    "reason": "The dump dependency filter keeps debug types no header declares, unless a dependency header declares them. Also pending from the same series: CTF section and GNU-dialect reading, dump-cache dependency search paths, and a dump-cache hit re-reading the .pyi stub and SOABI tag a fresh dump already records."
   },
   "resolver": {
     "files": {
@@ -382,12 +385,12 @@
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
       "abicheck/workflows/compare/resolve.py": "dd78a27863197424d092cb9b48f0acc39b010039b57deeebe7eb576f897a904a",
-      "abicheck/workflows/elf_dependency_resolver.py": "14830b4261bc76726bc74df071198ff3bb6a95f0a8479ac1f7535d6601171ee7"
+      "abicheck/workflows/elf_dependency_resolver.py": "1c6d7cf1c33e64a8658b580b0bca3bfa7f79cfd840602167d815496506fc50cf"
     },
-    "fingerprint": "e68fb4a9d2060e693bc49a13df7a7dce7abb2a85dcbbe99383104c32846894d6",
+    "fingerprint": "b8c5086c59fe74c086eae84f4a5edb980bb0778eb3ffc333a4096cfefb31bf7b",
     "generation": 10,
     "pending_release": true,
-    "reason": "Keep distinct class template specializations separate. Withhold unsupported call and vector register profiles when compile database entries conflict."
+    "reason": "The dependency walk selects the same providers: only an unreadable root's error type, a warning for host-only search paths and an existence check were added."
   },
   "source": {
     "files": {

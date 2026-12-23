@@ -641,7 +641,6 @@ def test_run_compile_db_failure_records_failed_extractor(tmp_path, compile_db_te
     """An unreadable or unparseable compile DB is a failed ``compile_commands``
     extractor with a diagnostic: no crash, and no empty success. Drives the
     production ``inline._run_compile_db`` directly."""
-    from abicheck.buildsource.build_config import BuildConfig
     from abicheck.buildsource.inline import _run_compile_db
 
     compile_db = tmp_path / "compile_commands.json"
@@ -649,7 +648,7 @@ def test_run_compile_db_failure_records_failed_extractor(tmp_path, compile_db_te
         compile_db.write_text(compile_db_text)
     merged = BuildEvidence()
     extractors: list[ExtractorRecord] = []
-    _run_compile_db(compile_db, BuildConfig().system, merged, extractors, None)
+    _run_compile_db(compile_db, merged, extractors, None)
     assert [(e.name, e.status) for e in extractors] == [("compile_commands", "failed")]
     assert merged.compile_units == []
     assert merged.diagnostics[0].startswith("compile_commands: ")

@@ -29,6 +29,7 @@ from ....extract.cache_input_digest import (
     env_include_material,
     root_digest,
 )
+from ....extract.cache_tree_bounds import UNDIGESTED
 from ....storage.code_identity import abicheck_code_fingerprint
 from . import salt
 
@@ -510,7 +511,13 @@ def _cache_key(
     function's named parameters (e.g. the binary format, header-AST backend,
     or public-header scoping set) — kept generic here so this module doesn't
     need to know every option a caller's dump pipeline exposes.
+
+    ``""`` (do not cache) when an input cannot be read, or is a directory tree
+    no key may digest (``--sysroot /``, ``-I /``, ``CPATH=/``;
+    :mod:`abicheck.extract.cache_tree_bounds`).
     """
+    if UNDIGESTED in extra:  # an environment include directory
+        return ""
     h = hashlib.sha256()
     # Binary content hash — chunked to avoid loading huge files into memory
     try:
@@ -527,8 +534,11 @@ def _cache_key(
     # reaches the key -- it only lets ``file_digest`` skip re-reading a file.
     for label, inputs in ((b"H", headers), (b"I", includes)):
         for inp in inputs:
+            digest = root_digest(inp)
+            if digest == UNDIGESTED:
+                return ""
             h.update(label + str(inp).encode() + b"\x00")
-            h.update(root_digest(inp).encode() + b"\x00")
+            h.update(digest.encode() + b"\x00")
     # Compiler params
     h.update(version.encode())
     h.update(lang.encode())

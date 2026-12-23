@@ -86,8 +86,8 @@ compile:
   frontend: clang
   compiler: clang
 EOF
-abicheck dump libtpl_v1.so -H v1.h -p v1.compile_commands.json --build-info v1.evidence -o v1.abi.json --config .abicheck.yml
-abicheck dump libtpl_v2.so -H v2.h -p v2.compile_commands.json --build-info v2.evidence -o v2.abi.json --config .abicheck.yml
+abicheck dump libtpl_v1.so -H v1.h --build-info v1.evidence -o v1.abi.json --config .abicheck.yml
+abicheck dump libtpl_v2.so -H v2.h --build-info v2.evidence -o v2.abi.json --config .abicheck.yml
 
 abicheck compare v1.abi.json v2.abi.json --contract all
 ```

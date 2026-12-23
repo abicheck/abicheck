@@ -371,6 +371,8 @@ REPORT_BUG_CLASSES: tuple[BugClass, ...] = (
         # the two being indistinguishable.
         fixed_by=(1016, 1210, 1246, 1325),
         seed_tests=(
+            # `aggregate --discovered-only` over a set with no usable report.
+            "tests/test_aggregate_nothing_analyzed.py",
             "tests/test_action_report_query.py",
             "tests/test_action_unreadable_report_verdict.py",
             # ADR-073. Two more members of the same class, both found by
@@ -557,6 +559,28 @@ REPORT_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
     ),
     BugClass(
+        id="report.release_level_finding_absent_from_a_format",
+        invariant=(
+            "A finding source that folds into the release verdict without "
+            "belonging to a member (cross-library, probe matrix, release "
+            "public surface) is named by every release output format, with the "
+            "severity the gate gave it. A per-result format reads the one list "
+            "of such sources, never the member pairs alone, so JUnit and SARIF "
+            "cannot report a clean release beside a failing exit."
+        ),
+        # #1238: `oneline` left out the bundle and matrix findings behind the
+        # verdict it printed. JUnit, SARIF, review and HTML each still missed
+        # at least one source, because each kept its own list of them.
+        fixed_by=(1238,),
+        seed_tests=("tests/unit/report/test_release_global_findings_every_format.py",),
+        public_surfaces=("cli",),
+        axes={
+            "source": ("bundle", "matrix", "public_surface"),
+            "format": ("json", "markdown", "junit", "sarif", "html", "review"),
+            "operand": ("live", "stored"),
+        },
+    ),
+    BugClass(
         id="report.shared_display_budget_starvation",
         invariant=(
             "A bounded/compact rendering that caps how many items it shows "
@@ -666,6 +690,8 @@ REPORT_BUG_CLASSES: tuple[BugClass, ...] = (
         fixed_by=(1324,),
         seed_tests=(
             "tests/unit/report/test_change_inventory.py",
+            "tests/test_analysis_assurance_unobserved_registry.py",
+            "tests/test_abiforge_c_hidden_contracts.py",
             # Declared members nothing emits, counted as exported symbols.
             "tests/test_exported_symbol_count.py",
             "tests/test_analysis_assurance_implicit_depth.py",

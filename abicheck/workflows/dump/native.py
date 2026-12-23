@@ -45,6 +45,7 @@ from ...errors import (
     AbicheckError,
     SnapshotError,
     UnsupportedArtifactError,
+    UnusableInputError,
     ValidationError,
 )
 from ...extract.binary_dialect import binary_dialect_compile, record_implied_options
@@ -725,6 +726,8 @@ def extract_elf(
             dump_manifest=dump_manifest,
             frontend_context=cc.frontend_context,
         )
+    except UnusableInputError as exc:
+        raise UnusableInputError(f"Failed to dump '{path}': {exc}") from exc
     except (AbicheckError, RuntimeError, OSError, ValueError) as exc:
         raise SnapshotError(f"Failed to dump '{path}': {exc}") from exc
 

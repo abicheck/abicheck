@@ -40,6 +40,8 @@ from .fact_set import (
     check_fact_compatibility,
     incomplete_families,
     source_families_allow_absence,
+    surface_fact_set,
+    surface_fact_set_inconsistent,
     surface_family_states,
 )
 from .revision_comparability import (
@@ -52,6 +54,7 @@ from .source_abi import (
     SourceAbiSurface,
     SourceEntity,
 )
+from .source_exclusion_compare import withhold_newly_excluded
 from .source_provenance_diff import _diff_provenance
 from .template_signature import template_change
 
@@ -132,25 +135,6 @@ def _richer(candidate: SourceEntity, current: SourceEntity) -> bool:
     return _score(candidate) > _score(current)
 
 
-def _surface_fact_set(surface: SourceAbiSurface) -> dict[str, object]:
-    """The rolled-up ``fact_set`` a surface's ``coverage`` carries, or ``{}``."""
-    cov = surface.coverage if isinstance(surface.coverage, dict) else {}
-    raw = cov.get("fact_set")
-    return dict(raw) if isinstance(raw, dict) else {}
-
-
-def _surface_fact_set_inconsistent(surface: SourceAbiSurface) -> bool:
-    """Whether this surface's own TUs disagreed on ``fact_set`` -- see
-    ``fact_set.fact_set_rollup_is_inconsistent``'s docstring.
-
-    ``bool(...)`` alone would misread a hand-edited/forward-produced
-    ``source_abi.json`` storing this flag as the string ``"false"`` as
-    truthy (Codex review) -- require the actual JSON boolean ``True``.
-    """
-    cov = surface.coverage if isinstance(surface.coverage, dict) else {}
-    return cov.get("fact_set_inconsistent") is True
-
-
 def _diff_fact_coverage(
     old: SourceAbiSurface, new: SourceAbiSurface, compat: FactCompatibility
 ) -> list[Change]:
@@ -172,8 +156,8 @@ def _diff_fact_coverage(
     :func:`check_fact_set_compatibility` so its ``fact_set_unknown`` warning
     fires instead of being silently skipped (Codex review).
     """
-    old_fact_set = _surface_fact_set(old)
-    new_fact_set = _surface_fact_set(new)
+    old_fact_set = surface_fact_set(old)
+    new_fact_set = surface_fact_set(new)
     old_families = surface_family_states(old)
     new_families = surface_family_states(new)
     # A surface can legitimately carry `fact_set_inconsistent: true` while its
@@ -186,8 +170,8 @@ def _diff_fact_coverage(
     # comparisons (from `check_fact_compatibility`'s own `old_inconsistent`/
     # `new_inconsistent` gating) proceeds silently -- findings vanish with no
     # SOURCE_FACT_COVERAGE_INCOMPLETE to say why.
-    old_inconsistent = _surface_fact_set_inconsistent(old)
-    new_inconsistent = _surface_fact_set_inconsistent(new)
+    old_inconsistent = surface_fact_set_inconsistent(old)
+    new_inconsistent = surface_fact_set_inconsistent(new)
     has_signal = bool(
         old_fact_set
         or new_fact_set
@@ -296,8 +280,8 @@ def _revision_mismatch_coverage(old: SourceAbiSurface, new: SourceAbiSurface) ->
     Reports how many pinned facts were compared and which checks were withheld.
     An empty intersection reports zero compared facts, never a clean pass.
     """
-    old_fs = _surface_fact_set(old)
-    new_fs = _surface_fact_set(new)
+    old_fs = surface_fact_set(old)
+    new_fs = surface_fact_set(new)
     pinned = sorted(f for k, f in REVISION_COMPARABLE_FIELDS if k == "typedef")
     old_typedefs = {e.identity() for e in old.reachable_types if e.kind == "typedef"}
     new_typedefs = {e.identity() for e in new.reachable_types if e.kind == "typedef"}
@@ -330,17 +314,17 @@ def diff_source_abi(old: SourceAbiSurface, new: SourceAbiSurface) -> list[Change
     a ``DiffResult`` and run through the existing verdict/policy pipeline.
     """
     compat = check_fact_compatibility(
-        _surface_fact_set(old),
-        _surface_fact_set(new),
-        old_inconsistent=_surface_fact_set_inconsistent(old),
-        new_inconsistent=_surface_fact_set_inconsistent(new),
+        surface_fact_set(old),
+        surface_fact_set(new),
+        old_inconsistent=surface_fact_set_inconsistent(old),
+        new_inconsistent=surface_fact_set_inconsistent(new),
     )
-    if is_payload_revision_mismatch(_surface_fact_set(old), _surface_fact_set(new)):
+    if is_payload_revision_mismatch(surface_fact_set(old), surface_fact_set(new)):
         # ADR-063 amendment A1-A4: across a clang payload-revision mismatch only
         # the pinned (kind, field) intersection is compared. Every other check
         # keys on an unpinned field, so it is skipped and reported, never run.
         return [_revision_mismatch_coverage(old, new)]
-    changes: list[Change] = []
+    compat, changes = withhold_newly_excluded(old, new, compat)
     changes.extend(_diff_fact_coverage(old, new, compat))
     changes.extend(_diff_generated(old, new, compat))
     changes.extend(_diff_typedefs(old, new, compat))
@@ -349,7 +333,7 @@ def diff_source_abi(old: SourceAbiSurface, new: SourceAbiSurface) -> list[Change
     changes.extend(_diff_declarations(old, new))
     changes.extend(_diff_inline_bodies(old, new, compat))
     changes.extend(_diff_templates(old, new, compat))
-    changes.extend(_diff_mappings(old, new))
+    changes.extend(_diff_mappings(old, new, compat.structured_facts_comparable))
     changes.extend(_diff_provenance(old, new))
     changes.extend(_diff_odr(old, new))
     return changes
@@ -829,7 +813,9 @@ def _diff_templates(
 # -- source/symbol mapping ----------------------------------------------------
 
 
-def _diff_mappings(old: SourceAbiSurface, new: SourceAbiSurface) -> list[Change]:
+def _diff_mappings(
+    old: SourceAbiSurface, new: SourceAbiSurface, absence_is_evidence: bool = True
+) -> list[Change]:
     old_map = old.mappings.get("source_decl_to_binary_symbol", {})
     new_map = new.mappings.get("source_decl_to_binary_symbol", {})
     new_exports = set(new.roots.get("exported_symbols", []))
@@ -869,7 +855,9 @@ def _diff_mappings(old: SourceAbiSurface, new: SourceAbiSurface) -> list[Change]
             _emit(name, old_sym)
 
     # A stale export requires evidence that source replay saw all declarations.
-    if not source_families_allow_absence(new, "functions", "variables"):
+    if not absence_is_evidence or not source_families_allow_absence(
+        new, "functions", "variables"
+    ):
         return changes
     for name in sorted(set(old_map) - set(new_map)):
         sym = old_map.get(name) or ""

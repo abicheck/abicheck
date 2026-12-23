@@ -353,7 +353,7 @@ default, trusted query opt-in, full build never**):
 # .abicheck.yml at the source-tree root for non-executing settings
 # (pass a trusted --config <path> before build.query can run)
 build:
-  system: bazel            # bazel | cmake | make | meson | auto (default: auto-detect)
+  system: bazel            # bazel | cmake | make | auto (default: auto-detect)
   # A command that EMITS flags/exports without performing a full project build —
   # e.g. a configured-graph/action query, not `cmake --build` / `make all`.
   query: "bazel cquery 'deps(//cpp/oneapi/dal:core)' --output=jsonproto"

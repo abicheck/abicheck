@@ -252,15 +252,12 @@ def _audit_or_fail(candidate: Path, inputs: Any) -> NoBaselineCompareResult:
     escapes as a full traceback. The two-sided path already converts the same
     failures (``cli_resolve``'s own ``run_dump`` wrapper), so an identical
     input produced a clean ``Error: ...`` there and a stack trace here (Codex
-    review, P2). ``ValidationError`` maps to a usage error (exit 64) and
-    ``SnapshotError`` to a plain operational failure, matching that wrapper
-    exactly rather than inventing a second mapping.
+    review, P2). ``snapshot_click_error`` is the one exit-code mapping both use.
     """
     from ....errors import SnapshotError, ValidationError
+    from ..run_input_errors import snapshot_click_error
 
     try:
         return audit_no_baseline_candidate(candidate, inputs)
-    except ValidationError as exc:
-        raise click.UsageError(str(exc)) from exc
-    except SnapshotError as exc:
-        raise click.ClickException(str(exc)) from exc
+    except (ValidationError, SnapshotError) as exc:
+        raise snapshot_click_error(exc) from exc

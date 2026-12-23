@@ -69,6 +69,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..dry_run_estimate import pair_wide_cxx20_std_override
 from ..errors import PackManifestError, PolicyError, ValidationError
+from .compare_input_sources import parse_symbols_list
 from .extraction import has_explicit_std
 
 if TYPE_CHECKING:
@@ -610,7 +611,7 @@ def load_required_symbols(
             f"consumers.required_symbols accepts at most one '@FILE' value; got {files}. "
             "Combine both files, or pass the extras as plain values."
         )
-    from_file: list[str] = []
+    from_file: tuple[str, ...] = ()
     digest = path = None
     if files:
         candidate = Path(files[0])
@@ -640,13 +641,9 @@ def load_required_symbols(
                 f"consumers.required_symbols @{candidate}: not UTF-8 text ({exc.reason} "
                 f"at byte {exc.start})."
             ) from None
-        from_file = [
-            s
-            for line in text.splitlines()
-            if (s := line.strip()) and not s.startswith("#")
-        ]
+        from_file = parse_symbols_list(text)
     # De-duplicate while preserving first-seen order.
-    return tuple(dict.fromkeys([*literal, *from_file])), tuple(from_file), digest, path
+    return tuple(dict.fromkeys([*literal, *from_file])), from_file, digest, path
 
 
 def resolve_force_public_scope(
@@ -712,7 +709,8 @@ def resolve_compare_collect_mode(
         except ValueError:
             raise CompareSettingsError(
                 f"sources.method in .abicheck.yml is invalid: "
-                f"{source_method!r} (expected s0..s6 or auto)."
+                f"{source_method!r} (expected s0..s6; to have the depth "
+                "chosen for you, drop the key or pass --depth)."
             ) from None
         return mode, f"sources.method={source_method} (.abicheck.yml)"
     if old_sources is not None or new_sources is not None:

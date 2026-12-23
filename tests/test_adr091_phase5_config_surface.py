@@ -65,12 +65,12 @@ def test_moved_keys_are_accepted_by_compare_set(
 ) -> None:
     """Each moved key passes --set validation (it fails later only on operands)."""
     from abicheck.frontends.cli.options.config_set import (
-        _COMPARE_APPLIED_PATHS,
+        COMPARE_APPLIED_PATHS,
         parse_set_assignments,
     )
 
     path = assignment.partition("=")[0]
-    assert path in _COMPARE_APPLIED_PATHS
+    assert path in COMPARE_APPLIED_PATHS
     parse_set_assignments((assignment,))
 
 

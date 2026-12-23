@@ -2693,6 +2693,47 @@ from the main L2 denominator because they deliberately vary the inputs.
 | Unnamed argument changes from double to int | A frozen SysV caller puts 17 in XMM0 and 29 in RSI. The callee returns 29. A body-only edit still returns 17. | L2 and L2 plus DWARF see the same prototype and explain the unverified variadic protocol. Count the missed client break separately. |
 | A public macro needs another argument | The old executable returns 17 but its source stops compiling. A private macro edit keeps both clients working. | L2 sees no change. L4 replay identifies the public edit and leaves the control clean. |
 
+### Hidden C contracts with a frozen caller
+
+Run on Linux x86-64 glibc with GCC and GNU binutils. Supply a fresh output
+directory per frontend. The providers are stripped C17 shared objects built
+with `-O2 -g0`. Each family links a client once against the old provider.
+Every execution checks the same client digest. Each comparison runs through
+both the live CLI and stored snapshots, with L2 present and L1 absent.
+
+```sh
+python -m abiforge.run.c_hidden_contracts /tmp/hidden-clang --backend clang
+python -m abiforge.run.c_hidden_contracts /tmp/hidden-castxml --backend castxml
+```
+
+One family passes two words through `const void *`. The other places a double
+in XMM0 and an integer in ESI using a SysV machine caller. Keys 0 and 1 can
+independently select the original or alternate source. Both old calls return 17.
+The table applies separately to each family.
+
+| Replacement | Key 0 | Key 1 | L2 verdict | Old client contract |
+| --- | ---: | ---: | --- | --- |
+| Different code, same protocol | 17 | 17 | NO_CHANGE | Preserved |
+| Only key 0 changes | 29 | 17 | NO_CHANGE | Broken |
+| Only key 1 changes | 17 | 29 | NO_CHANGE | Broken |
+| Both change | 29 | 29 | NO_CHANGE | Broken |
+| Export renamed | Missing symbol | Missing symbol | BREAKING | Broken |
+
+The last row requires the loader diagnostic for `entry`. Status 127 alone
+is ambiguous. For retained declarations the assurance note names the
+unverified protocol. Neither the note nor a changed instruction sequence
+establishes a break.
+
+In `summary.json`, `rows` contains the 20 observations and `proof` compares
+four schedules per family against the [Lean model](../formal/lean/AbiLean/HiddenContracts.lean).
+The bridge groups replacements by the same public prototype, exported name
+and selected client results. If the full client outcomes in a group disagree
+on compatibility, the answer is `unknown`. One observed failure is decisive.
+Both selectors are necessary to certify the compatible rewrite. These labels
+apply to the specified clients and remain separate from the static exit code.
+The two frontends repeat the same ten replacement scenarios. Keep them outside
+the primary L2 inventory.
+
 ### C ABI at L2 on Linux x86-64
 
 Run the main matrix with Clang and CastXML and the GCC-specific cases with the native GCC frontend.

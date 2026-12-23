@@ -979,7 +979,9 @@ def _ext_with_api(tmp_path, module: str = "foo"):
 
 def _run_demote(old_snap, new_snap, changes):
     from abicheck.policy.finding_disposition import PipelineContext
-    from abicheck.post_processing import DemoteOffPythonSurface
+    from abicheck.policy.finding_disposition.python_surface import (
+        DemoteOffPythonSurface,
+    )
 
     ctx = PipelineContext(old=old_snap, new=new_snap, scope_to_public_surface=True)
     kept = DemoteOffPythonSurface().run(list(changes), ctx)
@@ -1069,10 +1071,13 @@ def test_oracle_defers_to_resolved_old_header_surface(tmp_path) -> None:
     from types import SimpleNamespace
 
     from abicheck.policy.finding_disposition import PipelineContext
-    from abicheck.post_processing import DemoteOffPythonSurface
+    from abicheck.policy.finding_disposition.python_surface import (
+        DemoteOffPythonSurface,
+    )
 
     ext = _ext_with_api(tmp_path)
-    ctx = PipelineContext(old=ext, new=ext, scope_to_public_surface=True)
+    old = dataclasses.replace(ext, from_headers=True)
+    ctx = PipelineContext(old=old, new=ext, scope_to_public_surface=True)
     ctx.surf_old = SimpleNamespace(resolvable=True)  # type: ignore[assignment]
     ctx.surf_new = SimpleNamespace(resolvable=False)  # type: ignore[assignment]
     internal = _c(ChangeKind.FUNC_REMOVED, "_Z8internalv")
@@ -1082,7 +1087,9 @@ def test_oracle_defers_to_resolved_old_header_surface(tmp_path) -> None:
 
 def test_oracle_disabled_when_scoping_off(tmp_path) -> None:
     from abicheck.policy.finding_disposition import PipelineContext
-    from abicheck.post_processing import DemoteOffPythonSurface
+    from abicheck.policy.finding_disposition.python_surface import (
+        DemoteOffPythonSurface,
+    )
 
     ext = _ext_with_api(tmp_path)
     internal = _c(ChangeKind.FUNC_REMOVED, "_Z8internalv")

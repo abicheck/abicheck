@@ -63,6 +63,10 @@ from pathlib import Path
 
 from .. import deadline
 from .build_evidence import BuildEvidence, TargetScope
+from .build_system_choice import (
+    choose_build_system,
+    detect_build_system as detect_build_system,
+)
 from .model import ExtractorRecord
 
 #: Out-of-source build dir name. abicheck no longer writes a configure tree into
@@ -268,29 +272,6 @@ def drain_build_dir_cleanups(cleanups: Iterable[Callable[[], None]]) -> None:
     for cleanup in cleanups:
         with contextlib.suppress(Exception):
             cleanup()
-
-
-#: Build-system marker files, checked most-specific first. CMake wins over Make
-#: when both are present (a CMake project often ships a convenience Makefile that
-#: just drives cmake), and Bazel's module/workspace markers are unambiguous.
-_MARKERS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("cmake", ("CMakeLists.txt",)),
-    ("bazel", ("MODULE.bazel", "WORKSPACE.bazel", "WORKSPACE")),
-    ("make", ("GNUmakefile", "makefile", "Makefile")),
-)
-
-
-def detect_build_system(sources: Path | None) -> str:
-    """Return ``"cmake"`` / ``"bazel"`` / ``"make"`` for *sources*, else ``""``.
-
-    Pure: inspects only the presence of marker files at the tree root.
-    """
-    if sources is None or not sources.is_dir():
-        return ""
-    for system, markers in _MARKERS:
-        if any((sources / m).is_file() for m in markers):
-            return system
-    return ""
 
 
 def inferred_query_command(
@@ -805,8 +786,9 @@ def run_inferred_build_query(
     which: Callable[[str], str | None] = shutil.which,
     cleanup: list[Callable[[], None]] | None = None,
     bazel_targets: Sequence[str] = (),
+    build_system: str = "auto",
 ) -> Path | None:
-    """Detect the build system and run abicheck's own query to produce L3.
+    """Pick the build system and run abicheck's own query to produce L3.
 
     Always returns ``None``: the cmake / bazel evidence is ingested and merged
     directly into *merged* (cmake configures into an out-of-tree temp dir whose
@@ -827,8 +809,11 @@ def run_inferred_build_query(
     targets (``.abicheck.yml``'s ``build.targets``, the only route left now
     that ``dump --build-target`` is retired) gets a scoped Bazel query
     instead of the workspace-wide default; a no-op for cmake/make.
+
+    *build_system* is ``build.system``: ``auto`` detects, a name is used as is
+    (:func:`~.build_system_choice.choose_build_system`).
     """
-    system = detect_build_system(sources)
+    system = choose_build_system(build_system, sources, extractors)
     if not system or sources is None:
         return None
     # Resolve to an absolute path first: the query runs with cwd=sources, so a
@@ -951,7 +936,7 @@ def _ingest_query_output(
 
         # cmake writes absolute source/-I paths, so the out-of-tree build dir is
         # fine; ingest here (the build dir is removed by the caller's finally).
-        ev = CompileDbAdapter(db, build_system="cmake").collect()
+        ev = CompileDbAdapter(db).collect()
         merged.merge(ev)
         extractors.append(
             ExtractorRecord(

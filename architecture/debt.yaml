@@ -36,7 +36,7 @@
     },
     {
       "path": "abicheck/buildsource/build_query.py",
-      "baseline_lines": 1047,
+      "baseline_lines": 1032,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -124,7 +124,7 @@
     },
     {
       "path": "abicheck/buildsource/inline.py",
-      "baseline_lines": 1480,
+      "baseline_lines": 1387,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -168,7 +168,7 @@
     },
     {
       "path": "abicheck/buildsource/source_diff.py",
-      "baseline_lines": 957,
+      "baseline_lines": 945,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -685,7 +685,7 @@
     },
     {
       "path": "abicheck/post_processing.py",
-      "baseline_lines": 1289,
+      "baseline_lines": 1177,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -784,7 +784,7 @@
     },
     {
       "path": "abicheck/workflows/aggregate/fold.py",
-      "baseline_lines": 831,
+      "baseline_lines": 816,
       "target": "workflows",
       "rule": "no_growth",
       "disposition": "migrate",

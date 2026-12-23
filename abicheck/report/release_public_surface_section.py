@@ -47,6 +47,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..model.change import Change
 from ..model.ownership_rules import is_dependency_owner
 from ..policy.release_contract_reconciliation import (
     ReleaseReconciliation,
@@ -141,6 +142,10 @@ class ReleasePublicSurfaceTerms:
     #: Markdown nobody reads. The JSON keeps the full lists; this only
     #: bounds a human-facing projection. Not part of ``to_dict``.
     markdown_item_limit: int = MARKDOWN_ITEMS_PER_LIST
+    #: The ``Change`` objects behind ``missing_exports``, for the per-result
+    #: formats (JUnit, SARIF) that render a finding rather than a section
+    #: (``report.release_global_results``). Not part of ``to_dict``.
+    findings: tuple[Change, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -207,6 +212,7 @@ def compute_release_public_surface(
         acquisition=dict(acquisition or {}),
         coverage_warnings=tuple(reconciliation.coverage_warnings),
         evaluated=reconciliation.evaluated,
+        findings=tuple(reconciliation.findings),
     )
 
 

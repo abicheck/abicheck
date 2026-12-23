@@ -17,7 +17,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -25,6 +24,7 @@ from pathlib import Path
 
 from ..deadline import run_bounded
 from ..errors import SnapshotError
+from .child_process import abicheck_child_command
 from .client_frontends import (
     FRONTEND_PRODUCERS,
     ResolvedLibrary,
@@ -254,10 +254,7 @@ def _dump(
     env: dict[str, str],
 ) -> None:
     args = [
-        sys.executable,
-        "-I",
-        "-m",
-        "abicheck",
+        *abicheck_child_command(),
         "dump",
         str(sdk),
         "--config",

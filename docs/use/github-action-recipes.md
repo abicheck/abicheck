@@ -392,6 +392,8 @@ jobs:
 ```
 
 Exit codes for `deps-compare`: `0` = PASS, `1` = WARN (ABI risk), `4` = FAIL (load failure or ABI break).
+`fail-on-breaking: false` lets the step pass on a WARN or an ABI break. A stack
+that would not load always fails the step.
 
 ## Dependency tree audit
 
