@@ -30,6 +30,15 @@ from abicheck.model import (
 # corresponding scenario) must be updated – the meta-test below will fail
 # until that happens.
 ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
+    # tests/test_source_names_integration.py
+    ChangeKind.USING_DECLARATION_REMOVED,
+    ChangeKind.NAMESPACE_ALIAS_CHANGED,
+    ChangeKind.BASE_MEMBER_HIDDEN,
+    ChangeKind.DELETED_OVERLOAD_ADDED,
+    ChangeKind.ENUM_UNDERLYING_SIGNEDNESS_CHANGED,
+    ChangeKind.TLS_CONSTANT_INITIALIZATION_LOST,
+    # tests/test_cxx_abi_rules_integration.py
+    ChangeKind.ARRAY_COOKIE_CHANGED,
     # tests/test_fortran_module.py
     ChangeKind.FORTRAN_MODULE_NAME_ADDED,
     ChangeKind.FORTRAN_MODULE_NAME_REMOVED,

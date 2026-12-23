@@ -36,9 +36,8 @@ Generic detectors for failure modes common to template-heavy libraries
   went from an unspecified placeholder (``auto``, a lambda closure, an
   ``(unnamed class)``) to a named type: source compatible.
 
-These detectors are deliberately *signature-based* and do not require
-running a compiler — they consume the standard ``AbiSnapshot`` produced
-by either the header dumper or the binary dumper.
+These detectors are *signature-based*: they consume the ``AbiSnapshot`` of
+either dumper and run no compiler.
 """
 
 from __future__ import annotations
@@ -61,6 +60,7 @@ from .compare.template_pattern_arity import (
     collect_arity_observations,
     comparable_min_arities,
 )
+from .compare.template_pattern_rows import defer_to_pattern_rows
 from .compare.template_surface import (
     InstantiationSig,
     aggregate_removed_binding,
@@ -1329,4 +1329,4 @@ def detect_template_patterns(
     out.extend(detect_overload_set_rerouted(old, new))
     out.extend(detect_mandatory_template_param_added(old, new))
     out.extend(detect_unspecified_return_now_named(old, new))
-    return out
+    return defer_to_pattern_rows(out, old, new)

@@ -419,6 +419,13 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "param_default_value_removed": "L2",
     "template_param_default_changed": "L2",
     "deduction_guide_set_changed": "L2",
+    "using_declaration_removed": "L2",
+    "namespace_alias_changed": "L2",
+    "base_member_hidden": "L2",
+    "deleted_overload_added": "L2",
+    "tls_constant_initialization_lost": "L2",
+    "array_cookie_changed": "L2",
+    "enum_underlying_signedness_changed": "L2",
     "static_assert_changed": "L2",
     # `restrict` is a declaration property recorded by the header-AST backends
     # (Param.is_restrict, compared through its Fact[bool] sibling in

@@ -53,4 +53,45 @@ HEADER_QUALIFIER_BUG_CLASSES = (
             "evidence": ("deleted", "removed", "inactive", "no Clang"),
         },
     ),
+    BugClass(
+        id="extraction.header_only_name_unobserved",
+        invariant=(
+            "A name, template or attribute that only a header states is compared "
+            "as written. A finding is reported exactly when a client that used "
+            "the old declaration stops compiling; a renamed template parameter "
+            "or an equivalent spelling is no change."
+        ),
+        fixed_by=(2404,),
+        seed_tests=("tests/test_source_names_integration.py",),
+        public_surfaces=("cli",),
+        axes={
+            "frontend": ("castxml", "clang"),
+            "construct": (
+                "using-declaration",
+                "namespace alias",
+                "hidden base member",
+                "deleted overload",
+                "class, function, variable and alias template",
+                "lambda call operator",
+                "attribute",
+            ),
+        },
+    ),
+    BugClass(
+        id="compare.implicit_member_semantics",
+        invariant=(
+            "A special member is lost only when the operation it provided is. "
+            "Destructor exception specifications, array cookies and the "
+            "by-value convention follow from the members as the compiler sees "
+            "them, not from how the header spells them."
+        ),
+        fixed_by=(2404,),
+        seed_tests=("tests/test_cxx_abi_rules_integration.py",),
+        public_surfaces=("cli",),
+        axes={
+            "frontend": ("castxml", "clang", "hybrid"),
+            "operation": ("default", "copy", "move", "destroy", "delete[]"),
+            "oracle": ("client compile", "allocation size", "old client run"),
+        },
+    ),
 )

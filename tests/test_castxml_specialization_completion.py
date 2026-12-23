@@ -1,0 +1,184 @@
+"""A specialization the headers only name keeps its layout under CastXML.
+
+``int f(Box<int> *)`` does not instantiate ``Box<int>``, so CastXML used to
+report it incomplete and a moved field compared as no change. The oracle is
+the compiler's own ``sizeof``/``offsetof`` over both headers.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from xml.etree.ElementTree import fromstring
+
+import pytest
+
+from abicheck.errors import SnapshotError
+from abicheck.extract.headers.castxml.specialization_completion import (
+    complete_named_specializations,
+    incomplete_specializations,
+)
+from tests.test_source_names_integration import build, compare
+
+_LAYOUT_KINDS = {
+    "type_size_changed",
+    "type_field_offset_changed",
+    "type_field_added",
+    "type_field_removed",
+    "type_field_type_changed",
+    "type_base_changed",
+}
+
+_ONE = "template <class T> struct Box { T value; };\n"
+_TWO = "template <class T> struct Box { long head; T value; };\n"
+
+CASES = {
+    "pointer_parameter": (_ONE, _TWO, "int f(Box<int> *);", "Box<int>"),
+    "reference_parameter": (_ONE, _TWO, "int f(const Box<int> &);", "Box<int>"),
+    "return_pointer": (_ONE, _TWO, "Box<int> *f();", "Box<int>"),
+    "function_pointer": (_ONE, _TWO, "void f(void (*)(Box<int> *));", "Box<int>"),
+    "pointer_member": (
+        _ONE,
+        _TWO,
+        "struct Owner { Box<int> *box; }; int f(Owner *);",
+        "Box<int>",
+    ),
+    "member_class": (
+        "template <class T> struct Out { struct Node { T value; }; };\n",
+        "template <class T> struct Out { struct Node { long head; T value; }; };\n",
+        "int f(Out<int>::Node *);",
+        "Out<int>::Node",
+    ),
+    "partial_specialization_added": (
+        _ONE,
+        _ONE + "template <class T> struct Box<T *> { long head; T *value; };\n",
+        "int f(Box<int *> *);",
+        "Box<int *>",
+    ),
+    "non_type_argument": (
+        "template <class T, int N> struct Arr { T head[N]; T value; };\n",
+        "template <class T, int N> struct Arr { T head[N + 1]; T value; };\n",
+        "int f(Arr<char, 4> *);",
+        "Arr<char, 4>",
+    ),
+    "reached_through_another": (
+        _ONE + "template <class T> struct Hold { Box<T> *box; };\n",
+        _TWO + "template <class T> struct Hold { Box<T> *box; };\n",
+        "int f(Hold<int> *);",
+        "Box<int>",
+    ),
+}
+
+
+def _offset(directory: Path, spelling: str) -> str:
+    probe = directory / "probe.cpp"
+    probe.write_text(
+        '#include "api.h"\n#include <cstddef>\n#include <cstdio>\n'
+        f"using X = {spelling};\n"
+        'int main() { std::printf("%zu %zu", sizeof(X), offsetof(X, value)); }\n'
+    )
+    exe = directory / "probe"
+    subprocess.run(["g++", str(probe), "-o", str(exe)], check=True)
+    return subprocess.run([str(exe)], capture_output=True, text=True).stdout
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF fixtures")
+@pytest.mark.skipif(not shutil.which("g++"), reason="needs g++")
+@pytest.mark.parametrize("name", CASES)
+def test_named_specialization_layout_is_compared(tmp_path: Path, name: str) -> None:
+    old, new, use, spelling = CASES[name]
+    # Rejected probes (declared only, private, ill-formed) must not stop it.
+    noise = (
+        "template <class T> struct Fwd; Fwd<int> *n1();\n"
+        "class Pr { template <class T> struct Z { T z; }; public: Z<int> *n2(); };\n"
+        "template <class T> struct Bad { typename T::nope x; }; Bad<int> *n3();\n"
+    )
+    for side, header in (("old", old), ("new", new), ("same", old)):
+        (tmp_path / side).mkdir()
+        (tmp_path / side / "api.h").write_text(
+            f"#pragma once\n{noise}{header}{use}\nint anchor();\n"
+        )
+        build(tmp_path / side, "int anchor() { return 1; }")
+    assert _offset(tmp_path / "old", spelling) != _offset(tmp_path / "new", spelling)
+
+    assert _LAYOUT_KINDS & compare(tmp_path, frontend="castxml").keys()
+
+    shutil.rmtree(tmp_path / "new")
+    (tmp_path / "same").rename(tmp_path / "new")
+    assert not _LAYOUT_KINDS & compare(tmp_path, frontend="castxml").keys()
+
+
+def _document(header: str, *records: str):
+    return fromstring(
+        '<CastXML><Namespace id="_1" name="::"/>'
+        + "".join(records)
+        + f'<File id="f1" name="{header}"/><File id="f2" name="/usr/include/v"/>'
+        "</CastXML>"
+    )
+
+
+def _record(ident: str, name: str, *, complete: bool = False, extra: str = "") -> str:
+    state = "" if complete else 'incomplete="1"'
+    return (
+        f'<Struct id="{ident}" name="{name}" context="_1" file="f1" {state} {extra}/>'
+    )
+
+
+def test_only_spellable_local_specializations_are_candidates(tmp_path: Path) -> None:
+    header = tmp_path / "api.h"
+    header.write_text("")
+    root = _document(
+        str(header),
+        _record("a", "Box&lt;int&gt;"),
+        _record("b", "Box&lt;long&gt;", complete=True),
+        _record("c", "Plain"),
+        _record("d", "Box&lt;char&gt;", extra='access="private"'),
+        '<Struct id="e" name="v&lt;int&gt;" context="_1" file="f2" incomplete="1"/>',
+    )
+    assert incomplete_specializations(root, [header]) == ("::Box<int>",)
+
+
+def test_a_rejected_line_is_dropped_and_the_rest_completed(tmp_path: Path) -> None:
+    header = tmp_path / "api.h"
+    header.write_text("")
+    out = tmp_path / "out.xml"
+    out.write_text("first")
+    before = _document(
+        str(header), _record("a", "A&lt;int&gt;"), _record("b", "B&lt;int&gt;")
+    )
+    after = _document(
+        str(header),
+        _record("a", "A&lt;int&gt;"),
+        _record("b", "B&lt;int&gt;", complete=True),
+    )
+    asked: list[tuple[str, ...]] = []
+
+    def attempt(path: Path, *, completions: tuple[str, ...]):
+        asked.append(completions)
+        if any("A<int>" in line for line in completions):
+            raise SnapshotError(
+                "castxml failed: /tmp/abicheck_castxml_x/aggregate.hpp:3:1: error"
+            )
+        path.write_text("second")
+        return after
+
+    assert complete_named_specializations(before, [header], out, attempt) is after
+    assert out.read_text() == "second"
+    assert [len(lines) for lines in asked] == [2, 1]
+
+
+def test_an_unlocated_failure_keeps_the_first_parse(tmp_path: Path) -> None:
+    header = tmp_path / "api.h"
+    header.write_text("")
+    out = tmp_path / "out.xml"
+    out.write_text("first")
+    root = _document(str(header), _record("a", "A&lt;int&gt;"))
+
+    def attempt(path: Path, *, completions: tuple[str, ...]):
+        raise SnapshotError("castxml timed out")
+
+    assert complete_named_specializations(root, [header], out, attempt) is root
+    assert out.read_text() == "first"

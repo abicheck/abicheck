@@ -240,6 +240,18 @@ def _namespace_at(header: str, pos: int) -> str | None:
     return "".join(f"{n}::" for n in stack if n)
 
 
+_NEWER_STANDARD = re.compile(
+    r"^#if __cplusplus >= (\d{4})\d\dL?\n(.*?)\n#endif$", re.M | re.S
+)
+
+
+def _at_standard(header: str, year: int) -> str:
+    """*header* without the blocks a ``#if __cplusplus >= …`` withholds."""
+    return _NEWER_STANDARD.sub(
+        lambda m: m.group(2) if int(m.group(1)) <= year else "", header
+    )
+
+
 def probe_expressions(roles: dict[str, RoleText], lang: str) -> dict[str, str]:
     """key -> C expression for every record/enum the header roles declare."""
     exprs: dict[str, str] = {}
@@ -298,7 +310,13 @@ def run_probe(
     """Compile and run the layout probe against the header in *header_dir*."""
     out.parent.mkdir(parents=True, exist_ok=True)
     src = out.with_suffix(f".{_ext(seed.lang)}")
-    src.write_text(_probe_source(probe_expressions(roles, seed.lang)), encoding="utf-8")
+    visible = {
+        role: (_at_standard(header, config.std.year), source)
+        for role, (header, source) in roles.items()
+    }
+    src.write_text(
+        _probe_source(probe_expressions(visible, seed.lang)), encoding="utf-8"
+    )
     cmd = compile_cmd(config.producer, config.std, flags, debug=False)
     cmd += ["-w", "-I", str(header_dir), "-o", str(out), str(src)]
     proc = _compile(cmd, "layout probe")

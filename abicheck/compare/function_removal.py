@@ -14,7 +14,7 @@ from ..model.surface_facts import (
     surface_fact_summary,
     visibility_label,
 )
-from ..model.synthetic_key import is_synthetic_ctor_key
+from ..model.synthetic_key import is_synthetic_ctor_key, is_synthetic_dtor_key
 from ..model.vocabulary import AccessLevel
 from .elf_only_demangle import elf_only_demangled_name
 from .header_removal_evidence import HeaderRemovalQualification, header_removal_evidence
@@ -82,6 +82,15 @@ def check_removed_function(
         # inline in every consumer that uses it, so a const member deleting
         # the implicit default constructor/`operator=` is a source break
         # for C++ consumers, never a missing symbol (catalog case30).
+        removed_kind = ChangeKind.INLINE_FUNCTION_REMOVED
+    elif (
+        f_old.is_inline is True
+        and (is_synthetic_ctor_key(mangled) or is_synthetic_dtor_key(mangled))
+        and not is_binary_exported(f_old)
+    ):
+        # The same for a member written in the class (`V(const V &) = default;`):
+        # castxml names no symbol for it, and one the library exported would
+        # have been matched to its export. Every consumer emits its own copy.
         removed_kind = ChangeKind.INLINE_FUNCTION_REMOVED
     else:
         removed_kind = ChangeKind.FUNC_REMOVED

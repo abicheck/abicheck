@@ -4628,5 +4628,271 @@
   "verdict_min": "COMPATIBLE",
   "verdict_max": "COMPATIBLE_WITH_RISK",
   "observable": true
+ },
+ "using_declaration_dropped|cxx_names": {
+  "expected": [
+   "USING_DECLARATION_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "inheriting_constructor_dropped|cxx_names": {
+  "expected": [
+   "USING_DECLARATION_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "namespace_using_dropped|cxx_names": {
+  "expected": [
+   "USING_DECLARATION_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "using_directive_dropped|cxx_names": {
+  "expected": [
+   "USING_DECLARATION_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "namespace_alias_dropped|cxx_names": {
+  "expected": [
+   "NAMESPACE_ALIAS_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "namespace_alias_retargeted|cxx_names": {
+  "expected": [
+   "NAMESPACE_ALIAS_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "overload_hides_base_member|cxx_names": {
+  "expected": [
+   "BASE_MEMBER_HIDDEN"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "deleted_overload_added|cxx_names": {
+  "expected": [
+   "DELETED_OVERLOAD_ADDED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "destructor_declared_beside_implicit_copy|cxx_names": {
+  "expected": [],
+  "any_of": [],
+  "verdict_min": "NO_CHANGE",
+  "verdict_max": "COMPATIBLE",
+  "observable": true
+ },
+ "destructor_became_throwing|cxx_names": {
+  "expected": [
+   "FUNC_NOEXCEPT_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE_WITH_RISK",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
+ "private_field_made_public|cxx_names": {
+  "expected": [
+   "FIELD_ACCESS_WIDENED"
+  ],
+  "any_of": [],
+  "verdict_min": "NO_CHANGE",
+  "verdict_max": "COMPATIBLE",
+  "observable": true
+ },
+ "private_method_made_public|cxx_names": {
+  "expected": [
+   "METHOD_ACCESS_WIDENED"
+  ],
+  "any_of": [],
+  "verdict_min": "NO_CHANGE",
+  "verdict_max": "COMPATIBLE",
+  "observable": true
+ },
+ "field_pointee_became_const|cxx_names": {
+  "expected": [
+   "FIELD_POINTEE_QUALIFIER_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "class_template_friend_dropped|cxx_names": {
+  "expected": [
+   "CLASS_TEMPLATE_FRIEND_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "pure_attribute_added|cxx_names": {
+  "expected": [
+   "FUNC_CONTRACT_ATTRIBUTE_ADDED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE_WITH_RISK",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
+ "constexpr_dropped|cxx_names": {
+  "expected": [
+   "FUNC_CONSTEXPR_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "scoped_enum_became_unsigned|cxx_names": {
+  "expected": [
+   "ENUM_UNDERLYING_SIGNEDNESS_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": null,
+  "observable": true
+ },
+ "static_assert_tightened|cxx_names": {
+  "expected": [
+   "STATIC_ASSERT_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE_WITH_RISK",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
+ "function_template_dropped|cxx_names": {
+  "expected": [
+   "INLINE_FUNCTION_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "function_template_parameter_added|cxx_names": {
+  "expected": [
+   "HEADER_ONLY_FUNCTION_PARAMS_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "alias_template_dropped|cxx_names": {
+  "expected": [
+   "TYPEDEF_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "class_template_method_const_lost|cxx_names": {
+  "expected": [
+   "HEADER_ONLY_FUNCTION_PARAMS_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
+ "named_specialization_grew|cxx_names": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED"
+  ],
+  "any_of": [
+   [
+    "TYPE_FIELD_ADDED",
+    "TYPE_SIZE_CHANGED"
+   ]
+  ],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
+ "variable_template_specialized|cxx_names": {
+  "expected": [
+   "VARIABLE_TEMPLATE_PATTERN_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE_WITH_RISK",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
+ "deduction_guide_retargeted|cxx_names": {
+  "expected": [
+   "DEDUCTION_GUIDE_SET_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE_WITH_RISK",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
+ "object_alias_split|c_facts": {
+  "expected": [
+   "EXPORTED_OBJECT_ALIAS_CHANGED",
+   "SONAME_BUMP_RECOMMENDED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
+ "spirv_kernel_needs_more_local_memory|c_sycl_mod": {
+  "expected": [
+   "SYCL_KERNEL_DEVICE_RESOURCES_INCREASED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE_WITH_RISK",
+  "verdict_max": null,
+  "observable": true
+ },
+ "spirv_builtin_became_input|c_sycl_mod": {
+  "expected": [
+   "SYCL_SPIRV_BUILTIN_STORAGE_CLASS_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE",
+  "verdict_max": "COMPATIBLE",
+  "observable": true
+ },
+ "array_delete_takes_size|cxx_names": {
+  "expected": [
+   "ARRAY_COOKIE_CHANGED",
+   "SONAME_BUMP_RECOMMENDED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
  }
 }

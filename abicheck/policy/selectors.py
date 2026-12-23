@@ -151,6 +151,7 @@ _TYPE_CHANGE_KINDS: frozenset[str] = frozenset(
         "enum_last_member_value_changed",
         "enum_member_renamed",
         "enum_underlying_size_changed",
+        "enum_underlying_signedness_changed",
         "typedef_removed",
         "typedef_base_changed",
         "struct_field_type_changed",

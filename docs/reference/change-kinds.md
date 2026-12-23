@@ -77,6 +77,7 @@ These changes are immediately incompatible with existing compiled binaries.
 | `var_visibility_changed` | An exported global variable is no longer exported by the binary while its declaration remains in the headers. The declaration still compiles, so nothing in the source signals it, but an already-linked consumer fails to resolve the symbol at load time. The counterpart of `func_visibility_changed` for data symbols. |
 | `var_export_added` | A global variable gained a binary export while its declaration was already present. The `func_export_added` counterpart for data symbols; compatible, and reported for the same reason. |
 | `var_became_const` | A non-const variable became const. The linker may move it to `.rodata` — existing binaries writing to it receive `SIGSEGV`. |
+| `tls_constant_initialization_lost` | An `extern thread_local` variable lost `constinit` and is now dynamically initialized. Code built against the old declaration reads it without calling its initialization function and can see zero. |
 | `var_lost_const` | A const variable lost its `const` qualifier. Callers may have inlined the value at compile time (ODR violation) — stale values or crashes. |
 
 ### Type / Struct Changes
@@ -155,6 +156,7 @@ Fine-grained layout mechanics that the coarse `struct_size_changed` / `struct_fi
 | `base_class_offset_changed` | A base-class subobject moved to a different offset within the derived object (e.g. an empty-base optimization was lost, or a member/base was inserted ahead of it) without the base list reordering. The `this`-pointer adjustment for that base and every field after it shifts; old binaries read the wrong addresses. |
 | `vptr_introduced` | A previously non-polymorphic class gained its first virtual function, so the compiler prepends a vtable pointer. `sizeof` grows and every data member's offset shifts by a pointer width; existing binaries that embed or derive from the type are laid out incompatibly. |
 | `trivially_copyable_lost` | A type stopped being trivially copyable (e.g. a user-declared copy/move constructor, destructor, or a non-trivial member was added). Non-trivially-copyable types are passed and returned by value differently (via a hidden reference / not in registers), so the calling convention for any function taking or returning it by value changes. |
+| `array_cookie_changed` | A class's own `operator delete[]` started or stopped taking the array size while the class stayed trivially destructible. `new T[n]` then stores (or no longer stores) an element count in front of the array (Itanium C++ ABI 2.7), so an array allocated by one side and freed by the other is freed at the wrong address. |
 
 ### Binary-only C++ Layout (no DWARF / L0)
 
@@ -292,6 +294,7 @@ These changes break the source-level API contract but do not affect already-comp
 | Kind | Description |
 |------|-------------|
 | `enum_member_renamed` | An enumerator was renamed (same value, different name). Source code referencing the old name fails to compile. |
+| `enum_underlying_signedness_changed` | The underlying type of an enum changed signedness at the same size (`int` → `unsigned`). Layout and symbols are unchanged; comparisons and conversions of negative or large values change when source is rebuilt. |
 | `field_renamed` | A struct/class field was renamed (same offset and type). Source code accessing the old field name fails to compile. |
 
 ### Default Argument Changes
@@ -313,6 +316,8 @@ These changes break the source-level API contract but do not affect already-comp
 | Kind | Description |
 |------|-------------|
 | `removed_const_overload` | A `const` method overload was removed. Source code calling the method on a `const` object now fails to compile or selects a different overload silently. |
+| `base_member_hidden` | A derived class now declares a member with the name of an inherited one and other parameters, so lookup stops at the derived class and calls to the inherited overload fail to compile (or convert to the new one). |
+| `deleted_overload_added` | A deleted overload (`= delete`) was added next to an existing one. Calls it matches better are now rejected; the existing symbol is unchanged, so built binaries keep working. |
 
 ### Preprocessor Constants
 
@@ -338,6 +343,8 @@ These changes break the source-level API contract but do not affect already-comp
 | Kind | Description |
 |------|-------------|
 | `std_reexport_removed` | A public header used to re-export a name from `std::` (e.g. `using std::execution::par;`) and the re-export was deleted. Consumer source that referenced the library-qualified name (`lib::par`) no longer compiles, even though the underlying `std::par` is still available. Source-only break — no symbol disappears. |
+| `using_declaration_removed` | A using-declaration in a namespace or class was removed, or no longer reaches the declaration it exposed (including inherited constructors). Source that names it through that scope stops compiling. |
+| `namespace_alias_changed` | A namespace alias was removed or names another namespace. Source that spells the alias stops compiling or reaches other declarations. |
 
 ### Inline and Build-Configuration Changes
 

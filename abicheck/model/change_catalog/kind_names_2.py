@@ -658,4 +658,10 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
         "build_config_layout_hazard",
         "a single build's public record holds a member whose size a witnessed build option changes (-fshort-wchar, -mlong-double-64, -D_GLIBCXX_DEBUG), so a later build or consumer with a different setting disagrees on its layout; emitted only by a no-baseline audit, citing the knowledge-pack rule -> COMPATIBLE_WITH_RISK",
     ),
+    ("USING_DECLARATION_REMOVED", "using_declaration_removed", None),
+    ("NAMESPACE_ALIAS_CHANGED", "namespace_alias_changed", None),
+    ("BASE_MEMBER_HIDDEN", "base_member_hidden", None),
+    ("DELETED_OVERLOAD_ADDED", "deleted_overload_added", None),
+    ("TLS_CONSTANT_INITIALIZATION_LOST", "tls_constant_initialization_lost", None),
+    ("ENUM_UNDERLYING_SIGNEDNESS_CHANGED", "enum_underlying_signedness_changed", None),
 )

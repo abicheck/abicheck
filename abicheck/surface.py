@@ -219,15 +219,13 @@ TYPE_LEVEL_KIND_NAMES: frozenset[str] = frozenset(
         "struct_alignment_changed",
         # Carries the owner *type* name in Change.symbol (e.g. "Point", not
         # "Point::x") — must take the type-level reachability path. Missing
-        # this let the symbol-level path run first, where "Point" can
-        # collide with an unrelated *symbol* of the same bare name: any C++
-        # class has an implicit same-named constructor (castxml represents
-        # it unmangled, per the identity() docstring's own caveat), so a
-        # public, reachable type could still be wrongly demoted as
-        # "not-exported" by matching its own hidden constructor instead of
-        # the type reachability graph (case35_field_rename).
+        # this let the symbol-level path run first, where "Point" can match
+        # the class's own hidden constructor (castxml records it unmangled)
+        # and a public, reachable type was demoted as "not-exported"
+        # (case35_field_rename).
         "field_renamed",
         "enum_underlying_size_changed",
+        "enum_underlying_signedness_changed",
         "struct_packing_changed",
         "type_visibility_changed",
         "type_became_final",
@@ -240,6 +238,7 @@ TYPE_LEVEL_KIND_NAMES: frozenset[str] = frozenset(
         "base_class_offset_changed",
         "vptr_introduced",
         "trivially_copyable_lost",
+        "array_cookie_changed",
         "standard_layout_lost",
         "tail_padding_reuse_changed",
         "layout_unverifiable",
