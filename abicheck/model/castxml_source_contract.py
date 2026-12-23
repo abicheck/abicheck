@@ -17,6 +17,8 @@ CLANG_EXPLICIT = "clang:explicit "
 CLANG_EXPLICIT_ONLY = "clang:conditional-explicit-only"
 PATTERN_INVENTORY = "castxml:class-template-definitions"
 
+FUNCTION_OVERLOADS = "castxml:function-template-overloads "
+CTOR_ACCESS = "template constructor access "
 IMMEDIATE = "immediate "
 AGGREGATE = "aggregate "
 STORAGE = "storage "
@@ -24,6 +26,7 @@ WEAK = "weak binding "
 LINK_NAME = "link name "
 
 _FAMILIES = (
+    CTOR_ACCESS,
     IMMEDIATE,
     AGGREGATE,
     STORAGE,

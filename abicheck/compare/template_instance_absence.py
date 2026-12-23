@@ -98,6 +98,7 @@ from ..diff_helpers import make_change
 from ..elf_symbol_filter import FUNCTION_SYMBOL_TYPES, VARIABLE_SYMBOL_TYPES
 from ..model import Function, RecordType, Variable
 from ..model.availability import FactStatus
+from ..model.castxml_source_contract import FUNCTION_OVERLOADS
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.edge_coverage import EdgeAnswer
@@ -432,8 +433,24 @@ class TemplateInstanceAbsence:
                 return []  # a synthetic constructor/destructor key: no symbol
             return self._judged(mangled, f_old, FUNCTION_SYMBOL_TYPES)
         stem = _primary_stem_of(parsed)
-        if stem is None or not self._primary_still_declared(stem):
+        if stem is None:
             return None
+        if not self._primary_still_declared(stem):
+            # A missing Clang graph does not imply a removed overload. Require
+            # positive evidence of an implicit use and the same complete
+            # public overload inventory from CastXML on both sides.
+            fact = f_old.explicit_instantiation_fact
+            key = FUNCTION_OVERLOADS + stem
+            if (
+                self._old is None
+                or fact is None
+                or fact.status is not FactStatus.PRESENT
+                or fact.value is not ExplicitInstantiation.ABSENT
+                or self._declared_primaries().get(stem)
+                or not (before := (self._old.castxml_source_contracts or {}).get(key))
+                or before != (self._new.castxml_source_contracts or {}).get(key)
+            ):
+                return None
         return self._judged(mangled, f_old, FUNCTION_SYMBOL_TYPES)
 
     def undecided_without_graph(

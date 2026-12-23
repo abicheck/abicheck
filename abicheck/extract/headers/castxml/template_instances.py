@@ -17,14 +17,91 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from xml.etree.ElementTree import Element, ParseError, SubElement
 
+from ....model.specialization_spelling import (
+    canonical_specialization_spelling as _identity,
+)
 from ....storage.castxml_xml import parse_castxml_xml
 from .context import CastxmlParserContext
 from .location import qualified_name
-from .template_evidence import template_entries
+from .template_evidence import _public_owner, template_entries
 
 log = logging.getLogger(__name__)
 _BATCH_SIZE = 32
 _MAX_ATTEMPTS = 32
+
+
+def template_names(text: str) -> set[str]:
+    """Collect balanced template-ids, including those inside parameter types."""
+    found = set()
+    starts = {
+        m.end() - 1: m.start()
+        for m in re.finditer(r"\b(?:[A-Za-z_]\w*::)*[A-Za-z_]\w*<", text, re.ASCII)
+    }
+    stack = []
+    for i, char in enumerate(text):
+        if char == "<":
+            stack.append(starts.get(i))
+        elif char == ">" and stack:
+            start = stack.pop()
+            if start is not None:
+                found.add(text[start : i + 1])
+    return found
+
+
+def exported_uses(symbols: frozenset[str]) -> set[str]:
+    from ....demangle import demangle_batch
+
+    encoded = [s for s in symbols if s.startswith(("_Z", "__Z")) and "I" in s]
+    if not encoded:
+        return set()
+    names = demangle_batch(encoded, accept_macho_prefix=True)
+    return {subject for text in names.values() for subject in template_names(text)}
+
+
+def _known(
+    root: Element, uses: tuple[str, ...], headers: Sequence[Path]
+) -> tuple[dict[str, str], set[str]]:
+    ctx = CastxmlParserContext(root, set(), set())
+    ctx.id_map = {e.attrib["id"]: e for e in root if "id" in e.attrib}
+    paths = {str(header.resolve()) for header in headers}
+    files = {f.get("id") for f in root.iterfind("File") if f.get("name") in paths}
+    primary = {}
+    names = set(uses)
+    observed = set()
+    for node in root:
+        if (
+            node.tag in {"ClassTemplate", "VarTemplate"}
+            and node.get("id")
+            and node.get("file") in files
+            and _public_owner(ctx, node)
+        ):
+            primary[qualified_name(ctx, node)] = node.attrib["id"]
+        if node.tag not in {"Struct", "Class", "Union", "Variable"}:
+            continue
+        if node.get("incomplete") and "<" in node.get("name", ""):
+            names.add(qualified_name(ctx, node))
+        elif node.get("canonical_name") and (
+            node.get("aggregate") or node.get("language_linkage")
+        ):
+            observed.add(node.attrib["canonical_name"])
+    return {
+        name: primary[name.split("<", 1)[0]]
+        for name in sorted(names - observed)
+        if name.split("<", 1)[0] in primary
+    }, observed
+
+
+def _safe(name: str) -> bool:
+    """Never splice arbitrary source, expressions or directives into a probe."""
+    return (
+        bool(
+            re.fullmatch(
+                r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*<[\w: *,&<>-]*>", name, re.ASCII
+            )
+        )
+        and "--" not in name
+        and "->" not in name
+    )
 
 
 def _subjects(name: str, params: list[Element]) -> tuple[str, ...]:
@@ -66,7 +143,7 @@ def _candidates(root: Element, headers: Sequence[Path]) -> dict[str, tuple[str, 
         return {}
     ctx = CastxmlParserContext(root, set(), set())
     ctx.id_map = {e.attrib["id"]: e for e in root if "id" in e.attrib}
-    candidates = {}
+    candidates: dict[str, tuple[str, ...]] = {}
     for node in root:
         if (
             node.tag not in {"ClassTemplate", "VarTemplate"}
@@ -82,6 +159,21 @@ def _candidates(root: Element, headers: Sequence[Path]) -> dict[str, tuple[str, 
         valid = all(
             re.fullmatch(r"[A-Za-z_]\w*", part, re.ASCII) for part in name.split("::")
         )
+        params = node.findall("TemplateParameter")
+        constraint = node.find("Constraint")
+        if (
+            valid
+            and len(params) == 1
+            and params[0].get("kind") == "non-type"
+            and constraint is not None
+        ):
+            param = re.escape(params[0].get("name", ""))
+            literal = re.fullmatch(
+                rf"\(? *{param} *== *(-?[0-9]+) *\)?", constraint.get("expression", "")
+            )
+            if literal:
+                candidates[node.attrib["id"]] = (f"{name}<{literal[1]}>",)
+                continue
         candidates[node.attrib["id"]] = (
             _subjects(name, node.findall("TemplateParameter")) if valid else ()
         )
@@ -91,15 +183,21 @@ def _candidates(root: Element, headers: Sequence[Path]) -> dict[str, tuple[str, 
 def _observations(root: Element, requested: dict[str, str]) -> list[Element]:
     ctx = CastxmlParserContext(root, set(), set())
     ctx.build_id_map()
+    identities = {_identity(key): value for key, value in requested.items()}
     owners: set[str] = set()
     rows = []
     for node in root:
-        if node.get("instantiation") != "implicit":
+        if node.get("instantiation") != "implicit" or not _public_owner(ctx, node):
             continue
         name = node.get("canonical_name", "")
-        if name not in requested:
+        identity = _identity(name)
+        if identity not in identities:
+            identity = _identity(qualified_name(ctx, node))
+        if not name or identity not in identities:
             continue
-        row = Element("AbicheckTemplateInstance", name=name, template=requested[name])
+        row = Element(
+            "AbicheckTemplateInstance", name=name, template=identities[identity]
+        )
         if node.tag in {"Struct", "Class", "Union"} and not node.get("incomplete"):
             owners.add(node.attrib["id"])
             value = node.get("aggregate")
@@ -133,46 +231,80 @@ def probe_instances(
     headers: Sequence[Path],
     cmd: list[str],
     run: Callable[..., subprocess.CompletedProcess[str]],
+    template_uses: tuple[str, ...] = (),
 ) -> list[Element]:
-    """Split rejected batches within a fixed budget. Never infer facts on failure."""
+    """Exhaust concrete requests before starting the bounded speculative pass."""
     if root.get("template_definitions") != "1":
         return []
     candidates = _candidates(root, headers)
-    if not candidates:
+    known, observed = _known(root, template_uses, headers)
+    if not candidates and not known:
         return []
     aggregate = Path(cmd[-1])
     probe = aggregate.with_name("instances.hpp")
     source = aggregate.read_bytes()
+    rows: list[Element] = []
+
+    def collect(requested: dict[str, str], timeout: float) -> bool:
+        output = probe.with_suffix(".xml")
+        declarations = "".join(
+            f'static_assert(sizeof(::{name}) > 0, "");\n' for name in requested
+        )
+        probe.write_bytes(source + b"\n" + declarations.encode("ascii"))
+        output.unlink(missing_ok=True)
+        result = run([*cmd[:-2], str(output), str(probe)], timeout=timeout)
+        if result.returncode:
+            return False
+        facts = _observations(parse_castxml_xml(output), requested)
+        rows.extend(facts)
+        observed.update(row.attrib["name"] for row in facts if "name" in row.attrib)
+        return True
+
+    # Every observed argument list has its own identity. A successful sibling
+    # must never consume its slot, even if both refer to the same primary.
+    eligible_names = [name for name in known if _safe(name)]
+    batches = deque(
+        eligible_names[i : i + _BATCH_SIZE]
+        for i in range(0, len(eligible_names), _BATCH_SIZE)
+    )
+    while batches:
+        names = batches.popleft()
+        try:
+            if collect({name: known[name] for name in names}, 120):
+                continue
+        except (OSError, subprocess.TimeoutExpired, ParseError) as exc:
+            log.debug("CastXML observed specialization unavailable: %s", exc)
+        if len(names) > 1:
+            mid = len(names) // 2
+            batches.extend((names[:mid], names[mid:]))
+
+    covered = {name.split("<", 1)[0] for name in observed}
+    ctx = CastxmlParserContext(root, set(), set())
+    ctx.id_map = {e.attrib["id"]: e for e in root if "id" in e.attrib}
+    missing = {
+        key for key in candidates if qualified_name(ctx, ctx.id_map[key]) not in covered
+    }
     deadline = time.monotonic() + 15
-    eligible = [key for key, options in candidates.items() if options]
+    eligible = [
+        key for key, options in candidates.items() if options and key in missing
+    ]
     pending = deque(
         (eligible[i : i + _BATCH_SIZE], 0) for i in range(0, len(eligible), _BATCH_SIZE)
     )
-    missing = set(candidates)
-    rows = []
-    for attempt in range(_MAX_ATTEMPTS):
+    for _ in range(_MAX_ATTEMPTS):
         remaining = deadline - time.monotonic()
         if not pending or remaining <= 0:
             break
         batch, index = pending.popleft()
         requested = {candidates[key][index]: key for key in batch}
-        output = probe.with_suffix(f".{attempt}.xml")
-        declarations = "".join(
-            f'static_assert(sizeof(::{name}) > 0, "");\n' for name in requested
-        )
         try:
-            probe.write_bytes(source + b"\n" + declarations.encode("ascii"))
-            result = run([*cmd[:-2], str(output), str(probe)], timeout=remaining)
-            if result.returncode and len(batch) > 1:
+            if not collect(requested, remaining) and len(batch) > 1:
                 mid = len(batch) // 2
                 pending.extend(((batch[:mid], index), (batch[mid:], index)))
                 continue
-            if not result.returncode:
-                facts = _observations(parse_castxml_xml(output), requested)
-                rows.extend(facts)
-                missing.difference_update(
-                    row.attrib["template"] for row in facts if "template" in row.attrib
-                )
+            missing.difference_update(
+                key for name, key in requested.items() if name in observed
+            )
             retry = [
                 key
                 for key in batch
@@ -183,6 +315,10 @@ def probe_instances(
         except (OSError, subprocess.TimeoutExpired, ParseError) as exc:
             log.debug("CastXML template probe unavailable: %s", exc)
             break
-    if missing:
-        rows.append(Element("AbicheckTemplateProbeGap", count=str(len(missing))))
+    unresolved = {_identity(name) for name in known} - {
+        _identity(name) for name in observed
+    }
+    count = len(unresolved) + len(missing - set(known.values()))
+    if count:
+        rows.append(Element("AbicheckTemplateProbeGap", count=str(count)))
     return rows

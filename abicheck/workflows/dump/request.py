@@ -516,6 +516,22 @@ def _execute_dump_request(
         source_frontend_from_folded_context=options.source_frontend_from_folded_context,
     )
     snap = resolution.snapshot
+    if options.template_inputs or options.template_baseline:
+        from .template_replay import replay_dump_templates
+
+        coverage = replay_dump_templates(
+            snap,
+            resolved.headers,
+            side.exclude_headers,
+            resolution.effective_includes,
+            resolution.effective_compile_context,
+            options.template_inputs,
+            options.template_baseline,
+        )
+        if notify:
+            notify(
+                f"Template replay: {len(coverage.confirmed)} confirmed, {len(coverage.unresolved)} unresolved, {coverage.failed_units} failed translation units"
+            )
 
     if request.follow_deps:
         populate_side_dependency_info(

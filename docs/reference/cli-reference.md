@@ -201,6 +201,8 @@ Dump ABI snapshot of a shared library to JSON.
 | `--depth` | no | — | Evidence-depth dial (same vocabulary as `compare --depth`): binary=symbols + binary metadata + DWARF types when present, headers=+header AST (default), build=+build context, source=+source replay & call graph. | Action: `depth`; Reusable workflow: `depth` (check-single.yml) |
 | `--bundle-facts-out` | no | — | Capture a directory or package release (SO\_PATH) as a BundleFacts document at PATH: every library's snapshot, the release's public surface from -H, and its instantiation manifest, if any. The document a later `compare BUNDLE\_FACTS NEW\_RELEASE` reads as its stored OLD side, and the same one `compare --bundle-facts-out` writes for its OLD side. A PATH ending in .zip writes the content-addressed zip archive form; any other name writes the JSON document (gzip- or zstd-compressed for a name ending in .json.gz or .json.zst). Replaces -o/--output. | — |
 | `--variant` | no | — | With --bundle-facts-out: which build variant to capture when SO\_PATH is a stored ProjectSnapshot package declaring more than one (compare's --variant, unsided: dump has one operand). Defaults to the package's only variant; a usage error when it declares several. | — |
+| `--template-use` | no | — | Read C++ specializations from a trusted consumer source or compile\_commands.json. Repeatable. | — |
+| `--template-baseline` | no | — | Replay the specializations recorded in an earlier snapshot against these headers. | — |
 
 ## `project`
 

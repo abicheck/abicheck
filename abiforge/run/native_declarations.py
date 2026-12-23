@@ -7,7 +7,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from abiforge.checkers.abicheck import answer, round_trip_snapshot
+from abiforge.checkers.abicheck import answer, replay_consumer, round_trip_snapshot
 from abiforge.coverage import CellRecord, write_record
 from abiforge.model.native_declarations import EDITS
 from abiforge.run.single_factors import inspect, run
@@ -27,6 +27,9 @@ def exercise(root: Path, name: str, compiler: str = "g++") -> dict[str, object]:
         api.write_text('extern "C" int anchor();\n' + header + "\n", encoding="utf-8")
         definition = edit.definition.replace(
             "{storage}", "thread_local " if index else ""
+        )
+        definition = definition.replace(
+            "{instantiation}", "" if index else "template struct A<int>;"
         )
         run(
             [*flags, "-shared", "-fPIC", "-x", "c++", "-", "-o", lib],
@@ -65,6 +68,15 @@ def exercise(root: Path, name: str, compiler: str = "g++") -> dict[str, object]:
                 [s.split()[0] for s in symbols.splitlines() if s.endswith("_Z4softv")]
             )
         snap = inspect(lib, api, "castxml", flags[1:], castxml_compiler=compiler)
+        if edit.replay:
+            client = root / "0" / "consumer.cpp"
+            if index == 0:
+                client.write_text(
+                    '#include "api.hpp"\n' + edit.client, encoding="utf-8"
+                )
+            replay_consumer(
+                snap, api, compiler, client, snapshots[0] if index else None
+            )
         snapshots.append(round_trip_snapshot(snap, target / "api.json"))
     if compiled != [True, edit.outcome != "compile"] or linked != [
         True,

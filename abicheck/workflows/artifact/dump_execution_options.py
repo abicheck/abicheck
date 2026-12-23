@@ -156,3 +156,5 @@ class DumpExecutionOptions:
     #: parse's inputs, so they stay out of the cache keys' include-root
     #: digests (`extract.cache_input_digest.excluding_run_outputs`).
     run_outputs: tuple[Path, ...] = ()
+    template_inputs: tuple[Path, ...] = ()
+    template_baseline: Path | None = None

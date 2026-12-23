@@ -174,6 +174,11 @@ def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
     )
     for prefix, kind, description in (
         (
+            keys.CTOR_ACCESS,
+            ChangeKind.METHOD_ACCESS_CHANGED,
+            "Template constructor access changed",
+        ),
+        (
             keys.IMMEDIATE,
             ChangeKind.FUNC_CONSTEVAL_ADDED,
             "Function now requires constant evaluation",
@@ -219,6 +224,10 @@ def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
         for name in sorted(old_rows.keys() & new_rows.keys()):
             prior, current = old_rows[name], new_rows[name]
             if prior == current:
+                continue
+            if prefix == keys.CTOR_ACCESS and (
+                prior != "public" or current not in {"private", "protected"}
+            ):
                 continue
             if prefix == keys.IMMEDIATE and (prior, current) != (
                 "ordinary",

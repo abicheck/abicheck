@@ -274,3 +274,28 @@ def test_compiled_deleted_overload_still_reports(tmp_path: Path) -> None:
     new = _build(tmp_path / "new", overloads=2, uses=False, keep_first=False)
     for depth in _DEPTHS:
         assert _compare_kinds(old, new, depth), depth
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_native_overloads_without_a_clang_graph(changed: bool) -> None:
+    from abicheck.model.castxml_source_contract import FUNCTION_OVERLOADS
+    from abicheck.model.explicit_instantiation import ExplicitInstantiation
+
+    shape = Shape(True, 0, 2, changed)
+    old, new = _snap(shape, "old"), _snap(shape, "new")
+    old.surface_graph = new.surface_graph = None
+    old.declarations.functions[0].explicit_instantiation_fact = Fact.present(
+        ExplicitInstantiation.ABSENT, producer="castxml"
+    )
+    key = FUNCTION_OVERLOADS + shape.stem
+    old.castxml_source_contracts = {key: '["T*, size_t","T*, T*, size_t"]'}
+    new.castxml_source_contracts = (
+        {key: '["T*, T*, size_t"]'} if changed else dict(old.castxml_source_contracts)
+    )
+    assert (
+        any(
+            c.symbol == shape.mangled and c.kind.value in _REMOVAL_KINDS
+            for c in _diff_functions(old, new)
+        )
+        is changed
+    )

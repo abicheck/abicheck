@@ -584,3 +584,25 @@ def excluded_release_headers(snap: AbiSnapshot) -> set[str]:
     return set(header_parse_excluded(snap)) | set(
         excluded_headers_from_toolchain(snap.ast_toolchain)
     )
+
+
+def replay_consumer(
+    snapshot: AbiSnapshot,
+    header: Path,
+    compiler: str,
+    client: Path,
+    previous: AbiSnapshot | None,
+) -> None:
+    """Replay the saved baseline when recompilation against the new API fails."""
+    from abicheck.workflows.dump.template_replay import replay_template_uses
+
+    coverage = replay_template_uses(
+        snapshot,
+        [header],
+        compiler=compiler,
+        flags=("-std=c++20",),
+        previous=previous,
+        consumers=() if previous else (client,),
+    )
+    if coverage.failed_units or coverage.unresolved or not coverage.confirmed:
+        raise ValueError(f"Missing consumer evidence: {coverage}")

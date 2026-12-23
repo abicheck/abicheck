@@ -34,7 +34,9 @@ def test_native_declaration_edit(
         monkeypatch.setattr(clang_semantics_join, "clang_header_dump", unavailable)
     row = exercise(tmp_path, name)
     kinds = {kind.lower() for kind in row["kinds"]}
-    if name in ("aggregate", "designated") or name.endswith("_aggregate"):
+    if name.startswith("instance_"):
+        assert EDITS[name].kind.lower() in kinds
+    elif name in ("aggregate", "designated") or name.endswith("_aggregate"):
         assert "type_aggregate_lost" in kinds
     elif name.endswith("_storage"):
         assert "var_thread_local_changed" in kinds

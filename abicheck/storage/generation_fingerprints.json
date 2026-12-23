@@ -115,7 +115,7 @@
       "abicheck/extract/headers/backend_registry.py": "5223cf34abe3322c36cf70d9381f22a8c079408aca80a1559b82f7d007c7cccb",
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "709d10b2219dce625ef3237b15483c8ce3a1b8bc5da5e12e1112a90482840a29",
-      "abicheck/extract/headers/castxml/backend.py": "a03f6f856933170202da62bda8a40e6626c73560cafd589d809ff45fa1d55603",
+      "abicheck/extract/headers/castxml/backend.py": "fe4e554a9f324c454d9e3294eab7d22557fd1cb5df027501576aa8c254c26be3",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
@@ -137,7 +137,7 @@
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
       "abicheck/extract/headers/castxml/location.py": "1a637950cf96049a78473b1fed09a7ef57fac29a5261f9197328c48269995b35",
       "abicheck/extract/headers/castxml/names.py": "038abc55f72f11185c0a5ec48d57bff95a1ab894380f7978b6187cd76b044796",
-      "abicheck/extract/headers/castxml/native_contracts.py": "c618263c5ea7089a326c86b6ac934b8328fdfa184099a54ffb219a2e018b9924",
+      "abicheck/extract/headers/castxml/native_contracts.py": "480aab884aaa28c649adea7f918d5a0c354b628449efd45eff0352cdb8cf01a8",
       "abicheck/extract/headers/castxml/native_record_layout.py": "d32448fc2566c3f332c15be9e3d4b2c95533062d3dbcca0ba2d972d351617bc5",
       "abicheck/extract/headers/castxml/native_type_spelling.py": "20b8f6b2feae76d9d71ba6e7290e6692573cf4648c4e1df114ea8c39e47b1ad7",
       "abicheck/extract/headers/castxml/out_of_line_inline.py": "5d147378a8af0c49c94f470493fcedce7925d651525b013e65d07b769d00f69f",
@@ -154,7 +154,7 @@
       "abicheck/extract/headers/castxml/specialization_names.py": "f3a28c2730e83162806ca0bcb22ae0b31317686ff24c46725e59e967d699e3c3",
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
       "abicheck/extract/headers/castxml/template_evidence.py": "e0844eb516ddba445cd8017c97258b952483fe68f9b747fac96ffea09d15d105",
-      "abicheck/extract/headers/castxml/template_instances.py": "ff2ca88635c18e8b72a4e2ce81bcd6c7e42073cb7b3ffdcf345eb50c623d0744",
+      "abicheck/extract/headers/castxml/template_instances.py": "73f1fedfc5d15edb5d3b2dd23514249040b96b72a5265d4bc48ac9a7b24fedbc",
       "abicheck/extract/headers/castxml/template_records.py": "ee03760371d7bc440f9c55acec4ed45603946b1a3ea3e3a5282737c53463d626",
       "abicheck/extract/headers/castxml/type_resolution.py": "8b23ac35dd782345bc643fc1759e97b3c64e3fd63e2190a525719ea7c0ba0f8a",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
@@ -360,10 +360,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "aaf9fef34b2b58c6c8fba850e423fc610f09d0d527f693281af6e299ba18bc00",
+    "fingerprint": "6b7ddae476a2999a5c79891f37a8939f6af525da7d12acc45de331fed0b12dc0",
     "generation": 150,
     "pending_release": true,
-    "reason": "Probe non-type and constrained specializations across batches and record incomplete template evidence"
+    "reason": "Collect implicit specialization evidence and overload inventories, replay concrete arguments before sampling"
   },
   "resolver": {
     "files": {

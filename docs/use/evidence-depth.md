@@ -174,24 +174,48 @@ conversion functions and overloaded operators. Older CastXML snapshots can
 list virtual operators as functions but omit their slots. Re-dump both
 versions with the same current extractor to check moves across those slots.
 
+### Checking concrete C++ specializations
+
 CastXML can report aggregate initialization and thread-local storage for
 concrete specializations even when those properties are absent on the
-template itself. For example, adding a defaulted constructor to a C++20
-class template can invalidate `Pair<int>{1, 2}`. The header scan checks
-namespace-level class and variable templates declared directly in the
-supplied headers in batches of 32. It tries up to eight parameters per
-template, starting with `int` and the value `2`. When necessary it retries
-with `char`, `double` and `long` paired with `1`, `0` and `4`, respectively.
-Boolean arguments use `true` or `false`. A template template parameter
-can use a simple identifier as its default.
+template itself. Adding a defaulted constructor to a C++20 class template
+can invalidate `Pair<int>{1, 2}` without removing an exported symbol.
 
-The scan spends at most 32 additional CastXML runs within a 15-second
-probe budget. It splits rejected batches to recover unaffected templates.
-Unsupported arguments, failed probes and exhausted budgets leave a count
-of unobserved templates in the snapshot and lower analysis assurance to
-`partial`. A successful probe describes only the observed specialization.
-The scan also reads public nested template defaults from the instantiated
-class when the Clang default table is unavailable.
+The header scan reads implicit and explicit specializations. It also tries
+to complete types named by signatures and demangled exports. To include
+specializations known only to clients, parse their original code with the
+old headers, then check the saved arguments against the new headers.
+
+```bash
+abicheck dump old/libapi.so -H old/api.hpp --template-use client.cpp -o old.json
+abicheck dump new/libapi.so -H new/api.hpp --template-baseline old.json -o new.json
+abicheck compare old.json new.json
+```
+
+Repeat `--template-use` for more translation units or pass a trusted
+`compile_commands.json` to read source paths and compile settings. Use the
+client's original include paths. The replay also considers normalized
+debug records and declarations in the snapshots. It asks the current
+compiler to verify aggregate and thread storage properties. It never
+copies an old value into the new snapshot. The CLI reports confirmed and
+unresolved specializations and failed translation units. A missing
+observation lowers assurance and does not establish removal.
+
+Concrete requests run in batches of 32, splitting failed batches to isolate
+rejected arguments. They have no sampling limit on parameter count, number
+of batches or combined probe time. Normal compiler timeouts and the scan
+deadline still apply. Only simple type and literal spellings can be
+reintroduced into generated C++ safely. Complex expressions, unavailable
+client definitions and uses erased from all supplied artifacts may be
+unobservable. The scan also reads public nested template defaults when
+the Clang default table is unavailable.
+
+For directly declared namespace templates without a concrete observation,
+the fallback samples up to eight parameters. It tries simple equality
+constraints and type/value combinations such as `int` and `2`, then
+`char` and `1`, `double` and `0`, or `long` and `4`. Only this speculative
+pass has a 32-call, 15-second budget. A successful sample describes
+that specialization alone.
 
 ### Example-catalog status
 

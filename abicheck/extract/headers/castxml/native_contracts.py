@@ -16,7 +16,9 @@ from .source_contracts import (
     printed_constraints,
     public_module_interface,
     source_contracts_observed,
+    written_constraint_spelling,
 )
+from .template_evidence import _public_owner
 from .type_resolution import type_name
 
 _CALLABLES = {
@@ -244,6 +246,7 @@ def collect_source_contracts(
         (keys.CONSTRAINT + key, value)
         for key, value in (printed_constraints(ctx) or {}).items()
     )
+    overloads: dict[str, list[str]] = {}
     ambiguous: set[str] = set()
 
     def add(facts: dict[str, str]) -> None:
@@ -275,8 +278,13 @@ def collect_source_contracts(
             ctx, node
         ):
             continue
-        if not node.get("name") or (
-            node.get("instantiation") == "implicit" and node.tag in records
+        if not node.get("name"):
+            continue
+        implicit = node.get("instantiation") == "implicit"
+        if (
+            implicit
+            and node.tag in records | {"Variable"}
+            and (not node.get("canonical_name") or not _public_owner(ctx, node))
         ):
             continue
         if node.tag in records:
@@ -293,9 +301,10 @@ def collect_source_contracts(
             continue
         if node.tag == "Variable":
             add(_specialization_facts(ctx, node))
-            if node.get("language_linkage") and node.get("instantiation") != "implicit":
+            if node.get("language_linkage"):
                 subject = node.get("canonical_name") or qualified_name(ctx, node)
-                add(_linkage_facts(node, subject))
+                if not implicit:
+                    add(_linkage_facts(node, subject))
                 add(
                     {
                         keys.STORAGE + subject: "thread_local"
@@ -318,15 +327,43 @@ def collect_source_contracts(
                 add({keys.PRIMARY_TEMPLATE + name: initializer})
             continue
         parameters = _parameters(node)
+        if (
+            node.tag == "FunctionTemplate"
+            and node.get("canonical_type")
+            and not node.get("deleted")
+        ):
+            signature = json.dumps(
+                [
+                    node.attrib["canonical_type"],
+                    [
+                        p.get("declaration", "")
+                        for p in node.iterfind("TemplateParameter")
+                    ],
+                    written_constraint_spelling(ctx, node, parameters),
+                ]
+            )
+            overloads.setdefault(qualified_name(ctx, node), []).append(signature)
         if node.tag != "ClassTemplate":
             add(_callable_facts(ctx, node, qualified_name(ctx, node), parameters))
             continue
         owner = qualified_name(ctx, node)
         for method in node.iterfind("Method"):
+            if method.get("kind") == "constructor" and method.get("access"):
+                signature = _signature(ctx, method, parameters)
+                add(
+                    {
+                        keys.CTOR_ACCESS
+                        + f"{owner}::{method.get('name')}{signature}": method.attrib[
+                            "access"
+                        ]
+                    }
+                )
             if method.get("access") in {"private", "protected"}:
                 continue
             params = (*parameters, *_parameters(method))
             name = f"{owner}::{method.get('name', '')}"
             add(_callable_facts(ctx, method, name, params))
+    for stem, signatures in overloads.items():
+        rows[keys.FUNCTION_OVERLOADS + stem] = json.dumps(sorted(signatures))
     rows.update(_module_members(ctx, module_input))
     return {key: value for key, value in rows.items() if key not in ambiguous}

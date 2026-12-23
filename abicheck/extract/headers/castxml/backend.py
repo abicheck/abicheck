@@ -232,6 +232,7 @@ def castxml_dump(
     _selected_meta_out: list[tuple[str, bool]] | None = None,
     _surface_key_out: list[tuple[str, CxxAbiTarget]] | None = None,
     exported_symbols: frozenset[str] = frozenset(),
+    template_uses: tuple[str, ...] = (),
     _coordinated: bool = False,
     _expected_acquisition_key: str | None = None,
     _probe_only: bool = False,
@@ -283,7 +284,7 @@ def castxml_dump(
     )
 
     def _make_key() -> str:
-        return _cache_key(
+        base = _cache_key(
             headers,
             extra_includes,
             compiler,
@@ -304,10 +305,17 @@ def castxml_dump(
             castxml_features=source_options,
         )
 
-    # A probe needs no cache key or supplementary Clang parse.
-    key = "" if _probe_only else _make_key()
+        if template_uses:
+            return hashlib.sha256(repr((base, template_uses)).encode()).hexdigest()
+        return base
 
-    # The Clang sidecars key on the effective target of their passes.
+    if not _probe_only and force_cpp:
+        from .template_instances import exported_uses
+
+        template_uses = tuple(
+            sorted(set(template_uses) | exported_uses(exported_symbols))
+        )
+    key = "" if _probe_only else _make_key()
     clang_tokens = (
         gcc_option_tokens
         if _probe_only
@@ -380,6 +388,7 @@ def castxml_dump(
                 _selected_meta_out=produced_meta,
                 _surface_key_out=produced_key,
                 exported_symbols=exported_symbols,
+                template_uses=template_uses,
                 _coordinated=True,
                 _expected_acquisition_key=joined_key,
                 run=run,
@@ -450,6 +459,7 @@ def castxml_dump(
                 run=run,
                 dep_args=parse_deps.args,
                 outcome_only=_probe_only,
+                template_uses=template_uses,
             )
         except SnapshotError as primary:
             if not _castxml_cpp_retry_allowed(
@@ -480,6 +490,7 @@ def castxml_dump(
                     run=run,
                     dep_args=parse_deps.args,
                     outcome_only=_probe_only,
+                    template_uses=template_uses,
                 )
                 final_force_cpp = True
             except SnapshotError as retry_exc:
@@ -551,6 +562,7 @@ def _run_castxml_attempt(
     run: CastxmlRunner = run_castxml,
     dep_args: Callable[[], list[str]] = list,
     outcome_only: bool = False,
+    template_uses: tuple[str, ...] = (),
 ) -> Element:
     """Parse one language mode, skipping XML and preprocessing for probes."""
     force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
@@ -607,7 +619,7 @@ def _run_castxml_attempt(
             result, out_xml, headers, force_cpp, castxml_bin=castxml_bin
         )
         _record_calling_convention_macros(
-            root, cmd, out_xml, aggregate.parent, run, headers
+            root, cmd, out_xml, aggregate.parent, run, headers, template_uses
         )
         return root
     finally:
@@ -621,6 +633,7 @@ def _record_calling_convention_macros(
     work_dir: Path,
     run: CastxmlRunner,
     headers: Sequence[Path] = (),
+    template_uses: tuple[str, ...] = (),
 ) -> None:
     present: dict[str, set[int]] = {}
     defined: set[str] = set()
@@ -638,7 +651,7 @@ def _record_calling_convention_macros(
     if "--castxml-templates=1" in cmd and is_aggregate_file(cmd[-1]):
         from .template_instances import probe_instances
 
-        observations = probe_instances(root, headers, cmd, run)
+        observations = probe_instances(root, headers, cmd, run, template_uses)
         extra.extend(observations)
         root.extend(observations)
     if table is not None:
