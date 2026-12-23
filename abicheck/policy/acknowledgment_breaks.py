@@ -43,6 +43,7 @@ __all__ = [
     "accepted_break_ids",
     "break_verdict_of",
     "gate_population",
+    "is_accepted_break",
 ]
 
 #: The application point an accepted break's disposition is recorded under.
@@ -95,6 +96,17 @@ def accepted_break_ids(result: Any) -> frozenset[int]:
         if record.application_point == ACCEPTED_BREAK_APPLICATION_POINT
     )
     return frozenset(id(change) for change in accepted)
+
+
+def is_accepted_break(change: object, result: Any) -> bool:
+    """Whether this run accepted *change* as a break: one membership test of
+    :func:`accepted_break_ids`, without building the set."""
+    ledger = getattr(result, "disposition_ledger", None)
+    record = None if ledger is None else ledger.record_for(change)
+    return (
+        record is not None
+        and record.application_point == ACCEPTED_BREAK_APPLICATION_POINT
+    )
 
 
 def gate_population(result: Any) -> list[Any]:

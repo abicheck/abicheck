@@ -15,10 +15,12 @@ contract-excluded breaks rendered "6 gating finding(s)" over JSON
 from __future__ import annotations
 
 from datetime import date
+from typing import TYPE_CHECKING
 
 from ..model.change_catalog.kinds import HasKind
 from ..model.contract_finding_relevance import is_evaluated
 from ..model.evidence_status import is_cross_source_resolved
+from .acknowledgment_breaks import is_accepted_break
 from .severity import (
     _CATEGORY_EXIT_CODES,
     IssueCategory,
@@ -30,6 +32,9 @@ from .severity import (
     effective_verdict_for_change,
     legacy_exit_code,
 )
+
+if TYPE_CHECKING:
+    from ..checker_types import DiffResult
 
 
 def gate_contribution_for_change(
@@ -67,6 +72,34 @@ def gate_contribution_for_change(
         today=today,
     )
     return _contribution(config, None, category)
+
+
+def finding_gate_contribution(
+    change: HasKind,
+    result: DiffResult,
+    config: SeverityConfig | None,
+    *,
+    kind_sets: KindSets | None = None,
+    today: date | None = None,
+) -> int:
+    """What *change*, a finding of the completed *result*, contributed.
+
+    :func:`gate_contribution_for_change` under the result's own policy, except
+    that a break the run accepted (ADR-067 ``acknowledgments.breaks: accept``)
+    contributed ``0``: the exit fold drops it from its population. This is the
+    form a report projects. The ledger close cannot use it, because it decides
+    the acceptance from the contribution the break would have made.
+    """
+    if is_accepted_break(change, result):
+        return 0
+    return gate_contribution_for_change(
+        change,
+        config,
+        policy=result.policy,
+        kind_sets=kind_sets,
+        policy_file=result.policy_file,
+        today=today,
+    )
 
 
 def resolved_gate_contribution(

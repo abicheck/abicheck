@@ -22,6 +22,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 
@@ -207,3 +208,109 @@ def test_every_surface_states_the_gating_count_the_exit_was_decided_by(
 
     exits = _exit_statements(rendered, severity=scenario.severity is not None)
     assert exits == {key: process_exit for key in exits}, exits
+
+
+# --- The two per-run / per-finding gate facts beside the counts ---------------
+
+_BREAKS = {"gone_a": 4, "gone_b": 4, "gone_c": 4, "K1": 2}
+_GATE_NAME = {0: "none", 2: "potential_breaking", 4: "abi_breaking"}
+
+
+def _accept_run(tmp_path: Path, accepted: frozenset[str], mode: str) -> DiffResult:
+    kinds = dict.fromkeys(_BREAKS, "func_removed") | {"K1": "constant_removed"}
+    path = tmp_path / "acks.yml"
+    path.write_text(
+        "version: 1\nacknowledgments:\n"
+        + "".join(
+            f"  - symbol: {s}\n    change_kind: {kinds[s]}\n    reason: planned\n"
+            for s in sorted(accepted)
+        )
+        if accepted
+        else "version: 1\nacknowledgments: []\n"
+    )
+    return checker.compare(
+        _snapshot("1.0", ["keep", "gone_a", "gone_b", "gone_c"]),
+        _snapshot("2.0", ["keep"]),
+        extra_changes=[Change(ChangeKind.CONSTANT_REMOVED, "K1", "K1 removed")],
+        acknowledgments=AcknowledgmentList.load(path),
+        acknowledgment_breaks=mode,
+        contract_evaluation=True,
+    )
+
+
+def _contributions(result: DiffResult, severity: SeverityConfig | None, mode: str):
+    """``{format: {symbol: contribution}}`` for every per-finding projection."""
+    old, new = _snapshot("1.0", []), _snapshot("2.0", [])
+    doc = json.loads(
+        render_output(
+            "json", result, old, new, severity_config=severity, report_mode=mode
+        )
+    )
+    sarif = json.loads(
+        render_output("sarif", result, old, new, severity_config=severity)
+    )
+    junit = ElementTree.fromstring(
+        render_output("junit", result, old, new, severity_config=severity)
+    )
+    entries = list(doc.get("changes", ()))
+    for cause in doc.get("root_causes", ()):
+        entries.extend(cause.get("findings", ()))
+    found = {
+        "json": {e["symbol"]: e["gate_contribution"] for e in entries},
+        "sarif": {
+            symbol: r["properties"]["gateContribution"]
+            for r in sarif["runs"][0]["results"]
+            for symbol in _BREAKS
+            if symbol in json.dumps(r["locations"]) + r["message"]["text"]
+        },
+        "junit": {
+            case.get("name", "").split(".")[-1].split(" ")[0]: int(prop.get("value"))
+            for case in junit.iter("testcase")
+            for prop in case.iter("property")
+            if prop.get("name") == "abicheck.gate_contribution"
+        },
+    }
+    failures = {
+        case.get("name")
+        for case in junit.iter("testcase")
+        if case.find("failure") is not None
+    }
+    return doc, found, failures
+
+
+@pytest.mark.parametrize("report_mode", ["full", "root-cause"])
+@pytest.mark.parametrize("severity", [None, SeverityConfig(abi_breaking=_ERROR)])
+@pytest.mark.parametrize("breaks", ["accept", "gate"])
+@pytest.mark.parametrize(
+    "acknowledged",
+    [(), ("gone_a",), ("gone_a", "gone_b", "gone_c"), ("K1",), tuple(_BREAKS)],
+    ids=lambda names: "+".join(names) or "nothing",
+)
+def test_each_finding_states_what_the_exit_took_from_it(
+    tmp_path: Path,
+    acknowledged: tuple[str, ...],
+    breaks: str,
+    severity: SeverityConfig | None,
+    report_mode: str,
+) -> None:
+    """An accepted break contributes 0 and every other break what it always did.
+
+    The oracle is the hand-written ``_BREAKS`` table: a finding contributes its
+    own code unless the run acknowledged it under ``accept``. The process exit
+    is their maximum and ``run_outcome.gate`` is that exit's name.
+    """
+    waived = set(acknowledged) if breaks == "accept" else set()
+    demoted = {"K1"} if severity is not None else set()
+    expected = {s: 0 if s in waived | demoted else code for s, code in _BREAKS.items()}
+    result = _accept_run(tmp_path, frozenset(acknowledged), breaks)
+    doc, found, doc_failures = _contributions(result, severity, report_mode)
+
+    failed = {name for name, contribution in found["junit"].items() if contribution}
+    assert doc_failures == failed
+    for fmt, stated in found.items():
+        assert {s: stated.get(s) for s in _BREAKS} == expected, fmt
+    process_exit = _process_exit(result, severity)
+    assert process_exit == max(expected.values())
+    assert doc["run_outcome"]["gate"] == _GATE_NAME[process_exit]
+    # Acceptance is a policy decision; the observed compatibility stays.
+    assert doc["run_outcome"]["compatibility"] == "BREAKING"

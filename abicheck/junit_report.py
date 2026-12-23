@@ -49,6 +49,7 @@ from .junit_coverage_warnings import append_coverage_warnings_suite
 from .model.change import Change
 from .model.contract_finding_relevance import is_evaluated
 from .model.symbol_inventory import SymbolInventory
+from .policy.acknowledgment_breaks import is_accepted_break
 from .policy.classification import Verdict
 from .policy.evaluate import effective_kind_sets, verdict_for
 from .report.change_operation import entity_for_change
@@ -197,11 +198,11 @@ def _is_failure(
     never fail here either, for the same reason and by the same rule: it
     contributed nothing to the verdict or the exit code, so reporting one
     ``<failure>`` beside a ``NO_CHANGE`` verdict and a clean exit was the bug
-    (Codex review, reproduced with a proven-out-of-contract type-size
-    change). It still gets its own passing ``<testcase>`` -- D9 requires the
-    fact to stay visible, it just is not a failure.
+    (reproduced with an out-of-contract type-size change). It still gets its
+    own passing ``<testcase>`` -- D9 keeps the fact visible. A break the run
+    accepted (ADR-067 ``breaks: accept``) passes by the same rule.
     """
-    if not is_evaluated(change):
+    if not is_evaluated(change) or is_accepted_break(change, result):
         return False
     finding = findings_by_id.get(id(change)) if findings_by_id is not None else None
     if severity_config is not None:
@@ -780,10 +781,9 @@ def _maybe_add_failure(
     findings_by_id: dict[int, ReportFinding] | None = None,
     today: date | None = None,
 ) -> None:
-    """Add a ``<failure>`` child to *tc* if the change is a failure, and
-    ``<properties>`` blocks with ADR-049's per-finding contract decision
-    (CLI-audit P1) and any cross-detector correlation, regardless of
-    pass/fail.
+    """Add a ``<failure>`` child to *tc* if the change is a failure, and, pass
+    or fail, ``<properties>`` blocks with ADR-049's per-finding contract
+    decision and any cross-detector correlation.
     """
     add_contract_properties(tc, change, result, severity_config, today=today)
     _add_correlation_property(tc, change)

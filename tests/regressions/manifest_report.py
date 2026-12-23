@@ -196,6 +196,9 @@ REPORT_BUG_CLASSES: tuple[BugClass, ...] = (
             # block, the ledger, the review groups and every format's gating
             # line must state the count the process exit was decided by.
             "tests/unit/report/test_accepted_break_gating_surfaces.py",
+            # The same setting across a release's members: the legacy release
+            # exit read each member's verdict, which still counts the break.
+            "tests/test_acknowledgment_release_and_api.py",
             # Two-sided SARIF's suppression justification against the JSON
             # report's rule record, for every disposition source.
             "tests/test_sarif_suppression_disposition_sources.py",
