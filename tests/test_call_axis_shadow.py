@@ -1,7 +1,7 @@
 """ADR-094 D9: the shadow ``call`` axis wired into ``compare``.
 
 The axis is recorded for each function a signature finding names, rendered in
-the JSON and Markdown reports, and never changes a verdict or finding. The
+the JSON and Markdown reports, and qualified separately for the verdict. The
 oracle for each case is the x86-64 SysV rule stated independently in the
 test (which register an argument travels in), not the evaluator's helpers.
 """
@@ -230,7 +230,7 @@ def test_markdown_report_renders_the_disagreement() -> None:
 
     old, new = _three_function_pair()
     text = to_markdown(compare(old, new))
-    assert "## Call axis (shadow)" in text
+    assert "## Call axis" in text
     (trim_row,) = [line for line in text.splitlines() if line.startswith("| `trim`")]
     assert "old callers still call it correctly" in trim_row
 
@@ -250,3 +250,119 @@ def test_markdown_section_escapes_table_cells() -> None:
     row = lines[-2]
     assert row.count("|") - row.count("\\|") == 6
     assert render_call_axis_shadow_from_mapping(None) == []
+
+
+def _linux_pair() -> tuple[AbiSnapshot, AbiSnapshot]:
+    snapshots = _three_function_pair()
+    for s in snapshots:
+        s.from_headers = True
+        s.ast_producer = "clang"
+        s.ast_toolchain = {
+            "target_triple_effective": "x86_64-pc-linux-gnu",
+            "target_pointer_width": "64",
+            "target_endianness": "little",
+        }
+        for fn in s.declarations.functions:
+            fn.declared_in_headers_fact = Fact.present(True)
+            fn.binary_exported_fact = Fact.present(True)
+    return snapshots
+
+
+def test_only_the_preserved_function_moves_to_the_source_gate() -> None:
+    from abicheck.model.change_catalog.kinds import ChangeKind
+    from abicheck.policy.evaluate import effective_verdict
+    from abicheck.policy_file import PolicyFile
+
+    old, new = _linux_pair()
+    result = compare(old, new)
+    assert result.verdict is Verdict.BREAKING
+    assert {c.symbol: effective_verdict(result, c) for c in result.changes} == {
+        "scale": Verdict.BREAKING,
+        "trim": Verdict.API_BREAK,
+        "grow": Verdict.BREAKING,
+    }
+    # A policy can retain the pre-migration gate independently of call facts.
+    policy = PolicyFile(overrides={ChangeKind.FUNC_PARAMS_CHANGED: Verdict.BREAKING})
+    strict = compare(*_linux_pair(), policy_file=policy)
+    (trim,) = [c for c in strict.changes if c.symbol == "trim"]
+    assert policy.compute_verdict([trim]) is Verdict.BREAKING
+    assert effective_verdict(strict, trim) is Verdict.BREAKING
+    assert trim.call_preserved
+
+
+@pytest.mark.parametrize("side", [0, 1])
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "headers",
+        "declaration",
+        "target",
+        "width",
+        "endian",
+        "other_os",
+        "gcc_ms",
+        "config",
+        "producer",
+        "cc",
+        "ellipsis",
+        "prototype",
+        "name",
+        "export",
+    ],
+)
+def test_preserved_registers_alone_cannot_demote_a_finding(
+    side: int, missing: str
+) -> None:
+    from abicheck.model.cc_attributes import GCC_C_CALL_ABI_PREFIX
+    from abicheck.policy.evaluate import effective_verdict
+
+    pair = _linux_pair()
+    snap = pair[side]
+    fn = snap.function_map["trim"]
+    assert snap.ast_toolchain
+    if missing == "headers":
+        snap.from_headers = False
+    elif missing == "declaration":
+        fn.declared_in_headers_fact = Fact.present(False)
+    elif missing == "target":
+        snap.ast_toolchain = {}
+    elif missing == "width":
+        snap.ast_toolchain["target_pointer_width"] = "32"
+    elif missing == "endian":
+        snap.ast_toolchain["target_endianness"] = "big"
+    elif missing == "other_os":
+        snap.ast_toolchain["target_triple_effective"] = "x86_64-unknown-freebsd"
+    elif missing == "config":
+        snap.ast_compile_args = ["-mabi=ms"]
+    elif missing == "producer":
+        snap.ast_producer = None
+    elif missing == "gcc_ms":
+        snap.ast_toolchain[GCC_C_CALL_ABI_PREFIX + "trim"] = "ms_abi"
+    elif missing == "cc":
+        fn.contract_attributes = None
+    elif missing == "ellipsis":
+        fn.is_variadic = True
+    elif missing == "prototype":
+        fn.is_variadic = None
+    elif missing == "name":
+        fn.params[0].name = ""
+    elif missing == "export":
+        fn.binary_exported_fact = Fact.present(False)
+    result = compare(*pair)
+    (trim,) = [
+        c
+        for c in result.changes
+        if c.symbol == "trim" and c.kind.value == "func_params_changed"
+    ]
+    assert effective_verdict(result, trim) is Verdict.BREAKING
+
+
+def test_pointee_edits_are_outside_the_word_swap_proof() -> None:
+    from abicheck.policy.evaluate import effective_verdict
+
+    pair = _linux_pair()
+    for s, ty in zip(pair, ("int *", "long *"), strict=True):
+        s.function_map["trim"].params = [Param(name="p", type=ty, pointer_depth=1)]
+    result = compare(*pair)
+    (trim,) = [c for c in result.changes if c.symbol == "trim"]
+    assert effective_verdict(result, trim) is Verdict.BREAKING

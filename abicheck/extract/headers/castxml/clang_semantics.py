@@ -134,6 +134,13 @@ class CastxmlClangSemantics:
         table: PreprocessedText | None,
         typed: str = "",
     ) -> Fact[bool] | None:
+        # CastXML 0.9 emits constexpr directly, including for special
+        # members with several ABI entry points and no single mangled name.
+        # Immediate functions retain constant evaluation capability.
+        if el.get("constexpr") == "1" or el.get("consteval") == "1":
+            return Fact.present(True, producer="castxml")
+        if el.get("symbol_variants") and el.tag in ("Constructor", "Destructor"):
+            return Fact.present(False, producer="castxml")
         name = el.get("mangled")
         if not name:
             return None

@@ -3,8 +3,8 @@
  "row_fields": ["params", "old", "new", "call_compatible", "args_intact", "class"],
  "gen_fnv1a64": "14692274139487887261",
  "classes": [
-{"class":0,"key":[false,false,true,true],"findings":["func_return_changed"],"verdict":"breaking","call_compatible":true,"args_intact":true,"rep":0,"rep_old":"void (void)","rep_new":"int (void)"},
-{"class":1,"key":[true,false,true,true],"findings":["func_return_changed","return_pointer_level_changed"],"verdict":"breaking","call_compatible":true,"args_intact":true,"rep":3,"rep_old":"void (void)","rep_new":"void * (void)"},
+{"class":0,"key":[false,false,true,true],"findings":["func_return_changed"],"verdict":"api_break","call_compatible":true,"args_intact":true,"rep":0,"rep_old":"void (void)","rep_new":"int (void)"},
+{"class":1,"key":[true,false,true,true],"findings":["func_return_changed","return_pointer_level_changed"],"verdict":"api_break","call_compatible":true,"args_intact":true,"rep":3,"rep_old":"void (void)","rep_new":"void * (void)"},
 {"class":2,"key":[false,false,false,true],"findings":["func_return_changed"],"verdict":"breaking","call_compatible":false,"args_intact":true,"rep":6,"rep_old":"void (void)","rep_new":"struct s3l (void)"},
 {"class":3,"key":[true,false,false,true],"findings":["func_return_changed","return_pointer_level_changed"],"verdict":"breaking","call_compatible":false,"args_intact":true,"rep":10,"rep_old":"int (void)","rep_new":"void * (void)"},
 {"class":4,"key":[false,true,false,true],"findings":["func_return_changed","struct_return_convention_changed"],"verdict":"breaking","call_compatible":false,"args_intact":true,"rep":41,"rep_old":"struct s2l (void)","rep_new":"struct s3l (void)"},

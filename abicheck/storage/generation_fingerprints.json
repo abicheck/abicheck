@@ -119,7 +119,7 @@
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
-      "abicheck/extract/headers/castxml/clang_semantics.py": "e19a945b7ef3be3ca45f63c163f985532da279a151cfba6ec4c2aa63b7c71a5f",
+      "abicheck/extract/headers/castxml/clang_semantics.py": "b3c497eed26c155f8e655b8578f8174bfa95f323c0540376f0f0a4aa1931f2f5",
       "abicheck/extract/headers/castxml/clang_semantics_join.py": "d6a548eaa50bd937bf351660d99a53ad36d60e4ac6ed3da7a7f34be178c15a22",
       "abicheck/extract/headers/castxml/context.py": "b07677ada8f3077f15ff1d5e13549cd32124ab243b7039c446e0aba8e85ac3db",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
@@ -359,10 +359,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "f2d676e76eeedafcfabbcfef76b5e5e9a7bfa800f6217839593c7b574eb00c0b",
+    "fingerprint": "77d36e348c461404223cc71ea3b440b581107f7f2ba86db3dda5bdf9a0bb5f8b",
     "generation": 150,
     "pending_release": true,
-    "reason": "Read C++20 declaration properties, native linkage, symbol variants and template arguments from CastXML."
+    "reason": "Read native constexpr, immediate functions, linkage, symbol variants and template arguments from CastXML."
   },
   "resolver": {
     "files": {
@@ -411,7 +411,7 @@
       "abicheck/buildsource/source_extractors/_deadline_bound.py": "59eb92698b7c995c289a44cfd95cf2d9c505cf8f56ac7214fe6baa350564fb4a",
       "abicheck/buildsource/source_extractors/android.py": "61dbcff2cb35c7d2ad1bb4a7e441acc43ec0791e1905ef7e4eb65a202ceaeb7b",
       "abicheck/buildsource/source_extractors/base.py": "6e58567edf53d8883f749828e0ab12be61ed2a3a18369023e6e5ba38d5e3c1ce",
-      "abicheck/buildsource/source_extractors/castxml.py": "c05a4f7c46c9fc3a3c30c21659922edeb79e8abe3c5707d0f28a37fd0c841c84",
+      "abicheck/buildsource/source_extractors/castxml.py": "4646a7698c19cb67ad32f2b995e6980d3bcfb31a8837da5a7fab246149d459ce",
       "abicheck/buildsource/source_extractors/castxml_evidence.py": "e39b710ab010d8c00a9f625ce130f561b40bd0dc095ef5260a5e8d41fd447ba7",
       "abicheck/buildsource/source_extractors/clang.py": "5035d215cae9c785fa321335ea5d7ed476337ad47da9c81998f135d8486feb03",
       "abicheck/buildsource/source_extractors/clang_command.py": "c53cece0c81502a583a704c4fa080d3b736bd89f1bb8ded576fdb40508cff466",
@@ -421,7 +421,7 @@
       "abicheck/buildsource/source_extractors/clang_labels.py": "4a29468388b82a2d6816c501de674720e4771b3eb3f9efa442829add7f5976fd",
       "abicheck/buildsource/source_extractors/clang_lambda_scope.py": "9a3adf6cf377e3018c2af2eaa1acf5bc1bbc7cce7f1f2bbb1dc98fe66b3be36d",
       "abicheck/buildsource/source_extractors/clang_literals.py": "ad28e66875ae2d92b11058297c161e364c1c5957e4e83d2d4bfa5c250fac5c2d",
-      "abicheck/buildsource/source_extractors/clang_macros.py": "3cdc6ea390d4c59a39efc4ad93bf6831feec9ed7342712f65305f3e94a9a9a90",
+      "abicheck/buildsource/source_extractors/clang_macros.py": "e6347d6d435d9b3323b7c7f0c8e95750a92379bf7623c1cd13fc99a084dbfadf",
       "abicheck/buildsource/source_extractors/clang_node_predicates.py": "04482c262ac6d9a479f654a3abfbee80712796a1ee83774fa69808f9e2e1fc4d",
       "abicheck/buildsource/source_extractors/clang_nodes.py": "768b51ad7308ba93df4be78a1a1b010ae05a64a2849c57b5d8ebeee316d804fe",
       "abicheck/buildsource/source_extractors/clang_projection.py": "7d731ca0551bec84372d4c57bdb31af143220e99bbf04e7417cc34a9f851fc6f",
@@ -450,9 +450,9 @@
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "1028dc20e03f3841e6f1df8ef2efefac5c8401d8a4b92b0524d4dad77fd3610c",
+    "fingerprint": "a0ffcf43f04b73925c5ddb7d201e5ccaff397a56e529ed23e95d8370ba787b82",
     "generation": 26,
     "pending_release": true,
-    "reason": "Preserve native template argument coordinates for source contracts."
+    "reason": "Use native CastXML macro inventory, header dependencies and template parameter coordinates for source replay."
   }
 }

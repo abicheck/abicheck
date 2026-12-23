@@ -2690,6 +2690,26 @@ python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-compact.json --re
 python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-artifacts.json --reference /tmp/clang-bitfields-full.json --artifacts
 ```
 
+### C evidence profiles on Linux x86-64
+
+Run seven pairs per frontend in a fresh directory. GCC builds the C17
+providers and the frozen clients. GNU binutils, Clang and CastXML are
+required to reproduce both runs.
+
+```sh
+python -m abiforge.run.c_contract_evidence /tmp/c-evidence-clang --backend clang
+python -m abiforge.run.c_contract_evidence /tmp/c-evidence-castxml --backend castxml
+```
+
+Each run writes a checked `summary.json`. Keep these observations separate
+from the main L2 denominator because they deliberately vary the inputs.
+
+| Change | Independent observation | Expected comparison |
+| --- | --- | --- |
+| Pointer to a record with packing 1, 2 or 4 | Measure layout and read byte 4 from an old client | Packing 1 and 2 give a risk without flags and a field-offset break with flags. Packing 4 stays clean. |
+| Unnamed argument changes from double to int | A frozen SysV caller puts 17 in XMM0 and 29 in RSI. The callee returns 29. A body-only edit still returns 17. | L2 and L2 plus DWARF see the same prototype and explain the unverified variadic protocol. Count the missed client break separately. |
+| A public macro needs another argument | The old executable returns 17 but its source stops compiling. A private macro edit keeps both clients working. | L2 sees no change. L4 replay identifies the public edit and leaves the control clean. |
+
 ### C ABI at L2 on Linux x86-64
 
 Run the main matrix with Clang and CastXML and the GCC-specific cases with the native GCC frontend.
@@ -2795,7 +2815,7 @@ compatible. Those cases need producer evidence or an independent client.
 
 The C inventory contains 207 families and 420 comparisons per Clang and
 CastXML frontend. Their expected outcomes are 209 unchanged controls,
-186 breaking comparisons, 22 risks and three compatible changes per frontend.
+184 ABI breaks, two source breaks, 22 risks and three compatible changes per frontend.
 The native GCC profile adds 12 families with 12 unchanged controls and 11
 breaking comparisons. These counts measure the selected C cases. Running
 two frontends on one case checks agreement on that case.
@@ -2825,13 +2845,16 @@ loader independently of the checker.
 The five signature edits remove a trailing integer or an intervening SSE
 argument, change a word argument or result between integer and pointer,
 or add a previously ignored result. The `preserved_signature_edits` receipt
-records an `adr_094_preview` only when the machine client passes, each old
-typed assignment fails and both reports agree on the preserved SysV call.
-It shows the proposed `API_BREAK` classification for these five examples.
-The current CLI still returns `BREAKING` and exit 4. Default policy under
-[ADR-094](../docs/contribute/adr/094-one-change-assessment-across-axes.md)
-remains open, so `target_profile_complete` stays false even after a complete
-matrix run. A sample client establishes its observed behavior only.
+records the real per-symbol verdicts in `signature_verdicts`. It requires
+each old typed assignment to fail, the original machine client to pass,
+both comparisons to return `API_BREAK` and every affected finding to
+contribute exit 2. A second frozen client calls the edited function after
+the removal of a trailing argument.
+
+The inventory's `target_profile_complete` flag describes the listed
+obligations after a complete receipt check. It gives no percentage for
+all C programs or other platforms. The [C coverage plan](../docs/contribute/plans/abiforge-c-language-basis.md)
+separates compiler, loader, evidence and source-client coverage.
 
 ### oneDAL-relevant L2 representatives on Linux x86-64
 

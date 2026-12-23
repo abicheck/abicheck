@@ -152,6 +152,7 @@ FAMILIES: dict[str, Family] = {
             harness_tests=(
                 "tests/test_const_object_initializer.py",
                 "tests/test_family_f4_heuristics.py",
+                "tests/test_call_axis_shadow.py",
                 "tests/test_castxml_deleted_methods.py",
                 "tests/test_state_guards_phase5.py",
                 "tests/test_clang_type_evidence.py",

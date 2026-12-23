@@ -38,7 +38,7 @@ def Kind.c : Kind → String
 def Finding.c (f : Finding) : String :=
   jStr (f.kind.c ++ ":" ++ match f.pos with | some k => toString k | none => "")
 
-def Verdict.c : Verdict → String | .noChange => "no_change" | .breaking => "breaking"
+def Verdict.c : Verdict → String | .noChange => "no_change" | .apiBreak => "api_break" | .breaking => "breaking"
 
 def Key.c (k : Key) : String := jList [jList (k.positional.map Finding.c), jBool k.call]
 
@@ -93,6 +93,6 @@ def classRow (i : Nat) (c : Case) : String :=
 #print axioms AbiLean.FuncFragment.set_compatible_iff
 #print axioms AbiLean.FuncFragment.rem_compatible_iff
 #print axioms AbiLean.FuncFragment.trailing_removal_compatible
-#print axioms AbiLean.FuncFragment.every_case_breaking
-#print axioms AbiLean.FuncFragment.breaking_but_call_compatible
+#print axioms AbiLean.FuncFragment.api_break_iff
+#print axioms AbiLean.FuncFragment.source_break_with_preserved_call
 #print axioms AbiLean.FuncFragment.obs_eq_iff_key

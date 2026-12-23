@@ -43,7 +43,7 @@ def Kind.c : Kind → String
   | .retPtrLevelChanged => "return_pointer_level_changed"
   | .structRetConvChanged => "struct_return_convention_changed"
 
-def Verdict.c : Verdict → String | .noChange => "no_change" | .breaking => "breaking"
+def Verdict.c : Verdict → String | .noChange => "no_change" | .apiBreak => "api_break" | .breaking => "breaking"
 
 def Key.c (k : Key) : String := jList [jBool k.ptrFlip, jBool k.convFlip, jBool k.call, jBool k.args]
 end AbiLean.RetFragment
@@ -90,11 +90,11 @@ def classRow (i : Nat) (c : Case) : String :=
 #print axioms AbiLean.RetFragment.decode_gen
 #print axioms AbiLean.RetFragment.generated_in_exactly_one
 #print axioms AbiLean.RetFragment.every_case_generated
-#print axioms AbiLean.RetFragment.every_case_breaking
+#print axioms AbiLean.RetFragment.api_break_iff
 #print axioms AbiLean.RetFragment.args_intact_iff
 #print axioms AbiLean.RetFragment.call_compatible_iff
 #print axioms AbiLean.RetFragment.params_irrelevant
 #print axioms AbiLean.RetFragment.void_result_compatible_iff
-#print axioms AbiLean.RetFragment.breaking_but_call_compatible
+#print axioms AbiLean.RetFragment.source_break_with_preserved_call
 #print axioms AbiLean.RetFragment.scalar_to_sret_moves_args
 #print axioms AbiLean.RetFragment.obs_eq_iff_key

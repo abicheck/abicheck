@@ -16,7 +16,7 @@ This is the fourth fragment closed end to end (E14), after record layout
   is proved in Lean, and a real old caller calling the new library checks it
   on every case.
 
-The two disagree on 168 cases (see [Findings](#findings)).
+The call proof changes the catalog default on 168 cases (see [Findings](#findings)).
 
 **The claim, exactly.** For the space **R** defined below:
 
@@ -85,8 +85,8 @@ In addition:
 - `struct_return_convention_changed` where both sides return a struct and one
   is returned in registers, the other through memory.
 
-All three are breaking by catalog default, so every verdict is breaking
-(`every_case_breaking`).
+All three are breaking by catalog default. The verdict follows the call
+proof for each edit (`api_break_iff`).
 
 **Call interface** (`argsIntact`, `resultIntact`, `callCompatible`).
 
@@ -132,8 +132,8 @@ by definition, since no value was returned.
 | `params_irrelevant` | the parameters never decide call compatibility: they matter only when the sret status changes, and then the result is broken anyway |
 | `void_result_compatible_iff` | a `void` function may start returning any value but a memory-returned struct |
 | `scalar_to_sret_moves_args` | `long f(long)` → `struct s3l f(long)` moves the argument, and is reported only as `func_return_changed` |
-| `every_case_breaking` | the report contract calls every case breaking |
-| `breaking_but_call_compatible` | `void f(int)` → `int f(int)` is breaking under the contract, and an old binary still calls it correctly |
+| `api_break_iff` | a signature edit gates as a source break exactly when the call is preserved |
+| `source_break_with_preserved_call` | `void f(int)` → `int f(int)` breaks typed source clients while keeping the call intact |
 | `obs_eq_iff_key` | same observable ⇔ same key (pointer-level flip, convention flip, call compatibility, argument placement) |
 
 `args_intact_iff`, `call_compatible_iff` and `params_irrelevant` are stated
@@ -153,21 +153,19 @@ set 147× smaller.
 
 ## Findings
 
-**abicheck calls 168 return-type changes ABI breaks although every old binary
-keeps working.** They are:
+**168 return edits preserve the old call and break typed source clients.**
+These give `API_BREAK` (exit 2 in isolation). The other 1,008 give
+`BREAKING` (exit 4).
 
 | Change | Cases | Why old binaries still work | Why source breaks |
 |---|---|---|---|
 | `void` → `int`, `long`, `double`, `void *`, `s2l`, `s2d` | 126 | the old caller never reads the result register | only where the function's type is used: `void (*fp)(int) = f;` no longer compiles; a plain call still does |
 | `long` ↔ `void *` | 42 | same register, same 64-bit representation | an integer↔pointer conversion is a constraint violation in C |
 
-abicheck reports all 168 as `breaking`, because `func_return_changed` is
-breaking whatever the calling convention says. This is the same gap as E13's
-240 parameter edits: an edit's verdict does not depend on the platform ABI.
-It is recorded in
-[`docs/contribute/known-gaps.md`](../docs/contribute/known-gaps.md), with the
-same remedy (an ADR making the verdict ABI-aware). The `void` → value changes
-are the strongest case: most callers' source still compiles.
+[ADR-094 D8](../docs/contribute/adr/094-one-change-assessment-across-axes.md)
+requires a classified return. The experiment passes `--set compile.lang=c`
+to match the compiled C provider. Assuming C++ can leave the return of
+`s2l` or `s2d` unclassified. An unclassified call keeps its default.
 
 `void` → `struct s3l` is correctly incompatible. The new function writes its
 result through `rdi`. That register holds the first INTEGER argument, if
@@ -308,5 +306,5 @@ python formal/experiments/ret_fragment.py OUT [--reduced]
 ```
 
 Every theorem uses at most `propext`, `Classical.choice` and `Quot.sound`.
-`breaking_but_call_compatible` and `scalar_to_sret_moves_args` use none.
+`source_break_with_preserved_call` and `scalar_to_sret_moves_args` use none.
 There is no `sorry` and no `native_decide`.

@@ -64,3 +64,42 @@ def test_castxml_emulation_mode_follows_the_unit_language(
     )
     modes = [a for a in cmd if a.startswith("--castxml-cc-")]
     assert modes == [f"--castxml-cc-{mode}"]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("empty", [False, True])
+def test_native_c_macros_and_private_dependencies(tmp_path: Path, empty: bool) -> None:
+    import shutil
+
+    from abicheck.buildsource.source_extractors.castxml import CastxmlSourceExtractor
+
+    if not shutil.which("castxml") or not shutil.which("gcc"):
+        pytest.skip("requires CastXML and GCC")
+    public = tmp_path / "api.h"
+    private = tmp_path / "settings.h"
+    private.write_text("#define PRIVATE 4\n")
+    public.write_text(
+        '#include "settings.h"\n#define REMOVED 1\n#undef REMOVED\n'
+        + ("" if empty else "#define GET(x,y) ((x)+(y))\n")
+    )
+    source = tmp_path / "demo.c"
+    source.write_text('#include "api.h"\n')
+    unit = CompileUnit(
+        id="cu://demo.c",
+        language="C",
+        standard="c17",
+        directory=str(tmp_path),
+        source=str(source),
+        argv=["gcc", "-c", "demo.c"],
+    )
+    tu = CastxmlSourceExtractor(compiler_binary="gcc").extract(
+        unit, public_header_roots=[str(public)]
+    )
+    assert {str(source), str(private), str(public)} <= set(tu.read_files)
+    if empty:
+        assert not tu.macros and tu.coverage["macros"] == "empty-confirmed"
+    else:
+        (macro,) = tu.macros
+        assert macro.qualified_name == "GET"
+        assert macro.value.replace(" ", "") == "(x,y)((x)+(y))"
+        assert tu.coverage["macros"] == "complete"

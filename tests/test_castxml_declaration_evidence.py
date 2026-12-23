@@ -70,6 +70,11 @@ def test_special_member_matches_any_variant_as_one_declaration(
         (member,) = parser.parse_functions()
         assert parser.export_lookups[id(member)].candidates == variants
         assert member.binary_exported_fact.value is (exported in variants)
+        assert member.constexpr_function_fact.value is False
+
+    declared = body.replace("symbol_variants=", 'constexpr="1" symbol_variants=')
+    (member,) = _parser(declared, variants[0]).parse_functions()
+    assert member.constexpr_function_fact.value is True
 
 
 def test_explicit_assembly_label_is_not_rebound_to_a_different_export() -> None:

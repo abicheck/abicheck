@@ -55,6 +55,7 @@ from .compare.abi_equivalent_retype import refine_abi_equivalent_retypes
 from .compare.covariant_return import refine_covariant_returns
 from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
+from .compare.preserved_signature import record_preserved_calls
 from .compare.section_readers import not_comparable_reason, unreadable_sections_read
 from .detectors import DetectorResult
 
@@ -360,7 +361,9 @@ class DetectorRegistry:
         changes = refine_abi_equivalent_retypes(changes, old, new)
         # An offset-0 covariant return narrowing keeps the returned address
         # (compare/covariant_return.py); it too reads both sides after detection.
-        return refine_covariant_returns(changes, old, new), results
+        changes = refine_covariant_returns(changes, old, new)
+        record_preserved_calls(changes, old, new)
+        return changes, results
 
     def run_one_sided(
         self,

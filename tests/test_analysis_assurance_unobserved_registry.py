@@ -7,7 +7,7 @@ registered provider or explicitly classified here as a non-dimension axis, so
 a new gap module cannot exist unwired (the ``scope_fallback`` incident read
 ``complete`` for a dump that discarded its headers).
 
-Property: for every registered provider, any snapshot pair that triggers it
+Property: for every status-lowering provider, any snapshot pair that triggers it
 -- on either side, in combination with any other provider -- never yields
 status ``complete``, and its notes land verbatim and in registry order.
 """
@@ -136,7 +136,9 @@ TRIGGERS: dict[str, Callable[[AbiSnapshot], AbiSnapshot]] = {
 
 def test_every_registered_provider_has_a_trigger() -> None:
     registered = {p.module.rsplit(".", 1)[1] for p in UNOBSERVED_DIMENSIONS}
-    assert registered == set(TRIGGERS)
+    # A retained variadic export needs both sides and only describes scope.
+    # Its pair trigger and gate invariants are exercised separately below.
+    assert registered == set(TRIGGERS) | {"_variadic"}
 
 
 def _apply(names: tuple[str, ...], snap: AbiSnapshot) -> AbiSnapshot:
@@ -210,3 +212,44 @@ def test_coverage_warnings_come_from_coverage_providers_only() -> None:
         f.reason for f in collect_unobserved(old, new) if f.dimension not in coverage
     ]
     assert not set(others) & set(result.coverage_warnings)
+
+
+@pytest.mark.parametrize(
+    "mode", ["shared", "single", "fixed", "unknown", "private", "no_headers", "renamed"]
+)
+def test_variadic_scope_note_is_informational_and_requires_a_shared_export(
+    mode: str,
+) -> None:
+    from abicheck.model.fact import Fact
+
+    def side(version: str) -> AbiSnapshot:
+        changed = version == "2"
+        name = "other" if changed and mode == "renamed" else "entry"
+        variadic = (
+            {"fixed": False, "unknown": None}.get(mode, True) if changed else True
+        )
+        fn = Function(name, name, "int", is_variadic=variadic, is_extern_c=True)
+        fn.declared_in_headers_fact = Fact.present(True)
+        fn.in_public_contract_fact = Fact.present(not (changed and mode == "private"))
+        fn.binary_exported_fact = Fact.present(True)
+        return AbiSnapshot(
+            library="libdemo.so",
+            version=version,
+            functions=[fn],
+            elf=ElfMetadata(),
+            from_headers=not (changed and mode == "no_headers"),
+        )
+
+    old, new = side("1"), side("2")
+    findings = collect_unobserved(None if mode == "single" else old, new)
+    notes = [f for f in findings if f.dimension == "C variadic argument protocols"]
+    if mode != "shared":
+        assert not notes
+        return
+    (note,) = notes
+    assert not note.lowers_status and "entry" in note.reason
+    result = compare(old, new)
+    assert result.verdict.value == "NO_CHANGE"
+    assert not result.changes
+    assert result.analysis_assurance.notes.count(note.reason) == 1
+    assert note.reason not in result.coverage_warnings

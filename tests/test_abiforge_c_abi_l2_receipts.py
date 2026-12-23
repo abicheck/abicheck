@@ -133,8 +133,10 @@ def test_case_reports_require_the_live_artifact_and_witness(
     ]
 
 
-@pytest.mark.parametrize("failure", ["client", "source", "live", "stored", "gate"])
-def test_signature_preview_requires_both_axes_and_reports(
+@pytest.mark.parametrize(
+    "failure", ["client", "source", "live", "stored", "gate", "finding", "pointer"]
+)
+def test_signature_verdict_requires_both_axes_and_reports(
     tmp_path: Path, failure: str
 ) -> None:
     from abiforge.run.c_abi_l2_policy import verify_preserved
@@ -145,12 +147,27 @@ def test_signature_preview_requires_both_axes_and_reports(
             "symbol": name,
             "abi": "sysv_amd64",
             "status": "preserved",
-            "disagreement": "breaking_but_call_preserved",
+            "disagreement": None,
+            "existing_verdict": "API_BREAK",
         }
         for name in symbols
     ]
     witness: dict[str, object] = {"client_exit": 17, "source_assignments": "rejected"}
-    report = {"call_axis_shadow": axes, "exit": {"code": 4}}
+    changes = [
+        {
+            "kind": kind,
+            "symbol": symbol,
+            "severity": "api_break",
+            "gate_contribution": 2,
+        }
+        for kind, symbol in case_expectation("preserved_signature_edits", "break")[1]
+    ]
+    report = {
+        "call_axis_shadow": axes,
+        "verdict": "API_BREAK",
+        "changes": changes,
+        "exit": {"code": 2, "compatibility_contribution": 2},
+    }
     live = tmp_path / "report-live.json"
     stored = tmp_path / "report.json"
     for path in (live, stored):
@@ -161,7 +178,15 @@ def test_signature_preview_requires_both_axes_and_reports(
     elif failure == "source":
         witness["source_assignments"] = "accepted"
     elif failure == "gate":
-        stored.write_text(json.dumps({**report, "exit": {"code": 2}}))
+        stored.write_text(json.dumps({**report, "exit": {"code": 4}}))
+    elif failure == "finding":
+        changes[0]["gate_contribution"] = 4
+        live.write_text(json.dumps(report))
+    elif failure == "pointer":
+        changes[:] = [
+            row for row in changes if row["kind"] != "param_pointer_level_changed"
+        ]
+        stored.write_text(json.dumps(report))
     else:
         axes[-1]["status"] = "unknown"
         (live if failure == "live" else stored).write_text(json.dumps(report))
