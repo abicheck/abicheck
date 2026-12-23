@@ -45,7 +45,7 @@ fn main() -> u8 {
 """
 
 
-def module(out: Path, checkout: Path) -> None:
+def configure_module(out: Path, checkout: Path) -> None:
     root = checkout.resolve()
     shutil.copyfile(root / ".bazelversion", out / ".bazelversion")
     (out / ".bazelrc").write_text(f"try-import {root}/user.bazelrc\n")
@@ -54,6 +54,10 @@ def module(out: Path, checkout: Path) -> None:
         f'local_path_override(module_name = "rattle", path = {json.dumps(str(root))})\n'
         'bazel_dep(name = "rules_cc", version = "0.2.18")\n'
     )
+
+
+def module(out: Path, checkout: Path) -> None:
+    configure_module(out, checkout)
     (
         out / "BUILD.bazel"
     ).write_text("""load("@rattle//bazel:rules.bzl", "rattle_binary")

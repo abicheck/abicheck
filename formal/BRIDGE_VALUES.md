@@ -43,3 +43,31 @@ A control run exercises C, Python and Node. It cannot attest that a supplied
 file came from Rattle or that the bridge executed. The digest comparison
 checks interoperability with standard libraries, which may share OpenSSL.
 These finite observations cannot prove foreign contracts or affect ABI gates.
+
+## Run the external Rattle text helpers
+
+On x86-64 Linux, use a trusted, bootstrapped Rattle checkout with Bazel on
+PATH, GCC and Node.js 18+. Supply a fresh output directory.
+
+```sh
+git clone --branch v0.2.0 --depth 1 https://github.com/Zdgsd/rattle-bridge.git
+python -m abiforge.run.bridge_text text-run \
+  --rattle-root "$RATTLE_ROOT" --bridge-root ./rattle-bridge
+```
+
+The adapter checks the contents of lib.rt and text.rt against commit
+`e9629d0a22acc7f7139daa103c359c86109fdeab` and stages just those sources.
+It uses the supplied Rattle checkout's rules and optional user.bazelrc.
+The generated client calls `trim` on all 273 byte slices. Rattle validates
+UTF-8 before calling `trim_str` on the 140 valid inputs. Each observation
+in observed.txt has an input id, operation and decimal byte array.
+The comparator checks those bytes against the C slice and the UTF-8 encoding
+of the Python text reference. Missing, duplicate or unexpected observations
+fail the run, including a string observation for malformed UTF-8.
+
+Check text-run/summary.json for both control and bridge errors. The command
+exits nonzero on either. The Node process runs separately as a control.
+Only the two pure Rattle helpers run in the client. This exercises neither
+a JS transport nor a bridge digest operation. Bazel builds with proofs
+disabled. To run the integration test, set RATTLE_ROOT and RATTLE_BRIDGE_ROOT
+to the two checkouts and run `pytest tests/test_bridge_text.py`.
