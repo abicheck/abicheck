@@ -94,7 +94,6 @@ CHANGED_BREAKING_KINDS: frozenset[str] = frozenset(
         "type_vtable_changed",
         "enum_member_value_changed",
         "enum_underlying_size_changed",
-        "enum_underlying_signedness_changed",
         "struct_size_changed",
         "struct_field_offset_changed",
         "struct_field_removed",

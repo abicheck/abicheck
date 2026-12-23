@@ -265,7 +265,7 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         "compiles, or converts its argument and calls the new member. "
         "Existing binaries keep calling the base function. Add "
         "`using Base::name;` to keep both.",
-        description_template="Base member hidden: {name}",
+        description_template="Inherited member hidden: {name}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -295,7 +295,7 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         "that an existing binary passes by value is widened with the old "
         "sign and read with the new one.",
         description_template="Enum underlying type changed signedness: {name} ({old} → {new})",
-        entity=_ENT.TYPE,
+        entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
         observable_at=(_OBS_H,),

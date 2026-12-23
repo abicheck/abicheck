@@ -17,6 +17,8 @@ from typing import NamedTuple
 
 import pytest
 
+from tests._abicheck_subprocess import abicheck_command, abicheck_env
+
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(sys.platform != "linux", reason="ELF fixtures"),
@@ -315,12 +317,13 @@ def compare(root: Path, *, frontend: str, std: str = "c++17") -> dict[str, set[s
     config = root / f"{frontend}.yml"
     config.write_text(f"compile:\n  std: {std}\n  frontend: {frontend}\n")
     done = subprocess.run(
-        [sys.executable, "-m", "abicheck.cli", "compare"]
+        abicheck_command("compare")
         + [str(root / side / "liba.so") for side in ("old", "new")]
         + [f"-Hold={root / 'old/api.h'}", f"-Hnew={root / 'new/api.h'}"]
         + ["--config", str(config), "-o", "json=-"],
         capture_output=True,
         text=True,
+        env=abicheck_env(),
         check=False,
     )
     assert done.stdout.startswith("{"), done.stderr

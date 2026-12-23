@@ -3,8 +3,8 @@
 
 CastXML records every implicit member as a function, and the function
 comparison reports its loss. A clang-backend snapshot records only what the
-header spells; ``SPECIAL_MEMBERS`` rows carry the rest, and are compared only
-between two such snapshots.
+header spells; ``SPECIAL_MEMBERS`` rows carry the rest. The caller compares
+them only between two such snapshots.
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import decode_mapping
 
 if TYPE_CHECKING:
-    from ..model import AbiSnapshot
     from ..model.change import Change
 
 #: A move that is lost with its copy is one change: the copy names it.
@@ -33,18 +32,9 @@ _MEMBER = {
 }
 
 
-def _records_implicit_members(snapshot: AbiSnapshot) -> bool:
-    return any(f.is_compiler_generated is True for f in snapshot.declarations.functions)
-
-
 def lost_special_members(
-    old: AbiSnapshot,
-    new: AbiSnapshot,
-    before: Mapping[str, str],
-    after: Mapping[str, str],
+    before: Mapping[str, str], after: Mapping[str, str]
 ) -> Iterator[Change]:
-    if before == after or any(_records_implicit_members(s) for s in (old, new)):
-        return
     for owner in sorted(before.keys() & after.keys()):
         was, now = (decode_mapping(rows[owner]) for rows in (before, after))
         lost = {

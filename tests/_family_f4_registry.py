@@ -173,6 +173,23 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
+    # Special members, source-name rows and the `operator delete[]` encoding.
+    "abicheck.compare.array_cookie::<module>::re:'_ZN.+daE(?P<parameters>.+)'": "grammar",
+    "abicheck.compare.implicit_member_surface::<module>::re:'<.*>'": "spelling",
+    "abicheck.compare.implicit_member_surface::_operation_owner::affix.endswith:'E'": "grammar",
+    "abicheck.compare.implicit_member_surface::_operation_owner::affix.startswith:leaf.lstrip('~') + 'I'": "grammar",
+    "abicheck.compare.implicit_member_surface::_special_operation::affix.endswith:'&&'": "spelling",
+    "abicheck.compare.implicit_member_surface::_special_operation::affix.endswith:'&'": "spelling",
+    "abicheck.compare.source_names::_accepts::affix.endswith:'='": "own_format",
+    "abicheck.compare.source_names::_accepts::affix.removesuffix:'='": "own_format",
+    "abicheck.compare.source_names::_namespace_aliases::affix.startswith:prefix": "spelling",
+    "abicheck.compare.source_names::_selected_patterns::affix.startswith:prefix": "own_format",
+    "abicheck.compare.source_names::_signature_text::affix.removesuffix:'='": "own_format",
+    "abicheck.compare.source_names::_template_function::affix.endswith:CONSTRUCTOR": "own_format",
+    "abicheck.compare.source_names::_tls_wrapper::affix.startswith:'_Z'": "grammar",
+    "abicheck.compare.template_pattern_rows::_row_key::affix.startswith:f'~{scope[-1]}'": "spelling",
+    "abicheck.compare.template_pattern_rows::_symbol::affix.endswith:f'::{CONSTRUCTOR}'": "own_format",
+    "abicheck.diff_cxx_rules::virtual_signature_key::affix.startswith:'~'": "spelling",
     # Delimiters, tags and literal bounds in C declarators are C type spelling.
     "abicheck.compare.abi_equivalent_retype::_c_record_field_target::affix.removeprefix:'struct '": "spelling",
     "abicheck.compare.abi_equivalent_retype::_c_record_field_target::affix.removeprefix:'union '": "spelling",

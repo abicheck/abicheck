@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..detector_registry import registry
@@ -24,27 +25,24 @@ from .special_members import lost_special_members
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
     from ..model.change import Change
+    from ..model.declarations import Function, Variable
+    from ..model.entities import RecordType
 
 
+@dataclass(frozen=True)
 class _Side:
     """One snapshot's table with the declarations it is read against."""
 
-    def __init__(self, snapshot: AbiSnapshot, table: Mapping[str, str]) -> None:
-        declarations = snapshot.declarations
-        self.snapshot = snapshot
-        self.functions = snapshot.function_map
-        self.types = {
-            t.qualified_name or t.name: t for t in declarations.types if t.name
-        }
-        self.variables = declarations.variables
-        self.typedefs = declarations.typedefs_qualified
-        self.callables: dict[str, bool] = {}
-        for function in declarations.functions:
-            if (name := callable_key(function)) is not None:
-                self.callables[name] = self.callables.get(name, False) or (
-                    not function.is_deleted
-                )
-        self.table = table
+    table: Mapping[str, str]
+    functions: Mapping[str, Function]
+    types: Mapping[str, RecordType]
+    variables: list[Variable]
+    typedefs: Mapping[str, str]
+    callables: Mapping[str, bool]
+    exports: frozenset[str]
+    contracts: Mapping[str, str]
+    #: Whether the backend recorded implicit members as functions.
+    implicit_members: bool
 
     def rows(self, family: str) -> dict[str, str]:
         return family_rows(self.table, family)
@@ -259,13 +257,9 @@ def _tls_wrapper(symbol: str) -> str:
 
 
 def _thread_locals(old: _Side, new: _Side) -> Iterator[Change]:
-    elf = new.snapshot.elf
-    if elf is None:
-        return
-    exported = {s.name for s in elf.symbols}
     after = new.rows(keys.PLAIN_TLS)
     for symbol in sorted(old.rows(keys.CONSTINIT_TLS).keys() & after.keys()):
-        if _tls_wrapper(symbol) in exported:
+        if _tls_wrapper(symbol) in new.exports:
             yield _finding(
                 ChangeKind.TLS_CONSTANT_INITIALIZATION_LOST,
                 symbol,
@@ -453,7 +447,7 @@ def _inherited(name: str, family: str, new: _Side) -> bool:
 
 def _selected_patterns(side: _Side, name: str) -> dict[str, str]:
     """CastXML's own record of the pattern each instance of *name* selects."""
-    contracts = side.snapshot.castxml_source_contracts or {}
+    contracts = side.contracts
     prefix = f"{native_keys.SPECIALIZATION_PATTERN}{name}<"
     return {k: v for k, v in contracts.items() if k.startswith(prefix)}
 
@@ -535,8 +529,34 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
 
 
 def _special_members(old: _Side, new: _Side) -> Iterator[Change]:
-    before, after = (side.rows(keys.SPECIAL_MEMBERS) for side in (old, new))
-    return lost_special_members(old.snapshot, new.snapshot, before, after)
+    if old.implicit_members or new.implicit_members:
+        return iter(())
+    return lost_special_members(
+        *(side.rows(keys.SPECIAL_MEMBERS) for side in (old, new))
+    )
+
+
+def _side(snapshot: AbiSnapshot, table: Mapping[str, str]) -> _Side:
+    callables: dict[str, bool] = {}
+    for function in snapshot.declarations.functions:
+        if (name := callable_key(function)) is not None:
+            callables[name] = callables.get(name, False) or not function.is_deleted
+    elf = snapshot.elf
+    return _Side(
+        table=table,
+        functions=snapshot.function_map,
+        types={
+            t.qualified_name or t.name: t for t in snapshot.declarations.types if t.name
+        },
+        variables=snapshot.declarations.variables,
+        typedefs=snapshot.declarations.typedefs_qualified,
+        callables=callables,
+        exports=frozenset(s.name for s in elf.symbols) if elf else frozenset(),
+        contracts=snapshot.castxml_source_contracts or {},
+        implicit_members=any(
+            f.is_compiler_generated is True for f in snapshot.declarations.functions
+        ),
+    )
 
 
 @registry.detector("source_names")
@@ -545,7 +565,7 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         return []
     if old.cxx_source_names == new.cxx_source_names:
         return []
-    before, after = _Side(old, old.cxx_source_names), _Side(new, new.cxx_source_names)
+    before, after = _side(old, old.cxx_source_names), _side(new, new.cxx_source_names)
     return [
         *_using_declarations(before, after),
         *_namespace_aliases(before, after),

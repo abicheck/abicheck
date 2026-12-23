@@ -69,7 +69,9 @@ from abiforge.run.cells import (
 from abiforge.run.exec import probe_expressions
 from abiforge.run.tiers import (
     _PR,
+    API_NAMES_PR,
     ATTRIBUTION_PR,
+    BINARY_FACTS_PR,
     BUILD_DATA_PR,
     CXX_L2_PR,
     DEPENDENCY_PR,
@@ -728,6 +730,8 @@ def test_pr_tier_guards_every_axis() -> None:
         + len(FRAGMENTS_PR)
         + len(DIALECT_PR)
         + len(TEMPLATES_PR)
+        + len(API_NAMES_PR)
+        + len(BINARY_FACTS_PR)
     )
     # Four stripped {B,H} guards (C and C++, gcc and clang: the primary
     # configuration is an axis value of its own) sit on top of the 20, and
