@@ -96,7 +96,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "anon_field_changed",
         _B,
-        impact="A member of an anonymous struct or union changed type or was removed. Named members reached through it may have moved, so already-built consumers can read or write the wrong bytes. If a named member is gone, source that uses it no longer compiles either.",
+        impact="A member moved into a different anonymous struct or union, the anonymous struct became a union or the reverse, or an anonymous member was removed. Named members reached through it may have moved, so already-built consumers can read or write the wrong bytes. If a named member is gone, source that uses it no longer compiles either.",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

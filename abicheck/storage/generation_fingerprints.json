@@ -74,7 +74,7 @@
       "abicheck/extract/elf_data_initializer.py": "bdfc8704e158a5d3f7c0581d44b4f4460e3d94a8bc27034cd4018106add80567",
       "abicheck/extract/elf_loader_view.py": "9672ea7e9e93d9650c435ab1fbd9f8e8bd0bce14a5abddcc3efdb48a23c473c4",
       "abicheck/extract/elf_notes.py": "25ccf019332d620f847414e3b56149ef52e0d8f5d088b3d34a03a897a3940ecf",
-      "abicheck/extract/elf_public_symbols.py": "2937a2c23b916965e4f4ee0afc2131994c5575bb1599214e6fa6d7c02bc10873",
+      "abicheck/extract/elf_public_symbols.py": "f31979a4705eb3b10bc6f4af6a0df7e2a3a0c3005bb03e1c2839544ac69afa9d",
       "abicheck/extract/elf_pure_virtual_slots.py": "e41491d1f42851934b62d518fbbe49c6ad5c60a42475eb510b889b9c1bcae15f",
       "abicheck/extract/elf_rdi_load.py": "b90cfacc8913a6ca55344d733d6c5432fba93385b95543b3f65162c6a8c0ee74",
       "abicheck/extract/elf_rtti_access.py": "fd55979d6699644e28b2c8255f8295614abfec5341c2324d0bad77cd407af656",
@@ -288,7 +288,7 @@
       "abicheck/extract/macho_object_sizes.py": "389f2f7a510b4b490fb591f8aaa7cc01f72e00b0f4d0c00afe68aed69df35ef4",
       "abicheck/extract/manifest_semantic_ir.py": "618d95d4da3a60c3f60ffd9f22e59d0f51a7cc4bbca045daa8086e2fbe459211",
       "abicheck/extract/member_identity.py": "9045a480f6715aa8e3242b147c88eed503566487a49b7ecc6c57209aabbab102",
-      "abicheck/extract/metadata_attach.py": "a4d2cba939ecf96036f0c974e723c15e68699d9f5ce847c8e9f8b04f0440fa6d",
+      "abicheck/extract/metadata_attach.py": "e7bd16a31f9e7d468839ee35ae602a89483aba4c105f3d013ded8c348bebba6c",
       "abicheck/extract/occurrence_dependency_scope.py": "d28ca573fecaecec3c67b784c9d44d516d039824e744179f852f5a89dc135d8e",
       "abicheck/extract/ownership.py": "9285bfc00b5dc3948749004cbe9881b5eb034696b59d405bd0e579f9664fb036",
       "abicheck/extract/ownership_stamp.py": "07e5714eac1e1770aa53f09479b7ae240f2f123ee2b7bf223241f6880233d8d7",
@@ -359,10 +359,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a8a4737a4d076fa3612ef2f2f62d2dfba9476b559606836199c0e8673f3a8490",
+    "fingerprint": "4c76a1011ef1db66ff0044f9e88b5bf4b9992b4f3242b783b13500cfe7c842cf",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds."
+    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. ELF symbols marked by SHN_COMMON are common symbols."
   },
   "resolver": {
     "files": {

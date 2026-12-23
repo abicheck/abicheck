@@ -59,7 +59,6 @@ def embedded_aggregate_changes(
         old, new = old_shapes[field], new_shapes[field]
         if old.kind == new.kind:
             changes.extend(_compare_members(name, field, old, new, before, after))
-    changes.extend(_anonymous_membership_changes(name, before, after))
     return changes
 
 
@@ -81,7 +80,7 @@ def _membership_index(
     return {name: tuple(path) for name, path in index.items()}
 
 
-def _anonymous_membership_changes(
+def anonymous_membership_changes(
     name: str, before: RecordType, after: RecordType
 ) -> list[Change]:
     """Compare grouping only for members whose grouping both readers observed."""
@@ -104,7 +103,7 @@ def _anonymous_membership_changes(
         field = min(members)
         changes.append(
             make_change(
-                ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+                ChangeKind.ANON_FIELD_CHANGED,
                 symbol=name,
                 field_name=field,
                 old=_membership_spelling(prior),

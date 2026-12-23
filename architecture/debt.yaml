@@ -487,7 +487,7 @@
     },
     {
       "path": "abicheck/diff_symbols.py",
-      "baseline_lines": 1253,
+      "baseline_lines": 1252,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -509,7 +509,7 @@
     },
     {
       "path": "abicheck/diff_types.py",
-      "baseline_lines": 1207,
+      "baseline_lines": 1203,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",

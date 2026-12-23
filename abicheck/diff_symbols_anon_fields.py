@@ -48,6 +48,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .compare.embedded_aggregates import anonymous_membership_changes
 from .diff_helpers import make_change
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
@@ -119,7 +120,19 @@ def _anon_fields_by_offset(fields: list[Any]) -> dict[int, Any]:
 
 
 def check_anon_fields_for_type(name: str, t_old: Any, t_new: Any) -> list[Change]:
-    """Compare anonymous fields by offset for a single matched type pair."""
+    """Compare a matched type pair's anonymous members.
+
+    The header frontends list an anonymous aggregate's members in the record
+    itself and keep their grouping beside them, so grouping is compared first.
+    A producer that keeps the unnamed field is compared by offset.
+    """
+    return [
+        *anonymous_membership_changes(name, t_old, t_new),
+        *_check_anon_fields_by_offset(name, t_old, t_new),
+    ]
+
+
+def _check_anon_fields_by_offset(name: str, t_old: Any, t_new: Any) -> list[Change]:
     old_by_offset = _anon_fields_by_offset(t_old.fields)
     new_by_offset = _anon_fields_by_offset(t_new.fields)
 
