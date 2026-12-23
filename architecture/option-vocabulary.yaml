@@ -261,6 +261,7 @@ concepts:
       - action:old-include
       - action:new-include
       - actions/check-target:include
+      - actions/check-libraries:include-dirs
       - actions/check-target:old-include
       - actions/check-target:new-include
     python:
@@ -625,6 +626,7 @@ concepts:
     action:
       - action:build-config
       - actions/check-target:build-config
+      - actions/check-libraries:config
     python:
       - InputSpec.build_config
     exceptions:
@@ -1437,6 +1439,7 @@ concepts:
     renames: []
     action:
       - action:delta-baseline
+      - actions/check-libraries:pr-delta
       - action:delta-snapshot-workflow
       - action:delta-storage
       - action:delta-mode
@@ -1521,6 +1524,8 @@ concepts:
     renames: []
     action:
       - action:abi-baseline
+      - actions/check-libraries:baseline
+      - actions/check-libraries:baseline-repository
       - action:baseline-profile
       - action:baseline-target
       - action:baseline-asset-name-template
@@ -1543,6 +1548,7 @@ concepts:
     renames: []
     action:
       - action:library-spec
+      - actions/check-libraries:library-spec
       - action:library-spec-target
   - concept: action.runtime
     tier: action
@@ -1559,6 +1565,9 @@ concepts:
     action:
       - action:mode
       - action:python-version
+      - actions/check-libraries:python-version
+      - actions/check-libraries:build
+      - actions/check-libraries:submodules
       - action:install-deps
       - action:dependency-source
       - action:extra-args

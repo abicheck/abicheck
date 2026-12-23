@@ -38,7 +38,7 @@ jobs:
         with:
           baseline-repository: owner/project
           build: make -j2
-          include: include
+          include-dirs: include
           library-spec: |
             - name: core
               artifact: lib/libcore.so.*
@@ -53,7 +53,7 @@ The build runs in the checkout and in a temporary detached worktree for
 each distinct baseline. The Action rebuilds each revision once per run.
 For submodules set `submodules: true` on both checkout and the Action.
 Set `config` to a file in the candidate checkout to apply the same extraction
-and policy settings everywhere. Shared `include` paths go on separate lines.
+and policy settings everywhere. Shared `include-dirs` paths go on separate lines.
 The inline list uses the same glob and ownership rules as
 `actions/baseline`'s library spec. Keep the build command in trusted
 workflow text and run the job without secrets or write privileges.
@@ -93,7 +93,7 @@ Match `expect-workflow` to the analysis file. Set `pr-delta: true` on
 the analysis Action to comment on changes since the exact PR base. This
 costs one extra build when the base differs from the release. The release
 comparison still determines CI status and appears under `release/` in the
-artifact. If the base build fails, the comment falls back to the release
+artifact. If the base build or delta aggregation fails, the comment falls back to the release
 comparison with an explanation. No stored baseline or cache setup is needed.
 
 ## Use GitHub Actions cache for baseline

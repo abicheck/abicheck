@@ -19,7 +19,7 @@ inputs:
   config:
     description: Candidate ABICheck config path applied to every comparison and dump.
     default: ''
-  include:
+  include-dirs:
     description: Additional common include roots, one per line. Leading tilde expands to the home directory.
     default: ''
   submodules:
@@ -27,7 +27,7 @@ inputs:
     default: 'false'
   python-version:
     description: Python version to run the build and ABICheck.
-    default: '3.13'
+    default: '3.14'
 outputs:
   baseline-sha:
     description: Commit selected for the compatibility gate.
@@ -56,7 +56,7 @@ runs:
         INPUT_REPOSITORY: ${{ inputs.baseline-repository }}
         INPUT_BASELINE: ${{ inputs.baseline }}
         INPUT_CONFIG: ${{ inputs.config }}
-        INPUT_INCLUDE: ${{ inputs.include }}
+        INPUT_INCLUDE: ${{ inputs.include-dirs }}
         INPUT_SUBMODULES: ${{ inputs.submodules }}
         INPUT_PR_DELTA: ${{ inputs.pr-delta }}
         ABICHECK_CTX_TESTED_SHA: ${{ github.sha }}

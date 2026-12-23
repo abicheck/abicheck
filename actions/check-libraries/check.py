@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from abicheck.frontends.action.library_selection import (
+    ResolvedLibrary,
     SelectionError,
     resolve_library_set,
 )
@@ -26,6 +27,8 @@ from abicheck.frontends.action.report_publication import (
 )
 from abicheck.model.yaml_strict import load_strict_yaml
 from abicheck.workflows.aggregate.collection import (
+    AggregateValidationError,
+    CollectionError,
     collect_reports,
     parse_check_declaration,
     validate_aggregate_document,
@@ -100,6 +103,24 @@ def checkout(path: Path, sha: str) -> Iterator[Path]:
         git("worktree", "remove", "--force", str(path))
 
 
+def select_libraries(
+    root: Path, label: str, spec: list[dict[str, Any]]
+) -> list[ResolvedLibrary]:
+    try:
+        return resolve_library_set(spec, root=root)
+    except SelectionError:
+        # Retain reports for available siblings, but validate them as a set.
+        available = []
+        for entry in spec:
+            try:
+                resolve_library_set([entry], root=root)
+            except SelectionError as exc:
+                print(f"::error::{label} {entry['name']}: {exc}")
+            else:
+                available.append(entry)
+        return resolve_library_set(available, root=root) if available else []
+
+
 def capture(
     root: Path, dest: Path, label: str, spec: list[dict[str, Any]], config: list[str]
 ) -> dict[str, Path]:
@@ -110,10 +131,9 @@ def capture(
         subprocess.run(
             ["bash", "-eo", "pipefail", "-c", ENV["INPUT_BUILD"]], cwd=root, check=True
         )
-        for entry in spec:
-            name = entry["name"]
+        for lib in select_libraries(root, label, spec):
+            name = lib.name
             try:
-                (lib,) = resolve_library_set(spec, root=root, only=name)
                 target = dest / f"{name}.json"
                 args = [
                     "abicheck",
@@ -129,7 +149,7 @@ def capture(
                     args.extend(["-I", str(include)])
                 subprocess.run([*args, "-o", str(target)], cwd=root, check=True)
                 snapshots[name] = target
-            except (SelectionError, subprocess.CalledProcessError) as exc:
+            except subprocess.CalledProcessError as exc:
                 print(f"::error::{label} {name}: {exc}")
     finally:
         print("::endgroup::", flush=True)
@@ -225,7 +245,7 @@ def run() -> int:
     label, sha = baseline(head, base)
     output("baseline-sha", sha)
     output("baseline-label", label)
-    title = f"ABICheck · {ENV['INPUT_REPOSITORY'] or ENV['GITHUB_REPOSITORY']} · {label} ({sha}) → {head}"
+    title = f"ABICheck | {ENV['INPUT_REPOSITORY'] or ENV['GITHUB_REPOSITORY']} | {label} ({sha}) -> {head}"
     print(title, flush=True)
     spec = load_strict_yaml(ENV["INPUT_SPEC"], error=ValueError)
     if (
@@ -269,7 +289,7 @@ def run() -> int:
         try:
             with checkout(tmp / "base-tree", base) as tree:
                 before = capture(tree, tmp / "base", base, spec, config)
-        except (subprocess.CalledProcessError, OSError) as exc:
+        except (SelectionError, subprocess.CalledProcessError, OSError) as exc:
             print(
                 f"::warning::PR base unavailable ({exc}). Publishing the release comparison."
             )
@@ -288,24 +308,46 @@ def run() -> int:
         on="always",
         sha=head,
     )
-    with Path(ENV["GITHUB_STEP_SUMMARY"]).open("a") as summary:
+    with Path(ENV["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
         print(render_summary(f"## {title}\n\n{rendered.full_body}")[0], file=summary)
     (reports / "baseline.md").write_text(title + "\n")
     if before is not None:
-        delta, _, _ = compare(
-            tmp / "delta",
-            before,
-            current,
-            names,
-            config,
-            {
-                "ABICHECK_CTX_DELTA_OUTCOME": "base_built",
-                "ABICHECK_CTX_DELTA_BASE_SHA": base,
-                "ABICHECK_CTX_GATE_VERDICT": data["compatibility"]["verdict"],
-            },
-        )
-        shutil.move(str(reports), delta / "release")
-        reports = delta
+        verdict = data["compatibility"]["verdict"]
+        if data["coverage"]["blocking"] or not verdict:
+            verdict = "INCOMPLETE"
+        elif failed and not data["gate"]["exit_code"]:
+            verdict = "ERROR"
+        try:
+            delta, _, _ = compare(
+                tmp / "delta",
+                before,
+                current,
+                names,
+                config,
+                {
+                    "ABICHECK_CTX_DELTA_OUTCOME": "base_built",
+                    "ABICHECK_CTX_DELTA_BASE_SHA": base,
+                    "ABICHECK_CTX_GATE_VERDICT": verdict,
+                },
+            )
+        except (
+            AggregateValidationError,
+            CollectionError,
+            OSError,
+            ValueError,
+            subprocess.CalledProcessError,
+        ) as exc:
+            print(
+                f"::warning::PR comparison failed ({exc}). Publishing the release comparison."
+            )
+            data["analysis_context"].update(
+                delta_outcome="rerun_failed", delta_base_sha=base
+            )
+            validate_aggregate_document(data, expected=len(names))
+            (reports / "aggregate.json").write_text(json.dumps(data) + "\n")
+        else:
+            shutil.move(str(reports), delta / "release")
+            reports = delta
     output("reports", str(reports))
     return failed
 

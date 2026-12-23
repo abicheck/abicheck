@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -104,8 +105,11 @@ def test_upstream_only_and_tag_push(
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("missing", [False, True])
-def test_gate_and_pr_report(fork: Path, missing: bool) -> None:
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="requires a native Linux ELF toolchain"
+)
+@pytest.mark.parametrize("missing", [0, 1, 2])
+def test_gate_and_pr_report(fork: Path, missing: int) -> None:
     if not shutil.which("gcc") or not shutil.which("abicheck"):
         pytest.skip("needs gcc and installed abicheck")
     base = git(fork, "rev-parse", "HEAD^")
@@ -113,6 +117,8 @@ def test_gate_and_pr_report(fork: Path, missing: bool) -> None:
         {"name": name, "artifact": name + ".so", "require_headers": False}
         for name in ("core", "ioc")
     ]
+    if missing == 2:
+        spec[1]["artifact"] = "missing.so"
     if missing:
         spec[0]["artifact"] = "absent.so"
     env = dict(
@@ -135,13 +141,91 @@ def test_gate_and_pr_report(fork: Path, missing: bool) -> None:
     delta = json.loads((reports / "aggregate.json").read_text())
     assert delta["analysis_context"]["delta_base_sha"] == base
     assert delta["analysis_context"]["tested_sha"] == git(fork, "rev-parse", "HEAD")
-    assert (reports / "release/ioc.md").read_text().startswith("# ABI Report")
+    if missing < 2:
+        assert (reports / "release/ioc.md").read_text().startswith("# ABI Report")
     assert "1.0.1" in (fork.parent / "summary").read_text()
     if missing:
-        assert release["coverage"]["missing_required_targets"] == ["core"]
-        assert release["compatibility"]["analyzed_targets"] == 1
+        assert delta["analysis_context"]["gate_verdict"] == "INCOMPLETE"
+        assert (
+            release["coverage"]["missing_required_targets"] == ["core", "ioc"][:missing]
+        )
+        assert release["compatibility"]["analyzed_targets"] == 2 - missing
     else:
         assert release["gate"]["exit_code"] == 4
         assert delta["gate"]["exit_code"] == 0
         assert "removed" in (reports / "release/core.md").read_text()
     assert git(fork, "worktree", "list").count("\n") == 0
+
+
+@pytest.mark.parametrize("alias", [True, False])
+def test_invalid_set_is_rejected_before_dump(fork: Path, alias: bool) -> None:
+    from abicheck.frontends.action.library_selection import SelectionError
+
+    core = fork / "core.so"
+    ioc = fork / "ioc.so"
+    header = bytearray(64)
+    header[:7] = b"\x7fELF\x02\x01\x01"
+    header[16:20] = b"\x03\x00\x3e\x00"
+    core.write_bytes(header)
+    if alias:
+        if os.name != "nt":
+            ioc.symlink_to(core)
+    else:
+        header[18:20] = b"\xb7\x00"
+        ioc.write_bytes(header)
+    spec = [
+        {"name": name, "artifact": name + ".so", "require_headers": False}
+        for name in ("core", "missing", "ioc")
+    ]
+    if alias and os.name == "nt":
+        spec[2]["artifact"] = "core.so"
+    select = runpy.run_path(str(RUN))["select_libraries"]
+    with pytest.raises(
+        SelectionError, match="same artifact" if alias else "same machine"
+    ):
+        select(fork, "candidate", spec)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="requires a native Linux ELF toolchain"
+)
+def test_delta_aggregation_failure_keeps_clean_release(
+    fork: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if not shutil.which("gcc") or not shutil.which("abicheck"):
+        pytest.skip("needs gcc and installed abicheck")
+    base = git(fork, "rev-parse", "HEAD^")
+    monkeypatch.setenv("ABICHECK_CTX_PR_BASE_SHA", base)
+    monkeypatch.setenv("ABICHECK_CTX_EVENT", "pull_request")
+    monkeypatch.setenv("ABICHECK_CTX_PR_BASE_REF", "main")
+    monkeypatch.setenv("INPUT_PR_DELTA", "true")
+    monkeypatch.setenv(
+        "INPUT_SPEC", '[{"name":"core","artifact":"core.so","require_headers":false}]'
+    )
+    monkeypatch.setenv(
+        "INPUT_BUILD",
+        "echo 'void same(void) {}' | gcc -x c -g -shared -fPIC - -o core.so",
+    )
+    # Simulate an operational failure confined to the second aggregate.
+    real = subprocess.run
+
+    def invoke(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+        if (
+            kwargs.get("cwd") is not None
+            and kwargs["cwd"].name == "reports"
+            and kwargs["cwd"].parent.name == "delta"
+        ):
+            raise OSError("delta output unavailable")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", invoke)
+    assert runpy.run_path(str(RUN))["run"]() == 0
+    outputs = dict(
+        line.split("=", 1) for line in (fork.parent / "output").read_text().splitlines()
+    )
+    reports = Path(outputs["reports"])
+    aggregate = json.loads((reports / "aggregate.json").read_text())
+    assert aggregate["analysis_context"]["delta_outcome"] == "rerun_failed"
+    assert aggregate["gate"]["exit_code"] == 0
+    assert (reports / "core.md").is_file()

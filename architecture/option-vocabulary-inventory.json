@@ -3187,6 +3187,78 @@
    "default": "3.14"
   },
   {
+   "id": "actions/check-libraries:library-spec",
+   "action": "actions/check-libraries",
+   "input": "library-spec",
+   "status": "live",
+   "required": true,
+   "default": null
+  },
+  {
+   "id": "actions/check-libraries:build",
+   "action": "actions/check-libraries",
+   "input": "build",
+   "status": "live",
+   "required": true,
+   "default": null
+  },
+  {
+   "id": "actions/check-libraries:baseline-repository",
+   "action": "actions/check-libraries",
+   "input": "baseline-repository",
+   "status": "live",
+   "required": false,
+   "default": ""
+  },
+  {
+   "id": "actions/check-libraries:baseline",
+   "action": "actions/check-libraries",
+   "input": "baseline",
+   "status": "live",
+   "required": false,
+   "default": "previous-release"
+  },
+  {
+   "id": "actions/check-libraries:pr-delta",
+   "action": "actions/check-libraries",
+   "input": "pr-delta",
+   "status": "live",
+   "required": false,
+   "default": "false"
+  },
+  {
+   "id": "actions/check-libraries:config",
+   "action": "actions/check-libraries",
+   "input": "config",
+   "status": "live",
+   "required": false,
+   "default": ""
+  },
+  {
+   "id": "actions/check-libraries:include-dirs",
+   "action": "actions/check-libraries",
+   "input": "include-dirs",
+   "status": "live",
+   "required": false,
+   "default": ""
+  },
+  {
+   "id": "actions/check-libraries:submodules",
+   "action": "actions/check-libraries",
+   "input": "submodules",
+   "status": "live",
+   "required": false,
+   "default": "false"
+  },
+  {
+   "id": "actions/check-libraries:python-version",
+   "action": "actions/check-libraries",
+   "input": "python-version",
+   "status": "live",
+   "required": false,
+   "default": "3.14"
+  },
+  {
    "id": "actions/check-target:kind",
    "action": "actions/check-target",
    "input": "kind",
