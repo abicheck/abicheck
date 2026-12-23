@@ -122,6 +122,9 @@ _MORE_CLASSES = r"""#include <cstdio>
 struct MyWidget : Widget { int get() const override { return 99; } };
 int main() {
   std::printf("callback=%d\n", set_callback([] { return 7; }));
+  CallbackRecord consumer_callback{};
+  consumer_callback.handler.call = +[] {};
+  std::printf("callback-slot=%d\n", consumer_callback.handler.call != nullptr);
   LTC value; value.a = 42;
   std::printf("ltc=%d,%d,%d\n", ltc_get(value), ltc_ptr(&value), ltc_ref(value));
   Widget w(4);

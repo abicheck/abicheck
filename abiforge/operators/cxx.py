@@ -253,6 +253,20 @@ _SPECIFIERS = (
 
 _MEMBERS = (
     _op(
+        "callback_field_signature_changed",
+        ("x.callbackfield",),
+        _replace(
+            "x.callbackfield",
+            "CallbackSlot<void()> handler",
+            "CallbackSlot<void(const Notice&)> handler",
+        ),
+        "a public callback slot changes its function signature; a consumer can "
+        "no longer assign a pointer to the old callback type",
+        expected=frozenset({"TYPE_FIELD_TYPE_CHANGED"}),
+        constructs=("class", "function_pointer"),
+        edit_classes=("struct/field_type_changed",),
+    ),
+    _op(
         "method_became_static",
         ("x.calc",),
         _replace("x.calc", "  int m(int a);\n", "  static int m(int a);\n"),

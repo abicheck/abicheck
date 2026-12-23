@@ -209,6 +209,7 @@ CXX_L2_PR = tuple(
         ("callback_overload_accepts_empty_initializer", "clang"),
         ("pure_virtual_appended_to_abstract_base", "gcc"),
         ("field_moved_to_new_polymorphic_base", "gcc"),
+        ("callback_field_signature_changed", "gcc"),
     )
 ) + (
     (

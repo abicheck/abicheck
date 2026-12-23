@@ -989,6 +989,13 @@ _XCXX_ROLES: dict[str, RoleText] = {
         "int set_callback(std::function<int()>&& callback);",
         "int set_callback(std::function<int()>&& callback) { return callback ? callback() : 0; }",
     ),
+    "x.callbackfield": (
+        "struct Notice {};\n"
+        "template<class Signature> struct CallbackSlot { Signature* call; };\n"
+        "struct CallbackRecord { CallbackSlot<void()> handler; };\n"
+        "bool callback_present(const CallbackRecord&);",
+        "bool callback_present(const CallbackRecord& r) { return r.handler.call != nullptr; }",
+    ),
     "x.tone": (
         "enum tone { T_LO, T_HI };\nint tone_code(tone t);",
         "int tone_code(tone t) { return t == T_LO ? 1 : 2; }",
@@ -1359,6 +1366,7 @@ XCXX_SEED = Seed(
         "@@x.config@@",
         "@@x.over@@",
         "@@x.callback@@",
+        "@@x.callbackfield@@",
         "@@x.tone@@",
         "@@x.shade@@",
         "@@x.cmp@@",
@@ -1395,6 +1403,7 @@ XCXX_SEED = Seed(
         "@@x.config@@",
         "@@x.over@@",
         "@@x.callback@@",
+        "@@x.callbackfield@@",
         "@@x.tone@@",
         "@@x.shade@@",
         "@@x.quals@@",

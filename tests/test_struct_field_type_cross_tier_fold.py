@@ -13,6 +13,12 @@ genuinely different transition keeps both.
 
 from __future__ import annotations
 
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from abicheck.compare.finding_dedup import deduplicate_ast_dwarf
@@ -54,6 +60,16 @@ def _ast(kind: ChangeKind, old: str, new: str) -> Change:
         (("char[8]", "char[16]"), ("char [ 8 ]", "char [ 16 ]"), True),
         (("char[8]", "char[16]"), ("char [8]", "char [32]"), False),
         (("float", "double"), ("float", "long double"), False),
+        (
+            ("Callback<void()>", "Callback<void(const Event&) >"),
+            ("Callback<void ()>", "Callback<void (const Event &)>"),
+            True,
+        ),
+        (
+            ("Callback<void()>", "Callback<void(const Event&) >"),
+            ("Callback<void ()>", "Callback<void (const Event & &)>"),
+            False,
+        ),
     ],
 )
 def test_dwarf_twin_folds_iff_the_ast_finding_states_the_same_transition(
@@ -66,3 +82,83 @@ def test_dwarf_twin_folds_iff_the_ast_finding_states_the_same_transition(
     kept = deduplicate_ast_dwarf([dwarf, ast])
     assert ast in kept
     assert (dwarf not in kept) is folds
+
+
+@pytest.mark.integration
+def test_function_type_field_transition_is_reported_once(tmp_path: Path) -> None:
+    compiler = shutil.which("g++")
+    if (
+        not compiler
+        or not shutil.which("castxml")
+        or not sys.platform.startswith("linux")
+    ):
+        pytest.skip("needs Linux ELF, g++, and CastXML")
+
+    inputs: list[Path] = []
+    headers: list[Path] = []
+    for side, signature in (("old", "void()"), ("new", "void(const Event&)")):
+        directory = tmp_path / side
+        directory.mkdir()
+        header = directory / "api.hpp"
+        header.write_text(
+            "struct Event {};\n"
+            "template<class Signature> struct Callback { Signature* call; };\n"
+            f"struct Config {{ Callback<{signature}> callback; }};\n"
+            'extern "C" bool present(const Config&);\n',
+            encoding="utf-8",
+        )
+        source = directory / "api.cpp"
+        source.write_text(
+            '#include "api.hpp"\nextern "C" bool present(const Config& cfg) '
+            "{ return cfg.callback.call != nullptr; }\n",
+            encoding="utf-8",
+        )
+        library = directory / "libapi.so"
+        subprocess.run(
+            [
+                compiler,
+                "-std=c++17",
+                "-shared",
+                "-fPIC",
+                "-g",
+                str(source),
+                "-o",
+                str(library),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        inputs.append(library)
+        headers.append(header)
+
+    report = tmp_path / "report.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abicheck",
+            "compare",
+            *map(str, inputs),
+            "--header",
+            f"old={headers[0]}",
+            "--header",
+            f"new={headers[1]}",
+            "--depth",
+            "headers",
+            "-o",
+            f"json={report}",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 4, result.stderr
+    document = json.loads(report.read_text(encoding="utf-8"))
+    assert {"dwarf", "header"} <= set(document["evidence_tiers"])
+    changes = [
+        row
+        for row in document["changes"]
+        if "callback" in row["description"]
+        and row["kind"] in {"type_field_type_changed", "struct_field_type_changed"}
+    ]
+    assert [row["kind"] for row in changes] == ["type_field_type_changed"]
