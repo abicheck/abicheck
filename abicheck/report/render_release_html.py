@@ -236,7 +236,7 @@ def _release_level_findings(d: Mapping[str, Any]) -> str:
     """The build-matrix and release public-surface findings: like the
     cross-library ones, they belong to no member's row."""
     surface = d.get("public_surface_reconciliation") or {}
-    out = ""
+    out: list[str] = []
     for section, title, found in (
         ("matrix", "Build configuration", d.get("matrix_findings")),
         (
@@ -260,13 +260,13 @@ def _release_level_findings(d: Mapping[str, Any]) -> str:
             if cut
             else ""
         )
-        out += (
+        out.append(
             f"<div class='section' id='{section}'><h3>{title} "
             f"({len(findings)} finding(s))</h3><table class='changes'><thead><tr>"
             "<th>Kind</th><th>Symbol</th><th>Detail</th></tr></thead>"
             f"<tbody>{rows}</tbody></table>{more}</div>"
         )
-    return out
+    return "".join(out)
 
 
 def _node_svg(node: GraphNode, x: float, y: float) -> str:

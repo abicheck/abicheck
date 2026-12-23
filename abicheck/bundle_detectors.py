@@ -655,12 +655,13 @@ def _detect_provider_changed(
             before = {p.library for p in old.resolution.providers_for(symbol)}
             if old_lib not in before:
                 continue
-            after = [p.library for p in new.resolution.providers_for(symbol)]
-            gained = [lib for lib in after if lib not in before]
-            if old_lib in after or not gained:
+            after = dict.fromkeys(
+                p.library for p in new.resolution.providers_for(symbol)
+            )
+            new_lib = next((lib for lib in after if lib not in before), None)
+            if old_lib in after or new_lib is None:
                 continue
             seen.add(symbol)
-            new_lib = gained[0]
             findings.append(
                 BundleFinding(
                     kind=ChangeKind.BUNDLE_PROVIDER_CHANGED,
