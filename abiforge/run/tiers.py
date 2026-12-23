@@ -205,6 +205,9 @@ CXX_L2_PR = tuple(
         ("override_added", "clang"),
         ("constructor_defaulted_parameter_added", "gcc"),
         ("constructor_existing_parameter_defaulted", "clang"),
+        ("callback_overload_accepts_empty_initializer", "gcc"),
+        ("callback_overload_accepts_empty_initializer", "clang"),
+        ("pure_virtual_appended_to_abstract_base", "gcc"),
     )
 ) + (
     (

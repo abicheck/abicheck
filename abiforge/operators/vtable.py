@@ -26,6 +26,20 @@ _BREAKING: dict[str, Any] = {"verdict_min": "BREAKING"}
 
 VTABLE_OPERATORS: tuple[EditOp, ...] = (
     _op(
+        "pure_virtual_appended_to_abstract_base",
+        "vt.abstract_append",
+        _replace(
+            "vt.abstract_append",
+            "virtual int f() = 0;",
+            "virtual int f() = 0; virtual int g() const = 0;",
+        ),
+        "The already abstract base gets another vtable slot. An existing "
+        "concrete derived class without an override no longer recompiles.",
+        any_of=(_VTABLE,),
+        **_BREAKING,
+        edit_classes=("class_virtual/pure_vfunc_added",),
+    ),
+    _op(
         "virtual_appended_after_last_slot",
         "vt.append",
         _replace(

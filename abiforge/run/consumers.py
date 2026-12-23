@@ -121,6 +121,7 @@ _MORE_CLASSES = r"""#include <cstdio>
 #include "edit_seed.h"
 struct MyWidget : Widget { int get() const override { return 99; } };
 int main() {
+  std::printf("callback=%d\n", set_callback([] { return 7; }));
   LTC value; value.a = 42;
   std::printf("ltc=%d,%d,%d\n", ltc_get(value), ltc_ptr(&value), ltc_ref(value));
   Widget w(4);
@@ -144,7 +145,10 @@ int main() {
 
 _MORE_HIER = r"""#include <cstdio>
 #include "edit_seed.h"
+struct ConsumerDerived : VAbs { int f() override { return 9; } };
 int main() {
+  ConsumerDerived implementer;
+  std::printf("abstract-base=%d\n", implementer.f());
   Derived d;
   Base b;
   Base* pb = &d;

@@ -699,6 +699,26 @@ _DEFAULTS = (
 
 _SHAPES = (
     _op(
+        "callback_overload_accepts_empty_initializer",
+        ("x.callback",),
+        _replace(
+            "x.callback",
+            "int set_callback(std::function<int()>&& callback);",
+            "int set_callback(std::function<int()>&& callback);\n"
+            "int set_callback(std::function<int(int)>&& callback);",
+            source=(
+                "return callback ? callback() : 0; }",
+                "return callback ? callback() : 0; }\n"
+                "int set_callback(std::function<int(int)>&& callback) { return callback ? callback(7) : 0; }",
+            ),
+        ),
+        "An empty initializer can construct either callback specialization. "
+        "The frozen client and its typed lambda retain the original call.",
+        expected=frozenset({"OVERLOAD_AMBIGUITY_INTRODUCED"}),
+        **_RISK,
+        edit_classes=("function/overload_added",),
+    ),
+    _op(
         "constructor_defaulted_parameter_added",
         ("x.ctor2",),
         _replace(

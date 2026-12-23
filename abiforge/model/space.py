@@ -226,6 +226,7 @@ CONSTRUCT_BY_NAME: dict[str, Construct] = {c.name: c for c in CONSTRUCTS}
 # map cannot place fails ``test_edit_corpus_space`` (a new seed role must say
 # what it is).
 ROLE_CONSTRUCT: dict[str, str] = {
+    "x.callback": "function",
     "struct": "struct",
     "enum.color": "enum",
     "enum.mode": "enum_class",

@@ -16,8 +16,11 @@ skips: same arity, same implicit-object qualifiers, identical types at every
 other position, and at least one position where both take a scalar. It is a
 consumer-conditional break (only callers passing ``{}`` there are affected),
 so it is reported as a risk naming the witness call, never as an unconditional
-API break. Templates, variadics and reference/class parameters are left alone:
-their ranking rules are not decided by this witness.
+API break. For an overload set growing from one member to two, the witness
+also covers distinct ``std::function`` specializations accepted by rvalue
+reference. Both specializations are independently default-constructible from
+``{}``. General class, reference, template, and variadic ranking is outside
+the witness.
 
 The witness is a claim about the *whole* overload set, not the pair: a third
 overload can win the call outright. Against two scalar identity conversions
@@ -46,6 +49,7 @@ from ..diff_cxx_rules import itanium_qualified_name
 from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.execution_cache import memoized
+from ..model.fact import FactStatus
 from ..model.snapshot_reliability import both_header_aware
 from ..model.synthetic_key import synthetic_ctor_owner
 from ..name_classification import canonicalize_type_name
@@ -268,6 +272,39 @@ def _signature(f: Function) -> str:
     return f"({', '.join(p.type for p in f.params)})"
 
 
+def _callback_specialization(param: Param, typedefs: Mapping[str, str]) -> str | None:
+    """Identify a std::function specialization accepting a temporary."""
+    spelling = _resolve(param.type, typedefs)
+    if not spelling.endswith(("&&", "& &")) or param.type.strip().startswith(
+        ("const ", "volatile ")
+    ):
+        return None
+    target = _strip_reference(spelling)
+    if target.startswith("std::function<") and target.endswith(">"):
+        return target
+    # CastXML spells the class unqualified in the slot. Use its resolved
+    # type identity to distinguish it from a user's own class template.
+    fact = param.type_identities_fact
+    if (
+        target.startswith("function<")
+        and fact is not None
+        and fact.status is FactStatus.PRESENT
+        and fact.value == (f"std::{target}",)
+    ):
+        return f"std::{target}"
+    return None
+
+
+def _callback_witness(
+    old: Function, new: Function, typedefs: Mapping[str, str]
+) -> list[str] | None:
+    if len(old.params) != 1 or not _comparable_pair(old, new):
+        return None
+    first = _callback_specialization(old.params[0], typedefs)
+    second = _callback_specialization(new.params[0], typedefs)
+    return ["{}"] if first and second and first != second else None
+
+
 def _declaration_key(f: Function) -> tuple[object, ...]:
     """What identifies one declaration within an overload set: two members
     of a C++ overload set cannot share parameter types and object shape, so
@@ -358,6 +395,10 @@ def _first_new_ambiguity(
     other member of the *current* overload set wins outright."""
     for o in kept:
         args = _witness_args(o, added, typedefs, enums)
+        if args is None and len(previous) == 1 and len(current) == 2:
+            # Both distinct callback specializations can be default
+            # constructed from {}. Restrict this rule to two candidates.
+            args = _callback_witness(o, added, typedefs)
         if args is None:
             continue
         braced = [i for i, a in enumerate(args) if a == "{}"]

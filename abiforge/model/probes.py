@@ -25,6 +25,10 @@ _VTABLE_ROLES: dict[str, RoleText] = {
         "struct VAp { virtual ~VAp(); virtual int f(); };\nVAp* vap_make();",
         "VAp::~VAp() {}\nint VAp::f() { return 1; }\nVAp* vap_make() { return new VAp(); }",
     ),
+    "vt.abstract_append": (
+        "struct VAbs { virtual ~VAbs(); virtual int f() = 0; };",
+        "VAbs::~VAbs() {}",
+    ),
     "vt.mkvirt": (
         "struct VMv { virtual ~VMv(); int g(); };\nVMv* vmv_make();",
         "VMv::~VMv() {}\nint VMv::g() { return 2; }\nVMv* vmv_make() { return new VMv(); }",

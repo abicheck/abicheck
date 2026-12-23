@@ -978,6 +978,10 @@ _XCXX_ROLES: dict[str, RoleText] = {
         "int Plain::get() { return a + 1; }",
     ),
     "x.over": ("int pick(int a);", "int pick(int a) { return a; }"),
+    "x.callback": (
+        "int set_callback(std::function<int()>&& callback);",
+        "int set_callback(std::function<int()>&& callback) { return callback ? callback() : 0; }",
+    ),
     "x.tone": (
         "enum tone { T_LO, T_HI };\nint tone_code(tone t);",
         "int tone_code(tone t) { return t == T_LO ? 1 : 2; }",
@@ -1333,6 +1337,7 @@ XCXX_SEED = Seed(
     header_template=(
         "#ifndef EDIT_SEED_MORE_HPP",
         "#define EDIT_SEED_MORE_HPP",
+        "#include <functional>",
         _VIS_OPEN,
         "@@x.widget@@",
         "@@x.gadget@@",
@@ -1345,6 +1350,7 @@ XCXX_SEED = Seed(
         "@@x.multi@@",
         "@@x.plain@@",
         "@@x.over@@",
+        "@@x.callback@@",
         "@@x.tone@@",
         "@@x.shade@@",
         "@@x.cmp@@",
@@ -1379,6 +1385,7 @@ XCXX_SEED = Seed(
         "@@x.multi@@",
         "@@x.plain@@",
         "@@x.over@@",
+        "@@x.callback@@",
         "@@x.tone@@",
         "@@x.shade@@",
         "@@x.quals@@",
