@@ -48,6 +48,7 @@ from pathlib import Path
 from typing import Any
 
 from ..buildsource.build_config_schema import parse_debug_info_entry
+from .elf_dependency_resolver import missing_search_paths
 
 __all__ = [
     "CONFIG_RUN_INPUT_SET_PATHS",
@@ -57,6 +58,7 @@ __all__ = [
     "configured_run_input_keys",
     "dump_debug_roots",
     "fold_deps_overrides",
+    "missing_search_paths_message",
     "resolve_debug_info",
     "resolve_deps_settings",
 ]
@@ -142,6 +144,23 @@ def resolve_deps_settings(
         follow=bool(cfg_follow) if follow is None else bool(follow),
         search_paths=stated_paths or cfg_paths,
         ld_library_path=ld_library_path or cfg_ld,
+    )
+
+
+def missing_search_paths_message(cfg: Any, paths: Iterable[Path]) -> str | None:
+    """Why a run whose walk uses *paths* must be refused, or ``None``.
+
+    The walk looks inside ``compile.sysroot`` when *cfg* sets one, so a
+    directory that exists only there is a valid value.
+    """
+    root = getattr(cfg, "compile_sysroot", None)
+    missing = missing_search_paths(paths, (Path(root) if root else None,))
+    if not missing:
+        return None
+    where = f" (also not inside compile.sysroot {root})" if root else ""
+    return (
+        f"--search-path / deps.search_paths: {', '.join(map(str, missing))} "
+        f"does not exist{where}"
     )
 
 

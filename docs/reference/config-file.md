@@ -578,7 +578,7 @@ refused, naming `--follow-deps`.
 | Key | Flag | Type |
 |---|---|---|
 | `follow` | `--follow-deps` / `--no-follow-deps` | bool (default `false`) |
-| `search_paths` | `--search-path` | list of directories (default empty); each must exist, like the flag's operand |
+| `search_paths` | `--search-path` | list of directories (default empty); each must exist, like the flag's operand, on this machine or inside `compile.sysroot`, where the walk looks when one is set |
 | `ld_library_path` | `--ld-library-path` | string, a simulated `LD_LIBRARY_PATH` (default empty) |
 
 A relative `search_paths` entry written in the file resolves against the
