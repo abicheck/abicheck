@@ -56,7 +56,7 @@ def read_exports_or_fail(
     parse swallowed a failure that lost export-table facts.
 
     The dump's ELF/PE/Mach-O builders read their binary through this, so an
-    unreadable table is an error (the exit-1 failure a truncated binary gets)
+    unreadable table is an error (the unusable-input failure a truncated binary gets)
     rather than an empty export surface. See
     :func:`~abicheck.extract.parse_failures.export_table_read_required`.
     The returned block records ``export_read = complete`` (ADR-079 D1), the

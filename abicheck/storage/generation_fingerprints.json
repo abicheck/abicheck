@@ -91,7 +91,7 @@
       "abicheck/extract/elf_vtt_entries.py": "9fc193cfc2aa13bdbc473b75e549180e0ac2ed20910fb42cae26c99a5564692d",
       "abicheck/extract/env_flags.py": "88309c015823d64dc0da533be46f9ef053146f89b1fecc75cad83df6f96ef45d",
       "abicheck/extract/export_symbol_identity.py": "03676a2c2f9363999b4c2bcb97977e10de1099b90c43a020d766cd9280d3c978",
-      "abicheck/extract/export_table_read.py": "60fbf398e40df9cd48a9146ae1b79910cb7da865015a171405a727284848f7bd",
+      "abicheck/extract/export_table_read.py": "9ed9e5ce3cc7a1161092a16e151fab96088b59abab94b6a872ad48d96ed68c26",
       "abicheck/extract/extraction_limitations.py": "c3fa55fc5bf7e22fcdb3c32df9165f8c4d4724395959f7e7f5446d3424066980",
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
       "abicheck/extract/fortran_ifx_interfaces.py": "698cf41bcf124ab95b55146e5fc0fb19d821043fcee1f3f257a71e26e644df63",
@@ -296,7 +296,7 @@
       "abicheck/extract/ownership.py": "9285bfc00b5dc3948749004cbe9881b5eb034696b59d405bd0e579f9664fb036",
       "abicheck/extract/ownership_stamp.py": "07e5714eac1e1770aa53f09479b7ae240f2f123ee2b7bf223241f6880233d8d7",
       "abicheck/extract/packages.py": "dbf0f50b9025623e2502c802c25b3735637be4700df25ee0fc88bb90a3db2172",
-      "abicheck/extract/parse_failures.py": "9e526f3cd1a732fa83d1b5e83af06a00c5572034c8416119c8743c5522f4e8c4",
+      "abicheck/extract/parse_failures.py": "fdf38e73acdf9897a8f7ff5fb0051888397a67ae0f7d20fb1fa07fbc9eec36be",
       "abicheck/extract/path_aliases.py": "e4df448bdadc691475adfca99c567df6aa76e5cb421d6faf5de1307d368d1560",
       "abicheck/extract/path_segments.py": "c96f59df6fc126e26c6ca2052c6040d3180aa49f6c1265029eeb7206f0466b22",
       "abicheck/extract/pdb_codeview_types.py": "1bad7440b2b2aa734ee4c292781905eaec8c8c6b34f27bc743a6e5a0705e57d1",
@@ -362,10 +362,10 @@
       "abicheck/workflows/dump/native.py": "26ac51754e67bfeeda1a4f67125695d9f4b991115274374f7bf2bb223e7c5ce7",
       "abicheck/workflows/dump/pe.py": "1335e9741af16c7a6ccdd912cadf1194cf2d849acde454bd8158bcddbee27f48"
     },
-    "fingerprint": "a12e1d083bb22df8581a304769f8ab89cde4b0629c5b2fe72857b7703ee0fe5e",
+    "fingerprint": "9083bf3fa8245d59442ede07cad75358a2f16cea24f90d3f78f2124219fb39ad",
     "generation": 150,
     "pending_release": true,
-    "reason": "The dump dependency filter keeps debug types no header declares, unless a dependency header declares them. Also pending from the same series: CTF section and GNU-dialect reading, dump-cache dependency search paths, and a dump-cache hit re-reading the .pyi stub and SOABI tag a fresh dump already records."
+    "reason": "An unreadable export table raises UnusableInputError instead of its base SnapshotError; no recorded fact of a successful dump changes."
   },
   "resolver": {
     "files": {
@@ -385,12 +385,12 @@
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
       "abicheck/workflows/compare/resolve.py": "dd78a27863197424d092cb9b48f0acc39b010039b57deeebe7eb576f897a904a",
-      "abicheck/workflows/elf_dependency_resolver.py": "1c6d7cf1c33e64a8658b580b0bca3bfa7f79cfd840602167d815496506fc50cf"
+      "abicheck/workflows/elf_dependency_resolver.py": "5aec302027f2a4693a855dec58cf57d30bea8363e3f859a4b3a517ba167fff4e"
     },
-    "fingerprint": "b8c5086c59fe74c086eae84f4a5edb980bb0778eb3ffc333a4096cfefb31bf7b",
+    "fingerprint": "497d574fc33fec7ed58bb7c500ed2bd5752c9d0d77d396b438bddf500bf4b39a",
     "generation": 10,
     "pending_release": true,
-    "reason": "The dependency walk selects the same providers: only an unreadable root's error type, a warning for host-only search paths and an existence check were added."
+    "reason": "Only the error type for an unreadable root or dependency changed; the walk selects the same providers."
   },
   "source": {
     "files": {

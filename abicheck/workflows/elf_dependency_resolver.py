@@ -37,8 +37,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..elf_metadata import ElfMetadata, parse_elf_metadata
+from ..errors import SnapshotError, UnusableInputError
 from ..extract.export_table_read import read_exports_or_fail
-from .unusable_input import reading_supplied_file
 
 log = logging.getLogger(__name__)
 
@@ -276,7 +276,12 @@ def _register_resolved_dso(
     lib_token: str,
 ) -> None:
     """Parse a newly resolved DSO, add it to the graph, and enqueue its children."""
-    meta = read_exports_or_fail(resolved_path, parse_elf_metadata)
+    try:
+        meta = read_exports_or_fail(resolved_path, parse_elf_metadata)
+    except UnusableInputError as exc:
+        # The user named the root, not this file: the walk failed, its input
+        # was usable.
+        raise SnapshotError(str(exc)) from exc
     node = ResolvedDSO(
         path=resolved_path,
         soname=meta.soname or soname,
@@ -346,9 +351,7 @@ def _seed_root(
         log.warning("resolve_dependencies: root binary not found: %s", root_path)
         return None
 
-    # The root is the file the user named; its dependencies were found.
-    with reading_supplied_file():
-        root_meta = read_exports_or_fail(root_path, parse_elf_metadata)
+    root_meta = read_exports_or_fail(root_path, parse_elf_metadata)
     root_key = str(root_path)
     root_soname = root_meta.soname or root_path.name
 

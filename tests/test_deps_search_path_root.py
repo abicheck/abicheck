@@ -175,3 +175,19 @@ def test_a_directory_only_on_the_host_is_reported_as_not_searched(
     app = linked_image / "usr/bin/app"
     _run("deps", "tree", app, "--root", linked_image, "--search-path", host_only)
     assert any(str(host_only) in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("damaged", ["root", "dependency"])
+def test_only_the_named_binary_is_the_user_s_input(
+    linked_image: Path, damaged: str
+) -> None:
+    """An unreadable BINARY is bad input (64); an unreadable library the walk
+    found in the image is a failed walk (1)."""
+    app = linked_image / "usr/bin/app"
+    leaf = linked_image / INSIDE.lstrip("/") / "libleaf.so.1"
+    victim = app if damaged == "root" else leaf
+    victim.write_bytes(victim.read_bytes()[:500])
+    result = _run("deps", "tree", app, "--root", linked_image, "--search-path", INSIDE)
+    assert result.exit_code == (64 if damaged == "root" else 1), result.output
+    assert "was not read" in result.output
