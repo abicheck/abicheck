@@ -78,6 +78,14 @@ the existing CI gate.
    Test feature exposure, callback typedefs and loader behavior. Carry
    glibc symbol-version tests only where applicable.
 
+The Linux L2 checklist also runs two separate hidden-contract families
+with a frozen caller. For a tagged pointer and for an ellipsis, independently
+change either or both of two selector cases. The same public prototype and
+export can yield a preserved or a broken call. Lean checks the minimal
+selector set and the verdict possible with partial observations.
+See [the native replay](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#hidden-c-contracts-with-a-frozen-caller).
+Keep these client-specific results separate from the eight ABI obligations.
+
 For **C API**, rebuild unchanged old consumers against each header set and
 record compiler diagnostics separately from frozen binary execution.
 For example, changing `GET(p)` to `GET(p, offset)` left the binary client
