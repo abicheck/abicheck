@@ -588,6 +588,9 @@ class BundleSignatureEvidence:
     export_names: frozenset[str] | None = None
     #: The table `export_names` was read from (`elf`/`pe`/`macho`), so a release's `provided_by` relation (ADR-075 D5) keys onto the Phase 2 export node id. `None` with no table. Appended, like `export_names`.
     export_platform: str | None = None
+    #: Functions whose calling convention DWARF records, and the subset for which no header states it too (`workflows.bundle_symbol_status.share_convention_evidence`). Appended, like `export_names`.
+    debug_conventions: frozenset[str] = frozenset()
+    debug_only_conventions: frozenset[str] = frozenset()
 
     # Built by `workflows.bundle_symbol_status.build_bundle_signature_
     # evidence`, not by a classmethod here: computing the statuses needs

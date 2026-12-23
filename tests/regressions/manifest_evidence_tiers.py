@@ -75,6 +75,26 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="evidence.sufficiency_ignores_a_second_source",
+        invariant=(
+            "Whether a signature is established is asked of every source that "
+            "states it. A fact headers write to one field and DWARF to another is "
+            "known when either holds it; two sides are comparable exactly when "
+            "one source covers both, because each source is diffed only against "
+            "itself. No source on a side, or no common source, stays unverified."
+        ),
+        # #842 required header-only `contract_attributes`, so every DWARF-only
+        # library's imports read as having no real DWARF.
+        fixed_by=(842,),
+        seed_tests=("tests/test_bundle_signature_dwarf_conventions.py",),
+        public_surfaces=("cli",),
+        axes={
+            "old_sources": ("none", "headers", "dwarf", "both"),
+            "new_sources": ("none", "headers", "dwarf", "both"),
+            "carrier": ("snapshot", "projection"),
+        },
+    ),
+    BugClass(
         id="coverage.discovery_derived_completeness",
         invariant=(
             "Sufficiency for an *absence* claim is computed from the "

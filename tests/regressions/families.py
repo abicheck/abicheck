@@ -78,6 +78,8 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_public_header_identifiers.py",
                 "tests/test_abiforge_sycl_campaigns.py",
                 "tests/test_oneapi_header_coverage.py",
+                # Signature evidence sources per side, exhaustive.
+                "tests/test_bundle_signature_dwarf_conventions.py",
                 "tests/test_source_replay_validation.py",
                 "tests/test_sycl_source_replay.py",
             ),
@@ -539,6 +541,8 @@ FAMILIES: dict[str, Family] = {
 
 
 _F1 = (
+    # DWARF-only libraries read as lacking the convention DWARF records.
+    "evidence.sufficiency_ignores_a_second_source",
     "report.unrecognized_status_shown_as_a_known_one",
     "lifecycle.repeated_narrowing_pass_intersects_instead_of_unions",
     "lifecycle.done_flag_set_before_the_work_it_guards",
