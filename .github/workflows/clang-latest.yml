@@ -84,10 +84,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # The system clang is integration.yml's clang on every pull request.
+        # Its leg here says whether a red `latest` is the version's doing.
+        leg: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '["system", "latest"]' || '["latest"]') }}
         include:
-          - leg: system
-            llvm_version: ''
-            llvm_sha256: ''
           - leg: latest
             llvm_version: '23.1.5'
             # LLVM-23.1.5-Linux-X64.tar.zst, from the release attestation.

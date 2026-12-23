@@ -261,7 +261,8 @@ a change kind cannot drop out unnoticed.
   that standard) surfaces in the weekly run, or on the PR with `ci:full`.
 - A macOS- or Windows-only regression outside the platform-dependent files
   surfaces nightly. It used to surface on the next `main` push.
-- Two PRs that pass alone and break integration together surface nightly.
+- Two PRs that pass alone and break integration together surface on the next
+  PR, which runs on top of both.
 - A 3.15 regression that touches only the files this PR's half leaves out, or
   that 3.15t does not share, surfaces on a later PR or weekly. This narrows
   the 2026-10-11 decision to run both builds in full on every PR.

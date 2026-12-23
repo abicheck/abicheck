@@ -22,10 +22,10 @@ name: Integration
 #   * pull requests: a covering subset of every compiler matrix on Linux, and
 #     on macOS/Windows only the files whose result depends on the platform
 #     (verify.py's `integration-platform` step);
-#   * nightly: the same subset, on all three OSes in full lanes;
+#   * nightly: the same subset of the whole lane, on macOS and Windows;
 #   * weekly, on dispatch, and on a PR labelled `ci:full`: every cell.
 # Nothing runs on a push to main: the pull request already tested the merge
-# commit, and the nightly run catches two merges that break each other or a
+# commit, and the next one catches two merges that break each other or a
 # runner-image change.
 on:
   pull_request:
@@ -71,6 +71,8 @@ env:
 
 jobs:
   integration:
+    # Not nightly: every pull request runs this on top of the latest main.
+    if: github.event.schedule != '37 2 * * 1-6'
     name: integration (${{ matrix.os }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.shard == 3 && 270 || 140 }}

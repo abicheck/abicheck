@@ -26,7 +26,7 @@ on:
       - 'pyproject.toml'
       - '.github/workflows/sycl.yml'
   schedule:
-    - cron: '11 4 * * *'
+    - cron: '11 4 * * 6'
   workflow_dispatch:
 
 concurrency:
@@ -79,7 +79,7 @@ jobs:
       - name: Real-compiler SYCL tests
         env:
           ABIFORGE_SYCL_RELEASE_FIXTURES: ${{ runner.temp }}/sycl-release-fixtures
-          # Tracing every compiler and CLI child doubles the step; nightly does it.
+          # Tracing every compiler and CLI child doubles the step; the weekly run does it.
           PYTEST_ADDOPTS: -rs ${{ github.event_name != 'pull_request' && '--cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-sycl.xml' || '' }}
         run: python scripts/verify.py --profile full --only sycl --require-complete
       - name: Intel Fortran module replay
