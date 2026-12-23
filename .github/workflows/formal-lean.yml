@@ -147,6 +147,10 @@ jobs:
           diff -u edit_pairs.csv "$RUNNER_TEMP/edit_pairs.csv"
           lake env lean --run CompatibilityBasisExport.lean > "$RUNNER_TEMP/array_address_basis.csv"
           diff -u ../fixtures/array_address_basis.csv "$RUNNER_TEMP/array_address_basis.csv"
+          lake env lean --run HiddenContractsExport.lean > "$RUNNER_TEMP/hidden_contracts.csv"
+          diff -u ../fixtures/hidden_contracts.csv "$RUNNER_TEMP/hidden_contracts.csv"
+          lake env lean --run HiddenContractsExport.lean -- --schedules > "$RUNNER_TEMP/hidden_schedules.csv"
+          diff -u ../fixtures/hidden_schedules.csv "$RUNNER_TEMP/hidden_schedules.csv"
           lake env lean --run CalibrationSelectionExport.lean > "$RUNNER_TEMP/calibration_selection.csv"
           diff -u ../fixtures/calibration_selection.csv "$RUNNER_TEMP/calibration_selection.csv"
           lake env lean --run FamilyReductionExport.lean > "$RUNNER_TEMP/family_reduction.csv"
@@ -1199,6 +1203,10 @@ jobs:
           BACKEND: ${{ matrix.backend }}
           PYTHONHASHSEED: "0"
         run: python -m abiforge.run.l2_checklist "$RUNNER_TEMP/checklist.json" --backend "$BACKEND"
+      - name: Verify hidden C contracts with frozen clients and Lean schedules
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: python -m abiforge.run.c_hidden_contracts "$RUNNER_TEMP/hidden-contracts" --backend "$BACKEND"
       - name: Replay mixed transport and hidden layout switches
         env:
           BACKEND: ${{ matrix.backend }}
@@ -1222,6 +1230,7 @@ jobs:
           path: |
             ${{ runner.temp }}/checklist.json
             ${{ runner.temp }}/mechanisms.json
+            ${{ runner.temp }}/hidden-contracts/summary.json
             ${{ runner.temp }}/inventory.json
             ${{ runner.temp }}/flags.json
             ${{ runner.temp }}/product/receipt.json
