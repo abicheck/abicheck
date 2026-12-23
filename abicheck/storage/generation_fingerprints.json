@@ -115,7 +115,7 @@
       "abicheck/extract/headers/backend_registry.py": "5223cf34abe3322c36cf70d9381f22a8c079408aca80a1559b82f7d007c7cccb",
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "709d10b2219dce625ef3237b15483c8ce3a1b8bc5da5e12e1112a90482840a29",
-      "abicheck/extract/headers/castxml/backend.py": "01cb7b33410ddc7b6ef44a7f00b1979effe180ebd7ff8c4b3284c7df5072c6f5",
+      "abicheck/extract/headers/castxml/backend.py": "a03f6f856933170202da62bda8a40e6626c73560cafd589d809ff45fa1d55603",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
@@ -154,7 +154,7 @@
       "abicheck/extract/headers/castxml/specialization_names.py": "f3a28c2730e83162806ca0bcb22ae0b31317686ff24c46725e59e967d699e3c3",
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
       "abicheck/extract/headers/castxml/template_evidence.py": "e0844eb516ddba445cd8017c97258b952483fe68f9b747fac96ffea09d15d105",
-      "abicheck/extract/headers/castxml/template_instances.py": "07e772f941e930a162fcfe029ef273d8faf6f1958b2901ed51384172bd801807",
+      "abicheck/extract/headers/castxml/template_instances.py": "ff2ca88635c18e8b72a4e2ce81bcd6c7e42073cb7b3ffdcf345eb50c623d0744",
       "abicheck/extract/headers/castxml/template_records.py": "ee03760371d7bc440f9c55acec4ed45603946b1a3ea3e3a5282737c53463d626",
       "abicheck/extract/headers/castxml/type_resolution.py": "8b23ac35dd782345bc643fc1759e97b3c64e3fd63e2190a525719ea7c0ba0f8a",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
@@ -360,10 +360,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "59e95ed3af5d16ae2db8ff293e3c0a594748cee7e68297fad50f67bb57f730c9",
+    "fingerprint": "aaf9fef34b2b58c6c8fba850e423fc610f09d0d527f693281af6e299ba18bc00",
     "generation": 150,
     "pending_release": true,
-    "reason": "Record public member defaults and concrete aggregate and storage properties from CastXML 0.9."
+    "reason": "Probe non-type and constrained specializations across batches and record incomplete template evidence"
   },
   "resolver": {
     "files": {

@@ -741,6 +741,13 @@ class CastxmlBackend:
         )
         for gap in join_gaps(xml_root):
             note_parser_limitation(parser, gap)
+        incomplete = xml_root.find("AbicheckTemplateProbeGap")
+        if incomplete is not None:
+            note_parser_limitation(
+                parser,
+                f"CastXML could not instantiate {incomplete.get('count')} template(s) "
+                "to check aggregate initialization, nested defaults or thread storage",
+            )
         manifest = dependencies.manifest() if surface_keys and not unparseable else None
         raw_key, target = surface_keys[0] if surface_keys else ("", CxxAbiTarget.NONE)
         attach_observation_source(

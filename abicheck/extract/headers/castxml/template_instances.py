@@ -12,6 +12,7 @@ import logging
 import re
 import subprocess
 import time
+from collections import deque
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from xml.etree.ElementTree import Element, ParseError, SubElement
@@ -22,12 +23,38 @@ from .location import qualified_name
 from .template_evidence import template_entries
 
 log = logging.getLogger(__name__)
-_MAX_INSTANCES = 32
-_MAX_ATTEMPTS = 7
+_BATCH_SIZE = 32
+_MAX_ATTEMPTS = 32
 
 
-def _candidates(root: Element, headers: Sequence[Path]) -> dict[str, str]:
-    """Select public namespace templates with a concrete type argument list."""
+def _subjects(name: str, params: list[Element]) -> tuple[str, ...]:
+    """Generate only validated identifiers and fixed compiler literals."""
+    if not params or len(params) > 8:
+        return ()
+    subjects = []
+    for typ, number in (("int", "2"), ("char", "1"), ("double", "0"), ("long", "4")):
+        args = []
+        for param in params:
+            kind = param.get("kind")
+            if kind == "type":
+                args.append(typ)
+            elif kind == "non-type":
+                if param.get("type_spelling") == "bool":
+                    args.append("false" if number == "0" else "true")
+                else:
+                    args.append(number)
+            elif kind == "template" and re.fullmatch(
+                r"[A-Za-z_]\w*", param.get("default", ""), re.ASCII
+            ):
+                args.append(param.attrib["default"])
+            else:
+                return ()
+        subjects.append(name + "<" + ", ".join(args) + ">")
+    return tuple(dict.fromkeys(subjects))
+
+
+def _candidates(root: Element, headers: Sequence[Path]) -> dict[str, tuple[str, ...]]:
+    """Keep even unsupported templates so missing evidence is visible."""
     paths = {str(h.resolve()) for h in headers}
     files = {f.get("id") for f in root.iterfind("File") if f.get("name") in paths}
     if not files:
@@ -51,22 +78,13 @@ def _candidates(root: Element, headers: Sequence[Path]) -> dict[str, str]:
             continue
         if node.tag == "ClassTemplate" and node.get("defined") != "1":
             continue
-        params = node.findall("TemplateParameter")
-        if (
-            not params
-            or len(params) > 8
-            or any(p.get("kind") != "type" for p in params)
-        ):
-            continue
         name = qualified_name(ctx, node)
-        if not all(
+        valid = all(
             re.fullmatch(r"[A-Za-z_]\w*", part, re.ASCII) for part in name.split("::")
-        ):
-            continue
-        subject = name + "<" + ", ".join(["int"] * len(params)) + ">"
-        candidates[subject] = node.attrib["id"]
-        if len(candidates) >= _MAX_INSTANCES:
-            break
+        )
+        candidates[node.attrib["id"]] = (
+            _subjects(name, node.findall("TemplateParameter")) if valid else ()
+        )
     return candidates
 
 
@@ -126,32 +144,45 @@ def probe_instances(
     probe = aggregate.with_name("instances.hpp")
     source = aggregate.read_bytes()
     deadline = time.monotonic() + 15
-    pending = [list(candidates)]
+    eligible = [key for key, options in candidates.items() if options]
+    pending = deque(
+        (eligible[i : i + _BATCH_SIZE], 0) for i in range(0, len(eligible), _BATCH_SIZE)
+    )
+    missing = set(candidates)
     rows = []
     for attempt in range(_MAX_ATTEMPTS):
         remaining = deadline - time.monotonic()
         if not pending or remaining <= 0:
             break
-        batch = pending.pop(0)
+        batch, index = pending.popleft()
+        requested = {candidates[key][index]: key for key in batch}
         output = probe.with_suffix(f".{attempt}.xml")
         declarations = "".join(
-            f'static_assert(sizeof(::{name}) > 0, "");\n' for name in batch
+            f'static_assert(sizeof(::{name}) > 0, "");\n' for name in requested
         )
         try:
             probe.write_bytes(source + b"\n" + declarations.encode("ascii"))
             result = run([*cmd[:-2], str(output), str(probe)], timeout=remaining)
-            if result.returncode:
-                if len(batch) > 1:
-                    mid = len(batch) // 2
-                    pending.extend((batch[:mid], batch[mid:]))
+            if result.returncode and len(batch) > 1:
+                mid = len(batch) // 2
+                pending.extend(((batch[:mid], index), (batch[mid:], index)))
                 continue
-            rows.extend(
-                _observations(
-                    parse_castxml_xml(output),
-                    {name: candidates[name] for name in batch},
+            if not result.returncode:
+                facts = _observations(parse_castxml_xml(output), requested)
+                rows.extend(facts)
+                missing.difference_update(
+                    row.attrib["template"] for row in facts if "template" in row.attrib
                 )
-            )
+            retry = [
+                key
+                for key in batch
+                if key in missing and index + 1 < len(candidates[key])
+            ]
+            if retry:
+                pending.append((retry, index + 1))
         except (OSError, subprocess.TimeoutExpired, ParseError) as exc:
             log.debug("CastXML template probe unavailable: %s", exc)
             break
+    if missing:
+        rows.append(Element("AbicheckTemplateProbeGap", count=str(len(missing))))
     return rows

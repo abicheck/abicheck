@@ -16,6 +16,8 @@ class DeclarationEdit:
     verdict: str
 
 
+_PREFIX = "".join(f"template<class T> struct S{i} {{T value;}};\n" for i in range(32))
+
 EDITS = {
     "immediate": DeclarationEdit(
         "constexpr int eval(int x) { return x; }",
@@ -97,6 +99,42 @@ EDITS = {
         "compile",
         "VAR_THREAD_LOCAL_CHANGED",
         "BREAKING",
+    ),
+    "nttp_aggregate": DeclarationEdit(
+        "template<int N> struct Pair {int a,b;};",
+        "template<int N> struct Pair {Pair()=default; int a,b;};",
+        "",
+        "int use(int n){return Pair<2>{n,2}.a;}",
+        "compile",
+        "TYPE_AGGREGATE_LOST",
+        "API_BREAK",
+    ),
+    "nttp_storage": DeclarationEdit(
+        "template<int N> inline int slot=N;",
+        "template<int N> inline thread_local int slot=N;",
+        "",
+        "constexpr int* p=&slot<2>; int use(int n){return n+*p;}",
+        "compile",
+        "VAR_THREAD_LOCAL_CHANGED",
+        "BREAKING",
+    ),
+    "constrained_aggregate": DeclarationEdit(
+        "template<class T> requires(sizeof(T)==1) struct Pair {T a,b;};",
+        "template<class T> requires(sizeof(T)==1) struct Pair {Pair()=default; T a,b;};",
+        "",
+        "int use(int n){return Pair<char>{char(n),2}.a;}",
+        "compile",
+        "TYPE_AGGREGATE_LOST",
+        "API_BREAK",
+    ),
+    "late_aggregate": DeclarationEdit(
+        _PREFIX + "template<class T> struct Pair {T a,b;};",
+        _PREFIX + "template<class T> struct Pair {Pair()=default; T a,b;};",
+        "",
+        "int use(int n){return Pair<int>{n,2}.a;}",
+        "compile",
+        "TYPE_AGGREGATE_LOST",
+        "API_BREAK",
     ),
     "aggregate": DeclarationEdit(
         "struct Pair { int a,b; }; int consume(Pair);",

@@ -178,13 +178,20 @@ CastXML can report aggregate initialization and thread-local storage for
 concrete specializations even when those properties are absent on the
 template itself. For example, adding a defaulted constructor to a C++20
 class template can invalidate `Pair<int>{1, 2}`. The header scan checks
-up to 32 namespace-level class and variable templates declared directly
-in the supplied headers. It substitutes `int` for each type parameter
-(up to eight) and uses at most seven additional CastXML runs to isolate
-failed instantiations. The report names the observed specialization.
-Other arguments, non-type parameters and failed instantiations remain
-unverified. The scan also reads public nested template defaults from
-the instantiated class when the Clang default table is unavailable.
+namespace-level class and variable templates declared directly in the
+supplied headers in batches of 32. It tries up to eight parameters per
+template, starting with `int` and the value `2`. When necessary it retries
+with `char`, `double` and `long` paired with `1`, `0` and `4`, respectively.
+Boolean arguments use `true` or `false`. A template template parameter
+can use a simple identifier as its default.
+
+The scan spends at most 32 additional CastXML runs within a 15-second
+probe budget. It splits rejected batches to recover unaffected templates.
+Unsupported arguments, failed probes and exhausted budgets leave a count
+of unobserved templates in the snapshot and lower analysis assurance to
+`partial`. A successful probe describes only the observed specialization.
+The scan also reads public nested template defaults from the instantiated
+class when the Clang default table is unavailable.
 
 ### Example-catalog status
 

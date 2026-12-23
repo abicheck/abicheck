@@ -561,7 +561,7 @@ def test_template_probe_keeps_public_facts_when_a_neighbor_rejects_int(
         calls.append(cmd[-1])
         return run_castxml(cmd, timeout=timeout)
 
-    for _ in range(2):
+    for scan in range(2):
         root = castxml_dump(
             [header],
             [],
@@ -579,4 +579,7 @@ def test_template_probe_keeps_public_facts_when_a_neighbor_rejects_int(
         defaults = parser.native_template_defaults()
         assert defaults and defaults["class api::Pair<int>::Member"] == ("long",)
         assert root.find("./Struct[@name='Pair<int>']") is None
-    assert sum(path.endswith("instances.hpp") for path in calls) == 3
+        assert root.find("./AbicheckTemplateProbeGap[@count='1']") is not None
+        if scan == 0:
+            cold_calls = len(calls)
+    assert len(calls) == cold_calls

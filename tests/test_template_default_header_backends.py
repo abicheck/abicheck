@@ -638,3 +638,38 @@ def test_class_template_arity_without_mangled_exports(
     assert any(
         c.kind.name == "MANDATORY_TEMPLATE_PARAM_ADDED" for c in result.changes
     ) == (not accepted)
+
+
+@pytest.mark.integration
+@_needs_toolchain
+@pytest.mark.parametrize("attempts, missing", [(0, 2), (32, 1)])
+def test_incomplete_specialization_probe_lowers_assurance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, attempts: int, missing: int
+) -> None:
+    from abicheck.extract.headers.castxml import template_instances
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(template_instances, "_MAX_ATTEMPTS", attempts)
+    so, header = _write(
+        tmp_path, "template<class T> struct Reject { typename T::missing x; };"
+    )
+    old, new = (
+        dump(
+            so,
+            [header],
+            version=v,
+            compiler="c++",
+            lang="c++",
+            header_backend="castxml",
+            gcc_options=_STD,
+        )
+        for v in ("1", "2")
+    )
+    for snap in (old, new):
+        reasons = (snap.dump_provenance or {}).get("extraction_limitations", [])
+        assert any(
+            f"could not instantiate {missing} template" in reason for reason in reasons
+        ), reasons
+    result = compare(old, new)
+    assert result.verdict.name == "NO_CHANGE"
+    assert result.analysis_assurance.status == "partial"
