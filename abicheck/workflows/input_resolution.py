@@ -75,6 +75,7 @@ from .snapshot_factory import (
 )
 from .static_archive_snapshot import StaticArchiveMode
 from .storage import is_project_package_archive
+from .unusable_input import reading_supplied_file
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -629,26 +630,15 @@ def _resolve_input_impl(
     fmt = sniff_text_format(path)
 
     if fmt == "json":
-        try:
-            # ADR-062 D18: decode every section inside this boundary, so a
-            # malformed deferred section is translated to SnapshotError here
-            # rather than escaping at its first read mid-comparison. A CLI
-            # comparison reads those sections anyway.
-            with eager_section_decode():
-                return load_snapshot(path)
-        # TypeError: a malformed nested field (e.g. a non-mapping/non-string
-        # ExtractionContract.profile_fields/scope_fields) is rejected rather
-        # than coerced at the storage boundary (storage AGENTS.md invariant
-        # 6, storage/snapshot_load_normalization.py) -- the caller here is
-        # exactly the "malformed package" side of the TypeError/ValueError
-        # split that convention documents, so it must be caught alongside
-        # ValueError, not left to escape as an unhandled crash (Codex
-        # review; matches bundle_facts.py's identical TypeError catch
-        # around its own snapshot_from_dict() call).
-        except (TypeError, ValueError, KeyError, UnicodeDecodeError, OSError) as exc:
-            raise SnapshotError(
-                f"Failed to load JSON snapshot '{path}': {exc}"
-            ) from exc
+        # ADR-062 D18: decode every section inside this boundary, so a
+        # malformed deferred section is refused here rather than escaping at
+        # its first read mid-comparison. A CLI comparison reads those sections
+        # anyway.
+        with (
+            reading_supplied_file(f"Failed to load JSON snapshot '{path}': "),
+            eager_section_decode(),
+        ):
+            return load_snapshot(path)
 
     # GNU ld linker script (e.g. the ``libfoo.so`` dev symlink is the text
     # ``INPUT(libfoo.so.1)``): follow it to the real shared library.

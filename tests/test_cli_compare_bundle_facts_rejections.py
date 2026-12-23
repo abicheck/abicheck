@@ -233,7 +233,7 @@ class TestCompareOldBundleFactsEarlyRejections:
             ["compare", str(facts_path), str(new_dir), "-o", "json=-"],
         )
 
-        assert result.exit_code == 1
+        assert result.exit_code == 64
         assert not isinstance(result.exception, TypeError)
         assert "build_mode" in result.output
 

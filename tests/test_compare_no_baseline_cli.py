@@ -443,7 +443,7 @@ def test_an_unreadable_candidate_is_a_clean_error_not_a_traceback(
     broken = tmp_path / "broken.so"
     broken.write_bytes(b"\x7fELF\x02\x01\x01\x00" + b"garbage" * 4)
     result = invoke_cli("compare", "--no-baseline", str(broken))
-    assert result.exit_code == 1, result.output
+    assert result.exit_code == 64, result.output
     assert "Traceback" not in result.output
     assert "Failed to dump" in result.output
 
