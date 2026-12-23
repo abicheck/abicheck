@@ -288,7 +288,18 @@ def run() -> int:
     if base and base != sha and ENV["INPUT_PR_DELTA"] == "true":
         try:
             with checkout(tmp / "base-tree", base) as tree:
-                before = capture(tree, tmp / "base", base, spec, config)
+                snapshots = capture(tree, tmp / "base", base, spec, config)
+            # Keep partial deltas when a sibling can still be compared.
+            if current and current.keys().isdisjoint(snapshots):
+                print(
+                    "::warning::No comparable PR base snapshots. Publishing the release comparison."
+                )
+                delta_context = {
+                    "ABICHECK_CTX_DELTA_OUTCOME": "base_dump_failed",
+                    "ABICHECK_CTX_DELTA_BASE_SHA": base,
+                }
+            else:
+                before = snapshots
         except (SelectionError, subprocess.CalledProcessError, OSError) as exc:
             print(
                 f"::warning::PR base unavailable ({exc}). Publishing the release comparison."

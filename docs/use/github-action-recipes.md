@@ -93,8 +93,10 @@ Match `expect-workflow` to the analysis file. Set `pr-delta: true` on
 the analysis Action to comment on changes since the exact PR base. This
 costs one extra build when the base differs from the release. The release
 comparison still determines CI status and appears under `release/` in the
-artifact. If the base build or delta aggregation fails, the comment falls back to the release
-comparison with an explanation. No stored baseline or cache setup is needed.
+artifact. If the base build fails, produces no snapshots matching the
+candidate, or the delta report cannot be assembled, the comment shows the
+release comparison and explains why. A partial delta still reports the
+libraries that could be compared. No stored baseline or cache setup is needed.
 
 ## Use GitHub Actions cache for baseline
 

@@ -190,8 +190,11 @@ def test_invalid_set_is_rejected_before_dump(fork: Path, alias: bool) -> None:
 @pytest.mark.skipif(
     sys.platform != "linux", reason="requires a native Linux ELF toolchain"
 )
-def test_delta_aggregation_failure_keeps_clean_release(
-    fork: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "outcome", ["rerun_failed", "base_dump_failed", "base_build_failed"]
+)
+def test_delta_failure_keeps_clean_release(
+    fork: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
 ) -> None:
     if not shutil.which("gcc") or not shutil.which("abicheck"):
         pytest.skip("needs gcc and installed abicheck")
@@ -203,10 +206,14 @@ def test_delta_aggregation_failure_keeps_clean_release(
     monkeypatch.setenv(
         "INPUT_SPEC", '[{"name":"core","artifact":"core.so","require_headers":false}]'
     )
-    monkeypatch.setenv(
-        "INPUT_BUILD",
-        "echo 'void same(void) {}' | gcc -x c -g -shared -fPIC - -o core.so",
-    )
+    build = "echo 'void same(void) {}' | gcc -x c -g -shared -fPIC - -o core.so"
+    if outcome != "rerun_failed":
+        # The exact base alone fails or builds without installing the library.
+        code = 0 if outcome == "base_dump_failed" else 1
+        build = (
+            f'if [ "$(git rev-parse HEAD)" = "{base}" ]; then exit {code}; fi\n{build}'
+        )
+    monkeypatch.setenv("INPUT_BUILD", build)
     # Simulate an operational failure confined to the second aggregate.
     real = subprocess.run
 
@@ -219,13 +226,15 @@ def test_delta_aggregation_failure_keeps_clean_release(
             raise OSError("delta output unavailable")
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(subprocess, "run", invoke)
+    if outcome == "rerun_failed":
+        monkeypatch.setattr(subprocess, "run", invoke)
     assert runpy.run_path(str(RUN))["run"]() == 0
     outputs = dict(
         line.split("=", 1) for line in (fork.parent / "output").read_text().splitlines()
     )
     reports = Path(outputs["reports"])
     aggregate = json.loads((reports / "aggregate.json").read_text())
-    assert aggregate["analysis_context"]["delta_outcome"] == "rerun_failed"
+    assert aggregate["analysis_context"]["delta_outcome"] == outcome
+    assert aggregate["analysis_context"]["delta_base_sha"] == base
     assert aggregate["gate"]["exit_code"] == 0
     assert (reports / "core.md").is_file()
