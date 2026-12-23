@@ -144,6 +144,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_pe_header_export_join.py",
                 "tests/test_dedup_exact_identity_key.py",
                 "tests/test_checkout_stable_hashing.py",
+                "tests/test_record_fingerprint_per_tu.py",
                 "tests/test_structured_bindings.py",
                 "tests/test_call_graph_extra.py",
             ),
@@ -638,6 +639,7 @@ _F2 = (
     "evidence.unreadable_one_sided_member",
 )
 _F3 = (
+    "identity.per_use_ast_state_hashed_as_definition",
     "classification.method_qualifier_replacement_identity",
     "classification.member_pointer_base_layout_impact_identity",
     "compare.glibcxx_dual_abi_flip_below_churn_threshold",

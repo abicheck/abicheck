@@ -17,6 +17,19 @@
 > tests called the accessors
 > ([dead-code-and-single-owner](../plans/dead-code-and-single-owner.md),
 > library-API pass). The "Unified protocol" section below is historical.
+>
+> **2026-12 amendment:** CTF is not illumos-only. GCC (`-gctf`) and GNU ld write
+> a different format under the same name into the same `.ctf` section: magic
+> `0xDFF2`, its own header and type records, and an archive wrapper with one
+> dictionary of shared types plus one per unit whose definitions conflict.
+> `abicheck/extract/ctf_gnu.py` reads it (format version 3, optionally
+> zlib-compressed, either byte order); `abicheck/ctf_metadata.py` keeps the
+> illumos reader and picks between them. The archive tells ODR conflicts apart,
+> so they are recorded as DWARF's are. When `debug.format` names `btf` or `ctf`
+> and the section is there but cannot be read, the run stops with an error, as
+> it does for unreadable DWARF; only a missing section is reported as missing.
+> GCC before 14 writes the dimensions of a multi-dimensional array in reverse,
+> which CTF alone cannot reveal, so compare CTF from the same GCC major.
 
 ---
 
@@ -240,7 +253,7 @@ These are out of scope for this ADR but become feasible once BTF parsing is in p
 
 ### Negative
 - BTF has limited value for userspace libraries (most have DWARF)
-- CTF is very niche (illumos only)
+- CTF is niche (illumos derivatives, and libraries built with `gcc -gctf`)
 - Need BTF/CTF test binaries for the test suite
 - BTF versioning (v1 base, v2 with ENUM64, future extensions) requires maintenance
 

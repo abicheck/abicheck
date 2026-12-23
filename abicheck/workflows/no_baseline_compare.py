@@ -101,6 +101,7 @@ if TYPE_CHECKING:
     from ..environment_matrix import EnvironmentMatrix
     from ..model import AbiSnapshot
     from ..model.change import Change
+    from ..model.ownership_rules import OwnershipRequest
     from ..policy.suppression.rules import SuppressionList
     from ..policy_file import PolicyFile
 
@@ -142,6 +143,7 @@ def resolve_no_baseline_candidate(
     include_labels: dict[Path, str] | None = None,
     compile: CompileContext | None = None,
     include_dependencies: bool = True,
+    ownership: OwnershipRequest | None = None,
     notify: Callable[[str], None] | None = None,
 ) -> AbiSnapshot:
     """Resolve the sole ``--no-baseline`` operand into an
@@ -183,7 +185,9 @@ def resolve_no_baseline_candidate(
     when given, is the caller's already-resolved one (the CLI's rule adds
     ``sources.method``); ``None`` infers it from *depth* and the inputs. The
     debug settings and *pdb* are the ``debug:`` block's, which two-sided
-    ``compare`` applies to each side it extracts.
+    ``compare`` applies to each side it extracts. *ownership* is the ``scope:``
+    block's rules (``scope.dependencies``, ``scope.private_*``), which decide
+    whose a header-declared symbol is; a stored candidate carries its own.
     """
     from ..service_compare_evidence import collect_mode_for, resolve_side_evidence
     from .artifact.execute import resolve_side_snapshot
@@ -203,6 +207,7 @@ def resolve_no_baseline_candidate(
         public_header_dirs=public_header_dirs or [],
         include_system_declarations=include_dependencies,
         compile=compile,
+        ownership=ownership,
     )
     # Built through the *shared* resolver rather than by hand: it is what
     # applies ``--depth binary``'s own clearing rules (headers and any dump
@@ -580,6 +585,9 @@ class NoBaselineAuditInputs:
     include_labels: dict[Path, str] | None = None
     include_dependencies: bool = False
     compile: CompileContext | None = None
+    #: The project's ``scope:`` ownership rules, applied to the candidate
+    #: exactly as two-sided ``compare`` applies them to a side.
+    ownership: OwnershipRequest | None = None
     #: Where resolution progress goes; the front end's own channel.
     notify: Callable[[str], None] | None = None
     suppression: SuppressionList | None = None
@@ -632,6 +640,7 @@ def audit_no_baseline_candidate(
         include_labels=inputs.include_labels,
         include_dependencies=inputs.include_dependencies,
         compile=inputs.compile,
+        ownership=inputs.ownership,
         notify=inputs.notify,
     )
     return run_no_baseline_compare(

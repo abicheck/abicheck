@@ -151,6 +151,18 @@ struct Q<int> {
 };
 }  // namespace spec
 
+// A record clang completes on use: widget.cpp defines its destructor and
+// instantiates its member template, so its AST there carries a computed noexcept
+// and a nested instantiation that a TU only including this header does not have.
+// Neither producer may let those into type_hash.
+namespace lazy {
+struct Handle {
+  ~Handle();
+  template <class T> T get(T v) const { return v; }
+  int id;
+};
+}  // namespace lazy
+
 // A `#line` directive (as generated/amalgamated public headers emit) remaps the
 // PRESUMED filename; classification must use the PHYSICAL file
 // (UseLineDirectives=false) like the backend, or this decl — and everything

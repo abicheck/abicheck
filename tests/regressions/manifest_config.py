@@ -103,10 +103,18 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
             # report; the release route refuses the key).
             "tests/test_family_f2_route_parity.py",
             "tests/test_compare_settings_cli_translation.py",
+            # The one-build audit: `scope.*` ownership keys applied by `dump`
+            # and two-sided `compare`, dropped by `compare --no-baseline`.
+            "tests/test_no_baseline_ownership.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={
-            "key": ("consumers.required_symbols",),
+            "key": (
+                "consumers.required_symbols",
+                "scope.dependencies",
+                "scope.private_headers",
+                "scope.public_header_dirs",
+            ),
             "refusal": (
                 "missing-file",
                 "directory",
@@ -370,6 +378,9 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
             # key). Oracle: the policy as documented, over every
             # declarable policy x missing member through a real compare.
             "tests/test_bundle_scope_policy.py",
+            # `build.system` reached an adapter parameter nothing read.
+            # Oracle: the program the query runs.
+            "tests/test_build_system_choice.py",
         ),
         known_gaps=(
             KnownGap(

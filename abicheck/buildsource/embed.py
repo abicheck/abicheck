@@ -220,18 +220,24 @@ def embed_build_source(
         # actionable hint (unless a build.query diagnostic already explains it).
         _ev = inline_pack.build_evidence if inline_pack is not None else None
         _has_l3 = _ev is not None and bool(_ev.compile_units)
-        _has_query_note = inline_pack is not None and any(
-            # Both the trusted `build.query` and the zero-config inferred query
-            # ("build_query_auto") record a diagnostic that already explains the
-            # missing L3 — don't also emit the generic "run cmake …" hint, which
-            # would contradict an inferred query abicheck just attempted.
-            e.name in ("build_query", "build_query_auto")
-            for e in inline_pack.manifest.extractors
-        )
+        # Both the trusted `build.query` and the zero-config inferred query
+        # ("build_query_auto") record why they produced no L3 — repeat that
+        # reason rather than the generic "run cmake …" hint, which would
+        # contradict a query abicheck just attempted.
+        _query_notes = [
+            e
+            for e in (
+                inline_pack.manifest.extractors if inline_pack is not None else ()
+            )
+            if e.name in ("build_query", "build_query_auto")
+        ]
+        if not _has_l3 and bi_pack is None and on_warning is not None:
+            for e in _query_notes:
+                on_warning(f"warning: no build evidence collected: {e.detail}")
         if (
             not _has_l3
             and bi_pack is None
-            and not _has_query_note
+            and not _query_notes
             and on_warning is not None
         ):
             _tree = raw_sources if raw_sources is not None else raw_build_info
