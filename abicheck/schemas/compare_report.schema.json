@@ -4837,7 +4837,7 @@
         },
         "gate_contribution": {
           "type": "integer",
-          "description": "ADR-049 D1 (schema 2.27): what this finding contributed to the process exit code, under whichever gate scheme the run resolved (severity-aware category exit code when its category is configured `error`, else the legacy verdict-to-exit mapping). 0 for a NOT_EVALUATED finding, and 0 for every audit-ledger entry (out-of-surface, suppressed, reconciled, redundant), none of which reach a gate. Orthogonal to contract_coverage_exit_contribution, which is a run-level axis rather than a per-finding one. Present only alongside contract_relevance.",
+          "description": "ADR-049 D1 (schema 2.27): what this finding contributed to the process exit code, under whichever gate scheme the run resolved (severity-aware category exit code when its category is configured `error`, else the legacy verdict-to-exit mapping). 0 for a NOT_EVALUATED finding, and 0 for every audit-ledger entry (out-of-surface, suppressed, reconciled, redundant), none of which reach a gate. 0 also for a break the run accepted (ADR-067 `acknowledgments.breaks: accept`), which the exit fold leaves out. Orthogonal to contract_coverage_exit_contribution, which is a run-level axis rather than a per-finding one. Present only alongside contract_relevance.",
           "minimum": 0
         },
         "contract_evidence_refs": {

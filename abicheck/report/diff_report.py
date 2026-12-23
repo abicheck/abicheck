@@ -49,6 +49,7 @@ if TYPE_CHECKING:
     from ..policy.severity import SeverityConfig
     from .envelope import ReportEnvelope
 from ..checker import Change, DiffResult
+from ..policy.acknowledgment_breaks import is_accepted_break
 from ..root_cause_evidence import (
     root_cause_group_evidence,
     scoped_only_evidence_lookup,
@@ -316,6 +317,7 @@ def _to_json_root_cause(
             impact_group_id=_ig_lookup.get(finding_id(c)),
             evidence_tiers=result.evidence_tiers,
             severity_config=severity_config,
+            accepted_break=is_accepted_break(c, result),
         )
         for c in changes
     }

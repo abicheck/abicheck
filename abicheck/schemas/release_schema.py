@@ -347,4 +347,9 @@ __all__ = ["RELEASE_SCHEMA_VERSION"]
 #:       ``kind: contract`` pack, or the built-in default), the same mapping a
 #:       compare report's ``contract_context.evaluation_context.
 #:       field_provenance`` carries. Additive.
-RELEASE_SCHEMA_VERSION = "3.5"
+#: - ``3.6`` adds the optional ``compatibility_exit_contribution`` to a
+#:       ``libraries[]`` entry whose comparison accepted a break
+#:       (``acknowledgments.breaks: accept``): the exit code the member's
+#:       remaining findings contribute, where its ``verdict`` still counts the
+#:       accepted break. Absent for every other member. Additive.
+RELEASE_SCHEMA_VERSION = "3.6"

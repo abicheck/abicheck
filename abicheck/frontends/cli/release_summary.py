@@ -399,12 +399,18 @@ def _finalize_release_output(
     # consumer, or `action/run.sh`'s stderr fallback, must still learn why
     # a run was (or, under `warn`, was not) floored, and that a zero-pair
     # run is never a clean pass. JSON carries the full `comparison_scope`.
+    release_global_verdict = fold_release_outcome(
+        (), release_global_verdicts(bundle_result, matrix_result)
+    ).global_verdict
     if scope_terms is not None and scope_terms.record is not None and fmt != "json":
         scope_notice = incomplete_scope_diagnostic(
             scope_terms.record,
             scope_terms.policy,
             base_exit=release_compatibility_base_exit(
-                worst_verdict, severity_exit_code
+                worst_verdict,
+                severity_exit_code,
+                library_results,
+                release_global_verdict,
             ),
         )
         if scope_notice is not None:
@@ -478,9 +484,7 @@ def _finalize_release_output(
         # The evidence-contract axis and its stderr notice are both derived
         # from these, by the one resolver the persisted `exit` block reads.
         library_results=library_results,
-        release_global_verdict=fold_release_outcome(
-            (), release_global_verdicts(bundle_result, matrix_result)
-        ).global_verdict,
+        release_global_verdict=release_global_verdict,
         incomplete_scope_exit_contribution=(
             scope_terms.decision.incomplete_scope_exit_contribution
             if scope_terms
