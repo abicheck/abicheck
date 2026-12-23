@@ -25,6 +25,54 @@ see [Build Info & Sources](../learn/build-source-data.md).
 > [S8/S9: Source Facts From the Build Itself](../integration/scenarios/build-integrated-facts.md)
 > and [Which Scenario Am I?](../integration/index.md).
 
+## Pointing at a build directory
+
+`--build-info old=<dir>` and `--build-info new=<dir>` read `compile_commands.json`
+from a build directory. The same directory can say more. abicheck reads the
+following when it is there and never runs a build step:
+
+| In the build directory | What it adds |
+|---|---|
+| A CMake File API reply (`.cmake/api/v1/reply/`) | The target that owns each compile command, the public headers of each target, generated files, and the CMake version and generator |
+| A Ninja dependency log (`.ninja_deps`, after a build with Ninja 1.11 or later) | Objects that read a generated file they do not depend on (`ninja -t missingdeps`) |
+
+CMake writes the reply only when asked before it configures:
+
+```bash
+mkdir -p build/.cmake/api/v1/query
+touch build/.cmake/api/v1/query/codemodel-v2
+cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+```
+
+When you give only `--sources` and abicheck configures the CMake project itself,
+it asks for the reply too.
+
+CMake names a header public only when it is in a `PUBLIC` or `INTERFACE` header
+file set (`target_sources(... FILE_SET HEADERS ...)`, CMake 3.23 or later).
+
+These findings use this data:
+
+| Finding | Reported when |
+|---|---|
+| `include_graph_public_header_drift` | A public header started or stopped being included by the compiled sources |
+| `generated_header_reaches_public_api` | A file the build generates became a public header |
+| `build_option_reaches_public_symbol` | A new ABI-relevant option applies to sources of the target that exports the symbols |
+| `target_dependency_added` | A target links another target it did not link before |
+| `generated_file_dependency_unstable` | An object newly reads a generated file without depending on it |
+| `build_context_changed` | The optimization level, a code generation option with no ABI effect, or the CMake version or generator changed. Compatible |
+
+A finding that depends on something being absent from the old build needs a
+reply on both sides. With a reply only on the new side, it is not reported.
+
+Warnings, debug information, include paths and plain `-D` macros are not
+reported as build context changes. A macro that changes a public declaration
+shows in the declaration itself.
+
+`header_parse_context_drift` means abicheck parsed the headers without the
+build's ABI-relevant flags. A compile database always supplies flags. A Bazel
+action graph supplies them only when a compiled source includes one of the
+headers directly.
+
 ## Producing a pack — the Clang plugin (zero extra parse)
 
 The **Clang plugin** (`contrib/abicheck-clang-plugin/`) emits the *same*

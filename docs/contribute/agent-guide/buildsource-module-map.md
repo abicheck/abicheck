@@ -99,6 +99,9 @@ caller — both were deleted (not renamed) when `scan` itself was deleted
 | `evidence_policy.py` | ADR-033 D7/D9 pure helpers split from `cli_buildsource.py`: `apply_evidence_policy()` (category verdict modulation via `Change.effective_verdict`), `require_evidence_findings()` (`EVIDENCE_REQUIRED_MISSING` gate), `evidence_coverage_metrics()`/`echo_evidence_metrics()` (D9 metrics) | 033 D7/D9 |
 | `adapters/compile_db.py` | `compile_commands.json` → `CompileUnit`s (reuses `build_context.py`) | 029 D3 |
 | `adapters/cmake_file_api.py` | CMake File API reply → targets/toolchains/fileSets | 029 D4 |
+| `cmake_build_dir.py` | Folds a build directory's File API reply (targets, public and generated headers, compile unit owners) and `ninja -t missingdeps` into the L3 evidence read from its compile database; asks for the reply before the inferred CMake configure | 029 D4/D5 |
+| `codegen_options.py` | Options that change generated code and not the ABI, derived from recorded commands for `build_context_changed` | 029 D9 |
+| `graph_public_headers.py` | Public headers of an L5 graph compared by path inside the project, not by checkout | 031 D6 |
 | `adapters/ninja.py` | Ninja `-t compdb`/`graph` (live or pre-captured) | 029 D5 |
 | `adapters/bazel.py` | Bazel `cquery`/`aquery` jsonproto → targets/compile+link units (live or pre-captured). `bazel_deps_expression()` (P0.2) builds the `deps(...)` query-language scope — `//...` (workspace-wide) when no root targets given, else the bare target or a `set(...)` union of several — shared by this adapter's own live-query path (`BazelAdapter(targets=...)`) and `build_query.py`'s zero-config inferred-query path so the two can't independently drift. `BazelAdapter.collect()` stamps `BuildEvidence.target_scope` (requested vs. resolved roots + transitive count) whenever `targets`/`target` is given | 029 D6 |
 | `adapters/make.py` | Make `-n`/`--trace` dry-run transcript → reduced-confidence compile units | 029 D7 |

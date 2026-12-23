@@ -186,11 +186,14 @@ def _surface(families: dict[str, str] | None):
 def test_build_source_graph_stamps_every_producer(
     families: dict[str, str] | None, expect: str
 ) -> None:
-    from abicheck.buildsource.build_evidence import BuildEvidence
+    from abicheck.buildsource.build_evidence import BuildEvidence, Target
     from abicheck.buildsource.source_graph_build import build_source_graph
 
+    # Build data that names no target is no evidence that there is none.
     bare = build_source_graph(BuildEvidence())
-    assert bare.extractor_passes.get("build_targets") is True
+    assert bare.extractor_passes.get("build_targets") is False
+    named = build_source_graph(BuildEvidence(targets=[Target(id="target://a")]))
+    assert named.extractor_passes.get("build_targets") is True
     assert "source_abi" not in bare.extractor_passes  # no L4 surface: not run
     assert "build_options" not in bare.extractor_passes
 

@@ -41,10 +41,7 @@ the artifact tiers (L0/L1/L2) stay authoritative.
 
 The ``.abicheck.yml`` config *schema* itself (``BuildConfig``,
 ``load_build_config``, ``discover_build_config``) now lives in
-:mod:`abicheck.buildsource.build_config` — split out (G38 Phase 15 file-split
-prerequisite) because that schema has no dependency on the collection
-pipeline below, and this file was within a couple of lines of the
-AI-readiness 2000-line hard cap. Re-exported here for back-compat.
+:mod:`abicheck.buildsource.build_config`. Re-exported here for back-compat.
 """
 
 from __future__ import annotations
@@ -69,6 +66,7 @@ from .build_config import (
     load_build_config as load_build_config,
 )
 from .build_evidence import BuildEvidence, comdat_scan_requested, l3_coverage_fields
+from .cmake_build_dir import enrich_from_build_dirs
 from .l5_ast_pass import plan_shared_l5_run
 from .model import (
     CoverageStatus,
@@ -229,6 +227,7 @@ def collect_inline_pack(
             )
         if compile_db is not None:
             _run_compile_db(compile_db, cfg.system, merged, extractors, build_cache_dir)
+            enrich_from_build_dirs(merged, compile_db, build_info, extractors)
 
         # Opt-in; needs the *merged* compile-unit set (BuildEvidence.scan_comdat).
         if comdat_scan_requested():

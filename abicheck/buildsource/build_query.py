@@ -63,6 +63,7 @@ from pathlib import Path
 
 from .. import deadline
 from .build_evidence import BuildEvidence, TargetScope
+from .cmake_build_dir import enrich_from_build_dirs, request_file_api
 from .model import ExtractorRecord
 
 #: Out-of-source build dir name. abicheck no longer writes a configure tree into
@@ -500,9 +501,7 @@ def _claim_cmake_build_dir(
 
     cmake configures into an OUT-OF-TREE build dir: never mutate the --sources
     checkout (it may be read-only / shared) and keep generated output away from
-    every tree walker, so no walker needs to prune an in-tree build dir
-    (maintainer decision). cmake writes absolute source/-I paths into
-    compile_commands.json, so an out-of-tree build dir resolves fine.
+    every tree walker. cmake writes absolute source/-I paths, so it resolves fine.
 
     The path is DETERMINISTIC per resolved source tree (not a random mkdtemp):
     cmake records the build dir in each compile unit's `directory` and in
@@ -849,6 +848,7 @@ def run_inferred_build_query(
         if claimed is None:
             return None
         build_dir, release = claimed
+        request_file_api(build_dir)
     try:
         cmd = inferred_query_command(
             system,
@@ -949,10 +949,10 @@ def _ingest_query_output(
             return None
         from .adapters.compile_db import CompileDbAdapter
 
-        # cmake writes absolute source/-I paths, so the out-of-tree build dir is
-        # fine; ingest here (the build dir is removed by the caller's finally).
+        # Ingest here: the build dir is removed by the caller's finally.
         ev = CompileDbAdapter(db, build_system="cmake").collect()
         merged.merge(ev)
+        enrich_from_build_dirs(merged, db, None, extractors)
         extractors.append(
             ExtractorRecord(
                 name="build_query_auto",

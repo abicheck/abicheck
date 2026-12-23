@@ -58,6 +58,7 @@ from ..storage.tu_parse_store import (
     digest_file,
 )
 from .build_evidence import BuildEvidence, CompileUnit, Target
+from .cmake_build_dir import library_target
 from .l5_ast_run import L5AstRun
 from .source_abi import SOURCE_ABI_VERSION, SourceAbiSurface, SourceAbiTu
 from .source_extractors.base import SourceAbiExtractor, SourceExtractionError
@@ -792,14 +793,11 @@ def run_source_replay(
     ``(surface, diagnostics)``. Per-TU extractor failures are recorded as
     diagnostics — partial L4 coverage (ADR-028 D7) — and never abort the run.
 
-    An empty selection (e.g. ``scope='off'`` or a ``changed`` scope with no
-    matching paths) yields an empty surface and no diagnostics.
+    An empty selection yields an empty surface and no diagnostics.
 
-    With *l5_run* (a :func:`~.l5_ast_pass.plan_l5_run` scope) and an extractor
-    that reads a shared AST dump (:func:`~.source_replay_shared.shares_ast_dump`), the L5 AST passes
-    run in this same pass: a TU that both tiers read is dumped once, and
-    ``l5_run.outcomes`` is filled from it. Without that, the caller runs the L5
-    passes itself.
+    With *l5_run* and an extractor that reads a shared AST dump
+    (:func:`~.source_replay_shared.shares_ast_dump`), the L5 AST passes run here
+    too and fill ``l5_run.outcomes``; otherwise the caller runs them.
     """
     roots = (
         list(public_header_roots)
@@ -855,7 +853,9 @@ def run_source_replay(
     )
 
     link_started = time.monotonic()
-    surface = link_source_abi(tus, exported_symbols=exported_symbols)
+    surface = link_source_abi(
+        tus, exported_symbols=exported_symbols, target_id=library_target(build, tus)
+    )
     link_elapsed = time.monotonic() - link_started
     _record_replay_coverage(
         surface,

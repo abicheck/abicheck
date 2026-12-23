@@ -22,8 +22,10 @@ reading: no build, no execution (ADR-028 D6).
 
 The reply directory is produced when a *query* file exists before configure
 (e.g. ``<build>/.cmake/api/v1/query/codemodel-v2``). Adapters do not write
-queries or run CMake by default; if the reply is absent, ``collect`` returns
-empty evidence with a diagnostic.
+queries or run CMake; if the reply is absent, ``collect`` returns empty
+evidence with a diagnostic. Paths are reported as CMake wrote them (relative to
+``source_root``, or to ``build_root`` for outputs). ``cmake_build_dir`` joins
+them with the compile database of the same directory.
 """
 
 from __future__ import annotations
@@ -151,6 +153,10 @@ class CMakeFileApiAdapter:
         obj = self._ref(ref.get("jsonFile", "")) if ref else None
         if obj is None:
             return
+        roots = obj.get("paths", {})
+        ev.source_root = self.redaction.path(str(roots.get("source", "")))
+        ev.build_root = self.redaction.path(str(roots.get("build", "")))
+        generated: set[str] = set()
         seen: set[str] = set()
         for config in obj.get("configurations", []):
             for target_ref in config.get("targets", []):
@@ -158,9 +164,15 @@ class CMakeFileApiAdapter:
                 if detail is None:
                     continue
                 target = self._target_from_detail(detail)
+                generated.update(
+                    self.redaction.path(str(src.get("path", "")))
+                    for src in detail.get("sources", [])
+                    if src.get("isGenerated") and not _is_rule_stamp(src)
+                )
                 if target.id not in seen:
                     ev.targets.append(target)
                     seen.add(target.id)
+        ev.generated_files = sorted(generated - {""})
 
     def _target_from_detail(self, detail: dict[str, Any]) -> Target:
         name = str(detail.get("name", ""))
@@ -202,7 +214,7 @@ class CMakeFileApiAdapter:
         sources: list[str] = []
         for src in detail.get("sources", []):
             path = self.redaction.path(str(src.get("path", "")))
-            if not path:
+            if not path or _is_rule_stamp(src):
                 continue
             fs_index = src.get("fileSetIndex")
             if isinstance(fs_index, int) and 0 <= fs_index < len(file_sets):
@@ -216,6 +228,11 @@ class CMakeFileApiAdapter:
             else:
                 sources.append(path)
         return public, private, sources
+
+
+def _is_rule_stamp(src: dict[str, Any]) -> bool:
+    """CMake lists a custom command as a generated ``<output>.rule`` source."""
+    return bool(src.get("isGenerated")) and str(src.get("path", "")).endswith(".rule")
 
 
 def _visibility_for(public_headers: list[str], private_headers: list[str]) -> str:
