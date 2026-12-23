@@ -38,10 +38,10 @@ import logging
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
-from xml.etree.ElementTree import Element, tostring
+from xml.etree.ElementTree import Element
 
 from ...._compiler_options import split_gcc_options
 from ....dumper_ast_config_cpp20 import _detect_cpp20_headers
@@ -73,7 +73,6 @@ from ..ast_config import (
 )
 from ..backend_protocol import HeaderParseRequest
 from ..clang.abi_target import compile_binary_abi_tokens, exported_cxx_abi
-from ..preprocessor_branches import hidden_declarations_for_headers
 from ..toolchain import (
     _allow_unsupported_castxml_enabled,
     _resolve_force_cpp,
@@ -87,12 +86,13 @@ from .abi_fundamental import (
     probe_sysv_long_double_encoding,
     probe_target_triple,
 )
-from .calling_convention import calling_conventions_in
 from .clang_semantics_join import join_clang_semantics
 from .dumper import _CastxmlParser
-from .hidden_declarations import attach_hidden_declarations
 from .policy import evaluate_castxml_version
-from .preprocessed_text import attach_preprocessed_text, resolve_preprocessed_text
+from .preprocessor_evidence import (
+    CastxmlRunner,
+    record_calling_convention_macros as _record_calling_convention_macros,
+)
 from .probe import (
     _castxml_cpp_retry_allowed,
     _validate_castxml_output,
@@ -114,10 +114,6 @@ from .vector_join import castxml_c_abi_metadata, join_vector_spellings
 
 # The orchestrator's logger name, kept from before the move.
 log = logging.getLogger("abicheck.dumper")
-
-#: Runs one castxml command (``cmd``, ``timeout``) and returns the completed
-#: process with captured text output.
-CastxmlRunner = Callable[..., subprocess.CompletedProcess[str]]
 
 
 class CastxmlRunError(SnapshotError):
@@ -209,10 +205,13 @@ def _read_castxml_cache(store: TuParseStore, key: str) -> Element | None:
 
 
 def _joined_ast_key(
-    raw_key: str, force_cpp: bool, clang_tokens: tuple[str, ...]
+    raw_key: str,
+    force_cpp: bool,
+    clang_tokens: tuple[str, ...],
+    inline_scope: tuple[tuple[str, ...], tuple[str, ...]],
 ) -> str:
     """Key for a CastXML AST with Clang evidence (ADR-097 D2)."""
-    inputs = ("castxml-clang-joins-v5", raw_key, force_cpp, clang_tokens)
+    inputs = ("castxml-clang-joins-v6", raw_key, force_cpp, clang_tokens, inline_scope)
     return hashlib.sha256(repr(inputs).encode()).hexdigest()
 
 
@@ -234,6 +233,7 @@ def castxml_dump(
     _selected_meta_out: list[tuple[str, bool]] | None = None,
     _surface_key_out: list[tuple[str, CxxAbiTarget]] | None = None,
     exported_symbols: frozenset[str] = frozenset(),
+    inline_scope: tuple[tuple[str, ...], tuple[str, ...]] = ((), ()),
     _coordinated: bool = False,
     _template_capability: bool | None = None,
     _expected_acquisition_key: str | None = None,
@@ -341,13 +341,13 @@ def castxml_dump(
         else None
     )
     target = CxxAbiTarget(abi) if abi else CxxAbiTarget.NONE
-    joined_key = _joined_ast_key(key, force_cpp, clang_tokens)
+    joined_key = _joined_ast_key(key, force_cpp, clang_tokens, inline_scope)
 
     def _with_clang_facts(root: Element, parsed_cpp: bool) -> Element:
         mark_source_contracts(root, source_options)
         if parsed_cpp and native_template_evidence:
             root.set(NATIVE_TEMPLATE_EVIDENCE, "1")
-        sidecar_key = _joined_ast_key(key, parsed_cpp, clang_tokens)
+        sidecar_key = _joined_ast_key(key, parsed_cpp, clang_tokens, inline_scope)
         clang_inputs: dict[str, Any] = {
             "headers": headers,
             "extra_includes": extra_includes,
@@ -365,7 +365,10 @@ def castxml_dump(
         joined = join_vector_spellings(root, sidecar_key, **clang_inputs)
         joined = join_variable_templates(joined, sidecar_key, **clang_inputs)
         return join_clang_semantics(
-            attach_native_variable_templates(joined), sidecar_key, **clang_inputs
+            attach_native_variable_templates(joined),
+            sidecar_key,
+            inline_scope=inline_scope,
+            **clang_inputs,
         )
 
     if (
@@ -395,6 +398,7 @@ def castxml_dump(
                 _selected_meta_out=produced_meta,
                 _surface_key_out=produced_key,
                 exported_symbols=exported_symbols,
+                inline_scope=inline_scope,
                 _coordinated=True,
                 _template_capability=_template_capability,
                 _expected_acquisition_key=joined_key,
@@ -552,7 +556,10 @@ def castxml_dump(
             _selected_meta_out.append((resolved_compiler, final_force_cpp))
         if _surface_key_out is not None:
             _surface_key_out.append(
-                (_joined_ast_key(key, final_force_cpp, clang_tokens), target)
+                (
+                    _joined_ast_key(key, final_force_cpp, clang_tokens, inline_scope),
+                    target,
+                )
             )
         return _with_clang_facts(root, final_force_cpp)
     finally:
@@ -641,43 +648,6 @@ def _run_castxml_attempt(
         shutil.rmtree(aggregate.parent, ignore_errors=True)
 
 
-def _record_calling_convention_macros(
-    root: Element,
-    cmd: list[str],
-    out_xml: Path,
-    work_dir: Path,
-    run: CastxmlRunner,
-    headers: Sequence[Path] = (),
-) -> None:
-    present: dict[str, set[int]] = {}
-    defined: set[str] = set()
-    table = resolve_preprocessed_text(
-        cmd,
-        root,
-        work_dir,
-        run,
-        lambda t: bool(calling_conventions_in(t)),
-        present,
-        defined,
-        headers[0] if len(headers) == 1 else None,
-    )
-    if table is None:
-        return
-    extra = Element("_")
-    attach_preprocessed_text(extra, table)
-    attach_preprocessed_text(root, table)
-    hidden = hidden_declarations_for_headers(headers, present, defined)
-    if hidden is not None:
-        attach_hidden_declarations(extra, hidden)
-        attach_hidden_declarations(root, hidden)
-    data = out_xml.read_bytes()
-    close_at = data.rfind(b"</")
-    if close_at == -1:
-        return
-    payload = b"".join(tostring(el) for el in extra)
-    out_xml.write_bytes(data[:close_at] + payload + data[close_at:])
-
-
 class CastxmlBackend:
     """The ``castxml`` :class:`~abicheck.extract.headers.backend_protocol.HeaderAstBackend`.
 
@@ -709,7 +679,13 @@ class CastxmlBackend:
         surface_keys: list[tuple[str, CxxAbiTarget]] = []
 
         _dump = functools.partial(
-            castxml_dump, run=self.runner, check_deadline=self.check_deadline
+            castxml_dump,
+            run=self.runner,
+            check_deadline=self.check_deadline,
+            inline_scope=(
+                tuple(map(str, r.public_header_paths or ())),
+                tuple(map(str, r.public_dir_paths or ())),
+            ),
         )
 
         try:

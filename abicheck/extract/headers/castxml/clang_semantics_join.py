@@ -61,9 +61,11 @@ from ....errors import SnapshotError
 from ....model.callback_noexcept import CallableQualifier
 from ....model.execution_cache import memoized
 from ....model.file_revision import content_witness
+from ....model.inline_reach import InlineReach
 from ....model.language_standard import language_standard_year, last_language_standard
 from ....storage.ast_cache_location import ast_cache_store
 from ... import cache_dep_manifest
+from ...declaration_provenance import build_public_set
 from ...dependency_header_roots import dependency_header_predicate
 from ..clang.aggregate_designators import designator_orders
 from ..clang.ast_inner import ast_inner
@@ -78,6 +80,7 @@ from ..clang.deleted_comparisons import (
 )
 from ..clang.friend_template_grants import record_friend_template_grants
 from ..clang.functions import _function_qualifiers
+from ..clang.inline_reach_scope import scoped_inline_reach
 from ..clang.instantiated_bases import WITNESSED_BASE_MEMBERS
 from ..clang.lambda_aliases import (
     LambdaAliasRows,
@@ -118,7 +121,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v107"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v109"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -380,6 +383,7 @@ def _with_semantics(
     witnessed_base_members: dict[str, tuple[str, ...]] | None = None,
     friend_template_grants: dict[str, tuple[str, ...]] | None = None,
     conditional_explicit: list[tuple[str, str, str]] | None = None,
+    inline_reach: InlineReach | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -407,6 +411,9 @@ def _with_semantics(
                 "deduced_returns": deduced_returns,
                 **(alias_evidence or {}),
                 "callback_noexcept": callback_noexcept,
+                "inline_reach": inline_reach.to_json()
+                if inline_reach is not None
+                else None,
             },
             sort_keys=True,
         ),
@@ -466,6 +473,7 @@ def join_clang_semantics(
     lang: str | None,
     extra_hash_dirs: tuple[Path, ...],
     resolved_lang_mode: str | None = None,
+    inline_scope: tuple[tuple[str, ...], tuple[str, ...]] = ((), ()),
 ) -> Element:
     """Attach Clang's declaration facts. In C++20 and later an observed empty
     concept table can establish that an old concept left the public headers.
@@ -523,6 +531,19 @@ def join_clang_semantics(
             for el in root
         )
     )
+    wants_inline_reach = (
+        cxx
+        and any(inline_scope)
+        and (
+            wants_cpp_semantics
+            or any(
+                el.get("inline") == "1"
+                and el.get("artificial") != "1"
+                and el.get("file") in local_ids
+                for el in root
+            )
+        )
+    )
     wants_traits = cxx and has_record_argument(
         root, is_dependency=dependency_header_predicate(headers)
     )
@@ -536,6 +557,7 @@ def join_clang_semantics(
         and not wants_cpp_semantics
         and not wants_alignment
         and not wants_traits
+        and not wants_inline_reach
         and not wants_callbacks
         and not wants_constexpr
         and not deduced_targets
@@ -590,6 +612,7 @@ def join_clang_semantics(
             base_members,
             grants,
             conditional_explicit,
+            inline_reach,
         ) = cached
         return _with_semantics(
             root,
@@ -614,6 +637,7 @@ def join_clang_semantics(
             base_members,
             grants,
             conditional_explicit,
+            inline_reach,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -693,6 +717,14 @@ def join_clang_semantics(
         if wants_callbacks
         else {}
     )
+    public_headers, public_dirs, have_scope = build_public_set(
+        list(inline_scope[0]), list(inline_scope[1])
+    )
+    inline_reach = (
+        scoped_inline_reach(clang_root, public_headers, public_dirs)
+        if cxx and have_scope
+        else None
+    )
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(
@@ -718,6 +750,9 @@ def join_clang_semantics(
                 "deduced_returns": deduced_returns,
                 **alias_evidence,
                 "callback_noexcept": callback_noexcept,
+                "inline_reach": inline_reach.to_json()
+                if inline_reach is not None
+                else None,
             },
             (),
         )
@@ -744,4 +779,5 @@ def join_clang_semantics(
         base_members,
         grants,
         conditional_explicit,
+        inline_reach,
     )

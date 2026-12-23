@@ -27,18 +27,22 @@ from abiforge.model.config import Config
 from abiforge.model.finding import EntityClaim, EntityRef
 from abiforge.model.opkit import EditOp, Roles, _set
 from abiforge.model.seeds import RoleText
+from abiforge.model.template_seed import helper_role
 
 __all__ = ["TEMPLATE_OPERATORS"]
 
 _GATE = "tm.gate"
 _IN = "IN_CONTRACT"
 _FUNC_GONE = frozenset({"FUNC_REMOVED", "FUNC_REMOVED_ELF_ONLY"})
+_HELPER_RETYPED = _FUNC_GONE | {"FUNC_PARAMS_CHANGED"}
 # A vtable export is an object on ELF but untyped in a Mach-O export trie,
 # where its removal reads as a function's.
 _ARTIFACT_GONE = _FUNC_GONE | {"VAR_REMOVED", "VAR_REMOVED_ELF_ONLY"}
 _BOX_F = "_ZN3BoxI1WE1fEv"
 _BOX_VTABLE = "_ZTV3BoxI1WE"
 _HBOX_F = "_ZN3BoxIN6detail1HEE1fEv"
+_REACHED_VALUE = "_ZN6detail10ReachProbeIiE5valueEii"
+_UNREACHED_VALUE = "_ZN6detail11UnusedProbeIiE5valueEii"
 
 
 def _headers_only(config: Config) -> str | None:
@@ -72,6 +76,14 @@ def _member_retyped(r: Roles) -> dict[str, RoleText]:
     )
 
 
+def _reached_retyped(r: Roles) -> dict[str, RoleText]:
+    return _set(r, "tm.reached", *helper_role("ReachProbe", "long"))
+
+
+def _unreached_retyped(r: Roles) -> dict[str, RoleText]:
+    return _set(r, "tm.unreached", *helper_role("UnusedProbe", "long"))
+
+
 def _in_contract(symbol: str, kinds: frozenset[str], why: str) -> EntityClaim:
     return EntityClaim(
         EntityRef(symbol, symbol=symbol),
@@ -84,6 +96,44 @@ def _in_contract(symbol: str, kinds: frozenset[str], why: str) -> EntityClaim:
 
 
 TEMPLATE_OPERATORS: tuple[EditOp, ...] = (
+    EditOp(
+        "inline_template_helper_retyped",
+        ("tm.reached", _GATE),
+        _reached_retyped,
+        "a public template's inline body reaches an internal member through its dependent type alias",
+        any_of=(_HELPER_RETYPED,),
+        verdict_min="BREAKING",
+        contract="public",
+        precondition=_headers_only,
+        touches=("tm.reached",),
+        claims=(
+            _in_contract(
+                _REACHED_VALUE, _HELPER_RETYPED, "ReachApi calls the old helper"
+            ),
+        ),
+        edit_classes=("template/definition_changed",),
+    ),
+    EditOp(
+        "unreached_template_helper_retyped",
+        ("tm.unreached", _GATE),
+        _unreached_retyped,
+        "the corresponding unused helper has no consumer linkage dependency",
+        verdict_min="NO_CHANGE",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        contract="public",
+        precondition=_headers_only,
+        touches=("tm.unreached",),
+        claims=(
+            EntityClaim(
+                EntityRef(_UNREACHED_VALUE, symbol=_UNREACHED_VALUE),
+                required=False,
+                relevance=_IN,
+                needs=frozenset({"H"}),
+                why="no public body reaches the unused helper",
+            ),
+        ),
+        edit_classes=("template/definition_changed",),
+    ),
     EditOp(
         "public_template_instantiation_dropped",
         ("tm.inst", _GATE),

@@ -23,8 +23,8 @@ references the collector saw but could not resolve to a declaration
 partial collection never reads as a complete one.
 
 ``AbiSnapshot.cxx_inline_reach is None`` means the fact was not collected:
-the castxml backend cannot see function bodies, and older snapshots predate
-the fact. That is never the same as an empty :class:`InlineReach`.
+a CastXML run without its Clang join and snapshots predating the fact
+leave it absent. That is never the same as an empty :class:`InlineReach`.
 """
 
 from __future__ import annotations

@@ -293,8 +293,12 @@ def contract_export_resolution(
     """:func:`export_resolution` against *snapshot*'s own resolved contract,
     read from *surfaces* (the comparison's shared resolutions) when it is a
     ``ComparisonPublicSurfaces``; anything else resolves anew."""
-    if not snapshot.from_headers or default_export_names(snapshot) is None:
+    if not snapshot.from_headers:
         return None
+    exported = default_export_names(snapshot)
+    if exported is None:
+        return None
+    from ..policy.class_metadata_identity import class_metadata_owner_confirmed
     from ..policy.public_surface_query import (
         ComparisonPublicSurfaces,
         public_surface_of,
@@ -308,9 +312,18 @@ def contract_export_resolution(
     )
 
     surface = public_surface_of(snapshot, surfaces)
+    # The public contract already confirms findings on metadata whose class
+    # is an exact public type. Apply the same proof in the export census.
+    metadata = {
+        symbol
+        for symbol in exported - surface.public_symbols
+        if class_metadata_owner_confirmed(
+            symbol, surface.exact_type_identities, surface.class_owner_scopes
+        )
+    }
     return export_resolution(
         snapshot,
-        frozenset(surface.public_symbols),
+        frozenset(surface.public_symbols | metadata),
         admitted_template_exports(snapshot, surface),
         frozenset("::".join(t) for t in public_template_names(snapshot)),
     )

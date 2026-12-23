@@ -12,9 +12,8 @@ sibling shape reaches the internal export through a different AST form
 (``CXXDependentScopeMemberExpr``, ``UnresolvedLookupExpr``,
 ``DependentScopeDeclRefExpr``, ``UnresolvedMemberExpr``, a ``DeclRefExpr`` of a
 concrete declaration, a transitive internal inline body). The clang frontend
-must report each as an ABI break (exit 4) on live and stored operands; the
-castxml frontend, which sees no bodies, must either report the break or say
-that inline-reach evidence was not collected, never a silent clean pass.
+and CastXML's Clang join must report each as an ABI break (exit 4) on live
+and stored operands. Without a Clang join the evidence remains uncollected.
 Controls: the same internal export not referenced from public inline code, or
 not exported at all, gains no ABI finding.
 """
@@ -31,6 +30,7 @@ import pytest
 from click.testing import CliRunner
 
 from abicheck.cli import main
+from abicheck.errors import SnapshotError
 from abicheck.extract.headers.clang.inline_reach import collect_inline_reach
 from abicheck.policy.inline_reach_exports import inline_reached_exports
 from abicheck.serialization import load_snapshot
@@ -42,6 +42,25 @@ _PRELUDE = '#pragma once\n#define LIB_EXPORT __attribute__((visibility("default"
 #: name -> (header, implementation, consumer). ``PARAM`` is ``int`` in v1 and
 #: ``long`` in v2.
 _SHAPES: dict[str, tuple[str, str, str]] = {
+    "internal_member_through_dependent_alias": (
+        """
+namespace lib { namespace detail {
+template<class T> struct LIB_EXPORT Helper { static int value(T, PARAM); };
+}
+template<class T> struct Widget {
+    using Base = detail::Helper<T>;
+    int get(T value) const { return Base::value(value, 1); }
+};
+}
+""",
+        """
+namespace lib { namespace detail {
+template<class T> int Helper<T>::value(T value, PARAM delta) { return value + delta; }
+template struct Helper<int>;
+} }
+""",
+        "int main() { return lib::Widget<int>{}.get(2) == 3 ? 0 : 1; }",
+    ),
     # detail::ops<T>::apply named through a dependent qualifier in a member
     # of a public class template (CXXDependentScopeMemberExpr).
     "dependent_member_of_internal_template": (
@@ -396,7 +415,9 @@ def _frontend(frontend: str) -> list[str]:
     return ["--set", f"compile.frontend={frontend}", "--set", "compile.std=c++17"]
 
 
-def _compare_live(sides: dict[str, Path], frontend: str, report: Path) -> int:
+def _compare_live(
+    sides: dict[str, Path], frontend: str, report: Path, *, contract: str | None = None
+) -> int:
     old, new = sides["v1"], sides["v2"]
     result = CliRunner().invoke(
         main,
@@ -409,6 +430,7 @@ def _compare_live(sides: dict[str, Path], frontend: str, report: Path) -> int:
             "--header",
             f"new={new / 'lib.hpp'}",
             *_frontend(frontend),
+            *(("--contract", contract) if contract else ()),
             "-o",
             f"json={report}",
         ],
@@ -435,9 +457,14 @@ def _dump(side: Path, frontend: str) -> Path:
     return snapshot
 
 
-def _compare_stored(sides: dict[str, Path], frontend: str) -> int:
+def _compare_stored(
+    sides: dict[str, Path], frontend: str, *, contract: str | None = None
+) -> int:
     old, new = (_dump(sides[s], frontend) for s in ("v1", "v2"))
-    return CliRunner().invoke(main, ["compare", str(old), str(new)]).exit_code
+    args = ["compare", str(old), str(new)]
+    if contract:
+        args += ["--contract", contract]
+    return CliRunner().invoke(main, args).exit_code
 
 
 @pytest.mark.parametrize("shape", _ALL_SHAPES)
@@ -472,35 +499,91 @@ def _nm(binary: Path, mode: str = "--defined-only") -> set[str]:
 
 
 @pytest.mark.parametrize("shape", _ALL_SHAPES)
-def test_castxml_reports_a_break_or_the_missing_inline_reach_evidence(
+def test_castxml_joins_inline_reach_and_preserves_it_in_stored_operands(
     tmp_path: Path, shape: str
 ) -> None:
-    _need("g++", "castxml")
-    sides, _ = _shape(shape, tmp_path)
+    _need("g++", "castxml", "clang++")
+    sides, consumer = _shape(shape, tmp_path)
+    _assert_consumer_breaks(sides, consumer)
     report = tmp_path / "castxml.json"
-    code = _compare_live(sides, "castxml", report)
-    doc = json.loads(report.read_text())
-    if code != 4:
-        assert "inline-reach-not-collected" in doc["surface_scope"]["notes"]
-        assert doc["surface_scope"]["confidence"] == "reduced"
-        assert any("inline-reach-not-collected" in w for w in doc["coverage_warnings"])
-    snapshot = json.loads(_dump(sides["v1"], "castxml").read_text())
-    assert "abicheck.cxx_inline_reach" not in json.dumps(snapshot["sections"])
+    assert _compare_live(sides, "castxml", report, contract="public") == 4
+    assert _compare_stored(sides, "castxml", contract="public") == 4
+    old, new = sides["v1"], sides["v2"]
+    broken = (_nm(old / "app", "--extern-only") & _nm(old / "liblib.so")) - _nm(
+        new / "liblib.so"
+    )
+    assert broken
+    assert broken <= set(inline_reached_exports(load_snapshot(_dump(old, "castxml"))))
+
+
+def test_castxml_without_the_clang_join_keeps_inline_reach_uncollected(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _need("g++", "castxml")
+    import abicheck.extract.headers.castxml.clang_semantics_join as joins
+
+    def unavailable(*args, **kwargs):
+        raise SnapshotError("Clang unavailable in this fixture")
+
+    monkeypatch.setattr(joins, "clang_header_dump", unavailable)
+    header, impl, _ = _SHAPES["internal_member_through_dependent_alias"]
+    sides = _build(
+        tmp_path,
+        header + "\nLIB_EXPORT int stable();\n",
+        impl + "\nint stable() { return 1; }\n",
+    )
+    snapshot = load_snapshot(_dump(sides["v1"], "castxml"))
+    assert snapshot.cxx_inline_reach is None
+    report = tmp_path / "missing-body-evidence.json"
+    _compare_live(sides, "castxml", report, contract="public")
+    data = json.loads(report.read_text())
+    assert "inline-reach-not-collected" in data["surface_scope"]["notes"]
+    assert data["surface_scope"]["confidence"] == "reduced"
+
+
+def test_castxml_inline_join_cache_respects_the_public_header_scope(
+    tmp_path: Path,
+) -> None:
+    _need("g++", "castxml", "clang++")
+    from abicheck.extract.header_ast_fields import _inline_reach
+    from abicheck.extract.headers.backend_protocol import HeaderParseRequest
+    from abicheck.extract.headers.castxml.backend import CastxmlBackend
+
+    sides, _ = _shape("internal_member_through_dependent_alias", tmp_path)
+    header = sides["v1"] / "lib.hpp"
+    other = sides["v1"] / "other.hpp"
+    other.write_text("#pragma once\n", encoding="utf-8")
+    backend = CastxmlBackend()
+    results = []
+    for public in (header, other, header):
+        request = HeaderParseRequest(
+            headers=[header, other],
+            extra_includes=[],
+            lang="c++",
+            public_header_paths=[str(public)],
+        )
+        results.append(_inline_reach(backend.parse(request), "castxml"))
+    assert results[0] == results[2]
+    assert results[0] is not None and results[1] is not None
+    assert results[0].reached["lib::detail::Helper::value"] == "lib::Widget::get"
+    assert "lib::detail::Helper::value" not in results[1].reached
 
 
 @pytest.mark.parametrize("control", sorted(_CONTROLS))
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
 def test_internal_export_outside_inline_reach_gains_no_abi_finding(
-    tmp_path: Path, control: str
+    tmp_path: Path, control: str, backend: str
 ) -> None:
-    _need("g++", "clang++")
+    _need("g++", "clang++", *(("castxml",) if backend == "castxml" else ()))
     header, impl = _CONTROLS[control]
     sides = _build(tmp_path, header, impl)
     report = tmp_path / "control.json"
-    assert _compare_live(sides, "clang", report) != 4
+    assert _compare_live(sides, backend, report, contract="public") != 4
     doc = json.loads(report.read_text())
     gating = [c for c in doc["changes"] if c.get("gate_contribution") == 4]
     assert gating == []
-    snapshot = json.loads(_dump(sides["v1"], "clang").read_text())
+    snapshot = json.loads(_dump(sides["v1"], backend).read_text())
     reach = snapshot["sections"]["declarations"]["extensions"][
         "abicheck.cxx_inline_reach"
     ]
@@ -519,8 +602,7 @@ def test_a_sibling_of_a_reached_export_is_not_admitted(
 
     Oracle: the consumer of the public body, built against v1, still runs
     against v2, where the sibling changed, so the sibling is no dependency
-    of the body. The clang verdict must then equal castxml's, which collects
-    no inline reach."""
+    of the body. Both frontends must preserve that control."""
     _need("g++", "clang++")
     header, impl, consumer, called, sibling = _SIBLING_CONTROLS[control]
     sides = _build(tmp_path, header, impl)

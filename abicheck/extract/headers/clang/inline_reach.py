@@ -164,6 +164,7 @@ class _Index:
         self.previous: dict[str, str] = {}
         self.ids_by_name: dict[str, set[str]] = {}
         self.records: set[str] = set()
+        self.alias_targets: dict[str, set[tuple[str, ...]]] = {}
         #: declaration ID -> its header / its linkage name
         self.files: dict[str, str] = {}
         self.mangled: dict[str, str] = {}
@@ -239,6 +240,9 @@ class _Index:
             if ident is not None and any(n.get("kind") in _BODIES for n in nodes):
                 self.bodies.setdefault(ident, []).append((start, scope, nodes))
             return file
+        if kind in {"TypeAliasDecl", "TypedefDecl"} and isinstance(leaf, str):
+            name = "::".join((*scope, leaf))
+            self.alias_targets.setdefault(name, set()).add(tuple(_type_paths(node)))
         if kind in _VARIABLES and isinstance(leaf, str):
             self.add(node, "::".join((*scope, leaf)), file)
         elif kind == "VarTemplateDecl" and isinstance(leaf, str):
@@ -364,6 +368,35 @@ class _Collector:
                 return record
         return None
 
+    def _qualified_alias_member(self, path: str, scope: tuple[str, ...]) -> str | None:
+        owner, separator, member = path.rpartition("::")
+        if not separator or not owner:
+            return None
+        aliases = self.index.alias_targets
+        scopes = (
+            ((),)
+            if owner.startswith("::")
+            else (scope[:depth] for depth in range(len(scope), -1, -1))
+        )
+        for enclosing in scopes:
+            alias = "::".join((*enclosing, owner.removeprefix("::")))
+            if alias in self.index.records:
+                break
+            if alias in aliases:
+                # Multiple flattened specializations can declare the same
+                # alias. Require one record owner across the recorded targets.
+                declaring_scope = tuple(alias.split("::")[:-1])
+                records = {
+                    self._record(list(paths), declaring_scope)
+                    for paths in aliases[alias]
+                }
+                if len(records) == 1 and (record := next(iter(records))) is not None:
+                    candidate = f"{record}::{member}"
+                    if candidate in self.index.ids_by_name:
+                        return candidate
+                break
+        return None
+
     def _receiver(self, node: _Node, scope: tuple[str, ...]) -> str | None:
         """The record an explicit object's type names; ``""`` when the type
         depends on a template parameter (``<dependent type>``, a bare ``T``
@@ -408,7 +441,7 @@ class _Collector:
         if not _PATH.fullmatch(flat):
             self.unresolved.add(text)
             return None
-        resolved = self.lookup(flat, scope)
+        resolved = self.lookup(flat, scope) or self._qualified_alias_member(flat, scope)
         if resolved is None and not _is_std(flat):
             self.unresolved.add(text)
         return resolved

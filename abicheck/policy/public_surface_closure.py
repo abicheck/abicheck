@@ -744,7 +744,14 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
     # Provenance is available iff some declaration was classified to a real
     # origin (only happens when the snapshot was dumped with a public-header
     # set). Used by the classifier to emit the ``no-provenance`` ledger reason.
-    surface.has_provenance = any(
+    # CastXML can omit every uninstantiated public declaration in a
+    # template-only header. A reached linkage name or family still proves
+    # that the body collector found a public root in the selected scope.
+    inline_reach = snap.cxx_inline_reach
+    has_inline_roots = bool(
+        inline_reach and (inline_reach.reached or inline_reach.symbols)
+    )
+    surface.has_provenance = has_inline_roots or any(
         o != ScopeOrigin.UNKNOWN for o in surface.origin_by_key.values()
     )
 
@@ -753,7 +760,9 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
     # Scoping only makes sense when we actually have header-derived public
     # visibility -- see ``surface.py``'s original docstring (preserved in
     # this migration's git history) for the full ELF-only-mode rationale.
-    surface.resolvable = (has_public or bool(reexported)) and not snap.elf_only_mode
+    surface.resolvable = (
+        has_public or bool(reexported) or has_inline_roots
+    ) and not snap.elf_only_mode
     if not surface.resolvable:
         return surface
 

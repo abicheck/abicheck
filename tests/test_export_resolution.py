@@ -277,6 +277,19 @@ def test_class_artifact_hints_distinguish_parsed_and_unparsed_owners(
         assert expected in hint
         assert hint in markdown.read_text()
 
+    # The ELF emits metadata for both classes. Only the class in the
+    # selected header can account for its vtable, RTTI and typeinfo name.
+    exported = subprocess.check_output(
+        ["nm", "-D", "--defined-only", str(lib)], text=True
+    )
+    metadata = [
+        name for name in ("_ZTV", "_ZTI", "_ZTS") if f"{name}N3api5KnownE" in exported
+    ]
+    assert metadata == ["_ZTV", "_ZTI", "_ZTS"]
+    assert groups["api::Other"]["count"] - groups["api::Known"]["count"] >= len(
+        metadata
+    )
+
 
 # -- Unit: classification, grouping, hints and rendering ----------------------
 
