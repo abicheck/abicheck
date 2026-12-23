@@ -370,6 +370,7 @@ ROLE_CONSTRUCT: dict[str, str] = {
     # cxx_src (abiforge.operators.source_evidence)
     "src.macro": "header_constant",
     "src.inl": "inline_function",
+    "src.callback": "inline_function",
     "src.tmpl": "template",
     "src.vd": "class_virtual",
     "src": "function",

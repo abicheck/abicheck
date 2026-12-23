@@ -1546,6 +1546,10 @@ _SRC_ROLES: dict[str, RoleText] = {
         "int src_take(int a, int b) { return a + b; }",
     ),
     "src.inl": ("inline int src_twice(int v) { return v * 2; }", ""),
+    "src.callback": (
+        "inline std::function<int()> src_wrap(std::function<int()> cb) { return cb; }",
+        "",
+    ),
     "src.tmpl": ("template <class T> T src_scale(T v) { return v * 2; }", ""),
     "src.call": (
         "int src_entry(int v);",
@@ -1571,10 +1575,12 @@ SRC_SEED = Seed(
     header_template=(
         "#ifndef EDIT_SEED_SRC_HPP",
         "#define EDIT_SEED_SRC_HPP",
+        "#include <functional>",
         _VIS_OPEN,
         "@@src.macro@@",
         "@@src.dflt@@",
         "@@src.inl@@",
+        "@@src.callback@@",
         "@@src.tmpl@@",
         "@@src.call@@",
         "@@src.vd@@",

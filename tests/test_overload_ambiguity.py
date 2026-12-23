@@ -172,6 +172,44 @@ def test_abi_forge_callback_mutation_against_compiler(tmp_path: Path, std: str) 
                 assert "ambiguous" in result.stderr
 
 
+@pytest.mark.integration
+@pytest.mark.parametrize("std", ["c++11", "c++17"])
+def test_abi_forge_empty_callback_behavior(tmp_path: Path, std: str) -> None:
+    from abiforge.model.seeds import SRC_SEED
+    from abiforge.operators import OP_BY_NAME
+    from abiforge.run.consumers import CONSUMERS
+
+    compiler = shutil.which("g++")
+    if compiler is None:
+        pytest.skip("g++ not available")
+    edit = OP_BY_NAME["src_empty_callback_wrapped"]
+    consumer = tmp_path / "consumer.cpp"
+    consumer.write_text(CONSUMERS[SRC_SEED.name]["call"], encoding="utf-8")
+    for mutated, outcome in ((False, "skipped"), (True, "throws")):
+        header, source = SRC_SEED.render(edit.edit(SRC_SEED.roles) if mutated else None)
+        (tmp_path / "edit_seed.h").write_text(header, encoding="utf-8")
+        library = tmp_path / "implementation.cpp"
+        library.write_text(source, encoding="utf-8")
+        executable = tmp_path / "witness"
+        subprocess.run(
+            [
+                compiler,
+                f"-std={std}",
+                str(consumer),
+                str(library),
+                "-o",
+                str(executable),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        result = subprocess.run(
+            [executable], capture_output=True, text=True, check=True
+        )
+        assert result.stdout.splitlines()[:2] == [f"empty={outcome}", "nonempty=11"]
+
+
 def _no_error_limit() -> str:
     """g++'s flag lifting the error cap; Apple's ``g++`` is clang, which
     ignores ``-fmax-errors`` and stops after 20 errors."""

@@ -320,6 +320,14 @@ int main() {
 _SRC_CALL = r"""#include <cstdio>
 #include "edit_seed.h"
 int main() {
+  auto empty = src_wrap({});
+  if (empty) {
+    try { (void)empty(); }
+    catch (const std::bad_function_call&) { std::puts("empty=throws"); }
+  } else {
+    std::puts("empty=skipped");
+  }
+  std::printf("nonempty=%d\n", src_wrap([] { return 11; })());
   SrcLeft l;
   std::printf("take=%d twice=%d scale=%d limit=%d\n", src_take(1), src_twice(3),
               src_scale(5), SRC_LIMIT);
