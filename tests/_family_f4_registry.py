@@ -207,6 +207,7 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.instantiation_replacement::_name_end::affix.startswith:'N'": "grammar",
     "abicheck.compare.instantiation_replacement::_name_end::affix.startswith:'St'": "grammar",
     "abicheck.compare.instantiation_replacement::instantiation_signature::affix.startswith:'_Z'": "grammar",
+    "abicheck.policy.finding_disposition.python_surface::_is_api_content::affix.startswith:'python_'": "own_format",
     "abicheck.policy.public_template_instantiations::public_template_instantiation::affix.startswith:'_ZZ'": "grammar",
     # Itanium special names (vtable/typeinfo/VTT ``_ZT[VIST]``, thunks
     # ``_ZTh``/``_ZTv``/``_ZTc``, construction vtable ``_ZTC``): grammar the
@@ -446,10 +447,7 @@ HEURISTICS: dict[str, str] = {
     "abicheck.policy.selectors_namespace_glob::_compile_run::re:'(?s:' + _fnmatch_segment_regex(source) + ')\\\\Z'": "user_rule",
     "abicheck.policy.type_spelling::<module>::re:'[*&]'": "spelling",
     "abicheck.policy.type_spelling::<module>::re:f'\\\\b{kw}\\\\b'": "spelling",
-    "abicheck.post_processing::<module>::vocab:_EXT_INTERNAL_SYMBOL_PREFIXES": "own_format",
     "abicheck.post_processing::EscalateFrozenNamespaceViolations._tag::affix.startswith:'[frozen-namespace violation'": "own_format",
-    "abicheck.post_processing::_is_off_python_surface::affix.startswith:'python_'": "own_format",
-    "abicheck.post_processing::_is_off_python_surface::affix.startswith:_EXT_INTERNAL_SYMBOL_PREFIXES": "own_format",
     "abicheck.post_processing::match_frozen_namespace::affix.startswith:'_Z'": "grammar",
     "abicheck.surface::<module>::vocab:_HIDDEN_FRIEND_KIND_NAMES": "own_format",
     "abicheck.surface::<module>::vocab:MEMBER_LEVEL_TYPE_KIND_NAMES": "own_format",

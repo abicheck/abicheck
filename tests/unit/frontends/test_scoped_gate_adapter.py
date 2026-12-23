@@ -66,14 +66,14 @@ def test_evidence_refusal_is_usage_error_with_exact_text() -> None:
     )
 
 
-def test_consumer_error_is_click_exception_with_prefix(monkeypatch) -> None:
+def test_consumer_error_is_usage_error_with_prefix(monkeypatch) -> None:
     def unreadable(*args, **kwargs):
         raise ConsumerUnreadableError("app: not an ELF")
 
     monkeypatch.setattr(
         "abicheck.workflows.consumer_scope.scope_diff_to_app", unreadable
     )
-    with pytest.raises(click.ClickException) as info:
+    with pytest.raises(click.UsageError) as info:
         _call(
             SimpleNamespace(elf=object()),
             SimpleNamespace(elf=object()),
@@ -81,7 +81,6 @@ def test_consumer_error_is_click_exception_with_prefix(monkeypatch) -> None:
             new_input=Path("/nonexistent/new"),
             used_by=(object(),),
         )
-    assert type(info.value) is click.ClickException
     assert info.value.format_message() == "--used-by consumer: app: not an ELF"
 
 

@@ -31,7 +31,9 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
             "body fingerprint keyed on a lambda's source line or on the "
             "instantiations nested in a template, a gained export read as a "
             "remapping, and a GCC-only codegen flag replayed into a clang parse "
-            "that then failed outright."
+            "that then failed outright. Debug info resolving a surface is not a "
+            "public-header surface either: it took over from the .pyi contract "
+            "of an extension module and turned demoted internal churn BREAKING."
         ),
         fixed_by=(2258,),
         seed_tests=(
@@ -41,6 +43,7 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_l5_producer_coverage.py",
             "tests/test_codegen_only_flag_replay.py",
             "tests/test_changekind_decision_conformance.py",
+            "tests/test_python_surface_scope_debug_info.py",
         ),
         axes={
             "edit": (
@@ -50,7 +53,7 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
                 "outlined inline",
                 "codegen flag",
             ),
-            "evidence": ("{B,H}", "{B,H,BD}", "{B,H,S}"),
+            "evidence": ("{B}", "{B,D}", "{B,H}", "{B,H,BD}", "{B,H,S}"),
             "frontend": ("castxml", "clang"),
         },
     ),

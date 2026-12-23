@@ -685,7 +685,7 @@
     },
     {
       "path": "abicheck/post_processing.py",
-      "baseline_lines": 1289,
+      "baseline_lines": 1177,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

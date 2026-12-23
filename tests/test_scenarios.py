@@ -551,7 +551,7 @@ def test_sc_suppression_expiry(tmp_path: Path) -> None:
         "--config",
         str(_strict_suppressions_config(tmp_path)),
     )
-    assert res.exit_code == 1  # the expired waiver fails the run
+    assert res.exit_code == 64  # the expired waiver file is refused
 
 
 def test_sc_contract_domain_coverage(tmp_path: Path) -> None:

@@ -732,7 +732,9 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "failure channel: an underflowing DW_OP_plus fell through to a "
             "constant (0x22 pushed as 34), a non-opcode item or an unknown "
             "tuple opcode was skipped (0), and a truncated LEB128 operand "
-            "was read as its partial value."
+            "was read as its partial value. A file the user supplied that "
+            "the run cannot use at all is likewise refused as a usage error "
+            "(exit 64) on every route, never as an analysis result."
         ),
         fixed_by=(1649,),
         seed_tests=(
@@ -744,6 +746,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             # A header that is not text is refused; a header that parses to zero
             # declarations is named per side, never a silent empty surface.
             "tests/test_cli_header_input_text_and_empty_surface.py",
+            "tests/test_unusable_input_exit_code.py",
         ),
         known_gaps=(
             KnownGap(
