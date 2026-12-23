@@ -1122,7 +1122,7 @@ def compare(
     scope_confidence, scope_notes = _compute_scope_confidence(
         old if old is not None else new, new, scope_to_public_surface, pp_ctx
     )
-    from .model.surface_facts import old_public_symbol_count
+    from .model.exported_symbol_count import exported_symbol_count
     from .policy.scope_notes import scope_note_coverage_warnings
 
     coverage_warnings = [*coverage_warnings, *scope_note_coverage_warnings(scope_notes)]
@@ -1285,7 +1285,7 @@ def compare(
         policy_file=policy_file,
         redundant_changes=redundant_for_report,
         redundant_count=true_redundant_count,
-        old_symbol_count=(old_public_symbol_count(old) if old is not None else None),
+        old_symbol_count=(exported_symbol_count(old) if old is not None else None),
         confidence=confidence,
         evidence_tiers=evidence_tiers,
         coverage_warnings=coverage_warnings
