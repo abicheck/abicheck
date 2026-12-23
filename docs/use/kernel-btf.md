@@ -58,7 +58,7 @@ or extracted for individual objects with `pahole -J`, `gcc -gbtf`, or
 You don't need a full ELF: a **bare type-info blob** (a `.BTF` or CTF section
 extracted with `bpftool btf dump file <elf> format raw` or
 `objcopy -O binary --only-section=.BTF`) is accepted directly as a `compare`
-input — `abicheck` recognizes the BTF (`0xEB9F`) / CTF (`0xCFF1`) magic:
+input — `abicheck` recognizes the BTF (`0xEB9F`) / CTF (`0xCFF1` for illumos, `0xDFF2` for `gcc -gctf`) magic:
 
 ```bash
 abicheck compare task_state.v1.btf task_state.v2.btf

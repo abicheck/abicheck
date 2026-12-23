@@ -312,12 +312,14 @@ def _typeinfo_functions(func_protos: dict[str, Any]) -> list[Function]:
 def _resolve_raw_typeinfo(path: Path, version: str) -> AbiSnapshot | None:
     """Parse a bare BTF or CTF blob into a snapshot, or return None.
 
-    BTF blobs start with magic ``0xEB9F`` and CTF with ``0xCFF1`` (either byte
-    order). The parsed type layout is converted to the checker's DWARF-shaped
-    metadata so the same struct/enum layout detectors apply.
+    BTF blobs start with magic ``0xEB9F`` and CTF with ``0xCFF1`` (illumos) or
+    with a GNU CTF dictionary or archive magic. The parsed type layout is
+    converted to the checker's DWARF-shaped metadata so the same struct/enum
+    layout detectors apply.
     """
     from ..btf_metadata import BTF_MAGIC, parse_btf_from_bytes
     from ..ctf_metadata import CTF_MAGIC, parse_ctf_from_bytes
+    from ..extract.ctf_gnu import is_gnu_ctf
     from ..extract.debug_layout_semantic_ir import semantic_ir_from_debug_metadata
 
     try:
@@ -364,7 +366,7 @@ def _resolve_raw_typeinfo(path: Path, version: str) -> AbiSnapshot | None:
                 # rather than waiting for a shared choke point.
                 semantic_ir=semantic_ir_from_debug_metadata(btf_dwarf_meta, "btf"),
             )
-        if magic_le == CTF_MAGIC:
+        if magic_le == CTF_MAGIC or is_gnu_ctf(data):
             ctf = parse_ctf_from_bytes(data)
             if not ctf.has_ctf or ctf.type_count <= 0:
                 _logger.warning("raw CTF blob %s has no type records; ignoring", path)
