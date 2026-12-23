@@ -1033,6 +1033,10 @@ abicheck dump sdk-old --config .abicheck.yml --bundle-facts-out baseline.json
 abicheck compare baseline.json sdk-new --config .abicheck.yml
 ```
 
+`release.libraries` applies to these two routes only. `compare sdk-old sdk-new`
+(two live operands) parses every library with the run's own `-H`/`-I` and
+compile settings, and warns that the key was not applied.
+
 Relative headers and includes resolve under the SDK being scanned.
 On `compare`, an explicit `--bundle-facts-library-manifest` replaces the complete
 `release.libraries` mapping for that invocation.

@@ -96,6 +96,9 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
         fixed_by=(1890,),
         seed_tests=(
             "tests/test_typed_required_symbols_route_parity.py",
+            # `release.libraries`: applied with a stored OLD side, and named as
+            # not applied (never silently ignored) with two live ones.
+            "tests/test_release_libraries_live_warning.py",
             # H2 cell: axis `required_symbols_file` (CLI vs typed API, whole
             # report; the release route refuses the key).
             "tests/test_family_f2_route_parity.py",
