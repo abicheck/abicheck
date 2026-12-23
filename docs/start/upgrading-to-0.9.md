@@ -47,6 +47,11 @@ with only a declaration can also qualify the reported assurance. See
   `analysis_assurance.notes` explains the limits of the ellipsis. Test
   old callers for each format or selector. This note alone changes
   neither the verdict nor the exit code.
+- For public C exports that keep a `void *` parameter at the same position,
+  `analysis_assurance.notes` now identifies the unverified payload layout.
+  This includes unambiguous typedefs. An opaque handle alone gives no
+  evidence of a break. For a tagged buffer, exercise the old binary with
+  each supported tag. The note leaves the exit code unchanged.
 - On Linux x86-64, some C signature edits now return `API_BREAK` (exit 2)
   when headers and the SysV model establish that the original binary
   call still works. Previously they returned `BREAKING` (exit 4).

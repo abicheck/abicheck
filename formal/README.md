@@ -122,6 +122,45 @@ quotient soundness, choice) pulled in by core `simp`/`decide` lemmas; no
 `sorryAx`, no project-declared axiom. The proofs are constructive in content
 (the violating input is an explicit `fun x => if x = f then pad+1 else pad`).
 
+## Hidden C protocols and minimal selector coverage
+
+`AbiLean/HiddenContracts.lean` defines a public view (the C prototype and
+export name) and optional observations of a fixed old client. The theorem
+`exact_iff_constant` characterizes when a total correct decision exists.
+Every pair of worlds with identical observations must have the same label.
+The reverse implication is an existence result using classical choice.
+
+With a fixed public view and independently variable per-selector outcomes,
+`Independent.finite_minimum` proves a minimum of `n` calls on `Fin n`.
+`Independent.unbounded` rules out a fixed finite complete list over all
+natural numbers. A reduction becomes sound if the contract guarantees that
+every possible change factors through a known map to `n` classes.
+`Independent.class_minimum` proves that one representative per class
+is then necessary and sufficient when the classes vary independently.
+The proof takes the map and representatives as inputs. Establishing that a
+real provider respects these classes is a separate obligation.
+
+For the [two Linux protocols](../abiforge/README.md#hidden-c-contracts-with-a-frozen-caller),
+`schedule_exact_iff` covers arbitrary ordered lists including repeated calls.
+`assess_exact` proves a definite answer is justified exactly when all worlds
+matching that view agree. The model assumes the loader failure was verified
+and the two return values identify the two source choices. It abstracts away
+ELF instruction bytes, symbol sizes, debug data and all other checker evidence.
+Its lower bound applies to this projection. It says nothing about the power
+of disassembly or the behavior of unmodelled inputs.
+
+From `formal/lean`, rebuild the checked tables with Lean 4.15.
+
+```sh
+lake build
+lake env lean --run HiddenContractsExport.lean | diff -u ../fixtures/hidden_contracts.csv -
+lake env lean --run HiddenContractsExport.lean -- --schedules | diff -u ../fixtures/hidden_schedules.csv -
+```
+
+CI also reconstructs each observation class from native executions, compares
+all 40 partial assessments per frontend and checks the unique minimum set.
+A failed or missing observation invalidates the replay.
+
 ## Non-vacuity and near misses (`Examples.lean`)
 
 Concrete instance mirroring the fixture: `v1 = [a@0, b@4]`, `v2 = [a@0, x@4, b@8]`.
