@@ -22,14 +22,13 @@ from .header_removal_evidence import HeaderRemovalQualification, header_removal_
 
 def _is_emitted_by_consumers(mangled: str, function: Function) -> bool:
     """Whether no export confirms a member every consumer emits for itself."""
-    if is_binary_exported(function):
-        return False
     # castxml names no symbol for a constructor or destructor written in the
     # class; one the library exported would have been matched to its export.
-    return function.is_compiler_generated is True or (
+    emitted = function.is_compiler_generated is True or (
         function.is_inline is True
         and (is_synthetic_ctor_key(mangled) or is_synthetic_dtor_key(mangled))
     )
+    return emitted and not is_binary_exported(function)
 
 
 def check_removed_function(

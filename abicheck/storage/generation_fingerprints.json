@@ -239,9 +239,9 @@
       "abicheck/extract/headers/clang/return_type.py": "3dbca95b069f249c9a9f8c396743cf55586798268f257693838b19817be7b5fd",
       "abicheck/extract/headers/clang/scalar_member_aliases.py": "2bb037efc18c8a46c8bb016777acb9433a2f43b0d8fd58e3399f5227339879de",
       "abicheck/extract/headers/clang/scope.py": "e86abf15c5f025fc466df0de049271ff325fd83b569ca363ca8dddcff6551dbc",
-      "abicheck/extract/headers/clang/source_names.py": "319b1de781a57c429ca9f4389fe57012ef5a0f091f6cb46e9f3099a2ef770f19",
+      "abicheck/extract/headers/clang/source_names.py": "f245dc8201e825d677543feec90480a999f794100921e17b78799dfc9ee42634",
       "abicheck/extract/headers/clang/source_spans.py": "7a40b08411a26babd0eca83c6325a3631df7bac84cd76c0ab9f0f5690abd08e7",
-      "abicheck/extract/headers/clang/special_members.py": "e95bdac31c0917b3c7d26d01bd4452ffaa55081a802a240f62e9df7e42210402",
+      "abicheck/extract/headers/clang/special_members.py": "b74ca10918896dd4b5ae5b883b37cd490cc8fdffb34054cc922f0938a0923575",
       "abicheck/extract/headers/clang/specialization_arguments.py": "5686b4c7d695ac5338957b975a95eb9313f4bc21ec40cec1911db0c50cbd702f",
       "abicheck/extract/headers/clang/static_assertions.py": "a3763a09fdcb5eee095be837a39b1b15df4fc8d2ebcd410e4b6eb44c5ba2cd84",
       "abicheck/extract/headers/clang/streaming.py": "21db95a9e99e3dd51bef00492f9b4eb046d0d3e9d32f3b511391dfdf704dbfff",
@@ -363,7 +363,7 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "0be938629225a060bd0392e05db730b15049d5ffa3bceaf8f1f11c93b75e9795",
+    "fingerprint": "75203d23274f33539b1d637ee027854bb70c772e5fa2e06d555ed0cea45ecb03",
     "generation": 150,
     "pending_release": true,
     "reason": "New header facts: source-only names, template patterns, special members, completed class-template specializations; destructor exception specifications and all-deleted copy call traits read differently."
