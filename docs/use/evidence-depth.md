@@ -174,6 +174,18 @@ conversion functions and overloaded operators. Older CastXML snapshots can
 list virtual operators as functions but omit their slots. Re-dump both
 versions with the same current extractor to check moves across those slots.
 
+CastXML can report aggregate initialization and thread-local storage for
+concrete specializations even when those properties are absent on the
+template itself. For example, adding a defaulted constructor to a C++20
+class template can invalidate `Pair<int>{1, 2}`. The header scan checks
+up to 32 namespace-level class and variable templates declared directly
+in the supplied headers. It substitutes `int` for each type parameter
+(up to eight) and uses at most seven additional CastXML runs to isolate
+failed instantiations. The report names the observed specialization.
+Other arguments, non-type parameters and failed instantiations remain
+unverified. The scan also reads public nested template defaults from
+the instantiated class when the Clang default table is unavailable.
+
 ### Example-catalog status
 
 The per-`--depth` eval-target count, correct-verdict coverage, and FP/FN

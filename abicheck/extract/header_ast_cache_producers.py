@@ -54,6 +54,19 @@ CASTXML_AST_OUTPUT_MODULES: tuple[str, ...] = (
     # The preprocessed-text table the splice carries; decides which
     # declarations are kept.
     "abicheck.extract.headers.castxml.preprocessed_text",
+    # Concrete template properties and public member defaults cached in XML.
+    "abicheck.extract.headers.castxml.template_instances",
+    "abicheck.extract.headers.castxml.template_evidence",
+    "abicheck.extract.headers.castxml.context",
+    "abicheck.extract.headers.castxml.location",
+    "abicheck.extract.headers.castxml.type_resolution",
+    "abicheck.extract.headers.castxml.vector_spellings",
+    "abicheck.extract.headers.clang.context",
+    "abicheck.extract.headers.clang.return_type",
+    "abicheck.model.return_evidence",
+    "abicheck.extract.castxml_header_compat",
+    "abicheck.model.identity",
+    "abicheck.model.template_default_table",
     "abicheck.extract.headers.macro_constants",
     # Decides which declarations spell a calling convention (the splice's
     # trigger for the preprocessed text).
@@ -130,7 +143,6 @@ NON_SHAPING_MODULES: dict[str, str] = {
     # castxml path (CASTXML_AST_OUTPUT_MODULES' trace).
     "abicheck.model.execution_cache": "memo bookkeeping around the parsed tree",
     "abicheck.extract.headers.castxml.source_contracts": "native option selection is encoded in the invocation key",
-    "abicheck.extract.headers.castxml.template_evidence": "marks native evidence on the in-memory tree after cache IO",
     "abicheck.extract.headers.toolchain": "reads the tool identities the key already folds, to detect a toolchain change mid-run",
     "abicheck.storage.atomic_file": "byte-faithful atomic publish of the text the backend already shaped",
 }

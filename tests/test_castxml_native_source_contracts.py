@@ -532,3 +532,51 @@ def test_native_primary_module_reexports_and_c_linkage(tmp_path: Path) -> None:
     assert [(change.kind, change.symbol) for change in changes] == [
         (ChangeKind.MODULE_DECLARATION_VISIBILITY_CHANGED, "facade::Widget"),
     ]
+
+
+@pytest.mark.integration
+def test_template_probe_keeps_public_facts_when_a_neighbor_rejects_int(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from abicheck.extract.headers.castxml.probe import run_castxml
+
+    if not shutil.which("castxml") or not shutil.which("g++"):
+        pytest.skip("requires CastXML and g++")
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    header = tmp_path / "api.hpp"
+    header.write_text("""
+        namespace api {
+        template<class T> struct Reject { typename T::missing x; };
+        template<class T> struct Pair {
+            template<class U = long> struct Member { U field; };
+            T a, b;
+        };
+        template<class T> inline thread_local int slot = 1;
+        }
+    """)
+    calls = []
+
+    def record(cmd: list[str], *, timeout: float) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd[-1])
+        return run_castxml(cmd, timeout=timeout)
+
+    for _ in range(2):
+        root = castxml_dump(
+            [header],
+            [],
+            compiler="g++",
+            lang="c++",
+            gcc_option_tokens=("-std=c++20",),
+            run=record,
+        )
+        parser = _CastxmlParser(root, set(), set(), [str(header)], is_cxx=True)
+        contracts = parser.parse_castxml_source_contracts()
+        assert contracts is not None
+        assert contracts["aggregate api::Pair<int>"] == "aggregate"
+        assert contracts["storage api::slot<int>"] == "thread_local"
+        assert "aggregate api::Reject<int>" not in contracts
+        defaults = parser.native_template_defaults()
+        assert defaults and defaults["class api::Pair<int>::Member"] == ("long",)
+        assert root.find("./Struct[@name='Pair<int>']") is None
+    assert sum(path.endswith("instances.hpp") for path in calls) == 3

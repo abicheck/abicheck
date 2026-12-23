@@ -634,15 +634,22 @@ def _record_calling_convention_macros(
         defined,
         headers[0] if len(headers) == 1 else None,
     )
-    if table is None:
-        return
     extra = Element("_")
-    attach_preprocessed_text(extra, table)
-    attach_preprocessed_text(root, table)
-    hidden = hidden_declarations_for_headers(headers, present, defined)
-    if hidden is not None:
-        attach_hidden_declarations(extra, hidden)
-        attach_hidden_declarations(root, hidden)
+    if "--castxml-templates=1" in cmd and is_aggregate_file(cmd[-1]):
+        from .template_instances import probe_instances
+
+        observations = probe_instances(root, headers, cmd, run)
+        extra.extend(observations)
+        root.extend(observations)
+    if table is not None:
+        attach_preprocessed_text(extra, table)
+        attach_preprocessed_text(root, table)
+        hidden = hidden_declarations_for_headers(headers, present, defined)
+        if hidden is not None:
+            attach_hidden_declarations(extra, hidden)
+            attach_hidden_declarations(root, hidden)
+    if not len(extra):
+        return
     data = out_xml.read_bytes()
     close_at = data.rfind(b"</")
     if close_at == -1:

@@ -84,7 +84,7 @@ def exercise(root: Path, name: str, compiler: str = "g++") -> dict[str, object]:
     reverse = answer(new, old)[1]
     if (
         edit.outcome == "compile"
-        and name != "function_default"
+        and edit.kind in {"TYPE_AGGREGATE_LOST", "FUNC_CONSTEVAL_ADDED"}
         and edit.kind in reverse
     ):
         raise ValueError(f"{name}: relaxation reported as a source break")

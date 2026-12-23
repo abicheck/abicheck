@@ -138,3 +138,18 @@ def test_aggregate_loss_requires_a_known_complete_public_record() -> None:
         assert not diff_castxml_source_contracts(
             old, _snapshot(record.replace('aggregate="1"', replacement))
         )
+
+
+def test_member_defaults_respect_access_and_skip_local_templates() -> None:
+    parser = _parser("""
+      <Class name="A" id="a" context="ns" file="f" line="1"/>
+      <Struct name="Hidden" id="b" context="a" access="private" file="f" line="2"/>
+      <TypeAliasTemplate name="Public" context="a" access="public" file="f" line="3">
+        <TemplateParameter name="T" default="int"/>
+      </TypeAliasTemplate>
+      <TypeAliasTemplate name="Secret" context="a" access="private" file="f" line="4"/>
+      <ClassTemplate name="Nested" context="b" access="public" file="f" line="5"/>
+      <Function id="local" name="local" context="ns" file="f" line="6"/>
+      <ClassTemplate name="Inside" context="local" file="f" line="7"/>
+    """)
+    assert parser.native_template_defaults() == {"alias api::A::Public": ("int",)}

@@ -82,9 +82,9 @@ _CLANG_CACHE_SCHEMA_VERSION = 12
 #: excluded declaration scan (`extract.headers.preprocessor_branches`).
 #: Bumped to 9 for complex/bit-int types, and to 10 for their pointer, array and
 #: typedef-chain forms: entries before them left those as ``Unimplemented``.
-#: Bumped to 11 when the entry's ``deps`` started carrying the parse's
-#: depfile manifest and system dirs left the key's content material.
-_CASTXML_CACHE_SCHEMA_VERSION = 12
+#: Version 11 moved system directories from key material to the depfile manifest.
+#: Version 13 records concrete template observations alongside the base XML.
+_CASTXML_CACHE_SCHEMA_VERSION = 13
 
 #: Which module constant salts each backend's header-parse cache key. Named,
 #: not copied, so the key always reads the constant's current value.

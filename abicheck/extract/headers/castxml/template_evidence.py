@@ -109,16 +109,27 @@ def _default_spelling(ctx: CastxmlParserContext, parameter: Element) -> str | No
     return written
 
 
-def native_template_defaults(
-    ctx: CastxmlParserContext,
-) -> dict[str, TemplateDefaults] | None:
-    """Read namespace templates when no Clang table was available.
+def _public_owner(ctx: CastxmlParserContext, node: Element) -> bool:
+    """Reject local declarations and non-public or unnamed enclosing records."""
+    seen: set[str] = set()
+    while node.get("access", "public") == "public":
+        owner = node.get("context", "")
+        if not owner or owner in seen or owner not in ctx.id_map:
+            return False
+        seen.add(owner)
+        node = ctx.id_map[owner]
+        if node.tag == "Namespace":
+            return True
+        if node.tag not in {"Struct", "Class", "Union"} or not node.get("name"):
+            return False
+    return False
 
-    Function types distinguish overloads. Enclosing class parameter levels
-    still require the Clang AST.
-    """
-    if ctx.root.get(NATIVE_TEMPLATE_EVIDENCE) != "1":
-        return None
+
+def template_entries(
+    ctx: CastxmlParserContext,
+    owners: set[str] | None = None,
+) -> list[TemplateDefaultEntry]:
+    """Use qualified owner names and function signatures to separate overloads."""
     families = {
         "ClassTemplate": "class",
         "FunctionTemplate": "function",
@@ -130,8 +141,9 @@ def native_template_defaults(
         family = families.get(node.tag)
         if not family or not node.get("name"):
             continue
-        parent = ctx.id_map.get(node.get("context", ""))
-        if parent is None or parent.tag != "Namespace":
+        if owners is not None and node.get("context", "") not in owners:
+            continue
+        if not _public_owner(ctx, node):
             continue
         location = source_location(ctx, node)
         if not location:
@@ -153,6 +165,24 @@ def native_template_defaults(
             subject += f"({canonicalize_type_param_references(signature, names)})"
         key = template_default_key(family, subject)
         entries.append((key, defaults, location.rsplit(":", 1)[0]))
+    return entries
+
+
+def native_template_defaults(
+    ctx: CastxmlParserContext,
+) -> dict[str, TemplateDefaults] | None:
+    """Use XML when the Clang default table was unavailable."""
+    if ctx.root.get(NATIVE_TEMPLATE_EVIDENCE) != "1":
+        return None
+    entries = template_entries(ctx)
+    for row in ctx.root.iterfind("AbicheckNestedTemplate"):
+        entries.append(
+            (
+                row.attrib["key"],
+                tuple(p.get("default") for p in row),
+                row.attrib["header"],
+            )
+        )
     return (
         public_template_defaults(entries, ctx.pub_header_segs, ctx.pub_dir_segs)
         if entries

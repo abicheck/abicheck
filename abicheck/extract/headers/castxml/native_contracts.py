@@ -251,6 +251,16 @@ def collect_source_contracts(
             if rows.setdefault(key, value) != value:
                 ambiguous.add(key)
 
+    for instance in ctx.root.iterfind("AbicheckTemplateInstance"):
+        primary = ctx.id_map.get(instance.get("template", ""))
+        if primary is None or not decl_is_public(ctx, primary):
+            continue
+        subject = instance.attrib["name"]
+        if "aggregate" in instance.attrib:
+            add({keys.AGGREGATE + subject: instance.attrib["aggregate"]})
+        if "storage" in instance.attrib:
+            add({keys.STORAGE + subject: instance.attrib["storage"]})
+
     records = {"Struct", "Class", "Union"}
     relevant = _CALLABLES | records | {"Variable", "VarTemplate", "ClassTemplate"}
     legacy_constants = {

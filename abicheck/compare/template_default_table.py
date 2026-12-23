@@ -62,9 +62,17 @@ def _fact_evaluated(old: AbiSnapshot, new: AbiSnapshot) -> set[tuple[str, str]]:
     evaluated: set[tuple[str, str]] = set()
     old_records, new_records = _pattern_records(old), _pattern_records(new)
     for key in old_records.keys() & new_records.keys():
+        # A stored CastXML pattern can carry NOT_COLLECTED while the
+        # header table still has the actual default on both sides.
+        before = old_records[key].template_param_defaults_fact
+        after = new_records[key].template_param_defaults_fact
         if (
-            old_records[key].template_param_defaults_fact is not None
-            and new_records[key].template_param_defaults_fact is not None
+            before is not None
+            and before.is_present
+            and before.value is not None
+            and after is not None
+            and after.is_present
+            and after.value is not None
         ):
             evaluated.add(("class", key))
     for entity in (
