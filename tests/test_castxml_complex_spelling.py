@@ -77,6 +77,7 @@ def test_castxml_unimplemented_classes_recovered_by_the_clang_join() -> None:
         "TypeOf",
         "TypeOfExpr",
         "VariableArray",
+        "UnaryTransform",
     } == UNEXPRESSIBLE_TYPE_CLASSES
 
 
