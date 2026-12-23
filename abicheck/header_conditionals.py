@@ -1002,7 +1002,7 @@ def compile_db_for_filter_scope_check(
     ``<build_info>/cmake-build-debug/compile_commands.json``, ...). The
     real fold's own ``--build-info`` resolution
     (``buildsource.inline._compile_db_at``, for a directory delegating to
-    ``_find_compile_db_in_dir``) searches those conventional hint
+    ``find_compile_db_in_dir``) searches those conventional hint
     subdirectories -- explicitly "so ``--build-info <dir>`` honours the
     same contract as ``--sources`` auto-discovery" per that function's own
     docstring -- so a ``--build-info`` naming a project root whose database
@@ -1084,13 +1084,13 @@ def compile_db_for_filter_scope_check(
     if explicit is not None:
         return explicit
     if build_info is not None:
-        from .buildsource.inline import sniff_build_info_format
+        from .buildsource.inline import is_pack_dir, sniff_build_info_format
 
         if build_info.is_dir():
-            from .buildsource.inline import _find_compile_db_in_dir, is_pack_dir
+            from .buildsource.build_dir_discovery import find_compile_db_in_dir
             from .buildsource.inputs_pack import is_inputs_pack
 
-            nested = _find_compile_db_in_dir(build_info)
+            nested = find_compile_db_in_dir(build_info)
             if nested is not None:
                 return nested
             # Codex review, fresh evidence (a ninth finding): a --build-info
@@ -1134,9 +1134,9 @@ def compile_db_for_filter_scope_check(
 
         if is_pack_dir(sources) or is_inputs_pack(sources):
             return sources
-    from .buildsource.inline import _autodiscover_compile_db
+    from .buildsource.build_dir_discovery import autodiscover_compile_db
 
-    return _autodiscover_compile_db(sources)
+    return autodiscover_compile_db(sources)
 
 
 def compile_db_filter_scope_error(

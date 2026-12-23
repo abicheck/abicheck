@@ -35,17 +35,19 @@ import subprocess
 from pathlib import Path
 
 from ..._compiler_options import split_command_line
-from ...build_context import _extract_flags
 from ...deadline import run_bounded
-from ..build_evidence import BuildEvidence, CompileUnit, Generator
+from ..build_evidence import BuildEvidence, CompileUnit, Generator, LinkUnit
 from ..redaction import DEFAULT_REDACTION, RedactionPolicy
-from .adapter_shared import (
-    compile_unit_id,
-    derive_build_options,
-    detect_language,
-    effective_language,
-    extract_abi_relevant_flags,
+from .adapter_shared import derive_build_options, detect_language
+from .link_commands import (
+    is_archiver,
+    is_compiler,
+    is_msvc_linker,
+    link_unit_from_argv,
+    recipe_commands,
 )
+from .link_flags import stamp_export_map_digests
+from .unit_from_argv import compile_unit_from_argv
 
 
 class NinjaAdapter:
@@ -88,6 +90,13 @@ class NinjaAdapter:
             cu = self._compile_unit(raw)
             if cu is not None:
                 ev.compile_units.append(cu)
+                continue
+            lu = self._link_unit(raw)
+            if lu is not None:
+                ev.link_units.append(lu)
+        stamp_export_map_digests(
+            ev.link_units, [self.build_dir] if self.build_dir else []
+        )
         # Project per-unit ABI flags into diffable build options (same as the
         # compile-DB adapter) so a Ninja-only pack still reports flag drift.
         ev.build_options = derive_build_options(ev.compile_units)
@@ -157,34 +166,32 @@ class NinjaAdapter:
         # entries that look like compiler invocations (have a recognized source).
         if not detect_language(source):
             return None
-        ctx = _extract_flags(argv, directory)
-        red_argv = self.redaction.argv(argv)
-        red_source = self.redaction.path(source)
-        return CompileUnit(
-            id=compile_unit_id(red_source, red_argv, str(raw.get("output", ""))),
-            source=red_source,
-            output=self.redaction.path(str(raw.get("output", ""))),
-            directory=self.redaction.path(str(directory)),
-            argv=red_argv,
-            language=effective_language(argv, source),
-            standard=ctx.language_standard or "",
-            defines={
-                k: self.redaction.define_value(k, v or "")
-                for k, v in ctx.defines.items()
-            },
-            undefines=sorted(ctx.undefines),
-            include_paths=[self.redaction.path(str(p)) for p in ctx.include_paths],
-            system_include_paths=[
-                self.redaction.path(str(p)) for p in ctx.system_includes
-            ],
-            include_paths_explicit=list(ctx.include_paths_explicit),
-            system_include_paths_explicit=list(ctx.system_includes_explicit),
-            sysroot=self.redaction.path(str(ctx.sysroot)) if ctx.sysroot else None,
-            target_triple=ctx.target_triple or "",
-            abi_relevant_flags=[
-                self.redaction.arg(f) for f in extract_abi_relevant_flags(argv)
-            ],
+        return compile_unit_from_argv(
+            argv,
+            source,
+            directory,
+            self.redaction,
+            output=str(raw.get("output", "")),
         )
+
+    def _link_unit(self, raw: object) -> LinkUnit | None:
+        """The link/archive step a compdb entry runs, or ``None``.
+
+        CMake wraps a link in ``: && <command> && :``, so the entry's command
+        is split the way a shell would.
+        """
+        if not isinstance(raw, dict) or not isinstance(raw.get("command"), str):
+            return None
+        directory = Path(str(raw.get("directory", ".")))
+        for _first, argv, where in recipe_commands(str(raw["command"]), directory):
+            if "-c" in argv or not (
+                is_compiler(argv) or is_archiver(argv) or is_msvc_linker(argv)
+            ):
+                continue
+            unit = link_unit_from_argv(argv, where, self.redaction)
+            if unit is not None:
+                return unit
+        return None
 
 
 def _argv_of(raw: dict[str, object]) -> list[str]:

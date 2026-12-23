@@ -45,7 +45,7 @@ too, on every mode: `mode: scan`'s own retirement of it went first, and
 `mode: dump`'s `build-target` input (the only other mode that ever forwarded
 it) was retired outright next, once that removal resolved the routing
 hazard that had deferred it — put the root target(s) in `.abicheck.yml`'s
-`build.targets` instead (Bazel only so far) and pass the config via
+`build.targets` instead and pass the config via
 `mode: dump`'s `build-config:` input. `budget` (a wall-clock guard,
 `BUDGET_OVERFLOW` rather than overrun) now applies to `mode:
 compare`'s two-sided shape.

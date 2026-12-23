@@ -562,6 +562,11 @@ concepts:
           leaf is `system`}
       - {id: 'actions/check-target:build-system', rule: name, accepted: true, rename: R20, note: action spelling breaks D1; the
           leaf is `system`}
+  - concept: build.configure_args
+    tier: config
+    renames: []
+    config:
+      - build.configure_args
   - concept: build.targets
     tier: config
     renames: []

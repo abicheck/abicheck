@@ -55,6 +55,7 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
+from ..model.link_facts import normalize_source_path
 from .build_evidence import TargetKind
 
 if TYPE_CHECKING:
@@ -71,20 +72,6 @@ _ABSORBED_KINDS = frozenset({TargetKind.OBJECT_LIBRARY, TargetKind.STATIC_LIBRAR
 #: transitively as another link unit's input, never a target in its own
 #: right here (mirrors ``_ABSORBED_KINDS``' target-graph-channel rule).
 _TERMINAL_LINK_KINDS = frozenset({"shared_library", "executable"})
-
-
-def normalize_source_path(path: str) -> str:
-    """Normalize a source/object path for cross-evidence matching.
-
-    ``PurePosixPath`` (not ``Path``) so normalization is platform-independent
-    — the evidence being compared may have been collected on a different OS
-    than this process runs on. Strips a leading ``./`` only; deliberately
-    does NOT resolve ``..`` or make the path absolute, since doing so would
-    require knowing a real filesystem root this pure function has no access
-    to and no need for (every path compared here already went through the
-    same adapter-relative convention).
-    """
-    return PurePosixPath(path.replace("\\", "/")).as_posix().removeprefix("./")
 
 
 def attribute_sources_to_targets(evidence: BuildEvidence) -> dict[str, frozenset[str]]:
@@ -162,6 +149,13 @@ def _attribute_via_link_units(evidence: BuildEvidence) -> dict[str, set[str]]:
         for cu in evidence.compile_units
         if cu.output
     }
+    # A compile-and-link command (``g++ -shared -o libfoo.so foo.cpp``) names the
+    # source itself as the link input.
+    source_by_spelling = {
+        normalize_source_path(cu.source): cu.source
+        for cu in evidence.compile_units
+        if cu.source
+    }
     link_by_output = {
         normalize_source_path(lu.output): lu for lu in evidence.link_units if lu.output
     }
@@ -180,7 +174,7 @@ def _attribute_via_link_units(evidence: BuildEvidence) -> dict[str, set[str]]:
         while stack:
             raw = stack.pop()
             inp = normalize_source_path(raw)
-            source = output_to_source.get(inp)
+            source = output_to_source.get(inp) or source_by_spelling.get(inp)
             if source:
                 sources.add(source)
                 continue

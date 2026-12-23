@@ -830,7 +830,10 @@ _F12 = (
     # different operand set from the same driver spelling.
     "extraction.msvc_include_operand_spelling_not_probed",
 )
-_F13 = ("extraction.compile_entry_collapsed_to_first_source",)
+_F13 = (
+    "extraction.compile_entry_collapsed_to_first_source",
+    "evidence.build_fact_attributed_to_the_wrong_target",
+)
 _F14 = (
     "extraction.vector_type_collapsed_to_plain_array",
     "extraction.dwarf_array_bound_erased",

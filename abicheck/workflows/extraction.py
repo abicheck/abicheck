@@ -57,6 +57,10 @@ from ..buildsource.build_config_io import (
     validate_config_overrides,
 )
 from ..buildsource.build_config_overrides import ConfigOverrideError
+from ..buildsource.build_dir_discovery import (
+    autodiscover_compile_db as _autodiscover_compile_db,
+    compile_db_at as _compile_db_at,
+)
 from ..buildsource.build_query import (
     PRUNED_HEADER_DIR_SEGMENTS,
     drain_build_dir_cleanups,
@@ -76,8 +80,6 @@ from ..buildsource.graph_backends import (
 )
 from ..buildsource.inline import (
     BuildConfig,
-    _autodiscover_compile_db,
-    _compile_db_at,
     build_inline_coverage,
     discover_build_config,
     is_pack_dir,
