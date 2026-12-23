@@ -881,7 +881,7 @@
       "roots": [
         ".agents/skills/set-up-abi-compatibility-ci"
       ],
-      "tree": "sha256:0d34a9dd432f5e6a1feab5a96739fadf74b6700c16c2b3b5b3a6c4b56d75d1a2"
+      "tree": "sha256:c70758f115315350dfadcecf88b69a456e57feed50a3347c4d5c2302d9a17274"
     }
   }
 }

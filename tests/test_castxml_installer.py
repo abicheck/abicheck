@@ -53,7 +53,7 @@ def test_installer_pins_bootstrap_and_runtime() -> None:
     assert len(set(re.findall(r'sha256="([0-9a-f]{64})"', text))) == 2
     for platform_name in ("linux-64", "linux-aarch64"):
         lock = INSTALLER.with_name(f"castxml-{platform_name}.lock")
-        header, *packages = lock.read_text().splitlines()
+        header, *packages = lock.read_text(encoding="utf-8").splitlines()
         assert header == "@EXPLICIT"
         assert all(re.fullmatch(r"https://.+#[0-9a-f]{64}", row) for row in packages)
         assert any(f"/{platform_name}/castxml-0.9.0-" in row for row in packages)
