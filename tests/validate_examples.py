@@ -1177,6 +1177,18 @@ def _evaluate_verdict(
 # ---------------------------------------------------------------------------
 # Core: run one case
 # ---------------------------------------------------------------------------
+#: Modes whose cases ship committed fixtures, not a compilable v1/v2 pair:
+#: a single-release snapshot (G20, ADR-035), a guard-annotated pair castxml
+#: cannot emit (ADR-039), and a pair that would need two sysroots.
+_VALIDATED_ELSEWHERE = {
+    "audit": "G20 audit/cross-source case — validated by tests/test_g20_catalog.py",
+    "reconcile": "build-context reconciliation fixture — validated by "
+    "tests/test_diff_reconcile.py",
+    "snapshot-pair": "snapshot-pair case — validated by "
+    "tests/test_environment_drift.py",
+}
+
+
 def _check_case_preconditions(
     name: str,
     entry: dict,
@@ -1189,17 +1201,8 @@ def _check_case_preconditions(
             name, "SKIP", expected_raw, None, entry.get("reason", "skip=true")
         )
 
-    # G20 single-release audit / cross-source cases (ADR-035) have no v1/v2
-    # compilable pair by design — they ship a committed snapshot.abi.json and are
-    # validated compiler-free by tests/test_g20_catalog.py via run_crosschecks.
-    if entry.get("mode") == "audit":
-        return CaseResult(
-            name,
-            "SKIP",
-            expected_raw,
-            None,
-            "G20 audit/cross-source case — validated by tests/test_g20_catalog.py",
-        )
+    if reason := _VALIDATED_ELSEWHERE.get(entry.get("mode", "")):
+        return CaseResult(name, "SKIP", expected_raw, None, reason)
 
     # G23 Python-extension cases ship a `.pyi` type-stub pair (v1.pyi/v2.pyi),
     # not a compilable C/C++ source pair — the Python-level API surface is
@@ -1213,19 +1216,6 @@ def _check_case_preconditions(
             None,
             "Python-extension .pyi-pair case — validated by "
             "tests/test_python_api_examples.py",
-        )
-
-    # ADR-039 build-context reconciliation cases ship a guard-annotated fixture
-    # pair (no compilable v1/v2 sources — castxml does not yet emit the guard
-    # registry) and are validated compiler-free by tests/test_diff_reconcile.py.
-    if entry.get("mode") == "reconcile":
-        return CaseResult(
-            name,
-            "SKIP",
-            expected_raw,
-            None,
-            "build-context reconciliation fixture — validated by "
-            "tests/test_diff_reconcile.py",
         )
 
     # L3/L4/L5 build/source-only cases (152-162) ship a hand-built evidence-model
@@ -1252,19 +1242,6 @@ def _check_case_preconditions(
             None,
             "kABI Module.symvers fixture pair — validated by "
             "tests/test_kabi_examples.py",
-        )
-
-    # Environment-drift cases ship a committed AbiSnapshot pair
-    # (old.abi.json/new.abi.json) — producing e.g. a glibc verneed-floor raise
-    # for real would need two different sysroots, not two sources. Validated
-    # compiler-free by tests/test_environment_drift.py.
-    if entry.get("mode") == "snapshot-pair":
-        return CaseResult(
-            name,
-            "SKIP",
-            expected_raw,
-            None,
-            "snapshot-pair case — validated by tests/test_environment_drift.py",
         )
 
     # Bundle cases (ADR-023) are multi-library and use a different layout

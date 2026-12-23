@@ -309,10 +309,11 @@ def _sycl(*plugins: tuple[str, str], runtime: str = "libsycl.so") -> Tree:
     for i, (name, source) in enumerate(plugins):
         files[f"src/p{i}.cpp"] = source
         folder = Path(name).parent
-        commands.append(
-            f"mkdir -p {folder} && g++ -shared -fPIC src/p{i}.cpp -o {name}"
-        )
-    commands.append(f"cp {runtime} l.so && rm -r src")
+        commands += [
+            f"mkdir -p {folder}",
+            f"g++ -shared -fPIC src/p{i}.cpp -o {name}",
+        ]
+    commands += [f"cp {runtime} l.so", "rm -r src"]
     return Tree(files, tuple(commands))
 
 

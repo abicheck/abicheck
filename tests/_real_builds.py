@@ -9,6 +9,7 @@ per side and the change kinds the pair must produce.
 from __future__ import annotations
 
 import json
+import shlex
 import shutil
 import subprocess
 from collections.abc import Iterator, Sequence
@@ -28,7 +29,7 @@ _LD64 = ("ld64.lld", "/usr/lib/llvm-18/bin/ld64.lld", "/usr/lib/llvm-19/bin/ld64
 
 @dataclass(frozen=True)
 class Tree:
-    """Files of one side, and the shell commands that build them in place."""
+    """Files of one side, and the commands (no shell) that build them in place."""
 
     files: dict[str, str] = field(default_factory=dict)
     commands: tuple[str, ...] = ()
@@ -40,8 +41,7 @@ class Tree:
             path.write_text(text, encoding="utf-8")
         for command in self.commands:
             built = subprocess.run(
-                command,
-                shell=True,
+                shlex.split(command),
                 cwd=root,
                 capture_output=True,
                 text=True,
