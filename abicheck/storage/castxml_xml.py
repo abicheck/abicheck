@@ -74,6 +74,8 @@ ARGUMENT_ATTRIBUTES_READ: frozenset[str] = frozenset(
         "adjusted_type",
         "explicit_object",
         "type_spelling",
+        "parameter_depth",
+        "parameter_index",
     }
 )
 

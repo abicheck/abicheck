@@ -19,11 +19,9 @@ Through the real CLI, on real compiled libraries: the ``evidence-depth``
 workflow example's ``BUFFER_LIMIT`` change (16 → 32), as a C tree and as a
 C++ tree, under the default frontend and under an explicit castxml.
 
-Both L2 frontends see BUFFER_LIMIT. A second definition uses unsigned
-literals outside the L2 subset. The default L4 replay uses Clang and sees
-both definitions. Explicit CastXML replay also collects macros in C mode.
-The C++ reference on stock CastXML keeps just the L2 finding. Each changed
-name must appear exactly once.
+Both L2 frontends see BUFFER_LIMIT. REPLAY_LIMIT uses unsigned literals
+outside the L2 subset. Clang and CastXML 0.9 replay both definitions in
+C and C++. Each changed name must appear exactly once.
 """
 
 from __future__ import annotations
@@ -144,14 +142,6 @@ def test_depth_source_reports_macros_by_language_and_frontend(
     assert "L4 source ABI replay       present" in out, out
     assert "extractor failures" not in out, out
     changes = json.loads(Path("report.json").read_text())["changes"]
-    expected = (
-        ["BUFFER_LIMIT", "REPLAY_LIMIT"]
-        if frontend is None or language == "c"
-        else ["BUFFER_LIMIT"]
-    )
-    assert (
-        sorted(
-            c["symbol"] for c in changes if c["kind"] == "public_macro_value_changed"
-        )
-        == expected
-    )
+    assert sorted(
+        c["symbol"] for c in changes if c["kind"] == "public_macro_value_changed"
+    ) == ["BUFFER_LIMIT", "REPLAY_LIMIT"]

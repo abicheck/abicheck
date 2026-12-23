@@ -3929,7 +3929,7 @@ def test_header_ast_parser_stamps_castxml_supported(
         "_tool_identity_metadata",
         lambda _executable: {
             "selected": "/mock/castxml",
-            "version": "castxml version 0.7.0\nclang version 18.1.8",
+            "version": "castxml version 0.9.0\nclang version 18.1.8",
         },
     )
     parser = ast_backend.header_ast_parser(

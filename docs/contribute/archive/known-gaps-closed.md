@@ -16,6 +16,15 @@ re-verification status line (2026-10-09, `456989f`). Do not re-open an
 entry from here without reproducing it on current `main`; record a new
 gap on the main page instead.
 
+### Macro-expanded template defaults without standalone Clang
+
+**Status (CastXML 0.9.0) CLOSED for directly supplied public headers.**
+The XML records expanded defaults. Changing an alias template's default
+through a macro now reports `template_param_default_changed` and
+`API_BREAK`. The compiler regression is
+`tests/test_template_default_header_backends.py::test_castxml_native_defaults_match_compiler_without_clang[alias_macro_default_changed]`.
+[Scope and remaining limits](../known-gaps/without-clang-castxml-misses-a-macro-spelled-template-default.md).
+
 ### C signature edits on Linux x86-64 with preserved calls (closed 2026-12-23)
 
 [ADR-094 D8](../adr/094-one-change-assessment-across-axes.md) now applies the

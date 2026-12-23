@@ -170,6 +170,18 @@ from .dump_bundle_facts import dump_bundle_facts_out_option, run_dump_bundle_fac
 @dump_provenance_option
 @build_source_dump_options  # --build-info / --sources (embed inline)
 @dump_bundle_facts_out_option
+@click.option(
+    "--template-use",
+    "template_inputs",
+    multiple=True,
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="Read C++ specializations from a trusted consumer source or compile_commands.json. Repeatable.",
+)
+@click.option(
+    "--template-baseline",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="Replay the specializations recorded in an earlier snapshot against these headers.",
+)
 def dump_cmd(
     so_path: Path | None,
     headers: tuple[Path, ...],
@@ -196,6 +208,8 @@ def dump_cmd(
     config_overrides: dict[str, object] | None = None,
     bundle_facts_out: Path | None = None,
     variant: str | None = None,
+    template_inputs: tuple[Path, ...] = (),
+    template_baseline: Path | None = None,
 ) -> None:
     """Dump ABI snapshot of a shared library to JSON.
 
@@ -233,7 +247,6 @@ def dump_cmd(
     reject_snapshot_compression_conflict(output, snapshot_compression)
     _setup_verbosity(verbose)
 
-    # One config selection (--config > --sources root > above cwd) feeds all.
     from ....workflows.dump import project_config as _dump_project
 
     try:
@@ -334,17 +347,6 @@ def dump_cmd(
     # different name.
     if headers and so_path is not None:
         _expand_header_inputs(list(headers))
-    # The public-header/-dir split this command used to compute here is now
-    # read off the resolved plan (`_resolved.public_headers` /
-    # `.public_header_dirs`, ADR-061 Phase 3), so there is one derivation
-    # rather than two that agreed. `resolve_dump_request` keeps the invariant
-    # that made this tricky: derive from the *post-suppression* headers, since
-    # `--depth binary` clears the header-AST inputs and a provenance root
-    # split off beforehand would otherwise survive into the scope contract --
-    # two binary-depth snapshots taken with different -H sets then carried
-    # different scope fingerprints and `compare` rejected the pair with
-    # ScopeMismatchError, at the one depth that is supposed to ignore headers
-    # entirely (Codex review). See that function's own comment.
     # The L2 compile database is whatever --build-info names, read back after
     # --depth binary has had its say about the headers (a headerless dump has
     # no header AST for a database to parameterize).
@@ -399,6 +401,15 @@ def dump_cmd(
     gcc_path, gcc_prefix, gcc_options = _cc.gcc_path, _cc.gcc_prefix, _cc.gcc_options
     _gcc_option_tokens = _cc.gcc_option_tokens  # sysroot/nostdinc read off `_cc` itself
     header_backend = _cc.frontend
+    if (template_inputs or template_baseline) and (
+        not headers
+        or so_path is None
+        or not so_path.is_file()
+        or header_backend not in {"auto", "castxml"}
+    ):
+        raise click.UsageError(
+            "Template replay needs a native library and CastXML headers (-H)."
+        )
     frontend_context = _cc.frontend_context
 
     # CLI-audit P1: --ast-frontend hybrid dual-runs castxml+clang for the L2
@@ -582,6 +593,8 @@ def dump_cmd(
     _resolved = dataclasses.replace(
         _resolved,
         execution_options=DumpExecutionOptions(
+            template_inputs=template_inputs,
+            template_baseline=template_baseline,
             build_config=config_path,
             build_config_explicit=_project.explicit,
             allow_build_query=True,
@@ -746,21 +759,6 @@ def dump_cmd(
     if debug_format_error is not None:
         raise click.BadParameter(debug_format_error)
 
-    # ADR-063 Phase 1: both binary formats now execute through the identical
-    # `execute_dump_request` pipeline (`perform_elf_dump`/`handle_non_elf_dump`
-    # were retired for this call site then, and deleted outright by ADR-063
-    # Track 1) via the shared tail `dump_execute.
-    # execute_and_write_dump_cli_run` -- see that function's own docstring,
-    # and `dump_execute.execute_dump_cli_run`'s docstring for the rest of
-    # this call's design notes (pdb/depth/embed/legacy-token handling is
-    # identical and format-generic; `execute_dump_request`/
-    # `_resolve_side_snapshot_impl` took no format-specific branch to
-    # support PE/Mach-O here). Split into a sibling module purely to keep
-    # this file under the architecture gate's file-size cap, and it
-    # deliberately does not import back into the CLI-registration family
-    # this module itself sits in, which is why the re-resolution below
-    # (re-pointing at the *normalized* `so_path`, nulling `requested_depth`
-    # -- see that docstring for why) happens here rather than there.
     if binary_fmt in ("pe", "macho"):
         if parsed_dump_manifest is not None:
             raise click.UsageError(
@@ -809,6 +807,8 @@ def dump_cmd(
         resolve_dump_request_for_cli(_exec_request),
         requested_depth=None,
         execution_options=DumpExecutionOptions(
+            template_inputs=template_inputs,
+            template_baseline=template_baseline,
             build_config=config_path,
             build_config_explicit=_project.explicit,
             allow_build_query=True,

@@ -102,7 +102,9 @@ def test_only_an_actual_alignment_drop_survives_placement_noise(
         assert (ChangeKind.EXPORTED_OBJECT_ALIGNMENT_REDUCED in changes) == (
             sizes[0] > sizes[1]
         ), backend
-        if case in {"plain", "volatile", "macro", "dropped"}:
+        if case in {"plain", "volatile", "macro", "dropped"} or (
+            case == "bare" and backend == "castxml"
+        ):
             for snapshot, size in zip((old, new), sizes):
                 fact = snapshot.var_by_mangled("subject").alignment_bits_fact
                 assert (fact.status, fact.value) == (FactStatus.PRESENT, size * 8)

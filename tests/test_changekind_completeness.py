@@ -37,6 +37,12 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.FORTRAN_MODULE_RECORD_COMPONENTS_CHANGED,
     ChangeKind.FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED,
     # Exercised by test_castxml_source_contract_use.py.
+    # Native C++20 and linkage changes in test_native_declaration_edits.py
+    ChangeKind.DECLARATION_ASM_LABEL_CHANGED,
+    ChangeKind.DECLARATION_WEAK_CHANGED,
+    ChangeKind.FUNC_CONSTEVAL_ADDED,
+    ChangeKind.TYPE_AGGREGATE_LOST,
+    ChangeKind.VAR_THREAD_LOCAL_CHANGED,
     ChangeKind.CTOR_EXPLICIT_CONDITION_CHANGED,
     ChangeKind.VARIABLE_TEMPLATE_PATTERN_CHANGED,
     ChangeKind.MODULE_DECLARATION_VISIBILITY_CHANGED,

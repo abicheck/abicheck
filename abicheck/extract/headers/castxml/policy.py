@@ -16,28 +16,8 @@
 """CastXML version-gate policy: the single source of truth for what
 "supported" means for an authoritative L2 CastXML scan.
 
-Previously abicheck had no runtime floor on the CastXML version at all — the
-only related check (``dumper_castxml_probe._castxml_version_note``) is a
-best-effort, *advisory* note appended to a parse-failure message, never a
-proactive gate run before headers are parsed, and it only inspects the
-bundled Clang major version, never CastXML's own version. This module adds
-that gate: a supported range for CastXML itself plus a minimum bundled/linked
-Clang major, checked once before the L2 scan runs.
-
-The floor rejects the old PyPI ``castxml`` 0.4.5 distribution (no bundled-Clang
-metadata) while accepting the maintained official PyPI 0.8.0 wheel. The floor
-is *not* pinned to conda-forge's current ``castxml`` feedstock line: the
-CastXML Superbuild (github.com/CastXML/CastXMLSuperbuild, what
-``action/install-castxml.sh`` installs and what most CI/CD consumers of this
-project actually run) tracks its own, much slower-moving internal version
-number — its latest active release as of this writing is still numbered
-0.6.x despite bundling a current LLVM/Clang (21.x) — so a floor calibrated to
-conda-forge's scale would reject every real-world Superbuild install
-indefinitely, including this repo's own pinned CI build. ``MIN_CASTXML``
-tracks the Superbuild's ``v0.6.11`` generation (Feb 2024), the first tag in
-its current, actively-maintained release line; ``MIN_CASTXML_CLANG_MAJOR``
-below carries the actual technical requirement (glibc sized-float types, the
-GCC 13+ ``__assume__`` attribute) that a "modern enough" build must satisfy.
+The 0.9 series provides native templates, interface metadata, source
+contracts and header graphs. Clang must also support modern host headers.
 """
 
 from __future__ import annotations
@@ -47,9 +27,9 @@ from dataclasses import dataclass, field
 
 from packaging.version import InvalidVersion, Version
 
-# Supported CastXML version range for an authoritative L2 scan: >=0.6.11,<0.9.0.
-MIN_CASTXML = "0.6.11"
-MAX_CASTXML = "0.9.0"  # exclusive upper bound
+# Supported CastXML version range for an authoritative L2 scan: >=0.9.0,<0.10.0.
+MIN_CASTXML = "0.9.0"
+MAX_CASTXML = "0.10.0"  # exclusive upper bound
 # Minimum bundled/linked Clang major version a supported CastXML build must
 # carry (glibc sized-float types and the GCC 13+ __assume__ attribute need
 # this — see dumper_castxml_probe._RECOMMENDED_CLANG_MAJOR, which this
@@ -103,11 +83,7 @@ class CastxmlVersionCheck:
             f"abicheck supports CastXML >={MIN_CASTXML},<{MAX_CASTXML} for "
             "authoritative L2 scans.",
             "This CastXML build is not a supported default scanner setup.",
-            "Install the supported wheel with `pip install 'abicheck[castxml]'`, "
-            "which pins the official PyPI release to 0.8.0; older PyPI releases "
-            "such as 0.4.5 remain unsupported. Or use the complete "
-            "conda-forge environment / select an "
-            "explicitly managed supported CastXML/direct-Clang profile.",
+            "Install castxml=0.9 from conda-forge or select the direct Clang backend.",
         ]
         return "\n".join(lines)
 
@@ -188,7 +164,7 @@ def evaluate_castxml_version(raw_output: str) -> CastxmlVersionCheck:
         # Compare the *release* segment alone (parsed.base_version strips
         # any pre/post/dev/local qualifiers) against the upper bound —
         # Codex review: a plain ``Version`` comparison sorts a prerelease
-        # of the next line (0.8.0-rc1, 0.8.0.dev1) *below* final 0.8.0,
+        # of the next line (0.10.0-rc1, 0.10.0.dev1) *below* final 0.10.0,
         # so it slipped through this gate entirely (neither below the
         # minimum nor at/above the maximum) and would have run as an
         # unvalidated 0.9 build. The minimum-side check above is left

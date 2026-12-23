@@ -469,92 +469,8 @@ def test_castxml_instantiation_marker_without_source(marker, expected):
     assert (fact.value if fact is not None else None) == expected
 
 
-@pytest.fixture
-def fresh_help_probe():
-    from abicheck.extract.headers.castxml import probe
-
-    probe._castxml_help.cache_clear()
-    yield
-    probe._castxml_help.cache_clear()
-
-
-def test_castxml_help_runs_once_per_binary_until_it_changes(
-    tmp_path, monkeypatch, fresh_help_probe
-):
-    from abicheck.extract.headers.castxml import probe
-
-    tool = tmp_path / "castxml"
-    tool.write_text("v1", encoding="utf-8")
-    runs: list[str] = []
-
-    def run(command, **kwargs):
-        runs.append(command[0])
-        return subprocess.CompletedProcess(command, 0, stdout="--castxml-templates=1")
-
-    monkeypatch.setattr(probe.deadline, "run_bounded", run)
-    for _ in range(5):
-        assert probe.castxml_supports_templates(str(tool))
-    assert len(runs) == 1, "one --help per binary"
-    tool.write_text("v2 replaced", encoding="utf-8")
-    assert probe.castxml_supports_templates(str(tool))
-    assert len(runs) == 2, "a replaced binary is probed again"
-
-
-@pytest.mark.parametrize(
-    ("returncode", "help_output", "expected"),
-    [
-        (0, "--castxml-templates=1", True),
-        (0, "--castxml-output=1", False),
-        (1, "--castxml-templates=1", False),
-    ],
-)
-def test_castxml_template_probe_reads_help(
-    monkeypatch, fresh_help_probe, returncode, help_output, expected
-):
-    from abicheck.extract.headers.castxml import probe
-
-    def run(command, **kwargs):
-        assert command == ["castxml", "--help"]
-        return subprocess.CompletedProcess(command, returncode, stdout=help_output)
-
-    monkeypatch.setattr(probe.deadline, "run_bounded", run)
-    assert probe.castxml_supports_templates("castxml") is expected
-
-
-def test_castxml_template_probe_handles_missing_executable(
-    monkeypatch, fresh_help_probe
-):
-    from abicheck.extract.headers.castxml import probe
-
-    def run(command, **kwargs):
-        raise FileNotFoundError(command[0])
-
-    monkeypatch.setattr(probe.deadline, "run_bounded", run)
-    assert not probe.castxml_supports_templates("castxml")
-
-
-@pytest.mark.parametrize("expired", [False, True])
-def test_castxml_template_probe_respects_deadline(
-    monkeypatch, fresh_help_probe, expired
-):
-    from abicheck.extract.headers.castxml import probe
-
-    def timeout(*args, **kwargs):
-        raise probe.deadline.DeadlineExceeded(0)
-
-    monkeypatch.setattr(probe.deadline, "run_bounded", timeout)
-    if expired:
-        monkeypatch.setattr(probe.deadline, "check", timeout)
-        with pytest.raises(probe.deadline.DeadlineExceeded):
-            probe.castxml_supports_templates("castxml")
-    else:
-        assert not probe.castxml_supports_templates("castxml")
-
-
 @pytest.mark.integration
-def test_castxml_acquisition_probes_template_support_once(
-    tmp_path, monkeypatch, fresh_help_probe
-):
+def test_castxml_acquisition_requires_no_feature_probe(tmp_path, monkeypatch):
     from abicheck.extract.headers.castxml import probe
     from abicheck.extract.headers.castxml.backend import castxml_dump
     from abicheck.storage.header_ast_cache import ast_acquisition_scope
@@ -566,15 +482,13 @@ def test_castxml_acquisition_probes_template_support_once(
     run = probe.deadline.run_bounded
     probes = []
 
-    def alternating_probe(command, **kwargs):
+    def observe_probe(command, **kwargs):
         if command[1:] == ["--help"]:
             probes.append(command[0])
-            if len(probes) > 1:
-                raise subprocess.TimeoutExpired(command, 1)
         return run(command, **kwargs)
 
-    monkeypatch.setattr(probe.deadline, "run_bounded", alternating_probe)
+    monkeypatch.setattr(probe.deadline, "run_bounded", observe_probe)
     with ast_acquisition_scope():
         root = castxml_dump([header], [], lang="c++")
     assert root.find("Function[@name='probe_once']") is not None
-    assert len(probes) == 1
+    assert not probes

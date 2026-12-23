@@ -36,13 +36,18 @@ def test_unnamed_argument_protocol_requires_a_client(
         assert "entry" in observed["scope"]
 
 
-@pytest.mark.skipif(shutil.which("clang") is None, reason="L4 needs Clang")
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
 @pytest.mark.parametrize("change", [False, True])
-def test_public_macro_and_private_control(tmp_path: Path, change: bool) -> None:
-    row = macro(tmp_path, "castxml", change=change)
+def test_public_macro_and_private_control(
+    tmp_path: Path, change: bool, backend: str
+) -> None:
+    if backend == "clang" and not shutil.which("clang"):
+        pytest.skip("requires Clang")
+    row = macro(tmp_path, backend, change=change)
+    control = "COMPATIBLE_WITH_RISK" if backend == "castxml" else "NO_CHANGE"
     assert row == {
         "old_client": [17, 17],
         "compiles": [True, not change],
         "L2": "NO_CHANGE",
-        "L4": "API_BREAK" if change else "NO_CHANGE",
+        "L4": "API_BREAK" if change else control,
     }

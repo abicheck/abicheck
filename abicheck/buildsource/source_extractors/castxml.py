@@ -80,9 +80,8 @@ from .launcher_env import effective_directory
 #: ``SourceAbiTu``/linked surface than before, so a warm cache entry from
 #: before this fix would keep replaying the old, phantom-member-inclusive
 #: surface instead of picking up the fix.
-#: 0.8: C replay also records public macros on builds without native XML
-#: macro inventory. Invalidate cached scans that did not observe this family.
-CASTXML_EXTRACTOR_VERSION = "0.8"
+#: 0.9: Native XML supplies C macros, header dependencies and template coordinates.
+CASTXML_EXTRACTOR_VERSION = "0.9"
 
 #: Backwards-compatible aliases — the compile-context → argv helpers now live in
 #: the shared ``_argv`` module (reused by the clang backend, phase 5) but are
@@ -254,7 +253,7 @@ def _std_flag(standard: str, cc_id: str) -> list[str]:
 def build_castxml_command(
     compile_unit: CompileUnit,
     source: Path,
-    out_xml: Path | None,
+    out_xml: Path,
     *,
     castxml_bin: str = "castxml",
     compiler_binary: str | None = None,
@@ -304,15 +303,14 @@ def build_castxml_command(
     # rejects for a C source ("not allowed with 'C'"). The L2 header path
     # picks the same mode for a C parse (`extract.headers.ast_config`).
     emulation_id = "gnu-c" if cc_id == "gnu" and compile_unit.language == "C" else cc_id
-    # Preprocess in the same compiler emulation and compile context. Never
-    # forward the XML output path to the preprocessor.
     return [
         castxml_bin,
-        *(["--castxml-output=1"] if out_xml is not None else ["-E", "-dD"]),
+        "--castxml-output=1",
         f"--castxml-cc-{emulation_id}",
         *emulated_compiler_command(cc_bin, emulation_id, cmd),
         *cmd,
-        *(["-o", str(out_xml)] if out_xml is not None else []),
+        "-o",
+        str(out_xml),
         str(source),
     ]
 
@@ -417,18 +415,11 @@ class CastxmlSourceExtractor:
             # in a value) is left intact; the rare user-authored literal `-DDIR=~/x`
             # being expanded is the accepted tradeoff for replaying redacted
             # home-path macros correctly.
-            from ...extract.headers.castxml.probe import (
-                castxml_source_options,
-                castxml_supports_templates,
-            )
+            from ...extract.headers.castxml.probe import castxml_source_options
 
-            options = castxml_source_options(self.castxml_bin, header_graph=True)
+            options = castxml_source_options(header_graph=True)
             cmd[2:2] = options
-            if (
-                options
-                and compile_unit.language == "CXX"
-                and castxml_supports_templates(self.castxml_bin)
-            ):
+            if compile_unit.language == "CXX":
                 cmd.insert(2, "--castxml-templates=1")
             cmd = [_unredact_home(tok) for tok in cmd]
             # Run in the compile unit's EFFECTIVE directory so relative
@@ -503,31 +494,9 @@ class CastxmlSourceExtractor:
                 f"scan deadline exceeded after parsing castxml output for "
                 f"{compile_unit.source}"
             ) from exc
-        tu = self._parse_root(
+        return self._parse_root(
             root, compile_unit, public_header_roots, target_id, options=options
         )
-        from .castxml_evidence import SOURCE_CONTRACTS, collect_c_macros
-
-        if (
-            compile_unit.language == "C"
-            and public_header_roots
-            and SOURCE_CONTRACTS not in options
-        ):
-            macro_cmd = build_castxml_command(
-                compile_unit,
-                source,
-                None,
-                castxml_bin=self.castxml_bin,
-                compiler_binary=self.compiler_binary,
-            )
-            collect_c_macros(
-                tu,
-                macro_cmd,
-                public_header_roots,
-                effective_directory(compile_unit.argv, directory) or directory,
-                self.timeout,
-            )
-        return tu
 
     def _parse_root(
         self,

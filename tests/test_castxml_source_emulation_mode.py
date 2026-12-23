@@ -66,65 +66,40 @@ def test_castxml_emulation_mode_follows_the_unit_language(
     assert modes == [f"--castxml-cc-{mode}"]
 
 
-@pytest.mark.parametrize(
-    "mode", ["valid", "empty", "interrupted", "no_markers", "timeout"]
-)
-def test_castxml_c_preprocessor_tracks_public_definitions_and_private_dependencies(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
-) -> None:
-    import subprocess
+@pytest.mark.integration
+@pytest.mark.parametrize("empty", [False, True])
+def test_native_c_macros_and_private_dependencies(tmp_path: Path, empty: bool) -> None:
+    import shutil
 
-    from abicheck.buildsource.source_abi import SourceAbiTu
-    from abicheck.buildsource.source_extractors import castxml_evidence as backend
-    from abicheck.buildsource.source_extractors.base import SourceExtractionError
+    from abicheck.buildsource.source_extractors.castxml import CastxmlSourceExtractor
 
+    if not shutil.which("castxml") or not shutil.which("gcc"):
+        pytest.skip("requires CastXML and GCC")
     public = tmp_path / "api.h"
     private = tmp_path / "settings.h"
-    public.write_text('#include "settings.h"\n')
-    private.write_text("#define SIZE 4\n")
+    private.write_text("#define PRIVATE 4\n")
+    public.write_text(
+        '#include "settings.h"\n#define REMOVED 1\n#undef REMOVED\n'
+        + ("" if empty else "#define GET(x,y) ((x)+(y))\n")
+    )
     source = tmp_path / "demo.c"
+    source.write_text('#include "api.h"\n')
     unit = CompileUnit(
         id="cu://demo.c",
         language="C",
         standard="c17",
         directory=str(tmp_path),
         source=str(source),
+        argv=["gcc", "-c", "demo.c"],
     )
-    tu = SourceAbiTu(read_files=[str(source)])
-
-    def replay(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        assert kwargs["cwd"] == str(tmp_path)
-        assert "--castxml-cc-gnu-c" in cmd and "-std=c17" in cmd
-        assert "-E" in cmd and "-dD" in cmd
-        assert "-o" not in cmd and "--castxml-output=1" not in cmd
-        if mode == "timeout":
-            raise SourceExtractionError("timed out")
-        output = (
-            '# 1 "./settings.h" 1\n#define PRIVATE 4\n'
-            '# 2 "./api.h" 2\n#define REMOVED 1\n#undef REMOVED\n'
-        )
-        if mode != "empty":
-            output += "#define GET(x,y) ((x)+(y))\n"
-        if mode == "no_markers":
-            output = "#define GET(x) x\n"
-        return subprocess.CompletedProcess(cmd, int(mode == "interrupted"), output, "")
-
-    monkeypatch.setattr(backend, "run_bounded_for_extraction", replay)
-    backend.collect_c_macros(
-        tu,
-        build_castxml_command(unit, source, None),
-        [str(public)],
-        str(tmp_path),
-        10.0,
+    tu = CastxmlSourceExtractor(compiler_binary="gcc").extract(
+        unit, public_header_roots=[str(public)]
     )
-    if mode in ("interrupted", "no_markers", "timeout"):
-        assert not tu.macros and tu.coverage["macros"] == "failed"
-        assert any("macro pass failed" in reason for reason in tu.diagnostics)
-        return
-    assert set(tu.read_files) == {str(source), str(private), str(public)}
-    if mode == "empty":
+    assert {str(source), str(private), str(public)} <= set(tu.read_files)
+    if empty:
         assert not tu.macros and tu.coverage["macros"] == "empty-confirmed"
     else:
         (macro,) = tu.macros
-        assert macro.qualified_name == "GET" and macro.value == "(x,y) ((x)+(y))"
+        assert macro.qualified_name == "GET"
+        assert macro.value.replace(" ", "") == "(x,y)((x)+(y))"
         assert tu.coverage["macros"] == "complete"

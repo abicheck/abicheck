@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **479**
-- Kinds with at least one real source: **283**
-- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **338**
-- Kinds per source: catalog 161, field_shapes 11, integration 188
+- Total kinds: **484**
+- Kinds with at least one real source: **288**
+- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **343**
+- Kinds per source: catalog 161, field_shapes 11, integration 193
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 154 | 58 |
 | L1 | 70 | 7 |
-| L2 | 94 | 36 |
+| L2 | 99 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
@@ -303,6 +303,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `ctor_explicit_added` | API_BREAK | 1 | 0 | 0 |
 | `ctor_explicit_condition_changed` | RISK | 0 | 0 | 2 |
 | `ctor_overload_ambiguity_risk` | RISK | 0 | 0 | 0 |
+| `declaration_asm_label_changed` | BREAKING | 0 | 0 | 1 |
+| `declaration_weak_changed` | RISK | 0 | 0 | 1 |
 | `deduction_guide_set_changed` | RISK | 0 | 0 | 1 |
 | `default_template_arg_changed` | BREAKING | 2 | 0 | 0 |
 | `enum_became_scoped` | API_BREAK | 0 | 0 | 0 |
@@ -316,6 +318,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `field_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `func_became_final` | API_BREAK | 0 | 0 | 1 |
+| `func_consteval_added` | API_BREAK | 0 | 0 | 1 |
 | `func_constexpr_removed` | API_BREAK | 0 | 0 | 2 |
 | `func_contract_attribute_added` | RISK | 0 | 0 | 0 |
 | `func_contract_attribute_removed` | RISK | 0 | 0 | 0 |
@@ -376,7 +379,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `rtti_for_internal_type` | RISK | 1 | 0 | 0 |
 | `serialization_tag_changed` | BREAKING | 1 | 0 | 0 |
 | `static_assert_changed` | RISK | 0 | 0 | 7 |
-| `template_param_default_changed` | API_BREAK | 4 | 0 | 3 |
+| `template_param_default_changed` | API_BREAK | 4 | 0 | 4 |
+| `type_aggregate_lost` | API_BREAK | 0 | 0 | 1 |
 | `type_became_abstract` | API_BREAK | 0 | 0 | 1 |
 | `type_became_final` | API_BREAK | 1 | 0 | 0 |
 | `type_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
@@ -386,6 +390,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `var_alignment_changed` | BREAKING | 0 | 0 | 4 |
 | `var_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `var_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
+| `var_thread_local_changed` | BREAKING | 0 | 0 | 1 |
 | `variable_template_pattern_changed` | RISK | 0 | 0 | 1 |
 
 ## Tier L3

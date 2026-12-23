@@ -843,6 +843,8 @@ jobs:
           python -m formal.experiments.linux_l2_contracts "$RUNNER_TEMP/language/linux-l2.json" --cc "$CC" --cxx "$CXX"
           python -m formal.experiments.mixed_upgrade --cc "$CC" > "$RUNNER_TEMP/language/upgrades.json"
           python -m formal.experiments.language_evidence "$RUNNER_TEMP/language/evidence.json" --cc "$CC" --cxx "$CXX" --family "$CC" --operator-records "$RUNNER_TEMP/language/records" ${selection[@]+"${selection[@]}"}
+          ABICHECK_EDIT_CORPUS_COVERAGE_DIR="$RUNNER_TEMP/language/records" \
+            python -m abiforge.run.native_declarations --cxx "$CXX" > "$RUNNER_TEMP/language/native-declarations.jsonl"
           python -m abiforge.coverage report "$RUNNER_TEMP/language/records" --check-floor language-scenarios
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()

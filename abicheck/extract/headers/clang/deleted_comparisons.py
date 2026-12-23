@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Public methods and friend comparisons that CastXML omits after C++ deletion."""
+"""Defaulted C++ comparisons, including implicitly deleted operators."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from ....model.source_contract_evidence import (
     CLANG_DELETED_DEFAULTED_HIDDEN_ORDERING,
 )
 from .ast_inner import ast_inner
-from .context import has_explicit_asm_label
 
 DeletedDeclarationRows = list[tuple[list[str], str, dict[str, Any]]]
 _COMPARISONS = {"operator<=>", "operator=="}
@@ -98,17 +97,6 @@ def _deleted_declaration(node: dict[str, Any]) -> bool:
         return False
     if node.get("kind") == "FunctionDecl":
         return defaulted_comparison_deleted(node, in_friend=True)
-    # Ordinary methods need positive evidence of an explicit deletion.
-    # Special members, conversion operators and other overloaded operators
-    # have separate identity or implicit-declaration rules.
-    if name.isidentifier():
-        return (
-            node.get("kind") == "CXXMethodDecl"
-            and node.get("explicitlyDeleted") is True
-            and not node.get("isImplicit")
-            and not node.get("virtual")
-            and not has_explicit_asm_label(node)
-        )
     return (
         node.get("kind") == "CXXMethodDecl"
         and name in _COMPARISONS
@@ -143,7 +131,7 @@ def _deleted_record_declarations(record: dict[str, Any]) -> Iterator[dict[str, A
 
 
 def deleted_declaration_rows(root: dict[str, Any]) -> DeletedDeclarationRows:
-    """Keep deleted public methods and direct hidden friends of named records."""
+    """Keep deleted comparisons and direct hidden friends of named records."""
     rows: dict[str, tuple[list[str], str, dict[str, Any]]] = {}
     repeated: set[str] = set()
 

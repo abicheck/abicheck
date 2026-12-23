@@ -18,7 +18,6 @@ from abicheck.compare.concept_constraints import diff_concept_constraint_tables
 from abicheck.extract.header_ast_fields import read_header_ast
 from abicheck.extract.headers.castxml.backend import castxml_dump
 from abicheck.extract.headers.castxml.dumper import _CastxmlParser
-from abicheck.extract.headers.castxml.probe import castxml_source_options
 from abicheck.extract.headers.castxml.source_contracts import (
     HEADER_GRAPH,
     SOURCE_CONTRACTS,
@@ -385,7 +384,6 @@ def test_native_header_and_replay_keep_legacy_constant_projection(
     tmp_path: Path,
 ) -> None:
     castxml, clang = _castxml_tools()
-    options = castxml_source_options(castxml, header_graph=True)
     detail = tmp_path / "detail.hpp"
     detail.write_text("struct Token {}; inline int helper() { return 12; }\n")
     header = tmp_path / "api.hpp"
@@ -427,42 +425,35 @@ def test_native_header_and_replay_keep_legacy_constant_projection(
         public_header_roots=[str(header)],
         target_id="target://api",
     )
-    if SOURCE_CONTRACTS in options:
-        assert facts.resolved_literal_constants["extent"] == 7
-        assert {macro.qualified_name: macro.value for macro in tu.macros} == {
-            "API_F": "(x,...) x + __VA_ARGS__",
-            "EMPTY": "",
-        }
-    else:
-        assert tu.coverage["macros"] == "unsupported"
-    if HEADER_GRAPH in options:
-        assert tu.coverage["source_edges"] == "partial"
-        assert any(
-            edge["edge"] == "COMPILE_UNIT_INCLUDES_FILE" and edge["dst"] == str(detail)
-            for edge in tu.source_edges
-        )
-        assert any(
-            edge["edge"] == "DECL_CALLS_DECL" and "helper" in edge["dst"]
-            for edge in tu.source_edges
-        )
-        graph = SourceGraphSummary()
-        graph.add_node(GraphNode(id=unit.id, kind="compile_unit"))
-        fold_source_edges(graph, tu.source_edges)
-        assert any(
-            edge.kind == "COMPILE_UNIT_INCLUDES_FILE"
-            and edge.src == unit.id
-            and edge.dst == f"file://{detail}"
-            for edge in graph.edges
-        )
-    else:
-        assert tu.coverage["source_edges"] == "unsupported"
+    assert facts.resolved_literal_constants["extent"] == 7
+    assert {macro.qualified_name: macro.value for macro in tu.macros} == {
+        "API_F": "(x,...) x + __VA_ARGS__",
+        "EMPTY": "",
+    }
+
+    assert tu.coverage["source_edges"] == "partial"
+    assert any(
+        edge["edge"] == "COMPILE_UNIT_INCLUDES_FILE" and edge["dst"] == str(detail)
+        for edge in tu.source_edges
+    )
+    assert any(
+        edge["edge"] == "DECL_CALLS_DECL" and "helper" in edge["dst"]
+        for edge in tu.source_edges
+    )
+    graph = SourceGraphSummary()
+    graph.add_node(GraphNode(id=unit.id, kind="compile_unit"))
+    fold_source_edges(graph, tu.source_edges)
+    assert any(
+        edge.kind == "COMPILE_UNIT_INCLUDES_FILE"
+        and edge.src == unit.id
+        and edge.dst == f"file://{detail}"
+        for edge in graph.edges
+    )
 
 
 @pytest.mark.integration
 def test_native_primary_module_reexports_and_c_linkage(tmp_path: Path) -> None:
     castxml, clang = _castxml_tools()
-    if SOURCE_CONTRACTS not in castxml_source_options(castxml):
-        pytest.skip("requires CastXML native module observations")
     base = tmp_path / "base.cppm"
     base.write_text("export module base;\nexport int entry();\n")
     pcm = tmp_path / "base.pcm"
@@ -541,3 +532,54 @@ def test_native_primary_module_reexports_and_c_linkage(tmp_path: Path) -> None:
     assert [(change.kind, change.symbol) for change in changes] == [
         (ChangeKind.MODULE_DECLARATION_VISIBILITY_CHANGED, "facade::Widget"),
     ]
+
+
+@pytest.mark.integration
+def test_template_probe_keeps_public_facts_when_a_neighbor_rejects_int(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from abicheck.extract.headers.castxml.probe import run_castxml
+
+    if not shutil.which("castxml") or not shutil.which("g++"):
+        pytest.skip("requires CastXML and g++")
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    header = tmp_path / "api.hpp"
+    header.write_text("""
+        namespace api {
+        template<class T> struct Reject { typename T::missing x; };
+        template<class T> struct Pair {
+            template<class U = long> struct Member { U field; };
+            T a, b;
+        };
+        template<class T> inline thread_local int slot = 1;
+        }
+    """)
+    calls = []
+
+    def record(cmd: list[str], *, timeout: float) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd[-1])
+        return run_castxml(cmd, timeout=timeout)
+
+    for scan in range(2):
+        root = castxml_dump(
+            [header],
+            [],
+            compiler="g++",
+            lang="c++",
+            gcc_option_tokens=("-std=c++20",),
+            run=record,
+        )
+        parser = _CastxmlParser(root, set(), set(), [str(header)], is_cxx=True)
+        contracts = parser.parse_castxml_source_contracts()
+        assert contracts is not None
+        assert contracts["aggregate api::Pair<int>"] == "aggregate"
+        assert contracts["storage api::slot<int>"] == "thread_local"
+        assert "aggregate api::Reject<int>" not in contracts
+        defaults = parser.native_template_defaults()
+        assert defaults and defaults["class api::Pair<int>::Member"] == ("long",)
+        assert root.find("./Struct[@name='Pair<int>']") is None
+        assert root.find("./AbicheckTemplateProbeGap[@count='1']") is not None
+        if scan == 0:
+            cold_calls = len(calls)
+    assert len(calls) == cold_calls

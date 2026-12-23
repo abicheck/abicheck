@@ -90,6 +90,10 @@ def add_execution_options_dry_run_section(
         f"build config: {opts.build_config}" if opts.build_config else None,
         f"allow build query: {opts.allow_build_query}",
         _compile_db_line(opts, resolved),
+        *(f"template use: {path}" for path in opts.template_inputs),
+        f"template baseline: {opts.template_baseline}"
+        if opts.template_baseline
+        else None,
         f"seed collect mode: {opts.seed_collect_mode}"
         if opts.seed_collect_mode
         else None,

@@ -28,15 +28,15 @@ def _version_text(castxml_version: str, clang_version: str = "18.1.8") -> str:
 
 class TestParseCastxmlVersionOutput:
     def test_parses_castxml_and_clang_version(self):
-        cx, clang = parse_castxml_version_output(_version_text("0.7.0"))
-        assert cx == "0.7.0"
+        cx, clang = parse_castxml_version_output(_version_text("0.9.0"))
+        assert cx == "0.9.0"
         assert clang == (18, 1)
 
     def test_llvm_spelling_also_matches(self):
         cx, clang = parse_castxml_version_output(
-            "castxml version 0.7.0\nLLVM version 18.1.8"
+            "castxml version 0.9.0\nLLVM version 18.1.8"
         )
-        assert cx == "0.7.0"
+        assert cx == "0.9.0"
         assert clang == (18, 1)
 
     def test_missing_fields_are_none(self):
@@ -50,19 +50,19 @@ class TestParseCastxmlVersionOutput:
 
 class TestEvaluateCastxmlVersion:
     def test_supported_build_in_range(self):
-        result = evaluate_castxml_version(_version_text("0.7.0"))
+        result = evaluate_castxml_version(_version_text("0.9.0"))
         assert result.supported is True
         assert result.reasons == []
-        assert result.castxml_version == "0.7.0"
+        assert result.castxml_version == "0.9.0"
 
     def test_supported_patch_release_in_range(self):
-        result = evaluate_castxml_version(_version_text("0.7.3"))
+        result = evaluate_castxml_version(_version_text("0.9.3"))
         assert result.supported is True
 
-    def test_supported_castxml_08_release(self):
+    def test_previous_release_rejected(self):
         result = evaluate_castxml_version(_version_text("0.8.0"))
-        assert result.supported is True
-        assert result.reasons == []
+        assert not result.supported
+        assert REASON_VERSION_BELOW_MINIMUM in result.reasons
 
     def test_legacy_pypi_version_rejected(self):
         # The old PyPI 0.4.5 release has no supported bundled-Clang metadata.
@@ -72,23 +72,23 @@ class TestEvaluateCastxmlVersion:
         assert REASON_CLANG_MAJOR_BELOW_MINIMUM in result.reasons
 
     def test_version_at_or_above_max_rejected(self):
-        result = evaluate_castxml_version(_version_text("0.9.0"))
+        result = evaluate_castxml_version(_version_text("0.10.0"))
         assert result.supported is False
         assert REASON_VERSION_AT_OR_ABOVE_MAXIMUM in result.reasons
 
     def test_prerelease_of_next_line_rejected(self):
         """Regression (Codex review): a plain PEP 440 comparison sorts a
-        prerelease of the next line (0.9.0-rc1) *below* final 0.9.0, so it
+        prerelease of the next line (0.10.0-rc1) *below* final 0.10.0, so it
         slipped past both the minimum and maximum checks entirely and
-        would have run as an unvalidated 0.8 build."""
-        result = evaluate_castxml_version(_version_text("0.9.0-rc1"))
+        would have run as an unvalidated 0.9 build."""
+        result = evaluate_castxml_version(_version_text("0.10.0-rc1"))
         assert result.supported is False
         assert REASON_VERSION_AT_OR_ABOVE_MAXIMUM in result.reasons
 
     def test_dev_release_of_next_line_rejected(self):
         """Companion: a dev-release spelling of the same next-line
         prerelease."""
-        result = evaluate_castxml_version(_version_text("0.9.0.dev1"))
+        result = evaluate_castxml_version(_version_text("0.10.0.dev1"))
         assert result.supported is False
         assert REASON_VERSION_AT_OR_ABOVE_MAXIMUM in result.reasons
 
@@ -101,7 +101,7 @@ class TestEvaluateCastxmlVersion:
         assert REASON_VERSION_BELOW_MINIMUM in result.reasons
 
     def test_bundled_clang_too_old_rejected_even_if_castxml_version_ok(self):
-        result = evaluate_castxml_version(_version_text("0.7.0", "17.0.6"))
+        result = evaluate_castxml_version(_version_text("0.9.0", "17.0.6"))
         assert result.supported is False
         assert REASON_CLANG_MAJOR_BELOW_MINIMUM in result.reasons
         assert REASON_VERSION_BELOW_MINIMUM not in result.reasons
@@ -122,43 +122,34 @@ class TestEvaluateCastxmlVersion:
     def test_git_suffixed_in_range_accepted(self):
         """A Superbuild release in the supported range must be accepted even
         with its git-describe suffix intact."""
-        result = evaluate_castxml_version(_version_text("0.7.0-g9864b1e"))
+        result = evaluate_castxml_version(_version_text("0.9.0-g9864b1e"))
         assert result.supported is True
         assert result.reasons == []
 
-    def test_pinned_ci_castxml_build_accepted(self):
-        """Regression: this is the exact ``castxml --version`` output of the
-        build ``action/install-castxml.sh`` pins in CI
-        (``0.6.20260105-g9864b1e``, bundling Clang 21.1.8) — MIN_CASTXML is
-        calibrated to the CastXML Superbuild's own, much slower-moving
-        version-number scale specifically so this real-world build passes;
-        a floor copied from conda-forge's much faster-moving ``castxml``
-        feedstock numbering would reject it (and every other real Superbuild
-        install) indefinitely, since the Superbuild has never numbered a
-        release >=0.7.0 despite active maintenance and a current Clang."""
+    def test_old_superbuild_rejected_even_with_recent_clang(self):
         result = evaluate_castxml_version(
             _version_text("0.6.20260105-g9864b1e", "21.1.8")
         )
-        assert result.supported is True
-        assert result.reasons == []
+        assert not result.supported
+        assert REASON_VERSION_BELOW_MINIMUM in result.reasons
 
     def test_git_describe_style_suffix_with_commit_count_accepted(self):
         """The fuller git-describe form (``<tag>-<n>-g<hash>``) must also
         parse — only the *last* hyphen is converted to the PEP 440
         local-version separator; everything before it is left intact."""
-        result = evaluate_castxml_version(_version_text("0.7.0-12-g9864b1e"))
+        result = evaluate_castxml_version(_version_text("0.9.0-12-g9864b1e"))
         assert result.supported is True
 
     def test_rc_prerelease_with_git_suffix_stays_below_final_release(self):
         """Regression (Codex review): the documented CastXML version format
         allows an optional ``-rc<n>`` pre-release id before the git suffix
-        (e.g. ``0.6.11-rc1-gabc``). Converting the *first* hyphen to ``+``
+        (e.g. ``0.9.0-rc1-gabc``). Converting the *first* hyphen to ``+``
         (an earlier version of this fallback) folded the "-rc1" marker into
         the opaque local-version string, erasing its pre-release meaning and
         making the build compare as >= the final release (here, the floor
         itself) it precedes — a release candidate must stay below the floor,
         not be accepted as equivalent to (or newer than) the final release."""
-        result = evaluate_castxml_version(_version_text("0.6.11-rc1-gabc"))
+        result = evaluate_castxml_version(_version_text("0.9.0-rc1-gabc"))
         assert result.supported is False
         assert REASON_VERSION_BELOW_MINIMUM in result.reasons
         assert REASON_VERSION_UNPARSEABLE not in result.reasons
@@ -196,10 +187,10 @@ class TestProvenanceFields:
     ``ast_toolchain`` (P1 toolchain-provenance audit)."""
 
     def test_supported_version_yields_both_fields(self):
-        result = evaluate_castxml_version(_version_text("0.7.0", "18.1.8"))
+        result = evaluate_castxml_version(_version_text("0.9.0", "18.1.8"))
         fields = result.provenance_fields()
         assert fields == {
-            "castxml_version": "0.7.0",
+            "castxml_version": "0.9.0",
             "castxml_bundled_clang_version": "18.1",
         }
 
@@ -210,12 +201,12 @@ class TestProvenanceFields:
         assert "castxml_bundled_clang_version" not in fields
 
     def test_missing_clang_version_omits_only_that_key(self):
-        result = evaluate_castxml_version("castxml version 0.7.0\n")
+        result = evaluate_castxml_version("castxml version 0.9.0\n")
         fields = result.provenance_fields()
-        assert fields == {"castxml_version": "0.7.0"}
+        assert fields == {"castxml_version": "0.9.0"}
 
     def test_clang_major_only_still_formats_minor_as_zero(self):
-        result = evaluate_castxml_version("castxml version 0.7.0\nclang version 18\n")
+        result = evaluate_castxml_version("castxml version 0.9.0\nclang version 18\n")
         fields = result.provenance_fields()
         assert fields["castxml_bundled_clang_version"] == "18.0"
 

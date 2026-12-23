@@ -16,20 +16,8 @@
 #      of what's already satisfied. A dedicated venv has no dpkg-owned
 #      packages to conflict with in the first place, so nothing needs
 #      ignoring.
-#   2. castxml, from conda-forge via a throwaway micromamba (castxml has
-#      no apt/pip package) -- pinned to the exact linux-64 build `pixi.lock`
-#      already commits to (CASTXML_BUILD, scripts/castxml_pin.env), *and*
-#      its complete transitive runtime closure pinned exactly too
-#      (CASTXML_LOCKED_SPECS -- castxml's own conda `depends:` only bounds
-#      those to ranges, so a direct-matchspec-only install can still drift
-#      on when/where it runs even with CASTXML_BUILD fixed). Bump both
-#      together with pixi.lock. The micromamba bootstrap binary itself is
-#      pinned by version + verified sha256 (MICROMAMBA_VERSION/
-#      MICROMAMBA_SHA256 below), the same download-then-verify shape
-#      `action/install-castxml.sh` uses for its own archive -- it is code
-#      that runs before any of the above, so an unpinned "latest" fetch
-#      would be exactly the unverified-supply-chain gap this pin closes
-#      for castxml itself.
+#   2. If CastXML is missing, use the same explicit conda-forge package
+#      lock and SHA-256 verified micromamba release as the Linux CI installer.
 #
 # This is the canonical, tool-agnostic setup logic (AGENTS.md's adapter
 # principle: a command lives in one place, adapters call it rather than
@@ -118,8 +106,7 @@ else
   echo "==> Installing ${CASTXML_BUILD} (full locked closure) from conda-forge via micromamba"
   "${WORK_DIR}/micromamba" create -y \
     -p "${CASTXML_PREFIX}" \
-    -c conda-forge \
-    "${CASTXML_LOCKED_SPECS[@]}"
+    --file "${CASTXML_LOCK_FILE}"
   rm -rf "${WORK_DIR}"
   trap - EXIT
 fi

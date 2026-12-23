@@ -126,8 +126,6 @@ COVERAGE: dict[str, str] = {
     "abicheck.extract.headers.clang.abi_target::memoized::_default_triple": "UNCOVERED: clang's default -print-target-triple, memoized on (executable, content digest); no cell varies the clang binary within one process. The rule it feeds is pinned by tests/test_clang_binary_abi_target.py, which re-probes a Windows-default clang through the real CLI",
     "abicheck.extract.headers.toolchain::memoized::_executable_sha256": H,
     "abicheck.extract.headers.toolchain::memoized::_probe_default_language_standard": H,
-    "abicheck.extract.headers.castxml.probe::memoized::_castxml_help": H,
-    "abicheck.extract.headers.castxml.probe::memoized::castxml_supports_native_template_evidence": "UNCOVERED: the H5 header cell uses C; tests/test_castxml_native_template_evidence.py checks the C++ probe with reference mode and binary replacement",
     "abicheck.extract.headers.toolchain::memoized::_tool_target_triple": H,
     "abicheck.extract.headers.toolchain::memoized::_tool_version_output": H,
     "abicheck.elf_symbol_filter::memoized::is_abi_relevant_elf_symbol": B,

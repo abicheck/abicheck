@@ -277,3 +277,20 @@ def test_shared_castxml_binding_normalizes_the_chosen_identity(tmp_path: Path) -
         fields.semantic_ir
         == header_surface.bind(neutral, ExportTable.of({"api"}, ())).semantic_ir
     )
+
+
+def test_native_vtable_cache_preserves_named_rows() -> None:
+    from abicheck.model.native_record_layout import (
+        NativeRecordLayout,
+        VirtualTableGroup,
+        VirtualTableSlot,
+    )
+
+    slot = VirtualTableSlot(0, "function", "_ZN1A1fEv", (("this_adjustment", 8),))
+    table = VirtualTableGroup("itanium", 0, 2, (("A", 0),), (slot,))
+    layout = NativeRecordLayout("cannot-pass-in-registers", (("V", 64),), (table,), 128)
+    restored = header_observation_cache._decode(
+        header_observation_cache._encode(layout)
+    )
+    assert restored == layout
+    assert restored.vtable_groups[0].slots[0].target == slot.target

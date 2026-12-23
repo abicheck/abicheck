@@ -11,7 +11,7 @@ generated: false
 # Upgrading from 0.8 to 0.9
 
 Pin the scanner and the GitHub Action to the same release. The pip install
-includes CastXML 0.8.0 on supported platforms. Teams upgrading from 0.7
+includes CastXML 0.9.0 on supported platforms. Teams upgrading from 0.7
 should also apply the [0.8 CLI and configuration renames](upgrading-to-0.8.md).
 
 ## Replay a representative comparison
@@ -39,10 +39,11 @@ with only a declaration can also qualify the reported assurance. See
 - For two deployment directories, repeat `--used-by` to inspect more than one
   unchanged ELF client. The release report records the modeled bindings for
   each client. See [Check an old ELF client](../use/multi-binary.md#check-an-old-elf-client-in-both-release-directories).
-- Explicit CastXML source replay now collects public C macros using its
-  own preprocessor if the XML producer lacks native macro support. Re-dump
-  both sides to compare the same extraction recipe. The C replay cache
-  version changes. A failed pass cannot establish macro removal.
+- CastXML 0.9 source replay reads public C and C++ macros from XML.
+  Re-dump both sides to use the same extraction recipe. CastXML records
+  includes and body dependencies but misses some type dependencies, so
+  source comparisons can report incomplete graph coverage even when
+  public macros match.
 - When both ELF libraries expose the same public C variadic function,
   `analysis_assurance.notes` explains the limits of the ellipsis. Test
   old callers for each format or selector. This note alone changes

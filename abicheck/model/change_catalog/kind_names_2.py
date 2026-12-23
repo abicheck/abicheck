@@ -286,6 +286,11 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
         "── Explicit specifier transitions on constructors / conversion ops ─ -- Source-level contract: an `explicit` specifier added to a previously- -- implicit converting constructor invalidates user code that depended on -- implicit conversion (e.g. `Foo f = 42;` or pass-by-value at call site). -- Removing `explicit` is the dual; existing code keeps compiling, but -- implicit conversion may now select a different overload and cause -- behavioral drift. Neither change alters the mangled name.",
     ),
     ("CTOR_EXPLICIT_REMOVED", "ctor_explicit_removed", None),
+    ("FUNC_CONSTEVAL_ADDED", "func_consteval_added", None),
+    ("TYPE_AGGREGATE_LOST", "type_aggregate_lost", None),
+    ("VAR_THREAD_LOCAL_CHANGED", "var_thread_local_changed", None),
+    ("DECLARATION_WEAK_CHANGED", "declaration_weak_changed", None),
+    ("DECLARATION_ASM_LABEL_CHANGED", "declaration_asm_label_changed", None),
     ("CTOR_EXPLICIT_CONDITION_CHANGED", "ctor_explicit_condition_changed", None),
     ("VARIABLE_TEMPLATE_PATTERN_CHANGED", "variable_template_pattern_changed", None),
     (

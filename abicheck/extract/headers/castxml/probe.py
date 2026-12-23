@@ -37,7 +37,6 @@ from pathlib import Path
 from typing import Any
 from xml.etree.ElementTree import (
     Element,  # type annotation only; parsing uses defusedxml
-    ParseError,
 )
 
 import abicheck.deadline as deadline
@@ -52,8 +51,7 @@ from ....errors import (
     SnapshotError,
     UnsupportedCastxmlVersionError,
 )
-from ....model.execution_cache import memoized, path_witness
-from ....storage.castxml_xml import parse_castxml_text, parse_castxml_xml
+from ....storage.castxml_xml import parse_castxml_xml
 from ..ast_config import _CPP_ONLY_PATTERNS, _detect_cpp_headers
 from .policy import (
     parse_castxml_version_output as _parse_castxml_version,
@@ -69,86 +67,16 @@ from .policy import (
 _RECOMMENDED_CLANG_MAJOR = 18
 
 
-@memoized(maxsize=8, witness=lambda castxml_bin: path_witness(castxml_bin))
-def _castxml_help(castxml_bin: str) -> tuple[int, str]:
-    """``castxml --help``'s exit code and output, once per binary: every
-    parse asks, and a cold oneDAL scan's unparseable-header search ran it
-    ~600 times. A failure raises and is not remembered."""
-    result = deadline.run_bounded(
-        [castxml_bin, "--help"],
-        capture_output=True,
-        text=True,
-        timeout=deadline.PROBE_HANG_TIMEOUT_S,
-    )
-    return result.returncode, result.stdout or ""
-
-
-def castxml_supports_templates(castxml_bin: str) -> bool:
-    """Older releases reject the template output switch."""
-    try:
-        returncode, stdout = _castxml_help(castxml_bin)
-    except deadline.DeadlineExceeded:
-        deadline.check()
-        return False
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return returncode == 0 and "--castxml-templates=1" in stdout
-
-
 def castxml_source_options(
-    castxml_bin: str, *, header_graph: bool = False, interface: bool = False
+    *, header_graph: bool = False, interface: bool = False
 ) -> tuple[str, ...]:
-    """Native source options advertised by this executable."""
-    try:
-        returncode, stdout = _castxml_help(castxml_bin)
-    except deadline.DeadlineExceeded:
-        deadline.check()
-        return ()
-    except (OSError, subprocess.SubprocessError):
-        return ()
-    candidates: tuple[str, ...] = ("--castxml-source-contracts=1",)
+    """CastXML 0.9 features required by the selected extraction path."""
+    options: tuple[str, ...] = ("--castxml-source-contracts=1",)
     if header_graph:
-        candidates += ("--castxml-header-graph=1",)
+        options += ("--castxml-header-graph=1",)
     if interface:
-        candidates += ("--castxml-interface=1",)
-    return tuple(flag for flag in candidates if returncode == 0 and flag in stdout)
-
-
-@memoized(maxsize=8, witness=lambda castxml_bin: path_witness(castxml_bin))
-def castxml_supports_native_template_evidence(castxml_bin: str) -> bool:
-    """Probe the capabilities that an empty XML guide set cannot advertise."""
-    try:
-        result = deadline.run_bounded(
-            [
-                castxml_bin,
-                "--castxml-output=1",
-                "--castxml-templates=1",
-                "--castxml-interface=1",
-                "-std=c++17",
-                "-x",
-                "c++",
-                "-",
-                "-o",
-                "-",
-            ],
-            input="template<class T> struct Probe { Probe(T); };"
-            "Probe(int) -> Probe<int>;",
-            capture_output=True,
-            text=True,
-            timeout=deadline.PROBE_HANG_TIMEOUT_S,
-        )
-        if result.returncode != 0 or not result.stdout:
-            return False
-        root = parse_castxml_text(result.stdout)
-        return (
-            root.find("./DeductionGuide") is not None
-            and root.find('./ClassTemplate[@defined="1"]') is not None
-        )
-    except deadline.DeadlineExceeded:
-        deadline.check()
-        return False
-    except (OSError, subprocess.SubprocessError, SnapshotError, ParseError):
-        return False
+        options += ("--castxml-interface=1",)
+    return options
 
 
 def _castxml_version_note(castxml_bin: str = "castxml") -> str:

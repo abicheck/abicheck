@@ -35,6 +35,7 @@ from abiforge.model.config import (
     default_config,
 )
 from abiforge.model.expect import PASSING_CLASSES, ExecTruth, Expectation, PairTruth
+from abiforge.model.native_declarations import EDITS as NATIVE_EDITS
 from abiforge.model.opkit import SONAME_ADVISORY
 from abiforge.model.seeds import SEED_BY_NAME, SEEDS
 from abiforge.operators import OP_BY_NAME, OPERATORS
@@ -217,6 +218,7 @@ def _independent_declared() -> set[str]:
     )
     # Kinds owed by a verdict rather than an edit are not declared coverage;
     # the hand-listed _SONAME_ADVISORY_ORACLE below pins which edits owe them.
+    out.update(edit.kind for edit in NATIVE_EDITS.values())
     return out - {SONAME_ADVISORY}
 
 
@@ -267,7 +269,9 @@ def test_declared_kinds_name_their_operators() -> None:
     dpcpp = set()
     for kind, ops in cov.declared_kinds().items():
         for name in ops:
-            if name.startswith("dpcpp:"):
+            if name.startswith("native:"):
+                assert kind == NATIVE_EDITS[name.removeprefix("native:")].kind
+            elif name.startswith("dpcpp:"):
                 dpcpp.add((name.removeprefix("dpcpp:"), kind))
             else:
                 assert kind in cov.op_declared_kinds(OP_BY_NAME[name])

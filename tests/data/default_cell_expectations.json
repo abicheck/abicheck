@@ -2028,15 +2028,9 @@
   "verdict_min": "BREAKING"
  },
  "method_deleted|cxx_more": {
-  "any_of": [
-   [
-    "FUNC_DELETED",
-    "FUNC_DELETED_DWARF",
-    "FUNC_REMOVED",
-    "FUNC_REMOVED_ELF_ONLY"
-   ]
-  ],
+  "any_of": [],
   "expected": [
+   "FUNC_DELETED",
    "SONAME_BUMP_RECOMMENDED"
   ],
   "observable": true,

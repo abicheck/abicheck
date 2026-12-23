@@ -13,15 +13,16 @@ generated: false
 and a compatible compiler toolchain, so header AST analysis (L2) works immediately:
 
 ```bash
-conda create -n abicheck -c conda-forge python=3.12 abicheck
+conda create -n abicheck -c conda-forge python=3.12 abicheck "castxml=0.9"
 conda activate abicheck
 ```
 
 No extra manual dependency installation is required when using the conda-forge package.
 
-**PyPI installation** — the standard package install includes the official
-CastXML 0.8.0 wheel, so the scanner is ready for L2 header analysis on supported
-platforms. A C/C++ compiler is still required to parse headers:
+**PyPI installation** requires the official CastXML 0.9.0 wheel and a local
+C/C++ compiler for header analysis. Until the wheel is published on PyPI,
+run `pixi run --locked -e scanner abicheck --version` from this checkout.
+Once the wheel and corresponding ABICheck release are available, run
 
 ```bash
 pip install abicheck
@@ -34,7 +35,7 @@ pip install abicheck
 
 All Python dependencies (`pyelftools`, `pefile`, `macholib`) come with the `abicheck` install.
 
-> **Important:** `pip install abicheck` includes the maintained CastXML 0.8.0
+> **Important:** `pip install abicheck` requires the maintained CastXML 0.9.0
 > wheel. Any command that takes headers (`--header` / `-H`) also needs a working
 > C/C++ compiler. Conda-forge remains useful when you want CastXML and a matching
 > compiler toolchain managed together.
@@ -44,17 +45,13 @@ All Python dependencies (`pyelftools`, `pefile`, `macholib`) come with the `abic
 Conda-forge supplies CastXML together with a compatible compiler toolchain:
 
 ```bash
-conda install -c conda-forge castxml
+conda install -c conda-forge "castxml=0.9"
 ```
 
-### Option B: pinned CastXML Superbuild (Ubuntu CI/reproducers)
+### Option B: pinned Ubuntu CI environment
 
-Ubuntu 24.04's `apt` package currently bundles Clang 17, which cannot parse
-some GCC 13 libstdc++ headers. For reproducible Ubuntu runs, use a
-[CastXML Superbuild release](https://github.com/CastXML/CastXMLSuperbuild/releases),
-pin its tag and SHA256, extract it to a versioned directory, and prepend its
-`bin` directory to `PATH`. The abicheck GitHub Action does this automatically.
-The current CI pin is `v2026.01.30` (bundled Clang 21.1.8).
+The GitHub Action installs CastXML 0.9.0 with Clang 20.1.8 from conda-forge.
+Run `bash action/install-castxml.sh` to reproduce the install on Ubuntu.
 
 ```bash
 # macOS

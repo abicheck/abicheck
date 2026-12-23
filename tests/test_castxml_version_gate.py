@@ -54,12 +54,12 @@ class TestCastxmlVersionGate:
         )
         monkeypatch.setattr(
             "abicheck.extract.headers.castxml.backend._tool_identity_metadata",
-            _mock_identity("castxml version 0.9.0\nclang version 18.1.8"),
+            _mock_identity("castxml version 0.10.0\nclang version 18.1.8"),
         )
         with pytest.raises(UnsupportedCastxmlVersionError):
             _castxml_dump([Path("h.h")], [])
 
-    @pytest.mark.parametrize("castxml_version", ["0.7.0", "0.8.0"])
+    @pytest.mark.parametrize("castxml_version", ["0.9.0", "0.9.1"])
     def test_supported_version_does_not_raise_from_gate(
         self, monkeypatch, tmp_path, castxml_version
     ):

@@ -68,6 +68,15 @@ _OBS_ALIGN_H = observable(
 
 TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
+        "type_aggregate_lost",
+        _A,
+        impact="The type no longer supports aggregate initialization. Designated initializers can stop compiling.",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "type_alignment_changed",
         _B,
         impact="Misaligned access can cause bus errors on strict architectures or silent data corruption with SIMD.",

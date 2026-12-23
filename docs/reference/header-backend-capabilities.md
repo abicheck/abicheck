@@ -131,7 +131,7 @@ Across the 193 fields of the 6 declaration types the two header-AST backends bui
 | `elf_binding_fact` | — n/a | — n/a | — n/a | Fact[SymbolBinding \| None] sibling of elf_binding, mirroring Variable.elf_binding_fact exactly -- another layer (dumper_elf_symbols._populate_elf_visibility) owns it, kept in sync explicitly since it sets elf_binding by attribute assignment, never re-running __post_init__. |
 | `constexpr_function_fact` | ⚠️ Partial | ⚠️ Partial | ⚠️ Partial | Explicit non-immediate functions; CastXML uses the Clang semantic join or a proven negative. |
 | `is_inline_fact` | ❌ No | ❌ No | ❌ No | Fact[bool] sibling of is_inline, bridge-derived on both backends the same way is_restrict_fact is; guarded by the stale 'inline' fact family (model.snapshot_reliability). |
-| `template_param_defaults_fact` | ❌ No | ⚠️ Partial | ❌ No | Schema v64. clang records the spelled default of each parameter of a function template's pattern (`extract/headers/clang/function_template_defaults.py`); a default whose spelling is not read leaves the pattern NOT_COLLECTED. castxml emits no function-template pattern, so this fact stays NOT_COLLECTED there; both backends also record every template's defaults in `AbiSnapshot.cxx_template_defaults` from the clang AST (castxml through its clang join), which is what a castxml run compares. *(hybrid keeps castxml's answer: the merge does not backfill this fact, so only a clang-only declaration carries it.)* |
+| `template_param_defaults_fact` | ❌ No | ⚠️ Partial | ❌ No | Schema v64. clang records the spelled default of each parameter of a function template's pattern (`extract/headers/clang/function_template_defaults.py`); a default whose spelling is not read leaves the pattern NOT_COLLECTED. CastXML compares defaults through `AbiSnapshot.cxx_template_defaults` using the Clang AST or native XML. *(hybrid keeps castxml's answer: the merge does not backfill this fact, so only a clang-only declaration carries it.)* |
 | `explicit_instantiation_fact` | ⚠️ Partial | ⚠️ Partial | ⚠️ Partial | Schema v65. clang reads how the header declared an instance (explicit instantiation declaration/definition, explicit specialization, or absent) from a text AST pass gated by a header prefilter (`extract/headers/clang/explicit_instantiation.py`); PARTIAL because a class-template scope is spelled by its bare name, so two instances of one template in a translation unit read UNSUPPORTED. Template-enabled CastXML reports the instantiation kind directly. With older producers only an explicit specialization is recognizable from its template<> line. |
 | `member_kind_fact` | ✅ Yes | ✅ Yes | ✅ Yes | Both backends read it from the declaration's AST node kind (`extract/headers/member_kind.py`): clang's FunctionDecl / CXXMethodDecl / CXXConversionDecl / CXXConstructorDecl / CXXDestructorDecl, castxml's Function / OperatorFunction / Method / OperatorMethod / Converter / Constructor / Destructor, with `static` splitting static from non-static members. |
 | `is_compiler_generated` | ✅ Yes | ⚠️ Partial | ✅ Yes | CastXML reads its `artificial="1"` XML attribute. Clang records generated equality from defaulted member and hidden-friend comparisons, including deleted hidden friends. Other implicit declarations are omitted. |
@@ -252,7 +252,7 @@ Across the 193 fields of the 6 declaration types the two header-AST backends bui
 | `deprecated` | ✅ Yes | ✅ Yes | ✅ Yes | clang side wired in G31 Phase C (schema v19). |
 | `deprecated_fact` | ❌ No | ❌ No | ❌ No | Same shape as Function.deprecated_fact -- see that row's own note. |
 | `specialization_declared_fact` | ✅ Yes | ❌ No | ✅ Yes | Schema v61. castxml gives an implicit instantiation the primary template's location and an explicit/partial specialization its own, so the declaring header line says which one a `Box<double>` record is (`extract/headers/castxml/specialization.py`). The clang backend does not set it; NOT_COLLECTED keeps the existing removal path. |
-| `template_param_defaults_fact` | ❌ No | ⚠️ Partial | ❌ No | Schema v62. clang records the spelled default of each parameter of a class-template pattern, for type, non-type and template-template parameters (`extract/headers/clang/template_param_indexes.py`); a default whose spelling is not read (for example `sizeof(T)`) leaves the whole pattern NOT_COLLECTED. castxml emits no pattern record for an uninstantiated template, so it never sets this; it compares the same defaults from `AbiSnapshot.cxx_template_defaults`, read from the clang AST of the header by its clang join (`extract/headers/clang/template_default_entries.py`). *(hybrid keeps castxml's answer: the merge does not backfill this fact, so only a clang-only declaration carries it.)* |
+| `template_param_defaults_fact` | ❌ No | ⚠️ Partial | ❌ No | Schema v62. clang records the spelled default of each parameter of a class-template pattern, for type, non-type and template-template parameters (`extract/headers/clang/template_param_indexes.py`); a default whose spelling is not read (for example `sizeof(T)`) leaves the whole pattern NOT_COLLECTED. CastXML compares the same defaults through `AbiSnapshot.cxx_template_defaults` using the Clang AST or native XML. *(hybrid keeps castxml's answer: the merge does not backfill this fact, so only a clang-only declaration carries it.)* |
 | `entity_id` | ✅ Yes | ✅ Yes | ✅ Yes | The parse-time `model.identity.EntityId` carrier. Both backends resolve one from the typed scope path they record during their own walk. Runtime-only -- never serialized, so a reloaded snapshot carries None; a hybrid merge does not backfill it, so a hybrid snapshot keeps castxml's. |
 | `ownership_fact` | — n/a | — n/a | — n/a | Owner/contract/rule id, stamped after the parse by `extract.ownership_stamp` from the declaring file -- neither backend's parser sets it, and it is identical for both. Persisted in `AbiSnapshot.extraction_scope`. |
 
@@ -377,17 +377,11 @@ Each of these is a documented consequence of the matrix, not a bug awaiting a
 quick patch. They are listed here so a reader can tell "abicheck cannot see
 this" apart from "abicheck saw no change".
 
-- **Default template arguments read through the clang AST.** CastXML emits no
-  record for an uninstantiated template, so a castxml run reads every
-  template's defaults (class, function, alias and variable templates; type,
-  non-type and template-template parameters) from the clang AST of the same
-  header (`AbiSnapshot.cxx_template_defaults`), as the clang backend does, and
-  both report a header-only change as `template_param_default_changed`
-  (`API_BREAK`). Without clang, the castxml run reads `partial` with the gap
-  `template-parameter defaults (castxml cannot record them)` whenever the
-  header text spells a default; a default spelled through a macro is missed
-  there. See
-  [known-gaps](../contribute/known-gaps/without-clang-castxml-misses-a-macro-spelled-template-default.md).
+- **Default template arguments.** Both backends compare
+  `AbiSnapshot.cxx_template_defaults`. CastXML 0.9 uses its native XML
+  when standalone Clang is unavailable. This includes macro-expanded
+  defaults and public member templates. See the [limits on concrete
+  instantiations](../use/evidence-depth.md#benefits-and-cost-at-a-glance).
 - **Secondary vtable placement under multiple inheritance.** Both backends
   apply the same `0`-if-polymorphic heuristic for `vptr_offset_bits`, so a
   secondary base's own vtable pointer at a non-zero offset is invisible to

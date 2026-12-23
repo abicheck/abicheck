@@ -11,7 +11,6 @@ import pytest
 from abicheck.extract.header_ast_fields import read_header_ast
 from abicheck.extract.headers.castxml.backend import castxml_dump
 from abicheck.extract.headers.castxml.dumper import _CastxmlParser
-from abicheck.extract.headers.castxml.probe import castxml_source_options
 from abicheck.extract.headers.castxml.vector_spellings import has_vector_nodes
 from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
 from abicheck.storage.castxml_xml import parse_castxml_text
@@ -115,7 +114,7 @@ def test_concrete_types_and_adjusted_callback_on_real_castxml(tmp_path: Path) ->
 def test_selected_pack_index_type_is_read_from_native_xml(tmp_path: Path) -> None:
     castxml, _ = _tools()
     clang = shutil.which("clang++")
-    if not clang or not castxml_source_options(castxml):
+    if not clang:
         pytest.skip("requires Clang C++ and native CastXML source contracts")
     path = tmp_path / "api.hpp"
     path.write_text(
@@ -147,8 +146,6 @@ def test_selected_pack_index_type_is_read_from_native_xml(tmp_path: Path) -> Non
 @pytest.mark.integration
 def test_native_noexcept_for_special_members_without_clang_join(tmp_path: Path) -> None:
     castxml, _ = _tools()
-    if "--castxml-interface=1" not in castxml_source_options(castxml, interface=True):
-        pytest.skip("requires native CastXML interface facts")
     path = tmp_path / "api.hpp"
     path.write_text("struct Box { Box() = default; ~Box() noexcept(false); };\n")
     # The raw parse intentionally bypasses ABIcheck's supplemental Clang AST.

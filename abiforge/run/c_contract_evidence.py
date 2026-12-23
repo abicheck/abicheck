@@ -252,12 +252,24 @@ def macro(root: Path, backend: str, *, change: bool) -> dict[str, Any]:
     l4 = _compare(
         folder, backend, "libpilot.so", source=True, expected=2 if change else 0
     )
+    # CastXML records includes and body dependencies but lacks some type
+    # edges. ADR-038 requires a coverage warning even for the private control.
+    control = "NO_CHANGE"
+    expected_findings = [("public_macro_value_changed", "GET")] if change else []
+    if backend == "castxml":
+        control = "COMPATIBLE_WITH_RISK"
+        expected_findings.append(("source_fact_coverage_incomplete", ""))
+        for finding in l4["changes"]:
+            if finding["kind"] == "source_fact_coverage_incomplete" and (
+                "source_edges" not in finding["description"]
+            ):
+                raise ValueError(f"unexpected coverage gap: {finding}")
     findings = [(c["kind"], c["symbol"]) for c in l4["changes"]]
     if (
         l2["verdict"] != "NO_CHANGE"
         or l2["changes"]
-        or l4["verdict"] != ("API_BREAK" if change else "NO_CHANGE")
-        or findings != ([("public_macro_value_changed", "GET")] if change else [])
+        or l4["verdict"] != ("API_BREAK" if change else control)
+        or sorted(findings) != sorted(expected_findings)
     ):
         raise ValueError(
             f"unexpected macro results: {l2['verdict']}, {l4['verdict']}, {findings}"

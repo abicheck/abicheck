@@ -1,14 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Template-parameter default changes read the same on both header backends.
 
-castxml 0.7 emits no element for an uninstantiated template, so its header
-lane read every default change ``NO_CHANGE`` -- a false clean next to clang
-(edit-corpus ``template_default_arg_change``). clang itself modelled neither
-alias nor variable templates. Both backends now read the defaults of every
-class, function, alias and variable template from the clang AST of the same
-header (``extract/headers/clang/template_default_entries.py``; castxml through
-``castxml/clang_semantics_join.py``). When castxml's join cannot run, the
-defaults read as not observed (assurance ``partial``), never as unchanged.
+CastXML 0.9 reads defaults from XML when standalone Clang is unavailable.
+The compiler oracle also covers defaults introduced by macro expansion.
 
 Oracle: the C++ compiler, not abicheck. Each shape carries a consumer
 translation unit written against the *old* header that pins what the old
@@ -280,35 +274,27 @@ def _no_clang(*_a: object, **_k: object) -> object:
 
 
 @pytest.mark.integration
-@_needs_toolchain
-@pytest.mark.parametrize(
-    "shape",
-    # A macro-spelled default is seen only by the AST: without clang the
-    # header text scan misses it (known-gaps.md, the residual of the castxml
-    # template-default entry).
-    [
-        s
-        for s in _SHAPES
-        if s.name.endswith(("_changed", "_removed")) and "macro" not in s.name
-    ],
-    ids=lambda s: s.name,
+@pytest.mark.skipif(
+    not all(shutil.which(t) for t in ("g++", "castxml")),
+    reason="needs g++ and CastXML",
 )
-def test_castxml_without_its_clang_join_reports_the_defaults_unobserved(
+@pytest.mark.parametrize("shape", _SHAPES, ids=lambda s: s.name)
+def test_castxml_native_defaults_match_compiler_without_clang(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shape: Shape
 ) -> None:
-    """Weaker evidence narrows the conclusion: no clang for the join means the
-    defaults are *not observed* -- no finding and a ``partial`` rollup naming
-    the dimension -- never a clean pass."""
+    """Check changed, removed, added, renamed and macro-expanded defaults."""
     import abicheck.extract.headers.castxml.clang_semantics_join as join
 
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     monkeypatch.setattr(join, "clang_header_dump", _no_clang)
-    old, new, _old_h, _new_h = _dumps(tmp_path, shape, "castxml")
-    assert (old.cxx_template_defaults, new.cxx_template_defaults) == (None, None)
+    old, new, old_h, new_h = _dumps(tmp_path, shape, "castxml")
+    assert old.cxx_template_defaults and new.cxx_template_defaults
+    assert _consumer_compiles(old_h, shape.consumer, tmp_path / "old")
+    source_break = not _consumer_compiles(new_h, shape.consumer, tmp_path / "new")
     result = compare(old, new)
-    assert result.analysis_assurance.status != "complete"
-    assert _gap_notes(result), result.analysis_assurance.notes
-    assert _KIND not in {c.kind.name for c in result.changes}
+    assert (_KIND in {c.kind.name for c in result.changes}) is source_break
+    assert result.verdict.name == ("API_BREAK" if source_break else "NO_CHANGE")
+    assert not _gap_notes(result)
 
 
 @pytest.mark.integration
@@ -459,9 +445,9 @@ def test_table_finding_covered_by_an_instantiation_is_deduplicated() -> None:
     assert [c.symbol for c in suppressed] == ["ns::Box"]
 
 
-def test_a_template_the_pattern_facts_compare_is_not_reported_twice() -> None:
-    """The clang backend also records a class template as a pattern record
-    with a defaults fact; that detector reports it, the table does not."""
+@pytest.mark.parametrize("mode", ["both", "neither", "old", "new"])
+def test_default_table_yields_only_to_two_observed_pattern_facts(mode: str) -> None:
+    """An empty pattern fact must not suppress a usable header table."""
     from abicheck.compare.template_default_table import (
         detect_template_default_table_changes,
     )
@@ -469,17 +455,23 @@ def test_a_template_the_pattern_facts_compare_is_not_reported_twice() -> None:
 
     key = template_default_key("class", "ns::Box")
     old, new = _table_snap({key: (None, "int")}), _table_snap({key: (None, "long")})
-    for snap, row in ((old, (None, "int")), (new, (None, "long"))):
+    for side, snap, row in (("old", old, (None, "int")), ("new", new, (None, "long"))):
         snap.declarations.types.append(
             RecordType(
                 name="Box",
                 kind="struct",
                 qualified_name="ns::Box",
                 is_template_pattern=True,
-                template_param_defaults_fact=Fact.present(row),
+                template_param_defaults_fact=Fact.present(row)
+                if mode in ("both", side)
+                else Fact.not_collected(),
             )
         )
-    assert detect_template_default_table_changes(old, new) == ([], [])
+    changes, suppressed = detect_template_default_table_changes(old, new)
+    assert not suppressed
+    assert [(c.kind.name, c.symbol) for c in changes] == (
+        [] if mode == "both" else [(_KIND, "ns::Box")]
+    )
 
 
 @pytest.mark.parametrize(
@@ -525,30 +517,6 @@ def test_assurance_names_only_unknown_templates() -> None:
     blind.template_default_header_scan = True
     (finding,) = template_default_findings(None, blind)
     assert "clang join did not run" in finding.reason
-
-
-@pytest.mark.integration
-@pytest.mark.known_gap_canary
-@_needs_toolchain
-def test_castxml_without_clang_misses_a_macro_spelled_default(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Known gap (residual of the castxml template-default entry): without a
-    clang for the join, castxml falls back to the header text scan, which does
-    not expand macros, so a default spelled by one is neither reported nor
-    named as a gap. With clang the AST reads it (the oracle test above)."""
-    import abicheck.extract.headers.castxml.clang_semantics_join as join
-
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
-    monkeypatch.setattr(join, "clang_header_dump", _no_clang)
-    by_name = {s.name: s for s in _SHAPES}
-    old, new, _old_h, _new_h = _dumps(
-        tmp_path, by_name["alias_macro_default_changed"], "castxml"
-    )
-    result = compare(old, new)
-    assert result.verdict.name == "NO_CHANGE"
-    assert _KIND not in {c.kind.name for c in result.changes}
-    assert _gap_notes(result) == []
 
 
 _BOX = "template <class T> struct Box { T t; };\n"
@@ -670,3 +638,38 @@ def test_class_template_arity_without_mangled_exports(
     assert any(
         c.kind.name == "MANDATORY_TEMPLATE_PARAM_ADDED" for c in result.changes
     ) == (not accepted)
+
+
+@pytest.mark.integration
+@_needs_toolchain
+@pytest.mark.parametrize("attempts, missing", [(0, 2), (32, 1)])
+def test_incomplete_specialization_probe_lowers_assurance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, attempts: int, missing: int
+) -> None:
+    from abicheck.extract.headers.castxml import template_instances
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(template_instances, "_MAX_ATTEMPTS", attempts)
+    so, header = _write(
+        tmp_path, "template<class T> struct Reject { typename T::missing x; };"
+    )
+    old, new = (
+        dump(
+            so,
+            [header],
+            version=v,
+            compiler="c++",
+            lang="c++",
+            header_backend="castxml",
+            gcc_options=_STD,
+        )
+        for v in ("1", "2")
+    )
+    for snap in (old, new):
+        reasons = (snap.dump_provenance or {}).get("extraction_limitations", [])
+        assert any(
+            f"could not instantiate {missing} template" in reason for reason in reasons
+        ), reasons
+    result = compare(old, new)
+    assert result.verdict.name == "NO_CHANGE"
+    assert result.analysis_assurance.status == "partial"

@@ -120,6 +120,34 @@ def collapse_benign_duplicates(
     """*parsed* functions, with each benign duplicate group reduced to its first
     member. *is_dependency* (``decl_is_system_dependency``) is asked only
     about duplicates."""
+
+    # 0.9 distinguishes an implicit converting constructor instantiation
+    # from the non-template copy/move constructor selected for the same
+    # arguments. Their effective noexcept values can legitimately differ.
+    # Only resolve this collision for synthetic keys in system headers.
+    def ctor_key(el: Element, fn: Function) -> tuple[str | None, str]:
+        return el.get("context"), fn.mangled
+
+    ordinary = {
+        ctor_key(el, fn)
+        for el, fn in parsed
+        if el.tag == "Constructor"
+        and el.get("context")
+        and not el.get("template")
+        and fn.mangled.startswith("__abicheck_ctor__")
+        and is_dependency(el)
+    }
+    parsed = [
+        (el, fn)
+        for el, fn in parsed
+        if not (
+            el.tag == "Constructor"
+            and el.get("template")
+            and el.get("instantiation") == "implicit"
+            and ctor_key(el, fn) in ordinary
+            and is_dependency(el)
+        )
+    ]
     drop = benign_duplicate_drops(
         [func for _, func in parsed], lambda i: is_dependency(parsed[i][0])
     )

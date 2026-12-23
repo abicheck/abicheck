@@ -47,7 +47,7 @@ abicheck compare libfoo.so.1 libfoo.so.2 --header old=include/v1/ --header new=i
 - **Five layers of evidence, not one.** Binary, debug info, headers, build flags, sources. Each layer finds breaks the others miss and removes false positives the weaker ones raise.
 - **It says what it could not check.** Missing evidence is reported, never silently passed.
 - **Additions count.** A compatible release still lists every new function, variable, and enumerator, with a version-bump recommendation, so surface growth is reviewed rather than assumed.
-- **479 ABI/API change types**, and it keeps binary breaks (`BREAKING`) apart from source-only breaks (`API_BREAK`). It is the only tool in the [benchmark](#how-it-compares-to-other-tools) that reports `API_BREAK` as its own verdict; ABICC splits binary and source into separate reports without an equivalent verdict.
+- **484 ABI/API change types**, and it keeps binary breaks (`BREAKING`) apart from source-only breaks (`API_BREAK`). It is the only tool in the [benchmark](#how-it-compares-to-other-tools) that reports `API_BREAK` as its own verdict; ABICC splits binary and source into separate reports without an equivalent verdict.
 - **Zero false positives** on the benchmark catalog, at 95.9% accuracy with headers and 99.5% with full evidence, where `abidiff` scores 28.5% and ABICC 44.6%.
 - **Made for CI.** Deterministic exit codes, SARIF/JSON/Markdown/HTML/JUnit, baselines, policies, suppressions, a [GitHub Action](#github-action), and a typed [Python API](#python-api). Python-first, with CastXML installed by default, on Linux/Windows/macOS.
 
@@ -223,15 +223,16 @@ Run against abicheck 0.5.0, libabigail 2.4.0, and ABICC 2.3. The table is pinned
 **Full installation (recommended)**: conda-forge bundles abicheck with a castxml that passes abicheck's own version gate, so header analysis (L2) works out of the box.
 
 ```bash
-conda create -n abicheck -c conda-forge python=3.12 abicheck "castxml>=0.6.11,<0.9.0"
+conda create -n abicheck -c conda-forge python=3.12 abicheck "castxml>=0.9.0,<0.10.0"
 conda activate abicheck
 ```
 
 Pin castxml as shown: the feedstock's own floor is looser than abicheck's gate, which also requires castxml's bundled Clang to be recent. The exact supported bounds live in the [environment reference](https://abicheck.github.io/abicheck/reference/environment/).
 
-**PyPI installation**: the standard package install includes the official
-CastXML 0.8.0 wheel, so L2 header analysis has its scanner ready on supported
-platforms. A C/C++ compiler is still needed to parse headers.
+**PyPI installation** requires the official CastXML 0.9.0 wheel and a local
+C/C++ compiler for header analysis. Until the wheel is published on PyPI,
+run `pixi run --locked -e scanner abicheck --version` from this checkout.
+Once the wheel and corresponding ABICheck release are available, run
 
 ```bash
 pip install abicheck

@@ -22,11 +22,8 @@ brew install castxml
 choco install castxml
 ```
 
-On Ubuntu CI, prefer a checksum-pinned
-[CastXML Superbuild](https://github.com/CastXML/CastXMLSuperbuild/releases)
-over `apt install castxml`. Ubuntu 24.04 currently packages CastXML with bundled
-Clang 17, which is too old for some GCC 13 libstdc++ headers. The abicheck
-GitHub Action installs the pinned `v2026.01.30` Superbuild automatically.
+The GitHub Action installs CastXML 0.9.0 from conda-forge. Ubuntu 24.04's
+distribution package uses Clang 17, which cannot parse some GCC 13 headers.
 
 No castxml and can't install it? Run **binary-only mode** by omitting the header flags —
 abicheck falls back to DWARF/symbols analysis (weaker, but catches symbol- and
@@ -132,18 +129,13 @@ errors like:
 
 The fix is a **castxml built against a newer Clang** — the recommended floor is
 **bundled Clang ≥ 18**. Ubuntu 24.04's `castxml` package currently bundles Clang
-17 and is therefore not suitable for GCC 13 C++ header analysis. Use either the
-`conda-forge` package or a release- and checksum-pinned official Superbuild:
+17. Install the supported build from conda-forge.
 
 ```bash
-conda install -c conda-forge castxml
-
-# Reproducible CI: download the matching asset from this pinned release,
-# verify its published SHA256, extract it, then prepend its bin/ to PATH.
-# https://github.com/CastXML/CastXMLSuperbuild/releases/tag/v2026.01.30
+conda install -c conda-forge "castxml=0.9"
 ```
 
-The pinned abicheck Linux CI release bundles Clang 21.1.8. Always inspect the
+The pinned abicheck Linux CI release uses Clang 20.1.8. Always inspect the
 full `castxml --version` output: the CastXML version alone does not identify the
 bundled Clang frontend.
 
@@ -157,18 +149,15 @@ be scanned **without** `--lang c` (castxml always parses in a C++-aware mode).
 
 An authoritative L2 scan runs a version gate (`castxml_policy.py`) when the
 request starts, before any binary or debug-info extraction: it rejects a resolved `castxml` build outside the
-supported range (currently `>=0.6.11,<0.9.0`, bundled/linked Clang `>=18`).
-This fires when the executable on `PATH` is older than 0.6.11, has a bundled
-Clang older than 18, or is otherwise outside the supported range. The current
-PyPI wheel is CastXML 0.8.0 and is supported; a standard `pip install abicheck`
-installs it. If a stale system binary takes precedence on `PATH`, put the
-environment's CastXML executable first or remove the stale installation.
+supported range (currently `>=0.9.0,<0.10.0`, bundled/linked Clang `>=18`).
+This fires when the executable on `PATH` is older than 0.9.0, has a bundled
+Clang older than 18, or is otherwise outside the supported range. If a stale system binary takes precedence on
+`PATH`, put the environment's CastXML executable first.
 
-Fix: reinstall/update abicheck with pip, or install a supported CastXML from
-conda-forge (recommended with its compiler toolchain) or a pinned Superbuild:
+Install the supported version with its compiler toolchain from conda-forge.
 
 ```bash
-conda install -c conda-forge castxml
+conda install -c conda-forge "castxml=0.9"
 ```
 
 Only for deliberate legacy reproduction (never as a normal workflow), the gate

@@ -37,7 +37,7 @@ def test_pyproject_default_dependencies_pin_castxml() -> None:
     with (ROOT / "pyproject.toml").open("rb") as f:
         project = tomllib.load(f)["project"]
     core_deps = [d.lower() for d in project["dependencies"]]
-    assert "castxml==0.8.0" in core_deps
+    assert "castxml==0.9.0" in core_deps
 
 
 def test_castxml_is_not_an_optional_extra() -> None:
@@ -51,12 +51,12 @@ def test_castxml_is_not_an_optional_extra() -> None:
 def test_readme_documents_default_castxml_install() -> None:
     text = _read("README.md")
     assert "pip install abicheck" in text
-    assert "includes the official" in text
+    assert "requires the official CastXML 0.9.0" in text
 
 
 def test_install_page_documents_default_castxml_install() -> None:
     assert "pip install abicheck" in _read("docs/start/install.md")
-    assert "includes the maintained CastXML 0.8.0" in _read("docs/start/install.md")
+    assert "requires the maintained CastXML 0.9.0" in _read("docs/start/install.md")
 
 
 def test_readme_presents_conda_forge_before_pip_install() -> None:
@@ -73,7 +73,7 @@ def test_readme_presents_conda_forge_before_pip_install() -> None:
         "README must present the conda-forge full installation before the "
         "PyPI installation"
     )
-    assert "CastXML 0.8.0" in text
+    assert "CastXML 0.9.0" in text
 
 
 def test_install_page_presents_conda_forge_before_pip_install() -> None:

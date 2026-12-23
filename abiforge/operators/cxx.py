@@ -283,14 +283,12 @@ _MEMBERS = (
             source=("int Calc::n(int a) { return a + 2; }\n", ""),
         ),
         "a deleted member is no longer defined: callers fail to compile and to load",
-        # castxml 0.7 drops a = delete'd member (known-gaps "frontend kind
-        # parity", case38), so the header lane names the deletion a removal.
         any_of=(frozenset({"FUNC_DELETED", "FUNC_DELETED_DWARF"}) | _REMOVED,),
         rules=(
             Rule(
-                lambda c: c.evidence == "headers" and c.header_backend != "castxml",
+                lambda c: c.evidence == "headers",
                 {"expected": frozenset({"FUNC_DELETED"}), "any_of": ()},
-                "the clang and gcc header backends record = delete",
+                "all supported header backends record = delete",
             ),
             Rule(
                 lambda c: (
