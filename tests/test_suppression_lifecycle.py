@@ -405,9 +405,9 @@ class TestRequireJustificationCliFlag:
 
 
 class TestRequireJustificationErrorType:
-    """suppression.require_justification failures are ClickException, not BadParameter."""
+    """A rule with no reason is a bad --suppress value, as a malformed file is."""
 
-    def test_justification_error_is_not_usage_error(self, tmp_path: Path) -> None:
+    def test_justification_error_is_a_usage_error(self, tmp_path: Path) -> None:
         from click.testing import CliRunner
 
         from abicheck.cli import main
@@ -448,7 +448,8 @@ class TestRequireJustificationErrorType:
                 str(_strict_config(tmp_path, require_justification=True)),
             ],
         )
-        assert result.exit_code != 0
-        # Should show "Error:" (ClickException) not "Usage:" (BadParameter)
-        assert "Error:" in result.output
-        assert "Usage:" not in result.output
+        # docs/reference/exit-codes.md: a refused input is 64, never the 1 a
+        # severity gate also exits with.
+        assert result.exit_code == 64, result.output
+        assert "--suppress" in result.output
+        assert "no 'reason' field" in result.output

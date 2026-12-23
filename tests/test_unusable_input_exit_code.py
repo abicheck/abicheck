@@ -97,3 +97,61 @@ def test_an_unread_library_table_stays_an_analysis_failure(
     result = _run("compare", *pair, "--used-by", Path(sys.executable).resolve())
     assert result.exit_code == 1, result.output
     assert "--used-by library" in result.output
+
+
+# ── the suppression file ─────────────────────────────────────────────────────
+
+_RULE = "version: 1\nsuppressions:\n  - symbol: f\n"
+_REFUSED_FILES = {
+    "expired": (_RULE + "    reason: r\n    expires: 2020-01-01\n", "strict"),
+    "no-reason": (_RULE, "require_justification"),
+    "blank-reason": (_RULE + "    reason: ''\n", "require_justification"),
+    "malformed": ("version: 1\nsuppressions: 7\n", "strict"),
+    "not-yaml": ("suppressions: [\n", "strict"),
+}
+_SHAPES = ("pair", "no-baseline", "directories")
+
+
+def _suppressed_compare(
+    pair: tuple[Path, Path], tmp_path: Path, shape: str, text: str, key: str | None
+) -> Result:
+    rules = tmp_path / "rules.yml"
+    rules.write_text(text, encoding="utf-8")
+    config = tmp_path / "config.yml"
+    config.write_text(
+        f"suppression: {{{key}: true}}\n" if key else "{}\n", encoding="utf-8"
+    )
+    operands: list[str | Path]
+    if shape == "pair":
+        operands = list(pair)
+    elif shape == "no-baseline":
+        operands = [pair[1], "--no-baseline"]
+    else:
+        operands = []
+        for side, path in zip(("old", "new"), pair, strict=True):
+            directory = tmp_path / f"{side}-dir"
+            directory.mkdir(exist_ok=True)
+            (directory / "libfoo.json").write_bytes(path.read_bytes())
+            operands.append(directory)
+    return _run("compare", *operands, "--suppress", rules, "--config", config)
+
+
+@pytest.mark.parametrize("shape", _SHAPES)
+@pytest.mark.parametrize("case", sorted(_REFUSED_FILES))
+def test_a_refused_suppression_file_is_a_usage_error(
+    pair: tuple[Path, Path], tmp_path: Path, case: str, shape: str
+) -> None:
+    """One file, one exit code: why the file is refused does not change it."""
+    text, key = _REFUSED_FILES[case]
+    result = _suppressed_compare(pair, tmp_path, shape, text, key)
+    assert result.exit_code == USAGE, result.output
+    assert "Traceback" not in result.output
+
+
+@pytest.mark.parametrize("case", ["expired", "no-reason"])
+def test_without_the_strict_setting_the_same_file_is_accepted(
+    pair: tuple[Path, Path], tmp_path: Path, case: str
+) -> None:
+    """Negative control: only the opted-into setting refuses these files."""
+    result = _suppressed_compare(pair, tmp_path, "pair", _REFUSED_FILES[case][0], None)
+    assert result.exit_code == 0, result.output
