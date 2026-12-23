@@ -77,7 +77,15 @@ def _build(root: Path, decl: str, body: str) -> tuple[Path, Path]:
     src.write_text(f'#include "lib.h"\n{decl} {{ {body} }}\n')
     lib = root / "libdemo.so"
     proc = subprocess.run(
-        ["gcc", "-shared", "-fPIC", "-o", str(lib), str(src)],
+        [
+            "gcc",
+            "-shared",
+            "-fPIC",
+            "-Wl,-soname,libdemo.so.1",
+            "-o",
+            str(lib),
+            str(src),
+        ],
         capture_output=True,
         text=True,
         check=False,
@@ -113,6 +121,10 @@ def test_cli_l2_compare_reports_the_call_axis(tmp_path: Path, case: str) -> None
     doc = json.loads(out_json.read_text())
     expected, code = ("API_BREAK", 2) if case == "drop_trailing" else ("BREAKING", 4)
     assert doc["verdict"] == expected
+    recommendations = [
+        c for c in doc["changes"] if c["kind"] == "soname_bump_recommended"
+    ]
+    assert len(recommendations) == (0 if case == "drop_trailing" else 1)
     assert doc["exit"]["compatibility_contribution"] == code
     assert proc.returncode == code, proc.stderr
     (entry,) = doc["call_axis_shadow"]

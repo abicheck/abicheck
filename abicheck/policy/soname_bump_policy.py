@@ -32,6 +32,7 @@ from ..model.change_catalog.assembled import BREAKING_KINDS
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.elf_facts import ElfMetadata
+from .classification import effective_category, policy_kind_sets
 
 __all__ = ["check_soname_bump_policy"]
 
@@ -101,7 +102,6 @@ def check_soname_bump_policy(
       - Breaking changes detected but SONAME not bumped → SONAME_BUMP_RECOMMENDED
       - No breaking changes but SONAME bumped → SONAME_BUMP_UNNECESSARY
     """
-    breaking_kinds = BREAKING_KINDS
 
     def _is_effectively_breaking(c: Change) -> bool:
         # Deployment/wheel-packaging BREAKING kinds a SONAME bump cannot fix
@@ -109,13 +109,16 @@ def check_soname_bump_policy(
         # effective_verdict (Codex review #583).
         if c.kind in _SONAME_BUMP_CANNOT_FIX_KINDS:
             return False
-        # Honor a per-finding ``effective_verdict`` override (ADR-025): a change
-        # demoted to COMPATIBLE_WITH_RISK — e.g. one confined to an internal/
-        # private version-node symbol — must not count as a break here, or it
-        # would trigger the very SONAME-bump advisory this policy aims to avoid.
+        # A preserved call can still have an explicit override or violate a
+        # frozen namespace. Ask the policy only for those refined findings.
+        if c.call_preserved:
+            return (
+                effective_category(c, *policy_kind_sets("strict_abi"))
+                is Verdict.BREAKING
+            )
         if c.effective_verdict is not None:
             return c.effective_verdict == Verdict.BREAKING
-        return c.kind in breaking_kinds
+        return c.kind in BREAKING_KINDS
 
     has_breaking = any(_is_effectively_breaking(c) for c in changes)
 
