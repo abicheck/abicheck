@@ -17,7 +17,18 @@ CLANG_EXPLICIT = "clang:explicit "
 CLANG_EXPLICIT_ONLY = "clang:conditional-explicit-only"
 PATTERN_INVENTORY = "castxml:class-template-definitions"
 
+IMMEDIATE = "immediate "
+AGGREGATE = "aggregate "
+STORAGE = "storage "
+WEAK = "weak binding "
+LINK_NAME = "link name "
+
 _FAMILIES = (
+    IMMEDIATE,
+    AGGREGATE,
+    STORAGE,
+    WEAK,
+    LINK_NAME,
     CONSTRAINT,
     EXPLICIT,
     RECEIVER,

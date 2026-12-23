@@ -28,6 +28,23 @@ The [SYCL coverage plan](../docs/contribute/plans/abiforge-sycl-coverage.md) dis
 
 The [C++ parameter campaign](../research/standard-space/coverage-map.md#one-enclosing-c-parameter-declarator) replays single-layer declarator combinations and checks which spelling variants share a type-transition representative. Its stable-symbol lane verifies header extraction independently of export removal.
 
+## C++20 declaration checks
+
+Run the ten native declaration edits on Linux with CastXML 0.9, binutils
+and a C++20 compiler.
+
+```sh
+python -m abiforge.run.native_declarations --cxx g++
+python -m abiforge.run.native_declarations --cxx clang++
+```
+
+Each edit builds both libraries, compiles a saved client against both
+headers and links the original object against each library. The weak
+declaration case also checks the undefined symbol binding with `nm`.
+The checker compares saved snapshots, including a reverse comparison
+and an unchanged control. Set `ABICHECK_EDIT_CORPUS_COVERAGE_DIR` to
+include these results in the language-scenarios coverage report.
+
 ## What it is made of
 
 ```text

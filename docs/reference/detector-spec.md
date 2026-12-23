@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (479 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (484 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -68,12 +68,14 @@ One row per `ChangeKind` (479 total). Columns fuse the verdict partition (`check
 | `ctor_explicit_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `ctor_explicit_removed` | — |
 | `ctor_overload_ambiguity_risk` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `ctor_overload_ambiguity_risk` | — |
 | `cxx_standard_floor_raised` | api_break | `API_BREAK` | `warning` | unspecified | `cxx_standard_floor_raised` | — |
+| `declaration_asm_label_changed` | breaking | `BREAKING` | `error` | L2 | `declaration_asm_label_changed` | — |
 | `declaration_coordinates_shifted` | informational | `COMPATIBLE` | `warning` | L5 | `declaration_coordinates_shifted` | — |
 | `declaration_identity_reconciled` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `declaration_identity_reconciled` | — |
 | `declaration_identity_reconciled_unresolved` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `declaration_identity_reconciled_unresolved` | [case197](examples/case197_header_graph_identity_reconciled.md) |
 | `declaration_identity_unchanged` | informational | `COMPATIBLE` | `warning` | L5 | `declaration_identity_unchanged` | — |
 | `declaration_moved` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `declaration_moved` | [case196](examples/case196_header_graph_move_reconciled.md) |
 | `declaration_renamed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `declaration_renamed` | — |
+| `declaration_weak_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `declaration_weak_changed` | — |
 | `deduction_guide_set_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `deduction_guide_set_changed` | — |
 | `default_argument_changed` | quality | `COMPATIBLE` | `warning` | unspecified | `default_argument_changed` | — |
 | `default_template_arg_changed` | breaking | `BREAKING` | `error` | L2 | `default_template_arg_changed` | [case229](examples/case229_exported_template_default_changed.md), [case87](examples/case87_default_template_arg_changed.md) |
@@ -135,6 +137,7 @@ One row per `ChangeKind` (479 total). Columns fuse the verdict partition (`check
 | `func_added_elf_only` | addition | `COMPATIBLE` | `warning` | L0 | `func_added_elf_only` | — |
 | `func_became_final` | api_break | `API_BREAK` | `warning` | L2 | `func_became_final` | — |
 | `func_became_inline` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `func_became_inline` | — |
+| `func_consteval_added` | api_break | `API_BREAK` | `warning` | L2 | `func_consteval_added` | — |
 | `func_constexpr_removed` | api_break | `API_BREAK` | `warning` | L2 | `func_constexpr_removed` | — |
 | `func_contract_attribute_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `func_contract_attribute_added` | — |
 | `func_contract_attribute_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `func_contract_attribute_removed` | — |
@@ -414,6 +417,7 @@ One row per `ChangeKind` (479 total). Columns fuse the verdict partition (`check
 | `toolchain_version_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `toolchain_version_changed` | — |
 | `trivially_copyable_lost` | breaking | `BREAKING` | `error` | unspecified | `trivially_copyable_lost` | — |
 | `type_added` | addition | `COMPATIBLE` | `warning` | unspecified | `type_added` | — |
+| `type_aggregate_lost` | api_break | `API_BREAK` | `warning` | L2 | `type_aggregate_lost` | — |
 | `type_alignment_changed` | breaking | `BREAKING` | `error` | L1 | `type_alignment_changed` | [case42](examples/case42_type_alignment_changed.md) |
 | `type_base_changed` | breaking | `BREAKING` | `error` | L1 | `type_base_changed` | [case188](examples/case188_public_class_private_base_class.md), [case37](examples/case37_base_class.md), [case72](examples/case72_covariant_return_changed.md) |
 | `type_became_abstract` | api_break | `API_BREAK` | `warning` | L2 | `type_became_abstract` | — |
@@ -461,6 +465,7 @@ One row per `ChangeKind` (479 total). Columns fuse the verdict partition (`check
 | `var_lost_const` | breaking | `BREAKING` | `error` | unspecified | `var_lost_const` | — |
 | `var_removed` | breaking | `BREAKING` | `error` | L0 | `var_removed` | [case58](examples/case58_var_removed.md) |
 | `var_removed_elf_only` | breaking | `BREAKING` | `error` | L0 | `var_removed_elf_only` | — |
+| `var_thread_local_changed` | breaking | `BREAKING` | `error` | L2 | `var_thread_local_changed` | — |
 | `var_type_changed` | breaking | `BREAKING` | `error` | L1 | `var_type_changed` | [case11](examples/case11_global_var_type.md) |
 | `var_value_changed` | quality | `COMPATIBLE` | `warning` | unspecified | `var_value_changed` | — |
 | `var_visibility_changed` | breaking | `BREAKING` | `error` | L0 | `var_visibility_changed` | — |

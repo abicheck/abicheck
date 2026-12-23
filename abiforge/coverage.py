@@ -206,7 +206,8 @@ def derived_owed_kinds() -> frozenset[str]:
 
 
 def declared_kinds() -> dict[str, frozenset[str]]:
-    """ChangeKind name -> the corpus operators and DPC++ edits that declare it."""
+    """Map each kind to the operators and compiler witness edits that require it."""
+    from abiforge.model.native_declarations import EDITS as NATIVE_EDITS
     from abiforge.operators import OPERATORS
     from abiforge.run import sycl_static_constants
     from abiforge.run.sycl_device_functions import declared_edits
@@ -222,6 +223,8 @@ def declared_kinds() -> dict[str, frozenset[str]]:
     for op in OPERATORS:
         for kind in op_declared_kinds(op):
             out.setdefault(kind, set()).add(op.name)
+    for name, edit in NATIVE_EDITS.items():
+        out.setdefault(edit.kind, set()).add(f"native:{name}")
     dpcpp = {edit.name: edit.expected | edit.also for edit in EDITS}
     dpcpp.update(
         (name, frozenset(kind for kind, _ in findings))

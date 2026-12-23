@@ -174,6 +174,27 @@ def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
     )
     for prefix, kind, description in (
         (
+            keys.IMMEDIATE,
+            ChangeKind.FUNC_CONSTEVAL_ADDED,
+            "Function now requires constant evaluation",
+        ),
+        (
+            keys.AGGREGATE,
+            ChangeKind.TYPE_AGGREGATE_LOST,
+            "Type lost aggregate initialization",
+        ),
+        (
+            keys.STORAGE,
+            ChangeKind.VAR_THREAD_LOCAL_CHANGED,
+            "Thread storage duration changed",
+        ),
+        (keys.WEAK, ChangeKind.DECLARATION_WEAK_CHANGED, "Weak linkage changed"),
+        (
+            keys.LINK_NAME,
+            ChangeKind.DECLARATION_ASM_LABEL_CHANGED,
+            "Assembly label changed",
+        ),
+        (
             keys.MODULE_MEMBER,
             ChangeKind.MODULE_DECLARATION_VISIBILITY_CHANGED,
             "Direct module visibility changed",
@@ -199,6 +220,26 @@ def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
             prior, current = old_rows[name], new_rows[name]
             if prior == current:
                 continue
+            if prefix == keys.IMMEDIATE and (prior, current) != (
+                "ordinary",
+                "consteval",
+            ):
+                continue
+            if prefix == keys.AGGREGATE and (prior, current) != (
+                "aggregate",
+                "non-aggregate",
+            ):
+                continue
+            if prefix == keys.LINK_NAME:
+                old_origin, _, prior = prior.partition(" ")
+                new_origin, _, current = current.partition(" ")
+                if (
+                    "asm" not in (old_origin, new_origin)
+                    or not prior
+                    or not current
+                    or prior == current
+                ):
+                    continue
             if prefix == keys.EXPLICIT and not any(
                 keys.is_conditional_explicit(expression)
                 for expression in (prior, current)

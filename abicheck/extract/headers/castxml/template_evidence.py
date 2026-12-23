@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from xml.etree.ElementTree import Element
+
 from ....model.identity import canonicalize_type_param_references
 from ....model.template_default_table import TemplateDefaults, template_default_key
 from ....model.vocabulary import ScopeOrigin
@@ -16,6 +18,7 @@ from ..clang.template_default_entries import (
 from .context import CastxmlParserContext
 from .location import qualified_name, source_location
 from .source_contracts import written_constraint_spelling
+from .type_resolution import type_name
 
 NATIVE_TEMPLATE_EVIDENCE = "abicheck-native-template-evidence"
 
@@ -90,18 +93,35 @@ def defined_class_templates(
     }
 
 
+def _default_spelling(ctx: CastxmlParserContext, parameter: Element) -> str | None:
+    # Preserve the printed contract for comparability with the Clang table.
+    # The type reference also covers abbreviated or absent type spellings.
+    written = parameter.get("default")
+    ref = parameter.get("default_type")
+    if ref and ref in ctx.id_map:
+        resolved = type_name(ctx, ref)
+        if (
+            resolved
+            and "?" not in resolved
+            and (not written or resolved.endswith("::" + written))
+        ):
+            return resolved
+    return written
+
+
 def native_template_defaults(
     ctx: CastxmlParserContext,
 ) -> dict[str, TemplateDefaults] | None:
     """Read namespace templates when no Clang table was available.
 
-    Function overload keys and enclosing class parameter levels still require
-    the Clang AST. Omit them so a missing overload cannot become a change.
+    Function types distinguish overloads. Enclosing class parameter levels
+    still require the Clang AST.
     """
     if ctx.root.get(NATIVE_TEMPLATE_EVIDENCE) != "1":
         return None
     families = {
         "ClassTemplate": "class",
+        "FunctionTemplate": "function",
         "TypeAliasTemplate": "alias",
         "VarTemplate": "variable",
     }
@@ -118,13 +138,20 @@ def native_template_defaults(
             continue
         params = node.findall("TemplateParameter")
         names = tuple(param.get("name", "") for param in params)
+
         defaults = tuple(
             canonicalize_type_param_references(value, names)
-            if (value := param.get("default"))
+            if (value := _default_spelling(ctx, param))
             else None
             for param in params
         )
-        key = template_default_key(family, qualified_name(ctx, node))
+        subject = qualified_name(ctx, node)
+        if family == "function":
+            signature = node.get("type_spelling")
+            if not signature:
+                continue
+            subject += f"({canonicalize_type_param_references(signature, names)})"
+        key = template_default_key(family, subject)
         entries.append((key, defaults, location.rsplit(":", 1)[0]))
     return (
         public_template_defaults(entries, ctx.pub_header_segs, ctx.pub_dir_segs)

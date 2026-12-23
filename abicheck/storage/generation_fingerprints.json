@@ -126,18 +126,18 @@
       "abicheck/extract/headers/castxml/data_size.py": "f7e02c40306a3487735e85943e3db48817cc05597af064ea622ab4989373cc6c",
       "abicheck/extract/headers/castxml/deduced_returns.py": "67c501d2a31ca6c8e7f6b387ef24e5fdc5b7fe71a3559dfdacefe43d5d2fe7ce",
       "abicheck/extract/headers/castxml/deleted_comparison_join.py": "aee773f552596a50a8eb70ce6c49a4dad05cde54f9e8c17e68a79b384b8c52b7",
-      "abicheck/extract/headers/castxml/dumper.py": "244351904ac4d4e435f7a366f1d35be9ef54dd4153d0170b9d0e132752eee0fe",
+      "abicheck/extract/headers/castxml/dumper.py": "f6d77a01b8401f0f93a7b60a8d0614c52affd7697263f82349f78e0dbea0411d",
       "abicheck/extract/headers/castxml/duplicate_declarations.py": "9dd9bbb6f342d3b8030be30ced8481d73d3f5367971657672367dfca0ea71baf",
       "abicheck/extract/headers/castxml/enum_using.py": "9a54ffa4a4970b5aa7f25f0db8b963fddf40ea3fc57242614c60be1d8d8197b5",
       "abicheck/extract/headers/castxml/enums.py": "eb04e6b426bfb4c0c881d3f88012940d1e153020df4e9af07f36346f2f706512",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "d4c178cb8eaa1bf7096ed661f1dfe299b54cd5db3c5cf9bf9dc883923679d3be",
       "abicheck/extract/headers/castxml/function_type_cc.py": "fc1d93d3348f73017f81aea89dcd3c864809dc546cd7cdca92087594b1aee540",
-      "abicheck/extract/headers/castxml/functions.py": "3e5e7908bbcfff5b5ecd27f2040e8d3cdf8dc1a5918d2a02e8801bbd13cee16c",
+      "abicheck/extract/headers/castxml/functions.py": "1a1f46aae6d644dd8adaff5acc61f7dd403f738970d553786ac10a03384a6d46",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
       "abicheck/extract/headers/castxml/location.py": "1a637950cf96049a78473b1fed09a7ef57fac29a5261f9197328c48269995b35",
       "abicheck/extract/headers/castxml/names.py": "038abc55f72f11185c0a5ec48d57bff95a1ab894380f7978b6187cd76b044796",
-      "abicheck/extract/headers/castxml/native_contracts.py": "b912390be4ccf6e70f788516b902d9043012e75e311cb1589394b4b55deac3e2",
+      "abicheck/extract/headers/castxml/native_contracts.py": "2d79ab74c7f0a030ad466ba7b873290d23504df3a09b8643b37597aafb35bded",
       "abicheck/extract/headers/castxml/native_record_layout.py": "d32448fc2566c3f332c15be9e3d4b2c95533062d3dbcca0ba2d972d351617bc5",
       "abicheck/extract/headers/castxml/native_type_spelling.py": "20b8f6b2feae76d9d71ba6e7290e6692573cf4648c4e1df114ea8c39e47b1ad7",
       "abicheck/extract/headers/castxml/out_of_line_inline.py": "5d147378a8af0c49c94f470493fcedce7925d651525b013e65d07b769d00f69f",
@@ -153,7 +153,7 @@
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
       "abicheck/extract/headers/castxml/specialization_names.py": "f3a28c2730e83162806ca0bcb22ae0b31317686ff24c46725e59e967d699e3c3",
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
-      "abicheck/extract/headers/castxml/template_evidence.py": "4a5bc858e530e1cdf9ede3468b84c675ad8d21a85dc96aabcdafc0359a47059b",
+      "abicheck/extract/headers/castxml/template_evidence.py": "ac205ee253ca47ffcd4cd530f4c29a50c94890fe5cb199b913d871c598a32032",
       "abicheck/extract/headers/castxml/template_records.py": "ee03760371d7bc440f9c55acec4ed45603946b1a3ea3e3a5282737c53463d626",
       "abicheck/extract/headers/castxml/type_resolution.py": "8b23ac35dd782345bc643fc1759e97b3c64e3fd63e2190a525719ea7c0ba0f8a",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
@@ -359,10 +359,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "0ae0a6fbf17f8034cb28ad70faf53103f4418b63ab460ec4b365ab21a7f98d73",
+    "fingerprint": "f2d676e76eeedafcfabbcfef76b5e5e9a7bfa800f6217839593c7b574eb00c0b",
     "generation": 150,
     "pending_release": true,
-    "reason": "CastXML 0.9 reads native deletion, template parameters and exception specifications."
+    "reason": "Read C++20 declaration properties, native linkage, symbol variants and template arguments from CastXML."
   },
   "resolver": {
     "files": {
@@ -453,6 +453,6 @@
     "fingerprint": "1028dc20e03f3841e6f1df8ef2efefac5c8401d8a4b92b0524d4dad77fd3610c",
     "generation": 26,
     "pending_release": true,
-    "reason": "Require native CastXML source contracts and header graph output during replay."
+    "reason": "Preserve native template argument coordinates for source contracts."
   }
 }

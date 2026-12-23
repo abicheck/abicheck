@@ -58,6 +58,42 @@ _OBS_DH = observable(
 
 SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
+        "declaration_asm_label_changed",
+        _B,
+        impact="The same declaration now names a different linker symbol. Existing references may fail to resolve.",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "declaration_weak_changed",
+        _R,
+        impact="The declaration changed its weak linkage or weak import requirements. A consumer may now require a definition at link or load time.",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "var_thread_local_changed",
+        _B,
+        impact="Access to a thread-local object requires a different addressing sequence from ordinary storage.",
+        entity=_ENT.VARIABLE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "func_consteval_added",
+        _A,
+        impact="An immediate function now requires a constant expression. Calls with runtime arguments no longer compile.",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "ctor_explicit_condition_changed",
         _R,
         impact="A conditional explicit specifier changed. Implicit conversion or deduction may select a different overload for some arguments.",

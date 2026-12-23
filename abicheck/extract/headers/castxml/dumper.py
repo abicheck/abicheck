@@ -352,7 +352,7 @@ class _CastxmlParser:
             # here would corrupt the one real case that shape CAN mean for
             # this backend -- a literal, explicit ``asm("__Zfake")`` label,
             # which castxml reports verbatim regardless of target.
-            mangled = el.get("mangled", "") or name
+            mangled = el.get("asm_label") or el.get("mangled", "") or name
             if not mangled:
                 continue
             guessed = mangled
@@ -392,7 +392,7 @@ class _CastxmlParser:
                 guessed=guessed,
                 bare_name=name,
                 file=el.get("file", ""),
-                candidate=self._is_global_scope(el),
+                candidate=not el.get("asm_label") and self._is_global_scope(el),
                 exempt_from_cxx_files=is_itanium_global_variable_guess(guessed, name),
             )
             if bind_spelling(
@@ -420,7 +420,7 @@ class _CastxmlParser:
             # fallback is moot.
             lookup = ExportLookup(
                 candidates=(guessed,),
-                bare_name=name,
+                bare_name="" if el.get("asm_label") else name,
                 linker_spelling=mangled,
                 public_without_export=not (
                     el.get("static") == "1"

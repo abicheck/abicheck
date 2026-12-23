@@ -43,7 +43,7 @@ def _signature(
     omit_receiver: bool = False,
 ) -> str:
     arguments = [
-        canonicalize_type_param_references(_argument_type(ctx, arg), params)
+        _parameter_identity(ctx, arg, params)
         for arg in node.iterfind("Argument")
         if not omit_receiver or arg.get("explicit_object") != "1"
     ]
@@ -61,10 +61,38 @@ def _signature(
     return f"({', '.join(arguments)}) {suffix}".rstrip()
 
 
+def _parameter_identity(
+    ctx: CastxmlParserContext, arg: Element, params: tuple[str, ...]
+) -> str:
+    # Only a direct reference carries both coordinates. A pointer or a
+    # qualified argument must retain its complete written type.
+    depth, index = arg.get("parameter_depth"), arg.get("parameter_index")
+    if (
+        depth is not None
+        and index is not None
+        and depth.isdecimal()
+        and index.isdecimal()
+    ):
+        return f"type-param-{index}" if depth == "0" else f"type-param-{depth}-{index}"
+    return canonicalize_type_param_references(_argument_type(ctx, arg), params)
+
+
 def _argument_type(ctx: CastxmlParserContext, arg: Element) -> str:
     return arg.get("type_spelling") or type_name(
         ctx, arg.get("adjusted_type") or arg.get("type") or ""
     )
+
+
+def _linkage_facts(node: Element, subject: str) -> dict[str, str]:
+    if node.get("artificial") == "1" or not node.get("language_linkage"):
+        return {}
+    binding = " ".join(key for key in ("weak", "weak_import") if node.get(key) == "1")
+    facts = {keys.WEAK + subject: binding or "ordinary"}
+    if label := node.get("asm_label"):
+        facts[keys.LINK_NAME + subject] = "asm " + label
+    elif symbol := node.get("symbol") or node.get("mangled"):
+        facts[keys.LINK_NAME + subject] = "symbol " + symbol
+    return facts
 
 
 def _callable_facts(
@@ -74,7 +102,11 @@ def _callable_facts(
     params: tuple[str, ...],
 ) -> dict[str, str]:
     subject = name + _signature(ctx, node, params)
-    facts: dict[str, str] = {}
+    facts = _linkage_facts(node, subject)
+    if node.get("artificial") != "1" and not node.get("deleted"):
+        facts[keys.IMMEDIATE + subject] = (
+            "consteval" if node.get("consteval") == "1" else "ordinary"
+        )
     condition = node.get("explicit_condition")
     if (
         condition is not None
@@ -112,7 +144,13 @@ def _callable_facts(
 
 def _specialization_name(ctx: CastxmlParserContext, node: Element) -> str | None:
     if node.get("partial") != "1":
-        return node.get("canonical_name")
+        if canonical := node.get("canonical_name"):
+            return canonical
+        if written := node.get("written_name"):
+            # CastXML writes the local spelling, without its namespace.
+            scope, _, _ = qualified_name(ctx, node).rpartition("::")
+            return f"{scope}::{written}" if scope else written
+        return None
     arguments = [arg.get("spelling", "") for arg in node.iterfind("TemplateArgument")]
     if not arguments or not all(arguments):
         return None
@@ -213,7 +251,8 @@ def collect_source_contracts(
             if rows.setdefault(key, value) != value:
                 ambiguous.add(key)
 
-    relevant = _CALLABLES | {"Variable", "VarTemplate", "ClassTemplate"}
+    records = {"Struct", "Class", "Union"}
+    relevant = _CALLABLES | records | {"Variable", "VarTemplate", "ClassTemplate"}
     legacy_constants = {
         qualified_name(ctx, node)
         for node in ctx.variable_els
@@ -226,8 +265,34 @@ def collect_source_contracts(
             ctx, node
         ):
             continue
+        if not node.get("name") or (
+            node.get("instantiation") == "implicit" and node.tag in records
+        ):
+            continue
+        if node.tag in records:
+            aggregate = node.get("aggregate")
+            if aggregate in {"0", "1", "true", "false"} and not node.get("incomplete"):
+                subject = node.get("canonical_name") or qualified_name(ctx, node)
+                add(
+                    {
+                        keys.AGGREGATE + subject: "aggregate"
+                        if aggregate in {"1", "true"}
+                        else "non-aggregate"
+                    }
+                )
+            continue
         if node.tag == "Variable":
             add(_specialization_facts(ctx, node))
+            if node.get("language_linkage") and node.get("instantiation") != "implicit":
+                subject = node.get("canonical_name") or qualified_name(ctx, node)
+                add(_linkage_facts(node, subject))
+                add(
+                    {
+                        keys.STORAGE + subject: "thread_local"
+                        if node.get("thread_local") == "1"
+                        else "ordinary"
+                    }
+                )
             continue
         if node.tag == "VarTemplate":
             name = qualified_name(ctx, node)

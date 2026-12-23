@@ -436,7 +436,7 @@ def parse_function_element(
     # ``asm("__Zfake")`` assembler-label declaration, which castxml
     # reports verbatim regardless of target (Codex review, fresh
     # evidence).
-    raw_mangled = el.get("mangled", "")
+    raw_mangled = el.get("asm_label") or el.get("mangled") or ""
     ret_id = deduced_return_id(ctx, el)
     ret_type = type_name(ctx, ret_id) if ret_id else "void"
     ret_ptr_depth = pointer_depth(ctx, ret_id) if ret_id else 0
@@ -505,7 +505,9 @@ def parse_function_element(
         guessed=guessed,
         bare_name=name,
         file=el.get("file", ""),
-        candidate=el.tag == "Function" and is_global_scope(ctx, el),
+        candidate=el.tag == "Function"
+        and not el.get("asm_label")
+        and is_global_scope(ctx, el),
     )
     override = bind_spelling(spelling_lookup, ctx.exports, cxx_only_files(ctx))
 
@@ -614,26 +616,25 @@ def parse_function_element(
             param.resolved_pack_index_type = pack_type
     access = access_level(el)
     is_deleted = el.get("deleted") == "1"
-    # ADR-097: the export-dependent annotation is one shared rule over what
-    # the header says (``extract/header_binding.py``). castxml omits the
-    # mangled name of every destructor and of some overloaded constructors;
-    # such a member cannot be looked up, and a user-declared public one is
-    # public on header evidence: a user-declared (not ``artificial``), public,
-    # non-deleted one, without contrary evidence. Before this fallback, a
-    # removed or added constructor overload (case78, case111) and a virtual
-    # destructor (castxml/clang parity gate, #582) read HIDDEN and vanished
-    # from the public surface. Compiler-generated members stay hidden: they
-    # have no declaration of their own to compare.
+    # An explicit public special member can be part of the header
+    # contract even when no out-of-line entry point was emitted.
     unnamed_special = el.tag in ("Constructor", "Destructor") and not raw_mangled
+    # Keep one source identity while matching all ABI entry points (C1/C2,
+    # D0/D1/D2). Never infer an export for an implicit special member.
+    variants = (
+        tuple(el.get("symbol_variants", "").split())
+        if el.get("artificial") != "1"
+        else ()
+    )
     lookup = ExportLookup(
-        candidates=(raw_mangled,) if raw_mangled else (),
-        bare_name=name,
+        candidates=tuple(dict.fromkeys(filter(None, (raw_mangled, *variants)))),
+        bare_name="" if el.get("asm_label") or variants else name,
         linker_spelling=mangled,
         public_without_export=unnamed_special
         and access == AccessLevel.PUBLIC
         and not is_deleted
         and el.get("artificial") != "1",
-        looked_up=not unnamed_special,
+        looked_up=not unnamed_special or bool(variants),
     )
     bound = bind_export(lookup, ctx.exports)
     ctx.last_export_lookup = lookup
