@@ -361,7 +361,125 @@ DEBUG = [
 ]
 
 
-@pytest.mark.parametrize(("kinds", "old", "new", "cxx"), [*C_BINARY, *HEADERS, *DEBUG])
+def _pair(kind: str, old: Side, new: Side, *, cxx: bool = True) -> object:
+    return pytest.param((kind,), old, new, cxx, id=kind)
+
+
+_ALLOC = """#include <cstdlib>
+void *operator new(std::size_t n) { return std::malloc(n); }
+void operator delete(void *p) noexcept { std::free(p); }
+"""
+_PUTS = '#include <stdio.h>\nint f(int x) { puts("a"); return x; }\n'
+_COPY = """#include <string.h>
+void f(char *s) { char b[8]; strcpy(b, s); strcpy(s, b); }
+"""
+_KEEP = "int (*keep)(int) = f;\n"
+_DECL = "int f(int);\n"
+_INLINE = "inline int f(int x) { return x; }\n"
+_BASES = """struct A { virtual void f(); };
+struct B { virtual void g(); };
+"""
+_OVERRIDES = "void D::f() {}\nvoid D::g() {}\n"
+_BATCH = "\n".join(f"int f{i}(int x) {{ return x + {i}; }}" for i in range(8))
+
+#: Facts about the surface, imports and packing that need their own sources.
+MIXED = [
+    _pair(
+        "func_added_elf_only",
+        Side(_F, _DECL),
+        Side(_F + "int g() { return 1; }\n", _DECL),
+    ),
+    _pair(
+        "public_surface_grew",
+        Side(_F, _DECL),
+        Side(_F + "int g() { return 1; }\n", _DECL + "int g();\n"),
+    ),
+    _pair(
+        "var_export_added",
+        Side("", "extern int v;\n"),
+        Side("int v = 1;\n", "extern int v;\n"),
+    ),
+    _pair("func_became_inline", Side(_F + _KEEP, _DECL), Side(_KEEP, _INLINE)),
+    _pair("func_lost_inline", Side(_KEEP, _INLINE), Side(_F + _KEEP, _DECL)),
+    _pair(
+        "struct_field_type_changed",
+        Side(
+            "int u(S *s) { return s->a; }\n",
+            "#include <memory>\nstruct S { int a; std::shared_ptr<int> p; };\nint u(S *);\n",
+        ),
+        Side(
+            "int u(S *s) { return s->a; }\n",
+            "#include <memory>\nstruct S { int a; std::unique_ptr<int> p; };\nint u(S *);\n",
+        ),
+    ),
+    _pair(
+        "vtable_thunk_set_changed",
+        Side(
+            _OVERRIDES,
+            _BASES + "struct D : A, B { void f() override; void g() override; };\n",
+        ),
+        Side(
+            _OVERRIDES,
+            _BASES + "struct D : B, A { void f() override; void g() override; };\n",
+        ),
+    ),
+    _pair(
+        "tail_padding_reuse_changed",
+        Side(
+            "int u(B *b) { return b->x; }\n",
+            "struct B { int x; char c; B() {} };\nint u(B *);\n",
+        ),
+        Side(
+            "int u(B *b) { return b->x; }\n",
+            "struct B { int x; char c; char d; B() {} };\nint u(B *);\n",
+        ),
+    ),
+    _pair("allocator_replacement_added", Side(_F), Side(_F + _ALLOC)),
+    _pair("allocator_replacement_removed", Side(_F + _ALLOC), Side(_F)),
+    _pair(
+        "symbol_binding_became_unique",
+        Side("namespace n { int v = 1; }\nint f() { return n::v; }\n"),
+        Side("namespace n { inline int v = 1; }\nint f() { return n::v; }\n"),
+    ),
+    _pair(
+        "symbol_renamed_batch",
+        Side(f"namespace v1 {{ {_BATCH} }}\n"),
+        Side(f"namespace v2 {{ {_BATCH} }}\n"),
+    ),
+    _pair("imported_symbol_removed", Side(_PUTS), _PLAIN, cxx=False),
+    _pair("symbol_version_required_added_compat", _PLAIN, Side(_PUTS), cxx=False),
+    _pair(
+        "symbol_version_required_removed",
+        Side(_PUTS),
+        Side(_F, flags=("-nostdlib",)),
+        cxx=False,
+    ),
+    _pair(
+        "needed_removed",
+        Side(_F, flags=("-Wl,--no-as-needed", "-lm")),
+        _PLAIN,
+        cxx=False,
+    ),
+    _pair(
+        "version_script_missing",
+        Side(_F, versions="V1 { global: f; local: *; };\n"),
+        _PLAIN,
+        cxx=False,
+    ),
+    _pair(
+        "fortify_source_weakened",
+        Side(_COPY, flags=("-O2", "-U_FORTIFY_SOURCE", "-D_FORTIFY_SOURCE=2")),
+        Side(_COPY, flags=("-O2", "-U_FORTIFY_SOURCE")),
+        cxx=False,
+    ),
+    _pair("dwarf_info_missing", _PLAIN, Side(_F, flags=("-g0",)), cxx=False),
+    _pair("layer_coverage_asymmetric", Side(_F, _DECL), Side(_F, _DECL, ("-g0",))),
+]
+
+
+@pytest.mark.parametrize(
+    ("kinds", "old", "new", "cxx"), [*C_BINARY, *HEADERS, *DEBUG, *MIXED]
+)
 def test_a_real_build_produces_and_explains_the_kind(
     kinds: tuple[str, ...], old: Side, new: Side, cxx: bool, tmp_path: Path
 ) -> None:
