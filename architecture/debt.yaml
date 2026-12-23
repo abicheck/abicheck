@@ -168,7 +168,7 @@
     },
     {
       "path": "abicheck/buildsource/source_diff.py",
-      "baseline_lines": 957,
+      "baseline_lines": 945,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

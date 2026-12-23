@@ -81,6 +81,13 @@ from .model import (
 from .pack import BuildSourcePack
 from .pack_shape import is_pack_dir as is_pack_dir
 from .redaction import DEFAULT_REDACTION
+from .source_exclusion_compare import COVERAGE_KEY as EXCLUSION_COVERAGE_KEY
+from .source_selection import (
+    EXCLUDE_RECORD,
+    configured_public_header_roots,
+    exclude_compile_units,
+    with_exclusion,
+)
 
 if TYPE_CHECKING:
     from ..model.source_graph import SourceGraphSummary
@@ -108,8 +115,9 @@ _BUILD_QUERY_DIAG_STATUSES = ("failed", "skipped", "partial")
 # Extractor names that carry a build-query no-facts diagnostic: the explicit
 # trusted `build.query` ("build_query") and the zero-config inferred query
 # ("build_query_auto"). Both must be treated alike in the pack-survival gate and
-# the L3 coverage row so an inferred-query-only run keeps its explanation.
-_BUILD_QUERY_DIAG_NAMES = ("build_query", "build_query_auto")
+# the L3 coverage row so an inferred-query-only run keeps its explanation. A
+# ``sources.exclude`` that left no compile unit explains an empty L3 the same way.
+_BUILD_QUERY_DIAG_NAMES = ("build_query", "build_query_auto", EXCLUDE_RECORD)
 
 # ``BuildConfig``/``load_build_config``/``discover_build_config`` are
 # re-exported above (``import ... as ...``) for the callers that have always
@@ -240,6 +248,7 @@ def collect_inline_pack(
         # inputs assembled from different trees). Collection-time diagnostic, not a
         # ChangeKind — collection has no findings list (cf. A2).
         check_build_info_source_mismatch(merged, sources, extractors)
+        exclusion = exclude_compile_units(merged, sources, cfg.exclude, extractors)
 
         surface = None
         call_graph_units: list[Any] | None = None
@@ -283,9 +292,15 @@ def collect_inline_pack(
                 exported_symbols=exported_symbols,
                 source_abi_cache_dir=l4_cache_dir,
                 changed_paths=changed_paths,
-                public_header_roots=public_header_roots,
+                public_header_roots=(
+                    *public_header_roots,
+                    *configured_public_header_roots(
+                        sources, cfg.public_headers, cfg.exclude, extractors
+                    ),
+                ),
                 l5_wanted=with_call_graph,
             )
+            with_exclusion(surface, exclusion)
             # Gap-1: on an unseeded headers-only replay, scope the L5 call-graph
             # pass to the *same* TU set L4 used instead of the whole compile DB.
             # (Seeded runs scope by changed_paths; full/target keep the broad pass.)
@@ -1239,6 +1254,9 @@ def _l4_coverage_detail(surface: SourceAbiSurface) -> str:
         total = hits + misses
         if total:
             parts.append(f"cache {hits}/{total} hit ({hits / total:.0%})")
+    excluded = (cov.get(EXCLUSION_COVERAGE_KEY) or {}).get("units")
+    if excluded:
+        parts.append(f"{len(excluded)} excluded by sources.exclude")
     if cov.get("scope_widened_to_full"):
         parts.append("headers-only widened to full")
     uncovered = int(cov.get("public_headers_uncovered", 0) or 0)
@@ -1306,7 +1324,11 @@ def build_inline_coverage(
                 layer=DataLayer.L3_BUILD.value,
                 status=CoverageStatus.PARTIAL,
                 confidence=LayerConfidence.UNKNOWN,
-                detail=f"build query {bq.status}: {bq.detail}",
+                detail=(
+                    bq.detail
+                    if bq.name == EXCLUDE_RECORD
+                    else f"build query {bq.status}: {bq.detail}"
+                ),
             )
         else:
             l3 = LayerCoverage(

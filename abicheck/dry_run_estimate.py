@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -237,8 +237,11 @@ def _estimate_header_seconds(headers: list[Path]) -> tuple[float, bool]:
     return total, high_risk
 
 
-def _count_compile_db_tus(compile_db: Path) -> int:
-    """Count unique translation units in a ``compile_commands.json`` (0 on error)."""
+def _count_compile_db_tus(
+    compile_db: Path, excluded: Callable[[str], bool] | None = None
+) -> int:
+    """Count unique translation units in a ``compile_commands.json`` (0 on
+    error), without those *excluded* (``sources.exclude``) covers."""
     import json as _json
 
     try:
@@ -263,6 +266,8 @@ def _count_compile_db_tus(compile_db: Path) -> int:
             _osp.normpath(_osp.join(directory, f)) if directory else _osp.normpath(f)
         )
         files.add(resolved)
+    if excluded is not None:
+        files = {f for f in files if not excluded(_osp.join(compile_db.parent, f))}
     return len(files)
 
 
@@ -289,14 +294,16 @@ def _is_header_path(path: str) -> bool:
     return _looks_like_header(path)
 
 
-def _count_source_tus(sources: Path) -> int:
+def _count_source_tus(
+    sources: Path, excluded: Callable[[str], bool] | None = None
+) -> int:
     """Count source translation units under a tree (compile-DB-free fallback)."""
     if sources.is_file():
         return 1 if sources.suffix.lower() in _SOURCE_TU_EXTS else 0
     n = 0
     for p in sources.rglob("*"):
         if p.is_file() and p.suffix.lower() in _SOURCE_TU_EXTS:
-            n += 1
+            n += not (excluded is not None and excluded(str(p.absolute())))
     return n
 
 
@@ -384,6 +391,17 @@ def _side_compile_db_plan(side: InputSpec) -> tuple[CompileDbPlan | None, Any]:
     return plan, cfg
 
 
+def _exclusion_predicate(side: InputSpec, cfg: Any) -> Callable[[str], bool] | None:
+    """Whether the run's ``sources.exclude`` covers a path; ``None`` with no rule."""
+    patterns = tuple(cfg.exclude) if cfg is not None else ()
+    tree = side.sources
+    if not patterns or tree is None:
+        return None
+    from .buildsource.source_selection import matching_pattern
+
+    return lambda path: matching_pattern(path, tree, patterns) is not None
+
+
 def _estimate_total_tus(side: InputSpec) -> tuple[int, str]:
     """Project-wide TU count and its provenance note for the estimate."""
     # A pack dir supplies its own L3 compile units and a Bazel aquery/cquery
@@ -407,6 +425,7 @@ def _estimate_total_tus(side: InputSpec) -> tuple[int, str]:
         plan, cfg = _side_compile_db_plan(side)
         if cfg is not None:
             targets = targets or tuple(cfg.targets)
+        excluded = _exclusion_predicate(side, cfg)
         if plan is None:
             total, note = 0, "build config does not load; the run stops on it"
         elif plan.via == VIA_BUILD_QUERY:
@@ -424,7 +443,7 @@ def _estimate_total_tus(side: InputSpec) -> tuple[int, str]:
         elif plan.via == VIA_INFERRED_QUERY:
             total, note = (
                 (
-                    _count_source_tus(side.sources),
+                    _count_source_tus(side.sources, excluded),
                     "counted source files (no compile DB; the run infers one "
                     "from the build system)",
                 )
@@ -434,7 +453,7 @@ def _estimate_total_tus(side: InputSpec) -> tuple[int, str]:
         else:
             assert plan.path is not None
             total, note = (
-                _count_compile_db_tus(plan.path),
+                _count_compile_db_tus(plan.path, excluded),
                 f"compile DB: {plan.path.name}",
             )
     if targets:

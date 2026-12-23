@@ -28,6 +28,7 @@ from typing import Any
 
 from . import pack_io
 from .inline import BuildConfig, discover_build_config, is_pack_dir, load_build_config
+from .source_selection import without_source_selection
 
 
 def _l2_seed_config(
@@ -210,7 +211,7 @@ def _resolve_l2_seed_pack_args(
     return _L2SeedPackArgs(
         sources=raw_sources,
         build_info=raw_build_info,
-        build_config=cfg,
+        build_config=without_source_selection(cfg),
         build_config_trusted_for_query=operator_config or build_query is not None,
         compile_db_explicit=build_compile_db is not None or operator_config,
         base_build=base_build,

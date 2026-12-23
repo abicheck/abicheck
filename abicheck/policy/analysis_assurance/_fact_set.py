@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 def _surface_fact_set(sa: Any) -> dict[str, Any]:
     """The rolled-up ``fact_set`` a ``SourceAbiSurface``'s ``coverage`` block
-    carries, or ``{}``. Mirrors ``buildsource.source_diff._surface_fact_set``
+    carries, or ``{}``. Mirrors ``buildsource.fact_set.surface_fact_set``
     exactly (same dict-shaped ``coverage.fact_set`` field, same
     ``isinstance`` guard) rather than importing that module's private
     helper across a package boundary.
@@ -38,7 +38,7 @@ def _surface_fact_set(sa: Any) -> dict[str, Any]:
 
 def _surface_fact_set_inconsistent(sa: Any) -> bool:
     """Whether this surface's own TUs disagreed on ``fact_set``. Mirrors
-    ``buildsource.source_diff._surface_fact_set_inconsistent`` exactly,
+    ``buildsource.fact_set.surface_fact_set_inconsistent`` exactly,
     including its ``is True`` strictness (a hand-edited/forward-produced
     surface storing this flag as the JSON string ``"false"`` must not read
     as truthy).
