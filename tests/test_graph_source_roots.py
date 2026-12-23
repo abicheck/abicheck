@@ -117,7 +117,7 @@ _FILES = [
 _ROOTS = [
     ("/work/tree", "/work/tree"),
     ("/work/old", "/work/new"),
-    ("/tmp/a/lib-1.0", "/home/ci/lib"),
+    ("/build/a/lib-1.0", "/home/ci/lib"),
     ("/home/me/src/v1", "/home/me/src/v2"),
     ("C:/ci/old", "D:/new"),
 ]

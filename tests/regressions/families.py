@@ -59,6 +59,7 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_l2_pointer_layout.py",
+                "tests/test_unmeasured_template_and_anonymous_members.py",
                 "tests/test_l2_pointer_layout_integration.py",
                 "tests/test_layout_build_config_unverified.py",
                 "tests/test_layout_build_config_unverified_integration.py",
@@ -126,6 +127,7 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_family_f3_identity.py",
+                "tests/test_graph_source_roots.py",
                 "tests/test_graph_reconcile_specializations.py",
                 "tests/test_sycl_kernel_requirements.py",
                 "tests/test_static_archive_no_baseline.py",
