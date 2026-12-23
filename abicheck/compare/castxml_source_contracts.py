@@ -18,6 +18,7 @@ from ..model.concept_constraint import (
     split_table_key,
 )
 from .concept_constraints import diff_concept_constraint_tables
+from .template_replay import replay_changes
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -263,4 +264,8 @@ def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
                     new_value=current,
                 )
             )
+    existing = {(change.symbol, change.kind) for change in changes}
+    for change in replay_changes(old_families[keys.REPLAY], new_families[keys.REPLAY]):
+        if (change.symbol, change.kind) not in existing:
+            changes.append(change)
     return changes

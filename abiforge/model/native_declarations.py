@@ -19,7 +19,344 @@ class DeclarationEdit:
 
 _PREFIX = "".join(f"template<class T> struct S{i} {{T value;}};\n" for i in range(32))
 
+
+def _record(
+    before: str, after: str, check: str, kind: str, verdict: str = "BREAKING"
+) -> DeclarationEdit:
+    prefix = "struct Base {int v;}; template<class T> struct Box {}; template<class T> struct "
+    return DeclarationEdit(
+        prefix + before + ";",
+        prefix + after + ";",
+        "",
+        "using X=Box<int*>; static_assert(sizeof(X)>0); "
+        + check
+        + " int use(int n){return n;}",
+        "compile",
+        kind,
+        verdict,
+        replay=True,
+    )
+
+
+def _member(
+    before: str, after: str, check: str, kind: str, verdict: str = "API_BREAK"
+) -> DeclarationEdit:
+    return _record(
+        "Box<T*> {" + before + "};", "Box<T*> {" + after + "};", check, kind, verdict
+    )
+
+
 EDITS = {
+    "replay_static_variable": _member(
+        "inline static long x=0;",
+        "inline static int x=0;",
+        "static_assert(__is_same(decltype(X::x),long));",
+        "VAR_TYPE_CHANGED",
+        "BREAKING",
+    ),
+    "replay_static_tls": _member(
+        "inline static int x=0;",
+        "inline static thread_local int x=0;",
+        "constexpr int* p=&X::x;",
+        "VAR_THREAD_LOCAL_CHANGED",
+        "BREAKING",
+    ),
+    "replay_initializer": _member(
+        "int x=1;",
+        "int x=2;",
+        "static_assert(X{}.x==1);",
+        "FIELD_DEFAULT_INITIALIZER_CHANGED",
+        "COMPATIBLE",
+    ),
+    "replay_parameter_value": _member(
+        "static constexpr int f(int n=1){return n;}",
+        "static constexpr int f(int n=2){return n;}",
+        "static_assert(X::f()==1);",
+        "PARAM_DEFAULT_VALUE_CHANGED",
+        "COMPATIBLE",
+    ),
+    "replay_enum_size": _member(
+        "enum Mode:unsigned int {a};",
+        "enum Mode:unsigned short {a};",
+        "static_assert(sizeof(X::Mode)==4);",
+        "ENUM_UNDERLYING_SIZE_CHANGED",
+        "BREAKING",
+    ),
+    "replay_enum_scope": _member(
+        "enum Mode {a};", "enum class Mode {a};", "int i=X::a;", "ENUM_BECAME_SCOPED"
+    ),
+    "replay_operator": _member(
+        "operator int() {return 1;}",
+        "private: operator int(){return 1;}",
+        "int i=X{};",
+        "METHOD_ACCESS_CHANGED",
+    ),
+    "replay_trivial": _member(
+        "int x;",
+        "int x; ~Box(){}",
+        "static_assert(__is_trivially_copyable(X));",
+        "TRIVIALLY_COPYABLE_LOST",
+        "BREAKING",
+    ),
+    "replay_result": _member(
+        "static constexpr int f(){return 1;}",
+        "static constexpr int f(){return 2;}",
+        "static_assert(X::f()==1);",
+        "CONSTEXPR_VALUE_CHANGED",
+    ),
+    "replay_overloaded_noexcept": DeclarationEdit(
+        "template<class T> int run(T x) noexcept {return x;} template<class T> int run(T*){return 2;}",
+        "template<class T> int run(T x) {return x;} template<class T> int run(T*){return 2;}",
+        "",
+        "static_assert(noexcept(run<int>(1))); int use(int n){return run<int>(n);}",
+        "compile",
+        "FUNC_NOEXCEPT_REMOVED",
+        "COMPATIBLE_WITH_RISK",
+        replay=True,
+    ),
+    "replay_free_noexcept": DeclarationEdit(
+        "template<class T> int run(T x) noexcept {return x;}",
+        "template<class T> int run(T x) {return x;}",
+        "",
+        "static_assert(noexcept(run<int>(1))); int use(int n){return run<int>(n);}",
+        "compile",
+        "FUNC_NOEXCEPT_REMOVED",
+        "COMPATIBLE_WITH_RISK",
+        replay=True,
+    ),
+    "replay_free_consteval": DeclarationEdit(
+        "template<class T> constexpr T run(T x){return x;}",
+        "template<class T> consteval T run(T x){return x;}",
+        "",
+        "int use(int n){return run<int>(n);}",
+        "compile",
+        "FUNC_CONSTEVAL_ADDED",
+        "API_BREAK",
+        replay=True,
+    ),
+    "replay_free_return": DeclarationEdit(
+        "template<class T> T run(T x){return x;}",
+        "template<class T> float run(T x){return x;}",
+        "",
+        "static_assert(__is_same(decltype(run<int>(1)),int)); int use(int n){return run<int>(n);}",
+        "compile",
+        "FUNC_RETURN_CHANGED",
+        "BREAKING",
+        replay=True,
+    ),
+    "replay_method_final": _member(
+        "virtual int f(){return 1;}",
+        "virtual int f() final {return 1;}",
+        "struct D:X { int f() override {return 2;} };",
+        "FUNC_BECAME_FINAL",
+    ),
+    "replay_alias_removed": _member("using V=int;", "", "X::V v=1;", "TYPEDEF_REMOVED"),
+    "replay_overload": _member(
+        "void f(int){} void f(int*){}",
+        "void f(int*){} void f(int)=delete;",
+        "void g(X& x){x.f(1);}",
+        "FUNC_DELETED",
+        "BREAKING",
+    ),
+    "replay_size": _record(
+        "Box<T*> {int n;}",
+        "Box<T*> {int n; long b;}",
+        "static_assert(sizeof(X)==4);",
+        "TYPE_SIZE_CHANGED",
+    ),
+    "replay_alignment": _record(
+        "Box<T*> {int n;}",
+        "alignas(16) Box<T*> {int n;}",
+        "static_assert(alignof(X)==4);",
+        "TYPE_ALIGNMENT_CHANGED",
+    ),
+    "replay_base": _record(
+        "Box<T*>:Base {}",
+        "Box<T*> {int v;}",
+        "Base *f(X *x){return x;}",
+        "TYPE_BASE_CHANGED",
+    ),
+    "replay_offset": _member(
+        "int a,b;",
+        "int b,a;",
+        "static_assert(__builtin_offsetof(X,a)==0);",
+        "TYPE_FIELD_OFFSET_CHANGED",
+        "BREAKING",
+    ),
+    "replay_field": _member(
+        "int a;",
+        "float a;",
+        "static_assert(__is_same(decltype(X::a),int));",
+        "TYPE_FIELD_TYPE_CHANGED",
+        "BREAKING",
+    ),
+    "replay_remove": _member(
+        "int a,b;",
+        "int a;",
+        "int f(X x){return x.b;}",
+        "TYPE_FIELD_REMOVED",
+        "BREAKING",
+    ),
+    "replay_access": _member(
+        "int a;", "private: int a;", "int f(X x){return x.a;}", "FIELD_ACCESS_CHANGED"
+    ),
+    "replay_bits": _member(
+        "unsigned a:4;",
+        "unsigned a:2;",
+        "static_assert(X{7}.a==7);",
+        "FIELD_BITFIELD_CHANGED",
+        "BREAKING",
+    ),
+    "replay_mutable": _member(
+        "mutable int a;", "int a;", "void f(const X& x){x.a=1;}", "FIELD_LOST_MUTABLE"
+    ),
+    "replay_noexcept": _member(
+        "void f() noexcept {}",
+        "void f() {}",
+        "static_assert(noexcept(X{}.f()));",
+        "FUNC_NOEXCEPT_REMOVED",
+        "COMPATIBLE_WITH_RISK",
+    ),
+    "replay_constexpr": _member(
+        "static constexpr int f(){return 1;}",
+        "static int f(){return 1;}",
+        "static_assert(X::f()==1);",
+        "FUNC_CONSTEXPR_REMOVED",
+    ),
+    "replay_consteval": _member(
+        "static constexpr int f(int v){return v;}",
+        "static consteval int f(int v){return v;}",
+        "int g(int v){return X::f(v);}",
+        "FUNC_CONSTEVAL_ADDED",
+    ),
+    "replay_deleted": _member(
+        "void f() {}",
+        "void f()=delete;",
+        "void g(X& x){x.f();}",
+        "FUNC_DELETED",
+        "BREAKING",
+    ),
+    "replay_method_access": _member(
+        "void f() {}",
+        "private: void f() {}",
+        "void g(X& x){x.f();}",
+        "METHOD_ACCESS_CHANGED",
+    ),
+    "replay_method_removed": _member(
+        "void f() {}", "", "void g(X& x){x.f();}", "INLINE_FUNCTION_REMOVED"
+    ),
+    "replay_return": _member(
+        "int f(){return 1;}",
+        "float f(){return 1;}",
+        "static_assert(__is_same(decltype(X{}.f()),int));",
+        "FUNC_RETURN_CHANGED",
+        "BREAKING",
+    ),
+    "replay_parameter": _member(
+        "void f(int){}",
+        "void f(int*){}",
+        "void g(X& x){x.f(1);}",
+        "FUNC_PARAMS_CHANGED",
+        "BREAKING",
+    ),
+    "replay_default": _member(
+        "void f(int=1){}",
+        "void f(int){}",
+        "void g(X& x){x.f();}",
+        "PARAM_DEFAULT_VALUE_REMOVED",
+    ),
+    "replay_cv": _member(
+        "int f() const {return 1;}",
+        "int f(){return 1;}",
+        "int g(const X& x){return x.f();}",
+        "FUNC_CV_CHANGED",
+        "BREAKING",
+    ),
+    "replay_ref": _member(
+        "int f() & {return 1;}",
+        "int f() && {return 1;}",
+        "int g(X& x){return x.f();}",
+        "FUNC_REF_QUAL_CHANGED",
+        "BREAKING",
+    ),
+    "replay_static": _member(
+        "static int f(){return 1;}",
+        "int f(){return 1;}",
+        "int g(){return X::f();}",
+        "FUNC_STATIC_CHANGED",
+        "BREAKING",
+    ),
+    "replay_ctor": _member(
+        "Box(int){}", "explicit Box(int){}", "X x=1;", "CTOR_EXPLICIT_ADDED"
+    ),
+    "replay_virtual": _member(
+        "virtual int f(){return 1;}",
+        "int f(){return 1;}",
+        "struct D:X {int f() override {return 2;}};",
+        "FUNC_VIRTUAL_REMOVED",
+        "BREAKING",
+    ),
+    "replay_pure": _member(
+        "virtual int f(){return 1;}",
+        "virtual int f()=0;",
+        "X x;",
+        "FUNC_VIRTUAL_BECAME_PURE",
+        "BREAKING",
+    ),
+    "replay_final": _record(
+        "Box<T*> {}",
+        "Box<T*> final {}",
+        "struct D:X {};",
+        "TYPE_BECAME_FINAL",
+        "API_BREAK",
+    ),
+    "replay_alias": _member(
+        "using V=int;",
+        "using V=float;",
+        "static_assert(__is_same(X::V,int));",
+        "TYPEDEF_BASE_CHANGED",
+        "BREAKING",
+    ),
+    "replay_enum": _member(
+        "enum Mode {a=1,b};",
+        "enum Mode {a=2,b};",
+        "static_assert(X::a==1);",
+        "ENUM_MEMBER_VALUE_CHANGED",
+        "BREAKING",
+    ),
+    "replay_enum_removed": _member(
+        "enum Mode {a,b};",
+        "enum Mode {a};",
+        "int g(){return X::b;}",
+        "ENUM_MEMBER_REMOVED",
+        "BREAKING",
+    ),
+    "replay_nested": _member(
+        "template<class U=int> struct Inner {U a;};",
+        "template<class U=long> struct Inner {U a;};",
+        "static_assert(__is_same(decltype(X::Inner<>::a),int));",
+        "TEMPLATE_PARAM_DEFAULT_CHANGED",
+    ),
+    "replay_value": DeclarationEdit(
+        "template<class T> inline constexpr int slot=1; template<class T> inline constexpr int slot<T*> = sizeof(T);",
+        "template<class T> inline constexpr int slot=1; template<class T> inline constexpr int slot<T*> = sizeof(T)+1;",
+        "",
+        "static_assert(slot<int*> ==4); int use(int n){return n;}",
+        "compile",
+        "CONSTANT_CHANGED",
+        "API_BREAK",
+        replay=True,
+    ),
+    "replay_variable": DeclarationEdit(
+        "template<class T> inline int slot=1; template<class T> inline long slot<T*> = 1;",
+        "template<class T> inline int slot=1; template<class T> inline int slot<T*> = 1;",
+        "",
+        "static_assert(__is_same(decltype(slot<int*>),long)); int use(int n){return n;}",
+        "compile",
+        "VAR_TYPE_CHANGED",
+        "BREAKING",
+        replay=True,
+    ),
     "immediate": DeclarationEdit(
         "constexpr int eval(int x) { return x; }",
         "consteval int eval(int x) { return x; }",

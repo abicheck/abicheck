@@ -8,6 +8,7 @@ members, implicit exports or incidental dependencies.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import subprocess
@@ -23,6 +24,8 @@ from ....model.specialization_spelling import (
 from ....storage.castxml_xml import parse_castxml_xml
 from .context import CastxmlParserContext
 from .location import qualified_name
+from .replay_facts import replay_facts
+from .source_contracts import evaluated_literal
 from .template_evidence import _public_owner, template_entries
 
 log = logging.getLogger(__name__)
@@ -70,7 +73,7 @@ def _known(
     observed = set()
     for node in root:
         if (
-            node.tag in {"ClassTemplate", "VarTemplate"}
+            node.tag in {"ClassTemplate", "VarTemplate", "FunctionTemplate"}
             and node.get("id")
             and node.get("file") in files
             and _public_owner(ctx, node)
@@ -180,7 +183,9 @@ def _candidates(root: Element, headers: Sequence[Path]) -> dict[str, tuple[str, 
     return candidates
 
 
-def _observations(root: Element, requested: dict[str, str]) -> list[Element]:
+def _observations(
+    root: Element, requested: dict[str, str], *, details: bool = False
+) -> list[Element]:
     ctx = CastxmlParserContext(root, set(), set())
     ctx.build_id_map()
     identities = {_identity(key): value for key, value in requested.items()}
@@ -211,8 +216,10 @@ def _observations(root: Element, requested: dict[str, str]) -> list[Element]:
                 "storage",
                 "thread_local" if node.get("thread_local") == "1" else "ordinary",
             )
-        else:
+        elif not (details and node.tag in {"Function", "Method"}):
             continue
+        if details:
+            row.set("contracts", replay_facts(ctx, node))
         rows.append(row)
     for key, defaults, header in template_entries(ctx, owners):
         if defaults is None:
@@ -224,6 +231,63 @@ def _observations(root: Element, requested: dict[str, str]) -> list[Element]:
                 param.set("default", value)
         rows.append(row)
     return rows
+
+
+def function_hint(name: str, raw: str) -> str | None:
+    """Carry a single compiler signature through the request and cache key."""
+    try:
+        row = json.loads(raw)["function"]
+        ret, params = row["returns"], row["params"]
+    except (TypeError, ValueError, KeyError):
+        return None
+    if not isinstance(ret, str) or not isinstance(params, str):
+        return None
+    return f"@call|{name}|{ret}|{params}"
+
+
+def _selectors(uses: tuple[str, ...]) -> dict[str, str]:
+    signatures: dict[str, set[str]] = {}
+    for hint in uses:
+        pieces = hint.split("|")
+        if len(pieces) != 4 or pieces[0] != "@call":
+            continue
+        _, name, ret, params = pieces
+        # Treat snapshot content as untrusted, including the type spellings.
+        types = [ret, *(params.split(", ") if params else [])]
+        if not _safe(name) or not all(
+            re.fullmatch(r"[A-Za-z_][\w: *&]*", t, re.ASCII) for t in types
+        ):
+            continue
+        signatures.setdefault(name, set()).add(f"{ret} (*)({params})")
+    return {
+        name: next(iter(opts)) for name, opts in signatures.items() if len(opts) == 1
+    }
+
+
+def _constant_calls(facts: list[Element]) -> list[tuple[Element, str, str]]:
+    calls = []
+    for fact in facts:
+        subject = fact.get("name", "")
+        if not _safe(subject):
+            continue
+        for key, row in json.loads(fact.get("contracts", "{}")).items():
+            if (
+                (row.get("constexpr") != "1" and row.get("consteval") != "1")
+                or row.get("params") != ""
+                or row.get("deleted") == "1"
+            ):
+                continue
+            if key == "function":
+                calls.append((fact, key, subject))
+            elif (
+                key.startswith("method ")
+                and row.get("static") == "1"
+                and row.get("access") == "public"
+            ):
+                member = key.split(" ")[1]
+                if re.fullmatch(r"[A-Za-z_]\w*", member, re.ASCII):
+                    calls.append((fact, key, subject + "::" + member))
+    return calls
 
 
 def probe_instances(
@@ -245,17 +309,80 @@ def probe_instances(
     source = aggregate.read_bytes()
     rows: list[Element] = []
 
-    def collect(requested: dict[str, str], timeout: float) -> bool:
+    functions = {n.get("id") for n in root.iterfind("FunctionTemplate")}
+    variables = {n.get("id") for n in root.iterfind("VarTemplate")}
+
+    selectors = _selectors(template_uses)
+
+    def constants(facts: list[Element], output: Path) -> None:
+        # Evaluate only constant expressions. A failed expression must not
+        # discard either the layout or any independently evaluable sibling.
+        calls = _constant_calls(facts)
+        for start in range(0, len(calls), _BATCH_SIZE):
+            pending_calls = [calls[start : start + _BATCH_SIZE]]
+            while pending_calls:
+                group = pending_calls.pop()
+                code = "".join(
+                    f"constexpr auto abicheck_constant_{i} = ::{call}();\n"
+                    for i, (_, _, call) in enumerate(group)
+                )
+                try:
+                    probe.write_bytes(source + b"\n" + code.encode("ascii"))
+                    output.unlink(missing_ok=True)
+                    result = run([*cmd[:-2], str(output), str(probe)], timeout=120)
+                    if result.returncode:
+                        if len(group) > 1:
+                            mid = len(group) // 2
+                            pending_calls.extend((group[:mid], group[mid:]))
+                        continue
+                    values = {
+                        v.get("name"): evaluated_literal(v)
+                        for v in parse_castxml_xml(output).iterfind("Variable")
+                        if v.get("file")
+                        and v.get("name", "").startswith("abicheck_constant_")
+                    }
+                except (OSError, subprocess.TimeoutExpired, ParseError) as exc:
+                    log.debug("CastXML constant result unavailable: %s", exc)
+                    continue
+                for i, (fact, key, _) in enumerate(group):
+                    value = values.get(f"abicheck_constant_{i}")
+                    if value is not None:
+                        table = json.loads(fact.attrib["contracts"])
+                        table[key]["result"] = json.dumps(value)
+                        fact.set(
+                            "contracts",
+                            json.dumps(table, sort_keys=True, separators=(",", ":")),
+                        )
+
+    def collect(
+        requested: dict[str, str], timeout: float, *, details: bool = False
+    ) -> bool:
         output = probe.with_suffix(".xml")
         declarations = "".join(
-            f'static_assert(sizeof(::{name}) > 0, "");\n' for name in requested
+            (
+                f"namespace {{ auto& abicheck_replay_{i} = ::{name}; }}\n"
+                if details and key in variables
+                else f'static_assert(sizeof(&::{name}) > 0, "");\n'
+                if details and key in functions
+                else f'static_assert(sizeof(::{name}) > 0, "");\n'
+            )
+            for i, (name, key) in enumerate(requested.items())
         )
         probe.write_bytes(source + b"\n" + declarations.encode("ascii"))
         output.unlink(missing_ok=True)
         result = run([*cmd[:-2], str(output), str(probe)], timeout=timeout)
+        if result.returncode and details and len(requested) == 1:
+            name, key = next(iter(requested.items()))
+            if key in functions and name in selectors:
+                code = f'static_assert(sizeof(static_cast<{selectors[name]}>(&::{name})) > 0, "");\n'
+                probe.write_bytes(source + b"\n" + code.encode("ascii"))
+                output.unlink(missing_ok=True)
+                result = run([*cmd[:-2], str(output), str(probe)], timeout=timeout)
         if result.returncode:
             return False
-        facts = _observations(parse_castxml_xml(output), requested)
+        facts = _observations(parse_castxml_xml(output), requested, details=details)
+        if details:
+            constants(facts, output)
         rows.extend(facts)
         observed.update(row.attrib["name"] for row in facts if "name" in row.attrib)
         return True
@@ -270,7 +397,7 @@ def probe_instances(
     while batches:
         names = batches.popleft()
         try:
-            if collect({name: known[name] for name in names}, 120):
+            if collect({name: known[name] for name in names}, 120, details=True):
                 continue
         except (OSError, subprocess.TimeoutExpired, ParseError) as exc:
             log.debug("CastXML observed specialization unavailable: %s", exc)

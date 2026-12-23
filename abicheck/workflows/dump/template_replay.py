@@ -23,12 +23,14 @@ from ...extract.headers.castxml.backend import castxml_dump
 from ...extract.headers.castxml.context import CastxmlParserContext
 from ...extract.headers.castxml.dumper import _CastxmlParser
 from ...extract.headers.castxml.location import decl_is_public, qualified_name
+from ...extract.headers.castxml.replay_facts import replay_facts
 from ...extract.headers.castxml.template_instances import (
     exported_uses,
+    function_hint,
     template_names,
 )
 from ...model import AbiSnapshot
-from ...model.castxml_source_contract import AGGREGATE, STORAGE
+from ...model.castxml_source_contract import AGGREGATE, REPLAY, STORAGE
 from ...model.specialization_spelling import canonical_specialization_spelling
 
 
@@ -46,7 +48,7 @@ def snapshot_uses(snap: AbiSnapshot) -> set[str]:
     """Include public symbols and normalized DWARF/PDB records where available."""
     names = set()
     for key in snap.castxml_source_contracts or {}:
-        if key.startswith((AGGREGATE, STORAGE)):
+        if key.startswith((AGGREGATE, STORAGE, REPLAY)):
             names.update(template_names(key))
     symbols = set()
     for func in snap.declarations.functions:
@@ -65,7 +67,11 @@ def snapshot_uses(snap: AbiSnapshot) -> set[str]:
     if snap.declarations.debug_layout:
         for spelling in snap.declarations.debug_layout.structs:
             names.update(template_names(spelling))
-    return names
+    return {
+        name
+        for name in names
+        if "type-param-" not in name and "type-parameter-" not in name
+    }
 
 
 def _units(
@@ -103,8 +109,14 @@ def replay_template_uses(
     context = context or CompileContext()
     specializations = tuple(specializations)
     names = snapshot_uses(snapshot) | set(specializations)
+    hints: set[str] = set()
     if previous is not None:
         names.update(snapshot_uses(previous))
+        for key, raw in (previous.castxml_source_contracts or {}).items():
+            if key.startswith(REPLAY) and (
+                hint := function_hint(key[len(REPLAY) :], raw)
+            ):
+                hints.add(hint)
     failed = 0
     include_dirs = list(includes)
     for source, options in _units(consumers, compile_db, flags):
@@ -127,10 +139,20 @@ def replay_template_uses(
         for node in unit:
             if node.get("incomplete") and "<" in node.get("name", ""):
                 names.update(template_names(qualified_name(unit_ctx, node)))
-            if node.tag in {"Struct", "Class", "Union", "Variable"} and node.get(
-                "instantiation"
-            ):
-                names.update(template_names(node.get("canonical_name", "")))
+            if node.tag in {
+                "Struct",
+                "Class",
+                "Union",
+                "Variable",
+                "Function",
+                "Method",
+            } and node.get("instantiation"):
+                name = node.get("canonical_name", "")
+                names.update(template_names(name))
+                if node.tag == "Function" and (
+                    hint := function_hint(name, replay_facts(unit_ctx, node))
+                ):
+                    hints.add(hint)
     if failed:
         add_snapshot_limitation(
             snapshot,
@@ -145,7 +167,7 @@ def replay_template_uses(
         gcc_prefix=context.gcc_prefix,
         sysroot=context.sysroot,
         nostdinc=context.nostdinc,
-        template_uses=tuple(sorted(names)),
+        template_uses=tuple(sorted(names | hints)),
     )
     parser = _CastxmlParser(
         root, set(), set(), [str(h.resolve()) for h in headers], is_cxx=True
@@ -166,23 +188,58 @@ def replay_template_uses(
             continue
         merged[key] = value
         confirmed.add(subject)
-    snapshot.castxml_source_contracts = merged or None
     # Ignore unrelated dependency templates, but retain lost baseline subjects.
     scope = CastxmlParserContext(
         root, set(), set(), [str(h.resolve()) for h in headers]
     )
     scope.build_id_map()
+    # The original XML and cache sidecars describe disjoint sets of uses.
+    # Never admit other declarations from the supplementary translation unit.
+    for node in root:
+        if node.tag == "AbicheckTemplateInstance":
+            subject = node.get("name", "")
+            details = node.get("contracts")
+            primary = scope.id_map.get(node.get("template", ""))
+            if (
+                details
+                and primary is not None
+                and primary.tag == "FunctionTemplate"
+                and decl_is_public(scope, primary)
+            ):
+                confirmed.add(subject)
+        elif node.tag in {
+            "Struct",
+            "Class",
+            "Union",
+            "Variable",
+            "Function",
+            "Method",
+        } and node.get("instantiation"):
+            subject = node.get("canonical_name", "")
+            details = (
+                replay_facts(scope, node)
+                if subject in confirmed
+                and decl_is_public(scope, node)
+                and not node.get("incomplete")
+                else None
+            )
+        else:
+            continue
+        if subject in confirmed and details:
+            merged[REPLAY + subject] = details
+    snapshot.castxml_source_contracts = merged or None
     owners = {
         qualified_name(scope, node)
         for node in root
-        if node.tag in {"ClassTemplate", "VarTemplate"} and decl_is_public(scope, node)
+        if node.tag in {"ClassTemplate", "VarTemplate", "FunctionTemplate"}
+        and decl_is_public(scope, node)
     }
     requested = {name for name in names if name.split("<", 1)[0] in owners}
     if previous:
         requested.update(
             key.partition(" ")[2]
             for key in previous.castxml_source_contracts or {}
-            if key.startswith((AGGREGATE, STORAGE)) and "<" in key
+            if key.startswith((AGGREGATE, STORAGE, REPLAY)) and "<" in key
         )
     requested.update(specializations)
     identities = {canonical_specialization_spelling(name) for name in confirmed}

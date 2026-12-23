@@ -56,6 +56,7 @@ CASTXML_AST_OUTPUT_MODULES: tuple[str, ...] = (
     "abicheck.extract.headers.castxml.preprocessed_text",
     # Concrete template properties and public member defaults cached in XML.
     "abicheck.extract.headers.castxml.template_instances",
+    "abicheck.extract.headers.castxml.replay_facts",
     "abicheck.extract.headers.castxml.template_evidence",
     "abicheck.extract.headers.castxml.context",
     "abicheck.extract.headers.castxml.location",

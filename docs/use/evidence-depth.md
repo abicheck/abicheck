@@ -195,11 +195,33 @@ abicheck compare old.json new.json
 Repeat `--template-use` for more translation units or pass a trusted
 `compile_commands.json` to read source paths and compile settings. Use the
 client's original include paths. The replay also considers normalized
-debug records and declarations in the snapshots. It asks the current
-compiler to verify aggregate and thread storage properties. It never
-copies an old value into the new snapshot. The CLI reports confirmed and
-unresolved specializations and failed translation units. A missing
-observation lowers assurance and does not establish removal.
+debug records and declarations in the snapshots. Each compiler run
+establishes its own facts. Replay compares the same concrete specialization
+on both sides, including the following properties when CastXML supplies them.
+
+- Record size and alignment, bases, virtual method order, abstract and final
+  classes, trivial copyability, and aggregate initialization
+- Field types, offsets, widths, access, mutability and default initializers
+- Method and function signatures, qualifiers, calling conventions, access,
+  virtual dispatch, deleted functions, constant evaluation, exception
+  specifications, explicit constructors and default arguments
+- Nested aliases, enumerations and template defaults
+- Variable types, evaluated literal values, selected variable template
+  patterns and thread storage
+
+Rebuild the old snapshot with this version to compare the expanded facts.
+An older snapshot still supplies arguments, but cannot establish properties
+it did not record. Probe-only members do not become exported symbols.
+The CLI reports confirmed and unresolved specializations and failed
+translation units. A rejected specialization lowers assurance and cannot
+by itself establish member removal. A function template must have a
+resolvable address for its arguments. If taking the address is ambiguous,
+replay retries with a unique, simple function pointer signature from a
+consumer or the baseline. Multiple signatures for one template argument
+list can still be unresolved. For supplemental instances the compiler also
+tries to evaluate public static and free constexpr calls with no arguments.
+Only literal results observed on both sides are compared. Other function
+bodies and runtime behavior can require a separate client build.
 
 Concrete requests run in batches of 32, splitting failed batches to isolate
 rejected arguments. They have no sampling limit on parameter count, number
