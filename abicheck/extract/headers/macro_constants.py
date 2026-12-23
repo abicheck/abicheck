@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 from xml.etree.ElementTree import Element
 
+from ...model.public_macro_values import GUARD_VALUE, UNMODELLED_VALUE
 from ...model.vocabulary import ScopeOrigin
 from ..declaration_provenance import classify_origin
 
@@ -30,16 +31,16 @@ _INTEGER = re.compile(r"0[xX][a-fA-F0-9]+|0[0-7]*|[1-9][0-9]*")
 
 def _value(tail: str) -> str:
     if not tail or not tail[0].isspace():
-        return "?"
+        return UNMODELLED_VALUE
     value = tail.strip()
     if len(value) > 128:
-        return "?"
+        return UNMODELLED_VALUE
     while value.startswith("(") and value.endswith(")"):
         value = value[1:-1].strip()
     if not _INTEGER.fullmatch(value) or len(value) > 16:
-        return "?"
+        return UNMODELLED_VALUE
     number = int(value, 8 if value.startswith("0") and value.isdigit() else 0)
-    return str(number) if number <= 32767 else "?"
+    return str(number) if number <= 32767 else UNMODELLED_VALUE
 
 
 def observe(text: str, header: Path) -> str | None:
@@ -87,7 +88,7 @@ def observe(text: str, header: Path) -> str | None:
         elif op == "undef":
             table.pop(name, None)
         elif _NAME.fullmatch(name):
-            table[name] = "?" if name in guards else _value(tail)
+            table[name] = GUARD_VALUE if name in guards else _value(tail)
     if not parent or not returned:
         return None
     table["@environment"] = external.hexdigest()

@@ -2734,6 +2734,76 @@ apply to the specified clients and remain separate from the static exit code.
 The two frontends repeat the same ten replacement scenarios. Keep them outside
 the primary L2 inventory.
 
+### Selector classes of real C protocols
+
+The two families above have two hand-picked selectors. `fcntl`, `setsockopt`
+and `prctl` have dozens, and running all of them against every replacement is
+wasteful when several share a decoder. `model/c_protocols.py` records the
+documented contract of each selector with its source: argument kind, payload
+type, fields read and written, and the decoder it shares with others.
+`model/c_protocol_classes.py` derives the classes from these facts before any
+build.
+
+An *atom* is one contract fact that a provider can change independently, for
+example the position of `flock.l_pid` or the single `va_arg` in glibc's
+`fcntl`. A selector depends on a set of atoms. Selectors belong to one class
+exactly when these sets are equal. Sizes, registers, C types and test results
+never merge selectors. A selector without one usable contract is `unknown`,
+gets no class and stays outside every claim.
+
+```sh
+python -m abiforge.model.c_protocol_classes            # minimum schedules
+python -m abiforge.model.c_protocol_classes --verify   # compare with Lean
+python -m abiforge.run.c_protocol_contracts /tmp/protocols --backend clang
+python -I research/standard-space/protocol-classes/verify.py \
+  /tmp/protocols/summary.json --backend clang
+```
+
+The replay links one client per protocol against the old library and runs the
+same file on stripped GCC providers (`-O2 -g0`) that forward to the real libc
+call. It builds every set of atoms and runs every selector as the reference,
+then runs only the minimum schedules on separate builds. The reconstruction
+must match all measured cells. The verifier reads the raw matrix alone, uses
+no ABIForge code and rejects every smaller selector set.
+
+| | `fcntl` | `setsockopt` | `prctl` |
+| --- | ---: | ---: | ---: |
+| Selectors (plus unknown) | 27 (+2) | 33 (+4) | 15 (+2) |
+| Classes | 7 | 6 | 6 |
+| Minimum to know every selector's outcome | 6 | 6 | 5 |
+| Minimum to notice any break | 4 | 6 | 4 |
+| Library builds, reference and reduced | 1024 / 11 | 256 / 9 | 32 / 6 |
+| Client calls, reference and reduced | 27648 / 66 | 8448 / 54 | 480 / 30 |
+| Checker comparisons, all tested and reduced | 32 / 8 | 28 / 8 | 22 / 8 |
+
+The two minima answer different questions. `F_GETLK` depends on everything
+`F_SETLK` depends on, so it notices each of its breaks, but it cannot tell
+whether `F_SETLK` itself broke. Dependent classes make the class count larger
+than the detection minimum. The reduced builds are the old library and one
+library per atom. The checker rows cover the replacements that were actually
+compared, stored and live, not every set of atoms. They reduce to one
+replacement per public projection (header text and dynamic exports).
+
+Three results limit the claim.
+
+* When each handler can change independently, no reduction exists. The
+  `per_selector` model needs all 75 selectors, and 75 builds with one changed
+  handler each broke exactly that selector.
+* Plausible groupings are wrong. `SO_LINGER` and `TCP_CONGESTION` are both
+  option 13. `F_SETOWN_EX` and `F_SET_RW_HINT` both pass a pointer to eight
+  bytes in RDX. `PR_GET_PDEATHSIG` and `PR_GET_TSC` both take `int *`. One
+  measured change separates each pair.
+* The `rogue` control changes the handler of one selector outside the
+  schedules. The full run sees the break and the reduced schedules miss it.
+  The summary records it as a violation of the model, not as coverage.
+
+The providers are written to share decoders as the cited sources do. The
+replay confirms the classes for this finite model. It does not show that some
+other library shares them. The [Lean proofs](../formal/README.md#selector-classes-of-documented-c-protocols)
+have the same scope. At L2 every hidden edit still yields `NO_CHANGE` with a
+scope note, recorded as an insufficient observation and never as proven
+compatibility.
+
 ### C ABI at L2 on Linux x86-64
 
 Run the main matrix with Clang and CastXML and the GCC-specific cases with the native GCC frontend.

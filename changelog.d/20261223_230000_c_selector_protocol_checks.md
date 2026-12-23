@@ -1,0 +1,25 @@
+### Fixed
+
+- **C typedef respellings are no longer ABI breaks.** A parameter, result,
+  member, variable or alias respelled through a typedef to the same C type,
+  such as `void *` to `handle_t`, now reads `abi_equivalent_type_changed`
+  (exit 0) instead of a breaking type change (exit 4). If the typedef also
+  changes a qualifier behind the pointer of a parameter or result, the report
+  gives the qualifier finding that the direct spelling gives. A typedef that
+  names another type is still a break.
+- **Opaque C handles no longer lower Clang assurance.** Headers whose only
+  records are forward declarations (`struct db; int db_open(struct db *);`)
+  reported a failed record layout pass and `partial` assurance with the Clang
+  frontend. A declared record without a definition has no layout to find.
+- **Uncompared public macros are named in the report.** When a macro is not a
+  plain integer, as in `#define OPT_A (1 << 2)`, or when the two macro
+  inventories are missing or have different contexts, `analysis_assurance.notes`
+  says that a changed selector would not be reported. The verdict, exit code
+  and assurance status do not change. Create new snapshots on both sides to
+  leave header guards out of this note.
+- **`va_list` parameters get the variadic scope note.** Functions such as
+  `vprintf` carry the same undeclared argument sequence as an ellipsis.
+- **A macro that hides an enumerator is a reported value change.** Adding
+  `#define OPT_A 5` next to `enum { OPT_A = 1 }` gives rebuilt clients another
+  selector. The header comparison now reports `public_macro_value_changed`
+  (`API_BREAK`, exit 2) instead of `NO_CHANGE`. An equal value gives no finding.

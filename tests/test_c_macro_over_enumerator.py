@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A macro named like a public enumerator changes what a rebuilt client sees.
+
+The oracle is the C compiler: a client asserts the old value of the name.
+"""
+
+from __future__ import annotations
+
+import json
+import platform
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from abicheck.compare.public_macro_constants import diff_public_macro_constants
+from abicheck.model import AbiSnapshot
+from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.entities import EnumMember, EnumType
+
+_SCOPE = {"@producer": "clang", "@header": "api.h", "@environment": "e"}
+_ENUM = "enum {{ OPT_A = {}, OPT_B = 2 }};"
+
+
+def _snapshot(macros: dict[str, str], *enums: EnumType) -> AbiSnapshot:
+    snapshot = AbiSnapshot(
+        library="l", version="1", public_macro_constants={**_SCOPE, **macros}
+    )
+    snapshot.declarations.enums.extend(enums)
+    return snapshot
+
+
+@pytest.mark.parametrize("value", [-1, 0, 1, 5])
+@pytest.mark.parametrize("macro", ["0", "1", "5", "?", None])
+@pytest.mark.parametrize("anonymous", [False, True])
+def test_only_a_different_plain_value_is_a_change(
+    value: int, macro: str | None, anonymous: bool
+) -> None:
+    enum = EnumType("" if anonymous else "opt", [EnumMember("OPT_A", value)])
+    macros = {} if macro is None else {"OPT_A": macro}
+    found = diff_public_macro_constants(
+        _snapshot({}, enum), _snapshot({**macros, "UNRELATED": "9"}, enum)
+    )
+    expected = macro in ("0", "1", "5") and str(value) != macro
+    assert [(c.kind, c.symbol, c.old_value, c.new_value) for c in found] == (
+        [(ChangeKind.PUBLIC_MACRO_VALUE_CHANGED, "OPT_A", str(value), macro)]
+        if expected
+        else []
+    )
+
+
+@pytest.mark.parametrize(
+    "enum",
+    [
+        EnumType("E", [EnumMember("OPT_A", 1)], is_scoped=True),
+        EnumType("E", [EnumMember("OPT_A", 1)], qualified_name="ns::E"),
+    ],
+)
+def test_an_enumerator_behind_a_scope_is_not_compared(enum: EnumType) -> None:
+    assert not diff_public_macro_constants(
+        _snapshot({}, enum), _snapshot({"OPT_A": "5"}, enum)
+    )
+
+
+def test_an_existing_macro_keeps_its_own_comparison() -> None:
+    enum = EnumType("E", [EnumMember("OPT_A", 1)])
+    old = _snapshot({"OPT_A": "5"}, enum)
+    assert not diff_public_macro_constants(old, _snapshot({"OPT_A": "5"}, enum))
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(platform.system() != "Linux", reason="stripped ELF")
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (_ENUM.format(1), _ENUM.format(1) + "\n#define OPT_A 5"),
+        (_ENUM.format(1), _ENUM.format(1) + "\n#define OPT_A 1"),
+        ("enum opt {A, OPT_A};", "enum opt {A, OPT_A};\n#define OPT_A 0"),
+        (_ENUM.format(1), _ENUM.format(1) + "\n#define OPT_A OPT_A"),
+    ],
+    ids=["hidden", "equal", "named", "self"],
+)
+def test_cli_agrees_with_a_rebuilt_client(
+    tmp_path: Path, backend: str, before: str, after: str
+) -> None:
+    if not shutil.which(backend) or not shutil.which("gcc"):
+        pytest.skip("missing native frontend or compiler")
+    config = ["--set", "compile.lang=c", "--set", f"compile.frontend={backend}"]
+    works = {}
+    for side, text in (("old", before), ("new", after)):
+        root = tmp_path / side
+        root.mkdir()
+        (root / "api.h").write_text(f"{text}\nint api(int option);\n")
+        (root / "api.c").write_text('#include "api.h"\nint api(int o){return o;}\n')
+        subprocess.run(
+            "gcc -O2 -g0 -s -shared -fPIC api.c -o libapi.so".split(),
+            cwd=root,
+            check=True,
+        )
+        works[side] = not subprocess.run(
+            ["gcc", "-fsyntax-only", "-x", "c", "-"],
+            cwd=root,
+            input='#include "api.h"\n_Static_assert(OPT_A == 1, "");\n',
+            text=True,
+            capture_output=True,
+        ).returncode
+        subprocess.run(
+            [sys.executable, "-m", "abicheck", "dump", "libapi.so", "-H", "api.h"]
+            + [*config, "-o", "snapshot.json"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+        )
+    assert works["old"]
+    old, new = tmp_path / "old", tmp_path / "new"
+    routes = {
+        "stored": [old / "snapshot.json", new / "snapshot.json"],
+        "live": [old / "libapi.so", new / "libapi.so"]
+        + ["-H", f"old={old / 'api.h'}", "-H", f"new={new / 'api.h'}", *config],
+    }
+    for name, operands in routes.items():
+        path = tmp_path / f"{name}.json"
+        code = subprocess.run(
+            [sys.executable, "-m", "abicheck", "compare", *operands]
+            + ["-o", f"json={path}"],
+            capture_output=True,
+        ).returncode
+        report = json.loads(path.read_text())
+        kinds = [(c["kind"], c["symbol"]) for c in report["changes"]]
+        if works["new"]:
+            assert (report["verdict"], code, kinds) == ("NO_CHANGE", 0, [])
+        else:
+            assert (report["verdict"], code) == ("API_BREAK", 2)
+            assert kinds == [("public_macro_value_changed", "OPT_A")]

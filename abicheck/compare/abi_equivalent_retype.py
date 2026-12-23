@@ -42,6 +42,15 @@ alignment and member offsets (or are both opaque). The rename itself stays
 visible as its own finding (``TYPE_REMOVED``/``TAG_TYPE_RENAMED``), which
 carries the source break.
 
+A slot respelled through a typedef to the *same* C type (``void *`` ->
+``handle_t``) is re-classified the same way, whatever the type is
+(:mod:`abicheck.compare.typedef_type_identity`). When such a respelling also
+changes only the qualifiers behind the pointer (``void *`` -> ``cbuf_t`` under
+``typedef const void *cbuf_t;``), the change becomes the qualifier finding the
+direct spelling gives. Both need file-scope declarations (C, or C linkage in
+a C++ parse): elsewhere a name's meaning depends on a scope that the spelling
+does not state.
+
 It never raises a verdict. A slot without a fact on either side (a pointer, a
 struct, a pre-v69 document, a producer that did not record one) keeps its
 break, as before. A replacement whose old and new symbol differ is not
@@ -73,11 +82,17 @@ from ..model.snapshot import AbiSnapshot
 from .c_fixed_array_spelling import equivalent_c_complex_arrays
 from .call_axis_shadow import abi_of
 from .fact_comparison import FactComparison, compare_facts
+from .parameter_facts import (
+    ParameterView,
+    pointee_qualifier_changes,
+    return_pointee_qualifier_changes,
+)
 from .typedef_spelling_keys import (
     TypedefSpellingIndex,
     resolves_to_unqualified_type,
     typedef_spelling_index,
 )
+from .typedef_type_identity import CType, CTypeNames, pointer_depth, pointer_spelling
 
 __all__ = ["refine_abi_equivalent_retypes"]
 
@@ -93,6 +108,10 @@ _RETYPE_KINDS = frozenset(
         ChangeKind.VAR_TYPE_CHANGED,
         ChangeKind.TYPEDEF_BASE_CHANGED,
     }
+)
+
+_SIGNATURE_KINDS = frozenset(
+    {ChangeKind.FUNC_PARAMS_CHANGED, ChangeKind.FUNC_RETURN_CHANGED}
 )
 
 
@@ -128,7 +147,11 @@ def _values_equal(
 
 
 def _params_retyped_only(
-    old_params: Sequence[Param], new_params: Sequence[Param], index: _Index
+    old_params: Sequence[Param],
+    new_params: Sequence[Param],
+    index: _Index,
+    *,
+    c_types: bool,
 ) -> bool:
     """Whether the parameter lists differ only in slots ABI-equal by fact.
 
@@ -139,6 +162,13 @@ def _params_retyped_only(
         return False
     differing = False
     for old_p, new_p in zip(old_params, new_params):
+        if (
+            c_types
+            and old_p.type != new_p.type
+            and index.same_c_type(old_p.type, new_p.type, parameter=True)
+        ):
+            differing = True
+            continue
         if old_p.kind != new_p.kind:
             return False
         if old_p.type == new_p.type:
@@ -160,8 +190,13 @@ def _function_retype(
     new_fn: Function | None = new.function_map.get(change.symbol)
     if old_fn is None or new_fn is None:
         return False
+    c_types = index.c_functions(old_fn, new_fn)
     if change.kind is ChangeKind.FUNC_RETURN_CHANGED:
-        return old_fn.return_type != new_fn.return_type and index.equal(
+        if old_fn.return_type == new_fn.return_type:
+            return False
+        if c_types and index.same_c_type(old_fn.return_type, new_fn.return_type):
+            return True
+        return index.equal(
             compare_facts(
                 old_fn.return_type_abi_fact,
                 new_fn.return_type_abi_fact,
@@ -170,7 +205,88 @@ def _function_retype(
             old_fn.return_type,
             new_fn.return_type,
         )
-    return _params_retyped_only(old_fn.params, new_fn.params, index)
+    return _params_retyped_only(old_fn.params, new_fn.params, index, c_types=c_types)
+
+
+def _global_function(mangled: str) -> bool:
+    """Whether an Itanium name is ``::name`` and not a template instance."""
+    match = re.match(r"_Z(\d+)", mangled)
+    if match is None:
+        return False
+    after_name = mangled[match.end() + int(match[1]) :]
+    return bool(after_name) and not after_name.startswith("I")
+
+
+def _qualifier_only_respelling(
+    change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
+) -> list[Change] | None:
+    """The qualifier findings that replace a signature change made only of
+    typedef respellings and qualifiers behind a pointer; ``None`` otherwise."""
+    old_fn = old.function_map.get(change.symbol)
+    new_fn = new.function_map.get(change.symbol)
+    if old_fn is None or new_fn is None or not index.c_functions(old_fn, new_fn):
+        return None
+    name = change.demangled_symbol or old_fn.name
+    if change.kind is ChangeKind.FUNC_RETURN_CHANGED:
+        pair = index.c_types(old_fn.return_type, new_fn.return_type)
+        if pair is None:
+            return None
+        return (
+            return_pointee_qualifier_changes(
+                change.symbol,
+                name,
+                pointer_spelling(pair[0]),
+                pointer_spelling(pair[1]),
+                entity_id=change.entity_id,
+                c_callable=True,
+            )
+            or None
+        )
+    if len(old_fn.params) != len(new_fn.params):
+        return None
+    found: list[Change] = []
+    for old_p, new_p in zip(old_fn.params, new_fn.params):
+        if old_p.type == new_p.type:
+            continue
+        pair = index.c_types(old_p.type, new_p.type, parameter=True)
+        if pair is None:
+            return None
+        if pair[0] == pair[1]:
+            continue
+        before, after = pointer_spelling(pair[0]), pointer_spelling(pair[1])
+        if before is None or after is None:
+            return None
+        written, resolved = (
+            _slot_qualifier_changes(change, name, old_p.name, *types)
+            for types in ((old_p.type, new_p.type), (before, after))
+        )
+        if not resolved:
+            return None
+        # The parameter detector already reports a directly spelled slot.
+        found.extend(() if written else resolved)
+    return found or None
+
+
+def _slot_qualifier_changes(
+    change: Change, name: str, label: str, before: str, after: str
+) -> list[Change]:
+    old_view, new_view = ParameterView(None), ParameterView(None)
+    old_view.names, old_view.types, new_view.types = (label,), (before,), (after,)
+    return pointee_qualifier_changes(
+        change.symbol, name, old_view, new_view, entity_id=change.entity_id
+    )
+
+
+def _false_return_depth(
+    change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
+) -> bool:
+    """A return depth counted on an unresolved alias (clang) is no change."""
+    old_fn = old.function_map.get(change.symbol)
+    new_fn = new.function_map.get(change.symbol)
+    if old_fn is None or new_fn is None or not index.c_functions(old_fn, new_fn):
+        return False
+    pair = index.c_types(old_fn.return_type, new_fn.return_type)
+    return pair is not None and pointer_depth(pair[0]) == pointer_depth(pair[1])
 
 
 def _field_retype(
@@ -190,6 +306,8 @@ def _field_retype(
     if old_f is None or new_f is None or old_f.type == new_f.type:
         return False
     if _pointee_renamed(old_f, new_f, old, new):
+        return True
+    if index.c_record(old_rec, new_rec) and index.same_c_type(old_f.type, new_f.type):
         return True
     return index.equal(
         compare_facts(old_f.type_abi_fact, new_f.type_abi_fact, _UNREAD_DEFAULT),
@@ -279,6 +397,45 @@ class _Index:
         self._old = old
         self._new = new
         self._spelling_indexes: dict[int, TypedefSpellingIndex] = {}
+        self._c_names: tuple[CTypeNames, CTypeNames] | None = None
+
+    @property
+    def c_mode(self) -> bool:
+        """Whether both sides were parsed as C."""
+        return self._old.language_profile == self._new.language_profile == "c"
+
+    def c_functions(self, old_fn: Function, new_fn: Function) -> bool:
+        """Whether both written types are looked up at file scope."""
+        return self.c_mode or all(
+            f.is_extern_c or _global_function(f.mangled) for f in (old_fn, new_fn)
+        )
+
+    def c_record(self, *records: RecordType) -> bool:
+        """Whether each record is a C one, or C++ at file scope and not a
+        template. A typedef member of such a record makes the lookup
+        ambiguous, so it proves nothing."""
+        return self.c_mode or all(
+            (r.qualified_name or r.name).isidentifier() for r in records
+        )
+
+    def file_scope_typedef(self, name: str) -> bool:
+        return all(self.typedef_name(s, name) == name for s in (self._old, self._new))
+
+    def c_types(
+        self, old_spelling: str, new_spelling: str, *, parameter: bool = False
+    ) -> tuple[CType, CType] | None:
+        """Each side's type with its typedef names resolved on that side."""
+        if self._c_names is None:
+            self._c_names = CTypeNames(self._old), CTypeNames(self._new)
+        before = self._c_names[0].resolve(old_spelling, parameter=parameter)
+        after = self._c_names[1].resolve(new_spelling, parameter=parameter)
+        return None if before is None or after is None else (before, after)
+
+    def same_c_type(
+        self, old_spelling: str, new_spelling: str, *, parameter: bool = False
+    ) -> bool:
+        pair = self.c_types(old_spelling, new_spelling, parameter=parameter)
+        return pair is not None and pair[0] == pair[1]
 
     @property
     def sysv_amd64(self) -> bool:
@@ -359,6 +516,10 @@ def _variable_retype(
     new_var: Variable | None = new.var_by_mangled(change.symbol)
     if old_var is None or new_var is None or old_var.type == new_var.type:
         return False
+    if (index.c_mode or not change.symbol.startswith("_Z")) and index.same_c_type(
+        old_var.type, new_var.type
+    ):
+        return True
     return index.equal(
         compare_facts(old_var.type_abi_fact, new_var.type_abi_fact, _UNREAD_DEFAULT),
         old_var.type,
@@ -384,6 +545,13 @@ def _typedef_retype(
 ) -> bool:
     if change.old_value == change.new_value:
         return False
+    if (
+        change.old_value
+        and change.new_value
+        and (index.c_mode or index.file_scope_typedef(change.symbol))
+        and index.same_c_type(change.old_value, change.new_value)
+    ):
+        return True
     return index.equal(
         compare_facts(
             _typedef_fact(old, change.symbol, index),
@@ -478,6 +646,11 @@ def refine_abi_equivalent_retypes(
     for change in changes:
         if _c_field_typedef_respelling(change, old, new, index):
             continue
+        if (
+            change.kind is ChangeKind.RETURN_POINTER_LEVEL_CHANGED
+            and _false_return_depth(change, old, new, index)
+        ):
+            continue
         if change.kind in _RETYPE_KINDS and _retyped(change, old, new, index):
             result.append(
                 replace(
@@ -491,6 +664,12 @@ def refine_abi_equivalent_retypes(
                     ),
                 )
             )
+        elif (
+            change.kind in _SIGNATURE_KINDS
+            and (found := _qualifier_only_respelling(change, old, new, index))
+            is not None
+        ):
+            result.extend(found)
         else:
             result.append(change)
     return result

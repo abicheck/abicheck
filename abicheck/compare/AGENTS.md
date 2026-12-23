@@ -52,6 +52,9 @@ severity, or a CLI flag is in the wrong layer.
   the primitive first landed (Codex review, PR #1033) — deciding "does this
   differ" is exactly what `model/AGENTS.md`'s own scoped contract reserves
   for this package, not `model/`.
+- `typedef_type_identity.py` — parses a C type spelling, resolves its typedefs
+  on its own side and proves two spellings name one type (or gives no proof).
+  `abi_equivalent_retype.py` is its one caller.
 - `layout_visibility.py` — `layout_proven_invisible()` (ADR-061 decision 2A,
   moved here from `policy/`): whether consumers provably cannot see a type's
   layout. A model-only proof, and the confirming fact of the

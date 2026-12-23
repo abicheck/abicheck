@@ -46,7 +46,15 @@ with only a declaration can also qualify the reported assurance. See
 - When both ELF libraries expose the same public C variadic function,
   `analysis_assurance.notes` explains the limits of the ellipsis. Test
   old callers for each format or selector. This note alone changes
-  neither the verdict nor the exit code.
+  neither the verdict nor the exit code. A `va_list` parameter gets the
+  same note.
+- `analysis_assurance.notes` also names public macros that the header pass
+  did not evaluate, such as `#define OPT_A (1 << 2)`. A changed selector
+  value there gives no finding without `--sources`. This note alone
+  changes neither the verdict nor the exit code.
+- A C declaration respelled through a typedef to the same type, such as
+  `void *` to `handle_t`, now gives `abi_equivalent_type_changed` (exit 0).
+  Previously it gave a breaking type change (exit 4).
 - For public C exports that keep a `void *` parameter at the same position,
   `analysis_assurance.notes` now identifies the unverified payload layout.
   This includes unambiguous typedefs. An opaque handle alone gives no

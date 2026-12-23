@@ -115,7 +115,7 @@ def test_only_active_owned_constants(tmp_path: Path) -> None:
     assert result
     table = json.loads(result)
     assert {n: v for n, v in table.items() if not n.startswith("@")} == {
-        "GUARD": "?",
+        "GUARD": "?guard",
         "VALUE": "10",
         "EXPR": "?",
         "CALL": "?",

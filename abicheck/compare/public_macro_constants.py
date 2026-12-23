@@ -27,6 +27,16 @@ def _comparable(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str | None]:
     return True, None
 
 
+def _enumerators(snapshot: AbiSnapshot) -> dict[str, int]:
+    """Enumeration constants that a client names without a scope."""
+    return {
+        member.name: member.value
+        for enum in snapshot.declarations.enums
+        if enum.is_scoped is not True and "::" not in (enum.qualified_name or "")
+        for member in enum.members
+    }
+
+
 @registry.detector(
     "public_macro_constants", requires_support=_comparable, support_is_trigger=True
 )
@@ -59,4 +69,23 @@ def diff_public_macro_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Chan
                 new_value=after or "",
             )
         )
+    # A macro replaces the enumerator of the same name in every later use, so
+    # a rebuilt client gets the macro's value even if the enum is unchanged.
+    for name, value in sorted(_enumerators(old).items()):
+        after = right.get(name)
+        if name in left or after is None or not after.isdecimal():
+            continue
+        if int(after) != value:
+            changes.append(
+                Change(
+                    kind=ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+                    symbol=name,
+                    description=(
+                        f"New public macro {name!r} replaces the enumerator "
+                        f"with value {value} by {after}."
+                    ),
+                    old_value=str(value),
+                    new_value=after,
+                )
+            )
     return changes
