@@ -1339,7 +1339,7 @@ def test_resolve_side_snapshot_impl_forwards_gated_build_inputs_to_embed(
     monkeypatch.setattr(
         sir,
         "_seeded_includes_and_compile_context",
-        lambda *a, **k: ([], None, False, []),
+        lambda *a, **k: ([], None, False, [], False),
     )
     monkeypatch.setattr(
         _input_resolution,
@@ -1600,15 +1600,11 @@ class TestSharedPipelineReachesADR039BuildContextCollector:
         )
         # Simulate the L3->L2 fold resolving a CompileContext carrying the
         # database's own -DL3ONLY=1 -- this must never reach the collector.
+        folded = CompileContext(gcc_option_tokens=("-DL3ONLY=1",))
         monkeypatch.setattr(
             sir,
             "_seeded_includes_and_compile_context",
-            lambda *a, **k: (
-                [],
-                CompileContext(gcc_option_tokens=("-DL3ONLY=1",)),
-                True,
-                [],
-            ),
+            lambda *a, **k: ([], folded, True, [], True),
         )
 
         captured: dict[str, object] = {}
@@ -1879,7 +1875,7 @@ class TestSeedCleanupsDrainBeforeTheEmbedStep:
 
         def _fake_seed(*_a, **_k):
             events.append("seed")
-            return [], None, False, [lambda: events.append("cleanup")]
+            return [], None, False, [lambda: events.append("cleanup")], False
 
         monkeypatch.setattr(sir, "_seeded_includes_and_compile_context", _fake_seed)
 
@@ -1933,7 +1929,7 @@ class TestSeedCleanupsDrainBeforeTheEmbedStep:
         monkeypatch.setattr(
             sir,
             "_seeded_includes_and_compile_context",
-            lambda *_a, **_k: ([], None, False, [lambda: runs.append("cleanup")]),
+            lambda *a, **k: ([], None, False, [lambda: runs.append("cleanup")], False),
         )
 
         def _boom(*_a, **_k):

@@ -10,7 +10,15 @@ if TYPE_CHECKING:
     from abicheck.model.snapshot import AbiSnapshot
 
 
-def database_snapshot(root: Path, driver: str, cpp: bool, side: str) -> AbiSnapshot:
+def database_snapshot(
+    root: Path,
+    driver: str,
+    cpp: bool,
+    side: str,
+    *,
+    options: tuple[str, ...] = (),
+    build_info: Path | None = None,
+) -> AbiSnapshot:
     from abicheck.compile_context import CompileContext
     from abicheck.workflows.dump.request import (
         DumpExecutionOptions,
@@ -25,7 +33,10 @@ def database_snapshot(root: Path, driver: str, cpp: bool, side: str) -> AbiSnaps
             path=root / "lib.so",
             headers=(root / "api.h",),
             version=side,
-            compile=CompileContext(gcc_path=driver, frontend="clang"),
+            build_info=build_info,
+            compile=CompileContext(
+                gcc_path=driver, frontend="clang", gcc_option_tokens=options
+            ),
         ),
         lang="c++" if cpp else "c",
         lang_explicit=True,

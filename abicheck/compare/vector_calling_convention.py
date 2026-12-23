@@ -79,19 +79,27 @@ def _vector_bytes(fact: Fact[AbiFundamental] | None) -> int | None:
 def _aggregate_vector_bytes(
     snapshot: AbiSnapshot,
     spelling: str,
-    visited: frozenset[int] = frozenset(),
+    memo: dict[int, int | None] | None = None,
 ) -> int | None:
     """Return the width of a zero-offset vector or identical vector overlays."""
     record = _record(snapshot, spelling)
     if (
         record is None
-        or id(record) in visited
         or record.kind not in {"struct", "union"}
         or not record.fields
         or (record.kind == "struct" and len(record.fields) != 1)
     ):
         return None
-    layout = (record.size_bits, record.alignment_bits)
+    # A union can refer to the same nested union from several fields.
+    # Share results within this snapshot walk, never across comparisons.
+    if memo is None:
+        memo = {}
+    key = id(record)
+    if key in memo:
+        return memo[key]
+    # Mark the record before descent so cycles also resolve to unknown.
+    memo[key] = None
+    alignment = record.alignment_bits
     widths = set()
     for field in record.fields:
         if field.offset_bits != 0 or field.is_bitfield:
@@ -106,13 +114,21 @@ def _aggregate_vector_bytes(
             if element != field.type.strip():
                 width = _vector_bytes((snapshot.typedef_abi_facts or {}).get(element))
             if width is None:
-                width = _aggregate_vector_bytes(
-                    snapshot, element, visited | {id(record)}
-                )
-        if width is None or layout != (8 * width, 8 * width):
+                width = _aggregate_vector_bytes(snapshot, element, memo)
+        if width is None or record.size_bits != 8 * width:
+            return None
+        # Clang keeps a zero-offset vector's register classes when packing
+        # lowers only its wrapper's alignment. Unknown or padded layouts
+        # and mixed overlays must not be inferred from size alone.
+        if alignment != 8 * width and (
+            snapshot.ast_producer not in {"clang", "castxml"}
+            or alignment not in {8, 16, 32, 64, 128, 256}
+            or alignment > 8 * width
+        ):
             return None
         widths.add(width)
-    return next(iter(widths)) if len(widths) == 1 else None
+    memo[key] = next(iter(widths)) if len(widths) == 1 else None
+    return memo[key]
 
 
 @dataclass(frozen=True, slots=True)
@@ -284,18 +300,18 @@ def _aggregate_return_transport(size: int, profile: _RegisterProfile) -> str | N
 def _ms_wide_parameter_change(
     symbol: str, before: Function, after: Function, old_width: int, new_width: int
 ) -> Change | None:
-    # Clang legalizes a 32-byte value into two 16-byte values without AVX.
-    # With ms_abi, each legalized part is passed by reference.
-    if (
-        (old_width >= 32) == (new_width >= 32)
-        or before.is_variadic
-        or after.is_variadic
-    ):
+    # Clang legalizes the raw vector into register-sized parts and
+    # passes each part by reference. A record wrapping the same vector
+    # uses one pointer even when the register width changes.
+    if old_width == new_width or before.is_variadic or after.is_variadic:
         return None
     for index, (old, new) in enumerate(zip(before.params, after.params), start=1):
-        if _vector_bytes(old.type_abi_fact) == _vector_bytes(new.type_abi_fact) == 32:
-            old_parts = 1 if old_width >= 32 else 2
-            new_parts = 1 if new_width >= 32 else 2
+        size = _vector_bytes(old.type_abi_fact)
+        if size is None or size != _vector_bytes(new.type_abi_fact):
+            continue
+        old_parts = max(1, size // old_width)
+        new_parts = max(1, size // new_width)
+        if old_parts != new_parts:
             return make_change(
                 ChangeKind.CALLING_CONVENTION_CHANGED,
                 symbol=symbol,
@@ -315,7 +331,7 @@ def vector_calling_convention_change(
 ) -> Change | None:
     old_profile = _register_profile(old, before)
     new_profile = _register_profile(new, after)
-    if old_profile is None or new_profile is None or old_profile == new_profile:
+    if old_profile is None or new_profile is None:
         return None
     old_abi, new_abi = old_profile.convention, new_profile.convention
     old_width, new_width = old_profile.arguments, new_profile.arguments
@@ -323,8 +339,19 @@ def vector_calling_convention_change(
     old_compiler, new_compiler = old_profile.compiler, new_profile.compiler
     if old_abi != new_abi:
         return None
-    if old_abi == "ms_abi":
-        return _ms_wide_parameter_change(symbol, before, after, old_width, new_width)
+    if old_profile == new_profile and (
+        old_abi != "sysv_abi"
+        or old_width == 16
+        or len(before.params) < 2
+        or len(before.params) != len(after.params)
+        or any(a.type != b.type for a, b in zip(before.params, after.params))
+        or not any(
+            _vector_bytes(p.type_abi_fact)
+            or (not p.pointer_depth and _aggregate_vector_bytes(old, p.type))
+            for p in before.params[1:]
+        )
+    ):
+        return None
     ret = _vector_bytes(before.return_type_abi_fact)
     if (
         ret is not None
@@ -343,6 +370,12 @@ def vector_calling_convention_change(
                 new=right,
                 description=f"Wide vector return changed from {left} to {right}",
             )
+    if old_abi == "ms_abi":
+        # Unlike a SysV byval parameter, the number of indirect parts is
+        # decided during target-specific legalization, like a direct return.
+        if old_result is None or new_result is None:
+            return None
+        return _ms_wide_parameter_change(symbol, before, after, old_result, new_result)
     if not (before.return_pointer_depth or after.return_pointer_depth):
         aggregate = _aggregate_vector_bytes(old, before.return_type)
         if aggregate is not None and aggregate == _aggregate_vector_bytes(
@@ -365,7 +398,16 @@ def vector_calling_convention_change(
         zip(left_args, right_args), start=1
     ):
         if old_use != new_use:
-            break
+            # A packed, misaligned field can move an unchanged record
+            # parameter to memory and free a register for the next vector.
+            prefix = before.params[index - 1]
+            if (
+                prefix.type != after.params[index - 1].type
+                or _record(old, prefix.type) is None
+                or _record(new, prefix.type) is None
+            ):
+                break
+            continue
         if not old_use.wide_bytes or old_in_register == new_in_register:
             continue
         register = f"{old_use.wide_bytes * 8}-bit vector register"

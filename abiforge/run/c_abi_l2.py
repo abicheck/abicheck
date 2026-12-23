@@ -55,6 +55,7 @@ from abiforge.run.c_abi_l2_needed_aliases import (
     build_needed_aliases,
     check_needed_alias_bindings,
 )
+from abiforge.run.c_abi_l2_packed_vectors import OPTIONS as PACKED_VECTOR_OPTIONS
 from abiforge.run.c_abi_l2_probe import compiler_witness
 from abiforge.run.c_abi_l2_recursive import build_recursive_headers
 from abiforge.run.c_abi_l2_rust import build_rust, build_rust_aggregate
@@ -260,6 +261,10 @@ _EXPECTED = {
             ("var_type_changed", "payload"),
         }
         for family in ("gcc_long_double_real_format", "gcc_long_double_complex_format")
+    },
+    ("packed_sysv_vector_prefix", "break"): {
+        ("type_field_offset_changed", "Packet"),
+        ("calling_convention_changed", "entry"),
     },
     ("pack_enum_options", "pack_only"): {("type_field_offset_changed", "Packet")},
     ("pack_enum_options", "enum_only"): {("enum_underlying_size_changed", "Mode")},
@@ -944,7 +949,9 @@ def _run_family(
     ]
     if family in _GCC_FAMILIES:
         cc = "gcc"
-    if family.startswith(("avx_vector_", "avx512_vector_")):
+    if family in PACKED_VECTOR_OPTIONS or family.startswith(
+        ("avx_vector_", "avx512_vector_")
+    ):
         config.extend(["--set", f"compile.compiler={shutil.which(cc) or cc}"])
     exe = out / family / "client"
     baseline = exe.parent / "old"

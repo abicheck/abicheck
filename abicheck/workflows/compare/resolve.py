@@ -418,6 +418,7 @@ def _resolve_compare_request_once(
             compile_db_tokens=compile_db.tokens,
             compile_db_matched=compile_db.matched,
             call_options_omitted=compile_db.call_options_omitted,
+            vector_options_omitted=compile_db.vector_options_omitted,
             seed_collect_mode=options.seed_collect_mode,
             source_frontend_from_folded_context=options.source_frontend_from_folded_context,
             static_archive="compare" if archive_pair else False,

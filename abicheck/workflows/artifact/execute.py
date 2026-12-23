@@ -169,6 +169,19 @@ def resolve_side_snapshot(
     ).snapshot
 
 
+def _has_vector_selection(ctx: CompileContext | None) -> bool:
+    if ctx is None:
+        return False
+    from ..._compiler_options import split_gcc_options
+    from ...extract.build.compile_db_flags import has_vector_selection
+
+    try:
+        tokens = split_gcc_options(ctx.gcc_options or "")
+    except ValueError:
+        return False
+    return has_vector_selection([*tokens, *ctx.gcc_option_tokens])
+
+
 def _resolve_side_snapshot_impl(
     side: InputSpec,
     evidence: SideEvidence,
@@ -196,6 +209,7 @@ def _resolve_side_snapshot_impl(
     compile_db_tokens: tuple[str, ...] = (),
     compile_db_matched: bool = False,
     call_options_omitted: bool = False,
+    vector_options_omitted: bool = False,
     static_archive: StaticArchiveMode = False,
 ) -> SideResolution:
     """The real implementation behind :func:`resolve_side_snapshot`.
@@ -282,7 +296,7 @@ def _resolve_side_snapshot_impl(
     # the identical point the old code called `_run_cleanups()`.
     _artifact_plan = ResolvedArtifactPlan()
     try:
-        includes, compile_ctx, context_applied, _seed_cleanups = (
+        includes, compile_ctx, context_applied, _seed_cleanups, build_info_applied = (
             _seeded_includes_and_compile_context(
                 side,
                 evidence,
@@ -429,20 +443,39 @@ def _resolve_side_snapshot_impl(
         # side's L3 evidence via `embed_side_build_source` below, which has no
         # filter concept of its own) before this function is ever reached.
         live_elf_parse = snap.elf is not None and sniff_text_format(side_path) != "json"
-        if call_options_omitted and live_elf_parse and snap.from_headers:
+        if (
+            (call_options_omitted or vector_options_omitted)
+            and not build_info_applied
+            and live_elf_parse
+            and snap.from_headers
+        ):
             # A probe using compiler defaults cannot stand in for conflicting
             # translation units. Filter this side only, never the cached AST.
             from ...model.call_interface import (
                 CLANG_DELETED_ARGUMENT_PREFIX,
                 CLANG_I386_CALL_PREFIX,
                 CLANG_RECORD_CALL_PREFIX,
+                CLANG_VECTOR_RETURN_WIDTH_PREFIX,
             )
 
-            prefixes = (
-                CLANG_I386_CALL_PREFIX,
-                CLANG_DELETED_ARGUMENT_PREFIX,
-                CLANG_RECORD_CALL_PREFIX,
+            prefixes: tuple[str, ...] = (
+                (
+                    CLANG_I386_CALL_PREFIX,
+                    CLANG_DELETED_ARGUMENT_PREFIX,
+                    CLANG_RECORD_CALL_PREFIX,
+                )
+                if call_options_omitted
+                else ()
             )
+            # A conflicting fallback contributes no vector tokens. Any
+            # surviving host ISA choice comes from the higher priority
+            # compile context used to parse this side.
+            if vector_options_omitted and not _has_vector_selection(compile_ctx):
+                prefixes += (
+                    "clang_sysv_vector_register_bytes",
+                    "gcc_sysv_vector_register_bytes:",
+                    CLANG_VECTOR_RETURN_WIDTH_PREFIX,
+                )
             snap.ast_toolchain = {
                 k: v
                 for k, v in snap.ast_toolchain.items()
