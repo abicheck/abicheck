@@ -627,55 +627,56 @@ def _is_public_surface_symbol(sym: ElfSymbol) -> bool:
 
 
 def _detect_provider_changed(
+    old: BundleSnapshot,
     new: BundleSnapshot,
     diff_by_library: dict[str, DiffResult],
 ) -> list[BundleFinding]:
     """Detect symbol provider migration within the bundle.
 
-    A symbol that was removed from library A in this release and added
-    (with the same mangled name) to library B in the same release is most
-    likely a provider move, not an ABI change. Promote both per-library
-    findings into one ``BUNDLE_PROVIDER_CHANGED`` event. Scanned including
-    ``diff.out_of_surface_changes`` (G38 Phase 14) -- deliberately still
-    with no reachability requirement, unlike its two siblings: a provider
-    move breaks an external consumer exactly as much as a sibling (ADR-023).
+    The export graphs decide the move: library A exported the symbol in OLD
+    and no longer does, and a library that did not export it in OLD does in
+    NEW. A's own diff must name the symbol, under any kind: which kind a lost
+    export gets depends on the evidence (``func_removed`` without headers,
+    ``func_visibility_changed`` while the header still declares it, their
+    variable counterparts), so a list of kinds here would tie the finding to
+    one evidence level. A suppressed change names nothing.
+
+    Scanned including ``diff.out_of_surface_changes`` (G38 Phase 14), and with
+    no reachability requirement, unlike its two siblings: a provider move
+    breaks an external consumer exactly as much as a sibling (ADR-023).
     """
     findings: list[BundleFinding] = []
-
-    removed_by: dict[str, str] = {}  # symbol -> library that removed it
-    added_by: dict[str, str] = {}  # symbol -> library that added it
-    for lib_name, diff in diff_by_library.items():
+    seen: set[str] = set()
+    for old_lib, diff in diff_by_library.items():
         for change in diff.changes + diff.out_of_surface_changes:
-            if change.kind in (ChangeKind.FUNC_REMOVED, ChangeKind.VAR_REMOVED):
-                removed_by.setdefault(change.symbol, lib_name)
-            elif change.kind in (ChangeKind.FUNC_ADDED, ChangeKind.VAR_ADDED):
-                added_by.setdefault(change.symbol, lib_name)
-
-    for symbol, old_lib in removed_by.items():
-        new_lib = added_by.get(symbol)
-        if new_lib is None or new_lib == old_lib:
-            continue
-        # Confirm the symbol exists in the new bundle at the new provider.
-        providers = new.resolution.providers_for(symbol)
-        if not any(p.library == new_lib for p in providers):
-            continue
-        findings.append(
-            BundleFinding(
-                kind=ChangeKind.BUNDLE_PROVIDER_CHANGED,
-                symbol=symbol,
-                description=(
-                    f"Symbol {symbol} moved from {old_lib} to {new_lib} within "
-                    f"the bundle. Downstream consumers with DT_NEEDED on "
-                    f"{old_lib} only resolve transitively if their dependency "
-                    f"chain reaches {new_lib}."
+            symbol = change.symbol
+            if symbol in seen:
+                continue
+            before = {p.library for p in old.resolution.providers_for(symbol)}
+            if old_lib not in before:
+                continue
+            after = [p.library for p in new.resolution.providers_for(symbol)]
+            gained = [lib for lib in after if lib not in before]
+            if old_lib in after or not gained:
+                continue
+            seen.add(symbol)
+            new_lib = gained[0]
+            findings.append(
+                BundleFinding(
+                    kind=ChangeKind.BUNDLE_PROVIDER_CHANGED,
+                    symbol=symbol,
+                    description=(
+                        f"Symbol {symbol} moved from {old_lib} to {new_lib} within "
+                        f"the bundle. Downstream consumers with DT_NEEDED on "
+                        f"{old_lib} only resolve transitively if their dependency "
+                        f"chain reaches {new_lib}."
+                    ),
+                    provider_library=new_lib,
+                    old_value=old_lib,
+                    new_value=new_lib,
+                    affected_libraries=[old_lib, new_lib],
                 ),
-                provider_library=new_lib,
-                old_value=old_lib,
-                new_value=new_lib,
-                affected_libraries=[old_lib, new_lib],
-            ),
-        )
-
+            )
     return findings
 
 

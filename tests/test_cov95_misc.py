@@ -318,6 +318,12 @@ class TestManifestParsing:
 class TestProviderMigration:
     def test_provider_change_detected(self) -> None:
         """Symbol removed in libA and added in libB -> BUNDLE_PROVIDER_CHANGED."""
+        old = _bundle(
+            {
+                "liba.so": _bundle_meta(soname="liba.so.1", exports=["moved_sym"]),
+                "libb.so": _bundle_meta(soname="libb.so.1", exports=[]),
+            }
+        )
         new = _bundle(
             {
                 "liba.so": _bundle_meta(soname="liba.so.1", exports=[]),
@@ -336,7 +342,7 @@ class TestProviderMigration:
                 Change(kind=ChangeKind.FUNC_ADDED, symbol="moved_sym", description="a"),
             ),
         }
-        findings = _detect_provider_changed(new, diff_by_library)
+        findings = _detect_provider_changed(old, new, diff_by_library)
         assert len(findings) == 1
         assert findings[0].kind == ChangeKind.BUNDLE_PROVIDER_CHANGED
         assert findings[0].old_value == "liba.so"
@@ -344,6 +350,12 @@ class TestProviderMigration:
 
     def test_provider_change_skipped_when_not_in_new(self) -> None:
         """No finding when the new provider does not actually export it (line 938)."""
+        old = _bundle(
+            {
+                "liba.so": _bundle_meta(soname="liba.so.1", exports=["moved_sym"]),
+                "libb.so": _bundle_meta(soname="libb.so.1", exports=[]),
+            }
+        )
         new = _bundle(
             {
                 "liba.so": _bundle_meta(soname="liba.so.1", exports=[]),
@@ -364,7 +376,7 @@ class TestProviderMigration:
                 Change(kind=ChangeKind.FUNC_ADDED, symbol="moved_sym", description="a"),
             ),
         }
-        assert _detect_provider_changed(new, diff_by_library) == []
+        assert _detect_provider_changed(old, new, diff_by_library) == []
 
 
 class TestVersionDrift:

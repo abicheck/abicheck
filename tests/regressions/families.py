@@ -114,6 +114,8 @@ FAMILIES: dict[str, Family] = {
                 # The whole scalar report, live vs stored operand, over
                 # generated pairs (finding order included).
                 "tests/test_live_stored_operand_property.py",
+                # Evidence tier x moved entity, for a release-derived finding.
+                "tests/test_bundle_provider_move_evidence_matrix.py",
                 # Release-level finding source x output format.
                 "tests/unit/report/test_release_global_findings_every_format.py",
             ),
@@ -578,6 +580,8 @@ _F1 = (
     "evidence.malformed_input_yields_value",
 )
 _F2 = (
+    # `bundle_provider_changed` paired the kinds a headerless diff emits only.
+    "evidence.derived_finding_keyed_on_one_tiers_kinds",
     "lifecycle.view_annotation_written_onto_a_shared_finding",
     "report.cross_producer_disagreement_on_one_symbol",
     # The L2 header pass and the L5 pass derived different fact families

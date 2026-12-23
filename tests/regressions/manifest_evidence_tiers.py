@@ -55,6 +55,26 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="evidence.derived_finding_keyed_on_one_tiers_kinds",
+        invariant=(
+            "A finding derived from per-library changes is decided by the fact "
+            "behind them (which library exports the symbol on each side), not by "
+            "the change kinds one evidence tier happens to give that fact. Adding "
+            "headers or debug information renames the per-library change; the "
+            "derived finding stays."
+        ),
+        # #896 widened the same detector from `changes` to
+        # `out_of_surface_changes` and left the kind list that headers defeat.
+        fixed_by=(896,),
+        seed_tests=("tests/test_bundle_provider_move_evidence_matrix.py",),
+        public_surfaces=("cli",),
+        axes={
+            "evidence": ("binary", "dwarf", "headers", "headers+dwarf"),
+            "entity": ("C function", "C++ function", "variable"),
+            "disposition": ("active", "out-of-surface", "suppressed"),
+        },
+    ),
+    BugClass(
         id="coverage.discovery_derived_completeness",
         invariant=(
             "Sufficiency for an *absence* claim is computed from the "
