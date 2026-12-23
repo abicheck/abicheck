@@ -456,7 +456,7 @@ def effective_category(
         # ADR-094 D8 replaces only the catalog prior. Explicit policy-file
         # overrides and selector rules still take precedence.
         category = Verdict.BREAKING
-        if getattr(change, "call_preserved", False) is True and not getattr(
+        if getattr(change, "call_preserved", None) is True and not getattr(
             change, "frozen_namespace_violation", None
         ):
             category = Verdict.API_BREAK

@@ -411,8 +411,8 @@
       "abicheck/buildsource/source_extractors/_deadline_bound.py": "59eb92698b7c995c289a44cfd95cf2d9c505cf8f56ac7214fe6baa350564fb4a",
       "abicheck/buildsource/source_extractors/android.py": "61dbcff2cb35c7d2ad1bb4a7e441acc43ec0791e1905ef7e4eb65a202ceaeb7b",
       "abicheck/buildsource/source_extractors/base.py": "6e58567edf53d8883f749828e0ab12be61ed2a3a18369023e6e5ba38d5e3c1ce",
-      "abicheck/buildsource/source_extractors/castxml.py": "86f5297fc593423b86ce4c569fabc3bb34054d96b65caff1472e77f6e5ac6161",
-      "abicheck/buildsource/source_extractors/castxml_evidence.py": "e39b710ab010d8c00a9f625ce130f561b40bd0dc095ef5260a5e8d41fd447ba7",
+      "abicheck/buildsource/source_extractors/castxml.py": "b883afc809b89250759af25d8b2813d176047df3c4f2b27d519dfdbfc3bd054c",
+      "abicheck/buildsource/source_extractors/castxml_evidence.py": "ce69b014d43f98e1b0229a892ed12dad2acfc583e3ddedf23df1f8e87b13932f",
       "abicheck/buildsource/source_extractors/clang.py": "5035d215cae9c785fa321335ea5d7ed476337ad47da9c81998f135d8486feb03",
       "abicheck/buildsource/source_extractors/clang_command.py": "c53cece0c81502a583a704c4fa080d3b736bd89f1bb8ded576fdb40508cff466",
       "abicheck/buildsource/source_extractors/clang_dump_errors.py": "ddb47a07d6258b83da0986248ece68fc6e737eb25dc7d90a141d4e1833dc1dd7",
@@ -421,7 +421,7 @@
       "abicheck/buildsource/source_extractors/clang_labels.py": "4a29468388b82a2d6816c501de674720e4771b3eb3f9efa442829add7f5976fd",
       "abicheck/buildsource/source_extractors/clang_lambda_scope.py": "9a3adf6cf377e3018c2af2eaa1acf5bc1bbc7cce7f1f2bbb1dc98fe66b3be36d",
       "abicheck/buildsource/source_extractors/clang_literals.py": "ad28e66875ae2d92b11058297c161e364c1c5957e4e83d2d4bfa5c250fac5c2d",
-      "abicheck/buildsource/source_extractors/clang_macros.py": "3cdc6ea390d4c59a39efc4ad93bf6831feec9ed7342712f65305f3e94a9a9a90",
+      "abicheck/buildsource/source_extractors/clang_macros.py": "e6347d6d435d9b3323b7c7f0c8e95750a92379bf7623c1cd13fc99a084dbfadf",
       "abicheck/buildsource/source_extractors/clang_node_predicates.py": "04482c262ac6d9a479f654a3abfbee80712796a1ee83774fa69808f9e2e1fc4d",
       "abicheck/buildsource/source_extractors/clang_nodes.py": "768b51ad7308ba93df4be78a1a1b010ae05a64a2849c57b5d8ebeee316d804fe",
       "abicheck/buildsource/source_extractors/clang_projection.py": "7d731ca0551bec84372d4c57bdb31af143220e99bbf04e7417cc34a9f851fc6f",
@@ -450,9 +450,9 @@
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "28e1e2109a9fb02232f7edf0e37b8db7cde1f3a5ea0041550b82c9711226feb7",
+    "fingerprint": "494cc07899017df9cf2c742efeffeac75d1683f46d920a326de9e86bdfb061c6",
     "generation": 26,
     "pending_release": true,
-    "reason": "Retain negative wchar and packing switches, Clang ABI compatibility modes and OS macro switches when replaying captured compiler options."
+    "reason": "CastXML C source replay now records public macros and file dependencies from its own preprocessor when XML lacks a macro inventory."
   }
 }
