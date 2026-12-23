@@ -1051,6 +1051,16 @@ exit 0
 
 ---
 
+## `abicheck project history`
+
+| Exit code | Meaning |
+|-----------|---------|
+| `0` | History written. Lifecycle events and coverage gaps are reported facts, never a gate |
+| `16` | Two adjacent snapshots are not comparable (different macros, compilers or header sets), as `compare` reports the same pair. Nothing is written; dump them alike and rerun |
+| `64` | Invalid invocation (bad arguments/options, or a snapshot that cannot be read) |
+
+---
+
 ## `--dry-run` (`dump`, `compare`, `scan`, `deps tree`, `deps compare`)
 
 Every one of these five commands accepts `--dry-run`: it resolves and
