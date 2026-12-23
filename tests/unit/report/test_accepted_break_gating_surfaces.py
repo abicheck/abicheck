@@ -22,9 +22,9 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from xml.etree import ElementTree
 
 import pytest
+from defusedxml.ElementTree import fromstring as xml_fromstring
 
 from abicheck import checker
 from abicheck.checker_policy import ChangeKind
@@ -249,7 +249,7 @@ def _contributions(result: DiffResult, severity: SeverityConfig | None, mode: st
     sarif = json.loads(
         render_output("sarif", result, old, new, severity_config=severity)
     )
-    junit = ElementTree.fromstring(
+    junit = xml_fromstring(
         render_output("junit", result, old, new, severity_config=severity)
     )
     entries = list(doc.get("changes", ()))
