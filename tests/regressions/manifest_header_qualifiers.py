@@ -61,7 +61,7 @@ HEADER_QUALIFIER_BUG_CLASSES = (
             "the old declaration stops compiling; a renamed template parameter "
             "or an equivalent spelling is no change."
         ),
-        fixed_by=(2404,),
+        fixed_by=(2408,),
         seed_tests=("tests/test_source_names_integration.py",),
         public_surfaces=("cli",),
         axes={
@@ -85,7 +85,7 @@ HEADER_QUALIFIER_BUG_CLASSES = (
             "by-value convention follow from the members as the compiler sees "
             "them, not from how the header spells them."
         ),
-        fixed_by=(2404,),
+        fixed_by=(2408,),
         seed_tests=("tests/test_cxx_abi_rules_integration.py",),
         public_surfaces=("cli",),
         axes={
