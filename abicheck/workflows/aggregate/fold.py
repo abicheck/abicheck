@@ -549,7 +549,20 @@ class AggregateResult:
         lines.extend(self._render_profile_matrix_lines())
         lines.extend(render_finding_matrix_lines(self.finding_matrix))
 
-        lines.extend(render_coverage_and_gate_lines(self))
+        refused = self.on_unexpected_target is OnUnexpectedTarget.FAIL
+        lines.extend(
+            render_coverage_and_gate_lines(
+                coverage=self.coverage,
+                nothing_analyzed=self.nothing_analyzed,
+                coverage_blocking=self.coverage_blocking,
+                missing_required=self.missing_required,
+                exit_code=self.exit_code(),
+                blocking_targets=self.blocking_targets,
+                refused_unexpected=[t.target_id for t in self.unexpected_targets]
+                if refused
+                else [],
+            )
+        )
 
         return "\n".join(lines)
 
