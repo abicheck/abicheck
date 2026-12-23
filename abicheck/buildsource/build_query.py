@@ -822,6 +822,29 @@ def _schedule_build_dir_release(
         _release_inferred_build_dir(build_dir, release)
 
 
+def _configure_args_fit(
+    args: Sequence[str],
+    system: str,
+    merged: BuildEvidence,
+    extractors: list[ExtractorRecord],
+) -> bool:
+    """Whether *system* accepts *args*; a refusal is recorded as a failure."""
+    error = configure_args_error(args, system)
+    if not error:
+        return True
+    detail = f"build.configure_args: {error}"
+    extractors.append(
+        ExtractorRecord(name="build_query_auto", status="failed", detail=detail)
+    )
+    merged.diagnostics.append(detail)
+    return False
+
+
+def _request_file_api_reply(system: str, build_dir: Path | None) -> None:
+    if system == "cmake" and build_dir is not None:
+        write_file_api_query(build_dir)
+
+
 def run_inferred_build_query(
     sources: Path | None,
     merged: BuildEvidence,
@@ -863,15 +886,7 @@ def run_inferred_build_query(
     system = detect_build_system(sources, declared_system)
     if not system or sources is None:
         return None
-    if error := configure_args_error(configure_args, system):
-        extractors.append(
-            ExtractorRecord(
-                name="build_query_auto",
-                status="failed",
-                detail=f"build.configure_args: {error}",
-            )
-        )
-        merged.diagnostics.append(f"build.configure_args: {error}")
+    if not _configure_args_fit(configure_args, system, merged, extractors):
         return None
     # Resolve to an absolute path first: the query runs with cwd=sources, so a
     # relative `--sources src` would otherwise make `cmake -S src` resolve to
@@ -892,8 +907,7 @@ def run_inferred_build_query(
             return None
         build_dir, release = claimed
     try:
-        if system == "cmake" and build_dir is not None:
-            write_file_api_query(build_dir)
+        _request_file_api_reply(system, build_dir)
         cmd = inferred_query_command(
             system,
             sources,

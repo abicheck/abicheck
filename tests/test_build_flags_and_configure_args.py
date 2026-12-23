@@ -110,12 +110,12 @@ ACCEPTED = {
 }
 #: Each would choose what runs, where, or whether abicheck gets an answer.
 REJECTED = {
-    "cmake": ["--build", "-P", "-Pevil.cmake", "-B/tmp/x", "-S..", "-Cinit.cmake"]
+    "cmake": ["--build", "-P", "-Pevil.cmake", "-B/elsewhere/x", "-S..", "-Cinit.cmake"]
     + ["-GNinja", "-DCMAKE_EXPORT_COMPILE_COMMANDS=OFF", "--fresh", "target"],
-    "meson": ["compile", "--reconfigure", "--wipe", "/tmp/x", "--native-file=-x"],
+    "meson": ["compile", "--reconfigure", "--wipe", "/elsewhere/x", "--native-file=-x"],
     "bazel": ["build", "//...", "--output=text", "--repo_env=X", "--"]
-    + ["--output_base=/tmp/x"],
-    "make": ["all", "-C/tmp", "-f", "MAKEFLAGS=", "MAKEFLAGS=-j", "X=$(shell id)"]
+    + ["--output_base=/elsewhere/x"],
+    "make": ["all", "-C/elsewhere", "-f", "MAKEFLAGS=", "MAKEFLAGS=-j", "X=$(shell id)"]
     + ["--eval=x", "MAKEFILES=evil.mk"],
 }
 
