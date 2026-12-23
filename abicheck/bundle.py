@@ -75,6 +75,7 @@ from .bundle_detector_heuristics import (  # noqa: F401  (re-exported for back-c
     _strip_namespace_prefix as _strip_namespace_prefix,
 )
 from .bundle_detectors import (
+    _detect_duplicate_providers,
     _detect_intra_dep_removed,
     _detect_intra_dep_signature_changed,
     _detect_intra_type_changed,
@@ -1291,8 +1292,7 @@ def compare_bundle(
         per_library_results: Output of running :func:`abicheck.checker.compare`
             on each matched library pair. Not modified.
         manifest: Optional :class:`InstantiationManifest` to enforce.
-            When supplied, missing promised symbols become
-            ``BUNDLE_MANIFEST_INSTANTIATION_REMOVED`` findings.
+            See :func:`~abicheck.bundle_detector_heuristics._detect_manifest_drift`.
         system_providers: Sonames to treat as system-provided (extends
             :data:`DEFAULT_SYSTEM_PROVIDERS`).
         cohorts: Explicit co-versioned cohort prefixes (e.g. ``"libfoo_"``)
@@ -1342,13 +1342,13 @@ def compare_bundle(
     #    on a symbol some sibling imports (see that function's docstring).
     findings.extend(_detect_intra_dep_signature_changed(new, diff_by_library, policy))
 
-    # 4. bundle_intra_type_changed: a type_*_changed touches a type that
-    #    appears in a public symbol of a sibling library.
+    # 4. bundle_intra_type_changed: a type in a sibling's public symbol changed.
     findings.extend(_detect_intra_type_changed(new, diff_by_library))
 
-    # 5. bundle_provider_changed: same mangled name appears as func_removed
-    #    in library A's diff AND func_added in library B's diff.
+    # 5. bundle_provider_changed (func_removed in library A, func_added in B)
+    #    and bundle_duplicate_provider (a second library now defines it too).
     findings.extend(_detect_provider_changed(new, diff_by_library))
+    findings.extend(_detect_duplicate_providers(new, old))
 
     # 6. bundle_intra_dep_resolved_to_different_version: same symbol but
     #    different gnu.version_d between old and new providers.

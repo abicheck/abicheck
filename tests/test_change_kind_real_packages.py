@@ -97,7 +97,28 @@ _MAY_USE_G = (
     "extern int g(void) __attribute__((weak));\nint f(void) { return g ? g() : 0; }\n"
 )
 
+_PROMISE = "version: 1\nprovides:\n  - symbol: promised\n"
+_WITH_PROMISE = Tree(
+    {"src/g.c": _G, "promise.yaml": _PROMISE},
+    (f"{_SHARED} -Wl,-soname,libg.so src/g.c -o libg.so", "rm -r src"),
+)
+
 SURROUNDINGS = [
+    case(
+        "bundle_duplicate_provider",
+        old=_libraries({"a": _G, "b": _F}),
+        new=_libraries({"a": _G, "b": _F + _G}),
+        artifact="",
+        needs=_GCC,
+    ),
+    case(
+        "bundle_manifest_entry_unsatisfied",
+        old=_WITH_PROMISE,
+        new=_WITH_PROMISE,
+        artifact="",
+        args=("--instantiation-manifest", "{new}/promise.yaml"),
+        needs=_GCC,
+    ),
     case(
         "bundle_intra_dep_resolved_to_different_version",
         old=_versioned("B_1"),
@@ -224,6 +245,12 @@ _TWO = _libraries({"b": _G, "app": _CALLS_G}, _LINK_B)
 PACKAGES = [
     (("bundle_library_removed",), _TWO, _ONE),
     (("bundle_library_added",), _ONE, _TWO),
+    # The archive proves that the old release had no libb.so.
+    (
+        ("bundle_duplicate_provider",),
+        _libraries({"a": _G}),
+        _libraries({"a": _G, "b": _G}),
+    ),
     (("support_promise_component_retired",), _TWO, _ONE),
     (("support_promise_component_introduced",), _ONE, _TWO),
 ]

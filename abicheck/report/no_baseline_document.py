@@ -177,7 +177,10 @@ AUDIT_REPORT_SCHEMA_VERSION = "1.8"
 #: removal, a changed meaning, or a field moved into ``required``. Kept here
 #: beside its scalar sibling, not in ``no_baseline_set``, so
 #: ``schemas.current("audit-set")`` reads it without importing the renderer.
-AUDIT_SET_REPORT_SCHEMA_VERSION = "1.0"
+#:
+#: ``1.1``: additive ``set_findings`` (what the members show together, with the
+#:   ``libraries`` involved).
+AUDIT_SET_REPORT_SCHEMA_VERSION = "1.1"
 
 #: Deprecated alias kept for one release so an in-flight import does not
 #: break; it names the same string. Prefer the name above.

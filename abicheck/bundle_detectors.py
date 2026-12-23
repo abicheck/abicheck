@@ -45,8 +45,10 @@ from here directly.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .binary_utils import _canonical_library_key
 from .bundle_detector_heuristics import (
     DEFAULT_SYSTEM_SYMBOLS,
     _import_is_external,
@@ -341,63 +343,101 @@ _LINKER_SYNTHESIZED_SYMBOLS: frozenset[str] = frozenset(
 )
 
 
-def _detect_duplicate_providers(new: BundleSnapshot) -> list[BundleFinding]:
-    """Audit-mode: flag a symbol exported as a *strong, default* definition
-    by 2+ members of one ``--artifact-set``.
+def _ambiguous_owners(snapshot: BundleSnapshot) -> dict[str, dict[str, str]]:
+    """Per symbol, the libraries whose definitions compete: ``identity -> library``.
 
-    ADR-056 D2 (PR H): a single-side sibling of :func:`_detect_provider_changed`
-    -- that needs an old side (removed-here/added-there) an audit doesn't
-    have. What an audit *can* see: two libraries both defining the same
-    symbol as their own strong (``STB_GLOBAL``), default-bound export means
-    an unversioned reference resolves to whichever the dynamic linker's
-    load-order rules pick first, not a declared contract. Only
-    ``is_default`` providers count (mirrors ``ProviderEntry.is_default``).
+    Only symbols with two or more competing owners are listed. A definition
+    competes when a consumer could bind to it or to the other one:
 
-    **Only strong providers count** (Codex review, fresh evidence): a
-    weak/``STB_GNU_UNIQUE`` copy is ordinary C++ vague linkage (an inline
-    function/template instantiation COMDAT every DSO that uses it emits
-    identically), deduplicated by the dynamic linker at load time -- not
-    two libraries disputing ownership.
+    * It is strong (``STB_GLOBAL``) and default. A weak or ``STB_GNU_UNIQUE``
+      copy is ordinary C++ vague linkage that every DSO is meant to carry.
+    * It is not linker-made (:data:`_LINKER_SYNTHESIZED_SYMBOLS`), a
+      ``std::`` name, or a libc entry point such as ``malloc``, which a
+      library replaces on purpose.
+    * Its version node does not already tell the two apart: a consumer linked
+      against ``foo@@A_1`` never binds to ``foo@@B_1``.
+    * Its library can be linked against: it has a ``DT_SONAME``, or a sibling
+      needs it. A module that is only ``dlopen``-ed has neither, and modules
+      of one host share their entry-point names by design.
 
-    Deliberately conservative on false positives: linker/runtime-
-    synthesized per-object symbols (:data:`_LINKER_SYNTHESIZED_SYMBOLS`)
-    and libstdc++-shaped names (:func:`~abicheck.bundle_detector_heuristics.
-    _looks_system_symbol`) are excluded -- either would fire on nearly
-    every real multi-library set for no ownership reason at all.
-
-    **Known, deliberately-deferred gap:** no L4 symbol reconciliation
-    (same gap as :func:`~abicheck.bundle.artifact_set_member_exports` (removed), see
-    ``docs/contribute/known-gaps.md``) -- two raw exports spelling one
-    declaration under different mangling variants could misread as two
-    single-provider symbols rather than one duplicate, or vice versa.
-    Closing it needs each member's own L4 mapping threaded into the bundle
-    layer, a materially larger change left for a follow-up.
+    Libraries with the same SONAME, apart from its version suffix, are one
+    owner: the loader maps one of them, whatever the files are called.
     """
+    needed = {n for edges in snapshot.resolution.intra_needed.values() for n in edges}
+    identity: dict[str, str] = {}
+    for name, meta in snapshot.metadata.items():
+        if meta.soname:
+            identity[name] = _canonical_library_key(Path(meta.soname))
+        elif name in needed:
+            identity[name] = name
+    out: dict[str, dict[str, str]] = {}
+    for symbol, providers in snapshot.resolution.provides.items():
+        if len(providers) < 2 or (
+            symbol in _LINKER_SYNTHESIZED_SYMBOLS
+            or symbol in DEFAULT_SYSTEM_SYMBOLS
+            or _looks_system_symbol(symbol)
+        ):
+            continue
+        by_version: dict[str, dict[str, str]] = {}
+        for p in sorted(providers, key=lambda p: p.library):
+            if (
+                p.is_default
+                and p.binding == SymbolBinding.GLOBAL
+                and p.library in identity
+            ):
+                by_version.setdefault(p.version, {}).setdefault(
+                    identity[p.library], p.library
+                )
+        # An unversioned definition satisfies any reference, so it competes
+        # with every version; without one, only equal versions compete.
+        groups = list(by_version.values())
+        if "" in by_version:
+            groups = [{k: v for g in groups for k, v in g.items()}]
+        owners = {k: v for g in groups if len(g) > 1 for k, v in g.items()}
+        if owners:
+            out[symbol] = owners
+    return out
+
+
+def _detect_duplicate_providers(
+    new: BundleSnapshot, old: BundleSnapshot | None = None
+) -> list[BundleFinding]:
+    """Flag a symbol that two or more libraries of *new* define competitively
+    (:func:`_ambiguous_owners`), so load order decides which one is used.
+
+    With *old* (a comparison), only an ambiguity this release adds is
+    reported: one that was absent, or that had fewer owners. Without it (the
+    ``compare --no-baseline DIR`` audit), every ambiguity is reported.
+    """
+    before = _ambiguous_owners(old) if old is not None else {}
     findings: list[BundleFinding] = []
-    for symbol, providers in sorted(new.resolution.provides.items()):
-        if symbol in _LINKER_SYNTHESIZED_SYMBOLS or _looks_system_symbol(symbol):
+    for symbol, owners in sorted(_ambiguous_owners(new).items()):
+        if len(owners) <= len(before.get(symbol, ())):
             continue
-        default_libs = sorted(
-            {
-                p.library
-                for p in providers
-                if p.is_default and p.binding == SymbolBinding.GLOBAL
-            }
-        )
-        if len(default_libs) < 2:
-            continue
+        libs = sorted(owners.values())
+        old_value = None
+        history = ""
+        if old is not None:
+            had = sorted({p.library for p in old.resolution.providers_for(symbol)})
+            old_value = ", ".join(had) or None
+            history = (
+                f" In the old release it was exported by {old_value}."
+                if had
+                else " No library exported it in the old release."
+            )
         findings.append(
             BundleFinding(
                 kind=ChangeKind.BUNDLE_DUPLICATE_PROVIDER,
                 symbol=symbol,
                 description=(
-                    f"{symbol} is exported as a strong (non-weak) default "
-                    f"definition by {len(default_libs)} libraries in this "
-                    f"artifact set ({', '.join(default_libs)}); which one a "
-                    "consumer resolves against depends on load order / "
-                    "symbol interposition, not a declared contract."
+                    f"{symbol} is exported as a strong default definition by "
+                    f"{len(libs)} libraries of this release "
+                    f"({', '.join(libs)}). Which one a consumer uses depends "
+                    f"on load order.{history}"
                 ),
-                affected_libraries=default_libs,
+                old_value=old_value,
+                new_value=", ".join(libs),
+                affected_libraries=libs,
             ),
         )
     return findings
@@ -407,19 +447,12 @@ def _detect_manifest_ownership(
     new: BundleSnapshot,
     manifest: InstantiationManifest,
 ) -> list[BundleFinding]:
-    """Audit-mode (no old side) sibling of ``compare --manifest``'s
-    ownership check (:func:`~abicheck.bundle_detector_heuristics.
-    _detect_manifest_drift`).
+    """Manifest promises *new* alone does not keep (``compare --no-baseline
+    DIR --instantiation-manifest``).
 
-    ADR-056 D2 (PR H): no old side, so no "newly promised" half (that pass
-    is inherently a diff) -- only whether the promise holds *right now*.
-    Delegates to :func:`~abicheck.bundle_detector_heuristics.
-    _manifest_ownership_findings`, the identical "missing"/"wrong provider"
-    logic ``compare --manifest`` uses, so the two entry points can't
-    diverge on what "wrong provider" means. Emits
-    ``BUNDLE_MANIFEST_ENTRY_UNSATISFIED`` -- distinct from
-    ``BUNDLE_MANIFEST_INSTANTIATION_REMOVED``, which implies a
-    diff-confirmed regression this audit cannot claim.
+    The same matching as the two-sided :func:`~abicheck.bundle_detector_heuristics.
+    _detect_manifest_drift`. With no old side nothing can have been removed,
+    so the kind is ``BUNDLE_MANIFEST_ENTRY_UNSATISFIED``.
     """
     from .bundle_detector_heuristics import _manifest_ownership_findings
 
@@ -427,7 +460,7 @@ def _detect_manifest_ownership(
         new,
         manifest,
         kind=ChangeKind.BUNDLE_MANIFEST_ENTRY_UNSATISFIED,
-        scope_desc="this artifact set",
+        scope_desc="this release",
     )
 
 

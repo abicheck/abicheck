@@ -162,8 +162,13 @@ class TestEmbeddedInstantiationManifest:
         the new side no longer exports -- `compare` must report the drift
         even though no `--manifest` was ever passed."""
         from abicheck.bundle_manifest import InstantiationManifest, ManifestEntry
+        from abicheck.elf_metadata import ElfMetadata, ElfSymbol
 
         old_libs, _ = _old_new_libraries()
+        # The old release kept the promise: its export table shows it.
+        old_libs["liba.so"].elf = ElfMetadata(
+            soname="liba.so", symbols=[ElfSymbol(name="_Z3foov")]
+        )
         manifest = InstantiationManifest(entries=(ManifestEntry(symbol="_Z3foov"),))
         facts = _with_filenames(
             capture_bundle_facts(
@@ -580,7 +585,7 @@ class TestEmbeddedManifestForEmptyVariant:
         matching = [
             f
             for f in bundle_findings
-            if f.get("kind") == "bundle_manifest_instantiation_removed"
+            if f.get("kind") == "bundle_manifest_entry_unsatisfied"
             and f.get("symbol") == "core_mul"
         ]
         assert matching, (
@@ -725,7 +730,7 @@ class TestBothSidesEmptyVariantsStillEnforceManifests:
         matching = [
             f
             for f in bundle_findings
-            if f.get("kind") == "bundle_manifest_instantiation_removed"
+            if f.get("kind") == "bundle_manifest_entry_unsatisfied"
             and f.get("symbol") == "core_mul"
         ]
         assert matching, (

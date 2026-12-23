@@ -864,7 +864,7 @@ Every JSON report carries a top-level `report_schema_version` field
 > N-library `audit_set` envelope ([`audit_set_report.schema.json`](../reference/schemas/v1/audit_set_report.schema.json)),
 > whose `members[].report` each carry the single-build audit document
 > verbatim and whose root `findings` are every member's findings tagged with
-> `member`. The audit document
+> `member`; `set_findings` holds what the members show together. The audit document
 > deliberately carries *only* its own marker and never
 > `report_schema_version`: the compare report's schema tells consumers to
 > accept any matching MAJOR, so stamping an audit there would be a

@@ -122,14 +122,15 @@ BUILD_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "bundle_duplicate_provider",
         _R,
-        impact="The same default-visibility symbol name is exported by 2+ "
-        "libraries in one --artifact-set audit. Which library a "
-        "consumer resolves against depends on load order / symbol "
-        "interposition, not a declared contract -- an ODR-style "
-        "ownership ambiguity within one release.",
+        impact="Several libraries of the release each define the same strong, "
+        "default-version symbol. A process that loads more than one of them "
+        "uses the definition of whichever loads first, for every caller. If the "
+        "definitions differ, the others call the wrong code or share the wrong "
+        "data.",
         entity=_ENT.BUILD,
         contract_subject=_CS.DEPENDENCY_EDGE,
         operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_SCOPE,),
     ),
     _E(
         "bundle_intra_dep_removed",
@@ -248,10 +249,11 @@ BUILD_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "bundle_manifest_entry_unsatisfied",
         _R,
-        impact="The manifest promises a symbol that no library in this set exports, or that a different library than the named one exports. Consumers relying on the manifest may not find it where they expect.",
+        impact="The instantiation manifest promises a symbol that no library of the release exports, or that a different library than the named one exports. The previous release did not keep the promise either, or there is none to compare with, so nothing was removed. Consumers relying on the manifest may not find the symbol where they expect.",
         entity=_ENT.BUILD,
         contract_subject=_CS.BUILD_FACT,
         operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_SCOPE,),
     ),
     _E(
         "bundle_manifest_instantiation_added",
@@ -268,9 +270,9 @@ BUILD_ENTRIES: list[ChangeKindMeta] = [
         "bundle_manifest_instantiation_removed",
         _B,
         impact="A symbol listed in the supplied --instantiation-manifest as a "
-        "public ABI promise is not exported by any library in the new "
-        "bundle. Consumers of the previously-promised template "
-        "instantiation will fail to link or load.",
+        "public ABI promise was exported by the old release and is not in the "
+        "new one, or is no longer in the library the manifest names. Consumers "
+        "of the promised symbol will fail to link or load.",
         entity=_ENT.BUILD,
         contract_subject=_CS.BUILD_FACT,
         operation=_OP.REMOVED,

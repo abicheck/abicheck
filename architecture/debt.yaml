@@ -696,7 +696,7 @@
     },
     {
       "path": "abicheck/pr_comment.py",
-      "baseline_lines": 1434,
+      "baseline_lines": 1433,
       "target": "report",
       "rule": "no_growth",
       "disposition": "migrate",

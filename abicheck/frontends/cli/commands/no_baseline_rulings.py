@@ -276,10 +276,6 @@ _UNSUPPORTED_OPTIONS: dict[str, tuple[str, str]] = {
         "--pack",
         "pack application is not wired to this path yet",
     ),
-    "manifest_path": (
-        "--instantiation-manifest",
-        "template-instantiation evidence is not wired to this path yet",
-    ),
     "follow_deps": (
         "--follow-deps",
         "the DT_NEEDED dependency walk is not wired to this path yet",
@@ -339,6 +335,11 @@ _UNSUPPORTED_OPTIONS: dict[str, tuple[str, str]] = {
 #: ``compare_no_baseline_set.py`` otherwise.
 _SET_ONLY_OPTIONS: dict[str, tuple[str, str]] = {
     "abi3": ("--abi3-floor", "a one-sided stable-ABI audit requires a wheel"),
+    "manifest_path": (
+        "--instantiation-manifest",
+        "the manifest states what a release of several libraries exports; it "
+        "applies to a directory/package operand",
+    ),
     "select": (
         "--select",
         "member selection applies to a directory/package operand, and a "

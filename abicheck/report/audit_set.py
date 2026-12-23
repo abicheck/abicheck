@@ -45,14 +45,19 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from ..policy.audit_gate_exit import audit_gate_exit_contribution
+from ..policy.evaluate import effective_kind_sets
 from ..policy.outcome import OperationalStatus, PolicyGateDecision, RunOutcome
 from ..policy.scope_completeness import (
     failed_member_exit_contribution,
     resolve_scope_decision,
 )
 from .comparison_scope import build_comparison_scope_section, comparison_scope_notice
+from .finding import build_report_findings
+from .gating_budget import cap_non_gating, more_non_gating_line
 from .markdown_text import md_text
 from .no_baseline import (
+    _finding_json,
     compute_no_baseline_document,
     no_baseline_report_document,
     render_no_baseline_markdown,
@@ -66,6 +71,7 @@ from .no_baseline_document import (
 
 if TYPE_CHECKING:
     from ..workflows.no_baseline_set import NoBaselineSetResult
+    from .finding import ReportFinding
 
 __all__ = [
     "AUDIT_SET_REPORT_SCHEMA_VERSION",
@@ -192,6 +198,8 @@ class NoBaselineSetDocument:
     policy: str
     disposition_audit: Mapping[str, Any]
     warnings: tuple[str, ...] = ()
+    #: What the members show together (``workflows.no_baseline_set_bundle``).
+    set_findings: tuple[ReportFinding, ...] = ()
 
     @property
     def audited(self) -> tuple[AuditSetMember, ...]:
@@ -226,6 +234,20 @@ def _operational(
     if evidence_contract:
         return OperationalStatus.EVIDENCE_CONTRACT_ERROR
     return OperationalStatus.NONE
+
+
+def _set_findings(result: NoBaselineSetResult) -> tuple[ReportFinding, ...]:
+    """The findings between members, under the policy the members ran with."""
+    if result.bundle is None or not result.bundle.findings:
+        return ()
+    first = result.completed[0].result
+    assert first is not None  # `completed` implies a result
+    return build_report_findings(
+        result.bundle.findings,
+        policy=first.diff.policy,
+        kind_sets=effective_kind_sets(first.diff),
+        policy_file=first.diff.policy_file,
+    )
 
 
 def compute_no_baseline_set_document(
@@ -277,6 +299,11 @@ def compute_no_baseline_set_document(
         key: max((d.exit_axes.get(key, 0) for d in audited_docs), default=0)
         for key in MEMBER_EXIT_AXES
     }
+    set_findings = _set_findings(result)
+    exit_axes["audit_gate"] = max(
+        exit_axes["audit_gate"],
+        audit_gate_exit_contribution(set_findings, enabled=audit_gate_enabled),
+    )
     # ADR-065 D8: a FAILED member is an operational error, folded with max
     # beside the run's own operational failure (no separate axis key).
     exit_axes["operational_error"] = max(
@@ -316,7 +343,9 @@ def compute_no_baseline_set_document(
         run_outcome=run_outcome,
         policy=policy,
         disposition_audit=fold_disposition_audits(dispositions).to_dict(),
-        warnings=result.plan.warnings,
+        warnings=result.plan.warnings
+        + (result.bundle.notes if result.bundle is not None else ()),
+        set_findings=set_findings,
     )
 
 
@@ -356,6 +385,13 @@ def no_baseline_set_json(doc: NoBaselineSetDocument) -> dict[str, Any]:
         "changes": [],
         "members": [_member_json(m) for m in doc.members],
         "findings": doc.findings_rows("findings"),
+        "set_findings": [
+            {
+                "libraries": list(f.change.affected_symbols or ()),
+                **_finding_json(f),
+            }
+            for f in doc.set_findings
+        ],
         "suppressed_findings": suppressed,
         "suppressed_count": len(suppressed),
         "comparison_scope": dict(doc.comparison_scope),
@@ -424,6 +460,24 @@ def render_no_baseline_set_markdown(doc: NoBaselineSetDocument) -> str:
     notice = comparison_scope_notice(doc.comparison_scope)
     if notice:
         lines += ["", f"> {notice}"]
+    if doc.set_findings:
+        shown, cut = cap_non_gating(
+            doc.set_findings,
+            frozenset(
+                id(f)
+                for f in doc.set_findings
+                if not audit_gate_exit_contribution((f,), enabled=True)
+            ),
+        )
+        lines += ["", "## Across the libraries", ""]
+        lines += [
+            f"- **{f.change.kind.value}** (`{f.verdict.value}`) "
+            f"{md_text(f.change.symbol, code=True)}: {md_text(f.change.description)}"
+            for f in shown
+        ]
+        disclosure = more_non_gating_line(cut, json_field="set_findings")
+        if disclosure is not None:
+            lines += ["", disclosure]
     for m in doc.members:
         if m.document is None:
             continue
@@ -442,6 +496,7 @@ def render_no_baseline_set_markdown(doc: NoBaselineSetDocument) -> str:
 def render_no_baseline_set_oneline(doc: NoBaselineSetDocument) -> str:
     """The one-sentence ``-o oneline=...`` projection of *doc*."""
     findings = sum(len(m.document.findings) for m in doc.audited if m.document)
+    findings += len(doc.set_findings)
     suppressed = sum(len(m.document.suppressed) for m in doc.audited if m.document)
     not_audited = (
         len(doc.members)

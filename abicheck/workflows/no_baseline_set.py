@@ -70,6 +70,7 @@ from .no_baseline_compare import (
 
 if TYPE_CHECKING:
     from ..model.release_selection import ReleaseSelection
+    from .no_baseline_set_bundle import SetBundleAudit
     from .release_inputs import ReleaseSide
 
 __all__ = [
@@ -342,6 +343,8 @@ class NoBaselineSetResult:
     plan: NoBaselineSetPlan
     audits: tuple[MemberAudit, ...]
     record: ScopeAcquisitionRecord
+    #: What the members show together; ``None`` when that was not checked.
+    bundle: SetBundleAudit | None = None
 
     @property
     def completed(self) -> tuple[MemberAudit, ...]:

@@ -733,10 +733,9 @@ def _from_no_baseline(
     under the default ``pr-comment-on: changes``, was never posted at all
     (Codex review, PR #1210).
     """
-    findings_raw = report.get("findings")
     changes_shaped: list[dict[str, object]] = []
-    if isinstance(findings_raw, list):
-        for f in findings_raw:
+    for findings_raw in (report.get("findings"), report.get("set_findings")):
+        for f in findings_raw if isinstance(findings_raw, list) else ():
             if not isinstance(f, dict):
                 continue
             item = dict(f)

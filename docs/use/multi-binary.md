@@ -49,6 +49,22 @@ This page covers:
 | Removed library was depended on by a surviving sibling | libcore removed (worst-of) | + `bundle_library_removed` with consumer attribution |
 | Symbol's `gnu.version_d` tag drifts (`GLIBCXX_3.4.20` → `GLIBCXX_3.4.30`) | unchanged | + `bundle_intra_dep_resolved_to_different_version` |
 | Manifest promises `train_double_sparse`; new bundle doesn't export it | per-library `func_removed` (can't tell promised from incidental) | + `bundle_manifest_instantiation_removed` |
+| `libutil.so` starts to define `core_init`, which `libcore.so` already defines | libutil: COMPATIBLE (`func_added`) | + `bundle_duplicate_provider` (COMPATIBLE_WITH_RISK) |
+
+`bundle_duplicate_provider` means that a program loading both libraries uses
+whichever `core_init` loads first, in both of them. A comparison reports only a
+duplicate the new release adds. These are not duplicates:
+
+- weak, inline and template copies, and hidden or static functions;
+- definitions that carry different version nodes;
+- two files with the same SONAME, apart from its version suffix;
+- a library that has no SONAME and that no sibling needs, such as a plugin
+  opened with `dlopen`;
+- a replacement for `malloc` or another C library function.
+
+Between two directories, a library that only the new one has is not checked
+against its siblings, because a directory does not prove the old release lacked
+it. Packages do prove it.
 
 Per-library findings are unchanged — the bundle layer only **adds**
 cross-library findings; it never hides them. The aggregate `verdict`
@@ -219,8 +235,9 @@ gated on `new.resolution.consumers_of(...)`/a sibling's own symbols, as
 described above), and `bundle_intra_dep_resolved_to_different_version`
 (gated on `new.resolution.consumers_of(symbol)` returning at least one other
 library — an exported version bump nobody in the bundle actually imports
-produces no finding). Two kinds have no such gate even inside
-`compare_bundle()`: `bundle_library_added` fires for any new library
+produces no finding). Three kinds have no such gate even inside
+`compare_bundle()`: `bundle_duplicate_provider` fires for a symbol that a
+program outside the bundle could bind to twice, `bundle_library_added` fires for any new library
 unconditionally, and `bundle_provider_changed` fires whenever a symbol
 migrates from one sibling to another, whether or not any third sibling
 consumes it. Manifest/SONAME-cohort findings
@@ -420,9 +437,34 @@ raises a `ValueError`.
 
 | Manifest entry status in new bundle | ChangeKind | Default verdict |
 |---|---|---|
-| No matching symbol | `bundle_manifest_instantiation_removed` | BREAKING |
-| Matched but at wrong provider (when `optional_provider: false`) | `bundle_manifest_instantiation_removed` | BREAKING |
+| No matching symbol, and the old bundle had one | `bundle_manifest_instantiation_removed` | BREAKING |
+| Matched but at the wrong provider (when `optional_provider: false`), and the old bundle had the right one | `bundle_manifest_instantiation_removed` | BREAKING |
+| Not satisfied, and the old bundle did not satisfy it either | `bundle_manifest_entry_unsatisfied` | COMPATIBLE_WITH_RISK |
 | Matched in new bundle but not in old bundle | `bundle_manifest_instantiation_added` | COMPATIBLE (addition) |
+
+To fail the run on a promise that was never kept, raise the kind in a
+[policy file](policies.md):
+
+```yaml
+overrides:
+  bundle_manifest_entry_unsatisfied: break
+```
+
+#### Checking one release against its manifest
+
+`compare --no-baseline` takes the manifest too, for a directory or a package.
+It needs no old release:
+
+```bash
+abicheck compare --no-baseline release-2.0/lib/ --instantiation-manifest manifest.yaml
+```
+
+Every promise the release does not keep is a
+`bundle_manifest_entry_unsatisfied`, and every symbol that several of its
+libraries define is a `bundle_duplicate_provider`, whether or not it is new.
+Both are listed under *Across the libraries*, or `set_findings` in JSON. They do
+not change the exit code unless a policy raises them and `--severity-preset`
+turns the audit gate on.
 
 A malformed manifest aborts the run with a `ClickException`. A failing
 `--instantiation-manifest` is treated as a user error, not an environmental quirk —

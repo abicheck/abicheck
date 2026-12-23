@@ -106,7 +106,7 @@ A library present in the old bundle is absent in the new bundle and at least one
 
 ### bundle_manifest_instantiation_removed
 
-A symbol listed in the supplied --instantiation-manifest as a public ABI promise is not exported by any library in the new bundle. Consumers of the previously-promised template instantiation will fail to link or load.
+A symbol listed in the supplied --instantiation-manifest as a public ABI promise was exported by the old release and is not in the new one, or is no longer in the library the manifest names. Consumers of the promised symbol will fail to link or load.
 
 - **Maintainer:** Export the promised instantiation again, or remove it from the manifest in a major version.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
@@ -1829,7 +1829,7 @@ A changed ABI-relevant build option feeds a compile unit that produces an export
 
 ### bundle_duplicate_provider
 
-The same default-visibility symbol name is exported by 2+ libraries in one --artifact-set audit. Which library a consumer resolves against depends on load order / symbol interposition, not a declared contract -- an ODR-style ownership ambiguity within one release.
+Several libraries of the release each define the same strong, default-version symbol. A process that loads more than one of them uses the definition of whichever loads first, for every caller. If the definitions differ, the others call the wrong code or share the wrong data.
 
 - **Maintainer:** Export the symbol from exactly one library of the bundle.
 - **Consumer:** Consumers should check their target systems.
@@ -1853,7 +1853,7 @@ A sibling library's undefined import resolves by name to a provider's export -- 
 
 ### bundle_manifest_entry_unsatisfied
 
-The manifest promises a symbol that no library in this set exports, or that a different library than the named one exports. Consumers relying on the manifest may not find it where they expect.
+The instantiation manifest promises a symbol that no library of the release exports, or that a different library than the named one exports. The previous release did not keep the promise either, or there is none to compare with, so nothing was removed. Consumers relying on the manifest may not find the symbol where they expect.
 
 - **Maintainer:** Export the promised symbol from the library the manifest names, or correct the manifest.
 - **Consumer:** Consumers should check their target systems.

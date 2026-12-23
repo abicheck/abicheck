@@ -1863,7 +1863,6 @@
   "abicheck/bundle_detector_heuristics.py::_path_looks_like_elf",
   "abicheck/bundle_detector_heuristics.py::_soname_skew_findings",
   "abicheck/bundle_detector_heuristics.py::_strip_namespace_prefix",
-  "abicheck/bundle_detectors.py::_detect_duplicate_providers",
   "abicheck/bundle_detectors.py::_detect_intra_dep_removed",
   "abicheck/bundle_detectors.py::_detect_intra_dep_removed.<locals>._old_reachable",
   "abicheck/bundle_detectors.py::_detect_intra_dep_signature_changed",

@@ -380,6 +380,9 @@ def _match_entry(
     return out
 
 
+_UNSATISFIED = ChangeKind.BUNDLE_MANIFEST_ENTRY_UNSATISFIED
+
+
 def _manifest_ownership_findings(
     snapshot: BundleSnapshot,
     manifest: InstantiationManifest,
@@ -394,10 +397,10 @@ def _manifest_ownership_findings(
     :func:`_detect_manifest_drift` (``compare --manifest``, two-sided: this
     is its "missing in new"/"wrong provider" pass) and
     :func:`abicheck.bundle_detectors._detect_manifest_ownership`
-    (``scan --artifact-set --manifest``, audit-mode: no old side, so this
+    (``compare --no-baseline DIR``: no old side, so this
     *is* the whole check). *kind* and *scope_desc* let each caller emit its
     own :class:`~abicheck.checker_policy.ChangeKind` and wording
-    (``"the new bundle"`` vs. ``"this artifact set"``) over the identical
+    (``"the new bundle"`` vs. ``"this release"``) over the identical
     matching logic, so the two callers cannot silently diverge on what
     "wrong provider" means.
 
@@ -463,6 +466,7 @@ def _manifest_ownership_findings(
                             ),
                             provider_library=entry.library,
                             new_value=got,
+                            affected_libraries=sorted(p.library for p in providers),
                         ),
                     )
     return findings
@@ -479,8 +483,11 @@ def _detect_manifest_drift(
     manifest entry — manifest enforcement scales O(symbols + Σtargets)
     rather than O(symbols × Σtargets). The "missing in new"/"wrong
     provider" half is :func:`_manifest_ownership_findings`; this function
-    adds the two-sided "newly promised" pass that only makes sense with an
-    old side to diff against.
+    adds what only an old side can tell: which targets are newly promised,
+    and whether an unkept promise is a removal. A promise the old bundle did
+    not keep either is ``BUNDLE_MANIFEST_ENTRY_UNSATISFIED`` -- unless the old
+    bundle exported the symbol from the wrong library and the new one does not
+    export it at all, which is a removal.
     """
     # Build the per-snapshot demangle indexes once; both the
     # "missing in new" and "newly promised" passes reuse them.
@@ -494,6 +501,23 @@ def _detect_manifest_drift(
         scope_desc="the new bundle",
         index=new_index,
     )
+    # (library, target) -> the wrong provider in the old bundle, None if absent
+    unkept_before = {
+        (f.provider_library, f.symbol): f.new_value
+        for f in _manifest_ownership_findings(
+            old, manifest, kind=_UNSATISFIED, scope_desc="", index=old_index
+        )
+    }
+    for finding in findings:
+        key = (finding.provider_library, finding.symbol)
+        if key not in unkept_before:
+            continue
+        if unkept_before[key] is not None and finding.new_value is None:
+            continue
+        finding.kind = _UNSATISFIED
+        finding.description += (
+            " The export tables of the old bundle do not satisfy it either."
+        )
 
     # Newly-promised targets — matched in new bundle but not in old.
     for entry in manifest.entries:

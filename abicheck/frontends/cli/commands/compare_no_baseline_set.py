@@ -30,6 +30,7 @@ report out.
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -48,6 +49,10 @@ from ....workflows.no_baseline_set import (
     resolve_wheel_abi3_floor,
     run_no_baseline_set,
 )
+from ....workflows.no_baseline_set_bundle import (
+    audit_set_bundle,
+    resolve_set_manifest,
+)
 from ..runtime import _safe_write_output, _write_or_echo
 from .no_baseline_invocation import (
     ResolvedNoBaselineInvocation,
@@ -59,6 +64,7 @@ from .no_baseline_invocation import (
 from .no_baseline_rulings import _set_variant_from_context
 
 if TYPE_CHECKING:
+    from ....bundle_manifest import InstantiationManifest
     from ....model.release_selection import ReleaseSelection
 
 __all__ = ["run_no_baseline_set_cmd"]
@@ -131,6 +137,21 @@ def _resolve_plan(
         raise click.ClickException(str(exc)) from exc
 
 
+def _manifest(
+    plan: NoBaselineSetPlan | None, path: Path | None, variant: str | None
+) -> InstantiationManifest | None:
+    """The manifest to enforce, loaded before any member is audited: an
+    unreadable one exits 1, as it does for a two-sided comparison."""
+    from ....errors import ReleaseOperandContentError, ReleaseOperandUsageError
+
+    try:
+        return resolve_set_manifest(plan, path, variant=variant)
+    except ReleaseOperandUsageError as exc:
+        raise click.UsageError(str(exc)) from exc
+    except ReleaseOperandContentError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
 def _emit(result: NoBaselineSetResult, inv: ResolvedNoBaselineInvocation) -> int:
     """Render every requested format from the one result; return the exit."""
 
@@ -183,8 +204,10 @@ def run_no_baseline_set_cmd(
         except ReleaseOperandUsageError as exc:
             raise click.UsageError(str(exc)) from exc
         # Validation only, exactly as the scalar preview does: a malformed
-        # `--suppress` is exit 64 on the real run, so the preview says so too.
+        # `--suppress` is exit 64 on the real run, so the preview says so too;
+        # an unreadable instantiation manifest is exit 1 on both.
         load_policy_documents(inv, kwargs)
+        _manifest(None, kwargs.get("manifest_path"), variant)
         emit_dry_run(
             build_no_baseline_set_dry_run_result(
                 candidate=candidate,
@@ -211,6 +234,7 @@ def run_no_baseline_set_cmd(
             click.echo(warning, err=True)
         from ....errors import ValidationError
 
+        manifest = _manifest(plan, kwargs.get("manifest_path"), variant)
         try:
             result = run_no_baseline_set(
                 plan, inputs, notify=lambda msg: click.echo(msg, err=True)
@@ -220,6 +244,7 @@ def run_no_baseline_set_cmd(
             # scalar audit does (exit 64), rather than recording the same
             # usage error against every member.
             raise click.UsageError(str(exc)) from exc
+        result = replace(result, bundle=audit_set_bundle(result, manifest))
         exit_code = _emit(result, inv)
     finally:
         cleanup_no_baseline_set_plan(plan)
