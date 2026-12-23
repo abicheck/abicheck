@@ -36,7 +36,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..deadline import DeadlineExceeded, run_bounded
+from ..deadline import PROBE_HANG_TIMEOUT_S, DeadlineExceeded, run_bounded
 from .adapters.cmake_file_api import CMakeFileApiAdapter
 from .build_evidence import BuildEvidence, CompileUnit, Target, TargetKind
 from .model import ExtractorRecord
@@ -59,7 +59,6 @@ _QUERY_REL = Path(".cmake/api/v1/query/codemodel-v2")
 _MISSING_DEP_RE = re.compile(r"^Missing dep: (?P<edge>.+)$", re.MULTILINE)
 #: ``ninja -t missingdeps`` exits with this when it found one.
 _MISSING_DEPS_FOUND = 3
-_NINJA_TIMEOUT_S = 60.0
 
 
 def request_file_api(build_dir: Path) -> None:
@@ -234,7 +233,7 @@ def _fold_missing_dependencies(
             [ninja, "-C", str(build_dir), "-t", "missingdeps"],
             capture_output=True,
             text=True,
-            timeout=_NINJA_TIMEOUT_S,
+            timeout=PROBE_HANG_TIMEOUT_S,
         )
     except (DeadlineExceeded, OSError, subprocess.SubprocessError) as exc:
         extractors.append(

@@ -295,9 +295,12 @@ class SourceEntity:
         if old_target == new_target:
             return None
         old_value, new_value = self.value or old_target, other.value or new_target
-        if closure_location_free_identity(old_value) == closure_location_free_identity(
-            new_value
-        ) and not (left and right):
+        if (
+            not (left and right)
+            and old_value != new_value
+            and closure_location_free_identity(old_value)
+            == closure_location_free_identity(new_value)
+        ):
             return None
         return (
             (old_value, new_value)
