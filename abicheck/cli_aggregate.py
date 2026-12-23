@@ -85,8 +85,9 @@ from .workflows.aggregate.expected_input import (
     "discovered_only",
     is_flag=True,
     default=False,
-    help="Explicitly aggregate whatever reports are present, with NO coverage "
-    "gate. Required to run without --manifest — because with no declared "
+    help="Explicitly aggregate whatever reports are present, with NO "
+    "missing-target gate; a directory with no usable report still exits 1. "
+    "Required to run without --manifest — because with no declared "
     "target set the gate cannot tell a missing required target from an "
     "intentionally absent one. Deliberately a flag of its own rather than "
     "something inferred from an absent or empty manifest: it states that the "

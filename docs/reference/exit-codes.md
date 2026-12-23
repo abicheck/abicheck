@@ -915,7 +915,8 @@ gap exits `4`; a run whose *only* problem is a missing required target exits
   feed the same file to both the matrix and this gate so they never drift.
 - `--discovered-only` — explicitly aggregate whatever reports are present with
   **no required-target coverage gate** (a missing target is simply not
-  counted, never a coverage failure — the `contract_coverage` axis is
+  counted, never a coverage failure; a run that analyzes no report at all
+  still exits `1` with coverage `empty` — the `contract_coverage` axis is
   unaffected and still applies to whatever *is* present). Required to run
   without `--manifest`: with no declared target set the gate cannot
   tell a missing required target from an intentionally absent one, so a bare

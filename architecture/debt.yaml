@@ -784,7 +784,7 @@
     },
     {
       "path": "abicheck/workflows/aggregate/fold.py",
-      "baseline_lines": 831,
+      "baseline_lines": 803,
       "target": "workflows",
       "rule": "no_growth",
       "disposition": "migrate",

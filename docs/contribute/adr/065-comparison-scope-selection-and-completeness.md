@@ -304,6 +304,10 @@ completeness policy says. A permissive completeness setting can downgrade
 `new_target`/dry-run baseline-unavailable paths, and any future selected
 comparison alike.
 
+`abicheck aggregate --discovered-only` follows this rule (2026-12): the flag
+waives the missing-target gate, and a run that analyzed no report exits `1`
+with coverage `empty`. It used to report "complete" coverage and exit `0`.
+
 **Clarification (2026-09):** "no comparison completed" is scoped to the
 *requested operation*, not to "zero binary-pair diffs ran" specifically — a
 documentation review found the acceptance-test wording below ("a run with

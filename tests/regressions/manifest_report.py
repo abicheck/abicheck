@@ -368,6 +368,8 @@ REPORT_BUG_CLASSES: tuple[BugClass, ...] = (
         # the two being indistinguishable.
         fixed_by=(1016, 1210, 1246, 1325),
         seed_tests=(
+            # `aggregate --discovered-only` over a set with no usable report.
+            "tests/test_aggregate_nothing_analyzed.py",
             "tests/test_action_report_query.py",
             "tests/test_action_unreadable_report_verdict.py",
             # ADR-073. Two more members of the same class, both found by
