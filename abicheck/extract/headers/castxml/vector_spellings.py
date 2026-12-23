@@ -276,25 +276,31 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
     keyed: list[tuple[str, str]] = []
     unary: dict[str, set[str]] = {}
 
-    def walk(node: Any, scope: list[str], function: str | None) -> None:
+    def walk(
+        node: Any, scope: list[str], function: str | None, qualified: bool = True
+    ) -> None:
         if isinstance(node, list):
             for child in node:
-                walk(child, scope, function)
+                walk(child, scope, function, qualified)
             return
         if not isinstance(node, dict):
             return
         kind = node.get("kind")
         name = node.get("name") or ""
         inner = ast_inner(node)
-        if kind == "ClassTemplateDecl" and name and function is None:
+        if kind == "ClassTemplateDecl" and name and function is None and qualified:
             primary = _clang_qualified(scope, name)
             for alias, line in dependent_cv_aliases(node):
                 keyed.append((dependent_cv_key(primary, alias, line), "remove_cv"))
         if kind in {"TypeAliasDecl", "TypedefDecl"} and name:
-            if function is None and (target := _unary_transform_target(inner)):
+            if (
+                qualified
+                and function is None
+                and (target := _unary_transform_target(inner))
+            ):
                 key = _unary_key(_clang_qualified(scope, name))
                 unary.setdefault(key, set()).add(target)
-            if target := pack_index_alias_target(node):
+            if qualified and (target := pack_index_alias_target(node)):
                 keyed.append((f"pack:typedef:{_clang_qualified(scope, name)}", target))
             elif kind == "TypedefDecl":
                 spelling = _typeof_node_spelling(node) or _declared_spelling(
@@ -331,21 +337,23 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
                     if pointee := _variable_array_pointee(qual_type):
                         keyed.append((f"vla:param:{fn_key}#{index}", pointee))
                     index += 1
-            walk(inner, scope, fn_key)
+            walk(inner, scope, fn_key, qualified)
             return
         if kind in ("NamespaceDecl", "RecordDecl", "CXXRecordDecl") and name:
             if node.get("isImplicit"):
                 return
-            walk(inner, [*scope, name], None)
+            walk(inner, [*scope, name], None, qualified)
             return
         if kind in {
             "ClassTemplateSpecializationDecl",
             "ClassTemplatePartialSpecializationDecl",
         }:
             if spelling := _specialization_spelling(node, name, None):
-                walk(inner, [*scope, spelling], function)
+                walk(inner, [*scope, spelling], function, qualified)
+            else:
+                walk(inner, scope, function, False)
             return
-        walk(inner, scope, function)
+        walk(inner, scope, function, qualified)
 
     walk(ast_inner(clang_root), [], None)
     return dict(keyed) | {

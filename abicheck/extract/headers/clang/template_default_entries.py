@@ -38,7 +38,10 @@ from .concept_constraints import (
     _without_auto_constraints,
 )
 from .context import is_builtin_file, node_file
-from .specialization_arguments import _specialization_spelling
+from .specialization_arguments import (
+    _specialization_spelling,
+    positional_specialization_name,
+)
 from .template_default_spelling import _template_param_default_spellings
 from .template_param_indexes import _source_span_reader
 
@@ -211,7 +214,7 @@ class _Collector:
                 mode = _UNKEYED
             child_scope = (
                 *scope,
-                spelling
+                positional_specialization_name(node, spelling)
                 if spelling and mode != _UNKEYED
                 else f"{name}<specialization>",
             )

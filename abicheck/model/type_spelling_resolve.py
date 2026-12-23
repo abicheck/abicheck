@@ -128,6 +128,9 @@ class TypeResolver:
         stems = [_stem(c) for c in parts]
         for i in range(1, len(stems) + 1):
             self._known.add("::".join(stems[:i]))
+            self._known.add(
+                normalize_spelling("::".join([*parts[: i - 1], stems[i - 1]]))
+            )
 
     def _lookup_chain(self, chain: str, scope: list[str]) -> str | None:
         chain = re.sub(r"\s+", "", chain)
@@ -151,9 +154,7 @@ class TypeResolver:
 
     def qualify_in_scope(self, spelling: str, scope: str) -> str:
         """Expand names using lexical lookup, without unique-leaf fallbacks."""
-        return self._qualify(
-            spelling, [_stem(part) for part in split_components(scope)]
-        )
+        return self._qualify(spelling, split_components(normalize_spelling(scope)))
 
     def resolve(
         self,

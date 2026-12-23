@@ -69,7 +69,9 @@ def decode_dwarf_member_abi(member: dict[str, Any]) -> AbiFundamental | None:
         return None
 
 
-def drop_uncaptured_dwarf_layout_facts(d: dict[str, Any]) -> None:
+def drop_uncaptured_dwarf_layout_facts(
+    d: dict[str, Any], *, flat: bool = False
+) -> None:
     """In place: omit uncaptured optional member evidence."""
     dwarf = d.get("dwarf")
     if not isinstance(dwarf, dict):
@@ -80,8 +82,9 @@ def drop_uncaptured_dwarf_layout_facts(d: dict[str, Any]) -> None:
             member.pop("legacy_unit_bytes", None)
             if member.get(_TYPE_ABI_KEY) is None:
                 member.pop(_TYPE_ABI_KEY, None)
-            # Persisted in the optional DWARF member type names extension.
-            member.pop("qualified_type_name", None)
+            # Sectioned output carries this via the optional extension.
+            if not flat or member.get("qualified_type_name") is None:
+                member.pop("qualified_type_name", None)
 
 
 def _dwarf_layout_variants(snap: Any) -> dict[tuple[str, int], Any]:

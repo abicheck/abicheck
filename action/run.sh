@@ -5705,6 +5705,8 @@ if [[ "${INPUT_ADD_JOB_SUMMARY:-true}" == "true" && "$MODE" != "dump" ]]; then
       _summary_report=$(_json_report_src)
       _summary_old=$(_report_query "$_summary_report" comparison_label old || true)
       _summary_new=$(_report_query "$_summary_report" comparison_label new || true)
+      _summary_old=${_summary_old%$'\r'}
+      _summary_new=${_summary_new%$'\r'}
       _summary_old=${_summary_old:+\`$_summary_old\`}
       _summary_new=${_summary_new:+\`$_summary_new\`}
       echo "| Old | \`${INPUT_OLD_LIBRARY:-}\` (${_summary_old:-${INPUT_OLD_LABEL:-old}}) |"

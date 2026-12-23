@@ -579,8 +579,9 @@ def test_a_specialization_member_default_is_never_a_silent_clean(
 @pytest.mark.integration
 @_needs_toolchain
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize("rename_parameter", [False, True])
 def test_partial_specialization_keeps_sfinae_defaults_separate(
-    tmp_path: Path, backend: str
+    tmp_path: Path, backend: str, rename_parameter: bool
 ) -> None:
     header = """
 template<bool, class U = void> struct Choose {};
@@ -593,10 +594,18 @@ template<class T> struct Partial<T, typename Choose<same<T, char>::value>::type>
     static constexpr int get() { return N; }
 };
 """
+    new_header = header.replace("VALUE", "2")
+    if rename_parameter:
+        new_header = (
+            new_header.replace("class T", "class X")
+            .replace("Partial<T,", "Partial<X,")
+            .replace("same<T,", "same<X,")
+            .replace("same<U, T>", "same<U, X>")
+        )
     shape = Shape(
         "partial_overloads",
         header.replace("VALUE", "1"),
-        header.replace("VALUE", "2"),
+        new_header,
         "static_assert(Partial<char>::get<char>() == 1);",
     )
     old, new, old_h, new_h = _dumps(tmp_path, shape, backend)
@@ -697,15 +706,18 @@ template<class T> struct Transform {
       <Namespace id="ns" name="demo"/>
       <Struct id="ptr" name="Transform&lt;const int * const&gt;" context="ns"/>
       <Struct id="same" name="Transform&lt;int (*)(const int &amp;)&gt;" context="ns"/>
+      <Struct id="retptr" name="Transform&lt;int *(*const)()&gt;" context="ns"/>
       <Typedef name="Type" type="x" context="ptr" line="3"/>
       <Typedef name="Type" type="y" context="same" line="3"/>
+      <Typedef name="Type" type="z" context="retptr" line="3"/>
       <Typedef name="Type" type="unknown" context="ptr" line="4"/>
       <Unimplemented id="x" type_class="UnaryTransform"/>
       <Unimplemented id="y" type_class="UnaryTransform"/>
+      <Unimplemented id="z" type_class="UnaryTransform"/>
       <Unimplemented id="unknown" type_class="UnaryTransform"/>
     </CastXML>""")
     recovered = resolve_vector_spellings(xml, json.loads(ast.stdout))
-    assert set(recovered) == {"x", "y"}
+    assert set(recovered) == {"x", "y", "z"}
     compiler_check = tmp_path / "verify.cpp"
     compiler_check.write_text(
         "#include <type_traits>\n"
@@ -713,6 +725,10 @@ template<class T> struct Transform {
         f"static_assert(std::is_same_v<{recovered['y']}, std::remove_cv_t<int (*)(const int&)>>);\n",
         encoding="utf-8",
     )
+    with compiler_check.open("a", encoding="utf-8") as out:
+        out.write(
+            f"static_assert(std::is_same_v<{recovered['z']}, std::remove_cv_t<int *(*const)()>>);\n"
+        )
     result = subprocess.run(
         ["g++", "-std=c++17", "-fsyntax-only", str(compiler_check)],
         capture_output=True,

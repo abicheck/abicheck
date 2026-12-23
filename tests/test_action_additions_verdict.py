@@ -25,6 +25,8 @@ what the emitter actually writes.
 from __future__ import annotations
 
 import json
+import shlex
+import sys
 from pathlib import Path
 
 import pytest
@@ -66,8 +68,24 @@ def _real_report(tmp_path: Path, *, action: str, break_it: bool) -> tuple[int, d
     return res.exit_code, json.loads(out.read_text())
 
 
-def _action_outputs(tmp_path: Path, code: int, report: dict, **extra: str) -> dict:
+def _action_outputs(
+    tmp_path: Path, code: int, report: dict, *, crlf: bool = False, **extra: str
+) -> dict:
     bindir = _stub_abicheck(tmp_path, exit_code=code, report=report)
+    if crlf:
+        python = bindir / "python3"
+        interpreter = shlex.quote(sys.executable)
+        python.write_text(
+            "#!/usr/bin/env bash\n"
+            'if [[ "${4:-}" == "comparison_label" ]]; then\n'
+            f'  label=$({interpreter} "$@") || exit $?\n'
+            '  printf "%s\\r\\n" "$label"\n'
+            "else\n"
+            f'  exec {interpreter} "$@"\n'
+            "fi\n",
+            encoding="utf-8",
+        )
+        python.chmod(0o755)
     return _run_action(
         tmp_path,
         {
@@ -82,10 +100,13 @@ def _action_outputs(tmp_path: Path, code: int, report: dict, **extra: str) -> di
     )
 
 
-def test_block_alone_is_its_own_verdict_and_fails_the_step(tmp_path: Path) -> None:
+@pytest.mark.parametrize("crlf", [False, True])
+def test_block_alone_is_its_own_verdict_and_fails_the_step(
+    tmp_path: Path, crlf: bool
+) -> None:
     code, report = _real_report(tmp_path, action="block", break_it=False)
     assert code == 1 and report["exit"]["reasons"] == ["additions_review"]
-    outputs = _action_outputs(tmp_path, code, report)
+    outputs = _action_outputs(tmp_path, code, report, crlf=crlf)
     assert outputs["verdict"] == "ADDITIONS_UNACKNOWLEDGED", outputs
     assert outputs["_exit"] == 1, outputs
     assert "ADDITIONS_UNACKNOWLEDGED" in outputs["_summary"]

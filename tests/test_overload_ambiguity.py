@@ -128,6 +128,14 @@ def _fires_set(old_types: list[str], added: str) -> bool:
         ("std::function<int()> &&", "std::function<int(int)> &&", True),
         ("function<int()> &&", "function<int(int)> &&", False),
         ("std::function<int()> &", "std::function<int(int)> &&", False),
+        ("std::function<int() noexcept> &&", "std::function<void()> &&", False),
+        ("std::function<int() noexcept(true)> &&", "std::function<void()> &&", False),
+        ("std::function<int(*)()> &&", "std::function<void()> &&", False),
+        (
+            "std::function<int(void (*)() noexcept)> &&",
+            "std::function<void()> &&",
+            True,
+        ),
     ],
 )
 def test_callback_witness_requires_a_proven_standard_temporary(

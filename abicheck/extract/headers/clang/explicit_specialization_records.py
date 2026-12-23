@@ -53,6 +53,7 @@ from .partial_argument_packs import partial_argument_items, unspelled_template_p
 from .scalar_member_aliases import ScalarMemberAliases, scalar_member_aliases
 from .scope import scope_segment_for
 from .source_spans import source_span_reader, written_partial_arguments
+from .specialization_arguments import positional_specialization_name
 from .template_decl_walk import class_template_decls, is_template_parameter_pack
 from .template_param_indexes import (
     TemplateParamIndexes,
@@ -448,6 +449,8 @@ def _partial_specialization_spelling(
                 param_kinds,
                 resolved_arguments=resolved,
             )
+            if spelling is not None:
+                spelling = positional_specialization_name(node, spelling)
             if spelling is not None and constraints:
                 return f"{spelling} requires {' && '.join(constraints)}"
             return spelling

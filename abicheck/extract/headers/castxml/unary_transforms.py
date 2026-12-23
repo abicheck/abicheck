@@ -13,7 +13,9 @@ from ..clang.ast_inner import ast_inner
 
 _LEADING_CV = re.compile(r"^(?:(?:const|volatile)\s+)+")
 _TRAILING_CV = re.compile(r"(?:\b(?:const|volatile)\b\s*)+$")
-_CALLABLE_POINTER = re.compile(r"[^()]+\(\s*\*\s*(?:(?:const|volatile)\s*)*\)\s*\(")
+_CALLABLE_POINTER = re.compile(
+    r"[^()]+\(\s*(?P<star>\*)\s*(?:(?:const|volatile)\s*)*\)\s*\("
+)
 
 
 def dependent_cv_aliases(node: dict[str, Any]) -> list[tuple[str, int]]:
@@ -86,7 +88,7 @@ def _remove_cv(argument: str) -> str | None:
     # Keep nested qualifications. A grouped function pointer's CV belongs
     # after its asterisk. Unfamiliar grouped declarators stay unresolved.
     if pointer := _CALLABLE_POINTER.match(argument):
-        end = pointer[0].index("*") + 1
+        end = pointer.end("star")
         stop = argument.index(")", end)
         return argument[:end] + argument[stop:]
     if not argument or any(ch in argument for ch in "()[]\"'"):

@@ -22,8 +22,11 @@ from pathlib import Path
 import pytest
 
 from abicheck.compare.finding_dedup import deduplicate_ast_dwarf
+from abicheck.model import AbiSnapshot, RecordType, TypeField
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.dwarf_facts import DwarfMetadata, FieldInfo, StructLayout
+from abicheck.model.fact import Fact
 
 
 def _dwarf(old: str, new: str) -> Change:
@@ -82,6 +85,65 @@ def test_dwarf_twin_folds_iff_the_ast_finding_states_the_same_transition(
     kept = deduplicate_ast_dwarf([dwarf, ast])
     assert ast in kept
     assert (dwarf not in kept) is folds
+
+
+@pytest.mark.parametrize(
+    ("case", "folds"),
+    [
+        ("qualified", True),
+        ("identity", True),
+        ("conflicting_identity", False),
+        ("missing_layout", False),
+        ("odr_conflict", False),
+        ("stale_transition", False),
+    ],
+)
+def test_member_dedup_respects_evidence_in_each_snapshot(
+    case: str, folds: bool
+) -> None:
+    def snapshot(old: bool) -> AbiSnapshot:
+        arg = "int" if old else "double"
+        kind = f"Slot<{arg}>"
+        header = f"actual::{kind}" if case != "identity" else f"Slot< {arg} >"
+        identity = f"{'other' if case == 'conflicting_identity' and not old else 'actual'}::{kind}"
+        field = TypeField(
+            name="tag", type=header, type_identities_fact=Fact.present((identity,))
+        )
+        layout = StructLayout(
+            "rec",
+            8,
+            fields=[
+                FieldInfo("tag", kind, 0, 8, qualified_type_name=f"actual::{kind}"),
+            ],
+        )
+        if case == "conflicting_identity" and not old:
+            field = TypeField(name="tag", type=identity)
+        return AbiSnapshot(
+            library="libcase.so",
+            version="1" if old else "2",
+            from_headers=True,
+            types=[RecordType(name="rec", kind="struct", fields=[field])],
+            dwarf=None
+            if case == "missing_layout" and not old
+            else DwarfMetadata(
+                structs={"rec": layout},
+                has_dwarf=True,
+                struct_odr_conflicts={"rec": [layout]}
+                if case == "odr_conflict" and not old
+                else {},
+            ),
+        )
+
+    old, new = snapshot(True), snapshot(False)
+    before, after = (snap.declarations.types[0].fields[0].type for snap in (old, new))
+    dwarf = _dwarf("Slot<int>", "Slot<double>")
+    ast = _ast(
+        ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+        before,
+        "actual::Slot<float>" if case == "stale_transition" else after,
+    )
+    kept = deduplicate_ast_dwarf([dwarf, ast], old, new)
+    assert kept == ([ast] if folds else [dwarf, ast])
 
 
 @pytest.mark.integration
