@@ -39,6 +39,7 @@ from abicheck.checker import compare
 from abicheck.checker_policy import Verdict
 from abicheck.checker_types import DiffResult
 from abicheck.cli import main
+from abicheck.compare.debug_type_scope import debug_layout_scope
 from abicheck.model import AbiSnapshot, Function
 from abicheck.model.declarations import Param
 from abicheck.model.dwarf_facts import DwarfMetadata, EnumInfo, FieldInfo, StructLayout
@@ -410,3 +411,21 @@ def test_headers_do_not_change_what_contract_all_reports(tmp_path: Path) -> None
     assert not private(public["changes"])
     ledger = public["surface_scope"]["out_of_surface_changes"]
     assert private(ledger) == private(bare["changes"])
+
+
+@pytest.mark.parametrize("old_headers", [True, False])
+@pytest.mark.parametrize("new_headers", [True, False])
+def test_only_the_recording_caller_treats_an_undeclared_kind_as_out_of_scope(
+    old_headers: bool, new_headers: bool
+) -> None:
+    """A caller that drops what the scope leaves out (the ``--depth binary``
+    projection, the ``_BitInt`` detector) must get "unscoped" for a kind no
+    header declares; otherwise the change is lost instead of recorded."""
+    old = AbiSnapshot(library="l", version="1", from_headers=old_headers)
+    new = AbiSnapshot(library="l", version="2", from_headers=new_headers)
+    recorded = frozenset() if old_headers or new_headers else None
+    assert debug_layout_scope(old, new) == (None, None)
+    assert debug_layout_scope(old, new, undeclared_recorded=True) == (
+        recorded,
+        recorded,
+    )

@@ -1440,9 +1440,9 @@ def _diff_dwarf(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         ]
 
     # Only the debug types that *are* header-declared ones are diffed, as the
-    # Phase 2 debug-type join decides (compare/debug_type_scope.py); a kind
-    # neither side's headers declare at all is diffed wholesale (DWARF-only).
-    struct_scope, enum_scope = debug_layout_scope(old, new)
+    # Phase 2 debug-type join decides (compare/debug_type_scope.py). Without
+    # headers a kind is diffed wholesale (DWARF-only).
+    struct_scope, enum_scope = debug_layout_scope(old, new, undeclared_recorded=True)
     o_structs = _in_scope(o.structs, struct_scope)
     n_structs = _in_scope(n.structs, struct_scope)
     o_enums = _in_scope(o.enums, enum_scope)

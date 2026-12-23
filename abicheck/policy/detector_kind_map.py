@@ -68,9 +68,6 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "const_overloads": frozenset({"removed_const_overload"}),
-        "public_macro_constants": frozenset(
-            {"public_macro_removed", "public_macro_value_changed"}
-        ),
         "constants": frozenset(
             {
                 "constant_added",
@@ -83,17 +80,48 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "deduction_guides": frozenset({"deduction_guide_set_changed"}),
         "dwarf": frozenset(
             {
+                "aggregate_designator_order_changed",
+                "base_class_access_narrowed",
+                "base_class_position_changed",
+                "base_class_virtual_changed",
+                "class_template_friend_removed",
                 "dwarf_info_missing",
+                "enum_became_scoped",
                 "enum_last_member_value_changed",
+                "enum_lost_scoped",
+                "enum_member_added",
                 "enum_member_removed",
                 "enum_member_value_changed",
                 "enum_underlying_size_changed",
+                "field_bitfield_changed",
                 "field_renamed",
+                "flexible_array_member_changed",
                 "struct_alignment_changed",
                 "struct_field_offset_changed",
                 "struct_field_removed",
                 "struct_field_type_changed",
+                "struct_packing_changed",
+                "struct_return_convention_changed",
                 "struct_size_changed",
+                "type_added",
+                "type_alignment_changed",
+                "type_base_changed",
+                "type_became_abstract",
+                "type_became_final",
+                "type_became_opaque",
+                "type_field_added",
+                "type_field_added_compatible",
+                "type_field_offset_changed",
+                "type_field_removed",
+                "type_field_type_changed",
+                "type_lost_abstract",
+                "type_lost_final",
+                "type_removed",
+                "type_size_changed",
+                "type_vtable_changed",
+                "union_field_added",
+                "union_field_removed",
+                "union_field_type_changed",
                 "used_reserved_field",
             }
         ),
@@ -438,6 +466,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             {"param_pointer_level_changed", "return_pointer_level_changed"}
         ),
         "protected_visibility": frozenset({"protected_visibility_changed"}),
+        "public_macro_constants": frozenset(
+            {"public_macro_removed", "public_macro_value_changed"}
+        ),
         "python_api": frozenset(
             {
                 "python_api_callable_kind_changed",
