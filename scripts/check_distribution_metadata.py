@@ -66,12 +66,12 @@ def main() -> int:
     if (
         len(parsed_castxml) != 1
         or parsed_castxml[0].name.lower() != "castxml"
-        or str(parsed_castxml[0].specifier) != "==0.8.0"
+        or str(parsed_castxml[0].specifier) != "==0.9.0"
         or parsed_castxml[0].marker is not None
     ):
         fail(
             "wheel Requires-Dist must include exactly the pinned default "
-            f"CastXML 0.8.0 dependency: {castxml_requires!r}"
+            f"CastXML 0.9.0 dependency: {castxml_requires!r}"
         )
     project_urls: dict[str, str] = {}
     for value in metadata.get_all("Project-URL", []):

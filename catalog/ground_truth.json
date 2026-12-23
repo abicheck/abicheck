@@ -2773,26 +2773,6 @@
    }
   },
   "case38_virtual_methods": {
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "func_removed",
-      "public_reachability_changed",
-      "public_surface_shrank"
-     ],
-     "only_in": "castxml",
-     "reason": "TRACED backend limit: castxml 0.7 drops a `= delete`d member from its XML entirely, so the copy constructor reads as removed; clang records it with explicitlyDeleted and reports func_deleted (what the case describes)",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    },
-    {
-     "kinds": [
-      "func_deleted"
-     ],
-     "only_in": "clang",
-     "reason": "TRACED backend limit: castxml 0.7 drops a `= delete`d member from its XML entirely, so the copy constructor reads as removed; clang records it with explicitlyDeleted and reports func_deleted (what the case describes)",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    }
-   ],
    "abi_break": true,
    "api_break": true,
    "bad_practice": false,

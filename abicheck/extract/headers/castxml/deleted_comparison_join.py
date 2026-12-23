@@ -3,13 +3,11 @@
 
 from __future__ import annotations
 
-from os.path import realpath
 from xml.etree.ElementTree import Element
 
 from ....model import Fact, Function
 from ....model.source_contract_evidence import (
     CASTXML_DELETED_COMPARISON,
-    CASTXML_DELETED_METHOD,
 )
 from ....model.vocabulary import ScopeOrigin
 from ...declaration_provenance import classify_origin
@@ -37,7 +35,6 @@ def restore_deleted_declarations(
             owners[name] = None if name in owners else record
 
     entries = []
-    methods: set[str] = set()
     for scope, file, node in rows:
         if node["mangledName"] in declared:
             continue
@@ -53,13 +50,6 @@ def restore_deleted_declarations(
             is not ScopeOrigin.PUBLIC_HEADER
         ):
             continue
-        if node["name"].isidentifier():
-            owner_file = ctx.id_map.get(owner.get("file", ""))
-            if owner_file is None or realpath(owner_file.get("name", "")) != realpath(
-                file
-            ):
-                continue
-            methods.add(node["mangledName"])
         entries.append(
             _Decl(
                 node,
@@ -81,8 +71,6 @@ def restore_deleted_declarations(
     for fn in additions:
         fn.declared_in_headers_fact = Fact.present(
             True,
-            producer=CASTXML_DELETED_METHOD
-            if fn.mangled in methods
-            else CASTXML_DELETED_COMPARISON,
+            producer=CASTXML_DELETED_COMPARISON,
         )
     return [*functions, *additions]

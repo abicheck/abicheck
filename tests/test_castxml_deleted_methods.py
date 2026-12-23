@@ -12,7 +12,7 @@ import pytest
 
 from abicheck.checker import ChangeKind, Verdict, compare
 from abicheck.dumper import dump
-from abicheck.model import AbiSnapshot
+from abicheck.model import AbiSnapshot, AccessLevel
 from abicheck.serialization import load_snapshot, save_snapshot
 
 _INT = "_ZN3api4Math3sumEi"
@@ -62,8 +62,8 @@ def _capture(root: Path, declaration: str, implementation: str = "") -> AbiSnaps
 @pytest.mark.integration
 @pytest.mark.skipif(
     (platform.system(), platform.machine()) != ("Linux", "x86_64")
-    or not all(shutil.which(tool) for tool in ("g++", "castxml", "clang++")),
-    reason="Linux Itanium C++ L2 extraction with the optional Clang join",
+    or not all(shutil.which(tool) for tool in ("g++", "castxml")),
+    reason="Linux Itanium C++ L2 extraction with native CastXML deletion evidence",
 )
 def test_deleted_method_needs_positive_evidence_for_that_overload(
     tmp_path: Path,
@@ -83,7 +83,11 @@ def test_deleted_method_needs_positive_evidence_for_that_overload(
         "int sum(short) = delete;",
     )
 
-    assert {f.mangled for f in deleted.declarations.functions if f.is_deleted} == {
+    assert {
+        f.mangled
+        for f in deleted.declarations.functions
+        if f.is_deleted and f.access == AccessLevel.PUBLIC
+    } == {
         _INT,
         _CONST,
     }
@@ -100,13 +104,12 @@ def test_deleted_method_needs_positive_evidence_for_that_overload(
         ) == [(_INT, kind), (_CONST, kind)]
 
 
-def test_unavailable_clang_leaves_the_castxml_evidence_alone(
+def test_deleted_method_does_not_launch_clang(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from xml.etree.ElementTree import Element, SubElement
 
     from abicheck.extract.headers.castxml import clang_semantics_join as join
-    from abicheck.extract.headers.castxml.clang_semantics import load_clang_semantics
 
     header = tmp_path / "calc.hpp"
     header.write_text("struct Calc { void run() = delete; };\n", encoding="utf-8")
@@ -135,39 +138,5 @@ def test_unavailable_clang_leaves_the_castxml_evidence_alone(
         lang="c++",
         extra_hash_dirs=(),
     )
-    assert attempted == [[header]]
-    assert not load_clang_semantics(result).deleted_declarations
-
-
-@pytest.mark.parametrize(
-    "override",
-    [
-        {"kind": "CXXConstructorDecl"},
-        {"kind": "FunctionDecl"},
-        {"isImplicit": True},
-        {"virtual": True},
-        {"loc": {"file": "private.hpp"}},
-        {"mangledName": ""},
-        {"explicitlyDeleted": False},
-        {"explicitlyDeleted": "true"},
-        {"explicitlyDeleted": None, "explicitlyDefaulted": "deleted"},
-        {"inner": [{"kind": "AsmLabelAttr"}]},
-        {"name": "operator="},
-    ],
-)
-def test_cached_deletion_requires_the_same_method_evidence(override: dict) -> None:
-    from abicheck.extract.headers.clang.deleted_comparisons import (
-        decode_deleted_declaration_rows,
-    )
-
-    method = {
-        "kind": "CXXMethodDecl",
-        "name": "sum",
-        "mangledName": _INT,
-        "explicitlyDeleted": True,
-        "loc": {"file": "api.hpp"},
-    }
-    row = [["api", "Math"], "api.hpp", method]
-    assert decode_deleted_declaration_rows([row])
-    assert decode_deleted_declaration_rows([row, row]) is None
-    assert decode_deleted_declaration_rows([[*row[:2], {**method, **override}]]) is None
+    assert not attempted
+    assert result.find("Struct") is root.find("Struct")

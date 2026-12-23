@@ -570,3 +570,24 @@ def test_explicit_instantiation_pass_leaves_an_unreadable_header_to_the_json_pas
         )
         == {}
     )
+
+
+def test_evaluated_native_variable_template_needs_no_clang(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from abicheck.extract.headers.castxml import variable_template_join as templates
+    from abicheck.extract.headers.castxml.template_evidence import (
+        NATIVE_TEMPLATE_EVIDENCE,
+    )
+
+    header = tmp_path / "api.hpp"
+    header.write_text("template<class T> constexpr int extent = 7;\n")
+    root = Element("CastXML", {NATIVE_TEMPLATE_EVIDENCE: "1"})
+    root.append(Element("VarTemplate", name="extent", initialized_value="7"))
+    monkeypatch.setattr(
+        templates, "ast_cache_store", lambda *args: pytest.fail("unexpected Clang join")
+    )
+    assert (
+        templates.join_variable_templates(root, "key", headers=[header], **_JOIN_INPUTS)
+        is root
+    )

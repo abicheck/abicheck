@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """``noexcept`` and C++20 constraint edits through the header backends.
 
-CastXML can supply written constraints in its XML. Older CastXML versions
-use the Clang AST join for constraints. Without either observation the
-comparison reports partial assurance for the missing facts.
+CastXML 0.9 supplies written constraints and evaluated noexcept in XML.
+When a dependent specification is unresolved, preserve the evidence gap.
 
 Oracle: the C++ compiler, not abicheck. Each shape carries a consumer
 translation unit written against the *old* header (an overrider of every
@@ -354,11 +353,12 @@ int anchor();
     functions = loaded.declarations.functions
     overloaded = [f for f in functions if f.name == "overloaded"]
     assert {f.params[0].type for f in overloaded} >= {"int", "double"}
-    assert all(
-        f.is_noexcept_fact is not None
-        and f.is_noexcept_fact.status is FactStatus.NOT_COLLECTED
-        for f in overloaded
-    )
+    for f in overloaded:
+        assert f.is_noexcept_fact is not None
+        if backend == "castxml" and f.params[0].type == "int":
+            assert f.is_noexcept_fact.is_present and f.is_noexcept is True
+        else:
+            assert f.is_noexcept_fact.status is FactStatus.NOT_COLLECTED
     (independent,) = [f for f in functions if f.name == "independent"]
     assert independent.is_noexcept_fact is not None
     assert independent.is_noexcept_fact.is_present and independent.is_noexcept is False
@@ -463,7 +463,6 @@ def test_castxml_without_its_clang_join_reports_available_evidence(
 ) -> None:
     """Use the native constraint inventory or report the evidence gap."""
     import abicheck.extract.headers.castxml.clang_semantics_join as join
-    from abicheck.extract.headers.castxml.probe import castxml_source_options
 
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     monkeypatch.setattr(join, "clang_header_dump", _no_clang)
@@ -471,9 +470,7 @@ def test_castxml_without_its_clang_join_reports_available_evidence(
     assurance = result.analysis_assurance  # type: ignore[attr-defined]
     constrained = "CONCEPT_TIGHTENED" in shape.kinds
     kinds = {c.kind.name for c in result.changes}  # type: ignore[attr-defined]
-    if constrained and "--castxml-source-contracts=1" in castxml_source_options(
-        shutil.which("castxml") or "castxml"
-    ):
+    if constrained:
         assert _consumer_compiles(old_h, shape.consumer, tmp_path / "old")
         assert not _consumer_compiles(new_h, shape.consumer, tmp_path / "new")
         assert "CONCEPT_TIGHTENED" in kinds
@@ -482,9 +479,9 @@ def test_castxml_without_its_clang_join_reports_available_evidence(
         assert not [n for n in assurance.notes if n.startswith(CONCEPT_GAP_DIMENSION)]
         return
 
-    assert assurance.status != "complete"
-    dimension = CONCEPT_GAP_DIMENSION if constrained else NOEXCEPT_GAP_DIMENSION
-    assert [n for n in assurance.notes if n.startswith(dimension)], assurance.notes
+    assert shape.kinds <= kinds
+    assert assurance.status == "complete"
+    assert not any(n.startswith(NOEXCEPT_GAP_DIMENSION) for n in assurance.notes)
     assert not (kinds & {"FUNC_NOEXCEPT_REMOVED", "FUNC_NOEXCEPT_ADDED"} - shape.kinds)
 
 

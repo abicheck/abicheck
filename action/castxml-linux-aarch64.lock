@@ -1,0 +1,14 @@
+@EXPLICIT
+https://api.anaconda.org/download/conda-forge/castxml/0.9.0/linux-aarch64/castxml-0.9.0-h2fe18ed_0.conda#69be7f81a0580ed9e89e60eb85c609ec33ca36a823858f62a57a6d2ea099f696
+https://conda.anaconda.org/conda-forge/linux-aarch64/_openmp_mutex-4.5-20_gnu.conda#a2527b1d81792a0ccd2c05850960df119c2b6d8f5fdec97f2db7d25dc23b1068
+https://conda.anaconda.org/conda-forge/linux-aarch64/libclang-cpp20.1-20.1.8-default_he224ccd_19.conda#b48a31426c3f969e93d38709065992ab2c9821d6bb409bbd169b7af57a32f35b
+https://conda.anaconda.org/conda-forge/linux-aarch64/libgcc-16.2.0-h205dda4_10.conda#38a4745c743e4bb6b3bf2aaa8f9945674326389199f51c15d1ee870ea9efc1a3
+https://conda.anaconda.org/conda-forge/linux-aarch64/libgomp-16.2.0-h8acb6b2_10.conda#c10c513e44fd295b05f2f5528aa2b9beb564ecf377823f8cbde475e30447f590
+https://conda.anaconda.org/conda-forge/linux-aarch64/libiconv-1.18-h1ea5142_3.conda#d22c666eb887afd2119aac2110e23a0e817e9391bda99293421f7c46dab1564c
+https://conda.anaconda.org/conda-forge/linux-aarch64/libllvm20-20.1.8-haeebe5a_2.conda#467c49ee628441e27cc446c1310cfe2ae2d551eac326fe258e7502547c3cdca1
+https://conda.anaconda.org/conda-forge/linux-aarch64/liblzma-5.8.5-h5bc82ec_0.conda#f7514ec0062c4515e503084d4bfdc9ce0e4d53ba12b2e4321ee7e700f70d4dcb
+https://conda.anaconda.org/conda-forge/linux-aarch64/libstdcxx-16.2.0-hef695bb_10.conda#de463baacd0049a0f18818cddd40d3cedf5c2f979289284c5d67a87e7b3abbde
+https://conda.anaconda.org/conda-forge/linux-aarch64/libxml2-16-2.15.4-h183574b_2.conda#a4a88f5b1e464490be411003b6c4deb9d58e0def702fccd32843ea72ab64d4a6
+https://conda.anaconda.org/conda-forge/linux-aarch64/libxml2-2.15.4-ha1111c9_2.conda#3928954e7daff564b92dda64e0fc9103808b8a45eaa933b19989527fffaa00ca
+https://conda.anaconda.org/conda-forge/linux-aarch64/libzlib-1.3.2-hef77f89_4.conda#faeb5886b73b781af423464b431bdcf30aa2c59cda04f9861a7c404b5d1769bf
+https://conda.anaconda.org/conda-forge/linux-aarch64/zstd-1.6.0-hb4c5c4e_0.conda#83e2fd368c85e72a3adf112eb048c1fca00c50596149e2b614ab8fa12a043f4c

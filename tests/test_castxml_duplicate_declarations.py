@@ -472,3 +472,26 @@ def test_beside_public_memo_answers_what_a_fresh_context_answers(public) -> None
     shared.pub_header_segs = swap.pub_header_segs
     for header in _HEADERS:
         assert _beside_a_public_header(shared, header) == fresh(other, header)
+
+
+@pytest.mark.parametrize("template_first", [False, True])
+def test_implicit_system_ctor_cannot_override_copy_ctor_noexcept(
+    template_first: bool,
+) -> None:
+    copy = _fn("shared_ptr", _STD_CTOR_KEY, "void", "const shared_ptr<X>&")
+    copy.is_noexcept = True
+    conversion = _fn("shared_ptr", _STD_CTOR_KEY, "void", "const shared_ptr<X>&")
+    conversion.is_noexcept = False
+    rows = [
+        (Element("Constructor", context="_1"), copy),
+        (
+            Element(
+                "Constructor", context="_1", template="_2", instantiation="implicit"
+            ),
+            conversion,
+        ),
+    ]
+    if template_first:
+        rows.reverse()
+    assert collapse_benign_duplicates(rows, lambda _: True) == [copy]
+    assert len(collapse_benign_duplicates(rows, lambda _: False)) == 2

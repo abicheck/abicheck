@@ -296,6 +296,11 @@ class _CastxmlParser:
     def deduction_guide_entries(self) -> list[tuple[str, str, str]] | None:
         return template_evidence.deduction_guide_entries(self._ctx)
 
+    def native_template_defaults(
+        self,
+    ) -> dict[str, tuple[str | None, ...] | None] | None:
+        return template_evidence.native_template_defaults(self._ctx)
+
     def defined_class_templates(
         self, public_definitions: dict[str, bool] | None
     ) -> dict[str, bool] | None:

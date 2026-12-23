@@ -1,19 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Join the facts castxml's XML cannot carry from the clang AST of the same header.
 
-castxml 0.7 (``--castxml-output=1``) writes nothing for two C++ facts:
-
-* a function's ``noexcept`` exception specification (only a dynamic
-  ``throw()`` becomes a ``throw`` attribute), so every castxml function read
-  ``is_noexcept=False`` and adding ``noexcept`` to a virtual -- which makes an
-  overrider without it ill-formed -- read ``NO_CHANGE``;
-* an uninstantiated (constrained) template and a concept definition: castxml
-  emits no element for either, so a new ``requires``-clause read
-  ``NO_CHANGE``.
-
-The clang ``-ast-dump=json`` of the same translation unit records both. This
-module runs that parse only when a header can spell one of them, and carries
-what it read on the castxml root as one JSON attribute (:data:`SEMANTICS_ATTR`):
+CastXML 0.9 reports deletion, noexcept and template declarations directly.
+Clang supplies additional semantic facts including overload-specific defaults
+and structural constraints. The join stores them as one JSON attribute
+(:data:`SEMANTICS_ATTR`) on the CastXML root.
 
 * ``noexcept``: ``{mangled name: bool}`` from each clang function's own
   qualifiers (the reading the clang backend uses), or ``null`` when no clang
@@ -29,10 +20,9 @@ what it read on the castxml root as one JSON attribute (:data:`SEMANTICS_ATTR`):
 * ``template_defaults``: the template-parameter defaults of every class,
   function, alias and variable template
   (``clang/template_default_entries.template_default_entries``), or ``null``.
-  castxml 0.7 emits no element for an uninstantiated template, so this is the
-  only source of the fact on a castxml run; filtered by the public set too.
-* ``deleted_declarations``: deleted public methods and hidden friend
-  comparisons that CastXML may omit altogether.
+  The native fallback covers namespace-level class, alias and variable templates.
+* ``deleted_declarations``: C++20 defaulted comparison operators that
+  CastXML 0.9 still omits when a subobject makes them deleted.
 * ``friend_template_grants``: observed grants per complete ordinary record.
 * ``variable_alignment``: ``{mangled name: bits}`` from a variable's
   ``AlignedAttr`` or from a matching direct builtin declaration with no
@@ -118,7 +108,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v104"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v105"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -417,18 +407,14 @@ def _with_semantics(
     return carried
 
 
-_CPP_JOIN_TEXT = re.compile(rb"\b(?:template|auto|delete)\b")
+_CPP_JOIN_TEXT = re.compile(rb"\b(?:template|auto)\b")
 _NUMERIC_LITERAL_INIT = re.compile(
     r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"
 )
 
 
 def _spells_cpp_join_trigger(headers: Iterable[Path]) -> bool:
-    """Request a compiler check for templates or possible deleted methods.
-
-    A spelling in a comment or an inactive branch can only trigger the
-    parse. Only a Clang declaration can establish a deletion.
-    """
+    """Check for templates or deduced declarations needing Clang facts."""
     for header in headers:
         try:
             if _CPP_JOIN_TEXT.search(Path(header).read_bytes()):
@@ -634,7 +620,7 @@ def join_clang_semantics(
     except (SnapshotError, OSError) as exc:
         log.warning(
             "clang could not parse the header(s) for noexcept specifications, "
-            "deleted methods, C++20 constraints and template-parameter defaults (%s). "
+            "deleted comparisons, C++20 constraints and template-parameter defaults (%s). "
             "Only facts available from the CastXML output can be reported",
             exc,
         )

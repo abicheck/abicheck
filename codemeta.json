@@ -38,6 +38,6 @@
     "pefile>=2023.2.7",
     "macholib>=1.16",
     "zstandard>=0.21",
-    "castxml==0.8.0"
+    "castxml==0.9.0"
   ]
 }

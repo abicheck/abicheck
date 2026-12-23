@@ -80,7 +80,7 @@ from .launcher_env import effective_directory
 #: ``SourceAbiTu``/linked surface than before, so a warm cache entry from
 #: before this fix would keep replaying the old, phantom-member-inclusive
 #: surface instead of picking up the fix.
-CASTXML_EXTRACTOR_VERSION = "0.7"
+CASTXML_EXTRACTOR_VERSION = "0.8"
 
 #: Backwards-compatible aliases — the compile-context → argv helpers now live in
 #: the shared ``_argv`` module (reused by the clang backend, phase 5) but are
@@ -414,18 +414,11 @@ class CastxmlSourceExtractor:
             # in a value) is left intact; the rare user-authored literal `-DDIR=~/x`
             # being expanded is the accepted tradeoff for replaying redacted
             # home-path macros correctly.
-            from ...extract.headers.castxml.probe import (
-                castxml_source_options,
-                castxml_supports_templates,
-            )
+            from ...extract.headers.castxml.probe import castxml_source_options
 
-            options = castxml_source_options(self.castxml_bin, header_graph=True)
+            options = castxml_source_options(header_graph=True)
             cmd[2:2] = options
-            if (
-                options
-                and compile_unit.language == "CXX"
-                and castxml_supports_templates(self.castxml_bin)
-            ):
+            if compile_unit.language == "CXX":
                 cmd.insert(2, "--castxml-templates=1")
             cmd = [_unredact_home(tok) for tok in cmd]
             # Run in the compile unit's EFFECTIVE directory so relative

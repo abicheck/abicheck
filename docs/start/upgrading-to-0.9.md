@@ -11,7 +11,7 @@ generated: false
 # Upgrading from 0.8 to 0.9
 
 Pin the scanner and the GitHub Action to the same release. The pip install
-includes CastXML 0.8.0 on supported platforms. Teams upgrading from 0.7
+includes CastXML 0.9.0 on supported platforms. Teams upgrading from 0.7
 should also apply the [0.8 CLI and configuration renames](upgrading-to-0.8.md).
 
 ## Replay a representative comparison

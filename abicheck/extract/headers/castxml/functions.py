@@ -511,7 +511,9 @@ def parse_function_element(
 
     is_virtual = el.get("virtual") == "1"
     noexcept_re = re.search(r"noexcept", el.get("attributes", ""))
-    effective_noexcept = el.get("effective_noexcept")
+    # Ordinary declarations carry noexcept="1" for both bare noexcept
+    # and evaluated noexcept(true). Implicit members use effective_noexcept.
+    effective_noexcept = el.get("effective_noexcept", el.get("noexcept"))
     vtable_index = _parse_vtable_index(el.get("vtable_index")) if is_virtual else None
 
     # Detect extern "C": explicit extern attribute OR no mangled name (C
@@ -548,6 +550,16 @@ def parse_function_element(
                 artificial=el.get("artificial") == "1",
             )
         )
+        # In 0.9 an ordinary method with interface metadata but no
+        # noexcept attribute may throw, even if another method in its
+        # header spells noexcept. Preserve unknown for deferred specs.
+        if (
+            noexcept is None
+            and el.tag in {"Method", "OperatorMethod"}
+            and el.get("calling_convention")
+            and not any(el.get(key) for key in ("artificial", "defaulted", "template"))
+        ):
+            noexcept = el.get("throw") == ""
         ref_qualifier = function_ref_qualifier(el, spelling)
         return FunctionSpelling(
             mangled=spelling,

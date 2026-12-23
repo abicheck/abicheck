@@ -1,4 +1,4 @@
-"""Contract tests for the checksum-pinned CastXML Superbuild installer."""
+"""Contract tests for the checksum-pinned CastXML installer."""
 
 from __future__ import annotations
 
@@ -40,30 +40,31 @@ def _host_asset() -> str | None:
             values[key] = value.strip('"')
     machine = platform.machine()
     key = (values.get("ID"), values.get("VERSION_ID"), machine)
-    return {
-        ("ubuntu", "22.04", "x86_64"): "castxml-ubuntu-22.04-x86_64",
-        ("ubuntu", "22.04", "aarch64"): "castxml-ubuntu-22.04-arm-aarch64",
-        ("ubuntu", "24.04", "x86_64"): "castxml-ubuntu-24.04-x86_64",
-        ("ubuntu", "24.04", "aarch64"): "castxml-ubuntu-24.04-arm-aarch64",
-    }.get(key)
+    if key[:2] not in {("ubuntu", "22.04"), ("ubuntu", "24.04")}:
+        return None
+    return {"x86_64": "linux-64", "aarch64": "linux-aarch64"}.get(machine)
 
 
-def test_installer_pins_release_versions_and_four_asset_digests() -> None:
+def test_installer_pins_bootstrap_and_runtime() -> None:
     text = INSTALLER.read_text(encoding="utf-8")
-    assert 'CASTXML_TAG="v2026.01.30"' in text
-    assert 'EXPECTED_CASTXML_VERSION="0.6.20260105-g9864b1e"' in text
-    assert 'EXPECTED_BUNDLED_CLANG_VERSION="21.1.8"' in text
-    digests = re.findall(r'sha256="([0-9a-f]+)"', text)
-    assert len(digests) == 4
-    assert all(len(digest) == 64 for digest in digests)
-    assert len(set(digests)) == 4
+    assert 'CASTXML_TAG="v0.9.0"' in text
+    assert 'EXPECTED_CASTXML_VERSION="0.9.0"' in text
+    assert 'EXPECTED_BUNDLED_CLANG_VERSION="20.1.8"' in text
+    assert len(set(re.findall(r'sha256="([0-9a-f]{64})"', text))) == 2
+    for platform_name in ("linux-64", "linux-aarch64"):
+        lock = INSTALLER.with_name(f"castxml-{platform_name}.lock")
+        header, *packages = lock.read_text().splitlines()
+        assert header == "@EXPLICIT"
+        assert all(re.fullmatch(r"https://.+#[0-9a-f]{64}", row) for row in packages)
+        assert any(f"/{platform_name}/castxml-0.9.0-" in row for row in packages)
+        assert any(f"/{platform_name}/libllvm20-20.1.8-" in row for row in packages)
 
 
-def test_installer_verifies_before_extracting_and_persists_path() -> None:
+def test_installer_verifies_before_execution_and_persists_path() -> None:
     text = INSTALLER.read_text(encoding="utf-8")
-    assert text.index("sha256sum --check --strict") < text.index("tar -xzf")
+    assert text.index("sha256sum --check --strict") < text.index('"$bootstrap" create')
     assert '>> "$GITHUB_PATH"' in text
-    assert "--strip-components=1" in text
+    assert '--file "$lock"' in text
 
 
 def test_linux_workflow_jobs_using_installer_pin_supported_runner() -> None:
@@ -101,7 +102,7 @@ def test_composite_installer_keeps_unsupported_linux_best_effort() -> None:
     text = (ROOT / "action/install-deps.sh").read_text(encoding="utf-8")
     assert "packages+=(castxml)" in text
     assert '. "$(dirname "$0")/install-castxml.sh"' in text
-    assert "No pinned CastXML Superbuild" in text
+    assert "No pinned CastXML" in text
 
 
 @pytest.mark.skipif(os.name == "nt", reason="exercises a Linux shell installer")
@@ -133,7 +134,7 @@ def test_composite_installer_uses_distro_castxml_on_unsupported_arch(
     )
     assert result.returncode == 0, result.stderr
     assert "castxml" in log.read_text(encoding="utf-8")
-    assert "No pinned CastXML Superbuild" in result.stdout
+    assert "No pinned CastXML" in result.stdout
     assert "ppc64le" in result.stdout
 
 
@@ -159,7 +160,7 @@ def test_composite_installer_minimal_ubuntu_remains_warning_only(
     )
     assert result.returncode == 0, result.stderr
     assert "apt-get not found" in result.stdout
-    assert "No pinned CastXML Superbuild" in result.stdout
+    assert "No pinned CastXML" in result.stdout
     assert "curl is required" not in result.stderr
 
 
@@ -168,14 +169,14 @@ def test_existing_install_is_replaced_before_version_probe(tmp_path: Path) -> No
     asset = _host_asset()
     if asset is None:
         pytest.skip("behavioral installer test needs a supported Ubuntu runner")
-    castxml = tmp_path / "install" / "v2026.01.30" / asset / "bin" / "castxml"
+    castxml = tmp_path / "install" / "v0.9.0" / asset / "bin" / "castxml"
     castxml.parent.mkdir(parents=True)
     poison_log = tmp_path / "poison.log"
     castxml.write_text(
         "#!/bin/sh\n"
         f"printf '%s\\n' poisoned >> {poison_log!s}\n"
-        "echo 'castxml version 0.6.20260105-g9864b1e'\n"
-        "echo 'clang version 21.1.8'\n",
+        "echo 'castxml version 0.9.0'\n"
+        "echo 'clang version 20.1.8'\n",
         encoding="utf-8",
     )
     castxml.chmod(0o755)
@@ -188,28 +189,28 @@ def test_existing_install_is_replaced_before_version_probe(tmp_path: Path) -> No
         '  if [ "$1" = --output ]; then shift; output=$1; fi\n'
         "  shift || exit 0\n"
         "done\n"
-        'printf archive > "$output"\n',
+        'cp "$(dirname "$0")/bootstrap" "$output"\n',
         encoding="utf-8",
     )
     (fake_bin / "sha256sum").write_text(
         "#!/bin/sh\ncat >/dev/null\nexit 0\n", encoding="utf-8"
     )
-    (fake_bin / "tar").write_text(
+    (fake_bin / "bootstrap").write_text(
         "#!/bin/sh\n"
         "while [ $# -gt 0 ]; do\n"
-        '  if [ "$1" = -C ]; then shift; dest=$1; fi\n'
+        '  if [ "$1" = --prefix ]; then shift; dest=$1; fi\n'
         "  shift || exit 0\n"
         "done\n"
         'mkdir -p "$dest/bin"\n'
         "cat > \"$dest/bin/castxml\" <<'EOF'\n"
         "#!/bin/sh\n"
-        "echo 'castxml version 0.6.20260105-g9864b1e'\n"
-        "echo 'clang version 21.1.8'\n"
+        "echo 'castxml version 0.9.0'\n"
+        "echo 'clang version 20.1.8'\n"
         "EOF\n"
         'chmod +x "$dest/bin/castxml"\n',
         encoding="utf-8",
     )
-    for command in ("curl", "sha256sum", "tar"):
+    for command in ("curl", "sha256sum", "bootstrap"):
         (fake_bin / command).chmod(0o755)
 
     github_path = tmp_path / "github-path"
@@ -236,11 +237,14 @@ def test_local_archive_checksum_rejection_is_fail_closed(tmp_path: Path) -> None
     require_bash()
     if _host_asset() is None:
         pytest.skip("behavioral installer test needs a supported Ubuntu runner")
-    bad_archive = tmp_path / "untrusted.tar.gz"
-    bad_archive.write_bytes(b"not the pinned release")
+    curl = tmp_path / "curl"
+    curl.write_text(
+        '#!/bin/sh\nwhile [ "$1" != "--output" ]; do shift; done\necho bad > "$2"\n'
+    )
+    curl.chmod(0o755)
     env = {
         **os.environ,
-        "ABICHECK_CASTXML_ARCHIVE": str(bad_archive),
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
         "ABICHECK_CASTXML_INSTALL_ROOT": str(tmp_path / "install"),
     }
     result = subprocess.run(
@@ -269,7 +273,7 @@ def test_composite_castxml_action_invokes_the_pinned_installer() -> None:
     # The cache is keyed on the installer's own contents; if that stops being
     # true a re-pin would silently reuse the previous build's cache entry.
     assert any(
-        "hashFiles('action/install-castxml.sh')"
+        "hashFiles('action/install-castxml.sh', 'action/castxml-*.lock')"
         in str(step.get("with", {}).get("key", ""))
         for step in steps
     ), "the cache key must still be derived from the installer script"

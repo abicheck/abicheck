@@ -32,6 +32,11 @@ from ..model.identity import (
 )
 from ..model.inline_reach import InlineReach
 from ..model.member_kind import MemberKind
+from ..model.native_record_layout import (
+    NativeRecordLayout,
+    VirtualTableGroup,
+    VirtualTableSlot,
+)
 from ..model.semantic_ir import SemanticIR
 from ..model.vocabulary import (
     AccessLevel,
@@ -125,6 +130,8 @@ def _encode(value: Any) -> Any:
         return {"attributed": [_encode(dict(value)), _encode(value.declaring_headers)]}
     if cls is dict:
         return {"map": [[_encode(k), _encode(v)] for k, v in value.items()]}
+    if cls in (NativeRecordLayout, VirtualTableGroup, VirtualTableSlot):
+        return {cls.__name__: [_encode(item) for item in value]}
     if cls is DirectBase:
         return {"base": [_encode(item) for item in value]}
     if cls is tuple:
@@ -159,6 +166,12 @@ def _decode(value: Any) -> Any:
             return tuple(map(_decode, data))
         case "set":
             return frozenset(map(_decode, data))
+        case "NativeRecordLayout":
+            return NativeRecordLayout(*map(_decode, data))
+        case "VirtualTableGroup":
+            return VirtualTableGroup(*map(_decode, data))
+        case "VirtualTableSlot":
+            return VirtualTableSlot(*map(_decode, data))
         case "base":
             return DirectBase(*map(_decode, data))
         case "enum":

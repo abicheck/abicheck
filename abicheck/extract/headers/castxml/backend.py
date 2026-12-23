@@ -98,13 +98,11 @@ from .probe import (
     _validate_castxml_output,
     castxml_dump_excluding_unparseable,
     castxml_source_options,
-    castxml_supports_native_template_evidence,
-    castxml_supports_templates,
     check_scan_deadline,
     record_unparseable_headers,
     run_castxml,
 )
-from .source_contracts import mark_source_contracts, native_options as _native_options
+from .source_contracts import mark_source_contracts
 from .template_evidence import NATIVE_TEMPLATE_EVIDENCE
 from .variable_template_join import (
     attach_native_variable_templates,
@@ -212,7 +210,7 @@ def _joined_ast_key(
     raw_key: str, force_cpp: bool, clang_tokens: tuple[str, ...]
 ) -> str:
     """Key for a CastXML AST with Clang evidence (ADR-097 D2)."""
-    inputs = ("castxml-clang-joins-v5", raw_key, force_cpp, clang_tokens)
+    inputs = ("castxml-clang-joins-v6", raw_key, force_cpp, clang_tokens)
     return hashlib.sha256(repr(inputs).encode()).hexdigest()
 
 
@@ -235,7 +233,6 @@ def castxml_dump(
     _surface_key_out: list[tuple[str, CxxAbiTarget]] | None = None,
     exported_symbols: frozenset[str] = frozenset(),
     _coordinated: bool = False,
-    _template_capability: bool | None = None,
     _expected_acquisition_key: str | None = None,
     _probe_only: bool = False,
     run: CastxmlRunner = run_castxml,
@@ -265,19 +262,7 @@ def castxml_dump(
     force_cpp = _resolve_force_cpp(
         lang, headers, gcc_options, gcc_option_tokens, exported_symbols
     )
-    # The key, coordinated producer and parse must share the same probe result.
-    if _template_capability is None and force_cpp:
-        _template_capability = castxml_supports_templates(castxml_bin)
-    native_template_evidence = (
-        not _probe_only
-        and bool(_template_capability)
-        and castxml_supports_native_template_evidence(castxml_bin)
-    )
-    source_options = (
-        ()
-        if _probe_only
-        else castxml_source_options(castxml_bin, interface=not force_cpp)
-    )
+    source_options = () if _probe_only else castxml_source_options(interface=True)
     force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
     resolved_compiler = compiler
     if not force_cpp and not gcc_path and not gcc_prefix:
@@ -315,8 +300,8 @@ def castxml_dump(
             force_cpp=force_cpp,
             force_cpp20=force_cpp20,
             invocation_tool=(cc_bin, cc_id, castxml_bin),
-            castxml_templates=bool(_template_capability),
-            castxml_features=_native_options(source_options, native_template_evidence),
+            castxml_templates=force_cpp,
+            castxml_features=source_options,
         )
 
     # A probe needs no cache key or supplementary Clang parse.
@@ -345,7 +330,7 @@ def castxml_dump(
 
     def _with_clang_facts(root: Element, parsed_cpp: bool) -> Element:
         mark_source_contracts(root, source_options)
-        if parsed_cpp and native_template_evidence:
+        if parsed_cpp:
             root.set(NATIVE_TEMPLATE_EVIDENCE, "1")
         sidecar_key = _joined_ast_key(key, parsed_cpp, clang_tokens)
         clang_inputs: dict[str, Any] = {
@@ -396,7 +381,6 @@ def castxml_dump(
                 _surface_key_out=produced_key,
                 exported_symbols=exported_symbols,
                 _coordinated=True,
-                _template_capability=_template_capability,
                 _expected_acquisition_key=joined_key,
                 run=run,
                 check_deadline=check_deadline,
@@ -460,10 +444,8 @@ def castxml_dump(
                 gcc_options=gcc_options,
                 gcc_option_tokens=gcc_option_tokens,
                 force_cpp=force_cpp,
-                castxml_templates=bool(_template_capability),
-                castxml_features=_native_options(
-                    source_options, native_template_evidence
-                ),
+                castxml_templates=force_cpp,
+                castxml_features=source_options,
                 castxml_bin=castxml_bin,
                 run=run,
                 dep_args=parse_deps.args,
@@ -481,12 +463,6 @@ def castxml_dump(
                 "select this directly and silence this warning."
             )
             try:
-                retry_templates = castxml_supports_templates(castxml_bin)
-                retry_native_evidence = (
-                    not _probe_only
-                    and retry_templates
-                    and castxml_supports_native_template_evidence(castxml_bin)
-                )
                 root = _run_castxml_attempt(
                     cc_bin,
                     cc_id,
@@ -498,17 +474,14 @@ def castxml_dump(
                     gcc_options=gcc_options,
                     gcc_option_tokens=gcc_option_tokens,
                     force_cpp=True,
-                    castxml_templates=retry_templates,
-                    castxml_features=_native_options(
-                        source_options, retry_native_evidence
-                    ),
+                    castxml_templates=True,
+                    castxml_features=source_options,
                     castxml_bin=castxml_bin,
                     run=run,
                     dep_args=parse_deps.args,
                     outcome_only=_probe_only,
                 )
                 final_force_cpp = True
-                native_template_evidence = retry_native_evidence
             except SnapshotError as retry_exc:
                 # Keep the original C error and its fallback attribution.
                 primary.language_retry_failed = True

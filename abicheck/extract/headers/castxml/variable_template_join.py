@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Project const variable templates onto the existing constant representation.
 
-Older CastXML builds omit variable templates. The Clang AST carries their
-initializers. Following
+CastXML supplies evaluated constexpr values. Plain const templates and
+dependent initializers can still need a Clang AST. Following
 :mod:`.vector_join`, the clang pass runs only when a public header's text can
 declare one, its result is a sidecar under the castxml cache key, and a
 missing or malformed sidecar is a miss, never "no variable templates".
@@ -393,6 +393,16 @@ def join_variable_templates(
     the templates absent, is logged, and is recorded on the returned root
     (:data:`VARIABLE_TEMPLATE_JOIN_GAP`); nothing is published for it.
     """
+    # With native template output the XML itself is the inventory. A plain
+    # const template can have init but no evaluated value even in 0.9.
+    from .source_contracts import evaluated_literal
+    from .template_evidence import NATIVE_TEMPLATE_EVIDENCE
+
+    if root.get(NATIVE_TEMPLATE_EVIDENCE) == "1" and all(
+        evaluated_literal(template) is not None
+        for template in root.iterfind("VarTemplate")
+    ):
+        return root
     if not has_variable_template_text(headers):
         return root
     store = ast_cache_store(key, VARIABLE_TEMPLATE_SIDECAR_BACKEND)

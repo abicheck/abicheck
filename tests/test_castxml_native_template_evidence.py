@@ -4,14 +4,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from subprocess import CompletedProcess
 from xml.etree.ElementTree import Element, SubElement
 
 import pytest
 
 from abicheck.checker import compare
 from abicheck.extract.header_ast_fields import read_header_ast
-from abicheck.extract.headers.castxml import probe
 from abicheck.extract.headers.castxml.clang_semantics import SEMANTICS_ATTR
 from abicheck.extract.headers.castxml.dumper import _CastxmlParser
 from abicheck.extract.headers.castxml.template_evidence import NATIVE_TEMPLATE_EVIDENCE
@@ -224,60 +222,46 @@ def test_specialized_function_reads_native_noexcept_before_fallback(
     assert row.is_noexcept_fact.value is expected
 
 
-def test_native_probe_memo_rechecks_after_executable_replacement(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    executable = tmp_path / "castxml"
-    executable.write_text("release")
-    calls = 0
-
-    def run(_arguments: list[str], **_kwargs: object) -> CompletedProcess[str]:
-        nonlocal calls
-        calls += 1
-        elements = (
-            '<ClassTemplate defined="1"/><DeductionGuide/>'
-            if executable.read_text() == "development"
-            else ""
-        )
-        return CompletedProcess([], 0, f"<CastXML>{elements}</CastXML>")
-
-    monkeypatch.setattr(probe.deadline, "run_bounded", run)
-    monkeypatch.delenv("ABICHECK_REFERENCE_MODE", raising=False)
-    supports = probe.castxml_supports_native_template_evidence
-    assert supports(str(executable)) is False
-    assert supports(str(executable)) is False
-    assert calls == 1
-    executable.write_text("development")
-    assert supports(str(executable)) is True
-    assert calls == 2
-    monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "1")
-    assert supports(str(executable)) is True
-    assert calls == 3
+def test_native_defaults_without_clang_respect_namespace_and_parameter_positions() -> (
+    None
+):
+    root = Element("CastXML", {NATIVE_TEMPLATE_EVIDENCE: "1"})
+    SubElement(root, "File", id="f1", name=PUBLIC_GUIDE[2])
+    SubElement(root, "Namespace", id="_1", name="api")
+    box = SubElement(
+        root, "ClassTemplate", id="_2", name="Box", context="_1", file="f1", line="1"
+    )
+    SubElement(box, "TemplateParameter", kind="type", name="T")
+    SubElement(box, "TemplateParameter", kind="type", name="U", default="T")
+    SubElement(box, "TemplateParameter", kind="non-type", name="N", default="8")
+    facts = read_header_ast(_parser(root), "castxml")
+    assert facts.cxx_template_defaults == {
+        "class api::Box": (None, "type-param-0", "8")
+    }
 
 
-@pytest.mark.parametrize(
-    "failure",
-    [
-        CompletedProcess([], 1, "unsupported option"),
-        CompletedProcess([], 0, "<CastXML"),
-        FileNotFoundError("castxml"),
-        probe.deadline.DeadlineExceeded(-1),
-    ],
-)
-def test_unavailable_native_probe_preserves_the_legacy_path(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    failure: CompletedProcess[str] | Exception,
-) -> None:
-    executable = tmp_path / "castxml"
-    executable.touch()
-
-    def run(_arguments: list[str], **_kwargs: object) -> CompletedProcess[str]:
-        if isinstance(failure, Exception):
-            raise failure
-        return failure
-
-    monkeypatch.setattr(probe.deadline, "run_bounded", run)
-    assert not probe.castxml_supports_native_template_evidence(str(executable))
-    if isinstance(failure, Exception):
-        assert not probe.castxml_source_options(str(executable))
+@pytest.mark.parametrize("non_throwing", [True, False])
+def test_native_noexcept_on_ordinary_method_without_clang(non_throwing: bool) -> None:
+    root = Element("CastXML")
+    root.set(SEMANTICS_ATTR, json.dumps({"mention_files": [PUBLIC_GUIDE[2]]}))
+    SubElement(root, "File", id="f1", name=PUBLIC_GUIDE[2])
+    SubElement(root, "Namespace", id="_1", name="::")
+    SubElement(root, "Class", id="_2", name="Box", context="_1", file="f1", line="1")
+    SubElement(root, "FundamentalType", id="_3", name="void")
+    SubElement(
+        root,
+        "Method",
+        id="_4",
+        name="get",
+        context="_2",
+        file="f1",
+        line="2",
+        returns="_3",
+        access="public",
+        mangled="_ZN3Box3getEv",
+        calling_convention="cdecl",
+        **({"noexcept": "1"} if non_throwing else {}),
+    )
+    (method,) = _parser(root).parse_functions()
+    assert method.is_noexcept is non_throwing
+    assert method.is_noexcept_fact.value is non_throwing

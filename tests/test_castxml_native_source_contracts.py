@@ -18,7 +18,6 @@ from abicheck.compare.concept_constraints import diff_concept_constraint_tables
 from abicheck.extract.header_ast_fields import read_header_ast
 from abicheck.extract.headers.castxml.backend import castxml_dump
 from abicheck.extract.headers.castxml.dumper import _CastxmlParser
-from abicheck.extract.headers.castxml.probe import castxml_source_options
 from abicheck.extract.headers.castxml.source_contracts import (
     HEADER_GRAPH,
     SOURCE_CONTRACTS,
@@ -385,7 +384,6 @@ def test_native_header_and_replay_keep_legacy_constant_projection(
     tmp_path: Path,
 ) -> None:
     castxml, clang = _castxml_tools()
-    options = castxml_source_options(castxml, header_graph=True)
     detail = tmp_path / "detail.hpp"
     detail.write_text("struct Token {}; inline int helper() { return 12; }\n")
     header = tmp_path / "api.hpp"
@@ -427,42 +425,35 @@ def test_native_header_and_replay_keep_legacy_constant_projection(
         public_header_roots=[str(header)],
         target_id="target://api",
     )
-    if SOURCE_CONTRACTS in options:
-        assert facts.resolved_literal_constants["extent"] == 7
-        assert {macro.qualified_name: macro.value for macro in tu.macros} == {
-            "API_F": "(x,...) x + __VA_ARGS__",
-            "EMPTY": "",
-        }
-    else:
-        assert tu.coverage["macros"] == "unsupported"
-    if HEADER_GRAPH in options:
-        assert tu.coverage["source_edges"] == "partial"
-        assert any(
-            edge["edge"] == "COMPILE_UNIT_INCLUDES_FILE" and edge["dst"] == str(detail)
-            for edge in tu.source_edges
-        )
-        assert any(
-            edge["edge"] == "DECL_CALLS_DECL" and "helper" in edge["dst"]
-            for edge in tu.source_edges
-        )
-        graph = SourceGraphSummary()
-        graph.add_node(GraphNode(id=unit.id, kind="compile_unit"))
-        fold_source_edges(graph, tu.source_edges)
-        assert any(
-            edge.kind == "COMPILE_UNIT_INCLUDES_FILE"
-            and edge.src == unit.id
-            and edge.dst == f"file://{detail}"
-            for edge in graph.edges
-        )
-    else:
-        assert tu.coverage["source_edges"] == "unsupported"
+    assert facts.resolved_literal_constants["extent"] == 7
+    assert {macro.qualified_name: macro.value for macro in tu.macros} == {
+        "API_F": "(x,...) x + __VA_ARGS__",
+        "EMPTY": "",
+    }
+
+    assert tu.coverage["source_edges"] == "partial"
+    assert any(
+        edge["edge"] == "COMPILE_UNIT_INCLUDES_FILE" and edge["dst"] == str(detail)
+        for edge in tu.source_edges
+    )
+    assert any(
+        edge["edge"] == "DECL_CALLS_DECL" and "helper" in edge["dst"]
+        for edge in tu.source_edges
+    )
+    graph = SourceGraphSummary()
+    graph.add_node(GraphNode(id=unit.id, kind="compile_unit"))
+    fold_source_edges(graph, tu.source_edges)
+    assert any(
+        edge.kind == "COMPILE_UNIT_INCLUDES_FILE"
+        and edge.src == unit.id
+        and edge.dst == f"file://{detail}"
+        for edge in graph.edges
+    )
 
 
 @pytest.mark.integration
 def test_native_primary_module_reexports_and_c_linkage(tmp_path: Path) -> None:
     castxml, clang = _castxml_tools()
-    if SOURCE_CONTRACTS not in castxml_source_options(castxml):
-        pytest.skip("requires CastXML native module observations")
     base = tmp_path / "base.cppm"
     base.write_text("export module base;\nexport int entry();\n")
     pcm = tmp_path / "base.pcm"

@@ -187,7 +187,7 @@ def test_cli_without_headers_still_extracts(monkeypatch, spy, libs, tmp_path, sh
 # -- the version gate runs at request time too (PyPI castxml 0.4.5 case)
 
 _OLD_CASTXML = "castxml version 0.4.5\nclang version 8.0.0"
-_GOOD_CASTXML = "castxml version 0.7.0\nclang version 18.1.8"
+_GOOD_CASTXML = "castxml version 0.9.1\nclang version 18.1.8"
 
 
 def _castxml_reports(monkeypatch: pytest.MonkeyPatch, version_output: str) -> None:
@@ -216,9 +216,9 @@ def _castxml_reports(monkeypatch: pytest.MonkeyPatch, version_output: str) -> No
     "version_output",
     [
         _OLD_CASTXML,
-        "castxml version 0.6.10\nclang version 18.1.8",
-        "castxml version 0.9.0\nclang version 18.1.8",
-        "castxml version 0.7.0\nclang version 17.0.6",
+        "castxml version 0.8.0\nclang version 18.1.8",
+        "castxml version 0.10.0\nclang version 18.1.8",
+        "castxml version 0.9.0\nclang version 17.0.6",
         "garbage",
     ],
     ids=["pypi-0.4.5", "just-below-min", "at-max", "old-clang", "unparseable"],
@@ -236,8 +236,8 @@ def test_unsupported_castxml_fails_before_extraction(
             headers=[_header(tmp_path)],
             frontend=backend,
         )
-    assert ">=0.6.11" in str(exc.value)
-    assert "PyPI" in str(exc.value)
+    assert ">=0.9.0" in str(exc.value)
+    assert "castxml=0.9" in str(exc.value)
     assert spy.calls == 0
 
 
@@ -245,8 +245,8 @@ def test_unsupported_castxml_fails_before_extraction(
     "version_output",
     [
         _GOOD_CASTXML,
-        "castxml version 0.6.11\nclang version 18.1.8",
-        "castxml version 0.7.0-g9864b1e\nclang version 19.1.0",
+        "castxml version 0.9.0\nclang version 18.1.8",
+        "castxml version 0.9.0-g9864b1e\nclang version 19.1.0",
     ],
 )
 def test_supported_castxml_reaches_extraction(

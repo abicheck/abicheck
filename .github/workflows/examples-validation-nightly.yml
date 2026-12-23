@@ -112,7 +112,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
           case "$(castxml --version 2>&1)" in
-            "castxml version 0.8.0"*) ;;
+            "castxml version 0.9.0"*) ;;
             *) echo "::error::unexpected castxml version"; castxml --version 2>&1; exit 1 ;;
           esac
       - name: Validate examples (platform-filtered to macos)

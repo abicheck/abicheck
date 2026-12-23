@@ -29,12 +29,6 @@ HEADER_GRAPH = "--castxml-header-graph=1"
 _SOURCE_CONTRACTS_OBSERVED = "abicheck-source-contracts"
 
 
-def native_options(source_options: tuple[str, ...], interface: bool) -> tuple[str, ...]:
-    if interface and "--castxml-interface=1" not in source_options:
-        return (*source_options, "--castxml-interface=1")
-    return source_options
-
-
 def mark_source_contracts(root: Element, source_options: tuple[str, ...]) -> None:
     if SOURCE_CONTRACTS in source_options:
         root.set(_SOURCE_CONTRACTS_OBSERVED, "1")

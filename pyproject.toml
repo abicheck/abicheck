@@ -47,7 +47,7 @@ dependencies = [
     "zstandard>=0.21",
     # Official PyPI wheel bundles the native CastXML executable so header-AST
     # (L2) analysis works after a standard pip install on supported platforms.
-    "castxml==0.8.0",
+    "castxml==0.9.0",
 ]
 
 [project.scripts]
@@ -848,6 +848,14 @@ pytest_add_cli_args = [
 channels = ["conda-forge"]
 platforms = ["linux-64", "osx-64", "osx-arm64", "win-64"]
 
+# Use one native executable across all environments. The conda package
+# supplies the same CLI as the wheel and must not be shadowed by it.
+[tool.pixi.workspace.conda-pypi-map]
+conda-forge = { mapping = { castxml = "castxml" } }
+
+[tool.pixi.dependencies]
+castxml = "==0.9.0"
+
 [tool.pixi.pypi-dependencies]
 abicheck = { path = ".", editable = true }
 
@@ -881,7 +889,6 @@ check = "python scripts/verify.py --profile pr"
 platforms = ["linux-64", "osx-64", "osx-arm64"]
 
 [tool.pixi.feature.native-toolchain.dependencies]
-castxml = "0.8.*"
 c-compiler = "*"
 cxx-compiler = "*"
 
@@ -901,7 +908,6 @@ cxx-compiler = "*"
 platforms = ["linux-64"]
 
 [tool.pixi.feature.native-toolchain-gcc14.dependencies]
-castxml = "0.8.*"
 gcc = "14.*"
 gxx = "14.*"
 
@@ -909,7 +915,6 @@ gxx = "14.*"
 platforms = ["linux-64", "osx-64", "osx-arm64"]
 
 [tool.pixi.feature.native-toolchain-clang20.dependencies]
-castxml = "0.8.*"
 clang = "20.*"
 clangxx = "20.*"
 

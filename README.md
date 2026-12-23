@@ -223,15 +223,16 @@ Run against abicheck 0.5.0, libabigail 2.4.0, and ABICC 2.3. The table is pinned
 **Full installation (recommended)**: conda-forge bundles abicheck with a castxml that passes abicheck's own version gate, so header analysis (L2) works out of the box.
 
 ```bash
-conda create -n abicheck -c conda-forge python=3.12 abicheck "castxml>=0.6.11,<0.9.0"
+conda create -n abicheck -c conda-forge python=3.12 abicheck "castxml>=0.9.0,<0.10.0"
 conda activate abicheck
 ```
 
 Pin castxml as shown: the feedstock's own floor is looser than abicheck's gate, which also requires castxml's bundled Clang to be recent. The exact supported bounds live in the [environment reference](https://abicheck.github.io/abicheck/reference/environment/).
 
-**PyPI installation**: the standard package install includes the official
-CastXML 0.8.0 wheel, so L2 header analysis has its scanner ready on supported
-platforms. A C/C++ compiler is still needed to parse headers.
+**PyPI installation** requires the official CastXML 0.9.0 wheel and a local
+C/C++ compiler for header analysis. Until the wheel is published on PyPI,
+run `pixi run --locked -e scanner abicheck --version` from this checkout.
+Once the wheel and corresponding ABICheck release are available, run
 
 ```bash
 pip install abicheck

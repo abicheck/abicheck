@@ -330,7 +330,7 @@ axes fold in with `max` and can only raise 0 → 1. Full matrix:
 - Add changelog fragments via `scriv create`.
 - Change `examples/` cases only together with the ground truth they encode (`catalog/ground_truth.json`).
 - Justify every new dependency; keep the default footprint intentional. The
-  pinned CastXML 0.8.0 wheel is part of the default install for L2 scanning.
+  pinned CastXML 0.9.0 wheel is part of the default install for L2 scanning.
 - Regenerate expected outputs whenever you change a binary test fixture.
 - Check public API signature changes for breakage; keep platform code cross-platform.
 - Resolve a new import cycle with a function-local import or a shared leaf

@@ -33,7 +33,7 @@ sequence that invokes these scripts in order:
    or `conda-forge-gcc14`/`conda-forge-clang20`, `system`, or `none` to skip):
    - `action/install-deps.sh` (`dependency-source: system`) — the *previous*
      default, still available. Installs gcc/g++/clang/bear and invokes the
-     checksum-pinned `action/install-castxml.sh` Superbuild installer on
+     checksum-pinned `action/install-castxml.sh` conda-forge installer on
      Linux, or installs castxml via Homebrew on macOS. Windows install is
      not automated (warns only).
    - `action/install-deps-conda-forge.sh` (`dependency-source` starting with

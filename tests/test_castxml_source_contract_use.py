@@ -21,7 +21,6 @@ from abicheck.checker import compare
 from abicheck.compare.castxml_source_contracts import diff_castxml_source_contracts
 from abicheck.dumper import dump
 from abicheck.extract.headers.castxml.dumper import _CastxmlParser
-from abicheck.extract.headers.castxml.probe import castxml_source_options
 from abicheck.extract.headers.castxml.source_contracts import (
     SOURCE_CONTRACTS,
     mark_source_contracts,
@@ -202,11 +201,7 @@ def test_native_compare_public_specializations_and_template_explicit(
     tmp_path: Path,
 ) -> None:
     castxml, clang = shutil.which("castxml"), shutil.which("clang++")
-    if (
-        not castxml
-        or not clang
-        or SOURCE_CONTRACTS not in castxml_source_options(castxml)
-    ):
+    if not castxml or not clang:
         pytest.skip("requires CastXML source contract support and Clang")
     header = tmp_path / "public.hpp"
     source = tmp_path / "library.cpp"

@@ -28,13 +28,13 @@ case "$OS" in
       echo "Please ensure castxml, clang, and a C++ compiler are installed manually."
       # Preserve the historical warning-only path on minimal/self-hosted
       # runners. Use the pin only if all installer prerequisites already exist.
-      for prerequisite in curl sha256sum tar; do
+      for prerequisite in curl sha256sum; do
         command -v "$prerequisite" &> /dev/null || pinned_castxml=false
       done
     elif ! command -v sudo &> /dev/null; then
       echo "::warning::sudo not found. Skipping automatic dependency installation."
       echo "Please ensure castxml, clang, and a C++ compiler are installed manually."
-      for prerequisite in curl sha256sum tar; do
+      for prerequisite in curl sha256sum; do
         command -v "$prerequisite" &> /dev/null || pinned_castxml=false
       done
     else
@@ -58,7 +58,7 @@ case "$OS" in
       # shellcheck source=action/install-castxml.sh
       . "$(dirname "$0")/install-castxml.sh"
     else
-      echo "::warning::No pinned CastXML Superbuild for ${ID:-unknown} ${VERSION_ID:-unknown} ${machine}; using the distribution/existing castxml."
+      echo "::warning::No pinned CastXML for ${ID:-unknown} ${VERSION_ID:-unknown} ${machine}; using the distribution/existing castxml."
     fi
     ;;
   Darwin)

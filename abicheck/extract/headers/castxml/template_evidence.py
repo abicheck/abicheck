@@ -6,8 +6,13 @@
 from __future__ import annotations
 
 from ....model.identity import canonicalize_type_param_references
+from ....model.template_default_table import TemplateDefaults, template_default_key
 from ....model.vocabulary import ScopeOrigin
 from ...declaration_provenance import classify_origin
+from ..clang.template_default_entries import (
+    TemplateDefaultEntry,
+    public_template_defaults,
+)
 from .context import CastxmlParserContext
 from .location import qualified_name, source_location
 from .source_contracts import written_constraint_spelling
@@ -83,3 +88,46 @@ def defined_class_templates(
         for name, value in public_definitions.items()
         if name not in forward_only
     }
+
+
+def native_template_defaults(
+    ctx: CastxmlParserContext,
+) -> dict[str, TemplateDefaults] | None:
+    """Read namespace templates when no Clang table was available.
+
+    Function overload keys and enclosing class parameter levels still require
+    the Clang AST. Omit them so a missing overload cannot become a change.
+    """
+    if ctx.root.get(NATIVE_TEMPLATE_EVIDENCE) != "1":
+        return None
+    families = {
+        "ClassTemplate": "class",
+        "TypeAliasTemplate": "alias",
+        "VarTemplate": "variable",
+    }
+    entries: list[TemplateDefaultEntry] = []
+    for node in ctx.root:
+        family = families.get(node.tag)
+        if not family or not node.get("name"):
+            continue
+        parent = ctx.id_map.get(node.get("context", ""))
+        if parent is None or parent.tag != "Namespace":
+            continue
+        location = source_location(ctx, node)
+        if not location:
+            continue
+        params = node.findall("TemplateParameter")
+        names = tuple(param.get("name", "") for param in params)
+        defaults = tuple(
+            canonicalize_type_param_references(value, names)
+            if (value := param.get("default"))
+            else None
+            for param in params
+        )
+        key = template_default_key(family, qualified_name(ctx, node))
+        entries.append((key, defaults, location.rsplit(":", 1)[0]))
+    return (
+        public_template_defaults(entries, ctx.pub_header_segs, ctx.pub_dir_segs)
+        if entries
+        else None
+    )

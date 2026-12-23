@@ -241,6 +241,9 @@ def _template_tables(
         return None, None, None
     if producer == "castxml":
         defaults = castxml_template_defaults(root, headers, directories, True)
+        native_defaults = getattr(parser, "native_template_defaults", None)
+        if defaults is None and native_defaults is not None:
+            defaults = native_defaults()
         arities = (
             load_clang_semantics(root).class_template_arities
             if isinstance(root, Element)
