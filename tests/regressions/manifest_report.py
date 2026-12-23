@@ -689,6 +689,8 @@ REPORT_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/unit/report/test_change_inventory.py",
             "tests/test_analysis_assurance_unobserved_registry.py",
             "tests/test_abiforge_c_hidden_contracts.py",
+            # Declared members nothing emits, counted as exported symbols.
+            "tests/test_exported_symbol_count.py",
             "tests/test_analysis_assurance_implicit_depth.py",
             "tests/test_header_exclusion_primitives.py",
         ),
