@@ -80,7 +80,7 @@
     },
     {
       "path": "abicheck/buildsource/cross_source_checks.py",
-      "baseline_lines": 1686,
+      "baseline_lines": 1683,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -102,7 +102,7 @@
     },
     {
       "path": "abicheck/buildsource/graph_reconcile.py",
-      "baseline_lines": 908,
+      "baseline_lines": 893,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -201,7 +201,7 @@
     },
     {
       "path": "abicheck/buildsource/source_link.py",
-      "baseline_lines": 1662,
+      "baseline_lines": 1622,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

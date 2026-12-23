@@ -963,13 +963,6 @@ Do not re-attempt token-claiming. A header's export tokens cannot tell whether i
 - Attempts produced a more specific sibling finding, or none. `anon_field_changed` (reported as `type_field_removed`), `declaration_identity_unchanged`, `header_parse_context_drift`, `layout_unverifiable` and `public_dependency_role_unknown`.
 <!-- no-canary: an inventory of kinds without a real build; the coverage ratchet in scripts/changekind_real_coverage.py fails if it grows -->
 
-#### A source-graph reconciliation can name the wrong reason (2026-12-23)
-
-`explanation` — Two wordings of the L5 reconciliation findings overstate what changed.
-
-**Status (2026-12-23): OPEN.** A file-local C++ function is known to the graph by its mangled name alone, so a changed parameter type (`_ZL1hi` to `_ZL1hl`) reads as `declaration_renamed`. A source file outside a recognized layout directory (`src/`, `include/`) is compared by its absolute path, so two checkouts of an unmoved `a.cpp` read as a location change (`declaration_identity_reconciled`). Neither changes the verdict of an artifact finding. A fix needs the qualified name on call-graph nodes, and paths relative to each side's `--sources` root (`project_layout_spelling` in `model/root_relative_path.py` compares different paths on purpose when it knows no root).
-<!-- no-canary: needs call-graph identity and per-side source roots, neither of which exists yet; observed with the compiled pairs of tests/test_change_kind_real_evidence.py -->
-
 ### PE i686 decorated exports without the leading underscore (2026-11-17)
 
 **Status (2026-11-17): OPEN, narrow.** The PE identity decoder (`extract/export_symbol_identity.py`, `msvc_export_function`) strips i686 stdcall/fastcall decoration only from the `_`-prefixed export spelling (`_stdcall_fn@4`). lld writes the same exports without the leading underscore (`stdcall_fn@4`, `@fast_fn@4`), so the leaf name keeps its `@N` and the extern-C reading and entity identity are not decoded for them. Reproducer: a `clang --target=i686-windows-gnu -shared -fuse-ld=lld` DLL exporting a `__stdcall` function; `extract_pe` returns the export as `stdcall_fn@4` with leaf `stdcall_fn@4`. The headerless and header-built PE routes share this decoder, so the fix lands there once. Out of the current Linux focus (i686/PE). Owner: `extract/export_symbol_identity.py`.

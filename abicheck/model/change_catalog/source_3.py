@@ -401,12 +401,12 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "public_dependency_role_unknown",
         _C,
-        impact="One side's L5 source graph records a public entry's dependency "
-        "without the role it plays (a graph stored by an abicheck version "
-        "that did not stamp edge roles), so whether that dependency changed "
-        "role (parameter, return, field, base, ...) cannot be confirmed or "
-        "ruled out. A coverage note, not a change: re-collect the older "
-        "graph with the current abicheck to compare roles.",
+        impact="The two L5 source graphs do not both establish the role of a "
+        "public entry's dependency, so whether that role (parameter, return, "
+        "field, base, ...) changed cannot be confirmed or ruled out. One side "
+        "could not read all of its sources, or its graph records no roles. A "
+        "coverage note, not a change: fix that side's source collection and "
+        "run the comparison again.",
         description_template="Public dependency role not comparable: {name}",
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,

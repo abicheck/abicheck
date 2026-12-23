@@ -22,6 +22,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..build_evidence import CompileUnit
+from ..declaration_collisions import INTERNAL_DECLARATION, internal_declaration
 from ..source_abi import (
     IMPLICIT_FUNCTION_DECLARATION,
     SourceLocation,
@@ -33,9 +34,12 @@ from .clang_command import dump_linkage_context
 from .clang_literals import device_static_const_integer
 from .clang_nodes import (
     _entity_names,
+    _function_body,
     _mangled,
+    _param_ids,
     _signature,
     _signature_desugared,
+    _subtree_hash,
 )
 from .clang_public_roots import _file_segments, _matches_exact_public_header
 
@@ -153,12 +157,21 @@ class _ClassifyContext:
         )
 
     def entity_names(
-        self, name: str, mangled: str, node: dict[str, Any]
+        self, name: str, mangled: str, node: dict[str, Any], file: str = ""
     ) -> dict[str, str]:
-        """A declaration's ``names``, linker identity included."""
-        return _entity_names(
+        """A declaration's ``names``, linker identity included; for a function
+        declared in *file*, also what places it when its linkage is internal."""
+        names = _entity_names(
             name, mangled, node, self.target_triple, is_cxx=self.is_cxx
         )
+        if file and _has_internal_linkage(node, mangled):
+            body = _function_body(node)
+            placed = body and internal_declaration(
+                file, _subtree_hash(body, _param_ids(node), file=file)
+            )
+            if placed:
+                names[INTERNAL_DECLARATION] = placed
+        return names
 
     def classify(self, file: str) -> tuple[str, str, bool]:
         """Return ``(visibility, origin_label, api_relevant)`` for a file.
@@ -344,6 +357,15 @@ def _is_top_level_const(qual: str) -> bool:
     if q.endswith("const") and (len(q) == 5 or not (q[-6].isalnum() or q[-6] == "_")):
         return True
     return q.startswith("const ") and "*" not in q
+
+
+def _has_internal_linkage(node: dict[str, Any], mangled: str) -> bool:
+    """Whether a function node is private to its translation unit. ``static`` on
+    a member function is about ``this``, not linkage; a C or MSVC-mangled name
+    carries no internal-linkage marker, so the storage class answers there."""
+    return _mangled_has_internal_linkage(mangled) or (
+        node.get("kind") == "FunctionDecl" and node.get("storageClass") == "static"
+    )
 
 
 def _is_variable_node(

@@ -32,6 +32,7 @@ from typing import Any
 
 from ..model.source_graph_query import is_stdlib_owned_name
 from . import ctor_export_match
+from .declaration_collisions import DeclarationCollisions
 from .fact_set import fact_set_rollup_is_inconsistent, rollup_coverage, rollup_fact_set
 from .source_abi import SourceAbiSurface, SourceAbiTu, SourceEntity
 
@@ -1195,14 +1196,12 @@ def _is_duplicate_entity(entity: SourceEntity, state: _LinkState) -> bool:
     content-hash ``json.dumps``, and the relink work proportionally.
 
     A genuine ``identity_collision_detected`` pair (two distinct decls, proven
-    distinct by a differing USR) can still share every field in the key -- none
+    distinct by :mod:`.declaration_collisions`) can still share every field in the key -- none
     of them carry per-declaration provenance, so a bare, unmangled cross-scope
     name/signature collision hashes identically. Only treat this as the
-    "byte-identical re-emission across TUs" case the dedup exists for when the
-    USRs agree (or are unknown, e.g. castxml/plain-clang extractors that never
-    stamp one) -- otherwise let the second entity through so
-    ``_route_declaration``'s USR-collision check actually sees it (Codex
-    review; ADR-041 P1 #5).
+    "byte-identical re-emission across TUs" case the dedup exists for when nothing
+    proves the two distinct -- otherwise let the second entity through so
+    ``_route_declaration`` records the collision (ADR-041 P1 #5).
     """
     key = (
         entity.kind,
@@ -1214,14 +1213,7 @@ def _is_duplicate_entity(entity: SourceEntity, state: _LinkState) -> bool:
         entity.body_hash,
         entity.value,
     )
-    usr = entity.names.get("usr", "")
-    prev_usr = state.seen_entity_usr.get(key, "")
-    if key in state.seen_entity_keys and (not usr or not prev_usr or usr == prev_usr):
-        return True
-    state.seen_entity_keys.add(key)
-    if usr and not prev_usr:
-        state.seen_entity_usr[key] = usr
-    return False
+    return state.collisions.is_repeat(key, entity)
 
 
 def link_source_abi(
@@ -1285,7 +1277,7 @@ def link_source_abi(
         sorted(state.decl_to_symbol.items())
     )
     surface.odr_conflicts = state.odr_conflicts
-    surface.identity_collisions = state.identity_collisions
+    surface.identity_collisions = state.collisions.found
 
     # Attribute compiler-synthesized exports (vtable/typeinfo/thunk/guard) to their
     # owning public type/function so they are not miscounted as "exported but no
@@ -1515,13 +1507,9 @@ class _LinkState:
     identity_to_qname: dict[str, str] = field(
         default_factory=dict
     )  # identity -> qualified_name
-    #: identity -> names["usr"], for detecting a genuine SourceEntity.identity()
-    #: collision (ADR-041 P1 #5) -- see SourceAbiSurface.identity_collisions'
-    #: docstring for why this only *detects*, never changes identity()/matching
-    #: itself. Only populated when the linked producer actually stamped a USR
-    #: (the clang plugin; castxml/plain-clang extractors never do).
-    identity_to_usr: dict[str, str] = field(default_factory=dict)
-    identity_collisions: list[dict[str, Any]] = field(default_factory=list)
+    #: Distinct declarations that share one identity, and the per-TU repeats that
+    #: only look like one (ADR-041 P1 #5). Detects; never changes matching.
+    collisions: DeclarationCollisions = field(default_factory=DeclarationCollisions)
     # (qualified_name, declaring header) -> type_hash, for ODR detection. The
     # declaring header is part of the key because castxml reports a bare type
     # name (namespace lives in the XML `context`), so a::Widget and b::Widget
@@ -1530,18 +1518,6 @@ class _LinkState:
     odr_conflicts: list[dict[str, str]] = field(default_factory=list)
     public_decl_ids: list[str] = field(default_factory=list)
     matched_symbols: set[str] = field(default_factory=set)
-    #: full-identity dedup keys of entities already routed — a per-TU Flow-2 pack
-    #: re-emits each public-header decl once per compile (a ~20x blow-up on
-    #: template-heavy libraries), so byte-identical repeats are folded to one.
-    seen_entity_keys: set[tuple[str, ...]] = field(default_factory=set)
-    #: dedup key -> the USR of the first entity routed under that key (ADR-041
-    #: P1 #5, Codex review). Two genuinely distinct declarations can share every
-    #: field in ``seen_entity_keys``' key tuple (a bare, unmangled cross-scope
-    #: name/signature collision — the exact identity_collision_detected shape)
-    #: while still carrying different USRs; without this, the second entity
-    #: would be dropped as a "duplicate re-emission" before it ever reaches
-    #: ``_route_declaration``'s USR-collision check, silently defeating it.
-    seen_entity_usr: dict[tuple[str, ...], str] = field(default_factory=dict)
     #: ctor/dtor canonical form -> exported clone symbols (see _build_export_index)
     export_index: dict[str, list[str]] = field(default_factory=dict)
     #: Mach-O-normalized exact key -> real exported spelling (see _build_exact_index)
@@ -1636,24 +1612,8 @@ def _route_declaration(
     key = entity.identity()
     if not key:
         return
-    # ADR-041 P1 #5: detect (never silently resolve) a genuine identity()
-    # collision using the plugin-stamped USR, when available on both sides
-    # of it -- see SourceAbiSurface.identity_collisions' docstring for why
-    # this is purely additive diagnostics, not a change to identity()/
-    # matching itself.
-    usr = entity.names.get("usr", "")
-    prev_usr = state.identity_to_usr.get(key, "")
-    if usr and prev_usr and usr != prev_usr:
-        state.identity_collisions.append(
-            {
-                "identity": key,
-                "qualified_name": entity.qualified_name,
-                "usr_a": prev_usr,
-                "usr_b": usr,
-            }
-        )
-    if usr:
-        state.identity_to_usr[key] = usr
+    # ADR-041 P1 #5: detect, never silently resolve, an identity() collision.
+    state.collisions.record(key, entity)
     state.identity_to_qname[key] = entity.qualified_name or key
     if primary:
         state.decl_to_symbol[key] = primary

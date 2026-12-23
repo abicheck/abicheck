@@ -9,6 +9,7 @@ tree that produced each library, the way a CI job would.
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -383,6 +384,8 @@ def _helper_in(name: str, helper: str) -> Project:
     )
 
 
+_CALLS_H = "int f(int x) { return h(0) + x; }\n"
+
 SOURCES = [
     (
         ("declaration_identity_reconciled",),
@@ -449,6 +452,39 @@ SOURCES = [
 ]
 
 
+_GUARDED = (
+    "#ifndef HAVE_CLAMP\n#define HAVE_CLAMP\n"
+    "static inline int clamp(int x) {{ return x > {0} ? {0} : x; }}\n#endif\n"
+)
+
+
+def _two_headers(second: str) -> Project:
+    """Two sources, each including its own header next to the public one."""
+    return Project(
+        {
+            "include/api.h": "int f(int x);\nint g(int x);\n",
+            "include/one.h": _GUARDED.format(9),
+            "include/two.h": second,
+            "a.cpp": '#include "one.h"\nint f(int x) { return clamp(x); }\n',
+            "b.cpp": '#include "two.h"\nint g(int x) { return x; }\n',
+        }
+    )
+
+
+SOURCES += [
+    (
+        ("declaration_identity_reconciled_unresolved",),
+        _project(_DECL, "static int h(int) { return 1; }\n" + _CALLS_H),
+        _project(_DECL, "static int h(long) { return 1; }\n" + _CALLS_H),
+    ),
+    (
+        ("identity_collision_detected",),
+        _two_headers("int other(int x);\n"),
+        _two_headers(_GUARDED.format(5)),
+    ),
+]
+
+
 @pytest.mark.parametrize(
     ("kinds", "old", "new"), SOURCES, ids=[s[0][0] for s in SOURCES]
 )
@@ -458,6 +494,96 @@ def test_source_replay_produces_and_explains_the_kind(
     require("castxml")
     extra = ["--depth", "source", "--diagnostic-comparison"]
     check(_compare_projects(old, new, tmp_path, *extra, headers=True), kinds)
+
+
+def test_a_role_change_beside_an_unreadable_source_is_reported_as_unknown(
+    tmp_path: Path,
+) -> None:
+    """A compile database that still names a deleted source gives a partial graph,
+    which cannot say which roles a dependency did not have."""
+    header = "struct S {{ int a; }};\n{} f(S *s);\n"
+    old = _project(header.format("int"), "int f(S *s) { return s->a; }\n")
+    new = _project(header.format("S"), "S f(S *s) { return *s; }\n")
+
+    class Stale(Project):
+        def commands(self, root: Path) -> list[dict[str, str]]:
+            (entry,) = super().commands(root)
+            return [entry, {**entry, "file": str(root / "deleted.cpp")}]
+
+        def build(self, root: Path) -> None:
+            Project(self.files).build(root)
+            database = json.dumps(self.commands(root))
+            (root / "compile_commands.json").write_text(database, encoding="utf-8")
+
+    complete = _compare_projects(old, new, _subdir(tmp_path, "complete"), headers=True)
+    kinds = {c["kind"] for c in complete["changes"]}
+    assert "public_dependency_role_changed" in kinds
+    assert "public_dependency_role_unknown" not in kinds
+    stale = _compare_projects(
+        Stale(old.files), new, _subdir(tmp_path, "stale"), headers=True
+    )
+    check(stale, ("public_dependency_role_unknown",))
+    assert "public_dependency_role_changed" not in {c["kind"] for c in stale["changes"]}
+
+
+def test_declarations_that_only_share_a_name_are_no_identity_collision(
+    tmp_path: Path,
+) -> None:
+    """A header seen by two sources, overloads, a redeclaration, one C function
+    declared in two namespaces, static members, and an identical copy."""
+    shared = (
+        "#pragma once\nstatic inline int half(int x) { return x / 2; }\n"
+        "static inline int half(long x) { return (int)(x / 2); }\n"
+        "static inline int late(int x);\n"
+        "static inline int late(int x) { return x; }\n"
+        "struct A { static int make() { return 1; } };\n"
+        "struct B { static int make() { return 2; } };\n"
+        "namespace n { static inline int half(int x) { return x; } }\n"
+        'namespace p { extern "C" int c_api(int); }\n'
+        'namespace q { extern "C" int c_api(int); }\n'
+    )
+    files = {
+        "include/api.h": "int f(int x);\nint g(int x);\n",
+        "include/shared.h": shared,
+        "include/one.h": _GUARDED.format(9),
+        "include/two.h": _GUARDED.format(9),
+        "a.cpp": '#include "shared.h"\n#include "one.h"\n' + _F,
+        "b.cpp": '#include "shared.h"\n#include "two.h"\nint g(int x) { return x; }\n',
+    }
+    more = {**files, "include/api.h": files["include/api.h"] + "int k(int x);\n"}
+    more["b.cpp"] += "int k(int x) { return x; }\n"
+    report = _compare_projects(Project(files), Project(more), tmp_path, headers=True)
+    kinds = {c["kind"] for c in report["changes"]}
+    assert "func_added" in kinds
+    assert "identity_collision_detected" not in kinds
+
+
+def _subdir(tmp: Path, name: str) -> Path:
+    path = tmp / name
+    path.mkdir()
+    return path
+
+
+def test_two_types_sharing_a_name_keep_their_identity_between_checkouts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without clang the graph holds CastXML's declarations, where each of two
+    same-named types is known by its header's absolute path."""
+    require("g++", "castxml")
+    header = (
+        "#pragma once\nnamespace { struct Opt { int a; }; }\n"
+        "inline int use(Opt *o) { return o->a; }\n"
+        "struct Opt { long b; int c; };\nint f(int x);\n"
+    )
+    more = _cxx(header + "int g(int x);\n", _F + "int g(int x) { return x; }\n")
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for tool in ("sh", "gcc", "g++", "as", "ld", "castxml", "c++filt"):
+        if found := shutil.which(tool):
+            (tools / tool).symlink_to(found)
+    monkeypatch.setenv("PATH", str(tools))
+    pair = Pair(_cxx(header, _F), more, args=_HEADER)
+    check(compare_pair(pair, tmp_path), ("declaration_identity_unchanged",))
 
 
 @pytest.mark.parametrize("target", ["*P", "P", "**P", "P[2]"])

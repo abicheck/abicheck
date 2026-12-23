@@ -156,7 +156,7 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.REVIEW,
-        "Capture the older side again with this version, so dependency roles can be compared.",
+        "Fix the side whose sources were not all read, or capture it again with this version, so dependency roles can be compared.",
         ("public_dependency_role_unknown",),
     ),
     (

@@ -634,13 +634,12 @@ class SourceAbiSurface:
     #: clang carries no USR at all, so every entity's identity would gain or
     #: lose a USR suffix the moment collection switches producers, turning
     #: unrelated collection changes into spurious add+remove pairs across
-    #: the whole surface). Populated only when the linked producer stamped
-    #: a ``names["usr"]`` on **both** colliding entities and the two USRs
-    #: disagree -- a `usr` is clang's own globally stable, scope-aware
-    #: identity, so two different USRs sharing one ``identity()`` can only
-    #: mean two different declarations collided; never fires from a mere
-    #: "one side has no USR", which proves nothing either way. Each entry:
-    #: ``{"identity": ..., "qualified_name": ..., "usr_a": ..., "usr_b": ...}``.
+    #: the whole surface). Recorded only
+    #: when both entities carry evidence that proves them distinct
+    #: (:mod:`.declaration_collisions`): two clang USRs, or two
+    #: internal-linkage functions with different files and bodies. Evidence
+    #: on one side alone proves nothing. Each entry has ``identity`` and
+    #: ``qualified_name``, and ``usr_a``/``usr_b`` or ``file_a``/``file_b``.
     identity_collisions: list[dict[str, Any]] = field(default_factory=list)
     unmatched: dict[str, list[str]] = field(
         default_factory=lambda: {"symbols_without_decl": [], "decls_without_symbol": []}
