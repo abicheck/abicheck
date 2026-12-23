@@ -163,10 +163,12 @@ def _apply_scoped_gating(
             f"library, not headers-only); {exc.label} ({exc.path}) is neither."
         ) from exc
     except UsedByConsumerError as exc:
-        # A REQUIRED consumer that cannot be read: exit 1 with one line
-        # instead of a Python traceback.
-        raise click.ClickException(f"--used-by consumer: {exc.cause}") from exc
+        # A REQUIRED consumer that cannot be read is a bad `--used-by` value
+        # (exit 64), as a missing path already is: nothing was analysed.
+        raise click.UsageError(f"--used-by consumer: {exc.cause}") from exc
     except UsedByLibraryError as exc:
+        # The operand itself loaded; only its export table read short. That
+        # is an analysis the tool could not finish (exit 1), not a bad value.
         raise click.ClickException(f"--used-by library: {exc.cause}") from exc
 
 
