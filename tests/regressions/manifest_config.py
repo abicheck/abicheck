@@ -378,6 +378,9 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
             # `build.system` reached an adapter parameter nothing read.
             # Oracle: the program the query runs.
             "tests/test_build_system_choice.py",
+            # `sources.exclude`/`sources.public_headers` had no reader at all.
+            # Oracle: hand-written pattern coverage and the fixture's sources.
+            "tests/test_source_selection.py",
         ),
         known_gaps=(
             KnownGap(

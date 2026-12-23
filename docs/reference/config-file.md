@@ -176,9 +176,35 @@ used first, whichever tool wrote them.
 ### `sources:`
 
 Public-header roots/globs (`public_headers:`, default `[]`) defining the
-public surface, paths/globs excluded from source collection (`exclude:`,
+public surface of source collection, paths/globs excluded from it (`exclude:`,
 default `[]`), and the L5 source-graph detail cap (`graph:`, `summary`
 (default, a cheap changed-scope CI graph) or `full`, a full replay scope).
+
+`public_headers` and `exclude` entries are paths or globs relative to the
+`--sources` tree, or absolute. `*` and `?` stay inside one path component, `**`
+spans any number of them, and an entry that matches a directory covers
+everything below it. So `tests/` is the top-level directory only, and
+`**/tests/**` is every directory of that name.
+
+- `public_headers:` says which headers are public when abicheck replays the
+  sources (L4). It adds to `-H`; without either, no declaration counts as public
+  and the source surface is empty. It does not start a header parse (L2) and does
+  not feed the header checks: use `-H` for that. When none of the entries
+  matches anything, the analysis is reported as incomplete.
+- `exclude:` drops matching source files from the collected build and source
+  evidence (L3-L5), and matching headers from `public_headers:`. Compiler flags
+  that only excluded files used are dropped with them. It does not remove a
+  header that `-H` or an included file brings in, and does not change how `-H`
+  headers are parsed.
+
+Excluding narrows the evidence, and the report says so: the L4 coverage row
+counts the excluded files, and the snapshot's extractor list names them, along
+with any entry that matched no source file. Binary and header findings are
+unaffected. If the new side was collected under an `exclude:` entry the old side
+did not have, a declaration may be missing only because nobody looked at it, so
+source-level removals are withheld for that pair and
+`source_fact_coverage_incomplete` is reported instead. Dump the baseline again
+after changing `exclude:`.
 
 ---
 
