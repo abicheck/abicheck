@@ -114,6 +114,9 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
         fixed_by=(1141, 2273),
         seed_tests=(
+            # Release export providers: only compared pairs were expected, so a
+            # side with an unmatched library called its coverage complete.
+            "tests/test_release_surface_unpaired_members.py",
             "tests/test_source_input_completeness.py",
             "tests/test_pattern_preprocessor_scan_coverage.py",
             "tests/test_preprocessor_probe_families.py",

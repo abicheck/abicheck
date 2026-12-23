@@ -309,6 +309,7 @@ def execute_release_compare(
     )
     from .release_stored_inventory import stored_side_degraded_members
     from .release_support_promise import support_promise_results
+    from .release_unpaired_members import ReleaseMembers
 
     reporter = reporter if reporter is not None else SilentReleaseReporter()
     o = options
@@ -520,14 +521,13 @@ def execute_release_compare(
             pack_application,
             o.project_policy_overrides,
         )
+        members = ReleaseMembers.of(
+            old_map, new_map, compare_keys, scope_result.record, scope_failed
+        )
         surface_stage = reconcile_release_public_surface(
             library_results,
-            # Keyed by the OLD path's basename, the spelling each member
-            # entry's `library` carries.
-            expected_members=[
-                (old_map[key] if key in old_map else new_map[key]).name
-                for key in compare_keys
-            ],
+            expected_members=members.compared,
+            members=members,
             old_headers=old_h,
             new_headers=new_h,
             old_includes=old_inc,
