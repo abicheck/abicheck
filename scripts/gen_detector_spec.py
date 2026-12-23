@@ -13,8 +13,11 @@ codebase into one visible, machine-readable specification (the recommendation's
 * **min_evidence** — the weakest evidence layer (L0 symbols … L4 source) at
   which the kind first becomes detectable, from ``scripts/evidence_tiers``.
 
-Outputs Markdown (``docs/reference/detector-spec.md``) and JSON
-(``docs/reference/detector-spec.json``). ``--check`` regenerates in memory and
+Outputs Markdown (``docs/reference/detector-spec.md``), JSON
+(``docs/reference/detector-spec.json``) and the reader-facing explanation of
+every kind (``docs/reference/change-kind-explanations.md``: why it matters, what
+to do, what evidence shows it, one example), whose per-kind anchors are the
+targets of SARIF ``helpUri``. ``--check`` regenerates in memory and
 fails if either file is stale (CI gate), mirroring ``gen_examples_docs.py``.
 
 Usage:
@@ -41,6 +44,7 @@ import example_catalog  # noqa: E402
 
 MD_PATH = REPO_DIR / "docs" / "reference" / "detector-spec.md"
 JSON_PATH = REPO_DIR / "docs" / "reference" / "detector-spec.json"
+EXPLAIN_PATH = REPO_DIR / "docs" / "reference" / "change-kind-explanations.md"
 GROUND_TRUTH = example_catalog.GROUND_TRUTH_PATH
 EXAMPLES_DOC_DIR = REPO_DIR / "docs" / "reference" / "examples"
 
@@ -48,12 +52,9 @@ EXAMPLES_DOC_DIR = REPO_DIR / "docs" / "reference" / "examples"
 # up the row width; the full mapping is always available in the JSON.
 _MAX_EXAMPLE_LINKS = 4
 
-# Sentinel for kinds with no declared evidence tier. EVIDENCE_TIER_BY_KIND is
-# intentionally partial (the L0–L4 model maps the kinds that appear in cases;
-# see scripts/evidence_tiers.py KINDLESS_CASE_TIER), so this is "no tier
-# declared yet", not an error. tests/test_detector_spec.py gates the *count* of
-# these against a baseline so a newly-added kind with no tier fails CI rather
-# than being published silently as detectable-at-unknown-evidence.
+# Sentinel for a kind with neither a designed tier nor a classified
+# ``observable_at`` (scripts/evidence_tiers.py ``evidence_tier_for_kind``).
+# tests/test_detector_spec.py fails if any kind has it.
 UNSPECIFIED_TIER = "unspecified"
 
 GENERATED_NOTE = (
@@ -109,9 +110,10 @@ def build_spec() -> list[dict[str, str]]:
     # repo root for the `abicheck` package, scripts/ for the sibling module.
     sys.path.insert(0, str(REPO_DIR / "scripts"))
     sys.path.insert(0, str(REPO_DIR))
-    from evidence_tiers import EVIDENCE_TIER_BY_KIND  # type: ignore[import-not-found]
+    from evidence_tiers import evidence_tier_for_kind  # type: ignore[import-not-found]
 
     from abicheck import checker_policy as policy
+    from abicheck.model.change_catalog.assembled import REGISTRY
     from abicheck.model.change_catalog.kinds import ChangeKind
     from abicheck.policy.classification import policy_for
 
@@ -125,7 +127,10 @@ def build_spec() -> list[dict[str, str]]:
                 "category": _category_of(kind, policy),
                 "default_verdict": entry.default_verdict.value,
                 "severity": entry.severity,
-                "min_evidence": EVIDENCE_TIER_BY_KIND.get(kind.value, UNSPECIFIED_TIER),
+                "min_evidence": evidence_tier_for_kind(
+                    kind.value, REGISTRY.entries[kind.value].observable_at
+                )
+                or UNSPECIFIED_TIER,
                 "doc_slug": entry.doc_slug,
                 "examples": ",".join(examples.get(kind.value, [])),
             }
@@ -164,6 +169,80 @@ def render_markdown(rows: list[dict[str, str]]) -> str:
     return "\n".join(lines)
 
 
+_VERDICT_SECTIONS = (
+    ("BREAKING", "Binary breaks"),
+    ("API_BREAK", "Source breaks"),
+    ("COMPATIBLE_WITH_RISK", "Risks"),
+    ("COMPATIBLE", "Compatible changes"),
+)
+
+
+def _as_prose(text: str) -> str:
+    """*text* as Markdown: ``<`` outside a code span would read as HTML."""
+    parts = text.split("`")
+    return "`".join(
+        part if i % 2 else part.replace("<", "&lt;") for i, part in enumerate(parts)
+    )
+
+
+def _safe_redesign_link(case: str) -> str:
+    page = EXAMPLES_DOC_DIR / f"{case}.md"
+    link = f"[{case.split('_')[0]}](examples/{case}.md)"
+    if "\n## Safe redesign\n" in page.read_text(encoding="utf-8"):
+        link += f" ([safe redesign](examples/{case}.md#safe-redesign))"
+    return link
+
+
+def render_explanations(rows: list[dict[str, str]]) -> str:
+    """One anchored section per kind, grouped by default verdict."""
+    from evidence_tiers import TIER_LABELS  # type: ignore[import-not-found]
+
+    from abicheck.model.change_catalog.assembled import REGISTRY
+    from abicheck.model.change_catalog.guidance import GUIDANCE
+    from abicheck.policy.explanation import CONSUMER_STEPS
+
+    lines = [
+        GENERATED_NOTE,
+        "",
+        "# What each change means and what to do",
+        "",
+        f"One section per `ChangeKind` ({len(rows)} in total), grouped by default "
+        "verdict: why the change matters, what the library's maintainer can do, "
+        "what a consumer has to do, and the least evidence that shows it. Reports "
+        "use the same texts. When a run's evidence lowers the grade of a finding, "
+        "the report states the reason instead of the text below.",
+        "",
+        "For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels "
+        "[Evidence & Detectability](../learn/evidence-and-detectability.md).",
+        "",
+    ]
+    for verdict, title in _VERDICT_SECTIONS:
+        lines += [f"## {title}", ""]
+        for row in (r for r in rows if r["default_verdict"] == verdict):
+            kind = row["kind"]
+            meta, guidance = REGISTRY.entries[kind], GUIDANCE[kind]
+            tier = row["min_evidence"]
+            lines += [
+                f"### {kind}",
+                "",
+                _as_prose(meta.impact),
+                "",
+                f"- **Maintainer:** {guidance.maintainer}",
+            ]
+            if step := CONSUMER_STEPS[guidance.consumer]:
+                lines.append(f"- **Consumer:** {step}")
+            lines.append(
+                f"- **Evidence needed:** {tier}, {TIER_LABELS.get(tier, tier)}"
+            )
+            cases = [c for c in row["examples"].split(",") if c][:_MAX_EXAMPLE_LINKS]
+            if cases:
+                lines.append(
+                    f"- **Examples:** {', '.join(_safe_redesign_link(c) for c in cases)}"
+                )
+            lines.append("")
+    return "\n".join(lines)
+
+
 def render_json(rows: list[dict[str, str]]) -> str:
     return (
         json.dumps(
@@ -192,10 +271,15 @@ def main(argv: list[str] | None = None) -> int:
     rows = build_spec()
     md = render_markdown(rows)
     js = render_json(rows)
+    explain = render_explanations(rows)
 
     if args.check:
         stale = []
-        for path, want in ((MD_PATH, md), (JSON_PATH, js)):
+        for path, want in (
+            (MD_PATH, md),
+            (JSON_PATH, js),
+            (EXPLAIN_PATH, explain),
+        ):
             got = path.read_text(encoding="utf-8") if path.exists() else None
             if got != want:
                 stale.append(path.relative_to(REPO_DIR))
@@ -211,6 +295,7 @@ def main(argv: list[str] | None = None) -> int:
     MD_PATH.parent.mkdir(parents=True, exist_ok=True)
     MD_PATH.write_text(md, encoding="utf-8")
     JSON_PATH.write_text(js, encoding="utf-8")
+    EXPLAIN_PATH.write_text(explain, encoding="utf-8")
     unspecified = sum(1 for r in rows if r["min_evidence"] == UNSPECIFIED_TIER)
     print(
         f"wrote {MD_PATH.relative_to(REPO_DIR)} and "

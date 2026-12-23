@@ -863,7 +863,7 @@
       "roots": [
         ".agents/skills/check-abi-compatibility"
       ],
-      "tree": "sha256:cb759179d3f7e9620f60cf56196e68af4dc7ef15807fe90a100109e2115c31f8"
+      "tree": "sha256:2e36deb6ecab97c73618f99d7a18423ea069c15ed464483189a79194301d7510"
     },
     "explain-abi-change": {
       "affects": [
@@ -872,7 +872,7 @@
       "roots": [
         ".agents/skills/explain-abi-change"
       ],
-      "tree": "sha256:fe25717e863fa13ec7017de1d784f4f190ad8ea6eb0699a293f10a572a16d304"
+      "tree": "sha256:3ef9e22daa46b869fbe0779217b13d85e59af9030207b5024004c9672110bb2d"
     },
     "set-up-abi-compatibility-ci": {
       "affects": [
@@ -881,7 +881,7 @@
       "roots": [
         ".agents/skills/set-up-abi-compatibility-ci"
       ],
-      "tree": "sha256:0d34a9dd432f5e6a1feab5a96739fadf74b6700c16c2b3b5b3a6c4b56d75d1a2"
+      "tree": "sha256:a7802fcf8fb99f5dc43d5f4249a1826b34703540c4b7f2920139893b10b38898"
     }
   }
 }

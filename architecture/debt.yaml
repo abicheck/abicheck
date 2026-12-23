@@ -707,7 +707,7 @@
     },
     {
       "path": "abicheck/sarif.py",
-      "baseline_lines": 1199,
+      "baseline_lines": 1169,
       "target": "report",
       "rule": "no_growth",
       "disposition": "migrate",

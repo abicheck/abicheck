@@ -614,26 +614,41 @@ Each finding in `changes[]` also carries:
 
 ### Recommended action per finding (`recommended_action`)
 
-Each finding also carries a structured, machine-readable next step, derived
-from the same effective verdict/category resolution `severity`/`operation`
-already use — so it can never disagree with them for the same finding:
+Each finding carries the step a **consumer** of the library has to take. It
+depends on what changed as well as on the finding's verdict: a rebuild fixes a
+changed struct layout, but not a removed function.
 
 | `recommended_action` | When | Meaning |
 |---|---|---|
-| `recompile_and_relink_required` | verdict `BREAKING` | Binary ABI break — existing compiled consumers must be recompiled *and* relinked against the new library. |
-| `recompile_required` | verdict `API_BREAK` | Source-level break only — existing compiled binaries keep working, but source recompiling against the new headers will fail. |
-| `verify_deployment_compatibility` | verdict `COMPATIBLE_WITH_RISK` | Binary-compatible, but may fail to load in some deployment environments — needs manual verification, not a recompile. |
-| `review_recommended` | verdict `COMPATIBLE`, not an addition | A quality issue (e.g. an STL type exposed by value, missing SONAME) — compatible, but worth a look. |
-| `no_action_required` | verdict `COMPATIBLE`, an addition | New public API surface — purely additive, nothing to do. |
+| `recompile_and_relink_required` | binary break, source still compiles | Rebuild against the new library. |
+| `recompile_required` | a value consumers compile in changed | Built binaries keep running with the old value until they are recompiled. |
+| `source_change_required` | the entity is gone, or its old use no longer compiles | Change the source that uses it; a rebuild alone is not enough. |
+| `verify_deployment_compatibility` | risk that depends on the target system | Check that the systems you deploy to meet the new requirement. |
+| `verify_consumer_usage` | risk that depends on consumer code | Check how your code uses the entity. |
+| `review_recommended` | verdict `COMPATIBLE`, not an addition | A quality issue: compatible, but worth a look. |
+| `no_action_required` | verdict `COMPATIBLE`, an addition or an informational record | Nothing to do. |
+
+`remediation` is the counterpart for the library's **maintainer**: one sentence
+on how to avoid or repair the change. It is prose, so do not parse it.
 
 ```json
 {
   "kind": "func_removed",
   "symbol": "_Z3foov",
   "severity": "breaking",
-  "recommended_action": "recompile_and_relink_required"
+  "recommended_action": "source_change_required",
+  "remediation": "Restore the export, for example as a deprecated wrapper or alias, or ship the removal under a new major version and SONAME."
 }
 ```
+
+### What a finding means (`impact`)
+
+`impact` says what the change means for consumers. When the run's evidence
+grades a finding below its kind's usual verdict (`modulation_reason` is set),
+`impact` gives the reason for that grade. For example, a function dropped from
+the headers but still exported does not claim that programs fail to load.
+[Change Kind Explanations](../reference/change-kind-explanations.md) lists the
+text, the remedy and the evidence needed for every kind.
 
 ### Reviewer guidance for additions (`reviewer_action`)
 
@@ -867,7 +882,7 @@ Every JSON report carries a top-level `report_schema_version` field
 
 ```json
 {
-  "report_schema_version": "7.16",
+  "report_schema_version": "7.17",
   "library": "libfoo.so.1",
   "verdict": "BREAKING"
 }

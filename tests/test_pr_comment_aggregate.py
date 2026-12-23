@@ -1025,6 +1025,7 @@ class TestTagPreservesEveryFieldButComponent:
             "category": "abi_breaking",
             "severity": "breaking",
             "impact": "consumers fail to link",
+            "remediation": "restore the export",
             "mangled": "_ZN2ns5thingEv",
             "component": "original-target",
             "evolution": "persistent",

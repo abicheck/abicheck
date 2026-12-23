@@ -142,6 +142,8 @@ class ChangeRow:
     # attribution ran (the line is omitted); an empty tuple means it ran and
     # no use case reaches this finding.
     affected_use_cases: tuple[str, ...] | None = None
+    #: The maintainer's remedy; empty when the change asks for no fix.
+    remediation: str = ""
 
 
 def render_changes_table(rows: tuple[ChangeRow, ...], demangle: bool = True) -> str:
@@ -165,6 +167,11 @@ def render_changes_table(rows: tuple[ChangeRow, ...], demangle: bool = True) -> 
             desc_parts.append(
                 f"<div style='font-size:0.85em; color:#666; margin-top:3px;'>"
                 f"💡 {html.escape(row.impact)}</div>"
+            )
+        if row.remediation:
+            desc_parts.append(
+                f"<div style='font-size:0.85em; color:#666; margin-top:3px;'>"
+                f"🔧 {html.escape(row.remediation)}</div>"
             )
         if row.affected_symbols:
             names = ", ".join(

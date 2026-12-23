@@ -29,15 +29,17 @@ if TYPE_CHECKING:
     from datetime import date
 
     from ..policy.severity import KindSets, SeverityConfig
-from ..checker import Change, DiffResult, Verdict
+from ..checker import Change, DiffResult
 from ..impact.engine import assess_change
 from ..model.change_catalog.kinds import ChangeKind, HasKind
 from ..model.evidence_status import EvidenceStatus
-from ..policy.classification import (
-    evidence_status_for_result,
-    impact_for,
-)
+from ..policy.classification import evidence_status_for_result
 from ..policy.disposition_ledger import RuleProvenance
+from ..policy.explanation import (
+    consequence_for,
+    consumer_action_for,
+    maintainer_action_for,
+)
 from ..report_model import VERDICT_TO_SEVERITY_LABEL as _VERDICT_TO_SEVERITY_LABEL
 from ..report_summary import build_summary
 from .change_annotations import (
@@ -53,13 +55,6 @@ from .export_binding_policy import (
     kind_to_severity as kind_to_severity,
 )
 from .view import finding_id
-
-VERDICT_TO_RECOMMENDED_ACTION: dict[Verdict, str] = {
-    Verdict.BREAKING: "recompile_and_relink_required",
-    Verdict.API_BREAK: "recompile_required",
-    Verdict.COMPATIBLE_WITH_RISK: "verify_deployment_compatibility",
-}
-
 
 #: Per-kind reviewer guidance for a COMPATIBLE addition, keyed by
 #: ``ChangeKind.value``. Falls back to ``DEFAULT_ADDITION_REVIEWER_ACTION``
@@ -88,48 +83,32 @@ def recommended_action_for_change(
 ) -> str:
     """Return a structured, machine-readable next step for *c* (schema 2.4).
 
-    Derived from the same effective verdict/category resolution
+    Resolves the same effective verdict and category
     ``severity``/``operation``/``finding_id`` already use, so it can never
-    disagree with them for the same finding:
-
-    - ``BREAKING`` → ``recompile_and_relink_required`` (binary ABI break)
-    - ``API_BREAK`` → ``recompile_required`` (source-level break only)
-    - ``COMPATIBLE_WITH_RISK`` → ``verify_deployment_compatibility``
-    - ``COMPATIBLE`` additions and informational outcomes → ``no_action_required``
-    - ``COMPATIBLE`` quality issues → ``review_recommended``
+    disagree with them for the same finding, and hands them to the one owner of
+    the step itself, :func:`~abicheck.policy.explanation.consumer_action_for`.
     """
     from ..policy.severity import (
-        IssueCategory,
         classify_effective_change,
         effective_verdict_for_change,
     )
 
+    change = cast(HasKind, c)
     verdict = effective_verdict_for_change(
-        cast(HasKind, c),
+        change,
         policy=policy,
         kind_sets=kind_sets,
         policy_file=policy_file,
         today=today,
     )
-    action = VERDICT_TO_RECOMMENDED_ACTION.get(verdict)
-    if action is not None:
-        return action
-    # COMPATIBLE: distinguish a genuine addition (nothing to do) from a
-    # quality issue (compatible, but worth a look) via the same category
-    # classification the severity JSON block uses.
     category = classify_effective_change(
-        cast(HasKind, c),
+        change,
         policy=policy,
         kind_sets=kind_sets,
         policy_file=policy_file,
         today=today,
     )
-    # An informational outcome (ADR-078) records that nothing changed.
-    return (
-        "no_action_required"
-        if category in (IssueCategory.ADDITION, IssueCategory.INFORMATIONAL)
-        else "review_recommended"
-    )
+    return consumer_action_for(change.kind, verdict, category).value
 
 
 def reviewer_action_for_change(
@@ -344,9 +323,12 @@ def change_to_dict(
     # gets its evidence caveat rather than the same unconditional claim an
     # ARTIFACT_PROVEN finding of the same kind carries.
     if kind:
-        impact = impact_for(kind, evidence_status)
+        impact = consequence_for(c, evidence_status)
         if impact:
             d["impact"] = impact
+        remediation = maintainer_action_for(c)
+        if remediation:
+            d["remediation"] = remediation
     d.update(_change_annotation_fields(c))
     d.update(change_reachability_fields(c))
     # G29 Phase 3 slice 1 (ADR-052): reachability_state has existed on Change

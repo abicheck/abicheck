@@ -176,10 +176,7 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
     _E(
         "branch_protection_weakened",
         _R,
-        impact="An AArch64 branch-protection feature (BTI and/or PAC) was dropped "
-        "from .note.gnu.property. Like CET, BTI enforcement is process-wide, "
-        "so a single non-BTI DSO weakens the guarantee for the whole link "
-        "map. RISK by default; gated to break by the security policy.",
+        impact="An AArch64 branch-protection feature (BTI and/or PAC) was dropped from .note.gnu.property. Like CET, BTI enforcement is process-wide, so a single non-BTI DSO weakens the guarantee for the whole link map.",
         description_template="Branch protection weakened: {old} → {new}",
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
@@ -200,12 +197,7 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
     _E(
         "cet_protection_weakened",
         _R,
-        impact="An x86 CET control-flow-protection feature (IBT and/or SHSTK) was "
-        "dropped from .note.gnu.property. CET is enforced per link map: a "
-        "single non-IBT DSO disables indirect-branch tracking for the whole "
-        "process, so weakening it silently lowers the runtime hardening of "
-        "every consumer. RISK by default; the shipped security policy gates "
-        "it to break.",
+        impact="An x86 CET control-flow-protection feature (IBT and/or SHSTK) was dropped from .note.gnu.property. CET is enforced per link map: a single non-IBT DSO disables indirect-branch tracking for the whole process, so weakening it silently lowers the runtime hardening of every consumer.",
         description_template="CET protection weakened: {old} → {new}",
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
@@ -289,12 +281,7 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
     _E(
         "elf_abi_flags_changed",
         _B,
-        impact="The ELF e_flags ABI-selecting bits changed — the float ABI "
-        "(hard/soft-float), EABI version, or base ISA differs between "
-        "versions. Object code compiled against the old convention passes "
-        "floating-point arguments in the wrong registers/stack slots, "
-        "silently corrupting calls. Artifact-proven from e_flags; the "
-        "flag-level FLOAT_ABI_CHANGED (L3) stays the explanatory signal.",
+        impact="The binary declares a different float ABI, EABI version or base instruction set. Code built for the old convention passes floating-point arguments in the wrong registers or stack slots.",
         description_template="ELF ABI flags changed: {old} → {new}",
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
@@ -344,10 +331,7 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
     _E(
         "elf_machine_changed",
         _B,
-        impact="The ELF e_machine (target architecture) changed. The two inputs "
-        "are different-architecture binaries — nothing about their ABI is "
-        "comparable, and a consumer built for one cannot load the other. "
-        "The ELF-side analogue of PE_MACHINE_CHANGED / MACHO_CPU_TYPE_CHANGED.",
+        impact="The library was built for a different processor architecture. A consumer built for the old one cannot load it.",
         description_template="ELF machine changed: {old} → {new} — different target architecture",
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
@@ -357,9 +341,7 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
     _E(
         "elf_osabi_changed",
         _R,
-        impact="The ELF EI_OSABI (target OS ABI) changed (e.g. SYSV ↔ GNU/Linux ↔ "
-        "FreeBSD). This can alter the meaning of OS-specific symbol types "
-        "and relocations; consumers may resolve or load differently. RISK.",
+        impact="The ELF EI_OSABI (target OS ABI) changed (e.g. SYSV ↔ GNU/Linux ↔ FreeBSD). This can alter the meaning of OS-specific symbol types and relocations; consumers may resolve or load differently.",
         description_template="ELF OS ABI changed: {old} → {new}",
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
@@ -676,7 +658,7 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
     _E(
         "needed_added",
         _C,
-        impact="New shared library dependency; may not be available on target systems.",
+        impact="The library now needs another shared library at load time. It fails to load on a system where that library is not installed.",
         entity=_ENT.BINARY,
         contract_subject=_CS.DEPENDENCY_EDGE,
         operation=_OP.ADDED,

@@ -255,14 +255,7 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "exported_not_public",
         _R,
-        impact="A symbol is exported by the binary but no public header declares it "
-        "(EXPORT_ONLY provenance). It is reachable ABI surface that consumers "
-        "can link against yet was never promised by the API, so it is easy to "
-        "change or remove by accident — and equally a sign of a missing "
-        "visibility annotation. Hide it (`-fvisibility=hidden` / a version "
-        "script) or document it; respects the ABI-relevant-symbol filter and "
-        "public-surface scoping so intentional internal exports can be "
-        "suppressed.",
+        impact="The binary exports a symbol that no public header declares. Consumers can link to it although it was never promised, so changing or removing it later can break them.",
         entity=_ENT.SOURCE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -310,12 +303,7 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "inline_function_removed",
         _A,
-        impact="A public header-only inline function was removed. Because it was "
-        "inline it had no exported binary symbol, so the artifact diff (L0) "
-        "sees nothing; only source replay observes the lost declaration. "
-        "Source that called the inline no longer compiles. A source/API "
-        "break — keep a compatible declaration or move the removal behind a "
-        "documented deprecation.",
+        impact="A function that existed only in the public headers was removed. The library never exported it, so built consumers are unaffected; source that uses it no longer compiles.",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.REMOVED,
@@ -470,13 +458,7 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "public_surface_grew",
         _C,
-        impact="The aggregate count of public declarations (functions, variables, "
-        "types, enums) increased between versions. Informational only — the "
-        "individual additions are reported separately; this is the net "
-        "signal for CI dashboards and release notes. Computed "
-        "unconditionally; "
-        "--surface-metrics is accepted for compatibility but no longer "
-        "changes whether this finding is emitted.",
+        impact="There are more public declarations than before. This is a summary; each addition is reported as its own finding.",
         description_template="public surface grew: {old} → {new} declarations (+{detail})",
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,
@@ -487,12 +469,7 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "public_surface_shrank",
         _C,
-        impact="The aggregate count of public declarations decreased between "
-        "versions. Informational roll-up only — individual removals are "
-        "reported (and may be breaking) on their own. Computed "
-        "unconditionally; "
-        "--surface-metrics is accepted for compatibility but no longer "
-        "changes whether this finding is emitted.",
+        impact="There are fewer public declarations than before. This is a summary; each removal is reported, and graded, as its own finding.",
         description_template="public surface shrank: {old} → {new} declarations ({detail})",
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,
@@ -596,11 +573,7 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "source_decl_binary_symbol_mismatch",
         _R,
-        impact="A public source declaration no longer maps to an exported binary "
-        "symbol — the declaration is present in the headers but absent from "
-        "the library's exports. With artifact backing this escalates to the "
-        "authoritative removed-export finding; on its own it is a "
-        "surface/export consistency risk to investigate.",
+        impact="A public header declares something the library does not export. Source that uses it compiles, but may fail to link.",
         entity=_ENT.SOURCE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

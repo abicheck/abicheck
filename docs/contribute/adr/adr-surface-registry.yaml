@@ -803,3 +803,10 @@ adrs:
     surfaces:
       - report: compare_report.knowledge
     missing: Toolchain-delta predictions, probable causes and the compiler-version matrix (slices 1-5 are built).
+  - id: ADR-099
+    file: 099-explanations-and-advice-per-finding.md
+    disposition: surfaced
+    use_cases: [UC-WF-compare]
+    surfaces:
+      - report: compare_report.changes
+      - report: compare_report.review_groups

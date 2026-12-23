@@ -113,7 +113,7 @@ def compute_root_cause_section(
             if finding_id(c) in scoped_only_ids
             else evidence_status_of(c, evidence_tiers)
         )
-        return impact_text_for(kind, evidence_status)
+        return impact_text_for(c, evidence_status)
 
     # Parallel to `finding_lines_by_key`: True where the line gates the run
     # (always itemised). A missing contract label gates exactly when the

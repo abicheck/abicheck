@@ -73,6 +73,42 @@ def tier_rank(tier: str) -> int:
 # kinds span several layers inherits the *strongest* (highest-rank) layer: the
 # whole break is only fully visible once every contributing kind is.
 EVIDENCE_TIER_BY_KIND: dict[str, str] = {
+    # Kinds whose ``observable_at`` is UNCLASSIFIED on purpose (SYCL, bundle,
+    # build and coverage facts are not one library's surface facts), so no tier
+    # can be derived from it. L2 rows need the probe matrix as well.
+    "layout_unverifiable": "L0",
+    "libcpp_abi_version_changed": "L0",
+    "compat_version_changed": "L0",
+    "sycl_backend_driver_req_changed": "L0",
+    "sycl_implementation_changed": "L0",
+    "sycl_pi_entrypoint_added": "L0",
+    "sycl_pi_entrypoint_removed": "L0",
+    "sycl_pi_version_changed": "L0",
+    "sycl_plugin_added": "L0",
+    "sycl_plugin_removed": "L0",
+    "sycl_plugin_search_path_changed": "L0",
+    "sycl_runtime_version_changed": "L0",
+    "bundle_intra_dep_resolved_to_different_version": "L0",
+    "bundle_library_added": "L0",
+    "bundle_library_removed": "L0",
+    "layer_coverage_asymmetric": "L0",
+    "evidence_required_missing": "L0",
+    "api_depends_on_consumer_env": "L2",
+    "behavioural_default_changed": "L2",
+    "cxx_standard_floor_raised": "L3",
+    "build_context_changed": "L3",
+    "generated_file_dependency_unstable": "L3",
+    "header_parse_context_drift": "L3",
+    "link_export_policy_changed": "L3",
+    "toolchain_version_changed": "L3",
+    "generated_header_changed": "L4",
+    "odr_source_conflict": "L4",
+    "source_binary_provenance_mismatch": "L4",
+    "build_option_reaches_public_symbol": "L5",
+    "generated_header_reaches_public_api": "L5",
+    "include_graph_public_header_drift": "L5",
+    "public_reachability_changed": "L5",
+    "source_to_binary_mapping_changed": "L5",
     # Standalone compiler module evidence is read directly from the artifact.
     "fortran_module_generic_members_changed": "L0",
     "fortran_module_name_added": "L0",
@@ -676,6 +712,31 @@ def compute_min_evidence(case_name: str, info: dict[str, Any]) -> str:
             raise KeyError(f"no evidence tier mapped for ChangeKind {kind!r}")
         tiers.append(EVIDENCE_TIER_BY_KIND[kind])
     return max(tiers, key=tier_rank)
+
+
+#: Evidence atom (ADR-093 D1) -> the ladder tier that first supplies it.
+_TIER_OF_SOURCE: dict[str, str] = dict(
+    zip(("B", "D", "H", "BD", "S", "G"), TIER_ORDER, strict=True)
+)
+
+
+def evidence_tier_for_kind(kind: str, observable_at: Any) -> str | None:
+    """The weakest tier at which *kind* can be reported, or ``None`` if unknown.
+
+    The designed tier in :data:`EVIDENCE_TIER_BY_KIND` wins. A kind without one
+    takes it from the catalog's ``observable_at``: each alternative needs its
+    strongest source, and the cheapest alternative is enough.
+    """
+    if kind in EVIDENCE_TIER_BY_KIND:
+        return EVIDENCE_TIER_BY_KIND[kind]
+    if not isinstance(observable_at, tuple):
+        return None
+    needs = [
+        max((_TIER_OF_SOURCE[str(source)] for source in alt), key=tier_rank)
+        for entry in observable_at
+        for alt in entry.alternatives
+    ]
+    return min(needs, key=tier_rank) if needs else None
 
 
 def min_evidence_for_ground_truth(verdicts: dict[str, Any]) -> dict[str, str]:

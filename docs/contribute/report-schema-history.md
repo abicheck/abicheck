@@ -222,3 +222,15 @@ and public uses of a changed enumerator. A missing client input is explicit.
 **7.16** — optional zero-based `parameter_index` on `param_renamed` and
 `param_pointer_level_changed`, including suppressed findings. Consumers of
 older reports should treat a missing index as unknown.
+
+**7.17** — explanations and advice per finding (ADR-099). `recommended_action`
+now says what a consumer has to do for that kind of change, not only how severe
+it is, and gains two values: `source_change_required` and
+`verify_consumer_usage`. **Migration:** a removed function reads
+`source_change_required` where it read `recompile_and_relink_required`, most
+`API_BREAK` findings read it where they read `recompile_required`, and a risk
+that depends on consumer code reads `verify_consumer_usage`. Gate on `verdict`,
+`severity` or `gate_contribution`, which are unchanged. Two additive optional
+keys: `remediation` on a finding and `observed` on a review group.
+`consequence` and `action` on a review group now hold the consequence and the
+advice; the finding's own description moved to `observed`.

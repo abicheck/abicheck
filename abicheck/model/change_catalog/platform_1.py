@@ -110,19 +110,7 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         "dwarf_info_missing",
         _C,
         observable_at=(_OBS_D_PRESENCE,),
-        impact="The new binary carries no DWARF debug info — this detector "
-        "only checks whether DWARF is present, not why it's absent, "
-        "so this fires whether the binary was never compiled with "
-        "-g or was compiled with -g and then stripped. Either way, "
-        "DWARF-derived layout comparisons couldn't run for it — but "
-        "layout isn't necessarily unchecked entirely: a separate "
-        "detector compares layout from header-AST evidence "
-        "independently of DWARF and still runs when both sides "
-        "carry it, so a normal header-plus-binary comparison can "
-        "still catch a layout change here. Only an ELF/DWARF-only "
-        "comparison (no header evidence) loses coverage entirely. "
-        "Not itself an ABI break; ensure debug info is present and "
-        "re-scan to restore full DWARF-derived coverage.",
+        impact="The new binary has no debug information, so type layouts could not be compared from it. Layout is still checked from public headers when both sides supply them; otherwise a layout break can go unnoticed. This is a gap in the evidence, not a change in the ABI.",
         description_template="New binary has no DWARF debug info — struct/enum layout comparison was skipped. Ensure debug info is present (compiled in or supplied separately) to enable.",
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,

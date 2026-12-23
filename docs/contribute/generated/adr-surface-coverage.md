@@ -6,7 +6,7 @@ Which public surface reaches each ADR, which use cases it serves, and whether a 
 
 | Disposition | ADRs |
 |---|---|
-| surfaced | 52 |
+| surfaced | 53 |
 | partial | 17 |
 | gap | 8 |
 | internal | 23 |
@@ -115,6 +115,7 @@ Which public surface reaches each ADR, which use cases it serves, and whether a 
 | [ADR-096](../adr/096-surface-delta-completeness.md) | partial | UC-WF-compare | `cli: compare`<br>`api: abicheck.workflows.service_requests.CompareRequest` | D3's residual kind ships opt-in (assurance.unclassified_surface, off by default) for pairwise compare; release members, D5's surface_delta report counts and D6's per-family collection status are not built. |
 | [ADR-097](../adr/097-header-surface-parsed-once-bound-per-binary.md) | internal | — | — | Internal extractor architecture; no CLI flag, Action input, API symbol or report field changes. |
 | [ADR-098](../adr/098-witnessed-compatibility-knowledge-pack.md) | partial | UC-WF-compare | `report: compare_report.knowledge` | Toolchain-delta predictions, probable causes and the compiler-version matrix (slices 1-5 are built). |
+| [ADR-099](../adr/099-explanations-and-advice-per-finding.md) | surfaced | UC-WF-compare | `report: compare_report.changes`<br>`report: compare_report.review_groups` | — |
 
 ## Use cases by user task
 
@@ -250,6 +251,8 @@ Which public surface reaches each ADR, which use cases it serves, and whether a 
 - ADR-091 cli: compare --set
 - ADR-091 cli: dump --set
 - ADR-091 cli: project capture-variants --set
+- ADR-099 report: compare_report.changes
+- ADR-099 report: compare_report.review_groups
 
 ## cli+api+action use cases without a shared scenario family
 

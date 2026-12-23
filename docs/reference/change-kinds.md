@@ -20,6 +20,9 @@ default verdict, and what they mean. Use this reference to understand what each
 detected change implies for binary ABI compatibility, source API compatibility,
 or neither.
 
+> **Every kind:** [Change Kind Explanations](change-kind-explanations.md) has one
+> section per kind: why it matters, what to do, and the evidence it needs.
+
 > **Scope:** this is a curated reference, not the exhaustive list — specialised
 > kinds (multi-library bundle skew, SYCL plugin-interface, build-context and
 > source-evidence findings) are documented on their feature pages

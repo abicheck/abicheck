@@ -37,8 +37,9 @@ from typing import TYPE_CHECKING, Any
 
 from ..model.knowledge import load_pack
 from ..policy.acknowledgment_breaks import accepted_break_ids as accepted_break_ids
-from ..policy.classification import evidence_status_for_result, impact_for
+from ..policy.classification import evidence_status_for_result
 from ..policy.evaluate import effective_kind_sets, evaluate
+from ..policy.explanation import consequence_for
 from ..policy.gate_decision import gate_decision_for_result
 from ..policy.knowledge_blind_spots import knowledge_section
 from ..policy.knowledge_predictions import UNKNOWN_TOOLCHAIN
@@ -59,7 +60,7 @@ if TYPE_CHECKING:
     from datetime import date
 
     from ..checker import DiffResult
-    from ..model.change_catalog.kinds import ChangeKind, HasKind
+    from ..model.change_catalog.kinds import HasKind
     from ..model.evidence_status import EvidenceStatus
     from ..model.policy_file_protocol import ReclassifyRuleProtocol
     from ..policy.evaluate import ClassifiedDiff
@@ -168,9 +169,9 @@ def evidence_status_of(
     return evidence_status_for_result(change, evidence_tiers)
 
 
-def impact_text_for(kind: ChangeKind, evidence_status: EvidenceStatus | None) -> str:
-    """The impact sentence for *kind*, with the evidence caveat *evidence_status* implies."""
-    return impact_for(kind, evidence_status)
+def impact_text_for(change: object, evidence_status: EvidenceStatus | None) -> str:
+    """What *change* means for consumers (:func:`~abicheck.policy.explanation.consequence_for`)."""
+    return consequence_for(change, evidence_status)
 
 
 def reclassify_rules_in_effect(

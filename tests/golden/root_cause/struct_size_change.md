@@ -71,7 +71,7 @@
 ### `Point` (1 finding)
 
 - **type_field_added_compatible**: Field added: Point::z
-  > Field appended without changing existing offsets; old code works but won't initialize the new field.
+  > The field was added without moving existing ones. Already-built consumers keep working, but they do not know the field and leave it uninitialized.
 
 ---
 ## Legend

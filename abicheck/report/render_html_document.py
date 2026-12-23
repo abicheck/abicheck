@@ -82,6 +82,7 @@ def _change_row_from_mapping(d: Mapping[str, Any]) -> ChangeRow:
         kind=d["kind"],
         category=d["category"],
         impact=d["impact"],
+        remediation=d.get("remediation") or "",
         severity=d["severity"],
         symbol=d["symbol"],
         description=d["description"],

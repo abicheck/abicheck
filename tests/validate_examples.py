@@ -59,6 +59,7 @@ from example_case_runner import (  # noqa: E402
 from source_smoke import SourceSmokeSpec, run_source_smoke  # noqa: E402
 
 from tests._abicheck_subprocess import abicheck_command  # noqa: E402
+from tests._explanation_checks import explanation_problems  # noqa: E402
 
 EXAMPLES_DIR = (
     example_catalog.CASES_DIR
@@ -728,10 +729,7 @@ def _build_compare_cmd(
     # Scoping is on by default since ADR-024 Phase 5; ground_truth.json verdicts
     # are authored unscoped unless the case opts in.
     cmd += _scope_args(scope_public_headers)
-    # ADR-068 D4/Phase 5: pattern verdicts are unconditional now, not a CLI
-    # flag; *pattern_verdicts* is kept only for call-site documentation of
-    # which ground_truth.json cases need the idiom evidence -- inert here.
-    del pattern_verdicts
+    del pattern_verdicts  # unconditional since ADR-068 D4; documents call sites only
     return cmd
 
 
@@ -749,6 +747,8 @@ def _run_compare_and_parse(
     except json.JSONDecodeError:
         detail = f"{rc.stdout[:200]} | stderr: {rc.stderr[-800:]}"
         return None, (), f"invalid JSON from compare (exit {rc.returncode}): {detail}"
+    if problems := explanation_problems(data):
+        return None, (), "unexplained findings: " + "; ".join(problems[:5])
     kinds = tuple(
         c.get("kind", "") for c in data.get("changes", []) if isinstance(c, dict)
     )

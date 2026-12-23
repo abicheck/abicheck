@@ -25,7 +25,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "abi_surface_explosion",
       "examples": ""
     },
@@ -70,7 +70,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "anon_field_changed",
       "examples": ""
     },
@@ -79,7 +79,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "api_depends_on_consumer_env",
       "examples": ""
     },
@@ -133,7 +133,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "behavioural_default_changed",
       "examples": ""
     },
@@ -187,7 +187,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L3",
       "doc_slug": "build_context_changed",
       "examples": ""
     },
@@ -196,7 +196,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L5",
       "doc_slug": "build_option_reaches_public_symbol",
       "examples": ""
     },
@@ -223,7 +223,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "bundle_intra_dep_resolved_to_different_version",
       "examples": ""
     },
@@ -250,7 +250,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "bundle_intra_type_changed",
       "examples": ""
     },
@@ -259,7 +259,7 @@
       "category": "addition",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "bundle_library_added",
       "examples": ""
     },
@@ -268,7 +268,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "bundle_library_removed",
       "examples": ""
     },
@@ -286,7 +286,7 @@
       "category": "addition",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "bundle_manifest_instantiation_added",
       "examples": ""
     },
@@ -331,7 +331,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L4",
       "doc_slug": "call_graph_public_entry_reachability_changed",
       "examples": ""
     },
@@ -394,7 +394,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "common_symbol_risk",
       "examples": ""
     },
@@ -403,7 +403,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "compat_version_changed",
       "examples": ""
     },
@@ -448,7 +448,7 @@
       "category": "addition",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "constant_added",
       "examples": ""
     },
@@ -466,7 +466,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "constant_removed",
       "examples": ""
     },
@@ -475,7 +475,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "constexpr_value_changed",
       "examples": ""
     },
@@ -538,7 +538,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "ctor_explicit_removed",
       "examples": ""
     },
@@ -556,7 +556,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L3",
       "doc_slug": "cxx_standard_floor_raised",
       "examples": ""
     },
@@ -628,7 +628,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "default_argument_changed",
       "examples": ""
     },
@@ -664,7 +664,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "dwarf_info_missing",
       "examples": ""
     },
@@ -835,7 +835,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "evidence_required_missing",
       "examples": ""
     },
@@ -853,7 +853,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "executable_stack",
       "examples": ""
     },
@@ -925,7 +925,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "field_access_changed",
       "examples": ""
     },
@@ -952,7 +952,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "field_became_mutable",
       "examples": ""
     },
@@ -1015,7 +1015,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "field_lost_const",
       "examples": ""
     },
@@ -1024,7 +1024,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "field_lost_mutable",
       "examples": ""
     },
@@ -1033,7 +1033,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "field_lost_volatile",
       "examples": ""
     },
@@ -1078,7 +1078,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "fortify_source_weakened",
       "examples": ""
     },
@@ -1159,7 +1159,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "func_became_inline",
       "examples": ""
     },
@@ -1204,7 +1204,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "func_deleted",
       "examples": ""
     },
@@ -1213,7 +1213,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "func_deleted_dwarf",
       "examples": ""
     },
@@ -1222,7 +1222,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "func_deleted_elf_fallback",
       "examples": ""
     },
@@ -1276,7 +1276,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "func_likely_renamed",
       "examples": ""
     },
@@ -1294,7 +1294,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "func_lost_inline",
       "examples": ""
     },
@@ -1303,7 +1303,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "func_noexcept_added",
       "examples": ""
     },
@@ -1510,7 +1510,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L3",
       "doc_slug": "generated_file_dependency_unstable",
       "examples": ""
     },
@@ -1519,7 +1519,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L4",
       "doc_slug": "generated_header_changed",
       "examples": ""
     },
@@ -1528,7 +1528,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L5",
       "doc_slug": "generated_header_reaches_public_api",
       "examples": ""
     },
@@ -1564,7 +1564,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "handle_type_changed",
       "examples": ""
     },
@@ -1609,7 +1609,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L3",
       "doc_slug": "header_parse_context_drift",
       "examples": ""
     },
@@ -1618,7 +1618,7 @@
       "category": "addition",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "hidden_friend_added",
       "examples": ""
     },
@@ -1654,7 +1654,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "ifunc_removed",
       "examples": ""
     },
@@ -1690,7 +1690,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L5",
       "doc_slug": "include_graph_public_header_drift",
       "examples": ""
     },
@@ -1699,7 +1699,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "inline_body_changed",
       "examples": ""
     },
@@ -1843,7 +1843,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "layer_coverage_asymmetric",
       "examples": ""
     },
@@ -1861,7 +1861,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "layout_unverifiable",
       "examples": ""
     },
@@ -1870,7 +1870,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "libcpp_abi_version_changed",
       "examples": ""
     },
@@ -1888,7 +1888,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L3",
       "doc_slug": "link_export_policy_changed",
       "examples": ""
     },
@@ -1960,7 +1960,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "mandatory_template_param_added",
       "examples": ""
     },
@@ -2095,7 +2095,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L4",
       "doc_slug": "odr_source_conflict",
       "examples": ""
     },
@@ -2113,7 +2113,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "opaque_invariant_broken",
       "examples": ""
     },
@@ -2149,7 +2149,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "overload_set_rerouted",
       "examples": ""
     },
@@ -2158,7 +2158,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "param_became_va_list",
       "examples": ""
     },
@@ -2194,7 +2194,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "param_lost_va_list",
       "examples": ""
     },
@@ -2230,7 +2230,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "param_renamed",
       "examples": ""
     },
@@ -2311,7 +2311,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "pie_disabled",
       "examples": ""
     },
@@ -2347,7 +2347,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "protected_visibility_changed",
       "examples": ""
     },
@@ -2356,7 +2356,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "public_api_exposes_stl_by_value",
       "examples": ""
     },
@@ -2419,7 +2419,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "public_macro_value_changed",
       "examples": ""
     },
@@ -2437,7 +2437,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L5",
       "doc_slug": "public_reachability_changed",
       "examples": ""
     },
@@ -2446,7 +2446,7 @@
       "category": "informational",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "public_surface_grew",
       "examples": ""
     },
@@ -2455,7 +2455,7 @@
       "category": "informational",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "public_surface_shrank",
       "examples": ""
     },
@@ -2482,7 +2482,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "public_typedef_target_changed",
       "examples": ""
     },
@@ -2689,7 +2689,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "removed_const_overload",
       "examples": ""
     },
@@ -2698,7 +2698,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "return_pointer_level_changed",
       "examples": ""
     },
@@ -2707,7 +2707,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "rpath_changed",
       "examples": ""
     },
@@ -2833,7 +2833,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "soname_bump_recommended",
       "examples": ""
     },
@@ -2842,7 +2842,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "soname_bump_unnecessary",
       "examples": ""
     },
@@ -2869,7 +2869,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L4",
       "doc_slug": "source_binary_provenance_mismatch",
       "examples": ""
     },
@@ -2878,7 +2878,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "source_decl_binary_symbol_mismatch",
       "examples": ""
     },
@@ -2896,7 +2896,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "source_level_kind_changed",
       "examples": ""
     },
@@ -2914,7 +2914,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L5",
       "doc_slug": "source_to_binary_mapping_changed",
       "examples": ""
     },
@@ -2932,7 +2932,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "standard_layout_lost",
       "examples": ""
     },
@@ -2968,7 +2968,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "std_reexport_removed",
       "examples": ""
     },
@@ -2986,7 +2986,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "stdlib_implementation_changed",
       "examples": ""
     },
@@ -2995,7 +2995,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "struct_alignment_changed",
       "examples": ""
     },
@@ -3004,7 +3004,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "struct_field_offset_changed",
       "examples": ""
     },
@@ -3013,7 +3013,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "struct_field_removed",
       "examples": ""
     },
@@ -3103,7 +3103,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "sycl_backend_driver_req_changed",
       "examples": ""
     },
@@ -3166,7 +3166,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "sycl_implementation_changed",
       "examples": ""
     },
@@ -3229,7 +3229,7 @@
       "category": "addition",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "sycl_pi_entrypoint_added",
       "examples": ""
     },
@@ -3238,7 +3238,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "sycl_pi_entrypoint_removed",
       "examples": ""
     },
@@ -3247,7 +3247,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "sycl_pi_version_changed",
       "examples": ""
     },
@@ -3256,7 +3256,7 @@
       "category": "addition",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "sycl_plugin_added",
       "examples": ""
     },
@@ -3265,7 +3265,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "sycl_plugin_removed",
       "examples": ""
     },
@@ -3274,7 +3274,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "sycl_plugin_search_path_changed",
       "examples": ""
     },
@@ -3283,7 +3283,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "sycl_runtime_version_changed",
       "examples": ""
     },
@@ -3382,7 +3382,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "symbol_leaked_from_dependency_changed",
       "examples": ""
     },
@@ -3391,7 +3391,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "symbol_moved_version_node",
       "examples": ""
     },
@@ -3400,7 +3400,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "symbol_renamed_batch",
       "examples": ""
     },
@@ -3418,7 +3418,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "symbol_size_changed_const_object",
       "examples": ""
     },
@@ -3427,7 +3427,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "symbol_size_changed_internal",
       "examples": ""
     },
@@ -3436,7 +3436,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "symbol_type_changed",
       "examples": ""
     },
@@ -3445,7 +3445,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "symbol_version_alias_changed",
       "examples": ""
     },
@@ -3490,7 +3490,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "symbol_version_required_added_compat",
       "examples": ""
     },
@@ -3499,7 +3499,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "symbol_version_required_removed",
       "examples": ""
     },
@@ -3526,7 +3526,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "tail_padding_reuse_changed",
       "examples": ""
     },
@@ -3571,7 +3571,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "template_param_type_changed",
       "examples": ""
     },
@@ -3580,7 +3580,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "template_return_type_changed",
       "examples": ""
     },
@@ -3652,7 +3652,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L3",
       "doc_slug": "toolchain_version_changed",
       "examples": ""
     },
@@ -3661,7 +3661,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "trivially_copyable_lost",
       "examples": ""
     },
@@ -3670,7 +3670,7 @@
       "category": "addition",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "type_added",
       "examples": ""
     },
@@ -3769,7 +3769,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "type_field_removed",
       "examples": ""
     },
@@ -3805,7 +3805,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "type_lost_final",
       "examples": ""
     },
@@ -3877,7 +3877,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "typedef_version_sentinel",
       "examples": ""
     },
@@ -3895,7 +3895,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "undocumented_export_ratio_increased",
       "examples": ""
     },
@@ -3904,7 +3904,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "uninstantiated_template_removed",
       "examples": ""
     },
@@ -3931,7 +3931,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "union_field_type_changed",
       "examples": ""
     },
@@ -3958,7 +3958,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "unspecified_return_now_named",
       "examples": ""
     },
@@ -3994,7 +3994,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "var_access_changed",
       "examples": ""
     },
@@ -4003,7 +4003,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "var_access_widened",
       "examples": ""
     },
@@ -4075,7 +4075,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "var_lost_const",
       "examples": ""
     },
@@ -4111,7 +4111,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "var_value_changed",
       "examples": ""
     },
@@ -4138,7 +4138,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "vector_abi_changed",
       "examples": ""
     },
@@ -4147,7 +4147,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "version_script_missing",
       "examples": ""
     },
@@ -4174,7 +4174,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "unspecified",
+      "min_evidence": "L1",
       "doc_slug": "virtual_method_added",
       "examples": ""
     },
@@ -4183,7 +4183,7 @@
       "category": "quality",
       "default_verdict": "COMPATIBLE",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "visibility_leak",
       "examples": ""
     },
@@ -4210,7 +4210,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "vtable_symbol_identity_changed",
       "examples": ""
     },
@@ -4300,7 +4300,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L0",
       "doc_slug": "writable_executable_segment",
       "examples": ""
     },

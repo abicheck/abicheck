@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Per-result SARIF ``properties`` projections: change detail,
-reachability/impact, and the contract decision.
+"""SARIF rule descriptors and per-result ``properties`` projections: change
+detail, reachability/impact, and the contract decision.
 
 Pure projections of an already-resolved :class:`Change`; they decide nothing.
 """
@@ -23,15 +23,19 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, cast
 
 from abicheck.contract_relevance_types import CompatibilityEvaluationStatus
+from abicheck.model.change_catalog.guidance import GUIDANCE
 from abicheck.model.contract_finding_relevance import (
     evaluation_status_of,
 )
+from abicheck.policy.classification import impact_caveat_for, impact_for, policy_for
+from abicheck.policy.explanation import consequence_for, evidence_downgrade
 from abicheck.report.change_json import resolve_demangled_symbol
 
 if TYPE_CHECKING:
     from datetime import date
 
-    from abicheck.checker import Change, DiffResult
+    from abicheck.checker import Change, ChangeKind, DiffResult
+    from abicheck.model.evidence_status import EvidenceStatus
 
 
 def _change_detail_properties(change: Change) -> dict[str, Any]:
@@ -143,3 +147,42 @@ def _contract_properties(
     if change.contract_evidence_refs is not None:
         props["contractEvidenceRefs"] = list(change.contract_evidence_refs)
     return props
+
+
+_EXPLANATIONS_URL = (
+    "https://github.com/abicheck/abicheck/blob/main/docs/reference/"
+    "change-kind-explanations.md"
+)
+
+
+def rule_for(kind: ChangeKind) -> dict[str, Any]:
+    """The SARIF reportingDescriptor for a ChangeKind.
+
+    ``fullDescription`` and ``help`` describe the kind in general. A finding whose
+    own grade or evidence differs says so in its result message
+    (:func:`explanation_notes`), because a rule is shared by all its results.
+    """
+    entry = policy_for(kind)
+    text = kind.value.replace("_", " ")
+    descriptor: dict[str, Any] = {
+        "id": kind.value,
+        "name": "".join(w.capitalize() for w in kind.value.split("_")),
+        "shortDescription": {"text": text.capitalize()},
+        "fullDescription": {"text": impact_for(kind) or f"ABI change detected: {text}"},
+        "helpUri": f"{_EXPLANATIONS_URL}#{entry.doc_slug}",
+        "defaultConfiguration": {"level": entry.severity},
+        "properties": {"tags": ["abi", "binary-compatibility"]},
+    }
+    if guidance := GUIDANCE.get(kind.value):
+        descriptor["help"] = {"text": guidance.maintainer}
+    return descriptor
+
+
+def explanation_notes(
+    change: Change, evidence_status: EvidenceStatus | None
+) -> list[str]:
+    """What the shared rule text gets wrong or leaves open for this one finding."""
+    if evidence_downgrade(change) is not None:
+        return [consequence_for(change, evidence_status)]
+    caveat = impact_caveat_for(evidence_status) if impact_for(change.kind) else ""
+    return [caveat] if caveat else []

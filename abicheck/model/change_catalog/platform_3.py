@@ -77,18 +77,7 @@ PLATFORM_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "value_abi_trait_changed",
         _B,
-        impact="A type's calling-convention-relevant triviality/copy-"
-        "semantics trait changed (the DWARF-derived heuristic for "
-        "whether a value type is 'trivial enough' to pass in "
-        "registers per the platform ABI). On SysV AMD64 this kind "
-        "means the register-vs-hidden-pointer return mechanism did "
-        "NOT flip (see struct_return_convention_changed for that "
-        "case). On any other target (AArch64, i386, mixed-arch, "
-        "...) this detector's model is SysV-AMD64-only, so this "
-        "kind covers every trait change there — including one that "
-        "did flip the actual return mechanism; it's simply unknown "
-        "there, not ruled out. A caller compiled against the old "
-        "trait should be treated as at risk.",
+        impact="Whether this type is trivial to copy changed, and calling conventions use that to decide how a value is passed: in registers or through a hidden pointer. A caller built against the old definition may pass or receive it the wrong way.",
         policy_overrides={"plugin_abi": _C},
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -134,7 +123,7 @@ PLATFORM_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "visibility_leak",
         _C,
-        impact="Internal symbols exported without -fvisibility=hidden; namespace pollution risk.",
+        impact="Internal symbols are exported. Consumers can link to them by accident, they can clash with symbols of other libraries, and removing them later is an ABI break.",
         description_template="Old library exports {detail} internal-looking symbol(s) without -fvisibility=hidden (bad practice — accidental ABI surface enlargement): {name}",
         entity=_ENT.BINARY,
         contract_subject=_CS.DECLARATION,

@@ -78,6 +78,16 @@ _KIND = {"func_removed": "FUNC_REMOVED"}
             "def test_a(k):\n    run(k)\n",
             True,
         ),
+        (
+            "import pytest\nCASES = [('func_removed', 1)]\n@pytest.mark.integration\n"
+            "@pytest.mark.parametrize('k', [*CASES])\ndef test_a(k):\n    run(k)\n",
+            True,
+        ),
+        (
+            "import pytest\nCASES = ['func_removed']\n@pytest.mark.integration\n"
+            "def test_a():\n    run(CASES)\n",
+            False,
+        ),
         ("def test_a():\n    assert 'func_removed' in k\n", False),
         (
             "import pytest\npytestmark = pytest.mark.slow\ndef test_a():\n    assert 'func_removed' in k\n",

@@ -100,14 +100,7 @@ SOURCE_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "consumer_required_symbol_removed",
         _B,
-        impact="A real consumer binary's own dynamic-symbol table (ELF undefined "
-        "symbol / PE import / Mach-O undefined symbol, collected via "
-        "--used-by) required this exact symbol from the "
-        "library at load time — empirical ground truth independent of "
-        "any header/namespace/visibility reasoning. The new library no "
-        "longer exports it: the consumer's existing binary will fail to "
-        "load, or crash the first time it calls the symbol, with no "
-        "recompilation involved.",
+        impact="A supplied consumer binary needs this symbol, and the new library no longer exports it. That binary fails to load, or crashes at the first call.",
         description_template="Consumer '{name}' requires symbol '{symbol}', which the new library no longer exports",
         # BINARY, not FUNCTION (Codex review, PR #1284): the evidence behind
         # this finding is a consumer's dynamic-symbol table, and
@@ -126,22 +119,7 @@ SOURCE_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "declaration_coordinates_shifted",
         _C,
-        impact="The L5 source graph matched an old and a new declaration/type "
-        "node as the same real-world entity where, after "
-        "closure_location_free_identity normalization, NEITHER the "
-        "qualified name NOR the declaring-file evidence changed -- the "
-        "structurally opposite case from declaration_identity_reconciled "
-        "(which requires both to have changed together). What matched "
-        "them is pure :line:col-coordinate churn (or an equivalent "
-        "no-op attribute difference), never a rename or a move. "
-        "Deliberately COMPATIBLE, not RISK: from the model's own "
-        "normalized-identity point of view the declaration did not "
-        "change at all, so scoring it as risk would inflate "
-        "risk_changes for entities the reconciliation itself proves are "
-        "unchanged. Still recorded (never dropped) per this repo's "
-        "record-before-disposing rule -- it explains what would "
-        "otherwise look like an unrelated remove-then-add pair in the "
-        "graph diff, the same way its RISK-tier siblings do.",
+        impact="Only the declaration's line or column moved; its name and file are the same. Consumers are unaffected. It is recorded so the source graph does not show it as a removal and an addition.",
         entity=_ENT.SOURCE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -150,24 +128,7 @@ SOURCE_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "declaration_identity_reconciled_unresolved",
         _R,
-        impact="The L5 source graph matched an old and a new declaration/type "
-        "node as the same real-world entity, and SOME identity evidence "
-        "differs -- but not in a way the classifier can attribute to "
-        "either dimension: an ambiguous marker basename, a reordering of "
-        "template arguments, a declaring file contradicting its own "
-        "markers, a differing normalized signature tail, or a name "
-        "present on one side only. It is neither a rename (the "
-        "location-free names agree), nor a move (no two-sided "
-        "declaring-file difference, and the marker fallback was "
-        "unusable), nor a pure coordinate shift, nor unchanged. "
-        "Deliberately its own kind rather than the combined "
-        "declaration_identity_reconciled: that kind's claim is that both "
-        "the name AND the declaring-file evidence changed together, and "
-        "asserting it here would re-make in the catalog exactly the "
-        "claim the classifier declined to make. RISK-tier like its "
-        "reconciliation siblings -- an unresolved difference is weaker "
-        "evidence, which narrows the conclusion; it does not license a "
-        "clean one. Informational: does not by itself indicate a break.",
+        impact="The source graph matched an old and a new declaration as the same entity, but some detail of its identity differs and it is not clear whether it was renamed or moved. This is not evidence of a break by itself.",
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,
         operation=_OP.MODIFIED,
@@ -175,25 +136,7 @@ SOURCE_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "declaration_identity_unchanged",
         _C,
-        impact="The L5 source graph matched an old and a new declaration/type "
-        "node as the same real-world entity through non-name evidence "
-        "(structural context, canonical id, or an alias) where NO "
-        "identity dimension differs at all: the qualified name, the "
-        "declaring-file evidence, and the normalized signature tail are "
-        "each equal on both sides, and no embedded marker differs or "
-        "was reordered. Strictly less of a change than "
-        "declaration_coordinates_shifted, which at least has a "
-        ":line:col shift to report -- so it is COMPATIBLE for the same "
-        "reason and more so: there is nothing about the identity for a "
-        "consumer to act on, and scoring it as risk would inflate "
-        "risk_changes with pairs the reconciliation itself proves "
-        "identical. It exists because the alternative was falling "
-        "through to declaration_identity_reconciled, whose claim (both "
-        "the name and the declaring-file evidence changed together) is "
-        "false for every pair in this population. Still recorded, never "
-        "dropped, per this repo's record-before-disposing rule -- it "
-        "explains what would otherwise look like an unrelated "
-        "remove-then-add pair in the graph diff.",
+        impact="The source graph matched the old and the new declaration, and nothing about them differs. Consumers are unaffected.",
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,
         operation=_OP.MODIFIED,
@@ -273,11 +216,7 @@ SOURCE_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "generated_header_changed",
         _R,
-        impact="A generated public configuration header changed between versions. "
-        "Generated headers encode build-time configuration into the public "
-        "API surface, so a change can alter declarations or macro contracts "
-        "seen by consumers. Policy may escalate to an API break; by default "
-        "a risk to review.",
+        impact="A generated public configuration header changed between versions. Generated headers encode build-time configuration into the public API surface, so a change can alter declarations or macro contracts seen by consumers.",
         entity=_ENT.SOURCE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -296,18 +235,7 @@ SOURCE_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "identity_collision_detected",
         _R,
-        impact="Two distinct declarations were linked onto the same L4 identity key "
-        "(SourceEntity.identity(): the mangled name, else "
-        "qualified_name#signature_hash, else the bare qualified name) — proven "
-        "distinct because each carries a different clang-computed USR. The "
-        "identity fallback chain accepts this rare collision by design for "
-        "unmangled cross-scope declarations; when it happens, "
-        "the two declarations were folded together in the linked surface, so "
-        "any L4/L5 finding attributed to that identity may actually describe "
-        "either one. A source-tooling-confidence risk, never an artifact-proven "
-        "ABI break — no action is required unless a finding under that name "
-        "looks wrong, in which case treat it as ambiguous between the two USRs "
-        "named in the finding detail.",
+        impact="Two different declarations ended up under one identity in the source evidence. A source-level finding under this name may be about either of them. It says nothing about the binary.",
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,
         operation=_OP.MODIFIED,

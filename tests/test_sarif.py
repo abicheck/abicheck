@@ -132,10 +132,10 @@ class TestSeverityMapping:
         assert rule["helpUri"].endswith("#func_added")
 
     def test_rule_help_uri_points_at_real_doc(self) -> None:
-        """helpUri must reference a doc file that actually exists in the repo."""
+        """tests/unit/policy/test_explanation.py checks that every anchor exists."""
         doc = to_sarif(_make_result([_compatible_change()], verdict=Verdict.COMPATIBLE))
         rule = doc["runs"][0]["tool"]["driver"]["rules"][0]
-        assert "docs/reference/change-kinds.md#" in rule["helpUri"]
+        assert "docs/reference/change-kind-explanations.md#" in rule["helpUri"]
 
 
 # ---------------------------------------------------------------------------

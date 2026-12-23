@@ -263,6 +263,11 @@ Follow the pointer whose trigger matches your task:
    `rationale` when `{B}` alone is not enough; declare `relations=` if the
    kind is a variant, twin, subsumed or implied finding. A new kind may not
    be `UNCLASSIFIED` (`tests/test_change_kind_observability_complete.py`).
+7. Add the kind to one row of the matching
+   `model/change_catalog/guidance_*.py` (ADR-099): the consumer's step and one
+   sentence of advice for the maintainer. Then run
+   `python scripts/gen_detector_spec.py`
+   (`tests/unit/policy/test_explanation.py`).
 
 ## Conventions
 

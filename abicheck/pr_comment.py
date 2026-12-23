@@ -92,6 +92,7 @@ from .pr_comment_base import (
     _finding_category,
     _normalize_location,
     _severity_levels,
+    explanation_fields,
 )
 
 # `_EVIDENCE_KIND_VALUES`/`_evidence_symbol_label` (the "analysis incomplete"
@@ -327,7 +328,7 @@ def _bucket_changes(
                         if loc
                         else None,
                         severity=sev,
-                        impact=str(c.get("impact", "") or ""),
+                        **explanation_fields(c),
                         evolution=evolution,
                     )
                 )
@@ -342,8 +343,7 @@ def _bucket_changes(
             # comparison layer explicitly refused to call it introduced.
             # Bucketing it by severity would make this renderer assert what
             # the comparison declined to, and calling it background would
-            # assert the opposite. "We could not establish this" is what the
-            # analysis-incomplete bucket is for.
+            # assert the opposite. The analysis-incomplete bucket holds it.
             if kind in _EVIDENCE_KIND_VALUES or evolution == "not_evaluated":
                 loc = c.get("source_location")
                 symbol = _evidence_symbol_label(kind, str(c.get("symbol", "")))
@@ -356,7 +356,7 @@ def _bucket_changes(
                         if loc
                         else None,
                         severity=sev,
-                        impact=str(c.get("impact", "") or ""),
+                        **explanation_fields(c),
                         evolution=evolution,
                     )
                 )
@@ -383,7 +383,7 @@ def _bucket_changes(
                     else None,
                     category=category,
                     severity=sev,
-                    impact=str(c.get("impact", "") or ""),
+                    **explanation_fields(c),
                     mangled=mangled_evidence,
                     evolution=evolution,
                 )

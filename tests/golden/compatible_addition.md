@@ -93,9 +93,9 @@
 
 ### 1. `helper`
 
-- **Observed:** added
-- **Implication:** New public function: helper
-- **Action:** Review the detailed finding and its evidence.
+- **Observed:** New public function: helper
+- **Implication:** New function available; existing binaries are unaffected.
+- **Action:** Confirm that the new API is intentional and documented; once released it has to be kept.
 - **Gate contribution:** 0 finding(s)
 - **Members:** `2d3334884821417f`
 - **Exact symbols:** `_Z6helperi`

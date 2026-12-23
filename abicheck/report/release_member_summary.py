@@ -43,6 +43,7 @@ def add_member_review_summary(
         findings,
         severity_config=severity_config,
         accepted=accepted_break_ids(result),
+        evidence_tiers=result.evidence_tiers,
     )
     audit = compute_disposition_audit(result, severity_config)
     entry["disposition_audit"] = audit.to_dict()

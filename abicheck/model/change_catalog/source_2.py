@@ -125,13 +125,7 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "target_dependency_added",
         _R,
-        impact="The library gained an inter-target build/link dependency (a new "
-        "TARGET_DEPENDS_ON edge in the build graph). The shipped artifact may "
-        "now require an additional library at load time, so a deployment that "
-        "only shipped the old dependency set can fail to resolve at runtime, "
-        "and the added dependency's own ABI now transitively affects "
-        "consumers. A packaging/deployment risk to review; the artifact's "
-        "DT_NEEDED diff proves any concrete new load-time dependency.",
+        impact="The build now links this library against another target. If that target is a shared library, a deployment without it fails at load time, and its ABI now matters to consumers as well.",
         entity=_ENT.BUILD,
         contract_subject=_CS.DEPENDENCY_EDGE,
         operation=_OP.ADDED,
@@ -154,13 +148,7 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "undocumented_export_ratio_increased",
         _C,
-        impact="The fraction of exported symbols with no public-header declaration "
-        "(EXPORT_ONLY origin) rose between versions — a packaging-hygiene "
-        "regression: a symbol was exported without a corresponding public "
-        "header. Informational; computed unconditionally -- "
-        "--surface-metrics is accepted "
-        "for compatibility but no longer changes whether this finding "
-        "is emitted.",
+        impact="A larger share of the exported symbols has no declaration in a public header. Consumers can link to them although nobody promised to keep them.",
         description_template="undocumented-export ratio rose: {old} → {new} (symbols exported without a public header)",
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,
@@ -175,14 +163,7 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "unresolved_export_ratio_increased",
         _C,
-        impact="The fraction of exported symbols the parsed public headers do "
-        "not let the public contract place (``export_resolution``'s "
-        "*unresolved* class: neither in contract nor in an internal namespace "
-        "or a dependency) rose between versions. Findings on those exports "
-        "stay UNKNOWN, so the contract's assurance narrowed: typically a new "
-        "template or class whose header the run does not parse. "
-        "Informational; the report's ``export_resolution`` groups the "
-        "unresolved exports by owner with a hint.",
+        impact="For a larger share of the exports, the supplied headers do not show whether they are public API. Findings on those exports stay undecided. A new class or template whose header was not passed is the usual cause.",
         description_template="unresolved-export ratio rose: {old} → {new} (exports the parsed public headers do not let the contract place)",
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,

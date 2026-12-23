@@ -96,26 +96,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "anon_field_changed",
         _B,
-        impact="An anonymous struct/union member changed — either its type "
-        "changed at the same offset, or it was removed entirely (this "
-        "detector reports both under one kind, and only compares the "
-        "anonymous member's own type spelling — it never inspects "
-        "the new type's own nested member names). When the type "
-        "changed: since it has no name to distinguish it, every "
-        "named member reached through it may have shifted offset — "
-        "an already-compiled consumer (or a mixed build linking old "
-        "objects against the new library) still reading/writing at "
-        "the old offsets now hits the wrong bytes. Recompiled source "
-        "picks up the new offsets and is unaffected only if the new "
-        "anonymous type promotes the same named members as before; "
-        "if the replacement type renamed or dropped one of them "
-        "(e.g. `s.member` no longer exists), recompiling fails too, "
-        "the same as the removed-entirely case below. When it was "
-        "removed: every named member promoted from it (e.g. "
-        "`s.member`, reached directly through the enclosing "
-        "struct/union) is simply gone, so source referencing any of "
-        "them fails to compile against the new headers too — "
-        "recompilation does not make this case safe.",
+        impact="A member of an anonymous struct or union changed type or was removed. Named members reached through it may have moved, so already-built consumers can read or write the wrong bytes. If a named member is gone, source that uses it no longer compiles either.",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -124,7 +105,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "calling_convention_changed",
         _B,
-        impact="Function calling convention changed; registers/stack usage differs, call crashes.",
+        impact="Caller and callee now disagree on which registers and stack slots carry the arguments and the result, so a call from an already-built consumer passes garbage or crashes.",
         policy_overrides={"plugin_abi": _C},
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -135,22 +116,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
         "constant_added",
         _C,
         is_addition=True,
-        impact="A new public const/constexpr declaration appeared in the "
-        "public headers (`parse_constants()` extracts public "
-        "`const`/`constexpr` variables and static data members with "
-        "a compile-time initializer, not preprocessor macros — a "
-        "separate detector family, `PUBLIC_MACRO_*`, covers those; "
-        "this can be a plain internal-linkage namespace-scope "
-        "constant or a `static constexpr` member/`inline constexpr` "
-        "variable carrying external linkage and a real exported "
-        "symbol — this detector doesn't distinguish the two). "
-        "Either way, an already-compiled binary is unaffected by an "
-        "*addition* specifically — there's no pre-existing reference "
-        "to break. Source is not unconditionally safe, though: this "
-        "detector checks only that the constant is new, not whether "
-        "its name collides with an identifier a consumer already "
-        "declares at the same scope — an ordinary redeclaration/"
-        "ambiguity error, not a macro textual-substitution hazard.",
+        impact="A new public constant appeared. Built consumers are unaffected. Source is affected only if it already declares the same name in the same scope.",
         description_template="New header constant: {name}",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,
@@ -160,23 +126,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "constant_changed",
         _A,
-        impact="A public const/constexpr declaration's value changed "
-        "(`parse_constants()` extracts public `const`/`constexpr` "
-        "variables and static data members with a compile-time "
-        "initializer, not preprocessor macros — a separate detector "
-        "family, `PUBLIC_MACRO_*`, covers those). For a plain "
-        "internal-linkage namespace-scope constant, any consumer "
-        "that was compiled against the old value has that value "
-        "baked in via ordinary compile-time constant folding, not "
-        "looked up at link/load time, so it keeps behaving as if the "
-        "constant were still the old value until it is recompiled. "
-        "This detector doesn't distinguish that case from a "
-        "`static constexpr` member/`inline constexpr` variable "
-        "carrying external linkage and a real exported symbol: if a "
-        "consumer took the constant's address rather than only "
-        "using its value, it reads the new value at load time "
-        "(through the exported symbol) instead of keeping the old "
-        "one until recompiled.",
+        impact="The value of a public constant changed. Consumers usually have the old value compiled in and keep using it until they are recompiled, so they can disagree with the library. A consumer that reads the constant through an exported symbol sees the new value at load time.",
         description_template="Header constant value changed: {name} ({old} → {new})",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,
@@ -186,22 +136,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "constant_removed",
         _A,
-        impact="A public const/constexpr declaration was removed from the "
-        "public headers (`parse_constants()` extracts public "
-        "`const`/`constexpr` variables and static data members with "
-        "a compile-time initializer, not preprocessor macros — a "
-        "separate detector family, `PUBLIC_MACRO_*`, covers those); "
-        "source code referencing it by name fails to compile against "
-        "the new headers either way. For a plain internal-linkage "
-        "namespace-scope constant, an already-compiled binary is "
-        "unaffected (the old value was already folded in at its own "
-        "compile time, and the declaration never had an exported "
-        "symbol) — but this detector doesn't distinguish that case "
-        "from a `static constexpr` member/`inline constexpr` "
-        "variable carrying external linkage and a real exported "
-        "symbol, whose removal breaks an already-linked consumer "
-        "resolving that symbol at load time the same way a removed "
-        "function or variable would.",
+        impact="A public constant was removed, so source that names it no longer compiles. Built consumers usually have the value compiled in and keep working. If the constant had an exported symbol that a consumer links to, its removal is a load-time failure for that consumer.",
         description_template="Header constant removed: {name}",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,
@@ -327,7 +262,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "func_deleted",
         _B,
-        impact="Deletion prevents source calls. Old binaries lose compatibility when a required export disappears.",
+        impact="The function is now `= delete`, so source that calls it no longer compiles. If the library exported it before, already-linked consumers also fail to resolve the symbol.",
         description_template="Function explicitly deleted (= delete): {name}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -348,17 +283,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "func_deprecated_added",
         _C,
-        impact="Function gained [[deprecated]]; callers now get a compiler "
-        "warning when calling it. This detector matches functions by "
-        "mangled name and only checks the deprecated flag — it "
-        "doesn't verify the signature is otherwise unchanged (a "
-        "return-type change, for instance, doesn't affect Itanium "
-        "mangling), so a companion finding for such a change is "
-        "possible. A consumer whose own "
-        "build treats warnings as errors (e.g. "
-        "-Werror=deprecated-declarations) has this turn a previously "
-        "clean build into a failing one, so it isn't unconditionally "
-        '"not a break" for source compatibility.',
+        impact="Callers now get a deprecation warning. Built consumers are unaffected. A consumer that builds with warnings as errors (-Werror=deprecated-declarations) stops compiling.",
         description_template="Function marked deprecated: {name} ({detail})",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -417,56 +342,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "func_lost_inline",
         _C,
-        impact="A function lost its explicit inline attribute. This "
-        "detector (`_check_inline_transitions()`) fires the same way "
-        "regardless of language, but the two languages' `inline` "
-        "semantics differ enough that the consequence does too. In "
-        "C++, an ordinary function already has external linkage "
-        "regardless of inline — the attribute only permits the "
-        "compiler to fold identical out-of-line definitions emitted "
-        "by multiple translation units into one, so losing it "
-        "doesn't itself create or guarantee a new export (this "
-        "detector doesn't verify the new binary's export table). "
-        "None of the C-specific risk below applies to a function "
-        "with internal linkage either, in C or C++ — `static`, or, "
-        "in C++, declared inside an unnamed namespace: either gives "
-        "the function internal linkage regardless of `inline`, so "
-        "each translation unit keeps its own private definition and "
-        "there is no cross-TU multiple-definition to create. This "
-        "detector's `Function.is_static` captures only the `static` "
-        "keyword, not unnamed-namespace membership, and gates on "
-        "neither — a C++ function in an unnamed namespace still "
-        "reads as non-static here even though it has the same "
-        "internal linkage `static` gives. In C (C99/GNU C `inline` "
-        "rules), for a function with external linkage the opposite "
-        "risk applies: an "
-        "`inline` function definition kept in a public header "
-        "normally produces no external definition on its own, but "
-        "removing `inline` from a definition every including "
-        "translation unit sees turns it into an ordinary external "
-        "definition — so multiple translation units that each "
-        "`#include` the header and get recompiled can each emit "
-        "their own external definition of the same name, producing "
-        "multiple-definition link errors that don't arise in the "
-        "C++ case. This C description assumes the default ISO C99/"
-        "C11 `inline` semantics; under the older GNU89 inline "
-        "dialect (`-std=gnu89` or `-fgnu89-inline`, GCC's default "
-        "before adopting C99 semantics), the plain-`inline`/`extern "
-        "inline` correspondence is inverted — a non-`extern` "
-        "`inline` definition already produces an external "
-        "definition — so losing `inline` there does not create this "
-        "specific multiple-definition risk the same way. This "
-        "detector matches functions by mangled name "
-        "and only checks `is_inline` — it doesn't verify the "
-        "signature is otherwise unchanged, and a mangled name alone "
-        "doesn't guarantee that: a return-type change, for "
-        "instance, doesn't affect Itanium mangling, so a companion "
-        "`func_return_changed` finding is possible on the same "
-        "matched pair and takes precedence over this one's low-risk "
-        "read. When no companion signature finding fires, the "
-        "function's own signature and calling convention are "
-        "unchanged, so this is low-risk for already-linked "
-        "consumers.",
+        impact="The function is no longer inline. Already-linked consumers are unaffected as long as its signature is unchanged. If its definition stays in a public header, every source file that includes it now emits its own external definition, and linking them together fails with duplicate symbols; a static or unnamed-namespace function is not affected.",
         description_template="Function lost inline attribute: {name}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -476,7 +352,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "func_noexcept_added",
         _C,
-        impact="In C++17 noexcept is part of the function type; old callers compiled against non-noexcept signature get a different mangled name.",
+        impact="The function promises not to throw. Its own symbol name does not change, so built consumers and direct calls keep working. Since C++17 `noexcept` is part of the function's type, so a template instantiated on the type of a pointer to it gets a different mangled name after a rebuild.",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -485,16 +361,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "func_noexcept_removed",
         _R,
-        impact="`noexcept` removed from a function. Old binaries keep resolving "
-        "the symbol, so this is not a binary break — but since C++17 "
-        "`noexcept` is part of the function *type*, so it is encoded in "
-        "function-pointer and template-argument mangling: consumers that "
-        "form a `void(*)() noexcept` pointer or pass the function as a "
-        "non-type template argument no longer compile, and code relying on "
-        "the guarantee can hit `std::terminate`. KDE's C++ binary-"
-        "compatibility policy treats removing `noexcept` as a change to "
-        "avoid unless it was `noexcept(false)`. Verdict is policy-"
-        "adjustable; raise to API_BREAK under a strict source profile.",
+        impact="`noexcept` removed from a function. Old binaries keep resolving the symbol, so this is not a binary break — but since C++17 `noexcept` is part of the function *type*, so it is encoded in function-pointer and template-argument mangling: consumers that form a `void(*)() noexcept` pointer or pass the function as a non-type template argument no longer compile, and code relying on the guarantee can hit `std::terminate`. KDE's C++ binary-compatibility policy treats removing `noexcept` as a change to avoid unless it was `noexcept(false)`.",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -548,7 +415,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "func_removed",
         _B,
-        impact="Old binaries call a symbol that no longer exists; dynamic linker will refuse to load or crash at call site.",
+        impact="Already-built consumers that use this function fail to load, or crash at the first call when binding is lazy, because the symbol is gone. Rebuilding does not help while the source still calls it.",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.REMOVED,
@@ -747,17 +614,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "param_became_va_list",
         _C,
-        impact="A parameter's type became va_list; source recompiled "
-        "against the new header sees a different, variadic-style "
-        "parameter. This detector only checks the declared type "
-        "flip, not whether the two representations agree: va_list's "
-        "own layout is platform-defined (an opaque struct/array on "
-        "many ABIs, not a plain pointer), so an already-linked "
-        "caller still passing its old, non-variadic argument has "
-        "that value reinterpreted by the new callee as a va_list "
-        "handle — safe only if the caller already happened to pass "
-        "a genuine, compatible va_list object (e.g. a forwarding "
-        "wrapper).",
+        impact="The parameter is now a `va_list`, whose representation depends on the platform. An already-built caller that passes anything else has its value misread as a variadic argument list.",
         description_template="Parameter became va_list: {name} param {detail}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
