@@ -62,6 +62,7 @@ from ._extraction_limitations import (
     extraction_limitation_findings,
 )
 from ._noexcept import NOEXCEPT_GAP_DIMENSION, noexcept_findings
+from ._payload import PAYLOAD_DIMENSION, payload_findings
 from ._scope_fallback import SCOPE_FALLBACK_DIMENSION, scope_fallback_findings
 from ._sycl_arguments import SYCL_ARGUMENT_GAP_DIMENSION, sycl_argument_findings
 from ._template_defaults import (
@@ -177,6 +178,7 @@ UNOBSERVED_DIMENSIONS: tuple[UnobservedDimension, ...] = (
         coverage_warning=True,
     ),
     UnobservedDimension(VARIADIC_DIMENSION, f"{_PKG}._variadic", variadic_findings),
+    UnobservedDimension(PAYLOAD_DIMENSION, f"{_PKG}._payload", payload_findings),
 )
 
 
