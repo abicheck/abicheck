@@ -114,6 +114,8 @@ FAMILIES: dict[str, Family] = {
                 # The whole scalar report, live vs stored operand, over
                 # generated pairs (finding order included).
                 "tests/test_live_stored_operand_property.py",
+                # Release-level finding source x output format.
+                "tests/unit/report/test_release_global_findings_every_format.py",
             ),
         ),
         Family(
@@ -602,6 +604,7 @@ _F2 = (
     "evidence.entry_point_skips_extraction_record",
     "evidence.stored_snapshot_rederivation",
     "report.finding_entry_builder_parity",
+    "report.release_level_finding_absent_from_a_format",
     "report.scalar_release_projection_drift",
     "report.refusal_reaches_only_the_primary_output",
     "cli_surface.capability_guard_diverged_from_pipeline",

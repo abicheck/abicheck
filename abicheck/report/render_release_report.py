@@ -67,7 +67,8 @@ def render_release_json(report: ReleaseReport) -> str:
 def render_release_junit(report: ReleaseReport) -> str:
     """The release JUnit XML.
 
-    Release-global matrix findings ride in as their own synthetic testsuite;
+    Each release-global finding source (matrix, cross-library, release public
+    surface) rides in as its own synthetic testsuite;
     error members (``report.junit_error_libraries``) get an error suite each;
     the release-wide deployment digest is a release-level property, so a
     release with zero completed pairs still carries it.
@@ -75,11 +76,11 @@ def render_release_junit(report: ReleaseReport) -> str:
     from ..checker_types import DiffResult
     from ..junit_report import to_junit_xml_multi
     from .junit_inventory import JunitOldOperand
+    from .release_global_results import release_global_results
 
     ev = report.evaluation
     pairs: list[tuple[DiffResult, JunitOldOperand]] = list(ev.diff_pairs or [])
-    if ev.matrix_result is not None:
-        pairs.append((ev.matrix_result, None))
+    pairs += [(result, None) for result in release_global_results(ev)]
     error_libs = report.junit_error_libraries
     return to_junit_xml_multi(
         pairs,
