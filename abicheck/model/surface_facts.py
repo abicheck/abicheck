@@ -62,15 +62,12 @@ because "exported" was never evidence of a header declaration.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import Protocol
 
 from .availability import FactStatus
 from .export_index import ExportMatch
 from .fact import Fact
 from .vocabulary import ScopeOrigin, Visibility
-
-if TYPE_CHECKING:
-    pass
 
 __all__ = [
     "DERIVED_FROM_LEGACY",
