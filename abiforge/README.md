@@ -2742,7 +2742,8 @@ wasteful when several share a decoder. `model/c_protocols.py` records the
 documented contract of each selector with its source: argument kind, payload
 type, fields read and written, and the decoder it shares with others.
 `model/c_protocol_classes.py` derives the classes from these facts before any
-build.
+build. Each protocol also states its argument passing rule, the admitted edits
+and what L2 can observe. These statements are never used to derive classes.
 
 An *atom* is one contract fact that a provider can change independently, for
 example the position of `flock.l_pid` or the single `va_arg` in glibc's
@@ -2761,10 +2762,20 @@ python -I research/standard-space/protocol-classes/verify.py \
 
 The replay links one client per protocol against the old library and runs the
 same file on stripped GCC providers (`-O2 -g0`) that forward to the real libc
-call. It builds every set of atoms and runs every selector as the reference,
-then runs only the minimum schedules on separate builds. The reconstruction
-must match all measured cells. The verifier reads the raw matrix alone, uses
-no ABIForge code and rejects every smaller selector set.
+call. As the reference it builds every set of atoms and runs every selector.
+Two reduced runs use separate builds and only the scheduled selectors:
+
+* the observation schedule runs on the old library and one library per atom.
+  The reconstruction must match all cells of the reference;
+* the detection schedule runs on the old library, a compatible rewrite, one
+  library per atom and the library with all atoms changed. It must flag
+  exactly the libraries that break a call in the reference.
+
+The verifier reads only `summary.json` and the Lean export in
+`formal/fixtures`, and uses no ABIForge code. It recomputes the classes from
+the recorded matrix, rejects every smaller selector set, and checks both
+reduced runs, the pinned inventory, the controls and the exact findings, exit
+codes and scope notes of the checker runs.
 
 | | `fcntl` | `setsockopt` | `prctl` |
 | --- | ---: | ---: | ---: |
@@ -2772,17 +2783,20 @@ no ABIForge code and rejects every smaller selector set.
 | Classes | 7 | 6 | 6 |
 | Minimum to know every selector's outcome | 6 | 6 | 5 |
 | Minimum to notice any break | 4 | 6 | 4 |
-| Library builds, reference and reduced | 1024 / 11 | 256 / 9 | 32 / 6 |
-| Client calls, reference and reduced | 27648 / 66 | 8448 / 54 | 480 / 30 |
+| Reference builds / client calls | 1024 / 27648 | 256 / 8448 | 32 / 480 |
+| Observation run, builds / client calls | 11 / 66 | 9 / 54 | 6 / 30 |
+| Detection run, builds / client calls | 13 / 52 | 11 / 66 | 8 / 32 |
 | Checker comparisons, all tested and reduced | 32 / 8 | 28 / 8 | 22 / 8 |
 
 The two minima answer different questions. `F_GETLK` depends on everything
 `F_SETLK` depends on, so it notices each of its breaks, but it cannot tell
 whether `F_SETLK` itself broke. Dependent classes make the class count larger
-than the detection minimum. The reduced builds are the old library and one
-library per atom. The checker rows cover the replacements that were actually
-compared, stored and live, not every set of atoms. They reduce to one
-replacement per public projection (header text and dynamic exports).
+than the detection minimum.
+
+The checker compares the kept replacements, stored and live, not every set of
+atoms. A second, separate pass compares one representative per public
+projection (header text and dynamic exports) on both routes. Its answer must
+equal the full answer of every member of that projection.
 
 Three results limit the claim.
 
@@ -2797,9 +2811,10 @@ Three results limit the claim.
   schedules. The full run sees the break and the reduced schedules miss it.
   The summary records it as a violation of the model, not as coverage.
 
-The providers are written to share decoders as the cited sources do. The
-replay confirms the classes for this finite model. It does not show that some
-other library shares them. The [Lean proofs](../formal/README.md#selector-classes-of-documented-c-protocols)
+The providers are written to share decoders exactly as the model declares.
+Agreement therefore tests masking between simultaneous changes, the minima and
+the client as an oracle. It says nothing about the decoders of a library that
+ABIForge did not write. The [Lean proofs](../formal/README.md#selector-classes-of-documented-c-protocols)
 have the same scope. At L2 every hidden edit still yields `NO_CHANGE` with a
 scope note, recorded as an insufficient observation and never as proven
 compatibility.

@@ -174,6 +174,10 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
     # Delimiters, tags and literal bounds in C declarators are C type spelling.
+    "abicheck.compare.abi_equivalent_retype::_global_function::affix.startswith:'I'": "grammar",
+    "abicheck.compare.abi_equivalent_retype::_global_function::re:'_Z(\\\\d+)'": "grammar",
+    "abicheck.compare.abi_equivalent_retype::_variable_retype::affix.startswith:'_Z'": "grammar",
+    "abicheck.compare.typedef_type_identity::<module>::re:'\\\\s*(\\\\.\\\\.\\\\.|[A-Za-z_]\\\\w*|\\\\d+|[*()\\\\[\\\\],])'": "spelling",
     "abicheck.compare.abi_equivalent_retype::_c_record_field_target::affix.removeprefix:'struct '": "spelling",
     "abicheck.compare.abi_equivalent_retype::_c_record_field_target::affix.removeprefix:'union '": "spelling",
     "abicheck.compare.c_fixed_array_spelling::_complex_array::re:'\\\\[\\\\s*([0-9]+)\\\\s*\\\\]'": "spelling",

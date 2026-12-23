@@ -9,15 +9,23 @@ were. Nothing here says that a value changed.
 
 from __future__ import annotations
 
-from ...model.public_macro_values import UNMODELLED_VALUE
+from ...compare.public_macro_constants import selector_values
+from ...model.public_macro_values import (
+    ENVIRONMENT_KEY,
+    GUARD_VALUE,
+    HEADER_KEY,
+    NON_INTEGER_VALUES,
+    PRODUCER_KEY,
+    UNMODELLED_VALUE,
+)
 from ...model.snapshot import AbiSnapshot
 from ._unobserved_finding import UnobservedFinding
 
 MACRO_VALUE_DIMENSION = "public macro values"
 _CONTEXT = {
-    "@producer": "frontend",
-    "@header": "public header",
-    "@environment": "set of macros defined outside that header",
+    PRODUCER_KEY: "frontend",
+    HEADER_KEY: "public header",
+    ENVIRONMENT_KEY: "set of macros defined outside that header",
 }
 
 
@@ -43,17 +51,23 @@ def macro_value_findings(
     ]
     if differing:
         return _note(f"the two inventories have a different {', '.join(differing)}")
+    after = selector_values(new)
     names = sorted(
         name
-        for name in left
-        if name.isidentifier() and UNMODELLED_VALUE in (left[name], right.get(name))
+        for name, before in selector_values(old).items()
+        if before != GUARD_VALUE
+        and (
+            before == UNMODELLED_VALUE
+            # A macro without a known value, also one that hides an enumerator.
+            or (before != after.get(name) and after.get(name) in NON_INTEGER_VALUES)
+        )
     )
     if not names:
         return []
     sample = ", ".join(ascii(name[:100]) for name in names[:3])
     return _note(
-        f"{len(names)} macro(s) of the old header ({sample}) have no plain "
-        "integer value on both sides"
+        f"{len(names)} macro or enumerator name(s) of the old header ({sample}) "
+        "have no plain integer value on both sides"
     )
 
 

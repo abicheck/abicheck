@@ -265,3 +265,20 @@ suppression for the floor if the raised requirement is acceptable.
 `diff_platform_elf_symbols._diff_elf_symbol_versioning` owns the rule; the
 pinned tests are `test_sprint2_elf`, `test_symbol_versioning_coexistence`,
 `test_diff_platform_deep` and `test_version_floor_new_provider`.
+
+## Amendment (2026-12-23, accepted): a C slot respelled through a typedef is `ABI_EQUIVALENT_TYPE_CHANGED`
+
+A typedef names an existing type (C17 6.7.8p3). When both spellings of a
+parameter, result, member, variable or alias resolve to one C type on their own
+sides, the change is `ABI_EQUIVALENT_TYPE_CHANGED` (`COMPATIBLE_WITH_RISK`,
+exit 0) and no longer a breaking type change (exit 4). A respelling that also
+changes a qualifier behind a pointer gets the qualifier finding of the direct
+spelling.
+
+The proof needs file-scope names. It also stops at an alias of an object type
+behind a pointer or array, and at an alias of a record passed by value: a
+typedef can carry `aligned`, `may_alias` or another attribute that no header
+frontend records, and an old client can crash on it. Such a change keeps its
+break. An alias of `void`, a function type, a record that is only declared, or a
+C or POSIX library name is looked through. If either side declares a typedef
+named `bool`, no spelling with `bool` or `_Bool` is proven.

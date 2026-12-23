@@ -23,8 +23,10 @@ from abiforge.model.c_protocol_classes import (
     schedule,
 )
 from abiforge.model.c_protocols import PROTOCOLS, Protocol
+from abiforge.run.c_hidden_contracts import _SCOPE
 from abiforge.run.c_protocol_clients import (
     EXPECTED,
+    LAYOUTS,
     Client,
     atoms,
     baseline,
@@ -44,6 +46,7 @@ from abiforge.run.c_protocol_contracts import (
     full_matrix,
     missed_changes,
     reconstruct,
+    wrong_detections,
 )
 
 _VERIFIER = (
@@ -90,6 +93,8 @@ def _checker(protocol: Protocol) -> dict[str, Any]:
         "rogue",
     ]
     public = ["visible", "api_break", "addition"]
+    scope = _SCOPE["variadic" if protocol.variadic else "payload"]
+    note = f"{scope} for 1 shared export(s) ('{protocol.symbol}'). Text."
     rows = []
     for name in hidden + public:
         verdict, code, changes = _public_truth(protocol.symbol, name)
@@ -101,7 +106,8 @@ def _checker(protocol: Protocol) -> dict[str, Any]:
                 "verdict": verdict,
                 "exit_code": code,
                 "changes": sorted(map(list, changes)),
-                "scope": [] if name == "visible" else ["note"],
+                "scope": [] if name == "visible" else [note],
+                "expected": [verdict, code, sorted(map(list, changes))],
                 "error": "",
                 "native_break": native,
             }
@@ -109,6 +115,10 @@ def _checker(protocol: Protocol) -> dict[str, Any]:
             rows.append(row)
     return {
         "rows": rows,
+        "reduced_run": VERIFY.REDUCED_RUN,
+        "reduced_rows": [
+            copy.deepcopy(r) for r in rows if r["variant"] in ("control", *public)
+        ],
         "projections": [hidden, *([name] for name in public)],
         "projection_disagreements": [],
         "false_positives": [],
@@ -125,12 +135,36 @@ def _protocol_summary(protocol: Protocol) -> dict[str, Any]:
     detection = schedule(protocol, "detection").selectors
     pair = WRONG_MERGES[protocol.name]
     checker = _checker(protocol)
+    variants = ["old", *dict.fromkeys(r["variant"] for r in checker["rows"])]
+    replayed = ["old", "control", *(f"atom-{i}" for i in range(len(protocol.atoms)))]
+    masks = [0, 0, *(1 << i for i in range(len(protocol.atoms))), len(rows) - 1]
+    replayed.append("all-atoms")
+    providers = {name: hashlib.sha256(name.encode()).hexdigest() for name in variants}
+    providers["api_break"] = providers["old"]
     return {
         "selectors": selectors,
         "atoms": list(protocol.atoms),
         "unknown": [
-            {"name": u.name, "claim": "outside every claim"} for u in protocol.unknown
+            {"name": u.name, "reason": u.reason, "claim": "outside every claim"}
+            for u in protocol.unknown
         ],
+        "contract": {
+            "passing": protocol.passing,
+            "admissible": protocol.admissible,
+            "observable": protocol.observable,
+        },
+        "header_facts": {
+            **{s.key[-1]: s.number for s in protocol.selectors},
+            **{f"sizeof({kind})": size for kind, (size, _) in LAYOUTS.items()},
+            **{
+                f"offsetof({kind}, {field})": offset
+                for kind, (_, fields) in LAYOUTS.items()
+                for field, offset in fields.items()
+            },
+        },
+        "client_sha256": _digest([1]),
+        "provider_sha256": providers,
+        "seconds": {"full_matrix": 1.0},
         "classes": [
             {
                 "id": c.id,
@@ -141,10 +175,19 @@ def _protocol_summary(protocol: Protocol) -> dict[str, Any]:
             for c in partition(protocol).classes
         ],
         "schedules": _schedules(protocol),
-        "matrix": {"rows": rows, "sha256": _digest(rows), "projections": 1},
+        "matrix": {
+            "rows": rows,
+            "sha256": _digest(rows),
+            "lines_sha256": _digest([2]),
+            "projections": 1,
+        },
         "lone_handlers": [1 << i for i in range(len(selectors))],
         "reduced_observations": {s: sorted(needed[s]) for s in chosen},
-        "mismatches": {"predicted": [], "reconstructed": []},
+        "reduced_detection": {
+            name: [s for s in detection if rows[mask] >> selectors.index(s) & 1]
+            for name, mask in zip(replayed, masks, strict=True)
+        },
+        "mismatches": {name: [] for name in VERIFY.MISMATCHES},
         "controls": {
             "compatible": {"variant": "control", "broken": [], "binary_differs": True},
             "rogue": {
@@ -171,8 +214,10 @@ def _protocol_summary(protocol: Protocol) -> dict[str, Any]:
                 "checker_runs": len(checker["rows"]),
             },
             "reduced": {
-                "library_builds": 1 + len(protocol.atoms),
-                "client_calls": (1 + len(protocol.atoms)) * len(chosen),
+                "observation_builds": 1 + len(protocol.atoms),
+                "observation_calls": (1 + len(protocol.atoms)) * len(chosen),
+                "detection_builds": 3 + len(protocol.atoms),
+                "detection_calls": (3 + len(protocol.atoms)) * len(detection),
                 "checker_runs": 8,
             },
             "per_release_calls": {
@@ -235,6 +280,58 @@ def _merge(data: dict[str, Any]) -> None:
     data["classes"][-1]["members"] += moved["members"]
 
 
+def _shrink(data: dict[str, Any]) -> None:
+    """Drop the unscheduled selectors everywhere, digest and counts included."""
+    old = data["selectors"]
+    keep = {ROGUES["prctl"], *WRONG_MERGES["prctl"]}
+    for objective in ("observations", "detection"):
+        keep |= set(data["schedules"]["shared"][objective]["schedule"])
+    kept = [i for i, name in enumerate(old) if name in keep]
+    names = [old[i] for i in kept]
+    rows = [
+        sum((row >> i & 1) << j for j, i in enumerate(kept))
+        for row in data["matrix"]["rows"]
+    ]
+    data["matrix"].update(rows=rows, sha256=_digest(rows))
+    data["selectors"] = names
+    data["lone_handlers"] = [1 << i for i in range(len(names))]
+    classes = [
+        {**c, "members": [m for m in c["members"] if m in keep]}
+        for c in data["classes"]
+    ]
+    data["classes"] = [
+        {**c, "id": i, "representative": c["members"][0]}
+        for i, c in enumerate(c for c in classes if c["members"])
+    ]
+    for claim in data["schedules"]["per_selector"].values():
+        claim.update(schedule=names, minimum=len(names), certificate=names)
+    data["counts"]["full"]["client_calls"] = len(rows) * len(names)
+    data["counts"]["per_release_calls"]["full"] = len(names)
+
+
+def _findings(field: str) -> Callable[[dict[str, Any]], None]:
+    """Replace one recorded finding of every visible edit."""
+
+    def edit(data: dict[str, Any]) -> None:
+        for row in data["checker"][field]:
+            if row["changes"]:
+                row["changes"] = [["bogus_kind", "wrong_symbol"]]
+
+    return edit
+
+
+def _notes(text: str) -> Callable[[dict[str, Any]], None]:
+    def edit(data: dict[str, Any]) -> None:
+        for row in (*data["checker"]["rows"], *data["checker"]["reduced_rows"]):
+            row["scope"] = [text] * len(row["scope"])
+
+    return edit
+
+
+def _certificates(data: dict[str, Any], model: str, objective: str) -> None:
+    data["schedules"][model][objective]["certificate"] = []
+
+
 def _checker_row(**values: Any) -> Callable[[dict[str, Any]], None]:
     def edit(data: dict[str, Any]) -> None:
         row = next(r for r in data["checker"]["rows"] if r["variant"] == "atom-0")
@@ -263,9 +360,92 @@ TAMPERED: dict[str, tuple[Callable[[dict[str, Any]], Any], str]] = {
     ),
     "unknown-claimed": (
         lambda d: d["unknown"][0].update(claim="covered"),
-        "unknown selector",
+        "unknown selectors",
     ),
-    "count": (lambda d: d["counts"]["reduced"].update(client_calls=1), "counts"),
+    "unknown-empty": (lambda d: d["unknown"].clear(), "unknown selectors"),
+    "selectors-dropped": (_shrink, "header facts|Lean export"),
+    "selectors-and-facts-dropped": (
+        lambda d: (
+            _shrink(d),
+            VERIFY.check_inventory("prctl", d),
+        ),
+        "Lean export",
+    ),
+    "atom-renamed": (
+        lambda d: (
+            d["atoms"].__setitem__(0, "other"),
+            VERIFY.check_inventory("prctl", d),
+        ),
+        "atoms differ",
+    ),
+    "field-missing": (lambda d: d.pop("contract"), "summary fields"),
+    "contract-empty": (lambda d: d["contract"].update(passing=" "), "contract"),
+    "header-facts": (lambda d: d["header_facts"].clear(), "header facts"),
+    "macro-number": (
+        lambda d: d["header_facts"].update(PR_SET_NAME=16),
+        "header facts",
+    ),
+    "client-hash": (lambda d: d.update(client_sha256=""), "client: not a SHA"),
+    "lines-hash": (
+        lambda d: d["matrix"].update(lines_sha256="0" * 63),
+        "lines: not a SHA",
+    ),
+    "provider-hash": (
+        lambda d: d["provider_sha256"].update(rogue="x"),
+        "rogue: not a SHA",
+    ),
+    "same-provider": (
+        lambda d: d["provider_sha256"].update(control=d["provider_sha256"]["old"]),
+        "same binary",
+    ),
+    "mismatch-keys": (lambda d: d["mismatches"].clear(), "mismatches"),
+    **{
+        f"certificate-{model}-{objective}": (
+            lambda d, m=model, o=objective: _certificates(d, m, o),
+            "certificate",
+        )
+        for model in ("shared", "per_selector")
+        for objective in ("observations", "detection", "builds")
+    },
+    "false-certificate": (
+        lambda d: d["schedules"]["shared"]["detection"]["certificate"].__setitem__(
+            0, "fetch"
+        ),
+        "covers two",
+    ),
+    "detection-silent": (
+        lambda d: d["reduced_detection"].update({"atom-1": []}),
+        "detection run differs for atom-1",
+    ),
+    "detection-noisy": (
+        lambda d: d["reduced_detection"].update(control=["PR_SET_NAME"]),
+        "detection run differs for control",
+    ),
+    "detection-missing": (
+        lambda d: d["reduced_detection"].pop("all-atoms"),
+        "incomplete detection",
+    ),
+    "detection-count": (
+        lambda d: d["counts"]["reduced"].update(detection_calls=1),
+        "counts",
+    ),
+    "count": (lambda d: d["counts"]["reduced"].update(observation_calls=1), "counts"),
+    "findings": (_findings("rows"), "findings"),
+    "reduced-findings": (_findings("reduced_rows"), "findings"),
+    "scope-text": (_notes("x"), "scope note"),
+    "scope-family": (
+        _notes("C void pointer payloads unverified for 1 shared export(s) "),
+        "scope note",
+    ),
+    "exit-code": (_checker_row(exit_code=4), "checker run"),
+    "reduced-not-run": (
+        lambda d: d["checker"].update(reduced_run="computed"),
+        "reduced run",
+    ),
+    "reduced-row-missing": (
+        lambda d: d["checker"]["reduced_rows"].pop(),
+        "missing or repeated",
+    ),
     "rogue-covered": (
         lambda d: d["controls"]["rogue"].update(outcome="covered"),
         "boundary",
@@ -285,9 +465,9 @@ TAMPERED: dict[str, tuple[Callable[[dict[str, Any]], Any], str]] = {
 def test_verifier_rejects_changed_evidence(summary: dict[str, Any], name: str) -> None:
     edit, message = TAMPERED[name]
     data = copy.deepcopy(summary["protocols"]["prctl"])
-    edit(data)
     with pytest.raises(ValueError, match=message):
-        VERIFY.check_protocol(data)
+        edit(data)
+        VERIFY.check_protocol("prctl", data)
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS.values(), ids=PROTOCOLS)
@@ -317,6 +497,21 @@ def test_detection_needs_every_scheduled_selector(protocol: Protocol) -> None:
     assert missed_changes(protocol, rows, probes) == []
     for name in chosen:
         assert missed_changes(protocol, rows, probes & ~(1 << order.index(name)))
+
+
+def test_the_native_detection_run_is_compared_with_the_full_matrix(
+    summary: dict[str, Any],
+) -> None:
+    protocol = PROTOCOLS["fcntl"]
+    rows = _rows(protocol)
+    flagged = summary["protocols"]["fcntl"]["reduced_detection"]
+    assert wrong_detections(protocol, rows, flagged) == []
+    silent = {**flagged, "atom-0": []}
+    assert wrong_detections(protocol, rows, silent) == ["atom-0"]
+    noisy = {**flagged, "control": ["F_GETLK"]}
+    assert wrong_detections(protocol, rows, noisy) == ["control"]
+    with pytest.raises(ValueError, match="incomplete detection"):
+        wrong_detections(protocol, rows, {"old": []})
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS.values(), ids=PROTOCOLS)

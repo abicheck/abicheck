@@ -310,7 +310,10 @@ them. For `#define`, L2 recognizes an active uppercase object-like name
 starting with a letter and a single unsuffixed integer from 0 through 32767
 in one declared public header. L2 requires comparable observations from the
 same frontend. It skips guards, included definitions and expression evaluation.
-`analysis_assurance.notes` says when a macro was left out for one of these reasons.
+`analysis_assurance.notes` names an uppercase macro that has no such value, a
+macro of this kind that hides an enumerator, and inventories that are missing or
+not comparable. Header guards and macros with a lowercase letter or a leading
+underscore in their name give no note.
 Other macro spellings and inline or template bodies require broader evidence.
 See [Source ABI replay findings (L4)](build-source-data.md#source-abi-replay-findings-l4)
 for the full list and its evidence limits.

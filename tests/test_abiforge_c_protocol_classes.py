@@ -206,6 +206,9 @@ def _synthetic(sets: Sets) -> Protocol:
         atoms=tuple(f"t.{name}" for name in names),
         sources=("test",),
         records=(Record("t", names, "test"),),
+        passing="test",
+        admissible="test",
+        observable="test",
     )
 
 
@@ -456,6 +459,9 @@ def test_fetch_is_shared_only_with_a_documented_site():
         unknown=(),
         atoms=("fetch@a", "fetch@b"),
         sources=("test",),
+        passing="test",
+        admissible="test",
+        observable="test",
     )
     assert len(generator.partition(base).classes) == 2
     shared = replace(base, atoms=("fetch",), sites=(Site("fetch", "test"),))
@@ -502,6 +508,9 @@ INVALID = {
     ),
     "unknown-source": (replace(BASE, unknown=(Unknown("c", "r", ""),)), "no source"),
     "empty": (replace(BASE, selectors=()), "no selectors"),
+    "passing": (replace(BASE, passing=""), "no passing statement"),
+    "admissible": (replace(BASE, admissible=" "), "no admissible statement"),
+    "observable": (replace(BASE, observable=""), "no observable statement"),
 }
 
 

@@ -128,6 +128,9 @@ def _contract_atoms(protocol: Protocol, selector: Selector) -> frozenset[str]:
 def _validated(protocol: Protocol) -> dict[str, frozenset[str]]:
     if not protocol.selectors:
         raise ValueError(f"no selectors: {protocol.name}")
+    for text in ("passing", "admissible", "observable"):
+        if not getattr(protocol, text).strip():
+            raise ValueError(f"no {text} statement: {protocol.name}")
     _unique(
         "selector",
         [s.name for s in protocol.selectors] + [u.name for u in protocol.unknown],

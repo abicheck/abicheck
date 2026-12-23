@@ -10,10 +10,10 @@ import json
 import platform
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
+from _abicheck_subprocess import abicheck_command, abicheck_env
 
 from abicheck.compare.public_macro_constants import diff_public_macro_constants
 from abicheck.model import AbiSnapshot
@@ -64,6 +64,36 @@ def test_an_enumerator_behind_a_scope_is_not_compared(enum: EnumType) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("before", "after", "new_enum", "change"),
+    [
+        ("?self", "5", 1, ("1", "5")),
+        ("?self", "1", 1, None),
+        ("?self", "?self", 7, None),  # the enum comparison reports the member
+        (None, "?self", 7, None),
+        ("1", "?self", 1, None),
+        ("1", "?self", 7, ("1", "7")),
+        ("?self", None, 1, None),
+        ("?guard", "5", 1, None),
+    ],
+)
+def test_a_macro_for_its_own_name_reads_as_the_enumerator(
+    before: str | None,
+    after: str | None,
+    new_enum: int,
+    change: tuple[str, str] | None,
+) -> None:
+    old, new = (
+        _snapshot(
+            {} if macro is None else {"OPT_A": macro},
+            EnumType("", [EnumMember("OPT_A", value)]),
+        )
+        for macro, value in ((before, 1), (after, new_enum))
+    )
+    found = diff_public_macro_constants(old, new)
+    assert [(c.old_value, c.new_value) for c in found] == ([change] if change else [])
+
+
 def test_an_existing_macro_keeps_its_own_comparison() -> None:
     enum = EnumType("E", [EnumMember("OPT_A", 1)])
     old = _snapshot({"OPT_A": "5"}, enum)
@@ -108,8 +138,9 @@ def test_cli_agrees_with_a_rebuilt_client(
             capture_output=True,
         ).returncode
         subprocess.run(
-            [sys.executable, "-m", "abicheck", "dump", "libapi.so", "-H", "api.h"]
-            + [*config, "-o", "snapshot.json"],
+            abicheck_command("dump", "libapi.so", "-H", "api.h", *config)
+            + ["-o", "snapshot.json"],
+            env=abicheck_env(),
             cwd=root,
             check=True,
             capture_output=True,
@@ -124,8 +155,8 @@ def test_cli_agrees_with_a_rebuilt_client(
     for name, operands in routes.items():
         path = tmp_path / f"{name}.json"
         code = subprocess.run(
-            [sys.executable, "-m", "abicheck", "compare", *operands]
-            + ["-o", f"json={path}"],
+            abicheck_command("compare", *operands, "-o", f"json={path}"),
+            env=abicheck_env(),
             capture_output=True,
         ).returncode
         report = json.loads(path.read_text())

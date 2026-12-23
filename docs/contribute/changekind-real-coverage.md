@@ -507,7 +507,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `pie_disabled` | RISK | 0 | 0 | 0 |
 | `protected_visibility_changed` | RISK | 0 | 0 | 0 |
 | `public_api_exposes_stl_by_value` | RISK | 0 | 0 | 0 |
-| `public_macro_value_changed` | API_BREAK | 0 | 0 | 2 |
+| `public_macro_value_changed` | API_BREAK | 0 | 0 | 3 |
 | `public_reachability_changed` | RISK | 0 | 0 | 0 |
 | `public_surface_grew` | COMPATIBLE | 0 | 0 | 0 |
 | `public_surface_shrank` | COMPATIBLE | 0 | 0 | 1 |

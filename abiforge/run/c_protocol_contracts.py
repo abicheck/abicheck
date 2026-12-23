@@ -7,8 +7,9 @@ classes and schedules derived from the documented contracts. The reduced run
 then uses separate builds and only the minimum schedules, and its
 reconstruction must equal the reference in every cell.
 
-The public checker runs on selected replacements. A hidden break it does not
-report is recorded as insufficient observation, never as compatibility.
+The public checker runs on selected replacements, and then once more on one
+replacement per public projection. A hidden break it does not report is
+recorded as insufficient observation, never as compatibility.
 """
 
 from __future__ import annotations
@@ -250,6 +251,7 @@ def _check(
     route: str,
     backend: str,
     builds: dict[str, Any],
+    pass_name: str,
 ) -> dict[str, Any]:
     """Run one public comparison and keep its answer, right or wrong."""
     old, new = root / "old", root / variant
@@ -259,7 +261,7 @@ def _check(
         operands = [old / "libpilot.so", new / "libpilot.so"]
         operands += ["-H", f"old={old / 'api.h'}", "-H", f"new={new / 'api.h'}"]
         operands += _config(backend)
-    path = new / f"{route}.json"
+    path = new / f"{pass_name}-{route}.json"
     error = ""
     try:
         _check_report(path, verdict, findings, operands)
@@ -338,15 +340,19 @@ def _checker(
     variants = [name for name in builds if name != "old"]
     jobs = [(variant, route) for variant in variants for route in _ROUTES]
     rows = _parallel(
-        lambda job: _check(protocol, root, *job, backend, builds),
-        jobs,
+        lambda job: _check(protocol, root, *job, backend, builds, "full"), jobs
     )
     projections: dict[str, list[str]] = {}
     for variant in variants:
         key = _sha256(builds[variant]["public"])
         projections.setdefault(key, []).append(variant)
+    representatives = [members[0] for members in projections.values()]
+    reduced_rows = _parallel(
+        lambda job: _check(protocol, root, *job, backend, builds, "reduced"),
+        [(variant, route) for variant in representatives for route in _ROUTES],
+    )
     answers: dict[str, list[Any]] = {}
-    for row in rows:
+    for row in (*rows, *reduced_rows):
         row["native_break"] = native[row["variant"]]
         row["classification"] = classify(
             row,
@@ -355,7 +361,7 @@ def _checker(
         )
         answer = [row[k] for k in ("verdict", "exit_code", "changes", "scope")]
         if answers.setdefault(row["variant"], answer) != answer:
-            raise ValueError(f"{protocol.name}/{row['variant']}: routes disagree")
+            raise ValueError(f"{protocol.name}/{row['variant']}: runs disagree")
     disagreements = [
         [members[0], member]
         for members in projections.values()
@@ -364,6 +370,10 @@ def _checker(
     ]
     return {
         "rows": rows,
+        "reduced_run": (
+            "separate pass: one representative per public projection, stored and live"
+        ),
+        "reduced_rows": reduced_rows,
         "projections": list(projections.values()),
         "projection_disagreements": disagreements,
         "false_positives": [
@@ -374,7 +384,7 @@ def _checker(
             for r in rows
             if r["classification"] in ("false_negative", "unscoped_silence")
         ],
-        "errors": [r for r in rows if r["error"]],
+        "errors": [r for r in (*rows, *reduced_rows) if r["error"]],
     }
 
 
@@ -460,6 +470,45 @@ def _reduced(protocol: Protocol, root: Path, client: Client) -> tuple[Any, int]:
     return {name: sorted(atoms) for name, atoms in hits.items()}, calls
 
 
+def _detection(
+    protocol: Protocol, root: Path, client: Client
+) -> tuple[dict[str, list[str]], int]:
+    """Run only the detection schedule on each modelled replacement."""
+    chosen = schedule(protocol, "detection").selectors
+    variants = [
+        "old",
+        "control",
+        *(f"atom-{i}" for i in range(len(protocol.atoms))),
+        "all-atoms",
+    ]
+    flagged = {}
+    for name in variants:
+        lines = client.observe(root / name, chosen)
+        if name == "old":
+            baseline(protocol.name, lines)
+        found = broken(protocol.name, lines)
+        flagged[name] = [selector for selector in chosen if selector in found]
+    return flagged, len(chosen) * len(variants)
+
+
+def wrong_detections(
+    protocol: Protocol, rows: list[int], flagged: dict[str, list[str]]
+) -> list[str]:
+    """Replacements whose detection run disagrees with the full matrix."""
+    order = [s.name for s in protocol.selectors]
+    chosen = schedule(protocol, "detection").selectors
+    masks = {"old": 0, "control": 0, "all-atoms": len(rows) - 1}
+    masks |= {f"atom-{i}": 1 << i for i in range(len(protocol.atoms))}
+    if set(flagged) != set(masks):
+        raise ValueError(f"{protocol.name}: incomplete detection run")
+    return [
+        name
+        for name, mask in masks.items()
+        if flagged[name] != [s for s in chosen if rows[mask] >> order.index(s) & 1]
+        or bool(flagged[name]) != bool(rows[mask])
+    ]
+
+
 def _schedules(protocol: Protocol) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for model in CHANGE_MODELS:
@@ -498,6 +547,7 @@ def run_protocol(protocol: Protocol, root: Path, backend: str) -> dict[str, Any]
 
     started = time.monotonic()
     hits, calls = _reduced(protocol, root, client)
+    flagged, detection_calls = _detection(protocol, root, client)
     timings["reduced_calls"] = time.monotonic() - started
     scheduled = schedule(protocol, "observations").selectors
     rebuilt = reconstruct(protocol, scheduled, {n: set(a) for n, a in hits.items()})
@@ -515,6 +565,7 @@ def run_protocol(protocol: Protocol, root: Path, backend: str) -> dict[str, Any]
         "missed_by_detection": missed_changes(
             protocol, rows, _mask(selectors, detection)
         ),
+        "detection_run": wrong_detections(protocol, rows, flagged),
         "lone_handlers": [
             name
             for name, row, wanted in zip(selectors, lone, lone_expected, strict=True)
@@ -529,12 +580,18 @@ def run_protocol(protocol: Protocol, root: Path, backend: str) -> dict[str, Any]
     return {
         "selectors": list(selectors),
         "atoms": list(protocol.atoms),
+        "contract": {
+            "passing": protocol.passing,
+            "admissible": protocol.admissible,
+            "observable": protocol.observable,
+        },
         "unknown": [
             {"name": u.name, "reason": u.reason, "claim": "outside every claim"}
             for u in protocol.unknown
         ],
         "header_facts": facts,
         "client_sha256": client.sha256,
+        "provider_sha256": {n: b["elf_sha256"] for n, b in builds.items()},
         "classes": [
             {
                 "id": c.id,
@@ -548,6 +605,7 @@ def run_protocol(protocol: Protocol, root: Path, backend: str) -> dict[str, Any]
         "matrix": matrix,
         "lone_handlers": lone,
         "reduced_observations": hits,
+        "reduced_detection": flagged,
         "mismatches": mismatches,
         "controls": controls,
         "checker": checker,
@@ -557,10 +615,14 @@ def run_protocol(protocol: Protocol, root: Path, backend: str) -> dict[str, Any]
                 "client_calls": changes * len(selectors),
                 "checker_runs": len(checker["rows"]),
             },
+            # The old library and one per atom rebuild the whole matrix. The
+            # detection run also covers the control and the all-atoms build.
             "reduced": {
-                "library_builds": 1 + len(protocol.atoms),
-                "client_calls": calls,
-                "checker_runs": len(checker["projections"]) * len(_ROUTES),
+                "observation_builds": 1 + len(protocol.atoms),
+                "observation_calls": calls,
+                "detection_builds": len(flagged),
+                "detection_calls": detection_calls,
+                "checker_runs": len(checker["reduced_rows"]),
             },
             # One new release, all atoms unknown: which old calls to replay.
             "per_release_calls": {

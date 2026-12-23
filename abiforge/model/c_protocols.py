@@ -81,6 +81,13 @@ class Unknown:
 
 @dataclass(frozen=True)
 class Protocol:
+    """``passing``, ``admissible`` and ``observable`` state the contract in prose.
+
+    They are, in order, the argument passing rule, the edits that the model
+    admits, and what a header and stripped-binary comparison (L2) can see.
+    They are required, and no class is derived from them.
+    """
+
     name: str
     symbol: str
     prototype: str
@@ -91,6 +98,9 @@ class Protocol:
     sources: tuple[str, ...]
     records: tuple[Record, ...] = ()
     sites: tuple[Site, ...] = ()
+    passing: str = ""
+    admissible: str = ""
+    observable: str = ""
 
     @property
     def variadic(self) -> bool:
@@ -244,6 +254,22 @@ _FCNTL = Protocol(
             f"{_GLIBC}fcntl64.c __libc_fcntl64: one va_arg (ap, void *) before the command is examined",
         ),
     ),
+    passing=(
+        "SysV AMD64 psABI 3.2.3: fd in EDI, cmd in ESI, the one optional argument "
+        "in RDX as an int or a pointer. The command alone selects its type "
+        f"({_FCNTL2})."
+    ),
+    admissible=(
+        "Any set of atoms: the shared variadic read takes the next argument, a "
+        "field of struct flock or struct f_owner_ex moves to a new slot after "
+        "the old record, or one uint64_t hint decoder uses the next element. "
+        f"Decoders follow {_GLIBC}fcntl64.c and {_LINUX}fs/fcntl.c, fs/locks.c."
+    ),
+    observable=(
+        "The header shows int, int and an ellipsis, and the binary one export. "
+        "C17 6.7.6.3p9 gives no information on the types after the ellipsis, so "
+        "no atom is visible at L2."
+    ),
 )
 
 # --- setsockopt ------------------------------------------------------------
@@ -390,6 +416,22 @@ _SETSOCKOPT = Protocol(
             f"{_LINUX}net/ipv4/ip_sockglue.c do_ip_setsockopt: one copy_from_sockptr(&val) for the listed int options",
         ),
     ),
+    passing=(
+        "SysV AMD64 psABI 3.2.3: fd in EDI, level in ESI, optname in EDX, optval "
+        "in RCX, optlen in R8D. The pair (level, optname) selects the type behind "
+        "optval (man setsockopt(2))."
+    ),
+    admissible=(
+        "Any set of atoms: the int decoder of one level uses the next element, "
+        "or a field of struct linger, struct timeval or the congestion name "
+        "moves to a new slot after the old payload. Decoders follow "
+        f"{_LINUX}net/core/sock.c, net/ipv4/tcp.c and net/ipv4/ip_sockglue.c."
+    ),
+    observable=(
+        "The header shows a const void * and a length, and the binary one "
+        "export. C17 6.2.5p19 makes void an incomplete type without a layout, so "
+        "no atom is visible at L2."
+    ),
 )
 
 # --- prctl -----------------------------------------------------------------
@@ -494,6 +536,22 @@ _PRCTL = Protocol(
             "fetch",
             f"{_GLIBC}prctl.c __prctl: arg2 to arg5 are read before the system call for every option",
         ),
+    ),
+    passing=(
+        "SysV AMD64 psABI 3.2.3: option in EDI, optional arguments in RSI, RDX, "
+        "RCX and R8 as unsigned long or pointers. The option selects their "
+        f"number and types ({_PRCTL2})."
+    ),
+    admissible=(
+        "Any set of atoms: the shared variadic read starts at the next argument, "
+        "the 16-byte name moves to a new slot after the old buffer, or one of "
+        "three int writers uses the next element. Decoders follow "
+        f"{_GLIBC}prctl.c and {_LINUX}kernel/sys.c."
+    ),
+    observable=(
+        "The header shows int and an ellipsis, and the binary one export. C17 "
+        "6.7.6.3p9 gives no information on the types after the ellipsis, so no "
+        "atom is visible at L2."
     ),
 )
 

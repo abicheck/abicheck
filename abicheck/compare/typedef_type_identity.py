@@ -9,9 +9,22 @@ that: a pointer slot carries no scalar ABI fact.
 A spelling is parsed as a C type name, its typedef names are replaced by what
 that side's own snapshot says they name, and the two results are compared as
 structures. ``const handle_t`` therefore reads ``void *const``, never
-``const void *``. Every doubt (an ambiguous or scoped name, a cycle, a name
-that is both a tag and an unrelated typedef, C++ or attribute syntax) gives
-``None``: no proof, and the caller keeps its finding.
+``const void *``.
+
+An attribute on a typedef can make the alias differ from the type it names:
+``aligned`` lets the library use aligned moves on a caller's buffer, and
+``mode``, ``vector_size``, ``may_alias``, ``address_space`` and
+``transparent_union`` change its size, access rules or passing. No header
+frontend records all of them. An alias of an object type is therefore a node of
+its own, equal only to the same alias of the same type. It is looked through
+only where no such attribute can matter: an alias of ``void``, a function or a
+record that is only declared; a pointer or scalar alias that is itself the value
+of the slot; and the C and POSIX library names, whose meaning a header may not
+change.
+
+Every other doubt (an ambiguous or scoped name, a cycle, a name that is both a
+tag and an unrelated typedef, C++ or attribute syntax) gives ``None``: no
+proof, and the caller keeps its finding.
 """
 
 from __future__ import annotations
@@ -26,7 +39,8 @@ if TYPE_CHECKING:
 
 #: A type as nested tuples, outermost derivation first:
 #: ``("*", cv, pointee)``, ``("[]", bound, element)``,
-#: ``("()", parameters, variadic, result)`` or ``("leaf", cv, name)``.
+#: ``("()", parameters, variadic, result)``, ``("leaf", cv, name)`` or
+#: ``("alias", cv, name, target)``.
 CType = tuple[Any, ...]
 
 _TOKEN = re.compile(r"\s*(\.\.\.|[A-Za-z_]\w*|\d+|[*()\[\],])")
@@ -41,6 +55,19 @@ _ARITHMETIC = frozenset(
 _OPERATORS = frozenset(
     "_Atomic _BitInt _ExtInt typeof __typeof __typeof__ typeof_unqual decltype".split()
 )
+#: Typedef names the C and POSIX libraries define (reserved, C17 7.1.3).
+_LIBRARY_NAMES = frozenset(
+    "size_t ssize_t ptrdiff_t wchar_t wint_t char16_t char32_t intptr_t "
+    "uintptr_t intmax_t uintmax_t time_t clock_t off_t off64_t pid_t uid_t "
+    "gid_t mode_t dev_t ino_t nlink_t blksize_t blkcnt_t socklen_t "
+    "sa_family_t in_addr_t in_port_t suseconds_t useconds_t".split()
+) | {
+    f"{sign}int{kind}{width}_t"
+    for sign in ("", "u")
+    for kind in ("", "_least", "_fast")
+    for width in (8, 16, 32, 64)
+}
+_BOOL = frozenset({"bool", "_Bool"})
 _NO_CV: frozenset[str] = frozenset()
 _MAX_DEPTH = 32
 
@@ -74,37 +101,82 @@ def _arithmetic_name(words: list[str]) -> str:
     return " ".join(sorted(kept)) or "int"
 
 
+def _expansion(ctype: CType) -> CType:
+    """What a chain of aliases names, without the qualifiers on the chain."""
+    while ctype[0] == "alias":
+        ctype = ctype[3]
+    return ctype
+
+
 def _qualified(ctype: CType, cv: frozenset[str]) -> CType:
     if not cv:
         return ctype
-    if ctype[0] in ("*", "leaf"):
-        return (ctype[0], ctype[1] | cv, ctype[2])
+    if _expansion(ctype)[0] in ("*", "leaf"):
+        return (ctype[0], ctype[1] | cv, *ctype[2:])
     # A qualified array type qualifies its element, and a qualified function
     # type is undefined. Neither occurs in a slot this proof is asked about.
     raise _Unproven
 
 
+def _unaliased(ctype: CType) -> CType:
+    while ctype[0] == "alias":
+        ctype = _qualified(ctype[3], ctype[1])
+    return ctype
+
+
+def _value(ctype: CType) -> CType:
+    """A slot's own type. A pointer or scalar is passed and stored as one
+    value, so an alias of its type adds nothing there. A record's does."""
+    target = _expansion(ctype)
+    scalar = target[0] == "leaf" and (
+        target[2].split()[0] == "enum" or _ARITHMETIC.issuperset(target[2].split())
+    )
+    return _unaliased(ctype) if scalar or target[0] == "*" else ctype
+
+
 def _parameter(ctype: CType) -> CType:
     """The adjusted, unqualified parameter type (C17 6.7.6.3p7-8, p15)."""
-    if ctype[0] == "[]":
-        return ("*", _NO_CV, ctype[2])
-    if ctype[0] == "()":
-        return ("*", _NO_CV, ctype)
-    return (ctype[0], _NO_CV, ctype[2])
+    target = _expansion(ctype)
+    if target[0] == "[]":
+        # The array object is the caller's, and only its address is passed.
+        # The alias stays on the element so that its attributes stay visible.
+        element = target[2]
+        if ctype[0] == "alias":
+            element = ("alias", ctype[1], ctype[2], element)
+        return ("*", _NO_CV, element)
+    if target[0] == "()":
+        return ("*", _NO_CV, target)
+    ctype = _value(ctype)
+    return (ctype[0], _NO_CV, *ctype[2:])
 
 
 class CTypeNames:
     """One snapshot's typedef and tag names, with a memo per spelling."""
 
+    @classmethod
+    def pair(cls, old: AbiSnapshot, new: AbiSnapshot) -> tuple[CTypeNames, CTypeNames]:
+        """Both sides' names. A typedef named ``bool`` on either side makes
+        that word ambiguous on both: a frontend can print ``_Bool`` as it."""
+        sides = cls(old), cls(new)
+        if any(side._index.keys_for(word) for side in sides for word in _BOOL):
+            for side in sides:
+                side._bool_is_a_name = True
+        return sides
+
     def __init__(self, snapshot: AbiSnapshot) -> None:
         self._snapshot = snapshot
         self._index = typedef_spelling_index(snapshot)
         declarations = snapshot.declarations
-        self._tag_names = {
-            e.qualified_name or e.name
-            for group in (declarations.types, declarations.enums)
-            for e in group
-        }
+        self._bool_is_a_name = bool(
+            self._index.keys_for("bool") or self._index.keys_for("_Bool")
+        )
+        self._tags = {e.qualified_name or e.name: "enum" for e in declarations.enums}
+        self._opaque: set[str] = set()
+        for record in declarations.types:
+            name = record.qualified_name or record.name
+            self._tags[name] = "union" if record.kind == "union" else "struct"
+            if record.is_opaque:
+                self._opaque.add(name)
         self._memo: dict[tuple[str, bool], CType | None] = {}
 
     def resolve(self, spelling: str | None, *, parameter: bool = False) -> CType | None:
@@ -115,7 +187,7 @@ class CTypeNames:
         if key not in self._memo:
             try:
                 ctype = self._parse(spelling, ())
-                self._memo[key] = _parameter(ctype) if parameter else ctype
+                self._memo[key] = _parameter(ctype) if parameter else _value(ctype)
             except (_Unproven, IndexError):
                 self._memo[key] = None
         return self._memo[key]
@@ -129,26 +201,47 @@ class CTypeNames:
             raise _Unproven
         return ctype
 
+    def arithmetic(self, words: list[str]) -> CType:
+        if self._bool_is_a_name and not _BOOL.isdisjoint(words):
+            raise _Unproven
+        return ("leaf", _NO_CV, _arithmetic_name(words))
+
+    def tag(self, name: str, keyword: str | None = None) -> CType:
+        # A name that nothing declares can equal only itself, never a tag.
+        return ("leaf", _NO_CV, f"{keyword or self._tags.get(name, '?')} {name}")
+
     def named(self, name: str, open_names: tuple[str, ...]) -> CType:
         keys = self._index.keys_for(name)
         if name in _OPERATORS:
             raise _Unproven
         if not keys:
-            # An undeclared name can equal only itself, never a tag.
-            known = name in self._tag_names
-            return ("leaf", _NO_CV, name if known else f"?{name}")
+            return self.tag(name)
         if len(keys) != 1 or "::" in keys[0] or name in open_names:
             raise _Unproven
-        target = typedef_target(self._snapshot, keys[0])
-        words = target.split()
+        words = typedef_target(self._snapshot, keys[0]).split()
         if words[-1:] == [name] and (len(words) == 1 or words[:-1][0] in _TAGS):
-            # ``typedef struct T T;``: the alias and the tag are one type.
-            return ("leaf", _NO_CV, name)
-        if name in self._tag_names:
+            # ``typedef struct T T;``: the alias and the tag share a name.
+            target = self.tag(name, words[0] if len(words) == 2 else None)
+        elif name in self._tags:
             # Some frontends omit the tag keyword, so the bare name could be
             # either the tag or this unrelated typedef.
             raise _Unproven
-        return self._parse(target, (*open_names, name))
+        else:
+            target = self._parse(" ".join(words), (*open_names, name))
+        if self._transparent(target) or not _LIBRARY_NAMES.isdisjoint(
+            (*open_names, name)
+        ):
+            return target
+        return ("alias", _NO_CV, name, target)
+
+    def _transparent(self, target: CType) -> bool:
+        """Whether an alias of *target* has no alignment or access to alter."""
+        if target[0] == "()":
+            return True
+        if target[0] != "leaf":
+            return False
+        name: str = target[2]
+        return name == "void" or name.partition(" ")[2] in self._opaque
 
 
 class _Parser:
@@ -180,13 +273,14 @@ class _Parser:
     def type_name(self) -> CType:
         cv = set(self._qualifiers())
         words: list[str] = []
-        tag = named = False
+        tag = ""
+        named = False
         while (word := self.tokens[self.at]).isidentifier():
             if word in _CV or word in _RESTRICT:
                 cv |= self._qualifiers()
                 continue
             if word in _TAGS and not words and not tag:
-                tag = True
+                tag = word
             elif word in _ARITHMETIC and not tag and not named:
                 words.append(word)
             elif not words and not named:
@@ -198,11 +292,11 @@ class _Parser:
         if not words:
             raise _Unproven
         if tag:
-            base: CType = ("leaf", _NO_CV, words[0])
+            base = self.names.tag(words[0], tag)
         elif named:
             base = self.names.named(words[0], self.open_names)
         else:
-            base = ("leaf", _NO_CV, _arithmetic_name(words))
+            base = self.names.arithmetic(words)
         return self._declarator(_qualified(base, frozenset(cv)))
 
     def _declarator(self, base: CType) -> CType:
@@ -243,7 +337,7 @@ class _Parser:
         if self.tokens[self.at] == "(":
             self._take()
             parameters, variadic = self._parameters()
-            return ("()", parameters, variadic, self._suffixes(base))
+            return ("()", parameters, variadic, _value(self._suffixes(base)))
         return base
 
     def _parameters(self) -> tuple[tuple[CType, ...] | None, bool]:
@@ -269,18 +363,23 @@ class _Parser:
 
 def pointer_depth(ctype: CType) -> int:
     depth = 0
-    while ctype[0] == "*":
-        depth += 1
-        ctype = ctype[2]
+    while ctype[0] in ("*", "alias"):
+        depth += ctype[0] == "*"
+        ctype = ctype[-1]
     return depth
 
 
-def pointer_spelling(ctype: CType) -> str | None:
-    """*ctype* as text when it is only pointers to a named type."""
-    stars = ""
-    while ctype[0] == "*":
-        stars = "*" + "".join(f" {q}" for q in sorted(ctype[1])) + stars
-        ctype = ctype[2]
-    if ctype[0] != "leaf" or not stars:
-        return None
-    return " ".join([*sorted(ctype[1]), ctype[2], stars])
+def pointer_spellings(before: CType, after: CType) -> tuple[str, str] | None:
+    """Both types as text when they are pointers to one named type."""
+    texts: list[str] = []
+    named: list[CType] = []
+    for ctype in (before, after):
+        stars = ""
+        while ctype[0] == "*":
+            stars = "*" + "".join(f" {q}" for q in sorted(ctype[1])) + stars
+            ctype = ctype[2]
+        if ctype[0] not in ("leaf", "alias") or not stars:
+            return None
+        named.append(ctype[2:])
+        texts.append(" ".join([*sorted(ctype[1]), ctype[2], stars]))
+    return (texts[0], texts[1]) if named[0] == named[1] else None

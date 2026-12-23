@@ -6,7 +6,9 @@
   (exit 0) instead of a breaking type change (exit 4). If the typedef also
   changes a qualifier behind the pointer of a parameter or result, the report
   gives the qualifier finding that the direct spelling gives. A typedef that
-  names another type is still a break.
+  names another type is still a break. So is a complete type behind a pointer
+  that is respelled through a typedef (`struct s *` to `s_t *`), because the
+  header frontends do not record attributes such as `aligned` on a typedef.
 - **Opaque C handles no longer lower Clang assurance.** Headers whose only
   records are forward declarations (`struct db; int db_open(struct db *);`)
   reported a failed record layout pass and `partial` assurance with the Clang
@@ -22,4 +24,6 @@
 - **A macro that hides an enumerator is a reported value change.** Adding
   `#define OPT_A 5` next to `enum { OPT_A = 1 }` gives rebuilt clients another
   selector. The header comparison now reports `public_macro_value_changed`
-  (`API_BREAK`, exit 2) instead of `NO_CHANGE`. An equal value gives no finding.
+  (`API_BREAK`, exit 2) instead of `NO_CHANGE`. An equal value gives no finding,
+  and neither does `#define OPT_A OPT_A`. A macro whose value is not a plain
+  integer is named in `analysis_assurance.notes`.

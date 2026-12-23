@@ -19,6 +19,7 @@ import pytest
 from abicheck.cli import main
 from abicheck.model import AbiSnapshot, Function, Param
 from abicheck.model.elf_facts import ElfMetadata
+from abicheck.model.entities import EnumMember, EnumType
 from abicheck.model.fact import Fact
 from abicheck.policy.analysis_assurance._macro_values import macro_value_findings
 from abicheck.policy.analysis_assurance._variadic import variadic_findings
@@ -50,6 +51,8 @@ def _macros(table: dict[str, str] | None, **kw) -> AbiSnapshot:
         ({"A": "?"}, {"A": "1"}, "'A'"),
         ({"A": "1"}, {"A": "?"}, "'A'"),
         ({"A": "?"}, {}, "'A'"),
+        ({"A": "?self"}, {"A": "?self"}, None),  # it names a function, say
+        ({"A": "1"}, {"A": "?self"}, "'A'"),
         ({"A": "1"}, {"A": "1", "@producer": "castxml"}, "frontend"),
         ({"A": "1"}, {"A": "1", "@header": "b.h"}, "public header"),
         ({"A": "1"}, {"A": "1", "@environment": "f"}, "outside that header"),
@@ -66,6 +69,31 @@ def test_macro_note_names_exactly_what_was_not_compared(
         return
     (note,) = findings
     assert said in note.reason and not note.lowers_status
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "said"),
+    [
+        ({}, {}, False),
+        ({}, {"A": "1"}, False),
+        ({}, {"A": "5"}, False),  # compared, and reported as a change
+        ({}, {"A": "?"}, True),
+        ({}, {"A": "?guard"}, True),
+        ({}, {"A": "?self"}, False),
+        ({"A": "?self"}, {"A": "?self"}, False),
+        ({"A": "?self"}, {"A": "?"}, True),
+        ({"A": "?self"}, {}, False),
+        ({"A": "1"}, {"A": "?self"}, False),
+        ({"A": "?"}, {"A": "?self"}, True),
+    ],
+)
+def test_macro_note_covers_a_hidden_enumerator(
+    old: dict[str, str], new: dict[str, str], said: bool
+) -> None:
+    sides = _macros(old), _macros(new)
+    for side in sides:
+        side.declarations.enums.append(EnumType("", [EnumMember("A", 1)]))
+    assert bool(macro_value_findings(*sides)) is said
 
 
 def test_macro_note_needs_two_header_views() -> None:
@@ -113,6 +141,8 @@ def test_a_va_list_hides_the_same_sequence_as_an_ellipsis(
 _MACRO, _VARIADIC = "Public macro values", "C variadic argument protocols"
 _GUARDED = "#ifndef API_H\n#define API_H\n{}int px_set(int option);\n#endif\n"
 _VA = "#include <stdarg.h>\nint px_set(int option, va_list ap);\n"
+_ENUM = _GUARDED.replace("{}", "enum {{ PX_A = 1 }};\n{}")
+_DEFAULT = "#ifndef PX_A\n#define PX_A {}\n#endif\n"
 _OPAQUE = "struct px; typedef struct qx qx; int px_set(struct px *p, qx *q);\n"
 #: name -> (old headers, new headers, expected note prefix)
 _CASES: dict[str, tuple[dict[str, str], dict[str, str], str | None]] = {
@@ -137,6 +167,23 @@ _CASES: dict[str, tuple[dict[str, str], dict[str, str], str | None]] = {
     "two_headers": (
         {"api.h": _GUARDED.format(""), "b.h": "#define PX_A 1\n"},
         {"api.h": _GUARDED.format(""), "b.h": "#define PX_A 2\n"},
+        _MACRO,
+    ),
+    "expression_over_enumerator": (
+        {"api.h": _ENUM.format("")},
+        {"api.h": _ENUM.format("#define PX_A (1 << 2)\n")},
+        _MACRO,
+    ),
+    "enumerator_named_as_macro": (
+        {"api.h": _ENUM.format("")},
+        {"api.h": _ENUM.format("#define PX_A PX_A\n")},
+        None,
+    ),
+    "enumerator_macro_kept": ({"api.h": _ENUM.format("#define PX_A PX_A\n")},) * 2
+    + (None,),
+    "overridable_default": (
+        {"api.h": _GUARDED.format(_DEFAULT.format(4))},
+        {"api.h": _GUARDED.format(_DEFAULT.format(5))},
         _MACRO,
     ),
     "va_list": ({"api.h": _VA},) * 2 + (_VARIADIC,),

@@ -47,9 +47,13 @@ A slot respelled through a typedef to the *same* C type (``void *`` ->
 (:mod:`abicheck.compare.typedef_type_identity`). When such a respelling also
 changes only the qualifiers behind the pointer (``void *`` -> ``cbuf_t`` under
 ``typedef const void *cbuf_t;``), the change becomes the qualifier finding the
-direct spelling gives. Both need file-scope declarations (C, or C linkage in
-a C++ parse): elsewhere a name's meaning depends on a scope that the spelling
-does not state.
+direct spelling gives. A ``RETURN_POINTER_LEVEL_CHANGED`` that only counted
+the stars of an unresolved alias is dropped when both resolved types have the
+same depth. All of this needs file-scope declarations: C, or in a C++ parse
+functions with C linkage and global functions that are not template instances.
+Elsewhere a name's meaning depends on a scope that the spelling does not state.
+A complete type behind a pointer or array keeps its break when it is respelled
+through a typedef, because no frontend records the attributes of a typedef.
 
 It never raises a verdict. A slot without a fact on either side (a pointer, a
 struct, a pre-v69 document, a producer that did not record one) keeps its
@@ -92,7 +96,7 @@ from .typedef_spelling_keys import (
     resolves_to_unqualified_type,
     typedef_spelling_index,
 )
-from .typedef_type_identity import CType, CTypeNames, pointer_depth, pointer_spelling
+from .typedef_type_identity import CType, CTypeNames, pointer_depth, pointer_spellings
 
 __all__ = ["refine_abi_equivalent_retypes"]
 
@@ -229,14 +233,14 @@ def _qualifier_only_respelling(
     name = change.demangled_symbol or old_fn.name
     if change.kind is ChangeKind.FUNC_RETURN_CHANGED:
         pair = index.c_types(old_fn.return_type, new_fn.return_type)
-        if pair is None:
+        texts = pointer_spellings(*pair) if pair else None
+        if texts is None:
             return None
         return (
             return_pointee_qualifier_changes(
                 change.symbol,
                 name,
-                pointer_spelling(pair[0]),
-                pointer_spelling(pair[1]),
+                *texts,
                 entity_id=change.entity_id,
                 c_callable=True,
             )
@@ -253,12 +257,12 @@ def _qualifier_only_respelling(
             return None
         if pair[0] == pair[1]:
             continue
-        before, after = pointer_spelling(pair[0]), pointer_spelling(pair[1])
-        if before is None or after is None:
+        texts = pointer_spellings(*pair)
+        if texts is None:
             return None
         written, resolved = (
             _slot_qualifier_changes(change, name, old_p.name, *types)
-            for types in ((old_p.type, new_p.type), (before, after))
+            for types in ((old_p.type, new_p.type), texts)
         )
         if not resolved:
             return None
@@ -426,7 +430,7 @@ class _Index:
     ) -> tuple[CType, CType] | None:
         """Each side's type with its typedef names resolved on that side."""
         if self._c_names is None:
-            self._c_names = CTypeNames(self._old), CTypeNames(self._new)
+            self._c_names = CTypeNames.pair(self._old, self._new)
         before = self._c_names[0].resolve(old_spelling, parameter=parameter)
         after = self._c_names[1].resolve(new_spelling, parameter=parameter)
         return None if before is None or after is None else (before, after)

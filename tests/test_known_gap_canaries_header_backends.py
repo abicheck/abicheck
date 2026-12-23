@@ -286,3 +286,34 @@ def test_scoped_typedef_result_respelling_reads_as_a_return_change(
     )
     assert report["verdict"] == "BREAKING"
     assert "func_return_changed" in _kinds(report)
+
+
+# -- "A complete type behind a pointer respelled through a typedef gates as a
+#    type change"
+
+
+def test_respelling_a_complete_pointee_reads_as_a_parameter_change(
+    tmp_path: Path,
+) -> None:
+    """``rec_t *`` is ``struct rec *`` here, but an aligned alias looks alike."""
+    _require("clang", "gcc")
+    header = (
+        "struct rec {{ int a; }}; typedef struct rec rec_t; int use({parameter} p);\n"
+    )
+    report = _compare_libraries(
+        tmp_path,
+        frontend="clang",
+        lang="c",
+        sides=_write_pair(
+            tmp_path,
+            "c",
+            (
+                header.format(parameter="struct rec *"),
+                header.format(parameter="rec_t *"),
+            ),
+            '#include "api.h"\nint use(struct rec *p) { return p->a; }\n',
+        ),
+        debug=False,
+    )
+    assert report["verdict"] == "BREAKING"
+    assert "func_params_changed" in _kinds(report)

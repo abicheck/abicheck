@@ -52,9 +52,15 @@ with only a declaration can also qualify the reported assurance. See
   did not evaluate, such as `#define OPT_A (1 << 2)`. A changed selector
   value there gives no finding without `--sources`. This note alone
   changes neither the verdict nor the exit code.
+- A new public macro that replaces an enumerator by another integer, such as
+  `#define OPT_A 5` next to `enum { OPT_A = 1 }`, now gives
+  `public_macro_value_changed` (`API_BREAK`, exit 2). Previously it gave
+  `NO_CHANGE` (exit 0).
 - A C declaration respelled through a typedef to the same type, such as
   `void *` to `handle_t`, now gives `abi_equivalent_type_changed` (exit 0).
-  Previously it gave a breaking type change (exit 4).
+  Previously it gave a breaking type change (exit 4). A complete type behind
+  a pointer, such as `struct s *` to `s_t *`, keeps the break: the typedef
+  can carry an alignment that the header frontends do not record.
 - For public C exports that keep a `void *` parameter at the same position,
   `analysis_assurance.notes` now identifies the unverified payload layout.
   This includes unambiguous typedefs. An opaque handle alone gives no

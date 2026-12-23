@@ -15,6 +15,7 @@ from itertools import combinations
 from pathlib import Path
 
 import pytest
+from hypothesis import given, settings, strategies as st
 
 from abicheck.checker import compare
 from abicheck.cli import main
@@ -30,20 +31,25 @@ TYPEDEFS = {
     "count_t": "int",
     "rec_t": "struct rec",
     "rec_p": "struct rec *",
+    "crec_p": "const struct rec *",
     "self": "struct self",
     "cb_t": "int (*)(int, void *)",
     "fn_t": "int (int, handle_t)",
     "vcb_t": "int (*)(int, ...)",
     "row_t": "int[4]",
 }
+#: ``{n}`` is the alignment a header could give each alias of an object type.
+#: An alias of ``void`` or of a function type takes no such attribute.
 _DECLARATIONS = """
-struct rec { int a; }; struct self { int b; };
-typedef void *handle_t; typedef handle_t alias_t; typedef const void *cbuf_t;
-typedef void nothing_t; typedef int count_t; typedef struct rec rec_t;
-typedef struct rec *rec_p; typedef struct self self;
-typedef int (*cb_t)(int, void *); typedef int fn_t(int, handle_t);
-typedef int (*vcb_t)(int, ...); typedef int row_t[4];
+struct rec {{ int a; }}; struct self {{ int b; }};
+typedef void *handle_t {0}; typedef handle_t alias_t {1};
+typedef const void *cbuf_t {2}; typedef void nothing_t;
+typedef int count_t {3}; typedef struct rec rec_t {4};
+typedef struct rec *rec_p {5}; typedef struct self self {6};
+typedef int (*cb_t)(int, void *) {7}; typedef int fn_t(int, handle_t);
+typedef int (*vcb_t)(int, ...) {8}; typedef int row_t[4] {9};
 """
+_ALIGNED = [f"__attribute__((aligned({64 << n})))" for n in range(10)]
 SPELLINGS = [
     "void *",
     "const void *",
@@ -110,17 +116,34 @@ def _snapshot(
 @pytest.mark.integration
 @pytest.mark.skipif(platform.system() != "Linux", reason="GCC oracle")
 def test_resolution_agrees_with_the_compiler_for_every_pair(tmp_path: Path) -> None:
+    """Two spellings are proven equal exactly when GCC calls them compatible and
+    no alignment on any alias can make them differ behind a pointer."""
     if not shutil.which("gcc"):
         pytest.skip("missing gcc")
     pairs = list(combinations(SPELLINGS, 2))
-    body = "".join(
-        f'printf("%d", __builtin_types_compatible_p({a}, {b}));' for a, b in pairs
-    )
+    levels = [f"_Alignof(__typeof__({'*' * depth}({{0}})0))" for depth in (1, 2)]
+
+    two_deep = {"handle_t *", "const handle_t *", "cb_t *", "void **"}
+    two_deep |= {"void *const *", "int (**)(int, void *)"}
+
+    def same(a: str, b: str) -> str:
+        if (a in two_deep) != (b in two_deep):
+            return "0"
+        return " && ".join(
+            [f"__builtin_types_compatible_p({a}, {b})"]
+            + [
+                f"{level.format(a)} == {level.format(b)}"
+                for level in levels[: 1 + (a in two_deep)]
+            ]
+        )
+
+    body = "".join(f'printf("%d", {same(a, b)});' for a, b in pairs)
     source = tmp_path / "oracle.c"
     source.write_text(
-        f"#include <stdio.h>\n{_DECLARATIONS}int main(void){{{body}return 0;}}\n"
+        f"#include <stdio.h>\n{_DECLARATIONS.format(*_ALIGNED)}"
+        f"int main(void){{{body}return 0;}}\n"
     )
-    subprocess.run(["gcc", source, "-o", tmp_path / "oracle"], check=True)
+    subprocess.run(["gcc", "-w", source, "-o", tmp_path / "oracle"], check=True)
     answer = subprocess.check_output([tmp_path / "oracle"], text=True)
     # (An enum and its underlying type are left out: GCC calls them compatible,
     # and the resolver keeps them apart, which can only withhold a proof.)
@@ -134,7 +157,7 @@ def test_resolution_agrees_with_the_compiler_for_every_pair(tmp_path: Path) -> N
         if (resolved[a] == resolved[b]) != (same == "1")
     ]
     assert not wrong
-    assert answer.count("1") >= 20
+    assert answer.count("1") >= 15
 
 
 @pytest.mark.parametrize(
@@ -220,6 +243,25 @@ def _verdict(
         ),
         ("void *", "rec_p", "BREAKING", "func_params_changed"),
         ("void *", "handle_t *", "BREAKING", "func_params_changed"),
+        ("int", "count_t", "COMPATIBLE_WITH_RISK", "abi_equivalent_type_changed"),
+        (
+            "void *",
+            "nothing_t *",
+            "COMPATIBLE_WITH_RISK",
+            "abi_equivalent_type_changed",
+        ),
+        (
+            "int (*)(int, void *)",
+            "cb_t",
+            "COMPATIBLE_WITH_RISK",
+            "abi_equivalent_type_changed",
+        ),
+        # An alias that carries an attribute is recorded like one that does not.
+        ("struct rec *", "rec_t *", "BREAKING", "func_params_changed"),
+        ("struct rec", "rec_t", "BREAKING", "func_params_changed"),
+        ("int *", "count_t *", "BREAKING", "func_params_changed"),
+        ("void **", "handle_t *", "BREAKING", "func_params_changed"),
+        ("int (*)[4]", "row_t *", "BREAKING", "func_params_changed"),
         ("void *", "unknown_t", "BREAKING", "func_params_changed"),
         ("int", "cbuf_t", "BREAKING", "func_params_changed"),
     ],
@@ -237,7 +279,7 @@ def test_parameter_respelling_keeps_real_breaks(
         ("void *", "cbuf_t", ("void *", "const void *")),
         ("cbuf_t", "void *", ("const void *", "void *")),
         ("cbuf_t", "handle_t", ("const void *", "void *")),
-        ("rec_p", "const rec_t *", ("struct rec *", "const struct rec *")),
+        ("rec_p", "crec_p", ("struct rec *", "const struct rec *")),
     ],
 )
 def test_a_qualifier_change_reads_as_its_direct_spelling(
@@ -246,6 +288,71 @@ def test_a_qualifier_change_reads_as_its_direct_spelling(
     verdict, kinds = _verdict(before, after)
     assert (verdict, kinds) == _verdict(*direct)
     assert kinds < {"param_pointee_qualifier_added", "param_pointee_qualifier_changed"}
+
+
+@pytest.mark.parametrize("word", ["bool", "_Bool"])
+@pytest.mark.parametrize("sides", [(True, True), (True, False), (False, True)])
+@pytest.mark.parametrize("spelling", ["{}", "{} *", "int (*)({})", "{} (*)(void)"])
+def test_a_typedef_named_bool_leaves_every_bool_unproven(
+    word: str, sides: tuple[bool, bool], spelling: str
+) -> None:
+    named = {**TYPEDEFS, "bool": "int"}
+    old, new = CTypeNames.pair(
+        *(_snapshot(typedefs=named if given else None) for given in sides)
+    )
+    assert old.resolve(spelling.format(word)) is None
+    assert new.resolve(spelling.format(word)) is None
+    plain = CTypeNames(_snapshot())
+    assert plain.resolve(spelling.format("bool")) == plain.resolve(
+        spelling.format("_Bool")
+    )
+
+
+def test_an_alias_of_an_opaque_record_or_a_library_name_is_transparent() -> None:
+    snapshot = _snapshot(
+        typedefs={"h": "struct o", "size_t": "size_impl", "size_impl": "unsigned long"}
+        | {"mine": "size_t"}
+    )
+    snapshot.declarations.types.append(
+        RecordType(name="o", kind="struct", is_opaque=True)
+    )
+    names = CTypeNames(snapshot)
+    assert names.resolve("h *") == names.resolve("struct o *") is not None
+    assert names.resolve("size_t *") == names.resolve("unsigned long *")
+    assert names.resolve("mine *") != names.resolve("size_t *")
+
+
+def _type_names() -> st.SearchStrategy[tuple[str, str]]:
+    """``(spelling, expansion)``: the same type with and without aliases."""
+    base = st.sampled_from(
+        [("nothing_t", "void"), ("void", "void"), ("int", "signed int")]
+        + [("long", "long int"), ("struct rec", "struct rec")]
+    )
+    stars = st.lists(st.sampled_from(["*", "* const", "* volatile"]), min_size=1)
+    pointers = st.tuples(st.sampled_from(["", "const "]), base, stars.map(" ".join))
+    return pointers.map(
+        lambda t: (f"{t[0]}{t[1][0]} {t[2]}", f"{t[0]}{t[1][1]} {t[2]}")
+    )
+
+
+@given(st.lists(_type_names(), min_size=1, max_size=3), _type_names())
+@settings(max_examples=150, deadline=None)
+def test_resolution_is_the_expansion_of_the_alias(
+    parameters: list[tuple[str, str]], result: tuple[str, str]
+) -> None:
+    """Aliases are generated with their expansion, so no resolver helper is
+    asked what is right. A pointer alias at the top of a slot is its target; one
+    pointer deeper, the same alias proves nothing."""
+    written, expanded = (
+        f"{result[side]} (*)({', '.join(p[side] for p in parameters)})"
+        for side in (0, 1)
+    )
+    names = CTypeNames(_snapshot(typedefs={**TYPEDEFS, "alias": written}))
+    direct = names.resolve(expanded)
+    assert direct is not None
+    assert names.resolve(written) == names.resolve("alias") == direct
+    assert names.resolve("alias", parameter=True) == direct
+    assert names.resolve("alias *") != names.resolve(expanded.replace("(*)", "(**)", 1))
 
 
 def test_each_side_resolves_its_own_typedefs() -> None:

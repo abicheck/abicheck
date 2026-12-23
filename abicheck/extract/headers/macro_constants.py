@@ -15,7 +15,14 @@ import re
 from pathlib import Path
 from xml.etree.ElementTree import Element
 
-from ...model.public_macro_values import GUARD_VALUE, UNMODELLED_VALUE
+from ...model.public_macro_values import (
+    ENVIRONMENT_KEY,
+    GUARD_VALUE,
+    HEADER_KEY,
+    PRODUCER_KEY,
+    SELF_VALUE,
+    UNMODELLED_VALUE,
+)
 from ...model.vocabulary import ScopeOrigin
 from ..declaration_provenance import classify_origin
 
@@ -43,6 +50,18 @@ def _value(tail: str) -> str:
     return str(number) if number <= 32767 else UNMODELLED_VALUE
 
 
+def _entry(name: str, tail: str, guards: list[str]) -> str:
+    if tail.split() == [name]:
+        return SELF_VALUE
+    # ``#ifndef OPT_A`` before a default value of ``OPT_A`` is no header guard.
+    # A header guard is empty, or the header's first tested name defined as 1.
+    if name in guards and (
+        not tail.strip() or (name == guards[0] and tail.strip() == "1")
+    ):
+        return GUARD_VALUE
+    return UNMODELLED_VALUE if name in guards else _value(tail)
+
+
 def observe(text: str, header: Path) -> str | None:
     """Keep a scoped observation, including an affirmative empty inventory."""
     try:
@@ -56,7 +75,7 @@ def observe(text: str, header: Path) -> str | None:
         or "\ufffd" in text
     ):
         return None
-    guards = set(_GUARD.findall(source))
+    guards = _GUARD.findall(source)
     path = os.path.normpath(header)
     current = ""
     parent = ""
@@ -88,10 +107,10 @@ def observe(text: str, header: Path) -> str | None:
         elif op == "undef":
             table.pop(name, None)
         elif _NAME.fullmatch(name):
-            table[name] = GUARD_VALUE if name in guards else _value(tail)
+            table[name] = _entry(name, tail, guards)
     if not parent or not returned:
         return None
-    table["@environment"] = external.hexdigest()
+    table[ENVIRONMENT_KEY] = external.hexdigest()
     table["@path"] = path
     return json.dumps(table, sort_keys=True)
 
@@ -127,6 +146,6 @@ def public_macro_constants(parser: object, producer: str) -> dict[str, str] | No
         != ScopeOrigin.PUBLIC_HEADER
     ):
         return None
-    table["@header"] = Path(path).name
-    table["@producer"] = producer
+    table[HEADER_KEY] = Path(path).name
+    table[PRODUCER_KEY] = producer
     return table
