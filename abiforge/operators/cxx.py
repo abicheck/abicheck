@@ -699,6 +699,34 @@ _DEFAULTS = (
 
 _SHAPES = (
     _op(
+        "constructor_defaulted_parameter_added",
+        ("x.ctor2",),
+        _replace(
+            "x.ctor2",
+            "CO(int a);",
+            "CO(int a, int b = 0);",
+            source=("CO::CO(int a) : v(a) {}", "CO::CO(int a, int b) : v(a + b) {}"),
+        ),
+        "the added argument is supplied at the call site on rebuild, but the "
+        "old executable still imports the one-argument constructor",
+        any_of=(_REMOVED,),
+        constructs=("function",),
+        edit_classes=("function/param_added",),
+        witnesses=1,
+    ),
+    _op(
+        "constructor_existing_parameter_defaulted",
+        ("x.ctor2",),
+        _replace("x.ctor2", "CO(int a);", "CO(int a = 0);"),
+        "a default on an existing parameter preserves its linkage and the "
+        "meaning of existing calls",
+        expected=frozenset({"PARAM_DEFAULT_VALUE_ADDED"}),
+        **_COMPAT_ONLY,
+        constructs=("function",),
+        edit_classes=("function/default_argument_changed",),
+        witnesses=1,
+    ),
+    _op(
         "virtual_noexcept_added",
         ("x.vnx",),
         _replace(

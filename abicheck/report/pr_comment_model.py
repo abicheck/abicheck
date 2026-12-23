@@ -306,6 +306,8 @@ class CommentModel:
     # report's capped per-library `findings` sample). `None` when no such
     # list exists to summarize.
     change_summary: ChangeSummary | None = None
+    # Saved operand labels keyed by the aggregate target that compared them.
+    target_comparison_labels: dict[str, tuple[str, str]] = field(default_factory=dict)
 
     @property
     def incomplete_total(self) -> int:

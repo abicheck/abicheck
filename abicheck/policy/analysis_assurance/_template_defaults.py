@@ -113,24 +113,24 @@ _ALL_FAMILIES = frozenset({"class", "function", "alias", "variable"})
 _UNMODELLED_BY_CLANG = frozenset({"alias", "variable"})
 
 
-def _unknown_table_count(
+def _unknown_table_names(
     table: dict[str, tuple[str | None, ...] | None], families: frozenset[str]
-) -> int:
+) -> list[str]:
     """Templates of *families* in the template-default table whose defaults
     are not known (a default the AST walk could not spell, or declarations
     that disagree)."""
-    return sum(
-        1
+    return sorted(
+        key
         for key, row in table.items()
         if row is None and split_template_default_key(key)[0] in families
     )
 
 
-def _table_note(label: str, count: int) -> str:
+def _table_note(label: str, names: list[str]) -> str:
     return (
         "template-parameter defaults (a default could not be spelled): "
-        f"{count} template(s) in the public headers of the {label} snapshot "
-        "carry a default the clang AST walk could not spell or key (an "
+        f"{len(names)} template(s) in the public headers of the {label} snapshot "
+        f"({_named(names)}) carry a default the clang AST walk could not spell or key (an "
         "expression such as sizeof(T), declarations that disagree, or a member "
         "template of an explicit or partial specialization), so a "
         "default-argument change in them is not assessed"
@@ -203,7 +203,7 @@ def template_default_findings(
             if table is not None:
                 # The clang join read every family: only a template whose
                 # defaults it could not spell is unassessed.
-                unknown = _unknown_table_count(table, _ALL_FAMILIES)
+                unknown = _unknown_table_names(table, _ALL_FAMILIES)
                 if unknown:
                     notes.append(_table_note(label, unknown))
                 findings.extend(_as_findings(label, notes))
@@ -214,7 +214,7 @@ def template_default_findings(
                 continue
         if snap.ast_producer == "clang":
             if table is not None:
-                unknown = _unknown_table_count(table, _UNMODELLED_BY_CLANG)
+                unknown = _unknown_table_names(table, _UNMODELLED_BY_CLANG)
                 if unknown:
                     notes.append(_table_note(label, unknown))
             elif snap.template_default_header_scan:

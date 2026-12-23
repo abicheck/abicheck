@@ -203,6 +203,8 @@ CXX_L2_PR = tuple(
         ("base_became_nonvirtual", "clang"),
         ("method_became_nonvirtual", "gcc"),
         ("override_added", "clang"),
+        ("constructor_defaulted_parameter_added", "gcc"),
+        ("constructor_existing_parameter_defaulted", "clang"),
     )
 ) + (
     (

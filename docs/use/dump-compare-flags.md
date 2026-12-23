@@ -184,16 +184,16 @@ are refused as `profile_mismatch` rather than silently diffed.
 | `--define NAME` (long form, removed) | usage error (exit 64); use `-D NAME` or `--set 'compile.defines=[NAME]'` |
 | `-U`/undefine | no CLI spelling; remove the entry from `compile.defines` |
 
-### Exports declared only under an `#ifdef`
+### Undeclared exports with conditional name matches
 
 A header parse sees one preprocessor configuration. A declaration under
 `#ifdef FOO` is removed before castxml parses it when `FOO` is not defined,
 so the export it declares has no header declaration and its API changes go
-unchecked. abicheck finds those declarations and reports, per side and per
-macro, one coverage line:
+unchecked. ABICheck matches undeclared exports by unqualified name against
+tokens from excluded branches. It reports one coverage line per side and macro.
 
 ```text
-old side headers: 2 exported symbols declared only under #ifdef FOO (not defined; pass -D FOO); their API changes are not header-checked
+old side headers: 2 undeclared exports share a name with tokens in branches guarded by FOO in the scanned headers. The match does not establish declaration identity
 ```
 
 and the same counts, with up to three demangled examples per macro, in the
@@ -214,14 +214,12 @@ How the macro is found:
   `#ifndef X`, `!defined(X)` and `#else` arms name no guard ("pass -D X"
   would be wrong advice for them), and a classic `#ifndef X` / `#define X`
   include guard is ignored.
-- **An export is matched to a hidden declaration by its function name**
-  (the last `::` component, template arguments dropped). Variables are not
-  matched.
-- **Only a side parsed in this run carries the scan.** It is not stored in a
-  snapshot, so comparing `abicheck dump` outputs, or a castxml parse whose
-  `-E` step failed, or a clang header frontend (`compile.frontend: clang`), falls back to
-  the name rule below. The census reads the ELF export table, so it is
-  reported for ELF libraries only.
+- **The match uses the unqualified function name.** It drops template arguments
+  and cannot distinguish unrelated scopes, overloads, or call sites.
+- **Snapshots retain the scan.** Older snapshots that lack it, CastXML
+  parses whose `-E` step failed, and the Clang frontend
+  (`compile.frontend: clang`) use the name rule below. The census reads the
+  ELF export table and applies to ELF libraries.
 
 The name rule: an undeclared export whose demangled signature names
 `sycl::` is reported as

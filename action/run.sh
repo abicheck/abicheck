@@ -5702,8 +5702,13 @@ if [[ "${INPUT_ADD_JOB_SUMMARY:-true}" == "true" && "$MODE" != "dump" ]]; then
       fi
       printf '%s\n' "| Depth | $(_sanitize_annotation "${INPUT_DEPTH:-headers}") |"
     elif [[ "$MODE" == "compare" ]]; then
-      echo "| Old | \`${INPUT_OLD_LIBRARY:-}\` (${INPUT_OLD_LABEL:-old}) |"
-      echo "| New | \`${INPUT_NEW_LIBRARY:-}\` (${INPUT_NEW_LABEL:-new}) |"
+      _summary_report=$(_json_report_src)
+      _summary_old=$(_report_query "$_summary_report" comparison_label old || true)
+      _summary_new=$(_report_query "$_summary_report" comparison_label new || true)
+      _summary_old=${_summary_old:+\`$_summary_old\`}
+      _summary_new=${_summary_new:+\`$_summary_new\`}
+      echo "| Old | \`${INPUT_OLD_LIBRARY:-}\` (${_summary_old:-${INPUT_OLD_LABEL:-old}}) |"
+      echo "| New | \`${INPUT_NEW_LIBRARY:-}\` (${_summary_new:-${INPUT_NEW_LABEL:-new}}) |"
       echo "| Policy | ${INPUT_POLICY:-strict_abi} |"
     elif [[ "$MODE" == "deps-compare" ]]; then
       echo "| Binary | \`${INPUT_NEW_LIBRARY:-}\` |"

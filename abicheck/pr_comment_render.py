@@ -447,19 +447,31 @@ def _release_table(
     # drift.
     unit = "Target" if model.mode == "aggregate" else "Library"
     title = f"Per-{unit.lower()} results ({len(rows)})"
+    show_versions = bool(model.target_comparison_labels)
     out = [
         f"<details{is_open}><summary>{title}</summary>",
         "",
-        f"| {unit} | Verdict | Breaking | Review | Safe |",
-        "|---|---|---|---|---|",
+        f"| {unit} | Verdict | Breaking | Review | Safe |"
+        + (" Compared versions |" if show_versions else ""),
+        "|---|---|---|---|---|" + ("---|" if show_versions else ""),
     ]
     for name, verdict, nb, nr, ns in shown:
         em = _VERDICT_EMOJI.get(verdict, "•")
-        out.append(
-            f"| `{escape_cell(name)}` | {em} {escape_cell(verdict)} | {nb} | {nr} | {ns} |"
-        )
+        row = f"| `{escape_cell(name)}` | {em} {escape_cell(verdict)} | {nb} | {nr} | {ns} |"
+        if show_versions:
+            labels = model.target_comparison_labels.get(name)
+            versions = (
+                " → ".join(f"`{escape_cell(label)}`" for label in labels)
+                if labels
+                else "—"
+            )
+            row = f"{row} {versions} |"
+        out.append(row)
     if cap is not None and len(ordered) > cap:
-        out.append(f"| … | … | | | _{len(ordered) - cap} more_ |")
+        out.append(
+            f"| … | … | | | _{len(ordered) - cap} more_ |"
+            + (" |" if show_versions else "")
+        )
     out += ["</details>", ""]
     return out
 
@@ -487,6 +499,12 @@ def _header_block(model: CommentModel, short_sha: str) -> list[str]:
         # in a code span so it cannot read as a path.
         context = (
             f"{head_ref} — {escape_cell(model.old_label)} · `{escape_cell(model.policy)}` · "
+            f"`{escape_cell(model.subject)}`"
+        )
+    elif model.mode == "compare":
+        context = (
+            f"{head_ref} · `{escape_cell(model.new_label)}` vs "
+            f"`{escape_cell(model.old_label)}` · `{escape_cell(model.policy)}` · "
             f"`{escape_cell(model.subject)}`"
         )
     else:

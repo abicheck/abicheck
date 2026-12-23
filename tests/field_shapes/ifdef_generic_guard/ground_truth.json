@@ -15,9 +15,9 @@
   ],
   "expected": "BREAKING",
   "coverage_contains": [
-    "old side headers: 2 exported symbols declared only under #ifdef FOO (not defined; pass -D FOO)",
-    "new side headers: 1 exported symbols declared only under #ifdef FOO (not defined; pass -D FOO)",
-    "new side headers: 1 exported symbols declared only under #ifdef SYCL_LANGUAGE_VERSION (not defined; pass -D SYCL_LANGUAGE_VERSION)"
+    "old side headers: 2 undeclared exports share a name with tokens in branches guarded by FOO in the scanned headers",
+    "new side headers: 1 undeclared exports share a name with tokens in branches guarded by FOO in the scanned headers",
+    "new side headers: 1 undeclared exports share a name with tokens in branches guarded by SYCL_LANGUAGE_VERSION in the scanned headers"
   ],
   "coverage_absent": [
     "not declared under the parsed header configuration"

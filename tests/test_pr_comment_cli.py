@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 
 def _compare_report(changes: list[dict] | None = None) -> dict:
     return {
@@ -66,6 +68,27 @@ def test_cli_pr_comment_writes_body(tmp_path):
     body = out.read_text(encoding="utf-8")
     assert MARKER in body
     assert "ABI BREAKING" in body
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "verdict"),
+    [
+        ("v1.2.0", "v1.4.0-2-g1234567", "BREAKING"),
+        ("v1.3.0", "v1.4.0", "COMPATIBLE_WITH_RISK"),
+    ],
+)
+def test_cli_pr_comment_names_both_compared_operands(tmp_path, old, new, verdict):
+    report = tmp_path / "report.json"
+    report.write_text(
+        json.dumps(
+            dict(_compare_report(), old_version=old, new_version=new, verdict=verdict)
+        ),
+        encoding="utf-8",
+    )
+    result = _run_cli([str(report), "--sha", "abc1234", "--on", "always"])
+    assert result.exit_code == 0
+    assert f"`{new}` vs `{old}`" in result.output
+    assert "**Head `abc1234`**" in result.output
 
 
 def test_cli_pr_comment_skip_writes_empty_file(tmp_path):

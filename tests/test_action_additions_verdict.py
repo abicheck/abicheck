@@ -90,6 +90,8 @@ def test_block_alone_is_its_own_verdict_and_fails_the_step(tmp_path: Path) -> No
     assert outputs["_exit"] == 1, outputs
     assert "ADDITIONS_UNACKNOWLEDGED" in outputs["_summary"]
     assert "SEVERITY_ERROR" not in outputs["_summary"]
+    assert "(`1`)" in outputs["_summary"]
+    assert "(`2`)" in outputs["_summary"]
 
 
 @pytest.mark.parametrize("action", ["allow", "warn"])

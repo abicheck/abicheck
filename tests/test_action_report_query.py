@@ -115,7 +115,24 @@ QUERIES = (
     "run_outcome",
     "annotations",
     "operational_verdict",
+    "comparison_label",
 )
+
+
+@pytest.mark.parametrize(
+    ("report", "side", "expected"),
+    [
+        ({"old_version": "1.2", "new_version": "2.0"}, "old", "1.2"),
+        ({"old_version": "1.2", "new_version": "2.0"}, "new", "2.0"),
+        ({"old_version": "v1`|\nrelease"}, "old", "v1'/ release"),
+        ({"new_version": False}, "new", None),
+        ({"new_version": "   "}, "new", None),
+        ({"new_version": "2.0"}, "old", None),
+    ],
+)
+def test_comparison_label(tmp_path, report, side, expected):
+    code, out = _ask(tmp_path, report, "comparison_label", side)
+    assert (code, out) == ((1, "") if expected is None else (0, expected + "\n"))
 
 
 class TestRunShCallSurfaceIsComplete:

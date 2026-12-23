@@ -272,6 +272,18 @@ def test_unresolved_parameter_spelling_reaches_the_extraction_provenance() -> No
     )
     (reason,) = fields.extraction_provenance[EXTRACTION_LIMITATIONS_KEY]
     assert reason.startswith("unresolved type spellings: 1 recorded")
+    assert "1 parameter type" in reason
+    assert "_BitInt" not in reason
+
+
+def test_unresolved_typedef_spelling_reports_the_slot_without_guessing_its_construct() -> (
+    None
+):
+    declarations = {"traits::example::type": "Unimplemented", "api::size": "int"}
+    reason = unresolved_spelling_limitation([], [], [], declarations)
+    assert reason is not None
+    assert "1 typedef target" in reason
+    assert "vector" not in reason
 
 
 def test_parser_limitation_reaches_the_extraction_provenance() -> None:
@@ -336,6 +348,56 @@ def test_limitation_survives_a_stored_round_trip(tmp_path: Path) -> None:
     assert loaded.dump_provenance is not None
     (reason,) = loaded.dump_provenance[EXTRACTION_LIMITATIONS_KEY]
     assert reason.startswith("unresolved type spellings")
+
+
+def test_stored_extraction_limitation_qualifies_report_and_comment(
+    tmp_path: Path,
+) -> None:
+    import json
+
+    from click.testing import CliRunner
+
+    from abicheck.cli import main
+    from abicheck.cli_pr_comment import pr_comment_cmd
+    from abicheck.serialization import save_snapshot
+    from tests._analysis_assurance_support import assurance_config_args
+
+    old = tmp_path / "old.json"
+    new = tmp_path / "new.json"
+    save_snapshot(_snapshot("Unimplemented"), old)
+    save_snapshot(_snapshot("Unimplemented"), new)
+    runner = CliRunner()
+    report = tmp_path / "comparison.json"
+    markdown = tmp_path / "comparison.md"
+    compare_args = [
+        "compare",
+        str(old),
+        str(new),
+        *assurance_config_args(tmp_path),
+        "-o",
+        f"json={report}",
+        "-o",
+        f"markdown={markdown}",
+    ]
+    result = runner.invoke(main, compare_args)
+    assert result.exit_code == 1, result.output
+    data = json.loads(report.read_text())
+    assert data["verdict"] == "NO_CHANGE"
+    notes = data["analysis_assurance"]["notes"]
+    warnings = [note for note in notes if "unresolved type spellings" in note]
+    assert {warning.split()[0] for warning in warnings} == {"old", "new"}
+    assert all("(1 parameter type)" in warning for warning in warnings)
+    assert markdown.read_text().count("unresolved type spellings") == 2
+    comment = runner.invoke(pr_comment_cmd, [str(report), "--on", "always"])
+    assert comment.exit_code == 0
+    assert comment.output.count("unresolved type spellings") == 2
+
+    save_snapshot(_snapshot("int"), old)
+    save_snapshot(_snapshot("int"), new)
+    result = runner.invoke(main, compare_args)
+    assert result.exit_code == 0, result.output
+    assert "unresolved type spellings" not in report.read_text()
+    assert "unresolved type spellings" not in markdown.read_text()
 
 
 # --- clang backend passes --------------------------------------------------------

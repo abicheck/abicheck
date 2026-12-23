@@ -124,12 +124,14 @@ int main() {
   LTC value; value.a = 42;
   std::printf("ltc=%d,%d,%d\n", ltc_get(value), ltc_ptr(&value), ltc_ref(value));
   Widget w(4);
+  CO constructor(7);
   MyWidget mw;
   Gadget gd = 6L;
   Sealed s; s.s = 2;
   Calc c; c.field = 1; c.cache = 2;
   const Calc& cc = c;
   std::printf("widget=%d,%d gadget=%ld sealed=%d\n", w.get(), mw.get(), gd.g, s.get());
+  std::printf("constructor=%d\n", constructor.v);
   std::printf("calc=%d,%d,%d,%d,%d,%d\n", c.m(1), c.n(1), c.r(), c.g(), cc.g(), c.safe());
   std::printf("ns=%d,%d tag=%d pick=%d\n", lib::f1(1), lib::f2(1), tagf(2), pick(5));
   std::printf("tone=%d,%d shade=%d\n", tone_code(T_LO), tone_code(T_HI), shade_code(shade::light));
