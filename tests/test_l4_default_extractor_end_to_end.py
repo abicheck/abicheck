@@ -21,8 +21,9 @@ C++ tree, under the default frontend and under an explicit castxml.
 
 Both L2 frontends see BUFFER_LIMIT. A second definition uses unsigned
 literals outside the L2 subset. The default L4 replay uses Clang and sees
-both definitions. Explicit CastXML replay parses the C and C++ units but
-does not collect macros. Each changed name must appear exactly once.
+both definitions. Explicit CastXML replay also collects macros in C mode.
+The C++ reference on stock CastXML keeps just the L2 finding. Each changed
+name must appear exactly once.
 """
 
 from __future__ import annotations
@@ -97,7 +98,7 @@ def _side(root: Path, version: str, language: str) -> Path:
 
 @pytest.mark.parametrize("language", ["c", "c++"])
 @pytest.mark.parametrize("frontend", [None, "castxml"])
-def test_depth_source_reports_additional_macro_iff_l4_runs_clang(
+def test_depth_source_reports_macros_by_language_and_frontend(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     language: str,
@@ -144,7 +145,9 @@ def test_depth_source_reports_additional_macro_iff_l4_runs_clang(
     assert "extractor failures" not in out, out
     changes = json.loads(Path("report.json").read_text())["changes"]
     expected = (
-        ["BUFFER_LIMIT", "REPLAY_LIMIT"] if frontend is None else ["BUFFER_LIMIT"]
+        ["BUFFER_LIMIT", "REPLAY_LIMIT"]
+        if frontend is None or language == "c"
+        else ["BUFFER_LIMIT"]
     )
     assert (
         sorted(

@@ -209,7 +209,7 @@ def test_class_findings_follow_the_contract() -> None:
     for r in ROWS:
         cls = CLASSES[r["class"]]
         assert cls["findings"] == _contract(_case(r)), r["id"]
-        assert cls["verdict"] == "breaking"  # Lean `every_case_breaking`
+        assert cls["verdict"] == ("api_break" if r["call"] else "breaking")
         assert (cls["call_compatible"], cls["args_intact"]) == (r["call"], r["args"])
 
 
@@ -228,14 +228,11 @@ def test_compatibility_theorems_on_the_space() -> None:
     assert all(len(v) == 1 for v in by_change.values())
 
 
-def test_call_compatible_changes_are_reported_as_breaking() -> None:
-    """The finding this fragment documents (RET_FRAGMENT.md "Findings"): 168
-    return-type changes keep the binary call interface -- a `void` function
-    starting to return a value in registers (126), `long` <-> `void *` (42) --
-    and the report contract, which abicheck meets, calls every one breaking."""
+def test_call_compatible_edits_are_source_breaks() -> None:
+    """ADR-094 D8 changes only the call-preserving classes."""
     compatible = [r for r in ROWS if r["call"]]
     assert len(compatible) == 168
-    assert {CLASSES[r["class"]]["verdict"] for r in compatible} == {"breaking"}
+    assert {CLASSES[r["class"]]["verdict"] for r in compatible} == {"api_break"}
     assert sum(r["old"] == "void" for r in compatible) == 126
     assert {(r["old"], r["new"]) for r in compatible if r["old"] != "void"} == {
         ("long", "void *"),

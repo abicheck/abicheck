@@ -12,7 +12,7 @@ oracles:
   register assignment, and a real old caller calling the new library checks
   that model on every case.
 
-The two disagree on 240 cases. The table under [Findings](#findings) gives the
+The call proof changes the catalog default on 240 cases. The table under [Findings](#findings) gives the
 breakdown.
 
 **The claim, exactly.** For the space **S** defined below:
@@ -80,8 +80,8 @@ each position both lists have:
 - otherwise `param_renamed` (risk) where the type is the same and the name is
   not.
 
-Every case changes the type list, so every verdict is breaking
-(`every_case_breaking`).
+Every case changes the type list (`catalog_breaking`). The verdict also uses
+the call bit (`verdict_in_space`, `api_break_iff`).
 
 **Call interface** (`callCompatible`). SysV passes each scalar argument in
 the next register of its class: INTEGER arguments in `rdi`, `rsi`, …, and SSE
@@ -118,8 +118,8 @@ every surviving argument arrived intact and nothing was inserted.
 | `set_compatible_iff` | changing one parameter's type keeps it **iff the representation is unchanged** (`long` ↔ `void *`). A class change moves later arguments of both classes, and a width change leaves the caller's upper bits undefined |
 | `rem_compatible_iff` | removing a parameter keeps it **iff no later parameter has its class**. Later arguments of that class shift down one register; arguments of the other class stay put, and the caller's extra argument is ignored |
 | `trailing_removal_compatible` | removing the last parameter always keeps it |
-| `every_case_breaking` | the report contract calls every case breaking |
-| `breaking_but_call_compatible` | `f(int, double)` → `f(double)` is breaking under the contract, and an old binary still calls it correctly |
+| `api_break_iff` | a signature edit gates as a source break exactly when the call is preserved |
+| `source_break_with_preserved_call` | `f(int, double)` → `f(double)` breaks typed source clients while keeping the call intact |
 | `obs_eq_iff_key` | same observable ⇔ same key (positional findings, call compatibility) |
 
 `set_compatible_iff` and `rem_compatible_iff` are stated for any lists
@@ -139,10 +139,8 @@ set 64× smaller.
 
 ## Findings
 
-**abicheck calls 240 edits ABI breaks although every old binary keeps
-working.** Those edits break source, so the accurate verdict is a source
-break (`API_BREAK`, exit 2), not an ABI break (`BREAKING`, exit 4). They
-are:
+**240 parameter edits preserve the old call and break source.** They give
+`API_BREAK` (exit 2 in isolation). The other 1,920 give `BREAKING` (exit 4).
 
 | Edit | Cases | Why old binaries still work | Why source breaks |
 |---|---|---|---|
@@ -150,12 +148,10 @@ are:
 | Remove a parameter with no later one of its class, e.g. the `int` in `f(int, double)` | 42 | the remaining arguments stay in their registers | same |
 | `long` ↔ `void *` | 114 | same register, same 64-bit representation | an integer↔pointer conversion is a constraint violation in C |
 
-abicheck reports all 240 as `breaking`, because `func_params_changed` is
-breaking whatever the calling convention says. This fragment records that;
-it does not change it. Changing it means making the verdict of a parameter
-edit depend on the platform ABI, which is a product decision (a default and
-an exit code). It is recorded in
-[`docs/contribute/known-gaps.md`](../docs/contribute/known-gaps.md).
+[ADR-094 D8](../docs/contribute/adr/094-one-change-assessment-across-axes.md)
+also covers positional pointer findings from the same edit. The comparison
+uses the C dialect of the compiled clients. The class key already contains
+call compatibility, so the minimum representative set stays the same.
 
 **Positional matching shows insertions as renames.** Inserting `int ins`
 before `int p0` reports `param_renamed` at each later position whose type
@@ -184,5 +180,5 @@ python formal/experiments/func_fragment.py OUT [--reduced]
 ```
 
 Every theorem uses at most `propext`, `Classical.choice` and `Quot.sound`.
-`breaking_but_call_compatible` uses none. There is no `sorry` and no
+`source_break_with_preserved_call` uses none. There is no `sorry` and no
 `native_decide`.

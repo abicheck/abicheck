@@ -18,8 +18,7 @@
      correctly iff every parameter the new function reads is where the old
      caller put it, in the same representation, and nothing was inserted.
   4. `rem_compatible_iff`, `set_compatible_iff`, `ins_never_compatible`,
-     `obs_eq_iff_key`; `breaking_but_call_compatible` is a case the report
-     contract calls breaking although the binary call interface is unchanged.
+     `obs_eq_iff_key`; `api_break_iff` checks the ADR-094 verdict.
   5. The reduced set is exported by FuncFragmentExport.lean.
 -/
 import AbiLean.Fragment
@@ -553,12 +552,12 @@ plus the positional findings. -/
 def findings (c : Case) : List Finding :=
   ⟨.paramsChanged, none⟩ :: posFindings (gen c).old (gen c).new 0
 
-inductive Verdict | noChange | breaking
+inductive Verdict | noChange | apiBreak | breaking
   deriving DecidableEq, Repr
 
 /-- `func_params_changed` is breaking by the catalog default, and it fires
 whenever the parameter type list changed. -/
-def verdict (c : Case) : Verdict := if newTys c = c.base then .noChange else .breaking
+def catalogVerdict (c : Case) : Verdict := if newTys c = c.base then .noChange else .breaking
 
 /-! ### The calling-convention model (x86-64 System V, scalar arguments) -/
 
@@ -732,12 +731,12 @@ theorem trailing_removal_compatible (pre : List Ty) (x : Ty) :
     callCompatible ⟨pre ++ [x], .rem pre.length⟩ = true :=
   (rem_compatible_iff pre [] x).2 (by simp)
 
-/-- Every case of the space changes the parameter type list, so the report
-contract's verdict is always breaking. -/
-theorem every_case_breaking (c : Case) (hc : InSpace c) : verdict c = .breaking := by
+/-- Every case of the space changes the parameter type list, so the catalog
+default is always breaking. -/
+theorem catalog_breaking (c : Case) (hc : InSpace c) : catalogVerdict c = .breaking := by
   rcases c with ⟨b, o⟩
   obtain ⟨-, -, ho⟩ := hc
-  unfold verdict
+  unfold catalogVerdict
   rw [if_neg]
   intro h
   cases o with
@@ -754,14 +753,22 @@ theorem every_case_breaking (c : Case) (hc : InSpace c) : verdict c = .breaking 
     simp [newTys, List.getElem?_set, hp] at this
     exact hne (by rw [List.getElem?_eq_getElem hp, this])
 
-/-- **The report contract and the call interface disagree.** Removing the
-`int` before a `double` is breaking under the contract, yet an old binary
-still calls the new function correctly: the `double` stays in `xmm0`, and the
-old caller's `edi` is ignored. In C the edit still breaks every caller's
-source, so the accurate verdict is a source break, not an ABI break
-(formal/FUNC_FRAGMENT.md, "Findings"). -/
-theorem breaking_but_call_compatible :
-    verdict ⟨[.int, .dbl], .rem 0⟩ = .breaking ∧ callCompatible ⟨[.int, .dbl], .rem 0⟩ = true := by
+/-- ADR-094 D8. Each in-space edit breaks typed source clients. -/
+def verdict (c : Case) : Verdict :=
+  if callCompatible c then .apiBreak else catalogVerdict c
+
+theorem verdict_in_space (c : Case) (hc : InSpace c) :
+    verdict c = if callCompatible c then .apiBreak else .breaking := by
+  simp [verdict, catalog_breaking c hc]
+
+theorem api_break_iff (c : Case) (hc : InSpace c) :
+    verdict c = .apiBreak ↔ callCompatible c = true := by
+  rw [verdict_in_space c hc]
+  cases callCompatible c <;> decide
+
+/-- The old caller still passes the surviving double in xmm0. -/
+theorem source_break_with_preserved_call :
+    verdict ⟨[.int, .dbl], .rem 0⟩ = .apiBreak ∧ callCompatible ⟨[.int, .dbl], .rem 0⟩ = true := by
   decide
 
 /-! ### The class key and the equivalence theorem -/
@@ -784,11 +791,12 @@ def key (c : Case) : Key := ⟨posFindings (gen c).old (gen c).new 0, callCompat
 
 /-- **Equivalence condition.** On the space, two cases have the same observable
 result (report findings, verdict, call compatibility) iff they have the same
-key: the verdict is constant (`every_case_breaking`), so it carries no class
+key: the verdict follows the call bit, so it carries no class
 information. -/
 theorem obs_eq_iff_key (c₁ c₂ : Case) (h₁ : InSpace c₁) (h₂ : InSpace c₂) :
     obs c₁ = obs c₂ ↔ key c₁ = key c₂ := by
   simp only [obs, key, findings, Obs.mk.injEq, Key.mk.injEq, List.cons.injEq, true_and,
-    every_case_breaking c₁ h₁, every_case_breaking c₂ h₂, and_true]
+    verdict_in_space c₁ h₁, verdict_in_space c₂ h₂]
+  exact ⟨fun h => ⟨h.1, h.2.2⟩, fun h => ⟨h.1, by rw [h.2], h.2⟩⟩
 
 end AbiLean.FuncFragment

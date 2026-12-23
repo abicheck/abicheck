@@ -35,7 +35,6 @@ LEGACY_UNATTACHED: frozenset[str] = frozenset(
         "ci.unrelated_apt_source_gates_the_job",
         "classification.declaration_existence_as_export_obligation",
         "classification.default_branch_asserts_more_than_inputs",
-        "classification.demotion_applied_beyond_its_justification",
         "classification.name_shape_as_contract_membership",
         "classification.one_spelling_of_a_path_treated_as_its_identity",
         "classification.two_agreeing_sources_read_as_unknown",

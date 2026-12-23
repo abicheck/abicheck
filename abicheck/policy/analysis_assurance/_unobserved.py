@@ -77,6 +77,7 @@ from ._unreadable_sections import (
     UNREADABLE_SECTION_DIMENSION,
     unreadable_section_findings,
 )
+from ._variadic import VARIADIC_DIMENSION, variadic_findings
 
 if TYPE_CHECKING:
     from ...model import AbiSnapshot
@@ -175,6 +176,7 @@ UNOBSERVED_DIMENSIONS: tuple[UnobservedDimension, ...] = (
         sycl_argument_findings,
         coverage_warning=True,
     ),
+    UnobservedDimension(VARIADIC_DIMENSION, f"{_PKG}._variadic", variadic_findings),
 )
 
 

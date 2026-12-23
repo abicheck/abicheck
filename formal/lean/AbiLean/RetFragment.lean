@@ -22,9 +22,7 @@
      result is where, and in the form, the old caller reads it
      (`resultIntact`).
   4. `args_intact_iff`, `call_compatible_iff`, `params_irrelevant`,
-     `void_result_compatible_iff`, `every_case_breaking`, `obs_eq_iff_key`;
-     `breaking_but_call_compatible` is a case the report contract calls
-     breaking although the binary call interface is unchanged.
+     `void_result_compatible_iff`, `api_break_iff`, `obs_eq_iff_key`.
   5. The reduced set is exported by RetFragmentExport.lean.
 -/
 import AbiLean.FuncFragment
@@ -199,14 +197,8 @@ def findingsOf (p s : Bool) : List Kind :=
 and struct-return-convention findings when they apply. -/
 def findings (c : Case) : List Kind := findingsOf (ptrFlip c) (convFlip c)
 
-inductive Verdict | noChange | breaking
+inductive Verdict | noChange | apiBreak | breaking
   deriving DecidableEq, Repr
-
-/-- Every kind of the contract is breaking by catalog default. -/
-def verdict (c : Case) : Verdict := if findings c = [] then .noChange else .breaking
-
-theorem every_case_breaking (c : Case) : verdict c = .breaking := by
-  simp [verdict, findings, findingsOf]
 
 /-! ### The calling-convention model (x86-64 System V) -/
 
@@ -301,10 +293,18 @@ theorem void_result_compatible_iff (ps : List Ty) (n : RTy) :
     callCompatible ⟨ps, .void, n⟩ = true ↔ n ≠ .s3l := by
   rw [call_compatible_iff]; simp
 
-/-- `void f(int)` → `int f(int)`: breaking under the contract, and an old binary
-still calls it correctly (it never reads `eax`). -/
-theorem breaking_but_call_compatible :
-    verdict ⟨[.int], .void, .int⟩ = .breaking ∧ callCompatible ⟨[.int], .void, .int⟩ = true := by
+/-- ADR-094 D8. The fragment always changes the function type. -/
+def verdict (c : Case) : Verdict :=
+  if callCompatible c then .apiBreak else .breaking
+
+theorem api_break_iff (c : Case) :
+    verdict c = .apiBreak ↔ callCompatible c = true := by
+  unfold verdict
+  cases callCompatible c <;> decide
+
+/-- The old caller ignores eax. -/
+theorem source_break_with_preserved_call :
+    verdict ⟨[.int], .void, .int⟩ = .apiBreak ∧ callCompatible ⟨[.int], .void, .int⟩ = true := by
   decide
 
 /-- A scalar → sret change moves the INTEGER arguments, and abicheck reports it
@@ -343,7 +343,10 @@ theorem findingsOf_inj {a b a' b' : Bool} : findingsOf a b = findingsOf a' b' �
 (findings, verdict, call compatibility, argument placement) iff they have the
 same key. -/
 theorem obs_eq_iff_key (c₁ c₂ : Case) : obs c₁ = obs c₂ ↔ key c₁ = key c₂ := by
-  simp only [obs, key, findings, Obs.mk.injEq, Key.mk.injEq, every_case_breaking, true_and,
-    findingsOf_inj, and_assoc]
+  simp only [obs, key, findings, Obs.mk.injEq, Key.mk.injEq, findingsOf_inj, and_assoc]
+  constructor
+  · exact fun h => ⟨h.1, h.2.1, h.2.2.2⟩
+  · intro h
+    exact ⟨h.1, h.2.1, by unfold verdict; rw [h.2.2.1], h.2.2⟩
 
 end AbiLean.RetFragment

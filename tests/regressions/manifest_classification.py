@@ -181,9 +181,11 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
         seed_tests=(
             "tests/test_undocumented_export_surface_scope.py",
             "tests/test_allocator_replacement_surface.py",
+            "tests/test_call_axis_shadow.py",
         ),
-        public_surfaces=("compare --scope-public-headers",),
+        public_surfaces=("compare --scope-public-headers", "compare --header"),
         axes={
+            "call": ("preserved", "broken", "unmodelled"),
             "direction": ("added", "removed", "property churn"),
             "entity": ("function", "variable"),
             "visibility": ("elf-only", "declared"),

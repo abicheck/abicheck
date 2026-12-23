@@ -89,7 +89,8 @@ def _validate_report(
     observed = {(row["kind"], row["symbol"]) for row in report["changes"]}
     if (
         expected != report["verdict"]
-        or report.get("exit", {}).get("code") != (4 if expected == "BREAKING" else 0)
+        or report.get("exit", {}).get("code")
+        != {"BREAKING": 4, "API_BREAK": 2}.get(expected, 0)
         or findings != observed
         or not report_has_l2_header_evidence(report)
         or not _operands_match(report, profile, live_sides)
@@ -171,8 +172,8 @@ def comparison_reports(
                 )
             )
         if family == "preserved_signature_edits" and variant == "break":
-            if case.get("adr_094_preview") != verify_preserved(folder, case):
-                raise ValueError(f"{folder}: inconsistent ADR-094 preview")
+            if case.get("signature_verdicts") != verify_preserved(folder, case):
+                raise ValueError(f"{folder}: inconsistent ADR-094 verdicts")
         if family == "dependency_record":
             reports.extend(_dependency_reports(root, folder, case, frontend, variant))
     return reports

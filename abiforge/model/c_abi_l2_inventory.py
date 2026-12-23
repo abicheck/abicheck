@@ -259,7 +259,7 @@ OBLIGATIONS = {
             "avx_vector_extended_prefix",
             "preserved_signature_edits",
         ),
-        ("Default policy for binary-preserving signature edits (proposed ADR-094)",),
+        (),
         ("amd64-psabi", "gcc-x86", "clang-attributes"),
     ),
     "variadic_calls": Obligation(
@@ -358,7 +358,7 @@ OBLIGATIONS = {
 
 
 # Each entry identifies concrete, bounded witnesses for a formerly open
-# question. A witness is not a decision about the default policy.
+# question within this target profile.
 BOUNDARY_WITNESSES: dict[str, tuple[str, ...]] = {
     "Integer bit-field boundaries and return-value extraction at narrow widths": (
         "narrow_bitfield_result",
@@ -383,7 +383,7 @@ BOUNDARY_WITNESSES: dict[str, tuple[str, ...]] = {
     "GNU atomic aggregate size and alignment outside power-of-two extents": (
         "gcc_atomic_odd_extents",
     ),
-    "Default policy for binary-preserving signature edits (proposed ADR-094)": (
+    "Default policy for binary-preserving signature edits (ADR-094)": (
         "preserved_signature_edits",
     ),
     "Variadic promotion interactions with callbacks and separately compiled old-style declarations": (

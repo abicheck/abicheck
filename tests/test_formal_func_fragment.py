@@ -194,7 +194,7 @@ def test_class_findings_follow_the_positional_contract() -> None:
     for r in ROWS:
         cls = CLASSES[r["class"]]
         assert cls["findings"] == _contract(_case(r)), r["id"]
-        assert cls["verdict"] == "breaking"  # Lean `every_case_breaking`
+        assert cls["verdict"] == ("api_break" if r["call"] else "breaking")
         assert cls["call_compatible"] == r["call"]
 
 
@@ -215,13 +215,11 @@ def test_compatibility_theorems_on_the_space() -> None:
         assert r["call"] == want, r["id"]
 
 
-def test_call_compatible_edits_are_reported_as_breaking() -> None:
-    """The finding this fragment documents (FUNC_FRAGMENT.md "Findings"): 240
-    edits keep the binary call interface, and the report contract -- which
-    abicheck meets -- still calls every one of them breaking."""
+def test_call_compatible_edits_are_source_breaks() -> None:
+    """ADR-094 D8 changes only the call-preserving classes."""
     compatible = [r for r in ROWS if r["call"]]
     assert len(compatible) == 240
-    assert {CLASSES[r["class"]]["verdict"] for r in compatible} == {"breaking"}
+    assert {CLASSES[r["class"]]["verdict"] for r in compatible} == {"api_break"}
     assert {r["op"] for r in compatible} == {"rem", "set"}
 
 

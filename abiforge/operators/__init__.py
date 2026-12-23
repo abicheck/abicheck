@@ -164,7 +164,7 @@ def _func_param_append(r: Roles) -> dict[str, RoleText]:
 
 def _func_param_remove(r: Roles) -> dict[str, RoleText]:
     return _set(
-        r, "func.add", "int add_ints(int a);", "int add_ints(int a) { return a; }"
+        r, "func.add", "int add_ints(int b);", "int add_ints(int b) { return b; }"
     )
 
 
@@ -593,7 +593,8 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "func_param_remove",
         ("func.add",),
         _func_param_remove,
-        "removing a parameter changes the signature",
+        "removing the first integer moves b from RSI to RDI on SysV AMD64. "
+        "The L2 trailing_parameter_call_preserved control drops the last integer.",
         expected=frozenset({"FUNC_PARAMS_CHANGED"}),
         rules=(_binary_mangled("FUNC_PARAMS_CHANGED"),),
         touches=("func.add",),

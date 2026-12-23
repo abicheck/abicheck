@@ -13,6 +13,7 @@ import pytest
 from abiforge.checkers.protocol import Judgement
 from abiforge.model.finding import Finding
 from abiforge.run import l2_mechanisms as runner
+from abiforge.run.c_contract_evidence import packing
 
 _RISK = Finding(
     "LAYOUT_BUILD_CONFIG_UNVERIFIED",
@@ -72,12 +73,20 @@ def test_frozen_client_sees_old_byte_move_only_on_public_pack(
 ) -> None:
     if not all(shutil.which(tool) for tool in ("gcc", "readelf", "castxml")):
         pytest.skip("needs GCC, readelf and CastXML")
-    row = runner._pack(tmp_path, "castxml", "pointer", pack)
+    row = (
+        runner._pack(tmp_path, "castxml", "pointer", None)
+        if pack is None
+        else packing(tmp_path, "castxml", pack)
+    )
     changed = pack in (1, 2)
     assert row["status"] == ("risk" if changed else "control")
     assert row["old_client"] == {
         "old": {"getter": 42, "value_byte": 42},
         "new": {"getter": 42, "value_byte": 0 if changed else 42},
     }
+    if pack is not None:
+        assert row["with_options"]["verdict"] == (
+            "BREAKING" if changed else "NO_CHANGE"
+        )
     if pack is None:
         assert row["builds"]["old"]["elf_sha256"] != row["builds"]["new"]["elf_sha256"]
