@@ -125,7 +125,10 @@ case "$PHASE" in
     fi
 
     rc=0
-    ( cd "$REPORTS_DIR" && abicheck aggregate . --manifest "$(cd "$(dirname "$MANIFEST_PATH")" && pwd)/$(basename "$MANIFEST_PATH")" ${CONTEXT_ARGS[@]+"${CONTEXT_ARGS[@]}"} ${OUT_ARGS[@]+"${OUT_ARGS[@]}"} ) || rc=$?
+    # Resolved here: a relative manifest-path (the default) is relative to the
+    # caller's directory, not to reports-dir, which the subshell enters first.
+    MANIFEST_ABS="$(cd "$(dirname "$MANIFEST_PATH")" && pwd)/$(basename "$MANIFEST_PATH")"
+    ( cd "$REPORTS_DIR" && abicheck aggregate . --manifest "$MANIFEST_ABS" ${CONTEXT_ARGS[@]+"${CONTEXT_ARGS[@]}"} ${OUT_ARGS[@]+"${OUT_ARGS[@]}"} ) || rc=$?
     if [[ "$rc" == 64 ]]; then
       _fail "abicheck aggregate rejected its inputs (usage error)."
     fi
