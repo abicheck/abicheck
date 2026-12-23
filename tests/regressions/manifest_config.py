@@ -91,10 +91,13 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
             "`config_overrides` spelling refuses each unusable value with the "
             "CLI's own error and message, before either side is read, and an "
             "accepted value yields the same rendered result fields as the CLI "
-            "run."
+            "run. A list file a key names has one parser too, and it accepts "
+            "the form the documentation shows: a comment after a value is not "
+            "part of the value."
         ),
         fixed_by=(1890,),
         seed_tests=(
+            "tests/test_symbols_list_file.py",
             "tests/test_typed_required_symbols_route_parity.py",
             # H2 cell: axis `required_symbols_file` (CLI vs typed API, whole
             # report; the release route refuses the key).
@@ -118,6 +121,7 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
                 "nothing-missing",
                 "empty-file",
             ),
+            "comment": ("none", "whole-line", "indented", "trailing", "inside-name"),
             "policy": ("default", "strict_abi-stated", "sdk_vendor-stated"),
         },
     ),
