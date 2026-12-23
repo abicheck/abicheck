@@ -110,8 +110,9 @@ namespace {
 // TU record and a 0.6+ one can carry a different compiler_family for the
 // identical underlying compiler, so producer_version must distinguish them
 // (Codex review, PR #756: an unbumped version left old and new records
-// indistinguishable to a consumer/artifact diagnostic comparing packs).
-constexpr const char *kPluginVersion = "0.6";
+// indistinguishable to a consumer/artifact diagnostic comparing packs). 0.7: a record's type_hash covers what its author wrote, not
+// the members clang adds per use (authoredRecord below).
+constexpr const char *kPluginVersion = "0.7";
 
 // ADR-038 C.8: the canonical fact-set identity every SourceAbiTu producer
 // stamps (abicheck.buildsource.source_abi.SOURCE_ABI_FACT_SET_NAME/VERSION —
@@ -751,6 +752,102 @@ Value templatePattern(const Value &node) {
   return Value(std::move(out));
 }
 
+// Port of clang_fingerprint_norm.py::_offset.
+std::optional<int64_t> declOffset(const Object &node) {
+  const Object *loc = node.getObject("loc");
+  if (loc)
+    if (const Object *expansion = loc->getObject("expansionLoc"))
+      loc = expansion;
+  if (!loc)
+    return std::nullopt;
+  if (auto offset = loc->getInteger("offset"))
+    return *offset;
+  return std::nullopt;
+}
+
+bool isSpecialMemberKind(llvm::StringRef k) {
+  return k == "CXXConstructorDecl" || k == "CXXDestructorDecl" ||
+         k == "CXXMethodDecl" || k == "CXXConversionDecl";
+}
+
+bool isRecordKind(llvm::StringRef k) {
+  return k == "CXXRecordDecl" || k == "ClassTemplateSpecializationDecl" ||
+         k == "ClassTemplatePartialSpecializationDecl";
+}
+
+// Port of clang_fingerprint_norm.py::_without_computed_parts: a defaulted
+// function without its synthesized body, and a defaulted function or a
+// destructor without the exception specification clang computes on first use.
+Value withoutComputedParts(const Object &node) {
+  Object out = node;
+  if (const Array *inner = node.getArray("inner");
+      inner && node.get("explicitlyDefaulted")) {
+    Array kept;
+    for (const Value &child : *inner) {
+      const Object *co = child.getAsObject();
+      auto kind = co ? co->getString("kind") : std::nullopt;
+      if (kind && (*kind == "CompoundStmt" || *kind == "CXXCtorInitializer"))
+        continue;
+      kept.push_back(child);
+    }
+    if (kept.empty())
+      out.erase("inner");
+    else
+      out["inner"] = std::move(kept);
+  }
+  if (const Object *type = node.getObject("type"))
+    if (auto spelled = type->getString("qualType")) {
+      llvm::StringRef spelling = *spelled;
+      for (llvm::StringRef suffix :
+           {" noexcept", " noexcept(true)", " noexcept(false)"})
+        if (spelling.consume_back(suffix))
+          break;
+      Object authored = *type;
+      authored["qualType"] = spelling.str();
+      out["type"] = std::move(authored);
+    }
+  return Value(std::move(out));
+}
+
+// Port of clang_fingerprint_norm.py::authored_record: a record without what
+// clang adds to it when this translation unit uses it, so every unit that
+// includes one definition hashes it alike.
+Value authoredRecord(const Value &node) {
+  const Object *o = node.getAsObject();
+  if (!o)
+    return node;
+  llvm::StringRef kind = o->getString("kind").value_or("");
+  if (o->get("explicitlyDefaulted") || kind == "CXXDestructorDecl")
+    return withoutComputedParts(*o);
+  if (!o->getArray("inner"))
+    return node;
+  Value reduced = kind.ends_with("TemplateDecl") ? templatePattern(node) : node;
+  const Array &inner = *reduced.getAsObject()->getArray("inner");
+  std::set<int64_t> patterns;
+  for (const Value &child : inner)
+    if (const Object *co = child.getAsObject()) {
+      llvm::StringRef k = co->getString("kind").value_or("");
+      if (k == "VarTemplateDecl" || k == "VarTemplatePartialSpecializationDecl")
+        if (auto offset = declOffset(*co))
+          patterns.insert(*offset);
+    }
+  Array kept;
+  for (const Value &child : inner) {
+    const Object *co = child.getAsObject();
+    llvm::StringRef k = co ? co->getString("kind").value_or("") : "";
+    if (co && isRecordKind(kind) && isSpecialMemberKind(k) &&
+        co->getBoolean("isImplicit").value_or(false))
+      continue;
+    if (co && k == "VarTemplateSpecializationDecl")
+      if (auto offset = declOffset(*co); offset && patterns.count(*offset))
+        continue;
+    kept.push_back(k.ends_with("Decl") ? authoredRecord(child) : child);
+  }
+  Object out = *reduced.getAsObject();
+  out["inner"] = std::move(kept);
+  return Value(std::move(out));
+}
+
 // Port of clang_fingerprint_norm.py::_closure_ordinals: each closure or
 // unnamed-type location in the canonical text becomes its ordinal, so a body
 // hash does not move when lines above it shift.
@@ -1061,8 +1158,8 @@ std::string desugaredQualTypeFromJson(const Object &o) {
 // clang's `-ast-dump=json` emits full location/range/type/flag detail for every
 // node, but the only keys ANY reader in this file touches are a fixed, small set
 // (verified exhaustively): the recursive `inner` array; the scalars `kind`, `id`,
-// `name`, `storageClass`, `opcode`, `mangledName`, `castKind`, `value`, `init`;
-// and the *shallow* objects `type` (→ `qualType`/`desugaredQualType`) and
+// `name`, `storageClass`, `opcode`, `mangledName`, `castKind`, `value`, `init`,
+// `isImplicit`, `explicitlyDefaulted`; a variable template's `loc`; and the *shallow* objects `type` (→ `qualType`/`desugaredQualType`) and
 // `referencedDecl` (→ `id`/`name`). Everything else is parsed and then discarded
 // by `canonical()` — pure waste that dominated the profile (json::parse ≈ 68% of
 // subtree-hash time, on ~200 MB of dumped text per TU).
@@ -1310,8 +1407,20 @@ private:
     static const std::set<std::string> kKeptScalars = {
         "kind",       "id",       "name",     "storageClass", "opcode",
         "mangledName", "castKind", "value",    "init",         "qualType",
-        "desugaredQualType"};
+        "desugaredQualType", "isImplicit", "explicitlyDefaulted"};
     if (kKeptScalars.count(key)) {
+      llvm::StringRef raw = captureValue();
+      if (Failed)
+        return;
+      if (auto v = leaf(raw))
+        out[key] = std::move(*v);
+      return;
+    }
+    // `loc` tells an instantiated variable template from a written
+    // specialization (authoredRecord). clang writes `kind` before `loc`, so no
+    // other node pays for it.
+    if (key == "loc" && !shallowScalarsOnly &&
+        out.getString("kind").value_or("").starts_with("VarTemplate")) {
       llvm::StringRef raw = captureValue();
       if (Failed)
         return;
@@ -2718,7 +2827,7 @@ private:
     e.kind = kind;
     e.qualified_name = name;
     if (json)
-      e.type_hash = subtreeHash(*json, {});
+      e.type_hash = subtreeHash(authoredRecord(*json), {});
     if (e.type_hash.empty())
       Diags.insert("record/enum type_hash unavailable (JSON dump failed)");
     e.loc_path = file;
