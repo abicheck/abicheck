@@ -52,8 +52,9 @@ against).
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
+from .compare.export_owner_resolution import special_member_export_coverage
 from .model.change import Change
 
 if TYPE_CHECKING:
@@ -357,5 +358,17 @@ def fold_l0_hard_removals(
 
     # The same identity check is what lets each side's symbols-only view be
     # built from its own ELF table rather than by re-reading the binary.
-    l0_hard_removals = collect_l0_export_delta_from_snapshots(old, new, lang)
+    #
+    # This fold is for exports the header pass never saw. A structor export the
+    # declarations account for (inline and unchanged on both sides, so every
+    # consumer emits its own copy) was seen and decided by the detector. Adding
+    # it back here made a rebuild at -O2 a BREAKING removal, and only while the
+    # binaries were still at the paths they were dumped from.
+    l0_hard_removals = [
+        change
+        for change in collect_l0_export_delta_from_snapshots(old, new, lang)
+        if not special_member_export_coverage(
+            change.symbol, cast("AbiSnapshot", old), cast("AbiSnapshot", new)
+        ).covered
+    ]
     return [*(extra_changes or []), *l0_hard_removals]

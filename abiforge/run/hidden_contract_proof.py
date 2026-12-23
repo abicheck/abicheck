@@ -15,8 +15,10 @@ from itertools import product
 from pathlib import Path
 from typing import Any
 
+from abiforge.run.c_hidden_clients import PARAMETERS
+
 _TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/hidden_contracts.csv"
-_FAMILIES = {"payload": "const void *payload", "variadic": "..."}
+_FAMILIES = PARAMETERS
 _VARIANTS = ("control", "hidden", "hidden0", "hidden_both", "visible")
 _SELECTORS = (0, 1)
 _SCHEDULES = {"none": (), "0": (0,), "1": (1,), "both": _SELECTORS}

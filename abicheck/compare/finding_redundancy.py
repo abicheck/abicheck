@@ -33,6 +33,7 @@ from collections.abc import Iterable
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.declarator_spelling import without_elaboration
 from ..model.identity import EntityKind
 from ..model.name_heuristics import NameHeuristicEffect, register_name_heuristic
 from ..model.qualified_name_split import split_top_level_scopes
@@ -298,6 +299,39 @@ class _RootIndex:
         )
 
 
+def _only_root_differs(c: Change, pattern: re.Pattern[str]) -> bool:
+    """Whether the change of the root *pattern* names can account for *c*'s old -> new transition.
+
+    A root's layout edit leaves every other part of a signature as it was, so
+    both spellings must agree once the root's name and its elaboration are set
+    aside. ``(R*) -> (R*, int)`` and ``(R*) -> (R**)`` name R on both sides,
+    yet both are edits of the function itself and stay visible.
+    A one-sided value carries no transition to compare.
+    """
+    if not (c.old_value and c.new_value):
+        return True
+    old, new = (
+        without_elaboration(pattern.sub("\0", text))
+        for text in (c.old_value, c.new_value)
+    )
+    return old == new
+
+
+def _explaining_root(
+    c: Change,
+    root_types: dict[str, Change],
+    root_index: _RootIndex,
+    exclude: str | None = None,
+) -> str | None:
+    """The root type whose change fully explains *c*, if any."""
+    root: str | None = ROOT_TYPE_REFERENCE.apply(
+        c, root_types=root_types, root_index=root_index, exclude=exclude
+    )
+    if root is None or not _only_root_differs(c, root_index.pattern(root)):
+        return None
+    return root
+
+
 def _classify_root_pass(
     changes: list[Change],
     root_types: dict[str, Change],
@@ -315,9 +349,7 @@ def _classify_root_pass(
             continue
         if c.kind in _DERIVED_CHANGE_KINDS:
             type_name = root_type_name(c)
-            matched_root = ROOT_TYPE_REFERENCE.apply(
-                c, root_types=root_types, root_index=root_index, exclude=type_name
-            )
+            matched_root = _explaining_root(c, root_types, root_index, type_name)
             if matched_root is not None:
                 _mark_as_redundant(c, matched_root, root_types, redundant)
                 # Remove this root so derived changes won't point at a
@@ -344,9 +376,7 @@ def _classify_derived_pass(
             kept.append(c)
             continue
         # Check if this change references a (kept) root type
-        matched_root = ROOT_TYPE_REFERENCE.apply(
-            c, root_types=root_types, root_index=root_index
-        )
+        matched_root = _explaining_root(c, root_types, root_index)
         if matched_root is not None:
             _mark_as_redundant(c, matched_root, root_types, redundant)
         else:

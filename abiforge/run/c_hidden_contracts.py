@@ -5,17 +5,24 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 from abiforge.run.c_abi_l2 import _check_report, _cli
-from abiforge.run.c_hidden_clients import build_family
+from abiforge.run.c_hidden_clients import PARAMETERS, build_family
 from abiforge.run.hidden_contract_proof import verify_observations
 
+# The report names an unverified protocol only where the prototype shows one:
+# an ellipsis or a void pointer. The other families have an ordinary typed
+# prototype, and nothing in the public evidence marks their promise as unchecked.
+_VOID_POINTER = "C void pointer payloads unverified"
 _SCOPE = {
     "variadic": "C variadic argument protocols unverified",
-    "payload": "C void pointer payloads unverified",
+    "payload": _VOID_POINTER,
+    "callback": _VOID_POINTER,
 }
 # Separate oracle for each execution, including the negative controls.
 _EXPECTED = {
@@ -79,6 +86,9 @@ def _report(
     if visible:
         if notes:
             raise ValueError(f"{path}: withdrawn entry has no shared protocol: {notes}")
+    elif family not in _SCOPE:
+        if notes:
+            raise ValueError(f"{path}: {family} gained a scope note: {notes}")
     elif len(notes) != 1 or _SCOPE[family] not in notes[0] or "entry" not in notes[0]:
         raise ValueError(f"{path}: missing or ambiguous {family} scope: {notes}")
     return {"verdict": report["verdict"], "exit_code": code, "scope": notes}
@@ -160,21 +170,35 @@ def campaign(root: Path, backend: str) -> dict[str, Any]:
         or platform.libc_ver()[0] != "glibc"
     ):
         raise ValueError("requires Linux x86-64 glibc")
-    rows = []
-    providers = {}
-    for family in _SCOPE:
+
+    def family_rows(family: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         directory = root / family
         builds = build_family(directory, family)
-        providers[family] = builds
         for name in builds:
             _dump(directory / name, backend)
+        rows = []
         for variant in _EXPECTED:
             result = _compare(directory, family, variant, backend, builds)
             rows.extend(_rows(family, variant, builds["old"], builds[variant], result))
+        return builds, rows
+
+    # Each family has its own directory, client and libraries.
+    with ThreadPoolExecutor(max_workers=os.cpu_count() or 1) as pool:
+        done = dict(zip(PARAMETERS, pool.map(family_rows, PARAMETERS), strict=True))
+    rows = [row for _, found in done.values() for row in found]
+    providers = {family: builds for family, (builds, _) in done.items()}
     return {
         "backend": backend,
         "rows": rows,
         "providers": providers,
+        # Broken for the frozen client, NO_CHANGE for the report, and no note.
+        "undisclosed": sorted(
+            {
+                r["family"]
+                for r in rows
+                if r["after"] != 17 and r["exit_code"] == 0 and not r["scope"]
+            }
+        ),
         "proof": verify_observations(rows),
     }
 

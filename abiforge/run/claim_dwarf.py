@@ -1,0 +1,399 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Record, enum and signature facts from GNU readelf's DWARF dump.
+
+abicheck reads DWARF through pyelftools and headers through CastXML or Clang.
+This reader shares neither: binutils decodes the sections and the text below
+is all that is parsed. An entity this parser cannot name or place contributes
+no fact and shows up in ``gaps``, so a miss cannot pass for an absence.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from collections import defaultdict
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from abiforge.model.claims import Evidence, Key, Profile, Side, Value
+
+_DIE = re.compile(r"\s*<([0-9a-f]+)><([0-9a-f]+)>: Abbrev Number: \d+ \((DW_TAG_\w+)\)")
+_NULL = re.compile(r"\s*<([0-9a-f]+)><([0-9a-f]+)>: Abbrev Number: 0")
+_ATTR = re.compile(r"\s*<[0-9a-f]+>\s+(DW_AT_\w+)\s*:\s?(.*)")
+# binutils 2.42 prefixes the form (``(data1) 4``). Older releases do not.
+_FORM = re.compile(
+    r"^\((?:addrx?\d?|block\d?|data\d+|sdata|udata|implicit_const|string|strp"
+    r"|strx?\d?|line_strp|ref\w+|sec_offset|exprloc|flag\w*|GNU_\w+)\)\s+"
+)
+_INDIRECT = re.compile(r"^\((?:indirect|indexed|alt|offset)[^)]*\):\s*")
+_REF = re.compile(r"<0x([0-9a-f]+)>")
+_SLOT = re.compile(r"DW_OP_constu: (\d+)|DW_OP_lit(\d+)")
+
+_SCOPES = {
+    "DW_TAG_namespace",
+    "DW_TAG_structure_type",
+    "DW_TAG_class_type",
+    "DW_TAG_union_type",
+}
+_RECORDS = _SCOPES - {"DW_TAG_namespace"}
+_WRAPPERS = {
+    "DW_TAG_const_type",
+    "DW_TAG_volatile_type",
+    "DW_TAG_restrict_type",
+    "DW_TAG_typedef",
+}
+_POINTERS = {
+    "DW_TAG_pointer_type": "*",
+    "DW_TAG_reference_type": "&",
+    "DW_TAG_rvalue_reference_type": "&&",
+}
+
+
+@dataclass
+class _Die:
+    offset: int
+    tag: str
+    parent: _Die | None
+    attrs: dict[str, str] = field(default_factory=dict)
+    children: list[_Die] = field(default_factory=list)
+
+    @property
+    def name(self) -> str:
+        return self.attrs.get("DW_AT_name", "")
+
+    def number(self, attribute: str) -> int | None:
+        text = self.attrs.get(attribute, "").split("\t")[0].strip()
+        try:
+            return int(text, 0)
+        except ValueError:
+            return None
+
+    def ref(self, attribute: str) -> int | None:
+        match = _REF.search(self.attrs.get(attribute, ""))
+        return int(match[1], 16) if match else None
+
+
+def _parse(text: str) -> dict[int, _Die]:
+    dies: dict[int, _Die] = {}
+    stack: list[_Die] = []
+    current: _Die | None = None
+    for line in text.splitlines():
+        if match := _DIE.match(line):
+            depth = int(match[1], 16)
+            del stack[depth:]
+            current = _Die(int(match[2], 16), match[3], stack[-1] if stack else None)
+            if current.parent:
+                current.parent.children.append(current)
+            stack.append(current)
+            dies[current.offset] = current
+        elif _NULL.match(line):
+            current = None
+        elif current is not None and (match := _ATTR.match(line)):
+            current.attrs.setdefault(
+                match[1], _INDIRECT.sub("", _FORM.sub("", match[2].strip())).strip()
+            )
+    return dies
+
+
+class DwarfReader:
+    """Facts of one artifact built with ``-g`` (DWARF 4 or 5, no split units)."""
+
+    def __init__(self, text: str) -> None:
+        self.dies = _parse(text)
+        self.gaps: list[str] = []
+        self.rows: dict[Key, Value] = {}
+        self._disagree: set[str] = set()
+
+    def _target(self, die: _Die, attribute: str = "DW_AT_type") -> _Die | None:
+        ref = die.ref(attribute)
+        return self.dies.get(ref) if ref is not None else None
+
+    def _attr_die(self, die: _Die, attribute: str) -> _Die:
+        """*die*, or the declaration or abstract origin that has *attribute*."""
+        seen = set()
+        while attribute not in die.attrs and die.offset not in seen:
+            seen.add(die.offset)
+            origin = self._target(die, "DW_AT_specification") or self._target(
+                die, "DW_AT_abstract_origin"
+            )
+            if origin is None:
+                break
+            die = origin
+        return die
+
+    def qualified(self, die: _Die) -> str | None:
+        """``ns::Outer::Leaf``. ``None`` when any enclosing scope is unnamed."""
+        die = self._attr_die(die, "DW_AT_name")
+        parts = [die.name]
+        scope = die.parent
+        while scope is not None:
+            if scope.tag in _SCOPES:
+                parts.append(scope.name)
+            elif scope.tag in ("DW_TAG_subprogram", "DW_TAG_lexical_block"):
+                return None
+            scope = scope.parent
+        return "::".join(reversed(parts)) if all(parts) else None
+
+    def _peel(self, die: _Die | None) -> _Die | None:
+        while die is not None and die.tag in _WRAPPERS:
+            die = self._target(die)
+        return die
+
+    def spell(self, die: _Die | None, depth: int = 0) -> str:
+        """A canonical type: class and width for scalars, name for the rest.
+
+        Typedefs and cv qualifiers vanish, so an equivalent respelling yields
+        an equal fact. ``*`` prefixes read outside in.
+        """
+        die = self._peel(die)
+        if die is None:
+            return "void"
+        if depth > 16:
+            return "deep"
+        if die.tag in _POINTERS:
+            return _POINTERS[die.tag] + self.spell(self._target(die), depth + 1)
+        size = die.number("DW_AT_byte_size")
+        if die.tag == "DW_TAG_base_type":
+            encoding = re.search(r"\((.*)\)", die.attrs.get("DW_AT_encoding", ""))
+            kind = {
+                "signed": "signed",
+                "signed char": "signed",
+                "unsigned": "unsigned",
+                "unsigned char": "unsigned",
+                "boolean": "bool",
+                "float": "float",
+            }.get(encoding[1] if encoding else "", "scalar")
+            return f"{kind}:{(size or 0) * 8}"
+        if die.tag == "DW_TAG_array_type":
+            bounds = []
+            for child in die.children:
+                if child.tag == "DW_TAG_subrange_type":
+                    upper = child.number("DW_AT_upper_bound")
+                    count = child.number("DW_AT_count")
+                    bounds.append(
+                        str(count if count is not None else upper + 1)
+                        if count is not None or upper is not None
+                        else "?"
+                    )
+            return "".join(f"[{b}]" for b in bounds) + self.spell(
+                self._target(die), depth + 1
+            )
+        if die.tag == "DW_TAG_subroutine_type":
+            args = ",".join(p for p, _ in self._params(die, depth + 1))
+            return f"fn({args})->{self.spell(self._target(die), depth + 1)}"
+        name = self.qualified(die) or "<unnamed>"
+        if die.tag == "DW_TAG_enumeration_type":
+            return f"enum:{name}"
+        return f"{'union' if die.tag == 'DW_TAG_union_type' else 'record'}:{name}"
+
+    def _params(self, die: _Die, depth: int = 0) -> Iterator[tuple[str, int]]:
+        for child in die.children:
+            if child.tag == "DW_TAG_formal_parameter":
+                if (
+                    "DW_AT_artificial"
+                    in self._attr_die(child, "DW_AT_artificial").attrs
+                ):
+                    continue
+                typed = self._attr_die(child, "DW_AT_type")
+                yield self._typed(typed, depth)
+
+    def _typed(self, die: _Die, depth: int = 0) -> tuple[str, int]:
+        spelled = self.spell(self._target(die), depth)
+        return spelled, len(spelled) - len(spelled.lstrip("*"))
+
+    def _put(self, entity: str, rows: dict[Key, Value]) -> None:
+        """Record one definition. A second one must agree, or the entity goes."""
+        if entity in self._disagree:
+            return
+        known = {k: v for k, v in self.rows.items() if k in rows}
+        if known and known != rows:
+            self._disagree.add(entity)
+            self.gaps.append(f"definitions disagree: {entity}")
+            for key in [k for k in self.rows if k.entity == entity]:
+                del self.rows[key]
+            return
+        self.rows.update(rows)
+
+    def _record(self, die: _Die) -> None:
+        name = self.qualified(die)
+        size = die.number("DW_AT_byte_size")
+        if "DW_AT_declaration" in die.attrs:
+            return
+        if name is None or size is None:
+            self.gaps.append(f"unplaced record at 0x{die.offset:x}")
+            return
+        union = die.tag == "DW_TAG_union_type"
+        rows: dict[Key, Value] = {Key(name, "record.size"): size * 8}
+        bases: list[Value] = []
+        virtual: list[Value] = []
+        for child in die.children:
+            if child.tag == "DW_TAG_inheritance":
+                target = self._peel(self._target(child))
+                base = self.qualified(target) if target else None
+                if base is None:
+                    self.gaps.append(f"unnamed base of {name}")
+                    return
+                if "DW_AT_virtuality" in child.attrs:
+                    virtual.append(base)
+                    continue
+                bases.append(base)
+                if (at := child.number("DW_AT_data_member_location")) is not None:
+                    rows[Key(name, "base.offset", base)] = at * 8
+            elif (
+                child.tag == "DW_TAG_member"
+                and "DW_AT_external" not in child.attrs
+                and "DW_AT_artificial" not in child.attrs
+            ):
+                if not child.name:
+                    self.gaps.append(f"unnamed member of {name}")
+                    return
+                if child.name.startswith("_vptr"):
+                    continue
+                bit = child.number("DW_AT_data_bit_offset")
+                at = child.number("DW_AT_data_member_location")
+                start = bit if bit is not None else None if at is None else at * 8
+                if start is None and union:
+                    start = 0
+                if start is None:
+                    self.gaps.append(f"no offset for {name}::{child.name}")
+                    return
+                key = Key(name, "field.offset", child.name)
+                if key in rows:
+                    self.gaps.append(f"member stated twice: {name}::{child.name}")
+                    return
+                rows[key] = start
+                width = child.number("DW_AT_bit_size")
+                if width is not None:
+                    rows[Key(name, "field.width", child.name)] = width
+                rows[Key(name, "field.type", child.name)] = self._typed(child)[0]
+                held = self._peel(self._target(child))
+                if held and (bytes_ := held.number("DW_AT_byte_size")) is not None:
+                    rows[Key(name, "field.size", child.name)] = bytes_ * 8
+        rows[Key(name, "record.bases")] = tuple(bases)
+        rows[Key(name, "record.virtual_bases")] = tuple(virtual)
+        self._put(name, rows)
+
+    def _enum(self, die: _Die) -> None:
+        name = self.qualified(die)
+        if name is None or "DW_AT_declaration" in die.attrs:
+            return
+        rows: dict[Key, Value] = {}
+        if (size := die.number("DW_AT_byte_size")) is not None:
+            rows[Key(name, "enum.size")] = size * 8
+        for child in die.children:
+            value = child.number("DW_AT_const_value")
+            if child.tag == "DW_TAG_enumerator" and value is not None:
+                rows[Key(name, "enum.value", child.name)] = value
+        self._put(name, rows)
+
+    def _function(self, die: _Die) -> None:
+        if "DW_AT_external" not in self._attr_die(die, "DW_AT_external").attrs:
+            return
+        linked = self._attr_die(die, "DW_AT_linkage_name")
+        name = self.qualified(die)
+        symbol = linked.attrs.get("DW_AT_linkage_name", "") or name
+        if not name or not symbol:
+            return
+        slot = _SLOT.search(
+            self._attr_die(die, "DW_AT_vtable_elem_location").attrs.get(
+                "DW_AT_vtable_elem_location", ""
+            )
+        )
+        if slot:
+            self._put(symbol, {Key(symbol, "method.slot"): int(slot[1] or slot[2])})
+        # Constructors and destructors come as an abstract instance plus clones.
+        if "DW_AT_low_pc" not in die.attrs and "DW_AT_ranges" not in die.attrs:
+            return
+        params = tuple(self._params(die))
+        returned = self._attr_die(die, "DW_AT_type")
+        spelled, depth = self._typed(returned)
+        rows: dict[Key, Value] = {
+            Key(symbol, "function.name"): name,
+            Key(symbol, "function.params"): tuple(p for p, _ in params),
+            Key(symbol, "function.return"): spelled,
+            Key(symbol, "function.return_depth"): depth,
+            Key(symbol, "function.inline"): self._is_inline(die),
+            Key(symbol, "function.variadic"): any(
+                c.tag == "DW_TAG_unspecified_parameters" for c in die.children
+            ),
+        }
+        for i, (_, level) in enumerate(params):
+            rows[Key(symbol, "function.param_depth", str(i))] = level
+        target = self._peel(self._target(returned))
+        if target is not None and target.tag in _RECORDS:
+            size = target.number("DW_AT_byte_size")
+            if size is not None:
+                # SysV: more than two eightbytes always travel in memory.
+                rows[Key(symbol, "function.return_abi")] = (
+                    "memory" if size > 16 else f"registers:{size * 8}"
+                )
+        self._put(symbol, rows)
+
+    def _is_inline(self, die: _Die) -> bool:
+        """Declared inline or implicit, so each user emits its own copy."""
+        holder = self._attr_die(die, "DW_AT_inline")
+        implicit = self._attr_die(die, "DW_AT_artificial")
+        # 2 and 3: declared inline, whether or not it was inlined.
+        return holder.number("DW_AT_inline") in (2, 3) or (
+            "DW_AT_artificial" in implicit.attrs
+        )
+
+    def _object(self, die: _Die) -> None:
+        if "DW_AT_location" not in die.attrs:
+            return
+        name = self.qualified(die)
+        linked = self._attr_die(die, "DW_AT_linkage_name").attrs.get(
+            "DW_AT_linkage_name", ""
+        )
+        typed = self._attr_die(die, "DW_AT_type")
+        if name:
+            self._put(
+                linked or name,
+                {Key(linked or name, "object.type"): self._typed(typed)[0]},
+            )
+
+    def read(self) -> dict[Key, Value]:
+        handlers = {
+            **dict.fromkeys(_RECORDS, self._record),
+            "DW_TAG_enumeration_type": self._enum,
+            "DW_TAG_subprogram": self._function,
+            "DW_TAG_variable": self._object,
+        }
+        for die in self.dies.values():
+            if handler := handlers.get(die.tag):
+                handler(die)
+        return self.rows
+
+
+def dwarf_evidence(
+    library: Path, side: Side, profile: Profile
+) -> tuple[Evidence, list[str]]:
+    """Every fact readelf states about *library*, with what could not be placed."""
+    text = subprocess.run(
+        ["readelf", "-W", "--debug-dump=info", str(library)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    ).stdout
+    reader = DwarfReader(text)
+    facts = reader.read()
+    if not facts:
+        return Evidence(side, "dwarf", profile, {}), ["no debug information"]
+    groups = defaultdict(set)
+    for key in facts:
+        groups[key.aspect].add(key.entity)
+    closed = {
+        "field.offset",
+        "field.width",
+        "field.type",
+        "field.size",
+        "base.offset",
+        "enum.value",
+        "function.param_depth",
+    }
+    # Whole-artifact closure needs a dump without unplaced entities.
+    if not reader.gaps:
+        closed |= {"*function.name", "*method.slot"}
+    return Evidence(side, "dwarf", profile, facts, frozenset(closed)), reader.gaps

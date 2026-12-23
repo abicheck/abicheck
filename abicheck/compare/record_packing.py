@@ -34,18 +34,29 @@ the recorded field spellings.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Protocol
 
 from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.declarator_spelling import is_scope_tail
+from ..model.dwarf_facts import StructLayout
 from ..model.entities import RecordType, TypeField
 from ..model.semantic_ir import CanonicalEntity
 from ..model.semantic_ir_record_layout import entity_layout
 from .declined_comparisons import record_declined
 from .record_member_abi import member_abi
 
-__all__ = ["member_align_bits", "packing_state", "record_packing_changes"]
+__all__ = [
+    "member_align_bits",
+    "packing_state",
+    "proven_packing_rows",
+    "record_packing_changes",
+]
+
+#: One advanced-DWARF finding: kind, symbol, description, old and new value.
+PackingRow = tuple[str, str, str, "str | None", "str | None"]
 
 
 class LayoutIndex(Protocol):
@@ -151,3 +162,49 @@ def record_packing_changes(
 def _describe(state: tuple[bool, int]) -> str:
     packed, pack_bits = state
     return f"packed({pack_bits} bits)" if packed else "natural"
+
+
+def _padded(record: StructLayout) -> bool:
+    """Whether the layout has a byte no member covers, or cannot tell.
+
+    DWARF states no alignment, so padding is the only sign of a natural layout:
+    ``packed`` leaves none. A bit-field or an unsized member hides its extent.
+    """
+    end = 0
+    for member in sorted(record.fields, key=lambda f: f.byte_offset or 0):
+        if member.bit_size or member.byte_offset is None or member.byte_size is None:
+            return True
+        if member.byte_offset > end:
+            return True
+        end = max(end, member.byte_offset + member.byte_size)
+    return record.byte_size > end
+
+
+def proven_packing_rows(
+    rows: list[PackingRow],
+    old: Mapping[str, StructLayout],
+    new: Mapping[str, StructLayout],
+) -> list[PackingRow]:
+    """*rows* without the packing changes whose "standard" side is a guess.
+
+    The DWARF walk marks a record packed when a member is misaligned. A packed
+    record whose members happen to be aligned, such as ``short`` then ``char``,
+    looks standard to it, and the reordering of an always-packed record then
+    reads as a packing change. Without padding on the unmarked side the fact is
+    unknown and is recorded as declined.
+    """
+
+    def unproven(layouts: Mapping[str, StructLayout], name: str) -> bool:
+        found = [layout for key, layout in layouts.items() if is_scope_tail(name, key)]
+        return len(found) == 1 and not _padded(found[0])
+
+    kept = []
+    for row in rows:
+        kind, name, _, before, _ = row
+        if kind == ChangeKind.STRUCT_PACKING_CHANGED.value and unproven(
+            new if before == "packed" else old, name
+        ):
+            record_declined(name, "debug layout does not show whether it is packed")
+        else:
+            kept.append(row)
+    return kept
