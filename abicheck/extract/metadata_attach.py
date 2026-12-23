@@ -96,6 +96,22 @@ def try_attach_python_ext_metadata(snap: AbiSnapshot) -> None:
         )
 
 
+def refresh_python_metadata(snap: AbiSnapshot) -> None:
+    """Re-read what a binary's *surroundings* say about its Python module.
+
+    The whole-snapshot cache is keyed by the binary's bytes, while the SOABI
+    tag comes from its file name and the Python API from the ``.pyi`` beside
+    it. Neither is in the key, so a hit re-derives both from the path that
+    was asked for (*snap*'s identity fields must already name it).
+    """
+    if snap.python_ext is None:
+        return  # decided by the export/import tables alone, which are keyed
+    snap.python_ext = None
+    snap.python_api = None
+    try_attach_python_ext_metadata(snap)
+    try_attach_python_api_surface(snap)
+
+
 def try_attach_numpy_capi_surface(snap: AbiSnapshot, lib_path: Path) -> None:
     """Scan for NumPy C-API consumption evidence and attach it (G26).
 

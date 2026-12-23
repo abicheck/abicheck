@@ -18,6 +18,14 @@ _NEEDS_WORK = {
     "recompile_required",
     "source_change_required",
 }
+#: Breaks of the target system, not of the library's own contract. A consumer
+#: rebuild fixes none of them: the old system still cannot run the library.
+_DEPLOYMENT_BREAKS = {
+    "macos_deployment_target_raised",
+    "musllinux_glibc_dependency_detected",
+    "platform_baseline_floor_raised",
+    "sycl_plugin_removed",
+}
 
 
 def _finding_problems(change: Mapping[str, Any]) -> list[str]:
@@ -36,6 +44,9 @@ def _finding_problems(change: Mapping[str, Any]) -> list[str]:
             out.append(f"compatible, but asks consumers for {action}")
         if graded and any(phrase in impact.lower() for phrase in _FAILURE):
             out.append("graded compatible by evidence, but promises a failure")
+    elif change.get("kind") in _DEPLOYMENT_BREAKS:
+        if action != "verify_deployment_compatibility":
+            out.append(f"a deployment break, but asks consumers for {action}")
     elif change.get("severity") == "breaking" and action not in _NEEDS_WORK:
         out.append(f"breaking, but asks consumers only for {action}")
     elif (

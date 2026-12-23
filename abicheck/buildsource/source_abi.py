@@ -34,6 +34,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..model.graph_identity import closure_location_free_identity
 from .model import LayerConfidence
 
 #: Source-ABI schema version, independent of the pack/build/snapshot versions
@@ -280,7 +281,12 @@ class SourceEntity:
         )
 
     def changed_typedef_targets(self, other: SourceEntity) -> tuple[str, str] | None:
-        """Report distinct typedef targets, preferring two resolved identities."""
+        """Report distinct typedef targets, preferring two resolved identities.
+
+        Clang spells an unnamed target with its file, line and column, so
+        ``typedef struct {...} *P`` moved down a line has another hash and
+        value; where it is declared is not what it names.
+        """
         left = self.relations.get(RECORD_ALIAS_TARGET)
         right = other.relations.get(RECORD_ALIAS_TARGET)
         old_target, new_target = (
@@ -289,6 +295,10 @@ class SourceEntity:
         if old_target == new_target:
             return None
         old_value, new_value = self.value or old_target, other.value or new_target
+        if closure_location_free_identity(old_value) == closure_location_free_identity(
+            new_value
+        ) and not (left and right):
+            return None
         return (
             (old_value, new_value)
             if old_value != new_value

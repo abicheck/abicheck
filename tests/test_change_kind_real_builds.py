@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from tests._explanation_checks import explanation_problems
 
 pytestmark = [
     pytest.mark.integration,
+    pytest.mark.skipif(sys.platform != "linux", reason="builds ELF libraries"),
     pytest.mark.skipif(
         shutil.which("gcc") is None or shutil.which("castxml") is None,
         reason="needs gcc and castxml",
