@@ -1048,7 +1048,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "were not wired into any run, and an export map was compared by "
             "path. When only one side knows its targets, neither is narrowed."
         ),
-        fixed_by=(2406,),
+        fixed_by=(2407,),
         seed_tests=(
             "tests/test_build_target_scope.py",
             "tests/test_build_flags_and_configure_args.py",
