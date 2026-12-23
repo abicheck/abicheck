@@ -1,0 +1,82 @@
+name: Check shared libraries
+description: Build each revision once, compare declared ELF libraries and publish one report artifact.
+inputs:
+  library-spec:
+    description: Inline YAML or JSON list of components in actions/baseline library-spec format.
+    required: true
+  build:
+    description: Bash commands run in each revision's root. Supply trusted workflow text only.
+    required: true
+  baseline-repository:
+    description: GitHub owner/repo whose release tags are authoritative. Defaults to the checkout remote.
+    default: ''
+  baseline:
+    description: previous-release, a stable tag like v1.2.3, or pr-base for pull requests.
+    default: previous-release
+  pr-delta:
+    description: On PRs also build the exact base for a PR-only comment. Release compatibility still gates.
+    default: 'false'
+  config:
+    description: Candidate ABICheck config path applied to every comparison and dump.
+    default: ''
+  include:
+    description: Additional common include roots, one per line. Leading tilde expands to the home directory.
+    default: ''
+  submodules:
+    description: Initialize submodules in the temporary checkouts as well.
+    default: 'false'
+  python-version:
+    description: Python version to run the build and ABICheck.
+    default: '3.13'
+outputs:
+  baseline-sha:
+    description: Commit selected for the compatibility gate.
+    value: ${{ steps.check.outputs.baseline-sha }}
+  baseline-label:
+    description: Selected release tag or base SHA.
+    value: ${{ steps.check.outputs.baseline-label }}
+  artifact-url:
+    description: Download the reports for this run.
+    value: ${{ steps.upload.outputs.artifact-url }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install the pinned scanner
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/../../action/install-abicheck.sh" "$GITHUB_ACTION_PATH/../.."
+    - name: Build and compare libraries
+      id: check
+      shell: bash
+      env:
+        INPUT_SPEC: ${{ inputs.library-spec }}
+        INPUT_BUILD: ${{ inputs.build }}
+        INPUT_REPOSITORY: ${{ inputs.baseline-repository }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_INCLUDE: ${{ inputs.include }}
+        INPUT_SUBMODULES: ${{ inputs.submodules }}
+        INPUT_PR_DELTA: ${{ inputs.pr-delta }}
+        ABICHECK_CTX_TESTED_SHA: ${{ github.sha }}
+        ABICHECK_CTX_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        ABICHECK_CTX_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        ABICHECK_CTX_PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        ABICHECK_CTX_PR_NUMBER: ${{ github.event.pull_request.number }}
+        ABICHECK_CTX_REPOSITORY: ${{ github.repository }}
+        ABICHECK_CTX_RUN_ID: ${{ github.run_id }}
+        ABICHECK_CTX_RUN_ATTEMPT: ${{ github.run_attempt }}
+        ABICHECK_CTX_WORKFLOW_REF: ${{ github.workflow_ref }}
+        ABICHECK_CTX_EVENT: ${{ github.event_name }}
+        ABICHECK_CTX_ORCHESTRATION_REF: ${{ github.action_ref }}
+      run: python -I "$GITHUB_ACTION_PATH/check.py"
+    - name: Upload Markdown and canonical reports even on a failed gate
+      id: upload
+      if: ${{ !cancelled() && steps.check.outputs.reports != '' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: abicheck-pr-report
+        path: ${{ steps.check.outputs.reports }}
+        if-no-files-found: error
+        retention-days: 7

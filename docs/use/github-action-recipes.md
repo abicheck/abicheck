@@ -17,6 +17,85 @@ comments, and package-comparison modes.
 > dependency/appcompat checks) now also have a dedicated scenario
 > walkthrough there.
 
+## Check several installed libraries against an upstream release
+
+Use `actions/check-libraries` on Linux when one build installs several ELF
+libraries. Pin both ABICheck references below to the **same commit containing
+this Action**. The workflow requires full history, a Bash build command and
+the project's build dependencies on the runner.
+
+```yaml
+name: ABI
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  abi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: abicheck/abicheck/actions/check-libraries@<commit>
+        with:
+          baseline-repository: owner/project
+          build: make -j2
+          include: include
+          library-spec: |
+            - name: core
+              artifact: lib/libcore.so.*
+              header: include/*.h
+              header_exclude: include/plugin.h
+            - name: plugin
+              artifact: lib/libplugin.so.*
+              header: include/plugin.h
+```
+
+The build runs in the checkout and in a temporary detached worktree for
+each distinct baseline. The Action rebuilds each revision once per run.
+For submodules set `submodules: true` on both checkout and the Action.
+Set `config` to a file in the candidate checkout to apply the same extraction
+and policy settings everywhere. Shared `include` paths go on separate lines.
+The inline list uses the same glob and ownership rules as
+`actions/baseline`'s library spec. Keep the build command in trusted
+workflow text and run the job without secrets or write privileges.
+
+By default the Action reads tags from origin. Specify `baseline-repository`
+to read only that repository's tags, including on fork pushes. The default
+`baseline: previous-release` selects the closest stable X.Y.Z or vX.Y.Z
+tag on the first-parent history before HEAD. For pull requests it starts
+at the event base, including that commit. A missing or ambiguous selection
+fails before the build. Pin a specific reachable stable tag with `baseline`,
+or use `baseline: pr-base` in a pull-request-only workflow. The summary and
+`baseline-label` and `baseline-sha` outputs identify the actual gate.
+
+The gate checks every declared component and fails on API or ABI breaks,
+missing reports and operational errors. A failed dump leaves that component
+unavailable while other libraries still run. The `abicheck-pr-report`
+artifact contains individual Markdown and JSON reports and a canonical
+`aggregate.json`. Use a separate default-branch publisher for one
+[verified PR comment](fork-pr-reporting.md).
+
+```yaml
+name: ABI comments
+on:
+  workflow_run:
+    workflows: [ABI]
+    types: [completed]
+permissions: {actions: read, contents: read, pull-requests: write}
+jobs:
+  report:
+    uses: abicheck/abicheck/.github/workflows/report-pr.yml@<commit>
+    with:
+      expect-workflow: .github/workflows/abi.yml
+      gate-api-break: true
+```
+
+Match `expect-workflow` to the analysis file. Set `pr-delta: true` on
+the analysis Action to comment on changes since the exact PR base. This
+costs one extra build when the base differs from the release. The release
+comparison still determines CI status and appears under `release/` in the
+artifact. If the base build fails, the comment falls back to the release
+comparison with an explanation. No stored baseline or cache setup is needed.
+
 ## Use GitHub Actions cache for baseline
 
 ```yaml

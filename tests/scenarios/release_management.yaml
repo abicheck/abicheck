@@ -58,12 +58,19 @@ scenarios:
       `scan` was deleted outright in ADR-068 Phase 6 -- no alias, no
       deprecation window; the flow below and its automated test both use
       `compare` directly now.)
+      When rebuilding this baseline on a fork, check-libraries selects
+      the upstream release via baseline-repository. With pr-delta enabled,
+      a second comparison against the PR base only affects the comment.
+      The two-library action test exercises both roles in test_gate_and_pr_report.
     flow:
       - abicheck dump libfoo.so -H include/ -o v1.json    # at release time, kept as the baseline
       - abicheck compare v1.json v2.json -o json=-
     expected:
       exit_code: 4
       verdict: BREAKING
+    surfaces:
+      - action: actions/check-libraries:baseline-repository
+      - action: actions/check-libraries:pr-delta
     validates: UC-WF-baseline
     automated: true
     test: test_sc_baseline_pin

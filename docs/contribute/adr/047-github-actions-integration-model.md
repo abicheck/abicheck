@@ -1778,3 +1778,15 @@ new maintenance surface. The scenario-first documentation reorganization
 (companion plan) touches most of `docs/use/`. None of this is free,
 and it is sequenced in the companion plan specifically so it lands as
 independently reviewable PRs rather than one large rewrite.
+
+## Amendment — source builds of several libraries in one job
+
+For projects with one Linux build and no baseline publication infrastructure,
+`actions/check-libraries` composes library selection, dump, compare, required
+target collection, aggregate validation and ADR-073 reporting. The caller
+supplies a trusted build command. Git tags identify source revisions only.
+The explicit upstream tag set and first-parent rule keep the release gate
+independent of fork tag drift. An optional exact PR-base comparison reuses
+the candidate snapshots and supplies the review comment. It cannot relax
+the release gate. Existing stored-baseline workflows and defaults are unchanged.
+See the [workflow recipe](../../use/github-action-recipes.md#check-several-installed-libraries-against-an-upstream-release).
