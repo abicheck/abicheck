@@ -252,6 +252,7 @@ def _diff_reserved_fields(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                         name=name,
                         old=f_old.name,
                         new=candidate.name,
+                        entity_id=t_old.entity_id or t_new.entity_id,
                     )
                 )
     return changes

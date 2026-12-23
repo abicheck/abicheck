@@ -371,6 +371,7 @@ FOLD_TABLES: dict[str, str] = {
     "abicheck.compare.finding_dedup._ENUM_DEDUP_KINDS": "same_kind",
     "abicheck.compare.finding_dedup._SUBSUMED_AST_KINDS": "same_fact",
     "abicheck.compare.finding_dedup._DEDUP_PREFERENCE": "survivor_order",
+    "abicheck.compare.record_tier_twins.RECORD_TWIN_KINDS": "same_kind",
     "abicheck.compare.source_replay_twins.REPLAY_TWINS": "same_fact",
     "abicheck.compare.source_replay_twins.DISTINCT_FACETS": "not_folded",
     "abicheck.compare.source_replay_twins.REPLAY_ONLY": "not_folded",
