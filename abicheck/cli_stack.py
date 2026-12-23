@@ -40,6 +40,18 @@ from .frontends.cli.run_input_errors import snapshot_click_error
 from .frontends.cli.runtime import _setup_verbosity, emit_export_set
 from .report.stack import DEFAULTED_ROOT_NOTE, environment_root_label
 from .stack_checker import under_sysroot
+from .workflows.elf_dependency_resolver import missing_search_paths
+
+
+def _reject_missing_search_paths(
+    search_paths: tuple[Path, ...], roots: tuple[Path | None, ...]
+) -> None:
+    """Refuse a ``--search-path`` that exists neither inside a root nor on the host."""
+    missing = missing_search_paths(search_paths, roots)
+    if missing:
+        raise click.BadParameter(
+            f"Path {str(missing[0])!r} does not exist.", param_hint="--search-path"
+        )
 
 
 @main.group("deps")
@@ -59,8 +71,9 @@ def deps_group() -> None:
     "--search-path",
     "search_paths",
     multiple=True,
-    type=click.Path(exists=True, path_type=Path),
-    help="Additional directory to search for shared libraries.",
+    type=click.Path(path_type=Path),
+    help="Additional directory to search for shared libraries. Searched inside "
+    "--root when one is given.",
 )
 @click.option(
     "--root",
@@ -116,6 +129,8 @@ def deps_tree_cmd(
 
     reject_dry_run_with_exports(dry_run, exports)
     _setup_verbosity(verbose)
+
+    _reject_missing_search_paths(search_paths, (sysroot,))
 
     # Validated ahead of the --dry-run emit below (not just before the real
     # walk) -- a stat/magic-byte check is itself cheap, read-only resolution,
@@ -199,8 +214,9 @@ def deps_tree_cmd(
     "--search-path",
     "search_paths",
     multiple=True,
-    type=click.Path(exists=True, path_type=Path),
-    help="Additional directory to search for shared libraries.",
+    type=click.Path(path_type=Path),
+    help="Additional directory to search for shared libraries. Searched inside "
+    "--root when one is given.",
 )
 @click.option(
     "--ld-library-path",
@@ -275,6 +291,8 @@ def deps_compare_cmd(
             "--root old= and --root new= resolve to the same sysroot; "
             "provide two different roots for stack comparison."
         )
+
+    _reject_missing_search_paths(search_paths, (old_root, new_root))
 
     # Validate that every existing binary is ELF in both sysroots. Checked
     # ahead of the --dry-run emit below (not just before the real stack walk)

@@ -32,7 +32,11 @@ from typing import Any
 
 import click
 
-from ...workflows.config_run_inputs import resolve_debug_info, resolve_deps_settings
+from ...workflows.config_run_inputs import (
+    missing_search_paths_message,
+    resolve_debug_info,
+    resolve_deps_settings,
+)
 from .options.evidence_roles import (
     reject_unsupported_detached_debug,
     split_debug_evidence,
@@ -63,6 +67,9 @@ def fold_config_run_inputs(
     if project_cfg is None:
         # Unset (neither --follow-deps nor --no-follow-deps) is the default, off.
         kwargs["follow_deps"] = bool(kwargs.get("follow_deps"))
+        refusal = missing_search_paths_message(None, kwargs.get("search_paths") or ())
+        if refusal:
+            raise click.UsageError(refusal)
         return
     deps = resolve_deps_settings(
         project_cfg,
@@ -72,12 +79,9 @@ def fold_config_run_inputs(
         ld_library_path=kwargs.get("ld_library_path") or "",
         overridden=kwargs.get("config_overrides") or (),
     )
-    missing = [str(p) for p in deps.search_paths if not p.exists()]
-    if missing:
-        raise click.UsageError(
-            f"deps.search_paths: {', '.join(missing)} does not exist "
-            "(the same check --search-path applies)"
-        )
+    refusal = missing_search_paths_message(project_cfg, deps.search_paths)
+    if refusal:
+        raise click.UsageError(refusal)
     kwargs["follow_deps"] = deps.follow
     kwargs["search_paths"] = deps.search_paths
     kwargs["ld_library_path"] = deps.ld_library_path

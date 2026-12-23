@@ -113,7 +113,7 @@ from .dump_bundle_facts import dump_bundle_facts_out_option, run_dump_bundle_fac
     "--search-path",
     "search_paths",
     multiple=True,
-    type=click.Path(exists=True, path_type=Path),
+    type=click.Path(path_type=Path),
     help="Additional directory to search for shared libraries (with --follow-deps).",
 )
 @click.option(

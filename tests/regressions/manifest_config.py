@@ -93,11 +93,13 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
             "accepted value yields the same rendered result fields as the CLI "
             "run. A list file a key names has one parser too, and it accepts "
             "the form the documentation shows: a comment after a value is not "
-            "part of the value."
+            "part of the value. A path is checked where the run reads it, so "
+            "a directory inside a root is not required on the host."
         ),
         fixed_by=(1890,),
         seed_tests=(
             "tests/test_symbols_list_file.py",
+            "tests/test_deps_search_path_root.py",
             "tests/test_typed_required_symbols_route_parity.py",
             # `release.libraries`: applied with a stored OLD side, and named as
             # not applied (never silently ignored) with two live ones.
