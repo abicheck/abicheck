@@ -52,24 +52,27 @@ if TYPE_CHECKING:
 
 __all__ = ["DebugLayoutScope", "debug_layout_scope"]
 
-#: ``(struct names, enum names)``; ``None`` for a kind neither snapshot's
-#: headers declare at all -- no header model to scope by, so every debug
-#: type of that kind is diffed (the DWARF-only mode).
+#: ``(struct names, enum names)``; ``None`` when neither snapshot has a header
+#: model to scope by, so every debug type of that kind is diffed (the
+#: DWARF-only mode).
 DebugLayoutScope = tuple["frozenset[str] | None", "frozenset[str] | None"]
 
 
 def debug_layout_scope(old: AbiSnapshot, new: AbiSnapshot) -> DebugLayoutScope:
     """The debug struct/enum names ``_diff_dwarf`` compares for *old*/*new*."""
     old_named, new_named = _named_by_header(old), _named_by_header(new)
+    # Headers that declare no type of a kind say that every debug type of it is
+    # undeclared; that is not the absence of a header model.
+    headers = old.from_headers or new.from_headers
     return (
         _scope(old_named, new_named, "record")
         | _defined_specializations(old, new)
         | _public_partial_specializations(old)
         | _public_partial_specializations(new)
-        if old.declarations.types or new.declarations.types
+        if old.declarations.types or new.declarations.types or headers
         else None,
         _scope(old_named, new_named, "enum")
-        if old.declarations.enums or new.declarations.enums
+        if old.declarations.enums or new.declarations.enums or headers
         else None,
     )
 

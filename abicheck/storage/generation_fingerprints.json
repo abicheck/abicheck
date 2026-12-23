@@ -362,7 +362,7 @@
     "fingerprint": "a8a4737a4d076fa3612ef2f2f62d2dfba9476b559606836199c0e8673f3a8490",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds."
+    "reason": "The dump dependency filter keeps debug types no header declares, unless a dependency header declares them."
   },
   "resolver": {
     "files": {

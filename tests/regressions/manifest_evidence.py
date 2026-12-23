@@ -61,6 +61,10 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
         seed_tests=(
             "tests/test_export_reconciliation_and_obligations.py",
             "tests/test_undeclared_export_additions.py",
+            # The type half: a debug type no header declares was dropped by the
+            # dump's dependency filter and by the dwarf detector's header scope,
+            # so `--contract all` lost a break the headerless run reported.
+            "tests/test_undeclared_debug_types.py",
         ),
         known_gaps=(
             KnownGap(

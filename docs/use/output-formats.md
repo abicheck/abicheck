@@ -187,7 +187,14 @@ the surface; the two remain separate, auditable inputs.
 Each demoted finding carries a `reason` code explaining why it was excluded:
 
 - `not-exported` — the symbol is known but not in the public export set.
-- `non-public-type` — the type is reachable from no public API root.
+- `non-public-type` — the type is reachable from no public API root. This
+  includes a private type only the debug info describes (a struct in `src/`
+  that no `-H` header declares); its finding carries
+  `surface_facts.declared_in_headers: "false"`, and `--contract all` gates on
+  it as a run without headers does. Two things are not recorded: a type debug
+  info describes on one side only, which is not evidence of a removal, and a
+  type the headers only forward-declare on both sides, whose layout no caller
+  can see.
 - `private-header` — the declaration originates in a project header outside
   the public-header set.
 - `system-header` — the declaration originates in a toolchain/system header
