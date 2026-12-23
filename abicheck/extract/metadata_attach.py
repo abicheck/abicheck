@@ -150,3 +150,23 @@ def try_attach_python_api_surface(snap: AbiSnapshot) -> None:
             len(python_api.functions),
             len(python_api.classes),
         )
+
+
+def refresh_python_metadata(snap: AbiSnapshot) -> None:
+    """Re-read the Python facts *snap* takes from its path, not its bytes.
+
+    For a snapshot served from the dump cache. Its key covers the content of
+    the binary and headers, which says nothing about a ``.pyi`` stub shipped
+    beside the module or the SOABI tag in the file name. *snap* must already
+    name the requested path as its ``source_path``
+    (:func:`~abicheck.extract.binary_identity.stamp_binary_identity`).
+
+    Whether a library is an extension at all follows from its symbols, so an
+    entry without ``python_ext`` cannot gain one from its surroundings.
+    """
+    if snap.python_ext is None:
+        return
+    snap.python_ext = None
+    snap.python_api = None
+    try_attach_python_ext_metadata(snap)
+    try_attach_python_api_surface(snap)

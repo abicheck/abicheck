@@ -237,6 +237,8 @@ CACHING_BUG_CLASSES: tuple[BugClass, ...] = (
             "same bytes, so a hit must report the identity of the path it was "
             "asked for -- the fields a cold run derives from that path -- and "
             "must equal what an uncached run of the same path would report. "
+            "That includes what the dump reads off the path beside the bytes: "
+            "a sibling .pyi stub and the SOABI tag in the file name. "
             "The oracle is the uncached run, not the cache's own helper."
         ),
         fixed_by=(1579,),
@@ -245,7 +247,10 @@ CACHING_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_family_f5_optimization_reference.py",
         ),
         public_surfaces=("python-api", "cli"),
-        axes={"rename": ("same-dir-new-basename", "other-dir", "symlink")},
+        axes={
+            "rename": ("same-dir-new-basename", "other-dir", "symlink"),
+            "sibling": ("stub-added", "stub-edited", "stub-invalid", "stub-removed"),
+        },
     ),
     BugClass(
         id="cache.key_identity_must_equal_parse_input_content",
