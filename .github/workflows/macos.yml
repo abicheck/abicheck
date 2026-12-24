@@ -1,0 +1,186 @@
+name: macOS
+
+# Everything a pull request may need a macOS runner for: the integration tests
+# whose result depends on the host, the native Mach-O compare workflows, and
+# the composite Action with a conda-forge toolchain. A macOS job runs for two
+# minutes and has waited from forty minutes to over two hours for its runner,
+# so a pull request starts this workflow only when it changes the Mach-O code,
+# one of these tests, the Action, or how the jobs are set up. A label cannot
+# start it: for any other change, dispatch it on the branch.
+#
+# Nightly runs a covering subset of the whole integration lane, and Sunday every
+# cell (tests/pytest_sparse_matrix.py) and the Action.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'abicheck/*macho*'
+      - 'abicheck/**/*macho*'
+      - 'abicheck/policies/mach_o_dylib.yaml'
+      - 'abicheck/buildsource/toolchain_probe.py'
+      - 'abicheck/extract/compiler_driver.py'
+      # verify.py's `integration-platform` files, then `native-compare`'s.
+      - 'tests/test_abiforge_build_flag_carrier.py'
+      - 'tests/test_abiforge_mingw_import_contract.py'
+      - 'tests/test_archive_graph.py'
+      - 'tests/test_build_source_cli.py'
+      - 'tests/test_capture_baselines.py'
+      - 'tests/test_clang_type_evidence.py'
+      - 'tests/test_cli_compare_added_public_header_live.py'
+      - 'tests/test_cli_compare_removed_public_header_live.py'
+      - 'tests/test_driver_tu_declared_order.py'
+      - 'tests/test_macho_abiforge_cells.py'
+      - 'tests/test_macho_real_dylib_layout.py'
+      - 'tests/test_pe_macho_header_binding_integration.py'
+      - 'tests/test_pe_read_forces_no_collection.py'
+      - 'tests/test_toolchain_probe.py'
+      - 'tests/test_type_graph_roles.py'
+      - 'tests/test_cross_platform_integration.py'
+      # How the jobs are set up.
+      - 'action.yml'
+      - 'action/**'
+      - 'pyproject.toml'
+      - 'pixi.lock'
+      - 'scripts/verify.py'
+      - 'scripts/verify_module_lane.py'
+      - '.github/workflows/macos.yml'
+  schedule:
+    - cron: '37 2 * * 1-6'
+    # The full matrix: ABICHECK_TEST_MATRIX below names this cron.
+    - cron: '37 2 * * 0'
+  workflow_dispatch:
+
+concurrency:
+  # PRs by number; scheduled and manual runs isolated by run_id.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  ABICHECK_TEST_MATRIX: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '37 2 * * 0' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'full' || 'sparse' }}
+
+jobs:
+  integration:
+    name: integration (macos-latest)
+    runs-on: macos-latest
+    # The whole suite took 54 minutes on PR #2284, leaving no time for setup and uploads.
+    timeout-minutes: 70
+    env:
+      # Pull requests: only what depends on the platform.
+      LANE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'integration' || 'integration-platform' }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - name: Install system deps
+        run: brew install cmake
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.14'
+          cache: 'pip'
+      - name: Install package
+        run: pip install -e ".[dev]"
+      - name: Verify default CastXML dependency
+        run: |
+          case "$(castxml --version 2>&1)" in
+            "castxml version 0.8.0"*) ;;
+            *) echo "::error::unexpected castxml version"; castxml --version 2>&1; exit 1 ;;
+          esac
+      - name: Integration tests
+        env:
+          ABICHECK_DURATIONS_JSON: integration-durations-platform.json
+          # `-v` names each test as it finishes: verify.py streams it, so a
+          # stalled or cancelled job still shows which tests were running.
+          PYTEST_ADDOPTS: -n auto --dist worksteal -v
+        run: python scripts/verify.py --profile full --only "$LANE" --require-complete --junit-dir .
+      - name: Upload integration durations and test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: integration-durations-macOS
+          path: |
+            integration-durations-platform.json
+            test-results-integration*.xml
+          if-no-files-found: ignore
+      - name: Native Mach-O compare workflows
+        # Apple clang -> .dylib, then `abicheck compare` on them.
+        if: success() || failure()
+        run: python scripts/verify.py --profile full --only native-compare --require-complete
+
+  action:
+    # Each cell installs a different pixi toolchain onto GITHUB_PATH, so they
+    # cannot share a runner. test-action.yml has the Linux cells.
+    name: 'dependency-source: ${{ matrix.dependency-source }} on macos-latest'
+    if: github.event.schedule != '37 2 * * 1-6'
+    strategy:
+      fail-fast: false
+      matrix:
+        dependency-source: [conda-forge, conda-forge-clang20]
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+
+      # ── [multiplatform] snapshot compare on a clean runner (before pixi) ─
+      - name: '[multiplatform] Run abicheck (snapshot fixtures, install-deps: false)'
+        id: multiplatform
+        if: ${{ matrix.dependency-source == 'conda-forge' }}
+        uses: ./
+        with:
+          old-library: tests/fixtures/action/action_test_v1.json
+          new-library: tests/fixtures/action/action_test_v2.json
+          install-deps: false
+          fail-on-breaking: false
+
+      - name: '[multiplatform] Verify verdict'
+        if: ${{ matrix.dependency-source == 'conda-forge' && !cancelled() }}
+        shell: bash
+        run: |
+          echo "Verdict on macos-latest: ${{ steps.multiplatform.outputs.verdict }}"
+          if [[ "${{ steps.multiplatform.outputs.verdict }}" != "BREAKING" ]]; then
+            echo "::error::Expected BREAKING on macos-latest"
+            exit 1
+          fi
+
+      - name: Build test binaries (runner's own pre-installed compiler)
+        if: ${{ !cancelled() }}
+        run: |
+          cd catalog/cases/case01_symbol_removal
+          gcc -shared -fPIC v1.c -o libv1.so
+          gcc -shared -fPIC v2.c -o libv2.so
+
+      - name: 'Run abicheck compare (header-AST, via matrix dependency-source)'
+        id: abi
+        if: ${{ !cancelled() }}
+        uses: ./
+        with:
+          old-library: catalog/cases/case01_symbol_removal/libv1.so
+          new-library: catalog/cases/case01_symbol_removal/libv2.so
+          old-header: catalog/cases/case01_symbol_removal/v1.h
+          new-header: catalog/cases/case01_symbol_removal/v2.h
+          format: json
+          output-file: conda-forge-result.json
+          dependency-source: ${{ matrix.dependency-source }}
+          fail-on-breaking: false
+
+      - name: Verify verdict is BREAKING and header-AST evidence was actually used
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          echo "Verdict: ${{ steps.abi.outputs.verdict }}"
+          if [[ "${{ steps.abi.outputs.verdict }}" != "BREAKING" ]]; then
+            echo "::error::Expected verdict BREAKING, got ${{ steps.abi.outputs.verdict }}"
+            exit 1
+          fi
+          tier=$(python3 -c "import json; print(json.load(open('conda-forge-result.json'))['evidence_tier'])")
+          echo "evidence_tier: $tier"
+          if [[ "$tier" != "header_aware" ]]; then
+            echo "::error::Expected evidence_tier 'header_aware' (proves castxml actually parsed" \
+              "the headers via dependency-source=${{ matrix.dependency-source }}), got '$tier' —" \
+              "either castxml wasn't installed/found, or the header-AST parse silently failed."
+            exit 1
+          fi
