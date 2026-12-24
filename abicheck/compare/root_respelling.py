@@ -25,7 +25,7 @@ from .typedef_spelling_keys import typedef_spelling_index, typedef_target
 _NAME = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
 #: A name as source writes it: an elaborated keyword, a leading ``::``, the name.
 _WRITTEN_NAME = re.compile(
-    rf"(?<![\w:])(?:(struct|class|union|enum)\s+)?(::\s*)?({_NAME.pattern})"
+    r"(?<![\w:])(?:(struct|class|union|enum)\s+)?(::\s*)?([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)"
 )
 #: A side's pattern, and which of its names the other side's root has too.
 _Form = tuple[re.Pattern[str], tuple[int, ...]]
@@ -169,5 +169,5 @@ RESOLVED_ROOT_SPELLING = register_name_heuristic(
     ),
     matcher=_differ_only_there,
     helpers=(_pattern,),
-    patterns=(_NAME,),
+    patterns=(_NAME, _WRITTEN_NAME),
 )
