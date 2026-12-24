@@ -272,6 +272,15 @@ _UNWRAP_NAMES = frozenset(
 )
 
 
+def _parse_if_it_names_a_moved_key(path: Path) -> ast.Module | None:
+    """The module, or ``None`` when no moved key occurs in its text: neither
+    scan below can report a file that does not index one."""
+    source = path.read_text(encoding="utf-8")
+    if not any(key in source for key in _MOVED_KEYS):
+        return None
+    return ast.parse(source)
+
+
 def _reads_section_map(node: ast.AST) -> bool:
     return (
         isinstance(node, ast.Subscript)
@@ -478,8 +487,10 @@ class TestNoUnguardedOutOfBandReader:
                     continue
                 seen_in_file = rel
                 try:
-                    tree = ast.parse(path.read_text(encoding="utf-8"))
+                    tree = _parse_if_it_names_a_moved_key(path)
                 except (OSError, SyntaxError):
+                    continue
+                if tree is None:
                     continue
                 for func in ast.walk(tree):
                     if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -519,8 +530,10 @@ class TestNoUnguardedOutOfBandReader:
                 if rel in _NOT_SNAPSHOT_DOCUMENT_READERS or "__pycache__" in rel:
                     continue
                 try:
-                    tree = ast.parse(path.read_text(encoding="utf-8"))
+                    tree = _parse_if_it_names_a_moved_key(path)
                 except (OSError, SyntaxError):
+                    continue
+                if tree is None:
                     continue
                 offenders += [
                     o

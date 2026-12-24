@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
 from abiforge.model.seeds import C_SEED, XA_SEED
 from abiforge.operators import OP_BY_NAME
 
@@ -415,7 +416,7 @@ def run(out, compiler, frontend, families=FAMILIES, verdict_only=False):
     out = out.resolve()
     receipt = out / "receipt.json"
     receipt.unlink(missing_ok=True)
-    cli = [sys.executable, "-m", "abicheck"]
+    cli = warm_cli.command()
     env = {**os.environ, "ABICHECK_AST_FRONTEND": frontend}
     receipts = {}
     for family in families:

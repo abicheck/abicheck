@@ -901,8 +901,8 @@ class TestBuildCompareDirectCmd:
             v1_so, v2_so, v1_hdr, v2_hdr, scope_public_headers=True
         )
 
-        assert cmd[:2] == [sys.executable, "-m"]
-        assert cmd[:6] == abicheck_command("compare", str(v1_so), str(v2_so))
+        command = abicheck_command("compare", str(v1_so), str(v2_so))
+        assert cmd[: len(command)] == command
         assert "-o" in cmd and cmd[cmd.index("-o") + 1] == "json=-"
         assert "-H" in cmd
         h_values = [cmd[i + 1] for i, a in enumerate(cmd) if a == "-H"]

@@ -9,12 +9,12 @@ raw report are recorded exactly like ``abidiff``'s and ABICC's.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
 from abiforge.checkers.tools import Step, ToolRun, run_tool
 
-ABICHECK = (sys.executable, "-m", "abicheck")
+ABICHECK = tuple(warm_cli.command())
 
 
 def audit_wheel(wheel: Path, report: Path, *, floor: str | None = None) -> Step:

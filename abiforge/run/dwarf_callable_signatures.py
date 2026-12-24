@@ -6,9 +6,9 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
-import sys
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
 from abiforge.checkers.abicheck_readers import write_legacy_dwarf_snapshot
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.run.toolchains import std_flag_for_driver
@@ -38,7 +38,7 @@ def replay(out: Path, compiler: str) -> dict[str, object]:
     if standard is None:
         raise ValueError(f"{compiler} does not support C23")
     flags = [f"-std={standard}"]
-    command = [sys.executable, "-m", "abicheck"]
+    command = warm_cli.command()
     binaries, headers, clients = [], [], {}
     for side, width in (("old", 64), ("new", 128)):
         root = out / side

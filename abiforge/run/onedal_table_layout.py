@@ -6,8 +6,9 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
+
+from abiforge.checkers import warm_cli
 
 SOURCE = (
     Path(__file__).resolve().parents[2] / "research/onedal-sycl-usm/layout_consumer.cpp"
@@ -31,7 +32,7 @@ def sparse_width_changes(report):
 
 
 def check_layout(old, out, enum_name, variants, frontend):
-    cli = [sys.executable, "-m", "abicheck"]
+    cli = warm_cli.command()
     env = {**os.environ, "ABICHECK_AST_FRONTEND": frontend}
     for variant in variants:
         directory = out / variant
