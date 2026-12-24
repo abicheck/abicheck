@@ -844,6 +844,10 @@ def test_an_incomplete_abi_fact_is_not_read_as_equality(
         ("const double", "const volatile double", True),
         ("cd_t", "const volatile double", True),
         ("double", "volatile double", True),
+        ("void *const", "void *volatile", False),
+        ("void *volatile", "void *const", False),
+        ("void *const", "void *const volatile", True),
+        ("const void *", "void *const", False),
     ],
 )
 def test_an_object_that_gains_or_loses_const_is_not_equivalent(

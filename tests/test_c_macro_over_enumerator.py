@@ -15,13 +15,24 @@ from pathlib import Path
 import pytest
 from _abicheck_subprocess import abicheck_command, abicheck_env
 
-from abicheck.compare.public_macro_constants import diff_public_macro_constants
+from abicheck.compare.public_macro_constants import (
+    diff_public_macro_constants,
+    diff_public_macro_enumerators,
+)
+from abicheck.detector_registry import registry
 from abicheck.model import AbiSnapshot
+from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.entities import EnumMember, EnumType
 
 _SCOPE = {"@producer": "clang", "@header": "api.h", "@environment": "e"}
 _ENUM = "enum {{ OPT_A = {}, OPT_B = 2 }};"
+
+
+def _macro_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    return diff_public_macro_constants(old, new) + diff_public_macro_enumerators(
+        old, new
+    )
 
 
 def _snapshot(macros: dict[str, str], *enums: EnumType) -> AbiSnapshot:
@@ -40,7 +51,7 @@ def test_only_a_different_plain_value_is_a_change(
 ) -> None:
     enum = EnumType("" if anonymous else "opt", [EnumMember("OPT_A", value)])
     macros = {} if macro is None else {"OPT_A": macro}
-    found = diff_public_macro_constants(
+    found = _macro_changes(
         _snapshot({}, enum), _snapshot({**macros, "UNRELATED": "9"}, enum)
     )
     expected = macro in ("0", "1", "5") and str(value) != macro
@@ -59,9 +70,7 @@ def test_only_a_different_plain_value_is_a_change(
     ],
 )
 def test_an_enumerator_behind_a_scope_is_not_compared(enum: EnumType) -> None:
-    assert not diff_public_macro_constants(
-        _snapshot({}, enum), _snapshot({"OPT_A": "5"}, enum)
-    )
+    assert not _macro_changes(_snapshot({}, enum), _snapshot({"OPT_A": "5"}, enum))
 
 
 @pytest.mark.parametrize(
@@ -90,14 +99,46 @@ def test_a_macro_for_its_own_name_reads_as_the_enumerator(
         )
         for macro, value in ((before, 1), (after, new_enum))
     )
-    found = diff_public_macro_constants(old, new)
+    found = _macro_changes(old, new)
     assert [(c.old_value, c.new_value) for c in found] == ([change] if change else [])
 
 
 def test_an_existing_macro_keeps_its_own_comparison() -> None:
     enum = EnumType("E", [EnumMember("OPT_A", 1)])
     old = _snapshot({"OPT_A": "5"}, enum)
-    assert not diff_public_macro_constants(old, _snapshot({"OPT_A": "5"}, enum))
+    assert not _macro_changes(old, _snapshot({"OPT_A": "5"}, enum))
+
+
+@pytest.mark.parametrize("unreadable", [(), ("old",), ("new",), ("old", "new")])
+@pytest.mark.parametrize(
+    ("before", "after", "own"),
+    [
+        ("4", "5", True),
+        ("4", "4", False),
+        ("4", None, True),
+        ("4", "?", False),
+        ("4", "?self", False),  # The new value is an enumerator's.
+        ("?self", "5", False),  # The old value is an enumerator's.
+    ],
+)
+def test_unreadable_declarations_hide_only_what_needs_an_enumerator(
+    unreadable: tuple[str, ...], before: str, after: str | None, own: bool
+) -> None:
+    sides = {}
+    for side, macro in (("old", before), ("new", after)):
+        snap = _snapshot({} if macro is None else {"OPT_A": macro})
+        if side in unreadable:
+            snap.unreadable_sections = (("declarations", "newer section version"),)
+        else:
+            snap.declarations.enums.append(EnumType("", [EnumMember("OPT_A", 1)]))
+        sides[side] = snap
+    changes, results = registry.run_all(sides["old"], sides["new"])
+    found = [c for c in changes if c.kind.value.startswith("public_macro_")]
+    by_enumerator = {("4", "?self"), ("?self", "5")}
+    assert bool(found) == (own or (not unreadable and (before, after) in by_enumerator))
+    states = {r.name: r.not_evaluated for r in results}
+    assert states["public_macro_enumerators"] == bool(unreadable)
+    assert not states["public_macro_constants"]
 
 
 @pytest.mark.integration

@@ -94,7 +94,7 @@ from .parameter_facts import (
 )
 from .typedef_spelling_keys import (
     TypedefSpellingIndex,
-    names_const_scalar,
+    const_levels,
     resolves_to_unqualified_type,
     typedef_spelling_index,
 )
@@ -543,13 +543,18 @@ class _Index:
         """:meth:`equal` for the type of an object that a client can write to.
 
         A ``const`` object is in read-only storage, so gaining or losing the
-        qualifier is a change that size and encoding do not show."""
-        return self.equal(comparison, old_spelling, new_spelling) and (
-            names_const_scalar(old_spelling or "", self._old, self._aliases(self._old))
-            == names_const_scalar(
-                new_spelling or "", self._new, self._aliases(self._new)
+        qualifier is a change that size and encoding do not show. A name that
+        does not resolve proves nothing about it."""
+        if not self.equal(comparison, old_spelling, new_spelling):
+            return False
+        before, after = (
+            const_levels(spelling or "", snap, self._aliases(snap))
+            for spelling, snap in (
+                (old_spelling, self._old),
+                (new_spelling, self._new),
             )
         )
+        return before is not None and before == after
 
     def equal(
         self,

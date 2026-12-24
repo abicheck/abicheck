@@ -82,6 +82,7 @@
     "abicheck/compare/parameter_facts.py(ParameterView.__init__.<locals>.value)": 333,
     "abicheck/compare/parameter_facts.py(_count)": 1618,
     "abicheck/compare/parameter_facts.py(_depth_comparable)": 800,
+    "abicheck/compare/public_macro_constants.py(_comparable)": 14,
     "abicheck/compare/public_surface.py(public_functions)": 6,
     "abicheck/compare/public_surface.py(reconciled_function_surfaces)": 204,
     "abicheck/compare/public_surface.py(reconciled_variable_surfaces)": 28,
@@ -333,5 +334,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 233313
+  "total": 233327
 }

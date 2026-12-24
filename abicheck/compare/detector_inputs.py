@@ -486,6 +486,9 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     # The clang header backend's concept table is the detector's subject.
     "public_macro_constants": DetectorInputs(
         requires=frozenset({"public_macro_constants"}),
+    ),
+    "public_macro_enumerators": DetectorInputs(
+        requires=frozenset({"public_macro_constants"}),
         tolerates={
             "declarations.enums": "names the enumerator a macro replaces; the "
             "macro inventory is required on its own",

@@ -40,48 +40,74 @@ def selector_values(snapshot: AbiSnapshot) -> dict[str, str]:
     return values
 
 
-def _is_integer(value: str | None) -> bool:
-    return value is not None and value.lstrip("-").isdecimal()
+def _is_integer(value: str) -> bool:
+    return value.lstrip("-").isdecimal()
+
+
+def _value_changed(name: str, before: str, after: str, what: str) -> Change:
+    return Change(
+        kind=ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+        symbol=name,
+        description=what,
+        old_value=before,
+        new_value=after,
+    )
 
 
 @registry.detector(
     "public_macro_constants", requires_support=_comparable, support_is_trigger=True
 )
 def diff_public_macro_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    """Integer macros of the old header, read from the two inventories alone."""
     if not _comparable(old, new)[0]:
         return []
     left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
-    after_values = selector_values(new)
     changes = []
-    for name, before in sorted(selector_values(old).items()):
-        if not _is_integer(before) or (name not in left and name not in right):
+    for name, before in sorted(left.items()):
+        # Only identifiers can name macros. Context keys never qualify.
+        if not name.isidentifier() or not before.isdecimal():
             continue
-        # A macro replaces the enumerator of the same name in every later use,
-        # so a rebuilt client gets the macro's value though the enum is equal.
-        hides = not left.get(name, "").isdecimal()
-        if hides and right.get(name) in (None, SELF_VALUE):
-            continue  # An enumerator on both sides: the enum comparison owns it.
-        after = after_values[name] if name in right else None
+        after = right.get(name)
         if after is None:
-            kind = ChangeKind.PUBLIC_MACRO_REMOVED
-            description = f"Public macro {name!r} was removed from the header."
-        elif _is_integer(after) and before != after:
-            kind = ChangeKind.PUBLIC_MACRO_VALUE_CHANGED
-            description = (
-                f"New public macro {name!r} replaces the enumerator "
-                f"with value {before} by {after}."
-                if hides
-                else f"Public macro {name!r} changed value from {before} to {after}."
+            changes.append(
+                Change(
+                    kind=ChangeKind.PUBLIC_MACRO_REMOVED,
+                    symbol=name,
+                    description=f"Public macro {name!r} was removed from the header.",
+                    old_value=before,
+                    new_value="",
+                )
             )
-        else:
+        elif after.isdecimal() and before != after:
+            what = f"Public macro {name!r} changed value from {before} to {after}."
+            changes.append(_value_changed(name, before, after, what))
+    return changes
+
+
+@registry.detector(
+    "public_macro_enumerators", requires_support=_comparable, support_is_trigger=True
+)
+def diff_public_macro_enumerators(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    """Names whose value comes from a macro on one side and an enumerator on
+    the other. A macro replaces the enumerator of the same name in every later
+    use, so a rebuilt client gets the macro's value though the enum is equal."""
+    if not _comparable(old, new)[0]:
+        return []
+    left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
+    before_values, after_values = selector_values(old), selector_values(new)
+    changes = []
+    for name in sorted(before_values.keys() & right.keys()):
+        hides = not left.get(name, "").isdecimal()
+        if hides == (right[name] == SELF_VALUE):
+            continue  # Two enumerators, or two macros: compared elsewhere.
+        before, after = before_values[name], after_values[name]
+        if not _is_integer(before) or not _is_integer(after) or before == after:
             continue
-        changes.append(
-            Change(
-                kind=kind,
-                symbol=name,
-                description=description,
-                old_value=before,
-                new_value=after or "",
-            )
+        what = (
+            f"New public macro {name!r} replaces the enumerator "
+            f"with value {before} by {after}."
+            if hides
+            else f"Public macro {name!r} changed value from {before} to {after}."
         )
+        changes.append(_value_changed(name, before, after, what))
     return changes
