@@ -16,6 +16,7 @@ pytestmark = [pytest.mark.integration, LINUX_ONLY]
 
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(("variation", "indirection", "lookup"), REPLAYS)
+@pytest.mark.sparse_matrix(axes=("variation", "backend"))
 def test_pointer_valued_member_field_schedule(
     tmp_path: Path,
     backend: str,

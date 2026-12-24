@@ -404,6 +404,7 @@ def _skip_unbuildable(case: str) -> None:
 @pytest.mark.integration
 @_needs_tools
 @pytest.mark.parametrize("case", [c for c, _ in _ALL_CASES])
+@pytest.mark.sparse_matrix(sample=5, offset=3)
 def test_clang_record_layout_matches_castxml_across_the_catalog(
     case: str, catalog_dumps: CatalogDumps
 ) -> None:

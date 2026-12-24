@@ -4,7 +4,7 @@ The edits, their ground truth and the execution oracle live in abiforge
 (``abiforge/run/sycl_dpcpp.py``): each edit is built with icpx, judged by the
 checker, and, where it declares one, a consumer built against the old library
 is run with the new one on the OpenCL CPU device. Skipped when ``icpx`` is not
-on PATH; CI's ``sycl-dpcpp`` job installs it.
+on PATH; CI's ``sycl.yml`` installs it.
 """
 
 from __future__ import annotations

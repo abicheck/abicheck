@@ -860,6 +860,7 @@ def test_qualified_class_spellings_can_share_the_callback_type(
 
 
 @pytest.mark.integration
+@pytest.mark.sparse_matrix(sample=12)
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(("variation", "indirection", "lookup"), REPLAYS)
 def test_pointer_valued_member_fields_live_and_saved(
