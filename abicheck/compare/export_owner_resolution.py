@@ -41,10 +41,12 @@ and ambiguity-visible rather than silently first-wins.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from ..model.name_decoration import itanium_structors
 from ..model.owner_recovery import itanium_special_member_owner
 from ..model.special_member_identity import demangled_params
 from .detection_memo import memoized
@@ -234,6 +236,90 @@ def declared_special_members(
     return index
 
 
+_Params = tuple[str, ...]
+#: A built-in type under any pointers and references: written the same way in a
+#: declaration and in a symbol, so never a typedef of another one.
+_BUILTIN = re.compile(
+    r"(?:\b(?:void|bool|char|wchar_t|char\d+_t|short|int|long|signed|unsigned|"
+    r"float|double|const|volatile)\b|[\s*&.])+"
+)
+
+
+def _exported_constructors(
+    snapshot: AbiSnapshot,
+) -> dict[tuple[str, str], dict[object, _Params | None]]:
+    """``(member, owner)`` -> each exported constructor overload's parameters."""
+    from ..demangle import demangle_batch
+    from ..model.cxx_artifact_symbols import cxx_class_artifact_kind
+
+    names = [
+        s.name
+        for s in (snapshot.elf.symbols if snapshot.elf is not None else ())
+        if cxx_class_artifact_kind(s.name) == "constructor"
+    ]
+    demangled = demangle_batch(sorted(names))
+    index: dict[tuple[str, str], dict[object, _Params | None]] = {}
+    for name in names:
+        owner = itanium_special_member_owner(name)
+        structor = itanium_structors.decode(name)
+        if owner is None or owner.inherited or structor is None:
+            continue
+        overloads = index.setdefault((owner.member, owner.qualified_owner), {})
+        overloads[structor.family] = demangled_params(demangled.get(name) or "")
+    return index
+
+
+def _may_spell(declared: _Params, exported: _Params) -> bool:
+    """Whether *declared* may name *exported* through typedefs."""
+    if len(declared) != len(exported):
+        return False
+    for own, other in zip(declared, exported, strict=True):
+        if own != other and _BUILTIN.fullmatch(own):
+            return False
+    return True
+
+
+def _every_overload_declared(
+    mangled: str,
+    key: tuple[str, str],
+    old: AbiSnapshot,
+    declared: list[Function],
+) -> bool:
+    """Whether the declarations account for the overload *mangled* itself.
+
+    An owner is declared by any one of its constructors. A header may still
+    hide another one, behind a macro only the library's build defines. Equal
+    parameters identify the overload. A typedef is spelled out in the symbol
+    only, so what is left over is matched by count: every other export that a
+    left-over declaration may name needs a declaration of its own.
+    """
+    if key[0] != "{ctor}":
+        return True
+    structor = itanium_structors.decode(mangled)
+    exported = memoized(
+        "exported_constructors", old, None, lambda: _exported_constructors(old)
+    ).get(key, {})
+    params = exported.get(structor.family) if structor is not None else None
+    if params is None:
+        return False
+    spelled = {demangled_params(d.mangled) for d in declared}
+    if params in spelled:
+        return True
+    leaf = key[1].rpartition("::")[2]
+    candidates = [
+        d
+        for d in spelled - set(exported.values())
+        # A copy or move constructor names its own class, never a typedef.
+        if d is not None and _may_spell(d, params) and d[0].split()[0] != leaf
+    ]
+    rivals = [
+        e
+        for e in exported.values()
+        if e not in spelled and (e is None or len(e) == len(params))
+    ]
+    return len(candidates) >= len(rivals)
+
+
 def special_member_export_coverage(
     mangled: str, old: AbiSnapshot, new: AbiSnapshot
 ) -> SpecialMemberCoverage:
@@ -276,7 +362,11 @@ def special_member_export_coverage(
        not say which overload it belongs to -- requiring the weaker fact of
        every candidate is the direction that keeps a real loss reported.
 
-    Anything short of all four leaves ``covered`` false, which reports the
+    5. The declarations account for this very overload
+       (:func:`_every_overload_declared`), so a constructor that the header
+       hides is not taken for its declared sibling.
+
+    Anything short of all five leaves ``covered`` false, which reports the
     finding and lets public-surface scoping, contract evaluation, suppression
     and policy decide relevance -- the machinery that already owns that
     judgement for every other change.
@@ -343,6 +433,13 @@ def special_member_export_coverage(
         return answer(OwnerJoin.UNIQUE, "template_specialization")
     if not all(d.is_inline for d in (*old_decls, *new_decls)):
         return answer(OwnerJoin.UNIQUE, "out_of_line_definition")
+    # The compiler writes an inheriting constructor in every user, so there is
+    # no overload a header could hide.
+    if not owner.inherited and not all(
+        _every_overload_declared(mangled, key, old, side)
+        for side in (old_decls, new_decls)
+    ):
+        return answer(OwnerJoin.UNIQUE, "overload_not_declared")
     return answer(
         OwnerJoin.UNIQUE, "inline_declaration_unchanged_on_both_sides", covered=True
     )

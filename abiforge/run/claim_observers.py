@@ -195,9 +195,15 @@ def probe_evidence(
             emit(key, f"offsetof({tag}, {key.slot})")
         if members[name] and not cxx:
             # A reference member has no address type here, so C only.
-            own = " || ".join(
-                f"_Alignof(__typeof__((({tag} *)0)->{key.slot})) > _Alignof({tag})"
+            # Packed: a member needs more alignment than the record has, or
+            # sits off its own. ``aligned(N)`` may hide the first sign.
+            types = [
+                (key.slot, f"_Alignof(__typeof__((({tag} *)0)->{key.slot}))")
                 for key in members[name]
+            ]
+            own = " || ".join(
+                f"{align} > _Alignof({tag}) || offsetof({tag}, {slot}) % {align} != 0"
+                for slot, align in types
             )
             emit(Key(name, "record.packed"), own)
     source = work / ("probe.cpp" if cxx else "probe.c")
@@ -214,13 +220,19 @@ def probe_evidence(
         obj,
     )
     rows: list[tuple[Key, Value]] = []
+    with_bit_fields = {k.entity for k in layout.facts if k.aspect == "field.width"}
+    found = 0
     for line in _run("nm", "-S", "-td", obj).splitlines():
         parts = line.split()
         if len(parts) == 4 and parts[3] in wanted:
             key, count = wanted[parts[3]], int(parts[1]) - 1
-            value = bool(count) if key.aspect == "record.packed" else count * 8
-            rows.append((key, value))
-    if len(rows) != len(wanted):
+            found += 1
+            if key.aspect != "record.packed":
+                rows.append((key, count * 8))
+            elif count or key.entity not in with_bit_fields:
+                # A bit-field has no ``offsetof``, so it may hide the packing.
+                rows.append((key, bool(count)))
+    if found != len(wanted):
         raise ValueError("probe lost a measurement")
     return Evidence(side, "probe", profile, Evidence.collect(rows))
 

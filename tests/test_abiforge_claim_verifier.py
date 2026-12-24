@@ -210,3 +210,114 @@ def test_every_rule_names_a_real_kind_and_a_decision() -> None:
     assert {n.upper() for n in named} <= set(kind_names())
     assert all(rule.decisions for rule in CLAIM_RULES.values())
     assert len(CLAIM_RULES) == 54
+
+
+def _both(
+    old: dict[Key, Value], new: dict[Key, Value], *closed: str
+) -> tuple[Evidence, Evidence]:
+    shut = frozenset(closed)
+    return _side("old", old, closed=shut), _side("new", new, closed=shut)
+
+
+@pytest.mark.parametrize(
+    ("kind", "aspect", "old", "new", "said"),
+    [
+        ("func_variadic_added", "function.variadic", False, True, "BREAKING"),
+        ("func_variadic_removed", "function.variadic", True, False, "BREAKING"),
+        ("symbol_binding_changed", "symbol.binding", "global", "weak", "COMPATIBLE"),
+        (
+            "symbol_binding_strengthened",
+            "symbol.binding",
+            "weak",
+            "global",
+            "COMPATIBLE",
+        ),
+    ],
+)
+def test_a_kind_that_names_a_direction_is_held_to_it(
+    kind: str, aspect: str, old: Value, new: Value, said: str
+) -> None:
+    render = CLAIM_RULES[kind].render
+    assert render is not None
+    for before, after, status in (
+        (old, new, "independently_checked"),
+        (new, old, "contradicted"),
+    ):
+        key = Key("f", aspect)
+        claim = Claim(kind, "f", "", render(before), render(after), said)
+        assert _status(_both({key: before}, {key: after}), claim) == [status]
+
+
+@pytest.mark.parametrize(
+    ("owner", "witness", "member", "kind"),
+    [
+        ("R", "record.size", "field.offset", "type_field_removed"),
+        ("E", "enum.size", "enum.value", "enum_member_removed"),
+    ],
+)
+def test_losing_the_last_member_is_seen(
+    owner: str, witness: str, member: str, kind: str
+) -> None:
+    """Without members only another fact shows that the entity was read."""
+    here = {Key(owner, witness): 32}
+    full = here | {Key(owner, member, "only"): 0}
+    claim = Claim(kind, f"{owner}::only", "", "0" if member[0] == "e" else None)
+    claim = replace(claim, decision="BREAKING")
+    sides = _both(full, here, member)
+    assert _status(sides, claim) == ["independently_checked"]
+    assert [o.key.slot for o in verify(sides, ()).omissions] == ["only"]
+    # A source that does not have the entity listed nothing about it.
+    unread = _both(full, {Key("other", witness): 32}, member)
+    assert _status(unread, claim) == ["insufficient_evidence"]
+    assert verify(unread, ()).omissions == ()
+    # Nor does another source that has it but lists no members.
+    probe = _side("new", here, source="probe", closed=frozenset())
+    assert _status((*unread, probe), claim) == ["insufficient_evidence"]
+
+
+def test_a_replaced_overload_is_shown_with_its_own_measurement() -> None:
+    old = {Key("_Z1fi", "function.name"): "f", Key("_Z1fi", "function.params"): ("i",)}
+    new = {Key("_Z1fl", "function.name"): "f", Key("_Z1fl", "function.params"): ("l",)}
+    claim = Claim("func_params_changed", "_Z1fi", decision="BREAKING")
+    row = verify(_both(old, new, "*function.name"), (claim,)).to_dict()["claims"][0]
+    assert row["assurance"]["status"] == "independently_checked"
+    assert row["measured"] == {"old": ("i",), "new": ("l",)}
+    # Two candidates settle nothing.
+    twice = new | {Key("_Z1fs", "function.name"): "f"}
+    assert _status(_both(old, twice, "*function.name"), claim) == [
+        "insufficient_evidence"
+    ]
+
+
+def _table(*slots: str, name: str = "C") -> dict[Key, Value]:
+    return {
+        Key("_ZN1C1fEv", "function.name"): "C::f",
+        Key(name, "record.vtable"): slots,
+    }
+
+
+@pytest.mark.parametrize(
+    ("new", "decision", "status"),
+    [
+        (_table("C::g", "C::f"), "BREAKING", "independently_checked"),
+        (_table("C::g", "C::f"), "COMPATIBLE", "contradicted"),
+        (_table("C::g", "C::f"), None, "insufficient_evidence"),
+        (_table("C::f", "C::g"), "BREAKING", "contradicted"),
+        # The table was not measured on this side, so nothing was compared.
+        (_table("C::f", name="Other"), "BREAKING", "insufficient_evidence"),
+    ],
+)
+def test_a_method_moved_in_a_vtable(
+    new: dict[Key, Value], decision: str | None, status: str
+) -> None:
+    claim = Claim("type_vtable_changed", "_ZN1C1fEv", decision=decision)
+    assert _status(_both(_table("C::f", "C::g"), new), claim) == [status]
+
+
+def test_a_changed_sentinel_is_the_change_of_its_enumerator() -> None:
+    at = Key("n::Color", "enum.value", "MAX")
+    sides = _both({at: 3}, {at: 4}, "enum.value")
+    claim = Claim("enum_last_member_value_changed", "n::Color::MAX", "", "3", "4")
+    assert verify(sides, (claim,)).omissions == ()
+    other = replace(claim, entity="n::Color::MIN")
+    assert [o.key for o in verify(sides, (other,)).omissions] == [at]

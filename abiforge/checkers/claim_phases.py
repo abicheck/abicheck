@@ -25,10 +25,30 @@ from abiforge.checkers.claim_reports import (
     from_sarif,
     to_report,
 )
+from abiforge.checkers.kind_catalog import default_verdict
 from abiforge.model.claims import Claim, Key, Value
 
 if TYPE_CHECKING:
     from abicheck.model import AbiSnapshot
+
+#: What ``snapshot_facts`` states. A fact of these that a snapshot leaves out is
+#: lost, even when it leaves it out everywhere.
+SNAPSHOT_ASPECTS = frozenset(
+    {
+        "record.size",
+        "record.align",
+        "field.offset",
+        "field.width",
+        "enum.value",
+        "function.arity",
+        "function.variadic",
+        "function.return_depth",
+        "function.param_depth",
+        "symbol.binding",
+        "symbol.visibility",
+        "symbol.size",
+    }
+)
 
 #: The process exit code each decision asks for under the default policy.
 EXIT_CODES = {"BREAKING": 4, "API_BREAK": 2}
@@ -48,6 +68,12 @@ class Phases:
     exit_code: int
     json: tuple[Claim, ...]
     sarif: tuple[Claim, ...]
+    #: (kind, symbol) of findings about a state both libraries share. They are
+    #: listed, and by design leave the verdict alone.
+    standing: frozenset[tuple[str, str]] = frozenset()
+    #: The decisions of findings folded under another one. The report counts
+    #: them (``redundant_count``) and they do weigh in the verdict.
+    folded: tuple[str, ...] = ()
 
 
 def _qualified(declaration: Any) -> str:
@@ -149,6 +175,18 @@ def run_phases(
         int(report["exit"]["code"]),
         from_json(report),
         from_sarif(sarif),
+        frozenset(
+            (c["kind"], c["symbol"])
+            for c in report["changes"]
+            if c.get("cross_source_evolution") == "persistent"
+        ),
+        tuple(
+            c.effective_verdict.value
+            if c.effective_verdict
+            else default_verdict(c.kind.name)
+            for c in result.redundant_changes
+            if c.cross_source_evolution != "persistent"
+        ),
     )
 
 

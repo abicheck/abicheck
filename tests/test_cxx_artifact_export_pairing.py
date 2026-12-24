@@ -286,3 +286,60 @@ def test_the_verdict_does_not_depend_on_the_binary_still_being_there(
         library.unlink()
         stored.append(out)
     assert _report(*stored)[0] == live == 0
+
+
+_HIDDEN_H = """
+#pragma once
+struct D {{
+    D(int n) : v(n) {{}}
+#ifdef BUILDING_LIBRARY
+    {hidden};
+#endif
+    int v;
+}};
+D *make(); D *remake(int); int f(D *);
+"""
+_HIDDEN = """
+#include "api.hpp"
+D::{definition} : v(1) {{}}
+D *make() {{ return new D{call}; }}
+D *remake(int n) {{ return new D(n); }}
+int f(D *d) {{ return d->v; }}
+"""
+
+
+@pytest.mark.integration
+@_ELF_HOST
+@pytest.mark.parametrize(
+    ("hidden", "call", "lost"),
+    [
+        ("D()", "()", "_ZN1DC1Ev"),
+        ("D(long)", "(1L)", "_ZN1DC1El"),  # as many parameters as the declared one
+        ("D(int, int)", "(1, 2)", "_ZN1DC1Eii"),
+    ],
+)
+def test_a_declared_constructor_does_not_answer_for_a_hidden_one(
+    tmp_path: Path, hidden: str, call: str, lost: str
+) -> None:
+    """The header shows ``D(int)`` only. The other export is lost for good."""
+    if shutil.which("g++") is None:
+        pytest.skip("g++ is not installed")
+    header = tmp_path / "api.hpp"
+    header.write_text(_HIDDEN_H.format(hidden=hidden), encoding="utf-8")
+    source = _HIDDEN.format(definition=hidden, call=call)
+    flags = (f"-I{tmp_path}", "-DBUILDING_LIBRARY", "-O0")
+    old = _library(tmp_path / "old", "g++", source, *flags)
+    script = tmp_path / "v.map"
+    script.write_text("{ global: _Z4*; _Z6*; _Z1*; local: *; };\n", encoding="utf-8")
+    new = _library(
+        tmp_path / "new", "g++", source, *flags, f"-Wl,--version-script={script}"
+    )
+    gone = _exports(old) - _exports(new)
+    assert {lost, "_ZN1DC1Ei"} <= gone
+    code, report = _report(old, new, "-H", str(header))
+    assert code == 4
+    reported = {c["symbol"] for c in report["changes"] if "removed" in c["kind"]}
+    assert lost in reported
+    if hidden != "D(long)":
+        # The header defines this one, and nothing hides behind its arity.
+        assert "_ZN1DC1Ei" not in reported

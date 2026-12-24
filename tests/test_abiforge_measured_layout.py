@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Two derived observations, held to a compiler that states them outright.
+
+How a record is returned comes from Clang's IR (``sret`` or the register
+types). Whether a record is packed comes from the attribute in the source.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from abiforge.model.claim_fixtures import pairs
+from abiforge.model.claims import Key
+from abiforge.run.claim_campaign import build
+from abiforge.run.claim_observers import observe
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        sys.platform != "linux"
+        or not all(shutil.which(t) for t in ("gcc", "clang", "readelf")),
+        reason="requires Linux, GCC, Clang and binutils",
+    ),
+]
+_BODIES = {
+    "ints": "int a; int b;",
+    "tail": "long a; char b;",
+    "mixed": "double a; int b;",
+    "shared": "float a; int b;",
+    "floats": "float a[2]; double b;",
+    "three": "float a; float b; float c;",
+    "pointer": "void *p; double d;",
+    "nested": "struct { short a; char b; } i; float f;",
+    "bits": "int a : 3; int b : 9; double c;",
+    "long_double": "long double a;",
+    "big": "long a[3];",
+}
+_PACKED = {
+    "loose": ("char a; int b;", "packed", True),
+    "loose_aligned": ("char a; int b;", "packed, aligned(4)", True),
+    "tight": ("int a; int b;", "packed, aligned(4)", False),
+    "natural": ("char a; int b;", "aligned(4)", False),
+    "wide": ("char a; int b;", "aligned(16)", False),
+}
+
+
+def _source() -> tuple[str, str]:
+    records = [f"struct {n} {{ {b} }};" for n, b in _BODIES.items()]
+    records += [
+        f"struct __attribute__(({how})) {n} {{ {body} }};"
+        for n, (body, how, _) in _PACKED.items()
+    ]
+    names = [*_BODIES, *_PACKED]
+    records += [f"struct {n} get_{n}(void);" for n in names]
+    code = [
+        f"struct {n} get_{n}(void) {{ struct {n} v = {{0}}; return v; }}" for n in names
+    ]
+    return "\n".join(records) + "\n", "\n".join(code) + "\n"
+
+
+def _clang_says(header: str, code: str, work: Path) -> dict[str, str]:
+    (work / "ir.c").write_text(header + code, encoding="utf-8")
+    ir = subprocess.run(
+        ["clang", "-target", "x86_64-linux-gnu", "-S", "-emit-llvm", "-o", "-", "ir.c"],
+        cwd=work, check=True, capture_output=True, text=True,
+    ).stdout  # fmt: skip
+    out = {}
+    for line in ir.splitlines():
+        match = re.match(r"define (?:dso_local )?(.*?) @(get_\w+)\((.*)", line)
+        if not match:
+            continue
+        returned, name, rest = match.groups()
+        if "sret" in rest:
+            out[name] = "memory"
+            continue
+        parts = re.findall(r"<2 x float>|x86_fp80|float|double|i\d+|ptr", returned)
+        kinds = [
+            "X87"
+            if p == "x86_fp80"
+            else "SSE"
+            if "float" in p or p == "double"
+            else "INTEGER"
+            for p in parts
+        ]
+        out[name] = "registers:" + ",".join(kinds)
+    return out
+
+
+@pytest.mark.parametrize("toolchain", ["gcc", "clang"])
+def test_return_convention_and_packing_follow_the_compiler(
+    tmp_path: Path, toolchain: str
+) -> None:
+    header, code = _source()
+    pair = next(p for p in pairs() if p.lang == "c")
+    side = replace(pair.old, header=header, source=code)
+    built = build(pair, side, tmp_path / "lib", toolchain)
+    facts = {
+        key: value
+        for item in observe(built, "old", tmp_path / "observe").evidence
+        for key, value in item.facts.items()
+    }
+    truth = _clang_says(header, code, tmp_path)
+    assert truth.keys() == {f"get_{n}" for n in (*_BODIES, *_PACKED)}
+    assert set(truth.values()) >= {"memory", "registers:INTEGER", "registers:X87"}
+    told = {n: facts.get(Key(n, "function.return_abi")) for n in truth}
+    # ``wide`` ends in an eightbyte of padding only, which stays unmodelled.
+    assert [n for n, way in told.items() if way is None] == ["get_wide"]
+    assert told == truth | {"get_wide": None}
+    assert {n: facts.get(Key(n, "record.packed")) for n in _PACKED} == {
+        n: packed for n, (_, _, packed) in _PACKED.items()
+    }
+    # A bit-field has no address, so an unpacked look proves nothing here.
+    assert Key("bits", "record.packed") not in facts

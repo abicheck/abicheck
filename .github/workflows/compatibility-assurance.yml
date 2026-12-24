@@ -19,6 +19,7 @@ on:
       - 'tests/test_offset_certificate.py'
       - 'tests/test_abiforge_claim_verifier.py'
       - 'tests/test_abiforge_phase_campaign.py'
+      - 'tests/test_abiforge_measured_layout.py'
       - 'tests/test_abiforge_bounded_domains.py'
   schedule:
     - cron: '21 3 * * *'
@@ -44,7 +45,7 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -e ".[dev]"
       - name: Check the verifiers against damaged reports, phases and models
-        run: python -m pytest -q -n 4 -o addopts='' tests/test_abiforge_claim_verifier.py tests/test_abiforge_phase_campaign.py tests/test_abiforge_bounded_domains.py
+        run: python -m pytest -q -n 4 -o addopts='' tests/test_abiforge_claim_verifier.py tests/test_abiforge_phase_campaign.py tests/test_abiforge_measured_layout.py tests/test_abiforge_bounded_domains.py
       - name: Check reports against measurements on GCC and Clang
         # A pull request runs the full-evidence lane, the schedule all four.
         env:

@@ -165,18 +165,27 @@ def _describe(state: tuple[bool, int]) -> str:
 
 
 def _padded(record: StructLayout) -> bool:
-    """Whether the layout has a byte no member covers, or cannot tell.
+    """Whether the layout shows a byte no member covers.
 
     DWARF states no alignment, so padding is the only sign of a natural layout:
-    ``packed`` leaves none. A bit-field or an unsized member hides its extent.
+    ``packed`` leaves none. Behind a member of unknown place or size nothing is
+    shown.
     """
     end = 0
+    if any(member.byte_offset is None for member in record.fields):
+        return False
     for member in sorted(record.fields, key=lambda f: f.byte_offset or 0):
-        if member.bit_size or member.byte_offset is None or member.byte_size is None:
+        start = member.byte_offset or 0
+        if member.bit_size:
+            first = start + member.bit_offset // 8
+            last = start + (member.bit_offset + member.bit_size + 7) // 8
+        elif member.byte_size is None:
+            return start > end
+        else:
+            first, last = start, start + member.byte_size
+        if first > end:
             return True
-        if member.byte_offset > end:
-            return True
-        end = max(end, member.byte_offset + member.byte_size)
+        end = max(end, last)
     return record.byte_size > end
 
 
@@ -190,13 +199,14 @@ def proven_packing_rows(
     The DWARF walk marks a record packed when a member is misaligned. A packed
     record whose members happen to be aligned, such as ``short`` then ``char``,
     looks standard to it, and the reordering of an always-packed record then
-    reads as a packing change. Without padding on the unmarked side the fact is
-    unknown and is recorded as declined.
+    reads as a packing change. Without padding on the unmarked side, or without
+    its layout, the fact is unknown and is recorded as declined.
     """
 
     def unproven(layouts: Mapping[str, StructLayout], name: str) -> bool:
         found = [layout for key, layout in layouts.items() if is_scope_tail(name, key)]
-        return len(found) == 1 and not _padded(found[0])
+        # Several records may bear the name. Then all of them have to show it.
+        return not found or not all(_padded(layout) for layout in found)
 
     kept = []
     for row in rows:

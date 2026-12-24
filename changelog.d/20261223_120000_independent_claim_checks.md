@@ -12,8 +12,10 @@
 - **An inline constructor dropped by an optimized rebuild is not a break** —
   the same source built at `-O0` and `-O2` exited 4 while both files existed
   and 0 from stored snapshots. An out-of-line constructor that loses its
-  export still breaks.
+  export still breaks, also when another declared constructor is still
+  exported.
 - **A packed record that stays packed reports no packing change** — with debug
   information alone, reordering the members of a packed record could read as
   `packed -> standard`. A side whose layout does not show its packing is now
-  declined.
+  declined, and so is a change whose name fits several records unless each shows
+  it.

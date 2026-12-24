@@ -95,19 +95,30 @@ def from_json(report: dict[str, Any]) -> tuple[Claim, ...]:
 
 
 def from_sarif(log: dict[str, Any]) -> tuple[Claim, ...]:
-    """SARIF results. The format has no member or parameter position field."""
-    return tuple(
-        Claim(
-            r["ruleId"],
-            r["properties"]["symbol"],
-            _slot(
-                r["properties"].get("fieldName"), r["properties"].get("parameterIndex")
-            ),
-            _text(r["properties"].get("oldValue")),
-            _text(r["properties"].get("newValue")),
-            r["properties"].get("compatibilityDecision"),
-        )
-        for run in log["runs"]
-        for r in run["results"]
-        if "symbol" in r.get("properties", {})
-    )
+    """SARIF results. The format has no member or parameter position field.
+
+    A result about the run itself, such as missing evidence, has a rule of its
+    own and no symbol. A finding without one is malformed and raises.
+    """
+    from abicheck.model.change_catalog.kinds import ChangeKind
+
+    kinds = {kind.value for kind in ChangeKind}
+    claims = []
+    for run in log["runs"]:
+        for result in run["results"]:
+            facts = result.get("properties", {})
+            if "symbol" not in facts:
+                if result["ruleId"] in kinds:
+                    raise ValueError(f"SARIF finding without a symbol: {result}")
+                continue
+            claims.append(
+                Claim(
+                    result["ruleId"],
+                    facts["symbol"],
+                    _slot(facts.get("fieldName"), facts.get("parameterIndex")),
+                    _text(facts.get("oldValue")),
+                    _text(facts.get("newValue")),
+                    facts.get("compatibilityDecision"),
+                )
+            )
+    return tuple(claims)

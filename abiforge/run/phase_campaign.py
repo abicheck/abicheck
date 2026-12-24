@@ -29,8 +29,15 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from abiforge.checkers.claim_phases import EXIT_CODES, Phases, run_cli, run_phases
+from abiforge.checkers.claim_phases import (
+    EXIT_CODES,
+    SNAPSHOT_ASPECTS,
+    Phases,
+    run_cli,
+    run_phases,
+)
 from abiforge.model.claim_fixtures import Pair, pairs
+from abiforge.model.claim_rules import CLAIM_RULES
 from abiforge.model.claim_verifier import verify
 from abiforge.model.claims import Claim, Evidence, Key, Value, Verification
 from abiforge.run.claim_campaign import DRIVERS, build
@@ -46,6 +53,16 @@ PHASES = (
     "json",
     "sarif",
     "cli",
+)
+
+
+#: A comparison's verdict is its strongest decision.
+_SEVERITY = (
+    "NO_CHANGE",
+    "COMPATIBLE",
+    "COMPATIBLE_WITH_RISK",
+    "API_BREAK",
+    "BREAKING",
 )
 
 
@@ -72,16 +89,9 @@ def _measured(side: Observed) -> dict[Key, Value]:
 
 def _compare_facts(measured: dict[Key, Value], stated: dict[Key, Value]) -> str | None:
     """The first shared fact the two disagree on, or that one side lacks."""
-    aspects = {k.aspect for k in stated} | {
-        "record.size",
-        "field.offset",
-        "enum.value",
-        "function.arity",
-        "symbol.binding",
-    }
     entities = {(k.entity, k.aspect) for k in measured}
     for key in sorted(measured):
-        if key.aspect not in aspects:
+        if key.aspect not in SNAPSHOT_ASPECTS:
             continue
         if key not in stated:
             return f"{key} = {measured[key]} is missing"
@@ -138,6 +148,8 @@ def first_divergence(old: Observed, new: Observed, phases: Phases) -> Divergence
     def observation() -> str | None:
         if not all(measured):
             return "nothing measured"
+        if gaps := (*old.gaps, *new.gaps):
+            return f"not measured: {gaps[0]}"
         return _answer(
             replace(verify(evidence, (), public=public), omissions=()), decided=False
         )
@@ -172,13 +184,25 @@ def first_divergence(old: Observed, new: Observed, phases: Phases) -> Divergence
         wanted = max(
             (EXIT_CODES.get(c.decision or "", 0) for c in phases.classified), default=0
         )
-        by_code = {4: "BREAKING", 2: "API_BREAK"}
         if phases.exit_code != wanted:
             return f"exit code {phases.exit_code}, decisions ask for {wanted}"
-        if (phases.verdict in by_code.values() or wanted) and (
-            phases.verdict != by_code.get(wanted)
-        ):
-            return f"verdict {phases.verdict}, decisions ask for {by_code.get(wanted)}"
+        # Several verdicts exit with 0, so the code does not settle the verdict.
+        verdict = max(
+            (
+                *phases.folded,
+                *(
+                    c.decision or "NO_CHANGE"
+                    for c in phases.classified
+                    # A kind with a rule states a change, whatever the report says.
+                    if c.kind in CLAIM_RULES
+                    or (c.kind, c.entity) not in phases.standing
+                ),
+            ),
+            key=_SEVERITY.index,
+            default="NO_CHANGE",
+        )
+        if phases.verdict != verdict:
+            return f"verdict {phases.verdict}, decisions ask for {verdict}"
         return None
 
     steps: tuple[tuple[str, Callable[[], str | None]], ...] = (

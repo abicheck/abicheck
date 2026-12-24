@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from abiforge.checkers.claim_phases import Phases, run_phases
+from abiforge.checkers.claim_reports import from_sarif
 from abiforge.model.claim_fixtures import pairs
 from abiforge.model.claims import Claim, Key
 from abiforge.run.claim_campaign import build, run as run_claims
@@ -114,11 +115,24 @@ def _duplicate(p: Phases) -> Phases:
     return replace(p, classified=(*p.classified, claim))
 
 
+def _aspect_lost(aspect: str) -> Callable[[Phases], Phases]:
+    """A fact left out everywhere, so no key is there to miss."""
+    return lambda p: replace(
+        p,
+        extracted=tuple(  # type: ignore[arg-type]
+            {k: v for k, v in side.items() if k.aspect != aspect}
+            for side in p.extracted
+        ),
+    )
+
+
 @pytest.mark.parametrize(
     ("phase", "damage"),
     [
         ("extraction", _extraction),
         ("extraction", _units),
+        ("extraction", _aspect_lost("record.align")),
+        ("extraction", _aspect_lost("function.param_depth")),
         ("serialization", _serialization),
         ("detection", lambda p: replace(p, detected=_without(p.detected, "offset"))),
         ("detection", _reversed),
@@ -150,6 +164,37 @@ def test_missing_measurements_stop_at_the_first_phase(
     old, new, phases = measured
     found = first_divergence(replace(old, evidence=()), new, phases)
     assert found is not None and found.phase == "observation"
+    for sides in ((replace(old, gaps=("x",)), new), (old, replace(new, gaps=("x",)))):
+        found = first_divergence(*sides, phases)
+        assert found is not None and found.phase == "observation"
+        assert found.detail == "not measured: x"
+
+
+@pytest.mark.parametrize("verdict", ["UNCONFIRMED", "COMPATIBLE", "API_BREAK"])
+def test_an_unchanged_pair_with_another_verdict_fails_the_gate(
+    tmp_path: Path, verdict: str
+) -> None:
+    """Exit 0 does not settle the verdict."""
+    pair = _PAIRS["record_insert"]
+    built = [build(pair, pair.old, tmp_path / n, "gcc") for n in ("old", "new")]
+    phases = run_phases(*((b.library, [b.header]) for b in built), tmp_path)
+    old, new = (
+        observe(b, side, tmp_path / f"o-{side}")
+        for b, side in zip(built, ("old", "new"), strict=True)
+    )
+    assert (phases.exit_code, phases.verdict) == (0, "NO_CHANGE")
+    assert first_divergence(old, new, phases) is None
+    found = first_divergence(old, new, replace(phases, verdict=verdict))
+    assert found is not None and found.phase == "gate"
+
+
+def test_a_finding_without_a_symbol_is_malformed() -> None:
+    def log(rule: str) -> dict:
+        return {"runs": [{"results": [{"ruleId": rule, "properties": {}}]}]}
+
+    assert from_sarif(log("evidence_coverage")) == ()
+    with pytest.raises(ValueError, match="without a symbol"):
+        from_sarif(log("type_size_changed"))
 
 
 def test_one_pair_per_family_holds_through_the_command(tmp_path: Path) -> None:
@@ -167,6 +212,8 @@ def test_no_lane_calls_a_measured_change_safe(tmp_path: Path) -> None:
     done = run_claims(tmp_path, ["gcc"], chosen, jobs=2, lanes=lanes)
     assert len(done) == 9
     assert [(o.pair, o.lane, o.problem) for o in done if not o.ok] == []
+    shown = [o.to_dict()["verification"]["claims"] for o in done]
+    assert any(c["assurance"]["status"] == "independently_checked" for c in shown[0])
     bare = {o.pair: o for o in done if o.lane == "binary"}
     assert bare["record_insert"].verdict == "UNCONFIRMED"
     assert bare["record_insert"].verification.omissions

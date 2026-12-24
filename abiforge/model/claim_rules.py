@@ -43,6 +43,8 @@ class ClaimRule:
     #: two properties. The DWARF layout diff calls a member's type changed when
     #: its name or its size did.
     also: str = ""
+    #: For a kind that names a direction: whether old to new goes that way.
+    direction: Callable[[Value, Value], bool] | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,22 @@ def _bytes(value: Value) -> str:
 
 def _variadic(value: Value) -> str:
     return "variadic" if value else "fixed-arity"
+
+
+def _gained(old: Value, new: Value) -> bool:
+    return not old and bool(new)
+
+
+def _lost(old: Value, new: Value) -> bool:
+    return bool(old) and not new
+
+
+def _strengthened(old: Value, new: Value) -> bool:
+    return (old, new) == ("weak", "global")
+
+
+def _not_strengthened(old: Value, new: Value) -> bool:
+    return not _strengthened(old, new)
 
 
 _LAYOUT = ("runtime_object_usage", "consumer_reads_member")
@@ -207,6 +225,7 @@ CLAIM_RULES: dict[str, ClaimRule] = {
         decisions=_SAFE,
         render=_bits,
         unverified=_LOADER,
+        direction=_not_strengthened,
     ),
     "symbol_binding_strengthened": ClaimRule(
         "symbol.binding",
@@ -215,6 +234,7 @@ CLAIM_RULES: dict[str, ClaimRule] = {
         decisions=_SAFE,
         render=_bits,
         unverified=_LOADER,
+        direction=_strengthened,
     ),
     "func_visibility_protected_changed": ClaimRule(
         "symbol.visibility",
@@ -268,10 +288,20 @@ CLAIM_RULES: dict[str, ClaimRule] = {
         "function.return_depth", "changed", "function", render=_bits, unverified=_CALL
     ),
     "func_variadic_added": ClaimRule(
-        "function.variadic", "changed", "function", render=_variadic, unverified=_CALL
+        "function.variadic",
+        "changed",
+        "function",
+        render=_variadic,
+        unverified=_CALL,
+        direction=_gained,
     ),
     "func_variadic_removed": ClaimRule(
-        "function.variadic", "changed", "function", render=_variadic, unverified=_CALL
+        "function.variadic",
+        "changed",
+        "function",
+        render=_variadic,
+        unverified=_CALL,
+        direction=_lost,
     ),
     "struct_return_convention_changed": ClaimRule(
         "function.return_abi", "changed", "function", unverified=_CALL

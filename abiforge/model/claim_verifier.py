@@ -41,6 +41,18 @@ ASSUMPTIONS = (
 )
 
 
+#: A kind without a rule whose subject still is ``Enum::member``.
+_LAST_MEMBER = frozenset({"enum_last_member_value_changed"})
+#: The fact that shows a source read the entity, even one without members.
+_WITNESS = {
+    "field.offset": "record.size",
+    "field.type": "record.size",
+    "field.size": "record.size",
+    "base.offset": "record.size",
+    "enum.value": "enum.size",
+}
+
+
 class _Facts:
     """One side: every source merged, disagreements kept apart."""
 
@@ -52,6 +64,8 @@ class _Facts:
         self.profiles: set[Profile] = set()
         self.slots: dict[tuple[str, str], set[str]] = defaultdict(set)
         self.entities: dict[str, set[str]] = defaultdict(set)
+        #: (entity, aspect) whose members one source listed in full.
+        self.listed: set[tuple[str, str]] = set()
         names: set[str] = set()
         for item in evidence:
             if item.side != side:
@@ -67,6 +81,11 @@ class _Facts:
                 self.sources[key].append(item.source)
                 self.slots[key.entity, key.aspect].add(key.slot)
                 self.entities[key.aspect].add(key.entity)
+                self.listed |= {
+                    (key.entity, aspect)
+                    for aspect in item.closed
+                    if key.aspect in (aspect, _WITNESS.get(aspect))
+                }
 
     def absent(self, key: Key) -> bool:
         """Known to be missing, as opposed to not looked for."""
@@ -74,10 +93,8 @@ class _Facts:
             return False
         if f"*{key.aspect}" in self.closed:
             return True
-        # A member list is closed per record, so the record must be present.
-        return key.aspect in self.closed and bool(
-            self.slots.get((key.entity, key.aspect))
-        )
+        # A member list is closed per record, by a source that has the record.
+        return (key.entity, key.aspect) in self.listed
 
 
 def _resolve(name: str, aspect: str, *sides: _Facts) -> tuple[str | None, str]:
@@ -142,10 +159,12 @@ class _Verifier:
 
         def answer(status: Status, reason: str, key: Key | None = None) -> Check:
             sources: set[str] = set()
+            after = key
             if key is not None:
+                after = self._new_side(key)[0]
                 sources = {
                     *self.old.sources.get(key, ()),
-                    *self.new.sources.get(key, ()),
+                    *self.new.sources.get(after, ()),
                 }
             return Check(
                 claim,
@@ -154,7 +173,7 @@ class _Verifier:
                 entity=key.entity if key else "",
                 rule=f"{rule.aspect}/{rule.relation}",
                 old=self.old.values.get(key) if key else None,
-                new=self.new.values.get(key) if key else None,
+                new=self.new.values.get(after) if after else None,
                 evidence=tuple(sorted(sources)),
                 assumptions=self.assumptions,
                 unverified=rule.unverified,
@@ -207,10 +226,10 @@ class _Verifier:
             return "conflicting_evidence", "sources disagree on this fact"
         old, new = self.old.values.get(key), self.new.values.get(key)
         if rule.relation == "changed":
-            if rule.aspect.startswith("function.") and new is None:
-                new, problem = self._replacement(key)
-                if problem:
-                    return problem
+            after, problem = self._new_side(key)
+            if problem:
+                return "insufficient_evidence", problem
+            new = self.new.values.get(after)
             if old is None or new is None:
                 gone = self.old.absent(key) or self.new.absent(key)
                 if gone:
@@ -220,6 +239,8 @@ class _Verifier:
                 return "insufficient_evidence", "slots share a name"
             if old == new:
                 return "contradicted", "measured equal on both sides"
+            if rule.direction is not None and not rule.direction(old, new):
+                return "contradicted", "the change goes the other way"
         else:
             there, away, value = (
                 (self.old, self.new, old)
@@ -241,10 +262,8 @@ class _Verifier:
                     return "contradicted", "reported value differs from measurement"
                 if value is None and said is not None:
                     return "contradicted", "reported a value for an absent side"
-        if claim.decision is None:
-            return "insufficient_evidence", "report states no decision"
-        if claim.decision not in rule.decisions:
-            return "contradicted", f"decision {claim.decision} not implied by the fact"
+        if undecided := self._decision(claim, rule):
+            return undecided
         if (
             claim.kind == "func_params_changed"
             and claim.decision == "API_BREAK"
@@ -255,26 +274,37 @@ class _Verifier:
             return "contradicted", "old call sites do not keep their slots"
         return "independently_checked", "measured on both sides"
 
-    def _replacement(self, key: Key) -> tuple[Value | None, tuple[Status, str] | None]:
-        """The new declaration behind a C++ export whose mangled name changed.
+    @staticmethod
+    def _decision(claim: Claim, rule: ClaimRule) -> tuple[Status, str] | None:
+        if claim.decision is None:
+            return "insufficient_evidence", "report states no decision"
+        if claim.decision not in rule.decisions:
+            return "contradicted", f"decision {claim.decision} not implied by the fact"
+        return None
 
-        A parameter edit renames the symbol. The qualified source name links
+    def _new_side(self, key: Key) -> tuple[Key, str]:
+        """Where the new side states *key*, or why that is not known.
+
+        A parameter edit renames a C++ export. The qualified source name links
         the two when exactly one new overload was not there before.
         """
         named = "function.name"
         name = self.old.values.get(Key(key.entity, named))
-        if name is None or not self.new.absent(Key(key.entity, named)):
-            return None, None
+        if (
+            not key.aspect.startswith("function.")
+            or key in self.new.values
+            or name is None
+            or not self.new.absent(Key(key.entity, named))
+        ):
+            return key, ""
         fresh = [
             k.entity
             for k, v in self.new.values.items()
             if k.aspect == named and v == name and k not in self.old.values
         ]
         if len(fresh) > 1:
-            return None, ("insufficient_evidence", "ambiguous replacement overload")
-        if not fresh:
-            return None, None
-        return self.new.values.get(Key(fresh[0], key.aspect, key.slot)), None
+            return key, "ambiguous replacement overload"
+        return Key(fresh[0], key.aspect, key.slot) if fresh else key, ""
 
     def _method_position(self, claim: Claim, answer) -> Check:  # type: ignore[no-untyped-def]
         """A vtable finding whose subject is one method: its slot moved somewhere."""
@@ -282,17 +312,26 @@ class _Verifier:
         old, new = self.old.values.get(named), self.new.values.get(named)
         if old is None or new is None:
             return answer("insufficient_evidence", "entity not measured")
-        for entity in sorted(self.old.entities["record.vtable"]):
+        seen = False
+        tables = self.old.entities["record.vtable"] | self.new.entities["record.vtable"]
+        for entity in sorted(tables):
             key = Key(entity, "record.vtable")
             before, after = self.old.values.get(key), self.new.values.get(key)
-            if (
-                isinstance(before, tuple)
-                and isinstance(after, tuple)
-                and old in before
-                and new in after
-                and before.index(old) != after.index(new)
-            ):
-                return answer("independently_checked", "slot moved in a vtable", key)
+            if not (isinstance(before, tuple) and isinstance(after, tuple)):
+                continue
+            if old not in before or new not in after:
+                continue
+            seen = True
+            if before.index(old) != after.index(new):
+                undecided = self._decision(claim, CLAIM_RULES[claim.kind])
+                return answer(
+                    *(undecided or ("independently_checked", "slot moved in a vtable")),
+                    key,
+                )
+        if not seen:
+            return answer(
+                "insufficient_evidence", "no vtable with this method on both sides"
+            )
         return answer("contradicted", "slot unchanged in every measured vtable")
 
     def omissions(
@@ -302,6 +341,8 @@ class _Verifier:
         for claim in claims:
             rule = CLAIM_RULES.get(claim.kind)
             name, slot = _split(claim, rule) if rule else (claim.entity, claim.slot)
+            if claim.kind in _LAST_MEMBER and not slot:
+                name, _, slot = name.rpartition("::")
             aspects = {o.aspect for o in OBLIGATIONS if claim.kind in o.kinds}
             for aspect in aspects:
                 entity, _ = _resolve(name, aspect, self.old, self.new)

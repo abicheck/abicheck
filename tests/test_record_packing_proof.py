@@ -50,16 +50,44 @@ def test_the_unmarked_side_needs_padding(
     assert [d.entity for d in declined] == ([] if kept else ["R"])
 
 
-def test_unknown_or_ambiguous_layouts_and_other_kinds_pass_through() -> None:
-    bare = _layout(2, (0, 2))
-    unsized = StructLayout("R", 2, fields=[FieldInfo("m", "t", 0, None)])
+_BARE = _layout(2, (0, 2))
+_GAP = _layout(4, (0, 1), (2, 2))
+
+
+def _bits(size: int, *members: tuple[int, int, int]) -> StructLayout:
+    """Members as (byte offset, bit offset, width) in a unit of four bytes."""
+    return StructLayout(
+        "R", size, fields=[FieldInfo("m", "t", o, 4, b, w) for o, b, w in members]
+    )
+
+
+@pytest.mark.parametrize(
+    ("layouts", "kept"),
+    [
+        ({}, False),  # no layout at all
+        ({"a::R": _BARE, "b::R": _BARE}, False),  # two records, one name
+        ({"a::R": _GAP, "b::R": _BARE}, False),
+        ({"a::R": _GAP, "b::R": _GAP}, True),  # whichever is meant shows it
+        ({"R": _layout(2, (0, 1), (1, 1))}, False),
+        # Nothing is known behind a member of unknown size or place.
+        ({"R": StructLayout("R", 8, fields=[FieldInfo("m", "t", 0, None)])}, False),
+        ({"R": StructLayout("R", 8, fields=[FieldInfo("m", "t", None, 1)])}, False),
+        ({"R": _bits(4, (0, 0, 3), (0, 3, 5))}, True),  # three bytes unused
+        ({"R": _bits(1, (0, 0, 3), (0, 3, 5))}, False),  # none unused
+    ],
+)
+def test_a_change_needs_the_padding_of_every_record_it_may_mean(
+    layouts: dict[str, StructLayout], kept: bool
+) -> None:
+    with declined_scope() as declined:
+        rows = proven_packing_rows([_REMOVED], {}, layouts)
+    assert rows == ([_REMOVED] if kept else [])
+    assert [d.entity for d in declined] == ([] if kept else ["R"])
+
+
+def test_other_rows_pass_through() -> None:
     other: PackingRow = ("toolchain_flag_drift", "R", "", "packed", None)
-    assert proven_packing_rows([_REMOVED], {}, {"R": unsized}) == [_REMOVED]
-    assert proven_packing_rows([_REMOVED], {}, {}) == [_REMOVED]
-    assert proven_packing_rows([_REMOVED], {}, {"a::R": bare, "b::R": bare}) == [
-        _REMOVED
-    ]
-    assert proven_packing_rows([other], {}, {"R": bare}) == [other]
+    assert proven_packing_rows([other], {}, {"R": _BARE}) == [other]
 
 
 @pytest.mark.integration

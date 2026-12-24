@@ -282,6 +282,9 @@ def main(argv: list[str] | None = None) -> int:
     (root / "receipt.json").write_text(
         json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
     )
+    (root / "claims.json").write_text(
+        json.dumps([o.to_dict() for o in outcomes], indent=1) + "\n", encoding="utf-8"
+    )
     for outcome in outcomes:
         if not outcome.ok:
             print(

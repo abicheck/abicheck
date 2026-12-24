@@ -589,3 +589,31 @@ def test_private_constructor_export_candidates(
     ctor.is_virtual = virtual
     result = unexported_private_placeholders([ctor], frozenset(exports))
     assert (ctor.mangled in result) is expected
+
+
+@pytest.mark.parametrize(
+    ("declared", "exported", "lost", "covered"),
+    [
+        (["int"], ["i"], "i", True),
+        (["int"], ["i", "v"], "v", False),  # another arity
+        (["int"], ["i", "l"], "l", False),  # the same arity, spelled apart
+        (["size_t"], ["m"], "m", True),  # a typedef for the only overload
+        (["size_t"], ["m", "l"], "m", False),  # one name for two overloads
+        (["size_t", "ssize_t"], ["m", "l"], "l", True),
+        (["const api::W &"], ["i"], "i", False),  # the copy constructor
+        (["const api::W &"], ["RKS0_"], "RKS0_", True),
+        (["int", "size_t"], ["i", "m"], "m", True),
+    ],
+)
+def test_only_the_lost_overload_s_own_declaration_covers_it(
+    declared: list[str], exported: list[str], lost: str, covered: bool
+) -> None:
+    decls = [_ctor("api::W", params=p, inline=True) for p in declared]
+    names = [f"_ZN3api1WC1E{code}" for code in exported]
+    coverage = special_member_export_coverage(
+        f"_ZN3api1WC1E{lost}",
+        _snapshot(exports=names, declarations=decls),
+        _snapshot(exports=[], declarations=decls),
+    )
+    assert coverage.covered is covered
+    assert (coverage.reason == "overload_not_declared") is not covered

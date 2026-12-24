@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from abiforge.model.claims import Evidence, Key, Profile, Side, Value
+from abiforge.model.sysv_return import Kind, Scalar, returned_in
 
 _DIE = re.compile(r"\s*<([0-9a-f]+)><([0-9a-f]+)>: Abbrev Number: \d+ \((DW_TAG_\w+)\)")
 _NULL = re.compile(r"\s*<([0-9a-f]+)><([0-9a-f]+)>: Abbrev Number: 0")
@@ -322,13 +323,84 @@ class DwarfReader:
             rows[Key(symbol, "function.param_depth", str(i))] = level
         target = self._peel(self._target(returned))
         if target is not None and target.tag in _RECORDS:
-            size = target.number("DW_AT_byte_size")
-            if size is not None:
-                # SysV: more than two eightbytes always travel in memory.
-                rows[Key(symbol, "function.return_abi")] = (
-                    "memory" if size > 16 else f"registers:{size * 8}"
-                )
+            if (way := self._returned_in(target)) is not None:
+                rows[Key(symbol, "function.return_abi")] = way
         self._put(symbol, rows)
+
+    def _returned_in(self, record: _Die) -> str | None:
+        """How the record travels, or None when DWARF does not settle it."""
+        size = record.number("DW_AT_byte_size")
+        if size is None:
+            return None
+        if size > 16:
+            return "memory"
+        # Clang states whether a class is trivial for calls. GCC does not.
+        stated = record.number("DW_AT_calling_convention")
+        if stated == 4:
+            return "memory"
+        scalars: list[Scalar] = []
+        if not self._flatten(record, 0, scalars, trivial=stated == 5):
+            return None
+        return returned_in(size * 8, scalars)
+
+    def _flatten(
+        self, die: _Die, at: int, out: list[Scalar], trivial: bool, depth: int = 0
+    ) -> bool:
+        """Add the scalars of *die* at bit *at*. False: something is not modelled."""
+        size = (die.number("DW_AT_byte_size") or 0) * 8
+        if depth > 8 or len(out) > 64:
+            return False
+        if die.tag in _POINTERS or die.tag == "DW_TAG_enumeration_type":
+            out.append(Scalar(at, size or 64, size or 64, "INTEGER"))
+            return True
+        if die.tag == "DW_TAG_base_type":
+            real = "(float)" in die.attrs.get("DW_AT_encoding", "")
+            if size not in (8, 16, 32, 64) and not (real and size == 128):
+                return False
+            kind: Kind = "INTEGER" if not real else "SSE" if size <= 64 else "X87"
+            if die.name in ("__float128", "_Float128"):
+                return False
+            out.append(Scalar(at, size, size, kind))
+            return True
+        if die.tag == "DW_TAG_array_type":
+            element = self._peel(self._target(die))
+            ranges = [c for c in die.children if c.tag == "DW_TAG_subrange_type"]
+            if element is None or len(ranges) != 1:
+                return False
+            upper, count = (
+                ranges[0].number(a) for a in ("DW_AT_upper_bound", "DW_AT_count")
+            )
+            count = count if count is not None else None if upper is None else upper + 1
+            step = (element.number("DW_AT_byte_size") or 8) * 8
+            return (
+                count is not None
+                and 0 < count <= 16
+                and all(
+                    self._flatten(element, at + i * step, out, trivial, depth + 1)
+                    for i in range(count)
+                )
+            )
+        if die.tag not in _RECORDS:
+            return False
+        for child in die.children:
+            if child.tag in ("DW_TAG_subprogram", "DW_TAG_inheritance"):
+                # A copy constructor, destructor or base may forbid registers.
+                if not trivial or child.tag == "DW_TAG_inheritance":
+                    return False
+            if child.tag != "DW_TAG_member" or "DW_AT_external" in child.attrs:
+                continue
+            held = self._peel(self._target(child))
+            bit = child.number("DW_AT_data_bit_offset")
+            byte = child.number("DW_AT_data_member_location")
+            start = bit if bit is not None else (byte or 0) * 8
+            width = child.number("DW_AT_bit_size")
+            if width is not None:
+                out.append(Scalar(at + start, width, 0, "INTEGER"))
+            elif held is None or not self._flatten(
+                held, at + start, out, trivial, depth + 1
+            ):
+                return False
+        return True
 
     def _is_inline(self, die: _Die) -> bool:
         """Declared inline or implicit, so each user emits its own copy."""
@@ -379,6 +451,8 @@ def dwarf_evidence(
     ).stdout
     reader = DwarfReader(text)
     facts = reader.read()
+    if "X86-64" not in profile.machine or profile.pointer_bits != 64:
+        facts = {k: v for k, v in facts.items() if k.aspect != "function.return_abi"}
     if not facts:
         return Evidence(side, "dwarf", profile, {}), ["no debug information"]
     groups = defaultdict(set)

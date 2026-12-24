@@ -15,9 +15,14 @@ python -m abiforge.run.bounded_domains /tmp/bounded          # small domains in 
 
 Use a new output directory each time. The commands need Linux, binutils,
 CastXML and GCC or Clang. `bounded_domains` also needs x86-64. Exit 0 means
-every comparison held. Each run writes `receipt.json`.
+every comparison held. A campaign writes
+`receipt.json`, and `claim_campaign` also writes `claims.json` with every
+answer. `--check` writes only `claims.json`.
 
 ## What a result says
+
+`--check` writes one sidecar (`schema` 1). A campaign writes a list with pair,
+toolchain, lane, verdict and that sidecar under `verification`.
 
 `claim_campaign` answers each finding, using words that map onto the existing
 [record assurance](ASSURANCE.md) terms.
@@ -30,7 +35,7 @@ every comparison held. Each run writes `receipt.json`.
 | `insufficient_evidence` | `unknown` | A fact is missing, a name is ambiguous or an inventory is not complete. |
 | `unsupported` | `unknown` | No independent rule covers this kind. |
 
-The sidecar (`claims.json`, `schema` 1) holds per claim the id, kind, entity,
+The sidecar holds per claim the id, kind, entity,
 reported and measured values, rule, sources, assumptions and what stays
 unverified. Two more lists complete it:
 
@@ -50,7 +55,7 @@ other side. A run that measured nothing does not agree.
 | Inferred | Anything a rule derives, such as a replaced overload matched by name |
 | Independently confirmed | `independently_checked` claims and `preserved` facts |
 | Formally established | Only the statements proved in `lean/`, about their stated models |
-| External assumption | The `assumptions` list: headers match the binaries, names identify entities, one target ABI, the measuring tools are right |
+| External assumption | The `assumptions` list: headers match the binaries, names identify entities, one target ABI, the measuring tools are right. How a small record is returned follows the x86-64 rules in `abiforge/model/sysv_return.py`, unknown where they do not settle it |
 | Unsupported, missing, conflicting | `unsupported`, `insufficient_evidence`, `conflicting_evidence` and `gaps` |
 
 ### When less is visible
@@ -71,7 +76,9 @@ serialization, detection, policy, gate, JSON, SARIF and the command itself.
 [PHASE_VALIDATION.md](PHASE_VALIDATION.md) checks two supplied fact kinds on
 your own dumps. This campaign measures its facts and covers every rule above.
 The command phase runs `abicheck compare` as a process for one pair per family
-and one control. SARIF has no member or position field and is held to the rest.
+and one control. SARIF has no member or position field and is held to the rest. A compiler or
+binutils measurement that is missing on either side fails the first phase, and
+the verdict is checked apart from the exit code, since three verdicts exit 0.
 
 ## Small domains in full
 
