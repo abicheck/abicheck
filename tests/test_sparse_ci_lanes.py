@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -217,3 +218,26 @@ def test_every_pull_request_lane_of_thinned_tests_is_sparse() -> None:
         lanes
     )
     assert all(lanes.values()), lanes
+
+
+def test_no_matrix_include_brings_back_a_cell_the_pull_request_leaves_out() -> None:
+    """GitHub adds an ``include`` entry that matches no combination as a new one."""
+    import _yaml_fast
+    from _workflow_files import workflow_paths
+
+    seen = 0
+    for path in workflow_paths():
+        for name, job in _yaml_fast.safe_load(read_repo_text(path))["jobs"].items():
+            matrix = (job.get("strategy") or {}).get("matrix")
+            if not isinstance(matrix, dict):
+                continue
+            for axis, values in matrix.items():
+                if axis == "include" or "ci:full" not in str(values):
+                    continue
+                seen += 1
+                reduced = re.search(r"\|\| '(\[.*?\])'", values)
+                assert reduced, f"{path.name}: {name}"
+                kept = json.loads(reduced[1])
+                for entry in matrix.get("include", ()):
+                    assert entry.get(axis, kept[0]) in kept, f"{path.name}: {name}"
+    assert seen >= 4
