@@ -202,14 +202,14 @@ def run_cli(
         for header in items
     ]
     done = subprocess.run(
-        [
-            *warm_cli.command("compare"),
-            str(old[0]),
-            str(new[0]),
+        warm_cli.command(
+            "compare",
+            old[0],
+            new[0],
             *headers,
             f"--output=json={out}/report.json",
             f"--output=sarif={out}/report.sarif",
-        ],
+        ),
         capture_output=True,
         text=True,
         timeout=300,

@@ -618,6 +618,13 @@ def _binary_abi_target(
         return None
 
 
+def _has_no_layout(record: RecordType) -> bool:
+    """A record the headers only declare has no size in this unit, so its
+    missing layout is the complete answer and not a failed probe. ``sizeof``
+    can still instantiate a declared template specialization."""
+    return record.is_opaque and "<" not in (record.qualified_name or record.name)
+
+
 def attach_clang_layout(
     snap: AbiSnapshot,
     headers: list[Path],
@@ -678,6 +685,7 @@ def attach_clang_layout(
             # tail-padding check needs, so those records are probed too.
             if (t.size_bits is None or t.data_size_bits is None)
             and not t.is_template_pattern
+            and not _has_no_layout(t)
             and probeable_record_name(t.qualified_name or t.name)
         }
     )

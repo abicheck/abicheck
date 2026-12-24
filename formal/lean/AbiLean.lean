@@ -21,6 +21,8 @@ import AbiLean.ConfigurationBasis
 import AbiLean.DetectorTransfer
 import AbiLean.BoundedDomains
 import AbiLean.HiddenContracts
+import AbiLean.ProtocolTables
+import AbiLean.ProtocolClasses
 import AbiLean.RecursiveLayout
 import AbiLean.ClientTypeMatrix
 import AbiLean.ConditionalBranches

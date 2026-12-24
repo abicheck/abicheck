@@ -51,23 +51,19 @@ def expected_pair(
     verdict = "NO_CHANGE"
     findings = []
     if old_type != new_type:
-        kind = "var_type_changed"
-        verdict = "BREAKING"
+        verdict = "COMPATIBLE_WITH_RISK"
         spellings = ("const long", "const unsigned long")
         if backend == "castxml":
-            kind = "abi_equivalent_type_changed"
-            verdict = "COMPATIBLE_WITH_RISK"
             spellings = ("const long int", "const long unsigned int")
         findings.append(
             (
-                kind,
+                "abi_equivalent_type_changed",
                 MANGLED,
                 spellings[TYPES.index(old_type)],
                 spellings[TYPES.index(new_type)],
             )
         )
     if old_value != new_value:
-        if verdict != "BREAKING":
-            verdict = "API_BREAK"
+        verdict = "API_BREAK"
         findings.append(("constant_changed", SUBJECT, str(old_value), str(new_value)))
     return verdict, findings

@@ -15,6 +15,14 @@ import re
 from pathlib import Path
 from xml.etree.ElementTree import Element
 
+from ...model.public_macro_values import (
+    ENVIRONMENT_KEY,
+    GUARD_VALUE,
+    HEADER_KEY,
+    PRODUCER_KEY,
+    SELF_VALUE,
+    UNMODELLED_VALUE,
+)
 from ...model.vocabulary import ScopeOrigin
 from ..declaration_provenance import classify_origin
 
@@ -25,21 +33,65 @@ _NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 _GUARD = re.compile(
     r"(?m)^[ \t]*#\s*(?:ifndef\s+|if\s*!\s*defined\s*\(?\s*)([A-Za-z_]\w*)"
 )
+_COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|/\*.*?\*/|//[^\n]*', re.DOTALL)
+_OPENING = re.compile(
+    r"#\s*(?:ifndef\s+(\w+)|if\s*!\s*defined\s*(?:\(\s*(\w+)\s*\)|(\w+)))"
+)
 _INTEGER = re.compile(r"0[xX][a-fA-F0-9]+|0[0-7]*|[1-9][0-9]*")
 
 
 def _value(tail: str) -> str:
     if not tail or not tail[0].isspace():
-        return "?"
+        return UNMODELLED_VALUE
     value = tail.strip()
     if len(value) > 128:
-        return "?"
+        return UNMODELLED_VALUE
     while value.startswith("(") and value.endswith(")"):
         value = value[1:-1].strip()
     if not _INTEGER.fullmatch(value) or len(value) > 16:
-        return "?"
+        return UNMODELLED_VALUE
     number = int(value, 8 if value.startswith("0") and value.isdigit() else 0)
-    return str(number) if number <= 32767 else "?"
+    return str(number) if number <= 32767 else UNMODELLED_VALUE
+
+
+def _include_guard(source: str) -> str | None:
+    """The name whose ``#ifndef`` spans the whole header, not only a default."""
+    text = _COMMENT.sub(
+        lambda m: m[0] if m[0][0] == '"' else " ", source.replace("\\\n", "")
+    )
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    while lines and re.fullmatch(r"#\s*pragma\s+once", lines[0]):
+        del lines[0]
+    opening = _OPENING.fullmatch(lines[0]) if lines else None
+    if opening is None:
+        return None
+    depth = 0
+    for at, line in enumerate(lines):
+        directive = re.match(r"#\s*(if|endif|el)", line)
+        if directive is None:
+            continue
+        if directive[1] == "el":
+            if depth == 1:
+                return None
+            continue
+        depth += 1 if directive[1] == "if" else -1
+        if depth == 0:
+            # Between the test and its end: the definition and a body.
+            spans = at == len(lines) - 1 and at > 2
+            return next(filter(None, opening.groups())) if spans else None
+    return None
+
+
+def _entry(name: str, tail: str, guards: set[str], include_guard: str | None) -> str:
+    if tail.split() == [name]:
+        return SELF_VALUE
+    # ``#ifndef OPT_A`` before a default value of ``OPT_A`` is no header guard.
+    # A header guard is empty, or it is 1 and its test spans the header.
+    if name in guards and (
+        not tail.strip() or (name == include_guard and tail.strip() == "1")
+    ):
+        return GUARD_VALUE
+    return UNMODELLED_VALUE if name in guards else _value(tail)
 
 
 def observe(text: str, header: Path) -> str | None:
@@ -56,6 +108,7 @@ def observe(text: str, header: Path) -> str | None:
     ):
         return None
     guards = set(_GUARD.findall(source))
+    include_guard = _include_guard(source)
     path = os.path.normpath(header)
     current = ""
     parent = ""
@@ -87,10 +140,10 @@ def observe(text: str, header: Path) -> str | None:
         elif op == "undef":
             table.pop(name, None)
         elif _NAME.fullmatch(name):
-            table[name] = "?" if name in guards else _value(tail)
+            table[name] = _entry(name, tail, guards, include_guard)
     if not parent or not returned:
         return None
-    table["@environment"] = external.hexdigest()
+    table[ENVIRONMENT_KEY] = external.hexdigest()
     table["@path"] = path
     return json.dumps(table, sort_keys=True)
 
@@ -126,6 +179,6 @@ def public_macro_constants(parser: object, producer: str) -> dict[str, str] | No
         != ScopeOrigin.PUBLIC_HEADER
     ):
         return None
-    table["@header"] = Path(path).name
-    table["@producer"] = producer
+    table[HEADER_KEY] = Path(path).name
+    table[PRODUCER_KEY] = producer
     return table
