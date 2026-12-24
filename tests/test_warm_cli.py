@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import ast
 import os
 import signal
 import subprocess
@@ -75,7 +74,7 @@ def test_a_start_up_variable_gets_a_plain_interpreter(warm_env, tmp_path) -> Non
     "name", ["PYTHONHASHSEED", "LD_PRELOAD", "COVERAGE_PROCESS_START"]
 )
 def test_start_up_variables_are_compared(name: str) -> None:
-    assert warm_cli._start_up({name: "1", "HOME": "/x"}) == {name: "1"}
+    assert warm_cli._start_up({name: "1", "PATH": "/x"}) == {name: "1"}
 
 
 def test_a_dead_server_falls_back_to_a_plain_process(warm_env, tmp_path) -> None:
@@ -125,110 +124,81 @@ def test_command_is_plain_without_a_server(monkeypatch) -> None:
     assert warm_cli.command("x", Path("y")) == [*CLIENT, "x", "y"]
 
 
-def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:
-    """The nodes evaluated when the module is imported: no function bodies."""
-    for child in ast.iter_child_nodes(node):
-        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            defaults = [*child.args.defaults, *child.args.kw_defaults]
-            roots = [*child.decorator_list, *(d for d in defaults if d is not None)]
-        elif isinstance(child, ast.Lambda):
-            roots = []
-        else:
-            roots = [child]
-        for root in roots:
-            yield root
-            yield from _import_time_nodes(root)
+#: Prints each variable a package reads while the server preloads, whichever
+#: helper or library makes the read. The standard library's own are the
+#: interpreter's business.
+_RECORD_PRELOAD_READS = """
+import os, sys
+from abiforge.checkers import warm_cli
 
+read, names = type(os.environ).__getitem__, set()
 
-def _reads_environment(node: ast.AST) -> bool:
-    if isinstance(node, ast.Call):
-        func = ast.unparse(node.func)
-        # ``encodekey`` turns a name into bytes; it looks nothing up.
-        return ("environ" in func or "getenv" in func) and "encodekey" not in func
-    return isinstance(node, ast.Subscript) and "environ" in ast.unparse(node.value)
-
-
-@pytest.mark.parametrize(
-    ("source", "expected"),
-    [
-        ("X = os.environ.get('A')", True),
-        ("X = os.environ['A']", True),
-        ("class C:\n    x = os.getenv('A')", True),
-        ("def f(x=os.getenv('A')): pass", True),
-        ("def f():\n    return os.getenv('A')", False),
-        ("f = lambda: os.environ['A']", False),
-    ],
-)
-def test_the_import_time_scan_sees_each_form(source: str, expected: bool) -> None:
-    nodes = _import_time_nodes(ast.parse(source))
-    assert any(map(_reads_environment, nodes)) is expected
-
-
-@pytest.mark.repo_scan
-def test_no_module_reads_the_environment_at_import() -> None:
-    """The server imports once, so such a read would keep the server's value."""
-    readers = [
-        path.relative_to(REPO_ROOT).as_posix()
-        for path in (REPO_ROOT / "abicheck").rglob("*.py")
-        if any(
-            map(_reads_environment, _import_time_nodes(ast.parse(path.read_bytes())))
-        )
-    ]
-    assert readers == []
-
-
-#: Prints each abicheck module whose import looks up a variable, however many
-#: calls away the lookup is. Reads made while importing another package are its own.
-_TRACE_IMPORTS = """
-import importlib, os, pkgutil, sys
-import abicheck
-
-root = os.path.dirname(abicheck.__file__) + os.sep
-environ = type(os.environ)
-plain = environ.__getitem__
-reads = set()
-
-def traced(self, key):
+def record(self, name):
     frame = sys._getframe(1)
-    while frame and frame.f_code.co_name != "<module>":
+    while frame:
+        module = frame.f_globals.get("__name__", "").partition(".")[0]
+        if module == "importlib":
+            break
+        if module not in sys.stdlib_module_names and module != "abiforge":
+            names.add(name)
         frame = frame.f_back
-    if frame and frame.f_code.co_filename.startswith(root):
-        reads.add((frame.f_globals["__name__"], key))
-    return plain(self, key)
+    return read(self, name)
 
-environ.__getitem__ = traced
-for module in pkgutil.walk_packages(abicheck.__path__, "abicheck."):
-    if not module.name.endswith("__main__"):
-        try:
-            importlib.import_module(module.name)
-        except ImportError:
-            pass
-for name, key in sorted(reads):
-    print(name, key)
+type(os.environ).__getitem__ = record
+if EXTRA:
+    exec(compile("def f(): return os.environ.get('XDG_CACHE_HOME')\\nf()", "x", "exec"),
+         {"__name__": "somepackage", "os": os})
+warm_cli._preload()
+print(*sorted(names))
 """
 
-#: Click translates its default help strings when a command is declared.
-_LOCALE = {"LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES"}
+
+def _preload_reads(tmp_path: Path, *, extra: bool = False) -> set[str]:
+    code = _RECORD_PRELOAD_READS.replace("EXTRA", str(extra))
+    status, out, err = _run([sys.executable, "-c", code], abicheck_env(), tmp_path)
+    assert status == 0, err
+    return set(out.decode().split())
 
 
-def test_no_import_reads_the_environment_through_a_call() -> None:
-    """``X = f()`` reads it as much as ``X = os.environ[...]`` does.
+def test_the_preload_reads_only_variables_that_are_compared(tmp_path) -> None:
+    """The server keeps such a value, so a command with another one is plain."""
+    names = _preload_reads(tmp_path)
+    assert {"HOME", "LANG"} <= names, "the recorder sees nothing"
+    assert set(warm_cli._start_up(dict.fromkeys(names, ""))) == names
 
-    The snapshot cache directory was bound that way, so every command of one
-    server shared a cache whatever ``XDG_CACHE_HOME`` it was given.
-    """
-    traced = subprocess.run(
-        [sys.executable, "-c", _TRACE_IMPORTS],
-        env={**os.environ, "PYTHONPATH": str(REPO_ROOT)},
-        capture_output=True,
-        text=True,
-        check=True,
+
+def test_the_recorder_sees_a_read_inside_a_helper(tmp_path) -> None:
+    assert "XDG_CACHE_HOME" in _preload_reads(tmp_path, extra=True)
+
+
+def test_each_command_uses_its_own_cache_directory(warm_env, tmp_path) -> None:
+    """The server's cache directory is not the one its commands use."""
+    source = tmp_path / "a.c"
+    source.write_text("int f(void) { return 0; }\n")
+    library = tmp_path / "liba.so"
+    try:
+        subprocess.run(["gcc", "-shared", "-fPIC", "-o", library, source], check=True)
+    except FileNotFoundError:
+        pytest.skip("needs gcc")
+    for name in ("one", "two"):
+        env = {**warm_env, "XDG_CACHE_HOME": str(tmp_path / name)}
+        for hit in (False, True):
+            status, out, err = _run([*CLIENT, "dump", str(library)], env, tmp_path)
+            assert status == 0, err
+            assert (b"cache hit" in out + err) is hit
+        assert (tmp_path / name / "abi_check" / "snapshots").is_dir()
+
+
+def test_the_suite_loads_without_abiforge() -> None:
+    """The wheel smoke lane has no repository root on ``sys.path``."""
+    code = (
+        "import sys, pytest; sys.modules['abiforge'] = None; "
+        "sys.exit(pytest.main(['--collect-only', '-q', '--import-mode=importlib', "
+        "'-o', 'pythonpath=', 'tests/test_cli_root_surface.py']))"
     )
-    reads = {tuple(line.split()) for line in traced.stdout.splitlines()}
-    assert {(module, key) for module, key in reads if key not in _LOCALE} == {
-        # The home directory to redact: the user's, not one command's.
-        ("abicheck.buildsource.redaction", "HOME")
-    }
+    env = {k: v for k, v in abicheck_env().items() if k != warm_cli.ENV}
+    status, out, err = _run([sys.executable, "-P", "-c", code], env, REPO_ROOT)
+    assert status == 0, out.decode() + err.decode()
 
 
 def test_only_sparse_linux_integration_runs_ask_for_the_server() -> None:

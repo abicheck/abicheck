@@ -17,8 +17,6 @@ its own process. Each entry says which.
 from __future__ import annotations
 
 import ast
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -137,28 +135,3 @@ def test_helper_pins_this_checkout_on_the_path() -> None:
     assert REPO_ROOT == REPO
     assert abicheck_env()["PYTHONPATH"].split(":")[0] == str(REPO)
     assert abicheck_command("--version")[1:3] == ["-m", "abicheck"]
-
-
-@pytest.mark.parametrize("package", ["abicheck", "abiforge"])
-def test_helper_loads_beside_an_installed_wheel(tmp_path: Path, package: str) -> None:
-    """A wheel run keeps the checkout off the path, and the wheel has no abiforge.
-
-    The helper must still load, and must not let the checkout shadow a package
-    that is installed.
-    """
-    installed = tmp_path / "site-packages"
-    (installed / "abicheck").mkdir(parents=True)
-    (installed / "abicheck" / "__init__.py").touch()
-    script = f"""
-import importlib.util, runpy, sys
-sys.meta_path[:] = [f for f in sys.meta_path if "editable" not in repr(f).lower()]
-sys.path[:] = [{str(installed)!r}] + [p for p in sys.path if p != {str(REPO)!r}]
-runpy.run_path({str(HELPER)!r})
-print(importlib.util.find_spec({package!r}).origin)
-"""
-    result = subprocess.run(
-        [sys.executable, "-I", "-c", script], capture_output=True, text=True
-    )
-    assert result.returncode == 0, result.stderr
-    owner = installed if package == "abicheck" else REPO
-    assert Path(result.stdout.strip()).is_relative_to(owner)

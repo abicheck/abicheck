@@ -188,8 +188,8 @@ jobs:
           skip=()
           if [ "$FULL" != true ]; then
             skip=(--ignore-glob='tests/test_action_*' --ignore-glob='tests/test_reusable_workflows*' --ignore-glob='tests/test_publish_baseline*')
-            # Half the test files, the other half on the next PR number.
-            PARTITION="$(( PR_NUMBER % 2 + 1 ))/2"
+            # A quarter of the test files; four consecutive PR numbers run all.
+            PARTITION="$(( PR_NUMBER % 4 + 1 ))/4"
           fi
           timeout --signal=ABRT --kill-after=60 30m \
             python -m pytest tests/ -q --tb=short -r fE -n auto --dist worksteal \

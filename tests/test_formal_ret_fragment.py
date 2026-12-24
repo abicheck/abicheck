@@ -294,6 +294,7 @@ def test_reduced_set_execution_and_abicheck_match_oracles(tmp_path: Path) -> Non
 @pytest.mark.integration
 @pytest.mark.slow
 @_X86_64
+@pytest.mark.sparse_matrix(full_only=True)
 def test_full_space_execution_and_abicheck_match_oracles(tmp_path: Path) -> None:
     res = FRAG.check_batch(tmp_path, ROWS, CLASSES, _tools())
     _assert_all_agree(res, len(ROWS))

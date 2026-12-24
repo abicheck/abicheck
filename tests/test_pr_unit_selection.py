@@ -85,12 +85,13 @@ def test_every_file_the_action_tests_import_is_a_trigger_or_core() -> None:
         assert ignored([f"tests/{name}.py"]) == (), name
 
 
-def test_only_a_pull_request_without_the_label_is_narrowed() -> None:
+@pytest.mark.parametrize("job", ["unit-tests", "slow-tests"])
+def test_only_a_pull_request_without_the_label_is_narrowed(job: str) -> None:
     import _yaml_fast
 
     steps = _yaml_fast.safe_load(
         read_repo_text(REPO_ROOT / ".github/workflows/ci.yml")
-    )["jobs"]["unit-tests"]["steps"]
+    )["jobs"][job]["steps"]
     (step,) = [
         s for s in steps if "tests/pr_unit_selection.py" in str(s.get("run", ""))
     ]
