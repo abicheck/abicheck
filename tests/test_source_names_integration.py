@@ -174,6 +174,12 @@ CASES = {
         "void c() { D d(7); }",
         "deleted_overload_added",
     ),
+    "out_of_line_copy_constructor": Case(
+        "struct D { D(const D&) {} };",
+        "struct D { D(const D&); }; inline D::D(const D&) {}",
+        "void c(const D& old) { D d(old); }",
+        None,
+    ),
     "deleted_temporary": Case(
         "struct S {};\nstruct D { int g(const S &); };",
         "struct S {};\nstruct D { int g(const S &); int g(S &&) = delete; };",
