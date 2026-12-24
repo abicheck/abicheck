@@ -241,6 +241,7 @@ A fully-specified directory/package release-comparison *resolution* request -- t
 | `on_incomplete_scope` | `str` | `'warn'` |
 | `fail_on_removed_library` | `bool` | `False` |
 | `deployment_clients` | `tuple[Path, ...]` | `()` |
+| `config_libraries` | `tuple[str, ...]` | `()` |
 
 ## `ResolvedComparePair`
 

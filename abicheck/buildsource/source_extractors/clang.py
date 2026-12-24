@@ -83,6 +83,7 @@ from .clang_command import (
     compile_unit_invocation,
 )
 from .clang_dump_errors import _missing_generated_header_hint, ast_or_raise
+from .clang_fingerprint_norm import authored_record
 from .clang_inline_asm import inline_asm_relation
 from .clang_literals import constexpr_literal_relations
 from .clang_macros import macros_from_preprocessor
@@ -178,13 +179,12 @@ from .launcher_env import effective_directory
 #: abicheck upgrade would otherwise silently keep serving the old label
 #: forever, since ``compute_tu_cache_key`` doesn't fold ``compiler_family``
 #: in on its own -- only the extractor version invalidates it).
-#: 0.21 records direct integer and character results beside the raw
-#: initializer. In comparisons with older L4 facts, the raw spelling
-#: remains available.
+#: 0.21 records direct integer and character results beside the raw initializer.
 #: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves local packs.
 #: 0.26 handles control scopes and implicit declarations. 0.27–0.29 handle lambda captures.
 #: 0.32 records the resolved record target of qualified type aliases.
-CLANG_EXTRACTOR_VERSION = "0.32"
+#: 0.33 hashes a record as written, without members clang adds per use.
+CLANG_EXTRACTOR_VERSION = "0.33"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -728,7 +728,7 @@ def _emit_type(
             id=_hash("type", name),
             kind=kind,
             qualified_name=name,
-            type_hash=_subtree_hash(node),
+            type_hash=_subtree_hash(authored_record(node)),
             names=_entity_names(name),
             ownership=_entity_ownership(visibility, origin),
             source_location=_location(file, _node_line(node), origin),

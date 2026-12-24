@@ -289,7 +289,7 @@ BUILD_ENTRIES: list[ChangeKindMeta] = [
         entity=_ENT.BUILD,
         contract_subject=_CS.DEPENDENCY_EDGE,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_BD_DWARF,),
+        observable_at=(_OBS_B_SCOPE,),
     ),
     _E(
         "bundle_unresolved_intra_dependency",

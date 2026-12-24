@@ -130,6 +130,26 @@ def _owner_surface(
 _NO_CONFIG_COMMANDS = ("deps compare ", "deps tree ")
 
 
+def _applied_by_a_command(key: str) -> bool:
+    """Whether ``compare`` or ``dump`` gets past "does not apply" for *key*."""
+    import click
+
+    from abicheck.frontends.cli.options.config_set import (
+        COMPARE_APPLIED_PATHS,
+        parse_set_assignments,
+    )
+    from abicheck.workflows.dump.project_config import DUMP_APPLIED_PATHS
+
+    for paths in (COMPARE_APPLIED_PATHS, DUMP_APPLIED_PATHS):
+        for probe in ("true", "1", "x", "[x]", "{}"):
+            try:
+                parse_set_assignments((f"{key}={probe}",), paths)
+            except click.UsageError:
+                continue
+            return True
+    return False
+
+
 def _expected_substrings(
     concept: dict[str, Any], own: str, member: str = ""
 ) -> list[str]:
@@ -153,10 +173,12 @@ def _expected_substrings(
         return wanted  # a broad concept has no cell; a core key refuses --set
     if no_config:
         return wanted
-    if own == "action":
-        wanted += [f"`{key}=VALUE`" for key in concept.get("config", [])]
-    else:
-        wanted += [f"`--set {key}=VALUE`" for key in concept.get("config", [])]
+    prefix = "" if own == "action" else "--set "
+    wanted += [
+        f"{prefix}{key}=VALUE`"
+        for key in concept.get("config", [])
+        if _applied_by_a_command(key)
+    ]
     return wanted
 
 
@@ -475,6 +497,48 @@ def test_no_generated_cell_offers_set_for_a_core_key(registry: dict[str, Any]) -
                 assert "--set" not in cell and "set:" not in cell, (
                     f"{kind} row {member} is core but its cell offers an override: {cell}"
                 )
+
+
+def test_every_set_spelling_a_reference_shows_is_accepted_by_its_command() -> None:
+    """The published spelling is run through the real ``--set`` parser.
+
+    A probe value of each YAML shape is tried because the page states no value;
+    a refusal naming the *key* (not applied, core, unknown) fails for all.
+    """
+    import click
+
+    from abicheck.frontends.cli.options.config_set import parse_set_assignments
+    from abicheck.workflows.dump.project_config import DUMP_APPLIED_PATHS
+
+    shown: set[tuple[str, str]] = set()
+    for rows in _rendered_docs().values():
+        for cell in rows.values():
+            shown |= {
+                (command.strip() or "compare", key)
+                for command, key in re.findall(r"`(dump )?--set ([\w.]+)=VALUE`", cell)
+            }
+            for spelled in re.findall(r"; set: (.*?)(?:; |$)", cell):
+                shown |= {
+                    ("compare", k) for k in re.findall(r"`([\w.]+)=VALUE`", spelled)
+                }
+    assert len(shown) > 20
+    probes = ["true", "1", "x", "[x]", "{}"]
+    for command, key in sorted(shown):
+        refusals = []
+        for probe in probes:
+            try:
+                if command == "dump":
+                    parse_set_assignments(
+                        (f"{key}={probe}",), DUMP_APPLIED_PATHS, command="dump"
+                    )
+                else:
+                    parse_set_assignments((f"{key}={probe}",))
+            except click.UsageError as exc:
+                refusals.append(str(exc))
+        assert not any("does not apply" in r or "own flag" in r for r in refusals), (
+            f"{command} --set {key}: {refusals}"
+        )
+        assert len(refusals) < len(probes), f"{command} --set {key}: {refusals}"
 
 
 def test_rows_of_commands_without_a_project_config_offer_no_config_spelling() -> None:

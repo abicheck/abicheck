@@ -211,7 +211,8 @@ three differences:
 
 Only archives whose members are all ELF objects for one target are read.
 Thin archives, Mach-O or COFF/`.lib` members, and LLVM-bitcode members are
-refused with a reason. Two-sided `compare` and `dump` still reject archives.
+refused with a reason. `dump` rejects archives. A two-sided `compare` accepts two regular ELF
+or two regular COFF archives and compares their link names.
 
 ## The Action: `mode: compare`, no baseline
 

@@ -31,7 +31,9 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
             "body fingerprint keyed on a lambda's source line or on the "
             "instantiations nested in a template, a gained export read as a "
             "remapping, and a GCC-only codegen flag replayed into a clang parse "
-            "that then failed outright."
+            "that then failed outright. Debug info resolving a surface is not a "
+            "public-header surface either: it took over from the .pyi contract "
+            "of an extension module and turned demoted internal churn BREAKING."
         ),
         fixed_by=(2258,),
         seed_tests=(
@@ -41,6 +43,8 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_l5_producer_coverage.py",
             "tests/test_codegen_only_flag_replay.py",
             "tests/test_changekind_decision_conformance.py",
+            "tests/test_python_surface_scope_debug_info.py",
+            "tests/test_python_stub_every_binary_format.py",
         ),
         axes={
             "edit": (
@@ -50,8 +54,48 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
                 "outlined inline",
                 "codegen flag",
             ),
-            "evidence": ("{B,H}", "{B,H,BD}", "{B,H,S}"),
+            "evidence": ("{B}", "{B,D}", "{B,H}", "{B,H,BD}", "{B,H,S}"),
             "frontend": ("castxml", "clang"),
+        },
+    ),
+    BugClass(
+        id="evidence.derived_finding_keyed_on_one_tiers_kinds",
+        invariant=(
+            "A finding derived from per-library changes is decided by the fact "
+            "behind them (which library exports the symbol on each side), not by "
+            "the change kinds one evidence tier happens to give that fact. Adding "
+            "headers or debug information renames the per-library change; the "
+            "derived finding stays."
+        ),
+        # #896 widened the same detector from `changes` to
+        # `out_of_surface_changes` and left the kind list that headers defeat.
+        fixed_by=(896,),
+        seed_tests=("tests/test_bundle_provider_move_evidence_matrix.py",),
+        public_surfaces=("cli",),
+        axes={
+            "evidence": ("binary", "dwarf", "headers", "headers+dwarf"),
+            "entity": ("C function", "C++ function", "variable"),
+            "disposition": ("active", "out-of-surface", "suppressed"),
+        },
+    ),
+    BugClass(
+        id="evidence.sufficiency_ignores_a_second_source",
+        invariant=(
+            "Whether a signature is established is asked of every source that "
+            "states it. A fact headers write to one field and DWARF to another is "
+            "known when either holds it; two sides are comparable exactly when "
+            "one source covers both, because each source is diffed only against "
+            "itself. No source on a side, or no common source, stays unverified."
+        ),
+        # #842 required header-only `contract_attributes`, so every DWARF-only
+        # library's imports read as having no real DWARF.
+        fixed_by=(842,),
+        seed_tests=("tests/test_bundle_signature_dwarf_conventions.py",),
+        public_surfaces=("cli",),
+        axes={
+            "old_sources": ("none", "headers", "dwarf", "both"),
+            "new_sources": ("none", "headers", "dwarf", "both"),
+            "carrier": ("snapshot", "projection"),
         },
     ),
     BugClass(
@@ -74,6 +118,9 @@ EVIDENCE_TIER_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
         fixed_by=(1141, 2273),
         seed_tests=(
+            # Release export providers: only compared pairs were expected, so a
+            # side with an unmatched library called its coverage complete.
+            "tests/test_release_surface_unpaired_members.py",
             "tests/test_source_input_completeness.py",
             "tests/test_pattern_preprocessor_scan_coverage.py",
             "tests/test_preprocessor_probe_families.py",

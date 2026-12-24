@@ -153,7 +153,7 @@ visible from the type alone.
 
 ### `build:`
 
-Drives inline build/source collection: an advisory build-system hint
+Drives inline build/source collection: the build system abicheck queries
 (`system:`, default `auto`), a build-query command (`query:`) to produce a
 compile DB, and/or an explicit `compile_db:` path or glob. `query` runs
 **only** when the config is passed explicitly with `--config` (trusted) —
@@ -161,14 +161,50 @@ never from an auto-discovered config; no separate opt-in flag exists. See
 [Producing source facts](../use/producing-source-facts.md) and
 [Build & source data](../learn/build-source-data.md).
 
+`system:` matters when the source tree holds more than one build system, or
+none that detection should pick. `auto` takes the first one whose files are at
+the source root: CMake, then Bazel, then Meson, then Make. `cmake`, `bazel`,
+`meson` or `make` runs that system's query and never another's. If its files
+are not there, or the name is one abicheck has no query for (`ninja`), no query
+runs, the L3 coverage row says why, and `--depth build` fails instead of
+reporting evidence from the wrong build. The key chooses abicheck's own query
+only: `--build-info`, `query:`, `compile_db:` and a `compile_commands.json`
+already in the tree are used first, whichever tool wrote them.
+
 ---
 
 ### `sources:`
 
 Public-header roots/globs (`public_headers:`, default `[]`) defining the
-public surface, paths/globs excluded from source collection (`exclude:`,
+public surface of source collection, paths/globs excluded from it (`exclude:`,
 default `[]`), and the L5 source-graph detail cap (`graph:`, `summary`
 (default, a cheap changed-scope CI graph) or `full`, a full replay scope).
+
+`public_headers` and `exclude` entries are paths or globs relative to the
+`--sources` tree, or absolute. `*` and `?` stay inside one path component, `**`
+spans any number of them, and an entry that matches a directory covers
+everything below it. So `tests/` is the top-level directory only, and
+`**/tests/**` is every directory of that name.
+
+- `public_headers:` says which headers are public when abicheck replays the
+  sources (L4). It adds to `-H`; without either, no declaration counts as public
+  and the source surface is empty. It does not start a header parse (L2) and does
+  not feed the header checks: use `-H` for that. When none of the entries
+  matches anything, the analysis is reported as incomplete.
+- `exclude:` drops matching source files from the collected build and source
+  evidence (L3-L5), and matching headers from `public_headers:`. Compiler flags
+  that only excluded files used are dropped with them. It does not remove a
+  header that `-H` or an included file brings in, and does not change how `-H`
+  headers are parsed.
+
+Excluding narrows the evidence, and the report says so: the L4 coverage row
+counts the excluded files, and the snapshot's extractor list names them, along
+with any entry that matched no source file. Binary and header findings are
+unaffected. If the new side was collected under an `exclude:` entry the old side
+did not have, a declaration may be missing only because nobody looked at it, so
+source-level removals are withheld for that pair and
+`source_fact_coverage_incomplete` is reported instead. Dump the baseline again
+after changing `exclude:`.
 
 ---
 
@@ -488,7 +524,9 @@ for the flag→key mapping.
   experiments. It is one of two `compile:` fields with a per-run CLI
   counterpart — the other is `include_dirs`, whose `-I/--include` roots are
   searched *before* the configured ones rather than merged by name.
-- `sysroot:` — was `--sysroot` on compare/dump.
+- `sysroot:` — was `--sysroot` on compare/dump. A sysroot that is a running
+  system's own root (`/`) or holds more than 250,000 files is used as given, but
+  the dump is not cached.
 - `nostdinc:` — boolean; was `--nostdinc`/`--no-nostdinc` on compare/dump.
 - `compiler:` — path to the compiler binary, **or** a cross-toolchain
   prefix (e.g. `aarch64-linux-gnu-`) when the value ends in `-`. Merges the
@@ -578,7 +616,7 @@ refused, naming `--follow-deps`.
 | Key | Flag | Type |
 |---|---|---|
 | `follow` | `--follow-deps` / `--no-follow-deps` | bool (default `false`) |
-| `search_paths` | `--search-path` | list of directories (default empty); each must exist, like the flag's operand |
+| `search_paths` | `--search-path` | list of directories (default empty); each must exist, like the flag's operand, on this machine or inside `compile.sysroot`, where the walk looks when one is set |
 | `ld_library_path` | `--ld-library-path` | string, a simulated `LD_LIBRARY_PATH` (default empty) |
 
 A relative `search_paths` entry written in the file resolves against the

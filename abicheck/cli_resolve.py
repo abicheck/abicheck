@@ -198,8 +198,9 @@ def _resolve_input(
     source of truth for format detection, linker-script following, and native
     dumping. It supplies a ``click.echo`` notifier so progress notes reach
     stderr unchanged, and maps the framework-free errors to ``click`` exceptions
-    so exit codes are preserved: ``ValidationError`` (unrecognised / unusable
-    input) → :class:`click.UsageError` (exit 64); ``SnapshotError`` (operational
+    so exit codes are preserved: ``ValidationError`` /
+    ``UnusableInputError`` (unrecognised / unusable input) →
+    :class:`click.UsageError` (exit 64); any other ``SnapshotError`` (operational
     failure loading or building the snapshot) → :class:`click.ClickException`
     (exit 1).
 
@@ -241,6 +242,7 @@ def _resolve_input(
     """
     from . import service
     from .errors import SnapshotError, ValidationError
+    from .frontends.cli.run_input_errors import snapshot_click_error
 
     try:
         return service.resolve_input(
@@ -265,10 +267,8 @@ def _resolve_input(
             notify=_click_notify,
             include_dependencies=include_dependencies,
         )
-    except ValidationError as exc:
-        raise click.UsageError(str(exc)) from exc
-    except SnapshotError as exc:
-        raise click.ClickException(str(exc)) from exc
+    except (ValidationError, SnapshotError) as exc:
+        raise snapshot_click_error(exc) from exc
 
 
 def _looks_like_application(path: Path) -> bool:

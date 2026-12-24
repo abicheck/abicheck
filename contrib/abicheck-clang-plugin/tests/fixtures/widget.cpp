@@ -25,3 +25,8 @@ int callOverloadInt() { return overload(1); }
 double callOverloadDouble() { return overload(1.0); }
 
 }  // namespace demo
+
+namespace lazy {
+Handle::~Handle() {}
+int useHandle(const Handle &h) { return h.get(1); }
+}  // namespace lazy

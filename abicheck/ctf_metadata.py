@@ -14,14 +14,12 @@
 
 """CTF (Compact C Type Format) parser for illumos/Solaris ABI analysis.
 
-Pure-Python implementation using only the ``struct`` module — no external
-dependencies beyond pyelftools (for ELF section access).
-
 CTF is a compact debug format used by illumos, SmartOS, OmniOS, and DTrace.
 It stores struct/union layouts, enum types, typedefs, and function signatures
 in a space-efficient binary format.
 
-Supports CTF v2 (legacy) and v3 (current).
+Supports CTF v2 (legacy) and v3 (current). The different format GCC and GNU ld
+write into the same section is read by :mod:`abicheck.extract.ctf_gnu`.
 
 Reference: illumos ``sys/ctf.h`` and ``libctf`` source.
 
@@ -42,6 +40,16 @@ import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .extract.ctf_gnu import (
+    GnuCtfTypes,
+    is_gnu_ctf,
+    parse_gnu_ctf,
+    parse_gnu_ctf_section,
+)
+from .extract.ctf_section import (
+    has_ctf_section as has_ctf_section,
+    read_ctf_section as _read_ctf_section,
+)
 from .model.dwarf_facts import DwarfMetadata, EnumInfo, FieldInfo, StructLayout
 from .type_metadata import FuncProto, read_null_terminated_string
 
@@ -137,6 +145,12 @@ class CtfMetadata:
     typedefs: dict[str, str] = field(default_factory=dict)
     has_ctf: bool = False
     type_count: int = 0
+    base_types: dict[str, int] = field(default_factory=dict)
+    struct_odr_conflicts: dict[str, list[StructLayout]] = field(default_factory=dict)
+    enum_odr_conflicts: dict[str, list[EnumInfo]] = field(default_factory=dict)
+    odr_conflicts_observed: bool = False
+    #: Why a present CTF section could not be read; "" when it was, or is absent.
+    failure: str = ""
 
     def to_dwarf_metadata(self) -> DwarfMetadata:
         """Convert to DwarfMetadata for checker compatibility."""
@@ -144,42 +158,11 @@ class CtfMetadata:
             structs=dict(self.structs),
             enums=dict(self.enums),
             has_dwarf=self.has_ctf,
+            base_types=dict(self.base_types),
+            struct_odr_conflicts=dict(self.struct_odr_conflicts),
+            enum_odr_conflicts=dict(self.enum_odr_conflicts),
+            odr_conflicts_observed=self.odr_conflicts_observed,
         )
-
-
-# ---------------------------------------------------------------------------
-# CTF section reader
-# ---------------------------------------------------------------------------
-
-
-def has_ctf_section(elf_path: Path) -> bool:
-    """Quick check: does the ELF file have a .ctf section?"""
-    try:
-        from elftools.elf.elffile import ELFFile
-
-        with open(elf_path, "rb") as f:
-            elf = ELFFile(f)  # type: ignore[no-untyped-call]
-            # CTF can be in .ctf or .SUNW_ctf sections
-            return (
-                elf.get_section_by_name(".ctf") is not None  # type: ignore[no-untyped-call]
-                or elf.get_section_by_name(".SUNW_ctf") is not None  # type: ignore[no-untyped-call]
-            )
-    except Exception:  # noqa: BLE001
-        return False
-
-
-def _read_ctf_section(elf_path: Path) -> bytes | None:
-    """Read raw .ctf section data from an ELF file."""
-    from elftools.elf.elffile import ELFFile
-
-    with open(elf_path, "rb") as f:
-        elf = ELFFile(f)  # type: ignore[no-untyped-call]
-        section = elf.get_section_by_name(".ctf")  # type: ignore[no-untyped-call]
-        if section is None:
-            section = elf.get_section_by_name(".SUNW_ctf")  # type: ignore[no-untyped-call]
-        if section is None:
-            return None
-        return bytes(section.data())
 
 
 # ---------------------------------------------------------------------------
@@ -719,50 +702,69 @@ def _extract_typedefs(
 # ---------------------------------------------------------------------------
 
 
+def _unreadable(reason: str) -> CtfMetadata:
+    log.warning("CTF section is present but could not be read: %s", reason)
+    return CtfMetadata(failure=reason)
+
+
+def _from_gnu(parsed: GnuCtfTypes) -> CtfMetadata:
+    if parsed.unnamed_external:
+        log.warning(
+            "%d CTF type(s) are named in an ELF string table that was not given",
+            parsed.unnamed_external,
+        )
+    return CtfMetadata(
+        structs=parsed.structs,
+        enums=parsed.enums,
+        typedefs=parsed.typedefs,
+        has_ctf=True,
+        type_count=parsed.type_count,
+        base_types=parsed.base_types,
+        struct_odr_conflicts=parsed.struct_conflicts,
+        enum_odr_conflicts=parsed.enum_conflicts,
+        odr_conflicts_observed=True,
+    )
+
+
 def parse_ctf_metadata(elf_path: Path) -> CtfMetadata:
-    """Parse CTF section from an ELF file and return CtfMetadata.
+    """Parse the CTF section of an ELF file. Never raises.
 
-    Returns ``CtfMetadata()`` on any error.  Never raises.
+    ``has_ctf`` is false when there is no such section, and when there is one
+    that could not be read; ``failure`` then says why.
     """
-    empty = CtfMetadata()
-
     try:
         raw = _read_ctf_section(elf_path)
+        if raw is None:
+            return CtfMetadata()
+        if is_gnu_ctf(raw):
+            return _from_gnu(parse_gnu_ctf_section(elf_path, raw, _MAX_DECOMPRESS))
     except Exception as exc:  # noqa: BLE001
-        log.warning(
-            "parse_ctf_metadata: failed to read .ctf from %s: %s", elf_path, exc
-        )
-        return empty
-
-    if raw is None:
-        log.debug("parse_ctf_metadata: no .ctf section in %s", elf_path)
-        return empty
-
+        return _unreadable(f"{elf_path}: {exc}")
     return parse_ctf_from_bytes(raw)
 
 
 def parse_ctf_from_bytes(data: bytes) -> CtfMetadata:
-    """Parse CTF from raw bytes (useful for testing without ELF wrapper).
+    """Parse CTF from raw bytes, with no ELF file around them. Never raises.
 
-    Returns ``CtfMetadata()`` on any error.  Never raises.
+    A blob that cannot be read gives ``has_ctf=False`` and a ``failure``.
     """
-    empty = CtfMetadata()
-
+    if is_gnu_ctf(data):
+        try:
+            return _from_gnu(parse_gnu_ctf(data, max_size=_MAX_DECOMPRESS))
+        except ValueError as exc:
+            return _unreadable(str(exc))
     try:
         header = _parse_header(data)
     except (ValueError, struct.error) as exc:
-        log.warning("parse_ctf_from_bytes: bad header: %s", exc)
-        return empty
+        return _unreadable(f"bad header: {exc}")
 
-    # Decompress if needed
     try:
         data = _decompress_if_needed(data, header)
         # Re-parse header after decompression (offsets may have changed)
         if header.flags & CTF_F_COMPRESS:
             header = _parse_header(data)
     except (ValueError, zlib.error) as exc:
-        log.warning("parse_ctf_from_bytes: decompression failed: %s", exc)
-        return empty
+        return _unreadable(f"decompression failed: {exc}")
 
     hdr_size = _CTF_V3_HEADER_SIZE
     type_start = hdr_size + header.type_off
@@ -773,8 +775,7 @@ def parse_ctf_from_bytes(data: bytes) -> CtfMetadata:
     str_end = str_start + header.str_len
 
     if type_end > len(data) or str_end > len(data):
-        log.warning("parse_ctf_from_bytes: section bounds exceed data size")
-        return empty
+        return _unreadable("section bounds exceed data size")
 
     type_data = data[type_start:type_end]
     str_data = data[str_start:str_end]
@@ -782,8 +783,7 @@ def parse_ctf_from_bytes(data: bytes) -> CtfMetadata:
     try:
         types = _parse_types(type_data, header.version)
     except (struct.error, ValueError) as exc:
-        log.warning("parse_ctf_from_bytes: type parsing failed: %s", exc)
-        return empty
+        return _unreadable(f"type parsing failed: {exc}")
 
     resolver = _TypeResolver(types, str_data, header.version)
 

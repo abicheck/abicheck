@@ -232,6 +232,24 @@ def member_exit_decision(
     )
 
 
+def stamp_compatibility_contribution(
+    entry: dict[str, object], result: DiffResult, decision: ExitDecision
+) -> None:
+    """Record what *result*'s findings contribute to the release's exit.
+
+    ``compatibility_exit_contribution`` is written only for a member that
+    accepted a break (ADR-067 ``breaks: accept``), the one case where the
+    member's ``verdict`` no longer states its contribution. It is persisted,
+    because the release's legacy exit is resolved after the private keys are
+    stripped.
+    """
+    from ..policy.acknowledgment_breaks import accepted_break_ids
+
+    entry["_compatibility_contribution"] = decision.compatibility_contribution
+    if accepted_break_ids(result):
+        entry["compatibility_exit_contribution"] = decision.compatibility_contribution
+
+
 def stamp_member_exit_contributions(
     entry: dict[str, object],
     result: DiffResult,
@@ -259,7 +277,7 @@ def stamp_member_exit_contributions(
     from ..policy.exit_decision_precedence import EXIT_EVIDENCE_CONTRACT_ERROR
 
     decision = member_exit_decision(result, severity_config, require_complete_analysis)
-    entry["_compatibility_contribution"] = decision.compatibility_contribution
+    stamp_compatibility_contribution(entry, result, decision)
     entry["evidence_contract_error_contribution"] = (
         EXIT_EVIDENCE_CONTRACT_ERROR if result.evidence_contract_error else 0
     )

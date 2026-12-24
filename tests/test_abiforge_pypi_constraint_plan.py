@@ -21,6 +21,7 @@ from abicheck.model.concept_constraint import (
     NATIVE_TEXT_CONSTRAINTS,
 )
 from abicheck.serialization import load_snapshot
+from abiforge.checkers.abicheck_cli import ABICHECK
 from abiforge.checkers.constraint_snapshot import compare_constraint_snapshots
 from abiforge.checkers.tools import Step, run_tool
 from abiforge.run.pypi_constraint_coverage import coverage_gate_passes
@@ -798,9 +799,10 @@ def test_grouped_comparison_reports_constraints_and_excluded_headers(
             assert syntax["checkpoint_status"] == "syntax_complete"
             assert syntax["probes"]["include/api.hpp"]["old"]["status"] == "compiled"
             assert "constraint_comparison" not in syntax
-            assert argv[2] == (
-                "abiforge.run._constraint_snapshot" if compact else "abicheck"
-            )
+            if compact:
+                assert argv[2] == "abiforge.run._constraint_snapshot"
+            else:
+                assert tuple(argv[: len(ABICHECK)]) == ABICHECK
             assert env is not None
             assert timeout == 123
             assert float(env["ABICHECK_CLANG_AST_TIMEOUT_SECONDS"]) == timeout

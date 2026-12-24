@@ -180,6 +180,8 @@ def _layout_record(name: str, layout: StructLayout) -> RecordType:
 
 def debug_layout_declarations(
     snap: AbiSnapshot,
+    record_scope: Container[str] | None = None,
+    enum_scope: Container[str] | None = None,
 ) -> tuple[list[RecordType], list[EnumType]]:
     """*snap*'s debug record/enum layouts as layout-only model declarations.
 
@@ -195,11 +197,17 @@ def debug_layout_declarations(
     so a header-derived snapshot projected to ``binary`` is classified by the
     same type detectors a binary-only dump is, not by the raw-layout
     fallback (bug class ``evidence.depth_projection_diverges_from_shallow_dump``).
+
+    A scope restricts that half to the names it holds; ``None`` keeps all.
     """
     view = debug_layout_view(snap)
     if not view.present:
         return [], []
-    records = [_layout_record(name, layout) for name, layout in view.records.items()]
+    records = [
+        _layout_record(name, layout)
+        for name, layout in view.records.items()
+        if record_scope is None or name in record_scope
+    ]
     enums = [
         EnumType(
             name=name,
@@ -209,6 +217,7 @@ def debug_layout_declarations(
             ),
         )
         for name, info in view.enums.items()
+        if enum_scope is None or name in enum_scope
     ]
     return records, enums
 

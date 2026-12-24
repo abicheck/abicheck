@@ -65,8 +65,6 @@ from __future__ import annotations
 import dataclasses
 from typing import TYPE_CHECKING, Any
 
-import click
-
 from ...errors import AbicheckError
 
 if TYPE_CHECKING:
@@ -181,8 +179,8 @@ def execute_dump_cli_run(
             every caller, ELF included, since the earlier PR C migration).
         click.ClickException: For any other extraction failure (exit 1).
     """
-    from ...errors import ValidationError
     from ...workflows.dump.request import execute_dump_request
+    from .run_input_errors import snapshot_click_error
 
     try:
         # `options` is left unset: `execute_dump_request` itself falls back
@@ -194,10 +192,8 @@ def execute_dump_cli_run(
         # function; this module deliberately does not assemble a second one
         # of its own (ADR-063 Track T4).
         result = execute_dump_request(exec_resolved, notify=notify)
-    except ValidationError as exc:
-        raise click.UsageError(str(exc)) from exc
     except (AbicheckError, RuntimeError, OSError, ValueError) as exc:
-        raise click.ClickException(str(exc)) from exc
+        raise snapshot_click_error(exc) from exc
     # `execute_dump_request` already ran the dependency walk itself
     # (`DumpRequest.follow_dependencies`, set from the CLI's own
     # `--follow-deps`) -- a second call by the caller would double it.

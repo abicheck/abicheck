@@ -116,20 +116,26 @@ def fold_release_global_severity(
 
 
 def release_compatibility_base_exit(
-    worst_verdict: str, severity_exit_code: int | None
+    worst_verdict: str,
+    severity_exit_code: int | None,
+    library_results: list[dict[str, object]],
+    release_global_verdict: str,
 ) -> int:
     """The compatibility axis's own exit code for a stderr notice's wording
     -- the severity-aware code when one is in effect, else the legacy
-    verdict mapping with the release's own operational ``ERROR`` floor.
+    fold (:func:`~abicheck.policy.release_exit_decision.release_legacy_exit_code`)
+    with the release's own operational ``ERROR`` floor.
     ``not_comparable`` is ``16`` under either scheme, exactly as
     ``_exit_compare_release`` exits it ahead of every floor (CodeRabbit)."""
     if worst_verdict == "not_comparable":
         return 16
     if severity_exit_code is not None:
         return max(severity_exit_code, 4 if worst_verdict == "ERROR" else 0)
-    from ..model.change_catalog.registry import Verdict
-    from ..policy.severity import legacy_exit_code
+    from ..policy.release_exit_decision import release_legacy_exit_code
 
-    if worst_verdict in Verdict.__members__:
-        return legacy_exit_code(Verdict[worst_verdict])
-    return 4 if worst_verdict == "ERROR" else 0
+    return max(
+        release_legacy_exit_code(
+            worst_verdict, library_results, release_global_verdict
+        ),
+        4 if worst_verdict == "ERROR" else 0,
+    )

@@ -13,7 +13,7 @@ from abicheck.buildsource.adapters.adapter_shared import (
 from abicheck.buildsource.build_config import load_build_config
 from abicheck.buildsource.build_diff import diff_build_evidence
 from abicheck.buildsource.build_evidence import BuildEvidence, CompileUnit
-from abicheck.buildsource.build_query import detect_build_system, inferred_query_command
+from abicheck.buildsource.build_query import inferred_query_command
 from abicheck.buildsource.configure_args import configure_args_error
 
 
@@ -143,13 +143,3 @@ def test_config_with_a_bad_configure_arg_does_not_load(tmp_path):
 
     with pytest.raises(ValueError, match="build.configure_args.*--build"):
         load_build_config(config)
-
-
-def test_declared_system_picks_among_the_markers_present(tmp_path):
-    (tmp_path / "CMakeLists.txt").touch()
-    (tmp_path / "meson.build").touch()
-
-    assert detect_build_system(tmp_path) == "cmake"
-    assert detect_build_system(tmp_path, "meson") == "meson"
-    # Not there: the declaration cannot make it so.
-    assert detect_build_system(tmp_path, "bazel") == "cmake"

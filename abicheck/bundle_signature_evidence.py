@@ -154,6 +154,7 @@ from .workflows.bundle_symbol_status import (  # noqa: E402
     _symbol_evidence_sufficient as _symbol_evidence_sufficient,
     _symbol_was_exported as _symbol_was_exported,
     _type_spelling_is_unresolved as _type_spelling_is_unresolved,
+    share_convention_evidence,
     symbol_signature_statuses as symbol_signature_statuses,
 )
 
@@ -518,7 +519,8 @@ def find_unverified_signature_findings(
             else:
                 old_sufficient = _symbol_evidence_sufficient(symbol, old_snap)
                 new_sufficient = _symbol_evidence_sufficient(symbol, new_snap)
-            if old_sufficient and new_sufficient:
+            comparable = share_convention_evidence(symbol, old_snap, new_snap)
+            if old_sufficient and new_sufficient and comparable:
                 continue
             if provider_lib in identical_members:
                 # The same state on both sides is not a change: the
@@ -529,7 +531,9 @@ def find_unverified_signature_findings(
                 # same machine code while the signature changed.
                 continue
 
-            if not old_sufficient and not new_sufficient:
+            if old_sufficient and new_sufficient:
+                evidence_gap = "the two sides do not share one source of"
+            elif not old_sufficient and not new_sufficient:
                 evidence_gap = "neither side has"
             elif not old_sufficient:
                 evidence_gap = "the old side lacks"

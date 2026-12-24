@@ -18,7 +18,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 - Total kinds: **487**
 - Kinds with at least one real source: **487**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 161, field_shapes 11, integration 403
+- Kinds per source: catalog 161, field_shapes 11, integration 404
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -48,7 +48,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `bundle_duplicate_provider` | RISK | 0 | 0 | 2 |
 | `bundle_intra_dep_removed` | BREAKING | 1 | 0 | 4 |
 | `bundle_intra_dep_resolved_to_different_version` | RISK | 0 | 0 | 1 |
-| `bundle_intra_dep_signature_changed` | BREAKING | 1 | 0 | 2 |
+| `bundle_intra_dep_signature_changed` | BREAKING | 1 | 0 | 3 |
 | `bundle_intra_dep_signature_unverified` | RISK | 0 | 0 | 2 |
 | `bundle_library_added` | COMPATIBLE | 0 | 0 | 1 |
 | `bundle_library_removed` | BREAKING | 0 | 0 | 1 |
@@ -446,7 +446,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `python_api_parameter_added` | API_BREAK | 0 | 0 | 1 |
 | `python_api_parameter_kind_changed` | API_BREAK | 0 | 0 | 1 |
 | `python_api_parameter_removed` | API_BREAK | 0 | 0 | 1 |
-| `python_api_parameter_renamed` | API_BREAK | 1 | 0 | 0 |
+| `python_api_parameter_renamed` | API_BREAK | 1 | 0 | 2 |
 | `python_api_parameter_type_changed` | RISK | 0 | 0 | 1 |
 | `python_api_return_type_changed` | RISK | 0 | 0 | 1 |
 | `python_api_stub_invalid` | API_BREAK | 0 | 0 | 1 |

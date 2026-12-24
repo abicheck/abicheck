@@ -427,7 +427,7 @@ def _standalone_campaign(out: Path, removed: str) -> dict[str, dict[str, object]
     step = refusal.steps[-1]
     rows["standalone-invalid"] = {
         "exit": step.exit,
-        "matches": step.exit == 1
+        "matches": step.exit == 64
         and "report" not in refusal.reports
         and not step.timed_out
         and "Invalid or unsupported OpenCL SPIR-V module" in step.stderr_tail,

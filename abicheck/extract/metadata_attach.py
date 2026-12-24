@@ -96,22 +96,6 @@ def try_attach_python_ext_metadata(snap: AbiSnapshot) -> None:
         )
 
 
-def refresh_python_metadata(snap: AbiSnapshot) -> None:
-    """Re-read what a binary's *surroundings* say about its Python module.
-
-    The whole-snapshot cache is keyed by the binary's bytes, while the SOABI
-    tag comes from its file name and the Python API from the ``.pyi`` beside
-    it. Neither is in the key, so a hit re-derives both from the path that
-    was asked for (*snap*'s identity fields must already name it).
-    """
-    if snap.python_ext is None:
-        return  # decided by the export/import tables alone, which are keyed
-    snap.python_ext = None
-    snap.python_api = None
-    try_attach_python_ext_metadata(snap)
-    try_attach_python_api_surface(snap)
-
-
 def try_attach_numpy_capi_surface(snap: AbiSnapshot, lib_path: Path) -> None:
     """Scan for NumPy C-API consumption evidence and attach it (G26).
 
@@ -166,3 +150,23 @@ def try_attach_python_api_surface(snap: AbiSnapshot) -> None:
             len(python_api.functions),
             len(python_api.classes),
         )
+
+
+def refresh_python_metadata(snap: AbiSnapshot) -> None:
+    """Re-read the Python facts *snap* takes from its path, not its bytes.
+
+    For a snapshot served from the dump cache. Its key covers the content of
+    the binary and headers, which says nothing about a ``.pyi`` stub shipped
+    beside the module or the SOABI tag in the file name. *snap* must already
+    name the requested path as its ``source_path``
+    (:func:`~abicheck.extract.binary_identity.stamp_binary_identity`).
+
+    Whether a library is an extension at all follows from its symbols, so an
+    entry without ``python_ext`` cannot gain one from its surroundings.
+    """
+    if snap.python_ext is None:
+        return
+    snap.python_ext = None
+    snap.python_api = None
+    try_attach_python_ext_metadata(snap)
+    try_attach_python_api_surface(snap)

@@ -1345,9 +1345,9 @@ def compare_bundle(
     # 4. bundle_intra_type_changed: a type in a sibling's public symbol changed.
     findings.extend(_detect_intra_type_changed(new, diff_by_library))
 
-    # 5. bundle_provider_changed (func_removed in library A, func_added in B)
-    #    and bundle_duplicate_provider (a second library now defines it too).
-    findings.extend(_detect_provider_changed(new, diff_by_library))
+    # 5. bundle_provider_changed: library A stopped exporting a symbol its diff
+    #    names, and a sibling that did not export it now does.
+    findings.extend(_detect_provider_changed(old, new, diff_by_library))
     findings.extend(_detect_duplicate_providers(new, old))
 
     # 6. bundle_intra_dep_resolved_to_different_version: same symbol but

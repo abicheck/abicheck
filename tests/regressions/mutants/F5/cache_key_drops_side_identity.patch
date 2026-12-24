@@ -1,6 +1,6 @@
 --- a/abicheck/workflows/dump/cache/key.py
 +++ b/abicheck/workflows/dump/cache/key.py
-@@ -499,7 +499,7 @@
+@@ -523,7 +523,7 @@ def _cache_key(
      try:
          with open(binary_path, "rb") as f:
              for chunk in iter(lambda: f.read(65536), b""):
@@ -9,9 +9,9 @@
      except OSError:
          return ""  # uncacheable
      # ADR-062 D11: identity is content only. Each header/include input folds
-@@ -513,7 +513,6 @@
+@@ -540,7 +540,6 @@ def _cache_key(
              h.update(label + str(inp).encode() + b"\x00")
-             h.update(root_digest(inp).encode() + b"\x00")
+             h.update(digest.encode() + b"\x00")
      # Compiler params
 -    h.update(version.encode())
      h.update(lang.encode())

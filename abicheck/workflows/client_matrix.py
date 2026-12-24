@@ -7,7 +7,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -31,6 +30,7 @@ from ..storage.client_baseline_archive import (
     ClientBaselineProfile,
 )
 from .bundle_facts_library_overrides import RELEASE_PROFILE_SELECTION_SCHEMA
+from .child_process import abicheck_child_command
 
 
 @dataclass(frozen=True)
@@ -171,10 +171,7 @@ def _compare_client(
         if profile is not None:
             env = {**env, CLIENT_BASELINE_PROFILE_ENV: profile}
         args = [
-            sys.executable,
-            "-I",
-            "-m",
-            "abicheck",
+            *abicheck_child_command(),
             "compare",
             str(baseline),
             str(sdk),

@@ -25,8 +25,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ...errors import SnapshotError
+from ...errors import UnusableInputError
 from ...extract.binary_format import with_extraction_limitations
+from ...extract.binary_identity import stamp_binary_identity
 from ...extract.surface_fact_producers import export_table_surface_facts
 from ...model import AbiSnapshot, Function, Visibility
 from ...storage.snapshot_load_normalization import stamp_macho_elf_binding
@@ -68,14 +69,14 @@ def extract_macho(
     try:
         macho_meta = read_exports_or_fail(path, parse_macho_metadata)
     except (RuntimeError, OSError, ValueError) as exc:
-        raise SnapshotError(f"Failed to parse Mach-O '{path}': {exc}") from exc
+        raise UnusableInputError(f"Failed to parse Mach-O '{path}': {exc}") from exc
 
     if (
         not macho_meta.exports
         and not macho_meta.install_name
         and not macho_meta.dependent_libs
     ):
-        raise SnapshotError(
+        raise UnusableInputError(
             f"Mach-O file '{path}' has no exports or load-command metadata. "
             "Verify the file is a valid dynamic library."
         )
@@ -131,5 +132,6 @@ def extract_macho(
         platform="macho",
         scope_fallback=scope_fallback,
     )
+    stamp_binary_identity(snapshot, path)  # the .pyi lookup starts from source_path
     stamp_macho_elf_binding(snapshot)
     return snapshot

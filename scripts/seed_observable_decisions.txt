@@ -408,7 +408,7 @@ bundle_intra_dep_removed  B:SCOPE
 bundle_intra_dep_signature_unverified  B:SCOPE
 bundle_intra_dep_signature_changed  BD:DWARF
 bundle_intra_type_changed  BD:DWARF
-bundle_provider_changed  BD:DWARF
+bundle_provider_changed  B:SCOPE
 bundle_duplicate_provider  B:SCOPE
 bundle_manifest_entry_unsatisfied  B:SCOPE
 bundle_manifest_instantiation_added  B:SCOPE

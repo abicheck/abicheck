@@ -81,6 +81,8 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_public_header_identifiers.py",
                 "tests/test_abiforge_sycl_campaigns.py",
                 "tests/test_oneapi_header_coverage.py",
+                # Signature evidence sources per side, exhaustive.
+                "tests/test_bundle_signature_dwarf_conventions.py",
                 "tests/test_source_replay_validation.py",
                 "tests/test_sycl_source_replay.py",
             ),
@@ -117,6 +119,10 @@ FAMILIES: dict[str, Family] = {
                 # The whole scalar report, live vs stored operand, over
                 # generated pairs (finding order included).
                 "tests/test_live_stored_operand_property.py",
+                # Evidence tier x moved entity, for a release-derived finding.
+                "tests/test_bundle_provider_move_evidence_matrix.py",
+                # Release-level finding source x output format.
+                "tests/unit/report/test_release_global_findings_every_format.py",
                 # Live files and stored snapshots of deleted files agree on a
                 # C++ artifact export only one side describes.
                 "tests/test_cxx_artifact_export_pairing.py",
@@ -147,6 +153,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_pe_header_export_join.py",
                 "tests/test_dedup_exact_identity_key.py",
                 "tests/test_checkout_stable_hashing.py",
+                "tests/test_record_fingerprint_per_tu.py",
                 "tests/test_structured_bindings.py",
                 "tests/test_call_graph_extra.py",
             ),
@@ -196,6 +203,9 @@ FAMILIES: dict[str, Family] = {
                 # file as it is now: a rewrite within one process returns what an
                 # uncached scan would (test_file_memo_witness.py).
                 "tests/test_file_memo_witness.py",
+                # Search-root input x kind of root no key may digest: such a
+                # dump runs uncached, so it equals the uncached reference.
+                "tests/test_cache_tree_bounds.py",
             ),
         ),
         Family(
@@ -545,6 +555,8 @@ FAMILIES: dict[str, Family] = {
 
 
 _F1 = (
+    # DWARF-only libraries read as lacking the convention DWARF records.
+    "evidence.sufficiency_ignores_a_second_source",
     "compare.unprovable_state_reported_as_transition",
     "report.unrecognized_status_shown_as_a_known_one",
     "lifecycle.repeated_narrowing_pass_intersects_instead_of_unions",
@@ -587,6 +599,8 @@ _F1 = (
     "evidence.malformed_input_yields_value",
 )
 _F2 = (
+    # `bundle_provider_changed` paired the kinds a headerless diff emits only.
+    "evidence.derived_finding_keyed_on_one_tiers_kinds",
     "compare.export_listed_on_both_sides_read_as_changed",
     "classification.recovered_fact_overrides_decided_one",
     "lifecycle.view_annotation_written_onto_a_shared_finding",
@@ -615,6 +629,7 @@ _F2 = (
     "evidence.entry_point_skips_extraction_record",
     "evidence.stored_snapshot_rederivation",
     "report.finding_entry_builder_parity",
+    "report.release_level_finding_absent_from_a_format",
     "report.scalar_release_projection_drift",
     "report.refusal_reaches_only_the_primary_output",
     "cli_surface.capability_guard_diverged_from_pipeline",
@@ -640,6 +655,7 @@ _F2 = (
     "evidence.unreadable_one_sided_member",
 )
 _F3 = (
+    "identity.per_use_ast_state_hashed_as_definition",
     "classification.redundancy_absorbs_independent_edit",
     "classification.method_qualifier_replacement_identity",
     "classification.member_pointer_base_layout_impact_identity",
@@ -737,6 +753,7 @@ _F5 = tuple(
         "serialization.whole_document_materialised_to_write_it",
         "cache.hit_identity_follows_the_requested_path",
         "cache.key_identity_must_equal_parse_input_content",
+        "cache.key_input_walk_without_a_bound",
         "cache.roundtrip_must_preserve_what_downstream_scoping_reads",
         "storage.lazy_decode_diverges_from_eager",
         "storage.graph_closure_identity_not_renumbered",

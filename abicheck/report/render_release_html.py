@@ -42,6 +42,7 @@ from .release_dependency_graph import (
     ReleaseDependencyGraph,
     compute_release_dependency_graph,
 )
+from .release_public_surface_section import MARKDOWN_ITEMS_PER_LIST
 from .render_html_review_sections import render_surface_changes_html
 
 _RELEASE_CSS = """
@@ -231,6 +232,43 @@ def _bundle(d: Mapping[str, Any]) -> str:
     )
 
 
+def _release_level_findings(d: Mapping[str, Any]) -> str:
+    """The build-matrix and release public-surface findings: like the
+    cross-library ones, they belong to no member's row."""
+    surface = d.get("public_surface_reconciliation") or {}
+    out: list[str] = []
+    for section, title, found in (
+        ("matrix", "Build configuration", d.get("matrix_findings")),
+        (
+            "release-public-surface",
+            "Declarations no library exports",
+            surface.get("missing_exports"),
+        ),
+    ):
+        findings = [f for f in found or () if isinstance(f, Mapping)]
+        if not findings:
+            continue
+        shown = findings[:MARKDOWN_ITEMS_PER_LIST]
+        rows = "".join(
+            f"<tr><td>{_h(f.get('kind'))}</td><td><code>{_h(f.get('symbol'))}</code></td>"
+            f"<td>{_h(f.get('description') or '')}</td></tr>"
+            for f in shown
+        )
+        cut = len(findings) - len(shown)
+        more = (
+            f"<p class='rel-note'>… and {cut} more in the JSON report.</p>"
+            if cut
+            else ""
+        )
+        out.append(
+            f"<div class='section' id='{section}'><h3>{title} "
+            f"({len(findings)} finding(s))</h3><table class='changes'><thead><tr>"
+            "<th>Kind</th><th>Symbol</th><th>Detail</th></tr></thead>"
+            f"<tbody>{rows}</tbody></table>{more}</div>"
+        )
+    return "".join(out)
+
+
 def _node_svg(node: GraphNode, x: float, y: float) -> str:
     fill, stroke, dash = _STYLE.get(node.status, ("#ffffff", "#90a4ae", ""))
     label = node.name if len(node.name) <= 24 else node.name[:23] + "…"
@@ -417,6 +455,7 @@ def render_release_html(document: Mapping[str, Any]) -> str:
 {_library_states(document)}
 {_graph_section(document)}
 {_bundle(document)}
+{_release_level_findings(document)}
 {warn_html}
 {render_footer("release comparison")}
 """

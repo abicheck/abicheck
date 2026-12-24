@@ -399,7 +399,8 @@ def _check_abi(profile: Profile, old: Path, new: Path) -> dict[str, Any]:
     expected = []
     if profile.dwarf_mode == "full":
         expected = [("TYPE_FIELD_OFFSET_CHANGED", _RECORD, "BREAKING")] * 2
-    elif profile.alternate_format == "btf":
+    elif profile.alternate_format and profile.dwarf_mode is None:
+        # -g0 after -gctf leaves a CTF section without the record: line-only.
         expected = [
             ("STRUCT_FIELD_OFFSET_CHANGED", f"{_RECORD}::{field}", "BREAKING")
             for field in ("left", "right")

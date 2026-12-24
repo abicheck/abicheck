@@ -555,7 +555,11 @@ def _has_unreadable_debug_input(snap: AbiSnapshot) -> bool:
 
 
 def _stamp_cache_hit(cached: AbiSnapshot, path: Path) -> None:
-    """A cache hit stands in for the live extraction it replaces, so it needs
+    """Make a hit answer for *path* rather than the path that filled the entry,
+    including what a dump reads off the path's name and neighbours (the SYCL
+    runtime beside it is re-read by :func:`~.store._read_entry`).
+
+    A cache hit stands in for the live extraction it replaces, so it needs
     the source-read licence stamped here: `run_dump` grants it (see
     `buildsource.source_inputs.granting_live_source_licence`), but this path
     never calls `run_dump` and the flag is runtime-only. Granting it is sound:

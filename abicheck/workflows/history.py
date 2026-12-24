@@ -90,6 +90,7 @@ from typing import Literal
 
 from ..checker_types import DiffResult
 from ..compare.finding_identity import report_finding_id
+from ..errors import AbicheckError, ProfileMismatchError, ScopeMismatchError
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.evidence_status import Confidence, FindingEvolution
@@ -105,6 +106,7 @@ from .history_deprecation import (
     evaluate_deprecation_compliance,
 )
 from .snapshot_factory import absent_baseline
+from .unusable_input import reading_supplied_file
 
 #: The five D2 lifecycle-event kinds this module can emit. ``changed`` (D2's
 #: sixth vocabulary word) is deliberately not emitted by S1 — see the module
@@ -156,6 +158,13 @@ _DEPRECATED_REMOVED_KINDS: dict[ChangeKind, str] = {
 
 class HistoryError(ValueError):
     """Raised for a malformed history request (bad ordering, empty input)."""
+
+
+class HistoryNotComparableError(AbicheckError):
+    """Two adjacent releases were extracted under contracts that differ, so
+    their comparison was refused (ADR-050 D2) and no lifecycle event can be
+    derived across the pair. Names both snapshots; the refusal is ``__cause__``.
+    """
 
 
 @dataclass(frozen=True)
@@ -617,7 +626,13 @@ def build_longitudinal_history(
     # read `not_evaluated`, never a guessed `introduced`).
     previous_result: DiffResult | None = None
     for prev, curr in zip(entries, entries[1:]):
-        result = _pair(prev.snapshot, curr.snapshot)
+        try:
+            result = _pair(prev.snapshot, curr.snapshot)
+        except (ProfileMismatchError, ScopeMismatchError) as exc:
+            raise HistoryNotComparableError(
+                f"{prev.version} ({prev.path}) and {curr.version} ({curr.path}) "
+                f"are not comparable: {exc}"
+            ) from exc
         apply_finding_evolution(result, previous_result)
         pairwise.append(
             PairwiseSummary(
@@ -695,7 +710,8 @@ def run_history_request(
 
     entries: list[HistoryEntry] = []
     for index, raw_path in enumerate(snapshot_paths):
-        snapshot = load_snapshot(Path(raw_path))
+        with reading_supplied_file(f"{raw_path}: "):
+            snapshot = load_snapshot(Path(raw_path))
         label = versions[index] if versions is not None else snapshot.version
         entries.append(
             HistoryEntry(

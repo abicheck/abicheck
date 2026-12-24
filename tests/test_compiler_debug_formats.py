@@ -89,8 +89,8 @@ def test_debug_format_schedules_match_complete_reference(tmp_path: Path):
             counts[status, artifact["checker"]["verdict"]] += 1
     assert notes == 268
     assert counts == {
-        (0, "BREAKING"): 559,
-        (0, "NO_CHANGE"): 187,
+        (0, "BREAKING"): 587,
+        (0, "NO_CHANGE"): 159,
         (1, "ctf"): 100,
         (1, "btf"): 100,
     }
@@ -113,17 +113,13 @@ def test_debug_format_schedules_match_complete_reference(tmp_path: Path):
     assert thin["ctf_offsets_bits"] == thin["dwarf_offsets_bits"] == {}
 
     cli = full["controls"]["public_comparisons"]
-    assert cli["ctf_only_layout_change"] == {
-        "verdict": "UNCONFIRMED",
-        "exit": 1,
-        "changes": [],
-    }
     assert cli["ctf_with_line_only_dwarf"] == {
         "verdict": "NO_CHANGE",
         "exit": 0,
         "changes": [],
     }
     for control, kind in (
+        ("ctf_only_layout_change", "struct_field_offset_changed"),
         ("btf_only_layout_change", "struct_field_offset_changed"),
         ("ctf_with_dwarf_layout_change", "type_field_offset_changed"),
         ("btf_with_dwarf_layout_change", "type_field_offset_changed"),

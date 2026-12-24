@@ -64,6 +64,10 @@ from pathlib import Path
 from .. import deadline
 from .adapters.cmake_file_api import write_file_api_query
 from .build_evidence import BuildEvidence, TargetScope
+from .build_system_choice import (
+    choose_build_system,
+    detect_build_system as detect_build_system,
+)
 from .configure_args import configure_args_error
 from .model import ExtractorRecord
 from .query_ingest import ingest_query_output as _ingest_query_output
@@ -271,33 +275,6 @@ def drain_build_dir_cleanups(cleanups: Iterable[Callable[[], None]]) -> None:
     for cleanup in cleanups:
         with contextlib.suppress(Exception):
             cleanup()
-
-
-#: Build-system marker files, checked most-specific first. CMake wins over Make
-#: when both are present (a CMake project often ships a convenience Makefile that
-#: just drives cmake; likewise Meson), and Bazel's markers are unambiguous.
-_MARKERS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("cmake", ("CMakeLists.txt",)),
-    ("bazel", ("MODULE.bazel", "WORKSPACE.bazel", "WORKSPACE")),
-    ("meson", ("meson.build",)),
-    ("make", ("GNUmakefile", "makefile", "Makefile")),
-)
-
-
-def detect_build_system(sources: Path | None, declared: str = "") -> str:
-    """Return ``"cmake"``/``"bazel"``/``"meson"``/``"make"``, else ``""``.
-
-    Pure: inspects only the presence of marker files at the tree root. A tree
-    with several of them uses *declared* (``build.system``) when it is one.
-    """
-    if sources is None or not sources.is_dir():
-        return ""
-    found = [
-        system
-        for system, markers in _MARKERS
-        if any((sources / m).is_file() for m in markers)
-    ]
-    return declared if declared in found else next(iter(found), "")
 
 
 def inferred_query_command(
@@ -855,9 +832,9 @@ def run_inferred_build_query(
     cleanup: list[Callable[[], None]] | None = None,
     bazel_targets: Sequence[str] = (),
     configure_args: Sequence[str] = (),
-    declared_system: str = "",
+    build_system: str = "auto",
 ) -> Path | None:
-    """Detect the build system and run abicheck's own query to produce L3.
+    """Pick the build system and run abicheck's own query to produce L3.
 
     Always returns ``None``: the cmake / bazel evidence is ingested and merged
     directly into *merged* (cmake configures into an out-of-tree temp dir whose
@@ -880,10 +857,13 @@ def run_inferred_build_query(
     instead of the workspace-wide default; the other systems are scoped after
     collection (:func:`~.target_scope.scope_to_targets`).
 
-    *configure_args* (``build.configure_args``) must fit the detected system:
+    *build_system* is ``build.system``: ``auto`` detects, a name is used as is
+    (:func:`~.build_system_choice.choose_build_system`).
+
+    *configure_args* (``build.configure_args``) must fit the chosen system:
     running without a rejected one would analyze a build nobody asked for.
     """
-    system = detect_build_system(sources, declared_system)
+    system = choose_build_system(build_system, sources, extractors)
     if not system or sources is None:
         return None
     if not _configure_args_fit(configure_args, system, merged, extractors):

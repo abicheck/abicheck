@@ -219,6 +219,7 @@ def change_to_dict(
     evidence_tiers: Sequence[str] = (),
     severity_config: SeverityConfig | None = None,
     today: date | None = None,
+    accepted_break: bool = False,
 ) -> dict[str, object]:
     """Convert a Change to a JSON-serializable dict with impact and metadata.
 
@@ -250,6 +251,9 @@ def change_to_dict(
     one — it decides ADR-049's per-finding ``gate_contribution`` (see the call
     to :func:`~abicheck.policy.gate_contribution.gate_contribution_for_change` below). ``None``
     means the legacy verdict-based scheme, not "no gate".
+
+    ``accepted_break`` (:func:`~abicheck.policy.acknowledgment_breaks.
+    is_accepted_break`): the run accepted this break, so it contributed ``0``.
 
     ``today``, forwarded to every date-sensitive resolution below (verdict,
     reclassify attribution, recommended/reviewer action, gate contribution),
@@ -368,7 +372,7 @@ def change_to_dict(
                 policy_file=policy_file,
                 today=today,
             )
-            if isinstance(kind, ChangeKind)
+            if isinstance(kind, ChangeKind) and not accepted_break
             else 0
         ),
     )

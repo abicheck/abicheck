@@ -135,13 +135,12 @@ def _contract_properties(
     props["compatibilityEvaluationStatus"] = status.value
     decision = getattr(change, "compatibility_decision", None)
     props["compatibilityDecision"] = getattr(decision, "value", None)
-    from abicheck.policy.gate_contribution import gate_contribution_for_change
+    from abicheck.policy.gate_contribution import finding_gate_contribution
 
-    props["gateContribution"] = gate_contribution_for_change(
+    props["gateContribution"] = finding_gate_contribution(
         change,
+        result,
         severity_config,
-        policy=result.policy,
-        policy_file=result.policy_file,
         today=today,
     )
     if change.contract_evidence_refs is not None:

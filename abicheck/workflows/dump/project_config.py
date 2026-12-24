@@ -50,6 +50,7 @@ from ..config_run_inputs import (
     DepsSettings,
     dump_debug_roots,
     fold_deps_overrides,
+    missing_search_paths_message,
     resolve_debug_info,
     resolve_deps_settings,
 )
@@ -407,12 +408,9 @@ def _dump_run_inputs(
         ld_library_path=deps.ld_library_path,
         overridden=config_overrides or (),
     )
-    missing = [str(p) for p in settings.search_paths if not p.exists()]
-    if missing:
-        raise DumpConfigError(
-            f"deps.search_paths: {', '.join(missing)} does not exist "
-            "(the same check --search-path applies)"
-        )
+    refusal = missing_search_paths_message(bc, settings.search_paths)
+    if refusal:
+        raise DumpConfigError(refusal)
     return roots, settings
 
 
