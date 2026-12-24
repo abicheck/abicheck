@@ -2,7 +2,7 @@
 
 The parser is checked on a hand-written container; the integration tests
 build libraries with ``acpp --acpp-targets=generic`` through ``abiforge/run/sycl_acpp.py`` (skipped without
-``acpp``; CI's ``sycl-dpcpp`` job installs it with
+``acpp``; CI's ``sycl.yml`` installs it with
 ``scripts/install_adaptivecpp.sh``).
 """
 

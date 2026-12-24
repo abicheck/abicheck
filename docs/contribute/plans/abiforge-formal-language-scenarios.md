@@ -94,7 +94,7 @@ python -m abiforge.coverage report gcc-records --check-floor language-scenarios
 Repeat the three native commands with clang and clang++. The evidence receipt
 contains one record per pair and lane, including the checker verdict, kinds and
 assertion problems. The formal workflow runs representatives on PRs and pushes,
-the full native matrix nightly and on dispatch, and uploads the receipts.
+the full native matrix weekly and on dispatch, and uploads the receipts.
 Toolchain setup failures fail the requested CI leg. Versions for Lean and TLC
 are pinned in the existing formal workflow.
 

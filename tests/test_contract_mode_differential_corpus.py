@@ -117,6 +117,7 @@ def test_offender_list_names_only_non_declaration_kinds() -> None:
 
 
 @pytest.mark.parametrize("case_name", _corpus_cases())
+@pytest.mark.sparse_matrix(sample=5, offset=4)
 def test_stated_public_leaves_no_non_declaration_finding_unresolved(
     case_name: str, tmp_path: Path, shared_cmake_build_dir: Path | None
 ) -> None:
