@@ -45,6 +45,7 @@ from pathlib import Path
 
 from ...build_context import _extract_flags
 from ...deadline import run_bounded
+from ...model.link_facts import export_policy_from_argv
 from ..build_evidence import (
     BuildEvidence,
     CompileUnit,
@@ -63,6 +64,7 @@ from .adapter_shared import (
     extract_abi_relevant_flags,
     source_from_argv,
 )
+from .link_flags import stamp_export_map_digests
 
 # Bazel rule class → normalized TargetKind. cc_library defaults to an archive;
 # its optional shared output is modelled separately by the linkstatic action.
@@ -302,6 +304,11 @@ class BazelAdapter:
                 lu = self._link_unit(action, graph)
                 if lu is not None:
                     ev.link_units.append(lu)
+        if self.workspace is not None:
+            # Exec paths are relative to the execution root, whose source files
+            # mirror the workspace; a generated export map lives under the
+            # ``bazel-out`` convenience link there.
+            stamp_export_map_digests(ev.link_units, [self.workspace])
 
     def _compile_unit(
         self, action: dict[str, object], graph: _AqueryGraph
@@ -366,7 +373,7 @@ class BazelAdapter:
         inputs = [p for p in graph.input_paths(action) if _is_link_input(p)]
         red_output = self.redaction.path(output)
         argv = _action_argv(action)
-        version_script, soname = _export_policy_from_argv(argv)
+        version_script, soname = export_policy_from_argv(argv)
         return LinkUnit(
             id=f"link://{red_output}",
             target_id=graph.target_id(action.get("targetId")),
@@ -475,62 +482,6 @@ def bazel_deps_expression(targets: Sequence[str]) -> str:
     if len(targets) == 1:
         return targets[0]
     return f"set({' '.join(targets)})"
-
-
-def _linker_tokens(argv: list[str]) -> list[str]:
-    """Flatten linker sub-options into individual tokens.
-
-    ``-Wl,a,b`` groups are split on commas; bare ``-Xlinker`` markers are
-    dropped so the linker arg they introduce becomes a plain token.
-    """
-    tokens: list[str] = []
-    for arg in argv:
-        if arg == "-Xlinker":
-            continue
-        if arg.startswith("-Wl,"):
-            tokens.extend(arg[len("-Wl,") :].split(","))
-        else:
-            tokens.append(arg)
-    return tokens
-
-
-def _export_policy_from_argv(argv: list[str]) -> tuple[str, str]:
-    """Extract (version_script, soname) from a link action's arguments.
-
-    Handles the common GNU/Clang spellings whether passed directly or via
-    ``-Wl,`` / ``-Xlinker``: ``--version-script=FILE`` / ``--version-script FILE``
-    and ``-soname NAME`` / ``-h NAME`` / ``-soname=NAME``, plus the MSVC/clang-cl
-    module-definition file ``/DEF:FILE`` / ``/DEF FILE`` (recorded as the
-    ``version_script`` export map). These structured fields feed the
-    export-policy diff (ADR-029 D9); raw argv alone is not indexed there.
-    """
-    tokens = _linker_tokens(argv)
-    version_script = ""
-    soname = ""
-    i = 0
-    while i < len(tokens):
-        tok = tokens[i]
-        upper = tok.upper()
-        if tok.startswith("--version-script="):
-            version_script = tok.split("=", 1)[1]
-        elif tok == "--version-script" and i + 1 < len(tokens):
-            version_script = tokens[i + 1]
-            i += 2
-            continue
-        elif upper.startswith("/DEF:"):  # MSVC module-definition (not /DEFAULTLIB:)
-            version_script = tok.split(":", 1)[1]
-        elif upper == "/DEF" and i + 1 < len(tokens):
-            version_script = tokens[i + 1]
-            i += 2
-            continue
-        elif tok.startswith(("-soname=", "--soname=")):
-            soname = tok.split("=", 1)[1]
-        elif tok in ("-soname", "--soname", "-h") and i + 1 < len(tokens):
-            soname = tokens[i + 1]
-            i += 2
-            continue
-        i += 1
-    return version_script, soname
 
 
 def _is_link_input(path: str) -> bool:

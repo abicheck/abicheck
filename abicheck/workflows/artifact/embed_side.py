@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 from ...errors import SnapshotError, ValidationError
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from ...compile_context import CompileContext
@@ -47,6 +48,7 @@ def embed_side_build_source(
     build_query: str | None = None,
     build_compile_db: str | None = None,
     source_frontend_compile: CompileContext | None = None,
+    on_warning: Callable[[str], None] | None = None,
 ) -> None:
     """Embed one side's inline L3-L5 build/source evidence into *snap*.
 
@@ -134,6 +136,7 @@ def embed_side_build_source(
             public_headers=tuple(str(p) for p in public_headers),
             public_header_dirs=tuple(str(p) for p in public_header_dirs)
             + tuple(str(p) for p in manifest_roots),
+            on_warning=on_warning,
         )
     except ValidationError as exc:
         # The engine keeps usage and operational errors distinct (the CLI needs

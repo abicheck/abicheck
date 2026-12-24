@@ -197,7 +197,7 @@ def test_build_command_carries_argv_only_options() -> None:
     )
     cmd = build_castxml_command(cu, Path("foo.cpp"), Path("o.xml"))
     assert "-fms-extensions" in cmd
-    assert "-fabi-version=11" in cmd
+    assert "-fabi-version=11" not in cmd  # GCC-only: castxml's clang rejects it
     assert cmd[cmd.index("-include") + 1] == "config.h"
     assert cmd[cmd.index("-imacros") + 1] == "m.h"
     assert "-includejoined.h" in cmd  # joined form carried verbatim

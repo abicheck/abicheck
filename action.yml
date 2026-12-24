@@ -157,7 +157,7 @@ inputs:
       neither command has this flag any more. Still declared so a workflow
       that sets it gets an explicit `::error::` naming the replacement
       instead of a silently-ignored input: put the root target(s) in
-      `.abicheck.yml`'s `build.targets` (Bazel only so far, e.g.
+      `.abicheck.yml`'s `build.targets` (e.g.
       `targets: ["//:math"]`) and pass the config with `mode: dump`'s
       `build-config:` input, or let it auto-discover from `sources:`.
       `compare` has no equivalent.

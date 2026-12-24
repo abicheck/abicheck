@@ -74,6 +74,7 @@ from .build_config_scope import (
 from .compile_options_safety import (  # PR #1146 finding #2 (sibling leaf module)
     reject_plugin_loading_options as _reject_plugin_loading_options,
 )
+from .configure_args import configure_args_error
 
 #: Valid per-category severity levels (ADR-037 D4 ``severity:`` block).
 _SEVERITY_LEVELS = ("error", "warning", "info")
@@ -140,6 +141,12 @@ def _system(value: str, path: str) -> str:  # noqa: ARG001 -- KeySpec normalize(
     return value or "auto"
 
 
+def _configure_args(values: list[str], path: str) -> list[str]:
+    if error := configure_args_error(values):
+        raise ValueError(f"{path}: {error}")
+    return values
+
+
 def _graph_detail(value: str, path: str) -> str:
     return _one_of(value or "summary", ("summary", "full"), path) or "summary"
 
@@ -200,6 +207,13 @@ KEY_TABLE = KeyTable(
         KeySpec("build.compile_db", Kind.STR, "compile_db", ""),
         KeySpec("build.compile_db_filter", Kind.STR, "compile_db_filter", ""),
         KeySpec("build.targets", Kind.LIST, "targets", []),
+        KeySpec(
+            "build.configure_args",
+            Kind.LIST,
+            "configure_args",
+            [],
+            normalize=_configure_args,
+        ),
         KeySpec("sources.public_headers", Kind.LIST, "public_headers", []),
         KeySpec("sources.exclude", Kind.LIST, "exclude", []),
         KeySpec(
@@ -462,7 +476,10 @@ class BuildConfig:
     compile_db_filter: str = ""
     targets: list[str] = field(
         default_factory=list
-    )  # build.targets (P0.2): root target(s) scoping L3 collection (Bazel only). Empty = unscoped.
+    )  # build.targets (P0.2): root target(s) scoping L3 collection. Empty = unscoped.
+    #: ``build.configure_args``: project options for the query abicheck runs
+    #: itself when no build description exists (see :mod:`.configure_args`).
+    configure_args: list[str] = field(default_factory=list)
     public_headers: list[str] = field(default_factory=list)
     exclude: list[str] = field(default_factory=list)
     #: L5 source-graph detail cap (ADR-037 D6): ``summary`` (default — changed

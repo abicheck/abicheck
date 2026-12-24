@@ -348,6 +348,9 @@ class LinkUnit:
     # Additive field: defensive .get() parsing keeps this forward/backward
     # compatible without a BUILD_EVIDENCE_VERSION bump (Codex review).
     directory: str = ""
+    #: Digest of the export map's contents at collection time; "" when the file
+    #: was not readable, which is unknown and never compared as a value.
+    export_map_digest: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -360,6 +363,11 @@ class LinkUnit:
             "version_script": self.version_script,
             "soname": self.soname,
             "directory": self.directory,
+            **(
+                {"export_map_digest": self.export_map_digest}
+                if self.export_map_digest
+                else {}
+            ),
         }
 
     @classmethod
@@ -374,7 +382,13 @@ class LinkUnit:
             version_script=str(d.get("version_script", "")),
             soname=str(d.get("soname", "")),
             directory=str(d.get("directory", "")),
+            export_map_digest=str(d.get("export_map_digest", "")),
         )
+
+
+#: :attr:`BuildOption.scope` of an option that only targets other than the
+#: analyzed library use (see :mod:`.target_scope`).
+OTHER_TARGETS_SCOPE = "other-targets"
 
 
 @dataclass
@@ -390,8 +404,13 @@ class BuildOption:
     key: str
     value: str = ""
     abi_relevant: bool = False
-    scope: str = "global"  # global | target:<id> | compile-unit:<id>
+    scope: str = "global"  # global | OTHER_TARGETS_SCOPE
     raw: str = ""  # original flag text, redacted
+
+    @property
+    def affects_library(self) -> bool:
+        """ABI-relevant, and not confined to targets other than the library."""
+        return self.abi_relevant and self.scope != OTHER_TARGETS_SCOPE
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -561,6 +580,9 @@ class BuildEvidence:
     #: roots were requested for this run -- additive, same forward/backward
     #: compatibility convention as ``comdat`` above.
     target_scope: TargetScope | None = None
+    #: The target(s) whose output is the analyzed binary. Empty when that could
+    #: not be established, in which case every option counts as the library's.
+    library_targets: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -582,6 +604,11 @@ class BuildEvidence:
             **(
                 {"target_scope": self.target_scope.to_dict()}
                 if self.target_scope is not None
+                else {}
+            ),
+            **(
+                {"library_targets": list(self.library_targets)}
+                if self.library_targets
                 else {}
             ),
         }
@@ -615,6 +642,7 @@ class BuildEvidence:
                 if isinstance(d.get("target_scope"), dict)
                 else None
             ),
+            library_targets=[str(t) for t in d.get("library_targets", [])],
         )
 
     def scan_comdat(self) -> None:
@@ -697,6 +725,7 @@ class BuildEvidence:
         # are; other's presence always means it is the more recent request.
         if other.target_scope is not None:
             self.target_scope = other.target_scope
+        self.library_targets = self.library_targets or list(other.library_targets)
 
 
 def _merge_by_id(dst: list[Any], src: list[Any]) -> None:

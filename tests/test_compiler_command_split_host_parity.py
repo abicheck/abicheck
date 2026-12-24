@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest import mock
@@ -50,7 +51,7 @@ import pytest
 
 from abicheck._compiler_options import split_command_line
 from abicheck.build_context import _split_command_line as build_context_split
-from abicheck.buildsource.adapters.make import _split_recipe
+from abicheck.buildsource.adapters.link_commands import recipe_commands
 from abicheck.buildsource.adapters.ninja import _argv_of
 from abicheck.buildsource.build_evidence import BuildEvidence
 from abicheck.buildsource.compiler_record import _collect_command_line
@@ -84,7 +85,8 @@ def _ninja_argv(text: str) -> list[str]:
 
 def _make_recipe_argv(text: str) -> list[str]:
     # A recipe line carries make's own `@` silent prefix; it must be stripped.
-    return _split_recipe("@" + text)
+    commands = list(recipe_commands("@" + text, Path(".")))
+    return commands[0][1] if commands else []
 
 
 def _compiler_record_argv(text: str) -> list[str]:
