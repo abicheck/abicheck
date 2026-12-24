@@ -11,7 +11,7 @@ from typing import Any
 from ....model.declarations import Function
 from ..ast_config import MODULE_INTERFACE_SUFFIXES
 from .ast_inner import ast_inner
-from .context import node_file
+from .context import node_file, undecorated_symbol
 
 #: ``{key: {module: exported}}``.
 _Rows = dict[str, dict[str, bool]]
@@ -145,8 +145,8 @@ def _visibility(root: Any) -> tuple[_Rows, _Rows]:
         kind, name = node.get("kind"), node.get("name")
         named = isinstance(name, str) and bool(name)
         if kind == "FunctionDecl":
-            symbol = node.get("mangledName")
-            if node.get("isHidden") is True and isinstance(symbol, str):
+            symbol = undecorated_symbol(node)
+            if node.get("isHidden") is True and symbol:
                 record(functions, symbol, file, exported)
         elif kind in _NAMED:
             if named and not node.get("isImplicit"):

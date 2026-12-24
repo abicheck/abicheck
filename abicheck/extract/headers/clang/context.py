@@ -54,6 +54,7 @@ from ....model.c_typeof import direct_typeof_desugaring
 from ....model.export_index import ExportMatch
 from ....model.header_surface_inputs import ExportLookup, ExportTable
 from ....model.identity import ScopePath
+from ....model.name_decoration.macho_underscore import decode_itanium, encode
 from ....name_classification import strip_anonymous_type_location
 from ...declaration_provenance import classify_origin, header_from_location
 from .ast_inner import ast_inner
@@ -352,6 +353,17 @@ def has_explicit_asm_label(node: dict[str, Any]) -> bool:
         isinstance(child, dict) and child.get("kind") == "AsmLabelAttr"
         for child in ast_inner(node)
     )
+
+
+def undecorated_symbol(node: dict[str, Any]) -> str:
+    """*node*'s mangled name without the ``_`` a Mach-O target puts before it.
+
+    An ``asm`` label is the programmer's own spelling and is kept."""
+    symbol = str(node.get("mangledName") or "")
+    if has_explicit_asm_label(node):
+        return symbol
+    name = str(node.get("name") or "")
+    return name if name and symbol == encode(name) else decode_itanium(symbol)
 
 
 def export_lookup(mangled: str, name: str = "") -> ExportLookup:

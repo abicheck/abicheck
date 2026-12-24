@@ -19,7 +19,12 @@ from ...declaration_provenance import classify_origin
 from .ast_inner import ast_inner
 from .attributes import _function_qualifiers
 from .concept_constraints import _type_param_names, _without_auto_constraints
-from .context import has_explicit_asm_label, is_builtin_file, node_file
+from .context import (
+    has_explicit_asm_label,
+    is_builtin_file,
+    node_file,
+    undecorated_symbol,
+)
 from .expr import _initializer_value
 from .module_exports import module_export_rows
 from .return_type import return_type
@@ -399,7 +404,7 @@ class _Collector:
         )
         params = f"({', '.join(parameters)}){suffix}"
         self._remember(
-            {**declaration, "mangledName": node.get("mangledName")},
+            {**declaration, "mangledName": undecorated_symbol(node)},
             "function",
             owner,
             name,
@@ -417,12 +422,12 @@ class _Collector:
         )
         if deleted:
             if not special and name != "operator=":
-                symbol = str(node.get("mangledName") or "")
+                symbol = undecorated_symbol(node)
                 self._add(
                     f"{keys.DELETED}{qualified}{params}", f"{qualified}\n{symbol}", file
                 )
             return
-        symbol = str(node.get("mangledName") or "")
+        symbol = undecorated_symbol(node)
         tokens = {
             token
             for child in ast_inner(node)
@@ -523,7 +528,7 @@ class _Collector:
         constinit = any(
             isinstance(c, dict) and c.get("kind") == "ConstInitAttr" for c in children
         )
-        symbol = str(node.get("mangledName") or node.get("name"))
+        symbol = undecorated_symbol(node) or str(node.get("name"))
         self._add(
             (keys.CONSTINIT_TLS if constinit else keys.PLAIN_TLS) + symbol, "", file
         )
