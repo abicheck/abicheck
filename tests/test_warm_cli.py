@@ -186,6 +186,24 @@ def test_no_module_reads_the_environment_at_import() -> None:
     assert readers == []
 
 
+def test_each_command_uses_its_own_cache_directory(warm_env, tmp_path) -> None:
+    """The server's cache directory is not the one its commands use."""
+    source = tmp_path / "a.c"
+    source.write_text("int f(void) { return 0; }\n")
+    library = tmp_path / "liba.so"
+    try:
+        subprocess.run(["gcc", "-shared", "-fPIC", "-o", library, source], check=True)
+    except FileNotFoundError:
+        pytest.skip("needs gcc")
+    for name in ("one", "two"):
+        env = {**warm_env, "XDG_CACHE_HOME": str(tmp_path / name)}
+        for hit in (False, True):
+            status, out, err = _run([*CLIENT, "dump", str(library)], env, tmp_path)
+            assert status == 0, err
+            assert (b"cache hit" in out + err) is hit
+        assert (tmp_path / name / "abi_check" / "snapshots").is_dir()
+
+
 def test_only_sparse_linux_integration_runs_ask_for_the_server() -> None:
     import _yaml_fast
 
