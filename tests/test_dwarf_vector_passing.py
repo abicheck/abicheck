@@ -7,6 +7,7 @@ enables, and the code of a caller says where the vector goes.
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -19,6 +20,7 @@ from abicheck.dwarf_unified import parse_dwarf
 from abicheck.extract.dwarf_reduced_units import omits_declarations
 from abicheck.extract.dwarf_value_abi_trait import comparable_traits
 from abicheck.extract.dwarf_vector_passing import _ARCH_BYTES, register_bytes
+from tests._abicheck_subprocess import abicheck_command
 
 COMPILERS = [
     cc
@@ -219,3 +221,56 @@ def test_a_recorded_unit_states_that_it_omits_no_alignment(
         (unit,) = ELFFile(stream).get_dwarf_info().iter_CUs()
         written = any("DW_AT_alignment" in d.attributes for d in unit.iter_DIEs())
         assert _extends_alignment(unit) is written is not strict
+
+
+def _compare(cc: str, work: Path, old: list[str], new: list[str]) -> tuple[int, str]:
+    (work / "lib.c").write_text(SOURCE, encoding="utf-8")
+    for side, flags in (("old", old), ("new", new)):
+        (work / side).mkdir()
+        subprocess.run(
+            [cc, "-w", "-shared", "-fPIC", *flags, "-o", f"{side}/lib.so", "lib.c"],
+            cwd=work,
+            check=True,
+            capture_output=True,
+        )
+    done = subprocess.run(
+        abicheck_command(
+            "compare", "old/lib.so", "new/lib.so", "-o", "json=report.json"
+        ),
+        cwd=work,
+        capture_output=True,
+        text=True,
+    )
+    return done.returncode, (work / "report.json").read_text(encoding="utf-8")
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("old", "new", "moved"),
+    [
+        ("-mno-avx", "-mavx", {"v32", "one", "deep"}),
+        ("-mavx2", "-mavx512f", {"v64", "wide"}),
+        ("-mavx", "-mavx2", set()),
+    ],
+)
+def test_compare_reports_the_functions_whose_vector_moved(
+    cc: str, old: str, new: str, moved: set[str], tmp_path: Path
+) -> None:
+    switches = ["-g", "-grecord-gcc-switches"]
+    code, report = _compare(cc, tmp_path, [*switches, old], [*switches, new])
+    found = {
+        change["symbol"].removeprefix("use_")
+        for change in json.loads(report)["changes"]
+        if change["kind"] == "value_abi_trait_changed"
+    }
+    assert found == moved
+    assert code == (4 if moved else 0)
+
+
+@pytest.mark.integration
+def test_compare_says_that_recorded_line_tables_hold_no_types(
+    cc: str, tmp_path: Path
+) -> None:
+    reduced = ["-gdwarf-5", "-g1", "-grecord-gcc-switches"]
+    _, report = _compare(cc, tmp_path, reduced, reduced)
+    assert "reduced debug info" in report
