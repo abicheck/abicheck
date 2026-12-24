@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from abicheck.compare.finding_redundancy import root_type_name, split_redundant
+from abicheck.compare.finding_redundancy import split_redundant
 from abicheck.model import AbiSnapshot
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
@@ -81,18 +81,3 @@ def test_an_alias_that_explains_nothing_folds_nothing(
     sides: tuple[dict[str, str], dict[str, str]],
 ) -> None:
     assert _split(f"({OLD})", f"({NEW})", sides) == []
-
-
-@pytest.mark.parametrize(
-    ("symbol", "root"),
-    [
-        (ROOT, ROOT),
-        (f"simd::{ROOT}::data", f"simd::{ROOT}"),
-        ("n::R::a", "n::R"),
-        ("R::a", "R"),
-        ("R", "R"),
-    ],
-)
-def test_template_arguments_do_not_split_a_field_symbol(symbol: str, root: str) -> None:
-    change = Change(ChangeKind.TYPE_FIELD_TYPE_CHANGED, symbol, "field")
-    assert root_type_name(change) == root

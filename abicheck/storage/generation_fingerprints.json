@@ -379,7 +379,7 @@
       "abicheck/buildsource/providers.py": "3600c12dcfa6320f22624685931fd3b21cc9e3c41fd37fb7cfc78b7cee5216ff",
       "abicheck/buildsource/source_extractors/resolver.py": "ca778b1305f4ecf6d591c166853a33a7c66d442bffd701b091f8f52378f66730",
       "abicheck/bundle_resolution_reachability.py": "7d60ccf82fe98a12c7c81ac02d2c920492c8c20c52f0b13398195c4590615c08",
-      "abicheck/compare/export_owner_resolution.py": "1b368e248202646b220385119d2702e00674eb338768bc0c60af5ff90b62816d",
+      "abicheck/compare/export_owner_resolution.py": "cea818e2d71616399eb2299ac571d105668b4cba8c1888cf025ce045dd9ba97d",
       "abicheck/debug_resolver.py": "37746292726312ccf49dc91d7bb904d34633b0840f5eb298cf52063a5057d90a",
       "abicheck/model/fundamental_type.py": "c97bb2038bafedf3f21e5819df1d8e1be5bf97adbbb0fca5a16f49287b0aec0a",
       "abicheck/model/type_spelling_resolve.py": "88cdf4eb73070a87e1b806ac1629e58375caca113e9ef7e07331d6ac0e018974",
@@ -392,10 +392,10 @@
       "abicheck/workflows/compare/resolve.py": "dd78a27863197424d092cb9b48f0acc39b010039b57deeebe7eb576f897a904a",
       "abicheck/workflows/elf_dependency_resolver.py": "14830b4261bc76726bc74df071198ff3bb6a95f0a8479ac1f7535d6601171ee7"
     },
-    "fingerprint": "e68fb4a9d2060e693bc49a13df7a7dce7abb2a85dcbbe99383104c32846894d6",
+    "fingerprint": "a757152be67083c3e461dc1c88b2be0952f5b5e8a34ca1562a7f6a8c2593b8c0",
     "generation": 10,
     "pending_release": true,
-    "reason": "Keep distinct class template specializations separate. Withhold unsupported call and vector register profiles when compile database entries conflict."
+    "reason": "A declared constructor answers for a missing export only when every declared overload is accounted for."
   },
   "source": {
     "files": {

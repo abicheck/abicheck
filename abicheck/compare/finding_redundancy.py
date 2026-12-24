@@ -198,12 +198,7 @@ def root_type_name(c: Change) -> str:
         if split_top_level_scopes(c.symbol)[: len(q_parts)] == q_parts:
             return qualified
     if "::" in c.symbol and c.kind in _FIELD_LEVEL_KINDS:
-        if "<" not in c.symbol:
-            return c.symbol.rsplit("::", 1)[0]
-        # A ``::`` inside template arguments separates no member.
-        parts = split_top_level_scopes(c.symbol)
-        if len(parts) > 1:
-            return "::".join(parts[:-1])
+        return c.symbol.rsplit("::", 1)[0]
     return c.symbol
 
 

@@ -14,8 +14,8 @@ kept its target, links nothing.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
 
+from ..model.name_heuristics import NameHeuristicEffect, register_name_heuristic
 from ..model.snapshot import AbiSnapshot
 from .typedef_spelling_keys import (
     TypedefSpellingIndex,
@@ -24,7 +24,6 @@ from .typedef_spelling_keys import (
 )
 
 _NAME = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
-_TOKEN = re.compile(rf"{_NAME.pattern}|\S")
 
 
 class RootRespellings:
@@ -40,11 +39,10 @@ class RootRespellings:
         patterns = self._forms(root)
         if patterns is None:
             return False
-        (old, seen_old), (new, seen_new) = (
-            pattern.subn("\0", text)
-            for pattern, text in zip(patterns, (old_value, new_value), strict=True)
+        matched: bool = RESOLVED_ROOT_SPELLING.matches(
+            (old_value, new_value), patterns=patterns
         )
-        return bool(seen_old and seen_new) and old == new
+        return matched
 
     def _forms(self, root: str) -> tuple[re.Pattern[str], re.Pattern[str]] | None:
         if root not in self._patterns:
@@ -82,11 +80,34 @@ def _resolved(text: str, snap: AbiSnapshot, index: TypedefSpellingIndex) -> str:
 
 def _pattern(spelling: str) -> re.Pattern[str]:
     """*spelling* with free spacing. A typedef target may omit a name's scope."""
-    tokens: Iterable[str] = _TOKEN.findall(spelling)
     parts = [
         rf"(?<![\w:])(?:\w+::)*{re.escape(t)}(?!\w)"
         if _NAME.fullmatch(t)
         else re.escape(t)
-        for t in tokens
+        for t in re.findall(rf"{_NAME.pattern}|\S", spelling)
     ]
     return re.compile(r"\s*".join(parts))
+
+
+def _differ_only_there(
+    values: tuple[str, str], *, patterns: tuple[re.Pattern[str], re.Pattern[str]]
+) -> bool:
+    """Whether each side names its pattern, and nothing else differs."""
+    (old, seen_old), (new, seen_new) = (
+        pattern.subn("\0", text) for pattern, text in zip(patterns, values, strict=True)
+    )
+    return bool(seen_old and seen_new) and old == new
+
+
+RESOLVED_ROOT_SPELLING = register_name_heuristic(
+    "resolved_root_spelling",
+    owner=__name__,
+    effect=NameHeuristicEffect.LOWER_CONFIDENCE,
+    description=(
+        "a signature that spells a changed template record through the targets "
+        "of its typedef arguments is folded into that record's change"
+    ),
+    matcher=_differ_only_there,
+    helpers=(_pattern,),
+    patterns=(_NAME,),
+)

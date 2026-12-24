@@ -41,11 +41,11 @@ and ambiguity-visible rather than silently first-wins.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from ..model.fundamental_type import is_fundamental_type_spelling
 from ..model.name_decoration import itanium_structors
 from ..model.owner_recovery import itanium_special_member_owner
 from ..model.special_member_identity import demangled_params
@@ -237,12 +237,6 @@ def declared_special_members(
 
 
 _Params = tuple[str, ...]
-#: A built-in type under any pointers and references: written the same way in a
-#: declaration and in a symbol, so never a typedef of another one.
-_BUILTIN = re.compile(
-    r"(?:\b(?:void|bool|char|wchar_t|char\d+_t|short|int|long|signed|unsigned|"
-    r"float|double|const|volatile)\b|[\s*&.])+"
-)
 
 
 def _exported_constructors(
@@ -270,11 +264,15 @@ def _exported_constructors(
 
 
 def _may_spell(declared: _Params, exported: _Params) -> bool:
-    """Whether *declared* may name *exported* through typedefs."""
+    """Whether *declared* may name *exported* through typedefs.
+
+    A declaration and a symbol write a built-in type the same way. A function
+    type may still name a typedef in its parameters.
+    """
     if len(declared) != len(exported):
         return False
     for own, other in zip(declared, exported, strict=True):
-        if own != other and _BUILTIN.fullmatch(own):
+        if own != other and "(" not in own and is_fundamental_type_spelling(own):
             return False
     return True
 
