@@ -501,6 +501,7 @@ def _built_case(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("case_name", [c for c, _ in _ALL_CASES])
+@pytest.mark.sparse_matrix(sample=5, offset=2)
 def test_binary_projection_matches_binary_only_dump(
     case_name: str, tmp_path: Path, shared_cmake_build_dir: Path | None
 ) -> None:

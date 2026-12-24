@@ -29,7 +29,7 @@ subtree — and:
 compiler (see ``test_benchmark_scaling.py``), so it cannot exercise DWARF
 parsing at all. This file's ``integration`` marker is what wires it into
 every engine PR instead — ``integration.yml``'s ``integration`` job runs
-`-m integration` on every push to main and on every PR touching
+`-m integration` nightly and on every PR touching
 ``abicheck/**``/``tests/**`` (its trigger-level path filter).
 
 Requires ``g++`` on Linux (gcc/g++ produce Mach-O/PE elsewhere).

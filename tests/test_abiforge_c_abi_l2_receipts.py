@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from abiforge.run import c_abi_l2_receipts
 from abiforge.run.c_abi_l2 import case_expectation
-from abiforge.run.c_abi_l2_receipts import comparison_reports
+from abiforge.run.c_abi_l2_receipts import FAMILIES, comparison_reports
 
 
 @pytest.mark.parametrize(
@@ -192,3 +193,56 @@ def test_signature_verdict_requires_both_axes_and_reports(
         (live if failure == "live" else stored).write_text(json.dumps(report))
     with pytest.raises(ValueError):
         verify_preserved(tmp_path, witness)
+
+
+def _write_receipts(root: Path, pairs: list[tuple[str, str]]) -> None:
+    for frontend, family in pairs:
+        folder = root / frontend / family
+        folder.mkdir(parents=True)
+        (folder / "receipt.json").write_text(
+            json.dumps(
+                {
+                    "frontend": frontend,
+                    "target": "linux-x86_64",
+                    "abi": "sysv-amd64-lp64",
+                    "libc": "glibc 2.39",
+                    "inventory": {"tested_families": [family]},
+                    "cases": {
+                        f"{family}/{variant}": {"verdict": "COMPATIBLE"}
+                        for variant in ("old", *FAMILIES[family])
+                    },
+                }
+            )
+        )
+
+
+def test_a_sparse_summary_needs_every_family_but_not_every_pair(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(c_abi_l2_receipts, "comparison_reports", lambda *a, **k: [])
+    summarize = c_abi_l2_receipts.summarize_receipts
+    pairs = [
+        (frontend, family)
+        for frontend in ("clang", "castxml", "gcc")
+        for family in c_abi_l2_receipts.frontend_families(frontend)
+    ]
+    one_each = list({family: (fe, family) for fe, family in pairs}.values())
+    assert len(one_each) < len(pairs)
+
+    _write_receipts(tmp_path / "sparse", one_each)
+    with pytest.raises(ValueError, match="missing C ABI receipts"):
+        summarize(tmp_path / "sparse")
+    summary = summarize(tmp_path / "sparse", sparse=True)
+    assert summary["implemented_matrix_complete"] is False
+    assert summary["target_profile_complete"] is False
+
+    _write_receipts(tmp_path / "full", pairs)
+    for sparse in (False, True):
+        assert summarize(tmp_path / "full", sparse=sparse)[
+            "implemented_matrix_complete"
+        ]
+
+    # A family no frontend checked blocks a sparse run too.
+    _write_receipts(tmp_path / "gap", one_each[1:])
+    with pytest.raises(ValueError, match=one_each[0][1]):
+        summarize(tmp_path / "gap", sparse=True)
