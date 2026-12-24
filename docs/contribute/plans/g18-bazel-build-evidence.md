@@ -45,7 +45,7 @@ parser exists, the coverage claim is not backed by a real run.
 ## Status
 
 `partial`. `tests/test_real_build_systems.py` builds a small C++ library with a
-real Bazel 7.4 and checks targets, compile and link units, export policy, target
+real Bazel 9.4 (bzlmod and `rules_cc`; also run by hand on 8.9) and checks targets, compile and link units, export policy, target
 scoping and `build.configure_args` through the CLI. The adapter's unit tests cover
 pre-captured `aquery`/`cquery` jsonproto without Bazel. The problem statement
 above describes the state before that.

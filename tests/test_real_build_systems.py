@@ -124,19 +124,23 @@ def _bazel(root: Path, p: Project) -> None:
     def quoted(flags: str) -> str:
         return ", ".join(f'"{f}"' for f in flags.split())
 
-    (root / "WORKSPACE").write_text("")
-    # The last major version whose cc rules need no download.
-    (root / ".bazelversion").write_text("7.4.1\n")
-    (root / ".bazelrc").write_text("common --noenable_bzlmod --enable_workspace\n")
+    # Read by bazelisk; USE_BAZEL_VERSION in the environment overrides it.
+    (root / ".bazelversion").write_text("9.4.0\n")
+    (root / "MODULE.bazel").write_text(
+        'module(name = "proj")\nbazel_dep(name = "rules_cc", version = "0.2.31")\n'
+    )
     (root / "BUILD.bazel").write_text(
-        f"""config_setting(name = "big", define_values = {{"big": "1"}})
+        f"""load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:cc_shared_library.bzl", "cc_shared_library")
+config_setting(name = "big", define_values = {{"big": "1"}})
 cc_library(name = "foo_impl", srcs = ["src/foo.cpp"], hdrs = ["include/foo.h"],
   includes = ["include"], copts = [{quoted(p.lib_flags)}],
   defines = select({{":big": ["FOO_BIG"], "//conditions:default": []}}))
 cc_shared_library(name = "foo", deps = [":foo_impl"],
   additional_linker_inputs = ["foo.map"],
-  user_link_flags = ["-Wl,--version-script=$(location foo.map)",
-                     "-Wl,-soname,libfoo.so.3"])
+  shared_lib_name = "libfoo.so.3",
+  user_link_flags = ["-Wl,--version-script=$(location foo.map)"])
 cc_binary(name = "t", srcs = ["tests/t.cpp"], copts = [{quoted(p.test_flags)}])
 """
     )
@@ -165,25 +169,11 @@ SYSTEMS = {
 
 
 @pytest.fixture(params=sorted(SYSTEMS))
-def system(request: pytest.FixtureRequest, tmp_path: Path) -> System:
+def system(request: pytest.FixtureRequest) -> System:
     chosen = SYSTEMS[request.param]
     if shutil.which(chosen.tool) is None:
         pytest.skip(f"{chosen.tool} is not installed")
-    if chosen.tool == "bazel" and not _has_bazel_7(tmp_path):
-        pytest.skip("needs Bazel 7, or bazelisk to fetch it")
     return chosen
-
-
-def _has_bazel_7(tmp_path: Path) -> bool:
-    (tmp_path / ".bazelversion").write_text("7.4.1\n")
-    probe = subprocess.run(
-        ["bazel", "--version"],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        timeout=300,
-    )
-    return probe.returncode == 0 and " 7." in probe.stdout
 
 
 def _run(argv: list[str], cwd: Path) -> None:
