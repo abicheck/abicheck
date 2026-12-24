@@ -550,6 +550,7 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         names=frozenset(
             {
                 "module_declaration_visibility_changed",
+                "module_export_removed",
                 "module_reexport_added",
                 "module_reexport_removed",
             }

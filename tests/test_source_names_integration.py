@@ -199,6 +199,26 @@ CASES = {
         "int c() { return id(7); }",
         "inline_function_removed",
     ),
+    "function_template_return": Case(
+        "template <class T> T h(T t) { return t; }",
+        "template <class T> long h(T t) { return t; }",
+        "void c() { int *p = 0; p = h(p); }",
+        "func_return_changed",
+    ),
+    "function_template_return_with_a_cast_argument": Case(
+        "enum class K { a, b }; template <class T, K k> struct M { T t; };\n"
+        "template <class T> M<T, static_cast<K>(0)> h(T t) { return {t}; }",
+        "enum class K { a, b }; template <class T, K k> struct M { T t; };\n"
+        "template <class T> M<T, static_cast<K>(1)> h(T t) { return {t}; }",
+        "M<int, K::a> c() { return h(1); }",
+        "func_return_changed",
+    ),
+    "function_template_trailing_return": Case(
+        "template <class T> auto h(T t) -> T * { return &t; }",
+        "template <class T> auto h(T t) -> T { return t; }",
+        "int *c() { return h(1); }",
+        "func_return_changed",
+    ),
     "function_template_parameter": Case(
         "template <class T> T id(T x) { return x; }",
         "template <class T> T id(T x, int) { return x; }",

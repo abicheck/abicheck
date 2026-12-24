@@ -372,6 +372,7 @@ class ChangeKind(StrEnum):
     PARAM_DEFAULT_VALUE_ADDED = 'param_default_value_added'
     BUILD_CONFIG_LAYOUT_HAZARD = 'build_config_layout_hazard'
     USING_DECLARATION_REMOVED = 'using_declaration_removed'
+    MODULE_EXPORT_REMOVED = 'module_export_removed'
     NAMESPACE_ALIAS_CHANGED = 'namespace_alias_changed'
     BASE_MEMBER_HIDDEN = 'base_member_hidden'
     DELETED_OVERLOAD_ADDED = 'deleted_overload_added'

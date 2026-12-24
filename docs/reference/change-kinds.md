@@ -344,6 +344,7 @@ These changes break the source-level API contract but do not affect already-comp
 |------|-------------|
 | `std_reexport_removed` | A public header used to re-export a name from `std::` (e.g. `using std::execution::par;`) and the re-export was deleted. Consumer source that referenced the library-qualified name (`lib::par`) no longer compiles, even though the underlying `std::par` is still available. Source-only break — no symbol disappears. |
 | `using_declaration_removed` | A using-declaration in a namespace or class was removed, or no longer reaches the declaration it exposed (including inherited constructors). Source that names it through that scope stops compiling. |
+| `module_export_removed` | A named module still declares a type, alias, variable, template or concept but no longer exports it. Importers that name it stop compiling. |
 | `namespace_alias_changed` | A namespace alias was removed or names another namespace. Source that spells the alias stops compiling or reaches other declarations. |
 
 ### Inline and Build-Configuration Changes

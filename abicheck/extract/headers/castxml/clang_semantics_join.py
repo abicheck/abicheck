@@ -67,7 +67,7 @@ from ... import cache_dep_manifest
 from ...dependency_header_roots import dependency_header_predicate
 from ..clang.aggregate_designators import designator_orders
 from ..clang.ast_inner import ast_inner
-from ..clang.backend import clang_header_dump, parse_option_tokens
+from ..clang.backend import clang_header_dump
 from ..clang.concept_constraints import concept_constraint_entries
 from ..clang.conditional_explicit import conditional_explicit_entries
 from ..clang.context import has_explicit_asm_label
@@ -84,6 +84,7 @@ from ..clang.lambda_aliases import (
     lambda_alias_rows,
 )
 from ..clang.literal_constant_probe import VALUES_KEY, LiteralValue
+from ..clang.option_tokens import parse_option_tokens
 from ..clang.pack_index_values import pack_index_constant_values
 from ..clang.qualifiers import clang_noexcept_value, function_cv_ref_qualifiers
 from ..clang.source_names import (

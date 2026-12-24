@@ -316,6 +316,7 @@ concept_removed                 H
 concept_tightened               H
 deduction_guide_set_changed      H
 using_declaration_removed        H
+module_export_removed            H
 namespace_alias_changed          H
 base_member_hidden               H
 deleted_overload_added           H

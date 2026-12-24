@@ -42,6 +42,7 @@ def test_fixed_denominator_and_registry_ground_truth(
             runner._config(seed.lang, "clang", op.name), platform=("linux", "elf")
         )
         assert cfg.evidence_set.atoms == {"B", "H"}
+        assert op.requires(cfg) is None, kind
         assert cfg.flags.opt == "O2"
         assert cfg.follow_deps == (kind == "IMPORTED_SYMBOL_UNPROVIDED")
         exp = op.expect(cfg)

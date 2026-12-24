@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Read direct C-linkage declarations in a named primary module interface."""
+"""Read what a named primary module interface exports to its importers."""
 
 from __future__ import annotations
 
@@ -11,6 +11,25 @@ from typing import Any
 from ....model.declarations import Function
 from ..ast_config import MODULE_INTERFACE_SUFFIXES
 from .ast_inner import ast_inner
+from .context import node_file
+
+#: ``{key: {module: exported}}``.
+_Rows = dict[str, dict[str, bool]]
+
+_NAMED = {
+    "CXXRecordDecl",
+    "ClassTemplateDecl",
+    "ConceptDecl",
+    "EnumDecl",
+    "FunctionTemplateDecl",
+    "TypeAliasDecl",
+    "TypeAliasTemplateDecl",
+    "TypedefDecl",
+    "VarDecl",
+    "VarTemplateDecl",
+}
+_INDIRECT = {"UsingDecl", "UsingShadowDecl", "UsingDirectiveDecl", "ImportDecl"}
+_OPEN = {"TranslationUnitDecl", "ExportDecl", "LinkageSpecDecl"}
 
 # Recognize literal attribute brackets with an argument-free token list.
 # Clang supplies declaration evidence and handles expansion inside the list.
@@ -92,55 +111,94 @@ def primary_interface(file: Path) -> str | None:
     return "".join(match[1].split())
 
 
+def _scope_name(scope: tuple[str, ...], name: str) -> str:
+    return "::".join((*scope, name))
+
+
+def _visibility(root: Any) -> tuple[_Rows, _Rows]:
+    """``{key: {module: exported}}`` of the functions (by symbol) and of the
+    other declarations (by qualified name) in primary module interfaces.
+
+    A module that re-exports a name through a using-declaration, a
+    using-directive or an import can show it to importers by another path, so
+    nothing in it is recorded as *not* exported.
+    """
+    modules: dict[str, str | None] = {}
+    functions: _Rows = {}
+    names: _Rows = {}
+    indirect: set[str] = set()
+
+    def module_of(file: str) -> str | None:
+        if file not in modules:
+            modules[file] = primary_interface(Path(file)) if file else None
+        return modules[file]
+
+    def record(rows: _Rows, key: str, file: str, exported: bool) -> None:
+        if (module := module_of(file)) is not None:
+            states = rows.setdefault(key, {})
+            states[module] = states.get(module, False) or exported
+
+    def visit(node: Any, scope: tuple[str, ...], file: str, exported: bool) -> str:
+        if not isinstance(node, dict):
+            return file
+        file = node_file(node, file)
+        kind, name = node.get("kind"), node.get("name")
+        named = isinstance(name, str) and bool(name)
+        if kind == "FunctionDecl":
+            symbol = node.get("mangledName")
+            if node.get("isHidden") is True and isinstance(symbol, str):
+                record(functions, symbol, file, exported)
+        elif kind in _NAMED:
+            if named and not node.get("isImplicit"):
+                record(names, _scope_name(scope, str(name)), file, exported)
+        elif exported and kind in _INDIRECT:
+            if (module := module_of(file)) is not None:
+                indirect.add(module)
+        elif kind in _OPEN or (kind == "NamespaceDecl" and named):
+            if kind == "NamespaceDecl":
+                scope = (*scope, str(name))
+            for child in ast_inner(node):
+                file = visit(child, scope, file, exported or kind == "ExportDecl")
+            return file
+        # Clang writes a file only where it changes, so nested nodes count too.
+        stack = list(reversed(ast_inner(node)))
+        while stack:
+            child = stack.pop()
+            if isinstance(child, dict):
+                file = node_file(child, file)
+                stack.extend(reversed(ast_inner(child)))
+        return file
+
+    # Clang names a file where it first appears, so an interface shows up here.
+    if isinstance(root, dict) and any(
+        isinstance(node, dict)
+        and Path(node_file(node, "")).suffix.lower() in MODULE_INTERFACE_SUFFIXES
+        for node in ast_inner(root)
+    ):
+        visit(root, (), "", False)
+    for rows in (functions, names):
+        for key, states in list(rows.items()):
+            if len(states) != 1 or any(
+                not exported and module in indirect
+                for module, exported in states.items()
+            ):
+                del rows[key]
+    return functions, names
+
+
 def stamp_module_exports(root: Any, functions: Iterable[Function]) -> None:
     """Retain import visibility independently of the same function's ELF symbol."""
-    if not isinstance(root, dict):
-        return
-    candidates = {fn.mangled: fn for fn in functions if fn.is_extern_c}
-    if not candidates:
-        return
-    modules: dict[str, str | None] = {}
-    declarations: dict[str, dict[str, bool]] = {}
-    indirect_exports: set[str] = set()
+    symbols = _visibility(root)[0]
+    for fn in functions:
+        for module, exported in symbols.get(fn.mangled, {}).items():
+            fn.module_export = module, exported
 
-    def module_of(node: dict[str, Any]) -> str | None:
-        loc = node.get("loc")
-        path = loc.get("file") if isinstance(loc, dict) else None
-        if not isinstance(path, str):
-            return None
-        if path not in modules:
-            modules[path] = primary_interface(Path(path))
-        return modules[path]
 
-    def visit(node: dict[str, Any], exported: bool) -> None:
-        kind = node.get("kind")
-        if kind == "FunctionDecl" and node.get("isHidden") is True:
-            name = node.get("mangledName")
-            if (
-                isinstance(name, str)
-                and name in candidates
-                and (module := module_of(node)) is not None
-            ):
-                observed = declarations.setdefault(name, {})
-                observed[module] = observed.get(module, False) or exported
-        elif exported and kind in {
-            "UsingDecl",
-            "UsingShadowDecl",
-            "UsingDirectiveDecl",
-            "ImportDecl",
-        }:
-            if (module := module_of(node)) is not None:
-                indirect_exports.add(module)
-        elif kind in {"TranslationUnitDecl", "ExportDecl", "LinkageSpecDecl"} or (
-            kind == "NamespaceDecl" and node.get("name")
-        ):
-            for child in ast_inner(node):
-                if isinstance(child, dict):
-                    visit(child, exported or kind == "ExportDecl")
-
-    visit(root, False)
-    for name, observed in declarations.items():
-        if len(observed) == 1:
-            ((module, exported),) = observed.items()
-            if exported or module not in indirect_exports:
-                candidates[name].module_export = module, exported
+def module_export_rows(root: Any) -> dict[str, tuple[str, bool]]:
+    """``{qualified name: (module, exported)}`` of the types, aliases,
+    variables, templates and concepts a primary interface declares."""
+    return {
+        name: state
+        for name, states in _visibility(root)[1].items()
+        for state in states.items()
+    }

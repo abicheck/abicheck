@@ -21,6 +21,8 @@ from .attributes import _function_qualifiers
 from .concept_constraints import _type_param_names, _without_auto_constraints
 from .context import has_explicit_asm_label, is_builtin_file, node_file
 from .expr import _initializer_value
+from .module_exports import module_export_rows
+from .return_type import return_type
 from .special_members import special_members
 from .template_default_entries import positional_spelling
 
@@ -432,7 +434,7 @@ class _Collector:
                 self._add(keys.ATTRIBUTES + symbol, ",".join(sorted(tokens)), file)
         if levels and (template or mode == "record"):
             spelled = _without_auto_constraints(_type_text(node))
-            result = "" if constructor else spelled.partition("(")[0].strip()
+            result = "" if constructor else return_type(spelled)
             defaulted = [
                 c.get("init") is not None
                 for c in ast_inner(node)
@@ -635,7 +637,13 @@ class _Collector:
 
 def source_name_entries(root: dict[str, Any]) -> list[SourceNameEntry]:
     """Every row of *root*, before any public-header filtering."""
-    return _Collector(root).entries
+    return [
+        *_Collector(root).entries,
+        *(
+            (keys.MODULE_EXPORT + name, json.dumps([module, exported]), "")
+            for name, (module, exported) in module_export_rows(root).items()
+        ),
+    ]
 
 
 def public_source_names(

@@ -592,7 +592,7 @@
       "learn_pages": ["learn/abi-series/07-designing-for-stability.md", "learn/modern-cpp-toolchain-hazards.md", "learn/system-library-discipline.md"],
       "topics": ["modern-cpp-toolchain-hazards", "system-library-discipline"],
       "catalog_cases": ["case101_inline_namespace_version_bumped", "case71_inline_namespace_moved", "case100_experimental_removed_without_replacement"],
-      "detector_kinds": ["inline_namespace_version_bumped", "inline_namespace_moved", "namespace_alias_changed", "experimental_removed_without_replacement", "experimental_graduated"],
+      "detector_kinds": ["inline_namespace_version_bumped", "inline_namespace_moved", "module_export_removed", "namespace_alias_changed", "experimental_removed_without_replacement", "experimental_graduated"],
       "status": "COVERED"
     },
     "header-only.template-heavy-recompilation-drift": {

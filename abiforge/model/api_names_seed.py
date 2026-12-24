@@ -152,7 +152,7 @@ FIXTURES: dict[str, Fixture] = {
     "assert": Fixture(
         "template",
         'template <class T> struct NmSa { static_assert(sizeof(T) > 2, ""); T v; };',
-        "NmSa<long> sa = {3}; r += (int)sa.v;",
+        "NmSa<long long> sa = {3}; r += (int)sa.v;",
     ),
     # -- templates no translation unit of the library instantiates
     "ftmpl": Fixture(

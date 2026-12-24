@@ -305,6 +305,7 @@ _EQUIVALENT_CHANGE_CATEGORIES = {
     # One finding represents the entire guide set for each class template.
     "deduction_guide_set_changed": "deduction_guide_set_changed",
     "using_declaration_removed": "using_declaration_removed",
+    "module_export_removed": "module_export_removed",
     "namespace_alias_changed": "namespace_alias_changed",
     "base_member_hidden": "base_member_hidden",
     "deleted_overload_added": "deleted_overload_added",

@@ -48,6 +48,38 @@ def _headers(config: Config) -> str | None:
     return "a source-only name is recorded by the public headers alone"
 
 
+#: What the experimental native GCC backend leaves out of its snapshot
+#: (``docs/use/native-gcc.md``): the source-name table, friend templates,
+#: static assertions, variable template patterns and deduction guides.
+_NOT_IN_NATIVE_GCC = frozenset(
+    {
+        "class_template_friend_dropped",
+        "class_template_method_const_lost",
+        "deduction_guide_retargeted",
+        "deleted_overload_added",
+        "function_template_dropped",
+        "function_template_parameter_added",
+        "function_template_return_dropped",
+        "inheriting_constructor_dropped",
+        "namespace_alias_dropped",
+        "namespace_alias_retargeted",
+        "namespace_using_dropped",
+        "overload_hides_base_member",
+        "pure_attribute_added",
+        "static_assert_tightened",
+        "using_declaration_dropped",
+        "using_directive_dropped",
+        "variable_template_specialized",
+    }
+)
+
+
+def _headers_without_native_gcc(config: Config) -> str | None:
+    if config.evidence == "headers" and config.header_backend == "gcc":
+        return "the experimental native GCC backend does not record this name"
+    return _headers(config)
+
+
 def _op(
     name: str,
     fixture: str,
@@ -71,7 +103,10 @@ def _op(
 
     if base.since in _SINCE:
         kw.setdefault("standards", (_SINCE[base.since],))
-    kw.setdefault("precondition", _headers)
+    kw.setdefault(
+        "precondition",
+        _headers_without_native_gcc if name in _NOT_IN_NATIVE_GCC else _headers,
+    )
     return EditOp(
         name,
         (role, GATE),
@@ -303,6 +338,15 @@ _TEMPLATES = (
         "template <class T> T nm_twice(T v, T w) { return v + w; }",
         "HEADER_ONLY_FUNCTION_PARAMS_CHANGED",
         "nm_twice(4) no longer matches",
+        edit_classes=_TMPL,
+        **_SOURCE_BREAK,
+    ),
+    _op(
+        "function_template_return_dropped",
+        "ftmpl",
+        "template <class T> void nm_twice(T v) { (void)v; }",
+        "FUNC_RETURN_CHANGED",
+        "nm_twice(4) still matches, but r += nm_twice(4) has no value to add",
         edit_classes=_TMPL,
         **_SOURCE_BREAK,
     ),

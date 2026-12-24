@@ -39,10 +39,18 @@ from abiforge.run.cells import CellContext, CellResult, run_cell
 from abiforge.run.harness import abicheck_judgement, build, label_toolchain
 
 
+#: The language standard an edit needs, where the default one has no such syntax.
+_STD = {
+    "field_became_bit_int": "c23",
+    "char_param_became_char8": "c++20",
+    "constinit_lost_for_dynamic_initializer": "c++20",
+}
+
+
 def _config(lang: str, backend: str, edit: str = "") -> Config:
     compiler = "clang" if edit == "field_became_bit_int" else "gcc"
     cfg = default_config(lang, label_toolchain(compiler))
-    std = {"field_became_bit_int": "c23", "char_param_became_char8": "c++20"}.get(edit)
+    std = _STD.get(edit)
     return replace(
         cfg,
         header_backend=backend,

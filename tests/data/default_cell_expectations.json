@@ -4807,6 +4807,15 @@
   "verdict_max": "API_BREAK",
   "observable": true
  },
+ "function_template_return_dropped|cxx_names": {
+  "expected": [
+   "FUNC_RETURN_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "API_BREAK",
+  "verdict_max": "API_BREAK",
+  "observable": true
+ },
  "alias_template_dropped|cxx_names": {
   "expected": [
    "TYPEDEF_REMOVED"

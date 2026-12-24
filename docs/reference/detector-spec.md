@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (486 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -231,6 +231,7 @@ One row per `ChangeKind` (486 total). Columns fuse the verdict partition (`check
 | `method_access_changed` | api_break | `API_BREAK` | `warning` | L2 | `method_access_changed` | [case34](examples/case34_access_level.md) |
 | `method_access_widened` | quality | `COMPATIBLE` | `warning` | L2 | `method_access_widened` | — |
 | `module_declaration_visibility_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_declaration_visibility_changed` | — |
+| `module_export_removed` | api_break | `API_BREAK` | `warning` | L2 | `module_export_removed` | — |
 | `module_reexport_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_reexport_added` | — |
 | `module_reexport_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_reexport_removed` | — |
 | `musllinux_glibc_dependency_detected` | breaking | `BREAKING` | `error` | L0 | `musllinux_glibc_dependency_detected` | — |

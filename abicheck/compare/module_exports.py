@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compare import visibility while the C-linkage binary export stays."""
+"""Compare import visibility while the binary export stays."""
 
 from __future__ import annotations
 
@@ -15,8 +15,6 @@ def module_export_changes(mangled: str, old: Function, new: Function) -> list[Ch
     if (
         before is None
         or after is None
-        or not old.is_extern_c
-        or not new.is_extern_c
         or old.mangled != new.mangled
         or not is_binary_exported(old)
         or not is_binary_exported(new)

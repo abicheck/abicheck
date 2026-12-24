@@ -420,6 +420,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "template_param_default_changed": "L2",
     "deduction_guide_set_changed": "L2",
     "using_declaration_removed": "L2",
+    "module_export_removed": "L2",
     "namespace_alias_changed": "L2",
     "base_member_hidden": "L2",
     "deleted_overload_added": "L2",

@@ -17,6 +17,7 @@ from ..detector_registry import registry
 from ..diff_helpers import make_change
 from ..model import castxml_source_contract as native_keys, source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.change_catalog.registry import Verdict
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .overload_ambiguity import callable_key
@@ -43,6 +44,8 @@ class _Side:
     contracts: Mapping[str, str]
     #: Whether the backend recorded implicit members as functions.
     implicit_members: bool
+    #: Names ``using std::X;`` declares; ``None`` when the side did not model them.
+    std_reexports: frozenset[str] | None = None
 
     def rows(self, family: str) -> dict[str, str]:
         return family_rows(self.table, family)
@@ -146,6 +149,10 @@ def _using_declarations(old: _Side, new: _Side) -> Iterator[Change]:
         else:
             if new.declares(name):
                 continue
+            # ``std_reexport_removed`` owns these. The member's own owner does
+            # not tell: ``std::abs`` is the C library's ``::abs``.
+            if new.std_reexports is not None and name in (old.std_reexports or ()):
+                continue
             named = {m[:3] for m in keys.decode_members(after.get(name))}
             lost = [
                 m
@@ -176,6 +183,29 @@ def _using_declarations(old: _Side, new: _Side) -> Iterator[Change]:
             "using-directive was removed",
             f"using namespace {target}",
             None,
+        )
+
+
+def _module_exports(old: _Side, new: _Side) -> Iterator[Change]:
+    """Names an importer could use that the module no longer exports.
+
+    A name the interface no longer declares at all is another detector's
+    removal."""
+    after = new.rows(keys.MODULE_EXPORT)
+    for name, value in sorted(old.rows(keys.MODULE_EXPORT).items()):
+        module, exported = json.loads(value)
+        if not exported or name not in after:
+            continue
+        current, still = json.loads(after[name])
+        if still and current == module:
+            continue
+        yield _finding(
+            ChangeKind.MODULE_EXPORT_REMOVED,
+            name,
+            f"Module {module} no longer exports {name}"
+            + (f": module {current} does" if still else ""),
+            module,
+            current if still else None,
         )
 
 
@@ -355,6 +385,23 @@ def _template_function(name: str, before: str, after: str | None) -> Change | No
             None,
         )
     now = "; ".join(_signature_text(display, s) for s in gained)
+    if {s[1:] for s in lost} <= {n[1:] for n in gained}:
+        # Every call still matches; only what it returns differs. The pattern
+        # has no symbol of its own, so a client meets this when it compiles.
+        change = _finding(
+            ChangeKind.FUNC_RETURN_CHANGED,
+            display,
+            f"Template function return type changed: {was} -> {now}",
+            was,
+            now,
+        )
+        change.effective_verdict = Verdict.API_BREAK
+        change.modulation_rule = "func_return_changed.template_pattern"
+        change.modulation_reason = (
+            "The template itself has no library export; an exported "
+            "instantiation is compared by its own symbol."
+        )
+        return change
     return _finding(
         ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
         display,
@@ -556,6 +603,11 @@ def _side(snapshot: AbiSnapshot, table: Mapping[str, str]) -> _Side:
         implicit_members=any(
             f.is_compiler_generated is True for f in snapshot.declarations.functions
         ),
+        std_reexports=(
+            None
+            if snapshot.std_reexports is None
+            else frozenset(snapshot.std_reexports)
+        ),
     )
 
 
@@ -567,6 +619,7 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         return []
     before, after = _side(old, old.cxx_source_names), _side(new, new.cxx_source_names)
     return [
+        *_module_exports(before, after),
         *_using_declarations(before, after),
         *_namespace_aliases(before, after),
         *_hidden_members(before, after),

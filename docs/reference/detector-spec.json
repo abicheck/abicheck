@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 486,
+  "count": 487,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -2025,6 +2025,15 @@
       "severity": "warning",
       "min_evidence": "L2",
       "doc_slug": "module_declaration_visibility_changed",
+      "examples": ""
+    },
+    {
+      "kind": "module_export_removed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "module_export_removed",
       "examples": ""
     },
     {

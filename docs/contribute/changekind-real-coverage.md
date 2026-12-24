@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **486**
+- Total kinds: **487**
 - Kinds with at least one real source: **293**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 161, field_shapes 11, integration 199
+- Kinds per source: catalog 161, field_shapes 11, integration 200
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 154 | 58 |
 | L1 | 70 | 7 |
-| L2 | 101 | 34 |
+| L2 | 102 | 35 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
@@ -274,7 +274,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_field_type_changed` | BREAKING | 3 | 0 | 10 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 0 |
 | `type_removed` | API_BREAK | 5 | 1 | 3 |
-| `type_size_changed` | BREAKING | 19 | 1 | 11 |
+| `type_size_changed` | BREAKING | 19 | 1 | 12 |
 | `type_vtable_changed` | BREAKING | 3 | 0 | 3 |
 | `typedef_added` | COMPATIBLE | 3 | 0 | 0 |
 | `typedef_base_changed` | BREAKING | 1 | 0 | 10 |
@@ -282,7 +282,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `union_field_added` | COMPATIBLE | 2 | 0 | 0 |
 | `union_field_removed` | BREAKING | 1 | 0 | 0 |
 | `used_reserved_field` | COMPATIBLE | 1 | 0 | 0 |
-| `value_abi_trait_changed` | BREAKING | 1 | 0 | 1 |
+| `value_abi_trait_changed` | BREAKING | 1 | 0 | 2 |
 | `var_became_const` | BREAKING | 1 | 0 | 0 |
 | `var_type_changed` | BREAKING | 1 | 0 | 6 |
 | `virtual_base_offset_changed` | BREAKING | 0 | 0 | 0 |
@@ -348,6 +348,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `method_access_changed` | API_BREAK | 1 | 0 | 3 |
 | `method_access_widened` | COMPATIBLE | 0 | 0 | 2 |
 | `module_declaration_visibility_changed` | RISK | 0 | 0 | 1 |
+| `module_export_removed` | API_BREAK | 0 | 0 | 0 |
 | `module_reexport_added` | RISK | 0 | 0 | 2 |
 | `module_reexport_removed` | RISK | 0 | 0 | 3 |
 | `namespace_alias_changed` | API_BREAK | 0 | 0 | 1 |
@@ -359,7 +360,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `param_pointee_qualifier_changed` | API_BREAK | 0 | 0 | 1 |
 | `param_restrict_added` | RISK | 1 | 0 | 0 |
 | `param_restrict_changed` | COMPATIBLE | 0 | 0 | 0 |
-| `private_header_leak` | RISK | 3 | 0 | 0 |
+| `private_header_leak` | RISK | 3 | 0 | 1 |
 | `public_consumer_compiled_dependency_changed` | RISK | 1 | 0 | 0 |
 | `public_not_exported` | RISK | 1 | 0 | 5 |
 | `python_api_callable_kind_changed` | API_BREAK | 0 | 0 | 0 |

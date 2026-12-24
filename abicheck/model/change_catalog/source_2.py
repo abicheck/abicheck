@@ -245,6 +245,20 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
+        "module_export_removed",
+        _A,
+        impact="A named module's primary interface still declares a type, "
+        "alias, variable, template or concept but no longer exports it, or "
+        "another module exports it now. Source that imports the module and "
+        "names the entity no longer compiles; no symbol or layout changes, so "
+        "existing binaries keep working.",
+        description_template="No longer exported by module {old}: {name}",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.REMOVED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "namespace_alias_changed",
         _A,
         impact="A public namespace alias was removed or names another "

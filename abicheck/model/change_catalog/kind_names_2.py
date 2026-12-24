@@ -659,6 +659,7 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
         "a single build's public record holds a member whose size a witnessed build option changes (-fshort-wchar, -mlong-double-64, -D_GLIBCXX_DEBUG), so a later build or consumer with a different setting disagrees on its layout; emitted only by a no-baseline audit, citing the knowledge-pack rule -> COMPATIBLE_WITH_RISK",
     ),
     ("USING_DECLARATION_REMOVED", "using_declaration_removed", None),
+    ("MODULE_EXPORT_REMOVED", "module_export_removed", None),
     ("NAMESPACE_ALIAS_CHANGED", "namespace_alias_changed", None),
     ("BASE_MEMBER_HIDDEN", "base_member_hidden", None),
     ("DELETED_OVERLOAD_ADDED", "deleted_overload_added", None),

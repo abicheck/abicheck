@@ -1,7 +1,8 @@
-"""A specialization the headers only name keeps its layout under CastXML.
+"""A specialization the headers only name keeps its layout in every frontend.
 
 ``int f(Box<int> *)`` does not instantiate ``Box<int>``, so CastXML used to
-report it incomplete and a moved field compared as no change. The oracle is
+report it incomplete, clang recorded nothing, and a moved field compared as no
+change. The oracle is
 the compiler's own ``sizeof``/``offsetof`` over both headers.
 """
 
@@ -57,6 +58,18 @@ CASES = {
         "int f(Box<int *> *);",
         "Box<int *>",
     ),
+    "explicit_specialization_added": (
+        _ONE,
+        _ONE + "template <> struct Box<int> { long head; int value; };\n",
+        "int f(Box<int> *);",
+        "Box<int>",
+    ),
+    "implicitly_instantiated_member": (
+        _ONE,
+        _TWO,
+        "struct Owner { Box<int> box; }; int f(Owner *);",
+        "Box<int>",
+    ),
     "non_type_argument": (
         "template <class T, int N> struct Arr { T head[N]; T value; };\n",
         "template <class T, int N> struct Arr { T head[N + 1]; T value; };\n",
@@ -87,8 +100,11 @@ def _offset(directory: Path, spelling: str) -> str:
 @pytest.mark.integration
 @pytest.mark.skipif(sys.platform != "linux", reason="ELF fixtures")
 @pytest.mark.skipif(not shutil.which("g++"), reason="needs g++")
+@pytest.mark.parametrize("frontend", ["castxml", "clang", "hybrid"])
 @pytest.mark.parametrize("name", CASES)
-def test_named_specialization_layout_is_compared(tmp_path: Path, name: str) -> None:
+def test_named_specialization_layout_is_compared(
+    tmp_path: Path, name: str, frontend: str
+) -> None:
     old, new, use, spelling = CASES[name]
     # Rejected probes (declared only, private, ill-formed) must not stop it.
     noise = (
@@ -104,11 +120,41 @@ def test_named_specialization_layout_is_compared(tmp_path: Path, name: str) -> N
         build(tmp_path / side, "int anchor() { return 1; }")
     assert _offset(tmp_path / "old", spelling) != _offset(tmp_path / "new", spelling)
 
-    assert _LAYOUT_KINDS & compare(tmp_path, frontend="castxml").keys()
+    assert _LAYOUT_KINDS & compare(tmp_path, frontend=frontend).keys()
 
     shutil.rmtree(tmp_path / "new")
     (tmp_path / "same").rename(tmp_path / "new")
-    assert not _LAYOUT_KINDS & compare(tmp_path, frontend="castxml").keys()
+    assert not _LAYOUT_KINDS & compare(tmp_path, frontend=frontend).keys()
+
+
+_TEMPLATE_ARGUMENT = (
+    "template <class T> struct D {};\n"
+    "template <template <class> class C> struct Q { %sint value; C<int> *c; };\n"
+)
+
+
+@pytest.mark.integration
+@pytest.mark.known_gap_canary
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF fixtures")
+@pytest.mark.skipif(not shutil.which("g++"), reason="needs g++")
+@pytest.mark.parametrize("frontend", ["castxml", "clang"])
+def test_a_template_argument_specialization_is_not_laid_out_by_clang(
+    tmp_path: Path, frontend: str
+) -> None:
+    """Clang's JSON leaves a template template argument unnamed, so ``Q<D>`` has
+    no spelling to assert; the pattern's new field is still reported."""
+    for side, head in (("old", ""), ("new", "long head; ")):
+        (tmp_path / side).mkdir()
+        (tmp_path / side / "api.h").write_text(
+            f"#pragma once\n{_TEMPLATE_ARGUMENT % head}int f(Q<D> *);\nint anchor();\n"
+        )
+        build(tmp_path / side, "int anchor() { return 1; }")
+    assert _offset(tmp_path / "old", "Q<D>") != _offset(tmp_path / "new", "Q<D>")
+
+    found = compare(tmp_path, frontend=frontend)
+
+    assert {"type_field_added", "type_field_added_compatible"} & found.keys()
+    assert ("type_field_offset_changed" in found) is (frontend == "castxml")
 
 
 def _document(header: str, *records: str):

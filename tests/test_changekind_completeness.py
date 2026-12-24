@@ -30,6 +30,8 @@ from abicheck.model import (
 # corresponding scenario) must be updated – the meta-test below will fail
 # until that happens.
 ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
+    # tests/test_module_cxx_exports.py
+    ChangeKind.MODULE_EXPORT_REMOVED,
     # tests/test_source_names_integration.py
     ChangeKind.USING_DECLARATION_REMOVED,
     ChangeKind.NAMESPACE_ALIAS_CHANGED,

@@ -86,6 +86,7 @@ VALUE_INSENSITIVE = frozenset(
     {
         "deduction_guide_set_changed",
         "using_declaration_removed",
+        "module_export_removed",
         "namespace_alias_changed",
         "base_member_hidden",
         "deleted_overload_added",
