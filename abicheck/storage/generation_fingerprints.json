@@ -96,7 +96,7 @@
       "abicheck/extract/fortran_module.py": "9062308434b06597046f7ea3e31badde5267ca76350d97d31412116dd6e3f346",
       "abicheck/extract/fortran_record_layout.py": "2fdae2d5caaf3171f5d35c1f9818b158a7e1ff943d78b9d03d94539d83138422",
       "abicheck/extract/header_ast_backend.py": "35c7cf2b9bd46fa0979828280db91a8912d753b0ede27f271213160bd5131934",
-      "abicheck/extract/header_ast_cache_producers.py": "e06743ec5628ef3e947629960fc65534f35c1cee1476a70f41b35f10f33f753f",
+      "abicheck/extract/header_ast_cache_producers.py": "0651ef29f93c631ff4d151af6f7161679eb23d12c45add8dce04ed3d9bf9af33",
       "abicheck/extract/header_ast_fields.py": "50d56f736d45b0454585ce3b5a9523b062033ec02b2be6f71ed869989a157140",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_binding.py": "f3f1c4c6a0a37c359c39342e97cc170485930c248afc5910e57e18024a7fa4bb",
@@ -359,10 +359,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "9a16db1094f510f0fd684554fc1c606782bd1895462bba0d7ac22e8ed037656b",
+    "fingerprint": "2d5d3fee70c2e7aae076391572394b4627a5e9f77d63bae9d2fbb5a86b9371ce",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Opaque records are not reported as a failed Clang layout pass. The public macro inventory records a header guard as ?guard, apart from unmodelled values. An overridable default is not a guard, and a macro for its own name reads ?self."
+    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Opaque records are not reported as a failed Clang layout pass. The public macro inventory records a header guard as ?guard, apart from unmodelled values. An overridable default is not a guard, and a macro for its own name reads ?self. The CastXML cache key also covers the macro inventory markers."
   },
   "resolver": {
     "files": {

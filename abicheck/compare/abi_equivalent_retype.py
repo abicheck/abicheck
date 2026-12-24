@@ -120,6 +120,9 @@ _RETYPE_KINDS = frozenset(
     }
 )
 
+#: Every kind this pass can re-kind, replace or drop.
+_REFINED_KINDS = _RETYPE_KINDS | {ChangeKind.RETURN_POINTER_LEVEL_CHANGED}
+
 _SIGNATURE_KINDS = frozenset(
     {ChangeKind.FUNC_PARAMS_CHANGED, ChangeKind.FUNC_RETURN_CHANGED}
 )
@@ -659,6 +662,8 @@ def refine_abi_equivalent_retypes(
     unchanged and in order. The re-kinded change keeps its symbol, names and
     old/new spellings; only its kind and description change.
     """
+    if not any(change.kind in _REFINED_KINDS for change in changes):
+        return changes
     result: list[Change] = []
     index = _Index(old, new)
     for change in changes:
