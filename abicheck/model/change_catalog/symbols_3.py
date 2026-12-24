@@ -152,7 +152,7 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_DH,),
     ),
     _E(
         "param_pointee_qualifier_changed",
@@ -169,7 +169,7 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_DH,),
     ),
     _E(
         "func_return_pointee_qualifier_added",
@@ -185,7 +185,7 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_DH,),
     ),
     _E(
         "func_return_pointee_qualifier_removed",
@@ -201,7 +201,7 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_DH,),
     ),
     _E(
         "func_return_pointee_qualifier_changed",
@@ -218,7 +218,7 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_DH,),
     ),
     _E(
         "overload_ambiguity_introduced",

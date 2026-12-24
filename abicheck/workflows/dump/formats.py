@@ -141,25 +141,27 @@ class MachoAdapter:
     format = "macho"
 
     def extract(self, request: NativeExtractRequest) -> AbiSnapshot:
+        from ...extract.dwarf_companion_files import searching
         from .macho import extract_macho
 
         r = request
-        snap: AbiSnapshot = extract_macho(
-            r.path,
-            r.version,
-            headers=r.headers,
-            includes=r.includes,
-            header_backend=r.header_backend,
-            lang=r.lang,
-            lang_explicit=r.lang_explicit,
-            compile=r.compile,
-            public_headers=r.public_headers,
-            public_header_dirs=r.public_header_dirs,
-            include_labels=r.include_labels,
-            debug_format=r.debug_format,
-            symbols_only=r.symbols_only,
-            debug_presence_only=r.debug_presence_only,
-        )
+        with searching(r.debug_roots):
+            snap: AbiSnapshot = extract_macho(
+                r.path,
+                r.version,
+                headers=r.headers,
+                includes=r.includes,
+                header_backend=r.header_backend,
+                lang=r.lang,
+                lang_explicit=r.lang_explicit,
+                compile=r.compile,
+                public_headers=r.public_headers,
+                public_header_dirs=r.public_header_dirs,
+                include_labels=r.include_labels,
+                debug_format=r.debug_format,
+                symbols_only=r.symbols_only,
+                debug_presence_only=r.debug_presence_only,
+            )
         return snap
 
 

@@ -97,7 +97,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "base_class_access_narrowed",
       "examples": ""
     },
@@ -1402,7 +1402,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "func_return_pointee_qualifier_added",
       "examples": "case211_return_pointee_gained_const"
     },
@@ -1411,7 +1411,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "func_return_pointee_qualifier_changed",
       "examples": "case215_return_double_pointer_lost_const"
     },
@@ -1420,7 +1420,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "func_return_pointee_qualifier_removed",
       "examples": ""
     },
@@ -2203,7 +2203,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "param_pointee_qualifier_added",
       "examples": "case186_c_api_pointee_const_abi_neutral"
     },
@@ -2212,7 +2212,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "param_pointee_qualifier_changed",
       "examples": ""
     },
@@ -3697,7 +3697,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "type_became_abstract",
       "examples": ""
     },

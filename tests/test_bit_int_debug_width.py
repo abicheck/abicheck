@@ -29,7 +29,8 @@ from abicheck.model.dwarf_facts import DwarfMetadata, FieldInfo, StructLayout
 
 def _die(**attrs: object) -> SimpleNamespace:
     return SimpleNamespace(
-        attributes={k: SimpleNamespace(value=v) for k, v in attrs.items()}
+        tag="DW_TAG_base_type",
+        attributes={k: SimpleNamespace(value=v) for k, v in attrs.items()},
     )
 
 

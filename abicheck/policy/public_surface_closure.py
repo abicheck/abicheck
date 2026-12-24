@@ -136,6 +136,7 @@ from .public_template_instantiations import (
     admit_public_template_instantiations,
     admitted_template_exports,
 )
+from .rtti_surface_seeds import exported_typeinfo_records
 
 if TYPE_CHECKING:
     from ..model.declarations import Function, Variable
@@ -732,6 +733,7 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
         and not INTERNAL_NAMESPACE_SEED_VETO.matches(alias)
     }
     seed_types |= _public_header_typedef_seeds(snap) | reexported
+    seed_types |= exported_typeinfo_records(snap)
     collect_header_origin_unknown_types(
         snap,
         surface,
@@ -750,9 +752,7 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
 
     _seed_undeclared_exports(snap, surface, refs.ids)
 
-    # Scoping only makes sense when we actually have header-derived public
-    # visibility -- see ``surface.py``'s original docstring (preserved in
-    # this migration's git history) for the full ELF-only-mode rationale.
+    # Scoping needs declarations: an export table alone places no type.
     surface.resolvable = (has_public or bool(reexported)) and not snap.elf_only_mode
     if not surface.resolvable:
         return surface

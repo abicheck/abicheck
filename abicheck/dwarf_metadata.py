@@ -77,15 +77,22 @@ from .extract import (
     debug_section_presence as _sections,
     dwarf_member_pointer as _member_pointer,
 )
+from .extract.dwarf_abi_fact import dwarf_type_abi_fact
+from .extract.dwarf_definition_view import definition_view
+from .extract.dwarf_records import (
+    bitfield_offset_bits,
+    is_static_data_member,
+    legacy_bitfield_unit_override,
+)
+from .extract.dwarf_subtree_index import open_indexed_dwarf_info
 
 # Fact dataclasses live in the model package (ADR-061 Phase 5): this module
 # parses into them and re-exports them so the historical
 # ``from abicheck.dwarf_metadata import DwarfMetadata`` spelling keeps resolving.
-from .extract.dwarf_abi_fact import dwarf_type_abi_fact
-from .extract.dwarf_records import bitfield_offset_bits, legacy_bitfield_unit_override
-from .extract.dwarf_subtree_index import open_indexed_dwarf_info
+from .extract.dwarf_template_names import declared_name
 from .extract.parse_failures import note_debug_info_read_failure
 from .model.abi_fundamental import AbiFundamental
+from .model.atomic_spelling import atomic_spelling
 from .model.availability import FactStatus
 from .model.dwarf_facts import (
     DwarfMetadata as DwarfMetadata,
@@ -217,11 +224,14 @@ def _walk_die_iter(
         if tag == "DW_TAG_namespace" and die_name:
             next_scope = f"{scope}::{die_name}" if scope else die_name
         elif tag in ("DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type"):
+            die, scope, _ = definition_view(die, CU, scope, ())
+            die_name = declared_name(die)
             qualified = f"{scope}::{die_name}" if (scope and die_name) else die_name
             _process_struct(die, meta, CU, type_cache, scope_prefix=scope)
             if die_name:
                 next_scope = qualified  # nested types use this as their scope
         elif tag == "DW_TAG_enumeration_type":
+            die, scope, _ = definition_view(die, CU, scope, ())
             _process_enum(die, meta, scope_prefix=scope)
         elif tag == "DW_TAG_typedef":
             _process_typedef(die, meta, CU, type_cache)
@@ -312,7 +322,7 @@ def _process_struct_named(
     )
 
     for child in die.iter_children():
-        if child.tag != "DW_TAG_member":
+        if child.tag != "DW_TAG_member" or is_static_data_member(child):
             continue
         child_name = _attr_str(child, "DW_AT_name")
         if not child_name:
@@ -409,7 +419,7 @@ def _expand_anonymous_member(
 
     fields: list[FieldInfo] = []
     for child in target.iter_children():
-        if child.tag != "DW_TAG_member":
+        if child.tag != "DW_TAG_member" or is_static_data_member(child):
             continue
         try:
             fi = _process_member(child, CU, type_cache)
@@ -518,8 +528,8 @@ def _process_enum_named(
         return
 
     byte_size = _attr_int(die, "DW_AT_byte_size")
-    if byte_size == 0:
-        return  # declaration-only
+    if byte_size == 0 or "DW_AT_declaration" in die.attributes:
+        return  # its enumerators are in the definition, or nowhere
 
     enum = EnumInfo(name=name, underlying_byte_size=byte_size)
 
@@ -691,6 +701,8 @@ def _compute_qualified_type_info(
         die, CU, inner_name, lambda d: _resolve_inner_type_name(d, CU, depth, cache)
     ):
         return (member, size)
+    if qualifier == "_Atomic":
+        return (atomic_spelling(inner_name), size)
     return (f"{qualifier} {inner_name}", size)
 
 

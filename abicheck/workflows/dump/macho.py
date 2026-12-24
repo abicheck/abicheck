@@ -26,18 +26,18 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...errors import SnapshotError
-from ...extract.binary_format import with_extraction_limitations
 from ...extract.surface_fact_producers import export_table_surface_facts
 from ...model import AbiSnapshot, Function, Visibility
 from ...storage.snapshot_load_normalization import stamp_macho_elf_binding
 from ..snapshot_factory import new_snapshot
+from .image_dwarf import with_image_dwarf
 from .scoped import try_header_scoped_dump
 
 if TYPE_CHECKING:
     from ...compile_context import CompileContext
 
 
-@with_extraction_limitations
+@with_image_dwarf
 def extract_macho(
     path: Path,
     version: str,

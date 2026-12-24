@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What an older DWARF version cannot write is not a change of the library."""
+
+from __future__ import annotations
+
+from itertools import product
+
+import pytest
+
+from abicheck.compare.undefined_records import without_one_sided_definitions
+from abicheck.model import AbiSnapshot, EnumType, RecordType
+from abicheck.model.atomic_spelling import canonical_atomics, without_atomics
+from abicheck.model.debug_vocabulary import (
+    DEBUG_VOCABULARY_KEY,
+    DEFINITIONS,
+    without_scopes,
+)
+from abicheck.model.undefined_records import UNDEFINED_RECORDS_KEY
+
+
+@pytest.mark.parametrize(
+    ("written", "canonical", "plain"),
+    [
+        ("_Atomic(int)", "_Atomic int", "int"),
+        ("_Atomic int", "_Atomic int", "int"),
+        ("_Atomic(int *)", "_Atomic(int *)", "int *"),
+        ("_Atomic(int) *", "_Atomic int *", "int *"),
+        ("const _Atomic(unsigned long) *", "const _Atomic unsigned long *", None),
+        ("my_Atomic *", "my_Atomic *", "my_Atomic *"),
+        ("_Atomics", "_Atomics", None),
+    ],
+)
+def test_atomic_spellings(written: str, canonical: str, plain: str | None) -> None:
+    assert canonical_atomics(written) == canonical
+    assert canonical_atomics(canonical) == canonical
+    if plain is not None:
+        assert without_atomics(written) == plain
+
+
+@pytest.mark.parametrize(
+    ("spelling", "plain"),
+    [
+        ("a::T *", "T *"),
+        ("const a::b::T &", "const T &"),
+        ("Box<a::T, 3>", "Box<T, 3>"),
+        ("a::Box<int>", "Box<int>"),
+        ("int", "int"),
+        ("::T", "::T"),
+    ],
+)
+def test_scopes_are_dropped_only_as_qualifiers(spelling: str, plain: str) -> None:
+    assert without_scopes(spelling) == plain
+
+
+def _side(types: str, enums: str, typedefs: str, **provenance: object) -> AbiSnapshot:
+    snap = AbiSnapshot(
+        library="l",
+        version="1",
+        types=[RecordType(name=n, kind="struct") for n in types],
+        enums=[EnumType(name=n) for n in enums],
+        typedefs=dict.fromkeys(typedefs, "int"),
+    )
+    snap.dump_provenance = provenance or None
+    return snap
+
+
+def _names(snap: AbiSnapshot) -> set[str]:
+    store = snap.declarations
+    return {*(t.name for t in store.types), *(e.name for e in store.enums)} | set(
+        store.typedefs
+    )
+
+
+@pytest.mark.parametrize(("old_gap", "new_gap"), list(product((False, True), repeat=2)))
+def test_only_a_side_with_the_gap_leaves_a_definition_undecided(
+    old_gap: bool, new_gap: bool
+) -> None:
+    gap = {DEBUG_VOCABULARY_KEY: [DEFINITIONS]}
+    old = _side("SA", "E", "t", **(gap if old_gap else {}))
+    new = _side("SB", "F", "u", **(gap if new_gap else {}))
+    old_view, new_view = without_one_sided_definitions(old, new)
+    assert old_view is not None
+    # What the old side alone defines is undecided when the new side has the gap.
+    assert _names(old_view) == ({"S"} if new_gap else {"S", "A", "E", "t"})
+    assert _names(new_view) == ({"S"} if old_gap else {"S", "B", "F", "u"})
+    for view, lacks in ((old_view, old_gap), (new_view, new_gap)):
+        stated = (view.dump_provenance or {}).get("extraction_limitations", [])
+        assert bool(stated) == lacks
+    # The inputs keep every record.
+    assert _names(old) == {"S", "A", "E", "t"}
+
+
+def test_a_declared_record_is_undecided_and_its_neighbours_are_not() -> None:
+    old = _side("SAB", "", "")
+    new = _side("S", "", "", **{UNDEFINED_RECORDS_KEY: ["A"]})
+    old_view, _ = without_one_sided_definitions(old, new)
+    assert old_view is not None
+    assert _names(old_view) == {"S", "B"}  # B is really gone
+
+
+def test_headers_decide_what_is_defined() -> None:
+    old = _side("SA", "", "")
+    new = _side("S", "", "", **{DEBUG_VOCABULARY_KEY: [DEFINITIONS]})
+    new.from_headers = True
+    assert without_one_sided_definitions(old, new) == (old, new)

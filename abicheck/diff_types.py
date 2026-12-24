@@ -16,7 +16,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Mapping
 
 from .compare.base_class_diff import diff_bases as _diff_bases
 from .compare.embedded_aggregates import embedded_aggregate_changes
@@ -35,13 +35,13 @@ from .compare.live_member_scopes import removal_unconfirmed
 from .compare.method_qualifiers import diff_method_qualifiers
 from .compare.public_surface import (
     reconciled_function_surfaces,
-    should_filter_transitive_runtime_symbols,
 )
 from .compare.record_layout import (
     RecordLayoutIndex,
     record_layout_changes,
     record_layout_index,
 )
+from .compare.stripped_sides import removals_are_unconfirmed
 from .compare.template_instance_absence import TemplateInstanceAbsence
 from .compare.type_map_pair import comparable_template_patterns
 from .compare.typedefs import (
@@ -94,11 +94,6 @@ from .diff_types_vtable import (
     _vtable_transition_is_evidenced as _vtable_transition_is_evidenced,
     _vtable_transition_rests_on_unresolved_evidence as _vtable_transition_rests_on_unresolved_evidence,
 )
-from .elf_symbol_filter import (
-    FUNCTION_SYMBOL_TYPES,
-    VARIABLE_SYMBOL_TYPES,
-    exported_symbol_names,
-)
 from .fact_provenance import (
     both_known_backed_fact,
     type_fact_key,
@@ -111,16 +106,14 @@ from .model import (
     TypeField,
     canonicalize_type_name,
     cv_qualifiers_only_differ,
-    is_binary_exported,
     is_non_abi_surface_type as _is_non_abi_surface_type,
     stdlib_namespaces_excluded as _exclude_stdlib_namespaces,
 )
 from .model.c_array_declarators import is_flexible_array_member
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
-from .model.identity import EntityId, EntityKind
+from .model.identity import EntityId
 from .model.lambda_call_kinds import observed_lambda_call_kinds
-from .model.semantic_ir_legacy_adapter import semantic_ir_covers_kind
 from .model.snapshot_reliability import family_reliable
 from .model.unnamed_enums import comparable_enum_declarations
 
@@ -131,117 +124,6 @@ from .model.unnamed_enums import comparable_enum_declarations
 #: ``as``-aliased import, since ruff only recognizes the identical-name form
 #: as an intentional re-export.
 _is_version_stamped_typedef = is_version_stamped_typedef
-
-
-def _exported_elf_symbol_names(
-    snap: AbiSnapshot, *, symbol_types: Collection[str]
-) -> set[str]:
-    """Return dynamic-export names from ELF metadata when available.
-
-    DWARF-primary snapshots can contain public-looking subprogram DIEs that are
-    not dynamic exports.  For stripped-side retention checks, the real question
-    is whether the dynamic ABI surface stayed intact, so prefer ``snap.elf`` over
-    the DWARF-derived Function/Variable lists. Transitive runtime/compiler
-    exports are excluded so they can't inflate retention.
-    """
-    filter_transitive_runtime_symbols = should_filter_transitive_runtime_symbols(snap)
-    return exported_symbol_names(
-        getattr(snap, "elf", None),
-        symbol_types,
-        abi_relevant_only=True,
-        filter_transitive_runtime_symbols=filter_transitive_runtime_symbols,
-    )
-
-
-def _has_type_evidence(snap: AbiSnapshot) -> bool:
-    """True if *snap* carries any type-level surface (records/enums/typedefs/
-    SemanticIR/DWARF).
-
-    A stripped, symbols-only snapshot has none of these. Checking only the
-    legacy flat ``types``/``enums``/``typedefs`` collections missed a real
-    ``SemanticIR``-only side: ``compare.typedefs``' own per-side-independence
-    design (ADR-063 Track T3) can legitimately trust a snapshot's real
-    ``SemanticIR`` for typedef comparison even when that snapshot's flat
-    ``typedefs`` map is empty (Codex review, PR #1078, twenty-third round) --
-    such a snapshot has real type evidence this function must recognize, or
-    a genuine removal on that side gets silently reclassified as "unconfirmed"
-    by :func:`_removals_are_unconfirmed` purely because the legacy sidecar
-    wasn't populated.
-    """
-    if snap.declarations.types or snap.declarations.enums or snap.declarations.typedefs:
-        return True
-    semantic_ir = snap.canonical_ir
-    if semantic_ir is not None and any(
-        semantic_ir_covers_kind(semantic_ir, kind)
-        for kind in (EntityKind.TYPE, EntityKind.ENUM, EntityKind.TYPEDEF)
-    ):
-        return True
-    from .model.debug_evidence import debug_info_evidence
-
-    # has_dwarf alone is not enough: a stripped binary can carry an empty
-    # .debug_* section (has_dwarf=True, zero structs/enums). Require real content.
-    return debug_info_evidence(snap).layout_content
-
-
-def _removals_are_unconfirmed(
-    old: AbiSnapshot, new: AbiSnapshot, *, additions: bool = False
-) -> bool:
-    """True when type-level *removals* (with *additions*: additions, the old
-    side stripped) must be suppressed for lack of type evidence (RD2-5).
-
-    When the old binary carries DWARF/header type info but the new one is
-    *stripped, symbols-only* (``elf_only_mode``), every old type/typedef/enum
-    appears "missing" — but that is absence of *evidence*, not evidence of
-    *removal*. Reporting hundreds of phantom ``type_removed``/``typedef_removed``
-    for types that obviously still exist (``_xmlNode``, ``_IO_FILE`` …) is a
-    false-positive avalanche on a compatible bump; ``DWARF_INFO_MISSING``
-    already discloses the gap, so we decline to manufacture removals from it.
-
-    Detecting a genuinely *stripped* new side (vs. a build that really removed
-    types) requires care: the dumper marks small DWARF libraries ``elf_only_mode``
-    too, so that flag alone is not enough. The distinguishing fact is that a
-    stripped binary is otherwise *intact* — it still exports essentially all of
-    the old side's symbols; only its debug info is gone. A build that genuinely
-    removed a class (e.g. examples/case107) also drops that class's exported
-    methods, so symbol retention is low and the removal is still reported.
-    """
-    bare, other = (old, new) if additions else (new, old)
-    if not (
-        getattr(bare, "elf_only_mode", False)
-        and bool(bare.declarations.functions or bare.declarations.variables)
-        and not _has_type_evidence(bare)
-        and _has_type_evidence(other)
-    ):
-        return False
-    # Corroborate with retention of the OLD side's exports: a stripped-but-intact
-    # binary keeps (almost) all of the old side's exports; if most are gone,
-    # removals are real. Only *exported* symbols (PUBLIC/ELF_ONLY) — a
-    # DWARF-primary old snapshot also records internal/static subprograms the
-    # stripped side's exports never carry. Fall back to variables for
-    # data-only DSOs (CodeRabbit review on PR #275).
-    old_funcs = _exported_elf_symbol_names(old, symbol_types=FUNCTION_SYMBOL_TYPES)
-    new_funcs = _exported_elf_symbol_names(new, symbol_types=FUNCTION_SYMBOL_TYPES)
-    # These four fallbacks stand in for an *export set*, so they read the
-    # export fact rather than the union `is_abi_visible` answers: a promised
-    # but unexported declaration would sit in the old map and not in a
-    # stripped new one, lowering the retention ratio and admitting phantom
-    # type-removal findings (CodeRabbit review). Identical on every stored
-    # snapshot -- the legacy bridge derives a true export for `PUBLIC` and
-    # `ELF_ONLY` and false for `HIDDEN`, exactly the set `is_abi_visible`
-    # answered here before.
-    if not old_funcs or not new_funcs:
-        old_funcs = {k for k, v in old.function_map.items() if is_binary_exported(v)}
-        new_funcs = {k for k, v in new.function_map.items() if is_binary_exported(v)}
-    if old_funcs:
-        return len(old_funcs & new_funcs) / len(old_funcs) >= 0.9
-    old_vars = _exported_elf_symbol_names(old, symbol_types=VARIABLE_SYMBOL_TYPES)
-    new_vars = _exported_elf_symbol_names(new, symbol_types=VARIABLE_SYMBOL_TYPES)
-    if not old_vars or not new_vars:
-        old_vars = {k for k, v in old.variable_map.items() if is_binary_exported(v)}
-        new_vars = {k for k, v in new.variable_map.items() if is_binary_exported(v)}
-    if not old_vars:
-        return True  # no exported surface to corroborate; absence of types is just stripping
-    return len(old_vars & new_vars) / len(old_vars) >= 0.9
 
 
 @registry.detector("types")
@@ -268,7 +150,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         )
     )
     # No phantom TYPE_REMOVED: RD2-5 (stripped new side), and a specialization the new header only stopped instantiating (compare/template_instance_absence).
-    unconfirmed = removal_unconfirmed(new, _removals_are_unconfirmed(old, new))
+    unconfirmed = removal_unconfirmed(new, removals_are_unconfirmed(old, new))
     absence = TemplateInstanceAbsence(new, old)
     old_funcs = old.function_map
     new_funcs = new.function_map
@@ -341,7 +223,8 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             )
         )
 
-    for t_new in new_map.values():
+    phantom_added = removals_are_unconfirmed(old, new, additions=True)
+    for t_new in () if phantom_added else new_map.values():
         if id(t_new) not in matched_new_ids:
             changes.append(
                 make_change(
@@ -975,7 +858,7 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         )
         for enums in comparable_enum_declarations(old, new)
     )
-    suppress_removed = _removals_are_unconfirmed(old, new)
+    suppress_removed = removals_are_unconfirmed(old, new)
     argument_paths = None
 
     underlying_size_changes = enum_underlying_size_detector(old, new)
@@ -1043,6 +926,8 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                     )
                 )
 
+    if removals_are_unconfirmed(old, new, additions=True):
+        return changes
     return changes + added_enum_changes(old_map, new_map)
 
 
@@ -1197,8 +1082,8 @@ def _diff_typedefs(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         old_index,
         new_index,
         exclude_stdlib_namespaces=_exclude_stdlib_namespaces(old, new),
-        suppress_removed=_removals_are_unconfirmed(old, new),
-        suppress_added=_removals_are_unconfirmed(old, new, additions=True),
+        suppress_removed=removals_are_unconfirmed(old, new),
+        suppress_added=removals_are_unconfirmed(old, new, additions=True),
         is_non_abi_surface_type=_is_non_abi_surface_type,
         lambda_call_kinds=(
             observed_lambda_call_kinds(old),

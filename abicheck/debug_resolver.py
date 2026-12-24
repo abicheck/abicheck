@@ -20,11 +20,12 @@ the first successful match:
 
 1. Embedded DWARF (binary itself has .debug_info)
 2. Split DWARF (.dwo files or .dwp package)
-3. Build-id tree (/usr/lib/debug/.build-id/<ab>/<cdef...>.debug)
-4. Path mirror (<debug_root>/<original_path>.debug)
-5. dSYM bundle (macOS: <binary>.dSYM/Contents/Resources/DWARF/<name>)
-6. PDB (Windows: PE debug directory reference)
-7. debuginfod (opt-in, network: query by build-id)
+3. The .gnu_debuglink file beside the binary (also read without a debug root)
+4. Build-id tree (/usr/lib/debug/.build-id/<ab>/<cdef...>.debug)
+5. Path mirror (<debug_root>/<original_path>.debug)
+6. dSYM bundle (macOS: <binary>.dSYM/Contents/Resources/DWARF/<name>)
+7. PDB (Windows: PE debug directory reference)
+8. debuginfod (opt-in, network: query by build-id)
 
 Usage::
 
@@ -128,6 +129,26 @@ class EmbeddedDwarfResolver:
         return None
 
 
+class DebugLinkResolver:
+    """The file a stripped library's ``.gnu_debuglink`` names, beside it or in
+    a debug root."""
+
+    def resolve(  # noqa: ARG002 -- DebugResolverBackend protocol signature
+        self,
+        binary_path: Path,
+        build_id: str | None = None,
+        debug_roots: list[Path] | None = None,
+    ) -> DebugArtifact | None:
+        from .extract.debug_link import linked_debug_file
+        from .extract.dwarf_companion_files import searching
+
+        with searching(debug_roots):
+            found = linked_debug_file(binary_path)
+        if found is None:
+            return None
+        return DebugArtifact(dwarf_path=found, source="debug link")
+
+
 class SplitDwarfResolver:
     """Look for split DWARF (.dwo files or .dwp package)."""
 
@@ -165,6 +186,7 @@ class SplitDwarfResolver:
             return None
 
         from .dwarf_utils import has_real_dwarf_info
+        from .extract.dwarf_sections import decode_zstd_sections
 
         dwo_names: list[str] = []
         comp_dirs: set[str] = set()
@@ -173,7 +195,7 @@ class SplitDwarfResolver:
                 elf = ELFFile(f)  # type: ignore[no-untyped-call]
                 if not has_real_dwarf_info(elf):
                     return dwo_names, comp_dirs
-                dwarf = elf.get_dwarf_info()  # type: ignore[no-untyped-call]
+                dwarf = decode_zstd_sections(elf).get_dwarf_info()
                 for cu in dwarf.iter_CUs():
                     top_die = cu.get_top_DIE()
                     for attr_name in ("DW_AT_GNU_dwo_name", "DW_AT_dwo_name"):
@@ -601,10 +623,12 @@ class DebuginfodResolver:
 
 # Default resolver chain (ordered, first-match wins)
 _DEFAULT_RESOLVERS: list[DebugResolverBackend] = [
-    SplitDwarfResolver(),
     EmbeddedDwarfResolver(),
+    DebugLinkResolver(),
     BuildIdTreeResolver(),
     PathMirrorResolver(),
+    # Split units complete the DWARF found above, which holds their skeletons.
+    SplitDwarfResolver(),
     DSYMResolver(),
     PDBResolver(),
 ]

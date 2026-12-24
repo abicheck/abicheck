@@ -31,10 +31,10 @@ reads and the ``Visibility.PUBLIC`` entry in
 
 from __future__ import annotations
 
-from collections.abc import Container
+from collections.abc import Callable, Container
 
 from ..diff_helpers import make_change
-from ..model import Function, Variable
+from ..model import AbiSnapshot, Function, Variable
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
@@ -53,16 +53,20 @@ from ..model.surface_facts import (
     is_confirmed_false,
     is_export_confirmed_absent,
     is_export_table_only_record,
+    is_header_declared,
     is_legacy_derived,
     surface_fact_summary,
     visibility_label,
 )
 from ..model.synthetic_key import is_synthetic_ctor_key, is_synthetic_dtor_key
 from .edge_query import ObservedExportTable
+from .export_names import default_export_names
+from .folded_structors import described_as_variant
 from .module_exports import module_export_changes
 from .parameter_facts import ParameterView, pointer_level_changes
 
 __all__ = [
+    "not_an_addition",
     "survives_export_narrowing",
     "check_export_gained",
     "check_export_lost",
@@ -85,10 +89,40 @@ def requires_export_only_comparison(f_old: Function, f_new: Function) -> bool:
         or (
             f.return_type == EXPORT_STUB_TYPE
             and not f.params
-            and is_export_table_only_record(f)
+            and (is_export_table_only_record(f) or _is_image_export(f))
         )
         for f in (f_old, f_new)
     )
+
+
+def _is_image_export(fn: Function) -> bool:
+    """A PE or Mach-O export-table entry, which is PUBLIC, not ELF_ONLY."""
+    return (
+        fn.name == fn.mangled
+        and fn.binary_exported_fact is not None
+        and not is_header_declared(fn)
+    )
+
+
+def not_an_addition(old: AbiSnapshot) -> Callable[[Function | Variable], bool]:
+    """Whether a new declaration *old* lacks adds nothing to its ABI: an export
+    *old* had too, known only as such or described there under another structor
+    variant, or a deleted declaration without one.
+
+    The old side may have described it by other evidence, or not at all (debug
+    info names no vtable or typeinfo); the export table decides what is new.
+    """
+    exports = default_export_names(old) or ()
+    described = described_as_variant(old)
+
+    def known(decl: Function | Variable) -> bool:
+        if decl.mangled in exports and (
+            is_export_table_only_record(decl) or described(decl.mangled)
+        ):
+            return True
+        return isinstance(decl, Function) and unexported_deleted_declaration(decl)
+
+    return known
 
 
 def unexported_deleted_declaration(fn: Function) -> bool:

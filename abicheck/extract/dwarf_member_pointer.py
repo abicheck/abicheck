@@ -10,7 +10,6 @@ from typing import Any, TypeVar
 
 from ..dwarf_utils import (
     array_extents,
-    attr_str,
     base_type_name,
     has_unevaluable_bound,
     pointer_or_subroutine_spelling,
@@ -21,6 +20,7 @@ from ..dwarf_utils import (
 )
 from ..model.cc_attributes import function_type_suffix
 from .dwarf_member_functions import member_pointer_qualifiers
+from .dwarf_template_names import declared_name
 
 _MEMBER_POINTER = "DW_TAG_ptr_to_member_type"
 INDIRECT_TYPE_TAGS = frozenset(
@@ -53,9 +53,12 @@ def scoped_die_name(die: Any) -> str | None:
     try:
         components: list[str] = []
         while die is not None and die.tag not in _ROOT_TAGS:
+            if "DW_AT_specification" in die.attributes:
+                # Defined outside its scope: only the declaration is inside it.
+                die = resolve_die_ref(die, "DW_AT_specification", die.cu)
             if components and die.tag not in _SCOPE_TAGS:
                 return None
-            if not (name := attr_str(die, "DW_AT_name")):
+            if not (name := declared_name(die)):
                 return None
             components.append(name)
             die = die.get_parent()

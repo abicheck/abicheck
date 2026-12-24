@@ -31,6 +31,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from abicheck.dwarf_snapshot import _DwarfSnapshotBuilder
+from abicheck.extract.dwarf_type_identities import TypeIdentities
 from abicheck.extract.dwarf_vtable_completeness import (
     finalize_vtable_evidence_completeness,
 )
@@ -112,6 +113,7 @@ def _builder() -> _DwarfSnapshotBuilder:
     builder._base_edges_by_record = {}
     builder._virtual_base_edges_by_record = {}
     builder._vtable_evidence_conflicts = {}
+    builder._identities = TypeIdentities()
     return builder
 
 

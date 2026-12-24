@@ -15,6 +15,7 @@ from elftools.elf.elffile import ELFFile
 from ..deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ..dwarf_utils import attr_int, attr_str, resolve_die_ref
 from ..model.fortran_module import FortranMachineProcedure
+from .dwarf_subtree_index import open_indexed_dwarf_info
 
 _BATCH = 36
 IFX_PROCEDURE_TAGS = frozenset((8, 9, 13, 14))
@@ -82,7 +83,7 @@ def _read_compiler_object(
 ) -> list[FortranMachineProcedure]:
     found = []
     with path.open("rb") as stream:
-        info = ELFFile(stream).get_dwarf_info()
+        info = open_indexed_dwarf_info(ELFFile(stream))
         for unit in info.iter_CUs():
             for die in unit.iter_DIEs():
                 if die.tag != "DW_TAG_variable":

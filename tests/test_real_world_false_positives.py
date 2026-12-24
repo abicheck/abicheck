@@ -199,7 +199,7 @@ def test_anonymous_type_removal_is_not_breaking():
 #   removals.  Real case: libxml2 2.9.7 (DWARF) -> 2.9.9 (stripped) reported
 #   1149 breaks incl. `type_removed: _xmlNode` — a core public type that still
 #   exists.  Absence of debug info on the new side is absence of *evidence*, not
-#   evidence of removal.  Fixed in diff_types._removals_are_unconfirmed:
+#   evidence of removal.  Fixed in stripped_sides.removals_are_unconfirmed:
 #   TYPE_REMOVED/TYPEDEF_REMOVED are suppressed when the new side is a stripped
 #   binary (elf_only_mode, exports symbols, no type evidence) while the old side
 #   has type info. The dwarf detector still emits DWARF_INFO_MISSING so the
@@ -260,9 +260,9 @@ def test_semantic_ir_only_typedef_evidence_still_confirms_a_real_removal():
     ``compare.typedefs``' per-side-independence design (ADR-063 Track T3) can
     legitimately trust a real ``SemanticIR`` for typedef comparison even when
     the snapshot's own flat ``typedefs`` map is empty. Before this fix,
-    ``diff_types._has_type_evidence`` only checked the flat map, so such a
+    ``stripped_sides.has_type_evidence`` only checked the flat map, so such a
     snapshot read as "no type evidence at all" -- exactly
-    ``_removals_are_unconfirmed``'s stripped-binary signature -- and silently
+    ``removals_are_unconfirmed``'s stripped-binary signature -- and silently
     reclassified a genuine typedef removal as unconfirmed, even though the new
     side actually has real (IR-only) type evidence and genuinely dropped one
     of the old side's two typedefs.

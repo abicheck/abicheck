@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING
 
 from ...extract.debug_layout_semantic_ir import semantic_ir_from_debug_metadata
 from ...extract.dwarf_export_gaps import undescribed_export_records
+from ...extract.dwarf_reduced_units import record_undescribed_code
 from ...extract.elf_symbol_classify import (
     _elf_classify_symbols,
     _populate_elf_visibility,
@@ -177,7 +178,7 @@ def _try_dwarf_snapshot(
                 "No headers provided — using DWARF debug info as primary data source. "
                 "#define constants and default parameter values will be unavailable."
             )
-        _add_undescribed_exports(snap, elf_meta, so_path)
+        _add_undescribed_exports(snap, elf_meta, so_path, session)
         _populate_elf_visibility(snap, so_path)
         snap.semantic_ir = _dwarf_semantic_ir(snap)
         return snap, []
@@ -190,7 +191,10 @@ def _try_dwarf_snapshot(
 
 
 def _add_undescribed_exports(
-    snap: AbiSnapshot, elf_meta: ElfMetadata | None, so_path: Path
+    snap: AbiSnapshot,
+    elf_meta: ElfMetadata | None,
+    so_path: Path,
+    session: DwarfSession | None = None,
 ) -> None:
     """Give the DWARF lane the export-table records the symbol-only lane has
     for exports no DWARF declaration names (``extract.dwarf_export_gaps``).
@@ -207,6 +211,8 @@ def _add_undescribed_exports(
     new_f, new_v = undescribed_export_records(
         decls.functions, decls.variables, funcs, objects | tls
     )
+    if new_f and session is not None:
+        record_undescribed_code(session.dwarf, so_path, {fn.mangled for fn in new_f})
     decls.functions.extend(new_f)
     decls.variables.extend(new_v)
 

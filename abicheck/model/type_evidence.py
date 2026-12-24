@@ -57,7 +57,12 @@ def side_has_type_evidence(snap: AbiSnapshot) -> bool:
     """
     if bool(getattr(snap, "from_headers", False)):
         return True
-    if debug_info_evidence(snap).any:
+    debug = debug_info_evidence(snap)
+    # An export-table surface beside debug info that holds no record, enum or
+    # signature: its debug info describes no declaration (``-g1``).
+    if debug.any and (
+        debug.layout_content or not snap.elf_only_mode or _has_signatures(snap)
+    ):
         return True
     is_binary_operand = (
         snap.elf is not None
@@ -66,6 +71,13 @@ def side_has_type_evidence(snap: AbiSnapshot) -> bool:
         or bool(getattr(snap, "elf_only_mode", False))
     )
     return not is_binary_operand
+
+
+def _has_signatures(snap: AbiSnapshot) -> bool:
+    layout = snap.declarations.debug_layout
+    return layout is not None and bool(
+        layout.function_signatures or layout.variable_signatures
+    )
 
 
 @dataclass(frozen=True)

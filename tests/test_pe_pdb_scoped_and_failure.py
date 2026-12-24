@@ -58,7 +58,7 @@ def test_a_header_scoped_dump_keeps_the_pdb_debug_facts(monkeypatch) -> None:
     monkeypatch.setattr(
         pe_dump, "extract_pdb_debug_outcome", lambda *_a, **_k: (meta, adv, None)
     )
-    scoped = AbiSnapshot(library="libk.dll", version="1.0")
+    scoped = AbiSnapshot(library="libk.dll", version="1.0", from_headers=True)
 
     def fake_scoped(*_a, **_k):
         return scoped, None
@@ -77,7 +77,7 @@ def test_a_header_scoped_dump_without_pdb_facts_keeps_none(monkeypatch) -> None:
     monkeypatch.setattr(
         pe_dump, "extract_pdb_debug_outcome", lambda *_a, **_k: (None, None, None)
     )
-    scoped = AbiSnapshot(library="libk.dll", version="1.0")
+    scoped = AbiSnapshot(library="libk.dll", version="1.0", from_headers=True)
     monkeypatch.setattr(
         pe_dump, "try_header_scoped_dump", lambda *_a, **_k: (scoped, None)
     )

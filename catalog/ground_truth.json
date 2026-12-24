@@ -2201,7 +2201,7 @@
    "expected_kinds": [
     "param_pointee_qualifier_added"
    ],
-   "min_evidence": "L2",
+   "min_evidence": "L1",
    "platforms": [
     "linux"
    ],
@@ -4618,7 +4618,7 @@
    "expected_kinds": [
     "func_return_pointee_qualifier_added"
    ],
-   "min_evidence": "L2",
+   "min_evidence": "L1",
    "platforms": [
     "linux"
    ],
@@ -4709,7 +4709,7 @@
     "func_return_changed",
     "func_return_pointee_qualifier_removed"
    ],
-   "min_evidence": "L2",
+   "min_evidence": "L1",
    "platforms": [
     "linux",
     "macos"

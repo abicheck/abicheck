@@ -55,10 +55,6 @@ _OBS_H_HEADER = observable(
     rationale="a header-level fact: the public header declares the opaque type or typedef; neither the export table nor DWARF carries it",
 )
 
-_OBS_H_PURE = observable(
-    ("B", "H"),
-    rationale="a pure virtual has no body and no symbol: only the public header declares it, so a DWARF-only surface never holds it",
-)
 _B = Verdict.BREAKING
 _C = Verdict.COMPATIBLE
 _A = Verdict.API_BREAK
@@ -159,7 +155,7 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "func_virtual_became_pure",
         _B,
-        observable_at=(_OBS_H_PURE,),
+        observable_at=(_OBS_DH,),
         impact="Concrete virtual became pure; old binaries calling it get unresolved dispatch.",
         description_template="Function became pure virtual: {name}",
         entity=_ENT.FUNCTION,

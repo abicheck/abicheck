@@ -26,7 +26,7 @@ from typing import Any, TypeVar
 
 from ..dwarf_utils import resolve_type_die, unwrap_cv_typedef
 from ..model.fact import Fact
-from .dwarf_records import access_from_dwarf, default_member_access_for_tag
+from .dwarf_access import access_from_dwarf, default_member_access_for_tag
 
 _RECORD_TAGS = frozenset(
     {"DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type"}

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, KeysView, Mapping
 
-from ..model import Function
+from ..model import Function, Visibility
 from .dwarf_type_names import strip_type_decorators as _strip_type_decorators
 
 
@@ -47,6 +47,8 @@ def missing_record_definitions(
 
     findings = set()
     for func in functions:
+        if func.visibility is Visibility.HIDDEN and not func.is_virtual:
+            continue  # no client can call it
         for role, spelling in [
             ("return", func.return_type),
             *[(f"parameter {i}", arg.type) for i, arg in enumerate(func.params)],

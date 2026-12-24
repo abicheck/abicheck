@@ -68,7 +68,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function, Param, Variable
 from ..model.entities import RecordType, TypeField
 from ..model.execution_cache import memoized
-from ..model.fact import Fact
+from ..model.fact import Fact, replace_with_fact_sync
 from ..model.snapshot import AbiSnapshot
 from .c_fixed_array_spelling import equivalent_c_complex_arrays
 from .call_axis_shadow import abi_of
@@ -470,18 +470,36 @@ def refine_abi_equivalent_retypes(
 
     A C field respelling through a typedef to the same record is filtered.
     Every other change, and every change this pass cannot prove, passes through
-    unchanged and in order. The re-kinded change keeps its symbol, names and
-    old/new spellings; only its kind and description change.
+    unchanged and in order. The re-kinded change keeps its names and old/new
+    spellings; a field's is stated on its record, once, whichever evidence
+    layer reported it.
     """
     result: list[Change] = []
+    stated: set[tuple[object, ...]] = set()
     index = _Index(old, new)
     for change in changes:
         if _c_field_typedef_respelling(change, old, new, index):
             continue
         if change.kind in _RETYPE_KINDS and _retyped(change, old, new, index):
+            symbol, field = change.symbol, change.field_name
+            qualified = change.qualified_name
+            if change.kind is ChangeKind.STRUCT_FIELD_TYPE_CHANGED:
+                symbol, _, member = symbol.rpartition("::")
+                field = field or member
+                owner, _, leaf = (qualified or "").rpartition("::")
+                if owner and leaf == member:
+                    qualified = owner
+            if field:
+                key = (symbol, field, change.old_value, change.new_value)
+                if key in stated:
+                    continue
+                stated.add(key)
             result.append(
-                replace(
+                replace_with_fact_sync(
                     change,
+                    symbol=symbol,
+                    qualified_name=qualified,
+                    field_name=field,
                     kind=ChangeKind.ABI_EQUIVALENT_TYPE_CHANGED,
                     description=(
                         f"Type spelling changed between ABI-identical types: "

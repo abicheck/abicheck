@@ -95,7 +95,7 @@ the archive); the CLI-level matrix over the same inputs is
 `tests/test_corrupt_input_matrix.py`.
 
 #### A corrupted `.debug_abbrev` entry that still parses reads as no types (2026-11-13)
-**Status (2026-11-13): NARROWED.** The residual of the closed corrupt-DWARF gap (archive, 2026-11-13). Every DWARF failure that raises, a unit longer than `.debug_info`, and a `.debug_info` whose section header name was lost are now recorded and refuse the dump. One byte changed inside `.debug_abbrev` can still leave every abbreviation decodable while the DIE stream of the first unit ends early: on the gcc `-g` seed, zeroing any of seven abbreviation bytes (for example byte 24) makes both readers return no structs, enums or base types with nothing recorded, so a compare reads the lost types as added. Detecting it needs a structural check that a unit's top DIE subtree reaches the unit's end. That is a second full DIE walk per unit, not yet measured against the performance gates. The same class reaches single attributes (re-checked 2026-11-13): an unresolvable `DW_AT_specification`/`DW_AT_abstract_origin`/`DW_AT_object_pointer` reference in `extract/dwarf_member_functions.py` reads as no declaration, no linkage name, or an unqualified `this` (a `const` member then reads non-const), and `extract/dwarf_decl_file.py`/`dwarf_variable_identity.py` drop the attribute, each with nothing recorded; closing it needs a per-unit read state for the DWARF lane, the counterpart of ADR-079's export read. Owner: `abicheck/dwarf_unified.py`, `abicheck/dwarf_metadata.py`, `abicheck/extract/debug_section_presence.py`.
+**Status (2026-11-13): NARROWED.** The residual of the closed corrupt-DWARF gap (archive, 2026-11-13). Every DWARF failure that raises, a unit longer than `.debug_info`, and a `.debug_info` whose section header name was lost are now recorded and refuse the dump. One byte changed inside `.debug_abbrev` can still leave every abbreviation decodable while the DIE stream of the first unit ends early: on the gcc `-g` seed, zeroing any of seven abbreviation bytes (for example byte 24) makes both readers return no structs, enums or base types with nothing recorded, so a compare reads the lost types as added. Detecting it needs a structural check that a unit's top DIE subtree reaches the unit's end. That is a second full DIE walk per unit, not yet measured against the performance gates. The same class reaches single attributes (re-checked 2026-11-13): an unresolvable `DW_AT_specification`/`DW_AT_abstract_origin`/`DW_AT_object_pointer` reference in `extract/dwarf_member_functions.py` reads as no declaration, no linkage name, or an unqualified `this` (a `const` member then reads non-const), and `extract/dwarf_decl_file.py`/`dwarf_definition_view.py` drop the attribute, each with nothing recorded; closing it needs a per-unit read state for the DWARF lane, the counterpart of ADR-079's export read. Owner: `abicheck/dwarf_unified.py`, `abicheck/dwarf_metadata.py`, `abicheck/extract/debug_section_presence.py`.
 <!-- canary: tests/test_parser_fuzz_oracle.py::test_dwarf_abbrev_entry_that_still_parses_reads_empty_unrecorded -->
 
 #### A clang AST node of the wrong JSON type leaks `TypeError`/`AttributeError` instead of `MalformedClangAstError` (2026-11-08)
@@ -261,12 +261,6 @@ current emitter, which is unchanged.
 ### False-clean risk
 
 
-#### A declaration-only DWARF record on one side reads as an added type (2026-11-13)
-
-**Status (2026-11-13): OPEN.** GCC and Clang emit only a declaration DIE (`DW_AT_declaration`, no size, no children) for a class with a virtual base and no key function in a TU that never constructs it. `dwarf_snapshot._process_record_type_named` drops such DIEs, so when the old library carries only the declaration and the new one the definition, the type and its bases read `type_added` and the run is COMPATIBLE: a 16 -> 8 byte size change and a lost virtual base vanish at DWARF-only depth. Header evidence is unaffected. Found by the edit corpus (`base_became_nonvirtual`; the seed now constructs the type, so the corpus no longer exercises this shape). Closing it: keep a declaration-only record as an incomplete fact and report the one-sided layout as unconfirmed (assurance axis), never as an addition. Owner: `extract/` (DWARF snapshot builder), `compare/`.
-`false-clean` — a layout break on a type the old binary only declares reads COMPATIBLE at DWARF depth.
-<!-- canary: tests/test_dwarf_declaration_only_record_integration.py::test_declaration_only_old_record_reads_as_added -->
-
 #### The native gcc header backend keeps an unexported declaration PUBLIC (2026-11-12)
 
 **Status (2026-11-14): NARROWED.** The consequences below are fixed: `surface_facts.public_header_contract_fact` now writes the scope-aware contract fact even when the record's visibility already bridges to public, so export narrowing keeps the declaration and the old and new sides pair (`declared_exports_defined` and `inline_function_outlined` now agree under `headers.gcc`). What remains is the record itself: the gcc backend still writes `Visibility.PUBLIC` where castxml and clang write `HIDDEN`; every surface fact is right. Original report: a function a public header declares but the library does not export is recorded `Visibility.HIDDEN` (with `binary_exported` false) by castxml and clang, but `Visibility.PUBLIC` (with `binary_exported` false) by the gcc plugin backend (`extract/headers/gcc/backend.py` sets only the surface facts). The old and new sides of a declaration that gains an export, or of an inline function moved out of line, then fail to pair, and the change reads `func_added` instead of `func_export_added`/`func_lost_inline` (both COMPATIBLE, so the verdict holds). Found by the edit corpus (`declared_exports_defined` on `c_elf`, `inline_function_outlined` on `cxx_more`). Owner: `extract/headers/gcc/`.
@@ -283,13 +277,6 @@ from nonpublic; the header comparison can distinguish private from protected.
 The frozen client in `tests/test_base_access_runtime.py` verifies cross-cast
 and exception-handler behavior with identical export names.
 
-
-#### The DWARF lane records fewer C++ exports than the symbols-only lane, so ctor/dtor variants and RTTI/vtable objects read as added or removed (2026-11-10)
-
-**Status (2026-11-10): OPEN, narrow.** A debug-backed binary-only dump adds an export-table record only for exports no debug declaration names (`extract/dwarf_export_gaps.py`, #1980): it folds a ctor/dtor export into the variant its debug entry names and skips C++ ABI metadata (`_ZT*`, guard variables). The symbols-only lane records all of them. Two shapes follow: (1) a `C1` that aliases `C2` on one side (no virtual base) and has its own entry on the other reads `func_added` (catalog case167, excused in `tests/test_depth_projection_matches_shallow_dump.py`); (2) a stripped copy compared with its own `-g` build reads `func_removed_elf_only`/`var_removed_elf_only` for the `D1` variant and `_ZTI`/`_ZTS`/`_ZTV`, `BREAKING`. Closing it means recording the folded variants and the ABI metadata as export-table records in the DWARF lane (and checking the undeclared-exports detector still credits them to their class).
-`false-positive` — a compatible library change, or a debug build versus its stripped copy, reports C++ variant or RTTI/vtable exports as added or removed.
-<!-- canary: tests/test_dwarf_lane_extractor_parity.py::test_a_ctor_variant_folded_into_its_described_family_gets_no_record -->
-<!-- canary: tests/test_dwarf_lane_extractor_parity.py::test_a_stripped_copy_compared_with_its_debug_build_reads_metadata_removed -->
 
 #### A castxml base whose bare leaf two records share is not resolved by the leak walk (2026-11-05)
 
@@ -329,7 +316,7 @@ and exception-handler behavior with identical export names.
 
 **Status (2026-12-09): PARTIAL, narrowed.** Fresh ELF header snapshots preserve exported DWARF return types, parameter types, pointer depths, and object types and alignment for binary-depth comparison. The checker compares these declarations when both sides carry matching DWARF evidence. Legacy snapshots still lack that evidence. Typedefs and full record relations remain outside this projection. The report lists unassessed evidence under `partial` assurance (`policy/depth_projection_gaps.py`).
 
-`false-clean` — A comparison of legacy header snapshots can read `NO_CHANGE` with `partial` assurance while a direct binary comparison reports a return-type change. [Full write-up](known-gaps/depth-binary-projection-cannot-reproduce-debug-declaration-findings.md)
+`coverage` — A comparison of legacy header snapshots of a library whose debug info holds no record reads `UNCONFIRMED` while a direct binary comparison reports a return-type change; one that holds a record reads `NO_CHANGE` with `partial` assurance. [Full write-up](known-gaps/depth-binary-projection-cannot-reproduce-debug-declaration-findings.md)
 <!-- canary: tests/test_known_gap_canaries_extraction.py::test_depth_binary_projection_of_header_snapshots_misses_a_return_change -->
 
 #### A removed class-metadata export of a templated or destructor-only class is not confirmed by its header (2026-10-22)
@@ -417,46 +404,11 @@ An unsupported target or incomplete device replay reports unavailable source evi
 `false-clean` — By-value aggregate passing is modelled only for SysV AMD64; an AArch64 HFA/HVA flip reads as a generic value-ABI change or not at all. [Full write-up](known-gaps/aarch64-aapcs64-by-value-aggregate-passing-is-not-modeled.md)
 <!-- no-canary: needs an AArch64 cross toolchain to build the HFA pair -->
 
-#### A resolved PDB/DWP/dSYM artifact reaches no dump path
+#### A PDB found in a debug directory reaches no dump path
 
-**Status (re-verified 2026-10-25): OPEN.** `abicheck/dumper.py:1051` `_dump_pe` has no debug_roots parameter, and `dwp_path`/`dsym_path` are set only by `debug_resolver.py` and read only by `extract/debug_artifact.py`'s description (no dump consumer). The directory form still resolves PDB/DWP/dSYM artifacts that are then dropped.  
-`false-clean` — The directory form resolves PDB/DWP/dSYM artifacts, but no dump path consumes them, so the debug evidence is dropped. [Full write-up](known-gaps/a-resolved-pdbdwpdsym-artifact-reaches-no-dump-path.md)
-<!-- no-canary: needs PDB (MSVC) or dSYM (Apple) artifacts; the DWP half needs split-DWARF packaging not in CI -->
-
-#### GCC split DWARF sidecars leave offset changes undetected
-
-**Status (2026-12-07): OPEN.** On Linux x86-64, the DWARF-only comparison returns `NO_CHANGE` for a field-offset change with matching GCC `.dwo` sidecars available. GNU readelf follows both sidecar links and the frozen client reads the reordered fields. Inline DWARF reports both offsets.
-
-`false-clean` — The linked skeletons omit layout DIEs. [Full write-up](known-gaps/gcc-split-dwarf-sidecars-leave-offset-changes-undetected.md)
-<!-- canary: tests/test_compiler_split_dwarf.py::test_rebuild_split_dwarf_schedules_against_all_ordered_profiles -->
-
-#### GCC Zstandard-compressed DWARF fails acquisition
-
-**Status (2026-12-07): OPEN.** GCC and GNU binutils produce valid ELF sections with `ELFCOMPRESS_ZSTD`. The DWARF-only comparison fails acquisition with `Unknown compression type: 0x2`. GNU objcopy decompresses the sections and the inline layouts become comparable.
-
-`coverage` — The binary workflow cannot read the compressed layout evidence in place. [Full write-up](known-gaps/gcc-zstandard-compressed-dwarf-fails-acquisition.md)
-<!-- canary: tests/test_compiler_split_dwarf.py::test_rebuild_split_dwarf_schedules_against_all_ordered_profiles -->
-
-#### Reduced GCC debug level reports signature breaks on an unchanged library
-
-**Status (2026-12-07): OPEN.** A live Linux ELF comparison using DWARF 5 for the same GCC C++ source built with `-g` and `-g1` reports type removal and function return and parameter changes. The frozen client and exported symbol remain the same.
-
-`false-positive` — A replacement with limited DWARF lacks the declarations available in the baseline. [Full write-up](known-gaps/reduced-gcc-debug-level-reports-signature-breaks.md)
-<!-- canary: tests/test_compiler_debug_levels.py::test_rebuild_debug_level_schedules_against_all_ordered_flags -->
-
-#### GCC aggregate debug filtering hides field-offset changes
-
-**Status (2026-12-07): OPEN.** On Linux ELF with DWARF 5, GCC's detailed aggregate filter can leave only declaration DIEs for exposed records. The binary-only CLI reports `NO_CHANGE` after fields are reordered, while the frozen client observes the changed offsets.
-
-`false-clean` — A declaration DIE supplies the record name without member layout. [Full write-up](known-gaps/gcc-aggregate-debug-filtering-hides-field-offset-changes.md)
-<!-- canary: tests/test_compiler_struct_debug.py::test_rebuild_struct_debug_schedule_against_complete_domain -->
-
-#### A client-owned key function can hide a polymorphic layout change
-
-**Status (2026-12-07): OPEN.** With ordinary GCC debug emission, a provider whose polymorphic class key function is defined in the client can contain only a class declaration. The binary-only CLI returns `NO_CHANGE` on reordered members that the frozen client observes.
-
-`false-clean` — Forcing the provider to emit the class definition exposes the changed offsets. [Full write-up](known-gaps/client-owned-key-function-hides-polymorphic-layout-change.md)
-<!-- canary: tests/test_compiler_debug_retention.py::test_rebuild_debug_retention_schedules_and_class_diagnostics -->
+**Status (2026-12-24): NARROWED to PDB.** `.dwp` packages, `.dwo` files and dSYM bundles given by `--debug-info`, as a file or in a directory, are now read. A PDB is still read only from the image's own record, from beside the image, or from `debug.pdb_path`.  
+`false-clean` — A PDB that only a `--debug-info` directory holds is not read, so the PE side is compared without type layouts. [Full write-up](known-gaps/a-pdb-in-a-debug-directory-reaches-no-dump-path.md)
+<!-- no-canary: needs an MSVC-built PDB apart from its image -->
 
 #### A failed header parse on PE or Mach-O falls back to export-table mode and can exit 0 (2026-11-01)
 
@@ -475,12 +427,6 @@ An unsupported target or incomplete device replay reports unavailable source evi
 **Status (2026-11-03): PARTIAL — fixed for persistence and consumers ([ADR-079](adr/079-partial-export-table-read-in-the-stored-snapshot.md), stored as the `binary` section's `abicheck.export_read` extension fact, ADR-062 D19); narrowed.** Each platform block's export read is recorded (`complete`/`partial`/`failed`; a document without the fact reads `unrecorded`, never `complete`). The export fact, `exports` coverage, consumer scoping, the comparison (a removal a partial NEW table cannot establish is kept as `COMPATIBLE_WITH_RISK`, rule `partial_export_table_read`), analysis assurance and `run_outcome.scope` honor it, live and stored alike. Tests: `tests/unit/storage/test_export_read_persisted.py`, `tests/test_cli_compare_partial_export_read.py`. Still open: an older baseline cut short has no fact and stays unrecorded (re-dump it); a release/package member's partial read lowers that member's assurance but not the release `comparison_scope` record.  
 `false-clean` — A stored snapshot now records a partial export-table read and every reader honors it; only an older baseline with no record can still hide one. [Full write-up](known-gaps/a-stored-snapshot-keeps-no-record-of-a-partial-export-table-read.md)
 <!-- no-canary: residual applies to baselines written before ADR-079, which cannot be produced by the current dumper -->
-
-#### `debug = 1` DWARF has no function types, so a return-type break reads `NO_CHANGE` with `assurance: complete` (2026-10-15)
-
-**Status (2026-10-15): OPEN.** The DWARF section is present, but exported subprograms carry no `DW_AT_type` or parameters, and assurance still reads `complete`.
-`false-clean` — A Rust cdylib built with `debug = 1` misses a return-type change and exits 0 with a complete-assurance label. [Full write-up](known-gaps/debug-1-dwarf-drops-function-types-with-complete-assurance.md)
-<!-- canary: tests/test_known_gap_canaries_extraction.py::test_g1_dwarf_return_type_change_reads_complete_no_change -->
 
 #### A function-pointer parameter's signature is not compared, so a callback arity change reads `NO_CHANGE` on the header path (2026-10-15)
 
@@ -994,7 +940,6 @@ Deliberate rulings and scope limits, not defects. Changing one needs the decisio
 | Extraction failure exits 4 from a directory `compare`, 1 from a single pair; maintainer ruling "keep both". | [A member that fails to extract exits `4` from a directory `compare` but `1` from a single-pair one](known-gaps/a-member-that-fails-to-extract-exits-4-from-a-directory-compare.md) |
 | ADR-071's fold excludes per-library overrides, per-member blocks and fold convergence; items 4-5 are residual defects. | [ADR-071's release assurance fold: what it deliberately does not do](known-gaps/adr-071s-release-assurance-fold-what-it-deliberately-does-not-do.md) |
 | The compatibility percentage divides findings by symbols (ABICC heuristic, public contract); kept. | [The compatibility percentage counts findings against symbols](known-gaps/the-compatibility-percentage-counts-findings-against-symbols.md) |
-| DWARF member-location evaluation covers `DW_OP_plus`/`plus_uconst`/`constu`/`consts`/`lit0..31` only; other ops give unknown offsets, not values. | [DWARF member-location evaluator implements only a subset of DW_OP](known-gaps/dwarf-member-location-evaluator-implements-only-a-subset-of-dw-op.md) |
 | Declarations under an `#ifdef` the parse does not define (e.g. `SYCL_LANGUAGE_VERSION` `sycl::queue&` overloads) are not header-checked by default; the hidden exports are counted in the coverage block (sycl as a named cause), and `-D` plus a user stub header parses them. No stub is bundled. | [`docs/use/dump-compare-flags.md`](../use/dump-compare-flags.md#declarations-behind-ifdef-sycl_language_version) |
 | A release binary without debug info disables the DWARF layout detectors by design; layout then comes only from headers. Not a bug. | [Evidence depth](../use/evidence-depth.md) |
 | Local-exec TLS in an AArch64 shared object leaves no binary evidence; toolchain limit. | [Local-exec TLS in an AArch64 shared object leaves no binary evidence](known-gaps/local-exec-tls-in-an-aarch64-shared-object-leaves-no-binary.md) |

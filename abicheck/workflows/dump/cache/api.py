@@ -327,6 +327,14 @@ def _pe_debug_sidecar(req: DumpCacheRequest) -> list[Path]:
     return [found] if found is not None else []
 
 
+def _elf_debug_inputs(req: DumpCacheRequest) -> list[Path]:
+    """The debug-link, split-DWARF and dwz files an ELF dump reads beside the
+    binary; a symbols-only dump reads none."""
+    from ....extract.debug_link import elf_debug_inputs
+
+    return [] if req.symbols_only else elf_debug_inputs(req.path)
+
+
 def _mach_o_debug_inputs(req: DumpCacheRequest) -> list[Path]:
     """The ``<lib>.dSYM`` DWARF file a Mach-O dump reads beside the binary
     (ADR-021 step 5), as :func:`abicheck.dwarf_unified._adjacent_dsym_binary`
@@ -339,12 +347,11 @@ def _mach_o_debug_inputs(req: DumpCacheRequest) -> list[Path]:
 
 #: Each binary format's debug inputs that a default dump reads, enumerated by
 #: the resolver the dump itself uses. A format absent here reads no debug input
-#: beyond its own bytes. ELF has none: a default ELF dump reads its own DWARF
-#: sections only, and build-id, ``.gnu_debuglink`` and debuginfod lookup run
-#: only with ``debug_roots``/``enable_debuginfod``, which are gated out of the
+#: beyond its own bytes. For ELF, build-id and debuginfod lookup run only with ``debug_roots``/``enable_debuginfod``, which are gated out of the
 #: cache (:func:`_dump_is_cacheable`). Explicit ``pdb_path`` and
 #: ``debug_format`` are gated out too.
 _DEBUG_INPUT_RESOLVERS: dict[str, Callable[[DumpCacheRequest], list[Path]]] = {
+    "elf": _elf_debug_inputs,
     "macho": _mach_o_debug_inputs,
     "pe": _pe_debug_sidecar,
 }

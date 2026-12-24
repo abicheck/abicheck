@@ -92,7 +92,7 @@ class CuUnits:
     code_ranges: list[tuple[int, int]] | None
 
 
-def _unit_ranges(cu: Any, top: Any, range_lists: Any) -> list[tuple[int, int]]:
+def unit_ranges(cu: Any, top: Any, range_lists: Any) -> list[tuple[int, int]]:
     """``[low, high)`` code ranges of one CU's top DIE (empty: no code).
     Raises when a range list it names cannot be read."""
     attrs = top.attributes
@@ -147,7 +147,7 @@ def read_cu_units(dwarf: object) -> CuUnits:
         units.append((producer, lang if isinstance(lang, int) else None))
         if ranges is not None:
             try:
-                ranges.extend(_unit_ranges(cu, top, range_lists))
+                ranges.extend(unit_ranges(cu, top, range_lists))
             except Exception as exc:  # noqa: BLE001 - coverage then unknown
                 log.debug("dwarf_producer: CU ranges unreadable: %s", exc)
                 ranges = None

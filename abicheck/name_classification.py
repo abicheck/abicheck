@@ -781,7 +781,7 @@ def canonicalize_type_name(name: str) -> str:
     """Normalise a C/C++ type name for comparison.
 
     Transformations (in order):
-    0. Strip leading/trailing whitespace and collapse internal whitespace.
+    0. Strip and collapse whitespace.
     0b. Strip an anonymous struct/union/enum's embedded ``at <path>:<line>:<col>``
         location (clang's ``-ast-dump=json`` spelling), which otherwise makes
         two build trees of the identical declaration compare as different.
@@ -844,12 +844,12 @@ def canonicalize_type_name(name: str) -> str:
             # "const struct Foo" → base="struct Foo" → "Foo"
             base = _STRUCT_PREFIX_RE.sub("", base)
             result = base + " const" + suffix
-    # 3. Normalise pointer/reference sigil spacing (same technique already
-    #    used by _strip_cv_qualifiers below).
+    from .model.atomic_spelling import canonical_atomics as _atomics
+
     result = _PTR_REF_SIGIL_RE.sub(r" \1", result)
     from .model.int_spelling import canonical_int_runs as _ints
 
-    result = _MULTI_SPACE_RE.sub(" ", _ints(result))
+    result = _MULTI_SPACE_RE.sub(" ", _ints(_atomics(result)))
     return result.strip()
 
 

@@ -264,18 +264,17 @@ def unsupported_detached_debug(paths: Iterable[Path]) -> tuple[tuple[Path, str],
     """Named debug artifacts no extraction path can consume, with their kind.
 
     ``--debug-info`` accepts a detached debug file, and for DWARF that file
-    is resolved and parsed. A named ``.pdb`` or ``.dwp`` is a different
-    story: the ELF dump reads only ``DebugArtifact.dwarf_path`` and the PE
-    dump never consults ``debug_roots`` at all, so accepting one would mean
+    is resolved and parsed, and a ``.dwp`` or ``.dwo`` completes the library's
+    own DWARF (``extract.dwarf_companion_files.searching``). A named ``.pdb``
+    is a different story: the PE dump never consults ``debug_roots`` at all, so accepting one would mean
     a stripped binary compared with none of the debug evidence the user
     asked for -- a clean result that is not true (Codex review, PR #1253).
     Named here so a front end can refuse it and say where the capability *does*
     live, rather than let it through as a silent no-op (ADR-068 D4).
 
     The directory form is unaffected *as an input* -- ``--debug-info
-    old=<dir>`` still reaches ``PDBResolver``/``SplitDwarfResolver``
-    exactly as ``--debug-root`` always did -- but note that what those
-    resolvers return is itself dropped further down for these two kinds,
+    old=<dir>`` still reaches ``PDBResolver`` exactly as ``--debug-root``
+    always did -- but note that what it returns is itself dropped further down,
     which is a pre-existing gap this slice does not close and therefore
     must not recommend as a workaround (see the error text below).
     """
@@ -284,7 +283,7 @@ def unsupported_detached_debug(paths: Iterable[Path]) -> tuple[tuple[Path, str],
         if classify_debug_transport(path) is not DebugTransport.DETACHED_FILE:
             continue
         kind = detached_debug_kind(path)
-        if kind in ("pdb", "dwp"):
+        if kind == "pdb":
             out.append((path, kind))
     return tuple(out)
 
@@ -297,32 +296,15 @@ def unsupported_detached_debug_message(paths: Iterable[Path]) -> str | None:
     if not unsupported:
         return None
     named = ", ".join(f"{p} ({kind.upper()})" for p, kind in unsupported)
-    kinds = {kind for _p, kind in unsupported}
-    # Name only a spelling that is actually *consumed*. `debug.pdb_path` is,
-    # via `locate_pdb(pdb_path_override=...)` on the PE dump path. A
-    # directory is NOT, for either kind: `_dump_pe` is never passed
-    # `debug_roots` at all, and `_dump_elf` uses only
-    # `DebugArtifact.dwarf_path`, so a PDB or DWP the resolver finds in a
-    # root is dropped just as silently (Codex review, PR #1253 -- the first
-    # version of this message recommended exactly that dead end). See
-    # known-gaps.md, "A resolved PDB/DWP/dSYM artifact reaches no dump path".
-    remedy = (
-        " Set debug.pdb_path in .abicheck.yml instead, which the PE dump path "
-        "does read."
-        if kinds == {"pdb"}
-        else (
-            " abicheck has no input that feeds a DWARF package to the dump "
-            "path today; build without split DWARF, or link the .dwo files "
-            "back in, to compare with debug evidence."
-            if kinds == {"dwp"}
-            else " Set debug.pdb_path in .abicheck.yml for the PDB; a DWARF "
-            "package has no consuming input today."
-        )
-    )
+    # `debug.pdb_path` is consumed, via `locate_pdb(pdb_path_override=...)` on
+    # the PE dump path. A directory is not: `_dump_pe` is never passed
+    # `debug_roots` (known-gaps.md, "A resolved PDB/dSYM artifact reaches no
+    # dump path").
     return (
-        f"--debug-info {named}: naming a PDB or DWARF-package file directly is "
-        "not supported -- no extraction path reads one, so it would be accepted "
-        "and silently ignored." + remedy
+        f"--debug-info {named}: naming a PDB file directly is not supported -- no "
+        "extraction path reads one, so it would be accepted and silently ignored. "
+        "Set debug.pdb_path in .abicheck.yml instead, which the PE dump path "
+        "does read."
     )
 
 

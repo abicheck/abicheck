@@ -481,21 +481,25 @@ def _defined_section_symbols(nlists: Any) -> list[tuple[int, int, str]]:
     return out
 
 
-def _build_section_segment_map(header: Any) -> dict[int, str]:
-    """Build the 1-based section ordinal → segment name mapping from segment commands."""
-    # Build section ordinal → segment name mapping so we can distinguish
-    # __TEXT (function) from __DATA (variable) symbols via nlist n_sect.
-    _section_segment: dict[int, str] = {}  # 1-based ordinal → segment name
-    _sect_ordinal = 1
-    for lc, cmd, data in header.commands:
-        if lc.cmd in (LC_SEGMENT, LC_SEGMENT_64) and isinstance(data, list):
-            seg_name = getattr(cmd, "segname", b"")
-            if isinstance(seg_name, bytes):
-                seg_name = seg_name.rstrip(b"\x00").decode("utf-8", errors="replace")
-            for _sect in data:
-                _section_segment[_sect_ordinal] = seg_name
-                _sect_ordinal += 1
-    return _section_segment
+#: ``S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS`` (mach-o/loader.h).
+_INSTRUCTIONS = 0x80000400
+
+
+def _data_section_ordinals(header: Any) -> frozenset[int]:
+    """The 1-based ordinals (``nlist.n_sect``) of sections that hold no code.
+
+    A segment's name does not tell: constants live in ``__TEXT,__const`` and
+    relocated ones, vtables among them, in ``__DATA_CONST``.
+    """
+    flags = [
+        int(section.flags)
+        for lc, _cmd, data in header.commands
+        if lc.cmd in (LC_SEGMENT, LC_SEGMENT_64) and isinstance(data, list)
+        for section in data
+    ]
+    return frozenset(
+        ordinal for ordinal, value in enumerate(flags, 1) if not value & _INSTRUCTIONS
+    )
 
 
 def _parse(dylib_path: Path) -> MachoMetadata:
@@ -513,7 +517,7 @@ def _parse(dylib_path: Path) -> MachoMetadata:
 
     # Parse exported symbols via SymbolTable
     _parse_macho_symbols(
-        macho, header, _build_section_segment_map(header), meta, dylib_path
+        macho, header, _data_section_ordinals(header), meta, dylib_path
     )
 
     # The dyld export trie, when present, is the export table (see
@@ -642,7 +646,7 @@ def _pointer_fixup_addresses(dylib_path: Path, header: Any) -> frozenset[int] | 
 def _parse_macho_symbols(
     macho: MachO,
     header: Any,
-    section_segment: dict[int, str],
+    data_sections: frozenset[int],
     meta: MachoMetadata,
     dylib_path: Path,
 ) -> None:
@@ -706,10 +710,7 @@ def _parse_macho_symbols(
 
             is_weak = bool(n_desc & N_WEAK_DEF)
             sym_type = MachoSymbolType.WEAK if is_weak else MachoSymbolType.EXPORTED
-            # Classify as data (variable) when the symbol lives in __DATA segment.
-            n_sect = int(nlist_entry.n_sect)
-            seg = section_segment.get(n_sect, "")
-            is_data = seg == "__DATA"
+            is_data = int(nlist_entry.n_sect) in data_sections
             meta.exports.append(
                 MachoExport(
                     name=name,

@@ -32,7 +32,6 @@ def test_debug_levels_model_preserves_overrides_and_inactive_width():
 
 @pytest.mark.abiforge_full
 @pytest.mark.integration
-@pytest.mark.known_gap_canary
 def test_rebuild_debug_level_schedules_against_all_ordered_flags(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
         which(tool) for tool in ("g++", "nm", "readelf")
@@ -52,18 +51,14 @@ def test_rebuild_debug_level_schedules_against_all_ordered_flags(tmp_path: Path)
         "changes": [],
     }
     assert public["limited_debug"] == {
-        "exit": 0,
-        "verdict": "NO_CHANGE",
+        "exit": 1,
+        "verdict": "UNCONFIRMED",
         "evidence_tier": "dwarf_aware",
         "changes": [],
     }
     assert public["normal_debug"]["changes"].count("type_field_offset_changed") == 2
     assert public["normal_debug"]["exit"] == 4
-    same_layout = public["reduced_debug_same_layout"]
-    assert same_layout["exit"] == 4 and same_layout["verdict"] == "BREAKING"
-    assert {"type_removed", "func_return_changed", "func_params_changed"} <= set(
-        same_layout["changes"]
-    )
+    assert public["reduced_debug_same_layout"] == public["limited_debug"]
     assert [len(report["rows"]) for report in (full, compact, artifacts)] == [
         505,
         32,

@@ -36,15 +36,13 @@ from ..dwarf_utils import (
     resolve_die_ref as _resolve_die_ref,
     resolve_type_die as _resolve_type_die,
 )
-from ..model import AccessLevel, Visibility
+from ..model import Visibility
 from ..model.fact import Fact
 from .dwarf_member_pointer import qualify_member_pointer
 
 __all__ = [
-    "access_from_dwarf",
     "backfill_variable_alignment",
     "bitfield_offset_bits",
-    "default_member_access_for_tag",
     "format_qualified_type_name",
     "local_vptr_member_offset_bits",
     "record_kind_from_tag",
@@ -124,21 +122,6 @@ def record_kind_from_tag(tag: str) -> str:
     return "struct"
 
 
-def default_member_access_for_tag(tag: str) -> AccessLevel:
-    """C++'s default member access for a record-type DWARF tag.
-
-    A compiler only emits ``DW_AT_accessibility`` on a member when it
-    *differs* from the enclosing record's language default — ``class``
-    defaults to private, ``struct``/``union`` to public (matching the C++
-    access-specifier rules) — so an absent attribute must resolve to this,
-    not unconditionally to public (Codex review: a `class`'s first,
-    unlabelled member, or an anonymous aggregate declared before any access
-    label, both carry no ``DW_AT_accessibility`` at all and were previously
-    misread as public).
-    """
-    return AccessLevel.PRIVATE if tag == "DW_TAG_class_type" else AccessLevel.PUBLIC
-
-
 def local_vptr_member_offset_bits(child: Any) -> int | None:
     """Bit offset of *child* if it is the compiler's artificial vptr member.
 
@@ -201,26 +184,6 @@ def variable_is_const(type_die: Any, CU: Any) -> bool:
         type_die = _resolve_type_die(type_die, CU)
         depth += 1
     return False
-
-
-def access_from_dwarf(
-    val: int, default: AccessLevel = AccessLevel.PUBLIC
-) -> AccessLevel:
-    """Map DW_AT_accessibility value to AccessLevel.
-
-    *default* is returned for an absent attribute (``val == 0``) — the
-    caller passes the enclosing record's actual language default (private
-    for ``class``, public for ``struct``/``union``) where that distinction
-    matters (record fields); other call sites keep the historical
-    unconditional-public default.
-    """
-    if val == 2:  # DW_ACCESS_protected
-        return AccessLevel.PROTECTED
-    if val == 3:  # DW_ACCESS_private
-        return AccessLevel.PRIVATE
-    if val == 1:  # DW_ACCESS_public
-        return AccessLevel.PUBLIC
-    return default  # 0 (absent)
 
 
 def admit_subprogram(
@@ -311,3 +274,40 @@ def bitfield_offset_bits(
             return None
         high_offset = unit_bytes * 8 - high_offset - width
     return byte_offset * 8 + high_offset
+
+
+def is_static_data_member(die: Any) -> bool:
+    """Whether a ``DW_TAG_member`` is a static data member.
+
+    Before DWARF 5 (which uses ``DW_TAG_variable``) a producer writes one as a
+    member marked as a declaration; it takes no space in the object.
+    """
+    return _attr_bool(die, "DW_AT_declaration") or _attr_bool(die, "DW_AT_external")
+
+
+def value_cv(die: Any, CU: Any) -> tuple[bool, bool]:
+    """``(const, volatile)`` of the object *die* declares.
+
+    Producers nest the qualifier DIEs in either order, and a typedef may hold
+    one, so every layer above the unqualified type is read. An array takes its
+    element's qualifiers.
+    """
+    seen: set[str] = set()
+    for _ in range(16):
+        die = _resolve_type_die(die, CU)
+        if die is None or die.tag not in _CV_TRANSPARENT:
+            break
+        seen.add(die.tag)
+    return "DW_TAG_const_type" in seen, "DW_TAG_volatile_type" in seen
+
+
+_CV_TRANSPARENT = frozenset(
+    {
+        "DW_TAG_const_type",
+        "DW_TAG_volatile_type",
+        "DW_TAG_restrict_type",
+        "DW_TAG_atomic_type",
+        "DW_TAG_typedef",
+        "DW_TAG_array_type",
+    }
+)

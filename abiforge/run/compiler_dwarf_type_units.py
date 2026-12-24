@@ -341,18 +341,14 @@ def replay(
         original_snapshot = binary_snapshot(original, "old")
         swapped_snapshot = binary_snapshot(swapped, "new")
         direct = _compare(original_snapshot, swapped_snapshot)
-        expected: dict[str, Any]
-        if profile.type_units:
-            expected = {"verdict": "NO_CHANGE", "findings": []}
-        else:
-            expected = {
-                "verdict": "BREAKING",
-                "findings": [
-                    ("SONAME_BUMP_RECOMMENDED", "DT_SONAME", "COMPATIBLE", ()),
-                    ("TYPE_FIELD_OFFSET_CHANGED", _PACKET, "BREAKING", ()),
-                    ("TYPE_FIELD_OFFSET_CHANGED", _PACKET, "BREAKING", ()),
-                ],
-            }
+        expected = {
+            "verdict": "BREAKING",
+            "findings": [
+                ("SONAME_BUMP_RECOMMENDED", "DT_SONAME", "COMPATIBLE", ()),
+                ("TYPE_FIELD_OFFSET_CHANGED", _PACKET, "BREAKING", ()),
+                ("TYPE_FIELD_OFFSET_CHANGED", _PACKET, "BREAKING", ()),
+            ],
+        }
         if direct != expected:
             raise ValueError(
                 f"{profile.name}: changed DWARF-only checker behavior {direct}"

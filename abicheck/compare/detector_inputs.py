@@ -493,6 +493,15 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "cxx_concept_constraints": "written constraints cover subjects missing a structural observation"
         },
     ),
+    "type_identities": DetectorInputs(
+        tolerates={
+            "declarations.types": _LOOKUP,
+            "declarations.enums": _LOOKUP,
+            "declarations.typedefs": _LOOKUP,
+            "declarations.typedefs_qualified": _LOOKUP,
+            "from_headers": _FROM_HEADERS,
+        },
+    ),
     "concept_constraints": DetectorInputs(
         requires=frozenset({"cxx_concept_constraints"})
     ),

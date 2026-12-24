@@ -237,7 +237,7 @@ def _determine_confidence_level(
             warnings.append(
                 "No binary metadata available; verdict is based on header analysis only"
             )
-    elif has_elf and has_dwarf:
+    elif has_dwarf and (has_elf or has_pe or has_macho):
         confidence = Confidence.MEDIUM
         if not has_headers:
             warnings.append("No header/AST data; type-level changes may be missed")

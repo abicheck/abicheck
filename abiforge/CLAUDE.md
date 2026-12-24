@@ -101,6 +101,12 @@ Purpose and claims: `README.md`.
   reconciles (false-clean first) and minimizes a failing cell into a
   ready-to-paste regression test, `tiers` defines PR/nightly/weekly, `report`
   summarizes pairs (`python -m abiforge.run.report RESULTS_DIR`).
+- **DWARF catalog** (`model/dwarf_catalog.py`, `run/dwarf_catalog.py`): one
+  edited construct per translation unit, crossed with producers and debug
+  encodings, judged from DWARF alone. A new language construct, debug flag or
+  library format whose DWARF abicheck must read goes here. A fact a producer
+  does not write goes in `Construct.silent` with the DWARF rule behind it; a
+  checker miss is never silenced.
 
 ## Adding to the space
 

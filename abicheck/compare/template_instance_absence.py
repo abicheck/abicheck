@@ -91,6 +91,7 @@ template), and a non-template class all keep the existing removal path.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from ..demangle import demangle
@@ -116,6 +117,7 @@ from .edge_query import ObservedExportTable
 from .finding_identity.ctor_dtor import (
     _synthetic_ctor_dtor_scope as synthetic_ctor_dtor_scope,
 )
+from .folded_structors import described_as_variant
 from .public_surface import observed_exports
 
 if TYPE_CHECKING:
@@ -320,6 +322,7 @@ class TemplateInstanceAbsence:
         self._declared: dict[str, frozenset[str]] | None = None
         self._old_declared: dict[str, frozenset[str]] | None = None
         self._vanished: frozenset[str] | None = None
+        self._folded: Callable[[str], bool] | None = None
 
     def _export_table(self, types: frozenset[str]) -> ObservedExportTable:
         table = self._exports.get(types)
@@ -418,9 +421,15 @@ class TemplateInstanceAbsence:
         """The findings for *f_old*, an old function the new declaration map does
         not match, or ``None`` when this rule makes no claim about it.
 
-        An export-table-only old record (``elf_only_mode``) keeps the existing
-        ELF-only removal path, as ``_check_removed_function`` already does.
+        An export-table-only old record claims one thing, the export: while the
+        new binary still has it, nothing was removed, though debug info names no
+        vtable or typeinfo. So does a structor variant *new* describes under
+        another one (:mod:`.folded_structors`). Without the export, such a record
+        (``elf_only_mode``) keeps the existing ELF-only removal path, as
+        ``_check_removed_function`` already does.
         """
+        if self._still_exported(f_old, FUNCTION_SYMBOL_TYPES):
+            return []
         if elf_only_mode and is_export_table_only_record(f_old):
             return None
         if _declared_explicitly(f_old):
@@ -466,13 +475,25 @@ class TemplateInstanceAbsence:
     ) -> list[Change] | None:
         """The findings for *v_old*, an old variable with no new peer, or
         ``None`` when this rule makes no claim: only a static data member of a
-        vanished specialization is judged here."""
+        vanished specialization, and a record known only from the export table,
+        are judged here."""
+        if self._still_exported(v_old, VARIABLE_SYMBOL_TYPES):
+            return []
         if _declared_explicitly(v_old):
             return None  # the removed explicit declaration is the change
         owner = member_owner(mangled)
         if owner is None or owner not in self._vanished_specializations():
             return None
         return self._judged(mangled, v_old, VARIABLE_SYMBOL_TYPES)
+
+    def _still_exported(self, old: Function | Variable, types: frozenset[str]) -> bool:
+        """Whether *old* claims no more than an export the new binary has too."""
+        if not is_export_table_only_record(old):
+            if self._folded is None:
+                self._folded = described_as_variant(self._new)
+            if not self._folded(old.mangled):
+                return False
+        return self._export_table(types).answer(old.mangled) is EdgeAnswer.PRESENT
 
     def _judged(
         self, mangled: str, old: Function | Variable, types: frozenset[str]

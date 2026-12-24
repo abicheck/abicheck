@@ -141,6 +141,12 @@ Core pipeline (in order of data flow):
 1. **Parsing** — extract metadata from binaries
    - `elf_metadata.py`, `pe_metadata.py`, `macho_metadata.py` — platform-specific
    - `dwarf_metadata.py`, `dwarf_advanced.py`, `dwarf_unified.py` — DWARF debug info
+   - `extract/dwarf_linked.py` — one view over split, type, dwz and
+     compressed units (`dwarf_companion_files.py` finds the files,
+     `debug_link.py` the `.gnu_debuglink` file); `extract/pe_dwarf.py` and
+     `extract/macho_dsym.py` read DWARF outside ELF
+   - `extract/dwarf_reduced_units.py` — units whose producer left declarations
+     out, disclosed instead of walked
    - `pdb_parser.py`, `pdb_metadata.py`, `pdb_utils.py` — Windows PDB
    - `btf_metadata.py`, `ctf_metadata.py` — Linux kernel debug formats
    - `sycl_metadata.py` — SYCL plugin interface

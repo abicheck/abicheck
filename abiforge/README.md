@@ -2014,9 +2014,9 @@ member offsets, and the flag spellings recorded in `DW_AT_producer`.
 Each frozen client run confirms the original or swapped offset behavior.
 
 For two providers built with the same profile, the DWARF-only checker
-reports both changed offsets in all 150 profiles without type units and
-returns `NO_CHANGE` in all 100 with type units. The unchanged provider can
-also report parameter changes when compared across type-unit settings.
+reports both changed offsets in all 250 profiles, with and without type
+units. The unchanged provider compared across type-unit settings yields no
+finding.
 The receipt preserves these findings alongside the frozen client results.
 
 Twenty-six independently rebuilt profiles preserve the original and swapped
@@ -2052,13 +2052,11 @@ The runner reads ELF compression headers, checks the linked skeleton IDs
 against their named sidecars, and verifies the field offsets from the
 full debug information. It runs the frozen client with the original,
 replacement, and split replacement without sidecars. GNU readelf verifies
-which sidecars can be loaded. For the 260 profiles that produce plain
-or zlib-compressed debug sections, abicheck detects the offset changes
-in all 156 inline-debug profiles. It returns `NO_CHANGE` in all 104
-split profiles, both with and without the replacement sidecars.
-For the 110 Zstandard profiles, abicheck refuses the comparison with an
-unsupported ELF compression type. Independently decompressing copies
-restores the corresponding inline or split result.
+which sidecars can be loaded. abicheck reports the offset changes in all
+370 profiles: inline or split, plain or compressed with zlib or Zstandard.
+Without the replacement sidecars it reports no type change and states how
+many units it could not read. Comparing independently decompressed copies
+gives the same result.
 
 Twenty-eight independently rebuilt profiles preserve the compiler routes,
 exact objects, linked ELF and sidecars, and client and checker outcomes.
@@ -2094,11 +2092,11 @@ level two or three. It returns `NO_CHANGE` in 55 profiles without debug
 sections and in 50 with line information but no record layout.
 
 The public CLI controls report `UNCONFIRMED` with debug sections absent
-and `NO_CHANGE` when both libraries have level-one debug information.
+and when both libraries have level-one debug information.
 With both libraries at level two it reports the reordered layout as
 `BREAKING`. Reducing only the replacement to level one while keeping the
-layout fixed also reports `BREAKING`, with apparent type and signature
-changes.
+layout fixed is `UNCONFIRMED` too, with no apparent type or signature
+change.
 
 Thirty-two independently rebuilt profiles preserve the GCC settings,
 object and linked ELF bytes, client results, and checker findings.
@@ -2179,8 +2177,9 @@ structure DIE and its member offsets or declaration status.
 The frozen client observes the swap for all twelve exposed records in
 each accepted profile. The checker reports changed offsets for records
 whose layouts are emitted. It reports `BREAKING` in 678 profiles and
-`NO_CHANGE` in 122 profiles with only forward declarations. The
-public CLI also reports `NO_CHANGE` on the all-declaration pair.
+`NO_CHANGE` in 122 profiles with only forward declarations. For the
+all-declaration pair the public CLI reports partial assurance and names the
+flag that omitted the members.
 The base-only control reports only offsets for the companion-header
 records.
 
@@ -2221,9 +2220,9 @@ linked ELF for each fixed combination of the other measured choices.
 The frozen client observes the swap in all profiles. Abicheck detects
 both changed offsets in 200 profiles with the class definition and
 returns `NO_CHANGE` in 300 profiles with only a declaration. The public
-CLI reproduces those two outcomes. Its unchanged-layout control
-reports `COMPATIBLE_WITH_RISK` when the provider loses the full class
-definition.
+CLI reproduces those two outcomes and marks the second as partial assurance.
+Its unchanged-layout control reports no change, with partial assurance, when
+the provider loses the full class definition.
 
 Thirty-two independently rebuilt profiles preserve compiler settings,
 exact objects and linked ELF, and client and checker outcomes. Sixteen
@@ -2235,6 +2234,40 @@ reference profiles.
 python -m abiforge.run.compiler_debug_retention /tmp/debug-retention-full.json
 python -m abiforge.run.compiler_debug_retention /tmp/debug-retention-compact.json --compact
 python -m abiforge.run.compiler_debug_retention /tmp/debug-retention-artifacts.json --artifacts
+```
+
+### DWARF as the only source
+
+The campaigns above vary one option family over one fixture. The DWARF
+catalog (`model/dwarf_catalog.py`) varies the language instead: about 200 C
+and C++ constructs, each an edit with the finding it must yield, or a neutral
+pair that must yield none. The expected findings follow from the language and
+ABI rules, never from a checker or a DWARF dump.
+
+Every construct is one translation unit of one library. A *cell* is that
+library built by one producer in one encoding:
+
+- **Producers.** Every installed GCC and Clang, GCC cross compilers for
+  AArch64, Arm, RISC-V, POWER and s390x, and MinGW for 32- and 64-bit Windows.
+- **Encodings.** DWARF 2 to 5, 64-bit offsets, strict mode, type units, split
+  DWARF with and without `.dwp`, dwz and supplementary files, compressed
+  sections, LTO, debug links, `-m32`, Clang's simplified template names, DWARF
+  inside a DLL, and Mach-O dSYM bundles.
+
+A *lossless* encoding must report every edit, and the old library compared with
+the same source in the reference encoding must yield no finding. A *reduced*
+encoding (`-g1`, `-gline-tables-only`, `-femit-struct-debug-baseonly`, a lost
+`.dwo` or dwz file) must say what it could not describe and must not invent a
+removal.
+
+`Construct.silent` lists each fact a producer does not write, with the reason:
+DWARF 2 has no namespace entry, DWARF 3 no rvalue reference, DWARF 4 no
+`_Atomic` and no alignment. Such a claim is counted as unobservable, never as
+passed. A producer or tool the host lacks is reported as unavailable.
+
+```sh
+python -m abiforge.run.dwarf_catalog /tmp/dwarf.json --jobs 4
+python -m abiforge.run.dwarf_catalog /tmp/cell.json --producer gcc14 --encoding split5 --construct bitfield_width
 ```
 
 ### GCC variable tracking and DWARF location views
@@ -2370,7 +2403,8 @@ GNU readelf decodes the CTF member offsets, and independent ELF reads
 observe the BTF and DWARF layouts. The public AbiCheck comparison
 reports `UNCONFIRMED` with the CTF-only provider and `BREAKING` with
 BTF alone or either format alongside full DWARF. The line-only control
-returns `NO_CHANGE` even though the client observes the field swap.
+is `UNCONFIRMED`: the client observes the field swap, and the provider
+describes no types.
 The CTF fixture uses a stable primary filename in GCC's preprocessed
 input to support byte comparisons across independent work directories.
 

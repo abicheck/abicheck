@@ -498,7 +498,7 @@ def _compare_cmd(ctx: click.Context, /, **kwargs: Any) -> None:
     # --build-info tuples back into the per-side kwargs run_compare consumes.
     normalize_sided_options(kwargs)
     # Phase 7n: --debug-info's detached-file transport is DWARF-only; a named
-    # PDB/DWP is refused here rather than resolved and then ignored.
+    # PDB is refused here rather than resolved and then ignored.
     reject_unsupported_detached_debug(
         [
             *kwargs.get("debug_roots", ()),

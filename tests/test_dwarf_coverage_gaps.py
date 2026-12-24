@@ -68,6 +68,7 @@ class MockCU:
         top_die: MockDIE | None = None,
     ):
         self.cu_offset = cu_offset
+        self.header = {"version": 5}
         self._die_map = die_map or {}
         self._top_die = top_die or MockDIE(tag="DW_TAG_compile_unit")
 
@@ -1094,72 +1095,72 @@ class TestDwarfSnapshotFallbacks:
         assert "Headers mode" in result
 
     def test_evaluate_location_expr_tuple(self):
-        """_evaluate_location_expr with tuple operands."""
-        from abicheck.dwarf_utils import _evaluate_location_expr
+        """evaluate_location_expr with tuple operands."""
+        from abicheck.extract.dwarf_location import evaluate_location_expr
 
         # DW_OP_plus_uconst as tuple
-        result = _evaluate_location_expr([(0x23, 16)])
+        result = evaluate_location_expr([(0x23, 16)])
         assert result == 16
 
     def test_evaluate_location_expr_constu(self):
-        """_evaluate_location_expr with DW_OP_constu."""
-        from abicheck.dwarf_utils import _evaluate_location_expr
+        """evaluate_location_expr with DW_OP_constu."""
+        from abicheck.extract.dwarf_location import evaluate_location_expr
 
-        result = _evaluate_location_expr([(0x10, 42)])
+        result = evaluate_location_expr([(0x10, 42)])
         assert result == 42
 
     def test_evaluate_location_expr_lit(self):
-        """_evaluate_location_expr with DW_OP_lit0..31."""
-        from abicheck.dwarf_utils import _evaluate_location_expr
+        """evaluate_location_expr with DW_OP_lit0..31."""
+        from abicheck.extract.dwarf_location import evaluate_location_expr
 
-        result = _evaluate_location_expr([(0x35, 0)])  # DW_OP_lit5
+        result = evaluate_location_expr([(0x35, 0)])  # DW_OP_lit5
         assert result == 5
 
     def test_evaluate_location_expr_plus(self):
-        """_evaluate_location_expr with DW_OP_plus."""
-        from abicheck.dwarf_utils import _evaluate_location_expr
+        """evaluate_location_expr with DW_OP_plus."""
+        from abicheck.extract.dwarf_location import evaluate_location_expr
 
         # Push 10, then plus (adds to base 0)
-        result = _evaluate_location_expr([(0x10, 10), (0x22, 0)])
+        result = evaluate_location_expr([(0x10, 10), (0x22, 0)])
         assert result == 10
 
     def test_evaluate_location_expr_raw_ints(self):
-        """_evaluate_location_expr with raw integer opcodes."""
-        from abicheck.dwarf_utils import _evaluate_location_expr
+        """evaluate_location_expr with raw integer opcodes."""
+        from abicheck.extract.dwarf_location import evaluate_location_expr
 
         # DW_OP_plus_uconst(0x23), 8
-        result = _evaluate_location_expr([0x23, 8])
+        result = evaluate_location_expr([0x23, 8])
         assert result == 8
 
     def test_evaluate_location_expr_raw_constu(self):
-        from abicheck.dwarf_utils import _evaluate_location_expr
+        from abicheck.extract.dwarf_location import evaluate_location_expr
 
-        result = _evaluate_location_expr([0x10, 5])
+        result = evaluate_location_expr([0x10, 5])
         assert result == 5
 
     def test_evaluate_location_expr_raw_lit(self):
-        from abicheck.dwarf_utils import _evaluate_location_expr
+        from abicheck.extract.dwarf_location import evaluate_location_expr
 
         # DW_OP_lit3 = 0x33
-        result = _evaluate_location_expr([0x33])
+        result = evaluate_location_expr([0x33])
         assert result == 3
 
     def test_evaluate_location_expr_empty(self):
-        from abicheck.dwarf_utils import _evaluate_location_expr
+        from abicheck.extract.dwarf_location import evaluate_location_expr
 
-        result = _evaluate_location_expr([])
+        result = evaluate_location_expr([])
         assert result == 0
 
     def test_strip_type_decorators(self):
         """_strip_type_decorators removes pointer/reference/const/volatile."""
-        from abicheck.dwarf_snapshot import _strip_type_decorators
+        from abicheck.extract.dwarf_type_names import strip_type_decorators
 
-        assert _strip_type_decorators("const int *") == "int"
-        assert _strip_type_decorators("volatile char &") == "char"
-        assert _strip_type_decorators("int **") == "int"
-        assert _strip_type_decorators("MyType[]") == "MyType"
-        assert _strip_type_decorators("int &&") == "int"
-        assert _strip_type_decorators("restrict const int") == "int"
+        assert strip_type_decorators("const int *") == "int"
+        assert strip_type_decorators("volatile char &") == "char"
+        assert strip_type_decorators("int **") == "int"
+        assert strip_type_decorators("MyType[]") == "MyType"
+        assert strip_type_decorators("int &&") == "int"
+        assert strip_type_decorators("restrict const int") == "int"
 
     def test_builder_extract_elf_open_error(self, tmp_path):
         """Builder.extract handles ELFFile open error gracefully."""
@@ -1475,17 +1476,14 @@ class TestDwarfSnapshotFallbacks:
     def test_default_member_access_for_tag(self):
         """`class` defaults to private; `struct`/`union` default to public,
         matching C++'s own access-specifier defaults."""
-        from abicheck.dwarf_snapshot import _default_member_access_for_tag
+        from abicheck.extract.dwarf_access import default_member_access_for_tag
         from abicheck.model import AccessLevel
 
+        assert default_member_access_for_tag("DW_TAG_class_type") == AccessLevel.PRIVATE
         assert (
-            _default_member_access_for_tag("DW_TAG_class_type") == AccessLevel.PRIVATE
+            default_member_access_for_tag("DW_TAG_structure_type") == AccessLevel.PUBLIC
         )
-        assert (
-            _default_member_access_for_tag("DW_TAG_structure_type")
-            == AccessLevel.PUBLIC
-        )
-        assert _default_member_access_for_tag("DW_TAG_union_type") == AccessLevel.PUBLIC
+        assert default_member_access_for_tag("DW_TAG_union_type") == AccessLevel.PUBLIC
 
     def test_process_record_type_named_class_field_absent_access_is_private(self):
         """End-to-end (Codex review): a `DW_TAG_class_type` record's field
@@ -1674,8 +1672,8 @@ class TestDwarfSnapshotFallbacks:
         assert size == 0
 
     def test_access_from_dwarf(self):
-        """access_from_dwarf (ADR-063 Phase 2: moved to extract/dwarf_records.py)."""
-        from abicheck.extract.dwarf_records import access_from_dwarf
+        """access_from_dwarf (ADR-063 Phase 2: moved to extract/dwarf_access.py)."""
+        from abicheck.extract.dwarf_access import access_from_dwarf
         from abicheck.model import AccessLevel
 
         assert access_from_dwarf(0) == AccessLevel.PUBLIC

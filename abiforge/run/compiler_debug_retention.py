@@ -340,6 +340,7 @@ def _public_controls(work: Path) -> dict[str, Any]:
         observations[name] = {
             "exit": checked.steps[-1].exit,
             "verdict": report["verdict"],
+            "assurance": report["analysis_assurance"]["status"],
             "changes": sorted(change["kind"] for change in report["changes"]),
         }
     return observations

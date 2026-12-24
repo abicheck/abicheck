@@ -584,3 +584,9 @@ def excluded_release_headers(snap: AbiSnapshot) -> set[str]:
     return set(header_parse_excluded(snap)) | set(
         excluded_headers_from_toolchain(snap.ast_toolchain)
     )
+
+
+def extraction_disclosures(snap: AbiSnapshot) -> tuple[str, ...]:
+    """The facts the snapshot itself says its extraction could not establish."""
+    raw = (snap.dump_provenance or {}).get("extraction_limitations", [])
+    return tuple(str(r) for r in raw)

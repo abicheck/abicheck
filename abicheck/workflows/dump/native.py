@@ -594,6 +594,7 @@ def extract_elf(
     omitted (unchanged prior behavior).
     """
     from ...dumper import dump
+    from ...extract.dwarf_companion_files import searching
 
     # P1.1 (ADR-021a): a resolved detached debug artifact (--debug-root /
     # --debuginfod) was previously only used for a CLI log line -- the
@@ -623,6 +624,11 @@ def extract_elf(
                     notify(message)
                 else:
                     _logger.info(message)
+
+    if debug_info_path is None and not symbols_only and not debug_presence_only:
+        from ...extract.debug_link import linked_debug_file
+
+        debug_info_path = linked_debug_file(path)
 
     from ...compile_context import CompileContext
 
@@ -677,54 +683,55 @@ def extract_elf(
 
     compiler = "cc" if lang == "c" else "c++"
     try:
-        return dump(
-            so_path=path,
-            headers=resolved_headers,
-            extra_includes=eff_includes,
-            # Provenance widening gets ONLY the caller's own explicit -I
-            # list -- see dump()'s own docstring note on
-            # `public_include_search_dirs` (real regression: `eff_includes`
-            # also carries `inc_extra`'s auto-added umbrella-header
-            # directory, which can hold a genuinely private sibling header).
-            # Prefer the caller's own separately-threaded, genuinely
-            # explicit list over this function's own `includes` parameter
-            # (which can already be build/source-evidence-widened by the
-            # time it reaches here -- Codex review, fresh evidence; see
-            # this function's own docstring).
-            public_include_search_dirs=(
-                list(public_include_search_dirs)
-                if public_include_search_dirs is not None
-                else list(includes)
-            ),
-            version=version,
-            compiler=compiler,
-            gcc_path=cc.gcc_path,
-            gcc_prefix=cc.gcc_prefix,
-            gcc_options=cc.gcc_options,
-            gcc_option_tokens=eff_tokens,
-            sysroot=cc.sysroot,
-            nostdinc=cc.nostdinc,
-            # G31 Phase C follow-up: an explicit request (`lang_explicit`)
-            # forces `lang` here regardless of value, matching this call's
-            # own `_header_graph_lang` sibling in `run_dump` above -- both
-            # must agree on the same explicit-vs-auto-detected decision
-            # (AGENTS.md "dump --lang c++ is silently discarded ..." known
-            # gap). `lang_explicit=False` (the default) is a no-op: identical
-            # to the pre-existing "force only bare 'c'" behavior.
-            lang=lang if (lang_explicit or lang == "c") else None,
-            dwarf_only=dwarf_only,
-            debug_format=debug_format,
-            symbols_only=symbols_only,
-            debug_presence_only=debug_presence_only,
-            header_backend=header_backend,
-            public_headers=public_headers,
-            public_header_dirs=public_header_dirs,
-            extra_hash_dirs=deferred_dirs,
-            debug_info_path=debug_info_path,
-            extra_include_labels=include_labels,
-            dump_manifest=dump_manifest,
-            frontend_context=cc.frontend_context,
-        )
+        with searching(debug_roots):
+            return dump(
+                so_path=path,
+                headers=resolved_headers,
+                extra_includes=eff_includes,
+                # Provenance widening gets ONLY the caller's own explicit -I
+                # list -- see dump()'s own docstring note on
+                # `public_include_search_dirs` (real regression: `eff_includes`
+                # also carries `inc_extra`'s auto-added umbrella-header
+                # directory, which can hold a genuinely private sibling header).
+                # Prefer the caller's own separately-threaded, genuinely
+                # explicit list over this function's own `includes` parameter
+                # (which can already be build/source-evidence-widened by the
+                # time it reaches here -- Codex review, fresh evidence; see
+                # this function's own docstring).
+                public_include_search_dirs=(
+                    list(public_include_search_dirs)
+                    if public_include_search_dirs is not None
+                    else list(includes)
+                ),
+                version=version,
+                compiler=compiler,
+                gcc_path=cc.gcc_path,
+                gcc_prefix=cc.gcc_prefix,
+                gcc_options=cc.gcc_options,
+                gcc_option_tokens=eff_tokens,
+                sysroot=cc.sysroot,
+                nostdinc=cc.nostdinc,
+                # G31 Phase C follow-up: an explicit request (`lang_explicit`)
+                # forces `lang` here regardless of value, matching this call's
+                # own `_header_graph_lang` sibling in `run_dump` above -- both
+                # must agree on the same explicit-vs-auto-detected decision
+                # (AGENTS.md "dump --lang c++ is silently discarded ..." known
+                # gap). `lang_explicit=False` (the default) is a no-op: identical
+                # to the pre-existing "force only bare 'c'" behavior.
+                lang=lang if (lang_explicit or lang == "c") else None,
+                dwarf_only=dwarf_only,
+                debug_format=debug_format,
+                symbols_only=symbols_only,
+                debug_presence_only=debug_presence_only,
+                header_backend=header_backend,
+                public_headers=public_headers,
+                public_header_dirs=public_header_dirs,
+                extra_hash_dirs=deferred_dirs,
+                debug_info_path=debug_info_path,
+                extra_include_labels=include_labels,
+                dump_manifest=dump_manifest,
+                frontend_context=cc.frontend_context,
+            )
     except (AbicheckError, RuntimeError, OSError, ValueError) as exc:
         raise SnapshotError(f"Failed to dump '{path}': {exc}") from exc
 

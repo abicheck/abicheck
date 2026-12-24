@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 from elftools.elf.constants import SH_FLAGS
 from elftools.elf.elffile import ELFFile
 
-from abiforge.checkers.abicheck import CHECKER, REFUSED, try_profile_snapshot
+from abiforge.checkers.abicheck import CHECKER, extraction_disclosures
 from abiforge.model.compiler_split_dwarf import Profile, minimum_cover
 from abiforge.run.compiler_option_interactions import (
     binary_snapshot,
@@ -27,7 +27,7 @@ from abiforge.run.compiler_pic_pie import run_exit_client
 from abiforge.run.single_factors import run
 
 if TYPE_CHECKING:
-    from abiforge.checkers.abicheck import AbiSnapshot
+    pass
 
 _LIBRARY = "libsplit_fixture.so"
 _MEMBERS = ("left", "right")
@@ -292,60 +292,30 @@ def _build(
     return lib, {"objects": objects, "sidecars": sidecars, "linked": linked}
 
 
-def _compare(old: Path, new: Path, profile: Profile) -> dict[str, Any]:
-    observations = {
-        version: try_profile_snapshot(
-            library,
-            [],
-            version=version,
-            is_cxx=True,
-            backend="castxml",
-            gcc_options=None,
-        )
-        for version, library in (("old", old), ("new", new))
-    }
-    old_snapshot, old_error = observations["old"]
-    new_snapshot, new_error = observations["new"]
+def _compare(
+    old: Path, new: Path, profile: Profile, *, sidecars_omitted: bool = False
+) -> dict[str, Any]:
+    """Judge the swap: found with the layout DIEs at hand, else disclosed."""
+    before, after = binary_snapshot(old, "old"), binary_snapshot(new, "new")
+    result = CHECKER.judge(before, after)
+    findings = sorted((f.kind, f.symbol, f.impact or "") for f in result.findings)
+    disclosed = any("split DWARF" in line for line in extraction_disclosures(after))
     offset_findings = [
         ("SONAME_BUMP_RECOMMENDED", "DT_SONAME", "COMPATIBLE"),
         ("TYPE_FIELD_OFFSET_CHANGED", "SplitPacket", "BREAKING"),
         ("TYPE_FIELD_OFFSET_CHANGED", "SplitPacket", "BREAKING"),
     ]
-    expected = ("NO_CHANGE", []) if profile.split else ("BREAKING", offset_findings)
-    if old_snapshot is None or new_snapshot is None:
-        if profile.effective_compression != "zstd" or not all(
-            error and "Unknown compression type: 0x2" in error
-            for error in (old_error, new_error)
-        ):
-            raise ValueError(
-                f"{profile.name}: unexpected extraction errors {old_error}, {new_error}"
-            )
-        inflated: list[AbiSnapshot] = []
-        for library in (old, new):
-            with tempfile.TemporaryDirectory(dir=library.parent) as work:
-                directory = Path(work)
-                copy = directory / library.name
-                run(
-                    ["objcopy", "--decompress-debug-sections", library, copy], directory
-                )
-                for sidecar in library.parent.glob("*.dwo"):
-                    shutil.copyfile(sidecar, directory / sidecar.name)
-                inflated.append(binary_snapshot(copy, "old" if not inflated else "new"))
-        result = CHECKER.judge(inflated[0], inflated[1])
-        observed = REFUSED
-    else:
-        result = CHECKER.judge(old_snapshot, new_snapshot)
-        observed = result.verdict
-    findings = sorted((f.kind, f.symbol, f.impact or "") for f in result.findings)
-    if (result.verdict, findings) != expected:
-        raise ValueError(f"{profile.name}: unexpected checker judgment {result}")
-    if observed == REFUSED:
-        return {
-            "verdict": REFUSED,
-            "reason": "Unknown compression type: 0x2",
-            "after_decompression": {"verdict": result.verdict, "findings": findings},
-        }
-    return {"verdict": observed, "findings": findings}
+    expected = ("NO_CHANGE", []) if sidecars_omitted else ("BREAKING", offset_findings)
+    if (result.verdict, findings) != expected or disclosed != sidecars_omitted:
+        raise ValueError(
+            f"{profile.name}: unexpected checker judgment {result}, "
+            f"disclosed: {disclosed}"
+        )
+    return {
+        "verdict": result.verdict,
+        "findings": findings,
+        "missing_units_disclosed": disclosed,
+    }
 
 
 def _without_sidecar(library: Path) -> Path:
@@ -431,7 +401,7 @@ def replay(
                 "present": sorted(new_elf["sidecars"]),
                 "omitted": [],
                 "checker_with_replacement_sidecars_omitted": _compare(
-                    original, absent, profile
+                    original, absent, profile, sidecars_omitted=True
                 ),
             }
         observation = {

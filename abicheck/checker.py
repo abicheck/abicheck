@@ -33,6 +33,7 @@ from .compare.debug_layout_view import (
     advanced_dwarf_support,
     debug_layout_view as _debug_layout_view,
 )
+from .compare.debug_vocabulary import in_shared_vocabulary
 from .compare.finding_redundancy import (
     ROOT_TYPE_CHANGE_KINDS as _ROOT_TYPE_CHANGE_KINDS,
 )
@@ -933,9 +934,8 @@ def compare(
     # Discover diff_* detector modules not imported above (a no-op for those
     # checker imports, which fix the canonical registration order), then run.
     _detector_registry.ensure_loaded()
-    # An OLD->NEW detector has nothing to read with no baseline; a detector
-    # registered ``one_sided`` audits one snapshot, so with no baseline it runs
-    # against the candidate, its findings marked candidate-side.
+    # With no baseline only ``one_sided`` detectors run, on the candidate.
+    old, new = in_shared_vocabulary(old, new)
     memory_trace.mark("compare.prologue:done")  # stage marks: off by default
     changes, detector_results = (
         _detector_registry.run_all(old, new)

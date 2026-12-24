@@ -68,9 +68,6 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "const_overloads": frozenset({"removed_const_overload"}),
-        "public_macro_constants": frozenset(
-            {"public_macro_removed", "public_macro_value_changed"}
-        ),
         "constants": frozenset(
             {
                 "constant_added",
@@ -438,6 +435,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             {"param_pointer_level_changed", "return_pointer_level_changed"}
         ),
         "protected_visibility": frozenset({"protected_visibility_changed"}),
+        "public_macro_constants": frozenset(
+            {"public_macro_removed", "public_macro_value_changed"}
+        ),
         "python_api": frozenset(
             {
                 "python_api_callable_kind_changed",
@@ -514,6 +514,15 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "tls_checks": frozenset({"tls_var_size_changed"}),
         "type_deprecated": frozenset(
             {"type_deprecated_added", "type_deprecated_removed"}
+        ),
+        "type_identities": frozenset(
+            {
+                "func_params_changed",
+                "func_return_changed",
+                "type_field_type_changed",
+                "union_field_type_changed",
+                "var_type_changed",
+            }
         ),
         "type_kind_changes": frozenset(
             {"source_level_kind_changed", "type_kind_changed"}
