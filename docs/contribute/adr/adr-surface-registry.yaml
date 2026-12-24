@@ -409,6 +409,8 @@ adrs:
       - action: actions/baseline
       - action: actions/check-target
       - action: actions/aggregate
+      - action: actions/check-libraries:baseline-repository
+      - action: actions/check-libraries:pr-delta
       - cli: aggregate
       - action: expected-archive-digest
       - action: actions/resolve-baseline:expected-archive-digest
