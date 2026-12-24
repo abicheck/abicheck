@@ -107,7 +107,7 @@
     "abicheck/compare/surface_reconcile.py(_alias_resolver.<locals>._build)": 18,
     "abicheck/compare/surface_reconcile.py(_alias_resolver.<locals>._resolve)": 424,
     "abicheck/compare/surface_reconcile.py(_drop_elf_memos)": 14,
-    "abicheck/compare/surface_reconcile.py(cached_reconciliation)": 384,
+    "abicheck/compare/surface_reconcile.py(cached_reconciliation)": 412,
     "abicheck/compare/template_instance_absence.py(uninstantiated)": 102,
     "abicheck/compare/template_param_defaults.py(_pattern_records)": 4,
     "abicheck/compare/template_surface.py(_cached)": 152,
@@ -214,7 +214,7 @@
     "abicheck/model/export_entity_name.py(_name_encoding)": 60,
     "abicheck/model/export_entity_name.py(_read_decimal_length)": 60,
     "abicheck/model/export_entity_name.py(entity_name_components)": 60,
-    "abicheck/model/export_index.py(build_raw_export_index)": 68,
+    "abicheck/model/export_index.py(build_raw_export_index)": 98,
     "abicheck/model/export_index.py(build_raw_export_indexes)": 294,
     "abicheck/model/export_index.py(read_export_platforms)": 154,
     "abicheck/model/export_index.py(snapshot_export_names)": 56,
@@ -277,7 +277,7 @@
     "abicheck/model/signature_normalization.py(_strip_cv_tokens_outside_nesting)": 35,
     "abicheck/model/signature_normalization.py(canonicalize_function_signature_param_type)": 563,
     "abicheck/model/snapshot.py(AbiSnapshot.canonical_ir)": 488,
-    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 4899,
+    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 5249,
     "abicheck/model/snapshot.py(AbiSnapshot.function_map)": 378,
     "abicheck/model/snapshot.py(AbiSnapshot.index)": 192,
     "abicheck/model/snapshot.py(AbiSnapshot.type_by_name)": 312,
@@ -355,5 +355,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 233496
+  "total": 236584
 }
