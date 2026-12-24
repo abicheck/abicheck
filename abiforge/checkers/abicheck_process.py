@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from abiforge.checkers import warm_cli
+
 #: Runs the command line several times in one interpreter.
 _REPEAT = """
 import json, sys
@@ -63,6 +65,7 @@ class Session:
     extra: dict[str, str] = field(default_factory=dict)
 
     def environment(self) -> dict[str, str]:
+        # Without the server's variable every command is a process of its own.
         env = {k: v for k, v in os.environ.items() if not k.startswith("ABICHECK_")}
         env.update(XDG_CACHE_HOME=str(self.cache), PYTHONHASHSEED=self.hash_seed)
         if self.reference:
@@ -81,16 +84,11 @@ class Session:
         )
 
     def compare(self, arguments: list[str], report: Path) -> Answer:
-        done = self._run(
-            [sys.executable, "-m", "abicheck", "compare", *arguments]
-            + ["-o", f"json={report}"]
-        )
+        done = self._run(_compare_command(arguments, report))
         return _answer(done.returncode, report, done.stderr)
 
     def dump(self, arguments: list[str], snapshot: Path) -> Path:
-        done = self._run(
-            [sys.executable, "-m", "abicheck", "dump", *arguments, "-o", str(snapshot)]
-        )
+        done = self._run(warm_cli.command("dump", *arguments, "-o", str(snapshot)))
         if done.returncode:
             raise RuntimeError(f"dump failed: {done.stderr[-800:]}")
         return snapshot
@@ -110,8 +108,7 @@ class Session:
     def interrupted(self, arguments: list[str], report: Path, after: float) -> bool:
         """Kill a comparison after *after* seconds. False if it had finished."""
         child = subprocess.Popen(
-            [sys.executable, "-m", "abicheck", "compare", *arguments]
-            + ["-o", f"json={report}"],
+            _compare_command(arguments, report),
             env=self.environment(),
             cwd=self.cwd,
             stdout=subprocess.DEVNULL,
@@ -124,6 +121,10 @@ class Session:
             os.killpg(child.pid, signal.SIGKILL)
         child.wait()
         return running
+
+
+def _compare_command(arguments: list[str], report: Path) -> list[str]:
+    return warm_cli.command("compare", *arguments, "-o", f"json={report}")
 
 
 def _answer(code: int, report: Path, log: str) -> Answer:
