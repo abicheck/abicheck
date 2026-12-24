@@ -82,7 +82,7 @@ GENERATIVE_BUG_CLASSES = (
             "A review group lists its findings, and states its consequence, "
             "in an order that no source directory and no input order changes."
         ),
-        fixed_by=(2412,),
+        fixed_by=(2415,),
         seed_tests=(
             "tests/unit/report/test_review_group_order.py",
             "tests/test_analysis_equivalence.py",
