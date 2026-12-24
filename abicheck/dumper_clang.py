@@ -552,7 +552,7 @@ class _ClangAstParser:
                     "CXXRecordDecl", name, file
                 ):
                     _collect_specialization(
-                        self._explicit_specializations, node, spelling, in_template,
+                        self._explicit_specializations, node, spelling,
                         (scope, file, access, extern_c, in_friend, scope_path),
                     )  # fmt: skip
         else:

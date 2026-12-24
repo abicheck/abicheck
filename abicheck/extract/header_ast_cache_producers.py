@@ -51,6 +51,10 @@ CASTXML_AST_OUTPUT_MODULES: tuple[str, ...] = (
     # Runs the castxml step, splices the calling-convention and hidden-scan
     # payloads into the document, validates the output and publishes it.
     "abicheck.extract.headers.castxml.backend",
+    # Splices the preprocessed run's payloads into the document.
+    "abicheck.extract.headers.castxml.document_evidence",
+    # Reruns castxml so the specializations the headers name are complete.
+    "abicheck.extract.headers.castxml.specialization_completion",
     # The preprocessed-text table the splice carries; decides which
     # declarations are kept.
     "abicheck.extract.headers.castxml.preprocessed_text",
@@ -108,6 +112,10 @@ NON_SHAPING_MODULES: dict[str, str] = {
         "decides whether an entry is stored or served, never the entry's bytes"
     ),
     "abicheck.extract.headers.clang.streaming": "prunes the in-memory tree after the entry is written",
+    "abicheck.extract.castxml_header_compat": (
+        "its aggregate directory prefix only locates a rejected completion line; "
+        "the preamble it writes is already in the cache key"
+    ),
     "abicheck.extract.env_flags": "reads the prune switch, which acts on the in-memory tree only",
     "abicheck.extract.headers.clang.locations": "materializes locations after the cache write",
     "abicheck.storage.acyclic_json": "pauses the garbage collector",

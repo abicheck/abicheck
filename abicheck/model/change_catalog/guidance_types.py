@@ -300,4 +300,14 @@ ROWS: tuple[GuidanceRow, ...] = (
         "Give the type or lambda a name, or keep it out of exported signatures.",
         ("unnamed_type_in_public_abi",),
     ),
+    (
+        Do.REBUILD,
+        "Keep the operator delete[] signature, or release it as an ABI break that needs every array user rebuilt.",
+        ("array_cookie_changed",),
+    ),
+    (
+        Do.CHANGE_SOURCE,
+        "Keep the signedness of the underlying type, or add a new enum with the new type.",
+        ("enum_underlying_signedness_changed",),
+    ),
 )

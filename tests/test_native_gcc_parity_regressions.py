@@ -197,6 +197,38 @@ CELLS = (
         frozenset(),
         "COMPATIBLE",
     ),
+    Cell(
+        "cxx_constexpr_removed",
+        "c++",
+        "constexpr int twice(int x) { return 2 * x; }\nint use(int x);\n",
+        "inline int twice(int x) { return 2 * x; }\nint use(int x);\n",
+        "int use(int x) { return twice(x); }\n",
+        frozenset({"func_constexpr_removed"}),
+        frozenset(),
+        "API_BREAK",
+    ),
+    Cell(
+        # [except.spec]/8: an unwritten specification follows from the members.
+        "cxx_destructor_noexcept_is_deduced",
+        "c++",
+        "struct M { ~M(); };\nstruct S { M m; ~S(); };\n",
+        "struct M { ~M() noexcept(false); };\nstruct S { M m; ~S(); };\n",
+        "M::~M() noexcept(noexcept(static_cast<M *>(nullptr)->~M())) {}\nS::~S() {}\n",
+        frozenset({"func_noexcept_removed"}),
+        frozenset(),
+        "COMPATIBLE_WITH_RISK",
+    ),
+    Cell(
+        "cxx_specialization_only_named",
+        "c++",
+        "template <class T> struct Box { T a; int b; };\nint use(Box<int> *b);\n",
+        "template <class T> struct Box { long n; T a; int b; };\n"
+        "int use(Box<int> *b);\n",
+        "int use(Box<int> *b) { return b->b; }\n",
+        frozenset({"type_size_changed", "type_field_offset_changed"}),
+        frozenset(),
+        "BREAKING",
+    ),
 )
 
 

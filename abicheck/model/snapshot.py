@@ -158,8 +158,7 @@ class AbiSnapshot:
     # fallback.  The reason remains visible after snapshot serialization.
     ast_fallback_reason: str | None = field(default=None, kw_only=True)
     # ADR-085 D3: castxml cannot record a class-template pattern's parameter
-    # defaults, so a castxml run scans the public headers it parsed for a
-    # template parameter list with a default argument. True: one exists, so
+    # defaults, so its run scans the parsed public headers for one. True: one exists, so
     # the defaults are not recorded and a default-argument change is not
     # assessed. False: the scan found none. A clang run records class- and
     # function-template defaults itself and scans only for an alias or variable
@@ -170,6 +169,7 @@ class AbiSnapshot:
     cxx_concept_header_scan: bool | None = field(default=None, kw_only=True)
     cxx_concept_constraints: dict[str, str] | None = field(default=None, kw_only=True)
     cxx_deduction_guides: dict[str, str] | None = field(default=None, kw_only=True)
+    cxx_source_names: dict[str, str] | None = field(default=None, kw_only=True)
     enum_using_bindings: dict[str, dict[str, str] | None] | None = field(
         default=None, kw_only=True
     )

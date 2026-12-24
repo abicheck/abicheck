@@ -43,6 +43,7 @@ class ClangAstTables:
     #: castxml, a C parse, or no declared public set (not modelled).
     cxx_concept_constraints: dict[str, str] | None = None
     cxx_deduction_guides: dict[str, str] | None = None
+    cxx_source_names: dict[str, str] | None = None
     #: The public headers' template-parameter defaults (ADR-085 D1), read from
     #: the clang AST by both backends; ``None`` when not modelled.
     class_template_min_args: dict[str, int] | None = None
@@ -75,6 +76,7 @@ class ClangAstTables:
             ),
             "cxx_concept_constraints": self.cxx_concept_constraints,
             "cxx_deduction_guides": self.cxx_deduction_guides,
+            "cxx_source_names": self.cxx_source_names,
             "cxx_witnessed_base_members": self.cxx_witnessed_base_members,
             "cxx_template_defaults": self.cxx_template_defaults,
             "cxx_inline_reach": self.cxx_inline_reach,

@@ -53,7 +53,7 @@ EXAMPLES_DOC_DIR = REPO_DIR / "docs" / "reference" / "examples"
 _MAX_EXAMPLE_LINKS = 4
 
 # Sentinel for a kind with neither a designed tier nor a classified
-# ``observable_at`` (scripts/evidence_tiers.py ``evidence_tier_for_kind``).
+# ``observable_at`` (scripts/kind_evidence_tier.py ``evidence_tier_for_kind``).
 # tests/test_detector_spec.py fails if any kind has it.
 UNSPECIFIED_TIER = "unspecified"
 
@@ -110,7 +110,9 @@ def build_spec() -> list[dict[str, str]]:
     # repo root for the `abicheck` package, scripts/ for the sibling module.
     sys.path.insert(0, str(REPO_DIR / "scripts"))
     sys.path.insert(0, str(REPO_DIR))
-    from evidence_tiers import evidence_tier_for_kind  # type: ignore[import-not-found]
+    from kind_evidence_tier import (
+        evidence_tier_for_kind,  # type: ignore[import-not-found]
+    )
 
     from abicheck import checker_policy as policy
     from abicheck.model.change_catalog.assembled import REGISTRY

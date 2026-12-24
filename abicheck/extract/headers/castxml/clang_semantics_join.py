@@ -67,7 +67,7 @@ from ... import cache_dep_manifest
 from ...dependency_header_roots import dependency_header_predicate
 from ..clang.aggregate_designators import designator_orders
 from ..clang.ast_inner import ast_inner
-from ..clang.backend import clang_header_dump, parse_option_tokens
+from ..clang.backend import clang_header_dump
 from ..clang.concept_constraints import concept_constraint_entries
 from ..clang.conditional_explicit import conditional_explicit_entries
 from ..clang.context import has_explicit_asm_label
@@ -84,8 +84,14 @@ from ..clang.lambda_aliases import (
     lambda_alias_rows,
 )
 from ..clang.literal_constant_probe import VALUES_KEY, LiteralValue
+from ..clang.option_tokens import parse_option_tokens
 from ..clang.pack_index_values import pack_index_constant_values
 from ..clang.qualifiers import clang_noexcept_value, function_cv_ref_qualifiers
+from ..clang.source_names import (
+    NO_SOURCE_NAMES,
+    SourceNameEntry,
+    source_name_entries,
+)
 from ..clang.template_default_entries import (
     TemplateDefaultEntry,
     template_default_entries,
@@ -118,7 +124,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v104"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v105"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -380,6 +386,7 @@ def _with_semantics(
     witnessed_base_members: dict[str, tuple[str, ...]] | None = None,
     friend_template_grants: dict[str, tuple[str, ...]] | None = None,
     conditional_explicit: list[tuple[str, str, str]] | None = None,
+    source_names: list[SourceNameEntry] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -392,6 +399,7 @@ def _with_semantics(
                 "deduction_guides": deduction_guides,
                 "witnessed_base_members": witnessed_base_members,
                 "conditional_explicit": conditional_explicit,
+                "source_names": source_names,
                 "friend_template_grants": friend_template_grants,
                 "template_defaults": _encode_template_defaults(template_defaults),
                 "class_template_arities": arities,
@@ -417,7 +425,11 @@ def _with_semantics(
     return carried
 
 
-_CPP_JOIN_TEXT = re.compile(rb"\b(?:template|auto|delete)\b")
+_CPP_JOIN_TEXT = re.compile(
+    rb"\b(?:template|auto|delete|using|thread_local)\b"
+    rb"|(?i:nodiscard|noreturn|warn_unused)|\bnamespace\s+\w+\s*=|~\s*\w+\s*\("
+    rb"|[(,]\s*_*(?:pure|const)_*\s*(?:,|\)\s*\))"
+)
 _NUMERIC_LITERAL_INIT = re.compile(
     r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"
 )
@@ -512,6 +524,10 @@ def join_clang_semantics(
         or path.startswith(dirs)
     }
     alias_candidates = callable_alias_candidates(root, local_ids) if cxx else {}
+    # Lookup through a base (a hidden or re-exposed member) needs Clang's view.
+    wants_bases = cxx and any(
+        el.get("bases") and el.get("file") in local_ids for el in root
+    )
     wants_constexpr = (
         mode != "c"
         and (spelled is None or spelled.has_constexpr is not False)
@@ -536,6 +552,7 @@ def join_clang_semantics(
         and not wants_cpp_semantics
         and not wants_alignment
         and not wants_traits
+        and not wants_bases
         and not wants_callbacks
         and not wants_constexpr
         and not deduced_targets
@@ -559,7 +576,9 @@ def join_clang_semantics(
         # no template: the table is known and empty, not unread. Without this
         # a template added to or removed from a header with none on the other
         # side compared against an unknown table and read as no change.
-        return _with_semantics(root, None, mention_files, None, [], None)
+        return _with_semantics(
+            root, None, mention_files, None, [], None, source_names=NO_SOURCE_NAMES
+        )
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
     entry = store.path(key)
     cached = (
@@ -590,6 +609,7 @@ def join_clang_semantics(
             base_members,
             grants,
             conditional_explicit,
+            source_names,
         ) = cached
         return _with_semantics(
             root,
@@ -614,6 +634,7 @@ def join_clang_semantics(
             base_members,
             grants,
             conditional_explicit,
+            source_names,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -645,6 +666,7 @@ def join_clang_semantics(
     concepts = concept_constraint_entries(clang_root)
     guides = deduction_guide_entries(clang_root) if cxx else None
     conditional_explicit = conditional_explicit_entries(clang_root) if cxx else None
+    source_names = source_name_entries(clang_root) if cxx else None
     arities: list[tuple[str, int, str, bool]] = []
     template_defaults = template_default_entries(clang_root, arities=arities)
     alignment = clang_variable_alignment_map(
@@ -703,6 +725,7 @@ def join_clang_semantics(
                 "deduction_guides": guides,
                 "witnessed_base_members": base_members,
                 "conditional_explicit": conditional_explicit,
+                "source_names": source_names,
                 "friend_template_grants": grants,
                 "template_defaults": _encode_template_defaults(template_defaults),
                 "class_template_arities": arities,
@@ -744,4 +767,5 @@ def join_clang_semantics(
         base_members,
         grants,
         conditional_explicit,
+        source_names,
     )

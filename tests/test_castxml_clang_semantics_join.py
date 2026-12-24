@@ -165,7 +165,8 @@ def test_special_member_key(tag: str, cls: str, params: list[str], key: str) -> 
         ({}, "/i/api.h", False, None),  # file spells one, join silent: unknown
         (None, "/i/api.h", False, None),  # no join at all: unknown
         (None, "/i/other.h", False, False),  # file spells none: castxml's value
-        (None, "/i/api.h", True, False),  # compiler-generated: castxml's value
+        # compiler-generated: castxml does not say what was deduced
+        (None, "/i/api.h", True, None),
     ],
 )
 def test_function_noexcept_rule(
@@ -176,6 +177,16 @@ def test_function_noexcept_rule(
         sem.function_noexcept(("", "_Z1fv"), file, False, artificial=artificial)
         is expected
     )
+
+
+@pytest.mark.parametrize(("spelled", "expected"), [(False, None), (True, True)])
+def test_a_destructor_without_a_specification_is_not_throwing(
+    spelled: bool, expected: bool | None
+) -> None:
+    """[except.spec]/8 deduces it; only a spelled ``noexcept`` is a fact."""
+    sem = CastxmlClangSemantics(noexcept=None, mention_files=frozenset())
+    read = sem.function_noexcept(("_ZN1SD1Ev",), "/i/a.h", spelled, destructor=True)
+    assert read is expected
 
 
 def test_semantics_round_trip_through_the_root_attribute() -> None:

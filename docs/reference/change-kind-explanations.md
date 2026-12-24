@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (479 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (487 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -24,6 +24,14 @@ A member moved into a different anonymous struct or union, the anonymous struct 
 - **Maintainer:** Keep the released layout: use reserved fields, a pimpl or a new versioned type for the new data, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
+
+### array_cookie_changed
+
+A class's own operator delete[] started or stopped taking the size. Itanium C++ ABI 2.7 then stores, or no longer stores, the element count in front of every array of that class. An array allocated on one side of the library boundary and deleted on the other is freed at an address off by the cookie, which corrupts the heap.
+
+- **Maintainer:** Keep the operator delete[] signature, or release it as an ABI break that needs every array user rebuilt.
+- **Consumer:** Consumers must rebuild against the new version.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### atomic_qualifier_changed
 
@@ -914,6 +922,14 @@ The time64/large-file ABI flipped: time_t/off_t-family public typedefs changed w
 - **Consumer:** Consumers must rebuild against the new version.
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
+### tls_constant_initialization_lost
+
+An extern `thread_local` variable lost `constinit` and is now dynamically initialized. A caller compiled against the `constinit` declaration accesses the variable directly and never calls its initialization function, so in a thread that has not run the initializer it reads the zero-initialized value.
+
+- **Maintainer:** Restore constinit with a constant initializer, or publish the variable under a new name.
+- **Consumer:** Consumers must rebuild against the new version.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### tls_var_size_changed
 
 Exported thread-local (TLS) variable size changed; consumers using copy relocations or direct TLS access will read/write out of bounds.
@@ -1232,6 +1248,14 @@ A base-class specifier became more restrictive (public -> protected/private or p
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
+### base_member_hidden
+
+A class gained a member whose name hides the overloads its base declares. Name lookup on the class stops at the class's own declaration, so a call that used the base overload no longer compiles, or converts its argument and calls the new member. Existing binaries keep calling the base function. Add `using Base::name;` to keep both.
+
+- **Maintainer:** Add a using-declaration for the base member next to the new one, or give the new member another name.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### class_template_friend_removed
 
 A class template that relied on friendship can no longer access the record's private or protected members.
@@ -1307,6 +1331,14 @@ The library's minimum required C++ standard increased between releases (e.g. C++
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L3, + build context (compile DB / flags)
 
+### deleted_overload_added
+
+A deleted overload joined an existing overload set. Overload resolution still selects it, so a call that converted its argument to another overload is now ill-formed. No symbol changes, and existing binaries keep working.
+
+- **Maintainer:** Deprecate the unwanted call for a release before deleting its overload, and name the replacement.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### enum_became_scoped
 
 A plain enum became a scoped `enum class`/`enum struct`. Unqualified enumerator lookup (`Red` instead of `Color::Red`) and implicit conversion to the underlying integer type both stop compiling — a source break, not a binary one (the underlying representation is unchanged). (An explicit cast from an integer to the enum was never implicit either way —  only the enum-to-integer direction changes here.)
@@ -1323,6 +1355,14 @@ Enumerator name changed but value is the same; source code using old name won't 
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 - **Examples:** [case31](examples/case31_enum_rename.md) ([safe redesign](examples/case31_enum_rename.md#safe-redesign))
+
+### enum_underlying_signedness_changed
+
+An enumeration's fixed underlying type changed between signed and unsigned at the same size. The object layout and the mangled names are unchanged, but a consumer's opaque redeclaration (`enum class E : signed char;`) no longer compiles, `std::underlying_type` differs, and a value outside the common range that an existing binary passes by value is widened with the old sign and read with the new one.
+
+- **Maintainer:** Keep the signedness of the underlying type, or add a new enum with the new type.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### evidence_required_missing
 
@@ -1509,6 +1549,22 @@ Method access level narrowed (e.g. public→private); old code calling it won't 
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 - **Examples:** [case34](examples/case34_access_level.md) ([safe redesign](examples/case34_access_level.md#safe-redesign))
+
+### module_export_removed
+
+A named module's primary interface still declares a type, alias, variable, template or concept but no longer exports it, or another module exports it now. Source that imports the module and names the entity no longer compiles; no symbol or layout changes, so existing binaries keep working.
+
+- **Maintainer:** Export the entity from the module again, or announce which module exports it now.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
+### namespace_alias_changed
+
+A public namespace alias was removed or names another namespace. Source that qualifies a name with the alias no longer compiles or refers to a different entity; no symbol changes.
+
+- **Maintainer:** Keep the alias pointing at the old namespace, or announce the new qualification.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### odr_type_variant
 
@@ -1733,6 +1789,14 @@ Source that names the typedef no longer compiles. A typedef is never encoded in 
 A public template that was never instantiated into a binary symbol was removed from the headers. Source that instantiates it no longer compiles; there is no binary footprint, so only source replay sees it. A source/API break.
 
 - **Maintainer:** Keep a deprecated declaration or alias for the old name until the next major version.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
+### using_declaration_removed
+
+A public header no longer makes a name reachable through a using-declaration or using-directive: a base-class member (an inherited constructor, a member of a non-public base, or an overload the derived class otherwise hides) or an entity of another namespace. The entity and its symbol still exist, so existing binaries keep working; source that spells the removed name no longer compiles, or resolves to another overload. A using-declaration whose name ordinary lookup still finds is not reported.
+
+- **Maintainer:** Restore the using-declaration, or announce which qualified name consumers should use.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 

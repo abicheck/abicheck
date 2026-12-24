@@ -208,4 +208,19 @@ ROWS: tuple[GuidanceRow, ...] = (
             "module_reexport_added",
         ),
     ),
+    (
+        Do.CHANGE_SOURCE,
+        "Restore the using-declaration, or announce which qualified name consumers should use.",
+        ("using_declaration_removed",),
+    ),
+    (
+        Do.CHANGE_SOURCE,
+        "Export the entity from the module again, or announce which module exports it now.",
+        ("module_export_removed",),
+    ),
+    (
+        Do.CHANGE_SOURCE,
+        "Keep the alias pointing at the old namespace, or announce the new qualification.",
+        ("namespace_alias_changed",),
+    ),
 )

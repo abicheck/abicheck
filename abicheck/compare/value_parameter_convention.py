@@ -15,6 +15,7 @@ from ..model.special_member_identity import resolve_special_member_linker_names
 from ..model.synthetic_key import is_synthetic_ctor_key
 from .call_axis_shadow import abi_of
 from .callback_value_convention import callback_value_changes
+from .deleted_argument import deleted_argument_change
 from .export_names import default_export_names
 
 
@@ -88,6 +89,9 @@ def value_parameter_changes(
                     and set(after).issubset(dwarf_after)
                 ):
                     continue
+            # The compiler's own lowering of this call already names the change.
+            if deleted_argument_change(symbol, a, b, old, new) is not None:
+                continue
             changes.append(
                 make_change(
                     ChangeKind.VALUE_ABI_TRAIT_CHANGED,

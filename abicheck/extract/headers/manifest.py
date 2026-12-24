@@ -224,6 +224,7 @@ def run_tu_fragment(
         preprocessor_hidden=parser_preprocessor_hidden(parser),
         cxx_concept_constraints=fields.cxx_concept_constraints,
         cxx_deduction_guides=fields.cxx_deduction_guides,
+        cxx_source_names=fields.cxx_source_names,
         cxx_witnessed_base_members=fields.cxx_witnessed_base_members,
         cxx_inline_reach=fields.cxx_inline_reach,
         cxx_template_defaults=fields.cxx_template_defaults,
@@ -359,9 +360,7 @@ def _run_tu_fragments(
     # clang/castxml invocation would silently fall back to its fixed default
     # timeout regardless of an active deadline.deadline_scope (e.g. `scan
     # --budget`) around the caller -- the same class of gap PR #591 already
-    # closed for source_replay.py's L4 pool via _deadline_bound_worker
-    # (Codex review, PR #636). Captured once on the submitting thread and
-    # re-established inside each worker.
+    # closed for source_replay.py's L4 pool via _deadline_bound_worker.
     deadline_ts = deadline.current_deadline_ts()
 
     # Same contextvar-boundary problem, for a second ambient signal (Codex
@@ -726,6 +725,7 @@ def resolve_header_ast_result(
             preprocessor_hidden=fragment.preprocessor_hidden,
             cxx_concept_constraints=fragment.cxx_concept_constraints,
             cxx_deduction_guides=fragment.cxx_deduction_guides,
+            cxx_source_names=fragment.cxx_source_names,
             cxx_witnessed_base_members=fragment.cxx_witnessed_base_members,
             cxx_inline_reach=fragment.cxx_inline_reach,
             cxx_template_defaults=fragment.cxx_template_defaults,
@@ -766,6 +766,7 @@ def resolve_header_ast_result(
         preprocessor_hidden=merged.preprocessor_hidden,
         cxx_concept_constraints=merged.cxx_concept_constraints,
         cxx_deduction_guides=merged.cxx_deduction_guides,
+        cxx_source_names=merged.cxx_source_names,
         cxx_witnessed_base_members=merged.cxx_witnessed_base_members,
         cxx_inline_reach=merged.cxx_inline_reach,
         cxx_template_defaults=merged.cxx_template_defaults,

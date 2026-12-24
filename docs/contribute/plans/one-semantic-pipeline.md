@@ -15671,7 +15671,8 @@ specific entity -- confirmed with a real end-to-end test
 this asymmetry (castxml: one real, decomposed occurrence; clang: none at
 all) rather than assuming parity, squarely within this phase's own stated
 acceptance bar ("not... an identical `SemanticIR` regardless of source
-backend").
+backend"). **Closed since:** clang now builds a `RecordType` for each
+concrete specialization, and the same test asserts that both backends agree.
 
 Functions/typedefs/variables/enums are deliberately untouched: none of
 them can themselves be a template instantiation the way a record can in

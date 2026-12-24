@@ -262,8 +262,4 @@ def test_the_floor_only_waits_for_linux_shards() -> None:
     assert all(entry["os"].startswith("ubuntu") for entry in matrix)
     assert len(matrix) == len(_ALL_SHARDS)
     assert {str(entry["shard"]) for entry in matrix} == set(_ALL_SHARDS)
-    native = jobs["integration-native"]
-    assert set(native["strategy"]["matrix"]["os"]) == {
-        "macos-latest",
-        "windows-latest",
-    }
+    assert jobs["integration-windows"]["runs-on"] == "windows-latest"

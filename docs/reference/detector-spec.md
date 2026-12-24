@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (479 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -15,11 +15,13 @@ One row per `ChangeKind` (479 total). Columns fuse the verdict partition (`check
 | `allocator_replacement_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `allocator_replacement_removed` | — |
 | `anon_field_changed` | breaking | `BREAKING` | `error` | L1 | `anon_field_changed` | — |
 | `api_depends_on_consumer_env` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `api_depends_on_consumer_env` | — |
+| `array_cookie_changed` | breaking | `BREAKING` | `error` | L2 | `array_cookie_changed` | — |
 | `atomic_qualifier_changed` | breaking | `BREAKING` | `error` | L1 | `atomic_qualifier_changed` | [case116](examples/case116_atomic_qualifier_changed.md) |
 | `base_class_access_narrowed` | api_break | `API_BREAK` | `warning` | L2 | `base_class_access_narrowed` | — |
 | `base_class_offset_changed` | breaking | `BREAKING` | `error` | L1 | `base_class_offset_changed` | [case140](examples/case140_empty_base_optimization_lost.md) |
 | `base_class_position_changed` | breaking | `BREAKING` | `error` | L1 | `base_class_position_changed` | [case60](examples/case60_base_class_position_changed.md) |
 | `base_class_virtual_changed` | breaking | `BREAKING` | `error` | L1 | `base_class_virtual_changed` | [case167](examples/case167_base_became_virtual.md) |
+| `base_member_hidden` | api_break | `API_BREAK` | `warning` | L2 | `base_member_hidden` | — |
 | `behavioural_default_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `behavioural_default_changed` | — |
 | `bind_now_disabled` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `bind_now_disabled` | — |
 | `bit_int_width_changed` | breaking | `BREAKING` | `error` | L1 | `bit_int_width_changed` | [case115](examples/case115_bit_int_width_changed.md) |
@@ -77,6 +79,7 @@ One row per `ChangeKind` (479 total). Columns fuse the verdict partition (`check
 | `deduction_guide_set_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `deduction_guide_set_changed` | — |
 | `default_argument_changed` | quality | `COMPATIBLE` | `warning` | L2 | `default_argument_changed` | — |
 | `default_template_arg_changed` | breaking | `BREAKING` | `error` | L2 | `default_template_arg_changed` | [case229](examples/case229_exported_template_default_changed.md), [case87](examples/case87_default_template_arg_changed.md) |
+| `deleted_overload_added` | api_break | `API_BREAK` | `warning` | L2 | `deleted_overload_added` | — |
 | `dt_relr_introduced` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `dt_relr_introduced` | — |
 | `dt_relr_removed` | quality | `COMPATIBLE` | `warning` | L0 | `dt_relr_removed` | — |
 | `dwarf_info_missing` | quality | `COMPATIBLE` | `warning` | L1 | `dwarf_info_missing` | — |
@@ -97,6 +100,7 @@ One row per `ChangeKind` (479 total). Columns fuse the verdict partition (`check
 | `enum_member_renamed` | api_break | `API_BREAK` | `warning` | L1 | `enum_member_renamed` | [case31](examples/case31_enum_rename.md) |
 | `enum_member_value_changed` | breaking | `BREAKING` | `error` | L1 | `enum_member_value_changed` | [case08](examples/case08_enum_value_change.md), [case20](examples/case20_enum_member_value_changed.md) |
 | `enum_size_flag_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `enum_size_flag_changed` | [case152](examples/case152_enum_size_flag_flip.md) |
+| `enum_underlying_signedness_changed` | api_break | `API_BREAK` | `warning` | L2 | `enum_underlying_signedness_changed` | — |
 | `enum_underlying_size_changed` | breaking | `BREAKING` | `error` | L1 | `enum_underlying_size_changed` | [case57](examples/case57_enum_underlying_size_changed.md) |
 | `evidence_required_missing` | api_break | `API_BREAK` | `warning` | L0 | `evidence_required_missing` | — |
 | `exceptions_mode_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `exceptions_mode_changed` | [case130](examples/case130_exceptions_mode_flip.md) |
@@ -227,9 +231,11 @@ One row per `ChangeKind` (479 total). Columns fuse the verdict partition (`check
 | `method_access_changed` | api_break | `API_BREAK` | `warning` | L2 | `method_access_changed` | [case34](examples/case34_access_level.md) |
 | `method_access_widened` | quality | `COMPATIBLE` | `warning` | L2 | `method_access_widened` | — |
 | `module_declaration_visibility_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_declaration_visibility_changed` | — |
+| `module_export_removed` | api_break | `API_BREAK` | `warning` | L2 | `module_export_removed` | — |
 | `module_reexport_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_reexport_added` | — |
 | `module_reexport_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_reexport_removed` | — |
 | `musllinux_glibc_dependency_detected` | breaking | `BREAKING` | `error` | L0 | `musllinux_glibc_dependency_detected` | — |
+| `namespace_alias_changed` | api_break | `API_BREAK` | `warning` | L2 | `namespace_alias_changed` | — |
 | `needed_added` | quality | `COMPATIBLE` | `warning` | L0 | `needed_added` | [case138](examples/case138_needed_added.md) |
 | `needed_order_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `needed_order_changed` | — |
 | `needed_removed` | quality | `COMPATIBLE` | `warning` | L0 | `needed_removed` | — |
@@ -408,6 +414,7 @@ One row per `ChangeKind` (479 total). Columns fuse the verdict partition (`check
 | `text_relocation_removed` | quality | `COMPATIBLE` | `warning` | L0 | `text_relocation_removed` | — |
 | `threadsafe_statics_mode_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `threadsafe_statics_mode_changed` | [case132](examples/case132_threadsafe_statics_flip.md) |
 | `time64_abi_changed` | breaking | `BREAKING` | `error` | L1 | `time64_abi_changed` | — |
+| `tls_constant_initialization_lost` | breaking | `BREAKING` | `error` | L2 | `tls_constant_initialization_lost` | — |
 | `tls_model_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `tls_model_changed` | [case133](examples/case133_tls_model_flip.md) |
 | `tls_var_size_changed` | breaking | `BREAKING` | `error` | L1 | `tls_var_size_changed` | [case67](examples/case67_tls_var_size_changed.md) |
 | `toolchain_flag_drift` | quality | `COMPATIBLE` | `warning` | L1 | `toolchain_flag_drift` | [case103](examples/case103_toolchain_flag_drift.md) |
@@ -448,6 +455,7 @@ One row per `ChangeKind` (479 total). Columns fuse the verdict partition (`check
 | `unspecified_return_now_named` | quality | `COMPATIBLE` | `warning` | L2 | `unspecified_return_now_named` | — |
 | `unversioned_exported_symbol` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `unversioned_exported_symbol` | [case145](examples/case145_audit_unversioned_export.md) |
 | `used_reserved_field` | quality | `COMPATIBLE` | `warning` | L1 | `used_reserved_field` | [case54](examples/case54_used_reserved_field.md) |
+| `using_declaration_removed` | api_break | `API_BREAK` | `warning` | L2 | `using_declaration_removed` | — |
 | `value_abi_trait_changed` | breaking | `BREAKING` | `error` | L1 | `value_abi_trait_changed` | [case69](examples/case69_trivial_to_nontrivial.md) |
 | `var_access_changed` | api_break | `API_BREAK` | `warning` | L2 | `var_access_changed` | — |
 | `var_access_widened` | quality | `COMPATIBLE` | `warning` | L2 | `var_access_widened` | — |

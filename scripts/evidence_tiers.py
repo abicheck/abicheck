@@ -455,6 +455,14 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "param_default_value_removed": "L2",
     "template_param_default_changed": "L2",
     "deduction_guide_set_changed": "L2",
+    "using_declaration_removed": "L2",
+    "module_export_removed": "L2",
+    "namespace_alias_changed": "L2",
+    "base_member_hidden": "L2",
+    "deleted_overload_added": "L2",
+    "tls_constant_initialization_lost": "L2",
+    "array_cookie_changed": "L2",
+    "enum_underlying_signedness_changed": "L2",
     "static_assert_changed": "L2",
     # `restrict` is a declaration property recorded by the header-AST backends
     # (Param.is_restrict, compared through its Fact[bool] sibling in
@@ -546,9 +554,9 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # Fact-set/coverage compatibility of the L4 evidence itself (ADR-038 C.8):
     # only meaningful once L4 source-fact records carry fact_set/coverage.
     "source_fact_coverage_incomplete": "L4",
-    # An uninstantiated function template's body/signature change (ADR-026):
-    # no symbol is ever emitted and castxml doesn't parse the body, so only
-    # L4 source-ABI replay observes it (see case122's known_gap).
+    # An uninstantiated function template's body change (ADR-026): no symbol is
+    # ever emitted and the header backends don't read the body, so only L4
+    # source-ABI replay observes it.
     "template_body_changed": "L4",
     # ── L5: needs the L5 source graph's decl-dependency edges (the check skips
     # cleanly when no call-graph pass populated the graph), so its minimum
@@ -712,31 +720,6 @@ def compute_min_evidence(case_name: str, info: dict[str, Any]) -> str:
             raise KeyError(f"no evidence tier mapped for ChangeKind {kind!r}")
         tiers.append(EVIDENCE_TIER_BY_KIND[kind])
     return max(tiers, key=tier_rank)
-
-
-#: Evidence atom (ADR-093 D1) -> the ladder tier that first supplies it.
-_TIER_OF_SOURCE: dict[str, str] = dict(
-    zip(("B", "D", "H", "BD", "S", "G"), TIER_ORDER, strict=True)
-)
-
-
-def evidence_tier_for_kind(kind: str, observable_at: Any) -> str | None:
-    """The weakest tier at which *kind* can be reported, or ``None`` if unknown.
-
-    The designed tier in :data:`EVIDENCE_TIER_BY_KIND` wins. A kind without one
-    takes it from the catalog's ``observable_at``: each alternative needs its
-    strongest source, and the cheapest alternative is enough.
-    """
-    if kind in EVIDENCE_TIER_BY_KIND:
-        return EVIDENCE_TIER_BY_KIND[kind]
-    if not isinstance(observable_at, tuple):
-        return None
-    needs = [
-        max((_TIER_OF_SOURCE[str(source)] for source in alt), key=tier_rank)
-        for entry in observable_at
-        for alt in entry.alternatives
-    ]
-    return min(needs, key=tier_rank) if needs else None
 
 
 def min_evidence_for_ground_truth(verdicts: dict[str, Any]) -> dict[str, str]:

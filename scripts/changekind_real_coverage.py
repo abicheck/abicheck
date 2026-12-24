@@ -77,6 +77,7 @@ for _p in (str(SCRIPTS), str(ROOT)):
         sys.path.insert(0, _p)
 
 import evidence_tiers  # noqa: E402
+import kind_evidence_tier  # noqa: E402
 
 from abicheck.model.change_catalog.assembled import REGISTRY  # noqa: E402
 
@@ -367,7 +368,7 @@ def build_inventory() -> dict[str, dict[str, object]]:
         sources = {src: sorted(scans[src].get(value, ())) for src in SOURCES}
         inv[value] = {
             "name": kinds[value],
-            "tier": evidence_tiers.evidence_tier_for_kind(
+            "tier": kind_evidence_tier.evidence_tier_for_kind(
                 value, REGISTRY.entries[value].observable_at
             )
             or "unmapped",

@@ -27,6 +27,7 @@ class Target:
 
 # One witness per obligation. A witness may discharge several obligations.
 REGISTRY = {
+    "ARRAY_COOKIE_CHANGED": Target("cxx_names", "array_delete_takes_size", "NmCk"),
     "ABI_TAG_CHANGED": Target("cxx_more", "abi_tag_added", "tagf"),
     "ATOMIC_QUALIFIER_CHANGED": Target("c_elf", "field_became_atomic", "flags"),
     "BASE_CLASS_OFFSET_CHANGED": Target("cxx_more", "bases_reordered", "MI"),
@@ -140,6 +141,9 @@ REGISTRY = {
     ),
     "TEMPLATE_RETURN_TYPE_CHANGED": Target(
         "cxx_more", "template_return_argument_changed", "_Z7kbx_getv"
+    ),
+    "TLS_CONSTANT_INITIALIZATION_LOST": Target(
+        "cxx_names", "constinit_lost_for_dynamic_initializer", "nm_tls"
     ),
     "TLS_VAR_SIZE_CHANGED": Target("c_elf", "tls_object_grew", "t_slot"),
     "TRIVIALLY_COPYABLE_LOST": Target(
@@ -255,11 +259,19 @@ def targets() -> dict[str, Target]:
     }
 
 
+def audited_kinds() -> frozenset[str]:
+    """The kinds this audit accounts for: the corpus scope without SYCL, plus
+    the alternatives' own kinds, whose witnesses stay in the denominator even
+    where a sibling kind is the one reported."""
+    sycl = frozenset(scope_buckets()["sycl"])
+    return (in_scope() - sycl) | _ALTERNATIVES.keys()
+
+
 def check_inventory(c: Config, cxx: Config) -> None:
     """Reject taxonomy drift in either direction, including a renamed kind."""
     live = {
         kind
-        for kind in in_scope() - set(scope_buckets()["sycl"])
+        for kind in audited_kinds()
         if default_verdict(kind) == "BREAKING"
         and observable_at(kind)
         and (kind_observable(kind, c) or kind_observable(kind, cxx))

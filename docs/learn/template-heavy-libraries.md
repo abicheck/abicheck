@@ -76,15 +76,14 @@ abicheck compare release-1.0/ release-2.0/ -H include/ --instantiation-manifest 
 ## What the header side can and cannot see
 
 The header tier sees a template through the compile context it was given.
-The default castxml backend emits template *instantiations* only, never
-the uninstantiated pattern; the clang backend records the pattern as well
-([Header Backend Capabilities](../reference/header-backend-capabilities.md)).
-Neither backend detects a change to an *uninstantiated* template's
-signature: nothing was instantiated, so nothing was compared. That is the
-source tier's job — L4 replays the declaration itself
+Both header backends read a template's declaration as well as its
+instantiations ([Header Backend Capabilities](../reference/header-backend-capabilities.md)).
+A change to an *uninstantiated* template's signature is therefore an
+`API_BREAK` from the headers alone
 ([case122](../reference/examples/case122_template_signature_uninstantiated.md),
 the same case [How a Break Shows Up](how-a-break-shows-up.md) cites for
-"the source changed, no binary did"). Three neighbours are visible at the
+"the source changed, no binary did"). A change to its *body* is the source
+tier's job. Three neighbours are visible at the
 header tier and worth knowing by name: a default template argument
 changed, which silently changes what every consumer instantiates
 ([case87](../reference/examples/case87_default_template_arg_changed.md));

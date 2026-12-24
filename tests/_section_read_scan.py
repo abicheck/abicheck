@@ -31,6 +31,7 @@ from tests._snapshot_read_scan import snapshot_reads
 DERIVED_ATTRS: dict[str, str | None] = {
     **{field: descriptor.section for field, descriptor in _HEADER_TABLES},
     **{field: descriptor.section for field, descriptor in STANDALONE_MODULE_FACTS},
+    "std_reexports": "declarations",
     "declarations": None,
     "function_map": "declarations",
     "variable_map": "declarations",

@@ -372,6 +372,8 @@ _ONE_OR_TWO = (
     "#ifdef BIG\nstruct S { int a; long b; };\n#else\nstruct S { int a; };\n#endif\n"
     + _DECL
 )
+_ALIAS_IF_BIG = "#ifdef BIG\ntypedef {} A;\n#endif\n" + _DECL
+_USE_ALIAS = '#define BIG\n#include "api.h"\nint q() { return sizeof(A); }\n'
 
 
 def _helper_in(name: str, helper: str) -> Project:
@@ -400,8 +402,9 @@ SOURCES = [
     ),
     (
         ("public_typedef_target_changed",),
-        _project("template <class T> using A = T *;\n" + _DECL, _F),
-        _project("template <class T> using A = T &;\n" + _DECL, _F),
+        # Only the source that defines BIG sees the alias; the header scan does not.
+        _project(_ALIAS_IF_BIG.format("int"), _F, b_dot_cpp=_USE_ALIAS),
+        _project(_ALIAS_IF_BIG.format("long"), _F, b_dot_cpp=_USE_ALIAS),
     ),
     (
         ("generated_header_changed",),

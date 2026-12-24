@@ -15,6 +15,7 @@ from abiforge.run.member_pointer_base_adjustment import STANDARDS, observe_clien
 from abiforge.run.member_pointer_reference_aliases import Spelling
 from abiforge.run.pointer_member_callback_lookup import (
     CLASS_CALLBACK_LOOKUPS,
+    LOOKUP_KINDS,
     RANKED_CALLBACK_LOOKUPS,
     CallbackLookup,
 )
@@ -176,6 +177,13 @@ def parameter_type(
     return f"{field.pointee} {pointers}{declarator}"
 
 
+def _imports(release: Release, lookup: CallbackLookup) -> tuple[str, str | None]:
+    """The lookup declarations the release's header spells its callback through."""
+    if release.spelling is not Spelling.DIRECT and lookup.uses_directives:
+        return "", None
+    return lookup.declarations("published::first" if release.second else "first")
+
+
 def build(
     root: Path,
     cc: str,
@@ -190,12 +198,7 @@ def build(
     root.mkdir()
     cxx = [cc, f"-std={standard}", "-pedantic-errors", "-x", "c++", "-"]
     header = root / "api.hpp"
-    namespace = "published::first" if release.second else "first"
-    import_declarations, argument = (
-        lookup.declarations(namespace)
-        if release.spelling is Spelling.DIRECT or not lookup.uses_directives
-        else ("", None)
-    )
+    import_declarations, argument = _imports(release, lookup)
     aliases = []
     for state in (Release(*bits) for bits in product((False, True), repeat=2)):
         alias = f"Field{state.suffix}"
@@ -410,8 +413,17 @@ def replay(
             for finding in result.findings
             # A public class alias can also have its own finding. The
             # class alias schedule certifies the exported function's findings.
-            if lookup not in CLASS_CALLBACK_LOOKUPS or finding.symbol == EXPORT
+            if finding.kind not in LOOKUP_KINDS
+            and (lookup not in CLASS_CALLBACK_LOOKUPS or finding.symbol == EXPORT)
         )
+        # An importing declaration the new header drops or retargets is its own
+        # source break, whatever happens to the function.
+        reimported = any(finding.kind in LOOKUP_KINDS for finding in result.findings)
+        imports = [_imports(side, lookup)[0] for side in (old, new)]
+        if lookup not in CLASS_CALLBACK_LOOKUPS and reimported != (
+            bool(imports[0]) and imports[0] != imports[1]
+        ):
+            raise ValueError(f"{backend} {old} -> {new}: {imports}, {reimported=}")
         typed = source_clients[before, new, True]
         direct = source_clients[before, new, False]
         frozen = observe_client(paths[old], paths[new]) if same else ()
@@ -434,7 +446,10 @@ def replay(
             else:
                 verdict, kind = "BREAKING", "FUNC_PARAMS_CHANGED"
             expected_findings = [(kind, EXPORT, before, after)]
-        if (result.verdict, findings, typed, direct, frozen) != (
+        observed = result.verdict
+        if reimported and verdict != "BREAKING":
+            observed = verdict if observed == "API_BREAK" else observed
+        if (observed, findings, typed, direct, frozen) != (
             verdict,
             expected_findings,
             same,
@@ -447,7 +462,7 @@ def replay(
         rows[old, new] = (
             before,
             after,
-            result.verdict,
+            observed,
             findings,
             typed,
             direct,

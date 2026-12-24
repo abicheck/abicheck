@@ -162,6 +162,22 @@ def _read_probes(text: str, probes: dict[str, list[Node]]) -> None:
                 node[EVALUATED_NOEXCEPT] = value
 
 
+def _record_deduced_destructors(declared: list[Node]) -> None:
+    """A destructor without a specification is non-throwing unless a subobject's
+    destructor may throw ([except.spec]/8). Clang leaves that specification
+    unevaluated, so it is read only where no declared destructor may throw."""
+    destructors = [n for n in declared if n.get("kind") == "CXXDestructorDecl"]
+    unspelled = []
+    for node in destructors:
+        qualifiers = _function_qualifiers(_type(node))
+        if "noexcept" not in qualifiers and "throw" not in qualifiers:
+            unspelled.append(node)
+        elif is_noexcept_qualifier(qualifiers) is not True:
+            return
+    for node in unspelled:
+        node[EVALUATED_NOEXCEPT] = True
+
+
 def record_noexcept_values(
     root: object,
     headers: list[Path],
@@ -175,7 +191,9 @@ def record_noexcept_values(
     by_path: dict[tuple[str, ...], list[Node]] = defaultdict(list)
     by_id: dict[tuple[str, str], list[Node]] = defaultdict(list)
     witnesses: dict[tuple[str, str], set[bool]] = defaultdict(set)
-    for scope, node in _declarations(root):
+    declared = list(_declarations(root))
+    _record_deduced_destructors([node for _, node in declared])
+    for scope, node in declared:
         if node.get("kind") in _ALIAS_KINDS:
             if (observed := _alias_value(node)) is not None:
                 identity, spelling, value = observed

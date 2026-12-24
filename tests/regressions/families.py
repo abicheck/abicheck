@@ -815,6 +815,8 @@ _F11 = (
 _F22 = ("abiforge.expectation.source_break_disclosed_at_binary_depth",)
 _F23 = ("ci.action_install_outside_worker_environment",)
 _F21 = (
+    "extraction.header_only_name_unobserved",
+    "compare.implicit_member_semantics",
     "classification.removed_virtual_slot_read_as_plain_removal",
     "comparability.runtime_abi_selector_refused_instead_of_reported",
     "classification.demangled_signature_used_as_entity_name",

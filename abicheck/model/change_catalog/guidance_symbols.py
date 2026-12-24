@@ -382,4 +382,19 @@ ROWS: tuple[GuidanceRow, ...] = (
             "python_api_method_added",
         ),
     ),
+    (
+        Do.CHANGE_SOURCE,
+        "Add a using-declaration for the base member next to the new one, or give the new member another name.",
+        ("base_member_hidden",),
+    ),
+    (
+        Do.CHANGE_SOURCE,
+        "Deprecate the unwanted call for a release before deleting its overload, and name the replacement.",
+        ("deleted_overload_added",),
+    ),
+    (
+        Do.REBUILD,
+        "Restore constinit with a constant initializer, or publish the variable under a new name.",
+        ("tls_constant_initialization_lost",),
+    ),
 )

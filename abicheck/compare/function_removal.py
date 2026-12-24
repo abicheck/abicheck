@@ -14,10 +14,21 @@ from ..model.surface_facts import (
     surface_fact_summary,
     visibility_label,
 )
-from ..model.synthetic_key import is_synthetic_ctor_key
+from ..model.synthetic_key import is_synthetic_ctor_key, is_synthetic_dtor_key
 from ..model.vocabulary import AccessLevel
 from .elf_only_demangle import elf_only_demangled_name
 from .header_removal_evidence import HeaderRemovalQualification, header_removal_evidence
+
+
+def _is_emitted_by_consumers(mangled: str, function: Function) -> bool:
+    """Whether no export confirms a member every consumer emits for itself."""
+    # castxml names no symbol for a constructor or destructor written in the
+    # class; one the library exported would have been matched to its export.
+    emitted = function.is_compiler_generated is True or (
+        function.is_inline is True
+        and (is_synthetic_ctor_key(mangled) or is_synthetic_dtor_key(mangled))
+    )
+    return emitted and not is_binary_exported(function)
 
 
 def check_removed_function(
@@ -76,12 +87,13 @@ def check_removed_function(
         # (catalog case96_hidden_friend_removed, whose verdict went
         # API_BREAK -> BREAKING).
         removed_kind = ChangeKind.INLINE_FUNCTION_REMOVED
-    elif f_old.is_compiler_generated is True and not is_binary_exported(f_old):
+    elif _is_emitted_by_consumers(mangled, f_old):
         # An implicit special member the compiler synthesized (castxml's
         # `artificial="1"`) and no export table confirms: it is generated
         # inline in every consumer that uses it, so a const member deleting
         # the implicit default constructor/`operator=` is a source break
-        # for C++ consumers, never a missing symbol (catalog case30).
+        # for C++ consumers, never a missing symbol (catalog case30). The
+        # same holds for one written in the class (`V(const V &) = default;`).
         removed_kind = ChangeKind.INLINE_FUNCTION_REMOVED
     else:
         removed_kind = ChangeKind.FUNC_REMOVED

@@ -239,6 +239,8 @@ def _compile_library(
     for rel, text in (extra_texts or {}).items():
         (out_dir / rel).parent.mkdir(parents=True, exist_ok=True)
         (out_dir / rel).write_text(text, encoding="utf-8")
+    # Before the link: a library may name a sibling as a needed library.
+    _install_siblings(config, flags, out_dir, extra.siblings)
     units = [src, *(out_dir / rel for rel in seed.extra_sources)]
     so = out_dir / LIB_NAME
     debug = "D" in config.evidence_set
@@ -266,6 +268,8 @@ def _compile_library(
         soname = LIB_NAME if extra.soname is None else extra.soname
         if soname:
             cmd.append(f"-Wl,-soname,{soname}")
+    if "-l:" in " ".join(extra.ldflags):
+        cmd.append(f"-L{out_dir}")
     cmd += _seed_link(extra).render(out_dir)
     cmd += link.render(out_dir)
     if config.build_data or config.sources:
@@ -292,7 +296,6 @@ def _compile_library(
         strip_debug(so)
     elif macho_debug:
         make_dsym(so)
-    _install_siblings(config, flags, out_dir, extra.siblings)
     return so
 
 
@@ -325,6 +328,8 @@ def _install_siblings(
         )
         cmd = compile_cmd(config.producer, config.std, flags, debug=False)
         cmd += ["-shared", "-fPIC", "-o", str(target), str(unit)]
+        if config.objfmt == "elf":
+            cmd.append(f"-Wl,-soname,{target.name}")
         _check(
             cmd,
             subprocess.run(cmd, capture_output=True, text=True, check=False),

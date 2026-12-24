@@ -38,11 +38,15 @@ import json
 import pytest
 
 from abicheck.checker import compare
-from abicheck.compare.implicit_member_surface import implicit_member_owner
+from abicheck.compare.implicit_member_surface import (
+    drop_replaced_implicit_members,
+    implicit_member_owner,
+)
 from abicheck.model import AbiSnapshot, Fact, RecordType
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.declarations import Function, Param, Visibility
 from abicheck.model.synthetic_key import SYNTHETIC_CTOR_KEY_PREFIX
+from abicheck.model.vocabulary import AccessLevel
 from abicheck.report.diff_report import to_json
 from abicheck.report.dispatch_markdown import to_markdown
 from abicheck.sarif import to_sarif_str
@@ -236,3 +240,66 @@ def test_exported_compiler_generated_member_of_new_record_is_kept() -> None:
 def test_implicit_member_owner(key: str, name: str, owner: str | None) -> None:
     f = Function(name=name, mangled=key, return_type="")
     assert implicit_member_owner(key, f) == owner
+
+
+def _member(name: str, key: str, *params: str, **extra: object) -> Function:
+    extra.setdefault("is_compiler_generated", True)
+    default = extra.pop("default", None)
+    return Function(
+        name=name,
+        mangled=key,
+        return_type="",
+        params=[Param(name="p", type=t, default=default) for t in params],  # type: ignore[arg-type]
+        visibility=Visibility.HIDDEN,
+        **extra,  # type: ignore[arg-type]
+    )
+
+
+_CTOR = f"{SYNTHETIC_CTOR_KEY_PREFIX}S("
+_COPY = _member("S", f"{_CTOR}const S&)", "const S&")
+_MOVE = _member("S", f"{_CTOR}S&&)", "S&&")
+_COPY_ASSIGN = _member("operator=", "_ZN1SaSERKS_", "const S &")
+_MOVE_ASSIGN = _member("operator=", "_ZN1SaSEOS_", "S &&")
+_DEFAULT = _member("S", f"{_CTOR})")
+_DTOR = _member("~S", "~S")
+
+
+@pytest.mark.parametrize(
+    ("gone", "offered", "served"),
+    [
+        # [class.copy.ctor]/8: a move expression selects the copy operation.
+        (_MOVE, [_COPY], True),
+        (_MOVE_ASSIGN, [_COPY_ASSIGN], True),
+        (_MOVE, [_COPY_ASSIGN], False),
+        (_MOVE, [], False),
+        (_COPY, [_MOVE], False),
+        (_MOVE, [_member("S", "k", "const S&", is_deleted=True)], False),
+        (_MOVE, [_member("S", "k", "const S&", access=AccessLevel.PRIVATE)], False),
+        # ``S(int = 0)`` is a default constructor, ``S(int)`` is not.
+        (_DEFAULT, [_member("S", f"{_CTOR}int)", "int", default="0")], True),
+        (_DEFAULT, [_member("S", f"{_CTOR}int)", "int")], False),
+        (_DTOR, [_member("~S", "_ZN1SD1Ev", is_compiler_generated=False)], True),
+        # A user's own function is its own removal.
+        (_member("S", "_ZN1SC1Ev", is_compiler_generated=False), [_DEFAULT], False),
+    ],
+)
+def test_an_implicit_member_another_declaration_serves_is_not_removed(
+    gone: Function, offered: list[Function], served: bool
+) -> None:
+    old = {gone.mangled: gone, "f": _user_fn("f")}
+    kept = drop_replaced_implicit_members(old, {f.mangled: f for f in offered})
+    assert (gone.mangled not in kept) is served
+    assert "f" in kept
+
+
+def test_a_specialization_has_one_owner_under_both_spellings() -> None:
+    gone = _member("V", f"{SYNTHETIC_CTOR_KEY_PREFIX}V<int>(V<int>&&)", "V<int>&&")
+    declared = _member(
+        "V", "_ZN1VIiEC1ERKS0_", "const V<int>&", is_compiler_generated=False
+    )
+    other = _member(
+        "V", "_ZN1VIlEC1ERKS0_", "const V<long>&", is_compiler_generated=False
+    )
+    old = {gone.mangled: gone}
+    assert drop_replaced_implicit_members(old, {declared.mangled: declared}) == {}
+    assert drop_replaced_implicit_members(old, {other.mangled: other}) == old

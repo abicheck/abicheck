@@ -78,7 +78,7 @@ def test_every_kind_has_an_evidence_tier():
 def test_tier_is_derived_from_the_cheapest_observable_alternative():
     from types import SimpleNamespace
 
-    from evidence_tiers import evidence_tier_for_kind
+    from kind_evidence_tier import evidence_tier_for_kind
 
     def at(*alts):
         return (SimpleNamespace(alternatives=[frozenset(a) for a in alts]),)
