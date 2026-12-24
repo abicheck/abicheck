@@ -37,7 +37,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..model.release_selection import BUNDLE_ON_INCOMPLETE_TO_SCOPE
-from .extraction import _canonical_library_key
 
 __all__ = ["BundleSelection", "BundleSelectionError", "bundle_selection"]
 
@@ -85,6 +84,10 @@ def bundle_selection(
     required id is not a member, two members share a canonical key, or a key
     cannot travel as one whitespace-split ``extra-args`` token.
     """
+    # The extraction package takes a third of a second to import, and the
+    # Action loads this module for every helper command.
+    from .extraction import _canonical_library_key
+
     if not members:
         raise BundleSelectionError("bundle has no members")
     if on_incomplete and on_incomplete not in BUNDLE_ON_INCOMPLETE_TO_SCOPE:

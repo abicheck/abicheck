@@ -42,6 +42,13 @@ left out. Change the rule for one test with `@pytest.mark.sparse_matrix(...)`:
 - `full_only=True`: weekly only. For a test that certifies a reduced set by
   replaying the whole space.
 
+Of what is left, `ABICHECK_TEST_SLICE=<PR number>/3` (`tests/pytest_pr_slice.py`)
+gives each pull request one third: of every test with more than three cells, and
+of the tests in `tests/rotating_tests.json` (15 s or more). A test file the pull
+request changes runs whole. Integration and slow tests run unsliced every night,
+so a failure on `main` there can come from any pull request of that day. To
+reproduce a pull request's run, set `ABICHECK_TEST_MATRIX` and the slice.
+
 `ABICHECK_WARM_CLI=1` also runs each `abicheck_command(...)` as a fork of one
 process that has already imported the CLI (`abiforge/checkers/warm_cli.py`); the
 sparse Linux integration run and the unit lane of an ordinary pull request set

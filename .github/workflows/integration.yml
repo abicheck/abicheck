@@ -22,7 +22,10 @@ name: Integration
 #   * pull requests: a covering subset of every compiler matrix on Linux, and
 #     on Windows only the files whose result depends on the platform
 #     (verify.py's `integration-platform` step);
-#   * nightly: the same subset of the whole lane, on Windows;
+#     Of a long or slow list of cells each pull request takes a third, by its
+#     number (tests/pytest_pr_slice.py);
+#   * nightly: the same subset of the whole lane, on Linux and Windows, with no
+#     third left out;
 #   * weekly, on dispatch, and on a PR labelled `ci:full`: every cell.
 # Nothing runs on a push to main: the pull request already tested the merge
 # commit, and the next one catches two merges that break each other or a
@@ -70,11 +73,13 @@ permissions:
 env:
   LINUX_INTEGRATION_SHARDS: '3'
   ABICHECK_TEST_MATRIX: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '37 2 * * 0' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'full' || 'sparse' }}
+  # One part of the long and slow test lists per pull request; the nightly run on
+  # main takes all of them (tests/pytest_pr_slice.py).
+  ABICHECK_TEST_SLICE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('{0}/3', github.event.pull_request.number) || '' }}
 
 jobs:
   integration:
-    # Not nightly: every pull request runs this on top of the latest main.
-    if: github.event.schedule != '37 2 * * 1-6'
+    # Nightly too: a pull request runs one part of the long test lists.
     name: integration (${{ matrix.os }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.shard == 3 && 270 || 140 }}
@@ -99,6 +104,8 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
           persist-credentials: false
+          # The base commit too, for the changed files below.
+          fetch-depth: 2
       - name: Install system deps (Linux)
         if: runner.os == 'Linux'
         # Compilers for the integration lane plus abi-compliance-checker for
@@ -171,6 +178,13 @@ jobs:
           "$work/tools/usr/bin/spirv-as" --version
           "$work/tools/usr/bin/spirv-val" --version
           echo "$work/tools/usr/bin" >> "$GITHUB_PATH"
+      - name: Run every test this pull request changes
+        # The other long lists run one part per pull request (tests/pytest_pr_slice.py).
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
+        run: |
+          set -euo pipefail
+          git diff --name-only HEAD^1 HEAD | python tests/pr_unit_selection.py \
+            | grep '^ABICHECK_TEST_CHANGED=' | tee -a "$GITHUB_ENV"
       - name: Measure native CLI integration coverage
         if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 3
         # These ABIForge cases invoke the CLI in fresh Python processes.
@@ -205,6 +219,15 @@ jobs:
           C_ABI_WITNESS_DIR: ${{ runner.temp }}/c-abi-linux
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
+          # Its receipt needs every family, so a slice cannot thin it: one pull
+          # request in three runs it, and any that changes its test.
+          if [ -n "$ABICHECK_TEST_SLICE" ] \
+            && [ "$((${ABICHECK_TEST_SLICE%/*} % ${ABICHECK_TEST_SLICE#*/}))" -ne 0 ] \
+            && [[ " ${ABICHECK_TEST_CHANGED:-} " != *" tests/test_abiforge_c_abi_l2.py "* ]]; then
+            echo "::notice::the C ABI witnesses run in one pull request of three, and nightly"
+            exit 0
+          fi
+          export ABICHECK_TEST_SLICE=
           # The sparse matrix runs every family, on one of its header
           # frontends; the full one runs every family on every frontend.
           if [ "$ABICHECK_TEST_MATRIX" = full ]; then
@@ -507,10 +530,16 @@ jobs:
             echo "::error::no Linux shard uploaded edit corpus coverage records"
             exit 1
           fi
+          floor=(--check-floor pr)
+          if [ -n "${ABICHECK_TEST_SLICE:-}" ]; then
+            # A pull request ran a third of the corpus. The nightly run holds
+            # the floor over all of it.
+            floor=()
+          fi
           python -m abiforge.coverage report edit-corpus-coverage \
             --title "Edit corpus PR-tier coverage (all shards)" \
             --summary "$GITHUB_STEP_SUMMARY" --json edit-corpus-coverage-report.json \
-            --check-floor pr
+            ${floor[@]+"${floor[@]}"}
       - name: Upload the PR-tier coverage report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
@@ -533,6 +562,7 @@ jobs:
       USE_BAZEL_VERSION: 9.x
       # Every case: the floor counts them, and one build system is one axis value.
       ABICHECK_TEST_MATRIX: full
+      ABICHECK_TEST_SLICE: ''
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:

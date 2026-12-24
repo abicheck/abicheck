@@ -1,6 +1,6 @@
 # CI cost and assurance — closing the audit's remaining items
 
-**Status:** Proposed. Phases 0 and 6 landed in PR #1240; Phase 2's platform-safe half landed as a follow-up; Phase 1 and Phase 7 landed 2026-09-30; Phase 8 landed 2026-12-23; Phases 3, 4 and 5 not started.
+**Status:** Proposed. Phases 0 and 6 landed in PR #1240; Phase 2's platform-safe half landed as a follow-up; Phase 1 and Phase 7 landed 2026-09-30; Phase 8 landed 2026-12-23; Phase 9 landed 2026-12-24; Phases 3, 4 and 5 not started.
 
 Origin: a CI audit that profiled this repository's workflows and found one
 real product performance bug plus a family of *inert configuration* — settings
@@ -360,3 +360,34 @@ interpreter. Reviewed and declined (2026-09-12): `AGENTS.md` documents the
 document's own purpose. The gap is therefore **accepted, not closed** — recorded
 here so it is not rediscovered as an oversight. Reversing it means either
 testing the floor or raising `requires-python`; both are packaging decisions.
+
+## Phase 9 — each pull request takes a third of the long lists
+
+**Goal.** About 130 runner-minutes for a pull request that starts every lane;
+the last one before this phase measured 228.
+
+The sparse matrix keeps every value of every axis, so the edit corpus and the
+catalog sweeps still ran hundreds of cells per push. Now
+`ABICHECK_TEST_SLICE=<PR number>/3` (`tests/pytest_pr_slice.py`) leaves a pull
+request one third of each list longer than three cells, and one third of the
+133 single tests that take 15 s or more. Short lists, unit tests, the parity
+tests and every test file the pull request changes run whole.
+
+| Lane | On a pull request | All of it |
+|---|---|---|
+| Integration (Linux), slow | a third of the long lists; the C ABI witnesses in one PR of three | nightly |
+| SYCL, newest clang | a third of the long lists | weekly |
+| Language and C++26 witnesses | one command in three, all when an experiment changes | weekly |
+| Examples | a quarter with gcc and another with clang, all when an example changes | weekly |
+| 3.15t | an eighth of the files | weekly |
+| Action shell tests, when only what they read through the CLI changed | a third | push to `main` |
+
+The newest-clang lane also moved from Python 3.13 to 3.14, whose coverage adds
+about a tenth to a dump's CPU time where 3.13's multiplies it by 2.6.
+
+**What this gives up.** A regression that only a cell outside the pull
+request's third shows is found by one of the next two pull requests or by the
+scheduled run, after the merge. The nightly Linux integration run, dropped in Phase 8 as a
+repeat, is back for that reason. The `pr` and `sycl` floors of the edit corpus
+need the whole corpus, so they now hold on the scheduled runs, and a pull
+request only reports its coverage. The `ci:full` label still runs everything.

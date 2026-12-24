@@ -866,10 +866,13 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list) -> None:
 
 
 def _apply_sparse_matrix(config: pytest.Config, items: list) -> None:
-    from tests import pytest_sparse_matrix as sparse
+    from tests import pytest_pr_slice, pytest_sparse_matrix as sparse
 
     try:
         dropped = sparse.deselect(items) if sparse.enabled() else set()
+        dropped |= pytest_pr_slice.deselect(
+            [item for item in items if item.nodeid not in dropped]
+        )
     except ValueError as exc:
         raise pytest.UsageError(str(exc)) from exc
     if dropped:
