@@ -132,6 +132,8 @@ def _adopt(
         found.functions, [], [fn.mangled for fn in store.functions], []
     )
     disclose_undescribed_code(len(unsaid))
+    if not described & {name for name, _data in exports.values()}:
+        return  # only the runtime linked into the image was built with -g
     store.functions = found.functions + [
         fn for fn in store.functions if fn.mangled not in described
     ]

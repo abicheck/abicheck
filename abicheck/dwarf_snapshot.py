@@ -90,7 +90,10 @@ from .extract.dwarf_scope import (
 from .extract.dwarf_signature_limits import missing_record_definitions
 from .extract.dwarf_subtree_index import open_indexed_dwarf_info
 from .extract.dwarf_template_names import declared_name
-from .extract.dwarf_variable_alignment import dwarf_variable_layout_facts
+from .extract.dwarf_variable_alignment import (
+    RecordAlignments as _RecordAlignments,
+    dwarf_variable_layout_facts,
+)
 from .extract.dwarf_vptr_resolution import finalize_vptr_offsets
 from .extract.elf_pure_virtual_slots import PureVirtualEvidence
 from .extract.parse_failures import note_debug_info_read_failure
@@ -291,6 +294,7 @@ class _DwarfSnapshotBuilder:
 
         # Qualified names of the types each slot names (dwarf_type_identities).
         self._identities = _ti.TypeIdentities()
+        self._alignments = _RecordAlignments()
 
         # Dedup: prevent double-registration of types/enums across CUs
         self._seen_type_names: set[str] = set()
@@ -432,6 +436,7 @@ class _DwarfSnapshotBuilder:
         # Second pass: resolve vptr_offset_bits for types whose vtable is
         # entirely inherited — needs every record type in self.types, not
         # just this CU's (see extract.dwarf_vptr_resolution.finalize_vptr_offsets's own docstring).
+        self._alignments.finish()
         finalize_vptr_offsets(
             self.types,
             record_die_index=self._record_die_index,
@@ -890,7 +895,6 @@ class _DwarfSnapshotBuilder:
             virtual_base_edges,
         ) = self._collect_record_type_children(die, CU, children)
 
-        alignment = _attr_int(die, "DW_AT_alignment")
         is_opaque = byte_size == 0 and not fields
         source_loc = self._resolve_decl_file(die, CU)
 
@@ -902,7 +906,6 @@ class _DwarfSnapshotBuilder:
             kind=kind,
             entity_id=entity_id_for_type(scope_path, leaf_name),
             size_bits=byte_size * 8 if byte_size > 0 else None,
-            alignment_bits=alignment * 8 if alignment > 0 else None,
             fields=fields,
             bases=bases,
             virtual_bases=virtual_bases,
@@ -920,11 +923,9 @@ class _DwarfSnapshotBuilder:
         )
         self.types.append(rec)
         self._identities.of_bases(rec, die, children, CU)
-        rec.embedded_aggregates = _ti.embedded_aggregates(
-            children if children is not None else die.iter_children(),
-            CU,
-            self._spell_slot,
-        )
+        kids = children if children is not None else list(die.iter_children())
+        self._alignments.add(rec, die, kids)
+        rec.embedded_aggregates = _ti.embedded_aggregates(kids, CU, self._spell_slot)
         _sl.collector_for(self).add(die, children, rec)
         self._record_by_qualified_name[qualified] = rec
         # Registered unconditionally (not just when base_edges is non-empty)

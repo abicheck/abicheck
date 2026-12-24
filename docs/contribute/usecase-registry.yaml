@@ -373,8 +373,8 @@ use_cases:
       directly on native Mach-O binaries, asserting BREAKING on a removed
       export and COMPATIBLE on identical builds
       (tests/test_cross_platform_integration.py). AArch64 AAPCS64 by-value
-      aggregate passing (HFA/HVA, the 16-byte small-struct → indirect boundary)
-      is not modeled (docs/contribute/known-gaps.md); the calling-convention
+      aggregate passing (HFA/HVA) is modeled by compare/value_passing.py and
+      checked against Clang's registers; the calling-convention
       divergence from SysV x86-64 is documented in docs/reference/platforms.md. Example-catalog
       platform tags remain a deliberate subset of Linux
       (tests/test_platform_coverage_honesty.py).

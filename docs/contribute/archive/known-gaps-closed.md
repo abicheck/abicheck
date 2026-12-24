@@ -6633,3 +6633,11 @@ Closed by `extract/headers/castxml/specialization_names.py` (extractor generatio
 Original entry (2026-11-05):
 
 **Status (2026-11-05): OPEN.** castxml names a class-template specialization with its defaulted arguments left out (`descriptor<double>`, `knn_descriptor<>`), where the clang backend spells every argument (`descriptor<double, minkowski_distance<double>>`), and drops an inline namespace from a record's qualified name (`crypto::Context`, clang: `crypto::v1::Context`). The same record therefore has a different name per frontend, so a castxml baseline compared with a clang dump reports it removed and added, and under castxml an inline-namespace move (case71) is visible only through the mangled symbols. Declared, per case and record, in `BACKEND_EXCEPTIONS` of `tests/test_family_f8_catalog_backend_parity.py` (case71, case77, case87), which fails when a row goes stale. Owner: `extract/headers/castxml/`.
+
+### AArch64 AAPCS64 by-value aggregate passing is not modeled (closed 2026-12-24)
+
+Closed by `compare/value_passing.py`. A by-value parameter or result whose record keeps its size but moves between the vector and the general registers is `value_abi_trait_changed`, on AArch64 (homogeneous floating-point and short-vector aggregates), on System V x86-64, and on five more ELF targets. `tests/test_value_passing_integration.py` compares the model with what Clang and GCC emit. What stays undecided is [recorded separately](../known-gaps/some-by-value-register-moves-are-not-judged.md).
+
+Original entry (2026-10-25):
+
+**Status: OPEN.** Only SysV AMD64 was modeled (`dwarf_advanced._SYSV_AMD64_RETURN_ARCHES`). A struct whose one `float` member became an `int` left the SIMD registers on AArch64 without any `ChangeKind` reporting it.

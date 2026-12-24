@@ -22,9 +22,11 @@ from ..diff_types_surface import surface_type_maps
 from ..model import AbiSnapshot, Fact
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.return_evidence import contextual_return_spelling
 from ..model.specialization_spelling import split_top_level
 from ..name_classification import canonicalize_type_name
 from .finding_identity.ctor_dtor import iter_matched_function_pairs
+from .parameter_spellings import enum_parameter_spellings
 from .public_surface import (
     reconciled_function_surfaces,
     reconciled_variable_surfaces,
@@ -77,7 +79,14 @@ def diff_type_identities(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     ]
 
 
+def _enum_names(snap: AbiSnapshot) -> frozenset[str]:
+    return frozenset(
+        e.qualified_name or e.name for e in snap.declarations.enums if e.name
+    )
+
+
 def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
+    old_enums, new_enums = _enum_names(old), _enum_names(new)
     for symbol, before, after in iter_matched_function_pairs(
         *reconciled_function_surfaces(old, new)
     ):
@@ -88,7 +97,9 @@ def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             before.return_type_identities_fact,
             after.return_type_identities_fact,
         )
-        if returned is not None:
+        if returned is not None and not (
+            contextual_return_spelling(before) and contextual_return_spelling(after)
+        ):
             yield make_change(
                 ChangeKind.FUNC_RETURN_CHANGED,
                 symbol=symbol,
@@ -98,6 +109,15 @@ def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
                 entity_id=entity_id,
             )
         if len(before.params) != len(after.params):
+            continue
+        # The signature comparison spells an enum in full and reports it itself.
+        if any(
+            p and q and p != q
+            for p, q in zip(
+                enum_parameter_spellings(before, old_enums) or (),
+                enum_parameter_spellings(after, new_enums) or (),
+            )
+        ):
             continue
         pairs = [
             identity_change(

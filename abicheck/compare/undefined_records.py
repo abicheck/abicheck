@@ -14,9 +14,10 @@ from ..model import AbiSnapshot, EnumType, RecordType
 from ..model.debug_vocabulary import DEFINITIONS, vocabulary_gaps
 from ..model.undefined_records import undefined_records
 
-__all__ = ["without_one_sided_definitions"]
+__all__ = ["with_undecided_alignments", "without_one_sided_definitions"]
 
 _SHOWN = 5
+_WORD = 64
 
 
 def without_one_sided_definitions(
@@ -94,11 +95,55 @@ def _view(snap: AbiSnapshot, dropped: set[str], lacking: set[str]) -> AbiSnapsho
     if lacking:
         names = sorted(lacking)
         more = f" and {len(names) - _SHOWN} more" if len(names) > _SHOWN else ""
-        stated: dict[str, Any] = dict(snap.dump_provenance or {})
-        stated["extraction_limitations"] = [
-            *stated.get("extraction_limitations", []),
+        result.dump_provenance = _stating(
+            snap,
             f"debug info does not define {', '.join(names[:_SHOWN])}{more}, defined "
             "on the other side; they were not compared",
-        ]
-        result.dump_provenance = stated
+        )
     return result
+
+
+def _stating(snap: AbiSnapshot, limitation: str) -> dict[str, Any]:
+    stated: dict[str, Any] = dict(snap.dump_provenance or {})
+    stated["extraction_limitations"] = [
+        *stated.get("extraction_limitations", []),
+        limitation,
+    ]
+    return stated
+
+
+def with_undecided_alignments(old: AbiSnapshot, new: AbiSnapshot) -> AbiSnapshot:
+    """*new*, stating which records *old* aligns by hand while *new*'s debug info
+    leaves its own alignment open."""
+    if old.from_headers or new.from_headers:
+        return new
+    silent = {_name(t): t for t in new.declarations.types if t.alignment_bits is None}
+    undecided = sorted(
+        name
+        for name, record in ((_name(t), t) for t in old.declarations.types)
+        if name in silent
+        and record.size_bits == silent[name].size_bits
+        and (record.alignment_bits or 0) > _natural_bits(record)
+    )
+    if not undecided:
+        return new
+    more = f" and {len(undecided) - _SHOWN} more" if len(undecided) > _SHOWN else ""
+    result = copy.copy(new)
+    result.dump_provenance = _stating(
+        new,
+        "debug info leaves the alignment of "
+        f"{', '.join(undecided[:_SHOWN])}{more} open; it was not compared",
+    )
+    return result
+
+
+def _natural_bits(record: RecordType) -> int:
+    """The widest alignment *record*'s members ask for, as far as it is known."""
+    known = [f.type_abi_fact for f in record.fields]
+    return max(
+        (
+            _WORD if fact is None or fact.value is None else fact.value.align * 8
+            for fact in known
+        ),
+        default=_WORD,
+    )

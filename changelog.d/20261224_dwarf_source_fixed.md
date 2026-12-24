@@ -3,5 +3,15 @@
 - **Zstandard-compressed debug sections no longer fail the dump.**
 - **A stripped copy compared with its own debug build** no longer reports RTTI,
   vtable, constructor-variant or type changes, on ELF and on PE.
+- **A by-value aggregate that changes register file at the same size is
+  breaking** — a union of a `float` that gains an `int` moves from a vector to a
+  general register. Each function that takes or returns it is now
+  `value_abi_trait_changed`, on x86-64, AArch64, 32-bit Arm hard-float, PowerPC
+  ELFv2, RISC-V 64, LoongArch 64 and s390x, from DWARF and from headers.
+- **A record alignment raised by a member** (`_Alignas(64) char a[64]`) is
+  `type_alignment_changed` from DWARF. When one side's debug info leaves the
+  alignment open, the report says so and assurance is partial.
+- **A bit-field no longer moves between DWARF 4 and DWARF 5** builds of the same
+  source.
 - **Member offsets given by a DWARF expression** are evaluated for every
   arithmetic, logical and stack operation.

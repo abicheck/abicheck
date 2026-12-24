@@ -24,23 +24,27 @@ INTEGER eightbyte winning over an SSE one that shares it.
 
 The classification reads only what the header records: each member's spelling
 and its ``offset_bits``, and the record's size from the semantic IR. A member
-this table does not decide (a nested record, an array, an enum, a bit-field,
-``long double``) makes the convention unknown, and an unknown side yields no
-finding. The check runs only on LP64 x86_64 ELF snapshots, which is the model
+this table does not decide (an unresolved record or array, a vector wider than
+16 bytes) makes the convention unknown, and an unknown side yields no finding. The check runs only on LP64 x86_64 ELF snapshots, which is the model
 the table is written for.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from math import prod
 from typing import Protocol
 
 from ..diff_helpers import make_change
+from ..model.abi_fundamental import AbiFundamental, Indirection
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
 from ..model.entities import RecordType, TypeField
+from ..model.fact import Fact
+from ..model.lp64_scalars import lp64_scalar
 from ..model.semantic_ir import CanonicalEntity
 from ..model.semantic_ir_record_layout import entity_layout
 from ..model.snapshot import AbiSnapshot
@@ -49,8 +53,10 @@ __all__ = [
     "record_return_convention_changes",
     "returned_by_value_records",
     "return_convention",
+    "scalar_leaves",
     "attribute_return_exports",
-    "member_class",
+    "Piece",
+    "member_pieces",
 ]
 
 
@@ -69,36 +75,108 @@ class LayoutIndex(Protocol):
     def entity_for(self, record: RecordType) -> CanonicalEntity | None: ...
 
 
-def member_class(member: TypeField) -> tuple[int, str] | None:
-    """``(size_bytes, class)`` of a scalar member from its ABI fact, or ``None``.
+@dataclass(frozen=True)
+class Piece:
+    """One scalar as the calling conventions see it, in bits."""
 
-    The fact (``TypeField.type_abi_fact``) is the header backend's reading of
-    the declared type: a fundamental, an enumeration, or a pointer. A vector,
-    a float wider than eight bytes (``long double``, x87), or a member with no
-    fact is undecided.
+    offset: int
+    size: int
+    #: ``INTEGER``, ``POINTER``, ``FLOAT``, ``VECTOR`` or ``X87``.
+    kind: str
+    align: int
+
+
+_POINTER = re.compile(r"[^:]\s*[*&]\s*(?:const|volatile|\s)*$|(?<!:)\(\*\)")
+
+
+#: How GCC and Clang name the complex types in debug info.
+_COMPLEX = {
+    f"{word} {part}": bits
+    for word in ("_Complex", "complex")
+    for part, bits in (("float", 32), ("double", 64))
+}
+
+
+def member_pieces(member: TypeField) -> list[Piece] | None:
+    """*member*'s scalars, or ``None`` when its type does not decide them.
+
+    Read from the ABI fact (``TypeField.type_abi_fact``): a fundamental, an
+    enumeration, a pointer or a short vector. Debug info gives a pointer no fact;
+    its spelling says it. A vector wider than 16 bytes travels by the CPU
+    features the caller was built for, and stays undecided.
     """
+    at = member.offset_bits
+    if at is None:
+        return None
     fact = member.type_abi_fact
-    if fact is None or not fact.is_present or fact.value is None:
-        return None
-    abi = fact.value
-    if abi.lanes or abi.encoding.is_complex:
-        return None
+    abi = fact.value if fact is not None and fact.is_present else None
+    if member.is_bitfield:
+        bits = member.bitfield_bits
+        if abi is None or not bits or abi.encoding.is_float or abi.lanes:
+            return None
+        return [Piece(at, bits, "INTEGER", 1)]
+    if abi is None:
+        parts = _COMPLEX.get(member.type)
+        if parts:
+            return [Piece(at + n, parts, "FLOAT", parts) for n in (0, parts)]
+        pointer = _POINTER.search(member.type) and "[" not in member.type
+        return [Piece(at, 64, "POINTER", 64)] if pointer else None
+    size = abi.size * 8
+    if abi.indirection is not Indirection.NONE:
+        return [Piece(at, size, "POINTER", size)]
+    if abi.lanes:
+        return [Piece(at, size, "VECTOR", size)] if _short_vector(abi) else None
+    if abi.encoding.is_complex:
+        half = size // 2
+        kind = _float_kind(half, member.type)
+        if kind is None:
+            return None
+        return [Piece(at + part, half, kind, half) for part in (0, half)]
     if abi.encoding.is_float:
-        return (abi.size, "SSE") if abi.size <= 8 else None
-    return abi.size, "INTEGER"
+        kind = _float_kind(size, member.type)
+        return None if kind is None else [Piece(at, size, kind, size)]
+    return [Piece(at, size, "INTEGER", size)]
+
+
+def _short_vector(abi: AbiFundamental) -> bool:
+    # Clang passes a one-lane integer vector in a general register, GCC does not.
+    return abi.size in (8, 16) and abi.lanes > 1
+
+
+def _float_kind(bits: int, spelling: str) -> str | None:
+    """``X87`` stands for ``long double``, whatever format the target gives it."""
+    if bits <= 64:
+        return "FLOAT"
+    if "long double" in spelling:
+        return "X87"
+    return "FLOAT" if "128" in spelling else None
+
+
+def _classes(piece: Piece) -> tuple[str, str]:
+    """The psABI class of the first and of each further eightbyte of *piece*."""
+    if piece.kind in ("INTEGER", "POINTER"):
+        return "INTEGER", "INTEGER"
+    if piece.kind == "X87":
+        return "X87", "X87UP"
+    return "SSE", "SSEUP"
 
 
 def _merge(current: str | None, new: str) -> str:
-    """An eightbyte's class: INTEGER wins over SSE (psABI 3.2.3 rule 4)."""
-    if current is None:
+    """The class of an eightbyte two scalars share (psABI 3.2.3 step 4)."""
+    if current is None or current == new:
         return new
-    return "INTEGER" if "INTEGER" in (current, new) else "SSE"
+    if "INTEGER" in (current, new):
+        return "INTEGER"
+    if "X87" in current + new or "MEMORY" in (current, new):
+        return "MEMORY"
+    return "SSE"
 
 
 def return_convention(
     size_bits: int | None, fields: list[TypeField]
 ) -> tuple[str, ...] | None:
-    """``("memory",)`` or ``("regs", eightbyte classes)``, or ``None`` if undecided."""
+    """``("memory",)``, ``("x87",)`` or ``("regs", eightbyte classes)``, or
+    ``None`` if undecided."""
     if size_bits is None or size_bits % 8:
         return None
     size = size_bits // 8
@@ -108,24 +186,99 @@ def return_convention(
         return ("memory",)
     eightbytes: list[str | None] = [None] * ((size + 7) // 8)
     for member in fields:
-        if member.is_bitfield or member.offset_bits is None:
+        pieces = member_pieces(member)
+        if pieces is None:
             return None
-        decided = member_class(member)
-        if decided is None:
-            return None
-        member_size, eight_class = decided
-        # A scalar's natural alignment equals its size on LP64 x86_64.
-        if member.offset_bits % (member_size * 8):
-            return ("memory",)
-        start = member.offset_bits // 8
-        for index in range(start // 8, (start + member_size - 1) // 8 + 1):
-            if index >= len(eightbytes):
+        for piece in pieces:
+            if piece.offset % piece.align:
+                return ("memory",)
+            first, last = piece.offset // 64, (piece.offset + piece.size - 1) // 64
+            if last >= len(eightbytes):
                 return None
-            eightbytes[index] = _merge(eightbytes[index], eight_class)
-    if any(c is None for c in eightbytes):
+            head, rest = _classes(piece)
+            for index in range(first, last + 1):
+                eightbytes[index] = _merge(
+                    eightbytes[index], head if index == first else rest
+                )
+    return _cleaned(eightbytes)
+
+
+def _cleaned(eightbytes: list[str | None]) -> tuple[str, ...] | None:
+    """The convention of merged *eightbytes* (psABI 3.2.3 step 5)."""
+    if None in eightbytes:
         # A padding-only eightbyte has no class of its own; not decided here.
         return None
-    return ("regs", *(str(c) for c in eightbytes))
+    classes = [str(c) for c in eightbytes]
+    if classes == ["X87", "X87UP"]:
+        return ("x87",)
+    if any(c == "MEMORY" or c.startswith("X87") for c in classes):
+        return ("memory",)
+    if classes[0] != "SSE":
+        classes = ["SSE" if c == "SSEUP" else c for c in classes]
+    return ("regs", *classes)
+
+
+_ARRAY = re.compile(r"^(?P<element>[\w :]+?)\s*(?P<bounds>(?:\[\d+\])+)$")
+
+#: The most elements an aggregate passed in registers can hold.
+_MAX_ELEMENTS = 64
+
+
+def _array_elements(member: TypeField, index: LayoutIndex) -> list[TypeField] | None:
+    """The scalar leaves of an array member, or ``None`` when undecided."""
+    found = _ARRAY.match(member.type.strip())
+    if found is None or member.is_bitfield or member.offset_bits is None:
+        return None
+    count = prod(int(n) for n in re.findall(r"\d+", found["bounds"]))
+    if not 0 < count <= _MAX_ELEMENTS:
+        return None
+    ids = member.type_identities_fact
+    named = ids.value if ids is not None and ids.is_present else None
+    if named:
+        record = index.records_by_name.get(named[0]) if len(named) == 1 else None
+        if record is None or not record.size_bits:
+            return None
+        one = _scalar_fields(record, index, 0, set())
+        size = record.size_bits
+    else:
+        abi = lp64_scalar(found["element"])
+        if abi is None:
+            return None
+        one = [TypeField(member.name, found["element"], 0)]
+        one[0].type_abi_fact = Fact.present(abi)
+        size = abi.size * 8
+    if one is None:
+        return None
+    return [
+        replace(
+            leaf, offset_bits=member.offset_bits + i * size + (leaf.offset_bits or 0)
+        )
+        for i in range(count)
+        for leaf in one
+    ]
+
+
+def _unnamed_elements(record: RecordType, member: TypeField) -> list[TypeField] | None:
+    """The scalars of a member whose own type has no name.
+
+    Its members are recorded without offsets, so only a union's and a lone one's
+    are known: they start where *member* does.
+    """
+    unnamed = (record.embedded_aggregates or {}).get(member.name)
+    if unnamed is None or member.offset_bits is None:
+        return None
+    if unnamed.kind != "union" and len(unnamed.members) != 1:
+        return None
+    leaves = []
+    for name, spelling, bits in unnamed.members:
+        leaf = TypeField(name, spelling, member.offset_bits)
+        abi = lp64_scalar(spelling)
+        if abi is not None:
+            leaf.type_abi_fact = Fact.present(abi)
+        if bits is not None or member_pieces(leaf) is None:
+            return None
+        leaves.append(leaf)
+    return leaves
 
 
 def _scalar_fields(
@@ -155,11 +308,20 @@ def _scalar_fields(
     for member in record.fields:
         if member.offset_bits is None:
             return None
-        if member_class(member) is not None:
+        if member_pieces(member) is not None:
             leaves.append(
                 replace(member, offset_bits=offset + member.offset_bits)
                 if offset
                 else member
+            )
+            continue
+        elements = _array_elements(member, index)
+        if elements is None:
+            elements = _unnamed_elements(record, member)
+        if elements is not None:
+            leaves.extend(
+                replace(leaf, offset_bits=offset + (leaf.offset_bits or 0))
+                for leaf in elements
             )
             continue
         ids = member.type_identities_fact
@@ -179,6 +341,11 @@ def _scalar_fields(
             return None
         leaves.extend(nested)
     return leaves
+
+
+def scalar_leaves(record: RecordType, index: LayoutIndex) -> list[TypeField] | None:
+    """*record*'s scalars at their offsets, or ``None`` when one is undecided."""
+    return _scalar_fields(record, index, 0, set())
 
 
 def _record_convention(

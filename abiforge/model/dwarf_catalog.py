@@ -304,6 +304,29 @@ _NO_RVALUE_REFERENCE = tuple(
 _NO_ALIGNMENT = tuple(
     (who, "DW_AT_alignment is new in DWARF 5") for who in ("strict2", "strict4")
 )
+#: One side of the edit has no attribute at all, so what its absence says counts.
+_ALIGNMENT_ABSENT = (
+    *_NO_ALIGNMENT,
+    *(
+        (
+            f"clang{n}/dwarf<5",
+            "no attribute is what -gstrict-dwarf writes too, and nothing in a C "
+            "unit tells the two modes apart",
+        )
+        for n in range(14, 18)
+    ),
+)
+
+
+#: Targets that pass this union in the same place whatever its members are.
+_ONE_PLACE = (
+    *(
+        (f"m32{version}", "i386 passes every aggregate on the stack")
+        for version in ("", "-dwarf2", "-dwarf4")
+    ),
+    ("pe", "Windows passes a small aggregate in a general register"),
+    ("gcc13-s390x", "s390x passes a union as an integer"),
+)
 
 
 def _swap(
@@ -1313,6 +1336,48 @@ _DECLARATIONS: tuple[Construct, ...] = (
         "_Thread_local int $v = 3;",
         "_Thread_local float $v = 3;",
         ("v", VARIABLE),
+    ),
+    _record(
+        "member_aligned",
+        "c",
+        "int a; int b[3];",
+        "_Alignas(16) int a; int b[3];",
+        _one("TYPE_ALIGNMENT_CHANGED"),
+        silent=_ALIGNMENT_ABSENT,
+    ),
+    _record(
+        "array_member_aligned",
+        "c",
+        "char a[64];",
+        "_Alignas(64) char a[64];",
+        _one("TYPE_ALIGNMENT_CHANGED"),
+        silent=_ALIGNMENT_ABSENT,
+    ),
+    Construct(
+        "union_leaves_vector_register",
+        "c",
+        "union $rec { float f; }; void $use(union $rec r) { (void)r; }",
+        "union $rec { float f; int i; }; void $use(union $rec r) { (void)r; }",
+        (Claim("use", frozenset({"VALUE_ABI_TRAIT_CHANGED"})),),
+        silent=_ONE_PLACE,
+    ),
+    Construct(
+        "bitfield_after",
+        "c",
+        *(
+            "struct $rec { int *p; unsigned b : 3; unsigned c : 5; long l; };"
+            "int $use(struct $rec *r) { return r->c; }",
+        )
+        * 2,
+        (),
+    ),
+    _record(
+        "nested_aligned",
+        "c++",
+        "struct In { alignas(8) char c[16]; }; In a[2]; int *p; unsigned b : 3;",
+        "struct In { alignas(16) char c[16]; }; In a[2]; int *p; unsigned b : 3;",
+        _one("TYPE_ALIGNMENT_CHANGED"),
+        silent=_ALIGNMENT_ABSENT,
     ),
     _plain(
         "var_aligned",

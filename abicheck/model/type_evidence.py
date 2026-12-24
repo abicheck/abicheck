@@ -39,8 +39,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .debug_evidence import debug_info_evidence
+from .debug_vocabulary import DEFINITIONS, vocabulary_gaps
+from .vocabulary import Visibility
 
 if TYPE_CHECKING:
+    from .declarations import Function, Variable
     from .snapshot import AbiSnapshot
 
 __all__ = ["TypeEvidenceFacts", "side_has_type_evidence", "type_evidence_facts"]
@@ -63,7 +66,7 @@ def side_has_type_evidence(snap: AbiSnapshot) -> bool:
     if debug.any and (
         debug.layout_content or not snap.elf_only_mode or _has_signatures(snap)
     ):
-        return True
+        return not _describes_other_code(snap)
     is_binary_operand = (
         snap.elf is not None
         or getattr(snap, "pe", None) is not None
@@ -71,6 +74,24 @@ def side_has_type_evidence(snap: AbiSnapshot) -> bool:
         or bool(getattr(snap, "elf_only_mode", False))
     )
     return not is_binary_operand
+
+
+def _describes_other_code(snap: AbiSnapshot) -> bool:
+    """Whether the debug info describes none of what the binary exports, only
+    code linked into it, such as a C runtime built with ``-g``."""
+    if DEFINITIONS not in vocabulary_gaps(snap):
+        return False
+    store = snap.declarations
+    entries: list[Function | Variable] = [*store.functions, *store.variables]
+    exported = {
+        entry.mangled for entry in entries if entry.visibility is not Visibility.HIDDEN
+    }
+    layout = store.debug_layout
+    described: set[str] = set()
+    if layout is not None:
+        described.update(layout.function_signatures or ())
+        described.update(layout.variable_signatures or ())
+    return bool(exported) and not exported & described
 
 
 def _has_signatures(snap: AbiSnapshot) -> bool:

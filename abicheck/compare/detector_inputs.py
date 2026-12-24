@@ -494,6 +494,11 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "cxx_concept_constraints": "written constraints cover subjects missing a structural observation"
         },
     ),
+    "value_passing": DetectorInputs(
+        tolerates={
+            "declarations.types": _LOOKUP,
+        },
+    ),
     "type_identities": DetectorInputs(
         tolerates={
             "declarations.types": _LOOKUP,

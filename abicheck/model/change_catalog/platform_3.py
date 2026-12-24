@@ -83,11 +83,11 @@ PLATFORM_ENTRIES_3: list[ChangeKindMeta] = [
         "registers per the platform ABI). On SysV AMD64 this kind "
         "means the register-vs-hidden-pointer return mechanism did "
         "NOT flip (see struct_return_convention_changed for that "
-        "case). On any other target (AArch64, i386, mixed-arch, "
-        "...) this detector's model is SysV-AMD64-only, so this "
-        "kind covers every trait change there — including one that "
-        "did flip the actual return mechanism; it's simply unknown "
-        "there, not ruled out. A caller compiled against the old "
+        "case). On any other target a trait change is reported "
+        "without saying whether the return mechanism flipped. It is "
+        "also reported, on 64-bit and hard-float targets, when a by-value "
+        "aggregate keeps its size but moves between general and "
+        "vector registers because its members changed. A caller compiled against the old "
         "trait should be treated as at risk.",
         policy_overrides={"plugin_abi": _C},
         entity=_ENT.FUNCTION,

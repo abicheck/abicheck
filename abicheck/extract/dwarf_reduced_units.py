@@ -22,7 +22,12 @@ from typing import Any
 from elftools.elf.elffile import ELFFile
 
 from ..model import Variable
-from ..model.debug_vocabulary import ATOMIC, DEFINITIONS, NAMESPACE, RVALUE_REFERENCE
+from ..model.debug_vocabulary import (
+    ATOMIC,
+    DEFINITIONS,
+    NAMESPACE,
+    RVALUE_REFERENCE,
+)
 from .dwarf_companion_files import text
 from .dwarf_producer import unit_ranges
 from .elf_bulk_entries import symbols_of

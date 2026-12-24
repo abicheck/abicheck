@@ -288,3 +288,91 @@ def test_a_return_change_at_debug_level_one_is_unconfirmed(
     code, report = _compare(*libs)
     assert (code, report["verdict"]) == (1, "UNCONFIRMED")
     assert report["analysis_assurance"]["status"] == "partial"
+
+
+@pytest.mark.parametrize("compiler", ["gcc", "clang"])
+def test_a_bit_field_stays_put_across_dwarf_versions(
+    tmp_path: Path, compiler: str
+) -> None:
+    """DWARF 5 places a bit-field from the start of its record, DWARF 4 inside
+    its storage unit; a rebuild with the other version moves nothing."""
+    _need(compiler)
+    body = "struct R { int *p; unsigned b : 3; unsigned c : 5, : 4, d : 9; long l; };"
+    libs = []
+    for version in (4, 5):
+        home = _side(tmp_path, str(version), "int")
+        (home / "rec.c").write_text(f"{body}\nint use(struct R *r) {{ return r->c; }}")
+        flags = ("-shared", "-fPIC", f"-gdwarf-{version}")
+        _run(home, compiler, *flags, "rec.c", "-o", "librec.so")
+        libs.append(home / "librec.so")
+    for old, new in (libs, libs[::-1]):
+        code, report = _compare(old, new)
+        assert (code, _kinds(report)) == (0, set())
+
+
+@pytest.mark.parametrize(
+    "flags", ["-gdwarf-5", "-gdwarf-4", "-gdwarf-4 -gstrict-dwarf"]
+)
+def test_a_raised_member_alignment_at_the_same_size(tmp_path: Path, flags: str) -> None:
+    """Strict DWARF 4 has no word for an alignment; the other two do."""
+    _need("gcc")
+    libs = []
+    for name, spec in (("old", ""), ("new", "_Alignas(64) ")):
+        home = _side(tmp_path, name, "int")
+        (home / "rec.c").write_text(
+            f"struct R {{ {spec}char a[64]; }};\n"
+            "int use(struct R *r) { return r->a[0]; }"
+        )
+        _run(
+            home, "gcc", "-shared", "-fPIC", *flags.split(), "rec.c", "-o", "librec.so"
+        )
+        libs.append(home / "librec.so")
+    code, report = _compare(*libs)
+    found = "type_alignment_changed" in _kinds(report)
+    assert (code, found) == ((0, False) if "strict" in flags else (4, True))
+
+
+def test_an_alignment_one_side_leaves_open_is_stated(tmp_path: Path) -> None:
+    """The old build used strict DWARF 4, so its alignment is not known."""
+    _need("gcc")
+    libs = []
+    for name, spec, flags in (
+        ("old", "", ("-gdwarf-4", "-gstrict-dwarf")),
+        ("new", "_Alignas(64) ", ("-gdwarf-4",)),
+    ):
+        home = _side(tmp_path, name, "int")
+        (home / "rec.c").write_text(
+            f"struct R {{ {spec}char a[64]; }};\n"
+            "int use(struct R *r) { return r->a[0]; }"
+        )
+        _run(home, "gcc", "-shared", "-fPIC", *flags, "rec.c", "-o", "librec.so")
+        libs.append(home / "librec.so")
+    _, report = _compare(*libs)
+    assurance = report["analysis_assurance"]
+    assert assurance["status"] == "partial"
+    assert any("alignment of R" in note for note in assurance["notes"])
+
+
+@pytest.mark.parametrize("compiler", ["gcc", "x86_64-w64-mingw32-gcc"])
+def test_debug_info_of_linked_in_code_is_no_type_evidence(
+    tmp_path: Path, compiler: str
+) -> None:
+    """A runtime built with -g says nothing about the exports built without it."""
+    _need(compiler)
+    libs = []
+    for name, value in (("old", 1), ("new", 2)):
+        home = _side(tmp_path, name, "int")
+        export = "__declspec(dllexport) " if "mingw" in compiler else ""
+        (home / "api.c").write_text(f"{export}int api(void) {{ return {value}; }}\n")
+        (home / "crt.c").write_text(
+            "struct Z { int q; }; static struct Z z;\n"
+            '__attribute__((visibility("hidden"))) int crt(void) { return z.q; }\n'
+        )
+        flags = [] if "mingw" in compiler else ["-fPIC"]
+        _run(home, compiler, *flags, "-c", "api.c")
+        _run(home, compiler, *flags, "-g", "-c", "crt.c")
+        library = "librec.dll" if "mingw" in compiler else "librec.so"
+        _run(home, compiler, "-shared", "api.o", "crt.o", "-o", library)
+        libs.append(home / library)
+    code, report = _compare(*libs)
+    assert (code, _kinds(report)) == (1, set())
