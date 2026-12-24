@@ -245,6 +245,7 @@ def fold_l0_hard_removals(
     new: object,
     lang: str,
     extra_changes: list[Change] | None,
+    exports_promised: bool = False,
 ) -> list[Change] | None:
     """Preserve hard ELF-only removals a header-scoped compare could hide.
 
@@ -363,11 +364,13 @@ def fold_l0_hard_removals(
     # declarations account for (inline and unchanged on both sides, so every
     # consumer emits its own copy) was seen and decided by the detector. Adding
     # it back here made a rebuild at -O2 a BREAKING removal, and only while the
-    # binaries were still at the paths they were dumped from.
+    # binaries were still at the paths they were dumped from. When the contract
+    # is the export table, the lost export itself is the broken promise.
     l0_hard_removals = [
         change
         for change in collect_l0_export_delta_from_snapshots(old, new, lang)
-        if not special_member_export_coverage(
+        if exports_promised
+        or not special_member_export_coverage(
             change.symbol, cast("AbiSnapshot", old), cast("AbiSnapshot", new)
         ).covered
     ]
