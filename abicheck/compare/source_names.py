@@ -193,10 +193,10 @@ def _module_exports(old: _Side, new: _Side) -> Iterator[Change]:
     removal."""
     after = new.rows(keys.MODULE_EXPORT)
     for name, value in sorted(old.rows(keys.MODULE_EXPORT).items()):
-        module, exported = json.loads(value)
+        module, exported = keys.module_export_state(value)
         if not exported or name not in after:
             continue
-        current, still = json.loads(after[name])
+        current, still = keys.module_export_state(after[name])
         if still and current == module:
             continue
         yield _finding(

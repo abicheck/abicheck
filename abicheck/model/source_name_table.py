@@ -50,7 +50,8 @@ TEMPLATE_VARIABLE = "template-variable "
 #: the special member operations a client may use.
 SPECIAL_MEMBERS = "special-members "
 #: ``<qualified name>`` of a type, alias, variable, template or concept a named
-#: module's primary interface declares -> JSON ``[module, exported]``.
+#: module's primary interface declares -> ``+<module>`` when the interface
+#: exports it, ``-<module>`` when it does not.
 MODULE_EXPORT = "module-export "
 #: Present when the template families above were collected.
 TEMPLATES_MODELLED = "templates-modelled"
@@ -90,10 +91,20 @@ def family_rows(table: Mapping[str, str], family: str) -> dict[str, str]:
     }
 
 
+def module_export_value(module: str, exported: bool) -> str:
+    """The value of a :data:`MODULE_EXPORT` row."""
+    return ("+" if exported else "-") + module
+
+
+def module_export_state(value: str) -> tuple[str, bool]:
+    """``(module, exported)`` of a :data:`MODULE_EXPORT` row's value."""
+    return value[1:], value.startswith("+")
+
+
 def module_private_names(table: Mapping[str, str] | None) -> frozenset[str]:
     """The names a module's primary interface declares and does not export."""
     return frozenset(
         name
         for name, value in family_rows(table or {}, MODULE_EXPORT).items()
-        if not json.loads(value)[1]
+        if not module_export_state(value)[1]
     )

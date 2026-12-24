@@ -368,14 +368,14 @@ def test_a_lost_implicit_special_member() -> None:
 @pytest.mark.parametrize(
     ("after", "expected"),
     [
-        (["m", False], [("module_export_removed", "n::S")]),
-        (["other", True], [("module_export_removed", "n::S")]),
-        (["m", True], []),
+        ("-m", [("module_export_removed", "n::S")]),
+        ("+other", [("module_export_removed", "n::S")]),
+        ("+m", []),
         (None, []),
     ],
 )
 def test_a_module_export(after: Any, expected: list[tuple[str, str]]) -> None:
     row = keys.MODULE_EXPORT + "n::S"
     new = {"x": "", **({} if after is None else {row: after})}
-    assert found(snap({row: ["m", True]}), snap(new)) == expected
-    assert found(snap({row: ["m", False]}), snap(new)) == []
+    assert found(snap({row: "+m"}), snap(new)) == expected
+    assert found(snap({row: "-m"}), snap(new)) == []

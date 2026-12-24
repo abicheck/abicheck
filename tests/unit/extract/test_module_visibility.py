@@ -104,9 +104,9 @@ def test_an_interface_that_exports_nothing_is_still_read(tmp_path: Path) -> None
 
 def test_an_unexported_type_is_private_and_leaks_nowhere() -> None:
     table = {
-        f"{MODULE_EXPORT}n::H": '["m", false]',
-        f"{MODULE_EXPORT}E": '["m", false]',
-        f"{MODULE_EXPORT}P": '["m", true]',
+        f"{MODULE_EXPORT}n::H": "-m",
+        f"{MODULE_EXPORT}E": "-m",
+        f"{MODULE_EXPORT}P": "+m",
     }
     public = ScopeOrigin.PUBLIC_HEADER
     records = [

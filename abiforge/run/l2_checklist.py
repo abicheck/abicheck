@@ -38,7 +38,6 @@ from abiforge.run import (
 from abiforge.run.cells import CellContext, CellResult, run_cell
 from abiforge.run.harness import abicheck_judgement, build, label_toolchain
 
-
 #: The language standard an edit needs, where the default one has no such syntax.
 _STD = {
     "field_became_bit_int": "c23",

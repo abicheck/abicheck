@@ -640,8 +640,8 @@ def source_name_entries(root: dict[str, Any]) -> list[SourceNameEntry]:
     return [
         *_Collector(root).entries,
         *(
-            (keys.MODULE_EXPORT + name, json.dumps([module, exported]), "")
-            for name, (module, exported) in module_export_rows(root).items()
+            (keys.MODULE_EXPORT + name, keys.module_export_value(*state), "")
+            for name, state in module_export_rows(root).items()
         ),
     ]
 
