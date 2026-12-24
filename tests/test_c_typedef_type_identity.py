@@ -20,8 +20,8 @@ from hypothesis import given, settings, strategies as st
 from abicheck.checker import compare
 from abicheck.cli import main
 from abicheck.compare.typedef_type_identity import CTypeNames
-from abicheck.model import AbiSnapshot, Function, Param
-from abicheck.model.entities import RecordType
+from abicheck.model import AbiSnapshot, Function, Param, Variable
+from abicheck.model.entities import RecordType, TypeField
 
 TYPEDEFS = {
     "handle_t": "void *",
@@ -174,6 +174,13 @@ def test_resolution_agrees_with_the_compiler_for_every_pair(tmp_path: Path) -> N
         "int (*",
         "const row_t",
         "",
+        "*",
+        "rec_t rec_t *",
+        "int count_t *",
+        "int (*)(int count_t)",
+        "int (*)(int[4) *",
+        "int (*)(void * *(",
+        "void (*)(int) int",
     ],
 )
 def test_no_proof_outside_the_grammar(spelling: str) -> None:
@@ -517,3 +524,83 @@ def test_a_return_depth_change_needs_an_explaining_spelling(
         assert "func_return_changed" in kinds
     else:
         assert ("return_pointer_level_changed" in kinds) is kept
+
+
+@pytest.mark.parametrize("length", [2, 31, 32, 33, 40])
+def test_a_typedef_chain_is_followed_to_a_fixed_depth(length: int) -> None:
+    chain = {f"t{n}": f"t{n + 1}" for n in range(length)} | {f"t{length}": "void *"}
+    names = CTypeNames(_snapshot(typedefs=chain))
+    assert (names.types["t0", False] == names.types["void *", False]) is (length < 32)
+
+
+@pytest.mark.parametrize(
+    ("written", "adjusted", "equal"),
+    [
+        ("int[4]", "int *", True),
+        ("int[4]", "int[9]", True),
+        ("int[4]", "long *", False),
+        # The array alias could carry an alignment the caller has to honour.
+        ("row_t", "int *", False),
+        ("fn_t", "int (*)(int, void *)", True),
+        ("fn_t", "int (*)(int, int *)", False),
+        ("const count_t", "int", True),
+    ],
+)
+def test_a_parameter_has_its_adjusted_type(
+    written: str, adjusted: str, equal: bool
+) -> None:
+    """C17 6.7.6.3p7-8: an array or function parameter is a pointer."""
+    names = CTypeNames(_snapshot())
+    assert (names.types[written, True] == names.types[adjusted, True]) is equal
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [("void *", "handle_t"), ("handle_t", "alias_t"), ("struct rec *", "rec_p")],
+)
+@pytest.mark.parametrize("slot", ["parameter", "result", "variable", "field"])
+@pytest.mark.parametrize("global_scope", [True, False])
+def test_a_cxx_slot_is_proven_only_at_file_scope(
+    before: str, after: str, slot: str, global_scope: bool
+) -> None:
+    """Inside a C++ namespace the same words can name another type."""
+
+    def side(version: str, spelling: str) -> AbiSnapshot:
+        scope = "" if global_scope else "ns::"
+        function = Function(
+            f"{scope}api",
+            "_Z3apiPv" if global_scope else "_ZN2ns3apiEPv",
+            spelling if slot == "result" else "int",
+            params=[
+                Param("p", spelling if slot == "parameter" else f"{scope}holder *")
+            ],
+        )
+        variable = Variable(
+            f"{scope}item",
+            "item" if global_scope else "_ZN2ns4itemE",
+            spelling if slot == "variable" else "int",
+        )
+        holder = RecordType(
+            name=f"{scope}holder",
+            kind="struct",
+            size_bits=64,
+            fields=[TypeField("f", spelling if slot == "field" else "long", 0)],
+        )
+        return AbiSnapshot(
+            library="libdemo.so",
+            version=version,
+            typedefs=dict(TYPEDEFS),
+            types=[RecordType(name="rec", kind="struct"), holder],
+            functions=[function],
+            variables=[variable],
+            language_profile="cpp",
+            from_headers=True,
+        )
+
+    kinds = {c.kind.value for c in compare(side("1", before), side("2", after)).changes}
+    if global_scope:
+        # Some respellings are recognized earlier and give no finding at all.
+        assert kinds <= {"abi_equivalent_type_changed"}
+        assert kinds or slot in {"parameter", "field"}
+    else:
+        assert "abi_equivalent_type_changed" not in kinds
