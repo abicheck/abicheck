@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import platform
 import shutil
 import subprocess
 from pathlib import Path
@@ -25,8 +26,10 @@ from abicheck.compare.structor_variants import (
 from abicheck.model import Function, Variable, Visibility
 
 _ELF_HOST = pytest.mark.skipif(
-    shutil.which("nm") is None or shutil.which("readelf") is None,
-    reason="needs binutils",
+    platform.system() != "Linux"
+    or shutil.which("nm") is None
+    or shutil.which("readelf") is None,
+    reason="needs Linux with binutils",
 )
 _VARIANTS = ("_ZN1n1DC1Ei", "_ZN1n1DC2Ei")
 _OTHER = ("_ZN1n1EC1Ei", "_ZN1n1DC1El", "_ZN1n1DD1Ev", "_ZN1n1D3C1EEi")

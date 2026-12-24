@@ -8,6 +8,7 @@ proves a natural layout. The oracle is the attribute in the generated source.
 from __future__ import annotations
 
 import itertools
+import platform
 import shutil
 import subprocess
 from pathlib import Path
@@ -62,6 +63,7 @@ def test_unknown_or_ambiguous_layouts_and_other_kinds_pass_through() -> None:
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(platform.system() != "Linux", reason="builds ELF with DWARF")
 @pytest.mark.parametrize("compiler", ["gcc", "clang"])
 def test_no_debug_only_comparison_invents_a_packing_change(
     tmp_path: Path, compiler: str
