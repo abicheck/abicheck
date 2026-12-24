@@ -7,8 +7,9 @@ import argparse
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
+
+from abiforge.checkers import warm_cli
 
 _SOURCE = """module provider
   integer(kind={alias_kind}), parameter :: original = 7
@@ -273,7 +274,7 @@ def _check_caller(command: list[str], directory: Path, name: str, source: str) -
 
 def replay(out: Path, compiler: Path, *, gnu: bool = False) -> dict[str, object]:
     out, compiler = out.resolve(), compiler.resolve()
-    command = [sys.executable, "-m", "abicheck"]
+    command = warm_cli.command()
     env = dict(os.environ) if gnu else {**os.environ, "ABICHECK_IFX": str(compiler)}
     module_option = "-J" if gnu else "-module"
     syntax_option = "-fsyntax-only" if gnu else "-syntax-only"

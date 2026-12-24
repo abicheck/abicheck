@@ -6,9 +6,9 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import sys
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
 from abiforge.checkers.abicheck_readers import snapshot_function_symbols
 
 from .single_factors import run
@@ -28,7 +28,7 @@ _COMPLETE_VARIANT = "_ZN7DerivedD1Ev"
 def replay(out: Path, compiler: str) -> dict[str, object]:
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    command = [sys.executable, "-m", "abicheck"]
+    command = warm_cli.command()
     observations = {}
     snapshots = []
     for side, declaration, definition in (

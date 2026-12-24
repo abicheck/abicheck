@@ -609,31 +609,26 @@ def _strip_inline_code(text: str) -> str:
     when shown inside a longer-delimiter span (PR #619 review). An opening
     run with no matching same-length closer is left as literal text, per
     CommonMark."""
+    runs = [m.span() for m in _BACKTICK_RUN_RE.finditer(text)]
+    # The nearest later run of the same length, found once from the end: the
+    # scan is linear in the text, however many runs have no closer.
+    closer: list[int | None] = [None] * len(runs)
+    nearest: dict[int, int] = {}
+    for k in range(len(runs) - 1, -1, -1):
+        length = runs[k][1] - runs[k][0]
+        closer[k] = nearest.get(length)
+        nearest[length] = k
     out: list[str] = []
-    i, n = 0, len(text)
-    while i < n:
-        m = _BACKTICK_RUN_RE.match(text, i)
-        if m is None:
-            out.append(text[i])
-            i += 1
+    kept = k = 0
+    while k < len(runs):
+        end = closer[k]
+        if end is None:
+            k += 1
             continue
-        run_len = m.end() - i
-        j = m.end()
-        closer = None
-        while j < n:
-            m2 = _BACKTICK_RUN_RE.match(text, j)
-            if m2 is None:
-                j += 1
-                continue
-            if m2.end() - j == run_len:
-                closer = m2
-                break
-            j = m2.end()
-        if closer is None:
-            out.append(text[i : m.end()])
-            i = m.end()
-        else:
-            i = closer.end()
+        out.append(text[kept : runs[k][0]])
+        kept = runs[end][1]
+        k = end + 1
+    out.append(text[kept:])
     return "".join(out)
 
 

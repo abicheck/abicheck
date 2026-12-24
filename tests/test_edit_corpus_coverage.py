@@ -13,7 +13,6 @@ import itertools
 import json
 import sys
 from collections import Counter
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -574,8 +573,8 @@ def test_full_report_enumerates_the_feasible_space_once(
     struct = space.Point(
         "struct", "c", "c17", "baseline", "gcc", "gcc", "binary", shared_edit
     )
-    function = replace(struct, construct="function")
-    infeasible = replace(function, construct="concept")
+    function = struct._replace(construct="function")
+    infeasible = function._replace(construct="concept")
     enumerations = 0
 
     def points():

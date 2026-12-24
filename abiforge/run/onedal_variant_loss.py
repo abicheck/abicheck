@@ -5,8 +5,9 @@ import argparse
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
+
+from abiforge.checkers import warm_cli
 
 OWNER = "_ZN4daal10algorithms10covariance10interface15Input"
 VARIABLE = "_ZN4daal8services10interface16String19__DAAL_STR_MAX_SIZEE"
@@ -100,9 +101,7 @@ def run(prefix, out):
         report = d / "compare.json"
         cli = subprocess.run(
             [
-                sys.executable,
-                "-m",
-                "abicheck",
+                *warm_cli.command(),
                 "compare",
                 out / "image-control" / SONAME,
                 d / SONAME,
