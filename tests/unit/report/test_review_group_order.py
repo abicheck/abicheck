@@ -43,6 +43,6 @@ def _groups(root: str, order: tuple[int, ...]) -> list[ReviewGroup]:
 @pytest.mark.parametrize("root", _ROOTS)
 def test_neither_checkout_nor_input_order_shows(root: str) -> None:
     want = _groups("/reference", (0, 1, 2))
-    assert len(want) == 1 and "Record::" in want[0].consequence
+    assert len(want) == 1 and "Record::" in want[0].observed
     for order in itertools.permutations(range(3)):
         assert _groups(root, order) == want

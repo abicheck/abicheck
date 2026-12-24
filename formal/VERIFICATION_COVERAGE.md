@@ -9,7 +9,7 @@ December 2026. "Before" is `main` at `9e13632417`.
 
 | Item | Before | Now |
 |---|---:|---:|
-| Finding kinds in total | 479 | 479 |
+| Finding kinds in total | 479 | 487 |
 | Kinds with an independent rule | 1 | 54 |
 | Hidden contract observations | 20 | 100 |
 | Bounded records | 0 | 168 |
@@ -51,7 +51,7 @@ The closed formal fragments (E10, E12 to E16) are unchanged and listed in the
 
 ## Not covered
 
-- 425 kinds have no independent rule. Among them are `type_removed` and
+- 433 kinds have no independent rule. Among them are `type_removed` and
   `type_added`, so a lost record is confirmed only through its functions. The
   generator found a missed `type_removed` by accident, beside another finding.
 - Four rules have no compiled pair: `struct_field_offset_changed`,
