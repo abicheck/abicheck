@@ -1985,11 +1985,13 @@ LIFETIME_SEED = Seed(
     name="cxx_lifetime",
     lang="c++",
     header_template=(
-        "#pragma once",
+        "#ifndef EDIT_SEED_LIFETIME_H",
+        "#define EDIT_SEED_LIFETIME_H",
         _VIS_OPEN,
         "@@life.base_dtor@@",
         "@@life.complete_dtor@@",
         _VIS_CLOSE,
+        "#endif",
     ),
     source_template=(
         '#include "edit_seed.h"',
