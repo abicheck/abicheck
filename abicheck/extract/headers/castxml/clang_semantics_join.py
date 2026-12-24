@@ -121,7 +121,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v110"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v111"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -726,7 +726,7 @@ def join_clang_semantics(
     )
     inline_reach = (
         scoped_inline_reach(clang_root, public_headers, public_dirs)
-        if cxx and have_scope
+        if wants_inline_reach and have_scope
         else None
     )
     del clang_root
