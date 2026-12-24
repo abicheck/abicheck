@@ -1,0 +1,189 @@
+name: formal (TLA+ models)
+
+# Split from formal-lean.yml, whose paths match almost every pull request: these
+# jobs depend on the models, the code the models describe and the scripts that
+# compare the two.
+on:
+  pull_request:
+    paths:
+      - 'formal/tla/**'
+      - 'formal/experiments/language_scenarios*'
+      - 'formal/experiments/mixed_upgrade.py'
+      - 'formal/fixtures/language_scenarios*'
+      - 'abicheck/policy/**'
+      - 'abicheck/post_processing.py'
+      - 'abicheck/compare/finding_dedup.py'
+      - 'abicheck/compare/source_replay_twins.py'
+      - '.github/actions/install-system-deps/action.yml'
+      - '.github/actions/setup-castxml/action.yml'
+      - 'action/install-castxml.sh'
+      - 'pyproject.toml'
+      - '.github/workflows/formal-tla.yml'
+  schedule:
+    # Weekly, Saturday 03:23 UTC: every trace instead of the sparse choice.
+    - cron: "23 3 * * 6"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORMAL_FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+
+jobs:
+  tlc:
+    name: TLC model check + TLC/Python state-graph correspondence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # tla2tools.jar is never committed (.gitignore). It is downloaded from
+      # the immutable v1.7.4 release (not the rolling v1.8.0 pre-release,
+      # whose assets are replaced) and checked against this sha256 before use.
+      TLA_VERSION: 'v1.7.4'
+      TLA_SHA256: '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
+      # The banner that jar prints; a different TLC behind the same URL fails.
+      TLC_BANNER: 'TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)'
+      JAVA_VERSION: '21.0.5'
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@1bcf9fb12cf4aa7d266a90ae39939e61372fe520  # v5.4.0
+        with:
+          distribution: temurin
+          java-package: jre
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Check the Java version
+        run: |
+          set -euo pipefail
+          java -version 2>&1 | tee "${RUNNER_TEMP}/java-version.txt"
+          grep -q "\"${JAVA_VERSION}\"" "${RUNNER_TEMP}/java-version.txt"
+
+      - name: Download tla2tools.jar (pinned by sha256)
+        run: |
+          set -euo pipefail
+          dir="${RUNNER_TEMP}/tla"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/tla2tools.jar" \
+            "https://github.com/tlaplus/tlaplus/releases/download/${TLA_VERSION}/tla2tools.jar"
+          echo "${TLA_SHA256}  $dir/tla2tools.jar" | sha256sum -c -
+          echo "TLA2TOOLS_JAR=$dir/tla2tools.jar" >> "$GITHUB_ENV"
+
+      - name: Compare TLC outcomes with Lean cases and native upgrade traces
+        run: python3 -m formal.tla.check_language_scenarios --jar "$TLA2TOOLS_JAR"
+
+      - name: TLC on every spec, compared with the Python BFS
+        # Verdict run on each checked-in MC_*.cfg (MC_noadds and MC_scope must
+        # hold, MC_adds must violate NothingVanishes), then a full -dump dot run
+        # whose initial states, reachable states, transitions and terminal
+        # states must equal check_disposition.py / check_scope.py's for the
+        # same constants.
+        run: |
+          set -euo pipefail
+          python3 -I formal/tla/compare_tlc.py --jar "$TLA2TOOLS_JAR" --workdir "${RUNNER_TEMP}/tlc-work" \
+            | tee "${RUNNER_TEMP}/tlc.out"
+          grep -qxF "TLC: $TLC_BANNER" "${RUNNER_TEMP}/tlc.out"
+          test "$(grep -c ' AGREE$' "${RUNNER_TEMP}/tlc.out")" -eq "$(ls formal/tla/MC_*.cfg | wc -l)"
+
+      - name: TLC on the ChangeKind decision model (ChangeKindDecision.tla)
+        # Its cfgs are not MC_*.cfg: the graph comparison above does not map
+        # this model's states. The faithful cfg must hold with the state count
+        # the Python BFS reaches (tests/test_changekind_decision_model.py
+        # pins it); each seeded mutant must violate its named invariant.
+        run: |
+          set -euo pipefail
+          cd formal/tla
+          tlc() { java -XX:+UseParallelGC -cp "$TLA2TOOLS_JAR" tlc2.TLC -deadlock -workers 2 \
+            -metadir "${RUNNER_TEMP}/ckd-$1" -config "ChangeKindDecision_$1.cfg" MC_ChangeKindDecision.tla 2>&1 || true; }
+          out="$(tlc ok)"; echo "$out" | tail -3
+          grep -q 'No error has been found' <<<"$out"
+          grep -q ' 1056212 distinct states found, 0 states left on queue' <<<"$out"
+          for pair in weak:SeverityPreserved unrecorded:NoSilentLoss silent:NoSilentLoss \
+                      facts:PolicyDoesNotChangeFacts exit:ExitMatchesVerdict \
+                      escalate:EvidenceMonotone lower:TwinVerdictEqual; do
+            out="$(tlc "${pair%%:*}")"
+            grep -q "Invariant ${pair##*:} is violated" <<<"$out" \
+              || { echo "$out" | tail -5; echo "mutant ${pair%%:*} not caught" >&2; exit 1; }
+          done
+
+      - name: The comparison detects a wrong Python checker
+        # Each seeded-wrong check_scope.py variant must make the comparison
+        # fail; a comparison that can never fail proves nothing.
+        run: |
+          set -euo pipefail
+          for m in classify-unguarded warn-clean-zero failed-ops-dropped; do
+            if python3 -I formal/tla/compare_tlc.py --jar "$TLA2TOOLS_JAR" --python-mutant "$m" > "${RUNNER_TEMP}/mut-$m.out" 2>&1; then
+              cat "${RUNNER_TEMP}/mut-$m.out"
+              echo "mutant $m was not detected" >&2
+              exit 1
+            fi
+            grep -m1 '^ERROR' "${RUNNER_TEMP}/mut-$m.out"
+          done
+
+  trace-validation:
+    # E11: record every disposition-pipeline run of abiforge's default edit
+    # corpus (gcc, castxml) and check each run against DispositionPipeline.tla,
+    # in Python and with TLC. A pipeline change that makes a real run leave
+    # the spec (a finding vanishing, a bucket shrinking, a ledger record
+    # lost) turns this job red. Seeded-wrong traces must be rejected by both.
+    name: TLA+ trace validation of the real disposition pipeline (E11)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TLA_VERSION: 'v1.7.4'
+      TLA_SHA256: '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
+      JAVA_VERSION: '21.0.5'
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: gcc g++ binutils curl ca-certificates
+
+      - uses: ./.github/actions/setup-castxml
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+          cache: "pip"
+
+      - name: Install abicheck
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - uses: actions/setup-java@1bcf9fb12cf4aa7d266a90ae39939e61372fe520  # v5.4.0
+        with:
+          distribution: temurin
+          java-package: jre
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Download tla2tools.jar (pinned by sha256)
+        run: |
+          set -euo pipefail
+          dir="${RUNNER_TEMP}/tla"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/tla2tools.jar" \
+            "https://github.com/tlaplus/tlaplus/releases/download/${TLA_VERSION}/tla2tools.jar"
+          echo "${TLA_SHA256}  $dir/tla2tools.jar" | sha256sum -c -
+          echo "TLA2TOOLS_JAR=$dir/tla2tools.jar" >> "$GITHUB_ENV"
+
+      - name: Record the corpus's disposition traces
+        # Pull requests trace every operator on one seed, seeds in rotation.
+        run: python formal/tla/trace_corpus.py --out "${RUNNER_TEMP}/traces.json" ${SPARSE:+--sparse}
+        env:
+          SPARSE: ${{ env.FORMAL_FULL != 'true' && '1' || '' }}
+
+      - name: Every trace refines the spec (Python and TLC)
+        run: python formal/tla/check_trace.py "${RUNNER_TEMP}/traces.json" --tlc "$TLA2TOOLS_JAR"
+
+      - name: Seeded-wrong traces are rejected by both checkers
+        run: python formal/tla/check_trace.py "${RUNNER_TEMP}/traces.json" --mutants --tlc "$TLA2TOOLS_JAR"

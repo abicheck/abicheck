@@ -283,5 +283,6 @@ def test_per_case_exit_code_matches_oracle_verdict(tmp_path: Path) -> None:
 @pytest.mark.integration
 @pytest.mark.slow
 @_LP64
+@pytest.mark.sparse_matrix(full_only=True)
 def test_full_space_compilers_and_abicheck_match_oracle(tmp_path: Path) -> None:
     _assert_all_agree(FRAG.check_batch(tmp_path, ROWS, CLASSES, _tools()), len(ROWS))

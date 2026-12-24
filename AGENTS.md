@@ -31,9 +31,9 @@ for native header scanning (no compiled Python extension). Product direction:
 development procedure.
 
 **Python versions:** 3.11+ is supported. Develop against 3.14, the canonical
-CI interpreter for the full unit suite and 80% coverage floor. Python 3.15 and
-free-threaded 3.15 run the full unit selection without coverage. The wheel
-smoke matrix covers 3.11, 3.12, 3.14 and 3.15
+CI interpreter for the full unit suite and 80% coverage floor. Pull requests
+also run half of it on free-threaded 3.15 and smoke the wheel on 3.11 and 3.15; the
+weekly run adds the full 3.15 and 3.15t lanes and the 3.12 and 3.14 wheels
 (`.github/workflows/python-compat.yml`). Use `enum.StrEnum` for string enums
 because Python 3.15's JSON encoder serializes a `(str, Enum)` mixin as
 `"Cls.NAME"`.
@@ -206,7 +206,10 @@ check parses the same rows.
 | `golden` | golden files | Changing output format (CI runs them in `pr`) |
 | `repo_scan` | Python only | Whole-tree AST/text gates; CI runs them once in `ai-readiness` |
 
-Mark a test needing an external tool with its marker.
+Mark a test needing an external tool with its marker. Pull requests run a
+sparse matrix of the `integration` and `slow` tests: each parameter value at
+least once. Reproduce one with `ABICHECK_TEST_MATRIX=sparse`; label a PR
+`ci:full` for every combination (`tests/CLAUDE.md`, "Sparse matrix").
 
 ## Where to read next
 

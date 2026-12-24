@@ -21,6 +21,17 @@ from __future__ import annotations
 import argparse
 
 
+def parse_slice(spec: str) -> slice:
+    """``K/N`` (1-based) as the slice keeping every N-th case from the K-th."""
+    try:
+        index, total = (int(part) for part in spec.split("/"))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected K/N, got {spec!r}") from None
+    if not 1 <= index <= total:
+        raise argparse.ArgumentTypeError(f"need 1 <= K <= N, got {spec!r}")
+    return slice(index - 1, None, total)
+
+
 def build_parser(
     description: str | None, variants: tuple[str, ...], default_variant: str
 ) -> argparse.ArgumentParser:
@@ -32,6 +43,14 @@ def build_parser(
         "filters", nargs="*", help="Name substrings to filter cases (default: all)"
     )
     ap.add_argument("--fail-fast", action="store_true", help="Stop after first FAIL")
+    ap.add_argument(
+        "--slice",
+        type=parse_slice,
+        default=slice(None),
+        metavar="K/N",
+        help="Every N-th case of the sorted catalog, from the K-th: runs with "
+        "K=1..N split the catalog between them",
+    )
     ap.add_argument(
         "-j",
         "--jobs",

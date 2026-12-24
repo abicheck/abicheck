@@ -34,35 +34,10 @@ name: Clang latest
 # tests themselves; a PR touching none of those cannot make the newest clang
 # disagree with clang 18 where it did not before, and integration.yml still
 # runs clang 18 on every PR. A cold cache costs a 1.2 GB download, which is
-# not worth paying on docs or policy-only PRs. Main pushes take the same
-# filter; the weekly schedule catches drift from the runner image (its GCC
+# not worth paying on docs or policy-only PRs. Main pushes do not run it (the
+# PR tested the merge commit); the weekly schedule catches drift from the runner image (its GCC
 # headers, which this clang parses) that no commit would trigger.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'abicheck/extract/**'
-      - 'abicheck/dumper*.py'
-      - 'abicheck/buildsource/source_extractors/clang*.py'
-      - 'tests/*clang*'
-      - 'tests/test_castxml_header_observation_cache.py'
-      - 'tests/test_family_f8_target_parity.py'
-      - 'tests/test_family_f8_catalog_backend_parity.py'
-      - 'tests/test_header_backend_parity_probes_integration.py'
-      - 'tests/test_structured_bindings.py'
-      - 'tests/conftest.py'
-      - 'tests/validate_examples.py'
-      - 'tests/_validate_examples_cli.py'
-      - 'catalog/**'
-      - '.github/workflows/clang-latest.yml'
-      # The lane's own infrastructure (tests/test_workflow_path_filter_closure.py);
-      # every CLANG_SENSITIVE_TESTS module is matched (tests/test_clang_latest_path_filter.py).
-      - 'pyproject.toml'
-      - 'scripts/verify.py'
-      - 'scripts/verify_clang_lane.py'
-      - 'scripts/verify_preconditions.py'
-      - '.github/actions/**'
-      - 'action/**'
   pull_request:
     paths:
       - 'abicheck/extract/**'
@@ -92,7 +67,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -109,10 +84,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # The system clang is integration.yml's clang on every pull request.
+        # Its leg here says whether a red `latest` is the version's doing.
+        leg: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '["system", "latest"]' || '["latest"]') }}
         include:
-          - leg: system
-            llvm_version: ''
-            llvm_sha256: ''
           - leg: latest
             llvm_version: '23.1.5'
             # LLVM-23.1.5-Linux-X64.tar.zst, from the release attestation.
