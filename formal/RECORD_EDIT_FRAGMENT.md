@@ -86,10 +86,9 @@ product contract for a record passed by pointer, header lane:
 
 all `breaking` in the catalog. Typed values: offsets, sizes and alignments
 in bits; type names by identity (`short int` and `short` are one type, see
-Findings). The **DWARF lane** expects the same minus `type_alignment_changed`:
-that kind is declared observable at {binary, header} only
-(`model/change_catalog/types_3.py`, `_OBS_ALIGN_H`), because DWARF records a
-record's alignment only when it is explicit.
+Findings). The **DWARF lane** expects the
+same: the members of a record give the alignment DWARF does not write. Only a
+packed record, which the fragment has none of, would need the header.
 
 `test_oracle_layout_matches_reference_layout_rule` and
 `test_class_findings_follow_from_the_contract` re-derive every row with code
@@ -234,10 +233,10 @@ adapter, not in the scoring.
   whole identifier (`compare/type_name_boundary.py`,
   `tests/test_affected_symbols_identifier_boundary.py`, against a lookaround
   oracle); the receipt run reads exact on all 9252.
-* **The DWARF lane cannot see alignment, as declared.** `type_alignment_changed`
-  is absent from the `dwarf` lane in all 1746 cases where it applies; the
-  kind's `observable_at` says so. Verdicts are unaffected here (every case
-  also reports another breaking finding).
+* **The DWARF lane sees alignment since extractor generation 150.** The receipt
+  run predates it: `type_alignment_changed` is absent from its `dwarf` lane in
+  all 1746 cases where it applies. abicheck now derives a record's alignment
+  from its members, and the runner expects the finding in every lane.
 * **Same-representation retypes are named but unwitnessed by reads.**
   `int → unsigned int` keeps every byte; only the write probe's
   reinterpretation (−2 read back as 4294967294) shows it.
@@ -250,7 +249,7 @@ and leaves the rest:
 | Kind | Classification | Evidence |
 |---|---|---|
 | `struct_field_removed`, `struct_field_offset_changed`, `struct_field_type_changed`, `struct_size_changed` | **evidence-lane equivalent**: the DWARF-tier twin of the `type_*` kind (declared `subsumed_by`); emitted, then deduplicated whenever the header or DWARF type lane reports the same transition, so it reaches `changes[]` only when the two tiers disagree | detected and deduplicated in all 24217 DWARF findings above |
-| `struct_alignment_changed` | **not observable from DWARF without explicit alignment**, as declared | never emitted in R |
+| `struct_alignment_changed` | **evidence-lane equivalent** since the same change, as the kinds above | never emitted in the receipt run |
 | `type_field_added`, and the other three ledger entries | outside R | — |
 
 The ledger itself is not changed here: it counts the abiforge corpus, and a

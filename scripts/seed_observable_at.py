@@ -138,7 +138,7 @@ FORMS: dict[str, tuple[tuple[tuple[str, ...], ...], str, tuple[str, ...], str]] 
     ),
     "BH_ALIGN": (
         (("B", "H"),),
-        "record alignment is a header layout fact; DWARF records it only when explicit",
+        "record alignment is a header layout fact; DWARF names no packed record",
         (),
         "_OBS_BH_ALIGN",
     ),

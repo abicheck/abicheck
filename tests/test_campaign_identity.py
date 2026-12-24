@@ -111,7 +111,7 @@ def test_offset_replay_binds_profile_and_individual_reports(
         for lane in ("both", "hdr", "dwarf"):
             save(
                 raw / f"compare_gcc_{lane}.json",
-                dict(changes=changes[:2] if lane == "dwarf" else changes),
+                dict(changes=changes),
             )
     manifest = dict(
         schema=1,
