@@ -16,15 +16,15 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 ## Headline
 
 - Total kinds: **487**
-- Kinds with at least one real source: **293**
+- Kinds with at least one real source: **294**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 161, field_shapes 11, integration 200
+- Kinds per source: catalog 161, field_shapes 11, integration 201
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 154 | 58 |
 | L1 | 70 | 7 |
-| L2 | 102 | 35 |
+| L2 | 102 | 34 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
@@ -348,7 +348,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `method_access_changed` | API_BREAK | 1 | 0 | 3 |
 | `method_access_widened` | COMPATIBLE | 0 | 0 | 2 |
 | `module_declaration_visibility_changed` | RISK | 0 | 0 | 1 |
-| `module_export_removed` | API_BREAK | 0 | 0 | 0 |
+| `module_export_removed` | API_BREAK | 0 | 0 | 1 |
 | `module_reexport_added` | RISK | 0 | 0 | 2 |
 | `module_reexport_removed` | RISK | 0 | 0 | 3 |
 | `namespace_alias_changed` | API_BREAK | 0 | 0 | 1 |

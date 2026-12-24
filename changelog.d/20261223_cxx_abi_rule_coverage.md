@@ -8,6 +8,8 @@
 ### Fixed
 
 - **Every header backend completes the class-template specializations a header names** without instantiating them, so their layout is compared with CastXML, Clang, the hybrid backend and native GCC.
+- **`using detail::Box;` publishes the specializations of `Box` too.** A layout change in `detail::Box<int>` was treated as outside the public contract, and is now reported.
+- **Constructors of different specializations are different overload sets.** `overload_set_rerouted` no longer compares those of `Box<int>` with those of `Box<long>`.
 - **A function template whose return type alone changed** is reported as `func_return_changed`, not as a parameter change.
 - **One by-value transport change is one finding.** `value_abi_trait_changed` is no longer added to the `calling_convention_changed` that names the same function.
 - **A destructor's deduced `noexcept`** is no longer read as `noexcept(false)`. Only a destructor that starts to throw is reported.

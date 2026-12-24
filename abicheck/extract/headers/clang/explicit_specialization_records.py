@@ -754,7 +754,6 @@ def collect_specialization_record(
     out: list[tuple[_Decl, str]],
     node: dict[str, Any],
     spelling: str,
-    in_template: bool,
     decl_args: tuple[Any, ...],
 ) -> None:
     """Append a supported specialization with the resolved semantic scope."""

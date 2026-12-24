@@ -111,6 +111,8 @@ def test_a_dropped_export_breaks_the_importer(
     verdict, found = _compare(tmp_path)
 
     assert verdict == "API_BREAK"
+    # A function has its own finding; every other name shares this one.
+    assert ("module_export_removed" in found) is (name != "function")
     assert len(found[kind]) == 1
 
 

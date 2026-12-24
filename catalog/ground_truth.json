@@ -401,16 +401,6 @@
    ]
   },
   "case109_flow_graph_policy_renames": {
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "tag_type_renamed"
-     ],
-     "only_in": "castxml",
-     "reason": "clang records only explicitly instantiated specializations, so the tag rename is castxml-only",
-     "known_gap": "The clang header backend records only explicitly instantiated"
-    }
-   ],
    "abi_break": false,
    "api_break": true,
    "bad_practice": false,

@@ -45,6 +45,7 @@ from ..model.elf_facts import SymbolBinding
 from ..model.execution_cache import memoized, per_object
 from ..model.graph_identity import _normalize_graph_identity
 from ..model.surface_facts import in_public_surface, is_abi_visible
+from ..model.synthetic_key import synthetic_ctor_owner
 from .surface_reconcile import (
     RECONCILED_ABI_VISIBLE,
     RECONCILED_CPO,
@@ -485,6 +486,9 @@ def qualified_declaration_name(name: str, mangled: str) -> str:
         (:func:`_reconcile`), so the lookup here is a `demangle_batch` cache
         hit; the result is a pure function of the two spellings.
     """
+    if "::" not in name and (owner := synthetic_ctor_owner(mangled)) is not None:
+        # The key names the class the bare constructor name leaves out.
+        return f"{owner}::{name}"
     if _needs_demangle(name, mangled):
         from ..demangle import demangle_one_batched
 

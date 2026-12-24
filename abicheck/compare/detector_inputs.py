@@ -504,6 +504,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "castxml_source_contracts": "only suppresses a variable-template row the native contracts already report",
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,
+            "std_reexports": "only leaves the names std_reexport_removed reports to it",
         },
     ),
     "module_reexports": DetectorInputs(
