@@ -113,8 +113,6 @@ def _adopt(
             found = extract_dwarf_declarations(path, seen, session=session)
     finally:
         session.close()
-    if not found.functions and not found.variables:
-        return
     store = snap.declarations
     decls: list[Function | Variable] = [*found.functions, *found.variables]
     named = {decl.mangled for decl in decls}

@@ -367,16 +367,16 @@
       "abicheck/sycl_metadata.py": "f24d8b76e7299432f14357f2a596122ee02ff81369f41536453de3e35fc737a8",
       "abicheck/symvers_metadata.py": "372737765cd132e6e87ed891dd465d2958e04debbef774e45212ceb3036871cb",
       "abicheck/type_metadata.py": "9997189de8dac522fd1db8be5ae491d811139503f83abaaded89038eb4aa9cdf",
-      "abicheck/workflows/dump/elf_fallback.py": "c55c54f4bd9dace2373c42d2b9e9655e83cf572ae24713a1fe192cf6dd2f2779",
+      "abicheck/workflows/dump/elf_fallback.py": "76fab9f7ff2a7fbe72b88515e6ff1a26f2739cd91c231628da34294f2e1f92d4",
       "abicheck/workflows/dump/formats.py": "12652ded83e867e5d59aa3ec55384f7b58018d8f002e773f55376e7f7d7170ad",
       "abicheck/workflows/dump/macho.py": "70d4cc2d33241dc4db59ab5e69e9812d9905e3e5b034cca28f81a9aa4737fd20",
       "abicheck/workflows/dump/native.py": "e6fe852d7f719e0169fa9d87208ebb8cdd6b7be6725d73ef0089257f59b610a1",
       "abicheck/workflows/dump/pe.py": "b599c6b3e9142fdeedc5c3dabb164ea1bf11715d80d98a2c7f0439aade2c512d"
     },
-    "fingerprint": "97282d5db9400b6d36bda71ce332e9a05b25c381b81af492e8d359185876e2b3",
+    "fingerprint": "cf8d8497b6924c72cd42c9354d2f2c5f61f6f4b62fc93caec538407fd1e54a23",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members."
+    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members. Disclose exports that debug info of linked-in code leaves undescribed."
   },
   "resolver": {
     "files": {

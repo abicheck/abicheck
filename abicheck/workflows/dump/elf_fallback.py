@@ -43,7 +43,7 @@ from ...extract.export_symbol_identity import (
 from ...extract.headers.toolchain import _safe_mtime, _safe_size
 from ...extract.parse_failures import debug_info_read_required
 from ...extract.semantic_normalizer import normalize_header_ast
-from ...model import AbiSnapshot, RecordType
+from ...model import AbiSnapshot, Function, RecordType, Variable
 from ...model.semantic_ir import SemanticIR
 from .. import memory_trace
 from ..snapshot_factory import new_snapshot
@@ -186,24 +186,22 @@ def _try_dwarf_snapshot(
     # the binary exports only constructors / extern "C" wrappers that
     # the DWARF subprogram filter rejected). Keep the *types* it
     # extracted — they include bases / vtable info that pure-DWARF
-    # metadata (DwarfMetadata.structs) does not retain.
+    # metadata (DwarfMetadata.structs) does not retain. The exports are what
+    # the debug info leaves undescribed: say so.
+    _undescribed_exports(snap, elf_meta, so_path, session)
     return None, list(snap.declarations.types)
 
 
-def _add_undescribed_exports(
+def _undescribed_exports(
     snap: AbiSnapshot,
     elf_meta: ElfMetadata | None,
     so_path: Path,
-    session: DwarfSession | None = None,
-) -> None:
-    """Give the DWARF lane the export-table records the symbol-only lane has
-    for exports no DWARF declaration names (``extract.dwarf_export_gaps``).
-
-    Runs before anything indexes *snap*, so the lazily built function and
-    variable maps see the added records.
-    """
+    session: DwarfSession | None,
+) -> tuple[list[Function], list[Variable]]:
+    """The export-table records of the exports no DWARF declaration names
+    (``extract.dwarf_export_gaps``); the dump states their undescribed code."""
     if elf_meta is None or not elf_meta.symbols:
-        return  # no symbol table read: nothing proves an export exists
+        return [], []  # no symbol table read: nothing proves an export exists
     _, funcs, objects, tls = _elf_classify_symbols(
         elf_meta, set(), library_name=so_path.name
     )
@@ -213,8 +211,23 @@ def _add_undescribed_exports(
     )
     if new_f and session is not None:
         record_undescribed_code(session.dwarf, so_path, {fn.mangled for fn in new_f})
-    decls.functions.extend(new_f)
-    decls.variables.extend(new_v)
+    return new_f, new_v
+
+
+def _add_undescribed_exports(
+    snap: AbiSnapshot,
+    elf_meta: ElfMetadata | None,
+    so_path: Path,
+    session: DwarfSession | None = None,
+) -> None:
+    """Give the DWARF lane the export-table records the symbol-only lane has.
+
+    Runs before anything indexes *snap*, so the lazily built function and
+    variable maps see the added records.
+    """
+    functions, variables = _undescribed_exports(snap, elf_meta, so_path, session)
+    snap.declarations.functions.extend(functions)
+    snap.declarations.variables.extend(variables)
 
 
 def _build_symbol_only_snapshot(

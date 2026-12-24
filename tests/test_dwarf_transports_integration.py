@@ -354,8 +354,17 @@ def test_an_alignment_one_side_leaves_open_is_stated(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("compiler", ["gcc", "x86_64-w64-mingw32-gcc"])
+@pytest.mark.parametrize(
+    "runtime",
+    [
+        '__attribute__((visibility("hidden"))) int crt(void) { return z.q; }',
+        # No declaration another file could name.
+        "static __attribute__((constructor)) void crt(void) { z.q = 1; }",
+    ],
+    ids=["hidden", "static"],
+)
 def test_debug_info_of_linked_in_code_is_no_type_evidence(
-    tmp_path: Path, compiler: str
+    tmp_path: Path, compiler: str, runtime: str
 ) -> None:
     """A runtime built with -g says nothing about the exports built without it."""
     _need(compiler)
@@ -365,8 +374,7 @@ def test_debug_info_of_linked_in_code_is_no_type_evidence(
         export = "__declspec(dllexport) " if "mingw" in compiler else ""
         (home / "api.c").write_text(f"{export}int api(void) {{ return {value}; }}\n")
         (home / "crt.c").write_text(
-            "struct Z { int q; }; static struct Z z;\n"
-            '__attribute__((visibility("hidden"))) int crt(void) { return z.q; }\n'
+            f"struct Z {{ int q; }}; static struct Z z;\n{runtime}\n"
         )
         flags = [] if "mingw" in compiler else ["-fPIC"]
         _run(home, compiler, *flags, "-c", "api.c")
