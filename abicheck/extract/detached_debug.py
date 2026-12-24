@@ -110,18 +110,13 @@ class DetachedDebugFileResolver:
     whatever the binary happens to carry or whatever a distro tree happens
     to hold -- that is what naming it means.
 
-    **DWARF only, deliberately.** A named ``.pdb`` or ``.dwp`` is refused at
-    the front end (``workflows.evidence_transport.unsupported_detached_debug``)
-    rather than resolved here, because no extraction path consumes one: the
-    ELF dump reads ``DebugArtifact.dwarf_path`` and nothing else, and the PE
-    dump never consults ``debug_roots`` at all. Returning one would have
-    been worse than ignoring it -- this resolver runs first, so a named PDB
-    would have ended the chain before ``EmbeddedDwarfResolver`` ran, and a
-    binary carrying perfectly good DWARF would have been compared with no
-    debug evidence and reported clean (Codex review, PR #1253). The
-    directory form (``--debug-info old=<dir>``) still reaches ``PDBResolver``
-    exactly as it always did; wiring the named-file form into the PE and
-    split-DWARF extraction paths is a real capability, and a separate one.
+    **A complete DWARF file only.** A named ``.dwp`` or ``.dwo`` holds the split
+    units of the DWARF found elsewhere, so it does not end the chain here:
+    ``dwarf_companion_files.searching`` hands it to the reader that joins them.
+    A named ``.pdb`` is refused at the front end
+    (``workflows.evidence_transport.unsupported_detached_debug``), because the
+    PE dump never consults ``debug_roots``; ending the chain with one would
+    compare a binary that carries good DWARF with no debug evidence.
 
     **Identity is checked, not assumed.** A sidecar whose GNU build-id
     contradicts the binary's is not this binary's debug info, so it is

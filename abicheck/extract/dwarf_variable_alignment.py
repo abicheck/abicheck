@@ -36,9 +36,12 @@ The default is recorded only where DWARF states it unambiguously:
   declared default is not a single number;
 * an array, whose alignment is its element's.
 
-A record without ``DW_AT_alignment`` has a natural alignment DWARF does not
-state, and a DWARF 4 unit never states an alignment at all: both stay
-``None`` (unknown), as before.
+A record without ``DW_AT_alignment`` has the alignment of its most aligned
+member (:class:`RecordAlignments`), unless a member's offset or the
+record's size shows it is packed. A packed record whose layout looks natural is
+not told apart: producers write no word for ``packed``, only GCC names the
+``-fpack-struct`` option, which leaves its records undecided. A variable of such a
+record type, and any variable of a DWARF 4 unit, stays ``None`` (unknown).
 
 The default is *declared* (``Fact`` PRESENT) only on a standalone definition,
 one DIE that both compilers annotate. GCC splits ``extern int v;`` (the
@@ -55,16 +58,24 @@ the address-placement veto never trusts the value
 
 from __future__ import annotations
 
-from typing import Any
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
 
-from ..dwarf_utils import attr_int, resolve_type_die
+from ..dwarf_utils import attr_int, decode_member_location, resolve_type_die
 from ..model.fact import Fact
 from .dwarf_abi_fact import dwarf_fundamental, dwarf_type_abi_fact
 
+if TYPE_CHECKING:
+    from ..model import RecordType
+
 __all__ = [
+    "RecordAlignments",
     "dwarf_variable_alignment_bits",
     "dwarf_variable_alignment_fact",
     "dwarf_variable_layout_facts",
+    "record_alignment",
 ]
 
 _THROUGH = frozenset(
@@ -76,6 +87,21 @@ _THROUGH = frozenset(
     }
 )
 _MAX_DEPTH = 16
+_GNU = re.compile(r"GNU \S+ (\d+)\b")
+_ASSEMBLY = "GNU AS "
+#: DW_LANG codes new in DWARF 5: C++03, C++11, C11 and C++14.
+_LANGUAGES_5 = {0x19, 0x1A, 0x1D, 0x21}
+_RECORDS = frozenset(
+    {"DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type"}
+)
+_ADDRESSES = frozenset(
+    {
+        "DW_TAG_pointer_type",
+        "DW_TAG_reference_type",
+        "DW_TAG_rvalue_reference_type",
+        "DW_TAG_ptr_to_member_type",
+    }
+)
 
 _LOWER_BOUND = (
     "the type's default alignment, read from a declaration or a definition "
@@ -111,6 +137,217 @@ def _type_default_bytes(die: Any, cu: Any, address_size: int, depth: int) -> int
     if not fundamental.lanes and fundamental.align > address_size:
         return None
     return fundamental.align
+
+
+def _states_alignments(cu: Any) -> bool:
+    """Whether *cu*'s producer writes each alignment that is not the default.
+
+    A DWARF 5 unit does. Before that the attribute is an extension, which
+    ``-gstrict-dwarf`` turns off. GCC names that option in the producer; Clang
+    since 18 shows its absence by a DWARF 5 language code. A type unit or a dwz
+    partial unit names no producer and is judged by the units that do.
+    """
+    if _unit_header(cu, "version") >= 5:
+        return True
+    stated = _extends_alignment(cu)
+    if stated is not None:
+        return stated
+    try:
+        dwarf = cu.dwarfinfo
+        known: bool | None = getattr(dwarf, "_abicheck_extends_alignment", None)
+        if known is None:
+            answers = {_extends_alignment(unit) for unit in dwarf.iter_CUs()}
+            known = dwarf._abicheck_extends_alignment = answers - {None} == {True}
+    except Exception:  # noqa: BLE001 - the walk meets and reports the defect
+        return False
+    return known
+
+
+def _packs_records(cu: Any) -> bool:
+    """Whether GCC says it packed every record of *cu* (``-fpack-struct``): no
+    member then shows the alignment of its record."""
+    try:
+        producer = cu.get_top_DIE().attributes.get("DW_AT_producer")
+    except Exception:  # noqa: BLE001 - the walk meets and reports the defect
+        return False
+    raw = b"" if producer is None else producer.value
+    return (b"-fpack-struct" if isinstance(raw, bytes) else "-fpack-struct") in raw
+
+
+def record_alignment(die: Any) -> int:
+    """The alignment in bytes of the record *die* defines, ``0`` for unknown."""
+    own = attr_int(die, "DW_AT_alignment")
+    unit = getattr(die, "cu", None)
+    if own > 0 or unit is None:
+        return max(own, 0)
+    known = getattr(unit, "_abicheck_alignments", None)
+    if known is None:
+        known = unit._abicheck_alignments = RecordAlignments()
+    return known.of(die)
+
+
+def _extends_alignment(cu: Any) -> bool | None:
+    """:func:`_states_alignments` for a unit before DWARF 5 that names its
+    producer, ``None`` for one that does not."""
+    attributes = cu.get_top_DIE().attributes
+    producer = attributes.get("DW_AT_producer")
+    if producer is None:
+        return None
+    raw = producer.value
+    name = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
+    if name.startswith(_ASSEMBLY):
+        return None  # declares nothing
+    gnu = _GNU.match(name)
+    if gnu is not None:
+        return (
+            int(gnu[1]) >= 8 and " -g" in name and "-gstrict-dwarf" not in name.split()
+        )
+    language = attributes.get("DW_AT_language")
+    return "clang" in name and language is not None and language.value in _LANGUAGES_5
+
+
+@dataclass
+class _Shape:
+    """What one record's members say about its alignment, in bytes."""
+
+    size: int
+    #: The widest member that is no record; ``0`` when a member is undecided.
+    widest: int = 1
+    #: Record members and bases: where each starts and what defines its type.
+    records: list[tuple[int | None, Any]] = field(default_factory=list)
+    #: A member spells an alignment, so its producer writes them.
+    spelled: bool = False
+
+
+class RecordAlignments:
+    """One dump's record alignments.
+
+    :meth:`add` reads a record from the child list the walk already holds, and
+    :meth:`finish` answers once the records inside others are known.
+    """
+
+    def __init__(self) -> None:
+        self._shapes: dict[tuple[int, int], _Shape] = {}
+        self._natural: dict[tuple[int, int], int] = {}
+        self._units: dict[int, tuple[Any, bool]] = {}
+        self._packs: dict[int, tuple[Any, bool]] = {}
+        self._open: list[tuple[RecordType, Any]] = []
+
+    def add(self, record: RecordType, die: Any, children: Iterable[Any]) -> None:
+        """Note *record*, which *die* defines."""
+        own = attr_int(die, "DW_AT_alignment")
+        if own > 0:
+            record.alignment_bits = own * 8
+            return
+        self._open.append((record, die))
+        self._shapes[self._key(die)] = _shape(die, children)
+
+    def finish(self) -> None:
+        """Set the alignment of each noted record that its members decide."""
+        for record, die in self._open:
+            record.alignment_bits = self.of(die) * 8 or None
+        self._open.clear()
+
+    def of(self, die: Any) -> int:
+        """The alignment in bytes the members of *die* decide, ``0`` for none."""
+        key = self._key(die)
+        shape = self._shapes.get(key)
+        if shape is None:
+            shape = self._shapes[key] = _shape(die, die.iter_children())
+        stated = self._stated(die.cu)
+        return self._default(die) if shape.spelled or stated else 0
+
+    def _key(self, die: Any) -> tuple[int, int]:
+        return id(getattr(die, "cu", None)), die.offset
+
+    def _stated(self, cu: Any) -> bool:
+        if id(cu) not in self._units:
+            self._units[id(cu)] = (cu, _states_alignments(cu))
+        return self._units[id(cu)][1]
+
+    def _packed(self, cu: Any) -> bool:
+        if id(cu) not in self._packs:
+            self._packs[id(cu)] = (cu, _packs_records(cu))
+        return self._packs[id(cu)][1]
+
+    def _default(self, die: Any) -> int:
+        key = self._key(die)
+        if key in self._natural:
+            return self._natural[key]
+        self._natural[key] = 0  # a record inside itself is malformed: undecided
+        shape = self._shapes.get(key)
+        if shape is None:  # a second definition, which the walk skipped
+            self._stated(die.cu)  # keeps the unit, whose identity is in the key
+            shape = _shape(die, die.iter_children())
+        widest = 0 if self._packed(die.cu) else shape.widest
+        for offset, target in shape.records if widest else ():
+            aligned = attr_int(target, "DW_AT_alignment")
+            if aligned <= 0:
+                aligned = self._default(target)
+            if not aligned or offset is None or offset % aligned:
+                return 0
+            widest = max(widest, aligned)
+        if widest and shape.size > 0 and shape.size % widest == 0:
+            self._natural[key] = widest
+        return self._natural[key]
+
+
+def _shape(die: Any, children: Iterable[Any]) -> _Shape:
+    shape = _Shape(attr_int(die, "DW_AT_byte_size"))
+    for child in children:
+        own = child.attributes
+        if child.tag not in ("DW_TAG_member", "DW_TAG_inheritance"):
+            continue
+        if "DW_AT_external" in own or "DW_AT_declaration" in own:
+            continue  # a static member takes no room
+        aligned = attr_int(child, "DW_AT_alignment")
+        shape.spelled = shape.spelled or aligned > 0
+        location = own.get("DW_AT_data_member_location")
+        offset = decode_member_location(getattr(location, "value", None))
+        if attr_int(child, "DW_AT_virtuality") > 0:
+            shape.widest = 0
+        if aligned <= 0:
+            target = _member_type(child, getattr(die, "cu", None))
+            if target is not None and target.tag in _RECORDS:
+                shape.records.append((offset, target))
+                continue
+            aligned = _type_bytes(target)
+        placed = "DW_AT_bit_size" in own or (
+            offset is not None and aligned > 0 and offset % aligned == 0
+        )
+        # Otherwise packed, or placed by an expression.
+        shape.widest = max(shape.widest, aligned) if placed and shape.widest else 0
+        if aligned <= 0:
+            shape.widest = 0
+    return shape
+
+
+def _member_type(member: Any, cu: Any) -> Any:
+    """The type that decides *member*'s alignment: through typedefs, qualifiers
+    and arrays, up to one that carries its own."""
+    die = member
+    for _ in range(_MAX_DEPTH):
+        die = resolve_type_die(die, cu)
+        if die is None or attr_int(die, "DW_AT_alignment") > 0:
+            return die
+        if die.tag not in _THROUGH and (
+            die.tag != "DW_TAG_array_type" or "DW_AT_GNU_vector" in die.attributes
+        ):
+            return die
+    return None
+
+
+def _type_bytes(die: Any) -> int:
+    """The default alignment of a type that is no record; ``0``: undecided."""
+    if die is None:
+        return 0
+    own = attr_int(die, "DW_AT_alignment")
+    if own > 0:
+        return own
+    size = _unit_header(die.cu, "address_size")
+    if die.tag in _ADDRESSES:
+        return max(size, 0)
+    return _type_default_bytes(die, die.cu, size, 0) or 0
 
 
 def dwarf_variable_alignment_bits(die: Any, cu: Any) -> int | None:

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import platform
 import subprocess
-from collections import Counter
 from pathlib import Path
 from shutil import which
 
@@ -35,7 +34,6 @@ def test_split_dwarf_model_preserves_forwarded_compression_order():
 
 @pytest.mark.abiforge_full
 @pytest.mark.integration
-@pytest.mark.known_gap_canary
 def test_rebuild_split_dwarf_schedules_against_all_ordered_profiles(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
         which(tool) for tool in ("g++", "nm", "readelf", "objcopy")
@@ -86,20 +84,16 @@ def test_rebuild_split_dwarf_schedules_against_all_ordered_profiles(tmp_path: Pa
             == artifacts["rows"][artifact_rep]["artifact_observation"]
         ), name
         assert row["observation"]["client"] == {"original": 61, "swapped": 62}
-    verdicts = Counter(
+    assert {
         row["observation"]["checker"]["verdict"] for row in full["rows"].values()
-    )
-    assert verdicts == {"BREAKING": 156, "NO_CHANGE": 104, "REFUSED": 110}
+    } == {"BREAKING"}
     for version in (4, 5):
         split = full["rows"][f"dwarf{version}---gsplit-dwarf---gz=zlib"]["observation"]
         assert split["sidecar_linkage"]["present"] == ["left.dwo", "right.dwo"]
         assert split["sidecar_linkage"]["omitted"] == []
-        assert (
-            split["sidecar_linkage"]["checker_with_replacement_sidecars_omitted"][
-                "verdict"
-            ]
-            == "NO_CHANGE"
-        )
+        assert split["sidecar_linkage"][
+            "checker_with_replacement_sidecars_omitted"
+        ] == {"verdict": "NO_CHANGE", "findings": [], "missing_units_disclosed": True}
         assert split["original"]["sidecars"]["left.dwo"]["fields"] == {
             "left_sentinel": 0,
             "right_sentinel": 4,
@@ -109,4 +103,4 @@ def test_rebuild_split_dwarf_schedules_against_all_ordered_profiles(tmp_path: Pa
             "right_sentinel": 0,
         }
         compressed = full["rows"][f"dwarf{version}--default---gz=zstd"]["observation"]
-        assert compressed["checker"]["after_decompression"]["verdict"] == "BREAKING"
+        assert compressed["checker"]["verdict"] == "BREAKING"

@@ -40,6 +40,7 @@ This module gives the walker what it needs to record them:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Container, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -70,6 +71,7 @@ __all__ = [
     "member_pointer_qualifiers",
     "member_qualifiers",
     "parameter_dies",
+    "typed_link",
     "vtable_slot",
 ]
 
@@ -118,19 +120,30 @@ def chained_linkage_name(die: Any, CU: Any) -> str:
     """*die*'s linkage name, else the nearest one along its origin and
     specification chain (a concrete instance names itself; an out-of-line
     definition usually leaves it on the declaration)."""
+    return next(filter(None, map(linkage_name, link_chain(die, CU))), "")
+
+
+def link_chain(die: Any, CU: Any) -> Iterator[Any]:
+    """*die*, then every DIE along its origin and specification links.
+
+    One attribute may sit on any of them: an LTO partition's instance points
+    at the abstract instance in another unit, which points at the declaration.
+    """
     current = die
     for _ in range(_MAX_HOPS + 1):
-        name = linkage_name(current)
-        if name:
-            return name
+        yield current
         link = next((a for a in _LINKS if a in current.attributes), None)
         if link is None:
-            return ""
+            return
         try:
             current = resolve_die_ref(current, link, CU)
-        except Exception:  # noqa: BLE001
-            return ""
-    return ""
+        except Exception:  # noqa: BLE001 -- the rest of the chain is unknown
+            return
+
+
+def typed_link(die: Any, CU: Any) -> Any:
+    """The nearest DIE of *die*'s chain that states a type, else *die*."""
+    return next((d for d in link_chain(die, CU) if "DW_AT_type" in d.attributes), die)
 
 
 def is_unemitted_structor(
@@ -190,18 +203,11 @@ def parameter_dies(
             observe(child)
         if child.tag != "DW_TAG_formal_parameter":
             continue
-        origin = None
-        if "DW_AT_abstract_origin" in child.attributes:
-            try:
-                origin = resolve_die_ref(child, "DW_AT_abstract_origin", CU)
-            except Exception:  # noqa: BLE001 -- keep the bare DIE ("?" type)
-                origin = None
-        if attr_bool(child, "DW_AT_artificial") or (
-            origin is not None and attr_bool(origin, "DW_AT_artificial")
-        ):
-            continue
-        local = "DW_AT_type" in child.attributes or origin is None
-        yield child if local else origin
+        if "DW_AT_abstract_origin" not in child.attributes:
+            if not attr_bool(child, "DW_AT_artificial"):
+                yield child
+        elif not any(attr_bool(d, "DW_AT_artificial") for d in link_chain(child, CU)):
+            yield typed_link(child, CU)
 
 
 #: ``DW_OP_constu``: the one operation GCC and clang write in
@@ -417,6 +423,21 @@ def _strip_cv(die: Any | None, CU: Any) -> tuple[Any | None, set[str]]:
     return die, seen
 
 
+_MANGLED_REF = re.compile(r"_ZN[rVK]*([RO])")
+
+
+def mangled_ref_qualifier(mangled: str) -> str:
+    """The ref-qualifier in a method's Itanium name; strict DWARF omits its own."""
+    found = _MANGLED_REF.match(mangled or "")
+    return "" if found is None else {"R": "&", "O": "&&"}[found[1]]
+
+
+def has_explicit_object(mangled: str) -> bool:
+    """Whether an Itanium name is of a C++23 ``f(this T&)`` member; DWARF 2 has
+    no ``DW_AT_object_pointer`` to say so."""
+    return (mangled or "").startswith("_ZNH")
+
+
 def _ref_qualifier(decl: Any) -> str:
     return (
         "&&"
@@ -515,6 +536,13 @@ class MemberScopes:
         if decl is None:
             return (name, None, scope, scope_path, default_access) if name else None
         found = self.scope_of(decl)
+        if found is None:
+            from .dwarf_definition_view import declaration_placement
+
+            # Another unit holds the declaration (LTO, dwz): read its parents.
+            elsewhere = getattr(decl, "cu", None) is not getattr(die, "cu", None)
+            placed = declaration_placement(decl) if elsewhere else None
+            found = None if placed is None else _Scope(*placed)
         if found is None:
             if not retry:
                 self.defer((die, CU, scope, scope_path, default_access))

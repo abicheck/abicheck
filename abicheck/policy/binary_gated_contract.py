@@ -107,6 +107,7 @@ BINARY_GATED: frozenset[ChangeKind] = frozenset(
         ChangeKind.ENUM_BECAME_SCOPED,
         ChangeKind.ENUM_UNDERLYING_SIGNEDNESS_CHANGED,
         ChangeKind.ENUM_MEMBER_RENAMED,
+        ChangeKind.BASE_CLASS_ACCESS_NARROWED,
         ChangeKind.FIELD_ACCESS_CHANGED,
         ChangeKind.FIELD_BECAME_CONST,
         ChangeKind.FIELD_POINTEE_QUALIFIER_CHANGED,
@@ -130,9 +131,6 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
         "compiler-confirmed header aggregate declaration order"
     ),
     ChangeKind.CLASS_TEMPLATE_FRIEND_REMOVED: "class-template friend grants declared in the header",
-    ChangeKind.BASE_CLASS_ACCESS_NARROWED: (
-        "header base-class access specifiers (compare/base_class_diff)"
-    ),
     ChangeKind.CONCEPT_TIGHTENED: (
         "header constraint tables (compare/concept_constraints) or L4 source replay"
     ),

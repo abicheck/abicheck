@@ -472,7 +472,7 @@ class TestParseRpaths:
             (
                 SimpleNamespace(cmd=mm.LC_SEGMENT_64),
                 SimpleNamespace(segname=b"__DATA\x00"),
-                [SimpleNamespace()],
+                [SimpleNamespace(flags=0)],
             ),
         ]
         header = SimpleNamespace(header=hdr, commands=commands, offset=0)

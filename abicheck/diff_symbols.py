@@ -157,13 +157,12 @@ from .model import (
     stdlib_namespaces_excluded,
 )
 from .model.change import Change
-
-# Real home is model/cc_attributes.py (ADR-061 D1): a pure membership test
-# with no I/O, living in model so extract's tu_merge.py can use it too
-# without a forbidden extract -> compare edge. Re-exported by value here
-# for back-compat.
 from .model.change_catalog.kinds import ChangeKind
-from .model.snapshot_reliability import both_header_aware, family_reliable
+from .model.snapshot_reliability import (
+    both_header_aware,
+    both_state_pointee_qualifiers,
+    family_reliable,
+)
 
 # The public ABI surface is asked as a question now, not matched against a
 # set of enum members: `is_abi_visible` holds for an entity the binary
@@ -469,11 +468,9 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             )
         )
 
+    not_an_addition = _export_transition.not_an_addition(old)
     for mangled, f_new in new_map.items():
-        if (
-            mangled in ctor_dtor_consumed_new
-            or _export_transition.unexported_deleted_declaration(f_new)
-        ):
+        if mangled in ctor_dtor_consumed_new or not_an_addition(f_new):
             continue
         if mangled not in old_map and f_new.name not in matched_by_name:
             virtual_break = virtual_method_addition(
@@ -650,11 +647,12 @@ def _diff_variables(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # SemanticIR; pairing stays with the identity index above.
     old_types = variable_type_index_for(old, old_vars.values())
     new_types = variable_type_index_for(new, _reconciled_new_vars.values())
+    not_an_addition = _export_transition.not_an_addition(old)
     return diff_by_key(
         SymbolIdentityIndex.for_variables(old_vars),
         new_vars_index,
         on_removed=removed_variable(TemplateInstanceAbsence(new, old), old),
-        on_added=_var_added,
+        on_added=lambda m, v: [] if not_an_addition(v) else _var_added(m, v),
         on_common=lambda m, o, n: _check_variable(
             m,
             o,
@@ -996,11 +994,10 @@ def _diff_param_restrict(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 def _diff_param_pointee_qualifier(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Detect a source-level cv change behind a parameter's pointer/reference.
 
-    ``FUNC_PARAMS_CHANGED`` ignores it because the calling convention is the
-    same. A DWARF or symbol-table side supplies no reliable spelling for the
-    pointee's qualifiers.
+    ``FUNC_PARAMS_CHANGED`` ignores it: the calling convention is the same.
+    Both sides must be header views, or both DWARF views.
     """
-    if not both_header_aware(old, new):
+    if not both_state_pointee_qualifiers(old, new):
         return []
     changes: list[Change] = []
     for mangled, f_old, f_new, v_old, v_new in _parameter_view_pairs(
@@ -1023,8 +1020,8 @@ def _diff_func_return_pointee_qualifier(
 ) -> list[Change]:
     """Detect a const/volatile change behind a returned pointer/reference --
     ``FUNC_RETURN_CHANGED`` ignores it, see ``compare.parameter_facts.
-    return_pointee_qualifier_changes``. Header-tier only, as for parameters."""
-    if not both_header_aware(old, new):
+    return_pointee_qualifier_changes``. Evidence as for parameters."""
+    if not both_state_pointee_qualifiers(old, new):
         return []
     old_map, new_map = reconciled_function_surfaces(old, new)
     old_index = function_signature_index(old.canonical_ir, old_map.values())

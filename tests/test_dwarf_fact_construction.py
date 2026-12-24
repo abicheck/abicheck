@@ -31,6 +31,7 @@ different class. The typed-parameter branch shares the identical
 from __future__ import annotations
 
 from abicheck.dwarf_snapshot import _DwarfSnapshotBuilder
+from abicheck.extract.dwarf_variable_alignment import RecordAlignments
 from abicheck.model.fact import FactStatus
 
 
@@ -41,6 +42,7 @@ class _FakeDie:
 
 def test_untyped_param_is_va_list_fact_is_unsupported() -> None:
     builder = object.__new__(_DwarfSnapshotBuilder)
+    builder._alignments = RecordAlignments()
     param = builder._process_param(_FakeDie(), CU=None)
     assert param is not None
     assert param.type == "?"

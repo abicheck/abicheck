@@ -50,6 +50,30 @@ def _is_secret_flag(token: str) -> bool:
     return bool(_SECRET_DEFINE_RE.search(token.lstrip("-")))
 
 
+#: Text that ends in the middle of a path: ``-I/srv`` before ``/root``.
+_INSIDE_PATH_RE = re.compile(r"[\\/][^\s=,:;\"'\\/]+$")
+
+
+def _replace_directory(value: str, prefix: str, placeholder: str) -> str:
+    """Replace *prefix* where it names a whole directory.
+
+    ``/home/bob`` is neither ``/home/bobby`` nor the end of ``/srv/home/bob``.
+    """
+
+    rooted = prefix[0] in "\\/"
+
+    def replace(match: re.Match[str]) -> str:
+        head = value[: match.start()]
+        # ``/I/home/bob`` is an MSVC option, not a directory named ``I``.
+        inside = rooted and _INSIDE_PATH_RE.search(head)
+        if inside and not re.fullmatch(r"/[A-Za-z]{1,2}", head):
+            return match.group()
+        return placeholder
+
+    end = "" if prefix[-1] in "\\/" else r"(?![\w.+-])"
+    return re.sub(re.escape(prefix) + end, replace, value)
+
+
 @dataclass
 class RedactionPolicy:
     """Replace home directories and obvious secrets in argv/paths.
@@ -82,7 +106,7 @@ class RedactionPolicy:
         if self.redact_home:
             for prefix, placeholder in self.home_replacements.items():
                 if prefix:
-                    out = out.replace(prefix, placeholder)
+                    out = _replace_directory(out, prefix, placeholder)
         return out
 
     def arg(self, value: str) -> str:

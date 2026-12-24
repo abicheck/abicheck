@@ -33,6 +33,7 @@ from ..dwarf_advanced import AdvancedDwarfMetadata
 from ..errors import SnapshotError
 from ..model.dwarf_facts import AdvancedExtractionStatus, DwarfMetadata
 from .debug_dump import _resolve_debug_metadata
+from .dwarf_companion_files import in_roots
 from .extraction_limitations import record_extraction_limitation
 
 _log = logging.getLogger(__name__)
@@ -41,6 +42,7 @@ __all__ = [
     "ADJACENT_DSYM_UNREADABLE_LIMITATION",
     "MACHO_MAGICS",
     "macho_dwarf_kwargs",
+    "named_dsym",
 ]
 
 #: The fixed limitation recorded when an adjacent dSYM exists but cannot be read.
@@ -62,6 +64,18 @@ MACHO_MAGICS: tuple[bytes, ...] = (
 )
 
 
+def named_dsym(dylib_path: Path) -> Path | None:
+    """The DWARF file of *dylib_path*'s bundle among the ``--debug-info`` roots:
+    the bundle in a named directory, or the bundle itself."""
+    name = dylib_path.name
+    inside = Path("Contents", "Resources", "DWARF", name)
+    bundles = [f"{name}.dSYM"]
+    if dylib_path.parent.name.endswith(".framework"):
+        bundles.append(f"{dylib_path.parent.name}.dSYM")
+    candidates = in_roots(inside, *(Path(bundle) / inside for bundle in bundles))
+    return next((path for path in candidates if path.is_file()), None)
+
+
 def macho_dwarf_kwargs(
     dylib_path: Path, debug_format: str | None, debug_kwargs: dict[str, Any]
 ) -> dict[str, Any]:
@@ -75,7 +89,7 @@ def macho_dwarf_kwargs(
     presence_only = bool(
         debug_kwargs.get("symbols_only") or debug_kwargs.get("debug_presence_only")
     )
-    explicit = debug_kwargs.get("debug_info_path")
+    explicit = debug_kwargs.get("debug_info_path") or named_dsym(dylib_path)
     if presence_only and debug_format in (None, "dwarf"):
         return _presence_kwargs(dylib_path, explicit)
     try:

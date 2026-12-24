@@ -27,7 +27,14 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from .extract.dwarf_location import evaluate_location_expr
+from .extract.dwarf_refs import resolve_die_ref as resolve_die_ref
 from .extract.dwarf_subtree_index import drop_index
+from .extract.dwarf_template_names import decoded, expanded_name
+from .extract.extraction_limitations import (
+    BIT_INT_WIDTH_UNRECORDED,
+    record_debug_limitation,
+)
 from .model.cc_attributes import function_type_text
 
 log = logging.getLogger(__name__)
@@ -59,9 +66,8 @@ def attr_str(die: Any, attr: str) -> str:
     if attr not in die.attributes:
         return ""
     val = die.attributes[attr].value
-    if isinstance(val, bytes):
-        return val.decode("utf-8", errors="replace")
-    return str(val) if val is not None else ""
+    name = decoded(val) if val is not None else ""
+    return expanded_name(die, name) if attr == "DW_AT_name" else name
 
 
 def attr_int(die: Any, attr: str) -> int:
@@ -78,6 +84,16 @@ def attr_int(die: Any, attr: str) -> int:
         return 0
 
 
+#: Component of a complex type by its byte size (``long double`` is 12 bytes on
+#: i386 and 16 elsewhere; where it is 8 it cannot be told from ``double``).
+_COMPLEX_COMPONENT = {
+    4: "_Float16",
+    8: "float",
+    16: "double",
+    24: "long double",
+    32: "long double",
+}
+
 _BIT_PRECISE_BASE_NAMES = frozenset({"_BitInt", "unsigned _BitInt"})
 
 
@@ -92,8 +108,13 @@ def base_type_name(die: Any) -> str:
     ``_BitInt(N)``; without it fall back to the storage width, spelled
     ``_BitInt[<bits>-bit storage]`` so it is never mistaken for a declared
     width. GCC already spells ``_BitInt(N)`` and is returned unchanged.
+    Clang likewise names every complex type ``complex``; its size gives the
+    component, spelled as GCC spells it.
     """
     name = attr_str(die, "DW_AT_name") or "base"
+    if name == "complex":
+        part = _COMPLEX_COMPONENT.get(attr_int(die, "DW_AT_byte_size"))
+        return f"complex {part}" if part else name
     if name not in _BIT_PRECISE_BASE_NAMES:
         return name
     bits = attr_int(die, "DW_AT_bit_size")
@@ -101,6 +122,7 @@ def base_type_name(die: Any) -> str:
         return f"{name}({bits})"
     byte_size = attr_int(die, "DW_AT_byte_size")
     if byte_size:
+        record_debug_limitation(BIT_INT_WIDTH_UNRECORDED)
         return f"{name}[{byte_size * 8}-bit storage]"
     return name
 
@@ -403,28 +425,6 @@ def pointer_or_subroutine_spelling(
     return f"{inner} *" if inner else "void *"
 
 
-def resolve_die_ref(die: Any, attr_name: str, CU: Any) -> Any:
-    """Resolve a DW_AT_type (or similar) reference to the target DIE.
-
-    Handles both CU-relative refs (DW_FORM_ref1/2/4/8/udata) and
-    section-absolute refs (DW_FORM_ref_addr).  pyelftools stores the raw
-    offset in .value; for CU-relative forms we add CU.cu_offset to get
-    the absolute .debug_info position expected by get_DIE_from_refaddr().
-    """
-    attr = die.attributes[attr_name]
-    form = attr.form
-    raw_val: int = attr.value
-
-    if form == "DW_FORM_ref_addr":
-        # Section-relative: already an absolute offset
-        abs_offset = raw_val
-    else:
-        # CU-relative (DW_FORM_ref1/2/4/8/ref_udata): add CU header offset
-        abs_offset = raw_val + CU.cu_offset
-
-    return CU.get_DIE_from_refaddr(abs_offset)
-
-
 # ---------------------------------------------------------------------------
 # Shared constants
 # ---------------------------------------------------------------------------
@@ -445,175 +445,6 @@ BASE_PRUNE_TAGS: frozenset[str] = frozenset(
 # ---------------------------------------------------------------------------
 
 
-class _UnevaluableLocation(Exception):
-    """A location expression has no exact offset.
-
-    Raised internally for a stack underflow, an opcode outside the supported
-    set, a missing or truncated operand, or an item that is neither an opcode
-    nor a tuple. :func:`_evaluate_location_expr` turns it into ``None``; it is
-    never turned into a value, because a guessed offset manufactures layout
-    facts (a false break or a hidden one).
-    """
-
-
-# Opcodes that carry one operand in the stream (DW_OP_plus_uconst, constu, consts).
-_OPERAND_OPS = frozenset({0x23, 0x10, 0x11})
-
-
-def _read_uleb128(items: list[object], i: int) -> tuple[int, int]:
-    """Read a ULEB128 operand from a raw item list starting at *i*.
-
-    Returns ``(value, new_index)`` where *new_index* is the position after
-    the terminating byte. Raises :class:`_UnevaluableLocation` if the operand
-    is truncated: a partial value is not an offset.
-    """
-    result = 0
-    shift = 0
-    while True:
-        b = items[i] if i < len(items) else None
-        if not isinstance(b, int):
-            raise _UnevaluableLocation("truncated ULEB128 operand")
-        i += 1
-        result |= (b & 0x7F) << shift
-        if (b & 0x80) == 0:
-            return result, i
-        shift += 7
-
-
-def _read_sleb128(items: list[object], i: int) -> tuple[int, int]:
-    """Read a SLEB128 operand from a raw item list starting at *i*.
-
-    Returns ``(value, new_index)`` with correct sign extension. Raises
-    :class:`_UnevaluableLocation` if the operand is truncated.
-    """
-    result = 0
-    shift = 0
-    while True:
-        b = items[i] if i < len(items) else None
-        if not isinstance(b, int):
-            raise _UnevaluableLocation("truncated SLEB128 operand")
-        i += 1
-        result |= (b & 0x7F) << shift
-        shift += 7
-        if (b & 0x80) == 0:
-            break
-    # Sign extend if the high bit of the last byte is set
-    if shift < 64 and (b & 0x40):
-        result |= -(1 << shift)
-    return result, i
-
-
-def _evaluate_location_expr(expr: list[object]) -> int | None:
-    """Evaluate a DWARF location expression list to a byte offset.
-
-    DWARF ``DW_AT_data_member_location`` can be a list of opcodes/operands
-    rather than a plain integer.  Supported operations:
-    - ``DW_OP_plus_uconst N`` — add N to the top of the stack
-    - ``DW_OP_constu N`` / ``DW_OP_consts N`` — push N
-    - ``DW_OP_lit0..DW_OP_lit31`` — push literal 0–31
-    - ``DW_OP_plus`` — pop two values, push their sum
-
-    Handles three item formats:
-    1. **pyelftools DWARFExprOp** — namedtuple with ``.op`` (int) and
-       ``.args`` (list); ``item[1]`` is the *op_name* string, not an operand.
-    2. **Plain (opcode, operand) tuples** — used by tests and some toolchains.
-    3. **Raw integer streams** — opcode bytes with LEB128-encoded operands.
-
-    The stack starts with the containing object's base address, modelled as
-    0, so an empty expression evaluates to 0.
-
-    Returns ``None`` when the expression has no exact offset: a stack
-    underflow, an unsupported opcode, a missing or truncated operand, or a
-    non-opcode item. A value is never guessed from such an expression.
-    """
-    stack: list[int] = [0]  # implicit base address
-    items = list(expr)
-    i = 0
-    try:
-        while i < len(items):
-            item = items[i]
-            if isinstance(item, tuple):
-                _eval_tuple_item(item, stack)
-                i += 1
-            elif isinstance(item, int):
-                i = _eval_raw_int_item(item, items, i, stack)
-            else:
-                raise _UnevaluableLocation(f"non-opcode item {item!r}")
-    except _UnevaluableLocation:
-        return None
-    return stack[-1]
-
-
-def _apply_op(op: int, operand: int | None, stack: list[int]) -> None:
-    """Apply one opcode to *stack*, or raise if it cannot be computed exactly.
-
-    Every op that consumes stack entries checks for underflow here, so none
-    can fall through to a partial result.
-    """
-    if op in _OPERAND_OPS and operand is None:
-        raise _UnevaluableLocation(f"DW_OP 0x{op:02x} has no operand")
-    if op == 0x23:  # DW_OP_plus_uconst: unary, needs one entry
-        if not stack:
-            raise _UnevaluableLocation("stack underflow in DW_OP_plus_uconst")
-        stack[-1] += operand or 0
-    elif op in (0x10, 0x11):  # DW_OP_constu, DW_OP_consts
-        stack.append(operand or 0)
-    elif 0x30 <= op <= 0x4F:  # DW_OP_lit0..DW_OP_lit31
-        stack.append(op - 0x30)
-    elif op == 0x22:  # DW_OP_plus: binary, needs two entries
-        if len(stack) < 2:
-            raise _UnevaluableLocation("stack underflow in DW_OP_plus")
-        b = stack.pop()
-        stack[-1] += b
-    else:
-        raise _UnevaluableLocation(f"unsupported DW_OP 0x{op:02x}")
-
-
-def _eval_tuple_item(item: tuple[object, ...], stack: list[int]) -> None:
-    """Evaluate a single tuple item (DWARFExprOp or plain tuple) onto *stack*.
-
-    Raises :class:`_UnevaluableLocation` for an opcode that is not an int, or
-    for any opcode :func:`_apply_op` cannot compute exactly.
-    """
-    # pyelftools DWARFExprOp: hasattr(item, 'args')
-    if hasattr(item, "args"):
-        op = getattr(item, "op", None)
-        args = getattr(item, "args", [])
-        raw_operand = args[0] if args else None
-    else:
-        # Plain (opcode, operand, ...) tuple
-        op = item[0] if len(item) > 0 else None
-        raw_operand = item[1] if len(item) > 1 else None
-    if not isinstance(op, int):
-        raise _UnevaluableLocation(f"non-integer opcode {op!r}")
-    operand = raw_operand if isinstance(raw_operand, int) else None
-    _apply_op(op, operand, stack)
-
-
-def _eval_raw_int_item(
-    item: int,
-    items: list[object],
-    i: int,
-    stack: list[int],
-) -> int:
-    """Evaluate a single raw-integer item onto *stack*.
-
-    Returns the updated index *i* (already advanced past operands). A raw
-    integer is always an opcode here: an unsupported or underflowing one is
-    an error, not a constant.
-    """
-    if item == 0x11:  # DW_OP_consts: SLEB128 operand
-        operand, i = _read_sleb128(items, i + 1)
-        _apply_op(item, operand, stack)
-        return i
-    if item in _OPERAND_OPS:  # DW_OP_plus_uconst, DW_OP_constu: ULEB128 operand
-        operand, i = _read_uleb128(items, i + 1)
-        _apply_op(item, operand, stack)
-        return i
-    _apply_op(item, None, stack)
-    return i + 1
-
-
 def decode_member_location(val: int | list[object] | None) -> int | None:
     """Decode DW_AT_data_member_location to a byte offset.
 
@@ -623,14 +454,14 @@ def decode_member_location(val: int | list[object] | None) -> int | None:
     - Location expression list (DWARF 2/3) → evaluated via stack machine
 
     Returns ``None`` when a location expression is unevaluable (see
-    :func:`_evaluate_location_expr`). Callers must record the member's offset
+    :func:`~abicheck.extract.dwarf_location.evaluate_location_expr`). Callers must record the member's offset
     as unknown; they must not substitute 0.
     """
     if val is None:
         return 0
     if isinstance(val, int):
         return val
-    return _evaluate_location_expr(val)
+    return evaluate_location_expr(val)
 
 
 def member_offset_bits(val: int | list[object] | None) -> int | None:
@@ -795,6 +626,8 @@ def free_cu_die_cache(CU: Any) -> None:
     diemap = getattr(CU, "_diemap", None)
     if diemap is not None:
         diemap.clear()
+    # Record alignments worked out so far hold DIEs of the unit.
+    getattr(CU, "__dict__", {}).pop("_abicheck_alignments", None)
     # The indexed child iterator's per-unit table holds the unit's raw
     # bytes; it is rebuilt on next use, so dropping it keeps the bound.
     drop_index(CU)

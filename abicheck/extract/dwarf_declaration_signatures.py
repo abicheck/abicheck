@@ -7,20 +7,20 @@ from collections.abc import Iterable
 from typing import Any
 
 from ..dwarf_utils import resolve_type_die
-from ..model import Fact, Function, Variable
+from ..model import Function, Param, ParamKind, Variable
 from ..model.dwarf_facts import (
     DwarfFunctionSignature,
     DwarfParameterSignature,
     DwarfVariableSignature,
 )
 from ..model.surface_facts import is_binary_exported
-from .dwarf_member_pointer import scoped_die_name
 
 _TYPE_WRAPPERS = frozenset(
     {
         "DW_TAG_const_type",
         "DW_TAG_volatile_type",
         "DW_TAG_restrict_type",
+        "DW_TAG_atomic_type",
         "DW_TAG_typedef",
     }
 )
@@ -44,24 +44,18 @@ def pointer_depth(die: Any, cu: Any) -> int:
     return depth
 
 
-def value_record_identity(die: Any, cu: Any) -> Fact[tuple[str, ...]] | None:
-    """Capture the named record reached through a parameter's by-value DIE."""
-    for _ in range(11):
-        target = resolve_type_die(die, cu)
-        if target is None:
-            break
-        if target.tag not in _TYPE_WRAPPERS:
-            if target.tag in _RECORD_TAGS and (name := scoped_die_name(target)):
-                return Fact.present((name,))
-            break
-        die = target
-    return None
-
-
-def _value_record_identity(fact: Fact[tuple[str, ...]] | None) -> str | None:
-    return (
-        fact.value[0] if fact is not None and fact.is_present and fact.value else None
-    )
+def _value_record_identity(parameter: Param) -> str | None:
+    """The record or enum *parameter* takes by value."""
+    fact = parameter.type_identities_fact
+    if (
+        fact is None
+        or not fact.is_present
+        or not fact.value
+        or parameter.kind is not ParamKind.VALUE
+        or parameter.type_abi_fact is not None
+    ):
+        return None
+    return fact.value[0]
 
 
 def capture_dwarf_function_signatures(
@@ -78,7 +72,7 @@ def capture_dwarf_function_signatures(
                     parameter.type,
                     parameter.pointer_depth,
                     parameter.type_abi_fact,
-                    _value_record_identity(parameter.type_identities_fact),
+                    _value_record_identity(parameter),
                 )
                 for parameter in function.params
             ),

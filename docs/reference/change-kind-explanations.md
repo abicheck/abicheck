@@ -1072,7 +1072,7 @@ Old code interprets the union member with wrong type layout.
 
 ### value_abi_trait_changed
 
-Whether this type is trivial to copy changed, and calling conventions use that to decide how a value is passed: in registers or through a hidden pointer. A caller built against the old definition may pass or receive it the wrong way.
+Whether this type is trivial to copy changed, and calling conventions use that to decide how a value is passed: in registers or through a hidden pointer. A caller built against the old definition may pass or receive it the wrong way. It is also reported when a structure or union passed by value keeps its size but moves to other registers because its members changed.
 
 - **Maintainer:** Keep the old signature exported and add the new one under a different name, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
@@ -1242,11 +1242,11 @@ An initializer naming multiple aggregate members in their old declaration order 
 
 ### base_class_access_narrowed
 
-A base-class specifier became more restrictive (public -> protected/private or protected -> private). Code that converts a derived pointer or reference to the base, or uses the base's members through the derived type, no longer compiles. When a public base becomes nonpublic, an existing binary can also lose a successful dynamic cross-cast or stop matching a base-class exception handler, even with identical exported names. The access finding uses header evidence.
+A base-class specifier became more restrictive (public -> protected/private or protected -> private). Code that converts a derived pointer or reference to the base, or uses the base's members through the derived type, no longer compiles. When a public base becomes nonpublic, an existing binary can also lose a successful dynamic cross-cast or stop matching a base-class exception handler, even with identical exported names. Headers or DWARF state the access.
 
 - **Maintainer:** Restore the access level, or offer a public accessor for the same data.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### base_member_hidden
 
@@ -1469,7 +1469,7 @@ The pointee of a returned pointer/reference gained const/volatile (`char *f()` -
 
 - **Maintainer:** Restore the pointee qualifier, or announce the source break; add an overload if both forms are needed.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 - **Examples:** [case211](examples/case211_return_pointee_gained_const.md) ([safe redesign](examples/case211_return_pointee_gained_const.md#safe-redesign))
 
 ### func_return_pointee_qualifier_changed
@@ -1478,7 +1478,7 @@ The pointee of a returned multi-level pointer lost const/volatile at a level the
 
 - **Maintainer:** Restore the pointee qualifier, or announce the source break; add an overload if both forms are needed.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 - **Examples:** [case215](examples/case215_return_double_pointer_lost_const.md) ([safe redesign](examples/case215_return_double_pointer_lost_const.md#safe-redesign))
 
 ### func_virtual_noexcept_added
@@ -1590,7 +1590,7 @@ A const/volatile behind a pointer/reference parameter was removed, or added at a
 
 - **Maintainer:** Restore the pointee qualifier, or announce the source break; add an overload if both forms are needed.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### public_macro_removed
 
@@ -1755,7 +1755,7 @@ A class/struct gained a pure virtual function (directly or via an inherited one 
 
 - **Maintainer:** Restore the qualifier or specifier, or announce the source break and release it as a new major version.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### type_became_final
 
@@ -2262,7 +2262,7 @@ The pointee of a returned pointer/reference lost const/volatile (`const char *f(
 
 - **Maintainer:** Confirm that no supported consumer stores this function in a pointer of the old type; mention the change in the release notes.
 - **Consumer:** Consumers should check how they use it.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### func_visibility_protected_changed
 
@@ -2546,7 +2546,7 @@ The single pointee of a pointer/reference parameter gained const/volatile (`T *`
 
 - **Maintainer:** Confirm that no supported consumer stores this function in a pointer of the old type; mention the change in the release notes.
 - **Consumer:** Consumers should check how they use it.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 - **Examples:** [case186](examples/case186_c_api_pointee_const_abi_neutral.md) ([safe redesign](examples/case186_c_api_pointee_const_abi_neutral.md#safe-redesign))
 
 ### param_renamed

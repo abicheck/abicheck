@@ -35,7 +35,6 @@ def test_struct_debug_model_validates_each_option_after_its_clauses():
 
 @pytest.mark.abiforge_full
 @pytest.mark.integration
-@pytest.mark.known_gap_canary
 def test_rebuild_struct_debug_schedule_against_complete_domain(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
         which(tool) for tool in ("g++", "nm", "readelf")
@@ -68,6 +67,7 @@ def test_rebuild_struct_debug_schedule_against_complete_domain(tmp_path: Path):
     assert public["forward_declarations"] == {
         "exit": 0,
         "verdict": "NO_CHANGE",
+        "assurance": "partial",
         "changes": [],
     }
     assert public["full"]["exit"] == public["baseonly"]["exit"] == 4

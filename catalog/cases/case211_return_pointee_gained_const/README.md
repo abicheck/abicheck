@@ -47,9 +47,9 @@ representation did not change. Verified identically with
 
 ## Minimum evidence
 
-`min_evidence: L2` — C symbols carry no type, so the export table (L0) cannot
-see it, and abicheck declines to read a pointee-qualifier change off DWARF
-alone; the public header AST is the evidence tier the finding rests on.
+`min_evidence: L1` — C symbols carry no type, so the export table (L0) cannot
+see it; DWARF and the public header both state the qualifier. On that evidence alone the finding is a risk: without a public header
+abicheck cannot tell that consumers compile against the declaration.
 
 ## Why abicheck catches it
 

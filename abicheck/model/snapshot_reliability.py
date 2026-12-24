@@ -300,6 +300,23 @@ def both_header_aware(old: AbiSnapshot, new: AbiSnapshot) -> bool:
     )
 
 
+def both_state_pointee_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> bool:
+    """True when both sides spell the qualifiers behind a pointer alike.
+
+    Two header views do, and so do two DWARF views, which keep a DIE per
+    qualifier. A header view against a DWARF view, or a symbol table alone,
+    does not.
+    """
+    if both_header_aware(old, new):
+        return True
+    return not any(
+        snap.from_headers
+        or snap.declarations.debug_layout is None
+        or not snap.declarations.debug_layout.has_dwarf
+        for snap in (old, new)
+    )
+
+
 def raw_unreliable_facts(snap: AbiSnapshot) -> list[str]:
     """The sorted persisted keys of *snap*'s stale families -- with no
     judgment about whether any detector reads that family for *this*

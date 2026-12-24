@@ -81,7 +81,7 @@ accordingly:
 |----------|:-----------------------:|:---------------------------------------------:|
 | **Linux / ELF** | Unit **and** integration tests | **Validated in CI** (the baseline) |
 | **Windows / PE+PDB** | Unit tests for the PE/PDB parsers | **Validated in CI** for MinGW: the `native-compare` step (`integration.yml`, Windows leg) runs `compare` on MinGW-built DLLs. The `msvc` step additionally asserts MSVC+PDB verdicts (PDB layout depth best-effort) but runs **non-blocking** (`continue-on-error`, informational) until proven stable |
-| **macOS / Mach-O** | Unit tests for the Mach-O/ARM64 layer | **Validated in CI**: the `native-compare` step (`integration.yml`, macOS leg) runs `compare` on Apple-clang-built dylibs; AArch64 AAPCS64 HFA/HVA passing drift is not detected (see below) |
+| **macOS / Mach-O** | Unit tests for the Mach-O/ARM64 layer | **Validated in CI**: the `native-compare` step (`integration.yml`, macOS leg) runs `compare` on Apple-clang-built dylibs; a by-value aggregate that moves between register files is reported (see below) |
 
 Concretely: the core `compare` workflow is now exercised end-to-end on native
 PE and Mach-O binaries (built by the platform's own toolchain) in the
@@ -325,9 +325,9 @@ ARM64 (Apple Silicon) has a different calling convention from x86-64 that affect
 | Feature | x86-64 (System V) | ARM64 (Apple AAPCS) | Detected by abicheck? |
 |---------|-------------------|----------------------|-----------------------|
 | Small struct (≤16 B) | Stack or reg pair | Passed in GP registers | ✅ `TYPE_SIZE_CHANGED` catches size delta |
-| HFA (Homogeneous Floating-point Aggregate ≤4 floats) | Stack | SIMD/FP registers | ⚠️ Size same, registers differ — NOT detected |
-| HVA (Homogeneous Vector Aggregate) | Stack | SIMD/FP registers | ⚠️ Size same, registers differ — NOT detected |
-| Return in registers | RDX:RAX (x86-64) | x0:x1 (ARM64) | ⚠️ Not tracked (no calling-convention change kind) |
+| HFA (1 to 4 floating members of one type) | SSE registers up to 16 B, else stack | SIMD/FP registers | ✅ `value_abi_trait_changed` when the size stays and the registers differ |
+| HVA (1 to 4 short vectors of one size) | SSE register for one, else stack | SIMD/FP registers | ✅ `value_abi_trait_changed`, as for an HFA |
+| Return in registers | RDX:RAX (x86-64) | x0:x1 (ARM64) | ✅ `value_abi_trait_changed` for a returned aggregate that moves |
 
 **Tracked:** abicc issues **#116** (small-struct register passing) · **#119** (install_name).
 
@@ -347,4 +347,4 @@ abicheck **now tracks this** — a change emits `SONAME_CHANGED` with `symbol="L
 **ARM64/macOS: Experimental**
 - Symbol diff: fully supported (export table via `macholib`)
 - Type/param diff: requires Xcode clang + `castxml` (≥ 0.9.0 with Apple toolchain backend)
-- HFA/HVA calling-convention drift: **not directly detected** — workaround: always check `TYPE_SIZE_CHANGED` on structs
+- HFA/HVA calling-convention drift: detected from debug info or headers when the record keeps its size; a changed size is `type_size_changed`

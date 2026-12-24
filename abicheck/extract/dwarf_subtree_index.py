@@ -55,10 +55,14 @@ from __future__ import annotations
 import logging
 import types
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 from ..model.execution_cache import reference_mode, request_key
 from ..model.execution_cache_scoped import InstanceMemo
+from .dwarf_linked import link_dwarf
+from .dwarf_linked_forms import LINKED_FORM_PREFIX
+from .dwarf_sections import decode_zstd_sections
 
 log = logging.getLogger(__name__)
 
@@ -190,6 +194,7 @@ class _Unsizable(Exception):
 
 
 def _form_step(form: str, address_size: int, offset_size: int, version: int) -> int:
+    form = form.removeprefix(LINKED_FORM_PREFIX)
     fixed = _FIXED_FORMS.get(form)
     if fixed is not None:
         return fixed
@@ -724,5 +729,12 @@ def install_subtree_index(dwarf_info: Any) -> Any:
 
 
 def open_indexed_dwarf_info(elf: Any) -> Any:
-    """``elf.get_dwarf_info()`` with :func:`install_subtree_index` applied."""
-    return install_subtree_index(elf.get_dwarf_info())
+    """The library's whole DWARF, with :func:`install_subtree_index` applied.
+
+    Every DWARF reader opens through here, so all of them read zstd sections,
+    type units, split units and a dwz supplementary file (``dwarf_linked``).
+    """
+    path = getattr(getattr(elf, "stream", None), "name", None)
+    info = decode_zstd_sections(elf).get_dwarf_info()
+    link_dwarf(info, Path(path) if isinstance(path, str) else None)
+    return install_subtree_index(info)

@@ -107,8 +107,9 @@ in [Known gaps](../contribute/known-gaps.md).
   report says `analysis_assurance: partial`. Always pass cbindgen headers, or
   build with `debug = 2`.
 - **`debug = 1` is not enough.** `debug = 1` emits DWARF but leaves
-  out the function types. The return-type break above was missed with
-  `analysis_assurance: complete`. Use `debug = 2`.
+  out the function types. The return-type break above reads `UNCONFIRMED`
+  (exit 1): abicheck can tell that types were not described, not what changed.
+  Use `debug = 2`.
 - **Callback signatures are invisible to the header path.** A typedef'd
   `extern "C"` function pointer changes arity under the same name; abicheck
   reads the parameter as "a pointer" and reports no change. The DWARF path sees

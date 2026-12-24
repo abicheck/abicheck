@@ -248,7 +248,7 @@ def diff_typedefs(
 
     *exclude_stdlib_namespaces* / *suppress_removed* / *suppress_added* are the comparison-level
     decisions the caller already made (``model.stdlib_namespaces_excluded``
-    and ``diff_types._removals_are_unconfirmed``); *is_non_abi_surface_type*
+    and ``stripped_sides.removals_are_unconfirmed``); *is_non_abi_surface_type*
     is injected rather than imported so this module states no opinion about
     surface policy, which ADR-061 assigns to ``policy``/``model``, not to a
     detector.

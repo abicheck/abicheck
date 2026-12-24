@@ -92,9 +92,8 @@ VALIDITY_UNPARSEABLE = "unparseable"
 VALIDITY_NOT_OBJECT = "not_object"
 #: An empty object. Called out separately from ``not_object`` because it is
 #: a *known* artifact rather than a corruption: a PR-comment re-run can
-#: leave ``{}`` in ``PR_JSON`` when the primary run wrote no report, and a
-#: macOS CI lane really did observe the final gate consulting one and
-#: dropping an axis the dispatch had already announced (see
+#: leave ``{}`` in ``PR_JSON`` when the primary run wrote no report, and the
+#: final gate then dropped an axis the dispatch had already announced (see
 #: ``scope_contribution``'s own comment in this file).
 VALIDITY_EMPTY = "empty"
 #: A non-empty JSON object that carries no abicheck result at all --

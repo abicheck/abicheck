@@ -440,7 +440,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "variable_template_pattern_changed": "L2",
     "module_declaration_visibility_changed": "L2",
     "type_became_final": "L2",
-    "base_class_access_narrowed": "L2",
+    "base_class_access_narrowed": "L1",
     "hidden_friend_removed": "L2",
     "default_template_arg_changed": "L2",
     "cpo_kind_changed": "L2",
@@ -480,18 +480,18 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # Pointee cv behind a field's pointer/reference: the field type spelling
     # DWARF and headers both record.
     "field_pointee_qualifier_changed": "L1",
-    # Pointee const/volatile behind a parameter: the qualifier spelling the
-    # header AST records (catalog case186). DWARF-only sides are declined.
-    "param_pointee_qualifier_added": "L2",
-    "param_pointee_qualifier_changed": "L2",
-    "func_return_pointee_qualifier_added": "L2",
-    "func_return_pointee_qualifier_removed": "L2",
-    "func_return_pointee_qualifier_changed": "L2",
+    # Pointee const/volatile behind a parameter or return: DWARF keeps a DIE
+    # per qualifier, headers its spelling (catalog case186).
+    "param_pointee_qualifier_added": "L1",
+    "param_pointee_qualifier_changed": "L1",
+    "func_return_pointee_qualifier_added": "L1",
+    "func_return_pointee_qualifier_removed": "L1",
+    "func_return_pointee_qualifier_changed": "L1",
     "overload_ambiguity_introduced": "L2",
     # ── L2: CastXML schema-completeness (all castxml/header-only facts) ──
     "field_default_initializer_removed": "L2",
     "field_default_initializer_changed": "L2",
-    "type_became_abstract": "L2",
+    "type_became_abstract": "L1",
     "type_lost_abstract": "L2",
     "enum_became_scoped": "L2",
     "enum_lost_scoped": "L2",

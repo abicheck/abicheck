@@ -178,7 +178,9 @@ def _command_to_unit(argv: list[str], red: RedactionPolicy) -> CompileUnit:
 def _collect_producer(elf: Any, ev: BuildEvidence) -> None:
     if not elf.has_dwarf_info():
         return
-    dwarf = elf.get_dwarf_info()
+    from ..extract.dwarf_subtree_index import open_indexed_dwarf_info
+
+    dwarf = open_indexed_dwarf_info(elf)
     seen: set[str] = set()
     for cu in dwarf.iter_CUs():
         try:

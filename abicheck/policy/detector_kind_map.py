@@ -574,6 +574,15 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "type_deprecated": frozenset(
             {"type_deprecated_added", "type_deprecated_removed"}
         ),
+        "type_identities": frozenset(
+            {
+                "func_params_changed",
+                "func_return_changed",
+                "type_field_type_changed",
+                "union_field_type_changed",
+                "var_type_changed",
+            }
+        ),
         "type_kind_changes": frozenset(
             {"source_level_kind_changed", "type_kind_changed"}
         ),
@@ -634,6 +643,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             {"union_field_added", "union_field_removed", "union_field_type_changed"}
         ),
         "unnamed_types": frozenset({"unnamed_type_in_public_abi"}),
+        "value_passing": frozenset({"value_abi_trait_changed"}),
         "var_access": frozenset(
             {
                 "method_access_changed",

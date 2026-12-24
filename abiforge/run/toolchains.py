@@ -625,22 +625,24 @@ def rejects_flags(tc: Toolchain, flags: tuple[str, ...], bits: int = 64) -> bool
         return True
     width = ["-m32"] if bits == 32 else []
     with tempfile.TemporaryDirectory() as tmp:
+        # A file, not stdin: GCC before 11 refuses -gsplit-dwarf without a name.
+        source = os.path.join(tmp, "probe.c")
+        with open(source, "w", encoding="utf-8") as out:
+            out.write("int corpus_probe(int a) { return a + 1; }\n")
         try:
             proc = subprocess.run(
                 [
                     tc.cc,
                     *width,
-                    "-x",
-                    "c",
                     "-shared",
                     "-fPIC",
                     *flags,
                     "-Wl,--fatal-warnings",
                     "-o",
                     os.path.join(tmp, "probe.so"),
-                    "-",
+                    source,
                 ],
-                input="int corpus_probe(int a) { return a + 1; }\n",
+                cwd=tmp,
                 capture_output=True,
                 text=True,
                 check=False,

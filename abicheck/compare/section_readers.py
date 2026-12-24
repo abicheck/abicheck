@@ -241,6 +241,19 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "imported_symbols_unprovided": frozenset(["binary", "provenance"]),
     "castxml_source_contracts": frozenset(["debug"]),
     "public_macro_constants": frozenset(["debug"]),
+    "value_passing": frozenset(
+        ["binary", "debug", "declarations", "layout", "provenance", "types"]
+    ),
+    "type_identities": frozenset(
+        [
+            "binary",
+            "debug",
+            "declarations",
+            "layout",
+            "provenance",
+            "types",
+        ]
+    ),
     "public_macro_enumerators": frozenset(["debug", "declarations"]),
     "concept_constraints": frozenset(["debug"]),
     "deduction_guides": frozenset(["debug"]),
@@ -305,7 +318,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
 SURFACE_METRICS_RULE = "surface_metrics"
 RULE_SECTIONS: Mapping[str, frozenset[str]] = {
     # `diff_surface_metrics`: public declaration counts per side.
-    SURFACE_METRICS_RULE: frozenset({"debug", "declarations", "provenance", "types"}),
+    SURFACE_METRICS_RULE: frozenset(
+        {"binary", "debug", "declarations", "provenance", "types"}
+    ),
 }
 
 

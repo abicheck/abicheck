@@ -54,6 +54,7 @@ import collections
 import logging
 import os
 import stat
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -77,16 +78,24 @@ from .extract import (
     debug_section_presence as _sections,
     dwarf_member_pointer as _member_pointer,
 )
+from .extract.dwarf_abi_fact import dwarf_type_abi_fact
 
 # Fact dataclasses live in the model package (ADR-061 Phase 5): this module
 # parses into them and re-exports them so the historical
 # ``from abicheck.dwarf_metadata import DwarfMetadata`` spelling keeps resolving.
-from .extract.dwarf_abi_fact import dwarf_type_abi_fact
 from .extract.dwarf_address_size import address_type_size
-from .extract.dwarf_records import bitfield_offset_bits, legacy_bitfield_unit_override
+from .extract.dwarf_definition_view import definition_view
+from .extract.dwarf_records import (
+    bitfield_offset_bits,
+    is_static_data_member,
+    legacy_bitfield_unit_override,
+)
 from .extract.dwarf_subtree_index import open_indexed_dwarf_info
+from .extract.dwarf_template_names import declared_name
+from .extract.dwarf_variable_alignment import record_alignment
 from .extract.parse_failures import note_debug_info_read_failure
 from .model.abi_fundamental import AbiFundamental
+from .model.atomic_spelling import atomic_spelling
 from .model.availability import FactStatus
 from .model.dwarf_facts import (
     DwarfMetadata as DwarfMetadata,
@@ -182,6 +191,7 @@ def _process_cu(
     """Walk all DIEs in one Compilation Unit (iterative, no recursion)."""
     top_die = CU.get_top_DIE()
     _walk_die_iter(top_die, meta, CU, type_cache)
+    _sections.note_unread_unit_rest(CU)
 
 
 def _walk_die_iter(
@@ -218,11 +228,14 @@ def _walk_die_iter(
         if tag == "DW_TAG_namespace" and die_name:
             next_scope = f"{scope}::{die_name}" if scope else die_name
         elif tag in ("DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type"):
+            die, scope, _ = definition_view(die, CU, scope, ())
+            die_name = declared_name(die)
             qualified = f"{scope}::{die_name}" if (scope and die_name) else die_name
             _process_struct(die, meta, CU, type_cache, scope_prefix=scope)
             if die_name:
                 next_scope = qualified  # nested types use this as their scope
         elif tag == "DW_TAG_enumeration_type":
+            die, scope, _ = definition_view(die, CU, scope, ())
             _process_enum(die, meta, scope_prefix=scope)
         elif tag == "DW_TAG_typedef":
             _process_typedef(die, meta, CU, type_cache)
@@ -303,17 +316,15 @@ def _process_struct_named(
         return  # declaration-only (DW_AT_declaration) — no layout info
 
     is_union = die.tag == "DW_TAG_union_type"
-    alignment = _attr_int(die, "DW_AT_alignment")  # DWARF 5; 0 if absent
-
     layout = StructLayout(
         name=name,
         byte_size=byte_size,
-        alignment=alignment,
+        alignment=record_alignment(die),
         is_union=is_union,
     )
 
     for child in die.iter_children():
-        if child.tag != "DW_TAG_member":
+        if child.tag != "DW_TAG_member" or is_static_data_member(child):
             continue
         child_name = _attr_str(child, "DW_AT_name")
         if not child_name:
@@ -410,7 +421,7 @@ def _expand_anonymous_member(
 
     fields: list[FieldInfo] = []
     for child in target.iter_children():
-        if child.tag != "DW_TAG_member":
+        if child.tag != "DW_TAG_member" or is_static_data_member(child):
             continue
         try:
             fi = _process_member(child, CU, type_cache)
@@ -424,19 +435,7 @@ def _expand_anonymous_member(
         if fi.byte_offset is None:
             return Fact.failed("inner member offset is unknown")
         # Adjust offset: anonymous member byte_offset + inner field offset
-        fields.append(
-            FieldInfo(
-                name=fi.name,
-                type_name=fi.type_name,
-                byte_offset=byte_offset + fi.byte_offset,
-                byte_size=fi.byte_size,
-                bit_offset=fi.bit_offset,
-                bit_size=fi.bit_size,
-                type_abi_fact=fi.type_abi_fact,
-                legacy_unit_bytes=fi.legacy_unit_bytes,
-                qualified_type_name=fi.qualified_type_name,
-            )
-        )
+        fields.append(replace(fi, byte_offset=byte_offset + fi.byte_offset))
     return Fact.present(fields)
 
 
@@ -523,8 +522,8 @@ def _process_enum_named(
         return
 
     byte_size = _attr_int(die, "DW_AT_byte_size")
-    if byte_size == 0:
-        return  # declaration-only
+    if byte_size == 0 or "DW_AT_declaration" in die.attributes:
+        return  # its enumerators are in the definition, or nowhere
 
     enum = EnumInfo(name=name, underlying_byte_size=byte_size)
 
@@ -696,6 +695,8 @@ def _compute_qualified_type_info(
         die, CU, inner_name, lambda d: _resolve_inner_type_name(d, CU, depth, cache)
     ):
         return (member, size)
+    if qualifier == "_Atomic":
+        return (atomic_spelling(inner_name), size)
     return (f"{qualifier} {inner_name}", size)
 
 

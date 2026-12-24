@@ -92,7 +92,7 @@ def record_scope_segment(die_name: str, access: str) -> ScopeSegment:
 
     *access* is this record's own access specifier within ITS parent (not
     its members' default access, a different question
-    ``dwarf_records.default_member_access_for_tag`` answers) --
+    ``dwarf_access.default_member_access_for_tag`` answers) --
     non-identity payload only (``Record.access`` is ``compare=False``), so a
     caller that could not determine a real ``DW_AT_accessibility`` safely
     passes the ``NO_ACCESS`` default rather than needing the enclosing DIE's

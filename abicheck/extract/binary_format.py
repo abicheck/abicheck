@@ -31,7 +31,7 @@ from typing import Any
 
 from ..model.snapshot import AbiSnapshot
 from .extraction_limitations import (
-    add_snapshot_limitation,
+    add_recorded_limitations,
     collecting_extraction_limitations,
 )
 
@@ -80,8 +80,7 @@ def with_extraction_limitations(builder: Callable[..., Any]) -> Callable[..., An
     def _build(*args: Any, **kwargs: Any) -> Any:
         with collecting_extraction_limitations() as sink:
             snap = builder(*args, **kwargs)
-        for reason in dict.fromkeys(sink):
-            add_snapshot_limitation(snap, reason)
+        add_recorded_limitations(snap, sink)
         return snap
 
     return _build

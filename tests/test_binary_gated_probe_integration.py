@@ -415,14 +415,14 @@ UNPROBED: dict[str, str] = {}
 #: their debug declarations, so a method's access, ``explicit``, const
 #: overload and namespace are read from DWARF too. The other ``BINARY_GATED``
 #: probes reach their kind only with headers: DWARF does not carry ``final``,
-#: ``mutable``, a GCC ``= 0``, enum scoping, access of a static member, or
-#: return/parameter pointee qualifiers in the form the detectors read. Their
+#: ``mutable``, a GCC ``= 0``, enum scoping or access of a static member. Their
 #: ``BINARY_GATED`` placement is therefore conservative (a binary-only run
 #: never produces them, so the gate never acts) and is kept: moving a kind out
 #: needs proof that *no* binary-only input produces it, which one fixture
 #: cannot give, while leaving it costs nothing (ADR-084 "Consequences").
 REACHED_BINARY_ONLY: frozenset[str] = frozenset(
     {
+        "base_class_access_narrowed",
         "ctor_explicit_added",
         "enum_member_renamed",
         "experimental_removed_without_replacement",
@@ -430,8 +430,11 @@ REACHED_BINARY_ONLY: frozenset[str] = frozenset(
         "field_became_const",
         "field_pointee_qualifier_changed",
         "field_renamed",
+        "func_return_pointee_qualifier_added",
+        "func_return_pointee_qualifier_changed",
         "mandatory_template_param_added",
         "method_access_changed",
+        "param_pointee_qualifier_changed",
         "removed_const_overload",
         "tag_type_renamed",
         "type_became_abstract",

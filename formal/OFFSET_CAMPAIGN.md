@@ -41,8 +41,8 @@ whose evidence and receipt were both replaced.
    moved shared members. It checks typed owner, member, direction, unit,
    multiplicity and default decision. The result must also agree with the Lean
    class. Existing fragment checks run alongside it. E10 reads typed field names
-   for additions and moves. Regenerate old E10 reports lacking field_name. E16 checks typed values and omits the
-   unavailable alignment finding in the DWARF-only lane. Findings on unchanged
+   for additions and moves. Regenerate old E10 reports lacking field_name. E16 checks typed values and
+   the alignment finding in every lane. Findings on unchanged
    controls or unknown records fail the run.
 4. E10 uses the headers-plus-DWARF lane. Its [old client](experiments/offset_insert_client.py)
    allocates 64 zeroed bytes, writes 1 to the first field and calls the exported

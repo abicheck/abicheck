@@ -10,6 +10,7 @@ adapter returns through ``NativeExtractRequest``.
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -135,6 +136,7 @@ def test_pe_header_scoped_result_wins_and_keeps_pdb_debug(monkeypatch, tmp_path)
         debug_advanced = None
 
     class _Scoped:
+        from_headers = True
         declarations = _Decls()
 
     scoped = _Scoped()
@@ -289,7 +291,7 @@ def test_macho_any_one_metadata_source_suffices(monkeypatch, tmp_path, meta):
 
 def test_macho_header_scoped_result_wins(monkeypatch, tmp_path):
     _use_macho(monkeypatch, MachoMetadata(exports=[MachoExport(name="_f")]))
-    sentinel = object()
+    sentinel = SimpleNamespace(from_headers=True)
     seen = {}
 
     def fake_scoped(fmt, path, headers, includes, version, lang, **kw):

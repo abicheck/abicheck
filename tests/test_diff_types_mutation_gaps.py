@@ -6,7 +6,7 @@ Grouped by the five helpers that carried surviving mutants:
 * ``_append_type_abstract_changes`` (record ``is_abstract`` transitions)
 * ``_try_match_reserved_field`` (reserved-field-put-into-use matching)
 * ``new_field_change_kind`` (field addition kind for polymorphic types)
-* ``_exported_elf_symbol_names`` (ELF dynamic-export name retention)
+* ``exported_elf_symbol_names`` (ELF dynamic-export name retention)
 * ``_diff_removed_field`` (removed-field classification: reserved use,
   rename, type change, or plain removal)
 
@@ -22,11 +22,11 @@ import pytest
 
 from abicheck.checker import ChangeKind
 from abicheck.compare.field_addition import new_field_change_kind
+from abicheck.compare.stripped_sides import exported_elf_symbol_names
 from abicheck.diff_types import (
     _append_enum_scoped_changes,
     _append_type_abstract_changes,
     _diff_removed_field,
-    _exported_elf_symbol_names,
     _try_match_reserved_field,
 )
 from abicheck.elf_metadata import ElfMetadata
@@ -471,7 +471,7 @@ def test_new_field_change_kind(kind, vtable, virtual_bases, expected):
     assert new_field_change_kind(_record(kind, vtable, virtual_bases)) == expected
 
 
-# ── _exported_elf_symbol_names ──────────────────────────────────────────────
+# ── exported_elf_symbol_names ──────────────────────────────────────────────
 
 
 def _snap_with_elf(library: str, symbols: list[ElfSymbol]) -> AbiSnapshot:
@@ -492,7 +492,7 @@ _ELF_SYMBOLS = [
 def test_exported_names_drop_transitive_runtime_for_ordinary_library():
     """Ordinary library: a transitive libstdc++ export is not its ABI."""
     snap = _snap_with_elf("libfoo.so.1", _ELF_SYMBOLS)
-    names = _exported_elf_symbol_names(snap, symbol_types={"func"})
+    names = exported_elf_symbol_names(snap, symbol_types={"func"})
     assert names == {"foo"}
 
 
@@ -500,18 +500,18 @@ def test_exported_names_keep_stdlib_exports_when_inspecting_cxx_runtime():
     """Inspecting libstdc++ itself: its stdlib exports are the library's own
     ABI surface, so the transitive filter must be off for this snapshot."""
     snap = _snap_with_elf("libstdc++.so.6", _ELF_SYMBOLS)
-    names = _exported_elf_symbol_names(snap, symbol_types={"func"})
+    names = exported_elf_symbol_names(snap, symbol_types={"func"})
     assert names == {"foo", "_ZNSt9exceptionD1Ev"}
 
 
 def test_exported_names_filter_by_symbol_type():
     snap = _snap_with_elf("libstdc++.so.6", _ELF_SYMBOLS)
-    assert _exported_elf_symbol_names(snap, symbol_types={"object"}) == {"bar"}
+    assert exported_elf_symbol_names(snap, symbol_types={"object"}) == {"bar"}
 
 
 def test_exported_names_empty_without_elf():
     snap = AbiSnapshot(library="libfoo.so.1", version="1.0")
-    assert _exported_elf_symbol_names(snap, symbol_types={"func"}) == set()
+    assert exported_elf_symbol_names(snap, symbol_types={"func"}) == set()
 
 
 # ── _diff_removed_field ─────────────────────────────────────────────────────

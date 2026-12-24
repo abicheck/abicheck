@@ -17,6 +17,7 @@ from elftools.elf.elffile import ELFFile
 from ..deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ..errors import SnapshotError
 from ..model.fortran_module import FortranModule, FortranRecord, FortranRecordLayout
+from .dwarf_subtree_index import open_indexed_dwarf_info
 
 
 def _read_layouts(path: Path, count: int) -> dict[int, FortranRecordLayout]:
@@ -26,7 +27,7 @@ def _read_layouts(path: Path, count: int) -> dict[int, FortranRecordLayout]:
             f"{elf['e_machine']}:{elf.elfclass}:{'le' if elf.little_endian else 'be'}"
         )
         report = {}
-        for unit in elf.get_dwarf_info().iter_CUs():
+        for unit in open_indexed_dwarf_info(elf).iter_CUs():
             for item in unit.iter_DIEs():
                 if item.tag != "DW_TAG_variable" or "DW_AT_type" not in item.attributes:
                     continue

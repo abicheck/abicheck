@@ -16,6 +16,49 @@ re-verification status line (2026-10-09, `456989f`). Do not re-open an
 entry from here without reproducing it on current `main`; record a new
 gap on the main page instead.
 
+### DWARF encodings and debug levels that lost evidence without saying so (closed 2026-12-24)
+
+Seven gaps shared one cause: the DWARF readers saw only the plain `-g`,
+single-file form, and an absent description read as an absent entity.
+`abiforge/model/dwarf_catalog.py` now states which language constructs each
+producer and encoding must show, and `tests/test_abiforge_dwarf_catalog.py`
+judges the checker against it.
+
+- **Split DWARF, `.dwp`, type units, dwz and debug links.** `extract/dwarf_linked.py`
+  joins the units into one view. Units whose companion file is absent are
+  reported as a limitation.
+- **Zstandard-compressed sections** are decompressed (`extract/dwarf_sections.py`).
+- **`-g1` and other reduced levels, including Rust `debug = 1`.** A unit without
+  type descriptions is recorded (`extract/dwarf_reduced_units.py`). Its absent
+  types, returns and parameters are not compared, so an unchanged library
+  reports no break and a changed one reads `UNCONFIRMED`, never a complete
+  `NO_CHANGE`.
+- **Declaration-only records**, from aggregate filtering
+  (`-femit-struct-debug-*`), a client-owned key function or a class the unit
+  never constructs, stay undefined on that side
+  (`compare/undefined_records.py`) and are reported as not compared.
+
+Regression tests: `tests/test_compiler_split_dwarf.py`,
+`tests/test_compiler_debug_levels.py`, `tests/test_compiler_struct_debug.py`,
+`tests/test_compiler_debug_retention.py`,
+`tests/test_dwarf_declaration_only_record_integration.py` and
+`tests/test_dwarf_transports_integration.py`.
+
+### The DWARF lane recorded fewer C++ exports than the symbols-only lane (closed 2026-12-24)
+
+A stripped copy compared with its own debug build no longer reports RTTI,
+vtable or constructor variants as removed (`compare/export_transition.py`,
+`compare/folded_structors.py`). A constructor variant that gets its own debug
+entry on one side is not an addition. See
+`tests/test_dwarf_lane_extractor_parity.py`.
+
+### The DWARF member-location evaluator covered a subset of `DW_OP` (closed 2026-12-24)
+
+`extract/dwarf_location.py` evaluates every arithmetic, logical and stack
+operation whose result does not depend on memory or registers. An expression
+that does depend on them has no static offset and stays unknown. See
+`tests/test_dwarf_location_expr.py`.
+
 ### A header-only view has no layout for a class template (closed 2026-12-24)
 
 **Status (2026-12-24): CLOSED.** The CastXML backend now completes the specializations a header only names (`extract/headers/castxml/specialization_completion.py`), so a stripped library with headers has member offsets for `Box<int>` and members that trade places read `BREAKING`. Regression test: `tests/test_template_visibility.py`.
@@ -6610,3 +6653,11 @@ Closed by `extract/headers/castxml/specialization_names.py` (extractor generatio
 Original entry (2026-11-05):
 
 **Status (2026-11-05): OPEN.** castxml names a class-template specialization with its defaulted arguments left out (`descriptor<double>`, `knn_descriptor<>`), where the clang backend spells every argument (`descriptor<double, minkowski_distance<double>>`), and drops an inline namespace from a record's qualified name (`crypto::Context`, clang: `crypto::v1::Context`). The same record therefore has a different name per frontend, so a castxml baseline compared with a clang dump reports it removed and added, and under castxml an inline-namespace move (case71) is visible only through the mangled symbols. Declared, per case and record, in `BACKEND_EXCEPTIONS` of `tests/test_family_f8_catalog_backend_parity.py` (case71, case77, case87), which fails when a row goes stale. Owner: `extract/headers/castxml/`.
+
+### AArch64 AAPCS64 by-value aggregate passing is not modeled (closed 2026-12-24)
+
+Closed by `compare/value_passing.py`. A by-value parameter or result whose record keeps its size but moves between the vector and the general registers is `value_abi_trait_changed`, on AArch64 (homogeneous floating-point and short-vector aggregates), on System V x86-64, and on five more ELF targets. `tests/test_value_passing_integration.py` compares the model with what Clang and GCC emit. What stays undecided is [recorded separately](../known-gaps/some-by-value-register-moves-are-not-judged.md).
+
+Original entry (2026-10-25):
+
+**Status: OPEN.** Only SysV AMD64 was modeled (`dwarf_advanced._SYSV_AMD64_RETURN_ARCHES`). A struct whose one `float` member became an `int` left the SIMD registers on AArch64 without any `ChangeKind` reporting it.
