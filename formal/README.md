@@ -12,6 +12,8 @@ tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
 | Path | What |
 |---|---|
 | `CLAIM_VERIFICATION.md` | [Reports checked against independent measurements](CLAIM_VERIFICATION.md), the phase campaign and the bounded domains |
+| `VERIFICATION_COVERAGE.md` | [What the campaigns cover, before and after, and what they leave out](VERIFICATION_COVERAGE.md) |
+| `CACHE_EQUIVALENCE.md` | [One question asked cold, warm, damaged, stored and in parallel](CACHE_EQUIVALENCE.md) |
 | `GENERATED_EDITS.md` | [Generated libraries and edits, confusable names, and promotion of failures](GENERATED_EDITS.md) |
 | `lean/AbiLean/BoundedDomains.lean`, `lean/BoundedDomainsExport.lean` | Argument slots and small records, enumerated in full and exported to `fixtures/bounded_{calls,records}.csv` |
 | `lean/AbiLean/NestedUpgrades.lean` | [Minimum ordered upgrade schedules with distinct-build controls](NESTED_UPGRADES.md) |

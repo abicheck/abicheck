@@ -9,7 +9,11 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ..compare.finding_identity import report_finding_id, resolve_change_identity
+from ..compare.finding_identity import (
+    report_canonical_finding_id,
+    report_finding_id,
+    resolve_change_identity,
+)
 from ..policy.explanation import (
     VERDICT_RANK,
     consumer_action_for,
@@ -255,6 +259,9 @@ def build_review_groups(
             members,
             key=lambda member: (
                 member.change.kind.value,
+                # The report id hashes the absolute source path, so it alone
+                # would order one group differently in every checkout.
+                report_canonical_finding_id(member.change),
                 report_finding_id(member.change),
             ),
         )

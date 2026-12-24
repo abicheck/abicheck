@@ -76,4 +76,17 @@ GENERATIVE_BUG_CLASSES = (
         seed_tests=("tests/test_record_homonym_removal.py",),
         axes={"records": ("every subset of four names on both sides",)},
     ),
+    BugClass(
+        id="identity.report_order_follows_checkout_path",
+        invariant=(
+            "A review group lists its findings, and states its consequence, "
+            "in an order that no source directory and no input order changes."
+        ),
+        fixed_by=(2412,),
+        seed_tests=(
+            "tests/unit/report/test_review_group_order.py",
+            "tests/test_analysis_equivalence.py",
+        ),
+        axes={"checkout": ("20 directories",), "input order": ("all six",)},
+    ),
 )

@@ -143,6 +143,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_conflicting_debug_records.py",
                 "tests/test_template_renames.py",
                 "tests/test_record_homonym_removal.py",
+                "tests/unit/report/test_review_group_order.py",
                 # Root type identity: generated spellings, one edit or two.
                 "tests/test_root_type_matching.py",
                 "tests/test_graph_reconcile_specializations.py",
@@ -663,6 +664,7 @@ _F3 = (
     "identity.first_definition_of_a_tag_wins",
     "identity.template_switch_read_as_rename",
     "identity.record_removal_hidden_by_homonym",
+    "identity.report_order_follows_checkout_path",
     "classification.redundancy_absorbs_independent_edit",
     "classification.method_qualifier_replacement_identity",
     "classification.member_pointer_base_layout_impact_identity",
