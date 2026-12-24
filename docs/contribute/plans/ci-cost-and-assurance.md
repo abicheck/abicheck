@@ -256,6 +256,10 @@ pull request is expected to average about 265 and a day about 4,700, against
 ~15,000 before. Most of that comes from pull requests and from no longer
 repeating them on `main`.
 
+The TLA+ jobs moved from `formal-lean.yml` to `formal-tla.yml`, which has paths
+of its own: 20 of 21 recent pull requests started them and none changed a model
+or the policy code it describes.
+
 Each `abicheck` command a test runs used to import the CLI again, most of a
 small command's time. The sparse Linux run now forks each command from one
 process that has imported it (`abiforge/checkers/warm_cli.py`): 217 C ABI witnesses

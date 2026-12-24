@@ -35,7 +35,7 @@ ACTION_TESTS = (
 # Workflow files that only this repository's own CI uses.
 _OWN_CI = (
     "abiforge-matrices|clang-latest|compatibility-assurance|examples-validation"
-    "|formal-lean|integration|linux-l2-calibration|native-gcc|performance|sycl"
+    "|formal-lean|formal-tla|integration|linux-l2-calibration|native-gcc|performance|sycl"
 )
 _TRIGGERS = re.compile(
     r"actions?(/|\.yml$)"
