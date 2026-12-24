@@ -41,6 +41,11 @@ left out. Change the rule for one test with `@pytest.mark.sparse_matrix(...)`:
 - `full_only=True`: weekly only. For a test that certifies a reduced set by
   replaying the whole space.
 
+`ABICHECK_WARM_CLI=1` also runs each `abicheck_command(...)` as a fork of one
+process that has already imported the CLI (`abiforge/run/warm_cli.py`); the
+sparse Linux integration run sets it. Each command is still its own process. To
+rule the server out, unset the variable.
+
 ## Test-quality guards (don't just chase coverage)
 
 - **Detector oracle/metamorphic tests** — three files sharing one mutation

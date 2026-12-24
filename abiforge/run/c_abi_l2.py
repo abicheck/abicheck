@@ -20,6 +20,7 @@ from abiforge.checkers.abicheck_readers import (
     report_has_l2_header_evidence,
 )
 from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
+from abiforge.run import warm_cli
 from abiforge.run.c_abi_l2_bitfields import (
     MS_BITFIELD_OPTIONS,
     build_ms_bitfields,
@@ -349,7 +350,7 @@ def case_expectation(family: str, variant: str) -> tuple[str, set[tuple[str, str
 
 def _cli(*args: str | Path, expected: int = 0) -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "abicheck", *args],
+        warm_cli.command(*args),
         text=True,
         capture_output=True,
         check=False,

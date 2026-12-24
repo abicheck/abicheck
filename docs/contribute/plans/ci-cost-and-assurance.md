@@ -256,6 +256,12 @@ pull request is expected to average about 265 and a day about 4,700, against
 ~15,000 before. Most of that comes from pull requests and from no longer
 repeating them on `main`.
 
+Each `abicheck` command a test runs used to import the CLI again, most of a
+small command's time. The sparse Linux run now forks each command from one
+process that has imported it (`abiforge/run/warm_cli.py`): 217 C ABI witnesses
+took 7m47s instead of 15m17s on the same 4-worker machine, with the same
+results. The weekly full run still starts plain interpreters.
+
 Lanes that repeated another lane went as well: the nightly Linux integration
 run (each pull request already runs it on top of `main`), the per-PR GCC 13
 and Clang 18 legs (`integration.yml` uses both), and the nightly rerun of the
