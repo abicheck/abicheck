@@ -248,14 +248,22 @@ def replay_member_callback_aliases(
         for finding in judged.findings
     }
     changed = {name for name, differs in expected.items() if differs}
+    # The namespace each case selects its class through is retargeted with it.
+    retargeted = {
+        f"Selected_{case.name}" for case in cases if case.old.outer != case.new.outer
+    }
+    reported = {
+        name for name, row in findings.items() if row[0] == "NAMESPACE_ALIAS_CHANGED"
+    }
     if (
         judged.verdict != "BREAKING"
         or len(findings) != len(judged.findings)
-        or findings.keys() != changed
+        or findings.keys() - reported != changed
+        or reported != retargeted
     ):
         raise ValueError(
             f"{backend}: unexpected member callback alias verdict {judged.verdict} or findings {judged.kinds}. "
-            f"Missing {sorted(changed - findings.keys())[:5]}, unexpected {sorted(findings.keys() - changed)[:5]}"
+            f"Missing {sorted(changed - findings.keys())[:5]}, unexpected {sorted(findings.keys() - changed - retargeted)[:5]}"
         )
     rows = []
     for case in cases:

@@ -35,21 +35,33 @@ The members stay on the surface whenever the owner exists on both sides:
 there, an implicit member appearing or disappearing is a real source-level
 change of a surviving type (a ``const`` member deleting the implicit default
 constructor, catalog case30), and that finding is kept.
+
+One such disappearance changes no client: a user-declared destructor or copy
+operation suppresses the implicit *move* operations, and a move expression
+then selects the copy operation ([class.copy.ctor]/8). While the class still
+has a usable public copy counterpart, the lost move is not a removal. The same
+holds for an implicit member a declared public one replaces under another key:
+``S()`` by ``S(int = 0)``, or ``~S`` by a destructor the header backend mangles.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, TypeVar
 
+from ..demangle import demangle
 from ..diff_cxx_rules import owner_class_of
 from ..model.surface_facts import is_binary_exported
 from ..model.synthetic_key import is_synthetic_dtor_key, synthetic_ctor_owner
+from ..model.vocabulary import AccessLevel
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function, RecordType
 
 _F = TypeVar("_F", bound="Function")
+
+_TEMPLATE_ARGUMENTS = re.compile(r"<.*>")
 
 
 def implicit_member_owner(key: str, f: Function) -> str | None:
@@ -89,6 +101,96 @@ def _is_orphan_implicit_member(
     return owner not in other_records and owner.rsplit("::", 1)[-1] not in other_records
 
 
+def _operation_owner(key: str, f: Function) -> str | None:
+    """:func:`implicit_member_owner`, with template arguments spelled out.
+
+    A mangled special member of ``V<int>`` has the owner ``VIiE`` while an
+    implicit one is keyed ``V<int>``; the demangled name gives both one owner.
+    """
+    owner = implicit_member_owner(key, f)
+    leaf = f.name.rsplit("::", 1)[-1]
+    encoded = owner is not None and "<" not in owner and owner.endswith("E")
+    if not encoded or (
+        leaf != "operator="
+        and not str(owner).rsplit("::", 1)[-1].startswith(leaf.lstrip("~") + "I")
+    ):
+        return owner
+    spelled = demangle(f.mangled) or ""
+    qualified = spelled.rpartition(f"::{leaf}(")[0]
+    return qualified.replace(", ", ",") or owner
+
+
+def _special_operation(key: str, f: Function) -> tuple[str, str, str] | None:
+    """``(owner, "ctor" | "assign", "copy" | "move")`` of a copy/move member."""
+    if len(f.params) != 1:
+        return None
+    owner = _operation_owner(key, f)
+    if owner is None:
+        return None
+    leaf = f.name.rsplit("::", 1)[-1]
+    record = _TEMPLATE_ARGUMENTS.sub("", owner).rsplit("::", 1)[-1]
+    if _TEMPLATE_ARGUMENTS.sub("", leaf) not in ("operator=", record):
+        return None
+    spelled = _TEMPLATE_ARGUMENTS.sub("", f.params[0].type).replace(" ", "")
+    if not spelled.endswith("&"):
+        return None
+    named = spelled.rstrip("&").replace("::", " ").replace("const", " ").split()
+    if not named or named[-1] != record:
+        return None
+    form = "move" if spelled.endswith("&&") else "copy"
+    return owner, "assign" if leaf == "operator=" else "ctor", form
+
+
+def _offered_operation(key: str, f: Function) -> tuple[str, str, str] | None:
+    """The special operation *f* provides, as ``(owner, member, form)``.
+
+    A default constructor may have parameters with default arguments, and a
+    destructor is one operation however its key is spelled.
+    """
+    if (operation := _special_operation(key, f)) is not None:
+        return operation
+    owner = _operation_owner(key, f)
+    if owner is None:
+        return None
+    record, leaf = (
+        _TEMPLATE_ARGUMENTS.sub("", n).rsplit("::", 1)[-1] for n in (owner, f.name)
+    )
+    if leaf == f"~{record}":
+        return owner, "dtor", ""
+    if leaf == record and all(p.default is not None for p in f.params):
+        return owner, "ctor", "default"
+    return None
+
+
+def drop_replaced_implicit_members(
+    old_map: dict[str, _F], new_map: dict[str, _F]
+) -> dict[str, _F]:
+    """*old_map* without the implicit members the new class still answers for:
+    with the same operation under another key, or a move with its copy."""
+    gone = {
+        key: operation
+        for key in old_map.keys() - new_map.keys()
+        if is_unexported_implicit_member(old_map[key])
+        and (operation := _offered_operation(key, old_map[key])) is not None
+    }
+    if not gone:
+        return old_map
+    offered = {
+        operation
+        for key, f in new_map.items()
+        if not f.is_deleted
+        and f.access is AccessLevel.PUBLIC
+        and (operation := _offered_operation(key, f)) is not None
+    }
+    served = {
+        key
+        for key, (owner, member, form) in gone.items()
+        if (owner, member, form) in offered
+        or (form == "move" and (owner, member, "copy") in offered)
+    }
+    return {key: f for key, f in old_map.items() if key not in served}
+
+
 def drop_orphan_implicit_members(
     old_map: dict[str, _F],
     new_map: dict[str, _F],
@@ -118,4 +220,4 @@ def drop_orphan_implicit_members(
             for k, f in new_map.items()
             if not _is_orphan_implicit_member(k, f, old_records)
         }
-    return old_map, new_map
+    return drop_replaced_implicit_members(old_map, new_map), new_map

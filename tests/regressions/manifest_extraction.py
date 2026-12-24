@@ -903,13 +903,6 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
                 ),
                 reference="docs/contribute/known-gaps.md",
             ),
-            KnownGap(
-                description=(
-                    "The clang backend records only explicitly instantiated "
-                    "specializations (BACKEND_EXCEPTIONS in the catalog harness)."
-                ),
-                reference="docs/contribute/known-gaps.md",
-            ),
         ),
     ),
     BugClass(

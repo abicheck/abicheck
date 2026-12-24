@@ -25,8 +25,9 @@ through the public ``abicheck dump`` / ``abicheck compare`` workflow:
   ``default_template_arg_changed`` at L2.
 * **in a public signature** — the default-substituted type appears in a public
   function parameter. Both backends catch the break at L2 as a removed and an
-  added mangled function, but neither attributes it to the default, so the
-  finding carries no ``default_template_arg_changed`` label.
+  added mangled function. The signature names the instantiation without
+  completing it; castxml completes it and attributes the change as
+  ``default_template_arg_changed``, clang does not.
 * **header-only** — the template is never named by the public surface and
   nothing is exported. ADR-085 reports it as ``template_param_default_changed``
   (``API_BREAK``) on both backends: clang records the defaults on the template
@@ -350,7 +351,7 @@ def test_pre_v62_clang_document_is_unassessed_not_a_clean_pass(
 def test_default_substituted_into_public_signature_breaks_at_l2(
     tmp_path: Path, public_api_pair: tuple[Path, Path], backend: str
 ) -> None:
-    """The break is caught at L2 on both backends, without the default label."""
+    """The break is caught at L2 on both backends; castxml names the default."""
     _require_tools(backend)
     old_h, new_h = public_api_pair
     old = _dump_header(tmp_path, old_h, backend, "old")
@@ -359,9 +360,9 @@ def test_default_substituted_into_public_signature_breaks_at_l2(
     kinds = _kinds(report)
     assert report["verdict"] == "BREAKING"
     assert {"func_removed", "func_added"} <= kinds
-    # Known attribution gap (Phase 5): the mangled-signature change is caught,
-    # but the default-argument cause is not named at L2 for this shape.
-    assert DEFAULT_KIND not in kinds
+    # Known attribution gap (Phase 5): clang catches the mangled-signature
+    # change without naming the default-argument cause.
+    assert (DEFAULT_KIND in kinds) is (backend == "castxml")
     # ADR-085 shape C: the reported signature change already is the break, so
     # the header-level default finding for Box is not counted a second time.
     assert HEADER_KIND not in kinds

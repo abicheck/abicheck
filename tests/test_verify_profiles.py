@@ -325,7 +325,7 @@ def test_integration_workflow_steps_fail_on_a_skip() -> None:
     workflow = _yaml_fast.safe_load(_read(".github/workflows/integration.yml"))
     runs = [
         step.get("run", "")
-        for job_name in ("integration", "integration-native", "bazel")
+        for job_name in ("integration", "integration-windows", "bazel")
         for step in workflow["jobs"][job_name]["steps"]
     ]
     verify_runs = [r for r in runs if "scripts/verify.py" in r]

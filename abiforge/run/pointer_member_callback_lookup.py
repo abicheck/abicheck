@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from enum import Enum
 
+#: The findings about a declaration that only brings a name into a scope.
+LOOKUP_KINDS = {"NAMESPACE_ALIAS_CHANGED", "USING_DECLARATION_REMOVED"}
+
 
 class CallbackLookup(Enum):
     QUALIFIED = "qualified"

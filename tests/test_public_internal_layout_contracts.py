@@ -331,15 +331,21 @@ def test_public_template_reaches_only_the_base_pattern_selected_by_clang(
     assert report.exists(), run.output
     payload = json.loads(report.read_text())
     assert payload["verdict"] == "BREAKING"
-    (kept,) = [c for c in payload["changes"] if c["kind"] == "type_field_removed"]
-    assert kept["symbol"] == expected.removeprefix("sample::detail::")
-    assert kept["contract_relevance"] == "IN_CONTRACT"
+    # The pattern, and the base of the specialization a client can name.
+    pattern = expected.removeprefix("sample::detail::")
+    concrete = ["Base<int, 2, sample::detail::Mode<true>>"] if include_witness else []
+    kept = {
+        c["symbol"]: c["contract_relevance"]
+        for c in payload["changes"]
+        if c["kind"] == "type_field_removed"
+    }
+    assert kept == dict.fromkeys([*concrete, pattern], "IN_CONTRACT")
     (excluded,) = [
         c
         for c in payload["surface_scope"]["out_of_surface_changes"]
         if c["kind"] == "type_field_removed"
     ]
-    assert excluded["symbol"] == kept["symbol"].replace("Mode<true>", "Mode<false>")
+    assert excluded["symbol"] == pattern.replace("Mode<true>", "Mode<false>")
     assert excluded["contract_relevance"] == "PROVEN_OUT_OF_CONTRACT"
 
 

@@ -53,6 +53,7 @@ from ..model.surface_facts import (
     public_header_contract_fact,
 )
 from ..model.vocabulary import NON_PUBLIC_ORIGINS
+from .module_private_types import mark_module_private_types
 from .path_aliases import (
     absolutize_header_root,
     dedup_segments,
@@ -651,13 +652,10 @@ def apply_provenance(
     ) == "1"
     for decl in chain(decls.functions, decls.variables, decls.types, decls.enums):
         tag(decl)
-        if (
-            not have_set
-            and from_public_patterns
-            and isinstance(decl, RecordType)
-            and decl.is_template_pattern
-        ):
-            decl.origin = ScopeOrigin.PUBLIC_HEADER
+        if from_public_patterns and not have_set and isinstance(decl, RecordType):
+            if decl.is_template_pattern:
+                decl.origin = ScopeOrigin.PUBLIC_HEADER
+    mark_module_private_types(snapshot)
     if have_set:
         classify = partial(
             classify_origin,

@@ -38,6 +38,13 @@ concurrency:
 permissions:
   contents: read
 
+# A covering subset of each test's parameters on a pull request
+# (tests/pytest_sparse_matrix.py), and one imported CLI for all of its commands
+# (abiforge/checkers/warm_cli.py).
+env:
+  ABICHECK_TEST_MATRIX: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && 'sparse' || 'full' }}
+  ABICHECK_WARM_CLI: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && '1' || '' }}
+
 jobs:
   sycl-dpcpp:
     # SYCL findings on libraries built by the real DPC++ compiler

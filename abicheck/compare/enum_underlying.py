@@ -21,8 +21,9 @@ compare with no debug info read ``enum E : unsigned char`` →
 ``enum E : unsigned int`` on a by-value parameter as NO_CHANGE. This pass
 reads the header model's ``EnumType.underlying_type`` instead.
 
-It compares *byte sizes*, not spellings: a signedness-only change keeps the
-size. ``long`` takes its size from the side's data model (4 on PE/LLP64,
+It compares *byte sizes*, then signedness at an equal size, not spellings: a
+fixed underlying type that only changes sign is
+``ENUM_UNDERLYING_SIGNEDNESS_CHANGED``. ``long`` takes its size from the side's data model (4 on PE/LLP64,
 the ELF pointer size otherwise, ``diff_symbols``'s own LLP64 rule); a
 spelling whose size is still unknown (``wchar_t``, a typedef, a placeholder)
 resolves to ``None`` and is never compared, so it cannot manufacture a break. The old/new values are
@@ -120,6 +121,44 @@ def underlying_byte_size(spelling: str, long_size: int | None = None) -> int | N
     return _UNDERLYING_BYTE_SIZE.get(text)
 
 
+#: Integer spellings with an unsigned representation; every other sized one is
+#: signed, except those whose sign the target or the language leaves open.
+_UNSIGNED_WORDS = frozenset(
+    {"unsigned", "bool", "_Bool", "char8_t", "char16_t", "char32_t"}
+    | {"uint8_t", "uint16_t", "uint32_t", "uint64_t"}
+)
+
+
+def _is_unsigned(spelling: str) -> bool | None:
+    words = set(spelling.replace("std::", "").split()) - {"const", "volatile"}
+    if words == {"char"}:
+        return None  # signed or unsigned by target
+    return bool(words & _UNSIGNED_WORDS)
+
+
+def _signedness_change(e_old: EnumType, e_new: EnumType) -> list[Change]:
+    """A fixed underlying type that kept its size and changed its sign.
+
+    An unscoped enum with no fixed type takes its sign from its enumerators,
+    whose own findings report that; only a scoped enum is known to be fixed.
+    """
+    if not (e_old.is_scoped and e_new.is_scoped):
+        return []
+    old_unsigned = _is_unsigned(e_old.underlying_type)
+    new_unsigned = _is_unsigned(e_new.underlying_type)
+    if None in (old_unsigned, new_unsigned) or old_unsigned == new_unsigned:
+        return []
+    return [
+        make_change(
+            ChangeKind.ENUM_UNDERLYING_SIGNEDNESS_CHANGED,
+            symbol=e_old.name,
+            name=e_old.name,
+            old=e_old.underlying_type,
+            new=e_new.underlying_type,
+        )
+    ]
+
+
 def enum_underlying_size_detector(
     old: AbiSnapshot, new: AbiSnapshot
 ) -> Callable[[EnumType, EnumType], list[Change]]:
@@ -133,13 +172,16 @@ def enum_underlying_size_detector(
 
     def changes(e_old: EnumType, e_new: EnumType) -> list[Change]:
         """One ``ENUM_UNDERLYING_SIZE_CHANGED`` when both sides' underlying
-        types resolve to known, different byte sizes; otherwise nothing."""
+        types resolve to known, different byte sizes, or the signedness
+        finding at an equal size; otherwise nothing."""
         if not header_aware:
             return []
         old_size = underlying_byte_size(e_old.underlying_type, old_long)
         new_size = underlying_byte_size(e_new.underlying_type, new_long)
-        if old_size is None or new_size is None or old_size == new_size:
+        if old_size is None or new_size is None:
             return []
+        if old_size == new_size:
+            return _signedness_change(e_old, e_new)
         return [
             make_change(
                 ChangeKind.ENUM_UNDERLYING_SIZE_CHANGED,

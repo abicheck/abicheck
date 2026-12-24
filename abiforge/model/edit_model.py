@@ -449,6 +449,10 @@ VARIABLE_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
         ("binding_change", "the symbol's binding changes (global, weak)"),
         ("alignment_change", "the object's alignment changes"),
         ("version_change", "the symbol's version node changes"),
+        (
+            "shared_storage_change",
+            "two exported names stop, or start, naming one object",
+        ),
         ("variable_added", "an object is added to the interface"),
         ("variable_removed", "an object is removed from the interface"),
         ("variable_renamed", "an object's symbol name changes"),

@@ -259,7 +259,8 @@ class RecordType:
     cxx_direct_bases_fact: Fact[tuple[DirectBase, ...]] = field(
         default_factory=Fact.not_collected, kw_only=True, metadata={"wire": False}
     )
-    # Partial base patterns selected by an observed concrete instantiation.
+    # Partial base patterns selected by an observed concrete instantiation, and
+    # the base records of a concrete one whose written spelling omits defaults.
     # These edges support reachability without replacing the declared bases.
     instantiated_base_patterns: tuple[str, ...] | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}

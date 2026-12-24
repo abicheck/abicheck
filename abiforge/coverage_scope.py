@@ -36,13 +36,17 @@ class ScopeBucket:
     prefixes: tuple[str, ...] = ()
     names: frozenset[str] = frozenset()
     module: str | None = None
+    #: Values the ``prefixes`` would claim but another named bucket holds.
+    excludes: frozenset[str] = frozenset()
 
     @property
     def named(self) -> bool:
         return self.module is None
 
     def claims(self, value: str) -> bool:
-        return value in self.names or value.startswith(self.prefixes or ("\0",))
+        return value in self.names or (
+            value not in self.excludes and value.startswith(self.prefixes or ("\0",))
+        )
 
 
 _ELF_ONE_LIBRARY = "one Linux ELF shared library with DWARF and public headers shows it"
@@ -80,6 +84,7 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         "toolchain campaigns cover subsets of this bucket. Device execution "
         "requires its own evidence (docs/contribute/plans/abiforge-sycl-coverage.md).",
         ("sycl_",),
+        excludes=frozenset({"sycl_spirv_builtin_storage_class_unverified"}),
     ),
     ScopeBucket(
         "kernel_abi",
@@ -204,13 +209,15 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         "a source-replay copy of a header-tier finding: a sources config always "
         "carries headers, and compare drops the replay twin for the header-tier "
         "kind that names the same entity (compare/source_replay_twins.REPLAY_TWINS: "
-        "CONSTANT_CHANGED, TYPEDEF_REMOVED, FUNC_REMOVED/visibility, "
+        "CONSTANT_CHANGED, TYPEDEF_REMOVED, TYPEDEF_BASE_CHANGED, "
+        "FUNC_REMOVED/visibility, "
         "PARAM_DEFAULT_VALUE_CHANGED); only a "
         "headerless source-only dump, which the corpus does not model, keeps it",
         names=frozenset(
             {
                 "default_argument_changed",
                 "public_typedef_removed",
+                "public_typedef_target_changed",
             }
         ),
     ),
@@ -470,6 +477,38 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         "pair with headers on one side only is compared at binary depth",
         names=frozenset({"layout_unverifiable"}),
     ),
+    ScopeBucket(
+        "stored_spirv_generation",
+        False,
+        "a SPIR-V built-in import whose old snapshot predates the BuiltIn "
+        "read: every snapshot the corpus dumps live records the decoration on "
+        "both sides, which reads as sycl_spirv_builtin_storage_class_changed",
+        names=frozenset({"sycl_spirv_builtin_storage_class_unverified"}),
+    ),
+    ScopeBucket(
+        "debug_alignment_twin",
+        False,
+        "a record alignment read from debug information: only DWARF states one "
+        "(BTF and CTF have no alignment), and with DWARF the same record "
+        "yields type_alignment_changed, which finding deduplication keeps",
+        names=frozenset({"struct_alignment_changed"}),
+    ),
+    ScopeBucket(
+        "vtable_fallback",
+        False,
+        "a new virtual whose class shows no vtable change: a new slot changes "
+        "the slot list of every live DWARF or header record, so two libraries "
+        "dumped here read as type_vtable_changed and an override adds no slot; "
+        "only a stored record without slots leaves the fallback",
+        names=frozenset({"virtual_method_added"}),
+    ),
+    ScopeBucket(
+        "single_version_lint",
+        False,
+        "an advisory about one version under several build configurations "
+        "(compare --no-baseline): the corpus compares two versions",
+        names=frozenset({"build_config_layout_hazard"}),
+    ),
     # --- named, in scope: source-taxonomy kinds a public header alone shows.
     # Macro values, constexpr values, default-argument values, a removed public
     # typedef and an uninstantiated template stay out (module bucket below):
@@ -481,6 +520,12 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         "a public header alone shows it (L2), although the catalog files it as source",
         names=frozenset(
             {
+                "base_member_hidden",
+                "deleted_overload_added",
+                "enum_underlying_signedness_changed",
+                "namespace_alias_changed",
+                "tls_constant_initialization_lost",
+                "using_declaration_removed",
                 "concept_constraint_changed",
                 "concept_tightened",
                 "concept_removed",
@@ -492,7 +537,6 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
                 "internal_template_leaks_via_public_api",
                 "internal_type_leaks_via_public_api",
                 "public_not_exported",
-                "public_typedef_target_changed",
                 "unversioned_exported_symbol",
                 "unresolved_export_ratio_increased",
             }
@@ -506,6 +550,7 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         names=frozenset(
             {
                 "module_declaration_visibility_changed",
+                "module_export_removed",
                 "module_reexport_added",
                 "module_reexport_removed",
             }

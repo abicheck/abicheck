@@ -95,6 +95,7 @@ class TuFragment:
     # (extract/headers/clang/concept_constraints.py); None = not modelled.
     cxx_concept_constraints: dict[str, str] | None = None
     cxx_deduction_guides: dict[str, str] | None = None
+    cxx_source_names: dict[str, str] | None = None
     class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
     class_template_defined: dict[str, bool] | None = field(default=None, kw_only=True)
     pack_index_constant_values: dict[str, str] | None = field(
@@ -156,6 +157,7 @@ class MergedTuFragments:
     #: Public constraints observed in every contributing TU with no conflicts.
     cxx_concept_constraints: dict[str, str] | None = None
     cxx_deduction_guides: dict[str, str] | None = None
+    cxx_source_names: dict[str, str] | None = None
     class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
     class_template_defined: dict[str, bool] | None = field(default=None, kw_only=True)
     pack_index_constant_values: dict[str, str] | None = field(
@@ -248,6 +250,7 @@ def merged_header_tables(fragments: Sequence[TuFragment]) -> dict[str, Any]:
         "cxx_deduction_guides": merge_public_tables(
             t.cxx_deduction_guides for t in fragments
         ),
+        "cxx_source_names": merge_public_tables(t.cxx_source_names for t in fragments),
         "class_template_min_args": merge_public_tables(
             t.class_template_min_args for t in fragments
         ),

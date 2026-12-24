@@ -86,6 +86,8 @@ class Probe:
     #: Whether ``a.cpp`` includes ``a.h``; ``False`` leaves the public header
     #: outside every translation unit, so no build context covers its parse.
     include_header: bool = True
+    #: The public header's file name (a module interface is told by its suffix).
+    header_name: str = "a.h"
     #: A second translation unit, ``b.cpp`` (both sides, no extra flags).
     second_src: str | None = None
     #: ``-D`` macros the new side's ``a.cpp`` alone is compiled with.
@@ -362,6 +364,44 @@ PROBES: dict[str, Probe] = {
         "int use(Box<char, char>* b) { return b->t; }",
         header_reaches=False,  # producer is the clang header parse (ADR-085), not castxml
     ),
+    "using_declaration_removed": _inline(
+        "namespace a { struct T { int v; }; }\nnamespace b { using a::T; }\nint use(a::T*);",
+        "namespace a { struct T { int v; }; }\nnamespace b {}\nint use(a::T*);",
+        "int use(a::T* t) { return t->v; }",
+    ),
+    "namespace_alias_changed": _inline(
+        "namespace a { int f(); }\nnamespace s = a;",
+        "namespace a { int f(); }",
+        "int a::f() { return 1; }",
+    ),
+    "base_member_hidden": _inline(
+        "struct B { int f(int); };\nstruct S : B { int g(); };",
+        "struct B { int f(int); };\nstruct S : B { int g(); int f(const char*); };",
+        "int B::f(int x) { return x; }\nint S::g() { return 1; }",
+        "int B::f(int x) { return x; }\nint S::g() { return 1; }\n"
+        "int S::f(const char*) { return 2; }",
+    ),
+    "deleted_overload_added": _inline(
+        "int f(double);",
+        "int f(double);\nint f(int) = delete;",
+        "int f(double x) { return x > 0; }",
+    ),
+    "enum_underlying_signedness_changed": _inline(
+        "enum class E : int { a = 1 };\nint use(E);",
+        "enum class E : unsigned { a = 1 };\nint use(E);",
+        "int use(E e) { return e == E::a; }",
+    ),
+    "module_export_removed": _inline(
+        "export module m;\nexport struct P { int x; };",
+        "export module m;\nstruct P { int x; };",
+        "int anchor() { return 1; }",
+        include_header=False,
+        header_name="a.cppm",
+        header_flags=(
+            *("--set", "compile.std=c++20"),
+            *("--set", "compile.frontend=clang"),
+        ),
+    ),
 }
 
 #: ``API_BREAK`` kinds without a probe, and why. Shrink-only: add a probe to
@@ -447,7 +487,7 @@ def _materialize(kind: str, probe: Probe, root: Path) -> tuple[Path, Path, Path,
             )
             include = case
         else:
-            header = d / "a.h"
+            header = d / probe.header_name
             header.write_text((probe.old_h if tag == "v1" else probe.new_h) + "\n")
             body = (
                 probe.old_src if tag == "v1" or probe.new_src is None else probe.new_src
