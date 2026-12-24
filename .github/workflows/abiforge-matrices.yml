@@ -1,9 +1,12 @@
 name: AbiForge matrices
 
+# A PR runs only the campaigns whose own test file it changes: the sampled
+# integration lane covers the generator those campaigns share. `ci:full` runs
+# every campaign the diff can reach. All of them run weekly.
 on:
   pull_request:
     branches: [main]
-    paths: &campaign-paths
+    paths:
       - 'abiforge/**'
       - 'tests/**'
       - '.github/actions/**'
@@ -13,9 +16,6 @@ on:
       - 'research/standard-space/single-factors/**'
       - 'scripts/verify.py'
       - 'pyproject.toml'
-  push:
-    branches: [main]
-    paths: *campaign-paths
   schedule:
     - cron: '29 5 * * 0'
   workflow_dispatch:
@@ -90,14 +90,14 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PUSH_BASE: ${{ github.event.before }}
+          FULL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:full') }}
         run: |
-          case "$EVENT" in
-            pull_request) base=(--base "$PR_BASE") ;;
-            push) base=(--base "$PUSH_BASE") ;;
-            *) base=() ;;
-          esac
-          matrix="$(python3 -m tests.plan_abiforge_matrices "${base[@]}")"
+          base=()
+          if [ "$EVENT" = pull_request ]; then
+            base=(--base "$PR_BASE")
+            [ "$FULL" = true ] || base+=(--changed-tests-only)
+          fi
+          matrix="$(python3 -m tests.plan_abiforge_matrices ${base[@]+"${base[@]}"})"
           {
             echo "matrix=$matrix"
             echo "has-tests=$(jq -r '.include | length > 0' <<< "$matrix")"

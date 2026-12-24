@@ -775,6 +775,11 @@ def pytest_configure(config: pytest.Config) -> None:
     apply_pytest_options(config)
     config.addinivalue_line(
         "markers",
+        "sparse_matrix(axes=, sample=, offset=, full_only=): how "
+        "ABICHECK_TEST_MATRIX=sparse thins this test (tests/pytest_sparse_matrix.py)",
+    )
+    config.addinivalue_line(
+        "markers",
         "integration: requires platform-specific compiler (gcc/g++ on Linux, clang on macOS, MinGW gcc on Windows)",
     )
     config.addinivalue_line(
@@ -833,6 +838,7 @@ _MARKER_REQUIRED_TOOL: dict[str, str] = {
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list) -> None:
     _apply_mutmut_hypothesis_settings(items)
+    _apply_sparse_matrix(config, items)
     # trylast: shard what survives `-m`/`-k` deselection, so each shard's
     # share is balanced over the tests that will actually run.
     _apply_shard(config, items)
@@ -851,6 +857,18 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list) -> None:
         for item in items:
             if marker in item.keywords:
                 item.add_marker(skip)
+
+
+def _apply_sparse_matrix(config: pytest.Config, items: list) -> None:
+    from tests import pytest_sparse_matrix as sparse
+
+    try:
+        dropped = sparse.deselect(items) if sparse.enabled() else set()
+    except ValueError as exc:
+        raise pytest.UsageError(str(exc)) from exc
+    if dropped:
+        config.hook.pytest_deselected(items=[i for i in items if i.nodeid in dropped])
+        items[:] = [item for item in items if item.nodeid not in dropped]
 
 
 def _apply_shard(config: pytest.Config, items: list) -> None:

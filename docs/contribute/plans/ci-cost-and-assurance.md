@@ -1,6 +1,6 @@
 # CI cost and assurance — closing the audit's remaining items
 
-**Status:** Proposed. Phases 0 and 6 landed in PR #1240; Phase 2's platform-safe half landed as a follow-up; Phase 1 and Phase 7 landed 2026-09-30; Phases 3, 4 and 5 not started.
+**Status:** Proposed. Phases 0 and 6 landed in PR #1240; Phase 2's platform-safe half landed as a follow-up; Phase 1 and Phase 7 landed 2026-09-30; Phase 8 landed 2026-12-23; Phases 3, 4 and 5 not started.
 
 Origin: a CI audit that profiled this repository's workflows and found one
 real product performance bug plus a family of *inert configuration* — settings
@@ -202,7 +202,7 @@ Windows — although its result depends only on the committed tree.
 | Four scale tests (≥35s each on CI) moved to the `slow` lane, which runs on every PR | Off the critical path; still run per PR |
 | `packaging (ubuntu-latest)` removed | It ran `build` + `twine check`, which `fair-metadata`'s `distribution-build` step already runs on Linux in the same workflow; the Windows leg stays |
 | The two polling bridges deleted (Phase 1) | Two fewer runners held per PR, up to 60 runner-minutes |
-| macOS/Windows full unit legs run on `main` pushes, schedule/dispatch, and PRs labelled `ci:full` — not every PR push (maintainer decision, 2026-09-30). The 3.15 and 3.15t lanes were in this row too; since 2026-10-11 they run the full fast suite on every PR, alongside 3.11 (maintainer decision, after a 3.15-only serialization break went unnoticed on the `ci:full`-only smoke leg) | The ~27-minute legs on the scarcest runner pools stop competing on every push. **Moved detection point, stated:** a macOS/Windows-only unit regression now surfaces on the first `main` run after merge unless the PR carries `ci:full`. The native PE/Mach-O compare jobs and the macOS/Windows integration legs still run on every PR |
+| macOS/Windows full unit legs run on `main` pushes, schedule/dispatch, and PRs labelled `ci:full` — not every PR push (maintainer decision, 2026-09-30). The 3.15 and 3.15t lanes were in this row too; from 2026-10-11 they ran the full fast suite on every PR, alongside 3.11 (maintainer decision, after a 3.15-only serialization break went unnoticed on the `ci:full`-only smoke leg); Phase 8 narrows that to one 3.15t job | The ~27-minute legs on the scarcest runner pools stop competing on every push. **Moved detection point, stated:** a macOS/Windows-only unit regression now surfaces on the first `main` run after merge unless the PR carries `ci:full`. The native PE/Mach-O compare jobs and the macOS/Windows integration legs still run on every PR |
 
 **Considered and not landed here**, each for a stated reason:
 
@@ -219,6 +219,68 @@ Windows — although its result depends only on the committed tree.
   `tests/test_classify_perf_paths.py` deliberately bans from the workflow for
   a separate, real bug. Needs its own design, not a local exception.
 - *Larger or self-hosted runners.* An account-level decision.
+
+## Phase 8 — a sparse matrix on pull requests
+
+**Goal.** One third of the CI load, by removing repeated and combinatorial
+work rather than scenarios.
+
+**Measured** (runner-minutes from the Actions API, 2026-12): a pull request
+push cost about 756, a push to `main` about 800, and the scheduled runs about
+320 a day. With ~14.5 full PR runs and ~5.5 pushes a day that is ~15,000 a
+day. Two causes explain most of it:
+
+- **Products of axes.** Every compiler × standard × header frontend × scenario
+  cell ran on every PR, on every operating system. Removing cells that repeat
+  every axis value already seen took the Linux integration tests from 632 to
+  266 CPU-minutes, with every parameter value still used.
+- **The same commit twice.** A push to `main` repeated the lanes the PR had
+  just run on the same merge commit.
+
+| Workflow | PR before (average) | First sparse run (measured) | What changed |
+|---|---|---|---|
+| Integration | 269 | 94, plus ~4 for macOS | Covering subset of each matrix; 6 → 3 Linux shards; macOS/Windows run the platform-dependent files; the DPC++ job moved to `sycl.yml` with its own path filter; no per-subprocess coverage tracing |
+| Formal | 108 | 63, then the trace, checklist and map steps were parallelised (~45 expected) | Each standard on one compiler, each header backend in one job; single-threaded witnesses run one per CPU; the Lean build is reused when no Lean source changed |
+| Python compatibility | 76 | 28 with the whole suite on 3.15t; ~16 expected with half | Half the suite's files on 3.15t, chosen by PR number, instead of the full suite on both 3.15 builds; wheel smoke on 3.11 and 3.15 |
+| CI | 66 | 65 | `slow` tests use the sparse matrix and no longer repeat `integration` ones |
+| Examples | 40 | 13 | gcc and clang split the catalog; reduced-debug variants and the full collector run weekly |
+| AbiForge matrices | 23 | 1 | A campaign runs on a PR that changes its test |
+| Performance | 23 | 28 (this run triggered every gate) | The scaling sweep is weekly; the PR-against-base gates stay |
+| Push to `main` | 800 | ~70 (estimate) | Only the canonical CI jobs |
+
+The first sparse run touched every path filter at once and still measured
+about 380 minutes, 22 of them for the DPC++ lane that ordinary pull requests
+no longer start. (That leaves out 64 minutes of mutation testing, which only
+ran because the first version edited pytest's settings in `pyproject.toml`.) Weighted by how often each path filter fires, a
+pull request is expected to average about 265 and a day about 4,700, against
+~15,000 before. Most of that comes from pull requests and from no longer
+repeating them on `main`.
+
+Lanes that repeated another lane went as well: the nightly Linux integration
+run (each pull request already runs it on top of `main`), the per-PR GCC 13
+and Clang 18 legs (`integration.yml` uses both), and the nightly rerun of the
+canonical unit jobs.
+
+**The mechanism.** `ABICHECK_TEST_MATRIX=sparse`
+(`tests/pytest_sparse_matrix.py`) keeps a covering subset of each
+`integration`/`slow` test's parameters: every value of every axis appears in
+at least one kept cell. The unit lane is never thinned. The edit corpus uses
+the same rule and still has to meet the ledger's `pr` verified-kind floor, so
+a change kind cannot drop out unnoticed.
+
+**Moved detection points, stated:**
+
+- A failure that needs one particular *pair* of values (this compiler with
+  that standard) surfaces in the weekly run, or on the PR with `ci:full`.
+- A macOS- or Windows-only regression outside the platform-dependent files
+  surfaces nightly. It used to surface on the next `main` push.
+- Two PRs that pass alone and break integration together surface on the next
+  PR, which runs on top of both.
+- A 3.15 regression that touches only the files this PR's half leaves out, or
+  that 3.15t does not share, surfaces on a later PR or weekly. This narrows
+  the 2026-10-11 decision to run both builds in full on every PR.
+- A finding that only reduced debug information shows surfaces in the nightly
+  catalog run.
 
 ## Explicitly not pursued
 

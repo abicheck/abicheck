@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    # Nightly: the macOS/Windows unit legs, which run on no PR or push, and
+    # the full slow-test matrix.
+    - cron: '23 1 * * *'
 
 concurrency:
   # A PR groups by PR number, so a new push supersedes the stale run for
@@ -28,6 +32,7 @@ permissions:
 
 jobs:
   ai-readiness:
+    if: github.event_name != 'schedule'
     # Also runs the `repo_scan` test lane (formerly its own `repo-scan-tests`
     # job). Both need the identical setup -- Python 3.14, `pip install -e
     # ".[dev]"`, a checkout -- and neither is near the critical path (the
@@ -170,6 +175,7 @@ jobs:
         run: python scripts/check_tier_accuracy.py --markdown >> "$GITHUB_STEP_SUMMARY"
 
   fair-metadata:
+    if: github.event_name != 'schedule'
     name: FAIR metadata and packaging
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -219,6 +225,7 @@ jobs:
         run: python scripts/verify.py --profile pr --only lint,fmt-check,typecheck,workflow-audit,docs-build,examples-docs
 
   unit-tests:
+    if: github.event_name != 'schedule'
     # The canonical Linux/3.14 coverage lane, split into three concurrent
     # shards (whole test files balanced by recorded duration and partitioned
     # before collection). As one job it ran ~34 minutes on a 4-core
@@ -246,8 +253,8 @@ jobs:
       fail-fast: false
       matrix:
         # Coverage on the canonical interpreter only. python-compat.yml runs
-        # the same full suite (uncovered) on 3.15 and 3.15t on every PR;
-        # 3.11/3.12/3.14/3.15 get its wheel-install + smoke-subset lane.
+        # this suite (uncovered) on 3.15t on every PR and on 3.15 weekly;
+        # 3.11 and 3.15 get its wheel-install + smoke-subset lane.
         python-version: ['3.14']
         shard: [1, 2, 3]
     steps:
@@ -403,16 +410,16 @@ jobs:
     # Not on every PR push. These legs cost ~27 minutes each on the scarcest
     # runner pools (macOS concurrency is a fraction of Linux's), and every PR
     # push competing for them is where most of the 24-54 minutes of per-job
-    # queueing measured on 2026-09-29 came from. They run on every push to
-    # `main` (a platform regression surfaces on the first `main` run after
-    # merge), on `workflow_dispatch`, and on PRs labelled `ci:full` -- add it
-    # to a PR touching paths, encodings, subprocesses, temp files or anything
-    # else platform-sensitive. integration.yml's macOS/Windows legs (integration,
-    # native PE/Mach-O compare, MSVC) still run on every engine PR. A moved
-    # detection point, stated: docs/contribute/plans/ci-cost-and-assurance.md,
-    # Phase 7.
+    # queueing measured on 2026-09-29 came from. They run nightly (a platform
+    # regression surfaces the night after its merge), on `workflow_dispatch`,
+    # and on PRs labelled `ci:full` -- add it to a PR touching paths,
+    # encodings, subprocesses, temp files or anything else platform-sensitive.
+    # integration.yml's macOS/Windows legs (native PE/Mach-O reading and
+    # compare, MSVC) still run on every engine PR. A moved detection point,
+    # stated: docs/contribute/plans/ci-cost-and-assurance.md, Phases 7 and 8.
     if: >-
-      github.event_name != 'pull_request'
+      github.event_name == 'schedule'
+      || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'ci:full')
     runs-on: ${{ matrix.os }}
     # 15 was too tight for the canonical (ubuntu, 3.14) leg: its own
@@ -568,9 +575,9 @@ jobs:
     # workflow rather than adding to it. Total compute is unchanged; what
     # changes is PR feedback time.
     #
-    # Still a required check, and still every `slow`-marked test: this is a
-    # relocation, not an opt-out, and it deliberately is NOT moved to a
-    # nightly or manual trigger.
+    # Still a required check, and still every `slow` test function. On PRs and
+    # pushes each runs a covering subset of its parameters
+    # (tests/pytest_sparse_matrix.py); the nightly run uses all of them.
     #
     # One configuration on purpose, matching the `if:` guard it carried as a
     # step (`matrix.python-version == '3.14' && matrix.os == 'ubuntu-latest'`)
@@ -610,6 +617,8 @@ jobs:
         # and instrumentation distorts slow-perf's timing assertions.
         # --junit-dir writes test-results-slow.xml / test-results-slow-perf.xml
         # for the upload below.
+        env:
+          ABICHECK_TEST_MATRIX: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'full' || 'sparse' }}
         run: python scripts/verify.py --profile full --only slow,slow-perf --junit-dir .
       - name: Upload JUnit test results
         if: always()
@@ -620,6 +629,7 @@ jobs:
           if-no-files-found: ignore
 
   packaging:
+    if: github.event_name != 'schedule'
     # Windows only. The Linux leg ran `python -m build && twine check` --
     # exactly what `fair-metadata`'s `distribution-build` verify.py step
     # already does on ubuntu in the same run -- so it cost a runner slot
