@@ -152,7 +152,7 @@ def test_the_canary_runs_what_the_integration_step_leaves_out(monkeypatch) -> No
     monkeypatch.setenv("ABICHECK_INTEGRATION_ALONE", "1")
     assert verify_module_lane.standalone_module_ignores() == ()
     jobs = _yaml_fast.safe_load(
-        read_repo_text(".github/workflows/toolchain-canary.yml")
+        read_repo_text(REPO_ROOT / ".github/workflows/toolchain-canary.yml")
     )["jobs"]
     steps = [step for job in jobs.values() for step in job.get("steps", ())]
     alone = [s for s in steps if "--only integration " in str(s.get("run", ""))]
