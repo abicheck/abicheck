@@ -74,6 +74,9 @@ _MAX_DEPTH = 32
 #: Type names parsed for one spelling. A typedef that names another one twice
 #: doubles the expansion at each level, so depth alone does not bound it.
 _MAX_TYPE_NAMES = 1024
+#: Pointer, array and function marks on one path of nested typedefs. It bounds the
+#: nesting of the result, which parsing and comparing both follow recursively.
+_MAX_DERIVATIONS = 64
 
 
 _K = TypeVar("_K")
@@ -197,6 +200,7 @@ class CTypeNames:
         # An ``extern "C"`` function in namespace ``m`` writes ``m::o`` as ``o``.
         self._scoped = {tag.rsplit("::", 1)[1] for tag in self._tags if "::" in tag}
         self.type_names_left = 0
+        self._derivations = 0
         #: The type each ``(spelling, is a parameter)`` names, or ``None`` when
         #: that is not proven.
         self.types: Computed[tuple[str | None, bool], CType | None] = Computed(
@@ -208,6 +212,7 @@ class CTypeNames:
         if not spelling:
             return None
         self.type_names_left = _MAX_TYPE_NAMES
+        self._derivations = 0
         try:
             ctype = self._parse(spelling, ())
             return _parameter(ctype) if parameter else _value(ctype)
@@ -217,8 +222,14 @@ class CTypeNames:
     def _parse(self, spelling: str, open_names: tuple[str, ...]) -> CType:
         if len(open_names) > _MAX_DEPTH:
             raise _Unproven
-        parser = _Parser(self, _tokens(spelling), open_names)
+        tokens = _tokens(spelling)
+        outer = self._derivations
+        self._derivations += sum(token in ("*", "[", "(") for token in tokens)
+        if self._derivations > _MAX_DERIVATIONS:
+            raise _Unproven
+        parser = _Parser(self, tokens, open_names)
         ctype = parser.type_name()
+        self._derivations = outer
         if parser.tokens[parser.at] != "":
             raise _Unproven
         return ctype

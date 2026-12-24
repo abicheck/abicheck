@@ -21,7 +21,9 @@ from abicheck.checker import compare
 from abicheck.cli import main
 from abicheck.compare.typedef_type_identity import CTypeNames
 from abicheck.model import AbiSnapshot, Function, Param, Variable
+from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
 from abicheck.model.entities import EnumType, RecordType, TypeField
+from abicheck.model.fact import Fact
 
 TYPEDEFS = {
     "handle_t": "void *",
@@ -339,7 +341,9 @@ def _type_names() -> st.SearchStrategy[tuple[str, str]]:
         [("nothing_t", "void"), ("void", "void"), ("int", "signed int")]
         + [("long", "long int"), ("struct rec", "struct rec")]
     )
-    stars = st.lists(st.sampled_from(["*", "* const", "* volatile"]), min_size=1)
+    # Deeper types are refused: test_a_deep_declarator_proves_nothing_...
+    star = st.sampled_from(["*", "* const", "* volatile"])
+    stars = st.lists(star, min_size=1, max_size=8)
     pointers = st.tuples(st.sampled_from(["", "const "]), base, stars.map(" ".join))
     return pointers.map(
         lambda t: (f"{t[0]}{t[1][0]} {t[2]}", f"{t[0]}{t[1][1]} {t[2]}")
@@ -720,3 +724,116 @@ def test_a_namespaced_c_function_keeps_a_break_between_namesakes(
     args += ["--set", f"compile.frontend={backend}"]
     result = CliRunner().invoke(main, args)
     assert result.exit_code == 4, result.output
+
+
+@pytest.mark.parametrize(
+    "spelling",
+    [
+        "int (*)" + "[1]" * 1100,
+        "int " + "*" * 5000,
+        "int " + "(" * 3000 + "*" + ")" * 3000,
+        "int (*" * 900 + ")(void)" * 900,
+        "int (*)(" * 900 + "int" + ")" * 900,
+    ],
+    ids=["arrays", "pointers", "groups", "results", "callbacks"],
+)
+def test_a_deep_declarator_proves_nothing_and_does_not_fail(spelling: str) -> None:
+    assert CTypeNames(_snapshot()).types[spelling, True] is None
+    # The depth counts through typedefs too.
+    chain = {"d0": "int"} | {f"d{n}": f"d{n - 1} " + "*" * 30 for n in range(1, 30)}
+    names = CTypeNames(_snapshot(typedefs=chain))
+    assert names.types["d29", True] is None
+    assert names.types["d1 *", True] is not None
+    # A wide type is not a deep one.
+    wide = f"int (*)({', '.join(['int *'] * 40)})"
+    assert names.types[wide, True] is not None
+
+
+_SLOTS = ["parameter", "beside a qualifier", "return", "variable", "field", "typedef"]
+
+
+def _slot_side(slot: str, spelling: str, size: int | None) -> AbiSnapshot:
+    fact = None
+    if size is not None:
+        fact = Fact.present(AbiFundamental(FundamentalEncoding.FLOAT, size, size))
+    side = _snapshot(typedefs={"ld_t": "long double"})
+    d = side.declarations
+    if slot in ("parameter", "beside a qualifier"):
+        params = [Param("x", spelling, type_abi_fact=fact)]
+        if slot != "parameter":
+            const = "const " if spelling == "ld_t" else ""
+            params.append(Param("p", f"{const}void *"))
+        d.functions.append(Function("f", "f", "int", params=params))
+    elif slot == "return":
+        d.functions.append(Function("f", "f", spelling, return_type_abi_fact=fact))
+    elif slot == "variable":
+        d.variables.append(Variable("v", "v", spelling, type_abi_fact=fact))
+    elif slot == "field":
+        field = TypeField("x", spelling, offset_bits=0, type_abi_fact=fact)
+        d.types.append(RecordType("s", "struct", fields=[field]))
+    else:
+        d.typedefs["t"] = spelling
+        side.typedef_abi_facts = {} if fact is None else {"t": fact}
+    return side
+
+
+@pytest.mark.parametrize("slot", _SLOTS)
+@pytest.mark.parametrize(("old", "new"), [(16, 8), (8, 16), (8, 8), (8, None)])
+def test_a_recorded_abi_difference_overrides_equal_names(
+    slot: str, old: int, new: int | None
+) -> None:
+    """``-mlong-double-64`` changes the type that ``long double`` names."""
+    sides = _slot_side(slot, "long double", old), _slot_side(slot, "ld_t", new)
+    kinds = {c.kind.value for c in compare(*sides).changes}
+    broken = kinds & {
+        "func_params_changed",
+        "func_return_changed",
+        "var_type_changed",
+        "type_field_type_changed",
+        "typedef_base_changed",
+    }
+    assert bool(broken) is (new not in (None, old)), kinds
+    if broken:
+        assert "abi_equivalent_type_changed" not in kinds
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(platform.system() != "Linux", reason="stripped ELF")
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("narrow", [False, True])
+def test_an_option_that_changes_a_type_is_not_called_equivalent(
+    tmp_path: Path, backend: str, narrow: bool
+) -> None:
+    from click.testing import CliRunner
+
+    if not shutil.which(backend) or not shutil.which("gcc"):
+        pytest.skip("missing native frontend or compiler")
+    if platform.machine() != "x86_64":
+        pytest.skip("-mlong-double-64 is an x86 option")
+    snapshots = []
+    for side, written in (("old", "long double"), ("new", "ld_t")):
+        root = tmp_path / side
+        root.mkdir()
+        text = f"typedef long double ld_t;\nint f({written} x);\n"
+        (root / "api.h").write_text(text)
+        extra = ["-mlong-double-64"] if narrow and side == "new" else []
+        subprocess.run(
+            ["gcc", "-O2", "-g0", "-s", "-shared", "-fPIC", "-xc", "-", *extra]
+            + ["-I", root, "-o", root / "libpx.so"],
+            input='#include "api.h"\nint f(ld_t x) { return x > 1; }\n',
+            text=True,
+            check=True,
+        )
+        args = ["dump", root / "libpx.so", "-H", root / "api.h", "-o", root / "s.json"]
+        args += ["--set", "compile.lang=c", "--set", f"compile.frontend={backend}"]
+        if extra:
+            args += ["--set", f"compile.options=[{extra[0]}]"]
+        result = CliRunner().invoke(main, [str(a) for a in args])
+        assert result.exit_code == 0, result.output
+        snapshots.append(str(root / "s.json"))
+    out = tmp_path / "r.json"
+    result = CliRunner().invoke(main, ["compare", *snapshots, "-o", f"json={out}"])
+    assert result.exit_code == (4 if narrow else 0), result.output
+    kinds = {c["kind"] for c in json.loads(out.read_text())["changes"]}
+    assert ("func_params_changed" in kinds) is narrow
+    assert ("abi_equivalent_type_changed" in kinds) is not narrow

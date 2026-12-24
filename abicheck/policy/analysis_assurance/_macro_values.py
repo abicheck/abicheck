@@ -20,6 +20,7 @@ from ...model.public_macro_values import (
     UNMODELLED_VALUE,
 )
 from ...model.snapshot import AbiSnapshot
+from ...model.surface_facts import is_header_declared
 from ._unobserved_finding import UnobservedFinding
 
 MACRO_VALUE_DIMENSION = "public macro values"
@@ -53,25 +54,44 @@ def macro_value_findings(
     if differing:
         return _note(f"the two inventories have a different {', '.join(differing)}")
     after = selector_values(new)
-    names = sorted(
+    hidden = {
         name
-        for name, before in selector_values(old).items()
-        if before != GUARD_VALUE
-        and (
-            before == UNMODELLED_VALUE
-            # A macro that named a declaration now hides it.
-            or (before == SELF_VALUE and after.get(name, before) != before)
-            # A macro without a known value, also one that hides an enumerator.
-            or (before != after.get(name) and after.get(name) in NON_INTEGER_VALUES)
-        )
+        for name in _declared_names(old)
+        if name not in left and right.get(name, SELF_VALUE) != SELF_VALUE
+    }
+    names = sorted(
+        hidden
+        | {
+            name
+            for name, before in selector_values(old).items()
+            if before != GUARD_VALUE
+            and (
+                before == UNMODELLED_VALUE
+                # A macro that named a declaration now hides it.
+                or (before == SELF_VALUE and after.get(name, before) != before)
+                # A macro without a known value, also one that hides an enumerator.
+                or (before != after.get(name) and after.get(name) in NON_INTEGER_VALUES)
+            )
+        }
     )
     if not names:
         return []
     sample = ", ".join(ascii(name[:100]) for name in names[:3])
     return _note(
-        f"{len(names)} macro or enumerator name(s) of the old header ({sample}) "
+        f"{len(names)} macro or declared name(s) of the old header ({sample}) "
         "have no plain integer value on both sides"
     )
+
+
+def _declared_names(snapshot: AbiSnapshot) -> set[str]:
+    """Names a client of the header writes, which a macro would replace.
+
+    An enumerator is not one: :func:`selector_values` covers it."""
+    d = snapshot.declarations
+    names = {f.name for f in d.functions if is_header_declared(f)}
+    names |= {v.name for v in d.variables if is_header_declared(v)}
+    names.update((record.name for record in d.types), (enum.name for enum in d.enums))
+    return {name for name in names.union(d.typedefs) if name.isidentifier()}
 
 
 def _note(why: str) -> list[UnobservedFinding]:

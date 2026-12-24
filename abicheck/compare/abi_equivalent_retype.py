@@ -178,7 +178,9 @@ def _params_retyped_only(
         if (
             c_types
             and old_p.type != new_p.type
-            and index.same_c_type[old_p.type, new_p.type, True]
+            and index.same_type[
+                (old_p.type, new_p.type, True), old_p.type_abi_fact, new_p.type_abi_fact
+            ]
         ):
             differing = True
             continue
@@ -204,7 +206,14 @@ def _function_retype(change: Change, index: _Index) -> bool:
     if change.kind is ChangeKind.FUNC_RETURN_CHANGED:
         if old_fn.return_type == new_fn.return_type:
             return False
-        if c_types and index.same_c_type[old_fn.return_type, new_fn.return_type, False]:
+        if (
+            c_types
+            and index.same_type[
+                (old_fn.return_type, new_fn.return_type, False),
+                old_fn.return_type_abi_fact,
+                new_fn.return_type_abi_fact,
+            ]
+        ):
             return True
         return index.equal(
             compare_facts(
@@ -258,7 +267,7 @@ def _qualifier_only_respelling(change: Change, index: _Index) -> list[Change] | 
         if old_p.type == new_p.type:
             continue
         slot = (old_p.type, new_p.type, True)
-        if index.same_c_type[slot]:
+        if index.same_type[slot, old_p.type_abi_fact, new_p.type_abi_fact]:
             continue
         texts = index.pointer_texts[slot]
         if texts is None:
@@ -326,7 +335,12 @@ def _field_retype(
     file_scope = index.c_mode or all(
         (r.qualified_name or r.name).isidentifier() for r in (old_rec, new_rec)
     )
-    if file_scope and index.same_c_type[old_f.type, new_f.type, False]:
+    if (
+        file_scope
+        and index.same_type[
+            (old_f.type, new_f.type, False), old_f.type_abi_fact, new_f.type_abi_fact
+        ]
+    ):
         return True
     return index.equal(
         compare_facts(old_f.type_abi_fact, new_f.type_abi_fact, _UNREAD_DEFAULT),
@@ -405,6 +419,7 @@ def _pointee_renamed(
 
 
 _Slot = tuple[str, str, bool]
+_SlotFact = Fact[AbiFundamental] | None
 
 
 class _Index:
@@ -428,7 +443,8 @@ class _Index:
         self.c_functions = Computed(self._is_c_function)
         #: Tables keyed by ``(old spelling, new spelling, is a parameter)``.
         self.c_types = Computed(self._c_types)
-        self.same_c_type = Computed(self._same_c_type)
+        #: Keyed by the slot and the ABI fact of each side.
+        self.same_type = Computed(self._same_type)
         self.pointer_texts = Computed(self._pointer_texts)
 
     def _functions(self, symbol: str) -> tuple[Function | None, Function | None]:
@@ -454,9 +470,20 @@ class _Index:
         after = self._c_names[1].types[slot[1], slot[2]]
         return None if before is None or after is None else (before, after)
 
-    def _same_c_type(self, slot: _Slot) -> bool:
+    def _same_type(self, key: tuple[_Slot, _SlotFact, _SlotFact]) -> bool:
+        """Whether both spellings name one type and no recorded fact denies it.
+
+        An option such as ``-mlong-double-64`` changes what one name means."""
+        slot, old_fact, new_fact = key
         pair = self.c_types[slot]
-        return pair is not None and pair[0] == pair[1]
+        if pair is None or pair[0] != pair[1]:
+            return False
+        facts = compare_facts(old_fact, new_fact, _UNREAD_DEFAULT)
+        if not facts.is_comparable or facts.degraded:
+            return True
+        old = self._decimal_value(self._old, facts.old_value, slot[0])
+        new = self._decimal_value(self._new, facts.new_value, slot[1])
+        return old is None or new is None or abi_equivalent(old, new)
 
     def _pointer_texts(self, slot: _Slot) -> tuple[str, str] | None:
         pair = self.c_types[slot]
@@ -541,8 +568,10 @@ def _variable_retype(
     new_var: Variable | None = new.var_by_mangled(change.symbol)
     if old_var is None or new_var is None or old_var.type == new_var.type:
         return False
-    if (index.c_mode or not change.symbol.startswith("_Z")) and index.same_c_type[
-        old_var.type, new_var.type, False
+    if (index.c_mode or not change.symbol.startswith("_Z")) and index.same_type[
+        (old_var.type, new_var.type, False),
+        old_var.type_abi_fact,
+        new_var.type_abi_fact,
     ]:
         return True
     return index.equal(
@@ -574,7 +603,11 @@ def _typedef_retype(
         change.old_value
         and change.new_value
         and (index.c_mode or index.file_scope_typedef(change.symbol))
-        and index.same_c_type[change.old_value, change.new_value, False]
+        and index.same_type[
+            (change.old_value, change.new_value, False),
+            _typedef_fact(old, change.symbol, index),
+            _typedef_fact(new, change.symbol, index),
+        ]
     ):
         return True
     return index.equal(

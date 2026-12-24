@@ -17,9 +17,9 @@ from pathlib import Path
 import pytest
 
 from abicheck.cli import main
-from abicheck.model import AbiSnapshot, Function, Param
+from abicheck.model import AbiSnapshot, Function, Param, Variable
 from abicheck.model.elf_facts import ElfMetadata
-from abicheck.model.entities import EnumMember, EnumType
+from abicheck.model.entities import EnumMember, EnumType, RecordType
 from abicheck.model.fact import Fact
 from abicheck.policy.analysis_assurance._macro_values import macro_value_findings
 from abicheck.policy.analysis_assurance._variadic import variadic_findings
@@ -96,6 +96,46 @@ def test_macro_note_covers_a_hidden_enumerator(
     for side in sides:
         side.declarations.enums.append(EnumType("", [EnumMember("A", 1)]))
     assert bool(macro_value_findings(*sides)) is said
+
+
+def _declare(side: AbiSnapshot, what: str, scope: str = "") -> None:
+    d = side.declarations
+    if what in ("function", "export"):
+        d.functions.append(Function(f"{scope}A", f"{scope}A", "int"))
+        header = Fact.present(what == "function")
+        d.functions[-1].declared_in_headers_fact = header
+    elif what == "variable":
+        d.variables.append(Variable(f"{scope}A", f"{scope}A", "int"))
+        d.variables[-1].declared_in_headers_fact = Fact.present(True)
+    elif what == "typedef":
+        d.typedefs[f"{scope}A"] = "int"
+    elif what == "record":
+        d.types.append(RecordType(f"{scope}A", "struct"))
+    elif what == "enum":
+        d.enums.append(EnumType(f"{scope}A", []))
+
+
+@pytest.mark.parametrize("what", ["function", "variable", "typedef", "record", "enum"])
+@pytest.mark.parametrize("value", ["1", "?", "?guard"])
+def test_macro_note_covers_a_hidden_declaration(what: str, value: str) -> None:
+    """Every later use of the declared name is replaced by the new macro."""
+    old, new = _macros({}), _macros({"A": value})
+    for side in (old, new):
+        _declare(side, what)
+    (note,) = macro_value_findings(old, new)
+    assert "'A'" in note.reason and not note.lowers_status
+    # The macro names it, was there before, or is gone.
+    for before, after in (({}, {"A": "?self"}), ({}, {}), ({"A": "1"}, {"A": "1"})):
+        old.public_macro_constants = {**_SCOPE, **before}
+        new.public_macro_constants = {**_SCOPE, **after}
+        assert not macro_value_findings(old, new)
+
+
+@pytest.mark.parametrize(("what", "scope"), [("export", ""), ("typedef", "n::")])
+def test_macro_note_ignores_a_name_no_c_client_wrote(what: str, scope: str) -> None:
+    old = _macros({})
+    _declare(old, what, scope)
+    assert not macro_value_findings(old, _macros({"A": "1"}))
 
 
 def test_macro_note_needs_two_header_views() -> None:
@@ -178,6 +218,11 @@ _CASES: dict[str, tuple[dict[str, str], dict[str, str], str | None]] = {
     "expression_over_enumerator": (
         {"api.h": _ENUM.format("")},
         {"api.h": _ENUM.format("#define PX_A (1 << 2)\n")},
+        _MACRO,
+    ),
+    "expression_over_typedef": (
+        {"api.h": _GUARDED.format("typedef int PX_T;\n")},
+        {"api.h": _GUARDED.format("typedef int PX_T;\n#define PX_T (1 << 2)\n")},
         _MACRO,
     ),
     "enumerator_named_as_macro": (

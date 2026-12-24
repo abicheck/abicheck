@@ -17,7 +17,8 @@
 - **Uncompared public macros are named in the report.** When a macro is not a
   plain integer, as in `#define OPT_A (1 << 2)`, or when the two macro
   inventories are missing or have different contexts, `analysis_assurance.notes`
-  says that a changed selector would not be reported. The verdict, exit code
+  says that a changed selector would not be reported. The note also names a new
+  macro that hides a declared function, variable, type or tag. The verdict, exit code
   and assurance status do not change. Create new snapshots on both sides to
   leave header guards out of this note.
 - **`va_list` parameters get the variadic scope note.** Functions such as
