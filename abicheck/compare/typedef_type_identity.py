@@ -30,7 +30,8 @@ proof, and the caller keeps its finding.
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from .typedef_spelling_keys import typedef_spelling_index, typedef_target
 
@@ -70,6 +71,22 @@ _LIBRARY_NAMES = frozenset(
 _BOOL = frozenset({"bool", "_Bool"})
 _NO_CV: frozenset[str] = frozenset()
 _MAX_DEPTH = 32
+
+
+_K = TypeVar("_K")
+_V = TypeVar("_V")
+
+
+class Computed(dict[_K, _V]):
+    """A table that computes each missing entry once, for one comparison."""
+
+    def __init__(self, compute: Callable[[_K], _V]) -> None:
+        super().__init__()
+        self._compute = compute
+
+    def __missing__(self, key: _K) -> _V:
+        value = self[key] = self._compute(key)
+        return value
 
 
 class _Unproven(Exception):
@@ -158,9 +175,9 @@ class CTypeNames:
         """Both sides' names. A typedef named ``bool`` on either side makes
         that word ambiguous on both: a frontend can print ``_Bool`` as it."""
         sides = cls(old), cls(new)
-        if any(side._index.keys_for(word) for side in sides for word in _BOOL):
-            for side in sides:
-                side._bool_is_a_name = True
+        ambiguous = any(side._bool_is_a_name for side in sides)
+        for side in sides:
+            side._bool_is_a_name = ambiguous
         return sides
 
     def __init__(self, snapshot: AbiSnapshot) -> None:
@@ -177,20 +194,21 @@ class CTypeNames:
             self._tags[name] = "union" if record.kind == "union" else "struct"
             if record.is_opaque:
                 self._opaque.add(name)
-        self._memo: dict[tuple[str, bool], CType | None] = {}
+        #: The type each ``(spelling, is a parameter)`` names, or ``None`` when
+        #: that is not proven.
+        self.types: Computed[tuple[str | None, bool], CType | None] = Computed(
+            self._resolve
+        )
 
-    def resolve(self, spelling: str | None, *, parameter: bool = False) -> CType | None:
-        """The type *spelling* names, or ``None`` when that is not proven."""
+    def _resolve(self, key: tuple[str | None, bool]) -> CType | None:
+        spelling, parameter = key
         if not spelling:
             return None
-        key = (spelling, parameter)
-        if key not in self._memo:
-            try:
-                ctype = self._parse(spelling, ())
-                self._memo[key] = _parameter(ctype) if parameter else _value(ctype)
-            except (_Unproven, IndexError):
-                self._memo[key] = None
-        return self._memo[key]
+        try:
+            ctype = self._parse(spelling, ())
+            return _parameter(ctype) if parameter else _value(ctype)
+        except (_Unproven, IndexError):
+            return None
 
     def _parse(self, spelling: str, open_names: tuple[str, ...]) -> CType:
         if len(open_names) > _MAX_DEPTH:

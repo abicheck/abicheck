@@ -238,7 +238,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "runtime_requirements": frozenset(["binary"]),
     "imported_symbols_unprovided": frozenset(["binary", "provenance"]),
     "castxml_source_contracts": frozenset(["debug"]),
-    "public_macro_constants": frozenset(["debug"]),
+    "public_macro_constants": frozenset(["debug", "declarations"]),
     "concept_constraints": frozenset(["debug"]),
     "deduction_guides": frozenset(["debug"]),
     "module_reexports": frozenset(["debug"]),

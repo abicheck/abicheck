@@ -96,7 +96,13 @@ from .typedef_spelling_keys import (
     resolves_to_unqualified_type,
     typedef_spelling_index,
 )
-from .typedef_type_identity import CType, CTypeNames, pointer_depth, pointer_spellings
+from .typedef_type_identity import (
+    Computed,
+    CType,
+    CTypeNames,
+    pointer_depth,
+    pointer_spellings,
+)
 
 __all__ = ["refine_abi_equivalent_retypes"]
 
@@ -169,7 +175,7 @@ def _params_retyped_only(
         if (
             c_types
             and old_p.type != new_p.type
-            and index.same_c_type(old_p.type, new_p.type, parameter=True)
+            and index.same_c_type[old_p.type, new_p.type, True]
         ):
             differing = True
             continue
@@ -190,15 +196,14 @@ def _params_retyped_only(
 def _function_retype(
     change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
 ) -> bool:
-    old_fn: Function | None = old.function_map.get(change.symbol)
-    new_fn: Function | None = new.function_map.get(change.symbol)
+    old_fn, new_fn = index.functions[change.symbol]
     if old_fn is None or new_fn is None:
         return False
-    c_types = index.c_functions(old_fn, new_fn)
+    c_types = index.c_functions[change.symbol]
     if change.kind is ChangeKind.FUNC_RETURN_CHANGED:
         if old_fn.return_type == new_fn.return_type:
             return False
-        if c_types and index.same_c_type(old_fn.return_type, new_fn.return_type):
+        if c_types and index.same_c_type[old_fn.return_type, new_fn.return_type, False]:
             return True
         return index.equal(
             compare_facts(
@@ -226,14 +231,12 @@ def _qualifier_only_respelling(
 ) -> list[Change] | None:
     """The qualifier findings that replace a signature change made only of
     typedef respellings and qualifiers behind a pointer; ``None`` otherwise."""
-    old_fn = old.function_map.get(change.symbol)
-    new_fn = new.function_map.get(change.symbol)
-    if old_fn is None or new_fn is None or not index.c_functions(old_fn, new_fn):
+    old_fn, new_fn = index.functions[change.symbol]
+    if old_fn is None or new_fn is None or not index.c_functions[change.symbol]:
         return None
     name = change.demangled_symbol or old_fn.name
     if change.kind is ChangeKind.FUNC_RETURN_CHANGED:
-        pair = index.c_types(old_fn.return_type, new_fn.return_type)
-        texts = pointer_spellings(*pair) if pair else None
+        texts = index.pointer_texts[old_fn.return_type, new_fn.return_type, False]
         if texts is None:
             return None
         return (
@@ -252,12 +255,10 @@ def _qualifier_only_respelling(
     for old_p, new_p in zip(old_fn.params, new_fn.params):
         if old_p.type == new_p.type:
             continue
-        pair = index.c_types(old_p.type, new_p.type, parameter=True)
-        if pair is None:
-            return None
-        if pair[0] == pair[1]:
+        slot = (old_p.type, new_p.type, True)
+        if index.same_c_type[slot]:
             continue
-        texts = pointer_spellings(*pair)
+        texts = index.pointer_texts[slot]
         if texts is None:
             return None
         written, resolved = (
@@ -284,13 +285,21 @@ def _slot_qualifier_changes(
 def _false_return_depth(
     change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
 ) -> bool:
-    """A return depth counted on an unresolved alias (clang) is no change."""
-    old_fn = old.function_map.get(change.symbol)
-    new_fn = new.function_map.get(change.symbol)
-    if old_fn is None or new_fn is None or not index.c_functions(old_fn, new_fn):
+    """A return depth counted on an unresolved alias (clang) is no change.
+
+    An unresolved alias can only hide levels. A recorded depth above that of
+    the resolved spelling has another cause, and the finding stays.
+    """
+    old_fn, new_fn = index.functions[change.symbol]
+    if old_fn is None or new_fn is None or not index.c_functions[change.symbol]:
         return False
-    pair = index.c_types(old_fn.return_type, new_fn.return_type)
-    return pair is not None and pointer_depth(pair[0]) == pointer_depth(pair[1])
+    pair = index.c_types[old_fn.return_type, new_fn.return_type, False]
+    if pair is None:
+        return False
+    depth = pointer_depth(pair[0])
+    return depth == pointer_depth(pair[1]) and depth >= max(
+        old_fn.return_pointer_depth, new_fn.return_pointer_depth
+    )
 
 
 def _field_retype(
@@ -311,7 +320,12 @@ def _field_retype(
         return False
     if _pointee_renamed(old_f, new_f, old, new):
         return True
-    if index.c_record(old_rec, new_rec) and index.same_c_type(old_f.type, new_f.type):
+    # C++ is read only at file scope and outside a template. A typedef member of
+    # such a record makes the lookup ambiguous, so it proves nothing.
+    file_scope = index.c_mode or all(
+        (r.qualified_name or r.name).isidentifier() for r in (old_rec, new_rec)
+    )
+    if file_scope and index.same_c_type[old_f.type, new_f.type, False]:
         return True
     return index.equal(
         compare_facts(old_f.type_abi_fact, new_f.type_abi_fact, _UNREAD_DEFAULT),
@@ -389,6 +403,9 @@ def _pointee_renamed(
     return _same_layout(old_pointee, new_pointee)
 
 
+_Slot = tuple[str, str, bool]
+
+
 class _Index:
     """Per-call lookup tables, built on first use, so a pass over n changes
     stays linear: a record's fields by name, and each side's typedefs by bare
@@ -402,44 +419,47 @@ class _Index:
         self._new = new
         self._spelling_indexes: dict[int, TypedefSpellingIndex] = {}
         self._c_names: tuple[CTypeNames, CTypeNames] | None = None
+        #: Whether both sides were parsed as C.
+        self.c_mode = old.language_profile == new.language_profile == "c"
+        #: Both sides' function for a symbol.
+        self.functions = Computed(self._functions)
+        #: Whether both written types of a symbol are looked up at file scope.
+        self.c_functions = Computed(self._is_c_function)
+        #: Tables keyed by ``(old spelling, new spelling, is a parameter)``.
+        self.c_types = Computed(self._c_types)
+        self.same_c_type = Computed(self._same_c_type)
+        self.pointer_texts = Computed(self._pointer_texts)
 
-    @property
-    def c_mode(self) -> bool:
-        """Whether both sides were parsed as C."""
-        return self._old.language_profile == self._new.language_profile == "c"
+    def _functions(self, symbol: str) -> tuple[Function | None, Function | None]:
+        return self._old.function_map.get(symbol), self._new.function_map.get(symbol)
 
-    def c_functions(self, old_fn: Function, new_fn: Function) -> bool:
-        """Whether both written types are looked up at file scope."""
-        return self.c_mode or all(
-            f.is_extern_c or _global_function(f.mangled) for f in (old_fn, new_fn)
-        )
-
-    def c_record(self, *records: RecordType) -> bool:
-        """Whether each record is a C one, or C++ at file scope and not a
-        template. A typedef member of such a record makes the lookup
-        ambiguous, so it proves nothing."""
-        return self.c_mode or all(
-            (r.qualified_name or r.name).isidentifier() for r in records
-        )
+    def _is_c_function(self, symbol: str) -> bool:
+        if self.c_mode:
+            return True
+        old_fn, new_fn = self.functions[symbol]
+        if old_fn is None or new_fn is None:
+            return False
+        names = {f.mangled for f in (old_fn, new_fn) if not f.is_extern_c}
+        return all(_global_function(name) for name in names)
 
     def file_scope_typedef(self, name: str) -> bool:
         return all(self.typedef_name(s, name) == name for s in (self._old, self._new))
 
-    def c_types(
-        self, old_spelling: str, new_spelling: str, *, parameter: bool = False
-    ) -> tuple[CType, CType] | None:
+    def _c_types(self, slot: _Slot) -> tuple[CType, CType] | None:
         """Each side's type with its typedef names resolved on that side."""
         if self._c_names is None:
             self._c_names = CTypeNames.pair(self._old, self._new)
-        before = self._c_names[0].resolve(old_spelling, parameter=parameter)
-        after = self._c_names[1].resolve(new_spelling, parameter=parameter)
+        before = self._c_names[0].types[slot[0], slot[2]]
+        after = self._c_names[1].types[slot[1], slot[2]]
         return None if before is None or after is None else (before, after)
 
-    def same_c_type(
-        self, old_spelling: str, new_spelling: str, *, parameter: bool = False
-    ) -> bool:
-        pair = self.c_types(old_spelling, new_spelling, parameter=parameter)
+    def _same_c_type(self, slot: _Slot) -> bool:
+        pair = self.c_types[slot]
         return pair is not None and pair[0] == pair[1]
+
+    def _pointer_texts(self, slot: _Slot) -> tuple[str, str] | None:
+        pair = self.c_types[slot]
+        return pointer_spellings(*pair) if pair else None
 
     @property
     def sysv_amd64(self) -> bool:
@@ -520,9 +540,9 @@ def _variable_retype(
     new_var: Variable | None = new.var_by_mangled(change.symbol)
     if old_var is None or new_var is None or old_var.type == new_var.type:
         return False
-    if (index.c_mode or not change.symbol.startswith("_Z")) and index.same_c_type(
-        old_var.type, new_var.type
-    ):
+    if (index.c_mode or not change.symbol.startswith("_Z")) and index.same_c_type[
+        old_var.type, new_var.type, False
+    ]:
         return True
     return index.equal(
         compare_facts(old_var.type_abi_fact, new_var.type_abi_fact, _UNREAD_DEFAULT),
@@ -553,7 +573,7 @@ def _typedef_retype(
         change.old_value
         and change.new_value
         and (index.c_mode or index.file_scope_typedef(change.symbol))
-        and index.same_c_type(change.old_value, change.new_value)
+        and index.same_c_type[change.old_value, change.new_value, False]
     ):
         return True
     return index.equal(

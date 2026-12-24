@@ -148,7 +148,7 @@ def test_resolution_agrees_with_the_compiler_for_every_pair(tmp_path: Path) -> N
     # (An enum and its underlying type are left out: GCC calls them compatible,
     # and the resolver keeps them apart, which can only withhold a proof.)
     names = CTypeNames(_snapshot())
-    resolved = {s: names.resolve(s, parameter=True) for s in SPELLINGS}
+    resolved = {s: names.types[s, True] for s in SPELLINGS}
     assert None not in resolved.values()
     # The builtin, like a parameter's type, ignores top-level qualifiers.
     wrong = [
@@ -184,7 +184,7 @@ def test_no_proof_outside_the_grammar(spelling: str) -> None:
         "clash": "int",
     }
     snapshot = _snapshot(typedefs=typedefs, tags=("clash",))
-    assert CTypeNames(snapshot).resolve(spelling) is None
+    assert CTypeNames(snapshot).types[spelling, False] is None
 
 
 def test_a_scoped_or_ambiguous_alias_proves_nothing() -> None:
@@ -193,7 +193,7 @@ def test_a_scoped_or_ambiguous_alias_proves_nothing() -> None:
         {"handle_t": "void *", "A::handle_t": "int *"},
     ):
         snapshot = _snapshot(typedefs_qualified=qualified)
-        assert CTypeNames(snapshot).resolve("handle_t") is None
+        assert CTypeNames(snapshot).types["handle_t", False] is None
 
 
 def _verdict(
@@ -300,11 +300,12 @@ def test_a_typedef_named_bool_leaves_every_bool_unproven(
     old, new = CTypeNames.pair(
         *(_snapshot(typedefs=named if given else None) for given in sides)
     )
-    assert old.resolve(spelling.format(word)) is None
-    assert new.resolve(spelling.format(word)) is None
+    assert old.types[spelling.format(word), False] is None
+    assert new.types[spelling.format(word), False] is None
     plain = CTypeNames(_snapshot())
-    assert plain.resolve(spelling.format("bool")) == plain.resolve(
-        spelling.format("_Bool")
+    assert (
+        plain.types[spelling.format("bool"), False]
+        == plain.types[spelling.format("_Bool"), False]
     )
 
 
@@ -317,9 +318,9 @@ def test_an_alias_of_an_opaque_record_or_a_library_name_is_transparent() -> None
         RecordType(name="o", kind="struct", is_opaque=True)
     )
     names = CTypeNames(snapshot)
-    assert names.resolve("h *") == names.resolve("struct o *") is not None
-    assert names.resolve("size_t *") == names.resolve("unsigned long *")
-    assert names.resolve("mine *") != names.resolve("size_t *")
+    assert names.types["h *", False] == names.types["struct o *", False] is not None
+    assert names.types["size_t *", False] == names.types["unsigned long *", False]
+    assert names.types["mine *", False] != names.types["size_t *", False]
 
 
 def _type_names() -> st.SearchStrategy[tuple[str, str]]:
@@ -348,11 +349,14 @@ def test_resolution_is_the_expansion_of_the_alias(
         for side in (0, 1)
     )
     names = CTypeNames(_snapshot(typedefs={**TYPEDEFS, "alias": written}))
-    direct = names.resolve(expanded)
+    direct = names.types[expanded, False]
     assert direct is not None
-    assert names.resolve(written) == names.resolve("alias") == direct
-    assert names.resolve("alias", parameter=True) == direct
-    assert names.resolve("alias *") != names.resolve(expanded.replace("(*)", "(**)", 1))
+    assert names.types[written, False] == names.types["alias", False] == direct
+    assert names.types["alias", True] == direct
+    assert (
+        names.types["alias *", False]
+        != names.types[expanded.replace("(*)", "(**)", 1), False]
+    )
 
 
 def test_each_side_resolves_its_own_typedefs() -> None:
@@ -478,3 +482,38 @@ def test_cli_live_and_stored_agree(tmp_path: Path, backend: str, slot: str) -> N
         assert reports[0] == reports[1]
         if kinds is not None:
             assert reports[0][1] == kinds
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "depths", "kept"),
+    [
+        ("int", "int", (1, 2), True),
+        ("int", "int", (0, 3), True),
+        ("void *", "void *", (0, 2), True),
+        ("handle_t", "handle_t", (2, 3), True),
+        ("void *", "handle_t", (1, 0), False),
+        ("handle_t", "void *", (0, 1), False),
+        ("handle_t *", "void **", (1, 2), False),
+        ("void *", "handle_t *", (1, 1), None),
+        ("void *", "handle_t *", (1, 2), True),
+    ],
+)
+def test_a_return_depth_change_needs_an_explaining_spelling(
+    before: str, after: str, depths: tuple[int, int], kept: bool | None
+) -> None:
+    """A recorded depth change is dropped only when the resolved types agree
+    and no recorded depth exceeds theirs: an unresolved alias only hides."""
+
+    def side(version: str, spelling: str, depth: int) -> AbiSnapshot:
+        function = Function(
+            "api", "api", spelling, return_pointer_depth=depth, is_extern_c=True
+        )
+        return _snapshot(version, from_headers=True, functions=[function])
+
+    result = compare(side("1", before, depths[0]), side("2", after, depths[1]))
+    kinds = {change.kind.value for change in result.changes}
+    if kept is None:
+        assert "return_pointer_level_changed" not in kinds
+        assert "func_return_changed" in kinds
+    else:
+        assert ("return_pointer_level_changed" in kinds) is kept
