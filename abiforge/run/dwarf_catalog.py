@@ -203,7 +203,7 @@ def build(
         ],
         work,
     )
-    _post(encoding, work)
+    _post(tc, encoding, work)
     for obj in work.glob("*.o"):
         obj.unlink()
     return work / LIBRARY
@@ -246,11 +246,20 @@ def _link_image(
     _checked([dsymutil, LIBRARY, "-o", f"{LIBRARY}.dSYM"], work)
 
 
-def _post(encoding: Encoding, work: Path) -> None:
+def _beside(tc: Toolchain, tool: str) -> str:
+    """*tool* of the binutils that come with a cross compiler."""
+    prefix, cross, _ = Path(tc.cc).name.partition("gcc")
+    return f"{prefix}{tool}" if cross else tool
+
+
+def _post(tc: Toolchain, encoding: Encoding, work: Path) -> None:
     step = encoding.post
     tool = _POST_TOOLS.get(step)
-    if tool and shutil.which(tool) is None:
-        raise Unavailable(f"{tool} is not installed")
+    if tool in ("objcopy", "dwp"):
+        # The host's reads its own architecture only.
+        tool = _tool(_beside(tc, tool))
+    elif tool:
+        tool = _tool(tool)
     if step in ("dwp", "llvm-dwp"):
         # Named inputs: GNU dwp -e crashes on some skeletons.
         units = sorted(p.name for p in work.glob("*.dwo"))

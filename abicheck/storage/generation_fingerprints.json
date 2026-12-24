@@ -6,7 +6,7 @@
       "abicheck/dumper.py": "c06de0fea282e380479e9ec8620188fa2612dcf95ec1a11e7150845668ddae2b",
       "abicheck/dumper_clang.py": "85339fc0199c851106cd9025d90759bff04ea47ab2d6c82a94bd013063e7fac2",
       "abicheck/dwarf_advanced.py": "f8e9644d272fcf8435a7550cf2167ef97f94b2242d964a406453ca41011cdb3a",
-      "abicheck/dwarf_metadata.py": "642903a775598317665afb2634a58152046fbc7673316930a5a76c6e5305b3d1",
+      "abicheck/dwarf_metadata.py": "06bf9031adb6f496adb9eb1a30254fe19e59f97c124af295f0db8f94046342ff",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
       "abicheck/dwarf_snapshot.py": "372c4719fe2a27f8f2b6007b213484cba1df63e8d439340fda1e73554fac3de4",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
@@ -40,7 +40,7 @@
       "abicheck/extract/debug_dump.py": "fb2c1f922be134c3aedd9d9c6db817709ceae59abf4112a03ea1fd7d9a9fa9b6",
       "abicheck/extract/debug_layout_semantic_ir.py": "b4cc00e22312c64e6905ef0aa6a716e3feb258be48f93a20ee1b6472aa69e89a",
       "abicheck/extract/debug_link.py": "81a0d2a6b16c024f806f6c7325ba3ecff6a82b380bf862e778d6476dc6337b3a",
-      "abicheck/extract/debug_section_presence.py": "7604222ad6db748c6772539dbafd1ac4cedf0f580b9a258d2a4ec2959dd82f57",
+      "abicheck/extract/debug_section_presence.py": "c8f8a94a4b25c909087feb3a26114120dbf3f67258f17572c65c0c63a55d31b0",
       "abicheck/extract/declaration_provenance.py": "ecbd14db3507f3dd6833e3abdfbc59233b7e5dfa7998892e81b3a68162f9f618",
       "abicheck/extract/dependency_exclusion.py": "19e89c24283d10700af2b725896cf9f68b52d9df1a1a9f72879051df17c6902c",
       "abicheck/extract/dependency_header_roots.py": "1eaf11025d92166b6c05dfbc73e52eb859225dc33200905fbf179f2fb61b789a",
@@ -66,7 +66,7 @@
       "abicheck/extract/dwarf_producer.py": "414e1f6809c9996ca161a36b342c77f297ee4fda80e9e292a9dbf454139274d0",
       "abicheck/extract/dwarf_records.py": "47d49f29eaf01c4caeaf8189e2d0493557387b8f1361f59f7aaa9f19635f997c",
       "abicheck/extract/dwarf_reduced_units.py": "f6b7e80ecc78e830db3d7b58b0e6e65d2fc9f5c12f51d246243b77cd63595e58",
-      "abicheck/extract/dwarf_refs.py": "77905f5f268b01aae6f71a02307ae007878f7f18c82f8cd31264632e6e3daf89",
+      "abicheck/extract/dwarf_refs.py": "45019d053c918f989945fa334e3473722ad8cad7d890e46cfd29200148838eaa",
       "abicheck/extract/dwarf_scope.py": "5800a9ceff3f490a98f4625f7fb86389c7787a765220962db8166dc6326d440b",
       "abicheck/extract/dwarf_sections.py": "e6ede3098a0d3cea0fda9eae5514bee718d2ad2ecf1dcff725056c6b98d00f55",
       "abicheck/extract/dwarf_signature_limits.py": "1e666297dd6562db3b8b73e56c20329e5b0de0e582a46d3fd255136fe10904e8",
@@ -373,10 +373,10 @@
       "abicheck/workflows/dump/native.py": "e6fe852d7f719e0169fa9d87208ebb8cdd6b7be6725d73ef0089257f59b610a1",
       "abicheck/workflows/dump/pe.py": "b599c6b3e9142fdeedc5c3dabb164ea1bf11715d80d98a2c7f0439aade2c512d"
     },
-    "fingerprint": "114dcea88e72064f69a9a9f117f9e278940eaacad5e96c9d6f8f78c46157938d",
+    "fingerprint": "5c17c4adf12b14dbfbfda3d437180d58d4ccbfa9bab1a319be4d925b3647997f",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members. Disclose exports that debug info of linked-in code leaves undescribed. Spell a null character template argument as Clang does. Record the member-derived alignment on debug layouts, and none under -fpack-struct."
+    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members. Disclose exports that debug info of linked-in code leaves undescribed. Spell a null character template argument as Clang does. Record the member-derived alignment on debug layouts, and none under -fpack-struct. Refuse a unit whose entries end early and a reference broken inside its unit."
   },
   "resolver": {
     "files": {

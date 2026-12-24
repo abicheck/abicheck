@@ -30,7 +30,11 @@ from typing import Any
 
 from .parse_failures import note_debug_info_read_failure
 
-__all__ = ["note_orphaned_debug_sections", "note_unit_past_section"]
+__all__ = [
+    "note_orphaned_debug_sections",
+    "note_unit_past_section",
+    "note_unread_unit_rest",
+]
 
 #: The abbreviation table exists only to decode ``.debug_info``'s units. The
 #: string and line sections do not prove a unit section: a ``-g`` link of an
@@ -64,4 +68,28 @@ def note_unit_past_section(cu: Any, dwarf: Any) -> None:
     if isinstance(size, int) and cu.cu_offset + cu.size > size:
         note_debug_info_read_failure(
             f"CU at {cu.cu_offset} claims {cu.size} bytes; .debug_info holds {size}"
+        )
+
+
+def note_unread_unit_rest(cu: Any) -> None:
+    """Record a failure when the entries of unit *cu*, whose top DIE a walk just
+    listed, end before the unit does.
+
+    A unit is one DIE and its subtree (DWARF 5 section 3.1), then at most zero
+    padding. A corrupt abbreviation that still decodes ends the list early, and
+    the walk reads the rest as nothing.
+    """
+    top = cu.get_top_DIE()
+    last = top._terminator if top.has_children else top
+    stream = getattr(getattr(cu.dwarfinfo, "debug_info_sec", None), "stream", None)
+    if last is None or stream is None:
+        return
+    end = last.offset + last.size
+    rest = cu.cu_offset + cu.size - end
+    if rest <= 0:
+        return
+    stream.seek(end)
+    if stream.read(rest).strip(b"\0"):
+        note_debug_info_read_failure(
+            f"CU at {cu.cu_offset}: {rest} bytes follow its last entry"
         )

@@ -189,6 +189,7 @@ def _process_cu(
     """Walk all DIEs in one Compilation Unit (iterative, no recursion)."""
     top_die = CU.get_top_DIE()
     _walk_die_iter(top_die, meta, CU, type_cache)
+    _sections.note_unread_unit_rest(CU)
 
 
 def _walk_die_iter(

@@ -23,3 +23,6 @@
   `/root`, `/tmp/rooted` is no longer stored as `/tmp/~ed`.
 - **`-gsimple-template-names`**: a null character argument is spelled `'\x00'`, as
   Clang spells it in full names.
+- **Corrupt DWARF** no longer reads as missing types: a compilation unit whose
+  entries end early, or a reference that names nothing in its own unit, fails the
+  dump.

@@ -873,36 +873,24 @@ def test_snapshot_function_entry_of_the_wrong_type_is_a_snapshot_error(
             load_snapshot(target).declarations
 
 
-@pytest.mark.known_gap_canary
-def test_dwarf_abbrev_entry_that_still_parses_reads_empty_unrecorded() -> None:
-    """Some single-byte change inside ``.debug_abbrev`` leaves every abbreviation
-    decodable but ends the first unit's DIE stream early: the unified reader
-    returns no structs, enums or base types and records no failure.
-
-    The search stops at the first such byte; on the gcc seed several exist
-    (e.g. zeroing byte 24). The gap closes when no byte produces this."""
+@pytest.mark.parametrize(
+    "parse",
+    [parse_dwarf_metadata, parse_dwarf_metadata_unified],
+    ids=["own", "unified"],
+)
+def test_a_changed_abbreviation_never_reads_as_no_types(parse: Any) -> None:
+    """A byte of ``.debug_abbrev`` can change with every abbreviation still
+    decodable and the first unit's entries ending early. Whatever the byte
+    becomes, a read that finds no type records why."""
     from elftools.elf.elffile import ELFFile
 
     seed = _so_seed(debug=True)
     abbrev = ELFFile(io.BytesIO(seed)).get_section_by_name(".debug_abbrev")
     assert abbrev is not None
-    gapped = [
-        i
-        for i in range(abbrev["sh_size"])
-        if _abbrev_flip_reads_empty_unrecorded(seed, abbrev["sh_offset"] + i)
-    ]
-    assert gapped, "no abbreviation byte reads as no types any more: the gap closed"
-    # The same answer from the legacy reader at the first gapped byte.
-    meta, sink = _parse_recorded(
-        parse_dwarf_metadata,
-        flip_byte(seed, abbrev["sh_offset"] + gapped[0], 0),
-        "c.so",
-    )
-    assert (sink, _dwarf_facts(meta)) == ([], 0)
-
-
-def _abbrev_flip_reads_empty_unrecorded(seed: bytes, at: int) -> bool:
-    meta, sink = _parse_recorded(
-        parse_dwarf_metadata_unified, flip_byte(seed, at, 0), "c.so"
-    )
-    return not sink and _dwarf_facts(meta) == 0
+    silent = []
+    for at in range(abbrev["sh_offset"], abbrev["sh_offset"] + abbrev["sh_size"]):
+        for value in {0, 1, seed[at] ^ 1, 0x7F} - {seed[at]}:
+            meta, sink = _parse_recorded(parse, flip_byte(seed, at, value), "c.so")
+            if not sink and _dwarf_facts(meta) == 0:
+                silent.append((at - abbrev["sh_offset"], value))
+    assert silent == []

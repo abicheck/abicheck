@@ -8,6 +8,7 @@ from typing import Any
 from elftools.dwarf.compileunit import CompileUnit
 
 from .dwarf_linked_forms import LINKED_FORM_PREFIX
+from .parse_failures import note_debug_info_read_failure
 
 __all__ = [
     "absolute_ref",
@@ -17,6 +18,7 @@ __all__ = [
     "stub_definition",
 ]
 
+_UNIT_FORMS = frozenset(f"DW_FORM_ref{size}" for size in ("1", "2", "4", "8", "_udata"))
 _MEMBER_NAMES = ("DW_AT_linkage_name", "DW_AT_MIPS_linkage_name", "DW_AT_name")
 
 
@@ -90,11 +92,25 @@ def resolve_die_ref(die: Any, attr_name: str, CU: Any) -> Any:
 
     Handles unit-relative references, ``DW_FORM_ref_addr`` (which may leave
     the unit), type signatures and supplementary-file references. Raises when
-    the target cannot be found.
+    the target cannot be found, and records a read failure when it had to be in
+    *die*'s own unit.
     """
     unit = _owner(die, CU)
     attr = die.attributes[attr_name]
     offset = absolute_ref(attr, unit)
     if offset is None:
         return unit.dwarfinfo.get_DIE_by_sig8(attr.value)
-    return die_at(unit, offset)
+    if attr.form not in _UNIT_FORMS or not isinstance(unit, CompileUnit):
+        return die_at(unit, offset)
+    # The target is in this very unit, so nothing but corruption loses it. A
+    # reference that leaves the unit may name a companion file nobody gave.
+    try:
+        if not unit.cu_die_offset <= offset < unit.cu_offset + unit.size:
+            raise ValueError(f"{attr_name} at {die.offset} leaves its unit")
+        target = unit.get_DIE_from_refaddr(offset)
+        if target.is_null():
+            raise ValueError(f"{attr_name} at {die.offset} names no entry")
+    except Exception as exc:
+        note_debug_info_read_failure(f"broken reference: {exc!r}")
+        raise
+    return stub_definition(target)
