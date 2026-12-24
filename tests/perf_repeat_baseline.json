@@ -77,6 +77,7 @@
     "abicheck/compare/naming_conventions.py(_strip_param_decorators)": 1078,
     "abicheck/compare/opaque_types.py(is_impl_source)": 63,
     "abicheck/compare/overload_ambiguity.py(callable_key)": 204,
+    "abicheck/compare/overload_set_key.py(function_overload_set_key)": 204,
     "abicheck/compare/ownership_relations.py(ownership_coverage_record)": 56,
     "abicheck/compare/parameter_facts.py(ParameterView.__init__.<locals>.value)": 333,
     "abicheck/compare/parameter_facts.py(_count)": 1618,
@@ -279,8 +280,9 @@
     "abicheck/model/surface_facts.py(is_export_table_only_record)": 3976,
     "abicheck/model/surface_facts.py(is_header_declared)": 1856,
     "abicheck/model/surface_facts.py(present_identities)": 2388,
-    "abicheck/model/synthetic_key.py(is_synthetic_ctor_key)": 1458,
+    "abicheck/model/synthetic_key.py(is_synthetic_ctor_key)": 2144,
     "abicheck/model/synthetic_key.py(is_synthetic_dtor_key)": 1100,
+    "abicheck/model/synthetic_key.py(synthetic_ctor_owner)": 686,
     "abicheck/model/sysv_aggregate.py(_is_object_pointer)": 1,
     "abicheck/model/sysv_aggregate.py(_resolver.<locals>.lookup)": 1,
     "abicheck/model/sysv_aggregate.py(_resolver.<locals>.resolve)": 1,
@@ -328,5 +330,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 231857
+  "total": 233433
 }

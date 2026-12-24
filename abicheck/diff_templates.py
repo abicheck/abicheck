@@ -55,7 +55,7 @@ from .compare.naming_conventions import (
     _INTERNAL_TEMPLATE_NAMESPACES as _INTERNAL_TEMPLATE_NAMESPACES,
     INTERNAL_TEMPLATE_LEAK,
 )
-from .compare.overload_set_key import overload_set_key
+from .compare.overload_set_key import function_overload_set_key
 from .compare.template_pattern_arity import (
     collect_arity_observations,
     comparable_min_arities,
@@ -846,7 +846,7 @@ def detect_overload_set_rerouted(
         name_of = qualified_name_lookup(snap)
         out: dict[str, list[Function]] = defaultdict(list)
         for f in funcs:
-            out[overload_set_key(name_of(f))].append(f)
+            out[function_overload_set_key(f, name_of(f))].append(f)
         return out
 
     old_by_stem, new_by_stem = (
