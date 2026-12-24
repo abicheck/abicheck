@@ -193,9 +193,7 @@ def _params_retyped_only(
     return differing
 
 
-def _function_retype(
-    change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
-) -> bool:
+def _function_retype(change: Change, index: _Index) -> bool:
     old_fn, new_fn = index.functions[change.symbol]
     if old_fn is None or new_fn is None:
         return False
@@ -226,9 +224,7 @@ def _global_function(mangled: str) -> bool:
     return bool(after_name) and not after_name.startswith("I")
 
 
-def _qualifier_only_respelling(
-    change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
-) -> list[Change] | None:
+def _qualifier_only_respelling(change: Change, index: _Index) -> list[Change] | None:
     """The qualifier findings that replace a signature change made only of
     typedef respellings and qualifiers behind a pointer; ``None`` otherwise."""
     old_fn, new_fn = index.functions[change.symbol]
@@ -282,9 +278,7 @@ def _slot_qualifier_changes(
     )
 
 
-def _false_return_depth(
-    change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
-) -> bool:
+def _false_return_depth(change: Change, index: _Index) -> bool:
     """A return depth counted on an unresolved alias (clang) is no change.
 
     An unresolved alias can only hide levels. A recorded depth above that of
@@ -646,7 +640,7 @@ def _retyped(change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index) 
         ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
         ChangeKind.FUNC_RETURN_CHANGED,
     ):
-        return _function_retype(change, old, new, index)
+        return _function_retype(change, index)
     if change.kind in (
         ChangeKind.TYPE_FIELD_TYPE_CHANGED,
         ChangeKind.STRUCT_FIELD_TYPE_CHANGED,
@@ -672,7 +666,7 @@ def refine_abi_equivalent_retypes(
             continue
         if (
             change.kind is ChangeKind.RETURN_POINTER_LEVEL_CHANGED
-            and _false_return_depth(change, old, new, index)
+            and _false_return_depth(change, index)
         ):
             continue
         if change.kind in _RETYPE_KINDS and _retyped(change, old, new, index):
@@ -690,8 +684,7 @@ def refine_abi_equivalent_retypes(
             )
         elif (
             change.kind in _SIGNATURE_KINDS
-            and (found := _qualifier_only_respelling(change, old, new, index))
-            is not None
+            and (found := _qualifier_only_respelling(change, index)) is not None
         ):
             result.extend(found)
         else:
