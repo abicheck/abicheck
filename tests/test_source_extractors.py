@@ -20,8 +20,11 @@ the default (fast) lane; the end-to-end castxml run is marked ``integration``.
 
 from __future__ import annotations
 
+import os
 import textwrap
+import time
 from pathlib import Path
+from xml.etree.ElementTree import Element, SubElement
 
 import pytest
 from hypothesis import given, strategies as st
@@ -69,6 +72,16 @@ def _cu(**kw: object) -> CompileUnit:
 
 
 # -- build_castxml_command (pure, D2) ----------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _no_option_probe(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fakes of ``run_bounded`` must not see ``castxml --help``; a real run does."""
+    probe = "abicheck.extract.headers.castxml.probe.castxml_source_options"
+    if request.node.get_closest_marker("integration") is None:
+        monkeypatch.setattr(probe, lambda *args, **kwargs: ())
 
 
 def test_build_command_reflects_compile_context() -> None:
@@ -560,8 +573,6 @@ def test_extract_rechecks_deadline_before_parsing_xml(monkeypatch) -> None:  # t
     exits successfully must not silently let the XML parse run past it, and
     must degrade to SourceExtractionError (L4 never aborts the scan), not a
     raw DeadlineExceeded."""
-    import time
-
     from abicheck import deadline
     from abicheck.buildsource.source_extractors import (
         SourceExtractionError,
@@ -592,8 +603,6 @@ def test_extract_rechecks_deadline_after_parsing_xml(monkeypatch) -> None:  # ty
     castxml XML file can itself consume the rest of the budget -- the
     existing pre-parse deadline.check() doesn't catch that; must re-check
     again after the parse, before walking the tree in _parse_root."""
-    import time
-
     from abicheck import deadline
     from abicheck.buildsource.source_extractors import (
         SourceExtractionError,
@@ -628,8 +637,6 @@ def test_extract_rechecks_deadline_after_parsing_xml(monkeypatch) -> None:  # ty
 def test_unredact_home_expands_tilde() -> None:
     # The evidence redaction policy rewrites the home prefix to `~`; the replay
     # must expand it back since subprocess does not (Codex review #335, P2).
-    import os
-
     from abicheck.buildsource.source_extractors.castxml import _unredact_home
 
     home = os.path.expanduser("~")
@@ -660,8 +667,6 @@ def test_extract_unredacts_home_for_replay(tmp_path: Path, monkeypatch) -> None:
     # the cwd/flags equal the expanded values rather than "no tilde": on some
     # platforms the resolved home itself contains a tilde (Windows 8.3 short
     # names like C:\Users\RUNNER~1), which is legitimate.
-    import os
-
     from abicheck.buildsource.source_extractors import castxml as castxml_mod
 
     extractor = CastxmlSourceExtractor()
@@ -701,8 +706,6 @@ def test_extract_unredacts_home_in_macro_value(tmp_path: Path, monkeypatch) -> N
     # operand, so CastXML parses the same TU the real compile did (Codex review
     # #335). A `~` that is NOT a home-dir placeholder (mid-token, e.g. a `~1`
     # short name) is still left intact by _unredact_home.
-    import os
-
     from abicheck.buildsource.source_extractors import castxml as castxml_mod
 
     extractor = CastxmlSourceExtractor()
@@ -1012,8 +1015,6 @@ def test_extract_raises_when_castxml_unavailable() -> None:
 def test_parse_root_maps_castxml_xml_without_running_castxml() -> None:
     # Drive the XML→SourceAbiTu path on a hand-built GCC_XML document, so the
     # parser/assembly is covered without castxml installed.
-    from xml.etree.ElementTree import Element, SubElement
-
     root = Element("GCC_XML")
     SubElement(root, "File", id="f1", name="foo.h")
     SubElement(root, "FundamentalType", id="t_int", name="int")
@@ -1054,9 +1055,6 @@ def test_parse_root_read_files_resolved_against_effective_env_chdir_directory() 
     actually ran from -- not the raw, un-chdir'd ``compile_unit.directory``
     -- or the real dependency is omitted from the per-TU cache fingerprint
     entirely."""
-    import os
-    from xml.etree.ElementTree import Element, SubElement
-
     root = Element("GCC_XML")
     SubElement(root, "File", id="f1", name="include/api.h")
     SubElement(root, "FundamentalType", id="t_int", name="int")
@@ -1079,9 +1077,6 @@ def test_parse_root_read_files_negative_control_no_env_chdir_unaffected() -> Non
     """Negative control: with no ``env -C`` prefix at all, the effective
     directory is the raw ``compile_unit.directory`` -- the pre-existing,
     already-correct behavior is unchanged."""
-    import os
-    from xml.etree.ElementTree import Element, SubElement
-
     root = Element("GCC_XML")
     SubElement(root, "File", id="f1", name="include/api.h")
     SubElement(root, "FundamentalType", id="t_int", name="int")
@@ -1100,8 +1095,6 @@ def test_parse_root_marks_generated_public_header_as_generated() -> None:
     # A header that is both public and generated must keep the GENERATED marker
     # so a generated public type change is caught by diff_source_abi's
     # generated-header check, not merged into the plain public surface (Codex).
-    from xml.etree.ElementTree import Element, SubElement
-
     root = Element("GCC_XML")
     SubElement(root, "File", id="f1", name="generated/config_generated.h")
     SubElement(root, "FundamentalType", id="t_int", name="int")
@@ -1136,8 +1129,6 @@ def test_parse_root_keeps_private_generated_header_off_public_surface() -> None:
     # schema treats GENERATED as public, the extractor must demote it to a
     # private origin so internal generated decls/types never leak onto the
     # linked public surface (Codex review #335, P2).
-    from xml.etree.ElementTree import Element, SubElement
-
     root = Element("GCC_XML")
     SubElement(root, "File", id="f1", name="build/generated/internal_config.h")
     SubElement(root, "FundamentalType", id="t_int", name="int")
@@ -1166,8 +1157,6 @@ def test_parse_root_omits_unscoped_typedefs() -> None:
     # parse_typedefs() carries no provenance, so the extractor must not emit
     # typedefs (they would be falsely marked public and could create spurious
     # odr_source_conflict). Records/enums still come through (Codex review #335).
-    from xml.etree.ElementTree import Element, SubElement
-
     root = Element("GCC_XML")
     SubElement(root, "File", id="f1", name="foo.h")
     SubElement(root, "FundamentalType", id="t_int", name="int")
@@ -1196,8 +1185,6 @@ def test_parse_root_stamps_fact_set_and_coverage() -> None:
     fact_set identity -- silently exempting every castxml comparison from the
     producer/producer_version recipe-drift gating this ADR-038 C.8 apparatus
     exists to provide."""
-    from xml.etree.ElementTree import Element, SubElement
-
     root = Element("GCC_XML")
     SubElement(root, "File", id="f1", name="foo.h")
     SubElement(root, "FundamentalType", id="t_int", name="int")
@@ -1428,7 +1415,6 @@ def test_castxml_tool_version_refreshes_when_executable_is_swapped(
     upgrade, or a swapped PATH entry) without the process restarting.
     ``_executable_stat_key()``'s dev/ino/mtime/size, folded into the
     lru_cache key by real callers, must make a same-path swap re-probe."""
-    import os
     import subprocess as subprocess_mod
 
     from abicheck.buildsource.source_extractors import castxml as castxml_mod
@@ -1560,8 +1546,6 @@ def test_parse_root_stamps_stat_fallback_compiler_version_when_probe_fails(
 
 
 def test_parse_root_stamps_msvc_compiler_family_for_msvc_compiler_binary() -> None:
-    from xml.etree.ElementTree import Element, SubElement
-
     root = Element("GCC_XML")
     SubElement(root, "File", id="f1", name="foo.h")
 
@@ -1659,8 +1643,6 @@ def test_legacy_unstamped_castxml_baseline_suppresses_content_comparison() -> No
 
 
 def _root_with_one_type() -> object:
-    from xml.etree.ElementTree import Element, SubElement
-
     root = Element("GCC_XML")
     SubElement(root, "File", id="f1", name="foo.h")
     SubElement(root, "FundamentalType", id="t_int", name="int")
@@ -1731,8 +1713,6 @@ def test_entity_from_typedef_carries_provenance() -> None:
 
 
 def test_castxml_parse_public_typedefs_scopes_to_public_headers() -> None:
-    from xml.etree.ElementTree import Element, SubElement
-
     from abicheck.extract.headers.castxml.dumper import _CastxmlParser
 
     def _set(parent, tag, **attrs):
