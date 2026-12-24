@@ -753,7 +753,6 @@ def _make_git_hermetic() -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    from abiforge.checkers import warm_cli
     from tests._abiforge_pytest import apply_pytest_options
 
     if spec := config.getoption(partition.OPTION):
@@ -776,7 +775,9 @@ def pytest_configure(config: pytest.Config) -> None:
     apply_pytest_options(config)
     # Last, so the server inherits the environment set above. Workers use the
     # controller's.
-    if not hasattr(config, "workerinput"):
+    if os.environ.get("ABICHECK_WARM_CLI") and not hasattr(config, "workerinput"):
+        from abiforge.checkers import warm_cli
+
         config.add_cleanup(warm_cli.start())
     config.addinivalue_line(
         "markers",
