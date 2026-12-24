@@ -19,7 +19,7 @@ The castxml backend already parses the same headers with clang, to read `noexcep
 
 - The same header now gives the same answer on both backends: `template_param_default_changed` (`API_BREAK`). A default only added to a class, alias or variable template is not a break (case224). A function template's added default is reported.
 - A reference to an earlier parameter (`U = T`) is spelled by position, so renaming a parameter is not a change. A member template's reference to an enclosing template's parameter is spelled by position too.
-- A template whose default cannot be spelled (`sizeof(T)`), whose declarations disagree, or that cannot be keyed is recorded as known but unspelled. The last case is a member template of an explicit or partial specialization. That side reads `partial` with `template-parameter defaults (a default could not be spelled)`.
+- Member function templates of explicit and partial specializations use their specialization arguments and template parameter types as part of the key. This distinguishes SFINAE overloads whose ordinary function types are identical. Unreadable specialization arguments, unsupported constraints, and defaults that cannot be spelled (such as `sizeof(T)`) still read as known but unspelled and lower assurance.
 - When castxml's join cannot run, the table is not modelled. The run then reads `NO_CHANGE` with `partial` assurance and `template-parameter defaults (castxml cannot record them)` named, whenever the header text spells a default (ADR-085 D3).
 
 Tests:

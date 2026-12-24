@@ -44,6 +44,23 @@ def _current() -> dict[str, dict[str, object]]:
 def test_default_cell_expectations_match_main_before_the_floor_change() -> None:
     recorded = json.loads(DATA.read_text(encoding="utf-8"))
     current = _current()
-    assert current.keys() == recorded.keys()
+    # These operators were added after the historical floor comparison. Their
+    # expectations are checked by the current compiler and consumer matrices.
+    added = {
+        "callback_field_signature_changed|cxx_more",
+        "callback_overload_accepts_empty_initializer|cxx_more",
+        "constructor_defaulted_parameter_added|cxx_more",
+        "constructor_existing_parameter_defaulted|cxx_more",
+        "field_moved_to_new_polymorphic_base|cxx_more",
+        "inline_base_destructor_export_removed|cxx_lifetime",
+        "inline_complete_destructor_export_removed|cxx_lifetime",
+        "inline_template_helper_retyped|cxx_tmpl",
+        "partial_specialization_member_default_changed|cxx_more",
+        "pure_virtual_appended_to_abstract_base|cxx_more",
+        "template_primary_default_with_friend_changed|cxx_more",
+        "typedef_unary_transform_retargeted|cxx_more",
+        "unreached_template_helper_retyped|cxx_tmpl",
+    }
+    assert current.keys() == recorded.keys() | added
     differing = sorted(k for k in recorded if current[k] != recorded[k])
     assert not differing, f"default expectations changed: {differing[:10]}"

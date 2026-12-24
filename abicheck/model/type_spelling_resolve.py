@@ -54,6 +54,21 @@ def normalize_spelling(text: str) -> str:
     return out.replace(",", ", ")
 
 
+def direct_template_head(spelling: str) -> str | None:
+    """Read the name of a spelled specialization with an ordinary qualified head."""
+    head, marker, _ = spelling.partition("<")
+    head = head.strip()
+    if (
+        not marker
+        or not spelling.rstrip().endswith(">")
+        or not all(part.isidentifier() for part in head.removeprefix("::").split("::"))
+        or '"' in spelling
+        or "'" in spelling
+    ):
+        return None
+    return head
+
+
 def split_components(name: str) -> list[str]:
     """``a::B<c::D>::E`` -> ``["a", "B<c::D>", "E"]`` (template-aware)."""
     if "<" not in name:
@@ -128,6 +143,9 @@ class TypeResolver:
         stems = [_stem(c) for c in parts]
         for i in range(1, len(stems) + 1):
             self._known.add("::".join(stems[:i]))
+            self._known.add(
+                normalize_spelling("::".join([*parts[: i - 1], stems[i - 1]]))
+            )
 
     def _lookup_chain(self, chain: str, scope: list[str]) -> str | None:
         chain = re.sub(r"\s+", "", chain)
@@ -148,6 +166,10 @@ class TypeResolver:
             return found if found is not None else m.group(0)
 
         return _CHAIN.sub(sub, spelling)
+
+    def qualify_in_scope(self, spelling: str, scope: str) -> str:
+        """Expand names using lexical lookup, without unique-leaf fallbacks."""
+        return self._qualify(spelling, split_components(normalize_spelling(scope)))
 
     def resolve(
         self,

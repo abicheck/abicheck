@@ -1,4 +1,4 @@
-"""Edit operators for the ``cxx_tmpl`` seed (``abiforge.model.template_seed``).
+"""Public-contract operators for the ``cxx_tmpl`` and ``cxx_lifetime`` seeds.
 
 The seed is the layout oneDAL ships: one umbrella header, the library's
 directory as its include root, and explicit instantiations of a polymorphic
@@ -25,20 +25,28 @@ from __future__ import annotations
 
 from abiforge.model.config import Config
 from abiforge.model.finding import EntityClaim, EntityRef
-from abiforge.model.opkit import EditOp, Roles, _set
+from abiforge.model.opkit import Edit, EditOp, Roles, _set
 from abiforge.model.seeds import RoleText
+from abiforge.model.template_seed import helper_role
 
 __all__ = ["TEMPLATE_OPERATORS"]
 
 _GATE = "tm.gate"
 _IN = "IN_CONTRACT"
 _FUNC_GONE = frozenset({"FUNC_REMOVED", "FUNC_REMOVED_ELF_ONLY"})
+# A matching inline declaration can survive after its binary export is lost.
+_DTOR_EXPORT_GONE = _FUNC_GONE | {"FUNC_VISIBILITY_CHANGED"}
+_HELPER_RETYPED = _FUNC_GONE | {"FUNC_PARAMS_CHANGED"}
 # A vtable export is an object on ELF but untyped in a Mach-O export trie,
 # where its removal reads as a function's.
 _ARTIFACT_GONE = _FUNC_GONE | {"VAR_REMOVED", "VAR_REMOVED_ELF_ONLY"}
 _BOX_F = "_ZN3BoxI1WE1fEv"
 _BOX_VTABLE = "_ZTV3BoxI1WE"
 _HBOX_F = "_ZN3BoxIN6detail1HEE1fEv"
+_REACHED_VALUE = "_ZN6detail10ReachProbeIiE5valueEii"
+_UNREACHED_VALUE = "_ZN6detail11UnusedProbeIiE5valueEii"
+_BASE_DTOR = "_ZN6detail8LifeBaseD2Ev"
+_COMPLETE_DTOR = "_ZN9LifeValueD1Ev"
 
 
 def _headers_only(config: Config) -> str | None:
@@ -47,6 +55,12 @@ def _headers_only(config: Config) -> str | None:
     if config.evidence != "headers":
         return "--contract public places exports only from public headers"
     return None
+
+
+def _has_inline_reach(config: Config) -> str | None:
+    if config.header_backend == "gcc":
+        return "the native GCC header plugin does not emit inline body dependencies"
+    return _headers_only(config)
 
 
 def _inst(source: str):  # noqa: ANN202 - an Edit
@@ -72,6 +86,22 @@ def _member_retyped(r: Roles) -> dict[str, RoleText]:
     )
 
 
+def _reached_retyped(r: Roles) -> dict[str, RoleText]:
+    return _set(r, "tm.reached", *helper_role("ReachProbe", "long"))
+
+
+def _unreached_retyped(r: Roles) -> dict[str, RoleText]:
+    return _set(r, "tm.unreached", *helper_role("UnusedProbe", "long"))
+
+
+def _inline_destructor(role: str) -> Edit:
+    def edit(roles: Roles) -> dict[str, RoleText]:
+        header, _ = roles[role]
+        return _set(roles, role, header.replace("();", "() {}"), "")
+
+    return edit
+
+
 def _in_contract(symbol: str, kinds: frozenset[str], why: str) -> EntityClaim:
     return EntityClaim(
         EntityRef(symbol, symbol=symbol),
@@ -84,6 +114,74 @@ def _in_contract(symbol: str, kinds: frozenset[str], why: str) -> EntityClaim:
 
 
 TEMPLATE_OPERATORS: tuple[EditOp, ...] = (
+    EditOp(
+        "inline_base_destructor_export_removed",
+        ("life.base_dtor", "life.gate"),
+        _inline_destructor("life.base_dtor"),
+        "the old implicit derived destructor imports the base-object destructor",
+        any_of=(_FUNC_GONE,),
+        contract="public",
+        precondition=_has_inline_reach,
+        touches=("life.base_dtor",),
+        constructs=("function",),
+        edit_classes=("function/became_inline",),
+        claims=(_in_contract(_BASE_DTOR, _FUNC_GONE, "the old client imports D2"),),
+    ),
+    EditOp(
+        "inline_complete_destructor_export_removed",
+        ("life.complete_dtor", "life.gate"),
+        _inline_destructor("life.complete_dtor"),
+        "the old client destroys a complete public value through its exported destructor",
+        any_of=(_DTOR_EXPORT_GONE,),
+        contract="public",
+        precondition=_headers_only,
+        touches=("life.complete_dtor",),
+        constructs=("function",),
+        edit_classes=("function/became_inline",),
+        claims=(
+            _in_contract(
+                _COMPLETE_DTOR, _DTOR_EXPORT_GONE, "the old client imports D1"
+            ),
+        ),
+    ),
+    EditOp(
+        "inline_template_helper_retyped",
+        ("tm.reached", _GATE),
+        _reached_retyped,
+        "a public template's inline body reaches an internal member through its dependent type alias",
+        any_of=(_HELPER_RETYPED,),
+        verdict_min="BREAKING",
+        contract="public",
+        precondition=_has_inline_reach,
+        touches=("tm.reached",),
+        claims=(
+            _in_contract(
+                _REACHED_VALUE, _HELPER_RETYPED, "ReachApi calls the old helper"
+            ),
+        ),
+        edit_classes=("template/definition_changed",),
+    ),
+    EditOp(
+        "unreached_template_helper_retyped",
+        ("tm.unreached", _GATE),
+        _unreached_retyped,
+        "the corresponding unused helper has no consumer linkage dependency",
+        verdict_min="NO_CHANGE",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        contract="public",
+        precondition=_has_inline_reach,
+        touches=("tm.unreached",),
+        claims=(
+            EntityClaim(
+                EntityRef(_UNREACHED_VALUE, symbol=_UNREACHED_VALUE),
+                required=False,
+                relevance=_IN,
+                needs=frozenset({"H"}),
+                why="no public body reaches the unused helper",
+            ),
+        ),
+        edit_classes=("template/definition_changed",),
+    ),
     EditOp(
         "public_template_instantiation_dropped",
         ("tm.inst", _GATE),

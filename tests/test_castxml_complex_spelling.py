@@ -77,7 +77,48 @@ def test_castxml_unimplemented_classes_recovered_by_the_clang_join() -> None:
         "TypeOf",
         "TypeOfExpr",
         "VariableArray",
+        "UnaryTransform",
     } == UNEXPRESSIBLE_TYPE_CLASSES
+
+
+def test_unnamed_specialization_keeps_bare_vector_typedef_recovery() -> None:
+    xml = fromstring("""<CastXML>
+      <Struct id="owner" name="S&lt;4&gt;"/>
+      <Typedef id="alias" name="V" type="vec" context="owner"/>
+      <Unimplemented id="vec" type_class="Vector"/>
+    </CastXML>""")
+    ast = {
+        "inner": [
+            {
+                "kind": "ClassTemplateSpecializationDecl",
+                "name": "S",
+                "inner": [
+                    {"kind": "TemplateArgument", "value": 4},
+                    {
+                        "kind": "TypedefDecl",
+                        "name": "V",
+                        "type": {
+                            "qualType": "__attribute__((__vector_size__(16))) float"
+                        },
+                    },
+                    {
+                        "kind": "TypeAliasDecl",
+                        "name": "Another",
+                        "inner": [
+                            {
+                                "kind": "UnaryTransformType",
+                                "inner": [{}, {"type": {"qualType": "int"}}],
+                            }
+                        ],
+                    },
+                ],
+            }
+        ]
+    }
+    assert resolve_vector_spellings(xml, ast) == {
+        "vec": "float __attribute__((vector_size(16)))",
+    }
+    assert "unary:typedef:Another" not in clang_vector_spellings(ast)
 
 
 _CASTXML_COMPLEX = """\

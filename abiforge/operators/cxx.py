@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from abiforge.model.exact import FindingAssertion, FindingScope
 from abiforge.model.expect import Rule
 from abiforge.model.opkit import (
     _OFFSET,
@@ -253,6 +254,42 @@ _SPECIFIERS = (
 
 _MEMBERS = (
     _op(
+        "callback_field_signature_changed",
+        ("x.callbackfield",),
+        _replace(
+            "x.callbackfield",
+            "CallbackSlot<void()> handler",
+            "CallbackSlot<void(const Notice&)> handler",
+        ),
+        "a public callback slot changes its function signature; a consumer can "
+        "no longer assign a pointer to the old callback type",
+        expected=frozenset({"TYPE_FIELD_TYPE_CHANGED"}),
+        rules=(
+            Rule(
+                lambda c: c.evidence == "headers" and c.header_backend == "clang",
+                {
+                    "assertions": (
+                        FindingAssertion(
+                            FindingScope(
+                                frozenset({"STRUCT_FIELD_TYPE_CHANGED"}),
+                                frozenset(
+                                    {
+                                        "callbacks::CallbackRecord::handler",
+                                        "callbacks::CallbackRecord",
+                                    }
+                                ),
+                            ),
+                            (),
+                        ),
+                    )
+                },
+                "Clang and DWARF must report the qualified callback transition once",
+            ),
+        ),
+        constructs=("struct",),
+        edit_classes=("struct/retype_same_layout",),
+    ),
+    _op(
         "method_became_static",
         ("x.calc",),
         _replace("x.calc", "  int m(int a);\n", "  static int m(int a);\n"),
@@ -469,6 +506,29 @@ _LINKAGE = (
         ),
         **_BINARY,
         edit_classes=("inheritance/base_layout_changed",),
+    ),
+    _op(
+        "field_moved_to_new_polymorphic_base",
+        ("x.config",),
+        _replace(
+            "x.config",
+            "struct RecordConfig { unsigned inherited; unsigned local; };",
+            "struct RecordBase { virtual ~RecordBase(); unsigned inherited; };\n"
+            "struct RecordConfig : RecordBase { unsigned local; };",
+            source=(
+                "unsigned config_local_offset()",
+                "RecordBase::~RecordBase() {}\nunsigned config_local_offset()",
+            ),
+        ),
+        "public inherited remains source-accessible while the base vptr moves "
+        "the client-visible local member",
+        expected=frozenset({"TYPE_BASE_CHANGED", "VPTR_INTRODUCED"}),
+        any_of=(_OFFSET, _SIZE),
+        constructs=("class", "class_virtual", "inheritance"),
+        edit_classes=(
+            "inheritance/base_add_nonvirtual",
+            "class_virtual/became_polymorphic",
+        ),
     ),
     _op(
         "vptr_introduced",
@@ -698,6 +758,54 @@ _DEFAULTS = (
 )
 
 _SHAPES = (
+    _op(
+        "callback_overload_accepts_empty_initializer",
+        ("x.callback",),
+        _replace(
+            "x.callback",
+            "int set_callback(std::function<int()>&& callback);",
+            "int set_callback(std::function<int()>&& callback);\n"
+            "int set_callback(std::function<int(int)>&& callback);",
+            source=(
+                "return callback ? callback() : 0; }",
+                "return callback ? callback() : 0; }\n"
+                "int set_callback(std::function<int(int)>&& callback) { return callback ? callback(7) : 0; }",
+            ),
+        ),
+        "An empty initializer can construct either callback specialization. "
+        "The frozen client and its typed lambda retain the original call.",
+        expected=frozenset({"OVERLOAD_AMBIGUITY_INTRODUCED"}),
+        **_RISK,
+        edit_classes=("function/overload_added",),
+    ),
+    _op(
+        "constructor_defaulted_parameter_added",
+        ("x.ctor2",),
+        _replace(
+            "x.ctor2",
+            "CO(int a);",
+            "CO(int a, int b = 0);",
+            source=("CO::CO(int a) : v(a) {}", "CO::CO(int a, int b) : v(a + b) {}"),
+        ),
+        "the added argument is supplied at the call site on rebuild, but the "
+        "old executable still imports the one-argument constructor",
+        any_of=(_REMOVED,),
+        constructs=("function",),
+        edit_classes=("function/param_added",),
+        witnesses=1,
+    ),
+    _op(
+        "constructor_existing_parameter_defaulted",
+        ("x.ctor2",),
+        _replace("x.ctor2", "CO(int a);", "CO(int a = 0);"),
+        "a default on an existing parameter preserves its linkage and the "
+        "meaning of existing calls",
+        expected=frozenset({"PARAM_DEFAULT_VALUE_ADDED"}),
+        **_COMPAT_ONLY,
+        constructs=("function",),
+        edit_classes=("function/default_argument_changed",),
+        witnesses=1,
+    ),
     _op(
         "virtual_noexcept_added",
         ("x.vnx",),

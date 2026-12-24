@@ -18,6 +18,17 @@ from __future__ import annotations
 UMBRELLA_INCLUDE = "api/box.h"
 HIDDEN_HEADER = "api/hidden.h"
 
+
+def helper_role(name: str, parameter: str) -> tuple[str, str]:
+    """Declaration and explicit instantiation of one library helper."""
+    return (
+        f"namespace detail {{ template<class T> struct {name} {{"
+        f" static int value(T, {parameter}); }}; }}",
+        f"template<class T> int detail::{name}<T>::value(T v, {parameter} n)"
+        f" {{ return int(v + n); }}\ntemplate struct detail::{name}<int>;",
+    )
+
+
 ROLES: dict[str, tuple[str, str]] = {
     "tm.gate": ("", ""),
     "tm.types": ("struct W { int a; };\nnamespace detail { struct H { int a; }; }", ""),
@@ -35,6 +46,15 @@ ROLES: dict[str, tuple[str, str]] = {
     ),
     # Instantiations of the hidden template (none in the baseline).
     "tm.hidinst": ("", ""),
+    "tm.reached": helper_role("ReachProbe", "int"),
+    "tm.unreached": helper_role("UnusedProbe", "int"),
+    "tm.inline": (
+        "template<class T> struct ReachApi {\n"
+        "  using Impl = detail::ReachProbe<T>;\n"
+        "  int run(T v) const { return Impl::value(v, 2); }\n"
+        "};",
+        "",
+    ),
     "tm.fn": ("int tm_count(int v);", "int tm_count(int v) { return v; }"),
 }
 
@@ -60,6 +80,8 @@ SOURCE: tuple[str, ...] = (
     "@@tm.hid@@",
     "@@tm.inst@@",
     "@@tm.hidinst@@",
+    "@@tm.reached@@",
+    "@@tm.unreached@@",
     "@@tm.fn@@",
 )
 
@@ -72,6 +94,9 @@ EXTRA_FILES: tuple[tuple[str, tuple[str, ...]], ...] = (
             _VIS_OPEN,
             "@@tm.types@@",
             "@@tm.box@@",
+            "@@tm.reached@@",
+            "@@tm.unreached@@",
+            "@@tm.inline@@",
             _VIS_CLOSE,
             "#endif",
         ),

@@ -274,6 +274,9 @@ def dwarf_from_dict(d: dict[str, Any]) -> Any:
                 FieldInfo(
                     name=f.get("name", ""),
                     type_name=f.get("type_name", "unknown"),
+                    qualified_type_name=qualified
+                    if isinstance(qualified := f.get("qualified_type_name"), str)
+                    else None,
                     # An absent key is unknown (None), never offset 0. Stored
                     # 0 still decodes as 0; abicheck always writes the key.
                     byte_offset=f.get("byte_offset"),

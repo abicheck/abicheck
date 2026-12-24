@@ -28,8 +28,9 @@ and their demangled spellings, count them and attribute each to
    public-header declarations its preprocessor configuration excluded
    (``AbiSnapshot.live_preprocessor_hidden``, decided by the compiler's own
    ``-E`` run in ``extract/headers/preprocessor_branches.py``, persisted since
-   schema v67) and the export's function name is one of those declared under
-   the macro; else
+   schema v67) and the export's unqualified function name matches a token
+   in an excluded branch. A name match does not establish scope, overload
+   identity, or even that the token is a declaration; else
 2. a **named cause** (:data:`CONDITIONAL_DECLARATION_CAUSES`), whose
    signature names a recognizable conditionally-compiled API. This is the
    fallback for a side with no scan: a pre-v67 stored snapshot, or a
@@ -58,7 +59,9 @@ UNDECLARED_EXPORT_WARNING_MARKER = (
     "exported symbols not declared under the parsed header configuration"
 )
 #: Substring every per-guard-macro census line carries (followed by the macro).
-GUARD_WARNING_MARKER = "exported symbols declared only under #ifdef"
+GUARD_WARNING_MARKER = (
+    "undeclared exports share a name with tokens in branches guarded by"
+)
 
 
 @dataclass(frozen=True)
@@ -191,7 +194,7 @@ def census_warnings(side: str, census: UndeclaredExportCensus) -> list[str]:
     """
     lines = [
         f"{side} side headers: {count} {GUARD_WARNING_MARKER} {macro} "
-        f"(not defined; pass -D {macro}); their API changes are not header-checked"
+        "in the scanned headers. The match does not establish declaration identity"
         for macro, count in census.by_guard.items()
     ]
     parts = []

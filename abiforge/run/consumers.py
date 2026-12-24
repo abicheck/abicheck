@@ -123,15 +123,21 @@ _MORE_CLASSES = r"""#include <cstdio>
 #include "edit_seed.h"
 struct MyWidget : Widget { int get() const override { return 99; } };
 int main() {
+  std::printf("callback=%d\n", set_callback([] { return 7; }));
+  callbacks::CallbackRecord consumer_callback{};
+  consumer_callback.handler.call = +[] {};
+  std::printf("callback-slot=%d\n", consumer_callback.handler.call != nullptr);
   LTC value; value.a = 42;
   std::printf("ltc=%d,%d,%d\n", ltc_get(value), ltc_ptr(&value), ltc_ref(value));
   Widget w(4);
+  CO constructor(7);
   MyWidget mw;
   Gadget gd = 6L;
   Sealed s; s.s = 2;
   Calc c; c.field = 1; c.cache = 2;
   const Calc& cc = c;
   std::printf("widget=%d,%d gadget=%ld sealed=%d\n", w.get(), mw.get(), gd.g, s.get());
+  std::printf("constructor=%d\n", constructor.v);
   std::printf("calc=%d,%d,%d,%d,%d,%d\n", c.m(1), c.n(1), c.r(), c.g(), cc.g(), c.safe());
   std::printf("ns=%d,%d tag=%d pick=%d\n", lib::f1(1), lib::f2(1), tagf(2), pick(5));
   std::printf("tone=%d,%d shade=%d\n", tone_code(T_LO), tone_code(T_HI), shade_code(shade::light));
@@ -142,9 +148,24 @@ int main() {
 }
 """
 
-_MORE_HIER = r"""#include <cstdio>
+_MORE_HIER = r"""#include <cstdint>
+#include <cstdio>
+#include <type_traits>
 #include "edit_seed.h"
+struct ConsumerDerived : VAbs { int f() override { return 9; } };
 int main() {
+  ConsumerDerived implementer;
+  std::printf("abstract-base=%d\n", implementer.f());
+  static_assert(std::is_same<TpMember<int>::choice, void>::value, "primary default");
+  static_assert(std::is_same<TpMember<int, void>::choice, void>::value, "explicit primary control");
+  static_assert(TpMember<int*, void>::get(1) == 1, "specialized member default");
+  static_assert(TpMember<int*, void>::get<int, 7>(1) == 7, "explicit member control");
+  std::printf("typedef=%d\n", td_unary(7));
+  RecordConfig config{};
+  config.inherited = 31;
+  const auto local_offset = reinterpret_cast<std::uintptr_t>(&config.local)
+                          - reinterpret_cast<std::uintptr_t>(&config);
+  std::printf("config=%u,%d\n", config.inherited, local_offset == config_local_offset());
   Derived d;
   Base b;
   Base* pb = &d;
@@ -307,6 +328,14 @@ int main() {
 _SRC_CALL = r"""#include <cstdio>
 #include "edit_seed.h"
 int main() {
+  auto empty = src_wrap({});
+  if (empty) {
+    try { (void)empty(); }
+    catch (const std::bad_function_call&) { std::puts("empty=throws"); }
+  } else {
+    std::puts("empty=skipped");
+  }
+  std::printf("nonempty=%d\n", src_wrap([] { return 11; })());
   SrcLeft l;
   std::printf("take=%d twice=%d scale=%d limit=%d\n", src_take(1), src_twice(3),
               src_scale(5), SRC_LIMIT);
@@ -337,6 +366,18 @@ _TMPL_CALL = r"""#include <cstdio>
 int main() {
   Box<W> b;
   std::printf("f=%d count=%d\n", b.f(), tm_count(4));
+  return 0;
+}
+"""
+
+_TMPL_INLINE = r"""#include "edit_seed.h"
+int main() { return ReachApi<int>{}.run(7) == 9 ? 0 : 1; }
+"""
+
+_LIFETIME_DESTRUCTION = r"""#include "edit_seed.h"
+int main() {
+  LifeDerived base;
+  LifeValue value;
   return 0;
 }
 """
@@ -448,7 +489,11 @@ CONSUMERS: dict[str, dict[str, str]] = {
     "cxx_tree": {"call": _TREE_CALL},
     "cxx_dialect": {"callback": _DL_CB, "char": _DL_U8, "keep": _DL_KEEP},
     "c_sycl_rt": {"call": _SY_CALL},
-    "cxx_tmpl": {"call": _TMPL_CALL},
+    "cxx_tmpl": {
+        "call": _TMPL_CALL,
+        "inline": _TMPL_INLINE,
+    },
+    "cxx_lifetime": {"destruction": _LIFETIME_DESTRUCTION},
     "cxx_names": dict(NAME_CLIENTS),
     **BINARY_FACT_CLIENTS,
 }
