@@ -598,7 +598,7 @@ def _filter_tus_by_attribution(
     absent from ``attribution`` entirely (unknown to both channels) is
     dropped, exactly like one attributed to a different target only.
     """
-    from .link_attribution import normalize_source_path
+    from ..model.link_facts import normalize_source_path
 
     kept: list[SourceAbiTu] = []
     dropped = 0

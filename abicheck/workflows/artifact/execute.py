@@ -535,6 +535,7 @@ def _resolve_side_snapshot_impl(
                     )
                     else None
                 ),
+                on_warning=notify,
             )
     finally:
         # Backstop only. The real drain happens in the nested `finally` around

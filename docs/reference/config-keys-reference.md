@@ -22,6 +22,7 @@ The last column gives the same option on the other surfaces, read from `architec
 |---|---|---|
 | `compile_db` | str | CLI: `compare --build-info`, `dump --build-info`; Action: `build-info`, `compile-db`; Reusable workflow: `build-info` (check-single.yml, check-project.yml), `compile-db` (check-single.yml, check-project.yml) |
 | `compile_db_filter` | str | --set: `--set build.compile_db_filter=VALUE` |
+| `configure_args` | list[str] (or a single str) | --set: `--set build.configure_args=VALUE` |
 | `query` | str | --set: `--set build.query=VALUE` |
 | `system` | str | --set: `--set build.system=VALUE` |
 | `targets` | list[str] (or a single str) | --set: `--set build.targets=VALUE` |

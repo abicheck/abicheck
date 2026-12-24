@@ -41,7 +41,13 @@ CLANG_GCC_HEADER_COMPAT_DEFINES: tuple[str, ...] = ("-D__malloc__(...)=__malloc_
 #: or source (L4) parse of a GCC build. The flag stays recorded as build
 #: evidence (``compare/toolchain_flags`` compares it); only its replay into a
 #: clang-based parse is skipped.
-GCC_CODEGEN_ONLY_FLAG_PREFIXES: tuple[str, ...] = ("-mveclibabi=",)
+#: ``-fabi-version=``/``-fabi-compat-version=`` pick GCC's mangling and layout
+#: revision, which clang spells ``-fclang-abi-compat=`` and numbers differently.
+GCC_CODEGEN_ONLY_FLAG_PREFIXES: tuple[str, ...] = (
+    "-mveclibabi=",
+    "-fabi-version",
+    "-fabi-compat-version",
+)
 
 
 def replays_into_parse(flag: str) -> bool:

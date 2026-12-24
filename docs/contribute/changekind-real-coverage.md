@@ -16,9 +16,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 ## Headline
 
 - Total kinds: **487**
-- Kinds with at least one real source: **294**
+- Kinds with at least one real source: **296**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 161, field_shapes 11, integration 201
+- Kinds per source: catalog 161, field_shapes 11, integration 203
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -28,7 +28,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 120 | 82 |
+| unmapped | 120 | 80 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -460,7 +460,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `anon_field_changed` | BREAKING | 0 | 0 | 0 |
 | `api_depends_on_consumer_env` | RISK | 0 | 0 | 0 |
 | `behavioural_default_changed` | RISK | 0 | 0 | 0 |
-| `build_context_changed` | COMPATIBLE | 0 | 0 | 0 |
+| `build_context_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `build_option_reaches_public_symbol` | RISK | 0 | 0 | 0 |
 | `bundle_intra_dep_resolved_to_different_version` | RISK | 0 | 0 | 0 |
 | `bundle_intra_type_changed` | BREAKING | 0 | 0 | 1 |
@@ -504,7 +504,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `layer_coverage_asymmetric` | RISK | 0 | 0 | 0 |
 | `layout_unverifiable` | RISK | 0 | 0 | 0 |
 | `libcpp_abi_version_changed` | RISK | 0 | 0 | 0 |
-| `link_export_policy_changed` | RISK | 0 | 0 | 0 |
+| `link_export_policy_changed` | RISK | 0 | 0 | 1 |
 | `mandatory_template_param_added` | API_BREAK | 0 | 0 | 1 |
 | `odr_source_conflict` | RISK | 0 | 0 | 0 |
 | `opaque_invariant_broken` | BREAKING | 0 | 0 | 0 |

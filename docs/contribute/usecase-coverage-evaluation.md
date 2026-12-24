@@ -31,8 +31,8 @@ plus five **partial**/`modeled` items with
 some shipped work already: inline-namespace
 version-stamp normalization (G15),
 a real-world validation corpus
-(G17), Bazel build-evidence (G18, `modeled` — code exists, not yet validated
-end-to-end in CI), the source-scan & cross-source example corpus (G20), and
+(G17), Bazel build-evidence (G18, `partial` — checked on a real workspace, no
+automated scenario yet), the source-scan & cross-source example corpus (G20), and
 one-shot deep compare & CLI usability (G21, the `--depth` dial has shipped;
 the one-shot orchestrator has not). See "Gaps that matter" and "Proposed next
 steps" below for the current state of each.
@@ -113,7 +113,7 @@ A real invocation is a point in this space:
 | **G14** | ✅ closed | CPython Limited-API / `abi3` import-contract conformance — extension recognition, `abi3`/Limited-API import-contract check, `compare --abi3-floor` audit. |
 | **G15** | partial | Inline-namespace version-stamp normalization for ICU/Abseil/libstdc++-style churn. Detector landed (advisory `versioned_symbol_scheme_detected`); normalize-and-collapse preset still planned. |
 | **G17** | partial | Real-world upstream-library validation corpus (`skills-src/evaluation/field/manifest.yaml` + `runner.py`, conda-forge fetch + `dump`/`compare`) — reproducible but not continuously run in CI; complements the synthetic `examples/case*` fixtures. |
-| **G18** | modeled | Bazel L3 build-evidence adapter (`buildsource/adapters/bazel.py`, `cquery`/`aquery` jsonproto → `BuildEvidence`) exists but has never been validated end-to-end on a real Bazel C++ project (blocked on oneDAL's Bazel + legacy-makefile, no-CMake toolchain). |
+| **G18** | partial | Bazel L3 build-evidence adapter (`buildsource/adapters/bazel.py`, `cquery`/`aquery` jsonproto → `BuildEvidence`) is checked on a real Bazel C++ workspace (`tests/test_real_build_systems.py`); no automated use-case scenario runs it, and oneDAL's own toolchain is not covered. |
 | **G19** | complete | PR-tier source intelligence (ADR-035, D1–D10): always-on compiler-free pre-scan + risk-scored escalation, intra-version cross-source validation findings (six checks + FP-rate-gate corpus), single-release hygiene audit, evidence-directed scan focusing, build-emitted source-facts protocol, and a typed `run_scan`/`ScanResult` API + per-level provider protocol with per-project cost estimate. |
 | **G20** | partial | Source-scan & cross-source example corpus (ADR-035 demonstration): single-release audit cases, cross-source corroboration cases (combination beats any single source), and evidence-directed focusing scenarios. Grows the `examples/` catalog + test suites to demonstrate the G19 engine; no engine change. |
 | **G21** | partial | One-shot deep compare + CLI usability (oneDAL eval). **Shipped (PR #422):** the `--depth headers\|build\|graph\|source\|full` dial (`--max`=full, reusing the `scan --depth` vocabulary) on `dump`; rich-click option-group `--help` panels (collapse M1); and the strict-mode honesty fix (empty requested L4 → `skipped`). **Remaining:** the one-shot `compare` orchestrator (dump both sides with `--sources`, then compare) + header/source auto-discovery, a cross-platform list-threaded `--compiler-option`, `compile_commands.json` auto-synthesis, a fail-loud signal on an empty requested layer, and vocab unification (M5). |
