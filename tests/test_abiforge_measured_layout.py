@@ -203,3 +203,28 @@ def test_an_unnamed_enum_leaves_the_measurement_open(
     facts, gaps = dwarf_evidence(library, "old", Profile("X86-64", 64))
     assert (Key("R", "enum.value", "B") in facts.facts) == placed
     assert any("unplaced enum" in gap for gap in gaps) != placed
+
+
+@pytest.mark.parametrize("compiler", ["gcc", "clang"])
+@pytest.mark.parametrize("order", [("A", "B"), ("B", "A"), ("A", "int"), ("int", "A")])
+def test_units_may_write_one_member_type_differently(tmp_path, compiler, order):
+    """Only the spelling is unknown then. Every measured fact stays."""
+    sources = []
+    for i, name in enumerate((*order, "A")):
+        source = tmp_path / f"{i}.c"
+        source.write_text(
+            f"typedef int A; typedef int B; typedef int C;\n"
+            f"struct R {{ {name} m; C n; }}; struct R r{i};\n"
+        )
+        sources.append(str(source))
+    library = tmp_path / "lib.so"
+    subprocess.run(
+        [compiler, "-g", "-shared", "-fPIC", *sources, "-o", str(library)], check=True
+    )
+    evidence, gaps = dwarf_evidence(library, "old", Profile("x86-64", 64))
+    facts = evidence.facts
+    assert not gaps
+    assert facts[Key("R", "field.offset", "n")] == 32
+    assert facts[Key("R", "field.type", "m")] == facts[Key("R", "field.type", "n")]
+    assert Key("R", "field.alias", "m") not in facts
+    assert facts[Key("R", "field.alias", "n")] == ("alias:C", "C")

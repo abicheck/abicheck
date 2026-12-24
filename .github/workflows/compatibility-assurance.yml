@@ -21,6 +21,12 @@ on:
       - 'tests/test_abiforge_phase_campaign.py'
       - 'tests/test_abiforge_measured_layout.py'
       - 'tests/test_abiforge_bounded_domains.py'
+      - 'tests/test_generated_edits.py'
+      - 'tests/test_generated_regressions.py'
+      - 'tests/test_identity_campaign.py'
+      - 'tests/regressions/generated/**'
+      - 'tests/test_analysis_equivalence.py'
+      - 'tests/test_verification_coverage.py'
   schedule:
     - cron: '21 3 * * *'
   workflow_dispatch:
@@ -65,6 +71,81 @@ jobs:
             ${{ runner.temp }}/measured/*/receipt.json
             ${{ runner.temp }}/measured/*/claims.json
           retention-days: 7
+  generated-edits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: gcc g++ clang binutils
+      - uses: ./.github/actions/setup-castxml
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -e ".[dev]"
+      - name: Check that the campaigns can fail and that promoted failures stay fixed
+        run: python -m pytest -q -n 4 -o addopts='' tests/test_generated_edits.py tests/test_generated_regressions.py tests/test_identity_campaign.py
+      - name: Compare identities on GCC and Clang
+        run: python -m abiforge.run.identity_campaign "$RUNNER_TEMP/generated/identity"
+      - name: Judge generated edits on GCC and Clang
+        # A pull request replays one fixed seed. The schedule takes a new one
+        # each day, and its receipt names it.
+        env:
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          seed=0 cases=24 seconds=420
+          if [[ "$EVENT" != pull_request ]]; then
+            seed=$(date -u +%Y%m%d) cases=400 seconds=1500
+          fi
+          python -m abiforge.run.generated_edits "$RUNNER_TEMP/generated/edits" --seed "$seed" --cases "$cases" --seconds "$seconds"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: generated-edits
+          path: |
+            ${{ runner.temp }}/generated/*/receipt.json
+            ${{ runner.temp }}/generated/edits/*.json
+          retention-days: 14
+  analysis-equivalence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: gcc g++ clang binutils
+      - uses: ./.github/actions/setup-castxml
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -e ".[dev]"
+      - name: Check that a stale or altered answer is caught
+        run: python -m pytest -q -o addopts='' tests/test_analysis_equivalence.py
+      - name: Compare every way of running one comparison
+        # A pull request walks from seed 0 with G++. The schedule adds Clang
+        # with debug information and a longer walk from a new seed each day.
+        env:
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m abiforge.run.analysis_equivalence "$RUNNER_TEMP/equivalence/gcc"
+          if [[ "$EVENT" != pull_request ]]; then
+            python -m abiforge.run.analysis_equivalence "$RUNNER_TEMP/equivalence/clang" --driver clang++ --debug --seed "$(date -u +%Y%m%d)" --steps 60
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: analysis-equivalence
+          path: ${{ runner.temp }}/equivalence/*/receipt.json
+          retention-days: 14
   certificates:
     runs-on: ubuntu-24.04
     timeout-minutes: 120

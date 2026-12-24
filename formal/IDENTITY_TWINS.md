@@ -1,5 +1,7 @@
 # Qualified owner identity
 
+[GENERATED_EDITS.md](GENERATED_EDITS.md) covers more kinds of confusable names.
+
 Run `python -m abiforge.run.identity_twins OUT --driver g++ --seed 0`.
 A seed permutes four nested scopes with the same leaf record, forward
 declaration, alias and overloaded function names. Reverse the declaration

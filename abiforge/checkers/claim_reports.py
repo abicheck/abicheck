@@ -89,6 +89,7 @@ def from_json(report: dict[str, Any]) -> tuple[Claim, ...]:
             _text(c.get("new_value")),
             c.get("compatibility_decision"),
             c.get("finding_id", ""),
+            tuple(c.get("affected_symbols") or ()),
         )
         for c in report["changes"]
     )

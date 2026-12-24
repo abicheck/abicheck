@@ -52,6 +52,10 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from .compare.abi_equivalent_retype import refine_abi_equivalent_retypes
+from .compare.conflicting_debug_records import (
+    further_changes,
+    settle_conflicting_records,
+)
 from .compare.covariant_return import refine_covariant_returns
 from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
@@ -200,6 +204,10 @@ class _DetectorEntry:
         module = getattr(fn, "__module__", "") or ""
         rank = _MODULE_RANK.get(module, len(DETECTOR_MODULE_ORDER))
         self.priority = (rank, "" if module in _MODULE_RANK else module, order)
+
+
+#: The detectors that read a record's own layout.
+_RECORD_DETECTORS = frozenset({"types", "unions", "dwarf"})
 
 
 class DetectorRegistry:
@@ -361,8 +369,15 @@ class DetectorRegistry:
         from .compare.demangle_warm import comparison_demangle_scope
         from .compare.detection_memo import detection_memo_scope
 
+        (old, new), *further = settle_conflicting_records(old, new)
         with comparison_demangle_scope(old, new), detection_memo_scope():
             changes, results = self._run_all(old, new)
+        for sides in further:
+            with comparison_demangle_scope(*sides), detection_memo_scope():
+                found, _ = self._run_all(
+                    *sides, only=lambda e: e.name in _RECORD_DETECTORS
+                )
+            changes += further_changes(changes, found)
         # Schema v69: a retype between ABI-identical fundamental types is re-kinded
         # from the slot facts both sides carry, once every detector has emitted
         # (compare/abi_equivalent_retype.py). It reads both declarations, so it

@@ -188,7 +188,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         # than requiring ``symbol`` itself to be qualified.
         name = t_old.name
         if t_new is None:
-            if unconfirmed(name) or absence.specialization_vanished(t_old):
+            if unconfirmed(t_old) or absence.specialization_vanished(t_old):
                 continue
             changes.append(
                 make_change(

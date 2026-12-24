@@ -19,7 +19,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
-from abiforge.model.claims import Evidence, Key, Profile, Side, Value
+from abiforge.model.claims import Evidence, Key, Profile, Side, Value, leaf_name
 from abiforge.run.claim_dwarf import dwarf_evidence
 
 
@@ -296,17 +296,8 @@ class Observed:
     gaps: tuple[str, ...]
 
 
-def _leaf(symbol: str) -> str:
-    """The source name of an object: itself in C, the last name in ``_ZN1n1vE``."""
-    leaf, rest = symbol, symbol[2:].lstrip("NKL") if symbol[:2] == "_Z" else ""
-    while size := re.match(r"\d+", rest):
-        end = size.end() + int(size[0])
-        leaf, rest = rest[size.end() : end], rest[end:]
-    return leaf
-
-
 def observe(built: Built, side: Side, work: Path) -> Observed:
-    """All four sources for one side, plus the names its header publishes."""
+    """All five sources for one side, plus the names its header publishes."""
     elf = elf_evidence(built.library, side)
     debug, gaps = dwarf_evidence(built.library, side, elf.profile)
     classes = (
@@ -321,7 +312,7 @@ def observe(built: Built, side: Side, work: Path) -> Observed:
     hidden = {
         k.entity
         for k in debug.facts
-        if k.aspect == "object.type" and _leaf(k.entity) not in words
+        if k.aspect == "object.type" and leaf_name(k.entity) not in words
     }
     public = (
         {k.entity for k in classes.facts}
@@ -337,8 +328,14 @@ def observe(built: Built, side: Side, work: Path) -> Observed:
         and key.entity in exported
         and str(name).rpartition("::")[2] in spelled
     }
+    header = Evidence(
+        side,
+        "header",
+        elf.profile,
+        {Key(name, "header.function"): True for name in spelled},
+    )
     return Observed(
-        (elf, debug, classes, probe),
+        (elf, debug, classes, probe, header),
         frozenset(public),
         frozenset(declared),
         tuple(gaps),

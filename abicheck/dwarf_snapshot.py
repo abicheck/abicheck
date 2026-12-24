@@ -59,6 +59,7 @@ from .extract import (
     dwarf_member_pointer as _member_pointer,
     dwarf_standard_layout as _sl,
     dwarf_type_identities as _ti,
+    dwarf_unnamed_records as _unnamed,
     dwarf_vtable_completeness as _dvc,
 )
 from .extract.dwarf_abi_fact import dwarf_type_abi_fact as _type_abi_fact
@@ -798,7 +799,7 @@ class _DwarfSnapshotBuilder:
             entity_id=_dwarf_variable_entity_id(  # ADR-063 Phase 2: dwarf_scope
                 scope_path, name, mangled, bool(linkage_name)
             ),
-            embedded_aggregate=_ti.embedded_aggregate(die, CU, self._spell_slot),
+            embedded_aggregate=_unnamed.owned_by(die, CU, self._resolve_type),
         )
         self._identities.slot(variable, "type_identities_fact", die, CU)
         self.variables.append(variable)
@@ -915,6 +916,7 @@ class _DwarfSnapshotBuilder:
             source_location=source_loc,
             vptr_offset_bits=vptr_offset_bits,
             base_offsets=base_offsets,
+            embedded_aggregates=_unnamed.owned(die, children, CU, self._resolve_type),
             # Stated explicitly, matching the other producers -- vptr_offset_bits may still be None pending extract.dwarf_vptr_resolution.finalize_vptr_offsets's own later pass, which already resyncs both via resolve_vptr_offset_bits() if it resolves a real value.
             **record_layout_facts(bases, virtual_bases, vtable, vptr_offset_bits),
             is_abstract=self._pv.record_abstract(
@@ -925,15 +927,12 @@ class _DwarfSnapshotBuilder:
         self._identities.of_bases(rec, die, children, CU)
         kids = children if children is not None else list(die.iter_children())
         self._alignments.add(rec, die, kids)
-        rec.embedded_aggregates = _ti.embedded_aggregates(kids, CU, self._spell_slot)
         _sl.collector_for(self).add(die, children, rec)
         self._record_by_qualified_name[qualified] = rec
-        # Registered unconditionally (not just when base_edges is non-empty)
-        # so extract.dwarf_vptr_resolution.finalize_vptr_offsets can resolve THIS type as somebody else's
+        # Registered unconditionally, so extract.dwarf_vptr_resolution.finalize_vptr_offsets can resolve THIS type as somebody else's
         # base by DIE identity too, not just by name. CU is None only in a
         # handful of unit tests exercising the dedup-logging path directly
-        # (not a real DWARF walk) — skip registration rather than fail,
-        # since there is no real DIE identity to key on anyway.
+        # (not a real DWARF walk): there is no DIE identity to key on.
         if CU is not None:
             self._record_die_index[(CU.cu_offset, die.offset)] = rec
         if base_edges:
@@ -1519,10 +1518,6 @@ class _DwarfSnapshotBuilder:
     # -------------------------------------------------------------------
     # Type resolution helpers
     # -------------------------------------------------------------------
-
-    def _spell_slot(self, die: Any) -> str:
-        """The spelling of *die*'s type."""
-        return self._resolve_type(die, die.cu)[0]
 
     def _resolve_type(self, die: Any, CU: Any) -> tuple[str, int]:
         """Return (type_name, byte_size) for the type referenced by die."""

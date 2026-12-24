@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "bug_class": "extraction.implicit_declaration_leaks_into_surface",
+ "case": {
+  "schema": 1,
+  "campaign": "abiforge.generated_edits/1",
+  "seed": 1,
+  "index": 47,
+  "scenario": "inverse",
+  "library": {
+   "lang": "c++",
+   "flags": [],
+   "decls": [
+    {
+     "id": "d6",
+     "kind": "union",
+     "name": "U4",
+     "parts": [],
+     "scope": "n0"
+    }
+   ]
+  },
+  "edits": [
+   {
+    "op": "drop",
+    "target": "d6"
+   }
+  ],
+  "refused": 6
+ },
+ "toolchain": "gcc",
+ "origin": {
+  "seed": 1,
+  "index": 47,
+  "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "failure": {
+   "phase": "report",
+   "rule": "func_added",
+   "owner": "__abicheck_ctor__n0::U4()",
+   "expected": [
+    "no such entity on either side"
+   ],
+   "observed": [
+    "reported"
+   ]
+  },
+  "detail": "Claim(kind='func_added', entity='__abicheck_ctor__n0::U4()', slot='', old=None, new='U4', decision='COMPATIBLE', claim_id='84f744fcc8781ea9', affected=()) but measured None -> None"
+ },
+ "measured": [
+  "_ZN2n06use_d6EPNS_2U4E symbol.binding ",
+  "_ZN2n06use_d6EPNS_2U4E symbol.versions "
+ ]
+}

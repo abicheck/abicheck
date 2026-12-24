@@ -141,19 +141,26 @@ class DwarfReader:
             die = self._target(die)
         return die
 
-    def spell(self, die: _Die | None, depth: int = 0) -> str:
+    def spell(self, die: _Die | None, depth: int = 0, written: bool = False) -> str:
         """A canonical type: class and width for scalars, name for the rest.
 
         Typedefs and cv qualifiers vanish, so an equivalent respelling yields
-        an equal fact. ``*`` prefixes read outside in.
+        an equal fact. ``*`` prefixes read outside in. With *written* a typedef
+        stays the name it is, which shows whether the declaration was edited.
         """
+        while written and die is not None and die.tag in _WRAPPERS:
+            if die.tag == "DW_TAG_typedef":
+                return f"alias:{self.qualified(die)}"
+            die = self._target(die)
         die = self._peel(die)
         if die is None:
             return "void"
         if depth > 16:
             return "deep"
         if die.tag in _POINTERS:
-            return _POINTERS[die.tag] + self.spell(self._target(die), depth + 1)
+            return _POINTERS[die.tag] + self.spell(
+                self._target(die), depth + 1, written
+            )
         size = die.number("DW_AT_byte_size")
         if die.tag == "DW_TAG_base_type":
             encoding = re.search(r"\((.*)\)", die.attrs.get("DW_AT_encoding", ""))
@@ -178,17 +185,26 @@ class DwarfReader:
                         else "?"
                     )
             return "".join(f"[{b}]" for b in bounds) + self.spell(
-                self._target(die), depth + 1
+                self._target(die), depth + 1, written
             )
         if die.tag == "DW_TAG_subroutine_type":
-            args = ",".join(p for p, _ in self._params(die, depth + 1))
-            return f"fn({args})->{self.spell(self._target(die), depth + 1)}"
-        name = self.qualified(die) or "<unnamed>"
+            args = ",".join(p for p, _ in self._params(die, depth + 1, written))
+            return f"fn({args})->{self.spell(self._target(die), depth + 1, written)}"
+        name = self.qualified(die)
+        if name is None and die.tag in _RECORDS and not die.name:
+            # An unnamed record is what it holds.
+            members = ";".join(
+                f"{child.name}:{self.spell(self._target(child), depth + 1, written)}"
+                for child in die.children
+                if child.tag == "DW_TAG_member"
+            )
+            name = f"{{{members}}}"
+        name = name or "<unnamed>"
         if die.tag == "DW_TAG_enumeration_type":
             return f"enum:{name}"
         return f"{'union' if die.tag == 'DW_TAG_union_type' else 'record'}:{name}"
 
-    def _params(self, die: _Die, depth: int = 0) -> Iterator[tuple[str, int]]:
+    def _param_types(self, die: _Die) -> Iterator[_Die]:
         for child in die.children:
             if child.tag == "DW_TAG_formal_parameter":
                 if (
@@ -196,12 +212,44 @@ class DwarfReader:
                     in self._attr_die(child, "DW_AT_artificial").attrs
                 ):
                     continue
-                typed = self._attr_die(child, "DW_AT_type")
-                yield self._typed(typed, depth)
+                yield self._attr_die(child, "DW_AT_type")
 
-    def _typed(self, die: _Die, depth: int = 0) -> tuple[str, int]:
-        spelled = self.spell(self._target(die), depth)
+    def _params(
+        self, die: _Die, depth: int = 0, written: bool = False
+    ) -> Iterator[tuple[str, int]]:
+        for typed in self._param_types(die):
+            yield self._typed(typed, depth, written)
+
+    def _typed(
+        self, die: _Die, depth: int = 0, written: bool = False
+    ) -> tuple[str, int]:
+        spelled = self.spell(self._target(die), depth, written)
         return spelled, len(spelled) - len(spelled.lstrip("*"))
+
+    def _aliases(self, die: _Die) -> tuple[Value, ...]:
+        """How *die*'s type is written, then every typedef that goes into it."""
+        found: dict[str, None] = {}
+        todo, seen = [self._target(die)], set()
+        through = {*_WRAPPERS, *_POINTERS, "DW_TAG_array_type"}
+        while todo:
+            target = todo.pop(0)
+            if target is None or target.offset in seen:
+                continue
+            seen.add(target.offset)
+            if target.tag == "DW_TAG_typedef" and (name := self.qualified(target)):
+                found[name] = None
+            if target.tag == "DW_TAG_subroutine_type":
+                todo += [
+                    self._target(c)
+                    for c in target.children
+                    if c.tag == "DW_TAG_formal_parameter"
+                ]
+            elif target.tag not in through:
+                continue
+            todo.append(self._target(target))
+        if not found:
+            return ()
+        return self.spell(self._target(die), written=True), *found
 
     def _put(
         self, entity: str, rows: dict[Key, Value], whole: tuple[str, ...] = ()
@@ -210,13 +258,21 @@ class DwarfReader:
 
         *whole* names the aspect groups that *rows* lists in full, so a member
         only one of two definitions has is a disagreement in either order.
+        Units may write one type with different typedefs. Only the spellings
+        they share are kept.
         """
+        written = {k: rows.pop(k) for k in [*rows] if k.aspect.endswith(".alias")}
         if entity in self._disagree:
             return
         known = {
             k: v
             for k, v in self.rows.items()
-            if k in rows or (k.entity == entity and k.aspect.startswith(whole))
+            if k in rows
+            or (
+                k.entity == entity
+                and k.aspect.startswith(whole)
+                and not k.aspect.endswith(".alias")
+            )
         }
         if known and known != rows:
             self._disagree.add(entity)
@@ -224,7 +280,19 @@ class DwarfReader:
             for key in [k for k in self.rows if k.entity == entity]:
                 del self.rows[key]
             return
-        self.rows.update(rows)
+        if known:
+            groups = {k.aspect.partition(".")[0] for k in rows}
+            for key in [
+                k
+                for k in self.rows
+                if k.entity == entity
+                and k.aspect.endswith(".alias")
+                and k.aspect.partition(".")[0] in groups
+            ]:
+                if self.rows[key] != written.get(key):
+                    del self.rows[key]
+            return
+        self.rows.update(rows | written)
 
     def _record(self, die: _Die) -> None:
         name = self.qualified(die)
@@ -234,7 +302,6 @@ class DwarfReader:
         if name is None or size is None:
             self.gaps.append(f"unplaced record at 0x{die.offset:x}")
             return
-        union = die.tag == "DW_TAG_union_type"
         rows: dict[Key, Value] = {Key(name, "record.size"): size * 8}
         bases: list[Value] = []
         virtual: list[Value] = []
@@ -251,39 +318,69 @@ class DwarfReader:
                 bases.append(base)
                 if (at := child.number("DW_AT_data_member_location")) is not None:
                     rows[Key(name, "base.offset", base)] = at * 8
-            elif (
-                child.tag == "DW_TAG_member"
-                and "DW_AT_external" not in child.attrs
-                and "DW_AT_artificial" not in child.attrs
-            ):
-                if not child.name:
-                    self.gaps.append(f"unnamed member of {name}")
-                    return
-                if child.name.startswith("_vptr"):
-                    continue
-                bit = child.number("DW_AT_data_bit_offset")
-                at = child.number("DW_AT_data_member_location")
-                start = bit if bit is not None else None if at is None else at * 8
-                if start is None and union:
-                    start = 0
-                if start is None:
-                    self.gaps.append(f"no offset for {name}::{child.name}")
-                    return
-                key = Key(name, "field.offset", child.name)
-                if key in rows:
-                    self.gaps.append(f"member stated twice: {name}::{child.name}")
-                    return
-                rows[key] = start
-                width = child.number("DW_AT_bit_size")
-                if width is not None:
-                    rows[Key(name, "field.width", child.name)] = width
-                rows[Key(name, "field.type", child.name)] = self._typed(child)[0]
-                held = self._peel(self._target(child))
-                if held and (bytes_ := held.number("DW_AT_byte_size")) is not None:
-                    rows[Key(name, "field.size", child.name)] = bytes_ * 8
+        if (gap := self._members(name, die, rows)) is not None:
+            self.gaps.append(gap)
+            return
         rows[Key(name, "record.bases")] = tuple(bases)
         rows[Key(name, "record.virtual_bases")] = tuple(virtual)
         self._put(name, rows, ("record.", "field.", "base."))
+
+    def _members(
+        self,
+        name: str,
+        die: _Die,
+        rows: dict[Key, Value],
+        prefix: str = "",
+        base: int = 0,
+    ) -> str | None:
+        """Add *die*'s data members to *rows*, or say what could not be read.
+
+        A record without a name is no entity. Its members belong to the named
+        record around it: ``second.gap`` through a named member, and plain
+        ``gap`` through an unnamed one, which is how a consumer writes them.
+        """
+        union = die.tag == "DW_TAG_union_type"
+        for child in die.children:
+            if (
+                child.tag != "DW_TAG_member"
+                or "DW_AT_external" in child.attrs
+                or "DW_AT_artificial" in child.attrs
+                or child.name.startswith("_vptr")
+            ):
+                continue
+            slot = prefix + child.name
+            bit = child.number("DW_AT_data_bit_offset")
+            at = child.number("DW_AT_data_member_location")
+            start = bit if bit is not None else None if at is None else at * 8
+            if start is None and union:
+                start = 0
+            if start is None:
+                return f"no offset for {name}::{slot}"
+            start += base
+            held = self._peel(self._target(child))
+            nested = held is not None and held.tag in _RECORDS and not held.name
+            if child.name:
+                key = Key(name, "field.offset", slot)
+                if key in rows:
+                    return f"member stated twice: {name}::{slot}"
+                rows[key] = start
+                width = child.number("DW_AT_bit_size")
+                if width is not None:
+                    rows[Key(name, "field.width", slot)] = width
+                rows[Key(name, "field.type", slot)] = self._typed(child)[0]
+                if aliases := self._aliases(child):
+                    rows[Key(name, "field.alias", slot)] = aliases
+                if held and (bytes_ := held.number("DW_AT_byte_size")) is not None:
+                    rows[Key(name, "field.size", slot)] = bytes_ * 8
+            elif not nested:
+                return f"unnamed member of {name}"
+            if nested:
+                assert held is not None
+                inner = f"{slot}." if child.name else prefix
+                gap = self._members(name, held, rows, inner, start)
+                if gap is not None:
+                    return gap
+        return None
 
     def _enum(self, die: _Die) -> None:
         name = self.qualified(die)
@@ -334,6 +431,11 @@ class DwarfReader:
         }
         for i, (_, level) in enumerate(params):
             rows[Key(symbol, "function.param_depth", str(i))] = level
+        typed_slots = {"return": returned}
+        typed_slots |= {str(i): d for i, d in enumerate(self._param_types(die))}
+        for place, typed in typed_slots.items():
+            if aliases := self._aliases(typed):
+                rows[Key(symbol, "function.alias", place)] = aliases
         target = self._peel(self._target(returned))
         if target is not None and target.tag in _RECORDS:
             if (way := self._returned_in(target)) is not None:

@@ -8,6 +8,7 @@ because the verifier rejects everything.
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import replace
 
 import pytest
@@ -17,6 +18,7 @@ from abiforge.model.claim_rules import CLAIM_RULES, OBLIGATIONS
 from abiforge.model.claim_verifier import verify
 from abiforge.model.claims import (
     ASSURANCE_TERMS,
+    VERDICTS,
     Claim,
     Evidence,
     Key,
@@ -440,3 +442,294 @@ def test_an_overload_is_placed_by_its_own_slot(
     facts = [_table("C::f", "C::g"), _table("C::g", "C::f")]
     facts[0][Key("_ZN1C1fEi", "function.name")] = "C::f"
     assert _status(_both(facts[0], facts[1]), claim) == ["insufficient_evidence"]
+
+
+def _omitted(old: dict, new: dict, *claims: Claim, closed: str) -> set[str]:
+    sides = (
+        _side("old", old, closed=frozenset({closed})),
+        _side("new", new, closed=frozenset({closed})),
+    )
+    return {str(o.key.entity) + "/" + o.key.slot for o in verify(sides, claims).omissions}  # fmt: skip
+
+
+def test_a_renamed_enumerator_accounts_for_both_its_names() -> None:
+    old = {Key("E", "enum.value", s): v for s, v in {"a": 1, "b": 2}.items()}
+    new = {Key("E", "enum.value", s): v for s, v in {"c": 1, "b": 2}.items()}
+    rename = Claim("enum_member_renamed", "E", "a", "a", "c", "API_BREAK")
+    assert _omitted(old, new, rename, closed="enum.value") == set()
+    other = replace(rename, old="x", new="y", slot="x")
+    assert _omitted(old, new, other, closed="enum.value") == {"E/a", "E/c"}
+
+
+def test_an_unnamed_record_is_reported_at_its_own_member_only() -> None:
+    def facts(first: int, other: int) -> dict:
+        return {
+            Key("R", "field.offset", "in.x"): first,
+            Key("R", "field.offset", "in.y"): 32 - first,
+            Key("R", "field.offset", "out.z"): other,
+        }
+
+    shape = Claim("type_field_type_changed", "R::in", decision="BREAKING")
+    old, new = facts(0, 64), facts(32, 96)
+    assert _omitted(old, new, shape, closed="field.offset") == {"R/out.z"}
+    elsewhere = replace(shape, entity="S::in")
+    assert _omitted(old, new, elsewhere, closed="field.offset") == {
+        "R/in.x",
+        "R/in.y",
+        "R/out.z",
+    }
+
+
+@pytest.mark.parametrize(
+    ("claimed", "covered"),
+    [("R::o", True), ("R::o.i", True), ("R::o.i.w", False), ("R::o.i.y", False),
+     ("R::p", False), ("R::o.i.x", False), ("R::o.j", False)],
+)  # fmt: skip
+def test_a_nested_offset_is_covered_by_what_encloses_or_pushes_it(
+    claimed: str, covered: bool
+) -> None:
+    """``x`` in ``o.i`` moved. ``w`` before it did not change, ``y`` lies after."""
+
+    def facts(x: int) -> dict:
+        at = {"o.i.w": 0, "o.i.x": x, "o.i.y": 256}
+        out: dict = {Key("R", "field.offset", s): v for s, v in at.items()}
+        return out | {Key("R", "field.type", s): "signed:32" for s in at}
+
+    claim = Claim("type_field_type_changed", claimed, decision="BREAKING")
+    left = _omitted(facts(32), facts(64), claim, closed="field.offset")
+    assert left == (set() if covered else {"R/o.i.x"})
+
+
+def test_a_nested_member_that_grew_accounts_for_the_ones_behind_it() -> None:
+    def facts(kind: str, x: int) -> dict:
+        return {
+            Key("R", "field.offset", "o.w"): 0,
+            Key("R", "field.type", "o.w"): kind,
+            Key("R", "field.offset", "o.x"): x,
+        }
+
+    claim = Claim("type_field_type_changed", "R::o.w", decision="BREAKING")
+    old, new = facts("signed:32", 32), facts("signed:64", 64)
+    assert _omitted(old, new, claim, closed="field.offset") == set()
+
+
+def test_a_retargeted_typedef_accounts_only_for_functions_it_names() -> None:
+    def facts(kind: str) -> dict:
+        return {Key(f, "function.params"): (kind,) for f in ("f", "g")} | {
+            Key(f, "function.alias", "0"): ("alias:T", "T") for f in ("f", "g")
+        }
+
+    claim = Claim("typedef_base_changed", "T", "", "int", "long", affected=("f",))
+    old, new = facts("int"), facts("long")
+    assert _omitted(old, new, claim, closed="function.params") == {"g/"}
+
+
+@pytest.mark.parametrize(
+    "edited", list(itertools.product((False, True), repeat=3)), ids=str
+)
+def test_a_retargeted_typedef_accounts_only_for_the_parts_it_spells(
+    edited: tuple[bool, bool, bool],
+) -> None:
+    """``T f(T, short)`` with any of its three parts changed by hand as well."""
+    result, first, second = edited
+
+    def facts(base: str, after: bool) -> dict:
+        def part(hand: bool) -> tuple[str, tuple | None]:
+            return ("float", None) if after and hand else (base, ("alias:T", "T"))
+
+        (returned, r_alias), (param, p_alias) = part(result), part(first)
+        out: dict = {
+            Key("f", "function.return"): returned,
+            Key("f", "function.params"): (
+                param,
+                "double" if after and second else "short",
+            ),
+        }
+        aliases = {"return": r_alias, "0": p_alias}
+        return out | {
+            Key("f", "function.alias", slot): alias
+            for slot, alias in aliases.items()
+            if alias
+        }
+
+    claim = Claim("typedef_base_changed", "T", "", "int", "long", affected=("f",))
+    old = _side("old", facts("int", False))
+    new = _side("new", facts("long", True))
+    left = {o.key.aspect for o in verify((old, new), (claim,)).omissions}
+    assert ("function.return" in left) is result
+    assert ("function.params" in left) is (first or second)
+    everything = verify((old, new), ())
+    assert not any(k.aspect == "function.alias" for k in everything.differences)
+
+
+@pytest.mark.parametrize("exported", [True, False])
+def test_a_folded_function_is_not_a_missing_one(exported: bool) -> None:
+    """GCC keeps the symbol of a function it folds, but no DWARF body."""
+    name, symbol = Key("f", "function.name"), Key("f", "symbol.binding")
+    closed = frozenset({"*function.name", "*symbol.binding"})
+    after = {symbol: "global"} if exported else {}
+    sides = (
+        _side("old", {name: "f", symbol: "global"}, closed=closed),
+        _side("new", after, closed=closed),
+    )
+    assert (name in verify(sides, ()).differences) is not exported
+
+
+@pytest.mark.parametrize(
+    "offset,kind,expected",
+    [
+        (0, "float:32", "independently_checked"),
+        (0, "signed:8", "contradicted"),
+        (32, "float:32", "contradicted"),
+    ],
+)
+def test_a_member_replaced_in_place(offset: int, kind: str, expected: str) -> None:
+    """The finding holds only for a new member of another type at the old place."""
+
+    def facts(name: str, at: int, spelled: str) -> dict:
+        return {
+            Key("R", "field.offset", name): at,
+            Key("R", "field.type", name): spelled,
+        }
+
+    closed = frozenset({"field.offset", "field.type"})
+    sides = (
+        _side("old", facts("a", 0, "signed:8"), closed=closed),
+        _side("new", facts("b", offset, kind), closed=closed),
+    )
+    claim = Claim("type_field_type_changed", "R::a", decision="BREAKING")
+    (check,) = verify(sides, (claim,)).checks
+    assert check.status == expected
+    if expected == "independently_checked":
+        assert (check.old, check.new) == ("signed:8", kind)
+
+
+@pytest.mark.parametrize("disputed", ["field.offset", "field.type"])
+def test_a_disputed_replacement_confirms_nothing(disputed: str) -> None:
+    def facts(name: str, kind: str) -> dict:
+        return {Key("R", "field.offset", name): 0, Key("R", "field.type", name): kind}
+
+    closed = frozenset({"field.offset", "field.type"})
+    other = {"field.offset": 64, "field.type": "signed:8"}[disputed]
+    sides = (
+        _side("old", facts("a", "signed:8"), closed=closed),
+        _side("new", facts("b", "float:32"), closed=closed),
+        _side("new", {Key("R", disputed, "b"): other}, source="b", closed=frozenset()),
+    )
+    claim = Claim("type_field_type_changed", "R::a", decision="BREAKING")
+    assert _status(sides, claim) == ["conflicting_evidence"]
+
+
+@pytest.mark.parametrize(
+    ("retargeted", "written", "left"),
+    [
+        ("A", "fn(alias:A)", set()),
+        ("B", "fn(alias:A)", {"R/m"}),
+        # The member was edited as well, so the typedef is not all of it.
+        ("A", "fn(alias:A,signed:32)", {"R/m"}),
+    ],
+)
+def test_a_retargeted_typedef_accounts_only_for_members_it_types(
+    retargeted: str, written: str, left: set[str]
+) -> None:
+    def facts(kind: str, how: str = "fn(alias:A)") -> dict:
+        return {
+            Key("R", "field.type", "m"): kind,
+            Key("R", "field.alias", "m"): (how, "A"),
+        }
+
+    claim = Claim("typedef_base_changed", retargeted, "", "unsigned", "int")
+    old, new = facts("unsigned:32"), facts("signed:32", written)
+    assert _omitted(old, new, claim, closed="field.type") == left
+
+
+def test_a_respelled_member_is_no_difference() -> None:
+    def facts(alias: str) -> dict:
+        return {
+            Key("R", "field.type", "m"): "signed:32",
+            Key("R", "field.alias", "m"): (f"alias:{alias}", alias),
+        }
+
+    result = verify((_side("old", facts("A")), _side("new", facts("B"))), ())
+    assert not result.differences
+    assert {k.aspect for k in result.preserved} == {"field.type"}
+
+
+@pytest.mark.parametrize("symbol", ["ghost", "_ZN1n5ghostEv"])
+def test_a_declaration_nothing_exports_is_not_confirmed(symbol: str) -> None:
+    """The header decides, whatever else the same report says."""
+    added = Claim("func_added", symbol, decision="COMPATIBLE")
+    undefined = Claim("public_not_exported", symbol, decision="COMPATIBLE_WITH_RISK")
+    assert _status(EVIDENCE, added) == ["contradicted"]
+    assert _status(EVIDENCE, added, undefined)[0] == "contradicted"
+    header = _side(
+        "new",
+        {Key("ghost", "header.function"): True},
+        source="header",
+        closed=frozenset(),
+    )
+    assert _status((*EVIDENCE, header), added) == ["insufficient_evidence"]
+    result = verify((*EVIDENCE, header), ())
+    assert result.differences == verify(EVIDENCE, ()).differences
+
+
+@pytest.mark.parametrize("verdict", VERDICTS)
+def test_a_verdict_may_not_be_milder_than_a_checked_finding(verdict: str) -> None:
+    result = verify(EVIDENCE, REPORT)
+    assert (result.understated(verdict) is None) is (verdict == "BREAKING")
+    # A finding nothing confirmed does not count against the verdict.
+    ghost = verify(EVIDENCE, (Claim("func_removed", "ghost", decision="BREAKING"),))
+    assert ghost.understated(verdict) is None
+
+
+@pytest.mark.parametrize(
+    ("slot", "name", "status"),
+    [
+        (0, "C::f", "independently_checked"),
+        (1, "C::f", "contradicted"),
+        (0, "D::f", "contradicted"),
+    ],
+)
+def test_a_slot_with_another_overload(slot: int, name: str, status: str) -> None:
+    """The class dump prints both as ``C::f``. The debug information does not."""
+
+    def side(at: Side, symbol: str, slot: int, name: str) -> Evidence:
+        facts: dict[Key, Value] = {
+            Key("C", "record.vtable"): ("C::f",),
+            Key(symbol, "function.name"): name,
+            Key(symbol, "method.slot"): slot,
+        }
+        return _side(at, facts)
+
+    pair = side("old", "_ZN1C1fEc", 0, "C::f"), side("new", "_ZN1C1fEi", slot, name)
+    claim = Claim("type_vtable_changed", "C", "", "_ZN1C1fEc", "_ZN1C1fEi", "BREAKING")
+    assert _status(pair, claim) == [status]
+    # A second source that disagrees on what the claim rests on settles nothing.
+    for aspect, other in (("method.slot", 7), ("function.name", "E::f")):
+        rival = {Key("_ZN1C1fEi", aspect): other}
+        third = _side("new", rival, source="b", closed=frozenset())
+        assert _status((*pair, third), claim) == ["conflicting_evidence"]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "status"),
+    [
+        ("_ZN1C1fEf, _ZN1C1gEv", "_ZN1C1fEs, _ZN1C1gEv", "independently_checked"),
+        # One table said twice, a slot said wrongly, and a method that is none.
+        ("_ZN1C1fEf, _ZN1C1gEv", "_ZN1C1fEf, _ZN1C1gEv", "contradicted"),
+        ("_ZN1C1fEf, _ZN1C1gEv", "_ZN1C1gEv, _ZN1C1fEs", "contradicted"),
+        ("_ZN1C1fEf, _ZN1C1gEv", "_ZN1C1fEs, _ZN1C1hEv", "contradicted"),
+    ],
+)
+def test_a_whole_table_with_another_overload(old: str, new: str, status: str) -> None:
+    def side(at: Side, first: str) -> Evidence:
+        methods = {first: ("C::f", 0), "_ZN1C1gEv": ("C::g", 1)}
+        facts: dict[Key, Value] = {Key("C", "record.vtable"): ("C::f", "C::g")}
+        for symbol, (name, slot) in methods.items():
+            facts[Key(symbol, "function.name")] = name
+            facts[Key(symbol, "method.slot")] = slot
+        return _side(at, facts)
+
+    pair = side("old", "_ZN1C1fEf"), side("new", "_ZN1C1fEs")
+    claim = Claim("type_vtable_changed", "C", "", old, new, "BREAKING")
+    assert _status(pair, claim) == [status]

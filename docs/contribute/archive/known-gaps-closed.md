@@ -59,6 +59,10 @@ operation whose result does not depend on memory or registers. An expression
 that does depend on them has no static offset and stays unknown. See
 `tests/test_dwarf_location_expr.py`.
 
+### A header-only view has no layout for a class template (closed 2026-12-24)
+
+**Status (2026-12-24): CLOSED.** The CastXML backend now completes the specializations a header only names (`extract/headers/castxml/specialization_completion.py`), so a stripped library with headers has member offsets for `Box<int>` and members that trade places read `BREAKING`. Regression test: `tests/test_template_visibility.py`.
+
 ### The clang header backend recorded only explicit class-template specializations (closed 2026-12-24)
 
 A specialization that the headers only instantiate or name (`Box<int> b;`,

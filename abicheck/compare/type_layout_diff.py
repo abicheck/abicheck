@@ -209,8 +209,15 @@ def _removed_field_changes(
     name order). Pure renames are then paired one-to-one over the candidates
     the reserved pass left free, by :func:`_rename_pairs`. Changes are emitted
     in the removed fields' name order.
+
+    A vptr member that is gone is no data member removed: a class that gains a
+    polymorphic base keeps its vptr in that base. The vtable detectors judge it.
     """
-    removed_names = sorted(old_fields.keys() - new_fields.keys())
+    removed_names = sorted(
+        name
+        for name in old_fields.keys() - new_fields.keys()
+        if not old_fields[name].is_vptr_member
+    )
     added_by_offset = _added_fields_by_offset(
         new_fields.keys() - old_fields.keys(), new_fields
     )
@@ -287,7 +294,8 @@ def _start_byte(field: FieldInfo) -> int | None:
     """The byte *field* starts in.
 
     DWARF 5 places a bit-field from the start of its record and leaves its byte
-    offset 0; older DWARF places it inside its storage unit.
+    offset 0; older DWARF places it inside its storage unit. One that stays in
+    its place while its unit changes has not moved.
     """
     if field.byte_offset is None or not field.bit_size:
         return field.byte_offset

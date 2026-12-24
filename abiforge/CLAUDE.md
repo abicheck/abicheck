@@ -124,6 +124,17 @@ A rule lives in `model/claim_rules.py` with a compiled pair in
 `model/claim_fixtures.py`. Observers (`run/claim_observers.py`,
 `run/claim_dwarf.py`) measure without abicheck code.
 
+`run/identity_campaign.py` and `run/generated_edits.py` reuse those rules on
+confusable names and on seeded libraries. Read `formal/GENERATED_EDITS.md`
+before changing them, reducing a discrepancy or promoting one with
+`run/promote_failure.py`.
+
+`run/analysis_equivalence.py` holds every way of running one comparison to one
+answer. When adding a cache, a storage route or a worker pool, add a route there
+and read `formal/CACHE_EQUIVALENCE.md`. It starts abicheck through
+`checkers/abicheck_process.py`. When a campaign's scope changes, update
+`formal/VERIFICATION_COVERAGE.md`.
+
 ## Adding to the space
 
 Read `docs/contribute/testing.md` "Generated ABI edit corpus coverage" first.

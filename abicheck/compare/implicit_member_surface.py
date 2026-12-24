@@ -77,12 +77,17 @@ def implicit_member_owner(key: str, f: Function) -> str | None:
 
 
 def _record_names(types: Iterable[RecordType]) -> frozenset[str]:
-    names: set[str] = set()
-    for t in types:
-        names.add(t.name)
-        if t.qualified_name:
-            names.add(t.qualified_name)
-    return frozenset(names)
+    return frozenset(t.qualified_name or t.name for t in types)
+
+
+def _maybe_present(own: frozenset[str], other: frozenset[str]) -> frozenset[str]:
+    """Names in *own*'s spelling that *other* may declare, by full name or leaf.
+
+    A record without a recorded scope may be the namespaced one of the same
+    leaf. A homonym both sides declare is a record of its own and says nothing.
+    """
+    loose = {name.rsplit("::", 1)[-1] for name in other - own}
+    return other | {n for n in own if n.rsplit("::", 1)[-1] in loose}
 
 
 def is_unexported_implicit_member(f: Function) -> bool:
@@ -91,14 +96,16 @@ def is_unexported_implicit_member(f: Function) -> bool:
 
 
 def _is_orphan_implicit_member(
-    key: str, f: Function, other_records: frozenset[str]
+    key: str, f: Function, own: frozenset[str], present: frozenset[str]
 ) -> bool:
     if not is_unexported_implicit_member(f):
         return False
     owner = implicit_member_owner(key, f)
-    if owner is None:
+    if owner is None or owner in present:
         return False
-    return owner not in other_records and owner.rsplit("::", 1)[-1] not in other_records
+    # An owner its own side does not describe cannot be told from a homonym.
+    leaf = owner.rsplit("::", 1)[-1]
+    return owner in own or all(n.rsplit("::", 1)[-1] != leaf for n in present)
 
 
 def _operation_owner(key: str, f: Function) -> str | None:
@@ -200,24 +207,23 @@ def drop_orphan_implicit_members(
     """Remove from each side the unexported compiler-generated members whose
     owning record the other side does not declare.
 
-    A side with no record declarations at all (a binary-only or debug-info
-    dump that recorded no types) proves no record absent, so the opposite
-    side is left untouched against it.
+    A side that declares no record at all proves one absent only when the
+    other side declares some and the empty one is more than a symbol table.
     """
-    old_types = old.declarations.types
-    new_types = new.declarations.types
-    if new_types:
-        new_records = _record_names(new_types)
+    old_records = _record_names(old.declarations.types)
+    new_records = _record_names(new.declarations.types)
+    if new_records or (old_records and not new.elf_only_mode):
+        present = _maybe_present(old_records, new_records)
         old_map = {
             k: f
             for k, f in old_map.items()
-            if not _is_orphan_implicit_member(k, f, new_records)
+            if not _is_orphan_implicit_member(k, f, old_records, present)
         }
-    if old_types:
-        old_records = _record_names(old_types)
+    if old_records or (new_records and not old.elf_only_mode):
+        present = _maybe_present(new_records, old_records)
         new_map = {
             k: f
             for k, f in new_map.items()
-            if not _is_orphan_implicit_member(k, f, old_records)
+            if not _is_orphan_implicit_member(k, f, new_records, present)
         }
     return drop_replaced_implicit_members(old_map, new_map), new_map

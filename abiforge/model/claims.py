@@ -13,11 +13,14 @@ uses (``ASSURANCE_TERMS``), so a sidecar and a record assurance read alike.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 SCHEMA = 1
+#: Every verdict and decision, from the best to the worst.
+VERDICTS = ("NO_CHANGE", "COMPATIBLE", "COMPATIBLE_WITH_RISK", "API_BREAK", "BREAKING")
 
 Value = str | int | bool | tuple["Value", ...]
 Side = Literal["old", "new"]
@@ -50,6 +53,15 @@ class Profile:
     def __post_init__(self) -> None:
         if not self.machine or self.pointer_bits not in (32, 64):
             raise ValueError("incomplete target profile")
+
+
+def leaf_name(symbol: str) -> str:
+    """The source name of an object: itself in C, the last name in ``_ZN1n1vE``."""
+    leaf, rest = symbol, symbol[2:].lstrip("NKL") if symbol[:2] == "_Z" else ""
+    while size := re.match(r"\d+", rest):
+        end = size.end() + int(size[0])
+        leaf, rest = rest[size.end() : end], rest[end:]
+    return leaf
 
 
 @dataclass(frozen=True, order=True)
@@ -103,6 +115,9 @@ class Claim:
     new: str | None = None
     decision: str | None = None
     claim_id: str = ""
+    #: Functions the finding says its change reaches. Only JSON carries them,
+    #: so two formats of one finding still compare equal.
+    affected: tuple[str, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True)
@@ -170,6 +185,18 @@ class Verification:
                 for c in self.checks
             )
         )
+
+    def understated(self, verdict: str) -> Check | None:
+        """A checked finding whose own decision is worse than *verdict*."""
+        for check in self.checks:
+            said = check.claim.decision
+            if (
+                check.status == "independently_checked"
+                and said is not None
+                and VERDICTS.index(said) > VERDICTS.index(verdict)
+            ):
+                return check
+        return None
 
     def counts(self) -> dict[str, int]:
         out = dict.fromkeys(ASSURANCE_TERMS, 0)

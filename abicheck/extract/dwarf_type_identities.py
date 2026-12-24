@@ -15,8 +15,6 @@ from typing import Any
 from ..model import AccessLevel, Fact
 from ..model.entities import (
     DirectBase,
-    EmbeddedAggregate,
-    EmbeddedAggregateMember,
     RecordType,
 )
 from ..model.specialization_spelling import split_top_level
@@ -26,8 +24,6 @@ from .dwarf_refs import resolve_die_ref
 __all__ = [
     "TypeIdentities",
     "default_member_access",
-    "embedded_aggregate",
-    "embedded_aggregates",
 ]
 
 _WRAPPERS = frozenset(
@@ -174,83 +170,3 @@ def default_member_access(tag: str, cu: Any) -> AccessLevel:
     if access is AccessLevel.PRIVATE and _gnu_dwarf2(cu):
         return AccessLevel.PUBLIC
     return access
-
-
-def _unnamed_record(die: Any, cu: Any) -> tuple[Any, str] | None:
-    """``(record, declarator)`` when *die*'s type is an unnamed record, possibly
-    behind arrays, pointers or qualifiers (never behind a typedef: that name
-    is the type's own)."""
-    declarator = ""
-    for _ in range(_MAX_LAYERS):
-        if "DW_AT_type" not in die.attributes:
-            return None
-        try:
-            die = resolve_die_ref(die, "DW_AT_type", cu)
-        except Exception:  # noqa: BLE001 - an unreadable type is unknown
-            return None
-        if die.tag in _RECORD_TAGS:
-            return None if _named(die) else (die, declarator)
-        if die.tag == "DW_TAG_typedef" or die.tag not in _WRAPPERS:
-            return None
-        if die.tag == "DW_TAG_pointer_type":
-            declarator = f" *{declarator}"
-        elif die.tag == "DW_TAG_array_type":
-            declarator = f"{declarator} []"
-    return None
-
-
-def _shape(record: Any, cu: Any, spell: Any, depth: int) -> EmbeddedAggregate | None:
-    members = []
-    for child in record.iter_children():
-        if child.tag != "DW_TAG_member":
-            continue
-        name = child.attributes.get("DW_AT_name")
-        if name is None or depth > _MAX_LAYERS:
-            return None
-        text = name.value
-        inner = _unnamed_record(child, cu)
-        if inner is None:
-            spelling = spell(child)
-        else:
-            nested = _shape(inner[0], cu, spell, depth + 1)
-            if nested is None:
-                return None
-            body = " ".join(f"{m.type} {m.name};" for m in nested.members)
-            spelling = f"{nested.kind} {{ {body} }}{inner[1]}"
-        members.append(
-            EmbeddedAggregateMember(
-                text.decode("utf-8", "replace") if isinstance(text, bytes) else text,
-                spelling,
-                _attribute(child, "DW_AT_bit_size") or None,
-            )
-        )
-    kind = "union" if record.tag == "DW_TAG_union_type" else "struct"
-    return EmbeddedAggregate(kind, tuple(members)) if members else None
-
-
-def embedded_aggregates(
-    children: Any, cu: Any, spell: Any
-) -> dict[str, EmbeddedAggregate] | None:
-    """The unnamed records that named fields of a record are declared with.
-
-    Their own DIEs have no name, so nothing else in the snapshot holds their
-    members. *spell* gives a member DIE's type spelling.
-    """
-    found: dict[str, EmbeddedAggregate] = {}
-    for child in children:
-        name = child.attributes.get("DW_AT_name")
-        if child.tag != "DW_TAG_member" or name is None:
-            continue
-        inner = _unnamed_record(child, cu)
-        shape = None if inner is None else _shape(inner[0], cu, spell, 1)
-        if shape is not None:
-            text = name.value
-            key = text.decode("utf-8", "replace") if isinstance(text, bytes) else text
-            found[key] = shape
-    return found or None
-
-
-def embedded_aggregate(die: Any, cu: Any, spell: Any) -> EmbeddedAggregate | None:
-    """The unnamed record a variable is declared with, or ``None``."""
-    inner = _unnamed_record(die, cu)
-    return None if inner is None else _shape(inner[0], cu, spell, 1)
