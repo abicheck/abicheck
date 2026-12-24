@@ -165,10 +165,10 @@ def _drop_uncaptured_type_identities(d: dict[str, Any]) -> None:
         _drop_uncaptured(rec, _TEMPLATE_PARAM_DEFAULTS_KEY)
 
 
-def compact_records(d: dict[str, Any]) -> None:
+def compact_records(d: dict[str, Any], *, flat: bool = False) -> None:
     """Every omission above, in the encoder's order (in place)."""
     _drop_unobserved_odr_conflicts(d)
     _encode_advanced_extraction_status(d)
     _compact_elf_symbols(d)
     _drop_uncaptured_type_identities(d)
-    drop_uncaptured_dwarf_layout_facts(d)
+    drop_uncaptured_dwarf_layout_facts(d, flat=flat)

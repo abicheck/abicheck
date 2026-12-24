@@ -17,11 +17,46 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ....name_classification import strip_anonymous_type_location
 from .ast_inner import ast_inner
+
+
+def positional_specialization_name(node: dict[str, Any], spelling: str) -> str:
+    """Bind dependent identifiers in a partial specialization by AST position."""
+    if node.get("kind") != "ClassTemplatePartialSpecializationDecl":
+        return spelling
+    prefixes = {
+        "TemplateTypeParmDecl": "type",
+        "NonTypeTemplateParmDecl": "non-type",
+        "TemplateTemplateParmDecl": "template",
+    }
+    bindings = {
+        p["name"]: f"{prefixes[p['kind']]}-parameter-{p['depth']}-{p['index']}"
+        for p in ast_inner(node)
+        if isinstance(p, dict)
+        and p.get("kind") in prefixes
+        and p.get("name")
+        and "depth" in p
+        and "index" in p
+    }
+    head, sep, args = spelling.partition("<")
+    if not bindings or not sep:
+        return spelling
+    tokens = re.compile(
+        r""" "(?:\\.|[^"\\])*" | '(?:\\.|[^'\\])*' | [A-Za-z_]\w* """, re.X
+    )
+
+    def substitute(match: re.Match[str]) -> str:
+        if args[: match.start()].rstrip().endswith(("::", ".")):
+            return match[0]
+        return bindings.get(match[0], match[0])
+
+    return head + sep + tokens.sub(substitute, args)
+
 
 #: Plain integer parameter types whose Clang JSON ``value`` matches the
 #: argument in base references (e.g. ``A<3>``).

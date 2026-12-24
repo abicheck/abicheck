@@ -247,7 +247,13 @@ print(*sorted(names))
 
 def _preload_reads(tmp_path: Path, *, extra: bool = False) -> set[str]:
     code = _RECORD_PRELOAD_READS.replace("EXTRA", str(extra))
-    status, out, err = _run([sys.executable, "-c", code], abicheck_env(), tmp_path)
+    env = abicheck_env()
+    # Locale lookup stops at the first populated variable. Exercise the LANG
+    # path consistently even on runners that set LC_ALL or LC_CTYPE.
+    env.pop("LC_ALL", None)
+    env.pop("LC_CTYPE", None)
+    env["LANG"] = "C.UTF-8"
+    status, out, err = _run([sys.executable, "-c", code], env, tmp_path)
     assert status == 0, err
     return set(out.decode().split())
 

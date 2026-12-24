@@ -533,7 +533,7 @@ def _snapshot_to_dict(
 
     # ElfMetadata/PeMetadata/MachoMetadata enums -> strings (storage/enum_codec.py).
     encode_platform_enums(d)
-    compact_records(d)
+    compact_records(d, flat=flat_variable_aggregates)
 
     # ADR-063 Phase 0 (schema v26): see storage/fact_codec.py.
     encode_fact_fields(d)

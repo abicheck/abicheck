@@ -340,6 +340,7 @@ class _Fold:
     """
 
     rows: list[tuple[str, str, int, int, int]] = field(default_factory=list)
+    comparison_labels: dict[str, tuple[str, str]] = field(default_factory=dict)
     breaking: list[Finding] = field(default_factory=list)
     review: list[Finding] = field(default_factory=list)
     safe: list[Finding] = field(default_factory=list)
@@ -442,6 +443,11 @@ def _fold_target(
     fold.itemized += 1
     nb, nr, ns = member.counts
     fold.rows.append((tid, verdict_str or "?", nb, nr, ns))
+    if member.mode == "compare" and (member.old_label, member.new_label) != (
+        "old",
+        "new",
+    ):
+        fold.comparison_labels[tid] = member.old_label, member.new_label
     fold.breaking += _tag(member.breaking, tid)
     fold.review += _tag(member.review, tid)
     fold.safe += _tag(member.safe, tid)
@@ -609,6 +615,7 @@ def build_aggregate_model(
         breaking_categories=frozenset(fold.categories),
         breaking_severities=frozenset(fold.severities),
         library_rows=rows,
+        target_comparison_labels=fold.comparison_labels,
         # ADR-065 D7's wording, applied one level up: a fan-in where not one
         # target reached a comparison may not render as "no ABI changes".
         no_comparison_completed=bool(targets) and not fold.any_analyzed,

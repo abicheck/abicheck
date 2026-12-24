@@ -149,6 +149,37 @@ def test_live_compare_counts_hidden_exports_per_guard(
     assert kinds <= {"exported_not_public", "func_removed_elf_only"}
 
 
+def test_guarded_member_does_not_prove_a_same_named_export_is_guarded(
+    tmp_path: Path,
+) -> None:
+    header = tmp_path / "api.h"
+    header.write_text(
+        "int visible();\n"
+        "struct Documented {\n"
+        "#ifdef FEATURE\n"
+        "  int count() const;\n"
+        "#endif\n"
+        "};\n",
+        encoding="utf-8",
+    )
+    source = tmp_path / "api.cpp"
+    source.write_text(
+        '#include "api.h"\n'
+        "int visible() { return 0; }\n"
+        "namespace other { int count() { return 1; } }\n",
+        encoding="utf-8",
+    )
+    lib = tmp_path / "libapi.so"
+    subprocess.run(["g++", "-shared", "-fPIC", "-o", str(lib), str(source)], check=True)
+    assert _function_exports(lib) == {"visible()", "other::count()"}
+    report = _compare(lib, lib, tmp_path, "-H", str(header))
+    assert _guard_counts(report) == {("old", "FEATURE"): 1, ("new", "FEATURE"): 1}
+    for line in report["coverage_warnings"]:
+        if GUARD_WARNING_MARKER in line:
+            assert "does not establish declaration identity" in line
+            assert "pass -D" not in line
+
+
 def test_defining_the_guard_clears_its_count_and_reports_the_removal(
     libs: dict[str, Path], tmp_path: Path
 ) -> None:

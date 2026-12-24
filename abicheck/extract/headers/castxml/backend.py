@@ -13,22 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The castxml header-AST backend (lane B, stage B2b).
-
-:class:`CastxmlBackend` runs CastXML over a header set and returns the
-:class:`~abicheck.extract.headers.castxml.dumper._CastxmlParser` built from its XML -- the
-IR-fragment producer
-:func:`~abicheck.extract.header_ast_fields.parse_header_ast_fields` reads.
-:func:`castxml_dump` is the cached, coordinated, C-to-C++-retrying tool run
-it wraps, moved verbatim from ``dumper._castxml_dump``.
-
-The process runner and the scan-deadline check are injected:
-``CastxmlBackend(runner=..., check_deadline=...)`` hands both to
-:func:`castxml_dump`. A castxml run failure surfaces as
-:class:`CastxmlRunError`, so the dump's castxml-to-clang fallback policy (in
-``dumper._header_ast_parser``) can tell a failed run apart from a failure
-after it.
-"""
+"""Run and cache CastXML acquisitions, with injected compiler execution."""
 
 from __future__ import annotations
 
@@ -114,19 +99,11 @@ from .vector_join import castxml_c_abi_metadata, join_vector_spellings
 
 # The orchestrator's logger name, kept from before the move.
 log = logging.getLogger("abicheck.dumper")
-
-#: Runs one castxml command (``cmd``, ``timeout``) and returns the completed
-#: process with captured text output.
 CastxmlRunner = Callable[..., subprocess.CompletedProcess[str]]
 
 
 class CastxmlRunError(SnapshotError):
-    """The castxml run itself failed; :attr:`original` is the run's error.
-
-    A :class:`SnapshotError`, so a caller that only catches that keeps
-    working; the dump's fallback policy catches this narrower type to decide
-    whether clang may take over.
-    """
+    """Distinguish a CastXML invocation failure from downstream parsing."""
 
     def __init__(self, original: SnapshotError) -> None:
         super().__init__(str(original))
@@ -209,10 +186,13 @@ def _read_castxml_cache(store: TuParseStore, key: str) -> Element | None:
 
 
 def _joined_ast_key(
-    raw_key: str, force_cpp: bool, clang_tokens: tuple[str, ...]
+    raw_key: str,
+    force_cpp: bool,
+    clang_tokens: tuple[str, ...],
+    inline_scope: tuple[tuple[str, ...], tuple[str, ...]],
 ) -> str:
     """Key for a CastXML AST with Clang evidence (ADR-097 D2)."""
-    inputs = ("castxml-clang-joins-v5", raw_key, force_cpp, clang_tokens)
+    inputs = ("castxml-clang-joins-v6", raw_key, force_cpp, clang_tokens, inline_scope)
     return hashlib.sha256(repr(inputs).encode()).hexdigest()
 
 
@@ -234,6 +214,7 @@ def castxml_dump(
     _selected_meta_out: list[tuple[str, bool]] | None = None,
     _surface_key_out: list[tuple[str, CxxAbiTarget]] | None = None,
     exported_symbols: frozenset[str] = frozenset(),
+    inline_scope: tuple[tuple[str, ...], tuple[str, ...]] = ((), ()),
     _coordinated: bool = False,
     _template_capability: bool | None = None,
     _expected_acquisition_key: str | None = None,
@@ -341,13 +322,13 @@ def castxml_dump(
         else None
     )
     target = CxxAbiTarget(abi) if abi else CxxAbiTarget.NONE
-    joined_key = _joined_ast_key(key, force_cpp, clang_tokens)
+    joined_key = _joined_ast_key(key, force_cpp, clang_tokens, inline_scope)
 
     def _with_clang_facts(root: Element, parsed_cpp: bool) -> Element:
         mark_source_contracts(root, source_options)
         if parsed_cpp and native_template_evidence:
             root.set(NATIVE_TEMPLATE_EVIDENCE, "1")
-        sidecar_key = _joined_ast_key(key, parsed_cpp, clang_tokens)
+        sidecar_key = _joined_ast_key(key, parsed_cpp, clang_tokens, inline_scope)
         clang_inputs: dict[str, Any] = {
             "headers": headers,
             "extra_includes": extra_includes,
@@ -365,7 +346,10 @@ def castxml_dump(
         joined = join_vector_spellings(root, sidecar_key, **clang_inputs)
         joined = join_variable_templates(joined, sidecar_key, **clang_inputs)
         return join_clang_semantics(
-            attach_native_variable_templates(joined), sidecar_key, **clang_inputs
+            attach_native_variable_templates(joined),
+            sidecar_key,
+            inline_scope=inline_scope,
+            **clang_inputs,
         )
 
     if (
@@ -395,6 +379,7 @@ def castxml_dump(
                 _selected_meta_out=produced_meta,
                 _surface_key_out=produced_key,
                 exported_symbols=exported_symbols,
+                inline_scope=inline_scope,
                 _coordinated=True,
                 _template_capability=_template_capability,
                 _expected_acquisition_key=joined_key,
@@ -577,7 +562,10 @@ def castxml_dump(
             _selected_meta_out.append((resolved_compiler, final_force_cpp))
         if _surface_key_out is not None:
             _surface_key_out.append(
-                (_joined_ast_key(key, final_force_cpp, clang_tokens), target)
+                (
+                    _joined_ast_key(key, final_force_cpp, clang_tokens, inline_scope),
+                    target,
+                )
             )
         return _with_clang_facts(root, final_force_cpp)
     finally:
@@ -707,7 +695,13 @@ class CastxmlBackend:
         surface_keys: list[tuple[str, CxxAbiTarget]] = []
 
         _dump = functools.partial(
-            castxml_dump, run=self.runner, check_deadline=self.check_deadline
+            castxml_dump,
+            run=self.runner,
+            check_deadline=self.check_deadline,
+            inline_scope=(
+                tuple(map(str, r.public_header_paths or ())),
+                tuple(map(str, r.public_dir_paths or ())),
+            ),
         )
 
         try:

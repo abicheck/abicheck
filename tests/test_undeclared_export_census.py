@@ -110,10 +110,10 @@ def test_guard_attribution_wins_over_the_name_rule(size: int) -> None:
 def test_guard_lines_one_per_macro_then_the_name_rule() -> None:
     census = census_undeclared_exports(sorted(_DEMANGLED), _DEMANGLED, _HIDDEN)
     assert census_warnings("old", census) == [
-        f"old side headers: 2 {GUARD_WARNING_MARKER} BAR (not defined; pass -D BAR); "
-        "their API changes are not header-checked",
-        f"old side headers: 2 {GUARD_WARNING_MARKER} FOO (not defined; pass -D FOO); "
-        "their API changes are not header-checked",
+        f"old side headers: 2 {GUARD_WARNING_MARKER} BAR "
+        "in the scanned headers. The match does not establish declaration identity",
+        f"old side headers: 2 {GUARD_WARNING_MARKER} FOO "
+        "in the scanned headers. The match does not establish declaration identity",
         f"old side headers: 5 {UNDECLARED_EXPORT_WARNING_MARKER} "
         "(1 reference sycl:: (likely declared under #ifdef SYCL_LANGUAGE_VERSION, "
         "undefined in this parse; pass -D SYCL_LANGUAGE_VERSION=... to include "
@@ -143,3 +143,16 @@ def test_examples_are_capped_and_counts_are_not() -> None:
     census = census_undeclared_exports(names, {}, {"G": tuple(names)})
     assert census.by_guard == {"G": len(names)}
     assert census.guard_examples["G"] == tuple(sorted(names)[:EXAMPLES_PER_GUARD])
+
+
+@pytest.mark.parametrize(
+    "demangled", ["private_api::Record::size() const", "size(int)"]
+)
+def test_guard_name_match_does_not_claim_declaration_identity(demangled: str) -> None:
+    census = census_undeclared_exports(
+        ["symbol"], {"symbol": demangled}, {"FEATURE": ("size",)}
+    )
+    (warning,) = census_warnings("old", census)
+    assert "share a name" in warning
+    assert "does not establish declaration identity" in warning
+    assert "pass -D" not in warning

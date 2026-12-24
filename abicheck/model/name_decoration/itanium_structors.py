@@ -50,6 +50,7 @@ __all__ = [
     "decode",
     "encode",
     "locate",
+    "plain_complete_destructor",
     "sibling_spellings",
 ]
 
@@ -149,6 +150,14 @@ def complete_object_spelling(symbol: str) -> str | None:
     if decoded is None:
         return None
     return encode(replace(decoded, code=_COMPLETE[decoded.kind]))
+
+
+def plain_complete_destructor(owner: str) -> str | None:
+    """Encode the complete destructor of an ordinary, non-template class."""
+    parts = owner.split("::")
+    if not all(part.isascii() and part.isidentifier() for part in parts):
+        return None
+    return "_ZN" + "".join(f"{len(part)}{part}" for part in parts) + "D1Ev"
 
 
 def sibling_spellings(

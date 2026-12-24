@@ -27,9 +27,12 @@ from abicheck.extract.headers.castxml.vector_spellings import (
     VECTOR_SPELLINGS_ATTR,
     castxml_declaration_keys,
     clang_vector_spellings,
+    deferred_type_spellings,
+    has_owned_unary_transforms,
     has_vector_nodes,
     parse_vector_qualtype,
     resolve_vector_spellings,
+    restore_deferred_type_spellings,
     with_vector_spellings,
 )
 from abicheck.extract.headers.clang.pack_index_callback_returns import (
@@ -38,6 +41,42 @@ from abicheck.extract.headers.clang.pack_index_callback_returns import (
 
 _F8 = "float __attribute__((vector_size(32)))"
 _C32 = "char __attribute__((vector_size(32)))"
+
+
+def test_dependency_unary_transform_reuses_an_available_compiler_ast() -> None:
+    root = Element("CastXML")
+    dependency = "/sys/include/traits.hpp"
+    root.extend(
+        [
+            Element("File", id="f", name=dependency),
+            Element("Typedef", id="t", name="Alias", type="u", file="f"),
+            Element("Unimplemented", id="u", type_class="UnaryTransform"),
+        ]
+    )
+    assert not has_vector_nodes(root, include_unary=False)
+    assert not has_owned_unary_transforms(root, lambda f: f == dependency)
+    assert has_owned_unary_transforms(root, lambda _: False)
+    ast = {
+        "inner": [
+            {
+                "kind": "TypeAliasDecl",
+                "name": "Alias",
+                "inner": [
+                    {
+                        "kind": "UnaryTransformType",
+                        "inner": [{}, {"type": {"qualType": "short"}}],
+                    }
+                ],
+            }
+        ]
+    }
+    spellings = deferred_type_spellings(root, ast)
+    assert spellings == {"u": "short"}
+    assert VECTOR_SPELLINGS_ATTR not in root.attrib
+    restored = restore_deferred_type_spellings(root, spellings)
+    assert json.loads(restored.attrib[VECTOR_SPELLINGS_ATTR]) == spellings
+    root.append(Element("Field", name="member", type="t", file="public"))
+    assert has_owned_unary_transforms(root, lambda f: f == dependency)
 
 
 # ── clang qualType parsing (unit) ────────────────────────────────────────────

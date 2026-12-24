@@ -117,7 +117,7 @@ def test_hidden_sycl_overloads_are_counted_not_findings(tmp_path: Path) -> None:
     for line in lines:
         assert (
             f"headers: {len(_HIDDEN)} {GUARD_WARNING_MARKER} SYCL_LANGUAGE_VERSION "
-            "(not defined; pass -D SYCL_LANGUAGE_VERSION)"
+            "in the scanned headers"
         ) in line
     assert not any(UNDECLARED_EXPORT_WARNING_MARKER in w for w in warnings)
     # The census creates no finding: the only findings are the pre-existing

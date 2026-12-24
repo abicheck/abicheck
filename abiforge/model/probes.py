@@ -25,6 +25,10 @@ _VTABLE_ROLES: dict[str, RoleText] = {
         "struct VAp { virtual ~VAp(); virtual int f(); };\nVAp* vap_make();",
         "VAp::~VAp() {}\nint VAp::f() { return 1; }\nVAp* vap_make() { return new VAp(); }",
     ),
+    "vt.abstract_append": (
+        "struct VAbs { virtual ~VAbs(); virtual int f() = 0; };",
+        "VAbs::~VAbs() {}",
+    ),
     "vt.mkvirt": (
         "struct VMv { virtual ~VMv(); int g(); };\nVMv* vmv_make();",
         "VMv::~VMv() {}\nint VMv::g() { return 2; }\nVMv* vmv_make() { return new VMv(); }",
@@ -159,6 +163,13 @@ _VARIABLE_ROLES: dict[str, RoleText] = {
 }
 
 _ALIAS_ROLES: dict[str, RoleText] = {
+    "td.unary": (
+        "enum class TdUnderlying : short { value };\n"
+        "template<class E> struct TdTransform { using type = __underlying_type(E); };\n"
+        "using TdUnary = TdTransform<TdUnderlying>::type;\n"
+        "int td_unary(TdUnary v);",
+        "int td_unary(TdUnary v) { return v; }",
+    ),
     "td.same": (
         "typedef int TdS;\nint tds_use(TdS v);",
         "int tds_use(TdS v) { return v; }",
@@ -169,6 +180,19 @@ _ALIAS_ROLES: dict[str, RoleText] = {
         "int tdr_use(TdR v) { return v; }",
     ),
     "tp.add": ("", ""),
+    "tp.memberdef": (
+        "template<class T, class Enable = void> struct TpMember;\n"
+        "template<class T, class Enable> struct TpMember {\n"
+        "  template<class X, class Y> friend struct TpMember;\n"
+        "  using choice = Enable;\n"
+        "};\n"
+        "template<class T> struct TpMember<T*, void> {\n"
+        "  template<class X, class Y> friend struct TpMember;\n"
+        "  template<class U, int N = 1> static constexpr int get(U) { return N; }\n"
+        "};\n"
+        'static_assert(sizeof(TpMember<int*, void>) > 0, "partial is complete");',
+        "",
+    ),
     "tp.adddef": (
         "template <class T> struct TpA { T v; };\nint tpa_use(TpA<int>* p);",
         "int tpa_use(TpA<int>* p) { return p->v; }",

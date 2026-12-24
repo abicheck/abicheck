@@ -15,8 +15,8 @@ public constructor template calls. Retyping one broke consumers
 An export is admitted when all of the following hold:
 
 1. The snapshot carries the inline-reach fact
-   (:attr:`~abicheck.model.snapshot.AbiSnapshot.cxx_inline_reach`). Only
-   the clang backend records it; ``None`` admits nothing.
+   (:attr:`~abicheck.model.snapshot.AbiSnapshot.cxx_inline_reach`). Clang and
+   the CastXML Clang join can record it. ``None`` admits nothing.
 2. The export is a reached declaration: its linkage name is one the
    compiler resolved a body's reference to (``symbols``: the called
    overload, never an uncalled sibling), or its family name (qualified,

@@ -28,6 +28,8 @@ from pathlib import Path
 import pytest
 
 from abicheck.buildsource.export_resolution import unresolved_owner
+from abicheck.model import RecordType
+from abicheck.model.vocabulary import ScopeOrigin
 from abicheck.policy.public_template_instantiations import artifact_subject
 from tests._abicheck_subprocess import abicheck_command, abicheck_env
 
@@ -83,6 +85,8 @@ def test_internal_template_argument(symbol: str, internal: bool) -> None:
         ("_ZN2ns3BoxI1WEC1Ev", ("ns::Box", "template")),
         # a non-template class's vtable: the class, not its namespace
         ("_ZTVN2ns5ErrorE", ("ns::Error", "class")),
+        ("_ZN2ns5ErrorC1Ev", ("ns::Error", "class")),
+        ("_ZN2ns5ErrorD0Ev", ("ns::Error", "class")),
         # a thunk names a method: its class owns it
         ("_ZThn8_N2ns5ErrorD1Ev", ("ns::Error", "class")),
         ("_ZTv0_n24_N2ns5Error4whatEv", ("ns::Error", "class")),
@@ -221,10 +225,78 @@ def test_export_resolution_end_to_end(tmp_path: Path, frontend: str) -> None:
     assert "template Hid" in dump_err
 
 
+@pytest.mark.integration
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="ELF fixture")
+@pytest.mark.parametrize("frontend", ["castxml", "clang"])
+def test_class_artifact_hints_distinguish_parsed_and_unparsed_owners(
+    tmp_path: Path, frontend: str
+) -> None:
+    _require("g++", frontend)
+    public = tmp_path / "public.hpp"
+    private = tmp_path / "private.hpp"
+    for header, name in ((public, "Known"), (private, "Other")):
+        header.write_text(
+            f"namespace api {{ struct {name} {{ virtual ~{name}(); }}; }}"
+        )
+    source = tmp_path / "lib.cpp"
+    source.write_text(
+        '#include "public.hpp"\n#include "private.hpp"\n'
+        "api::Known::~Known() {}\napi::Other::~Other() {}\n"
+    )
+    lib = tmp_path / "lib.so"
+    subprocess.run(["g++", "-shared", "-fPIC", str(source), "-o", str(lib)], check=True)
+    snapshot = tmp_path / "snapshot.json"
+    _run(
+        "dump",
+        lib,
+        "-H",
+        public,
+        "--set",
+        f"compile.frontend={frontend}",
+        "-o",
+        snapshot,
+    )
+    report = tmp_path / "report.json"
+    markdown = tmp_path / "report.md"
+    _run(
+        "compare",
+        snapshot,
+        snapshot,
+        "-o",
+        f"json={report}",
+        "-o",
+        f"markdown={markdown}",
+    )
+    parsed = json.loads(report.read_text())
+    assert parsed["verdict"] == "NO_CHANGE"
+    groups = {
+        g["owner"]: g for g in parsed["export_resolution"]["new"]["unresolved_groups"]
+    }
+    for owner, expected in (("Known", "is declared"), ("Other", "has no confirmed")):
+        hint = groups[f"api::{owner}"]["hint"]
+        assert expected in hint
+        assert hint in markdown.read_text()
+
+    # The ELF emits metadata for both classes. Only the class in the
+    # selected header can account for its vtable, RTTI and typeinfo name.
+    exported = subprocess.check_output(
+        ["nm", "-D", "--defined-only", str(lib)], text=True
+    )
+    metadata = [
+        name for name in ("_ZTV", "_ZTI", "_ZTS") if f"{name}N3api5KnownE" in exported
+    ]
+    assert metadata == ["_ZTV", "_ZTI", "_ZTS"]
+    assert groups["api::Other"]["count"] - groups["api::Known"]["count"] >= len(
+        metadata
+    )
+
+
 # -- Unit: classification, grouping, hints and rendering ----------------------
 
 
-def _resolve(monkeypatch, exports, categories, public, declared=frozenset()):
+def _resolve(
+    monkeypatch, exports, categories, public, declared=frozenset(), records=()
+):
     """``export_resolution`` over a stand-in snapshot whose export table is
     *exports* and whose accounting answers *categories* (default: an
     undeclared export) -- the leaves this module reads, nothing else."""
@@ -241,7 +313,9 @@ def _resolve(monkeypatch, exports, categories, public, declared=frozenset()):
             category=categories.get(sym, "undeclared_export")
         ),
     )
-    snap = types.SimpleNamespace(from_headers=True)
+    snap = types.SimpleNamespace(
+        from_headers=True, declarations=types.SimpleNamespace(types=records)
+    )
     return er.export_resolution(snap, frozenset(public), {}, frozenset(declared))
 
 
@@ -296,7 +370,7 @@ def test_examples_are_capped(monkeypatch) -> None:
     [
         ("_ZN3HidI1WE1gEv", set(), "template `Hid` is not declared"),
         ("_ZN3HidI1WE1gEv", {"Hid"}, "template `Hid` is public, but"),
-        ("_ZTVN2ns5ErrorE", set(), "class `ns::Error` is not declared"),
+        ("_ZTVN2ns5ErrorE", set(), "class `ns::Error` has no confirmed"),
         ("_ZN2ns3runEv", set(), "exports of namespace `ns`"),
         ("_Z3foov", set(), "no parsed public header declares these"),
     ],
@@ -306,6 +380,26 @@ def test_hint_names_what_would_resolve_the_group(
 ) -> None:
     r = _resolve(monkeypatch, [symbol], {}, public=set(), declared=declared)
     assert phrase in r.unresolved_groups[0].hint
+
+
+@pytest.mark.parametrize("origin", [ScopeOrigin.PUBLIC_HEADER, ScopeOrigin.UNKNOWN])
+def test_class_artifact_hint_uses_header_provenance(monkeypatch, origin) -> None:
+    record = RecordType("Error", "struct", qualified_name="ns::Error", origin=origin)
+    resolution = _resolve(
+        monkeypatch,
+        ["_ZTVN2ns5ErrorE", "_ZN2ns5ErrorC1Ev", "_ZN2ns5ErrorD0Ev"],
+        {},
+        public=set(),
+        records=(record,),
+    )
+    (group,) = resolution.unresolved_groups
+    assert group.owner == "ns::Error"
+    assert group.count == resolution.unresolved == 3
+    if origin is ScopeOrigin.PUBLIC_HEADER:
+        assert "is declared" in group.hint
+        assert "symbols were not matched" in group.hint
+    else:
+        assert "has no confirmed" in group.hint
 
 
 def test_no_resolution_without_header_provenance_or_exports(monkeypatch) -> None:

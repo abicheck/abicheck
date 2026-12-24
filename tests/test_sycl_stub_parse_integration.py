@@ -95,8 +95,7 @@ def _compare(tmp: Path, *extra: str) -> dict:
 
 def _census(report: dict) -> dict[str, int]:
     """``{side: N}`` from the census lines: the per-guard line a live parse
-    writes (``N exported symbols declared only under #ifdef
-    SYCL_LANGUAGE_VERSION``) or the ``(N reference sycl::`` name-rule line."""
+    writes for SYCL_LANGUAGE_VERSION or the ``(N reference sycl::`` name-rule line."""
     out = {}
     guard = f"{GUARD_WARNING_MARKER} SYCL_LANGUAGE_VERSION "
     for w in report["coverage_warnings"]:

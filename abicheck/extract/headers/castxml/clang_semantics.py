@@ -15,6 +15,7 @@ from xml.etree.ElementTree import Element
 
 from ....model import Fact
 from ....model.callback_noexcept import CallableQualifier, valid_callable_qualifier
+from ....model.inline_reach import InlineReach
 from ....model.name_decoration.macho_underscore import is_darwin_target
 from ....model.template_default_table import TemplateDefaults
 from ..clang.concept_constraints import public_concept_constraints
@@ -75,6 +76,7 @@ class CastxmlClangSemantics:
         "witnessed_base_members",
         "friend_template_grants",
         "conditional_explicit",
+        "inline_reach",
         "source_names",
     )
 
@@ -102,12 +104,14 @@ class CastxmlClangSemantics:
         witnessed_base_members: dict[str, tuple[str, ...]] | None = None,
         friend_template_grants: dict[str, tuple[str, ...]] | None = None,
         conditional_explicit: list[tuple[str, str, str]] | None = None,
+        inline_reach: InlineReach | None = None,
         source_names: list[tuple[str, str, str]] | None = None,
     ) -> None:
         self.source_names = source_names
         self.witnessed_base_members = witnessed_base_members
         self.friend_template_grants = friend_template_grants or {}
         self.conditional_explicit = conditional_explicit
+        self.inline_reach = inline_reach
         self.callable_alias_suffixes = callable_alias_suffixes or {}
         self.nested_callable_alias_signatures = nested_callable_alias_signatures or {}
         self.callback_noexcept = callback_noexcept or {}
@@ -217,6 +221,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
         callback_noexcept=loaded.get("callback_noexcept"),
         deduction_guides=_signature_entries(loaded.get("deduction_guides")),
         conditional_explicit=_signature_entries(loaded.get("conditional_explicit")),
+        inline_reach=_inline_reach_or_none(loaded.get("inline_reach")),
         source_names=_signature_entries(loaded.get("source_names")),
         constexpr=loaded.get("constexpr"),
         designator_orders=loaded.get("designator_orders"),
@@ -326,8 +331,13 @@ _Sidecar = tuple[
     dict[str, tuple[str, ...]],
     dict[str, tuple[str, ...]],
     list[tuple[str, str, str]] | None,
+    InlineReach | None,
     list[tuple[str, str, str]] | None,
 ]
+
+
+def _inline_reach_or_none(value: object) -> InlineReach | None:
+    return None if value is None else InlineReach.from_json(value)
 
 
 def _member_rows(
@@ -356,6 +366,10 @@ def _signature_entries(value: Any) -> list[tuple[str, str, str]] | None:
 
 def valid_semantics_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
+        return None
+    try:
+        inline_reach = _inline_reach_or_none(payload.get("inline_reach"))
+    except TypeError:
         return None
     base_members = _member_rows(payload.get("witnessed_base_members", {}))
     grants = _member_rows(payload.get("friend_template_grants", {}), allow_empty=True)
@@ -472,5 +486,6 @@ def valid_semantics_sidecar(payload: Any) -> _Sidecar | None:
         base_members,
         grants,
         _signature_entries(payload.get("conditional_explicit")),
+        inline_reach,
         _signature_entries(payload.get("source_names")),
     )

@@ -414,13 +414,18 @@ class _Collector:
         if access != "public":
             return
         qualified = "::".join((*scope, name))
-        deleted = node.get("explicitlyDeleted") is True
-        special = constructor and (
-            not parameters
-            or (len(parameters) == 1 and parameters[0].endswith("&"))
-            and scope[-1] in parameters[0]
-        )
-        if deleted:
+        if node.get("explicitlyDeleted") is True:
+            # An out-of-line declaration can be visited at translation-unit
+            # scope, where the lexical path has no class component.
+            special = constructor and (
+                not parameters
+                or (
+                    bool(scope)
+                    and len(parameters) == 1
+                    and parameters[0].endswith("&")
+                    and scope[-1] in parameters[0]
+                )
+            )
             if not special and name != "operator=":
                 symbol = undecorated_symbol(node)
                 self._add(

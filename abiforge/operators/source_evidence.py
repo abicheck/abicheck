@@ -141,6 +141,18 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "COMPATIBLE_WITH_RISK",
     ),
     _op(
+        "src_empty_callback_wrapped",
+        "src.callback",
+        "inline std::function<int()> src_wrap(std::function<int()> cb) "
+        "{ return [cb] { return cb(); }; }",
+        None,
+        frozenset({"INLINE_BODY_CHANGED"}),
+        "the rebuilt wrapper evaluates true when given an empty callback and "
+        "then throws on invocation; a nonempty callback still works",
+        "COMPATIBLE_WITH_RISK",
+        "COMPATIBLE_WITH_RISK",
+    ),
+    _op(
         "src_template_body_changed",
         "src.tmpl",
         "template <class T> T src_scale(T v) { return v * 3; }",

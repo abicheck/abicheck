@@ -264,6 +264,20 @@ class TestTheFanInIsBoundedAgainstAHostileDocument:
     target count is capped.
     """
 
+    def test_compared_versions_follow_their_folded_target(self, tmp_path: Path) -> None:
+        path = self._document(tmp_path, 2, distinct=True)
+        member = tmp_path / "m1.json"
+        data = json.loads(member.read_text())
+        member.write_text(json.dumps(dict(data, old_version="0.9", new_version="1.2")))
+        body = render_comment(
+            build_model(json.loads(path.read_text()), report_dir=tmp_path),
+            sha="0123456789ab",
+            detail="full",
+        )
+        rows = [line for line in body.splitlines() if line.startswith("| `t")]
+        assert any("`t0`" in row and "`1.0` → `1.1`" in row for row in rows)
+        assert any("`t1`" in row and "`0.9` → `1.2`" in row for row in rows)
+
     @staticmethod
     def _member(symbol: str) -> str:
         return json.dumps(

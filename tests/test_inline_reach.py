@@ -11,8 +11,10 @@ outside every internal namespace, or is reached from such a body.
 
 from __future__ import annotations
 
+import gc
 import itertools
 from typing import Any
+from weakref import ref
 
 import pytest
 
@@ -60,6 +62,25 @@ def _fn(
     if file:
         node["loc"] = {"file": file, "offset": 0}
     return node
+
+
+def test_collection_releases_indexed_ast_bodies_without_cyclic_gc() -> None:
+    class Body(dict[str, Any]):
+        pass
+
+    body = Body(_body({"kind": "DeclRefExpr", "referencedDecl": {"id": "callee"}}))
+    retained = ref(body)
+    ast = _ns("lib", _fn("callee", "call"), _fn("root", "root", body), file=PUBLIC)
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        result = collect_inline_reach(ast, _is_public, _is_system)
+        assert result.reached == {"lib::call": "lib::root"}
+        del ast, body
+        assert retained() is None
+    finally:
+        if enabled:
+            gc.enable()
 
 
 #: The declarations every case references: lib::detail::impl (a concrete

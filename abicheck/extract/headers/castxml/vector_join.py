@@ -22,6 +22,7 @@ from xml.etree.ElementTree import Element
 from ....errors import SnapshotError
 from ....storage.ast_cache_location import ast_cache_store
 from ... import cache_dep_manifest
+from ...dependency_header_roots import dependency_header_predicate
 from ...extraction_limitations import with_join_gap
 from ..clang.backend import clang_header_dump
 from ..clang.c_target_vector_probe import (
@@ -38,6 +39,7 @@ from .function_type_cc import (
     with_function_type_cc,
 )
 from .vector_spellings import (
+    has_owned_unary_transforms,
     has_vector_nodes,
     is_pack_index_node,
     resolve_vector_spellings,
@@ -47,7 +49,7 @@ from .vector_spellings import (
 log = logging.getLogger(__name__)
 
 #: The AST-cache namespace of the sidecar, distinct from the castxml XML entry.
-VECTOR_SIDECAR_BACKEND = "castxml-vectors-v14"
+VECTOR_SIDECAR_BACKEND = "castxml-vectors-v18"
 _C_ABI_METADATA_ATTR = "abicheck-c-abi-metadata"
 
 #: The limitation a failed join leaves on the castxml root.
@@ -152,8 +154,12 @@ def join_vector_spellings(
     (:data:`VECTOR_JOIN_GAP`) so the snapshot names the gap; nothing is
     published for it, so the next run tries again.
     """
-    if not has_vector_nodes(root) and not (
-        (has_function_type_nodes(root) and files_mention_calling_convention(root))
+    # Dependency-only unary traits are recovered by the semantic join if a
+    # Clang AST is already needed. They do not trigger a second frontend alone.
+    if not (
+        has_vector_nodes(root, include_unary=False)
+        or has_owned_unary_transforms(root, dependency_header_predicate(headers))
+        or (has_function_type_nodes(root) and files_mention_calling_convention(root))
         or (resolved_lang_mode == "c" and _has_union_arguments(root))
     ):
         return root

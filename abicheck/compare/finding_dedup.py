@@ -48,6 +48,7 @@ from .dedup_key import hashable_value
 from .finding_identity import resolve_change_identity
 from .finding_representative import RepresentativeIndex
 from .identity_memo import INPUT_FIELDS, IdentityMemo
+from .qualified_field_transitions import QualifiedFieldTransitions
 from .record_tier_twins import ast_qualified_hint, drop_record_tier_twins
 from .source_replay_twins import drop_replay_twins
 from .variable_names import qualified_variable_name
@@ -331,6 +332,7 @@ def _dedup_cross_kind(
     record_names: dict[str, str] | None = None,
     ambiguous: Mapping[EntityId, str] | None = None,
     on_subsumed: Callable[[Change, ChangeKind, Change], None] | None = None,
+    field_types: QualifiedFieldTransitions | None = None,
 ) -> list[Change]:
     """Pass 3: drop a DWARF finding when an equivalent AST finding exists.
 
@@ -368,7 +370,7 @@ def _dedup_cross_kind(
         canon = canonical.get(key) or canonical.setdefault(
             key, canonicalize_record_symbol(c.symbol, names, hint, c.field_name)
         )
-        transition = cross_tier_transition(c)
+        transition = field_types(c, canon) if field_types else cross_tier_transition(c)
         ast_findings.setdefault((c.kind.value, canon), set()).add(transition)
         ast_reps.add((c.kind.value, canon), transition, c)
         if c.field_name is not None:
@@ -409,7 +411,11 @@ def _dedup_cross_kind(
                 dwarf_key,
                 canonicalize_record_symbol(c.symbol, names, None, c.field_name),
             )
-            dwarf_transition = cross_tier_transition(c)
+            dwarf_transition = (
+                field_types(c, canon_symbol)
+                if field_types
+                else cross_tier_transition(c)
+            )
 
             # Exact symbol match. The partner is the first declared AST kind (in
             # sorted order, so the recorded reason is deterministic) that matches.
@@ -499,17 +505,20 @@ def deduplicate_ast_dwarf(
     stage2 = _dedup_enum_same_kind(stage1, ambiguous)
     record_names = {**record_canonical_names(old), **record_canonical_names(new)}
     stage3 = drop_record_tier_twins(stage2, record_names, ambiguous)
-    return _dedup_cross_kind(stage3, record_names, ambiguous, on_subsumed)
+    field_types = (
+        QualifiedFieldTransitions(old, new)
+        if old
+        and new
+        and any(
+            change.kind is ChangeKind.STRUCT_FIELD_TYPE_CHANGED for change in stage3
+        )
+        else None
+    )
+    return _dedup_cross_kind(stage3, record_names, ambiguous, on_subsumed, field_types)
 
 
-#: An ELF-only removal and a header-aware visibility finding name one export
-#: loss. ``func_visibility_changed`` fires when the public declaration survives
-#: but its export is gone (``diff_symbols._check_removed_function``); the L0
-#: symbols-only fold (``l0_export_delta.fold_l0_hard_removals``) reports the
-#: same loss again as ``func_removed_elf_only``, because it is appended to the
-#: header-scoped diff without reading it. One event at two evidence tiers: the
-#: header-aware finding is kept, since it also carries the declaration's
-#: surface facts. The pair is keyed on the mangled symbol both producers share.
+# Keep the finding with declaration evidence when the header-aware and ELF
+# producers both report the loss of the same mangled export.
 _EXPORT_LOSS_ELF_ONLY_PARTNER: dict[ChangeKind, ChangeKind] = {
     ChangeKind.FUNC_VISIBILITY_CHANGED: ChangeKind.FUNC_REMOVED_ELF_ONLY,
     ChangeKind.VAR_VISIBILITY_CHANGED: ChangeKind.VAR_REMOVED_ELF_ONLY,
@@ -519,12 +528,8 @@ _EXPORT_LOSS_ELF_ONLY_PARTNER: dict[ChangeKind, ChangeKind] = {
 def _drop_elf_only_duplicates_of_visibility(changes: list[Change]) -> list[Change]:
     """Drop an ELF-only removal whose symbol a visibility finding already reports.
 
-    Matches the exact ``(ELF-only kind, symbol)`` pair each visibility finding
-    implies, so a variable visibility finding never covers a function removal.
-    Only the ELF-only half is dropped; the visibility finding stays, and a
-    symbol with no visibility partner is untouched. The drop is recorded as
-    ``deduplicated`` by the disposition pipeline, so it stays auditable
-    (``AGENTS.md``: record before disposing).
+    Match the exact removal kind and symbol. The disposition pipeline records
+    the discarded ELF-only finding as ``deduplicated``.
     """
     covered = {
         (_EXPORT_LOSS_ELF_ONLY_PARTNER[c.kind], c.symbol)

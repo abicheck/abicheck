@@ -577,6 +577,13 @@ def answer(report: dict[str, Any], query: str, arg: str = "") -> str | None:
         return str(report["verdict"]["loadability"])
     if query == "assurance_axis":
         return assurance_axis(report)
+    if query == "comparison_label":
+        if arg not in ("old", "new"):
+            raise CannotTell
+        label = report.get(f"{arg}_version")
+        if not isinstance(label, str) or not label.strip():
+            raise CannotTell
+        return _markdown_safe(label)
     if query == "no_baseline_audit":
         # `compare --no-baseline`'s own discriminator: this report's
         # top-level `verdict` is always null (no comparison ran at all), so

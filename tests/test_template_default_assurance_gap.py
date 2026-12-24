@@ -50,6 +50,26 @@ from tests._assurance_gap_views import template_default_gap
 _GAP = "template-parameter defaults"
 
 
+@pytest.mark.parametrize("producer", ["castxml", "clang"])
+def test_unspelled_table_defaults_name_the_affected_templates(producer: str) -> None:
+    old = AbiSnapshot(library="libx.so", version="1")
+    new = AbiSnapshot(library="libx.so", version="2")
+    old.ast_producer = new.ast_producer = producer
+    old.cxx_template_defaults = {
+        "variable detail::choice": None,
+        "alias detail::result": None,
+        "alias detail::known": (None,),
+    }
+    new.cxx_template_defaults = {}
+    gap, notes = template_default_gap(old, new)
+    assert gap
+    (note,) = [n for n in notes if n.startswith(_GAP)]
+    assert "2 template(s)" in note
+    assert "alias detail::result" in note
+    assert "variable detail::choice" in note
+    assert "detail::known" not in note
+
+
 def _fn(leaf: str, fact: Fact[Any] | None) -> Function:
     return Function(
         name=leaf,

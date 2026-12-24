@@ -1,48 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Join the facts castxml's XML cannot carry from the clang AST of the same header.
+"""Join declaration facts omitted by CastXML from a matching Clang AST.
 
-castxml 0.7 (``--castxml-output=1``) writes nothing for two C++ facts:
-
-* a function's ``noexcept`` exception specification (only a dynamic
-  ``throw()`` becomes a ``throw`` attribute), so every castxml function read
-  ``is_noexcept=False`` and adding ``noexcept`` to a virtual -- which makes an
-  overrider without it ill-formed -- read ``NO_CHANGE``;
-* an uninstantiated (constrained) template and a concept definition: castxml
-  emits no element for either, so a new ``requires``-clause read
-  ``NO_CHANGE``.
-
-The clang ``-ast-dump=json`` of the same translation unit records both. This
-module runs that parse only when a header can spell one of them, and carries
-what it read on the castxml root as one JSON attribute (:data:`SEMANTICS_ATTR`):
-
-* ``noexcept``: ``{mangled name: bool}`` from each clang function's own
-  qualifiers (the reading the clang backend uses), or ``null`` when no clang
-  parse is available;
-* ``mention_files``: the local header files (a given header, or one under a
-  given header's directory) whose text spells ``noexcept``/``throw``/
-  ``nothrow`` in any letter case. A function declared in one of them that the
-  ``noexcept`` map does not cover has an *unknown* specification
-  (``Function.is_noexcept_fact`` ``NOT_COLLECTED``), never a guessed ``False``;
-* ``concepts``: the clang concept collector's unfiltered entries
-  (``clang/concept_constraints.concept_constraint_entries``) or ``null``. The
-  castxml parser filters them by its own public set;
-* ``template_defaults``: the template-parameter defaults of every class,
-  function, alias and variable template
-  (``clang/template_default_entries.template_default_entries``), or ``null``.
-  castxml 0.7 emits no element for an uninstantiated template, so this is the
-  only source of the fact on a castxml run; filtered by the public set too.
-* ``deleted_declarations``: deleted public methods and hidden friend
-  comparisons that CastXML may omit altogether.
-* ``friend_template_grants``: observed grants per complete ordinary record.
-* ``variable_alignment``: ``{mangled name: bits}`` from a variable's
-  ``AlignedAttr`` or from a matching direct builtin declaration with no
-  specifier. Parsed whenever local preprocessed code spells an alignment
-  specifier, C or C++.
-
-The clang result is a sidecar in the AST cache under the castxml cache key,
-like :mod:`.vector_join`; a missing or malformed sidecar is a miss. A clang
-failure (no clang, a parse error) is logged and leaves both maps ``null``, so
-the facts read unknown and the assurance rollup names them.
+The sidecar stores source names, exception specifications, constraints,
+template defaults, declaration alignment, call traits and inline reach.
+It shares the parsed XML elements without mutating the raw AST cache.
 """
 
 from __future__ import annotations
@@ -61,9 +22,11 @@ from ....errors import SnapshotError
 from ....model.callback_noexcept import CallableQualifier
 from ....model.execution_cache import memoized
 from ....model.file_revision import content_witness
+from ....model.inline_reach import InlineReach
 from ....model.language_standard import language_standard_year, last_language_standard
 from ....storage.ast_cache_location import ast_cache_store
 from ... import cache_dep_manifest
+from ...declaration_provenance import build_public_set
 from ...dependency_header_roots import dependency_header_predicate
 from ..clang.aggregate_designators import designator_orders
 from ..clang.ast_inner import ast_inner
@@ -78,6 +41,7 @@ from ..clang.deleted_comparisons import (
 )
 from ..clang.friend_template_grants import record_friend_template_grants
 from ..clang.functions import _function_qualifiers
+from ..clang.inline_reach_scope import scoped_inline_reach
 from ..clang.instantiated_bases import WITNESSED_BASE_MEMBERS
 from ..clang.lambda_aliases import (
     LambdaAliasRows,
@@ -111,6 +75,7 @@ from .clang_semantics import SEMANTICS_ATTR, valid_semantics_sidecar
 from .deduced_returns import clang_deduced_returns, deduced_return_targets
 from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
 from .variable_alignment import natural_alignment_candidates
+from .vector_spellings import deferred_type_spellings, restore_deferred_type_spellings
 
 log = logging.getLogger(__name__)
 
@@ -124,7 +89,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v105"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v113"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -386,6 +351,7 @@ def _with_semantics(
     witnessed_base_members: dict[str, tuple[str, ...]] | None = None,
     friend_template_grants: dict[str, tuple[str, ...]] | None = None,
     conditional_explicit: list[tuple[str, str, str]] | None = None,
+    inline_reach: InlineReach | None = None,
     source_names: list[SourceNameEntry] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
@@ -415,6 +381,9 @@ def _with_semantics(
                 "deduced_returns": deduced_returns,
                 **(alias_evidence or {}),
                 "callback_noexcept": callback_noexcept,
+                "inline_reach": inline_reach.to_json()
+                if inline_reach is not None
+                else None,
             },
             sort_keys=True,
         ),
@@ -478,6 +447,7 @@ def join_clang_semantics(
     lang: str | None,
     extra_hash_dirs: tuple[Path, ...],
     resolved_lang_mode: str | None = None,
+    inline_scope: tuple[tuple[str, ...], tuple[str, ...]] = ((), ()),
 ) -> Element:
     """Attach Clang's declaration facts. In C++20 and later an observed empty
     concept table can establish that an old concept left the public headers.
@@ -539,6 +509,19 @@ def join_clang_semantics(
             for el in root
         )
     )
+    wants_inline_reach = (
+        cxx
+        and any(inline_scope)
+        and (
+            wants_cpp_semantics
+            or any(
+                (el.get("inline") == "1" or el.tag == "Destructor")
+                and el.get("artificial") != "1"
+                and el.get("file") in local_ids
+                for el in root
+            )
+        )
+    )
     wants_traits = cxx and has_record_argument(
         root, is_dependency=dependency_header_predicate(headers)
     )
@@ -552,6 +535,7 @@ def join_clang_semantics(
         and not wants_cpp_semantics
         and not wants_alignment
         and not wants_traits
+        and not wants_inline_reach
         and not wants_bases
         and not wants_callbacks
         and not wants_constexpr
@@ -581,13 +565,12 @@ def join_clang_semantics(
         )
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
     entry = store.path(key)
-    cached = (
-        valid_semantics_sidecar(store.lookup(key))
-        if cache_dep_manifest.entry_valid(entry)
-        else None
-    )
+    payload = store.lookup(key) if cache_dep_manifest.entry_valid(entry) else None
+    cached = valid_semantics_sidecar(payload)
     if cached is not None:
         cache_dep_manifest.note(cache_dep_manifest.recall(str(entry), entry))
+        assert isinstance(payload, dict)
+        root = restore_deferred_type_spellings(root, payload.get("deferred_types"))
         (
             noexcept,
             concepts,
@@ -609,6 +592,7 @@ def join_clang_semantics(
             base_members,
             grants,
             conditional_explicit,
+            inline_reach,
             source_names,
         ) = cached
         return _with_semantics(
@@ -634,6 +618,7 @@ def join_clang_semantics(
             base_members,
             grants,
             conditional_explicit,
+            inline_reach,
             source_names,
         )
     try:
@@ -651,6 +636,10 @@ def join_clang_semantics(
                 lang=lang,
                 resolved_lang_mode=resolved_lang_mode,
                 extra_hash_dirs=extra_hash_dirs,
+                # The sidecar persists the derived facts. Keeping the
+                # auxiliary AST in the primary backend's graph handoff
+                # retains a second compiler tree through CastXML binding.
+                memoize=False,
             )
     except (SnapshotError, OSError) as exc:
         log.warning(
@@ -715,12 +704,24 @@ def join_clang_semantics(
         if wants_callbacks
         else {}
     )
+    public_headers, public_dirs, have_scope = build_public_set(
+        list(inline_scope[0]), list(inline_scope[1])
+    )
+    inline_reach = (
+        scoped_inline_reach(clang_root, public_headers, public_dirs)
+        if wants_inline_reach and have_scope
+        else None
+    )
+    deferred_types = deferred_type_spellings(root, clang_root) if cxx else {}
+    del clang_root
+    root = restore_deferred_type_spellings(root, deferred_types)
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(
             key,
             {
                 "noexcept": noexcept,
+                "deferred_types": deferred_types,
                 "concepts": [list(e) for e in concepts],
                 "deduction_guides": guides,
                 "witnessed_base_members": base_members,
@@ -741,6 +742,9 @@ def join_clang_semantics(
                 "deduced_returns": deduced_returns,
                 **alias_evidence,
                 "callback_noexcept": callback_noexcept,
+                "inline_reach": inline_reach.to_json()
+                if inline_reach is not None
+                else None,
             },
             (),
         )
@@ -767,5 +771,6 @@ def join_clang_semantics(
         base_members,
         grants,
         conditional_explicit,
+        inline_reach,
         source_names,
     )
