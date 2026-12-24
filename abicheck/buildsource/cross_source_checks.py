@@ -77,6 +77,7 @@ from abicheck.model.source_graph_query import (
 
 from ..compare.ownership_relations import contract_relations
 from ..evidence_depth import resolve_l5_source_graph
+from ..extract.module_private_types import nameable_type_origins
 from ..model import (
     AbiSnapshot,
     AccessLevel,
@@ -1602,11 +1603,7 @@ def _private_type_names(snapshot: AbiSnapshot) -> dict[str, str]:
     ``detail::Impl`` from registering the bare token ``Impl`` as a leak candidate,
     which would mis-flag a public ``Impl *`` signature (Codex review).
     """
-    # (name, origin) for every record and enum, so both type kinds are scanned
-    # with one pass and no `object`-typed merged iteration.
-    type_decls = [(rec.name, rec.origin) for rec in snapshot.declarations.types] + [
-        (en.name, en.origin) for en in snapshot.declarations.enums
-    ]
+    type_decls = nameable_type_origins(snapshot)
 
     public_tokens: set[str] = set()
 

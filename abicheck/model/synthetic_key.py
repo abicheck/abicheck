@@ -55,7 +55,14 @@ def synthetic_ctor_owner(key: str) -> str | None:
     (``__abicheck_ctor__ns::C(int)`` -> ``ns::C``); ``None`` for any other key."""
     if not is_synthetic_ctor_key(key):
         return None
-    return key[len(SYNTHETIC_CTOR_KEY_PREFIX) :].split("(", 1)[0]
+    rest = key[len(SYNTHETIC_CTOR_KEY_PREFIX) :]
+    depth = 0
+    for index, char in enumerate(rest):
+        # A template argument may be a function type: ``Box<int (int)>(int)``.
+        if char == "(" and not depth:
+            return rest[:index]
+        depth += (char == "<") - (char == ">")
+    return rest
 
 
 #: Marker for a snapshot key synthesized for a destructor whose real mangled

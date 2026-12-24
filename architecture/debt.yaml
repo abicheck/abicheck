@@ -80,7 +80,7 @@
     },
     {
       "path": "abicheck/buildsource/cross_source_checks.py",
-      "baseline_lines": 1686,
+      "baseline_lines": 1683,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -751,7 +751,7 @@
     },
     {
       "path": "abicheck/surface.py",
-      "baseline_lines": 1037,
+      "baseline_lines": 1036,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

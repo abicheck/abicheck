@@ -20,7 +20,7 @@
     "abicheck/compare/debug_vocabulary.py(_reworded)": 28,
     "abicheck/compare/debug_vocabulary.py(_without)": 98,
     "abicheck/compare/debug_vocabulary.py(in_shared_vocabulary)": 14,
-    "abicheck/compare/declined_comparisons.py(declined_scope)": 929,
+    "abicheck/compare/declined_comparisons.py(declined_scope)": 957,
     "abicheck/compare/dedup_key.py(hashable_value)": 1661,
     "abicheck/compare/detection_memo.py(detection_memo_scope)": 14,
     "abicheck/compare/detection_memo.py(memoized)": 777,
@@ -83,6 +83,7 @@
     "abicheck/compare/naming_conventions.py(_strip_param_decorators)": 1078,
     "abicheck/compare/opaque_types.py(is_impl_source)": 63,
     "abicheck/compare/overload_ambiguity.py(callable_key)": 204,
+    "abicheck/compare/overload_set_key.py(function_overload_set_key)": 204,
     "abicheck/compare/ownership_relations.py(ownership_coverage_record)": 56,
     "abicheck/compare/parameter_facts.py(ParameterView.__init__.<locals>.value)": 333,
     "abicheck/compare/parameter_facts.py(_count)": 1618,
@@ -269,7 +270,7 @@
     "abicheck/model/signature_normalization.py(_strip_cv_tokens_outside_nesting)": 35,
     "abicheck/model/signature_normalization.py(canonicalize_function_signature_param_type)": 563,
     "abicheck/model/snapshot.py(AbiSnapshot.canonical_ir)": 488,
-    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 5167,
+    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 5195,
     "abicheck/model/snapshot.py(AbiSnapshot.function_map)": 566,
     "abicheck/model/snapshot.py(AbiSnapshot.index)": 192,
     "abicheck/model/snapshot.py(AbiSnapshot.type_by_name)": 312,
@@ -296,8 +297,9 @@
     "abicheck/model/surface_facts.py(is_export_table_only_record)": 4036,
     "abicheck/model/surface_facts.py(is_header_declared)": 1856,
     "abicheck/model/surface_facts.py(present_identities)": 2388,
-    "abicheck/model/synthetic_key.py(is_synthetic_ctor_key)": 1568,
+    "abicheck/model/synthetic_key.py(is_synthetic_ctor_key)": 2254,
     "abicheck/model/synthetic_key.py(is_synthetic_dtor_key)": 1210,
+    "abicheck/model/synthetic_key.py(synthetic_ctor_owner)": 686,
     "abicheck/model/sysv_aggregate.py(_is_object_pointer)": 1,
     "abicheck/model/sysv_aggregate.py(_resolver.<locals>.lookup)": 1,
     "abicheck/model/sysv_aggregate.py(_resolver.<locals>.resolve)": 1,
@@ -346,5 +348,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 234889
+  "total": 236521
 }

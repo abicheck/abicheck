@@ -57,6 +57,7 @@ from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
 from .compare.preserved_signature import record_preserved_calls
 from .compare.section_readers import not_comparable_reason, unreadable_sections_read
+from .compare.template_pattern_rows import defer_to_pattern_rows
 from .detectors import DetectorResult
 
 if TYPE_CHECKING:
@@ -113,12 +114,14 @@ DETECTOR_MODULE_ORDER: tuple[str, ...] = (
     "abicheck.compare.target_isa",
     "abicheck.compare.glibcxx_dual_abi",
     "abicheck.compare.function_presence",
+    "abicheck.compare.array_cookie",
     "abicheck.compare.castxml_source_contracts",
     "abicheck.compare.public_macro_constants",
     "abicheck.compare.concept_constraints",
     "abicheck.compare.type_identity_changes",
     "abicheck.compare.value_passing",
     "abicheck.compare.deduction_guides",
+    "abicheck.compare.source_names",
     "abicheck.compare.module_reexports",
     "abicheck.compare.virtual_slot_removal",
     "abicheck.compare.type_visibility",
@@ -233,12 +236,14 @@ class DetectorRegistry:
         "abicheck.compare.function_presence",
         "abicheck.compare.target_isa",
         "abicheck.compare.glibcxx_dual_abi",
+        "abicheck.compare.array_cookie",
         "abicheck.compare.castxml_source_contracts",
         "abicheck.compare.public_macro_constants",
         "abicheck.compare.type_identity_changes",
         "abicheck.compare.value_passing",
         "abicheck.compare.concept_constraints",
         "abicheck.compare.deduction_guides",
+        "abicheck.compare.source_names",
         "abicheck.compare.module_reexports",
         "abicheck.compare.virtual_slot_removal",
         "abicheck.compare.type_visibility",
@@ -363,6 +368,7 @@ class DetectorRegistry:
         # (compare/abi_equivalent_retype.py). It reads both declarations, so it
         # runs here, after the detectors, and never inside one.
         changes = refine_abi_equivalent_retypes(changes, old, new)
+        changes = defer_to_pattern_rows(changes, old, new)
         # An offset-0 covariant return narrowing keeps the returned address
         # (compare/covariant_return.py); it too reads both sides after detection.
         changes = refine_covariant_returns(changes, old, new)

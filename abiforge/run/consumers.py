@@ -18,6 +18,8 @@ C shapes are C89 and also compile as C++ (the C++ seed has the same core).
 
 from __future__ import annotations
 
+from abiforge.model.api_names_seed import CLIENTS as NAME_CLIENTS
+from abiforge.model.binary_facts_seed import CLIENTS as BINARY_FACT_CLIENTS
 from abiforge.model.fragments import LAYOUT_FIXTURES, consumer_text
 from abiforge.model.linux_map_seed import CLIENTS as MAP_CLIENTS
 
@@ -447,4 +449,6 @@ CONSUMERS: dict[str, dict[str, str]] = {
     "cxx_dialect": {"callback": _DL_CB, "char": _DL_U8, "keep": _DL_KEEP},
     "c_sycl_rt": {"call": _SY_CALL},
     "cxx_tmpl": {"call": _TMPL_CALL},
+    "cxx_names": dict(NAME_CLIENTS),
+    **BINARY_FACT_CLIENTS,
 }

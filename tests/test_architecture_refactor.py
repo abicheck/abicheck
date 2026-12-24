@@ -970,6 +970,8 @@ class TestDetectorRegistry:
         expected = {
             "functions",
             "deduction_guides",
+            "source_names",
+            "array_cookie",
             "variables",
             "types",
             "enums",

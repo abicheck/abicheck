@@ -512,6 +512,16 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         requires=frozenset({"cxx_concept_constraints"})
     ),
     "deduction_guides": DetectorInputs(requires=frozenset({"cxx_deduction_guides"})),
+    "array_cookie": DetectorInputs(requires=frozenset({"declarations.types"})),
+    "source_names": DetectorInputs(
+        requires=frozenset({"cxx_source_names"}),
+        tolerates={
+            "castxml_source_contracts": "only suppresses a variable-template row the native contracts already report",
+            "declarations.typedefs_qualified": _LOOKUP,
+            "declarations.types": _LOOKUP,
+            "std_reexports": "only leaves the names std_reexport_removed reports to it",
+        },
+    ),
     "module_reexports": DetectorInputs(
         tolerates={
             "module_reexports": "only compare interfaces with observations on both sides"

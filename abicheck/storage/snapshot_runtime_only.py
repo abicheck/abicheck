@@ -79,6 +79,7 @@ RUNTIME_ONLY_SNAPSHOT_FIELDS: Final[Mapping[str, str]] = MappingProxyType(
             "restores it from there (storage/extension_facts.py)"
         ),
         "cxx_deduction_guides": "persisted in the debug section extension fact abicheck.cxx_deduction_guides",
+        "cxx_source_names": "persisted in the debug section extension fact abicheck.cxx_source_names",
         "standalone_spirv": "persisted in the binary section extension fact abicheck.standalone_spirv",
         "llvm_bitcode": "persisted in the binary section extension fact abicheck.llvm_bitcode",
         "fortran_module": "persisted in the binary section extension fact abicheck.fortran_module",

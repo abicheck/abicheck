@@ -59,6 +59,18 @@ operation whose result does not depend on memory or registers. An expression
 that does depend on them has no static offset and stays unknown. See
 `tests/test_dwarf_location_expr.py`.
 
+### The clang header backend recorded only explicit class-template specializations (closed 2026-12-24)
+
+A specialization that the headers only instantiate or name (`Box<int> b;`,
+`int f(Box<int> *)`) had no clang record, so its layout change, and a
+`template <> struct Box<int>` added beside a used primary, read as compatible.
+The clang backend now records every specialization the headers complete and
+completes the ones they only name
+(`abicheck/extract/headers/clang/named_specializations.py`). The catalog agrees
+with castxml without exceptions. See
+`tests/test_family_f8_catalog_backend_parity.py` and
+`tests/test_castxml_specialization_completion.py`.
+
 ### C signature edits on Linux x86-64 with preserved calls (closed 2026-12-23)
 
 [ADR-094 D8](../adr/094-one-change-assessment-across-axes.md) now applies the

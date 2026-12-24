@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import pytest
 
-from abicheck.extract.headers.clang.backend import (
+from abicheck.extract.headers.clang.option_tokens import (
     parse_option_tokens,
     probe_option_tokens,
 )

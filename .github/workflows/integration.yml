@@ -1,7 +1,7 @@
 name: Integration
 
-# Real-toolchain lanes: header/DWARF/PE/Mach-O integration on three OSes, the
-# native PE/Mach-O compare workflows, MSVC+PDB, and libabigail/ABICC parity.
+# Real-toolchain lanes: header/DWARF/PE integration on Linux and Windows, the
+# native PE compare workflows, MSVC+PDB, and libabigail/ABICC parity.
 #
 # One runner per OS, every lane a scripts/verify.py step (AGENTS.md "M0-3"),
 # each with --require-complete: this job installs every step's tools itself, so
@@ -20,9 +20,9 @@ name: Integration
 #
 # Which cells run (tests/pytest_sparse_matrix.py):
 #   * pull requests: a covering subset of every compiler matrix on Linux, and
-#     on macOS/Windows only the files whose result depends on the platform
+#     on Windows only the files whose result depends on the platform
 #     (verify.py's `integration-platform` step);
-#   * nightly: the same subset of the whole lane, on macOS and Windows;
+#   * nightly: the same subset of the whole lane, on Windows;
 #   * weekly, on dispatch, and on a PR labelled `ci:full`: every cell.
 # Nothing runs on a push to main: the pull request already tested the merge
 # commit, and the next one catches two merges that break each other or a
@@ -41,6 +41,8 @@ on:
       - 'tests/**'
       # abiforge, the edit-corpus generator the PR tier runs.
       - 'abiforge/**'
+      # The language witnesses, which integration tests replay with Clang.
+      - 'formal/**/*.py'
       - 'examples/**'
       - 'catalog/**'
       - '.github/workflows/**'
@@ -361,33 +363,24 @@ jobs:
           flags: integration
           fail_ci_if_error: false
 
-  integration-native:
-    name: integration (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    # The macOS suite alone took 54 minutes on PR #2284, leaving no time for setup and uploads.
-    timeout-minutes: ${{ matrix.os == 'macos-latest' && 70 || 55 }}
+  integration-windows:
+    # macOS has its own workflow, macos.yml.
+    name: integration (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 55
     env:
       # Pull requests: only what depends on the platform (see the header).
       LANE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'integration' || 'integration-platform' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
           persist-credentials: false
-      - name: Install system deps (macOS)
-        if: runner.os == 'macOS'
-        run: brew install cmake
       - name: Set up MSVC developer environment (cl.exe on PATH)
         # Example cases that build through CMake run CMake's compiler sanity
         # check against cl.exe, which needs vcvarsall's environment; the msvc
         # step below needs the same.
-        if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756  # v1
       - name: Install Clang compatible with the MSVC STL
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $version = '22.1.8'
@@ -414,52 +407,51 @@ jobs:
           cache: 'pip'
       - name: Install package
         run: pip install -e ".[dev]"
-      - name: Verify default CastXML dependency (macOS/Windows)
-        if: runner.os != 'Linux'
+      - name: Verify default CastXML dependency
         shell: bash
         run: |
           case "$(castxml --version 2>&1)" in
             "castxml version 0.8.0"*) ;;
             *) echo "::error::unexpected castxml version"; castxml --version 2>&1; exit 1 ;;
           esac
-      - name: Integration tests (macOS/Windows)
-        if: (success() || failure()) && runner.os != 'Linux'
+      - name: Integration tests
+        if: success() || failure()
         env:
           # CMake's GNU-style Clang driver path passes /MANIFEST:NO as an
           # input file on Windows. Build the catalog with the MSVC driver.
-          CC: ${{ runner.os == 'Windows' && 'cl' || '' }}
-          CXX: ${{ runner.os == 'Windows' && 'cl' || '' }}
+          CC: cl
+          CXX: cl
           ABICHECK_DURATIONS_JSON: integration-durations-platform.json
-          # The Mach-O/PE subset counts are not pinned, so the step default
-          # "> 0" floor catches a missing toolchain without platform guesswork.
+          # The PE subset count is not pinned, so the step default
+          # "> 0" floor catches a missing toolchain without guesswork.
           # `-v` names each test as it finishes: verify.py streams it, so a
-          # stalled or cancelled leg still shows which tests were running.
+          # stalled or cancelled job still shows which tests were running.
           #
-          # Windows: 8 workers on the 4-vCPU runner. Its tests mostly wait on
+          # 8 workers on the 4-vCPU runner. Its tests mostly wait on
           # castxml/compiler subprocesses (Windows process start is the cost),
           # not on the CPU.
-          PYTEST_ADDOPTS: -n ${{ runner.os == 'Windows' && '8' || 'auto' }} --dist worksteal -v
+          PYTEST_ADDOPTS: -n 8 --dist worksteal -v
         run: python scripts/verify.py --profile full --only "$LANE" --require-complete --junit-dir .
         shell: bash
       - name: Upload platform integration durations and test results
-        if: always() && runner.os != 'Linux'
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
-          name: integration-durations-${{ runner.os }}
+          name: integration-durations-Windows
           path: |
             integration-durations-platform.json
             test-results-integration*.xml
           if-no-files-found: ignore
-      - name: Native PE/Mach-O compare workflows
-        # Formerly the `cross-platform-e2e` job. Apple clang -> .dylib,
-        # MinGW gcc -> .dll, then `abicheck compare` on them.
-        if: (success() || failure()) && runner.os != 'Linux'
+      - name: Native PE compare workflows
+        # Formerly the `cross-platform-e2e` job. MinGW gcc -> .dll, then
+        # `abicheck compare` on them.
+        if: success() || failure()
         run: python scripts/verify.py --profile full --only native-compare --require-complete
       - name: MSVC + PDB end-to-end
         # Formerly the `windows-msvc` job, and still informational: the
         # pure-Python PDB parser is maturing on real MSVC output, so a failure
         # here is reported without failing the leg.
-        if: (success() || failure()) && runner.os == 'Windows'
+        if: success() || failure()
         continue-on-error: true
         run: python scripts/verify.py --profile full --only msvc --require-complete
 

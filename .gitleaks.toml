@@ -32,8 +32,8 @@ regexTarget = "line"
 regexes = ['''LLVM_KEY_FPR: "[0-9A-F]{40}"''']
 
 [[allowlists]]
-description = "Generated SHA-256 fingerprints of extractor modules"
+description = "Generated SHA-256 fingerprints of extractor modules (`\"abicheck/<module>.py\": \"<sha256>\"`)"
 condition = "AND"
 paths = ['''^(b/)?abicheck/storage/generation_fingerprints\.json$''']
 regexTarget = "line"
-regexes = ['''^\s*"abicheck/[a-z0-9_/]+\.py": "[0-9a-f]{64}",?\s*$''']
+regexes = ['''^\s*"abicheck/[A-Za-z0-9_/]+\.py": "[0-9a-f]{64}",?\s*$''']

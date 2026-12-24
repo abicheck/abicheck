@@ -710,6 +710,7 @@ def merge_snapshots(castxml_snap: AbiSnapshot, clang_snap: AbiSnapshot) -> AbiSn
         # Only clang models concepts; its table (None when not modelled) wins.
         cxx_concept_constraints=clang_snap.cxx_concept_constraints,
         cxx_deduction_guides=clang_snap.cxx_deduction_guides,
+        cxx_source_names=clang_snap.cxx_source_names,
         # The clang side reads every template family itself.
         cxx_template_defaults=clang_snap.cxx_template_defaults,
         class_template_min_args=clang_snap.class_template_min_args,

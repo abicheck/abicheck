@@ -24,6 +24,18 @@ WS1_FORMS: dict[str, tuple[tuple[tuple[str, ...], ...], str, tuple[str, ...], st
     ),
     # WS-1 Linux batch (ADR-093): the namesake dynamic-table rationale, verbatim from
     # abicheck/model/change_catalog/platform_1.py.
+    "BH:COOKIE": (
+        (("B", "H"),),
+        "the header states the class's trivial destructor, and an inline operator delete[] exports no symbol",
+        (),
+        "_OBS_H_COOKIE",
+    ),
+    "BH:TLS": (
+        (("B", "H"),),
+        "the header spells constinit; the export table carries the initializer",
+        ("elf",),
+        "_OBS_BH_TLS",
+    ),
     "BH:ELF": (
         (("B", "H"),),
         "declared in the public header on both sides; the bare-name export is visible only in the dynamic table (B), so binary-only or DWARF-only runs see a weaker finding",

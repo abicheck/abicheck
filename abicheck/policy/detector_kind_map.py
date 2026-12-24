@@ -41,6 +41,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "anon_fields": frozenset({"anon_field_changed"}),
+        "array_cookie": frozenset({"array_cookie_changed"}),
         "atomic_qualifier": frozenset({"atomic_qualifier_changed"}),
         "bit_int_width": frozenset({"bit_int_width_changed"}),
         "castxml_source_contracts": frozenset(
@@ -207,6 +208,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "enum_member_added",
                 "enum_member_removed",
                 "enum_member_value_changed",
+                "enum_underlying_signedness_changed",
                 "enum_underlying_size_changed",
                 "type_added",
                 "type_removed",
@@ -469,6 +471,30 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "reserved_fields": frozenset({"used_reserved_field"}),
         "runtime_needed_unresolved": frozenset({"runtime_needed_unresolved"}),
         "runtime_requirements": frozenset({"sanitizer_runtime_required"}),
+        "source_names": frozenset(
+            {
+                "base_member_hidden",
+                "deleted_overload_added",
+                "func_contract_attribute_added",
+                "func_contract_attribute_removed",
+                "func_return_changed",
+                "header_only_function_params_changed",
+                "inline_function_removed",
+                "module_export_removed",
+                "namespace_alias_changed",
+                "tls_constant_initialization_lost",
+                "type_base_changed",
+                "type_field_added",
+                "type_field_offset_changed",
+                "type_field_removed",
+                "type_field_type_changed",
+                "type_removed",
+                "typedef_base_changed",
+                "typedef_removed",
+                "using_declaration_removed",
+                "variable_template_pattern_changed",
+            }
+        ),
         "standalone_spirv": frozenset(
             {
                 "sycl_device_export_removed",

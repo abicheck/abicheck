@@ -315,6 +315,14 @@ static_assert_changed            H
 concept_removed                 H
 concept_tightened               H
 deduction_guide_set_changed      H
+using_declaration_removed        H
+module_export_removed            H
+namespace_alias_changed          H
+base_member_hidden               H
+deleted_overload_added           H
+tls_constant_initialization_lost BH:TLS
+array_cookie_changed BH:COOKIE
+enum_underlying_signedness_changed H
 constexpr_value_changed          H
 default_argument_changed         H    # plan A2.4
 exported_not_public              BH

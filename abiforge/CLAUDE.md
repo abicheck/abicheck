@@ -69,7 +69,12 @@ Purpose and claims: `README.md`.
   class-template instantiations behind an umbrella header, judged under
   `--contract public` (`EditOp.contract`): a claim's `relevance` and
   `resolved_exports`, no export left unresolved; the gated `cxx_tmpl`
-  seed of `model/template_seed.py`). The
+  seed of `model/template_seed.py`), `api_names` (names, templates and
+  attributes only a header states, and language rules such as array cookies;
+  the gated `cxx_names` seed, one fixture per rule in
+  `model/api_names_seed.py`), `binary_facts` (facts only the binary records:
+  aliases, search paths, BTF, SPIR-V; the gated seeds of
+  `model/binary_facts_seed.py`). The
   `EditOp` type is `model/opkit.py`. The ChangeKind scope table (which kinds
   are in scope, and why not the rest) is `coverage_scope.py`.
 - **Seeds** (`model/seeds.py`): a seed's `build.*` roles carry compile and link

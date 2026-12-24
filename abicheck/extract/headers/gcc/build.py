@@ -79,6 +79,8 @@ def build_plugin(
             str(Path(__file__).with_name("gcc_facts.cc")),
             "-o",
             str(artifact),
+            # A C driver (``--compiler gcc``) does not link the C++ runtime.
+            "-lstdc++",
         ]
         result = run_bounded(
             command, timeout=BUILD_TIMEOUT_S, capture_output=True, text=True
