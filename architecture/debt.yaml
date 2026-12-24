@@ -1697,7 +1697,7 @@
     },
     {
       "path": "tests/test_source_extractors.py",
-      "baseline_lines": 1958,
+      "baseline_lines": 1942,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",
