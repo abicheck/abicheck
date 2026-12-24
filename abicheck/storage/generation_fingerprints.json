@@ -24,7 +24,7 @@
       "abicheck/extract/build/compile_db_flags.py": "1483c2a77bc41a13a7e53fd70f348fcd662f9760df803859a51fb8bef6183fe2",
       "abicheck/extract/build/pkg_config.py": "2e223a73a00bc8915529c401c8111c79dc16f1cd09603591cdbf2f102f28050f",
       "abicheck/extract/build_mode_capture.py": "3240d14ece169053c94b532f1a15c23fb70f3b7d02f09af8080a57260d06e3be",
-      "abicheck/extract/builtin_abi.py": "8c97b1c1943157d60802b4cd47328f53cb9145e656dad3e244ecb2506e2159ee",
+      "abicheck/extract/builtin_abi.py": "3299a7405cb3290503ea70d4043d3a336a8660f785d1afc163dbd7d4a7c1e02a",
       "abicheck/extract/cache_dep_manifest.py": "951ad2e1327f55269cf7f48e3481d9f88ac17d6c9195e22dc2448a840577e2b6",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
       "abicheck/extract/cache_header_scan.py": "bba8bbb10ecaf39f7fdd7450d453d7b624188f99843efdf777eb8495e0347cfe",
@@ -99,7 +99,7 @@
       "abicheck/extract/fortran_module.py": "9062308434b06597046f7ea3e31badde5267ca76350d97d31412116dd6e3f346",
       "abicheck/extract/fortran_record_layout.py": "2fdae2d5caaf3171f5d35c1f9818b158a7e1ff943d78b9d03d94539d83138422",
       "abicheck/extract/header_ast_backend.py": "35c7cf2b9bd46fa0979828280db91a8912d753b0ede27f271213160bd5131934",
-      "abicheck/extract/header_ast_cache_producers.py": "1e4c650ba83ecbc08424f94b17d988c9ac5b498b4ddbb3a6fe8662d358b1c97c",
+      "abicheck/extract/header_ast_cache_producers.py": "075a5389307d8a27eefd4a8bf29ec605ab83f9e6bd9864512772ebf73006ef2b",
       "abicheck/extract/header_ast_fields.py": "7d61f8bd6f0fed09988feb54d4680ad0154493d2c63bddab3c203c4ba1e56d1f",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_binding.py": "f3f1c4c6a0a37c359c39342e97cc170485930c248afc5910e57e18024a7fa4bb",
@@ -212,7 +212,7 @@
       "abicheck/extract/headers/clang/lambda_aliases.py": "503a7560e0086191fff6952628c0656c915f7fde22f7572733833c99fcfd0e6b",
       "abicheck/extract/headers/clang/lambda_pack_folds.py": "0adf081158baa2d296fb7a8b29fc1ac55ff6e2e58be0456661cddcbd9373ddd8",
       "abicheck/extract/headers/clang/layout_probe.py": "ea1e71aa402592f4cf5b0f1db0755d4b6f7665cf40069c80576ff8d6e4572b17",
-      "abicheck/extract/headers/clang/layout_tool.py": "175c73c1c396bb1b86c9b2285144732086a22335995ebd8d3cd79a630c3cec58",
+      "abicheck/extract/headers/clang/layout_tool.py": "24857cd8d71f795fa31e5c2df931bb4cb4575b141d499707e86af403aaedda86",
       "abicheck/extract/headers/clang/lexical_declarations.py": "ade0d0a448963f1bb7e9333c848df5f48ae86830e6fc34ea47bd3bfc8ec2f6fc",
       "abicheck/extract/headers/clang/literal_constant_probe.py": "ce1cc47d93ee0b2806e08162882418d353e30b8f74840844ca678839eecb34ec",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
@@ -275,7 +275,7 @@
       "abicheck/extract/headers/gcc/named_specializations.py": "dfb2101b6ab1ce984255fd1bd75117b7c757e33511738fb378d0a8a2af9676b1",
       "abicheck/extract/headers/gcc/projection.py": "0a8463b47d2ba499f8d7f70dfb2afdaae04781ba7ff7305bdf30bca03b8008c9",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
-      "abicheck/extract/headers/macro_constants.py": "4a63c17a6670a60bd0932187486003652573a70b3ce3e89e20c12329b54293fe",
+      "abicheck/extract/headers/macro_constants.py": "f4b054a7a28ef0a897d7f62f9c2cd190f1e0470ab16acbf604bd386e58f0b28a",
       "abicheck/extract/headers/manifest.py": "c9c39dca21e05d551496e13cae4796ef0fdc0b6ebab7f730d517d5ffb0ea704b",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/pack_index_returns.py": "388e29a08124cd1dc77a8cebb032dd0ce0f9f473f9ba5b062fa5fbd3085935b0",
@@ -370,10 +370,10 @@
       "abicheck/workflows/dump/native.py": "26ac51754e67bfeeda1a4f67125695d9f4b991115274374f7bf2bb223e7c5ce7",
       "abicheck/workflows/dump/pe.py": "b5950147810e19eca68675ba6c11e85dd536888ec3db80b178f93cfe5d3d49aa"
     },
-    "fingerprint": "8ad8a8eeb411b8508937c4c07593fded41200c722f7e32a4d44774e655e76971",
+    "fingerprint": "70cb3c15811b9ef7084b6ab110dd703430102011230f62e77bcafa4d06aede9f",
     "generation": 150,
     "pending_release": true,
-    "reason": "Header backends record C++20 module exports, whole template return types and the layouts of named class-template specializations. GCC CTF is read from its compact section. A PE or Mach-O dump without headers records its source path, so the .pyi stub beside an extension module is read. An ELF section too large to read is a recorded read failure instead of a traceback. Header cache keys skip a selected temporary snapshot directory inside an include root."
+    "reason": "Header backends record C++20 module exports, whole template return types and the layouts of named class-template specializations. The clang frontend records the ABI fact of a const or volatile qualified builtin or pointer type, and header guards are marked as such. Header cache keys skip a selected temporary snapshot directory inside an include root. GCC CTF is read from its compact section. A PE or Mach-O dump without headers records its source path, so the .pyi stub beside an extension module is read. An ELF section too large to read is a recorded read failure instead of a traceback."
   },
   "resolver": {
     "files": {

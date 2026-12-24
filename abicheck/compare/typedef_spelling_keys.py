@@ -16,6 +16,7 @@ costs a dict lookup rather than a scan of the whole qualified map.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, NamedTuple
 
 if TYPE_CHECKING:
@@ -24,6 +25,8 @@ if TYPE_CHECKING:
 
 #: Elaborated-type keywords a C/C++ typedef target may spell its tag with.
 _TAG_KEYWORDS = ("struct ", "union ", "enum ", "class ")
+_WORDS = re.compile(r"\w+")
+_QUALIFIERS = re.compile(r"\b(?:const|volatile)\b(?![^<]*>)")
 
 
 class TypedefSpellingIndex(NamedTuple):
@@ -103,6 +106,54 @@ def resolves_to_unqualified_type(
             return False
         seen.add(keys[0])
         spelling = typedef_target(snap, keys[0])
+
+
+def const_levels(
+    spelling: str, snap: AbiSnapshot, index: TypedefSpellingIndex
+) -> frozenset[int | str] | None:
+    """Where *spelling* says ``const``, also through the typedefs it names.
+
+    Level 0 is the object itself and level 1 what it points to. ``None`` when
+    the name of the object's own type is not resolved, or when its candidates
+    disagree. A function type is not split into levels."""
+    answers: set[frozenset[int | str] | None] = set()
+    seen: dict[str, tuple[int, frozenset[int | str]]] = {}
+    todo: list[tuple[str, int, frozenset[int | str]]] = [(spelling, 0, frozenset())]
+    while todo:
+        text, depth, levels = todo.pop()
+        text = " ".join(text.split())
+        # Template arguments describe another type.
+        written = re.sub("<.*>", "<>", text)
+        if "(" in written:
+            answers.add(levels | {text} if "const" in _WORDS.findall(text) else levels)
+            continue
+        parts = written.replace("&", "").split("*")
+        depth += len(parts) - 1
+        levels |= {
+            depth - at
+            for at, part in enumerate(parts)
+            if "const" in _WORDS.findall(part)
+        }
+        base = _QUALIFIERS.sub("", text if len(parts) == 1 else parts[0])
+        base = " ".join(base.split()).removeprefix("::")
+        keys = index.keys_for(base)
+        if not keys and "::" in base and "<" not in base:
+            # A namespace alias (``x::name``) is not in the maps: every typedef
+            # with that last name is a candidate.
+            keys = index.tails.get(base.rsplit("::", 1)[-1], ())
+        for key in keys:
+            if key not in seen:
+                seen[key] = depth, levels
+                todo.append((typedef_target(snap, key), depth, levels))
+            elif seen[key] != (depth, levels):
+                answers.add(None)
+        if keys:
+            continue
+        unresolved = "<" in base or ("::" in base and not base.startswith("std::"))
+        # A const object stays const whatever its type name stands for.
+        answers.add(None if unresolved and not depth and 0 not in levels else levels)
+    # Only a cycle leaves no answer: ``typedef struct s s;`` names a tag.
+    return answers.pop() if len(answers) == 1 else (None if answers else frozenset())
 
 
 def is_tag_self_alias(

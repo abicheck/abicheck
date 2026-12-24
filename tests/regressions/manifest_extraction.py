@@ -874,6 +874,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_castxml_friend_templates.py",
             "tests/test_conditional_explicit_evidence.py",
             "tests/test_public_macro_constants.py",
+            "tests/test_c_macro_over_enumerator.py",
             "tests/test_clang_deleted_transport.py",
             "tests/test_clang_stdlib_selection.py",
             "tests/test_clang_i386_transport.py",

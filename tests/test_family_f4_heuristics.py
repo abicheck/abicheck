@@ -122,7 +122,10 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # punctuation and array bounds. They read type syntax independently of
     # the spelling of any declared symbol.
     # 111: plus reference declarators, template arguments and `~T` names of special members, `N::` qualification.
-    "spelling": 111,
+    # 112: the C type name tokenizer of compare/typedef_type_identity.
+    # 117: plus const_levels, which reads the words, pointer levels, template
+    # arguments and `::` of a type spelling.
+    "spelling": 117,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -150,7 +153,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # sycl::_V1::detail mangling -- mangling grammar, not a naming guess.
     # LLVM reserved intrinsic names, C++ global qualification, and SPIR-V ABI attribute grammar.
     # 74: plus `operator delete[]`, TLS-wrapper and template-owner mangling (array_cookie, source_names, implicit_member_surface).
-    "grammar": 74,
+    # 77: a retyped C++ slot reads the Itanium `_Z<length><name>` form to tell
+    # a global function or variable from a scoped or template one.
+    "grammar": 77,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved

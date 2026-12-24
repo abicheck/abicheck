@@ -137,6 +137,12 @@ jobs:
           diff -u ../fixtures/hidden_contracts.csv "$RUNNER_TEMP/hidden_contracts.csv"
           lake env lean --run HiddenContractsExport.lean -- --schedules > "$RUNNER_TEMP/hidden_schedules.csv"
           diff -u ../fixtures/hidden_schedules.csv "$RUNNER_TEMP/hidden_schedules.csv"
+          (cd ../.. && python3 -m abiforge.model.c_protocol_classes --lean) > "$RUNNER_TEMP/ProtocolTables.lean"
+          diff -u AbiLean/ProtocolTables.lean "$RUNNER_TEMP/ProtocolTables.lean"
+          lake env lean --run ProtocolClassesExport.lean > "$RUNNER_TEMP/protocol_classes.csv"
+          diff -u ../fixtures/protocol_classes.csv "$RUNNER_TEMP/protocol_classes.csv"
+          lake env lean --run ProtocolClassesExport.lean -- --minima > "$RUNNER_TEMP/protocol_minima.csv"
+          diff -u ../fixtures/protocol_minima.csv "$RUNNER_TEMP/protocol_minima.csv"
           for domain in calls records; do
             lake env lean --run BoundedDomainsExport.lean -- "--$domain" > "$RUNNER_TEMP/bounded_$domain.csv"
             diff -u "../fixtures/bounded_$domain.csv" "$RUNNER_TEMP/bounded_$domain.csv"
@@ -1065,6 +1071,14 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e . build 'setuptools>=70' wheel 'numpy>=2,<3'
+      - name: Compare reduced and full schedules of real C protocols
+        # CastXML here. The map job runs Clang, so a pull request covers both.
+        if: matrix.backend == 'castxml'
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: |
+          python -m abiforge.run.c_protocol_contracts "$RUNNER_TEMP/protocols" --backend "$BACKEND"
+          python -I -S research/standard-space/protocol-classes/verify.py "$RUNNER_TEMP/protocols/summary.json" --backend "$BACKEND"
       - name: Release diagnostics, hidden contracts, layout switches and upgrades
         env:
           BACKEND: ${{ matrix.backend }}
@@ -1091,6 +1105,7 @@ jobs:
             ${{ runner.temp }}/checklist.json
             ${{ runner.temp }}/mechanisms.json
             ${{ runner.temp }}/hidden-contracts/summary.json
+            ${{ runner.temp }}/protocols/summary.json
             ${{ runner.temp }}/inventory.json
             ${{ runner.temp }}/flags.json
             ${{ runner.temp }}/product/receipt.json
@@ -1119,6 +1134,20 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e .
+      - name: Compare reduced and full schedules of real C protocols
+        # Clang here. The checklist job runs CastXML.
+        if: matrix.backend == 'clang'
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: |
+          python -m abiforge.run.c_protocol_contracts "$RUNNER_TEMP/protocols" --backend "$BACKEND"
+          python -I -S research/standard-space/protocol-classes/verify.py "$RUNNER_TEMP/protocols/summary.json" --backend "$BACKEND"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: c-protocols-${{ matrix.backend }}
+          path: ${{ runner.temp }}/protocols/summary.json
+          if-no-files-found: error
       - name: Bounded map, registry gaps, audits and certified transitions
         env:
           BACKEND: ${{ matrix.backend }}
