@@ -123,7 +123,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # the spelling of any declared symbol.
     # 111: plus reference declarators, template arguments and `~T` names of special members, `N::` qualification.
     # 112: the C type name tokenizer of compare/typedef_type_identity.
-    "spelling": 112,
+    # 117: plus const_levels, which reads the words, pointer levels, template
+    # arguments and `::` of a type spelling.
+    "spelling": 117,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
