@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Optional import visibility keyed by a resolved C-linkage symbol."""
+"""Optional import visibility keyed by a resolved linker symbol."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ ModuleExports = dict[str, tuple[str, bool]]
 
 def _validate(value: Any) -> ModuleExports:
     if not isinstance(value, dict):
-        raise TypeError("expected a map of C-linkage symbols to module exports")
+        raise TypeError("expected a map of linker symbols to module exports")
     result = {}
     for symbol, row in value.items():
         if (
@@ -53,7 +53,7 @@ def capture_module_exports(functions: Iterable[Function]) -> ModuleExports:
     rows: ModuleExports = {}
     conflicts: set[str] = set()
     for fn in functions:
-        if fn.is_extern_c and fn.mangled and fn.module_export is not None:
+        if fn.mangled and fn.module_export is not None:
             if rows.setdefault(fn.mangled, fn.module_export) != fn.module_export:
                 conflicts.add(fn.mangled)
     return {symbol: row for symbol, row in rows.items() if symbol not in conflicts}
@@ -63,5 +63,4 @@ def restore_module_exports(
     functions: Iterable[Function], rows: Mapping[str, tuple[str, bool]]
 ) -> None:
     for fn in functions:
-        if fn.is_extern_c:
-            fn.module_export = rows.get(fn.mangled)
+        fn.module_export = rows.get(fn.mangled)

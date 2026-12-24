@@ -61,6 +61,7 @@ _BELOW_HEADERS = _BELOW_BUILD | {
     "class_template_defined",
     "std_reexports",
     "cxx_deduction_guides",
+    "cxx_source_names",
     "module_reexports",
     "public_record_reexports",
     "castxml_source_contracts",

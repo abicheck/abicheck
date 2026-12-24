@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Which special member operations a class offers, from a Clang AST record.
+
+Clang writes an implicit member as a declaration only once something uses it,
+so the clang backend's function records do not say that ``S b = a;`` compiles.
+``definitionData`` does: ``simple`` marks an operation that is implicit and
+not deleted. A default constructor has no such mark, so it is judged from the
+fields ([class.default.ctor]/2) and stays unknown where they do not decide.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from .ast_inner import ast_inner
+
+DECLARED, IMPLICIT, UNKNOWN = "declared", "implicit", "unknown"
+
+#: ``definitionData`` key -> the operation's name in a row.
+_IMPLICIT = {
+    "copyCtor": "copy",
+    "moveCtor": "move",
+    "copyAssign": "copy-assign",
+    "moveAssign": "move-assign",
+    "dtor": "destroy",
+}
+
+
+def _operation(member: Mapping[str, Any], record: str) -> str | None:
+    """The special operation a declared *member* provides."""
+    kind = member.get("kind")
+    if kind == "CXXDestructorDecl":
+        return "destroy"
+    parameters = [
+        p
+        for p in ast_inner(member)
+        if isinstance(p, dict) and p.get("kind") == "ParmVarDecl"
+    ]
+    required = [p for p in parameters if not p.get("init")]
+    if kind == "CXXConstructorDecl" and not required:
+        return "default"
+    if len(required) > 1 or not parameters:
+        return None
+    constructs = kind == "CXXConstructorDecl"
+    if not constructs and member.get("name") != "operator=":
+        return None
+    form = _transfer_form(parameters[0], record)
+    return form if constructs or form is None else f"{form}-assign"
+
+
+def _transfer_form(parameter: Mapping[str, Any], record: str) -> str | None:
+    """``copy`` or ``move`` when *parameter* takes the class itself."""
+    spelled = str((parameter.get("type") or {}).get("qualType") or "")
+    named = spelled.replace("&", " ").replace("const ", " ").split()
+    if not named or named[-1].rsplit("::", 1)[-1] != record:
+        return None
+    return "move" if spelled.endswith("&&") else "copy"
+
+
+def _implicit_default(
+    record: Mapping[str, Any], known: Mapping[str, Mapping[str, str]]
+) -> str | None:
+    """How the implicit default constructor fares: ``None`` when deleted."""
+    status = IMPLICIT
+    if record.get("tagUsed") == "union" and (
+        (record.get("definitionData") or {}).get("defaultCtor") or {}
+    ).get("nonTrivial"):
+        return None  # a variant member with a non-trivial one ([class.default.ctor]/2)
+    parts = [
+        (str((b.get("type") or {}).get("qualType")), False)
+        for b in record.get("bases") or ()
+    ]
+    for field in ast_inner(record):
+        if not isinstance(field, dict) or field.get("kind") != "FieldDecl":
+            continue
+        if field.get("hasInClassInitializer"):
+            continue
+        written = field.get("type") or {}
+        spelled = str(written.get("desugaredQualType") or written.get("qualType") or "")
+        if spelled.endswith("&"):
+            return None
+        parts.append((spelled, True))
+    for spelled, is_field in parts:
+        if spelled.endswith("*") or "(*" in spelled:
+            continue
+        element = spelled.partition("[")[0].strip()
+        const = is_field and element.startswith("const ")
+        element = element.removeprefix("const ").removeprefix("volatile ").strip()
+        if element in _SCALARS:
+            if const:
+                return None
+            continue
+        member = known.get(element)
+        if member is None or const or member.get("default", UNKNOWN) == UNKNOWN:
+            status = UNKNOWN
+    return status
+
+
+_SCALARS = frozenset(
+    {
+        "bool", "char", "signed char", "unsigned char", "wchar_t", "char8_t",
+        "char16_t", "char32_t", "short", "unsigned short", "int", "unsigned int",
+        "long", "unsigned long", "long long", "unsigned long long", "__int128",
+        "unsigned __int128", "float", "double", "long double",
+    }
+)  # fmt: skip
+
+
+def special_members(
+    record: Mapping[str, Any], known: Mapping[str, Mapping[str, str]]
+) -> dict[str, str]:
+    """``{operation: how}`` of the operations a client may use on *record*.
+
+    ``how`` is ``declared``, ``implicit`` or ``unknown``; an operation that is
+    deleted, not public or not there is left out. *known* holds the answers of
+    the classes before it, by qualified name.
+    """
+    data = record.get("definitionData") or {}
+    offered = {
+        name: IMPLICIT
+        for key, name in _IMPLICIT.items()
+        if (data.get(key) or {}).get("simple")
+    }
+    default = data.get("defaultCtor") or {}
+    if default.get("exists") and default.get("needsImplicit"):
+        if (how := _implicit_default(record, known)) is not None:
+            offered["default"] = how
+    access = "private" if record.get("tagUsed") == "class" else "public"
+    for member in ast_inner(record):
+        if not isinstance(member, dict):
+            continue
+        if member.get("kind") == "AccessSpecDecl":
+            access = str(member.get("access") or access)
+        if (
+            access != "public"
+            or member.get("isImplicit")
+            or member.get("explicitlyDeleted")
+        ):
+            continue
+        if (operation := _operation(member, str(record.get("name")))) is not None:
+            offered[operation] = DECLARED
+    # Overload resolution falls back to the copy where no move is declared.
+    for move, copy, key in (
+        ("move", "copy", "moveCtor"),
+        ("move-assign", "copy-assign", "moveAssign"),
+    ):
+        if not (data.get(key) or {}).get("userDeclared") and copy in offered:
+            offered.setdefault(move, offered[copy])
+    return offered

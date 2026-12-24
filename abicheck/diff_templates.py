@@ -36,9 +36,8 @@ Generic detectors for failure modes common to template-heavy libraries
   went from an unspecified placeholder (``auto``, a lambda closure, an
   ``(unnamed class)``) to a named type: source compatible.
 
-These detectors are deliberately *signature-based* and do not require
-running a compiler — they consume the standard ``AbiSnapshot`` produced
-by either the header dumper or the binary dumper.
+These detectors are *signature-based*: they consume the ``AbiSnapshot`` of
+either dumper and run no compiler.
 """
 
 from __future__ import annotations
@@ -56,11 +55,12 @@ from .compare.naming_conventions import (
     _INTERNAL_TEMPLATE_NAMESPACES as _INTERNAL_TEMPLATE_NAMESPACES,
     INTERNAL_TEMPLATE_LEAK,
 )
-from .compare.overload_set_key import overload_set_key
+from .compare.overload_set_key import function_overload_set_key
 from .compare.template_pattern_arity import (
     collect_arity_observations,
     comparable_min_arities,
 )
+from .compare.template_pattern_rows import defer_to_pattern_rows
 from .compare.template_surface import (
     InstantiationSig,
     aggregate_removed_binding,
@@ -846,7 +846,7 @@ def detect_overload_set_rerouted(
         name_of = qualified_name_lookup(snap)
         out: dict[str, list[Function]] = defaultdict(list)
         for f in funcs:
-            out[overload_set_key(name_of(f))].append(f)
+            out[function_overload_set_key(f, name_of(f))].append(f)
         return out
 
     old_by_stem, new_by_stem = (
@@ -1329,4 +1329,4 @@ def detect_template_patterns(
     out.extend(detect_overload_set_rerouted(old, new))
     out.extend(detect_mandatory_template_param_added(old, new))
     out.extend(detect_unspecified_return_now_named(old, new))
-    return out
+    return defer_to_pattern_rows(out, old, new)

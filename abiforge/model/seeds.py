@@ -18,6 +18,20 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from abiforge.model.api_names_seed import (
+    HEADER as NM_HEADER,
+    ROLES as NM_ROLES,
+    SOURCE as NM_SOURCE,
+)
+from abiforge.model.binary_facts_seed import (
+    BTF_GATE,
+    BTF_ROLES,
+    FACTS_GATE,
+    FACTS_ROLES,
+    SPIRV_GATE,
+    SPIRV_ROLES,
+    templates as _fact_templates,
+)
 from abiforge.model.linux_map_seed import ROLES as MAP_ROLES
 from abiforge.model.probes import PROBE_ROLES
 from abiforge.model.template_seed import (
@@ -1934,6 +1948,30 @@ TMPL_SEED = Seed(
 )
 
 
+# Names, overloads, templates and constant expressions a public header offers
+# (``abiforge.model.api_names_seed``; ``abiforge.operators.api_names``).
+NAMES_SEED = Seed(
+    name="cxx_names",
+    lang="c++",
+    header_template=NM_HEADER,
+    source_template=NM_SOURCE,
+    roles=NM_ROLES,
+    gate_role="nm.gate",
+)
+
+
+def _fact_seed(name: str, gate: str, roles: dict[str, RoleText]) -> Seed:
+    header, source = _fact_templates(name.upper(), roles)
+    return Seed(name, "c", header, source, roles, gate_role=gate)
+
+
+# Binary facts no other baseline carries (``abiforge.model.binary_facts_seed``;
+# ``abiforge.operators.binary_facts``).
+FACTS_SEED = _fact_seed("c_facts", FACTS_GATE, FACTS_ROLES)
+BTF_SEED = _fact_seed("c_btf", BTF_GATE, BTF_ROLES)
+SPIRV_SEED = _fact_seed("c_sycl_mod", SPIRV_GATE, SPIRV_ROLES)
+
+
 SEEDS: tuple[Seed, ...] = (
     C_SEED,
     CXX_SEED,
@@ -1952,5 +1990,9 @@ SEEDS: tuple[Seed, ...] = (
     SYCL_RT_SEED,
     SYCL_QUEUE_SEED,
     TMPL_SEED,
+    NAMES_SEED,
+    FACTS_SEED,
+    BTF_SEED,
+    SPIRV_SEED,
 )
 SEED_BY_NAME: dict[str, Seed] = {s.name: s for s in SEEDS}

@@ -660,4 +660,9 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "sycl_spirv_builtin_storage_class_unverified",
         None,
     ),
+    (
+        "ARRAY_COOKIE_CHANGED",
+        "array_cookie_changed",
+        "new T[n] starts or stops storing the element count → arrays freed at the wrong address → BREAKING",
+    ),
 )

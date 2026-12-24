@@ -957,7 +957,10 @@ def test_directory_l2_compare_acquires_one_ast_per_key(
     # derived artifact (the header-graph projection sidecar) decodes nothing.
     assert len(acquisition_counters.raw_decodes) <= len(warm_raw_keys)
     assert acquisition_counters.normalizations == len(warm_normalized_keys)
-    assert warm_raw_keys == raw_keys
+    # CastXML's Clang join is such a consumer: a stored sidecar never asks for
+    # the Clang AST, so only the backend's own key must return.
+    assert warm_raw_keys <= raw_keys
+    assert {k for k in raw_keys if k[0] == backend} <= warm_raw_keys
 
     # Correctness is the real gate: the full canonical finding set, not just
     # the verdict or a count, is identical cold and warm -- and still holds

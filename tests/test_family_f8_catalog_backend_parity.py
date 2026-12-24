@@ -75,13 +75,6 @@ from tests.test_example_autodiscovery import (
     _find_sources,
 )
 
-_KNOWN_GAPS = "docs/contribute/known-gaps.md"
-_GAP_IMPLICIT = (
-    f"{_KNOWN_GAPS}#the-clang-header-backend-records-only-explicitly-"
-    "instantiated-class-template-specializations-2026-11-05"
-)
-
-
 # -- Normalized type identity -------------------------------------------------
 #
 # Written against the spellings, not against abicheck's own canonicalizer, so
@@ -262,62 +255,8 @@ class BackendException:
         return (case, d.record, d.fact) == (self.case, self.record, self.fact)
 
 
-_IMPLICIT_SPECIALIZATION = (
-    "castxml records an implicitly instantiated specialization the header only "
-    "uses (a member's or base's type); the clang backend records a specialization "
-    "only when the header instantiates or specializes it explicitly"
-)
-
-
-_GAP_FOR_REASON = {
-    _IMPLICIT_SPECIALIZATION: _GAP_IMPLICIT,
-}
-
-
-def _rows(
-    frontend: str, case: str, facts: dict[str, str], reason: str
-) -> tuple[BackendException, ...]:
-    return tuple(
-        BackendException(frontend, case, rec, fact, reason, _GAP_FOR_REASON[reason])
-        for rec, fact in facts.items()
-    )
-
-
-BACKEND_EXCEPTIONS: tuple[BackendException, ...] = (
-    *_rows(
-        "clang",
-        "case87_default_template_arg_changed",
-        {
-            "mylib::minkowski_distance<double>": "presence",
-            "mylib::minkowski_distance<float>": "presence",
-            "mylib::euclidean_distance<double>": "presence",
-            "mylib::euclidean_distance<float>": "presence",
-        },
-        _IMPLICIT_SPECIALIZATION,
-    ),
-    *_rows(
-        "clang",
-        "case109_flow_graph_policy_renames",
-        {
-            "mylib::flow::function_node<mylib::flow::queueing>": "presence",
-            "mylib::flow::function_node<mylib::flow::buffering_policy>": "presence",
-        },
-        _IMPLICIT_SPECIALIZATION,
-    ),
-    *(
-        row
-        for case in (
-            "case217_export_loss_weak_binding_demoted",
-            "case218_export_loss_strong_binding_stays_breaking",
-        )
-        for row in _rows(
-            "clang",
-            case,
-            {"ns::detail::P<int>": "presence", "ns::detail::P<float>": "presence"},
-            _IMPLICIT_SPECIALIZATION,
-        )
-    ),
-)
+#: Empty since the clang backend records the specializations the headers use.
+BACKEND_EXCEPTIONS: tuple[BackendException, ...] = ()
 
 
 def unexplained(
@@ -464,7 +403,6 @@ def _skip_unbuildable(case: str) -> None:
 
 @pytest.mark.integration
 @_needs_tools
-@pytest.mark.known_gap_canary
 @pytest.mark.parametrize("case", [c for c, _ in _ALL_CASES])
 @pytest.mark.sparse_matrix(sample=5, offset=3)
 def test_clang_record_layout_matches_castxml_across_the_catalog(
@@ -635,10 +573,13 @@ def test_backend_exceptions_are_well_formed() -> None:
         assert anchor in slugs, e
 
 
-def test_unexplained_separates_new_divergences_from_stale_rows() -> None:
+def test_unexplained_separates_new_divergences_from_stale_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A divergence a row covers is explained; one no row covers is reported;
     a row that matched no divergence is stale."""
-    row = BACKEND_EXCEPTIONS[0]
+    row = BackendException("clang", "case", "Box", "presence", "reason", "gap")
+    monkeypatch.setitem(globals(), "BACKEND_EXCEPTIONS", (row,))
     covered = Divergence("v1", row.record, row.fact, True, False)
     new = Divergence("v2", "Other", "size_bits", 64, None)
     left, stale = unexplained(row.case, [covered, new])

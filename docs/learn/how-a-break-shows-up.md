@@ -98,13 +98,14 @@ declared header, not in any symbol, so this is Level 2 as well:
 ### 6. The source you compile against changed, but no binary did
 
 A public `#define` disappeared, an inline function was removed, an
-uninstantiated template's signature moved. No shipped artifact carries any
-of these — not the export table, not the debug info, not even the header
-AST for the template case — so only replaying the sources themselves
-([Level 4](what-each-level-sees.md#level-4-sources-the-facts-that-never-reach-the-binary))
-finds them: [case156](../reference/examples/case156_public_macro_removed.md),
-[case157](../reference/examples/case157_inline_function_removed.md),
+uninstantiated template's signature moved. No shipped binary carries any
+of these — not the export table, not the debug info. The template's
+declaration is in the public headers, so Level 2 finds
 [case122](../reference/examples/case122_template_signature_uninstantiated.md).
+For [case156](../reference/examples/case156_public_macro_removed.md) and
+[case157](../reference/examples/case157_inline_function_removed.md) the
+sources themselves are replayed
+([Level 4](what-each-level-sees.md#level-4-sources-the-facts-that-never-reach-the-binary)).
 A *silent* behavioural change inside an inline body has no catalog
 fixture today; that gap is real, and the series says so rather than
 pointing at a case that shows something else.

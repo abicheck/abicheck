@@ -278,6 +278,11 @@ static void decl(void *data,void *) {
   }
 #ifdef GCC_CPP
   if(code==FUNCTION_DECL && DECL_LANG_SPECIFIC(d)) {
+    // A destructor without a written specification has one deduced from its
+    // subobjects ([except.spec]/8), which GCC computes only on demand.
+    if(DECL_DESTRUCTOR_P(d) && DEFERRED_NOEXCEPT_SPEC_P(TYPE_RAISES_EXCEPTIONS(TREE_TYPE(d))) && !dependent_type_p(DECL_CONTEXT(d)))
+      maybe_instantiate_noexcept(d, tf_none);
+    fprintf(out,",\"immediate\":%s",DECL_IMMEDIATE_FUNCTION_P(d)?"true":"false");
     int quals=TREE_CODE(TREE_TYPE(d))==METHOD_TYPE?type_memfn_quals(TREE_TYPE(d)):0;
     fprintf(out,",\"override\":%s,\"final\":%s",DECL_OVERRIDE_P(d)?"true":"false",!DECL_VIRTUAL_P(d)?"null":DECL_FINAL_P(d)?"true":"false");
     fprintf(out,",\"const\":%s,\"volatile\":%s,\"static_member\":%s",(quals&TYPE_QUAL_CONST)?"true":"false",(quals&TYPE_QUAL_VOLATILE)?"true":"false",DECL_STATIC_FUNCTION_P(d)?"true":"false");

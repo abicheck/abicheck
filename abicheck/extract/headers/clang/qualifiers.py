@@ -703,7 +703,14 @@ def is_noexcept_qualifier(quals: str) -> bool | None:
 
 def clang_noexcept_value(node: dict[str, Any], quals: str) -> bool | None:
     observed = node.get(EVALUATED_NOEXCEPT)
-    return observed if isinstance(observed, bool) else is_noexcept_qualifier(quals)
+    if isinstance(observed, bool):
+        return observed
+    if (
+        node.get("kind") == "CXXDestructorDecl"
+        and _EXCEPTION_SPECIFIER.search(quals) is None
+    ):
+        return None  # Deduced from the subobjects ([except.spec]/8), not "none".
+    return is_noexcept_qualifier(quals)
 
 
 def clang_exception_spec(quals: str) -> str:

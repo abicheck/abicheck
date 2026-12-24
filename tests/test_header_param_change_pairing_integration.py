@@ -69,9 +69,9 @@ _SHAPES: dict[str, tuple[str, str, str, str, ChangeKind]] = {
         "scale",
         ChangeKind.FUNC_PARAMS_CHANGED,
     ),
-    # The same edit with nothing completing the instantiation: castxml marks
-    # ``basic_vec<float>`` incomplete, so no header fact shows that the type
-    # behind the spelling changed, and the pass makes no claim.
+    # The same edit with nothing in the headers instantiating the type: the
+    # extractor completes a specialization a declaration only names, so the
+    # layout behind the spelling is known here as well.
     "default_template_argument_never_completed": (
         "#define LIB_WIDTH 8\n" + _VEC + "namespace lib { using V = basic_vec<float>;"
         " V scale(V v, float f); }\n",
@@ -79,7 +79,7 @@ _SHAPES: dict[str, tuple[str, str, str, str, ChangeKind]] = {
         " V scale(V v, float f); }\n",
         "namespace lib { V scale(V v, float) { return v; } }",
         "scale",
-        ChangeKind.FUNC_REMOVED,
+        ChangeKind.FUNC_PARAMS_CHANGED,
     ),
     "retargeted_overload_beside_unchanged_one": (
         "template <int N> struct vec { float d[N]; };\n"
@@ -238,14 +238,13 @@ def _function_findings(result, symbols: set[str]) -> list[tuple[ChangeKind, str]
     ]
 
 
-#: Shapes whose pairing evidence one header backend does not record.
-_BACKEND_GAPS = {
-    ("clang", "default_template_argument"): (
-        "the clang backend records no resolved parameter identities, so a "
-        "kept spelling whose default template argument changed has no "
-        "evidence (docs/contribute/known-gaps.md); pinned by "
-        "test_clang_kept_spelling_default_argument_change_stays_unpaired"
-    ),
+#: Shapes one header backend answers with less precise kinds. The clang backend
+#: records no resolved parameter identities, so a kept spelling whose default
+#: template argument changed reads as a removal plus an addition; pinned by
+#: ``test_clang_kept_spelling_default_argument_change_stays_unpaired``.
+_BACKEND_KINDS = {
+    ("clang", "default_template_argument"): ChangeKind.FUNC_REMOVED,
+    ("clang", "default_template_argument_never_completed"): ChangeKind.FUNC_REMOVED,
 }
 
 
@@ -253,11 +252,10 @@ _BACKEND_GAPS = {
 def test_shape_reports_its_expected_function_finding(
     request: pytest.FixtureRequest, results: dict[str, list], shape: str
 ) -> None:
-    gap = _BACKEND_GAPS.get((request.node.callspec.params["results"], shape))
-    if gap is not None:
-        pytest.skip(gap)
     old, new, result = results[shape]
     fn_name, expected = _SHAPES[shape][3], _SHAPES[shape][4]
+    backend = request.node.callspec.params["results"]
+    expected = _BACKEND_KINDS.get((backend, shape), expected)
     old_symbols = {f.mangled for f in old.declarations.functions if f.name == fn_name}
     new_symbols = {f.mangled for f in new.declarations.functions if f.name == fn_name}
     (old_key,) = old_symbols - new_symbols

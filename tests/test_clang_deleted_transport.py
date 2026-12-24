@@ -158,8 +158,13 @@ int mix(int a,Packet p,int b){return a+int(p.x)+b;}
             (ChangeKind.CALLING_CONVENTION_CHANGED, "_Z4push6Packet"),
             (ChangeKind.CALLING_CONVENTION_CHANGED, "_ZN3api4sendENS_5TokenE"),
         ]
+    # Without the recorded lowering, the records' own call trait still differs.
     samples["latest"].ast_toolchain = {}
-    assert not compare(samples["3.8"], samples["latest"]).changes
+    result = compare(samples["3.8"], samples["latest"])
+    assert {(c.kind, c.symbol) for c in result.changes} == {
+        (ChangeKind.VALUE_ABI_TRAIT_CHANGED, symbol)
+        for symbol in ("_Z3mixi6Packeti", "_Z4push6Packet", "_ZN3api4sendENS_5TokenE")
+    }
 
 
 def test_extended_record_calls_keep_pointer_positions_and_result() -> None:
