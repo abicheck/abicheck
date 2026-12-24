@@ -249,8 +249,9 @@ day. Two causes explain most of it:
 | Push to `main` | 800 | ~70 (estimate) | Only the canonical CI jobs |
 
 The first sparse run touched every path filter at once and still measured
-about 370 minutes in total, 22 of them for the DPC++ lane that ordinary pull
-requests no longer start. Weighted by how often each path filter fires, a
+about 380 minutes, 22 of them for the DPC++ lane that ordinary pull requests
+no longer start. (That leaves out 64 minutes of mutation testing, which only
+ran because the first version edited pytest's settings in `pyproject.toml`.) Weighted by how often each path filter fires, a
 pull request is expected to average about 265 and a day about 4,700, against
 ~15,000 before. Most of that comes from pull requests and from no longer
 repeating them on `main`.

@@ -273,7 +273,6 @@ markers = [
     "msvc: requires MSVC cl.exe (Windows) — MSVC+PDB end-to-end lane",
     "slow: marks tests as slow (hypothesis / performance benchmarks)",
     "golden: golden-output snapshot tests",
-    "sparse_matrix(axes=, sample=, offset=): how ABICHECK_TEST_MATRIX=sparse thins this integration/slow matrix (tests/pytest_sparse_matrix.py)",
     "platform_independent_matrix: exhaustive host-independent matrix omitted only from the secondary OS unit lanes",
     "repo_scan: statically scans the whole repository tree; OS- and coverage-independent, run once by the repo-scan-tests CI job",
     "model_warning_hygiene: fails the test on an unexpected WARNING log record from abicheck.model.* (tests/_model_warning_hygiene.py allowlist)",

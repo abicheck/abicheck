@@ -775,6 +775,11 @@ def pytest_configure(config: pytest.Config) -> None:
     apply_pytest_options(config)
     config.addinivalue_line(
         "markers",
+        "sparse_matrix(axes=, sample=, offset=, full_only=): how "
+        "ABICHECK_TEST_MATRIX=sparse thins this test (tests/pytest_sparse_matrix.py)",
+    )
+    config.addinivalue_line(
+        "markers",
         "integration: requires platform-specific compiler (gcc/g++ on Linux, clang on macOS, MinGW gcc on Windows)",
     )
     config.addinivalue_line(
