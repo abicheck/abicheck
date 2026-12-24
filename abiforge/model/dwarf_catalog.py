@@ -400,7 +400,10 @@ _BASE_TYPES: tuple[Construct, ...] = (
             (f"dsym-arm64{version}", "Apple's arm64 long double is a double")
             for version in (4, 5)
         )
-        + (("clang14/pe", "a complex passed by reference gets no parameter entry"),),
+        + tuple(
+            (f"clang{n}/pe", "a complex passed by reference gets no parameter entry")
+            for n in (14, 15, 16)
+        ),
     ),
     _swap("dec32", "c", "_Decimal32", "float"),
     _swap("dec64", "c", "_Decimal64", "double"),

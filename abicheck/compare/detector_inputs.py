@@ -142,6 +142,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
+            "from_headers": _FROM_HEADERS,
             "surface_graph": _GRAPH,
         },
     ),
@@ -530,6 +531,7 @@ RULE_INPUTS: dict[str, DetectorInputs] = {
     "abicheck.compare.template_instance_absence:TemplateInstanceAbsence": (
         DetectorInputs(
             tolerates={
+                "from_headers": _FROM_HEADERS,
                 "surface_graph": _GRAPH,
                 "declarations.types": (
                     "specialization enumeration only; at binary the type "

@@ -99,7 +99,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_export_added` | COMPATIBLE | 2 | 0 | 0 |
 | `func_language_linkage_changed` | BREAKING | 1 | 0 | 0 |
 | `func_removed` | BREAKING | 15 | 1 | 31 |
-| `func_removed_elf_only` | BREAKING | 5 | 0 | 12 |
+| `func_removed_elf_only` | BREAKING | 5 | 0 | 11 |
 | `func_visibility_changed` | BREAKING | 2 | 0 | 5 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
 | `glibcxx_dual_abi_changed` | BREAKING | 0 | 0 | 3 |
@@ -243,9 +243,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_renamed` | API_BREAK | 1 | 0 | 2 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |
-| `func_params_changed` | BREAKING | 5 | 1 | 24 |
+| `func_params_changed` | BREAKING | 5 | 1 | 26 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 0 |
-| `func_return_changed` | BREAKING | 5 | 0 | 10 |
+| `func_return_changed` | BREAKING | 5 | 0 | 11 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
 | `func_return_pointee_qualifier_added` | API_BREAK | 1 | 0 | 1 |
 | `func_return_pointee_qualifier_changed` | API_BREAK | 1 | 0 | 1 |
@@ -281,7 +281,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_field_type_changed` | BREAKING | 3 | 0 | 10 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 0 |
 | `type_removed` | API_BREAK | 5 | 1 | 3 |
-| `type_size_changed` | BREAKING | 19 | 1 | 11 |
+| `type_size_changed` | BREAKING | 19 | 1 | 13 |
 | `type_vtable_changed` | BREAKING | 3 | 0 | 2 |
 | `typedef_added` | COMPATIBLE | 3 | 0 | 0 |
 | `typedef_base_changed` | BREAKING | 1 | 0 | 10 |
@@ -291,7 +291,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `used_reserved_field` | COMPATIBLE | 1 | 0 | 0 |
 | `value_abi_trait_changed` | BREAKING | 1 | 0 | 1 |
 | `var_became_const` | BREAKING | 1 | 0 | 0 |
-| `var_type_changed` | BREAKING | 1 | 0 | 6 |
+| `var_type_changed` | BREAKING | 1 | 0 | 7 |
 | `virtual_base_offset_changed` | BREAKING | 0 | 0 | 0 |
 | `vptr_introduced` | BREAKING | 1 | 0 | 0 |
 | `wchar_model_changed` | RISK | 0 | 0 | 2 |
