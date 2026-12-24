@@ -1,18 +1,27 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Scope of a comparison of public C ellipses.
+"""Scope of a comparison of public C ellipses and ``va_list`` parameters.
 
 A prototype exposes the fixed arguments and the ellipsis. The sequence
 selected by a tag or format string is a client protocol. Neither the presence
-of DWARF nor a difference in instruction bytes proves a change to it.
+of DWARF nor a difference in instruction bytes proves a change to it. A
+``va_list`` parameter (``vprintf``) carries the same undeclared sequence.
 """
 
 from __future__ import annotations
 
+from ...model.declarations import Function
 from ...model.snapshot import AbiSnapshot
 from ...model.surface_facts import is_header_declared, is_public_export
 from ._unobserved_finding import UnobservedFinding
 
 VARIADIC_DIMENSION = "C variadic argument protocols"
+
+
+def _takes_unnamed_arguments(f: Function) -> bool:
+    facts = (f.is_variadic_fact, *(p.is_va_list_fact for p in f.params))
+    return any(
+        fact is not None and fact.is_present and fact.value is True for fact in facts
+    )
 
 
 def _exports(snapshot: AbiSnapshot) -> set[str]:
@@ -21,9 +30,7 @@ def _exports(snapshot: AbiSnapshot) -> set[str]:
     return {
         f.mangled
         for f in snapshot.declarations.functions
-        if f.is_variadic_fact is not None
-        and f.is_variadic_fact.is_present
-        and f.is_variadic_fact.value is True
+        if _takes_unnamed_arguments(f)
         and f.is_extern_c
         and f.mangled
         and is_header_declared(f)
@@ -46,8 +53,8 @@ def variadic_findings(
             VARIADIC_DIMENSION,
             "new",
             f"C variadic argument protocols unverified for {len(common)} shared "
-            f"export(s) ({sample}). The ellipsis does not specify the types or "
-            "order of unnamed arguments. Test old callers for each supported "
+            f"export(s) ({sample}). Neither an ellipsis nor a va_list specifies "
+            "the types or order of unnamed arguments. Test old callers for each supported "
             "format or selector.",
             lowers_status=False,
         )

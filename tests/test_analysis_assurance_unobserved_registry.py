@@ -138,7 +138,7 @@ def test_every_registered_provider_has_a_trigger() -> None:
     registered = {p.module.rsplit(".", 1)[1] for p in UNOBSERVED_DIMENSIONS}
     # The C protocol notes compare both sides and only describe scope.
     # Their pair triggers and gate invariants are exercised separately below.
-    assert registered == set(TRIGGERS) | {"_variadic", "_payload"}
+    assert registered == set(TRIGGERS) | {"_variadic", "_payload", "_macro_values"}
 
 
 def _apply(names: tuple[str, ...], snap: AbiSnapshot) -> AbiSnapshot:

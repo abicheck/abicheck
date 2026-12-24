@@ -86,6 +86,14 @@ selector set and the verdict possible with partial observations.
 See [the native replay](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#hidden-c-contracts-with-a-frozen-caller).
 Keep these client-specific results separate from the eight ABI obligations.
 
+The same job derives selector classes for `fcntl`, `setsockopt` and `prctl`
+from their documented contracts before any build, replays the full and the
+minimum schedules, and checks both against Lean. See
+[selector classes](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#selector-classes-of-real-c-protocols).
+Next candidates are protocols whose argument types depend on several values
+(`PR_SET_MM`, `ioctl` families) and payloads with nested pointers. They stay
+`unknown` until their contracts can be stated.
+
 For **C API**, rebuild unchanged old consumers against each header set and
 record compiler diagnostics separately from frozen binary execution.
 For example, changing `GET(p)` to `GET(p, offset)` left the binary client

@@ -89,6 +89,7 @@
     "abicheck/compare/parameter_facts.py(_count)": 1618,
     "abicheck/compare/parameter_facts.py(_depth_comparable)": 800,
     "abicheck/compare/parameter_spellings.py(enum_parameter_spellings)": 204,
+    "abicheck/compare/public_macro_constants.py(_comparable)": 14,
     "abicheck/compare/public_surface.py(public_functions)": 6,
     "abicheck/compare/public_surface.py(reconciled_function_surfaces)": 218,
     "abicheck/compare/public_surface.py(reconciled_variable_surfaces)": 42,
@@ -125,7 +126,10 @@
     "abicheck/compare/typedef_respelling.py(_core_leaf)": 186,
     "abicheck/compare/typedef_respelling.py(typedef_like)": 186,
     "abicheck/compare/typedef_spelling_keys.py(TypedefSpellingIndex.keys_for)": 116,
-    "abicheck/compare/typedef_spelling_keys.py(typedef_spelling_index)": 2,
+    "abicheck/compare/typedef_spelling_keys.py(typedef_spelling_index)": 14,
+    "abicheck/compare/typedef_type_identity.py(CTypeNames._parse)": 6,
+    "abicheck/compare/typedef_type_identity.py(_expansion)": 8,
+    "abicheck/compare/typedef_type_identity.py(_tokens)": 6,
     "abicheck/compare/undefined_records.py(_defined)": 28,
     "abicheck/compare/undefined_records.py(with_undecided_alignments)": 28,
     "abicheck/compare/undefined_records.py(without_one_sided_definitions)": 14,
@@ -270,8 +274,8 @@
     "abicheck/model/signature_normalization.py(_strip_cv_tokens_outside_nesting)": 35,
     "abicheck/model/signature_normalization.py(canonicalize_function_signature_param_type)": 563,
     "abicheck/model/snapshot.py(AbiSnapshot.canonical_ir)": 488,
-    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 5195,
-    "abicheck/model/snapshot.py(AbiSnapshot.function_map)": 566,
+    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 5231,
+    "abicheck/model/snapshot.py(AbiSnapshot.function_map)": 378,
     "abicheck/model/snapshot.py(AbiSnapshot.index)": 192,
     "abicheck/model/snapshot.py(AbiSnapshot.type_by_name)": 312,
     "abicheck/model/snapshot.py(AbiSnapshot.variable_map)": 108,
@@ -348,5 +352,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 236521
+  "total": 236415
 }

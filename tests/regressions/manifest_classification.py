@@ -978,6 +978,8 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             # run the real castxml and clang backends through the CLI.
             "tests/test_abi_equivalent_retype.py",
             "tests/test_abi_retype_lanes.py",
+            "tests/test_c_typedef_type_identity.py",
+            "tests/test_c_typedef_attribute_clients.py",
             "tests/test_restrict_lanes.py",
             "tests/test_callable_aliases.py",
         ),
