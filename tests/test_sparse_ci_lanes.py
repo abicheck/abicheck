@@ -16,6 +16,8 @@
 from __future__ import annotations
 
 import argparse
+import fnmatch
+import re
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -111,3 +113,29 @@ def test_every_step_that_starts_parallel_witnesses_waits_for_them() -> None:
     for run in steps:
         assert run.rstrip().splitlines()[-1].strip() == "finish_witnesses"
         assert "| tee" not in run
+
+
+def test_tla_jobs_run_when_what_they_check_changes() -> None:
+    import _yaml_fast
+
+    doc = _yaml_fast.safe_load(
+        read_repo_text(REPO_ROOT / ".github/workflows/formal-tla.yml")
+    )
+    # YAML 1.1 reads the key ``on`` as a boolean.
+    triggers = doc.get("on", doc.get(True))
+    assert set(doc["jobs"]) == {"tlc", "trace-validation"}
+    assert triggers["schedule"] and "workflow_dispatch" in triggers
+    paths = triggers["pull_request"]["paths"]
+    for path in paths:
+        assert list(REPO_ROOT.glob(path)), f"{path} matches nothing"
+
+    def covered(module: str) -> bool:
+        file = module.replace(".", "/") + ".py"
+        return any(fnmatch.fnmatch(file, path.replace("**", "*")) for path in paths)
+
+    # The modules the job's own scripts import from the formal tree.
+    text = read_repo_text(REPO_ROOT / "formal/tla/check_language_scenarios.py")
+    modules = re.findall(r"^from (formal\.\S+) import", text, re.M)
+    assert modules and all(map(covered, modules))
+    assert covered("abicheck.policy.finding_disposition.pipeline")
+    assert not covered("abiforge.operators.elf")

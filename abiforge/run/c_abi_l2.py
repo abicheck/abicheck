@@ -14,6 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
 from abiforge.checkers.abicheck_readers import (
     c_abi_profile,
     dependency_witness,
@@ -349,7 +350,7 @@ def case_expectation(family: str, variant: str) -> tuple[str, set[tuple[str, str
 
 def _cli(*args: str | Path, expected: int = 0) -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "abicheck", *args],
+        warm_cli.command(*args),
         text=True,
         capture_output=True,
         check=False,

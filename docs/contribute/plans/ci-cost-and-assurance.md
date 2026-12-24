@@ -256,6 +256,16 @@ pull request is expected to average about 265 and a day about 4,700, against
 ~15,000 before. Most of that comes from pull requests and from no longer
 repeating them on `main`.
 
+The TLA+ jobs moved from `formal-lean.yml` to `formal-tla.yml`, which has paths
+of its own: 20 of 21 recent pull requests started them and none changed a model
+or the policy code it describes.
+
+Each `abicheck` command a test runs used to import the CLI again, most of a
+small command's time. The sparse Linux run now forks each command from one
+process that has imported it (`abiforge/checkers/warm_cli.py`): 217 C ABI witnesses
+took 7m47s instead of 15m17s on the same 4-worker machine, with the same
+results. The weekly full run still starts plain interpreters.
+
 Lanes that repeated another lane went as well: the nightly Linux integration
 run (each pull request already runs it on top of `main`), the per-PR GCC 13
 and Clang 18 legs (`integration.yml` uses both), and the nightly rerun of the
@@ -276,6 +286,10 @@ a change kind cannot drop out unnoticed.
   surfaces nightly. It used to surface on the next `main` push.
 - Two PRs that pass alone and break integration together surface on the next
   PR, which runs on top of both.
+- An Action wrapper test that breaks through a change outside the paths in
+  `tests/pr_unit_selection.py` surfaces on the push to `main`. Those tests are
+  over a third of the unit suite and about a quarter of pull requests touch
+  what they check.
 - A 3.15 regression that touches only the files this PR's half leaves out, or
   that 3.15t does not share, surfaces on a later PR or weekly. This narrows
   the 2026-10-11 decision to run both builds in full on every PR.
