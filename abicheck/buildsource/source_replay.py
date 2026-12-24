@@ -58,7 +58,6 @@ from ..storage.tu_parse_store import (
     digest_file,
 )
 from .build_evidence import BuildEvidence, CompileUnit, Target
-from .cmake_build_dir import library_target
 from .l5_ast_run import L5AstRun
 from .source_abi import SOURCE_ABI_VERSION, SourceAbiSurface, SourceAbiTu
 from .source_extractors.base import SourceAbiExtractor, SourceExtractionError
@@ -73,6 +72,7 @@ from .source_replay_pool import (
     _l4_use_process_pool,
 )
 from .source_replay_shared import run_shared_dumps, shares_ast_dump
+from .target_scope import library_target
 
 _log = logging.getLogger(__name__)
 

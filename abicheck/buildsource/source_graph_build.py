@@ -281,9 +281,12 @@ def build_source_graph(
             )
 
     _fold_link_provenance(graph, build)
-    # Gap A5: an absent target edge is an observation only when the build data
-    # names targets at all. A compile database does not.
-    graph.extractor_passes[BUILD_TARGETS_PASS] = bool(build.targets)
+    # Gap A5: an absent target edge is an observation only when the build system
+    # states its targets. A compile database names none, and targets recovered
+    # from object directories (reduced confidence) lack headers and dependencies.
+    graph.extractor_passes[BUILD_TARGETS_PASS] = bool(build.targets) and not any(
+        t.confidence is Confidence.REDUCED for t in build.targets
+    )
 
     if source_abi is not None:
         _augment_with_source_abi(graph, source_abi, project_source_files(build))

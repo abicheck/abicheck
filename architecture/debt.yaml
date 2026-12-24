@@ -14,7 +14,7 @@
     },
     {
       "path": "abicheck/buildsource/adapters/adapter_shared.py",
-      "baseline_lines": 1077,
+      "baseline_lines": 1063,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -36,7 +36,7 @@
     },
     {
       "path": "abicheck/buildsource/build_query.py",
-      "baseline_lines": 1047,
+      "baseline_lines": 963,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -124,7 +124,7 @@
     },
     {
       "path": "abicheck/buildsource/inline.py",
-      "baseline_lines": 1479,
+      "baseline_lines": 1457,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

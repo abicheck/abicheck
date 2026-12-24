@@ -289,15 +289,15 @@ def test_a_baseline_without_target_data_does_not_make_every_header_new(
     assert _reported(compare_pair(pair.values[1], tmp_path)) == set()
 
 
-def _built_in_out(tree: Tree) -> Tree:
-    """*tree* built in ``out``, with no compile database left to discover."""
+def _built_elsewhere(tree: Tree) -> Tree:
+    """*tree* built where abicheck does not look for a build directory."""
     configure, build = tree.commands
     return Tree(
         tree.files,
         (
-            configure.replace("-B build", "-B out"),
-            build.replace("--build build", "--build out"),
-            "rm out/compile_commands.json",
+            configure.replace("-B build", "-B work/area"),
+            build.replace("--build build", "--build work/area"),
+            "rm work/area/compile_commands.json",
         ),
     )
 
@@ -312,10 +312,10 @@ def test_the_inferred_cmake_query_reads_the_target_graph(tmp_path: Path) -> None
             headers=TWO_HEADERS,
             query=False,
         ),
-        artifact="out/libarea.so",
+        artifact="work/area/libarea.so",
         args=tuple(a for a in ARGS if "/build" not in a and a != "--build-info"),
         id="inferred",
     ).values[1]
-    pair = replace(pair, old=_built_in_out(pair.old), new=_built_in_out(pair.new))
+    pair = replace(pair, old=_built_elsewhere(pair.old), new=_built_elsewhere(pair.new))
     report = compare_pair(pair, tmp_path)
     assert "include_graph_public_header_drift" in _reported(report)

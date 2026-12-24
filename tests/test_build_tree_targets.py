@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import json
 import posixpath
+import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from abicheck.buildsource.adapters import ninja as ninja_module
 from abicheck.buildsource.build_diff import diff_build_evidence
 from abicheck.buildsource.build_evidence import (
     BuildEvidence,
@@ -18,17 +20,17 @@ from abicheck.buildsource.build_evidence import (
     Generator,
     Target,
 )
-from abicheck.buildsource.cmake_build_dir import (
-    _attach_targets,
+from abicheck.buildsource.build_tree_facts import (
+    _join,
     _rooted,
-    enrich_from_build_dirs,
-    library_target,
+    enrich_from_build_tree,
 )
 from abicheck.buildsource.model import ExtractorRecord
 from abicheck.buildsource.redaction import DEFAULT_REDACTION
 from abicheck.buildsource.source_abi import SourceAbiTu
 from abicheck.buildsource.source_graph_build import build_source_graph
 from abicheck.buildsource.source_graph_findings import diff_source_graph_findings
+from abicheck.buildsource.target_scope import library_target
 
 
 def _target(name: str, type_: str, sources: list[Any], **more: Any) -> dict[str, Any]:
@@ -80,8 +82,8 @@ def _collect(
         compile_units=[_unit(root, build, src, out) for out, src in units.items()]
     )
     records: list[ExtractorRecord] = []
-    enrich_from_build_dirs(ev, build / "compile_commands.json", None, records)
-    assert [r.name for r in records] == ["cmake_file_api"]
+    enrich_from_build_tree(build, ev, records, allow_tools=False)
+    assert [r.name for r in records] == ["build_tree"]
     return ev
 
 
@@ -137,7 +139,11 @@ def test_a_unit_finds_its_target_wherever_the_project_lies(
     target = Target(
         id="target://t", name="t", source_files=_rooted(["src/a.cpp"], root)
     )
-    assert _attach_targets([unit], [target]) == 1
+    _join(
+        Path(build),
+        BuildEvidence(compile_units=[unit]),
+        BuildEvidence(targets=[target]),
+    )
     assert unit.target_id == "target://t"
 
 
@@ -157,17 +163,6 @@ def test_a_utility_target_is_neither_a_target_nor_a_dependency(tmp_path: Path) -
     assert ev.targets[0].dependencies == ["target://base"]
 
 
-def test_existing_targets_are_kept(tmp_path: Path) -> None:
-    build = tmp_path / "b"
-    _reply(tmp_path, build, [_target("area", "SHARED_LIBRARY", [])])
-    ev = BuildEvidence(
-        compile_units=[_unit(tmp_path, build, "a.cpp", "a.o")],
-        targets=[Target(id="target:////:area")],
-    )
-    enrich_from_build_dirs(ev, build / "compile_commands.json", None, [])
-    assert [t.id for t in ev.targets] == ["target:////:area"]
-
-
 @pytest.mark.parametrize("text", ["", "[]", "{", '{"objects": 3}', '{"cmake": []}'])
 def test_a_damaged_reply_leaves_the_compile_database_usable(
     tmp_path: Path, text: str
@@ -176,7 +171,7 @@ def test_a_damaged_reply_leaves_the_compile_database_usable(
     _reply(tmp_path, build, [])
     (build / ".cmake/api/v1/reply/index-1.json").write_text(text)
     ev = BuildEvidence(compile_units=[_unit(tmp_path, build, "a.cpp", "a.o")])
-    enrich_from_build_dirs(ev, build / "compile_commands.json", None, [])
+    enrich_from_build_tree(build, ev, [], allow_tools=False)
     assert (len(ev.compile_units), ev.targets) == (1, [])
 
 
@@ -327,3 +322,89 @@ def test_only_a_new_missing_dependency_is_reported() -> None:
     assert "b.o uses gen.h" in change.new_value
     assert "a.o" not in change.new_value
     assert change.new_value.endswith("and 1 more")
+
+
+@pytest.mark.parametrize("recovered", [True, False])
+def test_targets_recovered_from_object_paths_prove_nothing_absent(
+    tmp_path: Path, recovered: bool
+) -> None:
+    """Object directories name a target, not its headers or dependencies."""
+    unit = _unit(tmp_path, tmp_path, "a.cpp", "CMakeFiles/area.dir/a.cpp.o")
+    before = BuildEvidence(compile_units=[unit])
+    if recovered:
+        enrich_from_build_tree(tmp_path, before, [], allow_tools=False)
+    else:
+        before.targets = [Target(id="target://area", name="area")]
+    after = _with_headers(tmp_path / "new", "b", generated=True)
+    after.targets[0].dependencies.append("target://base")
+    assert [t.id for t in before.targets] == ["target://area"]
+    found = diff_source_graph_findings(*map(build_source_graph, (before, after)))
+    assert bool(found) is not recovered
+
+
+@pytest.mark.parametrize("known", [True, False])
+@pytest.mark.parametrize(
+    ("library", "tests", "expected"),
+    [
+        (("-O2", "-O3"), ("-O2", "-O2"), ["build-option:optimization"]),
+        (("-O2", "-O2"), ("-O0", "-O1"), ["build-option:optimization@other-targets"]),
+        (("-O2", "-O2"), ("-O2", "-O2"), []),
+    ],
+)
+def test_a_code_generation_option_is_charged_to_the_target_that_uses_it(
+    library: tuple[str, str], tests: tuple[str, str], expected: list[str], known: bool
+) -> None:
+    """Told apart only once the analyzed library's target is known."""
+    sides = [
+        BuildEvidence(
+            compile_units=[
+                CompileUnit(id="l", target_id="target://l", argv=["c++", lib]),
+                CompileUnit(id="t", target_id="target://t", argv=["c++", test]),
+            ],
+            library_targets=["target://l"] if known else [],
+        )
+        for lib, test in zip(library, tests, strict=True)
+    ]
+    if not known:
+        expected = [symbol.partition("@")[0] for symbol in expected]
+    assert [c.symbol for c in diff_build_evidence(*sides)] == expected
+
+
+@pytest.mark.parametrize("allow_tools", [True, False])
+def test_ninja_is_asked_for_missing_dependencies_only_when_allowed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, allow_tools: bool
+) -> None:
+    (tmp_path / "build.ninja").touch()
+    (tmp_path / ".ninja_deps").touch()
+    asked: list[list[str]] = []
+
+    def run(cmd: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        asked.append(cmd[3:])
+        if cmd[-1] != "missingdeps":
+            return subprocess.CompletedProcess(cmd, 1, "", "no such tool")
+        out = "Missing dep: b.o uses g.h (generated by gen)\nProcessed 2 nodes.\n"
+        return subprocess.CompletedProcess(cmd, 3, out, "")
+
+    monkeypatch.setattr(ninja_module.shutil, "which", lambda _: "ninja")
+    monkeypatch.setattr(ninja_module, "run_bounded", run)
+    ev = BuildEvidence()
+    enrich_from_build_tree(tmp_path, ev, [], allow_tools=allow_tools)
+    assert (["-t", "missingdeps"] in asked) is allow_tools
+    found = ["ninja missingdeps: b.o uses g.h (generated by gen)"]
+    assert ev.diagnostics == (found if allow_tools else [])
+
+
+def test_an_old_ninja_without_the_tool_is_not_an_instability(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "build.ninja").touch()
+    (tmp_path / ".ninja_deps").touch()
+    monkeypatch.setattr(ninja_module.shutil, "which", lambda _: "ninja")
+    monkeypatch.setattr(
+        ninja_module,
+        "run_bounded",
+        lambda cmd, **_: subprocess.CompletedProcess(cmd, 1, "", "unknown tool"),
+    )
+    ev = BuildEvidence()
+    enrich_from_build_tree(tmp_path, ev, [], allow_tools=True)
+    assert diff_build_evidence(BuildEvidence(), ev) == []

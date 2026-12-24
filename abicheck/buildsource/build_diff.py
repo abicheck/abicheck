@@ -23,15 +23,22 @@ these kinds explain and localize it.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from .abi_flags import (
+    STANDARD_DEFAULT,
+    STANDARD_DEFAULT_MODES,
     SYCL_ALLOW_UNNAMED_LAMBDA,
     SYCL_REQUIRE_NAMED_LAMBDA,
     explicit_sycl_kernel_naming,
 )
-from .build_evidence import BuildEvidence
+from .adapters.adapter_shared import derive_build_options, extract_abi_relevant_flags
+from .build_diff_export_policy import diff_export_policy
+from .build_evidence import OTHER_TARGETS_SCOPE, BuildEvidence, Toolchain
 from .codegen_options import codegen_build_options
+from .target_members import split_library_units
 
 #: Canonical option keys whose drift specifically indicates a toolchain change
 #: (compiler/stdlib/sysroot), routed to TOOLCHAIN_VERSION_CHANGED rather than
@@ -96,6 +103,15 @@ _MODE_OPTION_FINDINGS: dict[str, tuple[ChangeKind, dict[str, str]]] = {
         ChangeKind.WHOLE_PROGRAM_VTABLES_MODE_CHANGED,
         {"": "off"},
     ),
+    # cl links the static CRT unless told otherwise.
+    "msvc_runtime": (ChangeKind.ABI_RELEVANT_BUILD_FLAG_CHANGED, {"": "static"}),
+    "wchar_t_type": (ChangeKind.ABI_RELEVANT_BUILD_FLAG_CHANGED, {"": "native"}),
+    "calling_convention": (ChangeKind.ABI_RELEVANT_BUILD_FLAG_CHANGED, {"": "cdecl"}),
+    "member_pointers": (ChangeKind.ABI_RELEVANT_BUILD_FLAG_CHANGED, {"": "best-case"}),
+    **{
+        key: (ChangeKind.ABI_RELEVANT_BUILD_FLAG_CHANGED, {"": STANDARD_DEFAULT})
+        for key in STANDARD_DEFAULT_MODES
+    },
     "sanitizer": (ChangeKind.SANITIZER_MODE_CHANGED, {"": "none"}),
     "float_abi": (ChangeKind.FLOAT_ABI_CHANGED, {}),
 }
@@ -143,7 +159,7 @@ def check_header_parse_drift(
     if headers_parsed_with_context:
         return []
     abi_flags = sorted(
-        {opt.key for opt in build_evidence.build_options if opt.abi_relevant}
+        {opt.key for opt in build_evidence.build_options if opt.affects_library}
     )
     if not abi_flags:
         return []
@@ -173,7 +189,7 @@ def diff_build_evidence(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
     changes.extend(_diff_codegen_options(old, new))
     changes.extend(_diff_toolchains(old, new))
     changes.extend(_diff_generators(old, new))
-    changes.extend(_diff_export_policy(old, new))
+    changes.extend(diff_export_policy(old, new))
     changes.extend(_diff_generated_files(old, new))
     return changes
 
@@ -181,8 +197,12 @@ def diff_build_evidence(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
 # -- build options -----------------------------------------------------------
 
 
-def _option_index(ev: BuildEvidence) -> tuple[dict[str, set[str]], set[str]]:
+def _option_index(
+    ev: BuildEvidence, *, library_only: bool = False
+) -> tuple[dict[str, set[str]], set[str]]:
     """Index build options as key -> {values} plus the set of ABI-relevant keys.
+
+    *library_only* leaves out options only other targets use.
 
     A multi-config compile DB legitimately carries several values for one key
     (e.g. ``std:CXX`` = c++17 and c++20). Indexing by a *set of values* keeps
@@ -192,6 +212,8 @@ def _option_index(ev: BuildEvidence) -> tuple[dict[str, set[str]], set[str]]:
     values: dict[str, set[str]] = {}
     abi_keys: set[str] = set()
     for opt in ev.build_options:
+        if library_only and opt.scope == OTHER_TARGETS_SCOPE:
+            continue
         values.setdefault(opt.key, set()).add(opt.value)
         if opt.abi_relevant:
             abi_keys.add(opt.key)
@@ -221,14 +243,79 @@ def _fmt_values(values: set[str]) -> str | None:
     return ", ".join(sorted(values))
 
 
-def _diff_options(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
-    old_vals, old_abi = _option_index(old)
-    new_vals, new_abi = _option_index(new)
+def _uncaptured_options(ev: BuildEvidence, keys: set[str]) -> dict[str, set[str]]:
+    """Values of *keys* that *ev*'s commands carry but its options do not.
+
+    An abicheck release that learns a new flag compares against baselines an
+    older one captured without it. Their recorded commands still hold the flag,
+    and reading it there keeps the upgrade from looking like a changed build.
+    Only keys the other side recorded are looked up, so a flag the older
+    release missed and the new build dropped stays unseen.
+    """
+    keys = keys - {o.key for o in ev.build_options}
+    if not keys:
+        return {}
+    units = [
+        replace(u, abi_relevant_flags=extract_abi_relevant_flags(u.argv))
+        for u in ev.compile_units
+        if u.argv
+    ]
+    found: dict[str, set[str]] = {}
+    for option in derive_build_options(units):
+        if option.key in keys:
+            found.setdefault(option.key, set()).add(option.value)
+    return found
+
+
+def _diff_other_target_options(
+    old: BuildEvidence, new: BuildEvidence, reported: set[str]
+) -> list[Change]:
+    """Option changes confined to targets other than the analyzed library.
+
+    They are recorded, because the build did change, but as informational: a
+    test program's flags are not part of the library's ABI.
+    """
     changes: list[Change] = []
+    sides = [
+        {(o.key, o.value) for o in ev.build_options if o.scope == OTHER_TARGETS_SCOPE}
+        for ev in (old, new)
+    ]
+    for key in sorted({k for side in sides for k, _ in side}):
+        ov, nv = ({v for k, v in side if k == key} for side in sides)
+        symbol = f"build-option:{key}"
+        if ov == nv or symbol in reported:
+            continue
+        changes.append(
+            Change(
+                kind=ChangeKind.BUILD_CONTEXT_CHANGED,
+                symbol=f"{symbol}@{OTHER_TARGETS_SCOPE}",
+                description=(
+                    f"Build option {key!r} changed only in targets other than "
+                    f"the analyzed library: {_fmt_values(ov)!r} -> "
+                    f"{_fmt_values(nv)!r}"
+                ),
+                old_value=_fmt_values(ov),
+                new_value=_fmt_values(nv),
+            )
+        )
+    return changes
+
+
+def _diff_options(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
+    # Attribution on one side only (an older baseline, a build without a target
+    # graph) would read every foreign option as added or removed, so both sides
+    # are then compared whole.
+    scoped = bool(old.library_targets and new.library_targets)
+    old_vals, old_abi = _option_index(old, library_only=scoped)
+    new_vals, new_abi = _option_index(new, library_only=scoped)
+    changes: list[Change] = []
+    one_sided = set(old_vals) ^ set(new_vals)
+    old_missed = _uncaptured_options(old, one_sided - set(old_vals))
+    new_missed = _uncaptured_options(new, one_sided - set(new_vals))
 
     for key in sorted(set(old_vals) | set(new_vals)):
-        ov = old_vals.get(key, set())
-        nv = new_vals.get(key, set())
+        ov = old_vals.get(key, set()) or old_missed.get(key, set())
+        nv = new_vals.get(key, set()) or new_missed.get(key, set())
         if ov == nv:
             continue
 
@@ -335,6 +422,9 @@ def _diff_options(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
                 new_value=new_disp,
             )
         )
+    if scoped:
+        reported = {c.symbol for c in changes}
+        changes.extend(_diff_other_target_options(old, new, reported))
     return changes
 
 
@@ -342,22 +432,49 @@ def _diff_codegen_options(old: BuildEvidence, new: BuildEvidence) -> list[Change
     """Options outside the ABI-relevant set, when both sides record commands."""
     if not old.compile_units or not new.compile_units:
         return []
-    return _diff_options(
-        BuildEvidence(build_options=codegen_build_options(old.compile_units)),
-        BuildEvidence(build_options=codegen_build_options(new.compile_units)),
-    )
+    return _diff_options(_codegen_evidence(old), _codegen_evidence(new))
+
+
+def _codegen_evidence(ev: BuildEvidence) -> BuildEvidence:
+    """*ev*'s code-generation options, attributed the way its own options are."""
+    own, foreign = split_library_units(ev)
+    options = codegen_build_options(own)
+    known = {(o.key, o.value) for o in options}
+    options += [
+        replace(o, scope=OTHER_TARGETS_SCOPE)
+        for o in codegen_build_options(foreign)
+        if (o.key, o.value) not in known
+    ]
+    return BuildEvidence(build_options=options, library_targets=ev.library_targets)
 
 
 # -- toolchains --------------------------------------------------------------
 
 
-def _toolchain_fingerprints(ev: BuildEvidence) -> dict[str, str]:
-    """Map language → "compiler_id version target" fingerprint."""
-    out: dict[str, str] = {}
-    for tc in ev.toolchains:
-        key = tc.language or tc.id
-        out[key] = f"{tc.compiler_id} {tc.version} {tc.target_triple}".strip()
-    return out
+def _toolchains_by_language(ev: BuildEvidence) -> dict[str, Toolchain]:
+    return {tc.language or tc.id: tc for tc in ev.toolchains}
+
+
+def _toolchain_fingerprint(tc: Toolchain) -> str:
+    """ "compiler_id version target", for display."""
+    return f"{tc.compiler_id} {tc.version} {tc.target_triple}".strip()
+
+
+def _toolchain_differs(old: Toolchain, new: Toolchain) -> bool:
+    """Whether a fact both sides recorded differs.
+
+    Sources record different subsets (CMake states a target only for clang,
+    ``DW_AT_producer`` often states no version), so a field one side lacks is
+    unknown rather than changed.
+    """
+    return any(
+        a and b and a != b
+        for a, b in (
+            (old.compiler_id, new.compiler_id),
+            (old.version, new.version),
+            (old.target_triple, new.target_triple),
+        )
+    )
 
 
 def _toolchain_compiler_versions(ev: BuildEvidence) -> dict[str, set[str]]:
@@ -394,22 +511,23 @@ def _toolchain_identity_display(ev: BuildEvidence) -> str:
 
 
 def _diff_toolchains(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
-    old_fp = _toolchain_fingerprints(old)
-    new_fp = _toolchain_fingerprints(new)
+    old_tc = _toolchains_by_language(old)
+    new_tc = _toolchains_by_language(new)
     changes: list[Change] = []
-    shared_keys = set(old_fp) & set(new_fp)
+    shared_keys = set(old_tc) & set(new_tc)
     for lang in sorted(shared_keys):
-        if old_fp[lang] != new_fp[lang]:
+        if _toolchain_differs(old_tc[lang], new_tc[lang]):
+            old_fp = _toolchain_fingerprint(old_tc[lang])
+            new_fp = _toolchain_fingerprint(new_tc[lang])
             changes.append(
                 Change(
                     kind=ChangeKind.TOOLCHAIN_VERSION_CHANGED,
                     symbol=f"toolchain:{lang}",
                     description=(
-                        f"Toolchain for {lang} changed: "
-                        f"{old_fp[lang]!r} -> {new_fp[lang]!r}"
+                        f"Toolchain for {lang} changed: {old_fp!r} -> {new_fp!r}"
                     ),
-                    old_value=old_fp[lang],
-                    new_value=new_fp[lang],
+                    old_value=old_fp,
+                    new_value=new_fp,
                 )
             )
     # Fallback for asymmetric language keys (field-eval E3 / P07): clang's
@@ -480,42 +598,6 @@ def _diff_generators(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
         for kind in sorted(set(old_gen) & set(new_gen))
         if old_gen[kind] != new_gen[kind]
     ]
-
-
-# -- export policy -----------------------------------------------------------
-
-
-def _export_policy(ev: BuildEvidence) -> dict[str, str]:
-    """Map target id → version-script/export-map fingerprint from link units."""
-    out: dict[str, str] = {}
-    for lu in ev.link_units:
-        if lu.version_script or lu.soname:
-            out[lu.target_id or lu.id] = f"{lu.version_script}|{lu.soname}"
-    return out
-
-
-def _diff_export_policy(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
-    old_ep = _export_policy(old)
-    new_ep = _export_policy(new)
-    changes: list[Change] = []
-    for target in sorted(set(old_ep) | set(new_ep)):
-        ov = old_ep.get(target)
-        nv = new_ep.get(target)
-        if ov != nv:
-            changes.append(
-                Change(
-                    kind=ChangeKind.LINK_EXPORT_POLICY_CHANGED,
-                    symbol=f"link:{target}",
-                    description=(
-                        f"Export policy for {target} changed: {ov!r} -> {nv!r}. "
-                        "If exported symbols were removed, see the artifact diff "
-                        "for the authoritative breaking findings."
-                    ),
-                    old_value=ov,
-                    new_value=nv,
-                )
-            )
-    return changes
 
 
 # -- generated files ---------------------------------------------------------

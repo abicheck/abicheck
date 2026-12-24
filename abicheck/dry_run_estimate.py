@@ -391,6 +391,7 @@ def _estimate_total_tus(side: InputSpec) -> tuple[int, str]:
     # DB, as in the run; otherwise the DB the run's own plan names is counted.
     from .buildsource.inline import (
         VIA_BUILD_QUERY,
+        VIA_BUILD_TREE,
         VIA_EXPLICIT_MISSED,
         VIA_INFERRED_QUERY,
     )
@@ -430,6 +431,14 @@ def _estimate_total_tus(side: InputSpec) -> tuple[int, str]:
                 )
                 if side.sources is not None
                 else (0, "no source tree / compile DB")
+            )
+        elif plan.via == VIA_BUILD_TREE:
+            assert plan.path is not None
+            searched = side.sources or plan.path
+            total, note = (
+                _count_source_tus(searched),
+                f"counted source files (the run reads {plan.path.name}/, which "
+                "has no compile DB)",
             )
         else:
             assert plan.path is not None

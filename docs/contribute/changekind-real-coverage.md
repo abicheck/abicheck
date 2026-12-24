@@ -477,7 +477,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | Kind | Verdict | Catalog | Field shapes | Integration |
 |---|---|---:|---:|---:|
 | `abi_relevant_build_flag_changed` | RISK | 1 | 0 | 0 |
-| `build_context_changed` | COMPATIBLE | 0 | 0 | 1 |
+| `build_context_changed` | COMPATIBLE | 0 | 0 | 2 |
 | `char_signedness_changed` | RISK | 1 | 0 | 2 |
 | `compile_context_conflict` | RISK | 0 | 0 | 1 |
 | `consumer_probe_rejected` | API_BREAK | 0 | 0 | 5 |
@@ -488,7 +488,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `generated_file_dependency_unstable` | RISK | 0 | 0 | 1 |
 | `header_build_context_mismatch` | API_BREAK | 1 | 0 | 0 |
 | `header_parse_context_drift` | RISK | 0 | 0 | 1 |
-| `link_export_policy_changed` | RISK | 0 | 0 | 1 |
+| `link_export_policy_changed` | RISK | 0 | 0 | 2 |
 | `lto_mode_changed` | RISK | 1 | 0 | 0 |
 | `rtti_mode_changed` | RISK | 1 | 0 | 2 |
 | `sanitizer_mode_changed` | RISK | 0 | 0 | 1 |

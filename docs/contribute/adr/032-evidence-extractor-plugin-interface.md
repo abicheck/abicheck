@@ -370,3 +370,20 @@ action and requires both `--allow-build-query` and an explicit trusted
 `--build-config` path; auto-discovered source-tree configs are honored only for
 non-executing settings. `run_build`/`wrap_build` stay denied — abicheck
 never performs a full project build.
+
+## Amendment (2026-12-23): `build.configure_args`
+
+The query abicheck authors configured every project with its defaults, so a
+library shipped with `-DWITH_X=ON` or a preset was analyzed under flags it is
+never built with. `build.configure_args` states those options.
+
+D5 holds: an auto-discovered `.abicheck.yml` still cannot name a command. The key
+accepts only arguments that set an option of the project, matched against a
+fixed shape per build system (`buildsource/configure_args.py`), and refuses
+anything that selects an action, script or directory, plus the options the query
+itself depends on (`CMAKE_EXPORT_COMPILE_COMMANDS`, `MAKEFLAGS`). A Make value may
+not contain `$`, which Make would expand as `$(shell ...)`. Setting a project
+option grants nothing the build scripts in the same tree do not already have.
+
+An argument that does not fit the detected system stops the query with a
+recorded failure. Running without it would describe a different build.

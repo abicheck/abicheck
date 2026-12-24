@@ -391,7 +391,7 @@
   },
   "source": {
     "files": {
-      "abicheck/buildsource/abi_flags.py": "46e0cb490e83ce80c5dec9738ea437167dc3fdcc6a4fa0049ca06a936c055fe2",
+      "abicheck/buildsource/abi_flags.py": "9e3dc2879e85f1ed177d930d841e6ef7d13eced9e3c5d6c8b25f7d18535e6510",
       "abicheck/buildsource/call_graph.py": "17239a230a134e2d95f2ab572dfffecb539e9a43e32826060568f7531c94c836",
       "abicheck/buildsource/clang_ast_run.py": "36e945771f14f2d6909061e8d1b2c7669576facb2a441ab3dfbb9264d66e2b9a",
       "abicheck/buildsource/header_compiler.py": "7285a45a42f7ddf97805d5695df608218c7a9a34d3d2d2a610e8d24321ab2d4c",
@@ -436,7 +436,7 @@
       "abicheck/buildsource/source_graph.py": "28cb2b485ffcf276e9c751b99261cc2d3f4ab2ad440612ddb3111bc307372652",
       "abicheck/buildsource/source_graph_build_source_abi.py": "8c478c729902fd04cf2fd4e458409761377c7b4c4d1f3ee46094779cf98522b4",
       "abicheck/buildsource/source_link.py": "b1e123f2b01e3e7a367466bf6492b53987eccbdf0e877803545b99c37e8726e4",
-      "abicheck/buildsource/source_replay.py": "b2d817dd0aad023901e8e4a8fe0eedcf7f42196fd6f59e139e0d345e2ae59aa2",
+      "abicheck/buildsource/source_replay.py": "185415bbcf282f98ab996d819988bf07b61853b7d19552750baaf00c128260f8",
       "abicheck/buildsource/source_replay_pool.py": "9073d72dfb693fac045dc94dd8d03fb9ad3a6f653ddca15c712609a77302ece2",
       "abicheck/buildsource/source_replay_shared.py": "695ad69596ebb3f5d268bd80c7e4de7a2c6929d0f088955f967a5a70e849d3cd",
       "abicheck/buildsource/sycl_source_inputs.py": "2373f3dd2445823b1d17c230cf48698e714566cce9ede253bcaec505c00a8bcd",
@@ -450,9 +450,9 @@
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "7dafb25e3de244f3db1d2833a32efbdd0b828084d48731155dd9693697aef30f",
+    "fingerprint": "fab8e69feeecc52e5c2f750febde3ea8fc98d2f9a643b6e6c695c0840b216307",
     "generation": 26,
     "pending_release": true,
-    "reason": "CastXML C source replay now records public macros and file dependencies from its own preprocessor when XML lacks a macro inventory. A CMake build directory's File API reply names the target of each replayed source and its public headers. Clang source replay records the file and body of a function with internal linkage, and the linker reports two different ones under one identity."
+    "reason": "CastXML C source replay now records public macros and file dependencies from its own preprocessor when XML lacks a macro inventory. A CMake build directory's File API reply names the target of each replayed source and its public headers. Clang source replay records the file and body of a function with internal linkage, and the linker reports two different ones under one identity. Build evidence records link steps, targets, export-map digests and more ABI flags for every build system, and marks options that belong to other targets."
   }
 }

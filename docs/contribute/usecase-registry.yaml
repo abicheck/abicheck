@@ -1039,21 +1039,23 @@ use_cases:
   - id: UC-TC-bazel-build-evidence
     axis: toolchain
     name: Bazel-built C++ project build evidence (L3)
-    status: modeled
+    status: partial
     user_task: [pr_review, local_check]
     journey_stages: [adopt_ci, trust]
     adrs: [ADR-029]
+    note: >
+      A zero-config `--sources` run on a real Bazel C++ workspace yields targets,
+      compile and link units, export policy and target scoping. A project that
+      needs its own heavyweight toolchain (oneDAL) is not covered.
     gap: G18
     plan: docs/contribute/plans/g18-bazel-build-evidence.md
     evidence:
-      modules: [abicheck/buildsource/adapters/bazel.py]
+      modules: [abicheck/buildsource/adapters/bazel.py, abicheck/buildsource/query_ingest.py]
+      tests: [tests/test_real_build_systems.py, tests/test_bazel_adapter.py]
+      docs: [docs/learn/build-source-data.md]
     next_steps: >
-      The cquery/aquery jsonproto adapter exists but is unvalidated end-to-end on
-      a real Bazel C++ project (field-eval P21: oneDAL is Bazel + makefile, no
-      CMake, so its L3/L4/L5 path was unreachable without the full Intel
-      toolchain). Capture a pre-recorded `bazel aquery --output=jsonproto` from a
-      small Bazel C++ project, add it as a non-executing fixture + test asserting
-      non-empty BuildEvidence, then flip to partial/complete.
+      Add an automated scenario that runs the Bazel workspace, so that the claim
+      does not depend on a runner having Bazel installed.
 
   - id: UC-TC-make-auto-query
     axis: toolchain

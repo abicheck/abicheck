@@ -47,6 +47,7 @@ from .pack_io import to_ref
 from .pack_load import load_inputs_pack_or_raise, load_pack_or_raise
 from .snapshot_exports import exported_symbols_from_snapshot
 from .source_inputs import build_evidence_collected_live
+from .target_scope import attribute_library, library_file_names, operator_advisories
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -219,19 +220,26 @@ def embed_build_source(
         # so L3/L4/L5 collect nothing — previously with no explanation. Warn with an
         # actionable hint (unless a build.query diagnostic already explains it).
         _ev = inline_pack.build_evidence if inline_pack is not None else None
+        if _ev is not None and on_warning is not None:
+            for advice in operator_advisories(_ev):
+                on_warning(f"warning: {advice}")
         _has_l3 = _ev is not None and bool(_ev.compile_units)
-        _has_query_note = inline_pack is not None and any(
-            # Both the trusted `build.query` and the zero-config inferred query
-            # ("build_query_auto") record a diagnostic that already explains the
-            # missing L3 — don't also emit the generic "run cmake …" hint, which
-            # would contradict an inferred query abicheck just attempted.
-            e.name in ("build_query", "build_query_auto")
-            for e in inline_pack.manifest.extractors
-        )
+        # Both the trusted `build.query` and the zero-config inferred query
+        # ("build_query_auto") record why they yielded no L3. Say that instead of
+        # the generic "run cmake …" hint, which would contradict a query abicheck
+        # just attempted.
+        _query_notes = [
+            e.detail
+            for e in (inline_pack.manifest.extractors if inline_pack else ())
+            if e.name in ("build_query", "build_query_auto")
+        ]
+        if not _has_l3 and bi_pack is None and on_warning is not None:
+            for note in dict.fromkeys(_query_notes):
+                on_warning(f"warning: no build evidence: {note}")
         if (
             not _has_l3
             and bi_pack is None
-            and not _has_query_note
+            and not _query_notes
             and on_warning is not None
         ):
             _tree = raw_sources if raw_sources is not None else raw_build_info
@@ -335,6 +343,10 @@ def embed_build_source(
                 merged.manifest, coverage=coverage, artifacts=[]
             ),
         )
+    if merged.build_evidence is not None and attribute_library(
+        merged.build_evidence, library_file_names(snap)
+    ):
+        merged.manifest.artifacts = []  # digests of the evidence before marking
     # The source-read licence for *this pack's* recorded paths, decided here
     # because this is the one place that knows where each contribution came
     # from (see source_inputs.build_evidence_collected_live). Runtime-only: it

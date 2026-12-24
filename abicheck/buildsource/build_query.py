@@ -21,7 +21,7 @@ command. That made the common case ("just point me at the sources and figure out
 the build") impossible without manual setup. This module restores the
 zero-config promise: when a ``--sources`` tree is given and no compile DB already
 exists, abicheck **detects the build system and runs a fixed, abicheck-authored
-*analysis* command itself** — ``cmake`` configure (emits ``compile_commands.json``)
+*analysis* command itself** — ``cmake`` configure or ``meson setup`` (emit ``compile_commands.json``)
 or ``bazel aquery`` (action graph). Both are designed to *analyse* the build
 without compiling it.
 
@@ -62,9 +62,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import deadline
+from .adapters.cmake_file_api import write_file_api_query
 from .build_evidence import BuildEvidence, TargetScope
-from .cmake_build_dir import enrich_from_build_dirs, request_file_api
+from .configure_args import configure_args_error
 from .model import ExtractorRecord
+from .query_ingest import ingest_query_output as _ingest_query_output
 
 #: Out-of-source build dir name. abicheck no longer writes a configure tree into
 #: the ``--sources`` checkout (it uses an out-of-tree temp dir, see
@@ -273,25 +275,29 @@ def drain_build_dir_cleanups(cleanups: Iterable[Callable[[], None]]) -> None:
 
 #: Build-system marker files, checked most-specific first. CMake wins over Make
 #: when both are present (a CMake project often ships a convenience Makefile that
-#: just drives cmake), and Bazel's module/workspace markers are unambiguous.
+#: just drives cmake; likewise Meson), and Bazel's markers are unambiguous.
 _MARKERS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("cmake", ("CMakeLists.txt",)),
     ("bazel", ("MODULE.bazel", "WORKSPACE.bazel", "WORKSPACE")),
+    ("meson", ("meson.build",)),
     ("make", ("GNUmakefile", "makefile", "Makefile")),
 )
 
 
-def detect_build_system(sources: Path | None) -> str:
-    """Return ``"cmake"`` / ``"bazel"`` / ``"make"`` for *sources*, else ``""``.
+def detect_build_system(sources: Path | None, declared: str = "") -> str:
+    """Return ``"cmake"``/``"bazel"``/``"meson"``/``"make"``, else ``""``.
 
-    Pure: inspects only the presence of marker files at the tree root.
+    Pure: inspects only the presence of marker files at the tree root. A tree
+    with several of them uses *declared* (``build.system``) when it is one.
     """
     if sources is None or not sources.is_dir():
         return ""
-    for system, markers in _MARKERS:
-        if any((sources / m).is_file() for m in markers):
-            return system
-    return ""
+    found = [
+        system
+        for system, markers in _MARKERS
+        if any((sources / m).is_file() for m in markers)
+    ]
+    return declared if declared in found else next(iter(found), "")
 
 
 def inferred_query_command(
@@ -301,12 +307,14 @@ def inferred_query_command(
     *,
     make_launcher: str = "make",
     bazel_targets: Sequence[str] = (),
+    configure_args: Sequence[str] = (),
 ) -> list[str] | None:
-    """The fixed, abicheck-authored query command for *system* (no user input).
+    """The fixed, abicheck-authored query command for *system*.
 
     Returns ``None`` for an unknown system. The argv is never shell-interpreted
-    and contains no value taken from the source tree beyond its path (and, for
-    Bazel, *bazel_targets* -- see below). *build_dir* is the cmake configure
+    and contains no value taken from the source tree beyond its path, *bazel_targets*
+    (see below) and *configure_args*, whose shape the caller has checked with
+    :func:`~.configure_args.configure_args_error`. *build_dir* is the cmake configure
     output (``-B``); :func:`run_inferred_build_query` passes an out-of-tree
     temp dir so nothing is written under *sources*. Falls back to
     ``sources / ABICHECK_BUILD_DIR`` only when called standalone without one.
@@ -327,14 +335,18 @@ def inferred_query_command(
             str(sources),
             "-B",
             str(out),
+            *configure_args,
             "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
         ]
+    if system == "meson":
+        out = build_dir if build_dir is not None else sources / ABICHECK_BUILD_DIR
+        return ["meson", "setup", *configure_args, str(out), str(sources)]
     if system == "make":
         # Force recipes to print even when the tree is already built.  Keep going
         # after dry-run errors so a partial transcript can still yield L3 facts.
         # `-w` forces GNU Make's recursive directory markers; L4 replay relies on
         # those to anchor relative EPICS-style `../foo.cpp` source paths.
-        return [make_launcher, "-B", "-n", "-k", "-w"]
+        return [make_launcher, "-B", "-n", "-k", "-w", *configure_args]
     if system == "bazel":
         # Action graph for the compile AND link/archive actions the BazelAdapter
         # ingests — link actions carry version_script/soname facts, so a
@@ -357,12 +369,15 @@ def inferred_query_command(
             "aquery",
             "--output=jsonproto",
             "--include_param_files",
+            *configure_args,
             f"mnemonic('^({mnemonics})$', deps({scope}))",
         ]
     return None
 
 
-def inferred_bazel_cquery_command(bazel_targets: Sequence[str] = ()) -> list[str]:
+def inferred_bazel_cquery_command(
+    bazel_targets: Sequence[str] = (), configure_args: Sequence[str] = ()
+) -> list[str]:
     """The fixed, abicheck-authored ``bazel cquery`` companion to the aquery
     command above.
 
@@ -385,7 +400,13 @@ def inferred_bazel_cquery_command(bazel_targets: Sequence[str] = ()) -> list[str
     from .adapters.bazel import bazel_deps_expression
 
     scope = bazel_deps_expression(bazel_targets)
-    return ["bazel", "cquery", "--output=jsonproto", f"deps({scope})"]
+    return [
+        "bazel",
+        "cquery",
+        "--output=jsonproto",
+        *configure_args,
+        f"deps({scope})",
+    ]
 
 
 @dataclass(frozen=True)
@@ -501,7 +522,9 @@ def _claim_cmake_build_dir(
 
     cmake configures into an OUT-OF-TREE build dir: never mutate the --sources
     checkout (it may be read-only / shared) and keep generated output away from
-    every tree walker. cmake writes absolute source/-I paths, so it resolves fine.
+    every tree walker, so no walker needs to prune an in-tree build dir
+    (maintainer decision). cmake writes absolute source/-I paths into
+    compile_commands.json, so an out-of-tree build dir resolves fine.
 
     The path is DETERMINISTIC per resolved source tree (not a random mkdtemp):
     cmake records the build dir in each compile unit's `directory` and in
@@ -531,6 +554,9 @@ def _claim_cmake_build_dir(
         )
         return None
     build_dir, release = _claim_inferred_build_dir(base, timeout)
+    # A crashed run leaves its tree behind, and both cmake and meson would keep
+    # the options cached there over the ones this run asks for.
+    shutil.rmtree(build_dir, ignore_errors=True)
     build_dir.mkdir(parents=True, exist_ok=True)
     return build_dir, release
 
@@ -653,6 +679,7 @@ def _run_bazel_cquery_supplement(
     merged: BuildEvidence,
     *,
     bazel_targets: Sequence[str] = (),
+    configure_args: Sequence[str] = (),
 ) -> str | None:
     """Best-effort ``bazel cquery`` companion to the aquery query above.
 
@@ -665,7 +692,7 @@ def _run_bazel_cquery_supplement(
     ``ok``/``partial`` to ``failed``. Still recorded as a diagnostic so the
     miss is visible without changing the extractor's own status.
     """
-    cmd = inferred_bazel_cquery_command(bazel_targets)
+    cmd = inferred_bazel_cquery_command(bazel_targets, configure_args)
     if cmd[0] == "bazel" and which("bazel") is None and which("bazelisk") is not None:
         cmd[0] = "bazelisk"
     if not _query_tool_available(cmd[0], which):
@@ -795,6 +822,29 @@ def _schedule_build_dir_release(
         _release_inferred_build_dir(build_dir, release)
 
 
+def _configure_args_fit(
+    args: Sequence[str],
+    system: str,
+    merged: BuildEvidence,
+    extractors: list[ExtractorRecord],
+) -> bool:
+    """Whether *system* accepts *args*; a refusal is recorded as a failure."""
+    error = configure_args_error(args, system)
+    if not error:
+        return True
+    detail = f"build.configure_args: {error}"
+    extractors.append(
+        ExtractorRecord(name="build_query_auto", status="failed", detail=detail)
+    )
+    merged.diagnostics.append(detail)
+    return False
+
+
+def _request_file_api_reply(system: str, build_dir: Path | None) -> None:
+    if system == "cmake" and build_dir is not None:
+        write_file_api_query(build_dir)
+
+
 def run_inferred_build_query(
     sources: Path | None,
     merged: BuildEvidence,
@@ -804,6 +854,8 @@ def run_inferred_build_query(
     which: Callable[[str], str | None] = shutil.which,
     cleanup: list[Callable[[], None]] | None = None,
     bazel_targets: Sequence[str] = (),
+    configure_args: Sequence[str] = (),
+    declared_system: str = "",
 ) -> Path | None:
     """Detect the build system and run abicheck's own query to produce L3.
 
@@ -825,10 +877,16 @@ def run_inferred_build_query(
     :func:`inferred_bazel_cquery_command` so a caller that declared root
     targets (``.abicheck.yml``'s ``build.targets``, the only route left now
     that ``dump --build-target`` is retired) gets a scoped Bazel query
-    instead of the workspace-wide default; a no-op for cmake/make.
+    instead of the workspace-wide default; the other systems are scoped after
+    collection (:func:`~.target_scope.scope_to_targets`).
+
+    *configure_args* (``build.configure_args``) must fit the detected system:
+    running without a rejected one would analyze a build nobody asked for.
     """
-    system = detect_build_system(sources)
+    system = detect_build_system(sources, declared_system)
     if not system or sources is None:
+        return None
+    if not _configure_args_fit(configure_args, system, merged, extractors):
         return None
     # Resolve to an absolute path first: the query runs with cwd=sources, so a
     # relative `--sources src` would otherwise make `cmake -S src` resolve to
@@ -843,19 +901,20 @@ def run_inferred_build_query(
         make_launcher = launcher
     build_dir: Path | None = None
     release: Callable[[], None] = _noop_release
-    if system == "cmake":
+    if system in ("cmake", "meson"):
         claimed = _claim_cmake_build_dir(sources, timeout, extractors)
         if claimed is None:
             return None
         build_dir, release = claimed
-        request_file_api(build_dir)
     try:
+        _request_file_api_reply(system, build_dir)
         cmd = inferred_query_command(
             system,
             sources,
             build_dir=build_dir,
             make_launcher=make_launcher,
             bazel_targets=bazel_targets,
+            configure_args=configure_args,
         )
         if (
             cmd is None
@@ -897,6 +956,7 @@ def run_inferred_build_query(
                     which,
                     merged,
                     bazel_targets=bazel_targets,
+                    configure_args=configure_args,
                 )
             else:
                 merged.diagnostics.append(
@@ -915,133 +975,3 @@ def run_inferred_build_query(
         )
     finally:
         _schedule_build_dir_release(build_dir, release, cleanup)
-
-
-def _ingest_query_output(
-    system: str,
-    sources: Path,
-    stdout: str,
-    merged: BuildEvidence,
-    extractors: list[ExtractorRecord],
-    build_dir: Path | None = None,
-    query_returncode: int = 0,
-    *,
-    cquery_stdout: str | None = None,
-    bazel_targets: Sequence[str] = (),
-) -> Path | None:
-    """Parse a successful query's output and merge it into *merged* (returns None).
-
-    For cmake the compile DB is read from *build_dir* (the out-of-tree configure
-    dir) and ingested via :class:`CompileDbAdapter`; for bazel the aquery JSON is
-    parsed via :class:`BazelAdapter`. Both merge into *merged* and return ``None``
-    (the caller no longer threads a compile-DB path).
-    """
-    if system == "cmake":
-        db = (build_dir or (sources / ABICHECK_BUILD_DIR)) / "compile_commands.json"
-        if not db.is_file():
-            extractors.append(
-                ExtractorRecord(
-                    name="build_query_auto",
-                    status="partial",
-                    detail="cmake configure ran but produced no compile_commands.json",
-                )
-            )
-            return None
-        from .adapters.compile_db import CompileDbAdapter
-
-        # Ingest here: the build dir is removed by the caller's finally.
-        ev = CompileDbAdapter(db, build_system="cmake").collect()
-        merged.merge(ev)
-        enrich_from_build_dirs(merged, db, None, extractors)
-        extractors.append(
-            ExtractorRecord(
-                name="build_query_auto",
-                status="ok" if ev.compile_units else "partial",
-                detail=(
-                    f"auto-ran `cmake` configure; {len(ev.compile_units)} compile unit(s)"
-                    if ev.compile_units
-                    else "cmake configure produced an empty compile_commands.json"
-                ),
-            )
-        )
-        return None
-    if system == "bazel":
-        from .adapters.bazel import BazelAdapter
-
-        with tempfile.NamedTemporaryFile(
-            "w", suffix=".aquery.json", delete=False
-        ) as tf:
-            tf.write(stdout)
-            aq = Path(tf.name)
-        cq: Path | None = None
-        if cquery_stdout:
-            with tempfile.NamedTemporaryFile(
-                "w", suffix=".cquery.json", delete=False
-            ) as tf2:
-                tf2.write(cquery_stdout)
-                cq = Path(tf2.name)
-        try:
-            # workspace=sources anchors the aquery's relative source/include
-            # paths to the tree so source matching + L4 replay resolve. cq is
-            # None when the best-effort cquery supplement didn't produce
-            # output (BazelAdapter treats a None cquery as simply "no
-            # cquery evidence", same as an explicit --build-info aquery-only
-            # pack) — ev.targets then stays empty, same as before this fix.
-            # targets=bazel_targets (P0.2): the query text itself is already
-            # scoped (inferred_query_command/inferred_bazel_cquery_command
-            # above), but the adapter also needs the requested roots
-            # verbatim so it can stamp BuildEvidence.target_scope --
-            # otherwise a scoped query's own requested/resolved accounting
-            # would be lost even though the collection itself was scoped.
-            ev = BazelAdapter(
-                aquery=aq,
-                cquery=cq,
-                workspace=sources,
-                allow_query=False,
-                targets=bazel_targets,
-            ).collect()
-        finally:
-            aq.unlink(missing_ok=True)
-            if cq is not None:
-                cq.unlink(missing_ok=True)
-        merged.merge(ev)
-        detail = f"auto-ran `bazel aquery`; {len(ev.compile_units)} compile unit(s)"
-        detail += (
-            f", `bazel cquery`; {len(ev.targets)} target(s)"
-            if cq is not None
-            else "; bazel cquery supplement unavailable, 0 target(s)"
-        )
-        extractors.append(
-            ExtractorRecord(
-                name="build_query_auto",
-                status="ok" if ev.compile_units else "partial",
-                detail=detail,
-            )
-        )
-        return None
-    if system == "make":
-        from .adapters.make import MakeAdapter
-
-        ev = MakeAdapter(build_dir=sources, dry_run=stdout).collect()
-        merged.merge(ev)
-        units = len(ev.compile_units)
-        status = (
-            "ok"
-            if units and query_returncode == 0
-            else ("partial" if units else "failed")
-        )
-        rc_note = "" if query_returncode == 0 else f" (make exited {query_returncode})"
-        extractors.append(
-            ExtractorRecord(
-                name="build_query_auto",
-                status=status,
-                detail=(
-                    f"auto-ran `make -B -n -k -w`; {units} compile unit(s) from "
-                    f"dry-run transcript{rc_note}; reduced confidence"
-                    if units
-                    else f"auto-ran `make -B -n -k -w`{rc_note} but found no compile units"
-                ),
-            )
-        )
-        return None
-    return None  # pragma: no cover - defensive: only cmake/bazel reach ingestion
