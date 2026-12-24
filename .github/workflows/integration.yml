@@ -139,6 +139,11 @@ jobs:
           cache: 'pip'
       - name: Install package
         run: pip install -e ".[dev]"
+      - name: Import the CLI once for all of this shard's commands
+        # abiforge/checkers/warm_cli.py. A full run starts plain interpreters, so a
+        # difference between the two shows up weekly.
+        if: env.ABICHECK_TEST_MATRIX == 'sparse'
+        run: echo "ABICHECK_WARM_CLI=1" >> "$GITHUB_ENV"
       - name: Build the native GCC header plugin (Linux)
         if: runner.os == 'Linux'
         # The edit corpus dumps its headers lane with castxml, clang and the
