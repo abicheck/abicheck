@@ -82,6 +82,7 @@ def fold_pair_evidence(
     extra_changes: list[Change] | None,
     policy_file: Any,
     lang: str,
+    contract: str | None = None,
     abi3_floor: tuple[int, int] | None,
     candidate_name: str | None = None,
     on_output: Callable[[str], None] | None = None,
@@ -104,7 +105,9 @@ def fold_pair_evidence(
     from . import abi3_audit
 
     if getattr(old, "from_headers", False) or getattr(new, "from_headers", False):
-        extra_changes = fold_l0_hard_removals(old, new, lang, extra_changes)
+        extra_changes = fold_l0_hard_removals(
+            old, new, lang, extra_changes, exports_promised=contract == "exports"
+        )
     extra_changes, layer_coverage_rows, evidence_metrics, _ev_changes = (
         prepare_embedded_build_source(
             old,

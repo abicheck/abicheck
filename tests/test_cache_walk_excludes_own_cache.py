@@ -32,6 +32,25 @@ def test_own_cache_writes_do_not_change_the_root_digest(
     assert tree_digest(tmp_path) == before
 
 
+@pytest.mark.parametrize("where", ["snaps", "sub/any name", "abi_check"])
+def test_a_cache_directory_of_any_name_does_not_change_the_root_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "api.h").write_text("int f(void);\n")
+    monkeypatch.setenv("ABICHECK_TEMPORARY_SNAPSHOT_DIR", str(tmp_path / where))
+    before = tree_digest(tmp_path)
+    (tmp_path / where / "finished").mkdir(parents=True)
+    (tmp_path / where / "k.lock").write_text("")
+    (tmp_path / where / "finished" / "k.json").write_text("{}")
+    assert tree_digest(tmp_path) == before
+    # Only that directory. One of the same name elsewhere is an input.
+    twin = tmp_path / "other" / Path(where).name
+    twin.mkdir(parents=True)
+    (twin / "cfg.h").write_text("#define A 1\n")
+    assert tree_digest(tmp_path) != before
+
+
 @pytest.mark.parametrize("where", ["sub/abi_check", "abi_check"])
 def test_a_project_dir_named_abi_check_is_still_hashed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str

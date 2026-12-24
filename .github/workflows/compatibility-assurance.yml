@@ -17,6 +17,10 @@ on:
       - 'tests/test_native_edit_pairs.py'
       - 'tests/test_aggregate_boundary.py'
       - 'tests/test_offset_certificate.py'
+      - 'tests/test_abiforge_claim_verifier.py'
+      - 'tests/test_abiforge_phase_campaign.py'
+      - 'tests/test_abiforge_measured_layout.py'
+      - 'tests/test_abiforge_bounded_domains.py'
   schedule:
     - cron: '21 3 * * *'
   workflow_dispatch:
@@ -25,6 +29,42 @@ permissions:
   contents: read
 
 jobs:
+  measured-claims:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: gcc g++ clang binutils
+      - uses: ./.github/actions/setup-castxml
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -e ".[dev]"
+      - name: Check the verifiers against damaged reports, phases and models
+        run: python -m pytest -q -n 4 -o addopts='' tests/test_abiforge_claim_verifier.py tests/test_abiforge_phase_campaign.py tests/test_abiforge_measured_layout.py tests/test_abiforge_bounded_domains.py
+      - name: Check reports against measurements on GCC and Clang
+        # A pull request runs the full-evidence lane, the schedule all four.
+        env:
+          LANES: ${{ github.event_name == 'pull_request' && '--lane full' || '--lane full --lane debug --lane headers --lane binary' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -ra lanes <<< "$LANES"
+          python -m abiforge.run.claim_campaign "$RUNNER_TEMP/measured/claims" "${lanes[@]}"
+          python -m abiforge.run.phase_campaign "$RUNNER_TEMP/measured/phases"
+          python -m abiforge.run.bounded_domains "$RUNNER_TEMP/measured/bounded"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: measured-claims
+          path: |
+            ${{ runner.temp }}/measured/*/receipt.json
+            ${{ runner.temp }}/measured/*/claims.json
+          retention-days: 7
   certificates:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
