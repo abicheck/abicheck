@@ -262,6 +262,11 @@ historical mutants, which checks the test harnesses rather than the product, and
 the partition check over the whole fast suite moved to the nightly run. The slow
 job skips the Action wrapper tests on the same condition as the unit job.
 
+The 3.15t job then went from half the suite's files to a quarter. Integration
+tests that repeated something else moved to the full run: the full-space formal
+batches whose reduced set covers every class, the example smoke that
+`examples-validation.yml` also runs, and two runs of the performance suites.
+
 The TLA+ jobs moved from `formal-lean.yml` to `formal-tla.yml`, which has paths
 of its own: 20 of 21 recent pull requests started them and none changed a model
 or the policy code it describes.
@@ -296,7 +301,7 @@ a change kind cannot drop out unnoticed.
   `tests/pr_unit_selection.py` surfaces on the push to `main`. Those tests are
   over a third of the unit suite and about a quarter of pull requests touch
   what they check.
-- A 3.15 regression that touches only the files this PR's half leaves out, or
+- A 3.15 regression that touches only the files this PR's quarter leaves out, or
   that 3.15t does not share, surfaces on a later PR or weekly. This narrows
   the 2026-10-11 decision to run both builds in full on every PR.
 - A finding that only reduced debug information shows surfaces in the nightly

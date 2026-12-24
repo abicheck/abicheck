@@ -1100,6 +1100,8 @@ class TestLiveMeasurement:
         assert len(seen_dirs) == repeat + 1
         assert len(set(seen_dirs)) == repeat + 1
 
+    # performance.yml runs this command on pull requests.
+    @pytest.mark.sparse_matrix(full_only=True)
     def test_main_report_only_run_exits_zero(self, capsys):
         rc = hg_gate.main(["--sizes", "5", "--repeat", "1"])
         assert rc == 0
