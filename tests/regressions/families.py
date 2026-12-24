@@ -61,6 +61,8 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_l2_pointer_layout.py",
                 "tests/test_l2_pointer_layout_integration.py",
                 "tests/test_layout_build_config_unverified.py",
+                # A layout that fits packed and natural alike decides neither.
+                "tests/test_record_packing_proof.py",
                 "tests/test_layout_build_config_unverified_integration.py",
                 "tests/test_sycl_aspect_layout.py",
                 "tests/test_family_f1_evidence_ablation.py",
@@ -114,6 +116,9 @@ FAMILIES: dict[str, Family] = {
                 # The whole scalar report, live vs stored operand, over
                 # generated pairs (finding order included).
                 "tests/test_live_stored_operand_property.py",
+                # Live files and stored snapshots of deleted files agree on a
+                # C++ artifact export only one side describes.
+                "tests/test_cxx_artifact_export_pairing.py",
             ),
         ),
         Family(
@@ -126,6 +131,8 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_family_f3_identity.py",
+                # Root type identity: generated spellings, one edit or two.
+                "tests/test_root_type_matching.py",
                 "tests/test_graph_reconcile_specializations.py",
                 "tests/test_sycl_kernel_requirements.py",
                 "tests/test_static_archive_no_baseline.py",
@@ -256,6 +263,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_header_backend_parity_regressions.py",
                 "tests/test_conditional_explicit_evidence.py",
                 "tests/test_public_macro_constants.py",
+                "tests/test_c_macro_over_enumerator.py",
                 "tests/test_clang_deleted_transport.py",
                 "tests/test_clang_stdlib_selection.py",
                 "tests/test_clang_i386_transport.py",
@@ -535,6 +543,7 @@ FAMILIES: dict[str, Family] = {
 
 
 _F1 = (
+    "compare.unprovable_state_reported_as_transition",
     "report.unrecognized_status_shown_as_a_known_one",
     "lifecycle.repeated_narrowing_pass_intersects_instead_of_unions",
     "lifecycle.done_flag_set_before_the_work_it_guards",
@@ -576,6 +585,8 @@ _F1 = (
     "evidence.malformed_input_yields_value",
 )
 _F2 = (
+    "compare.export_listed_on_both_sides_read_as_changed",
+    "classification.recovered_fact_overrides_decided_one",
     "lifecycle.view_annotation_written_onto_a_shared_finding",
     "report.cross_producer_disagreement_on_one_symbol",
     # The L2 header pass and the L5 pass derived different fact families
@@ -627,6 +638,7 @@ _F2 = (
     "evidence.unreadable_one_sided_member",
 )
 _F3 = (
+    "classification.redundancy_absorbs_independent_edit",
     "classification.method_qualifier_replacement_identity",
     "classification.member_pointer_base_layout_impact_identity",
     "compare.glibcxx_dual_abi_flip_below_churn_threshold",

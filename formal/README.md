@@ -11,6 +11,8 @@ tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
 
 | Path | What |
 |---|---|
+| `CLAIM_VERIFICATION.md` | [Reports checked against independent measurements](CLAIM_VERIFICATION.md), the phase campaign and the bounded domains |
+| `lean/AbiLean/BoundedDomains.lean`, `lean/BoundedDomainsExport.lean` | Argument slots and small records, enumerated in full and exported to `fixtures/bounded_{calls,records}.csv` |
 | `lean/AbiLean/NestedUpgrades.lean` | [Minimum ordered upgrade schedules with distinct-build controls](NESTED_UPGRADES.md) |
 | `lean/AbiLean/DetectorTransfer.lean` | [Offset and signedness](../docs/contribute/plans/abiforge-compatibility-basis.md) and the key that retains the modeled multi-edit fault |
 | `lean/AbiLean/ConfigurationBasis.lean`, `lean/ConfigurationBasisExport.lean` | [Six-factor schedules and lower bounds](../docs/contribute/plans/abiforge-compatibility-basis.md), exported to `fixtures/configuration_basis.csv` |
@@ -160,6 +162,38 @@ lake env lean --run HiddenContractsExport.lean -- --schedules | diff -u ../fixtu
 CI also reconstructs each observation class from native executions, compares
 all 40 partial assessments per frontend and checks the unique minimum set.
 A failed or missing observation invalidates the replay.
+
+## Selector classes of documented C protocols
+
+`AbiLean/ProtocolClasses.lean` answers the question left open above for a
+declared model: where the class map comes from. A *change* is any set of
+independently changeable contract facts (atoms). A call breaks when the
+change meets the atoms its selector depends on. The tables in
+`AbiLean/ProtocolTables.lean` are generated from the sourced contracts in
+`abiforge/model/c_protocols.py` for `fcntl`, `setsockopt` and `prctl`.
+
+| Theorem | Meaning |
+|---|---|
+| `same_iff_outcomes` | Equal dependencies hold exactly when no change separates two selectors, so the partition is sound and coarsest |
+| `observes_iff`, `decoder` | When a schedule determines every selector outcome, with an explicit decoder |
+| `observes_lower_bound`, `irreducible_sufficient` | The irreducible classes are the exact minimum for that goal |
+| `detects_iff`, `detects_lower_bound` | Noticing at least one break is a set cover. A packing of atoms bounds it from below |
+| `builds_minimum` | One changed library per atom identifies any dependency set, and no smaller list does |
+| `independent_minimum`, `per_selector_minimum` | Independent classes, obtained from `HiddenContracts.Independent.class_minimum` |
+| `class_count_is_no_bound` | With dependent classes, four selectors detect every `fcntl` break although there are seven classes |
+| `merge_unsound` and the `*_merge_refuted` theorems | A key that joins different classes admits no correct predictor |
+| `exported_schedules` | The exported class numbers and schedules are the ones the theorems speak about |
+
+If every selector has its own independent handler (`per_selector`), the
+minimum equals the number of selectors. The reduction therefore rests on the
+cited shared decoders. Lean does not prove that glibc, the kernel or another
+provider honors them, and a provider that changes one handler alone lies
+outside the `shared` model. The result covers these tables, not the C ABI.
+
+```sh
+lake env lean --run ProtocolClassesExport.lean | diff -u ../fixtures/protocol_classes.csv -
+lake env lean --run ProtocolClassesExport.lean -- --minima | diff -u ../fixtures/protocol_minima.csv -
+```
 
 ## Non-vacuity and near misses (`Examples.lean`)
 

@@ -49,7 +49,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "access_levels": frozenset(
         ["binary", "declarations", "layout", "provenance", "semantic_ir", "types"]
     ),
-    "advanced_dwarf": frozenset(["debug"]),
+    "advanced_dwarf": frozenset(["binary", "debug"]),
     "anon_fields": frozenset(["binary", "provenance", "types"]),
     "atomic_qualifier": frozenset(["binary", "declarations", "provenance", "types"]),
     "bit_int_width": frozenset(["binary", "declarations", "provenance", "types"]),
@@ -239,6 +239,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "imported_symbols_unprovided": frozenset(["binary", "provenance"]),
     "castxml_source_contracts": frozenset(["debug"]),
     "public_macro_constants": frozenset(["debug"]),
+    "public_macro_enumerators": frozenset(["debug", "declarations"]),
     "concept_constraints": frozenset(["debug"]),
     "deduction_guides": frozenset(["debug"]),
     "array_cookie": frozenset(["declarations", "types"]),

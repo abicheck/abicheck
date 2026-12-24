@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
+
 
 def run(root: Path) -> None:
     root.mkdir(parents=True, exist_ok=True)
@@ -96,9 +98,7 @@ def run(root: Path) -> None:
         report.unlink(missing_ok=True)
         subprocess.run(
             [
-                sys.executable,
-                "-m",
-                "abicheck.cli",
+                *warm_cli.command(),
                 "deps",
                 "compare",
                 "client",

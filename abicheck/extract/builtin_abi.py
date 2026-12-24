@@ -466,6 +466,13 @@ def _vector(spelling: str, abi: BuiltinAbi) -> AbiFundamental | None:
     )
 
 
+#: The qualifiers of the outermost type: before a plain spelling (there a
+#: pointer's own spelling names its pointee, which its fact does not record),
+#: at the end, or after the ``*`` of a pointer to a function or an array.
+_LEADING_CV = re.compile(r"^(?:(?:const|volatile)\b\s*)+")
+_TRAILING_CV = re.compile(
+    r"(?:\s*\b(?:const|volatile|restrict|__restrict)\b)+(?=\s*$|\s*\)\s*[(\[])"
+)
 _POINTER_DECLARATOR = re.compile(r"^(?:[^()]*\*|[^()]*\(\*\)[(\[].*)$")
 
 
@@ -475,11 +482,13 @@ def builtin_type_fact(
     """The ABI fact of a clang-spelled type, or ``None`` (no fact).
 
     *spelling* is the desugared type (typedefs resolved). A builtin, a vector of
-    one, or an ``_Atomic`` of a builtin with a fact; anything else has none.
+    one, a pointer, or an ``_Atomic`` of a builtin with a fact; anything else has
+    none. A qualifier of the type itself changes neither its size, its alignment
+    nor its encoding, so ``const long double`` has the fact of ``long double``.
     """
     if abi is None:
         return None
-    text = spelling.strip()
+    text = _TRAILING_CV.sub("", _LEADING_CV.sub("", spelling.strip()))
     atomic = _ATOMIC_SPELLING.match(text)
     fact: AbiFundamental | None
     if atomic is not None:
@@ -493,7 +502,7 @@ def builtin_type_fact(
         fact = _vector(text, abi)
     elif _POINTER_DECLARATOR.match(text):
         # A data or function pointer is one unsigned word of the probed ``void *``
-        # size. A pointer with a trailing qualifier is undecided.
+        # size.
         layout = abi.layout.get("void *")
         fact = (
             None
@@ -511,10 +520,6 @@ def builtin_type_fact(
     return None if fact is None else Fact.present(fact)
 
 
-#: A top-level ``const``/``volatile``: it changes neither size nor alignment.
-_TOP_LEVEL_CV = re.compile(r"\b(?:const|volatile)\b")
-
-
 def natural_alignment_bits(spelling: str, abi: BuiltinAbi | None) -> int | None:
     """The compiler-probed natural alignment (bits) of an object whose
     desugared type is *spelling*, looking through a top-level cv-qualifier.
@@ -522,15 +527,13 @@ def natural_alignment_bits(spelling: str, abi: BuiltinAbi | None) -> int | None:
     What castxml's computed ``align`` records for a builtin-typed variable,
     for the clang backend, whose JSON AST has no computed alignment: without
     it ``extern int v`` -> ``extern long v`` (case11) and a ``const int``
-    global (case39) had a declared alignment under castxml only. The cv strip
-    is local to this read: :func:`builtin_type_fact` keeps refusing a
-    cv-qualified spelling, so a retype's fact comparison is unchanged.
+    global (case39) had a declared alignment under castxml only.
     A compound spelling (pointer, reference, array, template) reads ``None``.
     """
     text = spelling.strip()
     if any(ch in text for ch in "*&[(<"):
         return None
-    fact = builtin_type_fact(" ".join(_TOP_LEVEL_CV.sub(" ", text).split()), abi)
+    fact = builtin_type_fact(text, abi)
     if fact is None or fact.value is None:
         return None
     return fact.value.align * 8

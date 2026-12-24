@@ -284,13 +284,6 @@ The frozen client in `tests/test_base_access_runtime.py` verifies cross-cast
 and exception-handler behavior with identical export names.
 
 
-#### The DWARF lane records fewer C++ exports than the symbols-only lane, so ctor/dtor variants and RTTI/vtable objects read as added or removed (2026-11-10)
-
-**Status (2026-11-10): OPEN, narrow.** A debug-backed binary-only dump adds an export-table record only for exports no debug declaration names (`extract/dwarf_export_gaps.py`, #1980): it folds a ctor/dtor export into the variant its debug entry names and skips C++ ABI metadata (`_ZT*`, guard variables). The symbols-only lane records all of them. Two shapes follow: (1) a `C1` that aliases `C2` on one side (no virtual base) and has its own entry on the other reads `func_added` (catalog case167, excused in `tests/test_depth_projection_matches_shallow_dump.py`); (2) a stripped copy compared with its own `-g` build reads `func_removed_elf_only`/`var_removed_elf_only` for the `D1` variant and `_ZTI`/`_ZTS`/`_ZTV`, `BREAKING`. Closing it means recording the folded variants and the ABI metadata as export-table records in the DWARF lane (and checking the undeclared-exports detector still credits them to their class).
-`false-positive` — a compatible library change, or a debug build versus its stripped copy, reports C++ variant or RTTI/vtable exports as added or removed.
-<!-- canary: tests/test_dwarf_lane_extractor_parity.py::test_a_ctor_variant_folded_into_its_described_family_gets_no_record -->
-<!-- canary: tests/test_dwarf_lane_extractor_parity.py::test_a_stripped_copy_compared_with_its_debug_build_reads_metadata_removed -->
-
 #### A castxml base whose bare leaf two records share is not resolved by the leak walk (2026-11-05)
 
 **Status (2026-11-05): OPEN, narrow.** castxml writes a base class as its bare leaf (`Base`) and, unlike a field or signature slot, records no `type_identities_fact` for it. When two records share that leaf (`lib::detail::Base` and `other::Base`) and C++ name lookup from the derived class's scope does not find the one meant (the base lives in a sibling namespace), the leak walk (`model/type_spelling_resolve.py`) keeps the spelling unresolved rather than guess, so a layout change to that internal base reports no `internal_type_leaks_via_public_api`. The clang backend writes the base as the header did and is unaffected. Closing it needs castxml base identities in the snapshot. `tests/test_detector_frontend_spelling.py` pins the resolved shapes.
@@ -634,6 +627,18 @@ extraction profile, compared on both sides.
 
 **Status (2026-11-09): OPEN.** `using V = fakevec::vec<float>;` held by a public struct field, rebuilt so the alias names `basic_vec<float, avx512_tag>` instead of `basic_vec<float, avx2_tag>` (same size, alignment and members; no exported function takes `V`), reads `typedef_base_changed` (BREAKING) on `V` under both the header lane and, since extractor generation 45 records namespace-scope functions and the typedefs they reach, the DWARF-only lane. The struct's layout and every exported mangling are unchanged, so the release is compatible with risk. A retarget whose old and new targets are distinct record identities is gated whatever their layout; telling a layout-identical retarget from one a consumer's code would observe needs the record layouts the snapshot already holds. `false-positive`. Owner: `compare/` typedef detector and `policy/` classification.
 <!-- canary: tests/test_dwarf_dependency_scope_integration.py::test_a_field_only_alias_retarget_does_not_gate -->
+
+#### A C++ result or member respelled through a scoped typedef still gates as a type change (2026-12-23)
+
+**Status (2026-12-23): OPEN.** `compare/typedef_type_identity.py` proves that a slot respelled through a typedef keeps its type, but only for file-scope declarations with an unqualified, unambiguous alias. For `namespace m { typedef void *handle; void *open(int); }` respelled to `handle open(int)`, the snapshot does not state the scope in which the frontend looked the name up, so the comparison keeps `func_return_changed`. Parameters of a mangled function are not affected, because the mangled name encodes them. Closing this needs a resolved type spelling per slot from both header backends. Owner: `extract/headers/`.
+`false-positive` — the same C++ type under a namespace or class typedef name gates at exit 4.
+<!-- canary: tests/test_known_gap_canaries_header_backends.py::test_scoped_typedef_result_respelling_reads_as_a_return_change -->
+
+#### An object type behind a pointer respelled through a typedef gates as a type change (2026-12-23)
+
+**Status (2026-12-23): OPEN.** With `typedef struct rec rec_t;`, `int use(struct rec *)` respelled to `int use(rec_t *)` reads `func_params_changed`. The typedef `struct rec rec_t __attribute__((aligned(16)))` gives the same snapshot from both header frontends, and there the new library may use aligned moves that crash an old client, so `compare/typedef_type_identity.py` keeps the finding. The rule covers every object type, also a record that is only declared, reached through a user typedef behind a pointer or an array, and a record passed by value. Closing this needs the alignment and the other attributes of a typedef as extracted facts. The same missing facts hide an attribute added to an alias that both sides spell the same way, and `address_space`, which CastXML also omits from a directly spelled pointee (GCC ignores it for C on x86-64). With CastXML, a respelling of `void *` or a pointer alias to an `address_space` type now reads exit 0, where it gave exit 4 before. Owner: `extract/headers/`.
+`false-positive` — the same C type under a plain typedef name gates at exit 4. `false-negative` — an attribute change on an unchanged alias name gives no finding.
+<!-- canary: tests/test_known_gap_canaries_header_backends.py::test_respelling_a_complete_pointee_reads_as_a_parameter_change -->
 
 #### An `-O2` rebuild of a C++ library that uses `std::string` reads as a risk on gcc, or a break on MinGW (2026-11-08)
 

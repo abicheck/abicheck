@@ -4,8 +4,9 @@
 A literal argv that starts with ``"abicheck"`` or with ``sys.executable -m
 abicheck`` runs whatever ``abicheck`` the interpreter or ``PATH`` resolves to,
 which can be an installed copy rather than the tree under test. Such an argv
-must come from ``tests/_abicheck_subprocess.py``. This scan parses every test
-module and counts literal argv lists of that shape per file. The count must
+must come from ``tests/_abicheck_subprocess.py``. In ``abiforge/`` it must come from ``abiforge.checkers.warm_cli.command``: a literal one also
+imports the CLI again for every command of the pull request lanes. This scan
+parses every module of both trees and counts literal argv lists of that shape per file. The count must
 equal the reviewed allowance below, so a new spawn cannot slip in, and a stale
 allowance fails too.
 
@@ -27,6 +28,9 @@ REPO = Path(__file__).resolve().parents[1]
 TESTS = REPO / "tests"
 HELPER = TESTS / "_abicheck_subprocess.py"
 THIS = Path(__file__).resolve()
+SCANNED = (TESTS, REPO / "abiforge")
+#: The modules that build the argv for everyone else.
+HELPERS = (HELPER, REPO / "abiforge" / "checkers" / "warm_cli.py", THIS)
 
 #: Reviewed literal argv data per test file: (count, why it is not a spawn).
 #: Shrink-only in practice: lower a count when a site is routed, never raise one.
@@ -59,6 +63,7 @@ DATA_ARGV_ALLOWANCE: dict[str, tuple[int, str]] = {
         1,
         "a tuple of repository roots to scan; not an argv",
     ),
+    "abiforge/run/competitors.py": (1, "the pilot's checker mode names; not an argv"),
     "tests/test_eval_header_tier.py": (
         1,
         "expected argv asserted against the field harness's compare_cmd builder; nothing is spawned",
@@ -102,10 +107,13 @@ def _literal_abicheck_argv(node: ast.AST) -> bool:
 
 def _violations_by_file() -> dict[str, list[int]]:
     found: dict[str, list[int]] = {}
-    for path in sorted(TESTS.rglob("*.py")):
-        if path in (HELPER, THIS) or "__pycache__" in path.parts:
+    for path in sorted(p for tree in SCANNED for p in tree.rglob("*.py")):
+        if path in HELPERS or "__pycache__" in path.parts:
             continue
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        source = path.read_text(encoding="utf-8")
+        if "abicheck" not in source:
+            continue
+        tree = ast.parse(source, filename=str(path))
         lines = [node.lineno for node in ast.walk(tree) if _literal_abicheck_argv(node)]
         if lines:
             found[path.relative_to(REPO).as_posix()] = sorted(lines)
@@ -121,7 +129,8 @@ def test_literal_abicheck_argv_is_routed_through_the_helper() -> None:
             problems.append(
                 f"{rel}: {len(lines)} literal argv site(s) at lines "
                 f"{lines}, allowance {allowed}; route them through "
-                "tests/_abicheck_subprocess.py (abicheck_command)"
+                "tests/_abicheck_subprocess.py (abicheck_command) or, outside "
+                "tests/, abiforge.checkers.warm_cli.command"
             )
     for rel, (allowed, _why) in DATA_ARGV_ALLOWANCE.items():
         if rel not in found:
@@ -129,9 +138,12 @@ def test_literal_abicheck_argv_is_routed_through_the_helper() -> None:
     assert not problems, "\n".join(problems)
 
 
-def test_helper_pins_this_checkout_on_the_path() -> None:
+def test_helper_pins_this_checkout_on_the_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from tests._abicheck_subprocess import REPO_ROOT, abicheck_command, abicheck_env
 
     assert REPO_ROOT == REPO
     assert abicheck_env()["PYTHONPATH"].split(":")[0] == str(REPO)
+    monkeypatch.delenv("ABICHECK_WARM_CLI", raising=False)
     assert abicheck_command("--version")[1:3] == ["-m", "abicheck"]

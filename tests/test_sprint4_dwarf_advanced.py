@@ -19,6 +19,7 @@ from abicheck.dwarf_advanced import (
     _parse_producer,
     diff_advanced_dwarf,
 )
+from abicheck.dwarf_metadata import DwarfMetadata
 from abicheck.dwarf_unified import parse_dwarf
 from abicheck.model import AbiSnapshot
 from abicheck.serialization import (
@@ -26,13 +27,18 @@ from abicheck.serialization import (
     snapshot_to_dict,
     snapshot_to_json,
 )
+from tests._packing_layouts import natural_layout
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
 
-def _snap(adv: AdvancedDwarfMetadata | None) -> AbiSnapshot:
+def _snap(
+    adv: AdvancedDwarfMetadata | None, layout: DwarfMetadata | None = None
+) -> AbiSnapshot:
     s = AbiSnapshot(library="libx.so", version="v")
     s.declarations.debug_advanced = adv
+    if layout is not None:
+        s.declarations.debug_layout = layout
     return s
 
 
@@ -221,7 +227,7 @@ def test_value_abi_trait_unchanged_no_change() -> None:
 def test_struct_packing_added() -> None:
     # "Ctx" must exist in old all_struct_names so diff knows it's a pre-existing
     # struct that became packed (not a brand-new packed struct, which has no ABI contract).
-    old = _snap(_adv(packed=set(), all_structs={"Ctx"}))
+    old = _snap(_adv(packed=set(), all_structs={"Ctx"}), natural_layout("Ctx"))
     new = _snap(_adv(packed={"Ctx"}))
     r = compare(old, new)
     kinds = {c.kind for c in r.changes}
@@ -246,7 +252,7 @@ def test_struct_packing_removed() -> None:
     false positives from struct deletion.
     """
     old = _snap(_adv(packed={"Hdr"}))
-    new = _snap(_adv(packed=set(), all_structs={"Hdr"}))
+    new = _snap(_adv(packed=set(), all_structs={"Hdr"}), natural_layout("Hdr"))
     r = compare(old, new)
     kinds = {c.kind for c in r.changes}
     assert ChangeKind.STRUCT_PACKING_CHANGED in kinds

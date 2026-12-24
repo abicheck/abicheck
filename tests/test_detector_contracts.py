@@ -2,6 +2,7 @@ from abicheck.checker import compare
 from abicheck.checker_policy import ChangeKind
 from abicheck.dwarf_advanced import AdvancedDwarfMetadata
 from abicheck.model import AbiSnapshot
+from tests._packing_layouts import natural_layout
 
 
 def test_advanced_dwarf_detector_reports_coverage_gap_when_unsupported() -> None:
@@ -81,6 +82,7 @@ def test_advanced_dwarf_detector_finds_packing_change() -> None:
     old = AbiSnapshot(
         library="libx.so",
         version="1.0",
+        dwarf=natural_layout("MyStruct"),
         dwarf_advanced=AdvancedDwarfMetadata(
             has_dwarf=True,
             packed_structs=set(),

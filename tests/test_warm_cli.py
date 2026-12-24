@@ -62,6 +62,21 @@ def test_output_and_status_match_a_plain_process(args, warm_env, tmp_path) -> No
     assert warm[0] != 70 and (warm[1] or warm[2])
 
 
+@pytest.mark.parametrize("shadow", ["abicheck.py", "abicheck/__init__.py", None])
+def test_a_package_in_the_working_directory_wins(shadow, warm_env, tmp_path) -> None:
+    """``python -m`` looks there first; the server has already imported ours."""
+    if shadow:
+        module = tmp_path / shadow
+        module.parent.mkdir(exist_ok=True)
+        module.write_text("print('shadow')")
+        (module.parent / "__main__.py").write_text("print('shadow')")
+    else:
+        (tmp_path / "abicheck").mkdir()  # no package: the installed one wins
+    warm = _run([*CLIENT, "--version"], warm_env, tmp_path)
+    assert warm == _run([*PLAIN, "--version"], warm_env, tmp_path)
+    assert (b"shadow" in warm[1]) == bool(shadow)
+
+
 def test_a_start_up_variable_gets_a_plain_interpreter(warm_env, tmp_path) -> None:
     (tmp_path / "sitecustomize.py").write_text("import os; os._exit(9)")
     argv = [*CLIENT, "--version"]
@@ -80,6 +95,83 @@ def test_start_up_variables_are_compared(name: str) -> None:
 def test_a_dead_server_falls_back_to_a_plain_process(warm_env, tmp_path) -> None:
     env = {**warm_env, warm_cli.ENV: str(tmp_path / "gone")}
     assert _run([*CLIENT, "--version"], env, tmp_path)[0] == 0
+
+
+def _servers(env: dict[str, str]) -> set[str]:
+    path = Path(env[warm_cli.ENV])
+    return {
+        entry.name
+        for entry in path.parent.iterdir()
+        if entry.name.startswith(f"{path.name}-") and entry.is_socket()
+    }
+
+
+def test_a_repeated_start_up_environment_gets_its_own_server(tmp_path) -> None:
+    outer = os.environ.get(warm_cli.ENV)
+    os.environ[warm_cli.ENV] = "1"
+    stop = warm_cli.start()
+    try:
+        env = abicheck_env()
+        changed = {**env, "LC_ALL": "C"}
+        (tmp_path / "bad.json").write_text("{}")
+        argv = ["compare", "bad.json", "bad.json"]
+        plain = _run([*PLAIN, *argv], changed, tmp_path)
+        assert _run([*CLIENT, *argv], changed, tmp_path) == plain
+        assert not _servers(env), "one command is not worth a server"
+        own = warm_cli._socket_for(env[warm_cli.ENV], warm_cli._start_up(changed))
+        deadline = time.monotonic() + 60
+        while not Path(own).is_socket():
+            assert _run([*CLIENT, *argv], changed, tmp_path) == plain
+            assert time.monotonic() < deadline, "no server for a repeated environment"
+        assert _servers(env) == {Path(own).name}
+        # Served there, not by falling back: the first server is gone.
+        os.unlink(env[warm_cli.ENV])
+        assert _run([*CLIENT, *argv], changed, tmp_path) == plain
+        assert _served_by(own, changed, tmp_path)
+        assert not _served_by(own, {**env, "HOME": "/other"}, tmp_path)
+    finally:
+        stop()
+        if outer is not None:
+            os.environ[warm_cli.ENV] = outer
+    assert not Path(own).exists()
+    with pytest.raises(OSError):
+        _connect(own)
+
+
+def _served_by(path: str, env: dict[str, str], cwd: Path) -> bool:
+    """Whether a server, and not a fallback, runs *env*'s commands: a client
+    whose interpreter cannot start another one still gets its answer."""
+    code = (
+        "import sys, runpy; client, sys.executable = sys.argv[1], '/nonexistent'; "
+        "sys.argv = [client, '--version']; runpy.run_path(client, run_name='__main__')"
+    )
+    assert Path(path).is_socket()
+    return _run([sys.executable, "-S", "-E", "-c", code, CLIENT[-1]], env, cwd)[0] == 0
+
+
+def _connect(path: str) -> None:
+    import socket
+
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.connect(path)
+
+
+def test_only_a_few_environments_get_a_server(tmp_path, monkeypatch) -> None:
+    started: list[str] = []
+    monkeypatch.setattr(
+        warm_cli.os, "execve", lambda _exe, argv, _env: started.append(argv[-1])
+    )
+    path = str(tmp_path / "s")
+    homes = [{"HOME": f"/{i}"} for i in range(warm_cli._MAX_EXTRA + 3)]
+    for env in homes:
+        warm_cli._become_server(path, env)
+    assert started == []
+    for _ in range(3):
+        for env in homes:
+            warm_cli._become_server(path, env)
+    assert started == [
+        warm_cli._socket_for(path, env) for env in homes[: warm_cli._MAX_EXTRA]
+    ]
 
 
 def _descendants_named(marker: str) -> list[int]:
@@ -207,16 +299,30 @@ def test_the_suite_loads_without_abiforge() -> None:
     assert status == 0, out.decode() + err.decode()
 
 
-def test_only_sparse_linux_integration_runs_ask_for_the_server() -> None:
+@pytest.mark.parametrize(
+    ("workflow", "job", "condition"),
+    [
+        ("integration.yml", "integration", "env.ABICHECK_TEST_MATRIX == 'sparse'"),
+        (
+            "ci.yml",
+            "unit-tests",
+            "github.event_name == 'pull_request' && "
+            "!contains(github.event.pull_request.labels.*.name, 'ci:full')",
+        ),
+    ],
+)
+def test_only_ordinary_pull_request_runs_ask_for_the_server(
+    workflow: str, job: str, condition: str
+) -> None:
     import _yaml_fast
 
     jobs = _yaml_fast.safe_load(
-        (REPO_ROOT / ".github/workflows/integration.yml").read_text(encoding="utf-8")
+        (REPO_ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
     )["jobs"]
     asking = {
         name: step["if"]
-        for name, job in jobs.items()
-        for step in job["steps"]
+        for name, spec in jobs.items()
+        for step in spec["steps"]
         if f"{warm_cli.ENV}=1" in str(step.get("run", ""))
     }
-    assert asking == {"integration": "env.ABICHECK_TEST_MATRIX == 'sparse'"}
+    assert asking == {job: condition}

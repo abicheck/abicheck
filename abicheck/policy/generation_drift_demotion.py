@@ -99,6 +99,9 @@ _SPELLING_KINDS = frozenset(
         ChangeKind.TYPEDEF_BASE_CHANGED,
         ChangeKind.PUBLIC_TYPEDEF_TARGET_CHANGED,
         ChangeKind.UNSPECIFIED_RETURN_NOW_NAMED,
+        # The retype pass re-kinds ``T[N]`` -> ``T[M]`` as a parameter, which
+        # keeps both spellings: the drift reason still applies.
+        ChangeKind.ABI_EQUIVALENT_TYPE_CHANGED,
     }
 )
 

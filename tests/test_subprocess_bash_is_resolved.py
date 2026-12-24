@@ -79,8 +79,9 @@ _SUBPROCESS_ENTRY_POINTS = frozenset(
 )
 
 
-def _test_modules() -> list[Path]:
-    """Every module under `tests/`, the resolver's own included.
+def _test_modules(*, naming: str) -> list[Path]:
+    """Every module under `tests/` whose text has *naming*, the word a rule
+    needs to report anything; the resolver's own module included.
 
     An earlier revision exempted `_workflow_exec.py` wholesale on the grounds
     that it *is* the resolver. That hid `run_step`, which shells out through
@@ -90,7 +91,11 @@ def _test_modules() -> list[Path]:
     exemption is needed for them: the rules are narrow enough to include the
     module that defines them.
     """
-    return sorted(TESTS_DIR.rglob("*.py"))
+    return [
+        path
+        for path in sorted(TESTS_DIR.rglob("*.py"))
+        if naming in path.read_text(encoding="utf-8")
+    ]
 
 
 def _scan(rule: Callable[[str], list[T]], path: Path) -> list[T]:
@@ -374,7 +379,7 @@ class TestNoModuleSpellsBashItself:
     @pytest.mark.repo_scan
     def test_no_test_module_passes_a_bare_bash_program(self) -> None:
         offenders = {}
-        for path in _test_modules():
+        for path in _test_modules(naming="bash"):
             hits = _scan(_bare_bash_call_sites, path)
             if hits:
                 offenders[path.relative_to(TESTS_DIR).as_posix()] = hits
@@ -388,7 +393,7 @@ class TestNoModuleSpellsBashItself:
     @pytest.mark.repo_scan
     def test_no_test_module_clones_the_resolver(self) -> None:
         offenders = {}
-        for path in _test_modules():
+        for path in _test_modules(naming=_CLONE_NAME):
             hits = _scan(_private_clone_lines, path)
             if hits:
                 offenders[path.relative_to(TESTS_DIR).as_posix()] = hits
@@ -523,7 +528,7 @@ class TestEveryResolvedCallSiteGuardsFirst:
     @pytest.mark.repo_scan
     def test_every_function_that_resolves_also_guards(self) -> None:
         offenders = {}
-        for path in _test_modules():
+        for path in _test_modules(naming="bash_executable"):
             hits = _scan(_unguarded_resolutions, path)
             if hits:
                 offenders[path.relative_to(TESTS_DIR).as_posix()] = hits

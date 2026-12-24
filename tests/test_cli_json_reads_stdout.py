@@ -20,6 +20,7 @@ assertion keeps ``.output``; it just must not parse it.
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -156,6 +157,9 @@ def combined_stream_json_parses(source: str) -> list[int]:
     """Line numbers where a ``.output`` stream reaches a JSON parse: directly,
     through a local name, through a helper that returns it, or as the argument
     of a helper that parses one of its parameters."""
+    # A hit needs both an ``.output`` attribute and a name from ``json``.
+    if "json" not in source or not re.search(r"\.\s*output\b", source):
+        return []
     tree = ast.parse(source)
     aliases = _json_aliases(tree)
     functions = [

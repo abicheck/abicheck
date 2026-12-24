@@ -440,6 +440,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "public_macro_constants": frozenset(
             {"public_macro_removed", "public_macro_value_changed"}
         ),
+        "public_macro_enumerators": frozenset({"public_macro_value_changed"}),
         "python_api": frozenset(
             {
                 "python_api_callable_kind_changed",

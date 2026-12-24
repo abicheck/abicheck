@@ -8,8 +8,9 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
+
+from abiforge.checkers import warm_cli
 
 COMPONENTS = ("core", "thread", "parameters", "main")
 
@@ -78,9 +79,7 @@ def run(prefix, out):
         report.unlink(missing_ok=True)
         proc = subprocess.run(
             [
-                sys.executable,
-                "-m",
-                "abicheck",
+                *warm_cli.command(),
                 "deps",
                 "compare",
                 "client",

@@ -105,6 +105,14 @@ python scripts/verify.py --profile full --only integration
 python scripts/verify.py --profile full --only abiforge-matrices
 ```
 
+## Checking a report against measurements
+
+`python -m abiforge.run.claim_campaign OUT` compares abicheck's findings with
+what binutils and the compiler measured. `phase_campaign` names the first
+phase that lost a fact, and `bounded_domains` runs small ABI domains in full.
+See [claim verification](../formal/CLAIM_VERIFICATION.md) for outcomes, trust
+assumptions and limits.
+
 ## Checking other tools
 
 The core (space, operators, expectations, oracle, coverage) does not import
@@ -2707,9 +2715,22 @@ python -m abiforge.run.c_hidden_contracts /tmp/hidden-clang --backend clang
 python -m abiforge.run.c_hidden_contracts /tmp/hidden-castxml --backend castxml
 ```
 
-One family passes two words through `const void *`. The other places a double
-in XMM0 and an integer in ESI using a SysV machine caller. Keys 0 and 1 can
-independently select the original or alternate source. Both old calls return 17.
+Each family keeps one promise that its prototype does not state. Keys 0 and 1
+can break it independently. Both old calls return 17.
+
+| Family | Promise | What the frozen client checks |
+| --- | --- | --- |
+| `payload` | Which word of a `const void *` is read | The returned word |
+| `variadic` | The class of the unnamed argument | XMM0 against ESI, through a SysV machine caller |
+| `callback` | The callback runs exactly once | A sum in its own context |
+| `capacity` | At most `capacity` bytes are written | The byte after the buffer |
+| `ownership` | The argument is borrowed | Its own `free` interposes the library's |
+| `nullable` | Null selects a default | The returned default |
+| `error` | A failure is negative | The sign of the result |
+| `sized` | The first, 8-byte request version is still served | The returned field |
+| `alignment` | The element's natural alignment is enough | A pointer 4 bytes past a 16-byte boundary |
+| `lifecycle` | A closed session can be opened again | A use after close and open |
+
 The table applies separately to each family.
 
 | Replacement | Key 0 | Key 1 | L2 verdict | Old client contract |
@@ -2721,19 +2742,108 @@ The table applies separately to each family.
 | Export renamed | Missing symbol | Missing symbol | BREAKING | Broken |
 
 The last row requires the loader diagnostic for `entry`. Status 127 alone
-is ambiguous. For retained declarations the assurance note names the
+is ambiguous. For an ellipsis or a `void *` the assurance note names the
 unverified protocol. Neither the note nor a changed instruction sequence
-establishes a break.
+establishes a break. The other seven families have an ordinary typed
+prototype, so abicheck reports `NO_CHANGE` with no note. `summary.json` lists
+them as `undisclosed`. Only a client run finds such a break.
 
-In `summary.json`, `rows` contains the 20 observations and `proof` compares
+In `summary.json`, `rows` contains the 100 observations and `proof` compares
 four schedules per family against the [Lean model](../formal/lean/AbiLean/HiddenContracts.lean).
 The bridge groups replacements by the same public prototype, exported name
 and selected client results. If the full client outcomes in a group disagree
 on compatibility, the answer is `unknown`. One observed failure is decisive.
 Both selectors are necessary to certify the compatible rewrite. These labels
 apply to the specified clients and remain separate from the static exit code.
-The two frontends repeat the same ten replacement scenarios. Keep them outside
+The Lean model also proves that a session of `m` calls decides every change
+confined to the first `n` calls exactly when `m` is at least `n`.
+The two frontends repeat the same 50 replacement scenarios. Keep them outside
 the primary L2 inventory.
+
+### Selector classes of real C protocols
+
+The two families above have two hand-picked selectors. `fcntl`, `setsockopt`
+and `prctl` have dozens, and running all of them against every replacement is
+wasteful when several share a decoder. `model/c_protocols.py` records the
+documented contract of each selector with its source: argument kind, payload
+type, fields read and written, and the decoder it shares with others.
+`model/c_protocol_classes.py` derives the classes from these facts before any
+build. Each protocol also states its argument passing rule, the admitted edits
+and what L2 can observe. These statements are never used to derive classes.
+
+An *atom* is one contract fact that a provider can change independently, for
+example the position of `flock.l_pid` or the single `va_arg` in glibc's
+`fcntl`. A selector depends on a set of atoms. Selectors belong to one class
+exactly when these sets are equal. Sizes, registers, C types and test results
+never merge selectors. A selector without one usable contract is `unknown`,
+gets no class and stays outside every claim.
+
+```sh
+python -m abiforge.model.c_protocol_classes            # minimum schedules
+python -m abiforge.model.c_protocol_classes --verify   # compare with Lean
+python -m abiforge.run.c_protocol_contracts /tmp/protocols --backend clang
+python -I research/standard-space/protocol-classes/verify.py \
+  /tmp/protocols/summary.json --backend clang
+```
+
+The replay links one client per protocol against the old library and runs the
+same file on stripped GCC providers (`-O2 -g0`) that forward to the real libc
+call. As the reference it builds every set of atoms and runs every selector.
+Two reduced runs use separate builds and only the scheduled selectors:
+
+* the observation schedule runs on the old library and one library per atom.
+  The reconstruction must match all cells of the reference;
+* the detection schedule runs on the old library, a compatible rewrite, one
+  library per atom and the library with all atoms changed. It must flag
+  exactly the libraries that break a call in the reference.
+
+The verifier reads only `summary.json` and the Lean export in
+`formal/fixtures`, and uses no ABIForge code. It recomputes the classes from
+the recorded matrix, rejects every smaller selector set, and checks both
+reduced runs, the pinned inventory, the controls and the exact findings, exit
+codes and scope notes of the checker runs.
+
+| | `fcntl` | `setsockopt` | `prctl` |
+| --- | ---: | ---: | ---: |
+| Selectors (plus unknown) | 27 (+2) | 33 (+4) | 15 (+2) |
+| Classes | 7 | 6 | 6 |
+| Minimum to know every selector's outcome | 6 | 6 | 5 |
+| Minimum to notice any break | 4 | 6 | 4 |
+| Reference builds / client calls | 1024 / 27648 | 256 / 8448 | 32 / 480 |
+| Observation run, builds / client calls | 11 / 66 | 9 / 54 | 6 / 30 |
+| Detection run, builds / client calls | 13 / 52 | 11 / 66 | 8 / 32 |
+| Checker comparisons, all tested and reduced | 32 / 8 | 28 / 8 | 22 / 8 |
+
+The two minima answer different questions. `F_GETLK` depends on everything
+`F_SETLK` depends on, so it notices each of its breaks, but it cannot tell
+whether `F_SETLK` itself broke. Dependent classes make the class count larger
+than the detection minimum.
+
+The checker compares the kept replacements, stored and live, not every set of
+atoms. A second, separate pass compares one representative per public
+projection (header text and dynamic exports) on both routes. Its answer must
+equal the full answer of every member of that projection.
+
+Three results limit the claim.
+
+* When each handler can change independently, no reduction exists. The
+  `per_selector` model needs all 75 selectors, and 75 builds with one changed
+  handler each broke exactly that selector.
+* Plausible groupings are wrong. `SO_LINGER` and `TCP_CONGESTION` are both
+  option 13. `F_SETOWN_EX` and `F_SET_RW_HINT` both pass a pointer to eight
+  bytes in RDX. `PR_GET_PDEATHSIG` and `PR_GET_TSC` both take `int *`. One
+  measured change separates each pair.
+* The `rogue` control changes the handler of one selector outside the
+  schedules. The full run sees the break and the reduced schedules miss it.
+  The summary records it as a violation of the model, not as coverage.
+
+The providers are written to share decoders exactly as the model declares.
+Agreement therefore tests masking between simultaneous changes, the minima and
+the client as an oracle. It says nothing about the decoders of a library that
+ABIForge did not write. The [Lean proofs](../formal/README.md#selector-classes-of-documented-c-protocols)
+have the same scope. At L2 every hidden edit still yields `NO_CHANGE` with a
+scope note, recorded as an insufficient observation and never as proven
+compatibility.
 
 ### C ABI at L2 on Linux x86-64
 
