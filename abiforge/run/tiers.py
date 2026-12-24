@@ -261,6 +261,12 @@ CXX_L2_PR = tuple(
     )
 ) + (
     (
+        "typedef_unary_transform_retargeted",
+        "cxx_more",
+        "gcc",
+        {"evidence": STRIPPED_HEADERS, "header_backend": "clang"},
+    ),
+    (
         "template_primary_default_with_friend_changed",
         "cxx_more",
         "gcc",
@@ -345,6 +351,12 @@ TEMPLATES_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
         {"header_backend": "clang"},
     ),
     ("inline_complete_destructor_export_removed", "cxx_lifetime", "gcc", {}),
+    (
+        "inline_complete_destructor_export_removed",
+        "cxx_lifetime",
+        "gcc",
+        {"header_backend": "clang"},
+    ),
     ("inline_template_helper_retyped", "cxx_tmpl", "gcc", {}),
     ("inline_template_helper_retyped", "cxx_tmpl", "gcc", {"header_backend": "clang"}),
     ("unreached_template_helper_retyped", "cxx_tmpl", "gcc", {}),

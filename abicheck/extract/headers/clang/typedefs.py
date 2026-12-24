@@ -62,17 +62,31 @@ class TypedefSource(Protocol):
 
 
 def typedef_underlying(node: dict[str, Any]) -> str:
-    """The written target, or a concretely selected pack-index type."""
+    """The written target, or a concrete compiler type transformation."""
     type_obj = node.get("type")
     if not isinstance(type_obj, dict):
         return ""
     written = str(type_obj.get("qualType") or "")
     desugared = str(type_obj.get("desugaredQualType") or "")
+    if desugared and desugared != written and _is_resolved_unary_transform(node):
+        return desugared
     return (
         pack_index_alias_target(node)
         or direct_typeof_desugaring(written, desugared)
         or written
         or desugared
+    )
+
+
+def _is_resolved_unary_transform(node: dict[str, Any]) -> bool:
+    children = ast_inner(node)
+    if len(children) != 1 or not isinstance(children[0], dict):
+        return False
+    target = _selected_type(children[0])
+    return (
+        target.get("kind") == "UnaryTransformType"
+        and not target.get("isDependent")
+        and len(ast_inner(target)) == 2
     )
 
 

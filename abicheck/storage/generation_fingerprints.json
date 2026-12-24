@@ -157,7 +157,7 @@
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
       "abicheck/extract/headers/castxml/template_evidence.py": "b32a382cd1ffc51537174052f49e8019c83629083946d330cedbcfc74c155abd",
       "abicheck/extract/headers/castxml/template_records.py": "ee03760371d7bc440f9c55acec4ed45603946b1a3ea3e3a5282737c53463d626",
-      "abicheck/extract/headers/castxml/type_resolution.py": "8b23ac35dd782345bc643fc1759e97b3c64e3fd63e2190a525719ea7c0ba0f8a",
+      "abicheck/extract/headers/castxml/type_resolution.py": "753066fbe539beb6caa84be75f11609f83dcb1276a6aa9ca7ce110fcff6ed60a",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
       "abicheck/extract/headers/castxml/unary_transforms.py": "cef2db7c6fdf3f4a8a95d1bc8c1c9e02c6532ff0b475d3717c9e0cce77a50833",
       "abicheck/extract/headers/castxml/variable_alignment.py": "124df2d5f49b8474860c961860ab9bc756d4b37d2efbbe65f9bc5ae4c78364fe",
@@ -257,7 +257,7 @@
       "abicheck/extract/headers/clang/template_param_indexes.py": "ecf235a368c854601f5c618eb78ebfd28448e95e091d355aba1b5631d31de1a9",
       "abicheck/extract/headers/clang/templates.py": "8277ab5af4aca2caf3fd36091f20acad2999a73557443a2cb2a6951afce72cad",
       "abicheck/extract/headers/clang/type_identity.py": "ea746c77c1fe13ae00cc0918f45250d16ac2f585bf8a2d9cf06eaaf8ceef67ab",
-      "abicheck/extract/headers/clang/typedefs.py": "e02ca587ff44f789e9b51d9a36d32b1ba73a5cf983aa1904624b91f2a88ba551",
+      "abicheck/extract/headers/clang/typedefs.py": "d0cb000f6ec90b3bdcbc12c8527b1e24116207411cf17cf13aa06315b21f0daf",
       "abicheck/extract/headers/clang/var_alignment.py": "76756a9510787beaa71baf1bb1e71dd4ece01154518314dd04373e15b42845f6",
       "abicheck/extract/headers/clang/vtable.py": "ec35a377463d0191e013684713b5a049e78a766a16cf74e71354d2e57e3a2931",
       "abicheck/extract/headers/clang_header_argv.py": "503651b70f0ce2ddfe88899a92fba87774e444c7a3f18c83c34bafa757c8dbd5",
@@ -369,10 +369,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "bda4b5dc25770e8f8387a1e45e6094dcd71129fca92c109c8277ea732b701122",
+    "fingerprint": "c995c4bd733f89e9afd5ad1eff3529b37d225460ac75eb6ea5ea4163936b1b20",
     "generation": 150,
     "pending_release": true,
-    "reason": "Handle out-of-line C++ constructors at translation-unit scope"
+    "reason": "Canonicalize concrete unary transform aliases in both header backends"
   },
   "resolver": {
     "files": {

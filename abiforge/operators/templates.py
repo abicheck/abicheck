@@ -34,6 +34,8 @@ __all__ = ["TEMPLATE_OPERATORS"]
 _GATE = "tm.gate"
 _IN = "IN_CONTRACT"
 _FUNC_GONE = frozenset({"FUNC_REMOVED", "FUNC_REMOVED_ELF_ONLY"})
+# A matching inline declaration can survive after its binary export is lost.
+_DTOR_EXPORT_GONE = _FUNC_GONE | {"FUNC_VISIBILITY_CHANGED"}
 _HELPER_RETYPED = _FUNC_GONE | {"FUNC_PARAMS_CHANGED"}
 # A vtable export is an object on ELF but untyped in a Mach-O export trie,
 # where its removal reads as a function's.
@@ -130,13 +132,17 @@ TEMPLATE_OPERATORS: tuple[EditOp, ...] = (
         ("life.complete_dtor", "life.gate"),
         _inline_destructor("life.complete_dtor"),
         "the old client destroys a complete public value through its exported destructor",
-        any_of=(_FUNC_GONE,),
+        any_of=(_DTOR_EXPORT_GONE,),
         contract="public",
         precondition=_headers_only,
         touches=("life.complete_dtor",),
         constructs=("function",),
         edit_classes=("function/became_inline",),
-        claims=(_in_contract(_COMPLETE_DTOR, _FUNC_GONE, "the old client imports D1"),),
+        claims=(
+            _in_contract(
+                _COMPLETE_DTOR, _DTOR_EXPORT_GONE, "the old client imports D1"
+            ),
+        ),
     ),
     EditOp(
         "inline_template_helper_retyped",

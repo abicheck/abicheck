@@ -65,7 +65,10 @@ def test_named_and_anonymous_member_records_keep_their_spelling() -> None:
     assert (type_name(parser._ctx, "r1"), type_name(parser._ctx, "r2")) == ("Foo", "")
 
 
-def test_qualified_pointer_alias_preserves_declaration_and_pointee_cv() -> None:
+@pytest.mark.parametrize("target", ["h", "elaborated-h"])
+def test_qualified_pointer_alias_preserves_declaration_and_pointee_cv(
+    target: str,
+) -> None:
     root = Element("GCC_XML")
     root.extend(
         [
@@ -73,7 +76,8 @@ def test_qualified_pointer_alias_preserves_declaration_and_pointee_cv() -> None:
             Element("CvQualifiedType", id="ci", type="i", const="1"),
             Element("PointerType", id="p", type="ci"),
             Element("Typedef", id="h", type="p", name="Handle"),
-            Element("CvQualifiedType", id="vh", type="h", volatile="1"),
+            Element("ElaboratedType", id="elaborated-h", type="h", qualifier="Scope::"),
+            Element("CvQualifiedType", id="vh", type=target, volatile="1"),
         ]
     )
     parser = _CastxmlParser(root, set(), set())

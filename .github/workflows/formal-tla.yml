@@ -124,7 +124,9 @@ jobs:
     # lost) turns this job red. Seeded-wrong traces must be rejected by both.
     name: TLA+ trace validation of the real disposition pipeline (E11)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Recording the full PR cohort took 51 minutes on four local CPU cores.
+    # Allow time for TLC to check all distinct traces after recording.
+    timeout-minutes: 70
     env:
       TLA_VERSION: 'v1.7.4'
       TLA_SHA256: '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'

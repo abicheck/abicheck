@@ -654,8 +654,10 @@ template<class T> struct Partial<T, typename Choose<same<T, char>::value>::type>
 
 @pytest.mark.integration
 @_needs_toolchain
-def test_castxml_joins_distinct_unary_transforms_by_specialization(
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_unary_transform_aliases_resolve_through_specializations(
     tmp_path: Path,
+    backend: str,
 ) -> None:
     header = """
 namespace sample {
@@ -680,15 +682,17 @@ static_assert(same<sample::PlainLarge, unsigned long>::value);
         [path],
         compiler="c++",
         lang="c++",
-        header_backend="castxml",
+        header_backend=backend,
         gcc_options=_STD,
     )
     typedefs = snapshot.declarations.typedefs_qualified
     assert typedefs["sample::Storage<sample::Small>::type"] in {"short", "short int"}
+    assert typedefs["sample::PlainSmall"] in {"short", "short int"}
     assert typedefs["sample::Storage<sample::Large>::type"] in {
         "unsigned long",
         "long unsigned int",
     }
+    assert typedefs["sample::PlainLarge"] in {"unsigned long", "long unsigned int"}
 
 
 @pytest.mark.integration
