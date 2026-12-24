@@ -42,12 +42,8 @@ _logger = logging.getLogger("abicheck.cache")
 MAX_BYTES: int = 4 * 1024**3
 
 
-#: Overrides the directory the environment names; set by tests.
-_CACHE_DIR: Path | None = None
-
-
 def _get_cache_dir() -> Path:
-    """The cache directory the current environment names."""
+    """Return the cache directory, deferring Path.home() to call time."""
     temporary = os.environ.get("ABICHECK_TEMPORARY_SNAPSHOT_DIR")
     if temporary:
         return Path(temporary)
@@ -60,6 +56,15 @@ def _get_cache_dir() -> Path:
         except RuntimeError:
             base = Path(tempfile.gettempdir())
     return base / "abi_check" / "snapshots"
+
+
+#: A directory that replaces the one the environment names; tests set it.
+_CACHE_DIR: Path | None = None
+
+
+def _cache_dir() -> Path:
+    """The cache root, read from the environment on each use, not at import."""
+    return _get_cache_dir() if _CACHE_DIR is None else _CACHE_DIR
 
 
 #: The whole-snapshot disk cache's policy and counters (design-hardening
@@ -111,19 +116,12 @@ def _lookup_key(key: str, binary_path: Path, subdir: str = "") -> AbiSnapshot | 
     return snap
 
 
-def _cache_root() -> Path:
-    """Looked up on each use: one process may serve commands with different
-    environments (``abiforge/checkers/warm_cli.py``)."""
-    return _get_cache_dir() if _CACHE_DIR is None else _CACHE_DIR
-
-
 def _entry_dir(subdir: str) -> Path:
     """The directory holding one tier's entries. A tier in its own
     sub-directory keeps its own LRU budget (:func:`_evict_if_needed` globs
     one directory), so finished entries (:mod:`.finished`) never evict the
     raw entries they are derived from, nor the reverse."""
-    root = _cache_root()
-    return root / subdir if subdir else root
+    return _cache_dir() / subdir if subdir else _cache_dir()
 
 
 def _read_entry(key: str, binary_path: Path, subdir: str = "") -> AbiSnapshot | None:
@@ -287,7 +285,7 @@ def _evict_if_needed(base: Path | None = None, *, protect: str = "") -> None:
     from ....storage.byte_quota_lru import evict_directory_to_quota
 
     evict_directory_to_quota(
-        _cache_root() if base is None else base,
+        _cache_dir() if base is None else base,
         suffixes=(
             ".json.zst",
             ".json",

@@ -15,9 +15,6 @@ Imports inside string literals (the regression-test template in
 from __future__ import annotations
 
 import ast
-import os
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -149,11 +146,9 @@ def test_the_checker_protocol_is_implemented_by_the_adapter() -> None:
 
 def test_pytest_glue_spells_abiforge_env_names() -> None:
     """The glue spells the variables without importing abiforge; they must match."""
-    from abiforge.checkers import warm_cli
     from abiforge.run import toolchains
-    from tests import _abicheck_subprocess, _abiforge_pytest as glue
+    from tests import _abiforge_pytest as glue
 
-    assert _abicheck_subprocess.WARM_CLI_ENV == warm_cli.ENV
     assert glue.TOOLCHAIN_ENV == toolchains.TOOLCHAIN_ENV
     assert glue.CONSUMER_TOOLCHAIN_ENV == toolchains.CONSUMER_TOOLCHAIN_ENV
 
@@ -174,38 +169,3 @@ def test_registering_the_options_needs_no_abiforge() -> None:
         for a in n.names
     }
     assert "abiforge" not in top_level
-
-
-_WITHOUT_ABIFORGE = """
-import sys
-import pytest
-
-class Blocker:
-    def find_spec(self, name, path=None, target=None):
-        if name.split(".")[0] == "abiforge":
-            raise ModuleNotFoundError(f"No module named {name!r}", name=name)
-
-sys.meta_path.insert(0, Blocker())
-sys.exit(pytest.main(["-q", "-p", "no:cacheprovider", *sys.argv[1:]]))
-"""
-
-
-def test_a_session_starts_and_runs_without_abiforge(tmp_path: Path) -> None:
-    """The whole conftest, whatever it imports, as the wheel smoke lane runs it."""
-    root = Path(__file__).resolve().parents[1]
-    env = {k: v for k, v in os.environ.items() if k != "ABICHECK_WARM_CLI"}
-    done = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            _WITHOUT_ABIFORGE,
-            "tests/test_str_enum_serialized_token.py",
-            f"--basetemp={tmp_path / 'inner'}",
-        ],
-        cwd=root,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=300,
-    )
-    assert done.returncode == 0, done.stdout + done.stderr

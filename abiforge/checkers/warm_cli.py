@@ -27,10 +27,24 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 ENV = "ABICHECK_WARM_CLI"
-#: Variables that must be in place before the interpreter starts. abicheck's own
-#: are not among them: no module reads the environment at import
-#: (``tests/test_warm_cli.py``).
-_START_UP = ("PYTHON", "COVERAGE", "COV_CORE", "LD_", "MALLOC")
+#: Prefixes of the variables that are read before a command starts: by the
+#: interpreter, or by a module at import (the locale and terminal, by click and
+#: rich_click; ``HOME``, by the default redaction policy). ``tests/test_warm_cli.py`` records every read the
+#: preload makes and fails for one that is missing here.
+_START_UP = (
+    "PYTHON",
+    "COVERAGE",
+    "COV_CORE",
+    "LD_",
+    "MALLOC",
+    "HOME",
+    "LANG",
+    "LC_",
+    "TERMINAL_WIDTH",
+    "FORCE_COLOR",
+    "PY_COLORS",
+    "GITHUB_ACTIONS",
+)
 
 
 def command(*args: str | os.PathLike[str]) -> list[str]:

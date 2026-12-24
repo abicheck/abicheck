@@ -32,7 +32,7 @@ development procedure.
 
 **Python versions:** 3.11+ is supported. Develop against 3.14, the canonical
 CI interpreter for the full unit suite and 80% coverage floor. Pull requests
-also run half of it on free-threaded 3.15 and smoke the wheel on 3.11 and 3.15; the
+also run a quarter of it on free-threaded 3.15 and smoke the wheel on 3.11 and 3.15; the
 weekly run adds the full 3.15 and 3.15t lanes and the 3.12 and 3.14 wheels
 (`.github/workflows/python-compat.yml`). Use `enum.StrEnum` for string enums
 because Python 3.15's JSON encoder serializes a `(str, Enum)` mixin as

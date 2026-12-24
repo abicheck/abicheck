@@ -21,11 +21,6 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-#: Set while a warm CLI server runs (``abiforge.checkers.warm_cli.ENV``). Spelled
-#: here because ``tests/conftest.py`` imports this module, and the wheel smoke lane
-#: runs it without abiforge importable. ``tests/test_abiforge_boundaries.py`` pins it.
-WARM_CLI_ENV = "ABICHECK_WARM_CLI"
-
 #: The checkout this helper belongs to (``tests/`` is one level below it).
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,11 +40,12 @@ def abicheck_command(*args: str | os.PathLike[str]) -> list[str]:
     interpreter and the package are the ones under test. A session with a warm
     CLI server gets the argv of its client instead (``abiforge.checkers.warm_cli``).
     """
-    if os.environ.get(WARM_CLI_ENV):
-        from abiforge.checkers import warm_cli
+    # Imported only when asked for: the wheel smoke lane has no ``abiforge``.
+    if not os.environ.get("ABICHECK_WARM_CLI"):
+        return abicheck_module_command("abicheck", *args)
+    from abiforge.checkers import warm_cli
 
-        return warm_cli.command(*args)
-    return abicheck_module_command("abicheck", *args)
+    return warm_cli.command(*args)
 
 
 def abicheck_env(extra: Mapping[str, str] | None = None) -> dict[str, str]:
