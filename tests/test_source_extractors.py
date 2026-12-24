@@ -20,7 +20,9 @@ the default (fast) lane; the end-to-end castxml run is marked ``integration``.
 
 from __future__ import annotations
 
+import os
 import textwrap
+import time
 from pathlib import Path
 
 import pytest
@@ -69,6 +71,13 @@ def _cu(**kw: object) -> CompileUnit:
 
 
 # -- build_castxml_command (pure, D2) ----------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _no_option_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fakes of ``run_bounded`` must not see the memoized ``castxml --help``."""
+    probe = "abicheck.extract.headers.castxml.probe.castxml_source_options"
+    monkeypatch.setattr(probe, lambda *args, **kwargs: ())
 
 
 def test_build_command_reflects_compile_context() -> None:
@@ -560,8 +569,6 @@ def test_extract_rechecks_deadline_before_parsing_xml(monkeypatch) -> None:  # t
     exits successfully must not silently let the XML parse run past it, and
     must degrade to SourceExtractionError (L4 never aborts the scan), not a
     raw DeadlineExceeded."""
-    import time
-
     from abicheck import deadline
     from abicheck.buildsource.source_extractors import (
         SourceExtractionError,
@@ -592,8 +599,6 @@ def test_extract_rechecks_deadline_after_parsing_xml(monkeypatch) -> None:  # ty
     castxml XML file can itself consume the rest of the budget -- the
     existing pre-parse deadline.check() doesn't catch that; must re-check
     again after the parse, before walking the tree in _parse_root."""
-    import time
-
     from abicheck import deadline
     from abicheck.buildsource.source_extractors import (
         SourceExtractionError,
@@ -628,8 +633,6 @@ def test_extract_rechecks_deadline_after_parsing_xml(monkeypatch) -> None:  # ty
 def test_unredact_home_expands_tilde() -> None:
     # The evidence redaction policy rewrites the home prefix to `~`; the replay
     # must expand it back since subprocess does not (Codex review #335, P2).
-    import os
-
     from abicheck.buildsource.source_extractors.castxml import _unredact_home
 
     home = os.path.expanduser("~")
@@ -660,8 +663,6 @@ def test_extract_unredacts_home_for_replay(tmp_path: Path, monkeypatch) -> None:
     # the cwd/flags equal the expanded values rather than "no tilde": on some
     # platforms the resolved home itself contains a tilde (Windows 8.3 short
     # names like C:\Users\RUNNER~1), which is legitimate.
-    import os
-
     from abicheck.buildsource.source_extractors import castxml as castxml_mod
 
     extractor = CastxmlSourceExtractor()
@@ -701,8 +702,6 @@ def test_extract_unredacts_home_in_macro_value(tmp_path: Path, monkeypatch) -> N
     # operand, so CastXML parses the same TU the real compile did (Codex review
     # #335). A `~` that is NOT a home-dir placeholder (mid-token, e.g. a `~1`
     # short name) is still left intact by _unredact_home.
-    import os
-
     from abicheck.buildsource.source_extractors import castxml as castxml_mod
 
     extractor = CastxmlSourceExtractor()
@@ -1054,7 +1053,6 @@ def test_parse_root_read_files_resolved_against_effective_env_chdir_directory() 
     actually ran from -- not the raw, un-chdir'd ``compile_unit.directory``
     -- or the real dependency is omitted from the per-TU cache fingerprint
     entirely."""
-    import os
     from xml.etree.ElementTree import Element, SubElement
 
     root = Element("GCC_XML")
@@ -1079,7 +1077,6 @@ def test_parse_root_read_files_negative_control_no_env_chdir_unaffected() -> Non
     """Negative control: with no ``env -C`` prefix at all, the effective
     directory is the raw ``compile_unit.directory`` -- the pre-existing,
     already-correct behavior is unchanged."""
-    import os
     from xml.etree.ElementTree import Element, SubElement
 
     root = Element("GCC_XML")
@@ -1428,7 +1425,6 @@ def test_castxml_tool_version_refreshes_when_executable_is_swapped(
     upgrade, or a swapped PATH entry) without the process restarting.
     ``_executable_stat_key()``'s dev/ino/mtime/size, folded into the
     lru_cache key by real callers, must make a same-path swap re-probe."""
-    import os
     import subprocess as subprocess_mod
 
     from abicheck.buildsource.source_extractors import castxml as castxml_mod
