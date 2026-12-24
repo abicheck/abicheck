@@ -163,6 +163,8 @@ def unexported_private_placeholders(
     }
     if not candidates:
         return set()
+    # The key leaves ``...`` out, so its arity is not the export's.
+    variadic = {fn.mangled for fn in functions if fn.is_variadic}
     owners = set(candidates.values())
     exported: dict[tuple[str, str], list[str]] = {}
     ambiguous = set()
@@ -201,11 +203,23 @@ def unexported_private_placeholders(
         or (
             identity not in ambiguous
             and identity[0] == "{ctor}"
+            and key not in variadic
             and (arity := _constructor_arity(key)) is not None
             and None not in arities[identity]
             and arity not in arities[identity]
         )
     }
+
+
+_Params = tuple[str, ...]
+
+
+def _declared_params(declaration: Function) -> _Params | None:
+    """The parameters of a placeholder key, with the ``...`` the key leaves out."""
+    params = demangled_params(declaration.mangled)
+    if params is None or not declaration.is_variadic or params[-1:] == ("...",):
+        return params
+    return (*params, "...")
 
 
 def _constructor_arity(key: str) -> int | None:
@@ -234,9 +248,6 @@ def declared_special_members(
             continue
         index.setdefault((member, owner), []).append(declaration)
     return index
-
-
-_Params = tuple[str, ...]
 
 
 def _exported_constructors(
@@ -271,6 +282,8 @@ def _may_spell(declared: _Params, exported: _Params) -> bool:
     """
     if len(declared) != len(exported):
         return False
+    if (declared[-1:] == ("...",)) != (exported[-1:] == ("...",)):
+        return False
     for own, other in zip(declared, exported, strict=True):
         if own != other and "(" not in own and is_fundamental_type_spelling(own):
             return False
@@ -300,7 +313,7 @@ def _every_overload_declared(
     params = exported.get(structor.family) if structor is not None else None
     if params is None:
         return False
-    spelled = {demangled_params(d.mangled) for d in declared}
+    spelled = {_declared_params(d) for d in declared}
     if params in spelled:
         return True
     leaf = key[1].rpartition("::")[2]

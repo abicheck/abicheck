@@ -226,6 +226,22 @@ def first_divergence(old: Observed, new: Observed, phases: Phases) -> Divergence
     return None
 
 
+def command_divergence(
+    phases: Phases,
+    code: int,
+    verdict: str,
+    reported: Iterable[Claim],
+    sarif: Iterable[Claim],
+) -> Divergence | None:
+    """What the command says otherwise than the typed run did."""
+    detail = _projection(phases.json, reported) or _projection(phases.sarif, sarif)
+    if not detail and verdict != phases.verdict:
+        detail = f"verdict {verdict}, expected {phases.verdict}"
+    if not detail and code != phases.exit_code:
+        detail = f"exit code {code}, expected {phases.exit_code}"
+    return Divergence("cli", detail) if detail else None
+
+
 @dataclass(frozen=True)
 class PhaseOutcome:
     pair: str
@@ -249,17 +265,7 @@ def _run_pair(job: tuple[Pair, str, Path, bool]) -> PhaseOutcome:
     phases = run_phases(operands[0], operands[1], work)
     found = first_divergence(old, new, phases)
     if found is None and cli:
-        code, reported, sarif = run_cli(operands[0], operands[1], work)
-        detail = (
-            _projection(phases.json, reported)
-            or _projection(phases.sarif, sarif)
-            or (
-                f"exit code {code}, expected {phases.exit_code}"
-                if code != phases.exit_code
-                else None
-            )
-        )
-        found = Divergence("cli", detail) if detail else None
+        found = command_divergence(phases, *run_cli(operands[0], operands[1], work))
     kinds = {c.kind for c in phases.detected} | {c.kind for c in phases.classified}
     return PhaseOutcome(
         pair.name,

@@ -194,8 +194,8 @@ def run_cli(
     old: tuple[Path, Sequence[Path]],
     new: tuple[Path, Sequence[Path]],
     out: Path,
-) -> tuple[int, tuple[Claim, ...], tuple[Claim, ...]]:
-    """``abicheck compare`` as a process: exit code, JSON and SARIF claims."""
+) -> tuple[int, str, tuple[Claim, ...], tuple[Claim, ...]]:
+    """``abicheck compare`` as a process: exit code, verdict, JSON and SARIF claims."""
     headers = [
         f"--header={side}={header}"
         for side, (_, items) in (("old", old), ("new", new))
@@ -220,8 +220,10 @@ def run_cli(
     )
     if not (out / "report.json").is_file():
         raise ValueError(f"abicheck wrote no report: {done.stderr[-2000:]}")
+    report = json.loads((out / "report.json").read_text(encoding="utf-8"))
     return (
         done.returncode,
-        from_json(json.loads((out / "report.json").read_text(encoding="utf-8"))),
+        str(report["verdict"]),
+        from_json(report),
         from_sarif(json.loads((out / "report.sarif").read_text(encoding="utf-8"))),
     )

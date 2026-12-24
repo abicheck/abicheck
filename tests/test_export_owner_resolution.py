@@ -58,6 +58,51 @@ namespace other { struct Base { Base(); }; }          // bare-name collision
 """
 
 
+#: What ``c++filt`` says about the constructors below. It is an optional tool.
+_DEMANGLED = {
+    "_ZN3api1WC1E": "api::W::W",
+    "_ZN3api1WC1ERKS0_": "api::W::W(api::W const&)",
+    "_ZN3api1WC1Ei": "api::W::W(int)",
+    "_ZN3api1WC1Eiz": "api::W::W(int, ...)",
+    "_ZN3api1WC1El": "api::W::W(long)",
+    "_ZN3api1WC1Em": "api::W::W(unsigned long)",
+    "_ZN3api1WC1Emz": "api::W::W(unsigned long, ...)",
+    "_ZN3api1WC1Ev": "api::W::W()",
+    "_ZN3api1WC1Ez": "api::W::W(...)",
+    "_ZN3api2v13FooC1Ev": "api::v1::Foo::Foo()",
+    "_ZN3api3BoxIiEC1Ev": "api::Box<int>::Box()",
+    "_ZN3api3FooC1ERKS0_": "api::Foo::Foo(api::Foo const&)",
+    "_ZN3api3FooC1Ei": "api::Foo::Foo(int)",
+    "_ZN3api3FooC1Eiz": "api::Foo::Foo(int, ...)",
+    "_ZN3api3FooC1Ev": "api::Foo::Foo()",
+    "_ZN3api3FooC2Ev": "api::Foo::Foo()",
+    "_ZN3api3OolC1Ev": "api::Ool::Ool()",
+    "_ZN3api4BaseC1Ei": "api::Base::Base(int)",
+    "_ZN3api4BaseC1Ev": "api::Base::Base()",
+    "_ZN3api4BaseC2Ei": "api::Base::Base(int)",
+    "_ZN3api4GoneC1Ev": "api::Gone::Gone()",
+    "_ZN3api5MixedC1Ev": "api::Mixed::Mixed()",
+    "_ZN3api5inner3BoxIdEC1Ev": "api::inner::Box<double>::Box()",
+    "_ZN3api6InlineC1Ev": "api::Inline::Inline()",
+    "_ZN3api6WidgetC1Ev": "api::Widget::Widget()",
+    "_ZN3api6detail4BaseC1Ev": "api::detail::Base::Base()",
+    "_ZN3api6detail6HiddenC1Ev": "api::detail::Hidden::Hidden()",
+    "_ZN5other4BaseC1Ev": "other::Base::Base()",
+    "_ZN6C1EvilIiEC1Ev": "C1Evil<int>::C1Evil()",
+    "_ZNSt6vectorIiEC1Ev": "std::vector<int>::vector()",
+}
+
+
+@pytest.fixture(autouse=True)
+def _demangler(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fixed answers. The integration tests use the real demangler."""
+
+    def answer(symbols: list[str], **_: object) -> dict[str, str]:
+        return {s: _DEMANGLED[s] for s in symbols if s in _DEMANGLED}
+
+    monkeypatch.setattr("abicheck.demangle.demangle_batch", answer)
+
+
 def _snapshot(
     *,
     exports: list[str],
@@ -617,3 +662,45 @@ def test_only_the_lost_overload_s_own_declaration_covers_it(
     )
     assert coverage.covered is covered
     assert (coverage.reason == "overload_not_declared") is not covered
+
+
+@pytest.mark.parametrize(
+    ("declared", "exported", "lost", "covered"),
+    [
+        ([("int", True)], ["iz"], "iz", True),
+        ([("", True)], ["z"], "z", True),
+        ([("int, ...", True)], ["iz"], "iz", True),
+        ([("size_t", True)], ["mz"], "mz", True),
+        ([("int", False)], ["iz"], "iz", False),
+        ([("int", True)], ["i"], "i", False),
+        ([("int", False)], ["i", "iz"], "iz", False),
+        ([("size_t, size_t", False)], ["mz"], "mz", False),
+    ],
+)
+def test_a_variadic_constructor_is_its_own_overload(
+    declared: list[tuple[str, bool]], exported: list[str], lost: str, covered: bool
+) -> None:
+    """The placeholder key leaves ``...`` out. The declaration states it."""
+    decls = []
+    for params, variadic in declared:
+        decls.append(_ctor("api::W", params=params, inline=True))
+        decls[-1].is_variadic = variadic
+    coverage = special_member_export_coverage(
+        f"_ZN3api1WC1E{lost}",
+        _snapshot(
+            exports=[f"_ZN3api1WC1E{code}" for code in exported], declarations=decls
+        ),
+        _snapshot(exports=[], declarations=decls),
+    )
+    assert coverage.covered is covered
+
+
+def test_an_exported_private_variadic_constructor_is_kept() -> None:
+    from abicheck.model.vocabulary import AccessLevel
+
+    ctor = _ctor("api::Foo", params="int", inline=False)
+    ctor.access = AccessLevel.PRIVATE
+    exports = frozenset({"_ZN3api3FooC1Eiz"})
+    assert unexported_private_placeholders([ctor], exports) == {ctor.mangled}
+    ctor.is_variadic = True
+    assert unexported_private_placeholders([ctor], exports) == set()

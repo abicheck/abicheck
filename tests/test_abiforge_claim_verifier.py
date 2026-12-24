@@ -321,3 +321,116 @@ def test_a_changed_sentinel_is_the_change_of_its_enumerator() -> None:
     assert verify(sides, (claim,)).omissions == ()
     other = replace(claim, entity="n::Color::MIN")
     assert [o.key for o in verify(sides, (other,)).omissions] == [at]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "ways", "status"),
+    [
+        ("signed:32", "unsigned:32", (), "independently_checked"),
+        ("*record:A", "*record:B", (), "independently_checked"),
+        ("void", "signed:32", (), "independently_checked"),
+        ("signed:32", "float:64", (), "contradicted"),
+        ("signed:32", "float:32", (), "contradicted"),
+        ("signed:32", "signed:64", (), "contradicted"),
+        ("signed:32", "void", (), "contradicted"),
+        ("signed:32", "record:A", (None, "memory"), "contradicted"),
+        ("void", "record:A", (None, "memory"), "contradicted"),
+        ("record:A", "record:B", ("registers:SSE", "memory"), "contradicted"),
+        ("record:A", "record:B", ("memory", "memory"), "insufficient_evidence"),
+        ("record:A", "record:B", (), "insufficient_evidence"),
+        ("signed:32", "enum:E", (), "insufficient_evidence"),
+    ],
+)
+def test_a_source_only_return_change_needs_the_return_convention(
+    old: str, new: str, ways: tuple[str | None, ...], status: str
+) -> None:
+    facts = [{Key("f", "function.return"): text} for text in (old, new)]
+    for side, way in zip(facts, ways, strict=False):
+        if way is not None:
+            side[Key("f", "function.return_abi")] = way
+    claim = Claim("func_return_changed", "f", decision="API_BREAK")
+    sides = _both(facts[0], facts[1])
+    assert _status(sides, claim) == [status]
+    # A break is what the changed type says by itself.
+    assert _status(sides, replace(claim, decision="BREAKING")) == [
+        "independently_checked"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("packed", "align", "status"),
+    [
+        ((False, True), (32, 8), "independently_checked"),
+        ((True, True), (16, 8), "independently_checked"),
+        ((True, True), (8, 8), "contradicted"),
+        ((False, False), (32, 128), "contradicted"),
+        ((None, None), (32, 128), "insufficient_evidence"),
+    ],
+)
+def test_alignment_alone_is_no_packing_change(
+    packed: tuple[bool | None, ...], align: tuple[int, ...], status: str
+) -> None:
+    facts: list[dict[Key, Value]] = []
+    for is_packed, bits in zip(packed, align, strict=True):
+        facts.append({Key("R", "record.align"): bits})
+        if is_packed is not None:
+            facts[-1][Key("R", "record.packed")] = is_packed
+    claim = Claim("struct_packing_changed", "R", decision="BREAKING")
+    assert _status(_both(facts[0], facts[1]), claim) == [status]
+
+
+def test_a_lost_size_finding_is_an_omission() -> None:
+    at = Key("table", "symbol.size")
+    sides = _both({at: 64}, {at: 128})
+    claim = Claim("symbol_size_changed", "table", "", "8", "16", "BREAKING")
+    assert verify(sides, (claim,)).agrees
+    assert [o.key for o in verify(sides, ()).omissions] == [at]
+
+
+def test_every_fact_a_check_reads_must_be_undisputed() -> None:
+    old = {Key("_Z1fi", "function.name"): "f", Key("_Z1fi", "function.params"): ("i",)}
+    new = {Key("_Z1fl", "function.name"): "f", Key("_Z1fl", "function.params"): ("l",)}
+    sides = _both(old, new, "*function.name")
+    claim = Claim("func_params_changed", "_Z1fi", decision="BREAKING")
+    assert _status(sides, claim) == ["independently_checked"]
+    for key, other in (
+        (Key("_Z1fl", "function.params"), ("s",)),
+        (Key("_Z1fl", "function.name"), "g"),
+    ):
+        rival = _side("new", {key: other}, source="probe")
+        assert _status((*sides, rival), claim) == ["conflicting_evidence"]
+
+    moved = Claim("type_vtable_changed", "_ZN1C1fEv", decision="BREAKING")
+    before, after = _table("C::f", "C::g"), _table("C::g", "C::f")
+    sides = _both(before, after)
+    named = Key("_ZN1C1fEv", "function.name")
+    rival = _side("old", {named: "C::g"}, source="probe")
+    assert _status((*sides, rival), moved) == ["conflicting_evidence"]
+    table = Key("C", "record.vtable")
+    rival = _side("new", {table: ("C::f", "C::g")}, source="probe")
+    assert _status((*sides, rival), moved) == ["insufficient_evidence"]
+
+
+@pytest.mark.parametrize(
+    ("slots", "status"),
+    [
+        ((2, 2), "contradicted"),
+        ((1, 2), "independently_checked"),
+        ((None, None), "insufficient_evidence"),
+        ((None, 2), "insufficient_evidence"),
+    ],
+)
+def test_an_overload_is_placed_by_its_own_slot(
+    slots: tuple[int | None, ...], status: str
+) -> None:
+    """``f(int), g, f(double)`` became ``g, f(int), f(double)``."""
+    facts = [_table("C::f", "C::g", "C::f"), _table("C::g", "C::f", "C::f")]
+    for side, slot in zip(facts, slots, strict=True):
+        if slot is not None:
+            side[Key("_ZN1C1fEv", "method.slot")] = slot
+    claim = Claim("type_vtable_changed", "_ZN1C1fEv", decision="BREAKING")
+    assert _status(_both(facts[0], facts[1]), claim) == [status]
+    # An overload outside the table makes the name as uncertain.
+    facts = [_table("C::f", "C::g"), _table("C::g", "C::f")]
+    facts[0][Key("_ZN1C1fEi", "function.name")] = "C::f"
+    assert _status(_both(facts[0], facts[1]), claim) == ["insufficient_evidence"]

@@ -4,7 +4,8 @@
   `R` changed, `use(R *)` becoming `use(R **)` or `f(R *)` gaining a parameter
   was folded into the record's finding. A finding is now folded only when the
   record's own edit explains it. That includes a
-  function whose template parameter moved with the target of a typedef.
+  function whose template parameter moved with the target of a typedef, but not
+  one whose parameter moved to another namespace.
 - **A constructor or RTTI export present on both sides is not added or
   removed** — debug information names one of a constructor's two symbols and no
   class metadata. A debug build compared with its stripped copy read as
@@ -14,7 +15,7 @@
   the same source built at `-O0` and `-O2` exited 4 while both files existed
   and 0 from stored snapshots. An out-of-line constructor that loses its
   export still breaks, also when another declared constructor is still
-  exported.
+  exported. A variadic constructor is told from one without `...`.
 - **A packed record that stays packed reports no packing change** — with debug
   information alone, reordering the members of a packed record could read as
   `packed -> standard`. A side whose layout does not show its packing is now

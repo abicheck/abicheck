@@ -58,6 +58,10 @@ def test_an_alias_of_an_alias_is_followed() -> None:
         (f"({OLD})", "(simd::vec<float, simd::fixed<32> >)"),
         (f"({OLD.replace('float', 'int')})", f"({NEW.replace('float', 'int')})"),
         (f"({NEW})", f"({OLD})"),
+        # The record or its argument moved to another namespace.
+        (f"({OLD})", f"(other::{NEW})"),
+        ("(a::vec<float, fixed<8>>)", "(b::vec<float, fixed<16>>)"),
+        ("(vec<float, a::fixed<8>>)", "(vec<float, b::fixed<16>>)"),
         # A longer name that only ends or begins like the record's.
         (f"({OLD.replace('vec', 'myvec')})", f"({NEW.replace('vec', 'myvec')})"),
     ],

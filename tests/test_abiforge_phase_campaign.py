@@ -24,6 +24,7 @@ from abiforge.run.claim_observers import Observed, observe
 from abiforge.run.phase_campaign import (
     CLI_PAIRS,
     PHASES,
+    command_divergence,
     first_divergence,
     run as run_phase_pairs,
 )
@@ -156,6 +157,26 @@ def test_a_fault_is_reported_at_its_own_phase(
     assert first_divergence(old, new, phases) is None
     found = first_divergence(old, new, damage(phases))
     assert found is not None and found.phase == phase, found
+
+
+@pytest.mark.parametrize("findings", [True, False])
+def test_the_command_is_held_to_the_typed_run(
+    measured: tuple[Observed, Observed, Phases], findings: bool
+) -> None:
+    phases = measured[2]
+    if not findings:
+        phases = replace(phases, json=(), sarif=(), verdict="NO_CHANGE", exit_code=0)
+    same = (phases.exit_code, phases.verdict, phases.json, phases.sarif)
+    assert command_divergence(phases, *same) is None
+    for i, wrong in (
+        (0, 1),
+        (1, "COMPATIBLE"),
+        (2, (*phases.json, Claim("func_removed", "f"))),
+        (3, (*phases.sarif, Claim("func_removed", "f"))),
+    ):
+        said = (*same[:i], wrong, *same[i + 1 :])
+        found = command_divergence(phases, *said)  # type: ignore[arg-type]
+        assert found is not None and found.phase == "cli"
 
 
 def test_missing_measurements_stop_at_the_first_phase(

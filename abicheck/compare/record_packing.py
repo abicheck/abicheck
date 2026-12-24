@@ -203,8 +203,26 @@ def proven_packing_rows(
     its layout, the fact is unknown and is recorded as declined.
     """
 
-    def unproven(layouts: Mapping[str, StructLayout], name: str) -> bool:
-        found = [layout for key, layout in layouts.items() if is_scope_tail(name, key)]
+    if not rows:
+        return rows
+
+    # Keyed by the last component, which a name shares with all it is a tail of.
+    def by_leaf(
+        layouts: Mapping[str, StructLayout],
+    ) -> dict[str, list[tuple[str, StructLayout]]]:
+        index: dict[str, list[tuple[str, StructLayout]]] = {}
+        for key, layout in layouts.items():
+            index.setdefault(key.rpartition("::")[2], []).append((key, layout))
+        return index
+
+    old_index, new_index = by_leaf(old), by_leaf(new)
+
+    def unproven(index: dict[str, list[tuple[str, StructLayout]]], name: str) -> bool:
+        found = [
+            layout
+            for key, layout in index.get(name.rpartition("::")[2], ())
+            if is_scope_tail(name, key)
+        ]
         # Several records may bear the name. Then all of them have to show it.
         return not found or not all(_padded(layout) for layout in found)
 
@@ -212,7 +230,7 @@ def proven_packing_rows(
     for row in rows:
         kind, name, _, before, _ = row
         if kind == ChangeKind.STRUCT_PACKING_CHANGED.value and unproven(
-            new if before == "packed" else old, name
+            new_index if before == "packed" else old_index, name
         ):
             record_declined(name, "debug layout does not show whether it is packed")
         else:

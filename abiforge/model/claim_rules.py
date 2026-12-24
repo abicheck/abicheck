@@ -43,6 +43,8 @@ class ClaimRule:
     #: two properties. The DWARF layout diff calls a member's type changed when
     #: its name or its size did.
     also: str = ""
+    #: What the first aspect has to be on both sides for ``also`` to count.
+    also_when: Value | None = None
     #: For a kind that names a direction: whether old to new goes that way.
     direction: Callable[[Value, Value], bool] | None = None
 
@@ -107,7 +109,9 @@ CLAIM_RULES: dict[str, ClaimRule] = {
         "changed",
         "record",
         unverified=(*_LAYOUT, "packing_attribute"),
+        # The limit of a packed record may change. ``aligned(16)`` packs nothing.
         also="record.align",
+        also_when=True,
     ),
     "type_field_offset_changed": ClaimRule(
         "field.offset",
@@ -489,6 +493,17 @@ OBLIGATIONS: tuple[Obligation, ...] = (
         ),
     ),
     Obligation(
+        "symbol.size",
+        "changed",
+        frozenset(
+            {
+                "symbol_size_changed",
+                "symbol_size_changed_const_object",
+                "symbol_size_changed_internal",
+            }
+        ),
+    ),
+    Obligation(
         "symbol.visibility",
         "changed",
         frozenset(
@@ -542,6 +557,16 @@ OBLIGATIONS: tuple[Obligation, ...] = (
 _IDENT = re.compile(r"[A-Za-z_]\w*")
 
 
+def _slot(value: Value) -> tuple[str, str]:
+    """The register class and width a canonical ``class:bits`` type takes."""
+    text = str(value)
+    head, _, rest = text.partition(":")
+    if head.startswith("*"):
+        return "integer", "64"
+    kind = "integer" if head in ("signed", "unsigned", "bool") else head
+    return kind, _IDENT.sub("", rest) if kind == "integer" else rest
+
+
 def call_preserved(old: Value, new: Value) -> bool:
     """Whether every slot an old caller fills still means the same thing.
 
@@ -553,14 +578,35 @@ def call_preserved(old: Value, new: Value) -> bool:
     if not isinstance(old, tuple) or not isinstance(new, tuple):
         return False
 
-    def slot(value: Value) -> tuple[str, str]:
-        text = str(value)
-        head, _, rest = text.partition(":")
-        if head.startswith("*"):
-            return "integer", "64"
-        kind = "integer" if head in ("signed", "unsigned", "bool") else head
-        return kind, _IDENT.sub("", rest) if kind == "integer" else rest
-
     return len(new) <= len(old) and all(
-        slot(a) == slot(b) for a, b in zip(new, old, strict=False)
+        _slot(a) == _slot(b) for a, b in zip(new, old, strict=False)
     )
+
+
+def return_preserved(
+    old: Value, new: Value, old_way: Value | None, new_way: Value | None
+) -> bool | None:
+    """Whether an old caller still finds its result. ``None``: not established.
+
+    A scalar's class and width settle it. A record needs its measured return
+    convention (*old_way*, *new_way*). Another convention breaks the caller. The
+    same one does not prove that the members mean the same, so it settles nothing.
+    """
+    if old == "void":
+        # The old caller reads nothing, but it reserves no memory either.
+        return True if _is_scalar(new) else False if new_way == "memory" else None
+    if new == "void":
+        return False
+    if _is_scalar(old) and _is_scalar(new):
+        return _slot(old) == _slot(new)
+    if old_way is not None and new_way is not None and old_way != new_way:
+        return False
+    if (_is_scalar(old) and new_way == "memory") or (
+        _is_scalar(new) and old_way == "memory"
+    ):
+        return False
+    return None
+
+
+def _is_scalar(value: Value) -> bool:
+    return _slot(value)[0] in ("integer", "float")

@@ -14,6 +14,8 @@ kept its target, links nothing.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from difflib import SequenceMatcher
 
 from ..model.name_heuristics import NameHeuristicEffect, register_name_heuristic
 from ..model.snapshot import AbiSnapshot
@@ -24,6 +26,8 @@ from .typedef_spelling_keys import (
 )
 
 _NAME = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
+#: A side's pattern, and which of its names the other side's root has too.
+_Form = tuple[re.Pattern[str], tuple[int, ...]]
 
 
 class RootRespellings:
@@ -32,7 +36,7 @@ class RootRespellings:
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self._sides = old, new
         self._indexes: tuple[TypedefSpellingIndex, TypedefSpellingIndex] | None = None
-        self._patterns: dict[str, tuple[re.Pattern[str], re.Pattern[str]] | None] = {}
+        self._patterns: dict[str, tuple[_Form, _Form] | None] = {}
 
     def explains(self, root: str, old_value: str, new_value: str) -> bool:
         """Whether *root*'s moved aliases are all that differs between the two."""
@@ -44,12 +48,12 @@ class RootRespellings:
         )
         return matched
 
-    def _forms(self, root: str) -> tuple[re.Pattern[str], re.Pattern[str]] | None:
+    def _forms(self, root: str) -> tuple[_Form, _Form] | None:
         if root not in self._patterns:
             self._patterns[root] = self._build(root)
         return self._patterns[root]
 
-    def _build(self, root: str) -> tuple[re.Pattern[str], re.Pattern[str]] | None:
+    def _build(self, root: str) -> tuple[_Form, _Form] | None:
         head, bracket, arguments = root.partition("<")
         if not bracket or not _NAME.search(arguments):
             return None
@@ -60,7 +64,15 @@ class RootRespellings:
             head + bracket + _resolved(arguments, snap, index)
             for snap, index in zip(self._sides, self._indexes, strict=True)
         )
-        return None if before == after else (_pattern(before), _pattern(after))
+        if before == after:
+            return None
+        blocks = SequenceMatcher(
+            None, _NAME.findall(before), _NAME.findall(after), autojunk=False
+        ).get_matching_blocks()
+        return (
+            (_pattern(before), tuple(b.a + i for b in blocks for i in range(b.size))),
+            (_pattern(after), tuple(b.b + i for b in blocks for i in range(b.size))),
+        )
 
 
 def _resolved(text: str, snap: AbiSnapshot, index: TypedefSpellingIndex) -> str:
@@ -79,9 +91,12 @@ def _resolved(text: str, snap: AbiSnapshot, index: TypedefSpellingIndex) -> str:
 
 
 def _pattern(spelling: str) -> re.Pattern[str]:
-    """*spelling* with free spacing. A typedef target may omit a name's scope."""
+    """*spelling* with free spacing. A typedef target may omit a name's scope.
+
+    Each name is preceded by a group holding the outer scopes the text adds.
+    """
     parts = [
-        rf"(?<![\w:])(?:\w+::)*{re.escape(t)}(?!\w)"
+        rf"(?<![\w:])((?:\w+::)*){re.escape(t)}(?!\w)"
         if _NAME.fullmatch(t)
         else re.escape(t)
         for t in re.findall(rf"{_NAME.pattern}|\S", spelling)
@@ -90,11 +105,20 @@ def _pattern(spelling: str) -> re.Pattern[str]:
 
 
 def _differ_only_there(
-    values: tuple[str, str], *, patterns: tuple[re.Pattern[str], re.Pattern[str]]
+    values: tuple[str, str], *, patterns: tuple[_Form, _Form]
 ) -> bool:
-    """Whether each side names its pattern, and nothing else differs."""
+    """Whether each side names its pattern, and nothing else differs.
+
+    The outer scopes of a name that both sides have are part of what may
+    differ: ``a::R`` that became ``b::a::R`` is another type.
+    """
+
+    def marker(shared: tuple[int, ...]) -> Callable[[re.Match[str]], str]:
+        return lambda m: "\0".join(["", *(m[i + 1] for i in shared), ""])
+
     (old, seen_old), (new, seen_new) = (
-        pattern.subn("\0", text) for pattern, text in zip(patterns, values, strict=True)
+        pattern.subn(marker(shared), text)
+        for (pattern, shared), text in zip(patterns, values, strict=True)
     )
     return bool(seen_old and seen_new) and old == new
 

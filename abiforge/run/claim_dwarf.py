@@ -203,11 +203,21 @@ class DwarfReader:
         spelled = self.spell(self._target(die), depth)
         return spelled, len(spelled) - len(spelled.lstrip("*"))
 
-    def _put(self, entity: str, rows: dict[Key, Value]) -> None:
-        """Record one definition. A second one must agree, or the entity goes."""
+    def _put(
+        self, entity: str, rows: dict[Key, Value], whole: tuple[str, ...] = ()
+    ) -> None:
+        """Record one definition. A second one must agree, or the entity goes.
+
+        *whole* names the aspect groups that *rows* lists in full, so a member
+        only one of two definitions has is a disagreement in either order.
+        """
         if entity in self._disagree:
             return
-        known = {k: v for k, v in self.rows.items() if k in rows}
+        known = {
+            k: v
+            for k, v in self.rows.items()
+            if k in rows or (k.entity == entity and k.aspect.startswith(whole))
+        }
         if known and known != rows:
             self._disagree.add(entity)
             self.gaps.append(f"definitions disagree: {entity}")
@@ -273,7 +283,7 @@ class DwarfReader:
                     rows[Key(name, "field.size", child.name)] = bytes_ * 8
         rows[Key(name, "record.bases")] = tuple(bases)
         rows[Key(name, "record.virtual_bases")] = tuple(virtual)
-        self._put(name, rows)
+        self._put(name, rows, ("record.", "field.", "base."))
 
     def _enum(self, die: _Die) -> None:
         name = self.qualified(die)
@@ -286,7 +296,7 @@ class DwarfReader:
             value = child.number("DW_AT_const_value")
             if child.tag == "DW_TAG_enumerator" and value is not None:
                 rows[Key(name, "enum.value", child.name)] = value
-        self._put(name, rows)
+        self._put(name, rows, ("enum.",))
 
     def _function(self, die: _Die) -> None:
         if "DW_AT_external" not in self._attr_die(die, "DW_AT_external").attrs:

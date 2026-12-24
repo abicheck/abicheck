@@ -296,6 +296,15 @@ class Observed:
     gaps: tuple[str, ...]
 
 
+def _leaf(symbol: str) -> str:
+    """The source name of an object: itself in C, the last name in ``_ZN1n1vE``."""
+    leaf, rest = symbol, symbol[2:].lstrip("NKL") if symbol[:2] == "_Z" else ""
+    while size := re.match(r"\d+", rest):
+        end = size.end() + int(size[0])
+        leaf, rest = rest[size.end() : end], rest[end:]
+    return leaf
+
+
 def observe(built: Built, side: Side, work: Path) -> Observed:
     """All four sources for one side, plus the names its header publishes."""
     elf = elf_evidence(built.library, side)
@@ -307,13 +316,19 @@ def observe(built: Built, side: Side, work: Path) -> Observed:
     )
     probe = probe_evidence(built, side, elf.profile, debug, work / "probe")
     exported = {k.entity for k in elf.facts if k.aspect == "symbol.binding"}
+    text = built.header.read_text(encoding="utf-8")
+    words = set(re.findall(r"[A-Za-z_]\w*", text))
+    hidden = {
+        k.entity
+        for k in debug.facts
+        if k.aspect == "object.type" and _leaf(k.entity) not in words
+    }
     public = (
         {k.entity for k in classes.facts}
         | {k.entity for k in probe.facts}
-        | {k.entity for k in debug.facts if k.entity in exported}
+        | {k.entity for k in debug.facts if k.entity in exported - hidden}
         | {k.entity for k in debug.facts if k.aspect.startswith("enum.")}
     )
-    text = built.header.read_text(encoding="utf-8")
     spelled = set(re.findall(r"\b(~?\w+)\s*\(", text))
     declared = {
         key.entity

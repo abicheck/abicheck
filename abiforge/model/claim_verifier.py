@@ -19,6 +19,7 @@ from abiforge.model.claim_rules import (
     OBLIGATIONS,
     ClaimRule,
     call_preserved,
+    return_preserved,
 )
 from abiforge.model.claims import (
     Check,
@@ -41,6 +42,7 @@ ASSUMPTIONS = (
 )
 
 
+_DISPUTED = "sources disagree on this fact"
 #: A kind without a rule whose subject still is ``Enum::member``.
 _LAST_MEMBER = frozenset({"enum_last_member_value_changed"})
 #: The fact that shows a source read the entity, even one without members.
@@ -207,7 +209,18 @@ class _Verifier:
             )
             keys = [Key(entity, rule.aspect, s) for s in sorted(slots)]
         results = [self._decide(claim, rule, key) for key in keys]
-        if rule.also and all(status == "contradicted" for status, _ in results):
+        if (
+            rule.also
+            and all(status == "contradicted" for status, _ in results)
+            and (
+                rule.also_when is None
+                or all(
+                    side.values.get(key) == rule.also_when
+                    for side in (self.old, self.new)
+                    for key in keys
+                )
+            )
+        ):
             other = replace(rule, aspect=rule.also, also="")
             keys = [Key(key.entity, rule.also, key.slot) for key in keys]
             results = [self._decide(claim, other, key) for key in keys]
@@ -223,10 +236,12 @@ class _Verifier:
 
     def _decide(self, claim: Claim, rule: ClaimRule, key: Key) -> tuple[Status, str]:
         if key in self.conflicts:
-            return "conflicting_evidence", "sources disagree on this fact"
+            return "conflicting_evidence", _DISPUTED
         old, new = self.old.values.get(key), self.new.values.get(key)
         if rule.relation == "changed":
             after, problem = self._new_side(key)
+            if after in self.conflicts or problem == _DISPUTED:
+                return "conflicting_evidence", _DISPUTED
             if problem:
                 return "insufficient_evidence", problem
             new = self.new.values.get(after)
@@ -272,6 +287,19 @@ class _Verifier:
             and not call_preserved(old, new)
         ):
             return "contradicted", "old call sites do not keep their slots"
+        if claim.kind == "func_return_changed" and claim.decision == "API_BREAK":
+            assert old is not None and new is not None
+            way = Key(key.entity, "function.return_abi")
+            ways = (way, self._new_side(way)[0])
+            if any(k in self.conflicts for k in ways):
+                return "conflicting_evidence", _DISPUTED
+            kept = return_preserved(
+                old, new, self.old.values.get(ways[0]), self.new.values.get(ways[1])
+            )
+            if kept is None:
+                return "insufficient_evidence", "return convention not established"
+            if not kept:
+                return "contradicted", "old call sites lose their result"
         return "independently_checked", "measured on both sides"
 
     @staticmethod
@@ -297,6 +325,13 @@ class _Verifier:
             or not self.new.absent(Key(key.entity, named))
         ):
             return key, ""
+        # A source that reads another name may add or remove a candidate.
+        if any(
+            k in self.conflicts and (k.entity == key.entity or k not in self.old.values)
+            for k in (Key(key.entity, named), *self.new.conflicts)
+            if k.aspect == named
+        ):
+            return key, _DISPUTED
         fresh = [
             k.entity
             for k, v in self.new.values.items()
@@ -312,22 +347,44 @@ class _Verifier:
         old, new = self.old.values.get(named), self.new.values.get(named)
         if old is None or new is None:
             return answer("insufficient_evidence", "entity not measured")
-        seen = False
+        at = Key(claim.entity, "method.slot")
+        if {named, at} & self.conflicts:
+            return answer("conflicting_evidence", _DISPUTED)
+        slots = self.old.values.get(at), self.new.values.get(at)
+        # Overloads share their name, so a table entry may be another method's.
+        shared = any(
+            k.aspect == "function.name" and k.entity != claim.entity and v == name
+            for side, name in ((self.old, old), (self.new, new))
+            for k, v in side.values.items()
+        )
+        seen = unsure = False
         tables = self.old.entities["record.vtable"] | self.new.entities["record.vtable"]
         for entity in sorted(tables):
             key = Key(entity, "record.vtable")
+            if key in self.conflicts:
+                unsure = True
+                continue
             before, after = self.old.values.get(key), self.new.values.get(key)
             if not (isinstance(before, tuple) and isinstance(after, tuple)):
                 continue
             if old not in before or new not in after:
                 continue
             seen = True
-            if before.index(old) != after.index(new):
+            if shared or before.count(old) > 1 or after.count(new) > 1:
+                if None in slots:
+                    unsure = True
+                    continue
+                moved = slots[0] != slots[1]
+            else:
+                moved = before.index(old) != after.index(new)
+            if moved:
                 undecided = self._decision(claim, CLAIM_RULES[claim.kind])
                 return answer(
                     *(undecided or ("independently_checked", "slot moved in a vtable")),
                     key,
                 )
+        if unsure:
+            return answer("insufficient_evidence", "the method's slot is not certain")
         if not seen:
             return answer(
                 "insufficient_evidence", "no vtable with this method on both sides"
@@ -354,7 +411,11 @@ class _Verifier:
             if key in self.conflicts or (
                 public is not None
                 and key.entity not in public
-                and not key.aspect.startswith(("symbol.", "version."))
+                # The size of an object matters to a user who can name it.
+                and (
+                    key.aspect == "symbol.size"
+                    or not key.aspect.startswith(("symbol.", "version."))
+                )
             ):
                 continue
             if self.consumer_owned(key):
@@ -391,6 +452,7 @@ class _Verifier:
             and self.happened("removed", key)
             and self.old.values.get(key) == "weak"
             and self.old.values.get(Key(key.entity, "function.inline")) is True
+            and Key(key.entity, "function.inline") not in self.conflicts
             and isinstance(name, str)
             and "<" not in name
         )

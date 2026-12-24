@@ -7,6 +7,7 @@ types). Whether a record is packed comes from the attribute in the source.
 
 from __future__ import annotations
 
+import platform
 import re
 import shutil
 import subprocess
@@ -17,16 +18,18 @@ from pathlib import Path
 import pytest
 
 from abiforge.model.claim_fixtures import pairs
-from abiforge.model.claims import Key
+from abiforge.model.claims import Key, Profile
 from abiforge.run.claim_campaign import build
+from abiforge.run.claim_dwarf import dwarf_evidence
 from abiforge.run.claim_observers import observe
 
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
         sys.platform != "linux"
+        or platform.machine() != "x86_64"
         or not all(shutil.which(t) for t in ("gcc", "clang", "readelf")),
-        reason="requires Linux, GCC, Clang and binutils",
+        reason="requires Linux on x86-64, GCC, Clang and binutils",
     ),
 ]
 _BODIES = {
@@ -118,3 +121,47 @@ def test_return_convention_and_packing_follow_the_compiler(
     }
     # A bit-field has no address, so an unpacked look proves nothing here.
     assert Key("bits", "record.packed") not in facts
+
+
+@pytest.mark.parametrize("order", [("wide", "narrow"), ("narrow", "wide")])
+@pytest.mark.parametrize(
+    ("wide", "narrow"),
+    [
+        ("struct R { char a; char b; int c; };", "struct R { char a; int c; };"),
+        ("enum R { A, B, C };", "enum R { A, B };"),
+    ],
+)
+def test_two_definitions_disagree_in_either_order(
+    tmp_path: Path, order: tuple[str, str], wide: str, narrow: str
+) -> None:
+    """One lists a member the other lacks, and all they share is equal."""
+    text = {"wide": wide, "narrow": narrow}
+    files = []
+    for i, name in enumerate(order):
+        file = tmp_path / f"{i}.c"
+        tag = text[name].split(" {")[0]
+        file.write_text(f"{text[name]}\n{tag} v{i};\n", encoding="utf-8")
+        files.append(str(file))
+    library = tmp_path / "lib.so"
+    subprocess.run(
+        ["gcc", "-g", "-shared", "-fPIC", "-o", str(library), *files], check=True
+    )
+    found = dwarf_evidence(library, "old", Profile("X86-64", 64))
+    assert [k for k in found[0].facts if k.entity == "R"] == []
+    assert "definitions disagree: R" in found[1]
+
+
+def test_only_an_object_the_header_names_is_public(tmp_path: Path) -> None:
+    base = next(p for p in pairs() if p.lang == "c++")
+    header = "namespace n { extern int shown[]; } extern int bare;\n"
+    code = "int n::shown[2], bare = 1; namespace n { int hidden = 1; } int own = 1;\n"
+    built = build(
+        base, replace(base.old, header=header, source=code), tmp_path / "lib", "gcc"
+    )
+    seen = observe(built, "old", tmp_path / "observe")
+    names = {"_ZN1n5shownE", "bare", "_ZN1n6hiddenE", "own"}
+    sized = {
+        k.entity for e in seen.evidence for k in e.facts if k.aspect == "symbol.size"
+    }
+    assert names <= sized
+    assert seen.public & names == {"_ZN1n5shownE", "bare"}
