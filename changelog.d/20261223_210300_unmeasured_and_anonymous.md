@@ -2,8 +2,9 @@
 
 - A template specialization that the headers only name through a pointer
   (`Box<int> *`) is no longer reported as `type_became_opaque`, or as gaining
-  fields and constructors, when only one version instantiates it. CastXML lists
-  no layout for it on that side, so the report says `layout_unverifiable`. It is
+  fields and constructors, when one version cannot instantiate it, for example
+  because its argument type lost its definition. No layout exists for it on that
+  side, so the report says `layout_unverifiable`. It is
   still `type_became_opaque` when the template lost its definition, now also
   when neither version instantiated it.
 - A member that moves between anonymous structs or unions, or whose anonymous

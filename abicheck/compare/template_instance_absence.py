@@ -296,11 +296,11 @@ def _template_of(spelling: str) -> str | None:
 def uninstantiated(snapshot: AbiSnapshot, record: RecordType) -> bool:
     """Whether *record* is a specialization *snapshot*'s headers only name.
 
-    castxml writes ``Box<int>`` as an incomplete type when nothing in the
-    headers needs its layout (``Box<int> *p``), exactly as it writes a
-    forward-declared struct. The template's own definition tells the two
-    apart: when it is there, any consumer can instantiate the type, so it is
-    not opaque and its layout is only unmeasured.
+    castxml leaves ``Box<B>`` incomplete when the headers only name it
+    (``Box<B> *p``) and the extractor could not complete it, for example
+    because ``B`` is only declared. A forward-declared struct looks the same.
+    The template's own definition tells the two apart: when it is there, the
+    type is not opaque and its layout is only unmeasured.
     """
     if not record.is_opaque:
         return False

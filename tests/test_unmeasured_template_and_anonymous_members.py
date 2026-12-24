@@ -15,9 +15,10 @@
 
 """Real builds for three facts a report used to misname.
 
-* A template specialization the headers only name through a pointer is
-  incomplete in castxml's output, like a forward-declared struct. Its layout is
-  unmeasured; it did not become opaque unless the template lost its definition.
+* A template specialization the headers only name through a pointer is completed
+  from the template's definition. Where that is impossible (its argument is only
+  declared) it stays incomplete, like a forward-declared struct: its layout is
+  unmeasured, and it became opaque only if the template lost its definition.
 * A member that moves between anonymous aggregates keeps its type.
 * gold marks an unallocated common symbol by its section index alone.
 """
@@ -82,24 +83,65 @@ def _use(args: str) -> str:
     return f"inline unsigned long k(W<{args}> *p) {{ return sizeof(*p); }}\n"
 
 
+_LAYOUT_KINDS = {
+    "type_became_opaque",
+    "type_field_added",
+    "type_field_added_compatible",
+    "type_field_removed",
+    "type_base_changed",
+    "type_size_changed",
+    "ctor_overload_ambiguity_risk",
+    "layout_unverifiable",
+}
+
+
 @pytest.mark.parametrize("measured_side", ["old", "new"])
 @pytest.mark.parametrize(("template", "args"), _SHAPES)
-def test_a_specialization_only_named_is_unmeasured_not_opaque(
+def test_a_specialization_only_named_is_measured_from_its_definition(
     template: str, args: str, measured_side: str, tmp_path: Path
 ) -> None:
     measured = _cxx(template, args=args, inline=_use(args))
     named = _cxx(template, args=args)
     pair = (measured, named) if measured_side == "old" else (named, measured)
-    kinds = _kinds(_pair(*pair), tmp_path)
-    assert "layout_unverifiable" in kinds
-    assert not kinds & {
-        "type_became_opaque",
-        "type_field_added",
-        "type_field_added_compatible",
-        "type_field_removed",
-        "type_base_changed",
-        "ctor_overload_ambiguity_risk",
-    }
+    assert not _kinds(_pair(*pair), tmp_path) & _LAYOUT_KINDS
+
+
+@pytest.mark.parametrize(("template", "args"), _SHAPES)
+def test_a_layout_change_is_seen_through_a_specialization_only_named(
+    template: str, args: str, tmp_path: Path
+) -> None:
+    old = _cxx(template, args=args, inline=_use(args))
+    new = _cxx(template.removesuffix("};") + "int extra; };", args=args)
+    kinds = _kinds(_pair(old, new), tmp_path)
+    assert "type_size_changed" in kinds
+    assert "layout_unverifiable" not in kinds
+
+
+def _argument(shape: str, *, complete: bool) -> Tree:
+    """The template stays defined; its argument ``B`` may be only declared, so
+    no compiler can instantiate the specialization."""
+    template, args = _ON_ARGUMENT[shape]
+    body = " { int a; char b; }" if complete else ""
+    return _cxx(f"struct B{body};\n{template}", args=args)
+
+
+_ON_ARGUMENT = {
+    "field": (_FIELD[0], "B"),
+    "base": ("template<class T> struct W : T { char c; };", "B"),
+    "array": (_ARRAY[0], "B, 3"),
+}
+
+
+@pytest.mark.parametrize("complete_side", ["old", "new"])
+@pytest.mark.parametrize("shape", _ON_ARGUMENT)
+def test_a_specialization_of_an_incomplete_argument_is_unmeasured_not_opaque(
+    shape: str, complete_side: str, tmp_path: Path
+) -> None:
+    old = _argument(shape, complete=complete_side == "old")
+    new = _argument(shape, complete=complete_side == "new")
+    changes = compare_pair(_pair(old, new), tmp_path)["changes"]
+    on_template = {c["kind"] for c in changes if c["symbol"].startswith("W<")}
+    assert on_template & _LAYOUT_KINDS == {"layout_unverifiable"}
 
 
 @pytest.mark.parametrize("inline", [True, False], ids=["measured", "named"])
@@ -166,8 +208,8 @@ _GOLD = "-fcommon -fuse-ld=gold -Wl,--no-define-common"
 CASES = [
     case(
         "layout_unverifiable",
-        old=_cxx(_FIELD[0], inline=_use("int")),
-        new=_cxx(_FIELD[0]),
+        old=_argument("field", complete=True),
+        new=_argument("field", complete=False),
         args=_args("castxml"),
         needs=("g++", "castxml"),
     ),
