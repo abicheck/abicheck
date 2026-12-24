@@ -813,9 +813,13 @@ jobs:
           # performance change, and a base script predating a flag this PR
           # just added would simply crash the step outright (Codex review on
           # PR #768).
+          #
+          # --memory-sizes 100: the smallest size at which both backends show a
+          # peak above what the attach retains. Probing all three sizes took
+          # most of this job; the weekly trend job still does.
           set +e
           ./hg_base_env/bin/python head/scripts/check_header_graph_perf.py \
-            --sizes 25 100 400 --repeat 5 --require-castxml \
+            --sizes 25 100 400 --memory-sizes 100 --repeat 5 --require-castxml \
             --json-out base_header_graph.json 2>&1 | tee base_measure.log
           status=${PIPESTATUS[0]}
           set -e
@@ -858,7 +862,7 @@ jobs:
           ./hg_head_env/bin/pip install -q -e "./head[dev]"
           if [ -s base_header_graph.json ]; then
             ./hg_head_env/bin/python head/scripts/check_header_graph_perf.py \
-              --sizes 25 100 400 --repeat 5 --require-castxml \
+              --sizes 25 100 400 --memory-sizes 100 --repeat 5 --require-castxml \
               --baseline base_header_graph.json \
               --regress-tolerance 0.3 --regress-min-delta-ms 10 \
               --regress-min-delta-ms-dump 30 \
@@ -905,7 +909,7 @@ jobs:
             echo "No base measurement available (base predates this gate's feature, or a cross-checkout castxml-policy mismatch) -- report-only." \
               | tee header_graph_regression.txt
             ./hg_head_env/bin/python head/scripts/check_header_graph_perf.py \
-              --sizes 25 100 400 --repeat 5 --require-castxml \
+              --sizes 25 100 400 --memory-sizes 100 --repeat 5 --require-castxml \
               --json-out reports/perf/header_graph.json \
               | tee -a header_graph_regression.txt
           fi

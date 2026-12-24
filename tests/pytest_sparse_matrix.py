@@ -15,9 +15,11 @@ A one-axis matrix is therefore kept whole.
 ``@pytest.mark.sparse_matrix(...)`` changes the rule for one test:
 
 * ``axes=("variation", "backend")`` -- cover only these axes;
-* ``sample=N, offset=K`` -- keep the cells whose id hashes to K modulo N. For
-  sweeps of one shared case list (the example catalog): sweeps with different
-  offsets split the list between them, and each sweep still sees 1/N of it;
+* ``sample=N, offset=K`` -- keep the cells whose id, up to its first ``/``,
+  hashes to K modulo N. For sweeps of one shared case list (the example
+  catalog): sweeps with different offsets split the list between them, and each
+  sweep still sees 1/N of it. With ``axes=`` too, the cells that cover those
+  axes are added;
 * ``full_only=True`` -- skip the test in a sparse run. For a test that replays
   the full space to certify a reduced set the sparse run already checks.
 
@@ -102,18 +104,25 @@ def _keep(items: Sequence[Any]) -> set[int]:
         return set()
     if "sample" in options:
         sample, offset = options.pop("sample"), options.pop("offset", 0)
-        if options or not 0 <= offset < sample:
+        if set(options) - {"axes"} or not 0 <= offset < sample:
             raise ValueError(f"bad {MARKER} options on {items[0].nodeid}")
-        return {
+        chosen = {
             index
             for index, item in enumerate(items)
-            if sampled(item.callspec.id, sample, offset)
-        } or {0}
+            if sampled(item.callspec.id.partition("/")[0], sample, offset)
+        }
+        if not options:
+            return chosen or {0}
+        return chosen | _covering(items, options["axes"])
     axes = options.pop("axes", None)
     if options:
         raise ValueError(f"unknown {MARKER} options on {items[0].nodeid}: {options}")
     if getattr(items[0], "callspec", None) is None:
         return set(range(len(items)))
+    return _covering(items, axes)
+
+
+def _covering(items: Sequence[Any], axes: Iterable[str] | None) -> set[int]:
     names = set(items[0].callspec.params)
     if axes is not None and not set(axes) <= names:
         raise ValueError(f"{items[0].nodeid} has no axis {set(axes) - names}")

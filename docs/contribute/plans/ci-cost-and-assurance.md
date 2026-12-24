@@ -237,24 +237,35 @@ day. Two causes explain most of it:
 - **The same commit twice.** A push to `main` repeated the lanes the PR had
   just run on the same merge commit.
 
-| Workflow | PR before (average) | First sparse run (measured) | What changed |
+| Workflow | PR before (average) | PR #2406's last push (measured) | What changed |
 |---|---|---|---|
-| Integration | 269 | 94, plus ~4 for macOS | Covering subset of each matrix; 6 → 3 Linux shards; macOS/Windows run the platform-dependent files; the DPC++ job moved to `sycl.yml` with its own path filter; no per-subprocess coverage tracing |
-| Formal | 108 | 63, then the trace, checklist and map steps were parallelised (~45 expected) | Each standard on one compiler, each header backend in one job; single-threaded witnesses run one per CPU; the Lean build is reused when no Lean source changed |
-| Python compatibility | 76 | 28 with the whole suite on 3.15t; ~16 expected with half | Half the suite's files on 3.15t, chosen by PR number, instead of the full suite on both 3.15 builds; wheel smoke on 3.11 and 3.15 |
-| CI | 66 | 65 | `slow` tests use the sparse matrix and no longer repeat `integration` ones |
-| Examples | 40 | 13 | gcc and clang split the catalog; reduced-debug variants and the full collector run weekly |
+| Integration | 269 | 95, plus ~4 for macOS | Covering subset of each matrix; 6 → 3 Linux shards; macOS/Windows run the platform-dependent files; the DPC++ job moved to `sycl.yml` with its own path filter; no per-subprocess coverage tracing |
+| Formal | 108 | 46 | Each standard on one compiler, each header backend in one job; single-threaded witnesses run one per CPU; the Lean build is reused when no Lean source changed |
+| Python compatibility | 76 | 17 | Half the suite's files on 3.15t, chosen by PR number, instead of the full suite on both 3.15 builds; wheel smoke on 3.11 and 3.15 |
+| CI | 66 | 67 | `slow` tests use the sparse matrix and no longer repeat `integration` ones |
+| Examples | 40 | 9 | gcc and clang split the catalog; reduced-debug variants and the full collector run weekly |
 | AbiForge matrices | 23 | 1 | A campaign runs on a PR that changes its test |
-| Performance | 23 | 28 (this run triggered every gate) | The scaling sweep is weekly; the PR-against-base gates stay |
-| Push to `main` | 800 | ~70 (estimate) | Only the canonical CI jobs |
+| Performance | 23 | 30 | The scaling sweep is weekly; the PR-against-base gates stay |
+| Push to `main` | 800 | 76 | Only the canonical CI jobs |
 
-The first sparse run touched every path filter at once and still measured
-about 380 minutes, 22 of them for the DPC++ lane that ordinary pull requests
-no longer start. (That leaves out 64 minutes of mutation testing, which only
-ran because the first version edited pytest's settings in `pyproject.toml`.) Weighted by how often each path filter fires, a
-pull request is expected to average about 265 and a day about 4,700, against
-~15,000 before. Most of that comes from pull requests and from no longer
-repeating them on `main`.
+That push touched nearly every path filter and measured 306 minutes, 16 of them
+for the DPC++ lane that ordinary pull requests no longer start, with the macOS
+jobs still queued. The table does not include the cuts described below, which
+came later. Weighted by how often each path filter fires, a pull request was
+expected to average about 265 and a day about 4,700, against ~15,000 before;
+that average is an estimate, not a measurement.
+
+The header-graph gate spent 13 of the Performance workflow's 28 minutes, nearly
+all of it probing memory at three sizes on both sides. A pull request now probes
+one size (`--memory-sizes 100`) and the weekly trend all three. The replay of
+historical mutants, which checks the test harnesses rather than the product, and
+the partition check over the whole fast suite moved to the nightly run. The slow
+job skips the Action wrapper tests on the same condition as the unit job.
+
+The 3.15t job then went from half the suite's files to a quarter. Integration
+tests that repeated something else moved to the full run: the full-space formal
+batches whose reduced set covers every class, the example smoke that
+`examples-validation.yml` also runs, and two runs of the performance suites.
 
 The TLA+ jobs moved from `formal-lean.yml` to `formal-tla.yml`, which has paths
 of its own: 20 of 21 recent pull requests started them and none changed a model
@@ -290,7 +301,7 @@ a change kind cannot drop out unnoticed.
   `tests/pr_unit_selection.py` surfaces on the push to `main`. Those tests are
   over a third of the unit suite and about a quarter of pull requests touch
   what they check.
-- A 3.15 regression that touches only the files this PR's half leaves out, or
+- A 3.15 regression that touches only the files this PR's quarter leaves out, or
   that 3.15t does not share, surfaces on a later PR or weekly. This narrows
   the 2026-10-11 decision to run both builds in full on every PR.
 - A finding that only reduced debug information shows surfaces in the nightly
