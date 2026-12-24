@@ -3,7 +3,8 @@
 - **A changed record no longer hides an independent signature break** — with
   `R` changed, `use(R *)` becoming `use(R **)` or `f(R *)` gaining a parameter
   was folded into the record's finding. A finding is now folded only when the
-  record's own edit explains it.
+  record's own edit explains it. That includes a
+  function whose template parameter moved with the target of a typedef.
 - **A constructor or RTTI export present on both sides is not added or
   removed** — debug information names one of a constructor's two symbols and no
   class metadata. A debug build compared with its stripped copy read as

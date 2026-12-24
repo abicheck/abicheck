@@ -37,7 +37,9 @@ from ..model.declarator_spelling import without_elaboration
 from ..model.identity import EntityKind
 from ..model.name_heuristics import NameHeuristicEffect, register_name_heuristic
 from ..model.qualified_name_split import split_top_level_scopes
+from ..model.snapshot import AbiSnapshot
 from ..model.type_label import qualified_type_label
+from .root_respelling import RootRespellings
 from .spelling_pattern import WORD_TOKEN_RE
 
 # Change kinds that represent root type/enum changes (for redundancy filtering).
@@ -196,7 +198,12 @@ def root_type_name(c: Change) -> str:
         if split_top_level_scopes(c.symbol)[: len(q_parts)] == q_parts:
             return qualified
     if "::" in c.symbol and c.kind in _FIELD_LEVEL_KINDS:
-        return c.symbol.rsplit("::", 1)[0]
+        if "<" not in c.symbol:
+            return c.symbol.rsplit("::", 1)[0]
+        # A ``::`` inside template arguments separates no member.
+        parts = split_top_level_scopes(c.symbol)
+        if len(parts) > 1:
+            return "::".join(parts[:-1])
     return c.symbol
 
 
@@ -260,13 +267,15 @@ class _RootIndex:
     the exhaustive scan gives.
     """
 
-    __slots__ = ("_order", "_by_run", "_unscreened", "_patterns")
+    __slots__ = ("_order", "_by_run", "_unscreened", "_patterns", "templates")
 
     def __init__(self, root_types: dict[str, Change]) -> None:
         self._order: dict[str, int] = {}
         self._by_run: dict[str, list[str]] = {}
         self._unscreened: list[str] = []
         self._patterns: dict[str, re.Pattern[str]] = {}
+        #: Roots whose arguments may be aliases, in order.
+        self.templates = [name for name in root_types if "<" in name]
         for position, name in enumerate(root_types):
             self._order[name] = position
             run = _WORD_RUN.match(name)
@@ -321,15 +330,21 @@ def _explaining_root(
     c: Change,
     root_types: dict[str, Change],
     root_index: _RootIndex,
+    respellings: RootRespellings | None,
     exclude: str | None = None,
 ) -> str | None:
     """The root type whose change fully explains *c*, if any."""
     root: str | None = ROOT_TYPE_REFERENCE.apply(
         c, root_types=root_types, root_index=root_index, exclude=exclude
     )
-    if root is None or not _only_root_differs(c, root_index.pattern(root)):
-        return None
-    return root
+    if root is not None and _only_root_differs(c, root_index.pattern(root)):
+        return root
+    if respellings is not None and c.old_value and c.new_value:
+        for name in root_index.templates:
+            if name != exclude and name in root_types:
+                if respellings.explains(name, c.old_value, c.new_value):
+                    return name
+    return None
 
 
 def _classify_root_pass(
@@ -338,6 +353,7 @@ def _classify_root_pass(
     root_index: _RootIndex,
     kept: list[Change],
     redundant: list[Change],
+    respellings: RootRespellings | None,
 ) -> None:
     """First pass: classify root-type changes, marking cross-referencing ones redundant.
 
@@ -349,7 +365,9 @@ def _classify_root_pass(
             continue
         if c.kind in _DERIVED_CHANGE_KINDS:
             type_name = root_type_name(c)
-            matched_root = _explaining_root(c, root_types, root_index, type_name)
+            matched_root = _explaining_root(
+                c, root_types, root_index, respellings, type_name
+            )
             if matched_root is not None:
                 _mark_as_redundant(c, matched_root, root_types, redundant)
                 # Remove this root so derived changes won't point at a
@@ -367,6 +385,7 @@ def _classify_derived_pass(
     root_index: _RootIndex,
     kept: list[Change],
     redundant: list[Change],
+    respellings: RootRespellings | None,
 ) -> None:
     """Second pass: classify non-root changes, marking derived ones redundant."""
     for c in changes:
@@ -376,18 +395,24 @@ def _classify_derived_pass(
             kept.append(c)
             continue
         # Check if this change references a (kept) root type
-        matched_root = _explaining_root(c, root_types, root_index)
+        matched_root = _explaining_root(c, root_types, root_index, respellings)
         if matched_root is not None:
             _mark_as_redundant(c, matched_root, root_types, redundant)
         else:
             kept.append(c)
 
 
-def split_redundant(changes: list[Change]) -> tuple[list[Change], list[Change]]:
+def split_redundant(
+    changes: list[Change],
+    old: AbiSnapshot | None = None,
+    new: AbiSnapshot | None = None,
+) -> tuple[list[Change], list[Change]]:
     """Identify changes that are consequences of a root type change.
 
     Returns (kept, redundant) — redundant changes are still available for audit.
     Root changes are annotated with ``caused_count`` and ``derived_symbols``.
+    With both snapshots, a root also explains a signature that spells it through
+    the targets of its typedefs (:mod:`.root_respelling`).
     """
     root_types = _collect_root_types(changes)
     if not root_types:
@@ -396,16 +421,19 @@ def split_redundant(changes: list[Change]) -> tuple[list[Change], list[Change]]:
     # One index over the root names: each finding searches only the roots
     # its spellings can mention, compiling each pattern once, on first use.
     root_index = _RootIndex(root_types)
+    respellings = RootRespellings(old, new) if old and new else None
 
     kept: list[Change] = []
     redundant: list[Change] = []
 
     # First pass: classify root type changes (some may be redundant
     # if they reference another root type — nested type propagation).
-    _classify_root_pass(changes, root_types, root_index, kept, redundant)
+    _classify_root_pass(changes, root_types, root_index, kept, redundant, respellings)
 
     # Second pass: classify non-root changes
-    _classify_derived_pass(changes, root_types, root_index, kept, redundant)
+    _classify_derived_pass(
+        changes, root_types, root_index, kept, redundant, respellings
+    )
 
     return kept, redundant
 
