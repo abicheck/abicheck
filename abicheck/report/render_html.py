@@ -161,17 +161,19 @@ def render_changes_table(rows: tuple[ChangeRow, ...], demangle: bool = True) -> 
         new_val = abbr_symbol_text(row.new_value, demangle)
         sym_cell = abbr_symbol_text(row.symbol, demangle)
 
-        # Build extended description with impact + affected + location
+        # Build extended description with impact + affected + location.
+        # Icons are character references: a literal emoji makes Python store
+        # its whole string at four bytes per character.
         desc_parts = [desc]
         if row.impact:
             desc_parts.append(
                 f"<div style='font-size:0.85em; color:#666; margin-top:3px;'>"
-                f"💡 {html.escape(row.impact)}</div>"
+                f"&#128161; {html.escape(row.impact)}</div>"
             )
         if row.remediation:
             desc_parts.append(
                 f"<div style='font-size:0.85em; color:#666; margin-top:3px;'>"
-                f"🔧 {html.escape(row.remediation)}</div>"
+                f"&#128295; {html.escape(row.remediation)}</div>"
             )
         if row.affected_symbols:
             names = ", ".join(
@@ -184,17 +186,17 @@ def render_changes_table(rows: tuple[ChangeRow, ...], demangle: bool = True) -> 
             )
             desc_parts.append(
                 f"<div style='font-size:0.82em; color:#1565c0; margin-top:2px;'>"
-                f"📎 Affected: <code>{names}</code>{suffix}</div>"
+                f"&#128206; Affected: <code>{names}</code>{suffix}</div>"
             )
         if row.source_location:
             desc_parts.append(
                 f"<div style='font-size:0.82em; color:#999; margin-top:2px;'>"
-                f"📍 {html.escape(row.source_location)}</div>"
+                f"&#128205; {html.escape(row.source_location)}</div>"
             )
         if row.caused_count > 0:
             desc_parts.append(
                 f"<div style='font-size:0.82em; color:#e65100; margin-top:2px;'>"
-                f"🔗 {row.caused_count} derived change(s) collapsed</div>"
+                f"&#128279; {row.caused_count} derived change(s) collapsed</div>"
             )
         # CLI-audit P1: same per-finding contract-decision parity SARIF's
         # `properties`/JUnit's `<properties>` carry (always IN_CONTRACT/
@@ -213,7 +215,7 @@ def render_changes_table(rows: tuple[ChangeRow, ...], demangle: bool = True) -> 
                 )
             desc_parts.append(
                 f"<div style='font-size:0.82em; color:#6a1b9a; margin-top:2px;'>"
-                f"📜 Contract — {' · '.join(bits)}</div>"
+                f"&#128220; Contract — {' · '.join(bits)}</div>"
             )
         # Cross-detector correlation (e.g. LAYOUT_UNVERIFIABLE sharing its
         # evidence gap with a co-reported TYPE_VTABLE_CHANGED) -- only
@@ -221,7 +223,7 @@ def render_changes_table(rows: tuple[ChangeRow, ...], demangle: bool = True) -> 
         if row.correlated_change_kind:
             desc_parts.append(
                 f"<div style='font-size:0.82em; color:#999; margin-top:2px;'>"
-                f"🔗 See also: <code>{html.escape(row.correlated_change_kind)}</code> "
+                f"&#128279; See also: <code>{html.escape(row.correlated_change_kind)}</code> "
                 f"finding for the same symbol</div>"
             )
         if row.affected_use_cases is not None:
@@ -232,7 +234,7 @@ def render_changes_table(rows: tuple[ChangeRow, ...], demangle: bool = True) -> 
             )
             desc_parts.append(
                 f"<div style='font-size:0.82em; color:#2e7d32; margin-top:2px;'>"
-                f"🧭 Affected use cases: {names}</div>"
+                f"&#129517; Affected use cases: {names}</div>"
             )
         full_desc = "".join(desc_parts)
 
