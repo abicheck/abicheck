@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.buildsource.redaction import DEFAULT_REDACTION
 from abiforge.checkers import warm_cli
 from tests._abicheck_subprocess import REPO_ROOT, abicheck_env, abicheck_module_command
 
@@ -175,6 +176,100 @@ def test_no_module_reads_the_environment_at_import() -> None:
         )
     ]
     assert readers == []
+
+
+_IMPORT_ALL = """
+import gettext, os, sys
+from abiforge.checkers import warm_cli
+
+root = sys.argv[1] + os.sep
+plain = os._Environ.__getitem__
+readers = set()
+
+def read(self, key):
+    frame = sys._getframe(1)
+    # Up to the import that is running: whoever called for the value.
+    while frame is not None and "importlib" not in frame.f_code.co_filename:
+        name = frame.f_code.co_filename
+        if name == gettext.__file__:
+            break  # click and argparse name the language of their messages
+        if name.startswith(root):
+            readers.add(f"{name[len(root):]}:{frame.f_lineno} {key}")
+            break
+        frame = frame.f_back
+    return plain(self, key)
+
+os._Environ.__getitem__ = read
+warm_cli._preload()
+print("\\n".join(sorted(readers)))
+"""
+
+
+def _import_time_readers(root: Path, env: dict[str, str]) -> list[str]:
+    done = subprocess.run(
+        [sys.executable, "-c", _IMPORT_ALL, str(root)],
+        cwd=root.parent,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert done.returncode == 0, done.stderr
+    return done.stdout.split("\n")[:-1] if done.stdout.strip() else []
+
+
+def test_importing_every_module_reads_no_environment() -> None:
+    """Also through a function call or the standard library."""
+    assert _import_time_readers(REPO_ROOT / "abicheck", abicheck_env()) == []
+
+
+def test_an_indirect_read_at_import_is_seen(tmp_path: Path) -> None:
+    package = tmp_path / "abicheck"
+    package.mkdir()
+    (package / "__init__.py").touch()
+    (package / "direct.py").write_text("import os\nX = os.environ.get('HOME')\n")
+    (package / "called.py").write_text(
+        "from pathlib import Path\ndef f():\n    return Path.home()\nX = f()\n"
+    )
+    (package / "lazy.py").write_text("import os\ndef f():\n    return os.environ\n")
+    env = abicheck_env()
+    env["PYTHONPATH"] = os.pathsep.join([str(tmp_path), str(REPO_ROOT)])
+    env["PYTHONSAFEPATH"] = "1"
+    env["HOME"] = str(tmp_path)
+    readers = _import_time_readers(package, env)
+    assert readers == ["called.py:3 HOME", "direct.py:2 HOME"]
+
+
+def test_the_shared_redaction_policy_follows_the_home_directory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for home in ("/home/first", "/home/second"):
+        for name in ("HOME", "USERPROFILE"):
+            monkeypatch.setenv(name, home)
+        assert DEFAULT_REDACTION.path(f"-I{home}/inc") == "-I~/inc"
+
+
+def test_each_warm_command_uses_the_cache_its_environment_names(
+    tmp_path: Path,
+) -> None:
+    """The server's own cache directory must not leak into the commands."""
+    code = (
+        "import os\n"
+        "from abicheck.workflows.dump.cache import store\n"
+        "for root in ('a', 'b'):\n"
+        "    os.environ['XDG_CACHE_HOME'] = root\n"
+        "    print(store._entry_dir('').as_posix())\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        env=abicheck_env(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    assert done.stdout.split() == ["a/abi_check/snapshots", "b/abi_check/snapshots"]
 
 
 def test_only_sparse_linux_integration_runs_ask_for_the_server() -> None:

@@ -56,17 +56,19 @@ class RedactionPolicy:
 
     ``home_replacements`` maps an absolute prefix to a stable placeholder so the
     same logical tree redacts identically across machines (stable content hash).
+    When empty, the current home directory is replaced. It is looked up on each
+    use: a shared policy may serve commands run with different environments.
     """
 
     redact_home: bool = True
     redact_secrets: bool = True
     home_replacements: dict[str, str] = field(default_factory=dict)
 
-    def __post_init__(self) -> None:
-        if self.redact_home and not self.home_replacements:
-            home = os.path.expanduser("~")
-            if home and home != "~":
-                self.home_replacements = {home: "~"}
+    def _replacements(self) -> dict[str, str]:
+        if self.home_replacements:
+            return self.home_replacements
+        home = os.path.expanduser("~")
+        return {home: "~"} if home and home != "~" else {}
 
     def path(self, value: str) -> str:
         """Redact home-prefix occurrences in a path-like or flag token.
@@ -80,7 +82,7 @@ class RedactionPolicy:
             return value
         out = value
         if self.redact_home:
-            for prefix, placeholder in self.home_replacements.items():
+            for prefix, placeholder in self._replacements().items():
                 if prefix:
                     out = out.replace(prefix, placeholder)
         return out
