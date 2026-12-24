@@ -3,18 +3,20 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from abiforge.run.c_hidden_clients import PARAMETERS
 from abiforge.run.hidden_contract_proof import verify_observations
 
 
 def _observations() -> list[dict[str, Any]]:
     """Construct a full independent input without compiling native clients."""
     rows = []
-    for family, param in [("payload", "const void *payload"), ("variadic", "...")]:
+    for family, param in PARAMETERS.items():
         public = {
             symbol: {
                 "exports": [symbol],
@@ -41,7 +43,7 @@ def _observations() -> list[dict[str, Any]]:
                         "outcome": "missing_symbol" if rename else "returned",
                         "old_public": public["entry"],
                         "new_public": public["replacement" if rename else "entry"],
-                        "client_sha256": ("a" if family == "payload" else "b") * 64,
+                        "client_sha256": hashlib.sha256(family.encode()).hexdigest(),
                         "verdict": "BREAKING" if rename else "NO_CHANGE",
                         "exit_code": 4 if rename else 0,
                     }
@@ -51,7 +53,8 @@ def _observations() -> list[dict[str, Any]]:
 
 def test_partial_evidence_does_not_certify_success() -> None:
     proof = verify_observations(_observations()[::-1])
-    assert set(proof) == {"payload", "variadic"}
+    assert set(proof) == set(PARAMETERS)
+    assert len(proof) == 10
     for family in proof.values():
         assert family["minimum_selectors"] == [0, 1]
         results = {tuple(s["selectors"]): s["assessments"] for s in family["schedules"]}

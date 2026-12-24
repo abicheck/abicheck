@@ -56,6 +56,7 @@ from .implicit_member_surface import (
     drop_orphan_implicit_members,
     is_unexported_implicit_member,
 )
+from .structor_variants import admit_exported_metadata, admit_exported_variants
 from .surface_reconcile import (
     RECONCILED_FUNCTIONS,
     RECONCILED_VARIABLES,
@@ -233,16 +234,19 @@ def reconciled_function_surfaces(
     cached = cached_reconciliation(old, new, RECONCILED_FUNCTIONS)
     if cached is not None:
         return cached
+    old_exported = observed_exports(old, FUNCTION_SYMBOL_TYPES)
+    new_exported = observed_exports(new, FUNCTION_SYMBOL_TYPES)
     result = reconcile_surfaces(
         public_functions(old),
         public_functions(new),
         old_all=old.function_map,
         new_all=new.function_map,
-        old_exported=observed_exports(old, FUNCTION_SYMBOL_TYPES),
-        new_exported=observed_exports(new, FUNCTION_SYMBOL_TYPES),
+        old_exported=old_exported,
+        new_exported=new_exported,
         resolve_in_old=_full_map_alias_resolver(old.function_map),
         resolve_in_new=_full_map_alias_resolver(new.function_map),
     )
+    result = admit_exported_variants(*result, old_exported, new_exported)
     # Implicit members of a record only one side declares are entailed by
     # that record's TYPE_ADDED/TYPE_REMOVED, not API findings (#1713).
     result = align_header_overloads(*result, old, new)
@@ -288,16 +292,22 @@ def reconciled_variable_surfaces(
     cached = cached_reconciliation(old, new, RECONCILED_VARIABLES)
     if cached is not None:
         return cached
+    old_exported = observed_exports(old, VARIABLE_SYMBOL_TYPES)
+    new_exported = observed_exports(new, VARIABLE_SYMBOL_TYPES)
     return store_reconciliation(
         old,
         new,
         RECONCILED_VARIABLES,
-        reconcile_surfaces(
-            public_variables(old),
-            public_variables(new),
-            old_all=old.variable_map,
-            new_all=new.variable_map,
-            old_exported=observed_exports(old, VARIABLE_SYMBOL_TYPES),
-            new_exported=observed_exports(new, VARIABLE_SYMBOL_TYPES),
+        admit_exported_metadata(
+            *reconcile_surfaces(
+                public_variables(old),
+                public_variables(new),
+                old_all=old.variable_map,
+                new_all=new.variable_map,
+                old_exported=old_exported,
+                new_exported=new_exported,
+            ),
+            old_exported,
+            new_exported,
         ),
     )

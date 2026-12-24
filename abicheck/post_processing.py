@@ -589,7 +589,7 @@ class FilterRedundant:
     def run(self, changes: list[Change], ctx: PipelineContext) -> list[Change]:
         from .compare.finding_redundancy import split_redundant
 
-        kept, redundant = split_redundant(changes)
+        kept, redundant = split_redundant(changes, ctx.old, ctx.new)
         ctx.redundant.extend(redundant)
         # opaque_filtered are kept separate - they are compatible changes that should not affect verdict
         ctx.kept = kept

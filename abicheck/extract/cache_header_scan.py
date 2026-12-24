@@ -209,6 +209,16 @@ def _own_cache_roots() -> frozenset[str]:
     )
 
 
+def _temporary_cache_root() -> str | None:
+    """The snapshot cache a run was told to use, normcased real path.
+
+    ``store._get_cache_dir`` takes this directory as given, so it may have any
+    name, unlike the roots :func:`_own_cache_roots` lists.
+    """
+    selected = os.environ.get("ABICHECK_TEMPORARY_SNAPSHOT_DIR")
+    return os.path.normcase(os.path.realpath(selected)) if selected else None
+
+
 def _cache_header_rel_parts(
     directory: Path, *, all_files: bool = False, max_files: int | None = None
 ) -> list[tuple[str, ...]]:
@@ -245,6 +255,10 @@ def _cache_header_rel_parts(
     root = str(directory)
     stack: list[tuple[str, tuple[str, ...]]] = [(root, ())]
     own_cache = _own_cache_roots() if all_files else frozenset()
+    if temporary := _temporary_cache_root() if all_files else None:
+        own_cache |= {temporary}
+    # A walked directory is no symlink, so its own name is its real one.
+    own_names = {os.path.basename(path) for path in own_cache}
     found: list[tuple[str, ...]] = []
     traversed = 0
     suffix_of = _path_suffix
@@ -274,7 +288,7 @@ def _cache_header_rel_parts(
                 if is_dir:
                     child = join(base, name)
                     if name in _SKIPPED_INPUT_DIRS or (
-                        name == _OWN_CACHE_DIR_NAME
+                        os.path.normcase(name) in own_names
                         and os.path.normcase(os.path.realpath(child)) in own_cache
                     ):
                         continue

@@ -212,6 +212,7 @@ def classify_resolved_pair(
         ),
         policy_file=policy.policy_file,
         lang=request.lang,
+        contract=request.contract,
         abi3_floor=request.abi3_floor,
         candidate_name=operands.candidate_name,
         on_output=on_output,

@@ -27,7 +27,7 @@
       "abicheck/extract/builtin_abi.py": "8c97b1c1943157d60802b4cd47328f53cb9145e656dad3e244ecb2506e2159ee",
       "abicheck/extract/cache_dep_manifest.py": "951ad2e1327f55269cf7f48e3481d9f88ac17d6c9195e22dc2448a840577e2b6",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
-      "abicheck/extract/cache_header_scan.py": "51df24d61dad8258d29ec6e60494c7d152de825b2b13fe34e21d83fca171ffb0",
+      "abicheck/extract/cache_header_scan.py": "bba8bbb10ecaf39f7fdd7450d453d7b624188f99843efdf777eb8495e0347cfe",
       "abicheck/extract/cache_input_digest.py": "b1c2e44668c8efffafb6a53d81bcd0827500d07640e2e700052ee30c3f5bc733",
       "abicheck/extract/cache_tree_bounds.py": "ddcab1b232888997e20ad4c32e545e2e7469b22461c6b466a3c3b32d61ebde55",
       "abicheck/extract/castxml_compiler_emulation.py": "bd35af10452fa116f392005789a4008e8e14a26c02d692236686c1780404f3bb",
@@ -370,10 +370,10 @@
       "abicheck/workflows/dump/native.py": "26ac51754e67bfeeda1a4f67125695d9f4b991115274374f7bf2bb223e7c5ce7",
       "abicheck/workflows/dump/pe.py": "b5950147810e19eca68675ba6c11e85dd536888ec3db80b178f93cfe5d3d49aa"
     },
-    "fingerprint": "a6e3ebe2af39e6fe4e202fcbea6467e42ed1bd39d1a9612e1e6aca8db53bced4",
+    "fingerprint": "8ad8a8eeb411b8508937c4c07593fded41200c722f7e32a4d44774e655e76971",
     "generation": 150,
     "pending_release": true,
-    "reason": "Header backends record C++20 module exports, whole template return types and the layouts of named class-template specializations. GCC CTF is read from its compact section. A PE or Mach-O dump without headers records its source path, so the .pyi stub beside an extension module is read. An ELF section too large to read is a recorded read failure instead of a traceback."
+    "reason": "Header backends record C++20 module exports, whole template return types and the layouts of named class-template specializations. GCC CTF is read from its compact section. A PE or Mach-O dump without headers records its source path, so the .pyi stub beside an extension module is read. An ELF section too large to read is a recorded read failure instead of a traceback. Header cache keys skip a selected temporary snapshot directory inside an include root."
   },
   "resolver": {
     "files": {
@@ -382,7 +382,7 @@
       "abicheck/buildsource/providers.py": "3600c12dcfa6320f22624685931fd3b21cc9e3c41fd37fb7cfc78b7cee5216ff",
       "abicheck/buildsource/source_extractors/resolver.py": "ca778b1305f4ecf6d591c166853a33a7c66d442bffd701b091f8f52378f66730",
       "abicheck/bundle_resolution_reachability.py": "7d60ccf82fe98a12c7c81ac02d2c920492c8c20c52f0b13398195c4590615c08",
-      "abicheck/compare/export_owner_resolution.py": "1b368e248202646b220385119d2702e00674eb338768bc0c60af5ff90b62816d",
+      "abicheck/compare/export_owner_resolution.py": "24bd917230a6884653e8f14f089686d95cc2cbe828f6ec145939466745412a53",
       "abicheck/debug_resolver.py": "37746292726312ccf49dc91d7bb904d34633b0840f5eb298cf52063a5057d90a",
       "abicheck/model/fundamental_type.py": "c97bb2038bafedf3f21e5819df1d8e1be5bf97adbbb0fca5a16f49287b0aec0a",
       "abicheck/model/type_spelling_resolve.py": "88cdf4eb73070a87e1b806ac1629e58375caca113e9ef7e07331d6ac0e018974",
@@ -395,10 +395,10 @@
       "abicheck/workflows/compare/resolve.py": "dd78a27863197424d092cb9b48f0acc39b010039b57deeebe7eb576f897a904a",
       "abicheck/workflows/elf_dependency_resolver.py": "5aec302027f2a4693a855dec58cf57d30bea8363e3f859a4b3a517ba167fff4e"
     },
-    "fingerprint": "497d574fc33fec7ed58bb7c500ed2bd5752c9d0d77d396b438bddf500bf4b39a",
+    "fingerprint": "2d3e458dffccf33ce2c1ac9fe9228c34fdaa20f2555c74e576da6f8236888598",
     "generation": 10,
     "pending_release": true,
-    "reason": "Only the error type for an unreadable root or dependency changed; the walk selects the same providers."
+    "reason": "Constructor export matching compares variadic parameters, so an exported variadic overload resolves to its declaration. The error type for an unreadable root or dependency changed."
   },
   "source": {
     "files": {

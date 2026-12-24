@@ -105,6 +105,14 @@ python scripts/verify.py --profile full --only integration
 python scripts/verify.py --profile full --only abiforge-matrices
 ```
 
+## Checking a report against measurements
+
+`python -m abiforge.run.claim_campaign OUT` compares abicheck's findings with
+what binutils and the compiler measured. `phase_campaign` names the first
+phase that lost a fact, and `bounded_domains` runs small ABI domains in full.
+See [claim verification](../formal/CLAIM_VERIFICATION.md) for outcomes, trust
+assumptions and limits.
+
 ## Checking other tools
 
 The core (space, operators, expectations, oracle, coverage) does not import
@@ -2707,9 +2715,22 @@ python -m abiforge.run.c_hidden_contracts /tmp/hidden-clang --backend clang
 python -m abiforge.run.c_hidden_contracts /tmp/hidden-castxml --backend castxml
 ```
 
-One family passes two words through `const void *`. The other places a double
-in XMM0 and an integer in ESI using a SysV machine caller. Keys 0 and 1 can
-independently select the original or alternate source. Both old calls return 17.
+Each family keeps one promise that its prototype does not state. Keys 0 and 1
+can break it independently. Both old calls return 17.
+
+| Family | Promise | What the frozen client checks |
+| --- | --- | --- |
+| `payload` | Which word of a `const void *` is read | The returned word |
+| `variadic` | The class of the unnamed argument | XMM0 against ESI, through a SysV machine caller |
+| `callback` | The callback runs exactly once | A sum in its own context |
+| `capacity` | At most `capacity` bytes are written | The byte after the buffer |
+| `ownership` | The argument is borrowed | Its own `free` interposes the library's |
+| `nullable` | Null selects a default | The returned default |
+| `error` | A failure is negative | The sign of the result |
+| `sized` | The first, 8-byte request version is still served | The returned field |
+| `alignment` | The element's natural alignment is enough | A pointer 4 bytes past a 16-byte boundary |
+| `lifecycle` | A closed session can be opened again | A use after close and open |
+
 The table applies separately to each family.
 
 | Replacement | Key 0 | Key 1 | L2 verdict | Old client contract |
@@ -2721,18 +2742,22 @@ The table applies separately to each family.
 | Export renamed | Missing symbol | Missing symbol | BREAKING | Broken |
 
 The last row requires the loader diagnostic for `entry`. Status 127 alone
-is ambiguous. For retained declarations the assurance note names the
+is ambiguous. For an ellipsis or a `void *` the assurance note names the
 unverified protocol. Neither the note nor a changed instruction sequence
-establishes a break.
+establishes a break. The other seven families have an ordinary typed
+prototype, so abicheck reports `NO_CHANGE` with no note. `summary.json` lists
+them as `undisclosed`. Only a client run finds such a break.
 
-In `summary.json`, `rows` contains the 20 observations and `proof` compares
+In `summary.json`, `rows` contains the 100 observations and `proof` compares
 four schedules per family against the [Lean model](../formal/lean/AbiLean/HiddenContracts.lean).
 The bridge groups replacements by the same public prototype, exported name
 and selected client results. If the full client outcomes in a group disagree
 on compatibility, the answer is `unknown`. One observed failure is decisive.
 Both selectors are necessary to certify the compatible rewrite. These labels
 apply to the specified clients and remain separate from the static exit code.
-The two frontends repeat the same ten replacement scenarios. Keep them outside
+The Lean model also proves that a session of `m` calls decides every change
+confined to the first `n` calls exactly when `m` is at least `n`.
+The two frontends repeat the same 50 replacement scenarios. Keep them outside
 the primary L2 inventory.
 
 ### C ABI at L2 on Linux x86-64

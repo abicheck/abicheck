@@ -50,6 +50,7 @@ from .manifest_abiforge import ABIFORGE_BUG_CLASSES
 from .manifest_analysis_1 import ANALYSIS_1_BUG_CLASSES
 from .manifest_analysis_2 import ANALYSIS_2_BUG_CLASSES
 from .manifest_caching import CACHING_BUG_CLASSES
+from .manifest_claim_verification import CLAIM_VERIFICATION_BUG_CLASSES
 from .manifest_classification import CLASSIFICATION_BUG_CLASSES
 from .manifest_concurrency import CONCURRENCY_BUG_CLASSES
 from .manifest_config import CONFIG_BUG_CLASSES
@@ -92,6 +93,7 @@ BUG_CLASSES: tuple[BugClass, ...] = (
     + SERIALIZATION_BUG_CLASSES
     + GUARD_BUG_CLASSES
     + HEADER_QUALIFIER_BUG_CLASSES
+    + CLAIM_VERIFICATION_BUG_CLASSES
     + INTEGRATION_BUG_CLASSES
     + REPORT_BUG_CLASSES
     + TEST_HARNESS_BUG_CLASSES

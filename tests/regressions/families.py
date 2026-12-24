@@ -61,6 +61,8 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_l2_pointer_layout.py",
                 "tests/test_l2_pointer_layout_integration.py",
                 "tests/test_layout_build_config_unverified.py",
+                # A layout that fits packed and natural alike decides neither.
+                "tests/test_record_packing_proof.py",
                 "tests/test_layout_build_config_unverified_integration.py",
                 "tests/test_sycl_aspect_layout.py",
                 "tests/test_family_f1_evidence_ablation.py",
@@ -120,6 +122,9 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_bundle_provider_move_evidence_matrix.py",
                 # Release-level finding source x output format.
                 "tests/unit/report/test_release_global_findings_every_format.py",
+                # Live files and stored snapshots of deleted files agree on a
+                # C++ artifact export only one side describes.
+                "tests/test_cxx_artifact_export_pairing.py",
             ),
         ),
         Family(
@@ -132,6 +137,8 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_family_f3_identity.py",
+                # Root type identity: generated spellings, one edit or two.
+                "tests/test_root_type_matching.py",
                 "tests/test_graph_reconcile_specializations.py",
                 "tests/test_sycl_kernel_requirements.py",
                 "tests/test_static_archive_no_baseline.py",
@@ -547,6 +554,7 @@ FAMILIES: dict[str, Family] = {
 _F1 = (
     # DWARF-only libraries read as lacking the convention DWARF records.
     "evidence.sufficiency_ignores_a_second_source",
+    "compare.unprovable_state_reported_as_transition",
     "report.unrecognized_status_shown_as_a_known_one",
     "lifecycle.repeated_narrowing_pass_intersects_instead_of_unions",
     "lifecycle.done_flag_set_before_the_work_it_guards",
@@ -590,6 +598,8 @@ _F1 = (
 _F2 = (
     # `bundle_provider_changed` paired the kinds a headerless diff emits only.
     "evidence.derived_finding_keyed_on_one_tiers_kinds",
+    "compare.export_listed_on_both_sides_read_as_changed",
+    "classification.recovered_fact_overrides_decided_one",
     "lifecycle.view_annotation_written_onto_a_shared_finding",
     "report.cross_producer_disagreement_on_one_symbol",
     # The L2 header pass and the L5 pass derived different fact families
@@ -643,6 +653,7 @@ _F2 = (
 )
 _F3 = (
     "identity.per_use_ast_state_hashed_as_definition",
+    "classification.redundancy_absorbs_independent_edit",
     "classification.method_qualifier_replacement_identity",
     "classification.member_pointer_base_layout_impact_identity",
     "compare.glibcxx_dual_abi_flip_below_churn_threshold",

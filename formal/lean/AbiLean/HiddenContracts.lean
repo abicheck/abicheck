@@ -138,8 +138,58 @@ theorem class_minimum {n : Nat} (key : α → Fin n) (representative : Fin n →
 
 end Independent
 
+/- Stateful protocols. A provider may answer the n-th call of a session
+   differently, and one session of length m observes the calls 0..m-1. The
+   selectors are therefore call positions, and a client reaches position n
+   only by making the n calls before it. -/
+namespace Session
+
+/-- A session of length m decides every change confined to the first n calls
+    exactly when it is at least that long. -/
+theorem length_exact_iff (n m : Nat) :
+    Exact (fun changed : Fin n → Bool =>
+        (List.range m).map fun i => if h : i < n then changed ⟨i, h⟩ else false)
+      (fun changed => (List.finRange n).any changed) ↔ n ≤ m := by
+  constructor
+  · intro exactness
+    apply Classical.byContradiction
+    intro short
+    have lt : m < n := Nat.lt_of_not_le short
+    let late : Fin n → Bool := fun i => decide (i.val = m)
+    have same := exactness.same_label late (fun _ => false) (by
+      apply List.map_congr_left
+      intro i hi
+      have := List.mem_range.mp hi
+      have ne : i ≠ m := by omega
+      simp [late, ne])
+    have bad : (List.finRange n).any late = true := by
+      apply List.any_eq_true.mpr
+      refine ⟨⟨m, lt⟩, ?_, by simp [late]⟩
+      have full := (Independent.exact_iff _).mp (Independent.finite_minimum (n := n)).1
+      exact full _
+    rw [bad] at same
+    simp at same
+  · intro enough
+    refine ⟨fun outcomes => outcomes.any id, ?_⟩
+    intro changed
+    apply Bool.eq_iff_iff.mpr
+    simp only [List.any_eq_true, List.mem_map, List.mem_range, id]
+    constructor
+    · rintro ⟨_, ⟨i, _, rfl⟩, yes⟩
+      by_cases h : i < n
+      · simp only [h, dite_true] at yes
+        exact ⟨⟨i, h⟩, (Independent.exact_iff _).mp
+          (Independent.finite_minimum (n := n)).1 _, yes⟩
+      · simp [h] at yes
+    · rintro ⟨i, _, yes⟩
+      exact ⟨true, ⟨i.val, Nat.lt_of_lt_of_le i.isLt enough, by simp [yes]⟩, rfl⟩
+
+end Session
+
+/-- One documented promise per family that the prototype does not state. -/
 inductive Family where
-  | payload | variadic
+  | payload | variadic | callback | capacity | ownership
+  | nullable | error | sized | alignment | lifecycle
   deriving DecidableEq
 
 inductive Variant where
@@ -167,19 +217,23 @@ def alternate : Variant → Bool → Bool
 
 /- Linux SysV AMD64 client setup. Two 32-bit words at byte offsets 0 and
    4 in the payload, or 17.0 in XMM0 and 29 in ESI with AL = 1. Both
-   numeric values fit in the process exit code. -/
+   numeric values fit in the process exit code. The other clients check their
+   promise themselves and exit with 17 when the library kept it, else 29.
+   What each such client inspects is trusted code, not part of this model. -/
 inductive Source where
-  | word0 | word4 | xmm0 | esi
+  | word0 | word4 | xmm0 | esi | kept | broken
 
 def readSource : Source → Nat
-  | .word0 | .xmm0 => 17
-  | .word4 | .esi => 29
+  | .word0 | .xmm0 | .kept => 17
+  | .word4 | .esi | .broken => 29
 
 def source : Family → Bool → Source
   | .payload, false => .word0
   | .payload, true => .word4
   | .variadic, false => .xmm0
   | .variadic, true => .esi
+  | _, false => .kept
+  | _, true => .broken
 
 inductive Outcome where
   | returned (n : Nat)

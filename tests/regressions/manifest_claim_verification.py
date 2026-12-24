@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Bug classes found by holding reports to independent measurements (abiforge)."""
+
+from __future__ import annotations
+
+from .bug_class_schema import BugClass
+
+CLAIM_VERIFICATION_BUG_CLASSES = (
+    BugClass(
+        id="classification.redundancy_absorbs_independent_edit",
+        invariant=(
+            "A finding is folded under a changed root type only when that "
+            "type's own edit explains it: the old and new spellings are equal "
+            "once the root's name is abstracted. Naming the root on both sides "
+            "is not enough. A pointer level, an extra parameter or another "
+            "type changed beside it is a second edit and stays reported."
+        ),
+        fixed_by=(2409,),
+        seed_tests=("tests/test_root_type_matching.py",),
+        axes={
+            "second_edit": ("pointer level", "arity", "other parameter type"),
+            "carrier": ("parameter list", "typedef"),
+        },
+    ),
+    BugClass(
+        id="compare.export_listed_on_both_sides_read_as_changed",
+        invariant=(
+            "A symbol both export tables list is neither added nor removed, "
+            "whichever of its aliases or metadata records a snapshot happens "
+            "to describe. An export one table lacks is still reported."
+        ),
+        fixed_by=(2409,),
+        seed_tests=("tests/test_cxx_artifact_export_pairing.py",),
+        public_surfaces=("cli",),
+        axes={
+            "artifact": ("constructor variant", "vtable", "typeinfo", "VTT"),
+            "producer": ("g++", "clang++"),
+            "direction": ("added", "removed"),
+            "evidence": ("debug", "stripped"),
+        },
+    ),
+    BugClass(
+        id="classification.recovered_fact_overrides_decided_one",
+        invariant=(
+            "A pass that recovers facts another stage could not see never "
+            "re-adds a finding that stage saw and decided. The verdict is the "
+            "same for live operands and for stored snapshots of deleted files."
+        ),
+        fixed_by=(2409,),
+        seed_tests=("tests/test_cxx_artifact_export_pairing.py",),
+        public_surfaces=("cli",),
+        axes={
+            "definition": ("inline", "out of line"),
+            "operands": ("live", "stored"),
+        },
+    ),
+    BugClass(
+        id="compare.unprovable_state_reported_as_transition",
+        invariant=(
+            "A change from one state to another is reported only when the "
+            "evidence establishes the state on both sides. A side whose "
+            "layout fits either state is declined, not read as the default."
+        ),
+        fixed_by=(2409,),
+        seed_tests=("tests/test_record_packing_proof.py",),
+        public_surfaces=("python-api",),
+        axes={
+            "member_order": ("char, short and int in all six orders",),
+            "packing": ("none", "one side", "both sides"),
+            "producer": ("gcc", "clang"),
+        },
+    ),
+)

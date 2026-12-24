@@ -146,7 +146,8 @@ def test_root_type_name(symbol, qualified, kind, expected) -> None:
     [
         ("first::Item", "published::first::Item", False),
         ("published::Other::Item", "published::Other::Item *", False),
-        ("published::Selected::Item", "::published::Selected::Item *", True),
+        ("published::Selected::Item *", "::published::Selected::Item *", True),
+        ("published::Selected::Item", "published::Selected::Item *", False),
     ],
 )
 def test_scoped_typedef_root_matches_its_own_spelling(
@@ -170,3 +171,55 @@ def test_scoped_typedef_root_matches_its_own_spelling(
     else:
         assert kept == [alias, parameter]
         assert redundant == []
+
+
+_KIND = st.sampled_from(
+    [
+        ChangeKind.FUNC_PARAMS_CHANGED,
+        ChangeKind.FUNC_RETURN_CHANGED,
+        ChangeKind.VAR_TYPE_CHANGED,
+        ChangeKind.PARAM_POINTER_LEVEL_CHANGED,
+        ChangeKind.STRUCT_FIELD_TYPE_CHANGED,
+    ]
+)
+_ITEM = st.tuples(
+    st.sampled_from(["", "const "]),
+    st.sampled_from(["R", "ns::S", "int", "double"]),
+    st.sampled_from(["", "*", "**", "&", "[3]"]),
+)
+
+
+def _spell(items, elaborated: bool = False) -> str:
+    keyword = "struct " if elaborated else ""
+    return ", ".join(
+        cv + (keyword if name in ("R", "ns::S") else "") + name + suffix
+        for cv, name, suffix in items
+    )
+
+
+@given(
+    kind=_KIND,
+    old=st.lists(_ITEM, min_size=1, max_size=3),
+    new=st.lists(_ITEM, min_size=1, max_size=3),
+    repeat=st.booleans(),
+)
+@settings(max_examples=300, deadline=None)
+def test_a_root_only_absorbs_transitions_its_own_edit_explains(
+    kind, old, new, repeat
+) -> None:
+    """Oracle: the structured parameter lists, never the spelling rule itself.
+
+    A finding whose old and new lists differ in arity, indirection, cv or a
+    neighbouring type is an edit of the function or variable, so it stays
+    visible even when both sides name a type that changed as well.
+    """
+    if repeat:
+        new = old
+    root = _change(kind=ChangeKind.TYPE_SIZE_CHANGED, symbol="R")
+    derived = _change(
+        kind=kind, old_value=_spell(old), new_value=_spell(new, elaborated=True)
+    )
+    kept, redundant = split_redundant([root, derived])
+    explained = old == new and any(name == "R" for _, name, _ in old)
+    assert (redundant == [derived]) is explained
+    assert kept == ([root] if explained else [root, derived])
