@@ -32,6 +32,7 @@ from abiforge.model.claims import (
     Status,
     Value,
     Verification,
+    leaf_name,
 )
 
 ASSUMPTIONS = (
@@ -53,6 +54,31 @@ _WITNESS = {
     "base.offset": "record.size",
     "enum.value": "enum.size",
 }
+_SIGNATURE = frozenset(
+    {
+        "function.params",
+        "function.param_depth",
+        "function.return",
+        "function.return_depth",
+    }
+)
+_SHAPE = frozenset(
+    {
+        "type_field_added",
+        "type_field_removed",
+        "type_field_type_changed",
+        "union_field_added",
+        "union_field_removed",
+        "union_field_type_changed",
+    }
+)
+
+
+#: How the text is written. It explains a change and is none itself.
+_WRITTEN = frozenset({"field.alias", "function.alias", "header.function"})
+#: Where the spelling of a signature part is recorded. A parameter's index follows.
+_RETURNED = "return"
+_ALIAS = "function.alias"
 
 
 class _Facts:
@@ -92,6 +118,12 @@ class _Facts:
     def absent(self, key: Key) -> bool:
         """Known to be missing, as opposed to not looked for."""
         if key in self.values:
+            return False
+        if (
+            key.aspect == "function.name"
+            and Key(key.entity, "symbol.binding") in self.values
+        ):
+            # The compiler folded it into an equal function. Its symbol stands.
             return False
         if f"*{key.aspect}" in self.closed:
             return True
@@ -166,6 +198,8 @@ class _Verifier:
             after = key
             if key is not None:
                 after = self._new_side(key)[0]
+                if key.aspect == "field.type" and after not in self.new.values:
+                    after = self._successor(key) or after
                 sources = {
                     *self.old.sources.get(key, ()),
                     *self.new.sources.get(after, ()),
@@ -196,6 +230,11 @@ class _Verifier:
         if entity is None:
             # An absent entity can refute a claim only over a closed artifact.
             closed = f"*{rule.aspect}"
+            written = Key(leaf_name(claim.entity), "header.function")
+            if claim.kind == "func_added" and written in self.new.values:
+                return answer(
+                    "insufficient_evidence", "declared, and nothing exports it"
+                )
             if (
                 problem == "entity not measured"
                 and closed in self.old.closed
@@ -248,6 +287,11 @@ class _Verifier:
             if problem:
                 return "insufficient_evidence", problem
             new = self.new.values.get(after)
+            if rule.aspect == "field.type" and new is None:
+                if self._place_disputed(key):
+                    return "conflicting_evidence", _DISPUTED
+                if taken := self._successor(key):
+                    new = self.new.values.get(taken)
             if old is None or new is None:
                 gone = self.old.absent(key) or self.new.absent(key)
                 if gone:
@@ -256,7 +300,11 @@ class _Verifier:
             if old == new and rule.aspect == "record.vtable" and _nameless(old):
                 return "insufficient_evidence", "slots share a name"
             if old == new:
-                return "contradicted", "measured equal on both sides"
+                refilled = self._refilled(claim, rule, old)
+                if refilled is None:
+                    return "conflicting_evidence", _DISPUTED
+                if not refilled:
+                    return "contradicted", "measured equal on both sides"
             if rule.direction is not None and not rule.direction(old, new):
                 return "contradicted", "the change goes the other way"
         else:
@@ -313,6 +361,31 @@ class _Verifier:
             return "contradicted", f"decision {claim.decision} not implied by the fact"
         return None
 
+    def _refilled(self, claim: Claim, rule: ClaimRule, vtable: Value) -> bool | None:
+        """Whether a slot holds another overload, which the class dump prints alike.
+
+        None when the sources disagree on a method the finding names.
+        """
+        if rule.aspect != "record.vtable" or not isinstance(vtable, tuple):
+            return False
+        found = []
+        # The finding names the slot that changed, or every slot in order.
+        for side, said in ((self.old, claim.old), (self.new, claim.new)):
+            slots = []
+            for symbol in str(said).split(", "):
+                if {
+                    Key(symbol, "function.name"),
+                    Key(symbol, "method.slot"),
+                } & side.conflicts:
+                    return None
+                name = side.values.get(Key(symbol, "function.name"))
+                slot = side.values.get(Key(symbol, "method.slot"))
+                if name not in vtable or slot is None:
+                    return False
+                slots.append((name, slot))
+            found.append(slots)
+        return claim.old != claim.new and found[0] == found[1]
+
     def _new_side(self, key: Key) -> tuple[Key, str]:
         """Where the new side states *key*, or why that is not known.
 
@@ -343,6 +416,90 @@ class _Verifier:
         if len(fresh) > 1:
             return key, "ambiguous replacement overload"
         return Key(fresh[0], key.aspect, key.slot) if fresh else key, ""
+
+    def _successor_slot(self, place: Key) -> str | None:
+        """The one new member at the offset of a member that is gone."""
+        offset = self.old.values.get(place)
+        if offset is None or not self.new.absent(place):
+            return None
+        fresh = [
+            k.slot
+            for k, v in self.new.values.items()
+            if k.entity == place.entity
+            and k.aspect == "field.offset"
+            and v == offset
+            and k not in self.old.values
+        ]
+        return fresh[0] if len(fresh) == 1 else None
+
+    def _successor(self, key: Key) -> Key | None:
+        """The type of the member that took over *key*'s position."""
+        fresh = self._successor_slot(Key(key.entity, "field.offset", key.slot))
+        return Key(key.entity, "field.type", fresh) if fresh is not None else None
+
+    def _place_disputed(self, key: Key) -> bool:
+        """Whether sources disagree on who holds the place of member *key*."""
+        place = Key(key.entity, "field.offset", key.slot)
+        taken = self._successor(key)
+        return (
+            place in self.old.conflicts
+            or taken in self.new.conflicts
+            or any(
+                k.entity == key.entity
+                and k.aspect == "field.offset"
+                and k not in self.old.values
+                for k in self.new.conflicts
+            )
+        )
+
+    def _explained(self, key: Key, retargeted: set[str]) -> bool:
+        """Whether the *retargeted* typedefs account for a whole signature fact."""
+
+        def through(part: str) -> bool:
+            return bool(retargeted & self._aliases(Key(key.entity, _ALIAS, part)))
+
+        if key.aspect in ("function.return", "function.return_depth"):
+            return through(_RETURNED)
+        if key.aspect == "function.param_depth":
+            return through(key.slot)
+        old, new = self.old.values.get(key), self.new.values.get(key)
+        return (
+            isinstance(old, tuple)
+            and isinstance(new, tuple)
+            and len(old) == len(new)
+            and all(
+                a == b or through(str(i))
+                for i, (a, b) in enumerate(zip(old, new, strict=True))
+            )
+        )
+
+    def _shifts(self, entity: str, slot: str, moved: Key) -> bool:
+        """Whether an edit of member *slot* can have pushed *moved* along."""
+        place = Key(entity, "field.offset", slot)
+        edited = any(
+            self.happened(relation, Key(entity, aspect, slot))
+            for relation, aspect in (
+                ("changed", "field.type"),
+                ("changed", "field.size"),
+                ("changed", "field.width"),
+                ("added", "field.offset"),
+                ("removed", "field.offset"),
+            )
+        )
+        return edited and any(
+            isinstance(at := side.values.get(place), int)
+            and isinstance(there := side.values.get(moved), int)
+            and at < there
+            for side in (self.old, self.new)
+        )
+
+    def _aliases(self, named: Key) -> set[Value]:
+        """The typedefs that both sides write a type with."""
+        old, new = self.old.values.get(named), self.new.values.get(named)
+        if not (isinstance(old, tuple) and isinstance(new, tuple)):
+            return set()
+        # Another way to write the type is an edit of the member itself.
+        return set(old[1:]) & set(new[1:]) if old[0] == new[0] else set()
 
     def _method_position(self, claim: Claim, answer) -> Check:  # type: ignore[no-untyped-def]
         """A vtable finding whose subject is one method: its slot moved somewhere."""
@@ -398,17 +555,38 @@ class _Verifier:
         self, claims: tuple[Claim, ...], public: frozenset[str] | None
     ) -> tuple[Omission, ...]:
         reported: dict[tuple[str, str], set[str]] = defaultdict(set)
+        # A retargeted typedef is one finding that names the functions it
+        # reaches. That accounts for their signatures, and for no others.
+        through_alias = {
+            entity
+            for claim in claims
+            if claim.kind == "typedef_base_changed"
+            for symbol in claim.affected
+            if (entity := _resolve(symbol, "function.params", self.old, self.new)[0])
+        }
+        retargeted = {c.entity for c in claims if c.kind == "typedef_base_changed"}
         for claim in claims:
             rule = CLAIM_RULES.get(claim.kind)
             name, slot = _split(claim, rule) if rule else (claim.entity, claim.slot)
             if claim.kind in _LAST_MEMBER and not slot:
                 name, _, slot = name.rpartition("::")
             aspects = {o.aspect for o in OBLIGATIONS if claim.kind in o.kinds}
+            slots = {slot}
+            if claim.kind == "enum_member_renamed":
+                # One finding for the name that went and the one that came.
+                slots |= {str(claim.old), str(claim.new)}
+            if claim.kind == "type_field_type_changed":
+                # It may state that another member took the place of this one.
+                entity, _ = _resolve(name, "field.offset", self.old, self.new)
+                place = Key(entity or name, "field.offset", slot)
+                if fresh := self._successor_slot(place):
+                    reported[place.entity, fresh].add("type_field_added")
             for aspect in aspects:
                 entity, _ = _resolve(name, aspect, self.old, self.new)
                 for target in {name, entity} - {None}:
                     assert target is not None
-                    reported[target, slot].add(claim.kind)
+                    for named in slots:
+                        reported[target, named].add(claim.kind)
         out = []
         for key in sorted(self.old.values.keys() | self.new.values.keys()):
             if key in self.conflicts or (
@@ -422,6 +600,38 @@ class _Verifier:
             ):
                 continue
             if self.consumer_owned(key):
+                continue
+            if (
+                key.entity in through_alias
+                and key.aspect in _SIGNATURE
+                and self._explained(key, retargeted)
+            ):
+                continue
+            if key.aspect == "field.type" and retargeted & self._aliases(
+                Key(key.entity, "field.alias", key.slot)
+            ):
+                continue
+            # A member of an unnamed record belongs to the member that declares
+            # the record. A change in that shape accounts for what it moved. So
+            # does an edit of another member before it in the same record.
+            owner, nested, _ = key.slot.rpartition(".")
+            if (
+                nested
+                and key.aspect == "field.offset"
+                and any(
+                    entity == key.entity
+                    and seen & _SHAPE
+                    and (
+                        slot == owner
+                        or owner.startswith(f"{slot}.")
+                        or (
+                            slot.startswith(f"{owner}.")
+                            and self._shifts(entity, slot, key)
+                        )
+                    )
+                    for (entity, slot), seen in reported.items()
+                )
+            ):
                 continue
             for rule in OBLIGATIONS:
                 if rule.aspect == key.aspect and self.happened(rule.relation, key):
@@ -509,6 +719,7 @@ def verify(
             key
             for key in sorted(judge.old.values.keys() & judge.new.values.keys())
             if key not in judge.conflicts
+            and key.aspect not in _WRITTEN
             and judge.old.values[key] == judge.new.values[key]
         )
         if comparable
@@ -519,6 +730,7 @@ def verify(
             key
             for key in sorted(judge.old.values.keys() | judge.new.values.keys())
             if key not in judge.conflicts
+            and key.aspect not in _WRITTEN
             and any(
                 judge.happened(relation, key)
                 for relation in ("changed", "removed", "added")

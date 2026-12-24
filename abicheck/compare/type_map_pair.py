@@ -236,7 +236,10 @@ class TypeMapPair(Generic[Q]):
         key = type_map_key(t)
         found = other.get(key)
         if found is not None:
-            return found
+            # A global ``S`` reaches ``a::S`` through the alias. When this side
+            # has ``a::S`` too, that is its counterpart and ``S`` has none.
+            full = found.qualified_name
+            return found if full is None or full == key or full not in own else None
         if t.name != key and own.bare_name_is_unambiguous(t.name):
             candidate = other.get(t.name)
             if candidate is None:

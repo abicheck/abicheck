@@ -17,6 +17,9 @@ class Side:
     header: str
     source: str
     version_script: str = ""
+    #: Further translation units, and compiler flags of the whole build.
+    more_sources: tuple[str, ...] = ()
+    flags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

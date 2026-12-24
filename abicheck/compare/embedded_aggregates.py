@@ -2,6 +2,7 @@
 """Compare unnamed aggregates used by named fields or injecting members."""
 
 from ..diff_helpers import _field_type_genuinely_changed, make_change
+from ..model.aggregate_spelling import aggregate_spelling
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Variable
@@ -32,20 +33,11 @@ def variable_aggregate_changes(
             ChangeKind.VAR_TYPE_CHANGED,
             symbol=symbol,
             entity_id=before.entity_id or after.entity_id,
-            old=_aggregate_spelling(old),
-            new=_aggregate_spelling(new),
+            old=aggregate_spelling(old),
+            new=aggregate_spelling(new),
             description=f"Member declarations changed in the unnamed aggregate of {before.name}.",
         )
     ]
-
-
-def _aggregate_spelling(aggregate: EmbeddedAggregate) -> str:
-    members = [
-        f"{member.type} {member.name}"
-        + (f": {member.bitfield_bits}" if member.bitfield_bits is not None else "")
-        for member in aggregate.members
-    ]
-    return f"{aggregate.kind} {{ {'; '.join(members)}; }}"
 
 
 def embedded_aggregate_changes(
@@ -59,7 +51,30 @@ def embedded_aggregate_changes(
         old, new = old_shapes[field], new_shapes[field]
         if old.kind == new.kind:
             changes.extend(_compare_members(name, field, old, new, before, after))
+        if old.kind != new.kind or _reordered(old, new):
+            changes.append(
+                make_change(
+                    ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+                    symbol=name,
+                    detail=field,
+                    field_name=field,
+                    old=aggregate_spelling(old),
+                    new=aggregate_spelling(new),
+                    qualified_name=after.qualified_name or before.qualified_name,
+                    entity_id=before.entity_id or after.entity_id,
+                )
+            )
     return changes
+
+
+def _reordered(old: EmbeddedAggregate, new: EmbeddedAggregate) -> bool:
+    """Whether members both sides have trade places. A union has no order."""
+    if old.kind == "union":
+        return False
+    before = [member.name for member in old.members]
+    after = [member.name for member in new.members]
+    shared = set(before) & set(after)
+    return [n for n in before if n in shared] != [n for n in after if n in shared]
 
 
 _Membership = tuple[str, tuple[str, ...]]
@@ -120,6 +135,12 @@ def _membership_spelling(path: _MembershipPath) -> str:
     return " > ".join(f"{kind} {{ {', '.join(members)} }}" for kind, members in path)
 
 
+def _member_type_changed(old: str, new: str) -> bool:
+    if "{" in old and "{" in new and old.split()[0] != new.split()[0]:
+        return True  # ``struct { int a; }`` against ``union { int a; }``
+    return _field_type_genuinely_changed(old, new, cv_facts_reliable=True)
+
+
 def _compare_members(
     name: str,
     field: str,
@@ -165,9 +186,7 @@ def _compare_members(
         if later is None:
             changes.append(emit(removed, member, earlier.type, None))
             continue
-        if _field_type_genuinely_changed(
-            earlier.type, later.type, cv_facts_reliable=True
-        ):
+        if _member_type_changed(earlier.type, later.type):
             changes.append(emit(changed, member, earlier.type, later.type))
         if earlier.bitfield_bits != later.bitfield_bits:
             changes.append(

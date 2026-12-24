@@ -82,6 +82,7 @@ from .extract import (
 # parses into them and re-exports them so the historical
 # ``from abicheck.dwarf_metadata import DwarfMetadata`` spelling keeps resolving.
 from .extract.dwarf_abi_fact import dwarf_type_abi_fact
+from .extract.dwarf_address_size import address_type_size
 from .extract.dwarf_records import bitfield_offset_bits, legacy_bitfield_unit_override
 from .extract.dwarf_subtree_index import open_indexed_dwarf_info
 from .extract.parse_failures import note_debug_info_read_failure
@@ -631,7 +632,7 @@ def _compute_type_info(
         spelled = _member_pointer.indirect_type_name(
             die, CU, lambda d: _resolve_inner_type_name(d, CU, depth, cache)
         )
-        return (spelled, _attr_size(die))
+        return (spelled, address_type_size(die, CU))
 
     if tag in ("DW_TAG_reference_type", "DW_TAG_rvalue_reference_type"):
         suffix = " &&" if tag == "DW_TAG_rvalue_reference_type" else " &"
@@ -674,7 +675,7 @@ def _compute_pointer_like_info(
     fallback: str,
 ) -> tuple[str, int | None]:
     pointee = _resolve_inner_type_name(die, CU, depth, cache)
-    size = _attr_size(die)
+    size = address_type_size(die, CU)
     if pointee is None:
         return (fallback, size)
     return (f"{pointee}{suffix}", size)

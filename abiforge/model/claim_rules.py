@@ -316,7 +316,11 @@ CLAIM_RULES: dict[str, ClaimRule] = {
     # C++ records, from DWARF inheritance and the class dump. ``record.bases``
     # are the direct non-virtual bases, ``record.virtual_bases`` the others.
     "type_base_changed": ClaimRule(
-        "record.bases", "changed", "cxx", unverified=_LAYOUT
+        "record.bases",
+        "changed",
+        "cxx",
+        also="record.virtual_bases",
+        unverified=_LAYOUT,
     ),
     "base_class_position_changed": ClaimRule(
         "record.bases", "changed", "cxx", unverified=_LAYOUT
