@@ -108,6 +108,7 @@ from .clang_semantics import SEMANTICS_ATTR, valid_semantics_sidecar
 from .deduced_returns import clang_deduced_returns, deduced_return_targets
 from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
 from .variable_alignment import natural_alignment_candidates
+from .vector_spellings import deferred_type_spellings, restore_deferred_type_spellings
 
 log = logging.getLogger(__name__)
 
@@ -121,7 +122,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v111"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v112"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -584,13 +585,12 @@ def join_clang_semantics(
         return _with_semantics(root, None, mention_files, None, [], None)
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
     entry = store.path(key)
-    cached = (
-        valid_semantics_sidecar(store.lookup(key))
-        if cache_dep_manifest.entry_valid(entry)
-        else None
-    )
+    payload = store.lookup(key) if cache_dep_manifest.entry_valid(entry) else None
+    cached = valid_semantics_sidecar(payload)
     if cached is not None:
         cache_dep_manifest.note(cache_dep_manifest.recall(str(entry), entry))
+        assert isinstance(payload, dict)
+        root = restore_deferred_type_spellings(root, payload.get("deferred_types"))
         (
             noexcept,
             concepts,
@@ -729,13 +729,16 @@ def join_clang_semantics(
         if wants_inline_reach and have_scope
         else None
     )
+    deferred_types = deferred_type_spellings(root, clang_root) if cxx else {}
     del clang_root
+    root = restore_deferred_type_spellings(root, deferred_types)
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(
             key,
             {
                 "noexcept": noexcept,
+                "deferred_types": deferred_types,
                 "concepts": [list(e) for e in concepts],
                 "deduction_guides": guides,
                 "witnessed_base_members": base_members,

@@ -120,7 +120,7 @@
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
       "abicheck/extract/headers/castxml/clang_semantics.py": "218b6a57f096602e848499545340fec07c10bcd307a3ff06389c7828206819a1",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "0ae345e2e7baf4ad6fab32ad4be5f6097619df718f20faf8b52eeb200727f782",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "cd90a36a973a0741db942a2240881d4f6c1fa0cc6af830e8449ae5bf77553098",
       "abicheck/extract/headers/castxml/context.py": "b07677ada8f3077f15ff1d5e13549cd32124ab243b7039c446e0aba8e85ac3db",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "f7e02c40306a3487735e85943e3db48817cc05597af064ea622ab4989373cc6c",
@@ -161,8 +161,8 @@
       "abicheck/extract/headers/castxml/unary_transforms.py": "cef2db7c6fdf3f4a8a95d1bc8c1c9e02c6532ff0b475d3717c9e0cce77a50833",
       "abicheck/extract/headers/castxml/variable_alignment.py": "124df2d5f49b8474860c961860ab9bc756d4b37d2efbbe65f9bc5ae4c78364fe",
       "abicheck/extract/headers/castxml/variable_template_join.py": "ac1fe5ec2ae04a12390b64121c76ee1155c4f918871d457929d43dfe8ad0bf20",
-      "abicheck/extract/headers/castxml/vector_join.py": "5a87875fa78c18a27c0795add3f3e05e9a5b0fced5e3f73d02fde93db31503e7",
-      "abicheck/extract/headers/castxml/vector_spellings.py": "8a23664ffb658505eb9331e8b77974d1c94190c80f32b62bdd1d63bbf1b34822",
+      "abicheck/extract/headers/castxml/vector_join.py": "aec6b512522658cc2f5ed9142a71c590b282e7bb2d2e677a272a0f8781c30e6a",
+      "abicheck/extract/headers/castxml/vector_spellings.py": "afd555d8abb9f8bf82dfa056a26b456618ea156be3b262e8773982a80695c615",
       "abicheck/extract/headers/castxml_fallback.py": "a781b2735f27afb0ea4404321ab0ee91b1feff50df85e600b54352c7d74709b0",
       "abicheck/extract/headers/clang/__init__.py": "538add12f3ff39e1c1b39e6f5def93b50a584b78b30c4e7e59058207222757d0",
       "abicheck/extract/headers/clang/abi_target.py": "2332941ddd9977c3f887b9ae3316bee3555e32ecd85a955ed45d5e7ab11adb16",
@@ -362,10 +362,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "fd2edb789f5793d649059b3e7bbb00953442860f139b4b24fccbd5e7c2753404",
+    "fingerprint": "fb588605e215e4455b20bd461659cfbca30c2f0a97d3cfa48a5855818b20b1a1",
     "generation": 150,
     "pending_release": true,
-    "reason": "Capture public inline destruction without indexing an auxiliary AST acquired only for unrelated facts."
+    "reason": "Retain proven CastXML unary transforms without a second compiler parse for dependency-only aliases."
   },
   "resolver": {
     "files": {

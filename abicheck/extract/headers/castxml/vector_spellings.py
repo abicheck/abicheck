@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from typing import Any
 from xml.etree.ElementTree import Element
 
@@ -611,16 +612,77 @@ def needs_type_spelling(el: Element) -> bool:
     )
 
 
-def has_vector_nodes(root: Element) -> bool:
+def has_vector_nodes(root: Element, *, include_unary: bool = True) -> bool:
     """Whether CastXML emitted any type that needs a spelling fallback."""
     dependent_pack = False
     for element in root:
+        if not include_unary and element.get("type_class") == "UnaryTransform":
+            continue
         if not needs_type_spelling(element):
             continue
         if element.tag == "Unimplemented":
             return True
         dependent_pack = True
     return dependent_pack and bool(castxml_declaration_keys(root))
+
+
+def _unary_ids(root: Element) -> frozenset[str]:
+    return frozenset(
+        element.get("id", "")
+        for element in root.iter("Unimplemented")
+        if element.get("type_class") == "UnaryTransform"
+    ) - {""}
+
+
+def has_owned_unary_transforms(
+    root: Element, is_dependency: Callable[[str | None], bool]
+) -> bool:
+    """An owned declaration needs its spelling even without another join."""
+    unresolved = _unary_ids(root)
+    if not unresolved:
+        return False
+    dependencies = {
+        file.get("id") for file in root.iter("File") if is_dependency(file.get("name"))
+    }
+    index = {el.get("id", ""): el for el in root}
+    for el in root:
+        if el.get("file") in dependencies or el.tag not in {
+            "Typedef",
+            "Field",
+            "Variable",
+            "Function",
+            "Method",
+            "Constructor",
+            "Converter",
+            "OperatorFunction",
+            "OperatorMethod",
+        }:
+            continue
+        slots = [el.get("type", ""), el.get("returns", "")]
+        slots.extend(arg.get("type", "") for arg in el if arg.tag == "Argument")
+        if any(_unexpressible_under(slot, index, unresolved) for slot in slots):
+            return True
+    return False
+
+
+def deferred_type_spellings(
+    root: Element, clang_root: dict[str, Any]
+) -> dict[str, str]:
+    """Resolve remaining dependency traits using an AST already acquired."""
+    if VECTOR_SPELLINGS_ATTR in root.attrib or not _unary_ids(root):
+        return {}
+    return resolve_vector_spellings(root, clang_root)
+
+
+def restore_deferred_type_spellings(root: Element, value: object) -> Element:
+    if (
+        isinstance(value, dict)
+        and value
+        and VECTOR_SPELLINGS_ATTR not in root.attrib
+        and all(isinstance(k, str) and isinstance(v, str) for k, v in value.items())
+    ):
+        return with_vector_spellings(root, value)
+    return root
 
 
 def load_vector_spellings(ctx: CastxmlParserContext) -> dict[str, str]:
